@@ -95,8 +95,26 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   UIImage *v = [[UIImage alloc] initTaking:sr_retain(_i)];
   v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode;
   v->_simResizable = _simResizable; v->_tint = _tint; v->_bundle = _bundle; v->_name = _name;
+  v->_images = _images; v->_duration = _duration;
   v->_symbol = _symbol; v->_config = _config; v->_baselineOffsetFromBottom = _baselineOffsetFromBottom;
   return v;
+}
++ (UIImage *)animatedImageWithImages:(NSArray<UIImage *> *)a duration:(NSTimeInterval)d {
+  NSMutableArray *all = [NSMutableArray new];
+  for (UIImage *i in a) [all addObjectsFromArray:i->_images ?: @[ i ]];
+  if (!all.count) return nil;
+  UIImage *v = [all[0] simVariant];
+  v->_images = [all copy];
+  v->_duration = d > 0 ? d : all.count / 30.0;
+  return v;
+}
++ (UIImage *)animatedImageNamed:(NSString *)n duration:(NSTimeInterval)d {
+  NSMutableArray *a = [NSMutableArray new];
+  for (int k = 0; k < 1024; k++) {
+    UIImage *i = [self imageNamed:[n stringByAppendingFormat:@"%d", k]];
+    if (i) [a addObject:i]; else if (k) break;  // the first may be 0 or 1
+  }
+  return [self animatedImageWithImages:a duration:d];
 }
 + (UIImage *)imageNamed:(NSString *)n { return [self imageNamed:n inBundle:nil compatibleWithTraitCollection:nil]; }
 + (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b compatibleWithTraitCollection:(UITraitCollection *)t {
@@ -140,6 +158,8 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
 }
 + (UIImage *)systemImageNamed:(NSString *)n { return [self systemImageNamed:n withConfiguration:nil]; }
 // Drawn at the screen's scale at its final size.
++ (UIImage *)systemImageNamed:(NSString *)n compatibleWithTraitCollection:(UITraitCollection *)t { return [self systemImageNamed:n withConfiguration:nil]; }
++ (UIImage *)systemImageNamed:(NSString *)n variableValue:(double)v withConfiguration:(UIImageConfiguration *)c { return [self systemImageNamed:n withConfiguration:c]; }
 + (UIImage *)systemImageNamed:(NSString *)n withConfiguration:(UIImageConfiguration *)c {
 #if SIM_HAS_SYMBOLS
   if (!n.length) return nil;
@@ -356,7 +376,9 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 
 #pragma mark UIImageView
 
-@implementation UIImageView
+@interface UIImageView () <SIMFrameClient>
+@end
+@implementation UIImageView { UIImage *_frame; NSTimeInterval _since; BOOL _running, _registered; }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) self.userInteractionEnabled = NO; return self; }
 - (instancetype)initWithImage:(UIImage *)i { return [self initWithImage:i highlightedImage:nil]; }
 - (instancetype)initWithImage:(UIImage *)i highlightedImage:(UIImage *)h {
@@ -367,6 +389,8 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 - (void)setImage:(UIImage *)i {
   BOOL resized = !CGSizeEqualToSize(i ? i.size : CGSizeZero, _image ? _image.size : CGSizeZero);
   _image = i;
+  _frame = nil;
+  if (i.images) [self startAnimating]; else if (!_animationImages) _running = NO;
   [self simShowImage];
   if (resized) [self invalidateIntrinsicContentSize];
 }
@@ -384,7 +408,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 - (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; [self simShowImage]; }
 - (void)simShowImage {
   UITraitCollection *t = self.traitCollection;
-  UIImage *i = [[self simConfigured:_highlighted && _highlightedImage ? _highlightedImage : _image] simImageForTraits:t];
+  UIImage *i = [[self simConfigured:_running && _frame ? _frame : _highlighted && _highlightedImage ? _highlightedImage : _image] simImageForTraits:t];
   CALayer *l = self.layer;
   SrLayer *s = l.srLayer;
   l.contents = (__bridge id)i.CGImage;
@@ -406,6 +430,31 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 - (CGSize)intrinsicContentSize { return _image ? [self simConfigured:_image].size : CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric); }
 - (CGSize)sizeThatFits:(CGSize)s { return _image ? [self simConfigured:_image].size : s; }
 - (NSString *)simAccessibilityRole { return @"image"; }
+
+#pragma mark Moving pictures
+- (NSArray<UIImage *> *)simFrames { return _highlighted && _highlightedAnimationImages.count ? _highlightedAnimationImages : _animationImages.count ? _animationImages : _image.images; }
+- (BOOL)isAnimating { return _running; }
+- (void)setAnimationImages:(NSArray *)a { _animationImages = [a copy]; [self stopAnimating]; }
+- (void)startAnimating {
+  if (!self.simFrames.count) return;
+  _running = YES;
+  _since = 0;
+  [self simRegister];
+}
+- (void)stopAnimating { _running = NO; _frame = nil; [self simShowImage]; }
+- (void)simRegister { if (_running && !_registered && self.window) { _registered = YES; SIMAddFrameClient(self); } }
+- (void)didMoveToWindow { [super didMoveToWindow]; [self simRegister]; }
+- (BOOL)simNeverSettles { return YES; }
+- (BOOL)simFrameAtTime:(NSTimeInterval)now {
+  NSArray<UIImage *> *f = self.simFrames;
+  if (!_running || !self.window || !f.count) { _registered = NO; return NO; }
+  if (!_since) _since = now;
+  NSTimeInterval all = _animationImages.count ? (_animationDuration > 0 ? _animationDuration : f.count / 30.0) : _image.duration, t = now - _since;
+  if (_animationImages.count && _animationRepeatCount > 0 && t >= all * _animationRepeatCount) { _registered = NO; [self stopAnimating]; return NO; }
+  UIImage *next = f[MIN(f.count - 1, (NSUInteger)(fmod(t, all) / all * f.count))];
+  if (next != _frame) { _frame = next; [self simShowImage]; }
+  return YES;
+}
 @end
 
 @implementation UIGraphicsImageRendererFormat (UIImageRange)

@@ -8,6 +8,20 @@ import pathlib, sys
 
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
+UIActivityType UIActivity.ActivityType
+UIActivityCategory UIActivity.Category
+UIActivityViewControllerCompletionWithItemsHandler UIActivityViewController.CompletionWithItemsHandler
+UIApplicationShortcutIconType UIApplicationShortcutIcon.IconType
+UIImagePickerControllerInfoKey UIImagePickerController.InfoKey
+UIImagePickerControllerSourceType UIImagePickerController.SourceType
+UIImagePickerControllerQualityType UIImagePickerController.QualityType
+UIImagePickerControllerCameraDevice UIImagePickerController.CameraDevice
+UIImagePickerControllerCameraCaptureMode UIImagePickerController.CameraCaptureMode
+UIImagePickerControllerCameraFlashMode UIImagePickerController.CameraFlashMode
+UISplitViewControllerStyle UISplitViewController.Style
+UISplitViewControllerColumn UISplitViewController.Column
+UISplitViewControllerDisplayMode UISplitViewController.DisplayMode
+UISplitViewControllerSplitBehavior UISplitViewController.SplitBehavior
 UIControlEvents UIControl.Event
 UIDatePickerMode UIDatePicker.Mode
 UIBarButtonSystemItem UIBarButtonItem.SystemItem
@@ -78,6 +92,8 @@ STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", 
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
 METHODS = """
+UISplitViewControllerDelegate splitViewController:collapseSecondaryViewController:ontoPrimaryViewController: splitViewController(_:collapseSecondary:onto:)
+UISplitViewControllerDelegate splitViewController:showDetailViewController:sender: splitViewController(_:showDetail:sender:)
 UIView viewWithTag: viewWithTag(_:)
 UIView bringSubviewToFront: bringSubviewToFront(_:)
 UIView sendSubviewToBack: sendSubviewToBack(_:)
@@ -90,6 +106,7 @@ UIImage imageByApplyingSymbolConfiguration: applyingSymbolConfiguration(_:)
 UIImage +systemImageNamed: init(systemName:)
 UIImage +systemImageNamed:withConfiguration: init(systemName:withConfiguration:)
 UIImage +systemImageNamed:compatibleWithTraitCollection: init(systemName:compatibleWith:)
+UIImage +systemImageNamed:variableValue:withConfiguration: init(systemName:variableValue:configuration:)
 UIImage +imageNamed:inBundle:withConfiguration: init(named:in:with:)
 UIFont +systemFontOfSize: systemFont(ofSize:)
 UIBarButtonItem +fixedSpaceItem fixedSpace()
@@ -213,6 +230,7 @@ UIApplication sharedApplication shared class
 UIDevice currentDevice current class
 """
 GLOBALS = """
+UISplitViewControllerAutomaticDimension UISplitViewController.automaticDimension
 UIKeyboardWillShowNotification UIResponder.keyboardWillShowNotification
 UIKeyboardDidShowNotification UIResponder.keyboardDidShowNotification
 UIKeyboardWillHideNotification UIResponder.keyboardWillHideNotification

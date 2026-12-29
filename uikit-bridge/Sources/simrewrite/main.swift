@@ -42,12 +42,14 @@ func swiftName(_ base: String, _ labels: [String]) -> String { base + "(" + labe
 /// First pass: what every type in the module declares.
 final class Collector: SyntaxVisitor {
     var types: [String: TypeInfo] = [:]
+    var declared: Set<String> = []  // without those that are only extended
     var path: [String] = []
     var objcMembers: [Bool] = []
     private func enter(_ name: String, _ attributes: AttributeListSyntax, isClass: Bool = false, isExtension: Bool = false, generic: Bool = false, inherits: Bool = false) -> SyntaxVisitorContinueKind {
         path.append(name)
         objcMembers.append(argument(of: attributes, "objc") != nil && isExtension || argument(of: attributes, "objcMembers") != nil)
         let key = path.joined(separator: ".")
+        if !isExtension { declared.insert(key) }
         if isClass { types[key, default: TypeInfo()].isClass = true }
         if generic { types[key, default: TypeInfo()].isGeneric = true }
         if inherits && isClass { types[key, default: TypeInfo()].inherits = true }
@@ -66,7 +68,8 @@ final class Collector: SyntaxVisitor {
     override func visitPost(_ n: ActorDeclSyntax) { leave() }
     override func visit(_ n: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { enter(n.extendedType.trimmedDescription, n.attributes, isExtension: true) }
     override func visitPost(_ n: ExtensionDeclSyntax) { leave() }
-    override func visit(_ n: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+    override func visit(_ n: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { declared.insert(n.name.text); return .skipChildren }
+    override func visit(_ n: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind { if path.isEmpty { declared.insert(n.name.text) }; return .skipChildren }
     override func visit(_ n: CodeBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
     override func visit(_ n: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 
@@ -106,7 +109,8 @@ final class Rewriter: SyntaxVisitor {
     var path: [String] = []
     let module: [String: TypeInfo], framework: [String: [String: String]]
     var uses = false
-    init(_ module: [String: TypeInfo], _ framework: [String: [String: String]]) { self.module = module; self.framework = framework; super.init(viewMode: .sourceAccurate) }
+    let declared: Set<String>
+    init(_ module: [String: TypeInfo], _ declared: Set<String>, _ framework: [String: [String: String]]) { self.module = module; self.declared = declared; self.framework = framework; super.init(viewMode: .sourceAccurate) }
 
     private func range(_ n: some SyntaxProtocol) -> Range<Int> { n.positionAfterSkippingLeadingTrivia.utf8Offset..<n.endPositionBeforeTrailingTrivia.utf8Offset }
     private func blank(_ n: some SyntaxProtocol) { edits.append((range(n), "")) }
@@ -140,6 +144,7 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
         let names = n.path.map(\.name.text)
         imports.insert(names[0])
+        if names[0] == "SwiftUI" { access = (n.attributes.map(\.trimmedDescription).filter { $0 == "@_exported" } + n.modifiers.map(\.trimmedDescription)).map { $0 + " " }.joined() }
         if names[0] == "UIKit", names.count > 1, n.importKindSpecifier == nil { edits.append((range(n.path), "UIKit")) }
         return .visitChildren
     }
@@ -159,12 +164,16 @@ final class Rewriter: SyntaxVisitor {
     // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
+        // An error without anything, common in previews and examples. Linux's has no such initializer.
+        if n.calledExpression.trimmedDescription == "NSError", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "NSError(domain: \"\", code: 0)")) }
         return .visitChildren
     }
     /// Apple's SwiftUI brings UIKit along, so apps use its names without importing it.
-    var imports: Set<String> = [], usesUIKitNames = false
+    var imports: Set<String> = [], usesUIKitNames = false, usesSelector = false
+    var access = ""  // public, package and so on, of the SwiftUI import
     override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
-        if case .identifier(let s) = t.tokenKind, !usesUIKitNames, module[s] == nil {
+        if case .identifier("Selector") = t.tokenKind, !declared.contains("Selector"), t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true { usesSelector = true }
+        if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
             usesUIKitNames = uikitNames.contains(s) || ["UI", "CA"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
         return .visitChildren
@@ -247,12 +256,14 @@ while let a = arguments.next() {
 files = files.filter { $0.hasSuffix(".swift") }
 var copies: [String: String] = [:]
 var all: [String: TypeInfo] = [:]
+var declared: Set<String> = []
 var parsed: [(String, [UInt8], SourceFileSyntax, [String: TypeInfo])] = []
 for f in files {
     let text = try String(contentsOfFile: f, encoding: .utf8), tree = Parser.parse(source: text)
     let c = Collector(viewMode: .sourceAccurate)
     c.walk(tree)
     parsed.append((f, Array(text.utf8), tree, c.types))
+    declared.formUnion(c.declared)
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.inherits = m.inherits || t.inherits
@@ -261,7 +272,7 @@ for f in files {
     }
 }
 for (f, bytes, tree, types) in parsed {
-    let r = Rewriter(all, framework)
+    let r = Rewriter(all, declared, framework)
     r.walk(tree)
     var out: [UInt8] = [], at = 0
     for (range, text) in r.edits.sorted(by: { $0.0.lowerBound < $1.0.lowerBound }) where range.lowerBound >= at {
@@ -277,7 +288,9 @@ for (f, bytes, tree, types) in parsed {
     let text = String(decoding: out, as: UTF8.self)
     let usesUIKit = text.contains("import UIKit") || types.values.contains { !$0.actions.isEmpty }
     let more = usesUIKit ? table(types, all, file: name) : ""
-    let brought = more.isEmpty && r.usesUIKitNames && r.imports.contains("SwiftUI") && !r.imports.contains("UIKit") ? "\nimport UIKit\n" : ""
+    // Selector is in Foundation at Apple
+    let wantsUIKit = r.usesUIKitNames && r.imports.contains("SwiftUI") || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI"])
+    let brought = more.isEmpty && wantsUIKit && !r.imports.contains("UIKit") ? "\n\(r.access)import UIKit\n" : ""
     let result = text + more + brought
     if Array(result.utf8) == bytes && !map.isEmpty { continue }
     copies[f] = output + "/" + name
