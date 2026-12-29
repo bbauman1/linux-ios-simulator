@@ -1,5 +1,6 @@
 // UIView's other ways to animate: springs by duration and bounce, transitions, keyframes, snapshots, and UIViewPropertyAnimator.
 #import "UIKitPrivate.h"
+#import "SIMTransition.h"
 
 static const double kCurves[4][4] = {{0.42, 0, 0.58, 1}, {0.42, 0, 1, 1}, {0, 0, 0.58, 1}, {0, 0, 1, 1}};
 static SIMAnimationState *StateFor(UIViewAnimationOptions o, NSTimeInterval d) {
@@ -64,6 +65,7 @@ static NSMutableArray<SIMTrack *> *gKeyframes;
 
 #pragma mark Keyframes
 + (void)animateKeyframesWithDuration:(NSTimeInterval)d delay:(NSTimeInterval)delay options:(UIViewKeyframeAnimationOptions)o animations:(void (^)(void))a completion:(void (^)(BOOL))c {
+  if (SIMCapture.current && d > 0) { NSMutableArray *outer = gKeyframes; gKeyframes = nil; [SIMCapture.current addAnimations:a state:nil duration:d delay:delay completion:c]; gKeyframes = outer; return; }
   SIMAnimationState *s = StateFor((UIViewAnimationOptions)o, d);
   s.delay = delay;
   s.completion = c;
@@ -373,6 +375,7 @@ static NSMutableArray<SIMTrack *> *gKeyframes;
 }
 - (void)startAnimation { [self startAnimationAfterDelay:0]; }
 - (void)startAnimationAfterDelay:(NSTimeInterval)d {
+  if (SIMCapture.current) { [SIMCapture.current addAnimator:self delay:d]; return; }
   [self simActivate];
   if (_running) return;
   _delay = d;
