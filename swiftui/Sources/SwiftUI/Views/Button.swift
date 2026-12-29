@@ -66,7 +66,7 @@ extension View {
             interaction.fillsRow = true
             return EffectItem(base, id: id, env: env) {
                 $0.interaction = interaction
-                $0.accessibility = AccessibilityProperties(element: .combineChildren, role: "Button", isDisabled: !env.isEnabled)
+                $0.accessibility = AccessibilityProperties(element: .combineChildren, role: "button", isDisabled: !env.isEnabled)
             }
         }
     }

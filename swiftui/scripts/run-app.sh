@@ -1,0 +1,24 @@
+#!/bin/bash
+# Builds a SwiftUI test app from its unmodified sources and plays its flow.json.
+# usage: SIMRENDER_DIR=<engine folder> scripts/run-app.sh <app folder> <output folder> [light|dark] [iphone17|iphone16]
+set -euo pipefail
+app=$(realpath "$1"); mkdir -p "$2"; out=$(realpath "$2"); scheme=${3:-light}; device=${4:-iphone17}
+: "${SIMRENDER_DIR:?set it to the folder with the rendering engine\'s include/ and lib/}"
+cd "$(dirname "$0")/.."
+name=App_$(basename "$app" | tr -c 'A-Za-z0-9\n' '_')
+rm -rf .apps && mkdir -p ".apps/$name"
+(cd "$app/Sources" && find . -name '*.swift' -print0 | xargs -0 cp --parents -t "$OLDPWD/.apps/$name")
+swift build --manifest-cache none --product "$name" 2>&1 | grep -E 'error:|Compiling|Build of' | sort -u || true
+bin=$(swift build --manifest-cache none --show-bin-path)/$name
+[ -x "$bin" ] || { echo "$name did not build"; exit 1; }
+status=0
+count=$(python3 -Ic 'import json,sys; print(len(json.load(open(sys.argv[1]))["scenarios"]))' "$app/flow.json")
+for ((i = 0; i < count; i++)); do
+  mapfile -t args < <(python3 -Ic 'import json,sys; print(*json.load(open(sys.argv[1]))["scenarios"][int(sys.argv[2])].get("args", []), sep="\n")' "$app/flow.json" "$i")
+  [ "${args[0]:-}" ] || args=()
+  home=$(mktemp -d)   # a fresh install: no saved files or defaults
+  HOME=$home SIM_FLOW=$app/flow.json SIM_SCENARIO=$i SIM_OUT=$out SIM_ASSETS=$app/Sources/Assets.xcassets SIM_SCHEME=$scheme SIM_DEVICE=$device \
+    SIM_LABEL=$(basename "$app") "$bin" "${args[@]}" || status=1
+  rm -rf "$home"
+done
+exit $status

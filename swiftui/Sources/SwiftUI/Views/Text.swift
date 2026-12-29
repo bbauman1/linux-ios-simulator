@@ -197,6 +197,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         public var string: String, font: ResolvedFont, paint: Paint
         public var underline = false, strikethrough = false
         public var kerning: CGFloat = 0, baselineOffset: CGFloat = 0
+        public init(string: String, font: ResolvedFont, paint: Paint) { (self.string, self.font, self.paint) = (string, font, paint) }
     }
     public var runs: [Run]
     /// Sets the line height when there are no runs.

@@ -44,7 +44,7 @@ public protocol App {
 }
 extension App {
     /// Starts the app on the platform host that was installed in `AppHost.run`.
-    public static func main() { AppHost.run(AnyView(rootView(of: Self()))) }
+    public static func main() { AppHost.run { AnyView(rootView(of: Self())) } }
 }
 
 /// Lets `@State` and similar work in the app struct.
@@ -58,10 +58,10 @@ struct AppView<A: App>: View {
 /// How `App.main()` shows the app. The default prints the accessibility tree, so an app can run
 /// before there is a renderer.
 @_spi(Host) @MainActor public enum AppHost {
-    public static var run: (AnyView) -> Void = { view in
-        let host = ViewHost(size: CGSize(width: 402, height: 874), safeAreaInsets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0), rootView: view)
+    public static var run: (_ makeRootView: @escaping () -> AnyView) -> Void = { makeRootView in
+        let host = ViewHost(size: CGSize(width: 402, height: 874), safeAreaInsets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0), rootView: makeRootView())
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        print(String(decoding: (try? encoder.encode(host.accessibilityElements())) ?? Data(), as: UTF8.self))
+        print(String(decoding: (try? encoder.encode(host.accessibilityTree())) ?? Data(), as: UTF8.self))
     }
 }

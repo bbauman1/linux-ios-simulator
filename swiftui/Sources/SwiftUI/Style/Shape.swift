@@ -43,10 +43,11 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     public mutating func addEllipse(in r: CGRect) { addRoundedRect(in: r, cornerSize: CGSize(width: r.width / 2, height: r.height / 2), style: .circular) }
     public mutating func addRoundedRect(in r: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous) {
         let radii = RectangleCornerRadii(topLeading: cornerSize.width, bottomLeading: cornerSize.width, bottomTrailing: cornerSize.width, topTrailing: cornerSize.width)
-        addCorners(r, radii, verticalScale: cornerSize.width > 0 ? cornerSize.height / cornerSize.width : 1)
+        addCorners(r, radii, verticalScale: cornerSize.width > 0 ? cornerSize.height / cornerSize.width : 1, style: style)
     }
-    /// Corners as cubic curves. Continuous corners are drawn as circular ones for now.
-    mutating func addCorners(_ r: CGRect, _ radii: RectangleCornerRadii, verticalScale: CGFloat = 1) {
+    /// Corners as cubic curves.
+    mutating func addCorners(_ r: CGRect, _ radii: RectangleCornerRadii, verticalScale: CGFloat = 1, style: RoundedCornerStyle = .circular) {
+        if style == .continuous, verticalScale == 1, addContinuousCorners(r, radii) { return }
         let k: CGFloat = 0.5522847498
         func fit(_ v: CGFloat) -> (CGFloat, CGFloat) { (min(max(v, 0), r.width / 2), min(max(v * verticalScale, 0), r.height / 2)) }
         let (tlx, tly) = fit(radii.topLeading), (trx, tryy) = fit(radii.topTrailing), (brx, bry) = fit(radii.bottomTrailing), (blx, bly) = fit(radii.bottomLeading)
@@ -61,6 +62,55 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
         addLine(to: p(r.minX, r.minY + tly))
         addCurve(to: p(r.minX + tlx, r.minY), control1: p(r.minX, r.minY + tly * (1 - k)), control2: p(r.minX + tlx * (1 - k), r.minY))
         closeSubpath()
+    }
+    /// The widely published measurements of UIBezierPath's rounded rectangle, as offsets from the
+    /// corner in units of the radius: cubic, line, cubic, cubic. The rendering engine uses the
+    /// same numbers, including the blend towards a circle when a side is too short.
+    private static let continuousCorner: [(x: CGFloat, y: CGFloat)] = [
+        (1.52866471, 0), (1.08849323, 0), (0.86840689, 0), (0.66993427, 0.06549600), (0.63149399, 0.07491100),
+        (0.37282392, 0.16905899), (0.16906013, 0.37282401), (0.07491176, 0.63149399), (0, 0.86840701), (0, 1.08849299), (0, 1.52866483),
+    ]
+    private static let circularCorner: [(x: CGFloat, y: CGFloat)] = {
+        func at(_ a: Double) -> (x: CGFloat, y: CGFloat) { (1 - sin(a), 1 - cos(a)) }
+        func arc(_ a: Double, _ b: Double) -> [(x: CGFloat, y: CGFloat)] {
+            let k = 4.0 / 3 * tan((b - a) / 4), p = at(a), q = at(b)
+            return [(p.x - k * cos(a), p.y + k * sin(a)), (q.x + k * cos(b), q.y - k * sin(b)), q]
+        }
+        let a1 = atan2(0.33006573, 0.934504), a2 = atan2(0.36850601, 0.925089)
+        return [at(0)] + arc(0, a1) + [at(a2)] + arc(a2, .pi / 2 - a1) + arc(.pi / 2 - a1, .pi / 2)
+    }()
+    private mutating func addContinuousCorners(_ r: CGRect, _ radii: RectangleCornerRadii) -> Bool {
+        let half = min(r.width, r.height) / 2
+        let all = [radii.topTrailing, radii.bottomTrailing, radii.bottomLeading, radii.topLeading].map { min(max($0, 0), half) }
+        guard let largest = all.max(), largest > 0, half / largest > 1.0001 else { return false }
+        func corner(_ x: CGFloat, _ y: CGFloat, _ sx: CGFloat, _ sy: CGFloat, _ radius: CGFloat, fromHorizontal: Bool, first: Bool = false) {
+            guard radius > 0 else {
+                if first { move(to: CGPoint(x: x, y: y)) } else { addLine(to: CGPoint(x: x, y: y)) }
+                return
+            }
+            let u = min(1, (half / radius - 1) / (Self.continuousCorner[0].x - 1))
+            var p = zip(Self.circularCorner, Self.continuousCorner).map { a, b in
+                CGPoint(x: x + sx * radius * (a.x * (1 - u) + b.x * u), y: y + sy * radius * (a.y * (1 - u) + b.y * u))
+            }
+            if !fromHorizontal { p.reverse() }
+            if first { move(to: p[0]) } else { addLine(to: p[0]) }
+            if fromHorizontal {
+                addCurve(to: p[3], control1: p[1], control2: p[2])
+                addLine(to: p[4])
+                addCurve(to: p[7], control1: p[5], control2: p[6])
+            } else {
+                addCurve(to: p[3], control1: p[1], control2: p[2])
+                addCurve(to: p[6], control1: p[4], control2: p[5])
+                addLine(to: p[7])
+            }
+            addCurve(to: p[10], control1: p[8], control2: p[9])
+        }
+        corner(r.maxX, r.minY, -1, 1, all[0], fromHorizontal: true, first: true)
+        corner(r.maxX, r.maxY, -1, -1, all[1], fromHorizontal: false)
+        corner(r.minX, r.maxY, 1, -1, all[2], fromHorizontal: true)
+        corner(r.minX, r.minY, 1, 1, all[3], fromHorizontal: false)
+        closeSubpath()
+        return true
     }
     /// Angles grow clockwise on screen, because y points down. `clockwise` keeps Core Graphics'
     /// meaning, which is the visual opposite.
@@ -144,11 +194,12 @@ extension Path: Shape { nonisolated public func path(in rect: CGRect) -> Path { 
 
 public enum RoundedCornerStyle: Hashable, Sendable { case circular, continuous }
 public enum ContentMode: Hashable, CaseIterable, Sendable { case fit, fill }
-public enum LineCap: Hashable, Sendable { case butt, round, square }
-public enum LineJoin: Hashable, Sendable { case miter, round, bevel }
+// Core Graphics' names. They move to its module once there is one.
+public enum CGLineCap: Int32, Sendable { case butt, round, square }
+public enum CGLineJoin: Int32, Sendable { case miter, round, bevel }
 public struct StrokeStyle: Hashable, Sendable {
-    public var lineWidth: CGFloat, lineCap: LineCap, lineJoin: LineJoin, miterLimit: CGFloat, dash: [CGFloat], dashPhase: CGFloat
-    public init(lineWidth: CGFloat = 1, lineCap: LineCap = .butt, lineJoin: LineJoin = .miter, miterLimit: CGFloat = 10, dash: [CGFloat] = [], dashPhase: CGFloat = 0) {
+    public var lineWidth: CGFloat, lineCap: CGLineCap, lineJoin: CGLineJoin, miterLimit: CGFloat, dash: [CGFloat], dashPhase: CGFloat
+    public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, lineJoin: CGLineJoin = .miter, miterLimit: CGFloat = 10, dash: [CGFloat] = [], dashPhase: CGFloat = 0) {
         (self.lineWidth, self.lineCap, self.lineJoin, self.miterLimit, self.dash, self.dashPhase) = (lineWidth, lineCap, lineJoin, miterLimit, dash, dashPhase)
     }
 }

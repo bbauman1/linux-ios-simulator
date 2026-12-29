@@ -7,7 +7,7 @@ import Foundation
     public var onNeedsUpdate: (() -> Void)?
     public let textEngine: any TextEngine
     /// Natural size of an asset catalog image, in points.
-    public var imageSize: (String) -> CGSize? = { _ in nil }
+    public let imageSize: (String) -> CGSize?
     public var size: CGSize { didSet { if size != oldValue { needsLayout = true; requestUpdate() } } }
     /// Parts of the window covered by the status bar, home indicator and similar.
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
@@ -37,7 +37,8 @@ import Foundation
     func bodyCount<V: View>(_ type: V.Type) -> Int { bodyCounts[ObjectIdentifier(type)] ?? 0 }
 
     public init(size: CGSize, safeAreaInsets: EdgeInsets = EdgeInsets(), textEngine: any TextEngine = EstimatedTextEngine(),
-                environment: EnvironmentValues = EnvironmentValues(), rootView: some View) {
+                environment: EnvironmentValues = EnvironmentValues(), imageSize: @escaping (String) -> CGSize? = { _ in nil }, rootView: some View) {
+        self.imageSize = imageSize
         self.size = size
         self.safeAreaInsets = safeAreaInsets
         self.textEngine = textEngine
@@ -222,9 +223,15 @@ import Foundation
     }
 
     public func accessibilityElements() -> [AccessibilityElement] { update().accessibilityElements() }
+    /// The whole screen as the project's shared accessibility JSON describes it.
+    public func accessibilityTree(label: String? = nil) -> AccessibilityElement {
+        AccessibilityElement(role: "application", label: label, frame: [0, 0, size.width, size.height].map { Double($0) }, children: accessibilityElements())
+    }
     /// The first element with this identifier.
     public func element(identifier: String) -> AccessibilityElement? { find { $0.identifier == identifier } }
     public func element(label: String) -> AccessibilityElement? { find { $0.label == label } }
+    /// The element with this label, preferring controls over plain text.
+    public func control(label: String) -> AccessibilityElement? { find { $0.label == label && $0.role != "staticText" } ?? element(label: label) }
     private func find(_ matches: (AccessibilityElement) -> Bool) -> AccessibilityElement? {
         func search(_ elements: [AccessibilityElement]) -> AccessibilityElement? {
             for element in elements {

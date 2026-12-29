@@ -13,7 +13,14 @@ import Foundation
     /// A path in the node's own coordinates.
     case shape(Path, Paint, ShapeDrawing)
     case text(ResolvedText)
-    case image(ImageSource, tint: Paint?)
+    case image(ImageSource, ImageDrawing)
+}
+@_spi(Host) public struct ImageDrawing: Hashable, Sendable {
+    /// Draws the image's alpha in this paint.
+    public var tint: Paint?
+    /// Top, leading, bottom and trailing parts that keep their size, in points.
+    public var capInsets: [CGFloat]?
+    public var isTiled = false
 }
 @_spi(Host) public enum ImageSource: Hashable, Sendable {
     case system(String, ResolvedFont)
@@ -22,6 +29,7 @@ import Foundation
 @_spi(Host) public enum RenderTransform: Hashable, Sendable {
     case scale(x: CGFloat, y: CGFloat, anchor: UnitPoint)
     case rotation(radians: Double, anchor: UnitPoint)
+    case rotation3D(radians: Double, axis: [Double], anchor: UnitPoint, anchorZ: CGFloat, perspective: CGFloat)
 }
 @_spi(Host) public struct ShadowEffect: Hashable, Sendable {
     public var color: Color.Resolved, radius: CGFloat, offset: CGSize
@@ -36,6 +44,8 @@ import Foundation
     public var opacity = 1.0
     /// In the node's own coordinates.
     public var clip: Path?
+    /// Shows the content only where these are opaque.
+    public var mask: [RenderNode]?
     public var transforms: [RenderTransform] = []
     public var shadow: ShadowEffect?
     public var blurRadius: CGFloat = 0
@@ -103,9 +113,9 @@ extension RenderNode {
         if properties?.isHidden == true { return [] }
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
-        case .text(let text): result.insert(element("StaticText", label: text.string), at: 0)
-        case .image(.system(let name, _), _): result.insert(element("Image", label: name), at: 0)
-        case .image(.named(let name), _): result.insert(element("Image", label: name), at: 0)
+        case .text(let text): result.insert(element("staticText", label: text.string), at: 0)
+        case .image(.system(let name, _), _): result.insert(element("image", label: name), at: 0)
+        case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
         case .group, .shape: break
         }
         guard let properties else { return result }
@@ -115,10 +125,10 @@ extension RenderNode {
         }
         switch properties.element {
         case .inherit: break
-        case .ignoreChildren: result = [element(properties.role ?? "GenericElement")]
-        case .combineChildren: result = [element(properties.role ?? "GenericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
+        case .ignoreChildren: result = [element(properties.role ?? "genericElement")]
+        case .combineChildren: result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
         case .containChildren:
-            var container = element(properties.role ?? "Group")
+            var container = element(properties.role ?? "group")
             container.children = result
             result = [container]
         }
@@ -165,6 +175,7 @@ extension RenderNode {
                 let c = CGPoint(x: frame.minX + frame.width * anchor.x, y: frame.minY + frame.height * anchor.y)
                 let d = point - c
                 return CGPoint(x: c.x + d.x * cos(angle) + d.y * sin(angle), y: c.y - d.x * sin(angle) + d.y * cos(angle))
+            case .rotation3D: return point
             }
         }
     }

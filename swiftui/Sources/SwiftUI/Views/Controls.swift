@@ -24,7 +24,7 @@ public struct Toggle<Label: View>: View {
         LabeledRow(title: label, control: Switch(isOn: isOn).interactive { $0.onTap = { binding.wrappedValue.toggle() } })
             .accessible {
                 $0.element = .combineChildren
-                $0.role = "Switch"
+                $0.role = "switch"
                 $0.value = isOn ? "1" : "0"
             }
     }
@@ -76,7 +76,7 @@ public struct Slider<Label: View>: View {
         .interactive { $0.onSlide = { fraction.wrappedValue = $0 } }
         .accessible {
             $0.element = .ignoreChildren
-            $0.role = "Slider"
+            $0.role = "slider"
             $0.value = "\(Int((current * 100).rounded()))%"
         }
     }
@@ -133,12 +133,12 @@ public struct ProgressView<Label: View>: View {
                     }
                 }
                 .frame(height: 4)
-                .accessible { $0.element = .ignoreChildren; $0.role = "ProgressIndicator"; $0.value = "\(Int((value * 100).rounded()))%" }
+                .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator"; $0.value = "\(Int((value * 100).rounded()))%" }
             }
         } else {
             VStack(spacing: 8) {
                 Circle().stroke(Color.secondary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 4])).frame(width: 20, height: 20)
-                    .accessible { $0.element = .ignoreChildren; $0.role = "ProgressIndicator" }
+                    .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator" }
                 label
             }
         }
@@ -234,7 +234,7 @@ final class TextInputNode: EvaluatingNode {
                 $0.interaction = interaction
                 $0.contentShape = Path($0.bounds)
                 let shown = value.isEmpty ? prompt : field.isSecure ? String(repeating: "•", count: value.count) : value
-                $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "SecureTextField" : "TextField", value: shown)
+                $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "secureTextField" : "textField", value: shown)
             }
         }
     }

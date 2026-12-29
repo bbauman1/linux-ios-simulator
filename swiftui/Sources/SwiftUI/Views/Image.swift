@@ -9,11 +9,13 @@ public struct Image: View, Equatable, Sendable {
     enum Source: Equatable, Sendable { case system(String), named(String) }
     let source: Source
     var isResizable = false
+    var capInsets: EdgeInsets?
+    var isTiled = false
     var renderingMode: TemplateRenderingMode?
     nonisolated public init(systemName: String) { source = .system(systemName) }
     nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(name) }
     nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(name) }
-    nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; return copy }
+    nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; copy.capInsets = capInsets == EdgeInsets() ? nil : capInsets; copy.isTiled = resizingMode == .tile; return copy }
     nonisolated public func renderingMode(_ mode: TemplateRenderingMode?) -> Image { var copy = self; copy.renderingMode = mode; return copy }
     nonisolated public func interpolation(_ interpolation: Interpolation) -> Image { self }
 }
@@ -34,10 +36,11 @@ extension Image: PrimitiveView {
                 // Symbols differ in width. The real sizes need the replacement icon set.
                 let factor: CGFloat = env.imageScale == .small ? 0.8 : env.imageScale == .large ? 1.28 : 1
                 natural = CGSize(width: (resolved.size * 1.2 * factor).rounded(), height: (resolved.size * 1.2 * factor).rounded())
-                content = .image(.system(name, resolved), tint: ForegroundStyle().paint(in: env))
+                content = .image(.system(name, resolved), ImageDrawing(tint: ForegroundStyle().paint(in: env)))
             case .named(let name):
                 natural = node.host.imageSize(name) ?? CGSize(width: 100, height: 100)
-                content = .image(.named(name), tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil)
+                content = .image(.named(name), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
+                                                              capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }
             return ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : natural }, content: { _ in content })
         }

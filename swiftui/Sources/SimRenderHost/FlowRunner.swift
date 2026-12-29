@@ -1,0 +1,109 @@
+import Foundation
+import SimRender
+@_spi(Host) import SwiftUI
+
+/// Plays one scenario of a test app's flow.json and saves its screenshots and accessibility
+/// trees. Settings come from the environment, because the arguments belong to the app:
+///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_ASSETS, SIM_SCHEME (light or dark),
+///   SIM_DEVICE (iphone17 or iphone16), SIM_LABEL (app name)
+@_cdecl("swiftui_sim_host_install")
+public func installHost() {
+    MainActor.assumeIsolated { AppHost.run = { FlowRunner(makeRootView: $0).run() } }
+}
+
+private struct Flow: Decodable {
+    struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
+    struct Step: Decodable {
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, swipe: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?
+    }
+    var scenarios: [Scenario]
+}
+
+@MainActor private final class FlowRunner {
+    let makeRootView: () -> AnyView
+    let environment = ProcessInfo.processInfo.environment
+    let isDark: Bool, size: CGSize, insets: EdgeInsets, scale: CGFloat = 3
+    let text: RenderTextEngine, assets: AssetCatalog, drawing: Drawing
+    var host: ViewHost!
+    var failures = 0
+
+    init(makeRootView: @escaping () -> AnyView) {
+        self.makeRootView = makeRootView
+        isDark = environment["SIM_SCHEME"] == "dark"
+        if environment["SIM_DEVICE"] == "iphone16" {
+            (size, insets) = (CGSize(width: 393, height: 852), EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0))
+        } else {
+            (size, insets) = (CGSize(width: 402, height: 874), EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
+        }
+        text = RenderTextEngine(scale: scale)
+        assets = AssetCatalog(folder: environment["SIM_ASSETS"].map { URL(fileURLWithPath: $0) }, scale: scale)
+        drawing = Drawing(text: text, assets: assets)
+    }
+
+    func run() {
+        applyArguments()
+        launch()
+        let steps: [Flow.Step]
+        if let path = environment["SIM_FLOW"], let data = FileManager.default.contents(atPath: path) {
+            do {
+                let scenarios = try JSONDecoder().decode(Flow.self, from: data).scenarios
+                steps = scenarios[Int(environment["SIM_SCENARIO"] ?? "0") ?? 0].steps
+            } catch { print("Cannot read \(path): \(error)"); exit(2) }
+        } else {
+            steps = [Flow.Step(shot: "initial")]
+        }
+        for step in steps { perform(step) }
+        exit(failures == 0 ? 0 : 1)
+    }
+    /// `-key value` arguments act as user defaults, as on iOS.
+    private func applyArguments() {
+        let arguments = CommandLine.arguments
+        for (key, value) in zip(arguments, arguments.dropFirst()) where key.hasPrefix("-") {
+            UserDefaults.standard.register(defaults: [String(key.dropFirst()): value])
+        }
+    }
+    private func launch() {
+        host?.close()
+        var values = EnvironmentValues()
+        values.colorScheme = isDark ? .dark : .light
+        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) }, rootView: makeRootView())
+        host.render()
+    }
+    private func check(_ done: Bool, _ what: String) {
+        if !done { print("FAILED \(what)"); failures += 1 }
+    }
+    private func perform(_ step: Flow.Step) {
+        if let name = step.shot { save(name) }
+        if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }
+        if let label = step.tapLabel { check(host.tap(host.control(label: label)), "tapLabel \(label)") }
+        if let p = step.tapAt { check(host.tap(at: CGPoint(x: p[0], y: p[1])), "tapAt \(p)") }
+        if let s = step.swipe { check(host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1])), "swipe \(s)") }
+        if let id = step.swipeLeft {
+            let frame = host.element(identifier: id)?.frame
+            check(frame.map { host.swipeToDelete(at: CGPoint(x: $0[0] + $0[2] / 2, y: $0[1] + $0[3] / 2)) } ?? false, "swipeLeft \(id)")
+        }
+        if let string = step.type { check(host.type(string), "type \(string)") }
+        if step.relaunch == true { launch() }
+        // Lets tasks and timers run. Nothing animates here, so scripted waits can be shorter.
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: min(step.wait ?? 0, 1)))
+        host.render()
+    }
+    private func save(_ name: String) {
+        let folder = URL(fileURLWithPath: environment["SIM_OUT"] ?? ".")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let base = folder.appendingPathComponent("\(name)-\(isDark ? "dark" : "light")")
+        let gray = isDark ? 0.0 : 1.0
+        let image = drawing.image(of: host.render(), size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1))
+        defer { sr_release(UnsafeMutableRawPointer(image)) }
+        var png = Data()
+        withUnsafeMutablePointer(to: &png) {
+            _ = sr_image_encode(image, -1, { $0!.assumingMemoryBound(to: Data.self).pointee.append($1!.assumingMemoryBound(to: UInt8.self), count: $2) }, $0)
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        do {
+            try png.write(to: base.appendingPathExtension("png"))
+            try encoder.encode(host.accessibilityTree(label: environment["SIM_LABEL"])).write(to: base.appendingPathExtension("json"))
+        } catch { check(false, "save \(name): \(error)") }
+    }
+}

@@ -40,6 +40,17 @@ extension View {
     public func scaleEffect(_ s: CGSize, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s.width, y: s.height, anchor: anchor) }
     public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.rotation(radians: angle.radians, anchor: anchor)) } }
 
+    public func rotation3DEffect(_ angle: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some View {
+        effect { $0.transforms.append(.rotation3D(radians: angle.radians, axis: [axis.x, axis.y, axis.z].map { Double($0) }, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }
+    }
+    /// Effects already apply to a view as a whole here, so this only adds a group.
+    public func compositingGroup() -> some View { effect { _ in } }
+    public func drawingGroup(opaque: Bool = false) -> some View { effect { _ in } }
+    public func mask<Mask: View>(alignment: Alignment = .center, @ViewBuilder _ mask: () -> Mask) -> some View {
+        MaskView(content: self, mask: mask().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment))
+    }
+    public func mask<Mask: View>(_ mask: Mask) -> some View { self.mask { mask } }
+
     public func contentShape<S: Shape>(_ shape: S, eoFill: Bool = false) -> some View { effect { $0.contentShape = shape.path(in: $0.bounds) } }
     public func allowsHitTesting(_ enabled: Bool) -> some View { effect { $0.allowsHitTesting = enabled } }
     func interactive(_ configure: @escaping @MainActor (Interaction) -> Void) -> some View {
@@ -77,7 +88,7 @@ extension View {
     public func accessibilityIdentifier(_ identifier: String) -> some View { accessible { $0.identifier = identifier } }
     public func accessibilityHidden(_ hidden: Bool) -> some View { accessible { $0.isHidden = hidden } }
     public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> some View { accessible {
-        if traits.contains(.isButton) { $0.role = "Button" } else if traits.contains(.isHeader) { $0.role = "Heading" } else if traits.contains(.isImage) { $0.role = "Image" }
+        if traits.contains(.isButton) { $0.role = "button" } else if traits.contains(.isHeader) { $0.role = "heading" } else if traits.contains(.isImage) { $0.role = "image" }
     } }
 
     // MARK: Animation

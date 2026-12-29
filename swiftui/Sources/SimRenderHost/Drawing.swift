@@ -1,0 +1,244 @@
+import Foundation
+import SimRender
+@_spi(Host) import SwiftUI
+
+/// Draws the core's render nodes with the rendering engine.
+@MainActor final class Drawing {
+    let text: RenderTextEngine, assets: AssetCatalog
+    init(text: RenderTextEngine, assets: AssetCatalog) { (self.text, self.assets) = (text, assets) }
+
+    func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor) -> OpaquePointer {
+        let context = sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!
+        defer { sr_release(UnsafeMutableRawPointer(context)) }
+        sr_context_set_fill_color(context, background)
+        sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
+        draw(root, context)
+        return sr_context_copy_image(context)!
+    }
+
+    private func draw(_ node: RenderNode, _ context: OpaquePointer) {
+        guard node.opacity > 0 else { return }
+        sr_context_save(context)
+        defer { sr_context_restore(context) }
+        sr_context_translate(context, Double(node.frame.minX), Double(node.frame.minY))
+        if let index = node.transforms.lastIndex(where: { if case .rotation3D = $0 { return true } else { return false } }) {
+            node.transforms[(index + 1)...].reversed().forEach { apply($0, node, context) }
+            drawProjected(node, node.transforms[index], rest: Array(node.transforms[..<index]), context)
+            return
+        }
+        // The last modifier is the outermost one.
+        node.transforms.reversed().forEach { apply($0, node, context) }
+        drawContent(node, context)
+    }
+    private func drawContent(_ node: RenderNode, _ context: OpaquePointer) {
+        var layers = 0
+        if node.opacity < 1 || node.shadow != nil {
+            sr_context_set_alpha(context, node.opacity)
+            if let shadow = node.shadow {
+                sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius), SrColor(shadow.color))
+            }
+            sr_context_begin_layer(context)
+            layers += 1
+        }
+        if node.blurRadius > 0 {
+            sr_context_begin_filter_layer(context, Double(node.blurRadius), nil)
+            layers += 1
+        }
+        if node.mask != nil {
+            sr_context_begin_layer(context)
+            layers += 1
+        }
+        if let clip = node.clip { withPath(clip) { sr_context_clip_path(context, $0, false) } }
+        switch node.content {
+        case .group: break
+        case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
+        case .text(let string): text.draw(string, size: node.frame.size, in: context)
+        case .image(let source, let drawing): draw(source, drawing, CGRect(origin: .zero, size: node.frame.size), context)
+        }
+        for child in node.children { draw(child, context) }
+        if let mask = node.mask {
+            sr_context_save(context)
+            sr_context_set_blend_mode(context, SR_BLEND_DESTINATION_IN)
+            sr_context_begin_layer(context)
+            for child in mask { draw(child, context) }
+            sr_context_end_layer(context)
+            sr_context_restore(context)
+        }
+        for _ in 0..<layers { sr_context_end_layer(context) }
+    }
+    private func apply(_ transform: RenderTransform, _ node: RenderNode, _ context: OpaquePointer) {
+        func around(_ anchor: UnitPoint, _ change: () -> Void) {
+            let x = Double(node.frame.width * anchor.x), y = Double(node.frame.height * anchor.y)
+            sr_context_translate(context, x, y)
+            change()
+            sr_context_translate(context, -x, -y)
+        }
+        switch transform {
+        case .scale(let x, let y, let anchor): around(anchor) { sr_context_scale(context, Double(x), Double(y)) }
+        case .rotation(let radians, let anchor): around(anchor) { sr_context_rotate(context, radians) }
+        case .rotation3D: break
+        }
+    }
+    /// The context has no perspective, so the content becomes the picture of a layer that has.
+    private func drawProjected(_ node: RenderNode, _ transform: RenderTransform, rest: [RenderTransform], _ context: OpaquePointer) {
+        guard case .rotation3D(let radians, let axis, let anchor, let anchorZ, let perspective) = transform else { return }
+        let bounds = SrRect(CGRect(origin: .zero, size: node.frame.size))
+        let recorder = sr_context_create_recording_rect(bounds)!
+        var plain = node
+        plain.transforms = rest
+        plain.frame.origin = .zero
+        draw(plain, recorder)
+        let picture = sr_context_finish_recording(recorder)
+        sr_release(UnsafeMutableRawPointer(recorder))
+        let layer = sr_layer_create(SR_LAYER_PLAIN)!, container = sr_layer_create(SR_LAYER_PLAIN)!
+        defer { [picture, layer, container].forEach { sr_release(UnsafeMutableRawPointer($0)) } }
+        func set(_ layer: OpaquePointer, _ property: SrLayerProperty, _ values: [Double]) { sr_layer_set(layer, property, values, Int32(values.count)) }
+        let box = [0, 0, Double(node.frame.width), Double(node.frame.height)]
+        set(container, SR_BOUNDS, box)
+        set(layer, SR_BOUNDS, box)
+        set(layer, SR_ANCHOR_POINT, [Double(anchor.x), Double(anchor.y)])
+        set(layer, SR_POSITION, [Double(node.frame.width * anchor.x), Double(node.frame.height * anchor.y)])
+        set(layer, SR_TRANSFORM, Self.rotation(radians, axis, z: Double(anchorZ), distance: Double(max(node.frame.width, node.frame.height)) / max(Double(perspective), 1e-6)))
+        sr_layer_set_picture(layer, picture)
+        sr_layer_insert(container, layer, -1)
+        sr_layer_render(container, context, 0)
+    }
+    /// Rotation about an axis, then a perspective divide, in CATransform3D's row order.
+    private static func rotation(_ angle: Double, _ axis: [Double], z: Double, distance: Double) -> [Double] {
+        let length = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).squareRoot()
+        guard length > 0 else { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
+        let x = axis[0] / length, y = axis[1] / length, w = axis[2] / length, c = cos(angle), s = sin(angle), t = 1 - c
+        let rows = [[c + x * x * t, y * x * t + w * s, w * x * t - y * s],
+                    [x * y * t - w * s, c + y * y * t, w * y * t + x * s],
+                    [x * w * t + y * s, y * w * t - x * s, c + w * w * t]]
+        var m = rows.flatMap { [$0[0], $0[1], $0[2], -$0[2] / distance] }
+        m += [-z * rows[2][0], -z * rows[2][1], z - z * rows[2][2], 1 - (z - z * rows[2][2]) / distance]
+        return m
+    }
+
+    private func withPath(_ path: Path, _ body: (OpaquePointer) -> Void) {
+        let result = sr_path_create()!
+        for element in path.elements {
+            switch element {
+            case .move(let p): sr_path_move(result, Double(p.x), Double(p.y))
+            case .line(let p): sr_path_line(result, Double(p.x), Double(p.y))
+            case .quadCurve(let p, let c): sr_path_quad(result, Double(c.x), Double(c.y), Double(p.x), Double(p.y))
+            case .curve(let p, let a, let b): sr_path_cubic(result, Double(a.x), Double(a.y), Double(b.x), Double(b.y), Double(p.x), Double(p.y))
+            case .closeSubpath: sr_path_close(result)
+            }
+        }
+        body(result)
+        sr_release(UnsafeMutableRawPointer(result))
+    }
+    private func draw(_ path: Path, _ paint: Paint, _ drawing: ShapeDrawing, size: CGSize, _ context: OpaquePointer) {
+        withPath(path) { path in
+            var path = path, stroked: OpaquePointer?
+            defer { sr_release(stroked.map { UnsafeMutableRawPointer($0) }) }
+            var solid: SrColor?
+            if case .color(let c) = paint { solid = SrColor(c) }
+            if case .material(_, let c) = paint { solid = SrColor(c) }
+            if let stroke = drawing.stroke {
+                let cap = SrLineCap(UInt32(stroke.lineCap.rawValue)), join = SrLineJoin(UInt32(stroke.lineJoin.rawValue)), dash = stroke.dash.map { Double($0) }
+                if let solid {
+                    sr_context_set_stroke_color(context, solid)
+                    sr_context_set_line_width(context, Double(stroke.lineWidth))
+                    sr_context_set_line_cap(context, cap)
+                    sr_context_set_line_join(context, join)
+                    sr_context_set_miter_limit(context, Double(stroke.miterLimit))
+                    sr_context_set_line_dash(context, Double(stroke.dashPhase), dash, Int32(dash.count))
+                    sr_context_draw_path(context, path, UInt32(SR_DRAW_STROKE))
+                    return
+                }
+                let dashed = dash.isEmpty ? nil : sr_path_copy_dashed(path, Double(stroke.dashPhase), dash, Int32(dash.count))
+                stroked = sr_path_copy_stroked(dashed ?? path, Double(stroke.lineWidth), cap, join, Double(stroke.miterLimit))
+                sr_release(dashed.map { UnsafeMutableRawPointer($0) })
+                path = stroked!
+            }
+            if let solid {
+                sr_context_set_fill_color(context, solid)
+                sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | (drawing.evenOdd ? SR_DRAW_EVEN_ODD : 0)))
+                return
+            }
+            sr_context_save(context)
+            sr_context_clip_path(context, path, drawing.evenOdd)
+            gradient(paint, size, context)
+            sr_context_restore(context)
+        }
+    }
+    private func gradient(_ paint: Paint, _ size: CGSize, _ context: OpaquePointer) {
+        func point(_ p: UnitPoint) -> SrPoint { SrPoint(x: Double(p.x * size.width), y: Double(p.y * size.height)) }
+        func draw(_ type: SrGradientType, _ stops: [Paint.Stop], _ p0: SrPoint, _ r0: Double, _ p1: SrPoint, _ r1: Double) {
+            sr_context_draw_gradient(context, type, stops.map { SrColor($0.color) }, stops.map { Double($0.location) }, Int32(stops.count), p0, r0, p1, r1,
+                                     UInt32(SR_GRADIENT_DRAW_BEFORE | SR_GRADIENT_DRAW_AFTER))
+        }
+        switch paint {
+        case .linear(let stops, let start, let end): draw(SR_GRADIENT_LINEAR, stops, point(start), 0, point(end), 0)
+        case .radial(let stops, let center, let start, let end): draw(SR_GRADIENT_RADIAL, stops, point(center), Double(start), point(center), Double(end))
+        case .angular(let stops, let center, let start, let end):
+            // The engine sweeps a full turn, so a shorter one squeezes the stops together.
+            let turn = min(max((end - start) / (2 * .pi), 0), 1)
+            draw(SR_GRADIENT_CONIC, stops.map { var s = $0; s.location *= CGFloat(turn); return s }, point(center), start, point(center), 0)
+        case .color, .material: break
+        }
+    }
+
+    private func draw(_ source: ImageSource, _ drawing: ImageDrawing, _ rect: CGRect, _ context: OpaquePointer) {
+        switch source {
+        case .named(let name):
+            guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
+            if let tint = drawing.tint {
+                sr_context_draw_image_tinted(context, image, SrRect(rect), tint.averageColor)
+            } else if drawing.capInsets != nil || drawing.isTiled {
+                let c = (drawing.capInsets ?? [0, 0, 0, 0]).map { Double($0) }
+                (drawing.isTiled ? sr_context_draw_image_nine_tiled : sr_context_draw_image_nine)(context, image, c[0], c[1], c[2], c[3], SrRect(rect))
+            } else {
+                sr_context_draw_image(context, image, SrRect(rect))
+            }
+        case .system: placeholder(rect, drawing.tint, context)
+        }
+    }
+    /// Stands in for missing images, and for all symbols until the replacement icons arrive.
+    private func placeholder(_ rect: CGRect, _ tint: Paint?, _ context: OpaquePointer) {
+        let inset = min(rect.width, rect.height) * 0.12
+        withPath(Path(roundedRect: rect.insetBy(dx: inset, dy: inset), cornerRadius: inset * 1.5, style: .circular)) {
+            sr_context_set_stroke_color(context, tint?.averageColor ?? SrColor(r: 0.5, g: 0.5, b: 0.5, a: 1))
+            sr_context_set_line_width(context, 1.5)
+            sr_context_draw_path(context, $0, UInt32(SR_DRAW_STROKE))
+        }
+    }
+}
+extension SrRect {
+    init(_ r: CGRect) { self.init(origin: SrPoint(x: Double(r.minX), y: Double(r.minY)), size: SrSize(width: Double(r.width), height: Double(r.height))) }
+}
+
+/// Reads images straight from an uncompiled asset catalog, picking the closest scale.
+@MainActor final class AssetCatalog {
+    private let folder: URL?, scale: CGFloat
+    private var cache: [String: OpaquePointer?] = [:]
+    init(folder: URL?, scale: CGFloat) { (self.folder, self.scale) = (folder, scale) }
+
+    private struct Contents: Decodable {
+        struct Entry: Decodable { var filename: String?, scale: String? }
+        var images: [Entry]?
+    }
+    func image(_ name: String) -> OpaquePointer? {
+        if let known = cache[name] { return known }
+        let image = load(name)
+        cache[name] = image
+        return image
+    }
+    private func load(_ name: String) -> OpaquePointer? {
+        guard let set = folder?.appendingPathComponent(name + ".imageset"),
+              let json = try? Data(contentsOf: set.appendingPathComponent("Contents.json")),
+              let contents = try? JSONDecoder().decode(Contents.self, from: json) else { return nil }
+        let files = (contents.images ?? []).compactMap { entry -> (String, Double)? in
+            entry.filename.map { ($0, Double(entry.scale?.dropLast() ?? "1") ?? 1) }
+        }
+        guard let best = files.min(by: { abs($0.1 - Double(scale)) < abs($1.1 - Double(scale)) }),
+              let data = try? Data(contentsOf: set.appendingPathComponent(best.0)) else { return nil }
+        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.1) }
+    }
+    func size(_ name: String) -> CGSize? {
+        image(name).map { let s = sr_image_size($0); return CGSize(width: s.width, height: s.height) }
+    }
+}
