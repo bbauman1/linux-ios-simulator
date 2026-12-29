@@ -21,7 +21,7 @@ static inline SrColor SIMColor(CGColorRef _Nullable c) {
 @interface SIMCGImage : NSObject { @public SrImage *_i; }
 - (instancetype)initTaking:(SrImage *)i;
 @end
-@interface SIMCGContext : NSObject { @public SrContext *_c; SIMCGPath *_path; CGFloat _flipped; /* a bitmap's height: its y axis points up */ }
+@interface SIMCGContext : NSObject { @public SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; CGFloat _flipped; /* a bitmap's height: its y axis points up */ }
 - (instancetype)initTaking:(SrContext *)c;
 @property(nonatomic, readonly) CGContextRef ref;
 @end

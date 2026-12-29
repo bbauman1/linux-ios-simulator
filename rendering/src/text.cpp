@@ -1027,3 +1027,94 @@ void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) 
     }
     c->restore();
 }
+
+void sr_text_layout_visit_glyphs(const SrTextLayout *l, void (*visit)(void *, const SrGlyphRun *), void *user) {
+    if (!l || !visit || !l->original_length) return;
+    Lock lock(text_mutex());
+    struct Part { const SrFont *font; bool rtl; std::vector<uint16_t> glyphs; std::vector<SrPoint> at; std::vector<int64_t> index; };
+    // Which run each character is in.
+    std::vector<int> owner(l->text.size());
+    for (size_t r = 0, at = 0; r < l->runs.size(); at += l->runs[r].text.size(), r++) std::fill_n(owner.begin() + at, l->runs[r].text.size(), (int)r);
+    std::vector<std::vector<Part>> lines(l->lines.size());
+    for (size_t pi = 0; pi < l->pieces.size(); pi++) {
+        const Piece &p = l->pieces[pi];
+        if (p.start == p.end) continue;
+        std::vector<int> line_ids;
+        for (size_t i = 0; i < l->lines.size(); i++) if (l->lines[i].piece == (int)pi) line_ids.push_back((int)i);
+        // SkParagraph counts in UTF-8 and has a placeholder for each attachment and tab.
+        std::vector<int64_t> index;
+        auto placeholder = [&](int64_t i) { return l->text[i] == u'\t' || l->runs[owner[i]].attachment; };
+        for (int64_t i = p.start; i < p.end;) {
+            char32_t c = l->text[i];
+            int units = 1;
+            if ((c & 0xFC00) == 0xD800 && i + 1 < p.end && (l->text[i + 1] & 0xFC00) == 0xDC00) c = 0x10000, units = 2;
+            index.insert(index.end(), placeholder(i) ? 3 : c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4, i);
+            i += units;
+        }
+        auto rtl_at = [&](int64_t i) {
+            int64_t end = i + 1;
+            if ((l->text[i] & 0xFC00) == 0xD800 && end < p.end) end++;
+            auto b = l->boxes(p, i, end);
+            return b.empty() ? p.rtl : b[0].direction == tl::TextDirection::kRtl;
+        };
+        p.para->visit([&](int n, const tl::Paragraph::VisitorInfo *v) {
+            if (!v || v->count <= 0 || n >= (int)line_ids.size()) return;
+            std::vector<int64_t> at(v->count);
+            for (int i = 0; i < v->count; i++) at[i] = v->utf8Starts[i] < index.size() ? index[v->utf8Starts[i]] : p.end - 1;  // a hyphen that was added belongs to the last character
+            const Run &r = l->runs[owner[at[0]]];
+            Part x{fonts::drawn_font(v->font.getTypeface(), v->font.getSize(), *r.font.get()), v->count > 1 && at.front() != at.back() ? at.front() > at.back() : rtl_at(at[0]), {}, {}, {}};
+            auto low = l->lowered.find({v->font.getTypeface()->uniqueID(), v->font.getSize()});
+            const double y = (low == l->lowered.end() ? 0 : low->second) - r.a.baseline_offset;
+            for (int i = 0; i < v->count; i++) {
+                x.glyphs.push_back(v->glyphs[i]);
+                x.at.push_back({p.x + v->origin.x() + v->positions[i].x(), y + v->positions[i].y()});
+                x.index.push_back(l->to_original(at[i]));
+            }
+            lines[line_ids[n]].push_back(std::move(x));
+        });
+        for (int id : line_ids) for (int64_t i = std::max(l->lines[id].start, p.start); i < std::min(l->lines[id].end, p.end); i++) {
+            if (!placeholder(i)) continue;
+            // One without a width has no box. It is where the character before it ends.
+            auto b = l->boxes(p, i, i + 1);
+            bool rtl = p.rtl;
+            double x = rtl ? l->lines[id].left + l->lines[id].width : l->lines[id].left;
+            if (!b.empty()) rtl = b[0].direction == tl::TextDirection::kRtl, x = b[0].rect.fLeft;
+            else for (int64_t j = i; b.empty() && j > std::max(l->lines[id].start, p.start);) {
+                const int64_t end = j--;
+                if ((l->text[j] & 0xFC00) == 0xDC00 && j > p.start) j--;
+                b = l->boxes(p, j, end);
+                if (!b.empty()) rtl = b.back().direction == tl::TextDirection::kRtl, x = rtl ? b.back().rect.fLeft : b.back().rect.fRight;
+            }
+            lines[id].push_back({l->runs[owner[i]].font.get(), rtl, {SR_NO_GLYPH}, {{x, 0}}, {l->to_original(i)}});
+        }
+    }
+    for (size_t n = 0; n < lines.size(); n++) {
+        auto &parts = lines[n];
+        std::stable_sort(parts.begin(), parts.end(), [](const Part &a, const Part &b) {
+            if (std::fabs(a.at[0].x - b.at[0].x) > 1e-3) return a.at[0].x < b.at[0].x;
+            return a.rtl && b.rtl ? a.index[0] > b.index[0] : a.index[0] < b.index[0];
+        });
+        for (size_t i = 0; i < parts.size(); i++) {
+            auto &x = parts[i];
+            std::vector<double> advances(x.at.size());
+            for (size_t g = 0; g + 1 < x.at.size(); g++) advances[g] = x.at[g + 1].x - x.at[g].x;
+            advances.back() = (i + 1 < parts.size() ? parts[i + 1].at[0].x : l->lines[n].left + l->lines[n].width) - x.at.back().x;
+            SrGlyphRun r{(int32_t)n, (int32_t)x.glyphs.size(), x.font, x.glyphs.data(), x.at.data(), advances.data(), x.index.data(), x.rtl};
+            visit(user, &r);
+        }
+    }
+}
+void sr_text_break_flags(const uint16_t *s, int32_t n, uint8_t *flags) {
+    if (!s || !flags || n <= 0) return;
+    std::fill_n(flags, n, 0);
+    for (auto type : {UBRK_LINE, UBRK_CHARACTER}) {
+        UErrorCode e = U_ZERO_ERROR;
+        UBreakIterator *it = ubrk_open(type, "en", (const UChar *)s, n, &e);
+        if (U_SUCCESS(e)) for (int32_t i = ubrk_first(it); i != UBRK_DONE; i = ubrk_next(it)) {
+            if (i >= n) break;
+            if (type == UBRK_CHARACTER) flags[i] |= SR_BREAK_BEFORE_CHARACTER;
+            else if (i) flags[i] |= ubrk_getRuleStatus(it) >= UBRK_LINE_HARD ? SR_BREAK_BEFORE_LINE | SR_BREAK_BEFORE_MUST : SR_BREAK_BEFORE_LINE;
+        }
+        ubrk_close(it);
+    }
+}

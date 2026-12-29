@@ -13,14 +13,15 @@ cat > "$sim/toolchain.json" <<JSON
   "hostSwiftc": "$sim/swift/usr/bin/swiftc",
   "moduleSearchPaths": ["$sim/modules/uikit", "$sim/modules/os"],
   "librarySearchPaths": ["$sim/modules/uikit", "$sim/modules/os"],
-  "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock", "FoundationAdditions"],
+  "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock", "FoundationAdditions", "Combine"],
   "foundationSources": ["$sim/modules/uikit/shadow/FoundationShadow.swift"],
   "headerSearchPaths": ["$headers", "$sim/modules/uikit"],
   "linuxPackages": ["swift-numerics", "xctest-dynamic-overlay", "zipfoundation"],
   "pluralStrings": false,
   "runtimeLibraryPaths": ["$sim/foundation", "$sim/render/lib", "$sim/symbols/lib", "$sim/swift/usr/lib/swift/linux", "$sim/gnustep/lib"],
   "modulePathsWhenImported": {
-    "Darwin": ["$sim/modules/uikit/darwin/include"], "MachO": ["$sim/modules/uikit/darwin/include"]
+    "Darwin": ["$sim/modules/uikit/darwin/include"], "MachO": ["$sim/modules/uikit/darwin/include"],
+    "ObjectiveC": ["$sim/modules/uikit/objectivec/include"]
   },
   "swiftFlags": ["-D", "TAPSIM", "-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays",
     "-plugin-path", "$sim/modules/uikit/plugins", "-plugin-path", "$sim/modules/swiftui/plugins"],
