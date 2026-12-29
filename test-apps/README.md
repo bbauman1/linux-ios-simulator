@@ -51,7 +51,8 @@ Comparing against Linux output:
 `scripts/capture_glass.sh` writes `glass-probe/reference/iphone17-ios27.2/<page>-<glass>-<light|dark>.png` for the pages
 `ramp`, `edge`, `lines`, `tiles`, `scene` and `merge` with glass `none`, `regular`, `clear` and `tint`. `none` is the bare backdrop.
 
-- The backdrops do not change between light and dark, and neither does `clear` glass: those pairs are identical files.
+- The backdrops do not change between light and dark, and neither does `clear` glass: those pairs are identical files, except
+  `tiles-clear`, whose two shots differ by at most 6 of 255 gray levels. The cause is unknown.
 - `merge-none` is the same image as `lines-none`, because both pages use the same backdrop.
 
 `06-store-uikit/reference/iphone17-ios27.2/tab-drag-light.mp4` shows the tab bar selection being held for 0.4 seconds and then
