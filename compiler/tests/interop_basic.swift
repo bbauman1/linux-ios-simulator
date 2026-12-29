@@ -1,5 +1,5 @@
 // First end-to-end test: Swift classes that Objective-C can use.
-import ObjectiveC
+import Foundation
 
 class Button: NSObject {
   @objc dynamic var taps = 0
@@ -29,7 +29,7 @@ do {
   check(b.taps == 1, "message send reaches Swift")
   check(b.extra == 42, "override and Swift fields")
   check(c.seen == 1, "target-action through #selector")
-  check(b.responds(to: #selector(Button.tap(_:))).boolValue, "responds(to:)")
+  check(b.responds(to: #selector(Button.tap(_:))), "responds(to:)")
   check(b is Button, "is")
   check((b as NSObject) is BigButton, "downcast from NSObject")
 }

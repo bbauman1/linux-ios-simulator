@@ -13,12 +13,26 @@ typedef struct { const char *name; const char *types; IMP imp; } apple_method;
 typedef struct { uint32_t entsize, count; apple_method list[]; } apple_method_list;
 typedef struct { size_t *offset; const char *name, *type; uint32_t log2align, size; } apple_ivar;
 typedef struct { uint32_t entsize, count; apple_ivar list[]; } apple_ivar_list;
+typedef struct apple_protocol {
+  void *isa;
+  const char *name;
+  const struct apple_protocol_list *protocols;
+  const apple_method_list *methods, *classMethods, *optionalMethods, *optionalClassMethods;
+  const void *properties;
+} apple_protocol;
+typedef struct apple_protocol_list { uintptr_t count; const apple_protocol *list[]; } apple_protocol_list;
+typedef struct {
+  const char *name;
+  Class cls;
+  const apple_method_list *methods, *classMethods;
+  const apple_protocol_list *protocols;
+} apple_category;
 typedef struct {
   uint32_t flags, instanceStart, instanceSize, reserved;
   const uint8_t *ivarLayout;
   const char *name;
   const apple_method_list *methods;
-  const void *protocols;
+  const apple_protocol_list *protocols;
   const apple_ivar_list *ivars;
   const uint8_t *weakIvarLayout;
   const void *properties;
@@ -37,7 +51,8 @@ typedef struct swift_gs_class {
 void swift_gnustep_registerClass(swift_gs_class *cls);
 void swift_gnustep_registerClasses(swift_gs_class **classes, size_t count);
 // Called for each image at load. objcInit is its `.objc_init` record, or null.
-void swift_gnustep_registerImage(void *objcInit, swift_gs_class **begin, swift_gs_class **end);
+void swift_gnustep_registerImage(void *objcInit, swift_gs_class **begin, swift_gs_class **end,
+                                   const apple_category **categories, const apple_category **categoriesEnd);
 #ifdef __cplusplus
 }
 #endif
