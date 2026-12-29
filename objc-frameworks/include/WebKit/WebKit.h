@@ -8,4 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, copy) WKWebViewConfiguration *configuration;
 @property(nonatomic, readonly, strong) UIScrollView *scrollView;
 @end
+@interface WKWebsiteDataStore : NSObject
++ (WKWebsiteDataStore *)defaultDataStore;
++ (WKWebsiteDataStore *)nonPersistentDataStore;
+@end
 NS_ASSUME_NONNULL_END
