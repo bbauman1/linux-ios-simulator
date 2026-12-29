@@ -4,6 +4,7 @@ Clean-room versions of the Apple modules that are not about the screen, for buil
 from Apple's public documentation. Nothing here comes from an SDK.
 
 ```sh
+export SIMRENDER_DIR=...       # include/ and lib/ of the renderer, needed for CoreGraphics and ImageIO
 scripts/build.sh out          # all modules, into one folder
 scripts/test.sh out           # all tests, or name some: scripts/test.sh out SecurityTests
 ```
@@ -22,6 +23,8 @@ for another compiler.
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
 | Compression | The C API with `COMPRESSION_ZLIB` | Other algorithms return an error; `InputFilter` and `OutputFilter` |
+| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB | PDF, patterns, clipping to a mask, fonts, 16-bit and float pixels |
+| ImageIO | Reading PNG, JPEG, WebP and icon files with PNG frames, thumbnails, orientation; writing PNG and JPEG | GIF, HEIC, animation, metadata other than size and orientation |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
 | SQLite3, zlib | The system's libraries under Apple's module names | |
 
@@ -36,6 +39,9 @@ for another compiler.
 - **Network state.** `SIM_NETWORK=none`, `wifi`, `cellular` or `ethernet` makes an app see that kind of connection. It does not
   block traffic.
 - **Dynamic types.** The identifier of a type for an unknown extension looks different from the one an iPhone makes.
+
+- **CoreGraphics.** This one is for packages built with stock Swift. Apps that use `uikit/` get the CoreGraphics in there instead.
+  Never load both into one process: an image of one is not an image of the other.
 
 ## Third-party code
 
