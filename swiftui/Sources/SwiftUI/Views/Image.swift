@@ -85,7 +85,10 @@ extension Image: PrimitiveView {
                 content = .image(.named(name), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
                                                               capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }
-            return ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : natural }, content: { _ in content }, baseline: baseline)
+            let item = ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : natural },
+                                   content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline)
+            if env.placeholder != nil { item.opacity = placeholderOpacity }
+            return item
         }
     }
 }

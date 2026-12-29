@@ -367,6 +367,7 @@ extension Animator {
             case .rotation3D(var angle, let axis, let anchor, let z, let perspective):
                 mark(3); code(&angle)
                 node.transforms[i] = .rotation3D(radians: angle, axis: axis, anchor: anchor, anchorZ: z, perspective: perspective)
+            case .wheel(var place): mark(4); code(&place.rows); node.transforms[i] = .wheel(place)
             }
         }
         mark(node.clip == nil ? 0 : 1)

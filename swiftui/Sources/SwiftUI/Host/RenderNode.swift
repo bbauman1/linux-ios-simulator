@@ -44,6 +44,7 @@ import Foundation
     case scale(x: CGFloat, y: CGFloat, anchor: UnitPoint)
     case rotation(radians: Double, anchor: UnitPoint)
     case rotation3D(radians: Double, axis: [Double], anchor: UnitPoint, anchorZ: CGFloat, perspective: CGFloat)
+    case wheel(WheelPlace)
 }
 @_spi(Host) public struct ShadowEffect: Hashable, Sendable {
     public var color: Color.Resolved, radius: CGFloat, offset: CGSize
@@ -105,6 +106,8 @@ import Foundation
     public var onPress: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
+    /// Set where a drag may only follow the long press. Runs when the finger lifts without one.
+    var endOfPress: (() -> Void)?
     var drag: DragHandler?
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.
     var pull: DragHandler?
@@ -266,6 +269,7 @@ extension RenderNode {
                     let k = 1 / max(1 - (depth + z) / distance, 1e-6)
                     return CGPoint(x: x * k, y: y * k)
                 }
+            case .wheel(let place): map(.center) { place.project($0) }
             }
         }
         return box.offsetBy(dx: frame.minX, dy: frame.minY)
@@ -316,6 +320,9 @@ extension RenderNode {
                 let d = point - c
                 return CGPoint(x: c.x + d.x * cos(angle) + d.y * sin(angle), y: c.y - d.x * sin(angle) + d.y * cos(angle))
             case .rotation3D: return point
+            case .wheel(let place):
+                let c = CGPoint(x: frame.midX, y: frame.midY)
+                return place.unproject(point - c) + c
             }
         }
     }

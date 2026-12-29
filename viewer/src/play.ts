@@ -88,6 +88,15 @@ function line(from: [number, number], to: [number, number], steps: number): [num
   ]);
 }
 
+/**
+ * What an app on Apple's simulator sees of the 0.6 s swipe that recorded the references (test-apps/scroll-probe): the finger
+ * rests for 0.14 s, is a quarter of the way at the next touch, and then moves evenly. Lists then scroll as far as Apple's.
+ */
+function capturedSwipe(from: [number, number], to: [number, number]): [number, number][] {
+  const rest = Array.from({ length: 9 }, () => from);
+  return [...rest, ...line(from, to, 104).filter((_, i) => i >= 26 && (i - 26) % 3 === 0)];
+}
+
 async function perform(sim: Simulator, s: z.infer<typeof step>, base: string): Promise<void> {
   if (s.tap !== undefined || s.tapLabel !== undefined) {
     const { element, frame } = await find(sim, { identifier: s.tap, label: s.tapLabel });
@@ -98,10 +107,13 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string): P
     await press(sim, tapPoint(element, frame), 1000);
   }
   if (s.tapAt) await press(sim, s.tapAt, 50);
-  if (s.swipe) await drag(sim, line([s.swipe[0], s.swipe[1]], [s.swipe[2], s.swipe[3]], 16));
+  if (s.swipe) {
+    await drag(sim, capturedSwipe([s.swipe[0], s.swipe[1]], [s.swipe[2], s.swipe[3]]));
+    await sleep(600);  // the capture tool returns about this long after the finger lifts, and lists keep moving meanwhile
+  }
   if (s.drag) {
     const from: [number, number] = [s.drag[0], s.drag[1]];
-    await drag(sim, [...Array.from({ length: 12 }, () => from), ...line(from, [s.drag[2], s.drag[3]], 48)]);
+    await drag(sim, [...Array.from({ length: 12 }, () => from), ...line(from, [s.drag[2], s.drag[3]], 62).slice(6)]);
   }
   if (s.swipeLeft !== undefined) {
     const { frame: [x, y, w, h] } = await find(sim, { identifier: s.swipeLeft });

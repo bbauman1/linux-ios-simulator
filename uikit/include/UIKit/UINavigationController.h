@@ -52,6 +52,8 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @property(nonatomic) BOOL hidesBackButton, leftItemsSupplementBackButton;
 @property(nonatomic) UINavigationItemLargeTitleDisplayMode largeTitleDisplayMode;
 - (void)setLeftBarButtonItem:(nullable UIBarButtonItem *)item animated:(BOOL)animated;
+- (void)setLeftBarButtonItems:(nullable NSArray<UIBarButtonItem *> *)items animated:(BOOL)animated;
+- (void)setRightBarButtonItems:(nullable NSArray<UIBarButtonItem *> *)items animated:(BOOL)animated;
 - (void)setRightBarButtonItem:(nullable UIBarButtonItem *)item animated:(BOOL)animated;
 @end
 

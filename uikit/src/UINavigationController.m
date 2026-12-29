@@ -127,6 +127,8 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
 - (void)setLeftBarButtonItem:(UIBarButtonItem *)b { self.leftBarButtonItems = b ? @[ b ] : nil; }
 - (void)setRightBarButtonItem:(UIBarButtonItem *)b { self.rightBarButtonItems = b ? @[ b ] : nil; }
 - (void)setLeftBarButtonItem:(UIBarButtonItem *)b animated:(BOOL)a { self.leftBarButtonItem = b; }
+- (void)setLeftBarButtonItems:(NSArray *)b animated:(BOOL)a { self.leftBarButtonItems = b; }
+- (void)setRightBarButtonItems:(NSArray *)b animated:(BOOL)a { self.rightBarButtonItems = b; }
 - (void)setRightBarButtonItem:(UIBarButtonItem *)b animated:(BOOL)a { self.rightBarButtonItem = b; }
 @end
 

@@ -5,6 +5,7 @@ const CGPoint CGPointZero = {0, 0};
 const CGSize CGSizeZero = {0, 0};
 const CGRect CGRectZero = {{0, 0}, {0, 0}};
 const CGRect CGRectNull = {{INFINITY, INFINITY}, {0, 0}};
+const CGRect CGRectInfinite = {{-DBL_MAX / 2, -DBL_MAX / 2}, {DBL_MAX, DBL_MAX}};
 
 CGRect CGRectStandardize(CGRect r) {
   if (r.size.width < 0) { r.origin.x += r.size.width; r.size.width = -r.size.width; }
@@ -206,7 +207,7 @@ size_t CGImageGetHeight(CGImageRef i) { return i ? sr_image_pixel_height(SIMImag
 
 @implementation SIMCGContext
 - (instancetype)initTaking:(SrContext *)c {
-  if ((self = [super init])) { _c = c; _path = (__bridge_transfer SIMCGPath *)(void *)CGPathCreateMutable(); }
+  if ((self = [super init])) { _c = c; _path = (__bridge_transfer SIMCGPath *)(void *)CGPathCreateMutable(); _text = CGAffineTransformIdentity; }
   return self;
 }
 - (void)dealloc { sr_release(_c); }
@@ -219,6 +220,11 @@ SrContext *SIMContext(CGContextRef c) { return c ? ((__bridge SIMCGContext *)(vo
 // go through the transform in force when they are added, not when drawn.
 #define PATH(ctx) ((__bridge CGMutablePathRef)O(ctx)->_path)
 
+// Not part of the graphics state that is saved and restored, as on iOS.
+CGAffineTransform CGContextGetTextMatrix(CGContextRef c) { return c ? O(c)->_text : CGAffineTransformIdentity; }
+void CGContextSetTextMatrix(CGContextRef c, CGAffineTransform t) { if (c) O(c)->_text = t; }
+CGPoint CGContextGetTextPosition(CGContextRef c) { CGAffineTransform t = CGContextGetTextMatrix(c); return CGPointMake(t.tx, t.ty); }
+void CGContextSetTextPosition(CGContextRef c, CGFloat x, CGFloat y) { if (c) { O(c)->_text.tx = x; O(c)->_text.ty = y; } }
 CGAffineTransform CGContextGetCTM(CGContextRef c) {
   SrAffine t = sr_context_get_ctm(C(c));
   CGFloat h = O(c)->_flipped;

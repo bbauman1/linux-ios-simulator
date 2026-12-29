@@ -16,6 +16,7 @@ static int gFailures, gChecks;
 #include "../examples/SettingsApp.h"
 #include "../examples/MenusApp.h"
 #include "../examples/SheetsApp.h"
+#include "../examples/GridsApp.h"
 #include "../examples/TasksApp.h"
 #include "../examples/StoreApp.h"
 #include "../examples/MotionApp.h"
@@ -1183,6 +1184,73 @@ static void TestPresenting(NSString *dir) {
   SIMHostAdvance(0.5);
   CHECK(cancelled && !a.presentedViewController);
 }
+// The swipe that recorded Apple's screens: iOS sees none of the first 0.14 s, then a finger that has come a quarter of the way.
+static void CaptureSwipe(CGPoint a, CGPoint b) {
+  SIMHostTouch(UITouchPhaseBegan, 0, a);
+  for (int i = 1; i <= 35; i++) {
+    SIMHostAdvance(0);
+    double f = i < 9 ? 0 : 0.25 + 0.75 * (i - 9) / 26;
+    SIMHostTouch(i == 35 ? UITouchPhaseEnded : UITouchPhaseMoved, 0, CGPointMake(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f));
+  }
+  SIMHostAdvance(0);
+}
+// Measures from test-apps/scroll-probe.
+static void TestScrollDistance(void) {
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  UIScrollView *v = [[UIScrollView alloc] initWithFrame:c.view.bounds];
+  v.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  v.contentSize = CGSizeMake(v.bounds.size.width, 10000);
+  [c.view addSubview:v];
+  SIMHostAdvance(0.1);
+  CaptureSwipe(CGPointMake(200, 700), CGPointMake(200, 300));
+  CHECK(fabs(v.contentOffset.y - 305) < 8, "%g", v.contentOffset.y);
+  double t = 0;
+  while (v.decelerating && t < 4) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
+  CHECK(v.contentOffset.y > 640 && v.contentOffset.y < 700, "%g", v.contentOffset.y);
+  CHECK(t > 2.05 && t < 2.25, "%g", t);
+  double end = 10000 - v.bounds.size.height, most = 0;
+  v.contentOffset = CGPointMake(0, end - 548);
+  CaptureSwipe(CGPointMake(200, 700), CGPointMake(200, 300));
+  for (t = 0; v.decelerating && t < 4; t += 1 / 60.0) { SIMHostAdvance(1 / 60.0); most = MAX(most, v.contentOffset.y - end); }
+  CHECK(most > 5 && most < 13 && v.contentOffset.y == end, "%g %g", most, t);
+}
+static void TestGrids(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"grids"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+#define OPEN_GRID(c) gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:c]; SIMHostAdvance(0.5)
+#define UP CaptureSwipe(CGPointMake(200, 750), CGPointMake(200, 150))
+  OPEN_GRID([GridSectionsController new]);
+  Both(dir, @"sections");
+  SIMHostSwipe(CGPointMake(320, 250), CGPointMake(120, 250), 1); SIMHostAdvance(1.5);
+  Both(dir, @"sections-next-card");
+  SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 300), 1); SIMHostAdvance(1);
+  Both(dir, @"sections-pinned-header");
+  UP; UP; UP; UP; SIMHostAdvance(1.5);
+  Both(dir, @"sections-bottom");
+  OPEN_GRID([GridWaterfallController new]);
+  Both(dir, @"waterfall");
+  UP; UP; SIMHostAdvance(1.5);
+  Both(dir, @"waterfall-bottom");
+  GridOutlineController *page = [GridOutlineController new];
+  OPEN_GRID(page);
+  Both(dir, @"outline");
+  CHECK(UIScreen.mainScreen.bounds.size.width != 393 || fabs(Center(@"row-Apple").y - 198.67) < 1, "%g", Center(@"row-Apple").y);
+  SIMHostTap(Center(@"row-Vegetables")); SIMHostAdvance(1);
+  CHECK([[page.source snapshot].itemIdentifiers isEqual:(@[ @"Fruit", @"Apple", @"Banana", @"Cherry", @"Vegetables", @"Carrot", @"Leek", @"Drinks" ])]);
+  SIMHostTap(Center(@"row-Fruit")); SIMHostAdvance(1);
+  Both(dir, @"outline-changed");
+  CHECK([[page.source snapshot].itemIdentifiers isEqual:(@[ @"Fruit", @"Vegetables", @"Carrot", @"Leek", @"Drinks" ])]);
+  NSDiffableDataSourceSectionSnapshot *t = [page.source snapshotForSection:@0];
+  CHECK([t.expandedItems isEqual:@[ @"Vegetables" ]] && t.items.count == 11 && [t levelOfItem:@"Leek"] == 1 && [t levelOfItem:@"Fruit"] == 0);
+  CHECK(![t isVisible:@"Apple"] && [[t parentOfChildItem:@"Tea"] isEqual:@"Drinks"] && ![t parentOfChildItem:@"Fruit"]);
+  [t deleteItems:@[ @"Drinks", @"Tea" ]];
+  [t insertItems:@[ @"Plum" ] afterItem:@"Apple"];
+  CHECK([[t snapshotOfParentItem:@"Fruit"].rootItems isEqual:(@[ @"Apple", @"Plum", @"Banana", @"Cherry" ])] && ![t containsItem:@"Water"]);
+  page.source.sectionSnapshotHandlers.shouldExpandItemHandler = ^BOOL(NSString *i) { return NO; };
+  SIMHostTap(Center(@"row-Fruit")); SIMHostAdvance(1);
+  CHECK([page.source snapshot].numberOfItems == 5);
+}
 static void TestSheets(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"sheets"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -2046,7 +2114,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
@@ -2072,7 +2140,7 @@ int main(int argc, char **argv) {
     TestTextSizes(dir);
     TestTasks(dir);
     TestStore(dir);
-    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();
     TestPods();

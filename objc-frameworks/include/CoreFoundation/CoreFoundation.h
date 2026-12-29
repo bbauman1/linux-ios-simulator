@@ -42,6 +42,7 @@ typedef int16_t SInt16;
 typedef int32_t SInt32, OSStatus;
 typedef int64_t SInt64;
 typedef double CFTimeInterval, CFAbsoluteTime;
+enum { kCFNotFound = -1 };
 typedef struct { CFIndex location, length; } CFRange;
 CF_INLINE CFRange CFRangeMake(CFIndex l, CFIndex n) { CFRange r = {l, n}; return r; }
 typedef CF_ENUM(CFIndex, CFComparisonResult) { kCFCompareLessThan = -1L, kCFCompareEqualTo = 0, kCFCompareGreaterThan = 1 };
@@ -151,6 +152,15 @@ CF_EXPORT CFMutableArrayRef CFArrayCreateMutable(CFAllocatorRef a, CFIndex capac
 CF_EXPORT CFIndex CFArrayGetCount(CFArrayRef x);
 CF_EXPORT const void *CFArrayGetValueAtIndex(CFArrayRef x, CFIndex i);
 CF_EXPORT void CFArrayAppendValue(CFMutableArrayRef x, const void *v);
+typedef const struct SIM_CF(NSSet) __CFSet *CFSetRef;
+typedef struct SIM_CF_MUTABLE(NSMutableSet) __CFSet *CFMutableSetRef;
+/// Without callbacks it holds bare pointers, and is then not an NSSet.
+CF_EXPORT CFMutableSetRef CFSetCreateMutable(CFAllocatorRef a, CFIndex capacity, const CFSetCallBacks *c) CF_RETURNS_RETAINED;
+CF_EXPORT CFIndex CFSetGetCount(CFSetRef s);
+CF_EXPORT Boolean CFSetContainsValue(CFSetRef s, const void *v);
+CF_EXPORT void CFSetAddValue(CFMutableSetRef s, const void *v);
+CF_EXPORT void CFSetRemoveValue(CFMutableSetRef s, const void *v);
+CF_EXPORT void CFSetRemoveAllValues(CFMutableSetRef s);
 CF_EXPORT CFTypeID CFDictionaryGetTypeID(void);
 CF_EXPORT CFDictionaryRef CFDictionaryCreate(CFAllocatorRef a, const void **keys, const void **values, CFIndex n, const CFDictionaryKeyCallBacks *k, const CFDictionaryValueCallBacks *v) CF_RETURNS_RETAINED;
 CF_EXPORT CFMutableDictionaryRef CFDictionaryCreateMutable(CFAllocatorRef a, CFIndex capacity, const CFDictionaryKeyCallBacks *k, const CFDictionaryValueCallBacks *v) CF_RETURNS_RETAINED;
@@ -205,6 +215,24 @@ CF_EXPORT void CFRunLoopAddObserver(CFRunLoopRef r, CFRunLoopObserverRef o, CFRu
 CF_EXPORT void CFRunLoopRemoveObserver(CFRunLoopRef r, CFRunLoopObserverRef o, CFRunLoopMode mode);
 CF_EXPORT void CFRunLoopObserverInvalidate(CFRunLoopObserverRef o);
 CF_EXPORT Boolean CFRunLoopObserverIsValid(CFRunLoopObserverRef o);
+// Sources that code signals itself (version 0). There are no Mach port sources.
+typedef struct SIM_CF(id) __CFRunLoopSource *CFRunLoopSourceRef;
+typedef struct {
+  CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *);
+  Boolean (*equal)(const void *, const void *); CFHashCode (*hash)(const void *);
+  void (*schedule)(void *info, CFRunLoopRef r, CFRunLoopMode mode); void (*cancel)(void *info, CFRunLoopRef r, CFRunLoopMode mode); void (*perform)(void *info);
+} CFRunLoopSourceContext;
+CF_EXPORT CFRunLoopSourceRef CFRunLoopSourceCreate(CFAllocatorRef a, CFIndex order, CFRunLoopSourceContext *context) CF_RETURNS_RETAINED;
+CF_EXPORT void CFRunLoopAddSource(CFRunLoopRef r, CFRunLoopSourceRef s, CFRunLoopMode mode);
+CF_EXPORT void CFRunLoopRemoveSource(CFRunLoopRef r, CFRunLoopSourceRef s, CFRunLoopMode mode);
+CF_EXPORT Boolean CFRunLoopContainsSource(CFRunLoopRef r, CFRunLoopSourceRef s, CFRunLoopMode mode);
+CF_EXPORT void CFRunLoopSourceSignal(CFRunLoopSourceRef s);
+CF_EXPORT void CFRunLoopSourceInvalidate(CFRunLoopSourceRef s);
+CF_EXPORT Boolean CFRunLoopSourceIsValid(CFRunLoopSourceRef s);
+/// iOS 18.0's.
+CF_EXPORT const double kCFCoreFoundationVersionNumber;
+#define kCFCoreFoundationVersionNumber_iOS_10_0 1348
+#define kCFCoreFoundationVersionNumber_iOS_11_0 1443.00
 
 // Core Graphics functions that take CF types. CoreGraphics.h itself only knows Foundation.
 #import <CoreGraphics/CoreGraphics.h>

@@ -123,6 +123,7 @@ extension Text: PrimitiveView {
         let transition = ContentTransitionState()
         return LeafNode(context) { node, view in
             let item = TextItem(id: node.host.itemID(node.id, 0), text: (view as! Text).resolve(in: node.env), engine: node.host.textEngine)
+            item.placeholder = node.env.placeholder
             let kind = node.env.contentTransition.kind
             if kind != .identity {
                 transition.update(kind)
@@ -136,11 +137,27 @@ final class TextItem: LayoutItem {
     let text: ResolvedText, engine: any TextEngine
     /// Draws the text in parts instead, for content transitions.
     var split: ((TextItem, CGRect) -> RenderNode?)?
+    /// Draws a block for each line instead.
+    var placeholder: Paint?
     private var metrics: [ProposedViewSize: TextMetrics] = [:]
     init(id: Int, text: ResolvedText, engine: any TextEngine) {
         (self.text, self.engine) = (text, engine)
         super.init(id: id)
         traits.textLeading = (text.runs.map(\.font).max { $0.size < $1.size } ?? text.emptyFont).leading
+    }
+    private func blocks(_ paint: Paint, in rect: CGRect, _ proposal: ProposedViewSize) -> RenderNode {
+        let measured = measure(proposal), size = (text.runs.map(\.font).max { $0.size < $1.size } ?? text.emptyFont).size
+        let count = max(1, Int(((measured.lastBaseline - measured.firstBaseline) / (size * 1.2 + text.lineSpacing)).rounded()) + 1)
+        let step = count > 1 ? (measured.lastBaseline - measured.firstBaseline) / CGFloat(count - 1) : 0
+        var path = Path()
+        for line in 0..<count where !text.string.isEmpty {
+            // The last line of several is usually shorter.
+            let width = rect.width * (count > 1 && line == count - 1 ? 0.6 : 1), top = measured.firstBaseline + CGFloat(line) * step - size * 0.8
+            path.addRoundedRect(in: CGRect(x: text.isRightToLeft ? rect.width - width : 0, y: top, width: width, height: size), cornerSize: CGSize(width: size / 5, height: size / 5))
+        }
+        var node = RenderNode(id: id, frame: rect, content: .shape(path, paint, ShapeDrawing()))
+        node.opacity = placeholderOpacity
+        return node
     }
     private func measure(_ proposal: ProposedViewSize) -> TextMetrics {
         if let known = metrics[proposal] { return known }
@@ -155,7 +172,7 @@ final class TextItem: LayoutItem {
         return nil
     }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        [split?(self, rect) ?? RenderNode(id: id, frame: rect, content: .text(text))]
+        [placeholder.map { blocks($0, in: rect, proposal) } ?? split?(self, rect) ?? RenderNode(id: id, frame: rect, content: .text(text))]
     }
 }
 
@@ -292,7 +309,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         widths.append(line)
         var lines = widths.count
         if let max = text.lineLimit { lines = min(lines, Swift.max(max, 1)) }
-        if let height = proposal.height, height.isFinite { lines = min(lines, max(1, Int((height + text.lineSpacing + 0.5) / (lineHeight + text.lineSpacing)))) }
+        if let height = proposal.height, height.isFinite { lines = min(lines, max(1, Int(min((height + text.lineSpacing + 0.5) / max(lineHeight + text.lineSpacing, 0.01), 1e6)))) }
         // A truncated last line fills the width it was given.
         let width = lines < widths.count ? limit : widths.prefix(lines).max() ?? 0
         let last = CGFloat(lines - 1) * (lineHeight + text.lineSpacing)

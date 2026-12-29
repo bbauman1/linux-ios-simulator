@@ -276,6 +276,7 @@ def nested(name):
     for outer in sorted(OUTER, key=len, reverse=True):
         if name.startswith(outer) and len(name) > len(outer) and name[len(outer)].isupper(): return f"{outer}.{name[len(outer):]}"
 
+KEYS = []  # attributed string keys: Swift puts them in NSAttributedString.Key by their type
 def write(module, folder, found):
     explicit = dict(r for r in rows(TYPES))
     out = [f"# Written by scripts/make-apinotes.py.", f"Name: {module}"]
@@ -305,7 +306,7 @@ def write(module, folder, found):
                     out += [f"  - {'Selector' if section == 'Methods' else 'Name'}: {chr(39)}{what}{chr(39)}", *( [f"    MethodKind: {kind}"] if section == "Methods" else [f"    PropertyKind: {kind}"]), f"    SwiftName: '{swift}'"]
     if module == "UIKit":
         out.append("Globals:")
-        for name, swift in (r[:2] for r in rows(GLOBALS)): out += [f"- Name: {name}", f"  SwiftName: {swift}"]
+        for name, swift in [*(r[:2] for r in rows(GLOBALS)), *KEYS]: out += [f"- Name: {name}", f"  SwiftName: {swift}"]
         out.append("Enumerators:")
         for name, swift in (r[:2] for r in rows(ENUMERATORS)): out += [f"- Name: {name}", f"  SwiftName: {swift}"]
     for section, kind in (("Tags", "enum"), ("Typedefs", "typedef")):
@@ -324,4 +325,7 @@ if __name__ == "__main__":
     for m in re.finditer(r"typedef [^;{]*?(\w+)\s+NS_(?:TYPED|STRING)\w*ENUM;", text): found[m[1]] = "typedef"
     for m in re.finditer(r"typedef [^;{]*?\(\^(\w+)\)", text): found[m[1]] = "typedef"
     for m in re.finditer(r"@interface (\w+)\s*(?:<[^:>]*>)?\s*:", text): found[m[1]] = "class"
+    keys = re.findall(r"NSAttributedStringKey const NS(\w+)AttributeName", text)
+    if (folder / "Foundation.apinotes").exists():  # only the custom compiler's overlay nests the type
+        KEYS[:] = [(f"NS{k}AttributeName", k[0].lower() + k[1:]) for k in keys] + [("UITrackingRunLoopMode", "tracking")]
     write("UIKit", folder, found)
