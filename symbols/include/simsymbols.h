@@ -1,0 +1,64 @@
+// SimSymbols: open icons, looked up by the SF Symbols names apps already use.
+//
+// Plain C, no dependencies. It answers three questions: is there an icon for this name, how big is the
+// image Apple's API would return, and what is its outline. simsymbols_simrender.h turns the outline into
+// an SrPath.
+//
+//  * Units are points; y points down; (0, 0) is the top-left of the image, whose size is width x height.
+//  * Fill outlines with the even-odd rule.
+//  * Safe to call from any thread. Nothing needs freeing.
+#ifndef SIMSYMBOLS_H
+#define SIMSYMBOLS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#if defined(__cplusplus)
+extern "C" {
+#endif
+#define SIM_SYMBOL_API __attribute__((visibility("default")))
+
+typedef enum {
+    SIM_SYMBOL_MISSING = 0,   // no icon: the outline is a dashed box with a question mark
+    SIM_SYMBOL_STAND_IN = 1,  // a related picture, not what the name says
+    SIM_SYMBOL_MATCH = 2      // the right picture, in this project's style
+} SimSymbolMatch;
+
+typedef enum {  // = UIImageSymbolScale; 0 and -1 (unspecified, default) mean medium
+    SIM_SYMBOL_SMALL = 1, SIM_SYMBOL_MEDIUM = 2, SIM_SYMBOL_LARGE = 3
+} SimSymbolScale;
+
+typedef struct {
+    double width, height;    // UIImage.size, before rounding to whole pixels
+    double baseline;         // from the bottom edge up to the text baseline; UIImage.baselineOffsetFromBottom
+    SimSymbolMatch match;
+    int32_t layer_count;     // 1, or 2 for names ending in .circle, .square, .rectangle and their .fill
+    struct {                 // private
+        const void *glyph;
+        double glyph_scale, glyph_x, glyph_y;
+        double scale, x, y, stroke;
+        int32_t enclosure;
+    } impl;
+} SimSymbol;
+
+// `weight` is UIImageSymbolWeight: 1 ultra light ... 4 regular ... 6 semibold, 7 bold ... 9 black; 0 means regular.
+// Always fills in `out` with something to draw. Compare the result with SIM_SYMBOL_MISSING to log the name;
+// a name that Apple does not have either is also reported as missing.
+SIM_SYMBOL_API SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t weight,
+                                                SimSymbolScale scale, SimSymbol *out);
+
+typedef struct { double x, y; } SimSymbolPoint;  // same layout as CGPoint and SrPoint
+// `element` is CGPathElementType: 0 move, 1 line, 2 quad, 3 cubic, 4 close, with 1, 1, 2, 3, 0 points.
+typedef void (*SimSymbolVisitor)(void *user, int32_t element, const SimSymbolPoint *points);
+
+// Layer -1 is the whole icon, for drawing in one colour.
+// For hierarchical and palette colours draw layer_count - 1 (the back) first, down to 0 (the primary, in front).
+SIM_SYMBOL_API void sim_symbol_visit(const SimSymbol *, int32_t layer, SimSymbolVisitor, void *user);
+
+// Every listed name, in byte order; NULL past the end. Names ending in .circle and so on also work without being listed.
+SIM_SYMBOL_API const char *sim_symbol_name_at(int32_t index);
+
+#if defined(__cplusplus)
+}
+#endif
+#endif  // SIMSYMBOLS_H

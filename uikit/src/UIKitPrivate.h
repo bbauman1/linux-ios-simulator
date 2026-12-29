@@ -1,0 +1,222 @@
+// Private. What UIKit's own classes know about each other.
+#pragma once
+#import <UIKit/UIKit.h>
+#import "CALayerPrivate.h"
+#pragma clang diagnostic ignored "-Wnullability-completeness"
+#pragma clang diagnostic ignored "-Wobjc-property-implicit-mismatch"
+
+/// Something that needs a call every frame while it is registered.
+@protocol SIMFrameClient <NSObject>
+/// Return NO to be unregistered.
+- (BOOL)simFrameAtTime:(NSTimeInterval)now;
+@end
+extern void SIMAddFrameClient(id<SIMFrameClient> client);
+/// Runs after the current frame's layout, on the main thread.
+extern void SIMAfterLayout(dispatch_block_t block);
+extern void SIMRunFrameClients(NSTimeInterval now);
+extern void SIMRunAfterLayout(void);
+/// Nothing is scrolling, no gesture is undecided and no callback is waiting.
+extern BOOL SIMFrameWorkIsIdle(void);
+
+/// Calls a target-action method taking 0, 1 or 2 arguments.
+extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
+extern CGFloat SIMCeilToPixel(CGFloat v);
+
+/// +1. nil or infinite limits are written as 0.
+extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit, NSInteger lines,
+                                         NSTextAlignment align, NSLineBreakMode lineBreak);
+
+/// The appearance set for the whole device.
+extern UIUserInterfaceStyle SIMSystemStyle(void);
+/// The iOS version being imitated: 18 on the iPhone 16, else 27.
+extern int SIMSystemVersion(void);
+/// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
+extern NSDictionary *SIMAssets(NSBundle *bundle);
+extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *traits, CGFloat scale);
+
+@interface UIImage ()
+- (UIImage *)simImageForTraits:(UITraitCollection *)traits;
+@property(nonatomic, readonly) UIColor *simTint;
+@property(nonatomic, readonly) BOOL simResizable;
+@end
+
+@interface UIFont ()
+@property(nonatomic, readonly) SrFont *srFont;
+@end
+
+@interface UITouch ()
+@property(nonatomic) NSTimeInterval timestamp;
+@property(nonatomic) UITouchPhase phase;
+@property(nonatomic) NSUInteger tapCount;
+@property(nonatomic, strong) UIWindow *window;
+@property(nonatomic, strong) UIView *view;
+@property(nonatomic, copy) NSArray<UIGestureRecognizer *> *gestureRecognizers;
+@property(nonatomic) CGPoint simLocation, simPrevious;  // window coordinates
+@property(nonatomic) BOOL simViewCancelled;
+@end
+@interface UIEvent ()
+@property(nonatomic) NSTimeInterval timestamp;
+@property(nonatomic, copy) NSSet<UITouch *> *allTouches;
+@end
+
+@interface UIGestureRecognizer ()
+@property(nullable, nonatomic, weak) UIView *view;
+@property(nonatomic, readonly) NSMutableArray<UITouch *> *simTouches;
+@property(nonatomic, readonly) NSTimeInterval simNow;
+@property(nonatomic) BOOL simInSequence;
+@property(nonatomic) CGPoint simLast;
+@property(nonatomic, readonly) BOOL simFinished;
+- (CGPoint)simConvert:(CGPoint)p to:(UIView *)v;  // from window coordinates
+- (void)simDeliver:(UITouch *)touch event:(UIEvent *)event;
+- (void)simTouchGone:(UITouch *)touch;
+/// Called every frame while the recognizer is part of a touch sequence.
+- (void)simTick:(NSTimeInterval)now;
+@end
+
+/// Auto Layout state, made only for views that take part.
+@interface SIMLayoutState : NSObject {
+ @public
+  NSMutableArray<NSLayoutConstraint *> *_constraints;
+  NSMutableArray<UILayoutGuide *> *_guides;
+  UILayoutPriority _hugging[2], _compression[2];
+  BOOL _translates, _used, _needsUpdate, _hasSolved;
+  BOOL _dirty;  // on the root: solve again
+  CGRect _solved;
+}
+@end
+
+@interface UIView ()
+@property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
+@property(nonatomic, weak) UIViewController *simViewController;
+@property(nonatomic, readonly) NSString *simAccessibilityRole;
+/// Content depends on size, so a resize must redraw.
+@property(nonatomic, readonly) BOOL simRedrawsOnResize;
+- (void)simSetWindow:(UIWindow *)window;
+/// Notices a new light or dark setting, here and below.
+- (void)simUpdateTraits;
+/// Space that bars over this view take from its safe area.
+@property(nonatomic, readonly, nullable) NSArray<UIView *> *simAccessibilityChildren;
+/// The frame to report, in own coordinates; the bounds unless a control says otherwise.
+@property(nonatomic, readonly) CGRect simAccessibilityRect;
+@property(nonatomic) UIEdgeInsets simBarInsets;
+- (void)simSafeAreaChanged;
+@end
+
+@interface UIView (SIMLayoutEngine)
+@property(nonatomic, readonly) SIMLayoutState *simLayout;
+- (void)simMarkLayoutDirty;
+- (void)simSolveIfNeeded;
+- (void)simApplySolvedFrames;
+- (void)simDropOutsideConstraints;
+@property(nonatomic, readonly) UIEdgeInsets simEffectiveMargins;
+@property(nonatomic, readonly) CGSize simLayoutIntrinsicSize;
+@property(nonatomic, readonly) CGFloat simFirstBaseline;  // from the top
+@property(nonatomic, readonly) CGFloat simLastBaseline;   // from the bottom
+/// Tells a label its width. YES when that changes its height.
+- (BOOL)simSetLayoutWidth:(CGFloat)w;
+@end
+@interface UIViewController ()
+/// Appearance callbacks, each sent once per change however often these are called.
+- (void)simBeginAppear:(BOOL)animated;
+- (void)simEndAppear;
+- (void)simBeginDisappear:(BOOL)animated;
+- (void)simEndDisappear;
+/// A container is animating this controller and sends the End calls itself.
+@property(nonatomic) BOOL simInTransition;
+@end
+@interface UIScrollView ()
+/// A navigation bar follows this scroll view.
+@property(nonatomic, weak) UINavigationController *simBarOwner;
+/// How much further the bar above can grow when the content is pulled down.
+@property(nonatomic) CGFloat simTopSlack;
+@end
+@interface UINavigationController ()
+- (void)simContentScrolled:(UIScrollView *)s;
+@property(nonatomic, readonly) CGFloat simLargeHeight;
+@end
+/// Shows `menu` next to `from` and calls back with what was picked.
+void SIMShowMenu(UIMenu *menu, UIControl *from, void (^chosen)(UIAction *action));
+@interface UIMenu ()
+@property(nonatomic, readonly) NSArray<UIAction *> *simActions;
+@end
+@interface UIAction ()
+- (void)simPerformFrom:(id)sender;
+@end
+@interface UITableView ()
+- (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;
+- (void)simAccessoryTapped:(UITableViewCell *)cell;
+- (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
+@end
+@interface UITableViewCell ()
+@property(nonatomic) CGFloat simTextMargin;
+@property(nonatomic) CGFloat simSwipe;
+@property(nonatomic, copy) NSArray<UIContextualAction *> *simActions;
+@property(nonatomic) BOOL simSeparatorHidden, simTopSeparator;
+@property(nonatomic, weak) UITableView *simTable;
+- (CGFloat)simHeightForWidth:(CGFloat)w;
+@end
+@interface UITableViewHeaderFooterView ()
+@property(nonatomic) BOOL simGrouped;
+@property(nonatomic) CGFloat simTextMargin;
+- (CGFloat)simHeightForWidth:(CGFloat)w;
+@end
+@interface UIContextualAction ()
+@property(nonatomic, copy) void (^simHandler)(UIContextualAction *, UIView *, void (^)(BOOL));
+@end
+@interface UITransitionView : UIView
+@end
+@interface UIDropShadowView : UIView
+@end
+/// Lets touches through where it has no subview.
+@interface SIMPassThrough : UIView
+@end
+@interface UIWindow ()
+- (void)endEditingForPresentation;
+@end
+@interface UIAlertController ()
+- (void)simTappedOutside;
+@property(nonatomic, readonly) NSArray<UIView *> *simParts;
+@end
+/// What the host's keyboard sends.
+@protocol SIMKeyboardClient
+- (void)simType:(NSString *)text;
+- (void)simKey:(NSString *)name;
+@end
+@interface UITextField () <SIMKeyboardClient>
+@property(nonatomic, readonly) UIColor *simPlaceholderColor;
+@end
+int64_t SIMByteIndex(NSString *s, NSUInteger i);
+NSUInteger SIMCharacterIndex(NSString *s, int64_t bytes);
+NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapitalizationType t);
+@interface UINavigationItem (SIMChange)
+- (void)simChanged;
+@end
+@interface UISearchController ()
+@property(nonatomic, weak) UINavigationController *simNav;
+@end
+@interface UINavigationController (SIMSearch)
+- (void)simSearchChanged:(UISearchController *)search;
+@end
+
+/// The system's side margin: 16 points, or 20 on the wider phones.
+UIColor *_Nonnull SIMBarColor(UITraitCollection *_Nonnull t);
+extern CGFloat SIMSideMargin(CGFloat width);
+
+@interface UIStackView ()
+- (void)simSubviewHiddenChanged;
+@end
+
+@interface UIControl ()
+- (void)simStateChanged;
+@property(nonatomic, readonly) BOOL simPrimaryOnTap;
+@end
+
+@interface UIApplication ()
+- (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
+- (void)simMakeKey:(UIWindow *)window;
+@property(nonatomic, weak) UIResponder *simFirstResponder;
+@property(nonatomic) UIApplicationState applicationState;
+@property(nonatomic, readonly) CALayer *simScreenLayer;
+@end
+
+extern UIEdgeInsets SIMScreenSafeArea(void);

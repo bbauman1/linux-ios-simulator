@@ -1,0 +1,5 @@
+module SimRender {
+    header "simrender.h"
+    link "simrender"
+    export *
+}

@@ -1,0 +1,164 @@
+#import "UIKitPrivate.h"
+
+@implementation UIListContentTextProperties
+- (id)copyWithZone:(NSZone *)z {
+  UIListContentTextProperties *p = [UIListContentTextProperties new];
+  p.font = _font; p.color = _color; p.numberOfLines = _numberOfLines; p.alignment = _alignment; p.lineBreakMode = _lineBreakMode;
+  return p;
+}
+@end
+@implementation UIListContentImageProperties
+- (id)copyWithZone:(NSZone *)z {
+  UIListContentImageProperties *p = [UIListContentImageProperties new];
+  p.preferredSymbolConfiguration = _preferredSymbolConfiguration; p.tintColor = _tintColor; p.cornerRadius = _cornerRadius; p.maximumSize = _maximumSize;
+  return p;
+}
+@end
+
+static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
+  UIListContentTextProperties *p = [UIListContentTextProperties new];
+  p.font = f; p.color = c; p.alignment = NSTextAlignmentNatural; p.lineBreakMode = NSLineBreakByTruncatingTail;
+  return p;
+}
+
+// Fonts and spacing follow published descriptions; not measured yet.
+@implementation UIListContentConfiguration
+- (instancetype)init {
+  if ((self = [super init])) {
+    _textProperties = Text([UIFont preferredFontForTextStyle:UIFontTextStyleBody], UIColor.labelColor);
+    // Measured on iOS 18.0 and 27.2.
+    BOOL now = SIMSystemVersion() >= 26;
+    _secondaryTextProperties = now ? Text([UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline], UIColor.secondaryLabelColor)
+                                   : Text([UIFont preferredFontForTextStyle:UIFontTextStyleCaption1], UIColor.labelColor);
+    _imageProperties = [UIListContentImageProperties new];
+    CGFloat v = now ? 15 : 11, h = now ? 16 : 20;
+    _directionalLayoutMargins = NSDirectionalEdgeInsetsMake(v, h, v, h);
+    _imageToTextPadding = 16;
+    _textToSecondaryTextHorizontalPadding = 8;
+    _textToSecondaryTextVerticalPadding = now ? 4 : 3;
+  }
+  return self;
+}
++ (instancetype)cellConfiguration { return [self new]; }
++ (instancetype)subtitleCellConfiguration {
+  UIListContentConfiguration *c = [self new];
+  c.secondaryTextProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
+  c.secondaryTextProperties.color = UIColor.labelColor;
+  return c;
+}
++ (instancetype)valueCellConfiguration {
+  UIListContentConfiguration *c = [self new];
+  c.prefersSideBySideTextAndSecondaryText = YES;
+  c.secondaryTextProperties.font = c.textProperties.font;
+  return c;
+}
++ (instancetype)plainHeaderConfiguration {
+  UIListContentConfiguration *c = [self new];
+  c.textProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+  c.textProperties.color = UIColor.secondaryLabelColor;
+  c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(0, c.directionalLayoutMargins.leading, 0, 16);
+  return c;
+}
++ (instancetype)groupedHeaderConfiguration {
+  UIListContentConfiguration *c = [self new];
+  BOOL now = SIMSystemVersion() >= 26;
+  c.textProperties.font = [UIFont preferredFontForTextStyle:now ? UIFontTextStyleHeadline : UIFontTextStyleFootnote];
+  c.textProperties.color = UIColor.secondaryLabelColor;
+  c.directionalLayoutMargins = now ? NSDirectionalEdgeInsetsMake(12, 16, 17.0 / 3, 16) : NSDirectionalEdgeInsetsMake(46.0 / 3, 16, 7, 16);
+  return c;
+}
++ (instancetype)groupedFooterConfiguration {
+  UIListContentConfiguration *c = [self groupedHeaderConfiguration];
+  c.textProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+  c.textProperties.numberOfLines = 0;
+  c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(8, 16, 8, 16);
+  return c;
+}
+- (id)copyWithZone:(NSZone *)z {
+  UIListContentConfiguration *c = [UIListContentConfiguration new];
+  c.image = _image; c.text = _text; c.secondaryText = _secondaryText;
+  c.attributedText = _attributedText; c.secondaryAttributedText = _secondaryAttributedText;
+  c->_textProperties = [_textProperties copy]; c->_secondaryTextProperties = [_secondaryTextProperties copy]; c->_imageProperties = [_imageProperties copy];
+  c.prefersSideBySideTextAndSecondaryText = _prefersSideBySideTextAndSecondaryText; c.directionalLayoutMargins = _directionalLayoutMargins;
+  c.imageToTextPadding = _imageToTextPadding; c.textToSecondaryTextHorizontalPadding = _textToSecondaryTextHorizontalPadding;
+  c.textToSecondaryTextVerticalPadding = _textToSecondaryTextVerticalPadding;
+  return c;
+}
+- (UIView<UIContentView> *)makeContentView { return [[UIListContentView alloc] initWithConfiguration:self]; }
+@end
+
+@implementation UIListContentView { UILabel *_text, *_second; UIImageView *_image; UIListContentConfiguration *_config; }
+- (instancetype)initWithConfiguration:(UIListContentConfiguration *)c {
+  if ((self = [super initWithFrame:CGRectZero])) {
+    _text = [UILabel new]; _second = [UILabel new]; _image = [UIImageView new];
+    _image.contentMode = UIViewContentModeScaleAspectFit;
+    self.configuration = c;
+  }
+  return self;
+}
+- (id<UIContentConfiguration>)configuration { return [_config copy]; }
+static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTextProperties *p) {
+  l.font = p.font; l.textColor = p.color; l.numberOfLines = p.numberOfLines; l.textAlignment = p.alignment; l.lineBreakMode = p.lineBreakMode;
+  if (a) l.attributedText = a; else l.text = s;
+}
+- (void)setConfiguration:(id<UIContentConfiguration>)c {
+  if (![(id)c isKindOfClass:[UIListContentConfiguration class]]) return;
+  _config = [(id)c copy];
+  Fill(_text, _config.text, _config.attributedText, _config.textProperties);
+  Fill(_second, _config.secondaryText, _config.secondaryAttributedText, _config.secondaryTextProperties);
+  _image.preferredSymbolConfiguration = _config.imageProperties.preferredSymbolConfiguration ?: [UIImageSymbolConfiguration configurationWithTextStyle:UIFontTextStyleBody scale:UIImageSymbolScaleLarge];
+  _image.image = _config.image;
+  _image.tintColor = _config.imageProperties.tintColor;
+  _image.layer.cornerRadius = _config.imageProperties.cornerRadius;
+  _image.clipsToBounds = _config.imageProperties.cornerRadius > 0;
+  for (UIView *v in @[ _image, _text, _second ]) {
+    BOOL on = v == _image ? _config.image != nil : ((UILabel *)v).text.length > 0;
+    if (on && !v.superview) [self addSubview:v];
+    if (!on) [v removeFromSuperview];
+  }
+  [self invalidateIntrinsicContentSize];
+  [self setNeedsLayout];
+}
+- (CGSize)simImageSize {
+  if (!_config.image) return CGSizeZero;
+  CGSize s = _image.intrinsicContentSize, m = _config.imageProperties.maximumSize;
+  CGFloat k = 1;
+  if (m.width > 0) k = MIN(k, m.width / s.width);
+  if (m.height > 0) k = MIN(k, m.height / s.height);
+  return CGSizeMake(s.width * k, s.height * k);
+}
+// Works out every frame for a width; returns the height. With `apply`, places the views in the given height.
+- (CGFloat)simLayoutWidth:(CGFloat)w height:(CGFloat)h apply:(BOOL)apply {
+  NSDirectionalEdgeInsets m = _config.directionalLayoutMargins;
+  CGSize i = [self simImageSize];
+  CGFloat x = m.leading, right = w - m.trailing;
+  BOOL symbol = _config.image.symbolImage;
+  if (_config.image) x += (symbol ? MAX(28, i.width) : i.width) + _config.imageToTextPadding;
+  CGFloat room = MAX(0, right - x);
+  CGSize t = [_text sizeThatFits:CGSizeMake(room, 0)], s = [_second sizeThatFits:CGSizeMake(room, 0)];
+  BOOL both = _text.text.length && _second.text.length;
+  CGFloat gap = _config.textToSecondaryTextHorizontalPadding;
+  BOOL side = both && _config.prefersSideBySideTextAndSecondaryText && t.width + gap + s.width <= room;
+  t.width = MIN(t.width, room); s.width = MIN(s.width, room);
+  // Labels are whole pixels tall, but rows add up the exact line heights.
+  CGFloat th = t.height, sh = s.height;
+  if (!_config.attributedText && fabs(th - _text.font.lineHeight) < 0.4) th = _text.font.lineHeight;
+  if (!_config.secondaryAttributedText && fabs(sh - _second.font.lineHeight) < 0.4) sh = _second.font.lineHeight;
+  CGFloat block = side ? MAX(th, sh) : th + sh + (both ? _config.textToSecondaryTextVerticalPadding : 0);
+  CGFloat total = MAX(block, i.height) + m.top + m.bottom;
+  if (!apply) return total;
+  CGFloat scale = UIScreen.mainScreen.scale;
+#define PX(v) (round((v) * scale) / scale)
+  CGFloat mid = m.top + (h - m.top - m.bottom) / 2, y = mid - block / 2;
+  _image.frame = CGRectMake(PX(m.leading + (symbol ? (MAX(28, i.width) - i.width) / 2 : 0)), PX(mid - i.height / 2), i.width, i.height);
+  _text.frame = CGRectMake(x, side ? PX(mid - t.height / 2) : PX(y), _text.textAlignment == NSTextAlignmentNatural ? t.width : room, t.height);
+  if (side) _second.frame = CGRectMake(right - s.width, PX(mid - s.height / 2), s.width, s.height);
+  else _second.frame = CGRectMake(x, PX(y + (both ? th + _config.textToSecondaryTextVerticalPadding : 0)), _second.textAlignment == NSTextAlignmentNatural ? s.width : room, s.height);
+#undef PX
+  return total;
+}
+- (void)layoutSubviews { [super layoutSubviews]; [self simLayoutWidth:self.bounds.size.width height:self.bounds.size.height apply:YES]; }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, [self simLayoutWidth:s.width height:0 apply:NO]); }
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, SIMCeilToPixel([self simLayoutWidth:self.bounds.size.width ?: 1e4 height:0 apply:NO])); }
+- (CGFloat)simTextLeading { return _config.image ? _config.directionalLayoutMargins.leading + MAX(28, [self simImageSize].width) + _config.imageToTextPadding : _config.directionalLayoutMargins.leading; }
+@end
