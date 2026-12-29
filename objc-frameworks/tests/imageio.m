@@ -93,6 +93,11 @@ int main(void) {
     CFRelease(d);
     [NSFileManager.defaultManager removeItemAtURL:url error:NULL];
 
+    // A size limit for the whole file counts for every frame.
+    s = CGImageSourceCreateWithData(CF(CFDataRef, Write(@"com.compuserve.gif", @[ solid, faint ], @[ @{}, @{} ], @{K(kCGImageDestinationImageMaxPixelSize) : @20})), NULL);
+    CHECK(CGImageSourceGetCount(s) == 2 && [Properties(s, 1)[K(kCGImagePropertyPixelWidth)] intValue] == 20 && [Properties(s, 1)[K(kCGImagePropertyPixelHeight)] intValue] == 10);
+    CFRelease(s);
+
     // Still loading
     s = CGImageSourceCreateIncremental(NULL);
     CHECK(CGImageSourceGetStatus(s) == kCGImageStatusReadingHeader && CGImageSourceGetCount(s) == 0 && !CGImageSourceGetType(s));
