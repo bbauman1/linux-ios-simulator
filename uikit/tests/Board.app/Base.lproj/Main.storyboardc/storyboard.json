@@ -1,0 +1,594 @@
+{
+ "version": 1,
+ "initial": "nav",
+ "identifiers": {
+  "List": "table"
+ },
+ "scenes": [
+  {
+   "controller": "nav",
+   "objects": [
+    {
+     "id": "nav",
+     "class": "UINavigationController",
+     "properties": {
+      "navigationBar": {
+       "configure": {
+        "id": "bar",
+        "class": "UINavigationBar",
+        "properties": {
+         "prefersLargeTitles": false
+        }
+       }
+      }
+     },
+     "segues": [
+      {
+       "kind": "relationship",
+       "relationship": "rootViewController",
+       "destination": "home"
+      }
+     ]
+    }
+   ],
+   "placeholders": {}
+  },
+  {
+   "controller": "home",
+   "objects": [
+    {
+     "id": "home",
+     "class": "UIViewController",
+     "customClass": "HomeController",
+     "properties": {
+      "title": "Home",
+      "navigationItem": {
+       "configure": {
+        "id": "item",
+        "class": "UINavigationItem",
+        "properties": {
+         "title": {
+          "string": "Home",
+          "key": "item.title"
+         },
+         "rightBarButtonItems": [
+          {
+           "object": {
+            "id": "add",
+            "class": "UIBarButtonItem",
+            "create": {
+             "systemItem": 4
+            },
+            "segues": [
+             {
+              "kind": "presentation",
+              "destination": "sheet",
+              "identifier": "sheet"
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      },
+      "view": {
+       "object": {
+        "id": "v",
+        "class": "UIView",
+        "properties": {
+         "frame": {
+          "rect": [
+           0,
+           0,
+           393,
+           852
+          ]
+         },
+         "autoresizingMask": 18,
+         "backgroundColor": {
+          "systemColor": "systemBackgroundColor"
+         }
+        },
+        "guides": {
+         "safeAreaLayoutGuide": "safe"
+        },
+        "subviews": [
+         {
+          "id": "stack",
+          "class": "UIStackView",
+          "properties": {
+           "axis": 1,
+           "spacing": 12,
+           "translatesAutoresizingMaskIntoConstraints": false,
+           "frame": {
+            "rect": [
+             0,
+             0,
+             300,
+             200
+            ]
+           }
+          },
+          "arrangedSubviews": [
+           {
+            "id": "count",
+            "class": "UILabel",
+            "properties": {
+             "frame": {
+              "rect": [
+               0,
+               0,
+               50,
+               21
+              ]
+             },
+             "text": {
+              "string": "Count: 0",
+              "key": "count.text"
+             },
+             "translatesAutoresizingMaskIntoConstraints": false,
+             "accessibilityIdentifier": "count",
+             "font": {
+              "font": {
+               "size": 17,
+               "weight": 0.3
+              }
+             }
+            }
+           },
+           {
+            "id": "go",
+            "class": "UIButton",
+            "create": {
+             "buttonType": 1
+            },
+            "properties": {
+             "frame": {
+              "rect": [
+               0,
+               0,
+               50,
+               30
+              ]
+             }
+            },
+            "states": [
+             {
+              "state": 0,
+              "title": {
+               "string": "Add one",
+               "key": "go.normalTitle"
+              }
+             }
+            ],
+            "actions": [
+             {
+              "selector": "increment:",
+              "destination": "home",
+              "events": 64
+             }
+            ]
+           },
+           {
+            "id": "list",
+            "class": "UIButton",
+            "create": {
+             "buttonType": 1
+            },
+            "states": [
+             {
+              "state": 0,
+              "title": "Open list"
+             }
+            ],
+            "segues": [
+             {
+              "kind": "show",
+              "destination": "table",
+              "identifier": "open"
+             }
+            ]
+           },
+           {
+            "id": "seg",
+            "class": "UISegmentedControl",
+            "properties": {
+             "selectedSegmentIndex": 1,
+             "accessibilityIdentifier": "seg"
+            },
+            "segments": [
+             {
+              "title": "One"
+             },
+             {
+              "title": "Two"
+             }
+            ]
+           },
+           {
+            "id": "sw",
+            "class": "UISwitch",
+            "properties": {
+             "on": true,
+             "accessibilityIdentifier": "sw"
+            }
+           },
+           {
+            "id": "custom",
+            "class": "UIView",
+            "customClass": "MarkView",
+            "runtimeAttributes": [
+             {
+              "keyPath": "mark",
+              "value": 7
+             },
+             {
+              "keyPath": "layer.cornerRadius",
+              "value": 5
+             }
+            ],
+            "constraints": [
+             {
+              "first": {
+               "item": "custom",
+               "attribute": 8
+              },
+              "constant": 20
+             }
+            ]
+           }
+          ]
+         }
+        ],
+        "constraints": [
+         {
+          "first": {
+           "item": "stack",
+           "attribute": 3
+          },
+          "second": {
+           "item": "safe",
+           "attribute": 3
+          },
+          "constant": 20
+         },
+         {
+          "first": {
+           "item": "stack",
+           "attribute": 5
+          },
+          "second": {
+           "item": "safe",
+           "attribute": 5
+          },
+          "constant": 24
+         },
+         {
+          "first": {
+           "item": "safe",
+           "attribute": 6
+          },
+          "second": {
+           "item": "stack",
+           "attribute": 6
+          },
+          "constant": 24
+         }
+        ]
+       }
+      }
+     },
+     "outlets": [
+      {
+       "property": "countLabel",
+       "destination": "count"
+      },
+      {
+       "property": "mark",
+       "destination": "custom"
+      }
+     ],
+     "outletCollections": [
+      {
+       "property": "buttons",
+       "destination": "go"
+      },
+      {
+       "property": "buttons",
+       "destination": "list"
+      }
+     ]
+    }
+   ],
+   "placeholders": {}
+  },
+  {
+   "controller": "table",
+   "objects": [
+    {
+     "id": "table",
+     "class": "UITableViewController",
+     "customClass": "ListController",
+     "properties": {
+      "title": "List",
+      "view": {
+       "object": {
+        "id": "tv",
+        "class": "UITableView",
+        "create": {
+         "style": 0
+        },
+        "properties": {
+         "frame": {
+          "rect": [
+           0,
+           0,
+           393,
+           852
+          ]
+         },
+         "rowHeight": -1,
+         "estimatedRowHeight": -1
+        },
+        "prototypes": [
+         {
+          "id": "proto",
+          "class": "UITableViewCell",
+          "create": {
+           "style": 0
+          },
+          "properties": {
+           "frame": {
+            "rect": [
+             0,
+             0,
+             393,
+             44
+            ]
+           },
+           "contentView": {
+            "configure": {
+             "id": "pc",
+             "class": "UIView",
+             "properties": {
+              "frame": {
+               "rect": [
+                0,
+                0,
+                393,
+                44
+               ]
+              }
+             },
+             "subviews": [
+              {
+               "id": "rowlabel",
+               "class": "UILabel",
+               "properties": {
+                "frame": {
+                 "rect": [
+                  0,
+                  0,
+                  50,
+                  21
+                 ]
+                },
+                "text": {
+                 "string": "row",
+                 "key": "rowlabel.text"
+                },
+                "translatesAutoresizingMaskIntoConstraints": false
+               }
+              }
+             ],
+             "constraints": [
+              {
+               "first": {
+                "item": "rowlabel",
+                "attribute": 5
+               },
+               "second": {
+                "item": "pc",
+                "attribute": 17
+               }
+              },
+              {
+               "first": {
+                "item": "rowlabel",
+                "attribute": 3
+               },
+               "second": {
+                "item": "pc",
+                "attribute": 3
+               },
+               "constant": 20
+              },
+              {
+               "first": {
+                "item": "pc",
+                "attribute": 4
+               },
+               "second": {
+                "item": "rowlabel",
+                "attribute": 4
+               },
+               "constant": 20
+              }
+             ]
+            }
+           }
+          },
+          "customClass": "RowCell",
+          "reuseIdentifier": "row",
+          "outlets": [
+           {
+            "property": "rowLabel",
+            "destination": "rowlabel"
+           }
+          ]
+         }
+        ],
+        "outlets": [
+         {
+          "property": "dataSource",
+          "destination": "table"
+         },
+         {
+          "property": "delegate",
+          "destination": "table"
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "placeholders": {}
+  },
+  {
+   "controller": "sheet",
+   "objects": [
+    {
+     "id": "sheet",
+     "class": "UITableViewController",
+     "customClass": "SheetController",
+     "properties": {
+      "view": {
+       "object": {
+        "id": "stv",
+        "class": "UITableView",
+        "create": {
+         "style": 2
+        },
+        "properties": {
+         "frame": {
+          "rect": [
+           0,
+           0,
+           393,
+           852
+          ]
+         }
+        },
+        "sections": [
+         {
+          "headerTitle": {
+           "string": "About",
+           "key": "x"
+          },
+          "cells": [
+           {
+            "id": "s1",
+            "class": "UITableViewCell",
+            "create": {
+             "style": 1
+            },
+            "properties": {
+             "frame": {
+              "rect": [
+               0,
+               0,
+               393,
+               44
+              ]
+             },
+             "contentView": {
+              "configure": {
+               "id": "sc",
+               "class": "UIView",
+               "subviews": [
+                {
+                 "id": "st",
+                 "class": "UILabel",
+                 "existing": "textLabel",
+                 "properties": {
+                  "text": "Version"
+                 }
+                },
+                {
+                 "id": "sd",
+                 "class": "UILabel",
+                 "existing": "detailTextLabel",
+                 "properties": {
+                  "text": "1.0"
+                 }
+                }
+               ]
+              }
+             }
+            }
+           }
+          ]
+         },
+         {
+          "footerTitle": "The end",
+          "cells": [
+           {
+            "id": "s2",
+            "class": "UITableViewCell",
+            "create": {
+             "style": 0
+            },
+            "properties": {
+             "frame": {
+              "rect": [
+               0,
+               0,
+               393,
+               44
+              ]
+             },
+             "contentView": {
+              "configure": {
+               "id": "s2c",
+               "class": "UIView",
+               "subviews": [
+                {
+                 "id": "s2t",
+                 "class": "UILabel",
+                 "existing": "textLabel",
+                 "properties": {
+                  "text": "Done"
+                 }
+                }
+               ]
+              }
+             }
+            },
+            "rowHeight": 80,
+            "segues": [
+             {
+              "kind": "unwind",
+              "destination": "exit",
+              "unwindAction": "unwindHome:",
+              "identifier": "back"
+             }
+            ]
+           }
+          ]
+         }
+        ],
+        "outlets": [
+         {
+          "property": "dataSource",
+          "destination": "sheet"
+         },
+         {
+          "property": "delegate",
+          "destination": "sheet"
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "placeholders": {
+    "exit": {
+     "kind": "exit"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "version": 1,
+ "objects": [
+  {
+   "id": "top",
+   "class": "UIView",
+   "properties": {
+    "frame": {
+     "rect": [
+      0,
+      0,
+      120,
+      44
+     ]
+    },
+    "backgroundColor": {
+     "color": [
+      1,
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "subviews": [
+    {
+     "id": "b",
+     "class": "UILabel",
+     "properties": {
+      "frame": {
+       "rect": [
+        0,
+        0,
+        50,
+        21
+       ]
+      },
+      "text": {
+       "string": "Badge",
+       "key": "b.text"
+      },
+      "translatesAutoresizingMaskIntoConstraints": false,
+      "accessibilityIdentifier": "badge"
+     }
+    }
+   ]
+  }
+ ],
+ "placeholders": {
+  "-1": {
+   "kind": "owner",
+   "outlets": [
+    {
+     "property": "view",
+     "destination": "top"
+    },
+    {
+     "property": "badge",
+     "destination": "b"
+    }
+   ]
+  }
+ }
+}

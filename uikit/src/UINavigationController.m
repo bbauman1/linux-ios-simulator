@@ -1,5 +1,6 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 
 // Heights and looks follow published descriptions of iOS 18 and iOS 26. They
 // have not been measured against Apple's simulator yet.
@@ -68,6 +69,12 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 }
 - (instancetype)initWithPrimaryAction:(UIAction *)a {
   if ((self = [self initWithTitle:a.title style:UIBarButtonItemStylePlain target:nil action:NULL])) { _image = a.image; _primaryAction = [a copy]; }
+  return self;
+}
+- (instancetype)initWithCoder:(NSCoder *)coder {
+  NSNumber *n = SIMNibCreationValue(coder, @"systemItem");
+  self = n ? [self initWithBarButtonSystemItem:n.integerValue target:nil action:NULL] : [self init];
+  if (self) SIMNibDecode(coder, self);
   return self;
 }
 - (instancetype)initWithCustomView:(UIView *)v { if ((self = [self init])) _customView = v; return self; }
@@ -425,11 +432,13 @@ UIColor *SIMBarColor(UITraitCollection *t) {
   UIPanGestureRecognizer *_edge;
   UIViewControllerWrapperView *_under;     // what an edge swipe uncovers
 }
-- (instancetype)init {
-  if ((self = [super init])) { _stack = [NSMutableArray new]; _navigationBar = [UINavigationBar new]; _navigationBar.simOwner = self; }
+- (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
+  if ((self = [super initWithNibName:n bundle:b])) [self simSetUp];
   return self;
 }
-- (instancetype)initWithRootViewController:(UIViewController *)r { if ((self = [self init])) [self pushViewController:r animated:NO]; return self; }
+- (void)simSetUp { _stack = [NSMutableArray new]; _navigationBar = [UINavigationBar new]; _navigationBar.simOwner = self; }
+- (instancetype)initWithRootViewController:(UIViewController *)r { if ((self = [super initWithNibName:nil bundle:nil])) { [self simSetUp]; [self pushViewController:r animated:NO]; } return self; }
+- (void)showViewController:(UIViewController *)vc sender:(id)sender { [self pushViewController:vc animated:YES]; }
 - (void)loadView {
   UIView *v = [[UILayoutContainerView alloc] initWithFrame:UIScreen.mainScreen.bounds];
   _container = [[UINavigationTransitionView alloc] initWithFrame:v.bounds];
