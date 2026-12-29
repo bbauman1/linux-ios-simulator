@@ -28,6 +28,8 @@
   for (UIResponder *r = self; r; r = r.nextResponder) if ([r canPerformAction:a withSender:s]) return r;
   return nil;
 }
+- (NSArray<UIKeyCommand *> *)keyCommands { return nil; }
+- (void)buildMenuWithBuilder:(id<UIMenuBuilder>)b {}
 @end
 
 @implementation UITouch

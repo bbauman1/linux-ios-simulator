@@ -219,3 +219,24 @@ final class _Block {
 @inline(__always) func _c16<T>(_ v: T) -> SO16 { unsafeBitCast(v, to: SO16.self) }
 @inline(__always) func _cRange(_ v: NSRange) -> SORange { SORange(a: v.location, b: v.length) }
 @inline(__always) func _s<A, T>(_ v: A, _: T.Type) -> T { unsafeBitCast(v, to: T.self) }
+
+/// An identifier, which Apple's API types as NSCopying. Swift's Foundation for Linux doesn't turn its values into that by itself,
+/// so simrewrite makes `x as NSCopying` into `x._asNSCopying`.
+func _copying(_ p: _P) -> any NSCopying {
+    switch _fromAny(p) {
+    case let v as String: return v._asNSCopying
+    case let v as Bool: return NSNumber(value: v)
+    case let v as Int: return NSNumber(value: v)
+    case let v as Double: return NSNumber(value: v)
+    case let v as IndexPath: return v._asNSCopying
+    case let v as UUID: return v._asNSCopying
+    case let v as any NSCopying: return v
+    default: return NSString()
+    }
+}
+extension String { public var _asNSCopying: any NSCopying { NSString(string: self) } }
+extension Int { public var _asNSCopying: any NSCopying { NSNumber(value: self) } }
+extension UUID { public var _asNSCopying: any NSCopying { NSUUID(uuidString: uuidString)! } }
+extension URL { public var _asNSCopying: any NSCopying { self as NSURL } }
+extension IndexPath { public var _asNSCopying: any NSCopying { let a = Array(self); return NSIndexPath(indexes: a, length: a.count) } }
+extension NSObject { public var _asNSCopying: any NSCopying { self as! any NSCopying } }
