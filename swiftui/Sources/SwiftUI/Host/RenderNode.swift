@@ -106,6 +106,8 @@ import Foundation
     public var onPress: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
+    /// Set where a drag may only follow the long press. Runs when the finger lifts without one.
+    var endOfPress: (() -> Void)?
     var drag: DragHandler?
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.
     var pull: DragHandler?
