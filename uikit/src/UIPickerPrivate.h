@@ -5,6 +5,7 @@ typedef struct { NSTextAlignment align; CGFloat inset; } SIMPickerStyle;
 @interface UIPickerView (SIMPrivate)
 - (SIMPickerStyle)simStyleForComponent:(NSInteger)component;
 - (CGFloat)simBandInset;
+- (UIView *)simViewForRow:(NSInteger)row component:(NSInteger)component old:(UIView *)old;
 - (CGFloat)simFaintnessOfRow:(NSInteger)row component:(NSInteger)component;
 @end
 

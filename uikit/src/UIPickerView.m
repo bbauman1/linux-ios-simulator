@@ -2,9 +2,6 @@
 #import "UIKitPrivate.h"
 #import "UIPickerPrivate.h"
 
-// The drum is smaller in a low picker, such as the one in the time pop-up.
-static const double kDepth = 0.12;  // how much smaller what is one radius further back looks
-
 @interface _UIPickerColumn : UIScrollView <UIScrollViewDelegate>
 @property(nonatomic) CGFloat rowHeight;
 @property(nonatomic) NSInteger rows, chosen;
@@ -13,7 +10,6 @@ static const double kDepth = 0.12;  // how much smaller what is one radius furth
 @property(nonatomic, copy) void (^picked)(NSInteger row);
 @property(nonatomic) NSTextAlignment align;
 @property(nonatomic) CGFloat inset;
-@property(nonatomic, readonly) double radius, angle;
 @end
 @implementation _UIPickerColumn { NSMutableDictionary<NSNumber *, UIView *> *_shown; NSMutableArray<UIView *> *_spare; BOOL _placed; NSInteger _told; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -29,8 +25,6 @@ static const double kDepth = 0.12;  // how much smaller what is one radius furth
   }
   return self;
 }
-- (double)radius { return self.bounds.size.height < 200 ? 80.6 : 96; }
-- (double)angle { return (self.bounds.size.height < 200 ? 0.4 : 0.34) * _rowHeight / 32; }
 - (CGFloat)simGap { return (self.bounds.size.height - _rowHeight) / 2; }
 - (void)setBounds:(CGRect)b { [super setBounds:b]; [self setNeedsLayout]; }
 - (void)reload {
@@ -54,8 +48,8 @@ static const double kDepth = 0.12;  // how much smaller what is one radius furth
     self.contentOffset = CGPointMake(0, _chosen * _rowHeight - gap);
   }
   [super layoutSubviews];
-  double at = (self.contentOffset.y + gap) / _rowHeight, middle = CGRectGetMidY(self.bounds), step = self.angle, radius = self.radius, bright = radius < 90 ? 1.6 : 2.2;
-  NSInteger from = MAX(0, (NSInteger)ceil(at - 1.5 / step)), to = MIN(_rows - 1, (NSInteger)floor(at + 1.5 / step));
+  double at = (self.contentOffset.y + gap) / _rowHeight, middle = CGRectGetMidY(self.bounds);
+  NSInteger from = MAX(0, (NSInteger)ceil(at - 5 * 32 / _rowHeight)), to = MIN(_rows - 1, (NSInteger)floor(at + 5 * 32 / _rowHeight));
   for (NSNumber *n in _shown.allKeys) if (n.integerValue < from || n.integerValue > to) { [_spare addObject:_shown[n]]; [_shown[n] removeFromSuperview]; [_shown removeObjectForKey:n]; }
   [UIView performWithoutAnimation:^{
     for (NSInteger i = from; i <= to; i++) {
@@ -67,21 +61,24 @@ static const double kDepth = 0.12;  // how much smaller what is one radius furth
         self->_shown[@(i)] = v;
         [self addSubview:v];
       }
-      double a = (i - at) * step, far = 1 / (1 + kDepth * (1 - cos(a)));
       BOOL chosen = fabs(i - at) < 0.5;
       BOOL text = [v isKindOfClass:[UILabel class]];
-      CGFloat w = self.bounds.size.width, k = text && !chosen ? 21.5 / 23.5 : 1;
+      CGFloat w = self.bounds.size.width, k = text && !chosen ? 0.9 : 1;
       CGSize s = text ? [v sizeThatFits:CGSizeMake(10000, 10000)] : CGSizeMake(w, self->_rowHeight);
       if (text) s.width = MIN(s.width, w);
-      CGFloat x = self->_align == NSTextAlignmentRight ? w - self->_inset - s.width * k / 2 : self->_align == NSTextAlignmentLeft ? self->_inset + s.width * k / 2 : w / 2;
+      CGFloat x = self->_align == NSTextAlignmentRight ? w - self->_inset - 28 + (28 - s.width / 2) * k : self->_align == NSTextAlignmentLeft ? self->_inset + s.width * k / 2 : w / 2;
       // The eye is in front of the middle of the whole picker.
       CGFloat eye = self.superview.bounds.size.width / 2 - self.frame.origin.x;
-      x = eye + (x - eye) * far;
-      v.transform = CGAffineTransformIdentity;
+      v.layer.transform = CATransform3DIdentity;
       v.bounds = (CGRect){CGPointZero, s};
-      v.center = CGPointMake(x, middle + radius * sin(a) * far);
-      v.transform = CGAffineTransformMakeScale(k * far, k * far * MAX(0.01, cos(a)));
-      v.alpha = chosen ? 0.79 : (self->_faint ? self->_faint(i) : 0.36) * MIN(cos(a) * cos(a) * bright, 1);
+      v.center = CGPointMake(x, middle);
+      SrWheelRow drum;
+      v.hidden = !sr_wheel_row(i - at, self->_rowHeight, self.bounds.size.height, x - eye, k, &drum);
+      if (v.hidden) continue;
+      CATransform3D turned;
+      memcpy(&turned, &drum.transform, sizeof turned);
+      v.layer.transform = turned;
+      v.alpha = chosen ? 0.79 : (self->_faint ? self->_faint(i) : 0.36) * drum.opacity;
     }
   }];
 }
@@ -99,9 +96,9 @@ static const double kDepth = 0.12;  // how much smaller what is one radius furth
 - (void)scrollViewDidEndDecelerating:(UIScrollView *)s { [self simStopped]; }
 - (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)s { [self simStopped]; }
 - (void)simTap:(UITapGestureRecognizer *)t {
-  double sine = ([t locationInView:self].y - CGRectGetMidY(self.bounds)) / self.radius;
-  if (fabs(sine) >= 1) return;
-  NSInteger row = _chosen + (NSInteger)round(asin(sine) / self.angle);
+  double off = sr_wheel_rows_at([t locationInView:self].y - CGRectGetMidY(self.bounds), _rowHeight, self.bounds.size.height);
+  if (!isfinite(off)) return;
+  NSInteger row = _chosen + (NSInteger)round(off);
   if (row < 0 || row >= _rows || row == _chosen) return;
   [self setContentOffset:CGPointMake(0, row * _rowHeight - self.simGap) animated:YES];
 }

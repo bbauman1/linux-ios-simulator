@@ -137,11 +137,12 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   NSCollectionLayoutSection *s = [NSCollectionLayoutSection new];
   s->_group = _group; s->_list = _list; s->_contentInsets = _contentInsets; s->_interGroupSpacing = _interGroupSpacing; s->_orthogonalScrollingBehavior = _orthogonalScrollingBehavior;
   s->_boundarySupplementaryItems = _boundarySupplementaryItems; s->_decorationItems = _decorationItems; s->_supplementariesFollowContentInsets = _supplementariesFollowContentInsets;
+  s->_contentInsetsReference = _contentInsetsReference; s->_supplementaryContentInsetsReference = _supplementaryContentInsetsReference;
   return s;
 }
 @end
 @implementation UICollectionViewCompositionalLayoutConfiguration
-- (id)copyWithZone:(NSZone *)z { UICollectionViewCompositionalLayoutConfiguration *c = [UICollectionViewCompositionalLayoutConfiguration new]; c.interSectionSpacing = _interSectionSpacing; return c; }
+- (id)copyWithZone:(NSZone *)z { UICollectionViewCompositionalLayoutConfiguration *c = [UICollectionViewCompositionalLayoutConfiguration new]; c.interSectionSpacing = _interSectionSpacing; c.contentInsetsReference = _contentInsetsReference; return c; }
 @end
 
 @interface SIMLayoutEnvironment : NSObject <NSCollectionLayoutEnvironment, NSCollectionLayoutContainer> { @public CGSize _size; }
@@ -324,6 +325,11 @@ static CGRect PixelRect(CGRect r) {
 - (CGFloat)addEdges:(BOOL)top at:(CGFloat)y width:(CGFloat)w to:(SIMCompositionalSection *)s section:(NSInteger)si {
   NSCollectionLayoutSection *sec = s->_section;
   NSDirectionalEdgeInsets c = sec.contentInsets;
+  UIContentInsetsReference ref = sec.supplementaryContentInsetsReference;
+  if (ref == UIContentInsetsReferenceLayoutMargins || ref == UIContentInsetsReferenceReadableContent) {
+    UIEdgeInsets m = self.collectionView.layoutMargins;
+    c.leading = m.left; c.trailing = m.right;
+  } else if (ref != UIContentInsetsReferenceAutomatic) c.leading = c.trailing = 0;
   if (!sec.supplementariesFollowContentInsets || (sec->_list && !Now())) c.leading = c.trailing = 0;  // iOS 18 list titles run the whole width
   CGFloat start = y;
   for (NSCollectionLayoutBoundarySupplementaryItem *x in sec.boundarySupplementaryItems) {
@@ -363,6 +369,8 @@ static CGRect PixelRect(CGRect r) {
     if (!sec) [NSException raise:NSInternalInconsistencyException format:@"Invalid section definition. Please specify a valid section definition when content is to be rendered for a section. This is a client error."];
     NSInteger count = [v numberOfItemsInSection:i], n = 0;
     NSDirectionalEdgeInsets c = sec.contentInsets;
+    UIContentInsetsReference ref = sec.contentInsetsReference ?: _configuration.contentInsetsReference;
+    if (ref == UIContentInsetsReferenceLayoutMargins || ref == UIContentInsetsReferenceReadableContent) { UIEdgeInsets m = v.layoutMargins; c.leading += m.left; c.trailing += m.right; }
     if (i == 0 && [sec->_list grouped] && c.top > 0) c.top *= 2;  // the first group has no footer above it
     s->_start = y;
     y = [self addEdges:YES at:y width:w to:s section:i] + c.top;

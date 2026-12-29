@@ -357,6 +357,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @State private var isOpen = false
     @State private var anchor = FloatingAnchor()
     public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
+    public init(selection: Binding<Selection>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
     private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
     private func choose(_ child: ChildView) {
         if let value = child.traits.tag?.base as? Selection { selection = value }

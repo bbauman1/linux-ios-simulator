@@ -104,6 +104,48 @@ public struct DragGesture: Gesture {
                                               ended: { actions.ended(value($0, $1)); actions.finished() }, cancelled: actions.finished)
     }
 }
+/// Two gestures, where the second starts only after the first has succeeded. A long press can come
+/// before a drag. Other pairs run without waiting for each other.
+public struct SequenceGesture<First: Gesture, Second: Gesture>: Gesture {
+    public enum Value { case first(First.Value), second(First.Value, Second.Value?) }
+    public var first: First, second: Second
+    nonisolated public init(_ first: First, _ second: Second) { (self.first, self.second) = (first, second) }
+    private final class Progress { var first: First.Value? }
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        let progress = Progress()
+        first._install(target, .init(changed: { if progress.first == nil { actions.changed(.first($0)) } },
+                                     ended: { progress.first = $0; actions.changed(.second($0, nil)) },
+                                     finished: { if progress.first == nil { actions.finished() } }))
+        second._install(target, .init(changed: { if let first = progress.first { actions.changed(.second(first, $0)) } },
+                                      ended: { if let first = progress.first { actions.ended(.second(first, $0)) } },
+                                      finished: { progress.first = nil; actions.finished() }))
+        if target.interaction.onLongPress != nil { target.interaction.endOfPress = { progress.first = nil; actions.finished() } }
+    }
+}
+extension SequenceGesture.Value: Equatable where First.Value: Equatable, Second.Value: Equatable {}
+public struct SimultaneousGesture<First: Gesture, Second: Gesture>: Gesture {
+    public struct Value { public var first: First.Value?, second: Second.Value? }
+    public var first: First, second: Second
+    nonisolated public init(_ first: First, _ second: Second) { (self.first, self.second) = (first, second) }
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        first._install(target, .init(changed: { actions.changed(.init(first: $0)) }, ended: { actions.ended(.init(first: $0)) }, finished: actions.finished))
+        second._install(target, .init(changed: { actions.changed(.init(second: $0)) }, ended: { actions.ended(.init(second: $0)) }, finished: actions.finished))
+    }
+}
+public struct ExclusiveGesture<First: Gesture, Second: Gesture>: Gesture {
+    public enum Value { case first(First.Value), second(Second.Value) }
+    public var first: First, second: Second
+    nonisolated public init(_ first: First, _ second: Second) { (self.first, self.second) = (first, second) }
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        second._install(target, .init(changed: { actions.changed(.second($0)) }, ended: { actions.ended(.second($0)) }, finished: actions.finished))
+        first._install(target, .init(changed: { actions.changed(.first($0)) }, ended: { actions.ended(.first($0)) }, finished: actions.finished))
+    }
+}
+extension Gesture {
+    public func sequenced<Other: Gesture>(before other: Other) -> SequenceGesture<Self, Other> { SequenceGesture(self, other) }
+    public func simultaneously<Other: Gesture>(with other: Other) -> SimultaneousGesture<Self, Other> { SimultaneousGesture(self, other) }
+    public func exclusively<Other: Gesture>(before other: Other) -> ExclusiveGesture<Self, Other> { ExclusiveGesture(self, other) }
+}
 public struct GestureMask: OptionSet, Sendable {
     public let rawValue: UInt32
     public init(rawValue: UInt32) { self.rawValue = rawValue }
