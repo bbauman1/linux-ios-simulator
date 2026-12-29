@@ -27,6 +27,9 @@
 #define CF_ENUM(...) NS_ENUM(__VA_ARGS__)
 #define CF_OPTIONS(...) NS_OPTIONS(__VA_ARGS__)
 #endif
+typedef uint32_t FourCharCode;
+typedef float Float32;
+typedef double Float64;
 #define SIM_CF(kind) __attribute__((objc_bridge(kind)))
 #define SIM_CF_MUTABLE(kind) __attribute__((objc_bridge_mutable(kind)))
 
