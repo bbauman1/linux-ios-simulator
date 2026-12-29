@@ -138,7 +138,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if (_borderStyle == UITextBorderStyleNone) return;
   BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
   self.layer.borderColor = (dark ? [UIColor colorWithWhite:1 alpha:0.2] : [UIColor colorWithWhite:0 alpha:0.2]).CGColor;
-  if (_borderStyle == UITextBorderStyleRoundedRect && !self.backgroundColor) self.backgroundColor = UIColor.systemBackgroundColor;
+  if (_borderStyle == UITextBorderStyleRoundedRect && !self.backgroundColor)
+    self.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? UIColor.blackColor : UIColor.whiteColor; }];  // also in a sheet
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBorderColor]; [_editor setNeedsDisplay]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = self.tintColor; }

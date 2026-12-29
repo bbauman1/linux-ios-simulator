@@ -238,6 +238,9 @@ SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family
 // `weight` is 100...900 (regular 400, medium 500, semibold 600, bold 700).
 SR_API SrFont *sr_font_create(const char *family, double size, double weight, bool italic);
 SR_API SrFont *sr_font_create_postscript(const char *name, double size);  // NULL if not registered
+// The same font with digits of equal width (monospacedDigitSystemFont,
+// Font.monospacedDigit()). Layouts and sr_font_advances follow it.
+SR_API SrFont *sr_font_copy_monospaced_digits(const SrFont *);
 typedef struct {
     double size, ascent, descent, leading, cap_height, x_height, underline_position, underline_thickness;
 } SrFontMetrics;  // all positive points; UIFont.lineHeight = ascent + descent
@@ -280,6 +283,10 @@ SR_API void sr_text_append(SrText *, const char *utf8, size_t length, const SrTe
 // unit, U+FFFC. bounds.origin.y is the offset below the baseline, so
 // -height sits on the baseline. `image` may be NULL.
 SR_API void sr_text_append_attachment(SrText *, SrRect bounds, const SrImage *image);
+// The same, drawn from a recording at any size without blurring. The recording
+// covers `size` points and is stretched to the box. With `tint` (NULL: none) it
+// is drawn in that one colour, as template images and symbols are.
+SR_API void sr_text_append_picture(SrText *, SrRect bounds, const SrPicture *, SrSize size, const SrColor *tint);
 SR_API int64_t sr_text_length(const SrText *);  // UTF-16
 
 typedef struct {
@@ -320,6 +327,8 @@ SR_API int32_t sr_text_layout_rects(const SrTextLayout *, SrRange, SrRect *out, 
 SR_API SrRange sr_text_layout_word_at(const SrTextLayout *, int64_t index);
 
 // ----------------------------------------------------------------- layers
+typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
+               SR_GLASS_FROSTED = 3 /* alerts: like regular glass, but nothing behind it stays sharp */ } SrGlass;
 typedef enum { SR_LAYER_PLAIN = 0, SR_LAYER_GRADIENT = 1, SR_LAYER_SHAPE = 2 } SrLayerKind;
 
 // Numeric properties. All are set, read and animated the same way, as an array
@@ -378,6 +387,16 @@ typedef enum {
     SR_CONTENTS_TILED,      // 1: 0. SR_CONTENTS_CENTER repeats instead of stretching (UIImage.ResizingMode.tile)
     SR_MATERIAL,            // 11: 0 (off). An SrMaterial, drawn below the background colour in the layer's rounded
                             // bounds. Fades with the layer's opacity, but not with a parent's.
+    // Liquid Glass (UIGlassEffect, glassEffect(_:in:)), over whatever is behind this layer's rounded bounds. It draws its own
+    // rim light, outline and shadow, and nothing else is needed on the layer. Contents and sublayers go on top.
+    // Works under scaling and translation. Under rotation or in a recorded context it falls back to a plain translucent fill.
+    // Put opacity on the glass layer itself, not on a layer above it: glass in a faded group cannot see the screen.
+    SR_GLASS,               // 1: SR_GLASS_NONE
+    SR_GLASS_DARK,          // 1: 0. 1: dark appearance (regular glass). See sr_layer_glass_luminance.
+    SR_GLASS_TINT,          // 4: clear (off). UIGlassEffect.tintColor
+    // On a plain layer around several glass layers: they are drawn as one, below all of this layer's sublayers, and those
+    // closer than about half this distance flow together. UIGlassContainerEffect.spacing, GlassEffectContainer(spacing:).
+    SR_GLASS_SPACING,       // 1: 0 (not a container)
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
@@ -424,6 +443,10 @@ SR_API SrLayer *sr_layer_child(const SrLayer *, int32_t index);  // not retained
 // Geometry. With `time`, uses presentation values; pass NAN for model values.
 SR_API bool sr_layer_convert_point(const SrLayer *from, const SrLayer *to, SrPoint, double time, SrPoint *out);  // NULL `to`/`from`: the root's superlayer space
 SR_API SrLayer *sr_layer_hit_test(SrLayer *, SrPoint in_superlayer, double time);  // deepest layer, not retained
+
+// Brightness behind a glass layer or container when it was last drawn, 0...1, or -1 if it never was. Small glass such as
+// bars turns dark over dark content, and so do its labels; the owner decides when, and sets SR_GLASS_DARK.
+SR_API double sr_layer_glass_luminance(const SrLayer *);
 
 // ------------------------------------------------------------- animations
 typedef enum { SR_FILL_REMOVED = 0, SR_FILL_FORWARDS = 1, SR_FILL_BACKWARDS = 2, SR_FILL_BOTH = 3 } SrFillMode;

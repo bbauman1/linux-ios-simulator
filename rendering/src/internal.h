@@ -88,6 +88,7 @@ struct SrFont : SrObject {
     bool italic = false;
     double draw_scale = 1;  // glyph size relative to `size`
     double tracking = 0, digit_tracking = 0;  // points added per character to match iOS widths
+    double equal_digits = 0;  // width of every digit, or 0 for the font's own widths
     SrFontMetrics metrics{};
     SkFont skfont() const;
 };
