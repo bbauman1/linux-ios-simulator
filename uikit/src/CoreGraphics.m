@@ -6,6 +6,7 @@ const CGPoint CGPointZero = {0, 0};
 const CGSize CGSizeZero = {0, 0};
 const CGRect CGRectZero = {{0, 0}, {0, 0}};
 const CGRect CGRectNull = {{INFINITY, INFINITY}, {0, 0}};
+const CGRect CGRectInfinite = {{-DBL_MAX / 2, -DBL_MAX / 2}, {DBL_MAX, DBL_MAX}};
 
 CGRect CGRectStandardize(CGRect r) {
   if (r.size.width < 0) { r.origin.x += r.size.width; r.size.width = -r.size.width; }
