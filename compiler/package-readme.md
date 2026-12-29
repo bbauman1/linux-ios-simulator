@@ -1,0 +1,30 @@
+# Swift compiler with Objective-C interop, prebuilt
+
+For x86_64 Ubuntu 24.04. It compiles Swift that uses `@objc`, `#selector`, `NSObject` subclasses and
+key-value observing, and targets that mix Swift with Objective-C. The sources and scripts are in the
+repo's `compiler/` folder; `VERSION` holds the commit.
+
+## Install
+    apt-get install -y clang lld libicu74 libxml2 libxslt1.1 libgnutls30t64 libcurl4t64 libavahi-client3 libffi8 libzstd1 libuuid1 libgmp10
+    tar xf sim-swift-x86_64.tar.xz -C /opt
+    /opt/sim-swift/setup.sh
+
+Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
+
+## Use
+    S=/opt/sim-swift
+    $S/bin/swiftc $(cat $S/overlay/flags) main.swift -o main
+
+- Import a bridging header with `-import-objc-header`, and write the header for Objective-C with
+  `-emit-objc-header -emit-objc-header-path App-Swift.h`. Do that and `-c -o` in two separate runs.
+- Compile Objective-C with `clang` and the flags in `compiler/tests/swift.sh`, against `$S/gnustep/include`.
+- To add UIKit, run `compiler/overlay/build-uikit.sh $S/overlay` from the repo with
+  `SWIFTC=$S/bin/swiftc GNUSTEP_PREFIX=$S/gnustep UIKIT_LIB=<folder with libUIKit.so>`.
+- Load `$S/gnustep/lib/libobjc.so`, never another build of libobjc2: Swift classes need the changes in ours.
+
+- `Task`, actors and `async` work. In a command line tool, GNUstep's run loop doesn't serve the main queue;
+  `compiler/tests/interop_async.swift` shows how to. UIKit apps already do it.
+
+## Not there yet
+`import Dispatch` and `DispatchQueue`, and Swift's `Data`, `Date`, `URL`, `UUID`, `IndexPath` and JSON coding types. Core Data and prebuilt frameworks
+are untested. `os(iOS)` is false. The Swift package manager is not included.

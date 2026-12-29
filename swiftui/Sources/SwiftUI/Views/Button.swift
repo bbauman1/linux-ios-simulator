@@ -157,6 +157,7 @@ extension Button where Label == Text {
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
 }
 extension Button where Label == SwiftUI.Label<Text, Image> {
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
     public init(_ title: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
 }
 public struct Link<Label: View>: View {
@@ -165,4 +166,7 @@ public struct Link<Label: View>: View {
     public init(destination: URL, @ViewBuilder label: () -> Label) { (url, self.label) = (destination, label()) }
     public var body: some View { Button(action: { openURL(url) }) { label } }
 }
-extension Link where Label == Text { public init(_ title: LocalizedStringKey, destination: URL) { self.init(destination: destination) { Text(title) } } }
+extension Link where Label == Text {
+    public init(_ title: LocalizedStringKey, destination: URL) { self.init(destination: destination) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, destination: URL) { self.init(destination: destination) { Text(title) } }
+}

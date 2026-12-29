@@ -45,7 +45,7 @@ into a lens that follows the finger. Not done yet: glass search fields, sheets a
 
 | Folder in `Sources/` | Contents |
 | --- | --- |
-| `Combine` | The part of Combine that SwiftUI apps commonly use |
+| `Combine` | OpenCombine as one module, with its Dispatch and Foundation parts (`scripts/import-opencombine.py`) |
 | `SwiftUI/Runtime` | The node tree. A node keeps identity and state while view values come and go |
 | `SwiftUI/Data` | `@State`, `@Binding`, `@Environment` and the other property wrappers, animation values |
 | `SwiftUI/Layout` | Size proposals, stacks, grids, the `Layout` protocol |
@@ -86,6 +86,10 @@ Written from Apple's public documentation, published measurements and the refere
 headers, private interfaces, fonts or symbols. OpenSwiftUI was considered as a base and not used: its sources refer to
 Apple's private implementation, and it has no lists, forms, navigation stack, scroll view or tabs.
 
+`Sources/Combine` is [OpenCombine](https://github.com/OpenCombine/OpenCombine) (MIT, license beside the sources), which
+its authors wrote from Combine's public interface and tested behavior. Only `Locks.swift` is ours. 1,485 of its 1,486
+portable tests pass here; the other one checks how a key path is printed.
+
 ## Known gaps
 
 - How far a flick carries is one factor fitted to test app 03, not a model of deceleration.
@@ -95,7 +99,9 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
 - Lazy stacks build all their children.
 - Swipe buttons and the keyboard are not drawn.
-- `UIViewRepresentable` waits for UIKit.
+- `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
+- Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
+- Previews compile but never run. `#Preview` is missing.
 - Tap, long press and drag gestures work, with one finger. Pinching, rotating and combining gestures are missing. Swiping back
   from the edge pops the screen but does not follow the finger.
 - String catalogs, Markdown in text, `@Entry` and `onMove` are missing.

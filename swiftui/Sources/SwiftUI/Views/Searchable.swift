@@ -25,7 +25,7 @@ struct SearchField: View {
                     .buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Clear text"))
             }
         }
-        .environment(\.textFieldStyle, .plain)
+        .environment(\.textFieldStyle, AnyTextFieldStyle(kind: .plain))
         .environment(\.placeholderStyle, .secondary)
         .padding(.horizontal, 6)
         .frame(height: 36)

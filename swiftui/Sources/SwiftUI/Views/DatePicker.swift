@@ -5,10 +5,9 @@ public struct DatePickerComponents: OptionSet, Sendable {
     public init(rawValue: Int) { self.rawValue = rawValue }
     public static let hourAndMinute = Self(rawValue: 1), date = Self(rawValue: 2)
 }
-public enum DatePickerStyleKind: Sendable { case automatic, compact, graphical, wheel }
-private struct DatePickerStyleKey: EnvironmentKey { static var defaultValue: DatePickerStyleKind { .automatic } }
-extension EnvironmentValues { var datePickerStyle: DatePickerStyleKind { get { self[DatePickerStyleKey.self] } set { self[DatePickerStyleKey.self] = newValue } } }
-extension View { public func datePickerStyle(_ style: DatePickerStyleKind) -> some View { environment(\.datePickerStyle, style) } }
+public enum _DatePickerStyleKind: Sendable { case automatic, compact, graphical, wheel }
+private struct DatePickerStyleKey: EnvironmentKey { static var defaultValue: _DatePickerStyleKind { .automatic } }
+extension EnvironmentValues { var datePickerStyle: _DatePickerStyleKind { get { self[DatePickerStyleKey.self] } set { self[DatePickerStyleKey.self] = newValue } } }
 
 public struct DatePicker<Label: View>: View {
     @Binding var selection: Date
