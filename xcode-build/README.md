@@ -88,6 +88,8 @@ What the frameworks need to provide: a Swift module or clang module for each fra
 `-module-link-name` so that the library is linked by importing it, and a `Darwin` module, because code that falls through
 `#if os(Linux)` imports it.
 
+Apps that import `os` or `OSLog` need the modules in [runtime/os](runtime/os/README.md).
+
 ## Tests
 
 ```sh
