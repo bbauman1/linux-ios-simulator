@@ -12,7 +12,7 @@ typedef struct {
   BOOL active, spring;
   double t0, x0, v0, target;
 } SIMAxis;
-static const double kSpring = 11;  // 1/s; settles in roughly half a second
+static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 
 @implementation UIScrollView {
   SIMAxis _axis[2];
@@ -194,7 +194,7 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   double k = -1000 * log(_decelerationRate);  // decay per second
   for (int i = 0; i < 2; i++) {
     if (fabs(v[i]) < 20) v[i] = 0;
-    to[i] = at[i] + v[i] / k;
+    to[i] = at[i] + (v[i] - copysign(v[i] ? 10 : 0, v[i])) / k;  // it stops once it is slower than 10 points a second
     if (_pagingEnabled && page[i] > 0) {
       double here = (at[i] - mn[i]) / page[i];
       double p = fabs(v[i]) > 200 ? (v[i] > 0 ? floor(here) + 1 : ceil(here) - 1) : round(here);
