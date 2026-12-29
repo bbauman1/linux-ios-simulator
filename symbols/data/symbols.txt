@@ -225,9 +225,9 @@ newspaper newspaper f
 book book-open f
 books.vertical books f
 book.closed book f
-text.book.closed book-bookmark f ~
+text.book.closed book|with=text-align-left@136,96,80 f
 character.book.closed book|with=own:letter_a@136,96,72 f
-menucard book-open-text f ~
+menucard own:page|with=fork-knife@128,128,104 f
 magazine book-open f ~
 bookmark bookmark-simple f s
 folder folder-simple f b=plus,minus,person.crop,gearshape,questionmark
@@ -239,7 +239,7 @@ tray.and.arrow.up tray-arrow-up f
 archivebox archive f
 externaldrive hard-drive f b=plus,checkmark
 internaldrive hard-drive f
-opticaldiscdrive disc f ~
+opticaldiscdrive own:disc_drive f
 trash trash f s
 paperplane paper-plane-tilt f
 envelope envelope-simple f b=.,plus,person.crop
@@ -277,7 +277,7 @@ text.magnifyingglass list-magnifying-glass
 text.cursor cursor-text
 increase.indent text-indent
 decrease.indent text-outdent
-increase.quotelevel text-indent ~
+increase.quotelevel own:quote_level
 quote.opening own:quote_open
 quote.closing own:quote_close
 quote.bubble chat|with=own:quote_open@128,120,92 f
@@ -317,7 +317,7 @@ rectangle.on.rectangle cards f s
 square.on.circle circle|at=96,96,152|over=square@164,164,144 f
 plus.square.on.square copy|with=plus@100,156,64 f
 rectangle.3.group own:rects3 f
-rectangle.3.group.bubble layout f ~
+rectangle.3.group.bubble chat|with=own:rects3!@128,120,120 f
 rectangle.portrait.on.rectangle.portrait cards f
 
 # --- shapes
@@ -357,7 +357,7 @@ seal seal f
 rhombus diamond f
 app own:app f b=.
 app.dashed own:app_dashed
-square.fill.on.square.fill copy! ~
+square.fill.on.square.fill square!|at=156,100,152|over=square!@100,156,152
 star star f s
 star.leadinghalf.filled star|half=left
 star.square.on.square copy|with=star!@100,156,72 f
@@ -395,7 +395,7 @@ bell bell f s b=.
 bell.and.waves.left.and.right bell-ringing f
 flag flag f s
 flag.checkered flag-checkered
-flag.2.crossed flag|flipx|rot=-16|at=80,124,176|over=flag^rot=16@176,124,176 f ~
+flag.2.crossed own:crossed_flags f
 tag tag f s
 pin push-pin f s
 mappin map-pin-simple s
@@ -419,9 +419,9 @@ eyeglasses eyeglasses
 sunglasses sunglasses f
 ear ear f
 nose smiley-blank f ~
-mouth smiley f ~
+mouth own:lips f
 brain brain
-brain.head.profile head-circuit f ~
+brain.head.profile head-circuit f
 hand.raised hand-palm f s
 hand.thumbsup thumbs-up f
 hand.thumbsdown thumbs-down f
@@ -434,7 +434,7 @@ hand.tap hand-tap f
 hand.draw hand-pointing|at=148,164,168|over=-own:scribble_line@84,48,136 f
 hand.wave hand-waving f
 hands.clap hands-clapping f
-hands.sparkles hands-clapping f ~
+hands.sparkles hands-clapping|at=108,152,192|over=-star-four!@204,60,88 f
 face.smiling smiley f=smiley!
 face.dashed circle-dashed|with=own:face@128,132,104
 faceid scan-smiley
@@ -482,21 +482,21 @@ person.icloud cloud|with=user!@150,140,76 f
 figure.walk person-simple-walk
 figure.run person-simple-run
 figure.stand person
-figure.wave person-simple ~
+figure.wave own:figure_wave
 figure.arms.open person-arms-spread
-figure.2.and.child.holdinghands users-three ~
-figure.and.child.holdinghands users ~
+figure.2.and.child.holdinghands own:family_3
+figure.and.child.holdinghands own:family_2
 figure.hiking person-simple-hike
 figure.outdoor.cycle person-simple-bike
 figure.pool.swim person-simple-swim
 figure.skiing.downhill person-simple-ski
 figure.snowboarding person-simple-snowboard
-figure.mind.and.body person-simple-tai-chi ~
-figure.yoga person-simple-tai-chi ~
-figure.cooldown person-simple-tai-chi ~
-figure.strengthtraining.traditional barbell ~
+figure.mind.and.body own:figure_lotus
+figure.yoga own:figure_yoga
+figure.cooldown own:figure_cooldown
+figure.strengthtraining.traditional own:figure_barbell
 figure.roll wheelchair-motion
-figure.stairs steps ~
+figure.stairs own:figure_stairs
 accessibility person-simple-circle f
 
 # --- communication
@@ -601,7 +601,7 @@ music.note.list playlist
 music.quarternote.3 music-notes
 music.note.house house-simple|with=music-note!@128,144,76 f
 headphones headphones
-airpods headphones ~
+airpods own:earbuds
 hifispeaker speaker-hifi f
 radio radio f
 guitars guitar f
@@ -621,7 +621,7 @@ photo.artframe own:art_frame|with=image!@128,128,104
 camera camera f
 camera.rotate camera-rotate f
 arrow.triangle.2.circlepath.camera camera-rotate f
-camera.metering.center.weighted vignette ~
+camera.metering.center.weighted own:metering
 camera.filters intersect-three
 camera.aperture aperture
 video.badge.waveform video-camera|over=-waveform@204,192,96 f
@@ -631,8 +631,8 @@ play.tv monitor-play f
 rectangle.stack.person.crop own:rect_stack|with=user!@128,162,84 f
 rectangle.on.rectangle.angled own:rectangle|at=112,96,184|rot=10|over=own:rectangle^rot=-6@148,156,184 f
 pip picture-in-picture f
-pip.enter picture-in-picture
-pip.exit picture-in-picture ~
+pip.enter picture-in-picture|with=arrow-down-right@84,104,56
+pip.exit picture-in-picture|with=arrow-up-left@84,104,56
 timer timer
 livephoto own:live_photo
 wand.and.stars magic-wand
@@ -653,8 +653,8 @@ hourglass hourglass
 hourglass.bottomhalf.filled hourglass-low
 hourglass.tophalf.filled hourglass-high
 calendar calendar-blank b=plus,minus,clock,exclamationmark,checkmark
-calendar.day.timeline.left calendar-dots ~
-deskclock clock f ~
+calendar.day.timeline.left own:day_timeline
+deskclock clock|at=128,116,200|with=own:clock_feet f=clock!|at=128,116,200|over=-own:clock_feet!
 applewatch watch s
 
 # --- commerce
@@ -681,7 +681,6 @@ chart.line.downtrend.xyaxis chart-line-down
 chart.xyaxis.line chart-line
 chart.dots.scatter chart-scatter
 chart.bar.doc.horizontal own:page|with=chart-bar-horizontal@128,128,104 f
-chart.bar.horizontal chart-bar-horizontal ~
 gauge gauge
 gauge.with.needle gauge f
 gauge.with.dots.needle.50percent own:needle_50
@@ -713,7 +712,7 @@ case briefcase f
 cube cube f
 cube.transparent cube-transparent f=cube-transparent!
 arkit cube-focus
-view.3d cube-focus ~
+view.3d three-d
 rotate.3d arrows-clockwise|with=cube@128,128,96 f=arrows-clockwise|with=cube!@128,128,96
 flask flask f
 testtube.2 test-tube
@@ -736,7 +735,7 @@ die.face.6 dice-six f
 paintbrush.pointed.fill paint-brush!
 level own:level f
 ladybug bug-beetle f
-ant bug f ~
+ant own:ant f
 terminal terminal-window f
 apple.terminal terminal-window f
 command command
@@ -759,7 +758,7 @@ cursorarrow.click cursor-click
 cursorarrow.click.2 cursor-click
 computermouse mouse f
 printer printer f
-scanner scan f ~
+scanner own:flat_scanner f
 faxmachine printer f ~
 
 # --- devices
@@ -802,7 +801,7 @@ visionpro virtual-reality f
 
 # --- home and places
 house house-simple f
-house.lodge warehouse f ~
+house.lodge own:lodge f
 building building f
 building.2 buildings f
 building.columns bank f
@@ -810,7 +809,7 @@ bed.double bed f
 sofa couch f
 chair chair f
 chair.lounge armchair f
-lamp.desk lamp f ~
+lamp.desk own:desk_lamp f
 lamp.floor own:floor_lamp f
 lamp.table lamp f
 lamp.ceiling lamp-pendant f
@@ -818,16 +817,16 @@ fan fan f
 shower shower f
 bathtub bathtub f
 toilet toilet f
-sink drop f ~
+sink own:sink f
 washer washing-machine f
 refrigerator own:fridge f
 oven oven f
-frying.pan cooking-pot f ~
-stove oven f ~
-cooktop cooking-pot f ~
+frying.pan own:pan f
+stove oven f
+cooktop own:burners f
 door.left.hand.closed door
 door.left.hand.open door-open
-fireplace campfire f ~
+fireplace own:hearth|with=fire!@128,168,84 f=own:hearth!|over=-fire!@128,168,84
 tent tent f
 signpost.right signpost f
 mountain.2 mountains f
@@ -839,9 +838,9 @@ hanger coat-hanger
 tshirt t-shirt f
 shoe sneaker f
 cup.and.saucer coffee f
-mug beer-stein f ~
+mug own:mug f
 wineglass wine f
-waterbottle beer-bottle f ~
+waterbottle own:water_bottle f
 takeoutbag.and.cup.and.straw tote-simple|at=96,152,168|over=pint-glass@196,140,136 f
 fork.knife fork-knife
 carrot carrot f
@@ -852,10 +851,10 @@ car car f
 car.side car-profile f
 car.2 car|at=164,92,160|over=car@92,164,168 f
 bus bus f
-bus.doubledecker bus f ~
+bus.doubledecker own:bus_2 f
 tram tram f
 cablecar cable-car f
-train.side.front.car train-simple ~
+train.side.front.car own:train_side f
 lightrail train f
 ferry boat f
 sailboat sailboat f
@@ -865,11 +864,10 @@ motorcycle motorcycle f
 airplane airplane
 airplane.departure airplane-takeoff
 airplane.arrival airplane-landing
-truck.pickup.side truck f ~
+truck.pickup.side own:pickup f
 steeringwheel steering-wheel
 engine.combustion engine f
 parachute parachute f
-rocket rocket-launch f ~
 
 # --- nature and weather
 sun.max sun f
@@ -877,7 +875,7 @@ sun.min sun-dim f
 sun.horizon sun-horizon f
 sunrise sun-horizon|over=-arrow-up@128,44,64 f
 sunset sun-horizon|over=-arrow-down@128,44,64 f
-sun.haze sun-horizon f ~
+sun.haze sun|at=128,72,144|over=own:haze_lines@128,192,200 f=sun!|at=128,72,144|over=-own:haze_lines@128,192,200
 cloud cloud f
 cloud.sun cloud-sun f
 cloud.moon cloud-moon f
@@ -895,8 +893,8 @@ hurricane hurricane
 umbrella umbrella f
 thermometer thermometer-simple
 thermometer.medium thermometer
-thermometer.low thermometer-cold ~
-thermometer.high thermometer-hot ~
+thermometer.low own:thermometer_low
+thermometer.high own:thermometer_high
 thermometer.sun thermometer-hot f
 thermometer.snowflake thermometer-cold
 humidity drop-half f ~
@@ -904,8 +902,8 @@ rainbow rainbow
 leaf leaf f
 tree tree f
 camera.macro flower-tulip
-laurel.leading plant ~
-globe.badge.chevron.backward globe ~
+laurel.leading own:laurel
+globe.badge.chevron.backward globe|over=-own:back_badge!@200,196,92
 pawprint paw-print f
 dog dog f
 cat cat f
@@ -923,9 +921,8 @@ pills pill f
 pill pill f
 syringe syringe f
 bandage bandaids f
-cross.vial test-tube f ~
-bed.double.badge.plus bed ~
-lungs heartbeat f ~
+cross.vial own:vial f
+lungs own:lungs f
 facemask face-mask f
 allergens virus f ~
 microbe virus f
@@ -939,8 +936,8 @@ football football f
 tennisball tennis-ball f
 tennis.racket racquet
 volleyball volleyball f
-figure.bowling bowling-ball ~
-hockey.puck hockey f ~
+figure.bowling own:figure_bowling
+hockey.puck own:puck f
 skateboard own:skateboard f
 
 # --- more combinations
@@ -1024,5 +1021,8 @@ sparkles.2 sparkle
 square.text.square square|with=text-t@128,128,100 f ~
 triangle.inset.filled own:triangle_inset
 widget.small own:app|with=squares-four!@128,128,104 b=plus ~
+
+laurel.trailing own:laurel|flipx
+square.and.arrow.up.trianglebadge.exclamationmark export|over=-own:warning_badge!@200,200,104
 
 # Letters and numbers for enclosures are drawn in own_icons.py: a.circle ... z.circle, 0.circle ... 50.circle

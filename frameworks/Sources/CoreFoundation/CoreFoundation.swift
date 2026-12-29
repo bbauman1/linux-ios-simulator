@@ -53,3 +53,10 @@ public func CFDataGetBytePtr(_ data: CFData!) -> UnsafePointer<UInt8>! {
 
 public typealias OSStatus = Int32
 public let noErr: OSStatus = 0
+
+/// Apple's version refuses text that RFC 3986 does not allow, and so does this one: nothing gets percent-encoded for the caller.
+public func CFURLCreateWithString(_ allocator: CFAllocator?, _ string: CFString!, _ base: CFURL!) -> CFURL! {
+    let text = string as String
+    guard let url = base.map({ URL(string: text, relativeTo: $0 as URL) }) ?? URL(string: text), url.relativeString == text else { return nil }
+    return url as NSURL
+}

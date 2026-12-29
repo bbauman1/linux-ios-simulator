@@ -4,7 +4,7 @@ nonisolated(unsafe) private var failures = 0
 nonisolated(unsafe) private var checks = 0
 
 func check(_ condition: @autoclosure () throws -> Bool, _ what: String, line: Int = #line) {
-    checks += 1
+    checks += 1; fflush(nil)
     do { if try condition() { return }; print("  line \(line): \(what)") } catch { print("  line \(line): \(what): \(error)") }
     failures += 1
 }
