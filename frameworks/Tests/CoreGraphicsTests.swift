@@ -1,0 +1,108 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+func context(_ w: Int, _ h: Int, _ info: UInt32 = CGImageAlphaInfo.premultipliedLast.rawValue, space: CGColorSpace = CGColorSpaceCreateDeviceRGB(), data: UnsafeMutableRawPointer? = nil, row: Int = 0) -> CGContext {
+    CGContext(data: data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: row, space: space, bitmapInfo: info)!
+}
+extension CGContext {
+    /// The bytes of a pixel, with y counted from the top as in memory.
+    func pixel(_ x: Int, _ y: Int) -> [UInt8] {
+        let n = bitsPerPixel / 8
+        return (0..<n).map { data!.load(fromByteOffset: y * bytesPerRow + x * n + $0, as: UInt8.self) }
+    }
+}
+
+@main struct Main {
+    static func main() {
+        let t = CGAffineTransform(translationX: 10, y: 20).scaledBy(x: 2, y: 3).rotated(by: 0.5)
+        let p = CGPoint(x: 3, y: 4).applying(t).applying(t.inverted())
+        check(abs(p.x - 3) < 1e-9 && abs(p.y - 4) < 1e-9, "inverse")
+        same(CGPoint(x: 1, y: 1).applying(CGAffineTransform(translationX: 10, y: 0).scaledBy(x: 2, y: 2)), CGPoint(x: 12, y: 2), "order")
+
+        let red = CGColor(red: 1, green: 0, blue: 0, alpha: 1), blue = CGColor(red: 0, green: 0, blue: 1, alpha: 1)
+        // The origin is at the bottom left, and memory starts at the top.
+        let c = context(4, 4)
+        c.setFillColor(red); c.fill(CGRect(x: 0, y: 0, width: 4, height: 1))
+        same(c.pixel(0, 3), [255, 0, 0, 255], "bottom row"); same(c.pixel(0, 0), [0, 0, 0, 0], "top row")
+        same(c.ctm, .identity, "CTM")
+        let little = context(1, 1, CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)
+        little.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 0.5)); little.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        same(little.pixel(0, 0), [0, 0, 128, 128], "BGRA")
+        let gray = context(1, 1, CGImageAlphaInfo.none.rawValue, space: CGColorSpaceCreateDeviceGray())
+        gray.setFillColor(gray: 0.5, alpha: 1); gray.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        same(gray.pixel(0, 0), [128], "gray")
+        check(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.last.rawValue) == nil, "a format iOS refuses")
+
+        // An image keeps its orientation when it is drawn, cropped and read back.
+        let image = c.makeImage()!
+        let copy = context(4, 4)
+        copy.interpolationQuality = .none
+        copy.draw(image, in: CGRect(x: 0, y: 0, width: 4, height: 4))
+        same(copy.pixel(0, 3), [255, 0, 0, 255], "drawn image, bottom"); same(copy.pixel(0, 0), [0, 0, 0, 0], "drawn image, top")
+        let bottom = image.cropping(to: CGRect(x: 0, y: 3, width: 2, height: 1))!
+        same([UInt8]((bottom.dataProvider!.data! as Data).prefix(4)), [255, 0, 0, 255], "cropped from the top left"); same(bottom.width, 2, "cropped width")
+        let alpha = context(4, 4, CGImageAlphaInfo.alphaOnly.rawValue, space: CGColorSpaceCreateDeviceGray())
+        alpha.draw(image, in: CGRect(x: 0, y: 0, width: 4, height: 4))
+        same([alpha.pixel(0, 3), alpha.pixel(0, 0)], [[255], [0]], "alpha only")
+
+        // The app's own memory: what it writes is used, and drawing shows up there at once.
+        var memory = [UInt8](repeating: 0, count: 16)
+        memory.withUnsafeMutableBytes { bytes in
+            bytes[0] = 255; bytes[3] = 255
+            let own = context(2, 2, data: bytes.baseAddress, row: 8)
+            own.setFillColor(blue); own.fill(CGRect(x: 1, y: 0, width: 1, height: 1))
+            same(Array(bytes), [255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255], "shared memory")
+            bytes[5] = 255; bytes[7] = 255
+            let data = own.makeImage()!.dataProvider!.data! as Data
+            same(Array(data[4..<8]), [0, 255, 0, 255], "a pixel written later")
+        }
+
+        let path = CGMutablePath()
+        path.addArc(center: .zero, radius: 10, startAngle: 0, endAngle: .pi / 2, clockwise: false)
+        let box = path.boundingBoxOfPath
+        check(abs(box.minX) < 0.01 && abs(box.minY) < 0.01 && abs(box.maxX - 10) < 0.01 && abs(box.maxY - 10) < 0.01, "a quarter circle, counterclockwise: \(box)")
+        var types: [CGPathElementType] = []
+        CGPath(rect: CGRect(x: 0, y: 0, width: 1, height: 1), transform: nil).applyWithBlock { types.append($0.pointee.type) }
+        same(types, [.moveToPoint, .addLineToPoint, .addLineToPoint, .addLineToPoint, .closeSubpath], "elements of a rectangle")
+        check(CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 10, height: 10), transform: nil).contains(CGPoint(x: 5, y: 5)), "contains")
+
+        // A path keeps its place when the CTM changes before it is drawn.
+        let moved = context(4, 4)
+        moved.setFillColor(red); moved.addRect(CGRect(x: 0, y: 0, width: 1, height: 1)); moved.translateBy(x: 3, y: 3); moved.fillPath()
+        same([moved.pixel(0, 3), moved.pixel(3, 0)], [[255, 0, 0, 255], [0, 0, 0, 0]], "path and CTM")
+
+        let shaded = context(100, 1), gradient = CGGradient(colorsSpace: nil, colors: [red, blue] as CFArray, locations: nil)!
+        shaded.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 100, y: 0), options: [])
+        check(shaded.pixel(2, 0)[0] > 240 && shaded.pixel(97, 0)[2] > 240, "gradient")
+
+        // ImageIO
+        let picture = context(40, 20, CGImageAlphaInfo.noneSkipLast.rawValue)
+        picture.setFillColor(red); picture.fill(CGRect(x: 0, y: 10, width: 40, height: 10)); picture.setFillColor(blue); picture.fill(CGRect(x: 0, y: 0, width: 40, height: 10))
+        func encode(_ type: String) -> Data {
+            let out = CFDataCreateMutable(nil, 0)!, destination = CGImageDestinationCreateWithData(out, type as CFString, 1, nil)!
+            CGImageDestinationAddImage(destination, picture.makeImage()!, nil)
+            check(CGImageDestinationFinalize(destination), "write \(type)")
+            return out as Data
+        }
+        for type in ["public.png", "public.jpeg"] {
+            let source = CGImageSourceCreateWithData(encode(type) as CFData, nil)!
+            same(CGImageSourceGetType(source) as String?, type, "type"); same(CGImageSourceGetCount(source), 1, "count")
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as NSDictionary?
+            same(properties?[kCGImagePropertyPixelWidth] as? Int, 40, "width of \(type)")
+        }
+        // The same JPEG with an Exif block that says 6: the top of the scene is on the right of the stored picture.
+        var jpeg = encode("public.jpeg")
+        let exif: [UInt8] = [0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]
+        jpeg.insert(contentsOf: exif, at: 2)
+        let source = CGImageSourceCreateWithData(jpeg as CFData, nil)!
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 20]
+        same((CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as NSDictionary?)?[kCGImagePropertyOrientation] as? UInt32, 6, "orientation")
+        let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)!
+        same([thumbnail.width, thumbnail.height], [10, 20], "turned and scaled")
+        let row = thumbnail.dataProvider!.data! as Data
+        check(row[1 * 4 + 2] > 200 && row[8 * 4] > 200, "the stored top, in red, is now on the right")
+        same(CGImageSourceGetCount(CGImageSourceCreateWithData(Data([1, 2, 3]) as CFData, nil)!), 0, "not an image")
+        finish("CoreGraphics, ImageIO")
+    }
+}
