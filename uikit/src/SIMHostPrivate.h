@@ -4,6 +4,7 @@
 #import "UIKitPrivate.h"
 #import <SIMHost.h>
 extern void SIMStartApp(NSString *principal, NSString *delegate);
+extern void SIMUpdateKeyboard(void), SIMToggleKeyboard(void);
 extern void SIMFrame(void);   // gestures, scrolling, layout, drawing, animations
 extern BOOL SIMRender(void);  // YES when the pixels changed
 extern SrSurface *SIMScreenSurface(void);

@@ -420,19 +420,22 @@ static NSAttributedString *Rest(NSAttributedString *s, NSUInteger from, NSRange 
   return c;
 }
 - (NSTextContainer *)textContainerForGlyphAtIndex:(NSUInteger)i effectiveRange:(NSRange *)r withoutAdditionalLayout:(BOOL)w { return [self textContainerForGlyphAtIndex:i effectiveRange:r]; }
+- (CGFloat)simEmptyHeight:(NSTextContainer *)c { UIFont *f = c.simView.typingAttributes[NSFontAttributeName] ?: [UIFont systemFontOfSize:12]; return f.lineHeight + f.simLineGap; }
 - (CGRect)usedRectForTextContainer:(NSTextContainer *)c {
   NSUInteger n, ci = [_containers indexOfObjectIdenticalTo:c];
   const SIMTextLine *l = [self lineTable:&n];
-  if (!_textStorage.length) return CGRectMake(0, 0, 2 * c.lineFragmentPadding, [c.simView.typingAttributes[NSFontAttributeName] lineHeight]);
+  if (!_textStorage.length) return CGRectMake(0, 0, 2 * c.lineFragmentPadding, [self simEmptyHeight:c]);
+  // A text style's font has room below every line, also the last.
+  CGFloat gap = self.extraLineFragmentTextContainer ? 0 : ((UIFont *)[_textStorage attribute:NSFontAttributeName atIndex:_textStorage.length - 1 effectiveRange:NULL]).simLineGap;
   if (_pieces.count == 1 && _containers.count == 1 && CGPointEqualToPoint(_pieces[0]->_at, CGPointMake(c.lineFragmentPadding, 0))) {
     SrSize s = sr_text_layout_size(_pieces[0]->_layout);
-    return CGRectMake(0, 0, s.width + 2 * c.lineFragmentPadding, s.height);
+    return CGRectMake(0, 0, s.width + 2 * c.lineFragmentPadding, s.height + gap);
   }
   CGRect all = CGRectNull;
   for (NSUInteger k = 0; k < n; k++) if (l[k].container == ci) all = CGRectUnion(all, l[k].used);
   if (ci + 1 == _containers.count && self.extraLineFragmentTextContainer) all = CGRectUnion(all, self.extraLineFragmentUsedRect);
   if (CGRectIsNull(all)) return CGRectZero;
-  return CGRectMake(MIN(0, all.origin.x), 0, CGRectGetMaxX(all) - MIN(0, all.origin.x), CGRectGetMaxY(all));
+  return CGRectMake(MIN(0, all.origin.x), 0, CGRectGetMaxX(all) - MIN(0, all.origin.x), CGRectGetMaxY(all) + (ci + 1 == _containers.count ? gap : 0));
 }
 // The empty line at the end of a text that is empty or ends with a newline.
 - (CGRect)extraLineFragmentRect {

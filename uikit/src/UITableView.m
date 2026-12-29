@@ -601,8 +601,18 @@ const CGFloat UITableViewAutomaticDimension = -1;
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
   return t.simStaticSections ? [t.simStaticSections[p.section][@"heights"][p.row] doubleValue] : t.rowHeight;
 }
+// As Apple's: the end of the table and the field being edited stay clear of the keyboard.
+- (void)simKeyboardChanged {
+  UITableView *t = self.viewIfLoaded ? self.tableView : nil;
+  if (![t isKindOfClass:[UITableView class]] || !t.window) return;
+  t.simKeyboardInset = SIMKeyboardOverlap(t);
+  UIView *f = (UIView *)UIApplication.sharedApplication.simFirstResponder;
+  if (t.simKeyboardInset > 0 && [f isKindOfClass:[UIView class]] && [f isDescendantOfView:t]) [t scrollRectToVisible:[f convertRect:f.bounds toView:t] animated:NO];
+  else [t simStayInside];
+}
 - (void)viewWillAppear:(BOOL)a {
   [super viewWillAppear:a];
+  SIMFollowKeyboard(self);
   if (_clearsSelectionOnViewWillAppear) for (NSIndexPath *p in self.tableView.indexPathsForSelectedRows) [self.tableView deselectRowAtIndexPath:p animated:a];
 }
 @end
