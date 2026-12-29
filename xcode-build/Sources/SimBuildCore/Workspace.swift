@@ -54,7 +54,8 @@ public enum Workspace {
             for item in try contents(of: path) {
                 if item.pathExtension == "xcodeproj" {
                     if Files.exists(item) { try projects.load(item) }
-                    else { graph.diagnostics.warn("project in the workspace is missing: \(item)", path: path) }
+                    else { graph.diagnostics.warn("project in the workspace is missing: \(item)"
+                        + (item.hasSuffix("/Pods/Pods.xcodeproj") ? "; run `pod install`" : ""), path: path) }
                 } else if Files.exists(item.appending(path: "Package.swift")) { local.append(item) }
             }
             projects.loadSchemes(path)
@@ -77,6 +78,8 @@ public enum Workspace {
                 }
             }
         }
+        CocoaPods.adapt(graph)
+        LinkerFlags.resolve(graph)
         for target in graph.allTargets where !target.buildRulePatterns.isEmpty {
             graph.diagnostics.warn("\(target.id) has custom build rules, which are not run: "
                 + target.buildRulePatterns.joined(separator: ", "))

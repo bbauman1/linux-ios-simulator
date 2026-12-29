@@ -1,5 +1,5 @@
 // HTTP and WebSocket access to one simulator.
-//   POST /api/<action>   JSON in, JSON out (PNG for screenshot)
+//   POST /api/<action>   JSON in, JSON out (PNG for screenshot, MP4 for stop_recording)
 //   GET  /               the browser viewer
 //   GET  /live           WebSocket used by the viewer
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -114,13 +114,14 @@ async function handle(
   if (request.method !== "POST") return sendJson(response, 405, { error: "Use POST" });
 
   const result = await perform(sim, pathname.slice("/api/".length), await readBody(request));
-  if (result.image) {
+  const media = result.image ?? result.video;
+  if (media) {
     response.writeHead(200, {
-      "content-type": "image/png",
+      "content-type": result.image ? "image/png" : "video/mp4",
       "cache-control": "no-store",
       "x-settled": String(result.settled),
     });
-    response.end(result.image);
+    response.end(media);
   } else {
     sendJson(response, 200, result);
   }

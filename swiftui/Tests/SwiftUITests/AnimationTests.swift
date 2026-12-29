@@ -177,4 +177,82 @@ import Testing
         #expect(player.color(6)[0].frame.minY == rest && player.color(6.1)[0].frame.minY > rest)
         #expect(player.color(9).isEmpty)
     }
+
+    // MARK: Values and transitions of the app's own
+
+    private struct Shift: ViewModifier, Animatable {
+        var x: Double
+        nonisolated var animatableData: Double { get { x } set { x = newValue } }
+        func body(content: Content) -> some View { content.offset(x: x * x) }
+    }
+    @Test func animatableModifierRunsForEveryFrame() {
+        let model = Model()
+        struct Content: View { let model: Model; var body: some View { Color.red.frame(width: 10, height: 10).modifier(Shift(x: model.isOn ? 10 : 0)) } }
+        let host = ViewHost(size: CGSize(width: 200, height: 200), rootView: Content(model: model))
+        host.playsAnimatedValues = true
+        func x(_ time: Double) -> CGFloat {
+            host.advance(to: time)
+            var found: CGFloat = 0
+            func walk(_ node: RenderNode, _ x: CGFloat) {
+                if case .shape = node.content, node.frame.width == 10 { found = x + node.frame.minX }
+                node.children.forEach { walk($0, x + node.frame.minX) }
+            }
+            walk(host.render(at: time), 0)
+            return found
+        }
+        let start = x(0)
+        withAnimation(.linear(duration: 1)) { model.isOn = true }
+        #expect(x(1) == start)
+        // The body squares the value, which blending the final positions would not show.
+        #expect(abs(x(1.5) - start - 25) < 0.01)
+        #expect(host.isAdvancing)
+        #expect(abs(x(2) - start - 100) < 0.01)
+        #expect(!host.isAdvancing)
+        // Without a host that plays them, values arrive at once.
+        host.playsAnimatedValues = false
+        withAnimation(.linear(duration: 1)) { model.isOn = false }
+        #expect(x(3) == start)
+    }
+    private struct Away: ViewModifier { let isAway: Bool; func body(content: Content) -> some View { content.offset(x: isAway ? 80 : 0).opacity(isAway ? 0 : 1) } }
+    @Test func customTransitionBlendsItsTwoStates() {
+        struct Example: View {
+            let model: Model
+            var body: some View { ZStack { if model.isOn { Color.red.frame(width: 10, height: 10).transition(.modifier(active: Away(isAway: true), identity: Away(isAway: false))) } }.frame(width: 100, height: 100) }
+        }
+        let model = Model(), player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model)))
+        withAnimation(.linear(duration: 1)) { model.isOn = true }
+        player.commit(at: 0)
+        let half = player.color(0.5), end = player.color(1)
+        #expect(half.count == 1 && end.count == 1)
+        #expect(abs(half[0].opacity - 0.5) < 0.01)
+        #expect(abs(half[0].frame.minX - end[0].frame.minX - 40) < 0.01)
+        withAnimation(.linear(duration: 1)) { model.isOn = false }
+        player.commit(at: 2)
+        #expect(abs((player.color(2.25).first?.frame.minX ?? 0) - end[0].frame.minX - 20) < 0.01)
+        #expect(player.color(3.1).isEmpty)
+    }
+    @Test func numbersRollDigitByDigit() {
+        struct Content: View { let model: Model; var body: some View { Text(verbatim: String(Int(model.other))).contentTransition(.numericText(value: model.other)) } }
+        let model = Model()
+        model.other = 41
+        let player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Content(model: model)))
+        func texts(_ time: Double) -> [String] {
+            var found: [String] = []
+            func walk(_ node: RenderNode) { if case .text(let text) = node.content { found.append(text.string) }; node.children.forEach(walk) }
+            walk(player.animator.frame(at: time))
+            return found
+        }
+        withAnimation { model.other = 42 }
+        player.commit(at: 0)
+        #expect(texts(0.1).sorted() == ["1", "2", "4"])
+        #expect(texts(3) == ["4", "2"])
+        #expect(player.host.accessibilityElements().map(\.label) == ["42"])
+    }
+    @Test func springsAndCurves() {
+        for spring in [Spring(duration: 1, bounce: 0), Spring(duration: 1, bounce: 0.3), Spring(response: 0.6, dampingRatio: 2)] {
+            for t in [0.1, 0.4, 0.9] { #expect(abs(spring.value(target: 1.0, time: t) - Animation.spring(spring).progress(at: t)) < 1e-9) }
+        }
+        #expect(abs(UnitCurve.easeInOut.value(at: 0.5) - 0.5) < 1e-6)
+        #expect(abs(UnitCurve.easeIn.inverse.value(at: UnitCurve.easeIn.value(at: 0.3)) - 0.3) < 1e-6)
+    }
 }

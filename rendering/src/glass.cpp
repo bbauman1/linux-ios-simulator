@@ -1,0 +1,813 @@
+// Liquid Glass for a CPU.
+//
+// Every number here was measured from screenshots of public API (test-apps/glass-probe): a colour ramp behind the glass
+// shows where each pixel was fetched from, flat tiles give the colour response, an edge gives the blur.
+//
+// The picture is made of
+//   S, the backdrop almost sharp, bent near the rim as by a lens with a circular bevel,
+//   W, the backdrop blurred with a sigma of 15 points, not bent (regular glass only; frosted glass has W in place of S),
+//   a colour response to S and W, then rim light, an outline just outside the shape, and a shadow.
+// W is so smooth that it is made at one sample per 4 points. The geometry goes into a map that is kept while the shape
+// stays the same, so a frame costs one bilinear fetch and one polynomial per pixel. Past the bevel nothing is bent, and
+// the fetch goes too. The shadow never needs the backdrop: it only darkens.
+//
+// The loops marked SR_CLONES are written for the compiler to vectorise: short runs of plain arrays, no branches.
+#include "glass.h"
+
+#include <algorithm>
+#include <cstring>
+#include <tuple>
+
+// By feature level: naming a CPU, as in arch=haswell, would match that exact model only.
+#if defined(__x86_64__) && defined(__linux__)
+#define SR_CLONES __attribute__((target_clones("arch=x86-64-v4", "arch=x86-64-v3", "default")))
+#else
+#define SR_CLONES
+#endif
+
+namespace {
+constexpr float kWideSigma = 15, kWideCell = 4;  // points
+
+// Colour response of regular glass, for shapes 44, 62 and 160 or more points across.
+// out = 1, a, b, aa, bb, ab, S, W, SS, WW, SW; a and b are the luminance of S and W.
+constexpr float kResponse[2][3][11] = {
+    {{0.5227f, -0.0884f, -0.3692f, -0.0543f, -0.0398f, 0.1054f, 0.1375f, 0.8236f, 0.3763f, 0.1946f, -0.6184f},
+     {0.5242f, 0.0071f, -0.4842f, -0.1036f, 0.0977f, 0.0422f, 0.0420f, 0.9368f, 0.3799f, -0.0029f, -0.4477f},
+     {0.5344f, -0.1465f, -0.0193f, -0.1712f, -0.3413f, 0.4203f, 0.1209f, 0.6513f, 0.2231f, 0.1352f, -0.4148f}},
+    {{0.1299f, -0.2971f, -0.0163f, 0.0864f, -0.3156f, 0.0300f, 0.6095f, 0.7015f, -0.4521f, -0.1819f, 0.4321f},
+     {0.1298f, -0.2202f, -0.0791f, 0.0576f, -0.2568f, -0.0153f, 0.5779f, 0.7221f, -0.4234f, -0.1815f, 0.4150f},
+     {0.1481f, -0.1022f, -0.1310f, 0.1505f, -0.1403f, -0.3151f, 0.2922f, 0.8463f, -0.1711f, -0.1765f, 0.0787f}}};
+// Light added at the rim where it faces up or down, by depth in thirds of a point, 0...255.
+constexpr int kRimSteps = 22;
+constexpr float kRim[3][kRimSteps] = {
+    {6, 32, 22, 10, 8, 7, 6.5f, 5.5f, 5, 4.6f, 4.2f, 3.8f, 3.4f, 3, 2.6f, 2.2f, 1.8f, 1.4f, 1, 0.6f, 0.3f, 0},   // regular, light
+    {30, 38, 25, 11, 9, 8, 6.5f, 5.5f, 5, 4.5f, 4, 3.6f, 3.2f, 2.8f, 2.4f, 2, 1.6f, 1.2f, 0.9f, 0.6f, 0.3f, 0},  // regular, dark
+    {53, 74, 50, 20, 16, 13, 11, 9, 8, 7, 6.2f, 5.5f, 4.8f, 4.1f, 3.5f, 3, 2.4f, 1.8f, 1.3f, 0.8f, 0.4f, 0}};    // clear, on black
+
+struct Shadow { float alpha, sigma, dy; };  // points
+
+float mix(float a, float b, float t) { return a + (b - a) * t; }
+// Rim light at a depth in thirds of a point.
+float rim_light(int look, float depth) {
+    float s = std::max(0.f, depth - 0.5f);
+    int j = std::min((int)s, kRimSteps - 2);
+    return mix(kRim[look][j], kRim[look][j + 1], s - (float)j) / 255;
+}
+float unit(float v) { return std::clamp(v, 0.f, 1.f); }
+// 1 for the behaviour of a large shape (160 points), 0 for that of a small one.
+float largeness(float size) { return unit((size - 62) / (160 - 62)); }
+
+struct Bits {
+    std::vector<uint32_t> px;
+    int w = 0, h = 0;
+    void size(int nw, int nh) { w = nw; h = nh; px.resize((size_t)w * (size_t)h); }
+    uint32_t *row(int y) { return px.data() + (size_t)y * (size_t)w; }
+    const uint32_t *row(int y) const { return px.data() + (size_t)y * (size_t)w; }
+};
+
+// Someone else's pixels.
+struct View {
+    const uint32_t *px;
+    int w, h;
+    size_t stride;
+    const uint32_t *row(int y) const { return px + (size_t)y * stride; }
+};
+// Tells whether the backdrop changed without keeping a copy of it: 512 bits, each depending on every row.
+struct Print {
+    alignas(64) uint32_t h[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    bool operator==(const Print &o) const { return std::memcmp(h, o.h, sizeof h) == 0; }
+};
+SR_CLONES void fingerprint(const uint32_t *px, int n, Print &p) {
+    typedef uint32_t Sixteen __attribute__((vector_size(64)));
+    Sixteen h, v;
+    std::memcpy(&h, p.h, sizeof h);
+    int i = 0;
+    for (; i + 16 <= n; i += 16) {
+        std::memcpy(&v, px + i, sizeof v);
+        h = (h ^ v) * 0x9e3779b1u;
+    }
+    for (; i < n; i++) h[i & 15] = (h[i & 15] ^ px[i]) * 0x9e3779b1u;
+    h ^= h >> 15;
+    std::memcpy(p.h, &h, sizeof h);
+}
+
+constexpr int kRun = 64, kKnot = 8;
+typedef float Eight __attribute__((vector_size(32)));
+constexpr Eight kRamp = {0, 0.125f, 0.25f, 0.375f, 0.5f, 0.625f, 0.75f, 0.875f};
+// A function of 0...1, sampled.
+struct Curve {
+    static constexpr int N = 128;
+    float v[N + 2];
+    template <typename F> explicit Curve(F f) {
+        for (int i = 0; i <= N; i++) v[i] = f((float)i / N);
+        v[N + 1] = v[N];
+    }
+};
+
+// ---------------------------------------------------------------------- map
+// Geometry per pixel of the box around the glass, small so that reading it is cheap.
+constexpr float kRimMost = 0.32f;
+struct Map {
+    SkIRect box{}, shadow_box{};      // device; the glass with its outline, and its shadow
+    std::vector<int16_t> sx, sy;      // how far S is read from the pixel, in 1/64 pixel
+    std::vector<uint8_t> rim;         // light added, 0...kRimMost
+    std::vector<uint8_t> cover;       // 0 outside, 255 inside
+    std::vector<uint8_t> ink;         // outline just outside
+    // Columns with glass, columns past the bevel, where nothing bends, and columns that hide the backdrop.
+    struct Row { int first, last, flat_first, flat_last, solid_first, solid_last; };
+    std::vector<Row> rows;
+    std::vector<uint8_t> shade;       // shadow, 0...255; empty when there is none
+    std::vector<Row> shade_rows;      // `solid` is the part hidden by the glass
+};
+
+struct Prepared {
+    float cx, cy, hx, hy, r, size, bend, zone;
+    float ease;  // 0 for circular corners; more for corners that ease into the sides
+};
+Prepared prepare(const GlassShape &s, float scale, bool clear) {
+    Prepared q;
+    q.cx = s.rect.centerX(); q.cy = s.rect.centerY();
+    q.hx = s.rect.width() / 2; q.hy = s.rect.height() / 2;
+    float half = std::min(q.hx, q.hy), r = std::min(s.radius, half);
+    // Corners with room to spare start 7% earlier and are fuller in the middle.
+    float ease = r > 0 ? std::min(1.07f, half / r) : 1;
+    q.r = r * ease;
+    // With this much at 45 degrees, the outline is that of |x|^p + |y|^p = 1 for p = 2 + 3.5 (ease - 1), near enough.
+    q.ease = 1 - std::pow(2.f, 1 / (2 + (ease - 1) * 3.5f) - 0.5f);
+    q.size = 2 * half / scale;
+    // Small regular glass bends less than clear glass, large glass the same.
+    float big = clear ? 1 : largeness(q.size);
+    q.bend = std::min(mix(0.5f, 0.65f, big) * q.size, 59.2f) * scale;
+    q.zone = std::min(mix(0.27f, 0.364f, big) * q.size, 20.2f) * scale;
+    return q;
+}
+struct Field { alignas(64) float d[kRun], nx[kRun], ny[kRun], bend[kRun], zone[kRun]; };
+
+// Signed distance, positive inside, and the unit direction out of the shape, for the pixels from (x, y) rightwards.
+SR_CLONES void distances(const Prepared &s, float x, float y, float step, Field &f) {
+    const float uy = y - s.cy, qy = std::fabs(uy) - (s.hy - s.r), sy = uy < 0 ? -1.f : 1.f, ix = s.hx - s.r, r = s.r, x0 = x - s.cx;
+    const float ay = std::max(qy, 0.f), ease = s.ease * 4, bend = s.bend, zone = s.zone;
+    for (int i = 0; i < kRun; i++) {
+        float ux = x0 + (float)i * step, qx = std::fabs(ux) - ix, sx = ux < 0 ? -1.f : 1.f;
+        float ax = std::max(qx, 0.f), o2 = ax * ax + ay * ay + 1e-9f, o = std::sqrt(o2), inv = 1 / o;
+        float bulge = ax * ax * ay * ay / (o2 * o2);  // 0 at the ends of the corner, 1/4 at 45 degrees
+        bool corner = qx > 0 && qy > 0, side = qx > qy;
+        f.d[i] = corner ? r - o * (1 - ease * bulge) : r - (side ? qx : qy);
+        f.nx[i] = corner ? sx * ax * inv : side ? sx : 0.f;
+        f.ny[i] = corner ? sy * ay * inv : side ? 0.f : sy;
+        f.bend[i] = bend;
+        f.zone[i] = zone;
+    }
+}
+// Joins shape e into d, flowing together over a distance of k.
+SR_CLONES void join(Field &d, const Field &e, float k) {
+    const float inv = 1 / std::max(k, 1e-3f);
+    for (int i = 0; i < kRun; i++) {
+        float t = std::min(std::max(0.5f + 0.5f * (e.d[i] - d.d[i]) * inv, 0.f), 1.f);
+        d.d[i] += (e.d[i] - d.d[i]) * t + k * t * (1 - t);
+        d.nx[i] += (e.nx[i] - d.nx[i]) * t;
+        d.ny[i] += (e.ny[i] - d.ny[i]) * t;
+        d.bend[i] += (e.bend[i] - d.bend[i]) * t;
+        d.zone[i] += (e.zone[i] - d.zone[i]) * t;
+    }
+}
+struct Optics {
+    const Curve *rim;  // by depth, 0...7 points
+    float per_px;      // points per pixel
+    float top;         // strength of the outline where it faces up or down
+};
+SR_CLONES void bevel(const Field &f, const Optics &o, int16_t *__restrict sx, int16_t *__restrict sy, uint8_t *__restrict rim, uint8_t *__restrict cover, uint8_t *__restrict ink) {
+    alignas(64) float light[kRun];
+    for (int i = 0; i < kRun; i++) {
+        float in = std::min(std::max(f.d[i] + 0.5f, 0.f), 1.f), depth = std::max(f.d[i], 0.f), up = std::fabs(f.ny[i]);
+        // A lens with a circular bevel `zone` wide.
+        float t = std::max(1 - depth / f.zone[i], 0.f), shift = f.bend[i] * (1 - std::sqrt(std::max(1 - t * t, 0.f)));
+        shift = in > 0 ? shift : 0.f;
+        sx[i] = (int16_t)(int)(-f.nx[i] * shift * 64);
+        sy[i] = (int16_t)(int)(-f.ny[i] * shift * 64);
+        cover[i] = (uint8_t)(int)(in * 255 + 0.5f);
+        float up2 = up * up, up4 = up2 * up2;
+        light[i] = 0.28f * up + 0.72f * up4 * up4 * up2;
+        // Outside: 1 over the first third of a point, 0.5 over the second. Strongest where it faces sideways.
+        float out = std::max(-f.d[i], 0.f) * o.per_px * 3, line = std::max(std::min(1.25f - 0.5f * out, 1.f), 0.f);
+        float facing = std::min(up * std::sqrt(std::sqrt(up)) * (1.12f - 0.12f * up), 1.f);
+        ink[i] = (uint8_t)(int)((in < 1 ? line * (0.6f + (o.top - 0.6f) * facing) : 0.f) * 255 + 0.5f);
+    }
+    for (int i = 0; i < kRun; i++) {
+        float at = std::min(std::max(f.d[i] * o.per_px * (1 / 7.f), 0.f), 1.f) * Curve::N;
+        int j = (int)at;
+        light[i] = f.d[i] > -0.5f ? light[i] * mix(o.rim->v[j], o.rim->v[j + 1], at - (float)j) : 0.f;
+        rim[i] = (uint8_t)(int)(light[i] * (255 / kRimMost) + 0.5f);
+    }
+}
+
+// One row of a picture four times larger, `t` of the way from row a to row b.
+SR_CLONES void enlarge_row(const float *a, const float *b, float t, uint8_t *out, int n) {
+    for (int x = 0; x < n; x += 4) {
+        const int i = x / 4;
+        const float l = a[i] * (1 - t) + b[i] * t, r = a[i + 1] * (1 - t) + b[i + 1] * t;
+        for (int k = 0; k < std::min(4, n - x); k++) out[x + k] = (uint8_t)(int)(l + (r - l) * (float)k * 0.25f + 0.5f);
+    }
+}
+
+// The longest run of columns for which `f` holds.
+template <typename F> std::pair<int, int> longest(int from, int to, F f) {
+    int a = to, b = to, start = -1;
+    for (int x = from; x <= to; x++) {
+        bool on = x < to && f(x);
+        if (on && start < 0) start = x;
+        if (!on && start >= 0) {
+            if (x - start > b - a) { a = start; b = x; }
+            start = -1;
+        }
+    }
+    return {a, b};
+}
+
+void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &st) {
+    static const Curve cdf([](float u) { return u < 0.02f ? 0.f : 0.5f * std::erfc(-(u * 6 - 3) * 0.70710678f); });  // -3...3 sigma
+    static const Curve rims[3] = {Curve([](float u) { return rim_light(0, u * 21); }), Curve([](float u) { return rim_light(1, u * 21); }), Curve([](float u) { return rim_light(2, u * 21); })};
+    const bool clear = st.kind == SR_GLASS_CLEAR;
+    const float px = st.scale, k = st.merge * px;
+    std::vector<Prepared> p;
+    SkRect all = SkRect::MakeEmpty();
+    float size = 0;
+    for (auto &s : shapes) { p.push_back(prepare(s, px, clear)); all.join(s.rect); size = std::max(size, p.back().size); }
+
+    alignas(64) Field f, g;
+    auto field = [&](float x, float y, float step) {
+        distances(p[0], x, y, step, f);
+        for (size_t i = 1; i < p.size(); i++) { distances(p[i], x, y, step, g); join(f, g, k); }
+    };
+    // Rows are built in whole runs, so round the width up; the extra columns are empty.
+    m.box = all.makeOutset(px, px).roundOut();
+    m.box.fRight = m.box.fLeft + (m.box.width() + kRun - 1) / kRun * kRun;
+    const int w = m.box.width(), h = m.box.height();
+    for (auto *v : {&m.sx, &m.sy}) v->resize((size_t)w * (size_t)h);
+    for (auto *v : {&m.rim, &m.cover, &m.ink}) v->resize((size_t)w * (size_t)h);
+    m.rows.assign((size_t)h, {w, 0, 0, 0, 0, 0});
+    std::vector<char> flat((size_t)w);
+    const Optics o{&rims[clear ? 2 : st.dark ? 1 : 0], 1 / px, clear || st.dark ? 0.f : 0.19f};
+    for (int y = 0; y < h; y++) {
+        const size_t row = (size_t)y * (size_t)w;
+        Map::Row &r = m.rows[(size_t)y];
+        int before = -1;
+        for (int x = 0; x < w; x += kRun) {
+            const size_t at = row + (size_t)x;
+            const float X = (float)(m.box.fLeft + x) + 0.5f, Y = (float)(m.box.fTop + y) + 0.5f;
+            // Between the corners of a single shape, everything depends on the row alone.
+            const float qy = std::fabs(Y - p[0].cy) - (p[0].hy - p[0].r), qx = std::max(std::fabs(X - p[0].cx), std::fabs(X + kRun - 1 - p[0].cx)) - (p[0].hx - p[0].r);
+            const bool straight = p.size() == 1 && qx <= std::min(qy, 0.f);
+            if (straight && before >= 0) {
+                for (auto *v : {&m.sx, &m.sy}) std::memcpy(&(*v)[at], &(*v)[row + (size_t)before], kRun * sizeof(int16_t));
+                for (auto *v : {&m.rim, &m.cover, &m.ink}) std::memcpy(&(*v)[at], &(*v)[row + (size_t)before], kRun);
+                std::memcpy(&flat[(size_t)x], &flat[(size_t)before], kRun);
+                continue;
+            }
+            if (straight) before = x;
+            field(X, Y, 1);
+            bevel(f, o, &m.sx[at], &m.sy[at], &m.rim[at], &m.cover[at], &m.ink[at]);
+            for (int i = 0; i < kRun; i++) flat[(size_t)(x + i)] = f.d[i] >= f.zone[i] && m.rim[at + (size_t)i] == 0;
+        }
+        const uint8_t *c = &m.cover[row], *ink = &m.ink[row];
+        while (r.last < w && !c[r.last] && !ink[r.last]) r.last++;
+        r.first = r.last;
+        r.last = w;
+        while (r.last > r.first && !c[r.last - 1] && !ink[r.last - 1]) r.last--;
+        std::tie(r.flat_first, r.flat_last) = longest(r.first, r.last, [&](int x) { return flat[(size_t)x] != 0; });
+        std::tie(r.solid_first, r.solid_last) = longest(r.first, r.last, [&](int x) { return c[x] == 255; });
+    }
+
+    m.shade.clear();
+    m.shade_rows.clear();
+    if (clear) return;
+    const float big = largeness(size);
+    const Shadow sh{mix(0.016f, st.dark ? 0.165f : 0.12f, big), mix(4, 18.5f, big) * px, mix(4, 8, big) * px};
+    const float spread = 2.1f * sh.sigma;
+    m.shadow_box = all.makeOffset(0, sh.dy).makeOutset(spread, spread).roundOut();
+    const int sw = m.shadow_box.width(), shh = m.shadow_box.height();
+    // Smooth enough to compute at every fourth pixel.
+    constexpr int kStep = 4;
+    const int cw = (sw / kStep + 2 + kRun - 1) / kRun * kRun, ch = shh / kStep + 2;
+    std::vector<float> coarse((size_t)cw * (size_t)ch), line((size_t)sw);
+    for (int y = 0; y < ch; y++)
+        for (int x = 0; x < cw; x += kRun) {
+            field((float)(m.shadow_box.fLeft + x * kStep) + 0.5f, (float)(m.shadow_box.fTop + y * kStep) + 0.5f - sh.dy, kStep);
+            float *to = &coarse[(size_t)y * (size_t)cw + (size_t)x];
+            for (int i = 0; i < kRun; i++) {
+                float at = unit(f.d[i] / (sh.sigma * 6) + 0.5f) * Curve::N;
+                int j = (int)at;
+                to[i] = mix(cdf.v[j], cdf.v[j + 1], at - (float)j) * sh.alpha * 255;
+            }
+        }
+    m.shade.resize((size_t)sw * (size_t)shh);
+    m.shade_rows.assign((size_t)shh, {0, 0, 0, 0, 0, 0});
+    for (int y = 0; y < shh; y++) {
+        uint8_t *row = &m.shade[(size_t)y * (size_t)sw];
+        const float *a = &coarse[(size_t)(y / kStep) * (size_t)cw];
+        enlarge_row(a, a + cw, (float)(y % kStep) / kStep, row, sw);
+        Map::Row &r = m.shade_rows[(size_t)y];
+        while (r.last < sw && !row[r.last]) r.last++;
+        r.first = r.last;
+        r.last = sw;
+        while (r.last > r.first && !row[r.last - 1]) r.last--;
+        r.solid_first = r.solid_last = r.last;
+        // None under the glass itself; at its soft edge, only the part outside.
+        const int gy = m.shadow_box.fTop + y - m.box.fTop, shift = m.shadow_box.fLeft - m.box.fLeft;
+        if (gy < 0 || gy >= h) continue;
+        const Map::Row &g = m.rows[(size_t)gy];
+        if (g.solid_last > g.solid_first) { r.solid_first = g.solid_first - shift; r.solid_last = g.solid_last - shift; }
+        const uint8_t *c = &m.cover[(size_t)gy * (size_t)w];
+        for (int x = std::max(g.first, shift); x < std::min(g.last, sw + shift); x++) {
+            if (x == g.solid_first && g.solid_last > x) x = g.solid_last;
+            if (x < std::min(g.last, sw + shift)) row[x - shift] = (uint8_t)((row[x - shift] * (255 - c[x]) + 127) / 255);
+        }
+    }
+}
+
+// --------------------------------------------------------------- blurring
+SR_CLONES void soften_row(const uint8_t *__restrict a, const uint8_t *__restrict b, const uint8_t *__restrict c, uint8_t *__restrict out, int bytes) {
+    // In bytes throughout: the average of a and c rounded down, then with b rounded up.
+    for (int i = 0; i < bytes; i++) {
+        uint8_t t = (uint8_t)((a[i] & c[i]) + ((a[i] ^ c[i]) >> 1));
+        out[i] = (uint8_t)((t | b[i]) - ((t ^ b[i]) >> 1));
+    }
+}
+// 1-2-1 each way, for the part of the picture inside `part`. The rest is left undefined.
+template <typename Source> void soften(const Source &in, SkIRect part, std::vector<uint32_t> &line, Bits &out) {
+    out.size(in.w, in.h);
+    if (!part.intersect(SkIRect::MakeWH(in.w, in.h))) return;
+    line.resize((size_t)in.w + 2);
+    const int from = std::max(0, part.fLeft - 1), to = std::min(in.w, part.fRight + 1), bytes = (to - from) * 4;
+    for (int y = part.fTop; y < part.fBottom; y++) {
+        soften_row((const uint8_t *)(in.row(std::max(0, y - 1)) + from), (const uint8_t *)(in.row(y) + from),
+                   (const uint8_t *)(in.row(std::min(in.h - 1, y + 1)) + from), (uint8_t *)(line.data() + 1), bytes);
+        line[0] = line[1];
+        line[(size_t)(to - from) + 1] = line[(size_t)(to - from)];
+        auto *l = (const uint8_t *)line.data();
+        soften_row(l, l + 4, l + 8, (uint8_t *)(out.row(y) + from), bytes);
+    }
+}
+SR_CLONES void halve_row(const uint8_t *__restrict a, const uint8_t *__restrict b, uint8_t *__restrict d, int pixels) {
+    for (int x = 0; x < pixels; x++)
+        for (int c = 0; c < 4; c++) d[4 * x + c] = (uint8_t)((a[8 * x + c] + a[8 * x + 4 + c] + b[8 * x + c] + b[8 * x + 4 + c] + 2) >> 2);
+}
+void halve(const View &in, Bits &out) {
+    out.size((in.w + 1) / 2, (in.h + 1) / 2);
+    for (int y = 0; y < out.h; y++) {
+        const uint32_t *a = in.row(2 * y), *b = in.row(std::min(2 * y + 1, in.h - 1));
+        halve_row((const uint8_t *)a, (const uint8_t *)b, (uint8_t *)out.row(y), in.w / 2);
+        if (in.w & 1) out.row(y)[out.w - 1] = a[in.w - 1];
+    }
+}
+
+// The wide blur: averages over cells, then a Gaussian over the cells.
+struct Wide {
+    int w = 0, h = 0, cell = 1;
+    std::vector<float> v, t;  // rows of w reds, w greens, w blues, 0...1
+    std::vector<uint16_t> sum;
+};
+SR_CLONES void add_row(uint16_t *sum, const uint8_t *row, int n) { for (int i = 0; i < n; i++) sum[i] = (uint16_t)(sum[i] + row[i]); }
+SR_CLONES void add_scaled(float *d, const float *s, float k, int n) { for (int i = 0; i < n; i++) d[i] += k * s[i]; }
+void widen(const View &in, float scale, Wide &o) {
+    o.cell = std::max(1, (int)std::lround(kWideCell * scale));
+    o.w = (in.w + o.cell - 1) / o.cell;
+    o.h = (in.h + o.cell - 1) / o.cell;
+    const float sigma = kWideSigma * scale / (float)o.cell;
+    const int r = (int)std::ceil(sigma * 2.6f), pw = o.w + 2 * r;
+    const size_t line = (size_t)o.w * 3;
+    o.v.assign(line * (size_t)o.h, 0);
+    for (int cy = 0; cy < o.h; cy++) {
+        const int y0 = cy * o.cell, y1 = std::min(in.h, y0 + o.cell);
+        // 16 bits hold 257 rows of 255.
+        o.sum.assign((size_t)in.w * 4, 0);
+        for (int y = y0; y < y1; y++) add_row(o.sum.data(), (const uint8_t *)in.row(y), in.w * 4);
+        float *to = &o.v[line * (size_t)cy];
+        for (int cx = 0; cx < o.w; cx++) {
+            const int x0 = cx * o.cell, x1 = std::min(in.w, x0 + o.cell);
+            uint32_t s[4] = {0, 0, 0, 0};
+            for (int x = x0; x < x1; x++) for (int c = 0; c < 4; c++) s[c] += o.sum[(size_t)(4 * x + c)];
+            const float k = 1 / (255.f * (float)((x1 - x0) * (y1 - y0)));
+            for (int c = 0; c < 3; c++) to[cx + c * o.w] = (float)s[c] * k;
+        }
+    }
+    std::vector<float> k((size_t)r + 1), pad((size_t)pw);
+    float total = 0;
+    for (int i = 0; i <= r; i++) total += (k[(size_t)i] = std::exp(-(float)(i * i) / (2 * sigma * sigma))) * (i ? 2.f : 1.f);
+    for (float &x : k) x /= total;
+    o.t.assign(o.v.size(), 0);
+    for (int y = 0; y < o.h; y++)
+        for (int i = -r; i <= r; i++)
+            add_scaled(&o.t[line * (size_t)y], &o.v[line * (size_t)std::clamp(y + i, 0, o.h - 1)], k[(size_t)std::abs(i)], (int)line);
+    std::fill(o.v.begin(), o.v.end(), 0.f);
+    for (int y = 0; y < o.h * 3; y++) {
+        const float *from = &o.t[(size_t)y * (size_t)o.w];
+        for (int x = 0; x < pw; x++) pad[(size_t)x] = from[std::clamp(x - r, 0, o.w - 1)];
+        for (int i = 0; i <= 2 * r; i++) add_scaled(&o.v[(size_t)y * (size_t)o.w], &pad[(size_t)i], k[(size_t)std::abs(i - r)], o.w);
+    }
+}
+
+// ---------------------------------------------------------------- shading
+// Bilinear, at (x + sx[i], y + sy[i]) for i = 0, 1, ... in the coordinates of a picture `shrink` times smaller.
+SR_CLONES void fetch(const uint32_t *px, int w, int h, float x, float y, float shrink, const int16_t *sx, const int16_t *sy, uint32_t *out) {
+    alignas(64) uint32_t t[4][kRun], fx[kRun], fy[kRun];
+    alignas(64) int at[kRun];
+    const float half = 0.5f * shrink - 0.5f, top_x = (float)(w - 1), top_y = (float)(h - 1);
+    for (int i = 0; i < kRun; i++) {
+        float u = std::min(std::max((x + (float)i + (float)sx[i] * (1 / 64.f)) * shrink + half, 0.f), top_x);
+        float v = std::min(std::max((y + (float)sy[i] * (1 / 64.f)) * shrink + half, 0.f), top_y);
+        int ix = std::min((int)u, w - 2), iy = std::min((int)v, h - 2);
+        fx[i] = (uint32_t)(int)((u - (float)ix) * 256);
+        fy[i] = (uint32_t)(int)((v - (float)iy) * 256);
+        at[i] = iy * w + ix;
+    }
+    // One load for each pair of neighbours.
+    for (int i = 0; i < kRun; i++) {
+        uint64_t a, b;
+        std::memcpy(&a, px + at[i], 8);
+        std::memcpy(&b, px + at[i] + w, 8);
+        t[0][i] = (uint32_t)a;
+        t[1][i] = (uint32_t)(a >> 32);
+        t[2][i] = (uint32_t)b;
+        t[3][i] = (uint32_t)(b >> 32);
+    }
+    for (int i = 0; i < kRun; i++) {
+        // Two channels at a time.
+        constexpr uint32_t M = 0xff00ff, H = 0x800080;
+        const uint32_t x1 = fx[i], x0 = 256 - x1, y1 = fy[i], y0 = 256 - y1;
+        uint32_t rb0 = (((t[0][i] & M) * x0 + (t[1][i] & M) * x1 + H) >> 8) & M, ga0 = (((t[0][i] >> 8 & M) * x0 + (t[1][i] >> 8 & M) * x1 + H) >> 8) & M;
+        uint32_t rb1 = (((t[2][i] & M) * x0 + (t[3][i] & M) * x1 + H) >> 8) & M, ga1 = (((t[2][i] >> 8 & M) * x0 + (t[3][i] >> 8 & M) * x1 + H) >> 8) & M;
+        out[i] = ((rb0 * y0 + rb1 * y1 + H) >> 8 & M) | ((ga0 * y0 + ga1 * y1 + H) & ~M);
+    }
+}
+
+// W as pixels, from its values at the knots.
+SR_CLONES void frost(const float *w, int stride, uint32_t *out) {
+    alignas(64) float v[3][kRun];
+    for (int c = 0; c < 3; c++)
+        for (int j = 0; j < kRun / kKnot; j++) {
+            const float *k = w + c * stride + j;
+            const Eight e = (k[0] + (k[1] - k[0]) * kRamp) * 255 + 0.5f;
+            std::memcpy(&v[c][j * kKnot], &e, sizeof e);
+        }
+    for (int i = 0; i < kRun; i++) out[i] = (uint32_t)(int)v[0][i] | (uint32_t)(int)v[1][i] << 8 | (uint32_t)(int)v[2][i] << 16 | 0xff000000u;
+}
+
+// The colour response. For regular glass, everything that depends on W is worked out at every eighth pixel, as
+//   out[c] = base[c] + a (lift[c] + kaa a) + S[c] (gain[c] + kss S[c])
+// where a is the luminance of S.
+struct Shade {
+    float k[11];
+    float tint[4], tint_base[3], tint_gain[3];
+    bool clear, frosted, dark;
+    float alpha;
+};
+constexpr int kPlanes = 7;  // base, gain and one lift
+SR_CLONES void response(const Shade &f, const float *w, float *out, int n, int stride) {
+    const float k0 = f.k[0], ka = f.k[1], kb = f.k[2], kbb = f.k[4], kab = f.k[5], ks = f.k[6], kw = f.k[7], kww = f.k[9], ksw = f.k[10];
+    const float t = f.tint[3], rest = 1 - t;
+    for (int i = 0; i < n; i++) out[6 * stride + i] = 0.2126f * w[i] + 0.7152f * w[stride + i] + 0.0722f * w[2 * stride + i];
+    for (int c = 0; c < 3; c++) {
+        for (int i = 0; i < n; i++) {
+            float v = w[c * stride + i], b = out[6 * stride + i];
+            out[c * stride + i] = rest * (k0 + b * (kb + kbb * b) + v * (kw + kww * v)) + t * (f.tint_base[c] + f.tint_gain[c] * 0.65f * b);
+            out[(3 + c) * stride + i] = rest * (ks + ksw * v);
+        }
+    }
+    for (int i = 0; i < n; i++) out[6 * stride + i] = rest * (ka + kab * out[6 * stride + i]);
+}
+struct Run {
+    alignas(64) uint32_t s[kRun];
+    alignas(64) float rim[kRun], cover[kRun], ink[kRun];
+    const float *knots;  // kPlanes rows, `stride` apart
+    int stride;
+};
+SR_CLONES void widen_bytes(const uint8_t *in, float scale, float *out) { for (int i = 0; i < kRun; i++) out[i] = (float)(int)in[i] * scale; }
+
+// Colour, light, outline and packing, premultiplied. `solid`: covered everywhere, without rim light.
+SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
+    alignas(64) float s[3][kRun], c[3][kRun], a[kRun], light[kRun];
+    for (int ch = 0; ch < 3; ch++) for (int i = 0; i < kRun; i++) s[ch][i] = (float)(int)((q.s[i] >> (8 * ch)) & 255) * (1 / 255.f);
+    for (int i = 0; i < kRun; i++) a[i] = 0.2126f * s[0][i] + 0.7152f * s[1][i] + 0.0722f * s[2][i];
+    if (f.clear) {
+        const float t = f.tint[3], rest = 1 - t;
+        for (int i = 0; i < kRun; i++) {
+            float r = s[0][i], g = s[1][i], b = s[2][i];
+            c[0][i] = rest * (1.0378f * r - 0.0747f * g - 0.0073f * b + 0.1248f) + t * (f.tint_base[0] + f.tint_gain[0] * a[i]);
+            c[1][i] = rest * (-0.0230f * r + 0.9858f * g - 0.0073f * b + 0.1248f) + t * (f.tint_base[1] + f.tint_gain[1] * a[i]);
+            c[2][i] = rest * (-0.0230f * r - 0.0747f * g + 1.0534f * b + 0.1248f) + t * (f.tint_base[2] + f.tint_gain[2] * a[i]);
+        }
+    } else {
+        alignas(64) float plane[kPlanes][kRun];
+        for (int p = 0; p < kPlanes; p++) {
+            const float *k = q.knots + p * q.stride;
+            for (int j = 0; j < kRun / kKnot; j++) {
+                const Eight v = k[j] + (k[j + 1] - k[j]) * kRamp;
+                std::memcpy(&plane[p][j * kKnot], &v, sizeof v);
+            }
+        }
+        const float rest = 1 - f.tint[3], kaa = rest * f.k[3], kss = rest * f.k[8];
+        for (int ch = 0; ch < 3; ch++) {
+            const float lift = f.tint[3] * f.tint_gain[ch] * 0.35f;
+            for (int i = 0; i < kRun; i++)
+                c[ch][i] = plane[ch][i] + a[i] * (plane[6][i] + lift + kaa * a[i]) + s[ch][i] * (plane[3 + ch][i] + kss * s[ch][i]);
+        }
+    }
+    if (solid) {
+        for (int i = 0; i < kRun; i++) {
+            float r = std::min(std::max(c[0][i], 0.f), 1.f), g = std::min(std::max(c[1][i], 0.f), 1.f), bl = std::min(std::max(c[2][i], 0.f), 1.f);
+            out[i] = (uint32_t)(int)(r * 255 + 0.5f) | (uint32_t)(int)(g * 255 + 0.5f) << 8 | (uint32_t)(int)(bl * 255 + 0.5f) << 16 | 0xff000000u;
+        }
+        return;
+    }
+    const float steady = f.dark && !f.clear ? 1.f : 0.f, glare = f.clear ? 1.1f : 0.f;
+    for (int i = 0; i < kRun; i++) light[i] = q.rim[i] * (1 + glare * a[i]);
+    for (int i = 0; i < kRun; i++) {
+        // The outline fades over a bright backdrop, except on dark glass.
+        float ink = q.ink[i] * std::max(steady, 1 - std::max(0.f, a[i] - 0.5f));
+        float alpha = (q.cover[i] + (1 - q.cover[i]) * ink) * f.alpha * 255 + 0.5f, k = q.cover[i] * f.alpha * 255;
+        float r = std::min(std::max(c[0][i] + light[i], 0.f), 1.f), g = std::min(std::max(c[1][i] + light[i], 0.f), 1.f),
+              bl = std::min(std::max(c[2][i] + light[i], 0.f), 1.f);
+        out[i] = (uint32_t)(int)(r * k + 0.5f) | (uint32_t)(int)(g * k + 0.5f) << 8 | (uint32_t)(int)(bl * k + 0.5f) << 16 | (uint32_t)(int)alpha << 24;
+    }
+}
+
+// ------------------------------------------------------------ compositing
+SR_CLONES void blend_over(uint8_t *__restrict d, const uint8_t *__restrict s, int pixels) {
+    auto *__restrict p = (uint32_t *)d;
+    auto *__restrict q = (const uint32_t *)s;
+    for (int i = 0; i < pixels; i++) {
+        const uint32_t k = 255u - (q[i] >> 24), v = p[i];  // two channels at a time
+        uint32_t rb = (v & 0xff00ffu) * k + 0x800080u, ga = ((v >> 8) & 0xff00ffu) * k + 0x800080u;
+        rb = ((rb + ((rb >> 8) & 0xff00ffu)) >> 8) & 0xff00ffu;
+        ga = (ga + ((ga >> 8) & 0xff00ffu)) & 0xff00ff00u;
+        p[i] = q[i] + (rb | ga);
+    }
+}
+// Blends black in.
+SR_CLONES void blend_shadow(uint8_t *__restrict d, const uint8_t *__restrict shade, int pixels, unsigned alpha) {
+    auto *__restrict p = (uint32_t *)d;
+    for (int i = 0; i < pixels; i++) {
+        // Two channels at a time.
+        const uint32_t a = (shade[i] * alpha + 128) >> 8, k = 255u - a, v = p[i];
+        uint32_t rb = (v & 0xff00ffu) * k + 0x800080u, ga = ((v >> 8) & 0xff00ffu) * k + 0x800080u;
+        rb = ((rb + ((rb >> 8) & 0xff00ffu)) >> 8) & 0xff00ffu;
+        ga = (ga + ((ga >> 8) & 0xff00ffu)) & 0xff00ff00u;
+        p[i] = (rb | ga) + (a << 24);
+    }
+}
+}  // namespace
+
+struct GlassCache::Data {
+    std::vector<GlassShape> shapes;
+    GlassStyle style;
+    float alpha = -1;
+    SkIRect source{}, drawn{};
+    Map map;
+    Print print;
+    bool kept = false;  // `out` holds the whole glass; otherwise one row
+    Bits soft, half, half2, out;
+    std::vector<uint32_t> line;
+    Wide wide;
+    std::vector<float> wide_line, wide_knots, knots, part;
+    std::vector<int> cell;
+};
+GlassCache::GlassCache() = default;
+GlassCache::~GlassCache() = default;
+
+// Blurs the backdrop and picks the colour response.
+static Shade prepare_frame(GlassCache::Data &d, const View &back) {
+    const GlassStyle &style = d.style;
+    const bool clear = style.kind == SR_GLASS_CLEAR;
+    if (clear) {  // a sigma of about 1.1 points
+        halve(back, d.half);
+        for (int i = 0, n = std::max(1, (int)std::lround(style.scale * style.scale * 0.42f)); i < n; i++) {
+            soften(d.half, SkIRect::MakeWH(d.half.w, d.half.h), d.line, d.half2);
+            std::swap(d.half, d.half2);
+        }
+    } else {
+        // The lens only reads inwards.
+        if (style.kind != SR_GLASS_FROSTED) soften(back, d.map.box.makeOffset(-d.source.fLeft, -d.source.fTop).makeOutset(2, 2), d.line, d.soft);
+        widen(back, style.scale, d.wide);
+        // Where the knots fall between the cells.
+        const int w = d.map.box.width(), n = w / kKnot + 1;
+        d.wide_line.resize((size_t)d.wide.w * 3);
+        d.wide_knots.resize((size_t)n * 3);
+        d.knots.resize((size_t)n * kPlanes);
+        d.cell.resize((size_t)n);
+        d.part.resize((size_t)n);
+        for (int j = 0; j < n; j++) {
+            float u = std::clamp(((float)(j * kKnot + d.map.box.fLeft - d.source.fLeft) + 0.5f) / (float)d.wide.cell - 0.5f, 0.f, (float)(d.wide.w - 1));
+            int i = std::clamp((int)u, 0, std::max(0, d.wide.w - 2));
+            d.cell[(size_t)j] = i;
+            d.part[(size_t)j] = d.wide.w > 1 ? u - (float)i : 0;
+        }
+    }
+    Shade f{};
+    f.clear = clear;
+    f.frosted = style.kind == SR_GLASS_FROSTED;
+    f.dark = style.dark;
+    f.alpha = d.alpha;
+    const float tint[4] = {style.tint.fR, style.tint.fG, style.tint.fB, style.tint.fA}, glow[3] = {0.118f, 0.039f, -0.024f};
+    for (int i = 0; i < 4; i++) f.tint[i] = tint[i];
+    // Tinted glass keeps the tint's hue; the backdrop only moves its brightness.
+    for (int i = 0; i < 3; i++) {
+        f.tint_base[i] = style.dark ? tint[i] : tint[i] * 0.808f;
+        f.tint_gain[i] = style.dark ? glow[i] : tint[i] * 0.192f;
+    }
+    float size = 0;
+    for (auto &s : d.shapes) size = std::max(size, std::min(s.rect.width(), s.rect.height()) / style.scale);
+    auto &table = kResponse[style.dark ? 1 : 0];
+    for (int i = 0; i < 11; i++)
+        f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : mix(table[1][i], table[2][i], largeness(size));
+    if (f.frosted && f.dark) f.k[0] -= 0.031f;  // dark alerts are a little darker
+    return f;
+}
+
+// Row y of the glass, columns x0 to x1 rounded out to whole runs, into `out` (a whole row of m.box).
+static void render_row(GlassCache::Data &d, const Shade &f, int y, int x0, int x1, uint32_t *out, double *light, size_t *lit) {
+    const Map &m = d.map;
+    const Map::Row &r = m.rows[(size_t)y];
+    const Bits &sharp = f.clear ? d.half : d.soft;
+    const Wide &wide = d.wide;
+    const int ox = m.box.fLeft - d.source.fLeft, oy = m.box.fTop - d.source.fTop;
+    const size_t row = (size_t)y * (size_t)m.box.width();
+    if (!f.clear) {
+        const int line = wide.w * 3;
+        float v = std::clamp(((float)(y + oy) + 0.5f) / (float)wide.cell - 0.5f, 0.f, (float)(wide.h - 1));
+        int i = std::clamp((int)v, 0, std::max(0, wide.h - 2));
+        float t = v - (float)i;
+        std::fill(d.wide_line.begin(), d.wide_line.end(), 0.f);
+        add_scaled(d.wide_line.data(), &wide.v[(size_t)(i * line)], 1 - t, line);
+        if (t > 0) add_scaled(d.wide_line.data(), &wide.v[(size_t)((i + 1) * line)], t, line);
+        const int n = (int)d.cell.size(), next = wide.w > 1;
+        for (int c = 0; c < 3; c++) {
+            const float *from = &d.wide_line[(size_t)(c * wide.w)];
+            float *to = &d.wide_knots[(size_t)(c * n)];
+            for (int j = 0; j < n; j++) to[j] = mix(from[d.cell[(size_t)j]], from[d.cell[(size_t)j] + next], d.part[(size_t)j]);
+        }
+        response(f, d.wide_knots.data(), d.knots.data(), n, n);
+    }
+    alignas(64) Run q;
+    for (int x = x0 / kRun * kRun; x < x1; x += kRun) {
+        const size_t at = row + (size_t)x;
+        // Past the bevel, regular glass reads the backdrop where it is.
+        const bool flat = !f.clear && x >= r.flat_first && x + kRun <= r.flat_last &&
+                          (f.frosted || (x + ox >= 0 && x + ox + kRun <= sharp.w && y + oy >= 0 && y + oy < sharp.h));
+        const bool solid = flat && f.alpha >= 1;
+        if (f.frosted) frost(&d.wide_knots[(size_t)(x / kKnot)], (int)d.cell.size(), q.s);
+        else if (flat) std::memcpy(q.s, sharp.row(y + oy) + x + ox, sizeof q.s);
+        else fetch(sharp.px.data(), sharp.w, sharp.h, (float)(x + ox), (float)(y + oy), f.clear ? 0.5f : 1.f, &m.sx[at], &m.sy[at], q.s);
+        if (!solid) {
+            widen_bytes(&m.rim[at], kRimMost / 255, q.rim);
+            widen_bytes(&m.cover[at], 1 / 255.f, q.cover);
+            widen_bytes(&m.ink[at], 1 / 255.f, q.ink);
+        }
+        if (!f.clear) {
+            q.knots = &d.knots[(size_t)(x / kKnot)];
+            q.stride = (int)d.cell.size();
+        }
+        if (y % 8 == 0)
+            for (int i = 0; i < kRun; i += 8)
+                if (solid || q.cover[i] > 0) { *light += (0.2126 * (q.s[i] & 255) + 0.7152 * (q.s[i] >> 8 & 255) + 0.0722 * (q.s[i] >> 16 & 255)) / 255; ++*lit; }
+        shade(f, q, solid, out + x);
+    }
+}
+
+bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const GlassStyle &style, float alpha, GlassCache &cache) {
+    if (shapes.empty()) return true;
+    SkImageInfo info;
+    size_t stride = 0;
+    SkIPoint origin{};
+    auto *pixels = (uint8_t *)canvas->accessTopLayerPixels(&info, &stride, &origin);
+    if (!pixels || info.colorType() != kRGBA_8888_SkColorType) return false;
+    SkRect tight = SkRect::MakeEmpty();
+    for (auto &s : shapes) tight.join(s.rect);
+    if (!(tight.width() < 8192 && tight.height() < 8192 && std::fabs(tight.fLeft) < 1e6f && std::fabs(tight.fTop) < 1e6f)) return false;
+    SkIRect layer = SkIRect::MakeXYWH(origin.x(), origin.y(), info.width(), info.height()), clip = canvas->getDeviceClipBounds();
+    if (!clip.intersect(layer)) return true;
+    const float reach = 60 * style.scale;
+    if (!SkRect::Make(clip).intersects(tight.makeOutset(reach, reach))) return true;  // off screen
+    if (!cache.data) cache.data = std::make_unique<GlassCache::Data>();
+    auto &d = *cache.data;
+
+    // Keep the map when the glass only moved by whole pixels.
+    bool same = d.style == style && d.shapes.size() == shapes.size();
+    float mx = 0, my = 0;
+    if (same) {
+        mx = std::round(shapes[0].rect.fLeft - d.shapes[0].rect.fLeft);
+        my = std::round(shapes[0].rect.fTop - d.shapes[0].rect.fTop);
+        for (size_t i = 0; same && i < shapes.size(); i++) {
+            SkRect a = d.shapes[i].rect.makeOffset(mx, my), b = shapes[i].rect;
+            same = std::fabs(d.shapes[i].radius - shapes[i].radius) < 0.02f && std::fabs(a.fLeft - b.fLeft) < 0.02f && std::fabs(a.fTop - b.fTop) < 0.02f &&
+                   std::fabs(a.fRight - b.fRight) < 0.02f && std::fabs(a.fBottom - b.fBottom) < 0.02f;
+        }
+    }
+    bool fresh = !same || d.alpha != alpha;
+    if (same) {
+        d.map.box.offset((int)mx, (int)my);
+        d.map.shadow_box.offset((int)mx, (int)my);
+        for (auto &s : d.shapes) s.rect.offset(mx, my);
+    } else {
+        d.shapes = shapes;
+        d.style = style;
+        build_map(d.map, shapes, style);
+    }
+    d.alpha = alpha;
+    const Map &m = d.map;
+
+    SkIRect part = m.box;
+    Shade f{};
+    bool still = false, keep = false;
+    double light = 0;
+    size_t lit = 0;
+    if (part.intersect(clip)) {
+        // What the glass can read: itself, and for regular glass the reach of the wide blur.
+        const bool clear = style.kind == SR_GLASS_CLEAR;
+        const int margin = (int)std::ceil((clear ? 4 : kWideSigma * 2.6f) * style.scale), cell = std::max(2, (int)std::lround(kWideCell * style.scale));
+        SkIRect source = tight.roundOut().makeOutset(margin, margin);
+        // Cells stay put on screen, so that nothing shimmers when the glass moves.
+        source.fLeft = (int)std::floor((float)source.fLeft / (float)cell) * cell;
+        source.fTop = (int)std::floor((float)source.fTop / (float)cell) * cell;
+        if (!source.intersect(layer) || source.width() < 4 || source.height() < 4) return true;
+        if (d.source != source || d.drawn != part) fresh = true;
+        d.source = source;
+        d.drawn = part;
+        const View back{(const uint32_t *)(pixels + (size_t)(source.fTop - origin.y()) * stride) + (source.fLeft - origin.x()), source.width(), source.height(), stride / 4};
+        Print print;
+        for (int y = 0; y < back.h; y++) fingerprint(back.row(y), back.w, print);
+        // Over a moving backdrop, colour each row just before it is used. Once the backdrop stands still, keep the result.
+        still = !fresh && print == d.print;
+        keep = still && !d.kept;
+        if (!still || keep) f = prepare_frame(d, back);
+        d.kept = still;
+        d.print = print;
+        if (keep) d.out.size(m.box.width(), m.box.height());
+        else if (!still) d.out.size(m.box.width(), 1);
+    }
+
+    // Write straight to the pixels when the clip is a rectangle; otherwise let Skia clip a picture of the result.
+    const bool direct = canvas->isClipRect();
+    SkBitmap aside;
+    SkIRect area = m.box;
+    if (!m.shade.empty()) area.join(m.shadow_box);
+    if (!area.intersect(clip)) return true;
+    if (!direct) {
+        aside.allocPixels(SkImageInfo::Make(area.width(), area.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, info.refColorSpace()));
+        aside.eraseColor(0);
+        pixels = (uint8_t *)aside.getPixels();
+        stride = aside.rowBytes();
+        origin = {area.fLeft, area.fTop};
+    }
+    for (int y = area.fTop; y < area.fBottom; y++) {
+        uint8_t *row = pixels + (size_t)(y - origin.y()) * stride;
+        if (!m.shade.empty() && y >= m.shadow_box.fTop && y < m.shadow_box.fBottom) {
+            const int sy = y - m.shadow_box.fTop, left = m.shadow_box.fLeft;
+            const Map::Row &r = m.shade_rows[(size_t)sy];
+            const uint8_t *shade = &m.shade[(size_t)sy * (size_t)m.shadow_box.width()];
+            auto span = [&](int a, int b) {
+                a = std::max(a, area.fLeft - left);
+                b = std::min(b, area.fRight - left);
+                if (a < b) blend_shadow(row + (size_t)(left + a - origin.x()) * 4, shade + a, b - a, (unsigned)std::lround(alpha * 256));
+            };
+            span(r.first, std::min(r.solid_first, r.last));
+            span(std::max(r.solid_last, r.first), r.last);
+        }
+        if (y >= part.fTop && y < part.fBottom && !part.isEmpty()) {
+            const int gy = y - m.box.fTop, left = m.box.fLeft;
+            const Map::Row &r = m.rows[(size_t)gy];
+            const int a = std::max(r.first, part.fLeft - left), b = std::min(r.last, part.fRight - left);
+            uint32_t *glass_row = d.out.row(still ? gy : 0);
+            if (a < b && (!still || keep)) render_row(d, f, gy, a, b, glass_row, &light, &lit);
+            auto over = [&](int from, int to, bool solid) {
+                from = std::max(from, a);
+                to = std::min(to, b);
+                if (from >= to) return;
+                uint8_t *at = row + (size_t)(left + from - origin.x()) * 4;
+                auto *glass = (const uint8_t *)(glass_row + from);
+                if (solid) std::memcpy(at, glass, (size_t)(to - from) * 4);
+                else blend_over(at, glass, to - from);
+            };
+            const int s0 = alpha >= 1 ? r.solid_first : b, s1 = alpha >= 1 ? r.solid_last : b;
+            over(a, s0, false);
+            over(s0, s1, true);
+            over(s1, b, false);
+        }
+    }
+    if (lit) cache.luminance = (float)(light / (double)lit);
+    if (!direct) {
+        aside.setImmutable();
+        canvas->save();
+        canvas->resetMatrix();
+        canvas->drawImage(aside.asImage(), (float)area.fLeft, (float)area.fTop);
+        canvas->restore();
+    }
+    return true;
+}
+
+// In the average colour of glass.
+SkColor4f plain_glass(const GlassStyle &s, float alpha) {
+    if (s.tint.fA > 0) return {s.tint.fR, s.tint.fG, s.tint.fB, s.tint.fA * 0.9f * alpha};
+    float v = s.dark ? 0.15f : 0.97f;
+    return {v, v, v, (s.kind == SR_GLASS_CLEAR ? 0.12f : 0.6f) * alpha};
+}

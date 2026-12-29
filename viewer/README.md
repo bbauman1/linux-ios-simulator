@@ -28,8 +28,13 @@ Then, in another terminal:
 bin/simview tree
 bin/simview tap label=Settings
 bin/simview screenshot out=screen.png
+bin/simview start_recording
+bin/simview stop_recording out=demo.mp4
 bin/simview --help                # every action and option
 ```
+
+With `run --background` the command returns once the app is on screen, and `simview stop` ends it. `simview help tap` lists
+the inputs of `tap`. Recordings need `ffmpeg`. They show touches as dots and cut still periods to one second.
 
 `simview run` without an app waits for one started elsewhere, such as in a debugger.
 
@@ -57,7 +62,7 @@ says it had not settled.
 
 `simview play <flow.json> --out <folder> -- <app>` plays a script from `test-apps/` with real touches. It saves every
 `shot` as `<name>-<light|dark>.png` and `.json`, named like the references there. Each scenario starts with an empty home
-folder. It exits with 1 if a step failed.
+folder, which `{home}` in the app's command stands for. It exits with 1 if a step failed.
 
 ## HTTP
 

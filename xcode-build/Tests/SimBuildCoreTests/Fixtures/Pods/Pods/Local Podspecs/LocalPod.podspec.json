@@ -1,0 +1,44 @@
+{
+  "name": "LocalPod",
+  "version": "1.0.0",
+  "summary": "Fixture",
+  "homepage": "https://example.com",
+  "license": "MIT",
+  "authors": "Fixture",
+  "source": {
+    "path": "."
+  },
+  "platforms": {
+    "ios": "17.0"
+  },
+  "swift_versions": "5.0",
+  "default_subspecs": "Core",
+  "subspecs": [
+    {
+      "name": "Core",
+      "source_files": [
+        "Sources/**/*.swift",
+        "CSources/*.{h,c}"
+      ],
+      "public_header_files": "CSources/*.h",
+      "resource_bundles": {
+        "LocalPodAssets": [
+          "Assets/*.json"
+        ]
+      }
+    },
+    {
+      "name": "Extra",
+      "source_files": "Extra/*.swift",
+      "dependencies": {
+        "LocalPod/Core": [
+
+        ]
+      },
+      "pod_target_xcconfig": {
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "LOCALPOD_EXTRA"
+      }
+    }
+  ],
+  "swift_version": "5.0"
+}

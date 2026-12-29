@@ -121,6 +121,9 @@ public final class BuildTarget {
     public var dependencies: [TargetDependency] = []
     public var packageProducts: [PackageProductReference] = []
 
+    /// Set for pods that are static libraries: a module map that has to be beside the library, with its umbrella header.
+    var podModuleMap: (source: String, umbrella: String, destination: String)?
+
     /// Set for package targets.
     public var package: PackageTargetInfo?
 

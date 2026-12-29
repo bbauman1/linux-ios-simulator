@@ -175,6 +175,9 @@ def main():
         r = Runner(dev["udid"])
         if dev["state"] != "Booted": r.sim("boot", r.udid)
         r.sim("bootstatus", r.udid, "-b")
+        for line in r.sim("spawn", r.udid, "launchctl", "list").splitlines():
+            if "UIKitApplication:dev.simref." in line:  # a running app would add a back link to the next app's status bar
+                r.sim("terminate", r.udid, line.split("UIKitApplication:")[1].split("[")[0], check=False)
         r.sim("status_bar", r.udid, "override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiBars", "3",
               "--cellularBars", "4", "--batteryState", "charged", "--batteryLevel", "100")
         r.sim("ui", r.udid, "content_size", "large")
