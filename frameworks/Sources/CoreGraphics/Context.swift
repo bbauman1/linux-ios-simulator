@@ -12,7 +12,7 @@ public enum CGInterpolationQuality: Int32, Sendable { case `default` = 0, none =
 /// format the app asked for. Once an app has seen that memory, it is brought up to date after each drawing call, and what the
 /// app writes there is picked up before the next one.
 public final class CGContext {
-    private let ref: OpaquePointer
+    let ref: OpaquePointer
     private let format: PixelFormat
     private let flip: CGAffineTransform
     private var pixels: UnsafeMutableRawPointer
@@ -49,6 +49,16 @@ public final class CGContext {
     public convenience init?(data: UnsafeMutableRawPointer?, width: Int, height: Int, bitsPerComponent: Int, bytesPerRow: Int, space: CGColorSpace, bitmapInfo: CGBitmapInfo) {
         self.init(data: data, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow, space: space, bitmapInfo: bitmapInfo.rawValue)
     }
+    /// UIKit's own context object, when this is the context that a view is drawing in. See Bridge.swift.
+    public private(set) var _simOwner: UnsafeMutableRawPointer?
+    init(live ref: OpaquePointer, owner: UnsafeMutableRawPointer) {
+        sr_retain(UnsafeMutableRawPointer(ref))
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        self.ref = ref; _simOwner = owner; colorSpace = space; width = 0; height = 0; bytesPerRow = 0; flip = .identity
+        format = PixelFormat(space: space, info: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), bitsPerPixel: nil)!
+        pixels = .allocate(byteCount: 1, alignment: 1); ownsPixels = true; isShared = false; lastSeen = Data()
+    }
+
     deinit {
         release(ref)
         if ownsPixels { pixels.deallocate() }

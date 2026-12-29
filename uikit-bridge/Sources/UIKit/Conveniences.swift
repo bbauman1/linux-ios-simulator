@@ -20,3 +20,6 @@ extension UIApplication.LaunchOptionsKey {
     public static let remoteNotification = Self(rawValue: "UIApplicationLaunchOptionsRemoteNotificationKey"), location = Self(rawValue: "UIApplicationLaunchOptionsLocationKey")
     public static let userActivityDictionary = Self(rawValue: "UIApplicationLaunchOptionsUserActivityDictionaryKey"), shortcutItem = Self(rawValue: "UIApplicationLaunchOptionsShortcutItemKey")
 }
+extension UICalendarView.Decoration {
+    public static func customView(_ provider: @escaping () -> UIView) -> UICalendarView.Decoration { .init(customViewProvider: provider) }
+}

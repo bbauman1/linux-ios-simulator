@@ -33,6 +33,13 @@ void *so_retain(void *object);
 void so_release(void *object);
 void *so_autorelease(void *object);
 void *so_main_run_loop(void);
+#define SO_COMPONENTS 14   // era, year, month, day, hour, minute, second, nanosecond, weekday, weekdayOrdinal, quarter, weekOfMonth, weekOfYear, yearForWeekOfYear
+void *so_date_components(const long *values, void *_Nullable calendar, void *_Nullable timeZone);
+void so_date_components_get(void *components, long *values, void *_Nullable *_Nonnull calendar, void *_Nullable *_Nonnull timeZone);
+long so_undefined_component(void);
+void *so_date_interval(double start, double duration);
+double so_date_interval_start(void *interval);
+double so_date_interval_duration(void *interval);
 so_ref so_copy(void *object);              // +1
 bool so_equal(void *a, void *b);
 unsigned long so_hash(void *object);
@@ -74,7 +81,7 @@ void so_block_release(void *block);
 
 // Foundation values
 typedef enum { SO_OTHER, SO_STRING, SO_NUMBER, SO_ARRAY, SO_DICTIONARY, SO_SET, SO_DATE, SO_URL, SO_DATA, SO_INDEX_PATH, SO_INDEX_SET,
-  SO_ATTRIBUTED, SO_BOX, SO_NULL, SO_VALUE, SO_NSERROR, SO_TIME_ZONE, SO_LOCALE, SO_CALENDAR, SO_BUNDLE, SO_CGCOLOR, SO_CGPATH, SO_CGIMAGE, SO_CGCONTEXT, SO_BLOCK, SO_CLASS } SOKind;
+  SO_ATTRIBUTED, SO_BOX, SO_NULL, SO_VALUE, SO_NSERROR, SO_DATE_COMPONENTS, SO_DATE_INTERVAL, SO_TIME_ZONE, SO_LOCALE, SO_CALENDAR, SO_BUNDLE, SO_CGCOLOR, SO_CGPATH, SO_CGIMAGE, SO_CGCONTEXT, SO_BLOCK, SO_CLASS } SOKind;
 SOKind so_kind(void *object);
 void *so_string(const char *utf8, long length);
 char *so_string_utf8(void *string, long *length);  // malloced

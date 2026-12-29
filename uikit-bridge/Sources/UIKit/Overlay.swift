@@ -76,7 +76,7 @@ public func UIApplicationMain(_ argc: Int32, _ argv: UnsafeMutablePointer<Unsafe
 }
 @MainActor
 func _start(principal: AnyClass?, delegate: AnyClass?) -> Int32 {
-    so_each_frame { _classes.purge(); _ = RunLoop.main.limitDate(forMode: .default) }
+    so_each_frame { MainActor.assumeIsolated { _SIMFrames.run() }; _classes.purge(); _ = RunLoop.main.limitDate(forMode: .default) }
     return so_application_main(CommandLine.argc, CommandLine.unsafeArgv, principal.map { _string(so_string(so_class_name(_class($0)), strlen(so_class_name(_class($0))))) }, delegate.map { String(cString: so_class_name(_classes.anyClass($0))) })
 }
 extension UIApplicationDelegate {

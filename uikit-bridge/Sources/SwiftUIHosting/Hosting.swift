@@ -1,0 +1,97 @@
+@_spi(Host) import SwiftUI
+import UIKit
+// UIHostingController and its relatives.
+
+public struct UIHostingControllerSizingOptions: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let preferredContentSize = Self(rawValue: 1), intrinsicContentSize = Self(rawValue: 2)
+}
+
+@preconcurrency @MainActor
+open class UIHostingController<Content: View>: UIViewController {
+    let content: HostView
+    public var rootView: Content { didSet { content.setRoot(AnyView(rootView)) } }
+    public init(rootView: Content) {
+        self.rootView = rootView
+        content = HostView(root: AnyView(rootView))
+        super.init(nibName: nil, bundle: nil)
+    }
+    public init?(coder: NSCoder, rootView: Content) {
+        self.rootView = rootView
+        content = HostView(root: AnyView(rootView))
+        super.init(coder: coder)
+    }
+    public required init?(coder: NSCoder) { fatalError("init(coder:) must be implemented in a subclass and call super.init(coder:rootView:)") }
+    open override func loadView() {
+        content.backgroundColor = .systemBackground
+        view = content
+    }
+    public var sizingOptions: UIHostingControllerSizingOptions = [] {
+        didSet { content.sizesContent = sizingOptions.contains(.intrinsicContentSize); content.invalidateIntrinsicContentSize() }
+    }
+    open func sizeThatFits(in size: CGSize) -> CGSize { content.sizeThatFits(size) }
+}
+
+/// SwiftUI content for cells and other views that take a content configuration.
+public struct UIHostingConfiguration<Content: View, Background: View>: UIContentConfiguration {
+    var content: Content, background: Background
+    var insets = NSDirectionalEdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16), minimum = CGSize(width: 0, height: 44)
+    public init(@ViewBuilder content: () -> Content) where Background == EmptyView { self.content = content(); background = EmptyView() }
+    init(content: Content, background: Background) { self.content = content; self.background = background }
+
+    public func margins(_ edges: Edge.Set = .all, _ length: CGFloat) -> Self {
+        margins(edges, EdgeInsets(top: length, leading: length, bottom: length, trailing: length))
+    }
+    public func margins(_ edges: Edge.Set = .all, _ i: EdgeInsets) -> Self {
+        var c = self
+        if edges.contains(.top) { c.insets.top = i.top }
+        if edges.contains(.leading) { c.insets.leading = i.leading }
+        if edges.contains(.bottom) { c.insets.bottom = i.bottom }
+        if edges.contains(.trailing) { c.insets.trailing = i.trailing }
+        return c
+    }
+    public func minSize(width: CGFloat? = nil, height: CGFloat? = nil) -> Self { var c = self; c.minimum = CGSize(width: width ?? 0, height: height ?? 0); return c }
+    public func background<B: View>(@ViewBuilder content b: () -> B) -> UIHostingConfiguration<Content, B> {
+        var c = UIHostingConfiguration<Content, B>(content: content, background: b()); c.insets = insets; c.minimum = minimum; return c
+    }
+    public func background<S: ShapeStyle>(_ style: S) -> UIHostingConfiguration<Content, some View> { background { Rectangle().fill(style) } }
+    @MainActor func root() -> AnyView {
+        AnyView(content.padding(EdgeInsets(top: insets.top, leading: insets.leading, bottom: insets.bottom, trailing: insets.trailing))
+            .frame(minWidth: minimum.width, maxWidth: .infinity, minHeight: minimum.height, alignment: .leading).background { background })
+    }
+    @MainActor public func makeContentView() -> any UIView & UIContentView { HostingContentView(self) { ($0 as? Self)?.root() } }
+    public func updated(for state: any UIConfigurationState) -> Self { self }
+}
+@MainActor private final class HostingContentView: UIView, UIContentView {
+    private let host: HostView, make: (any UIContentConfiguration) -> AnyView?
+    var configuration: any UIContentConfiguration { didSet { if let root = make(configuration) { host.setRoot(root) } } }
+    init(_ c: any UIContentConfiguration, _ make: @escaping (any UIContentConfiguration) -> AnyView?) {
+        configuration = c; self.make = make
+        host = HostView(root: make(c)!)
+        host.sizesContent = true
+        super.init(frame: .zero)
+        host.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(host)
+        NSLayoutConstraint.activate([host.topAnchor.constraint(equalTo: topAnchor), host.leadingAnchor.constraint(equalTo: leadingAnchor),
+                                     host.bottomAnchor.constraint(equalTo: bottomAnchor), host.trailingAnchor.constraint(equalTo: trailingAnchor)])
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+}
+
+// MARK: SwiftUI apps that have UIKit views run on UIKit as a whole
+
+@MainActor private enum Launch { static var makeRootView: (() -> AnyView)! }
+final class SwiftUIAppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let w = UIWindow(frame: UIScreen.main.bounds)
+        w.rootViewController = UIHostingController(rootView: Launch.makeRootView())
+        w.makeKeyAndVisible()
+        window = w
+        return true
+    }
+}
+@used @section(".init_array") private let install: @convention(c) () -> Void = {
+    MainActor.assumeIsolated { AppHost.run = { Launch.makeRootView = $0; exit(_simStart(delegate: SwiftUIAppDelegate.self)) } }
+}

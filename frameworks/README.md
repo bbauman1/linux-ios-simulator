@@ -86,8 +86,8 @@ for another compiler.
 - **sysctl.** `hw.machine` is this computer's own processor, as in Apple's simulator. The version comes from
   `SIMULATOR_RUNTIME_VERSION` and `SIMULATOR_RUNTIME_BUILD_VERSION`, or else is 18.0.
 - **Swift Testing** imports `_Testing_CoreGraphics` by itself in files that import both Testing and CoreGraphics. It is empty here.
-- **CoreGraphics.** This one is for packages built with stock Swift. Apps that use `uikit/` get the CoreGraphics in there instead.
-  Never load both into one process: an image of one is not an image of the other.
+- **CoreGraphics.** This one is for everything built with stock Swift, Swift UIKit apps included: `Bridge.swift` hands paths, images
+  and drawing contexts to and from the CoreGraphics in `uikit/`, which serves Objective-C apps.
 
 ## Third-party code
 

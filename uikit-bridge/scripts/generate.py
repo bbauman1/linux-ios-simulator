@@ -34,7 +34,8 @@ NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAct
 UISearchDisplayController UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource""".split())
 # Default arguments that Apple's Swift interface has and Swift's importer doesn't add
 DEFAULTS = {"menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
-            "buttonWithType:primaryAction:": {"type": ".system"}, "buttonWithConfiguration:primaryAction:": {"primaryAction": "nil"},
+            "buttonWithType:primaryAction:": {"type": ".system"}, "decorationWithColor:size:": {"color": "nil", "size": ".medium"}, "decorationWithImage:color:size:": {"color": "nil", "size": ".medium"},
+            "buttonWithConfiguration:primaryAction:": {"primaryAction": "nil"},
             "animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion:":
                 {"springDuration": "0.5", "bounce": "0", "initialSpringVelocity": "0", "delay": "0", "options": "[]", "completion": "nil"}}
 MAIN_METHODS = {"makeContentView()"}
@@ -53,7 +54,7 @@ VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_inde
           "NSURL": ("URL", "_url"), "NSData": ("Data", "_data"), "NSTimeZone": ("TimeZone", "_timeZone"), "NSLocale": ("Locale", "_locale"),
           "NSCalendar": ("Calendar", "_calendar"), "NSBundle": ("Bundle", "_bundle"), "NSAttributedString": ("NSAttributedString", "_attributed"),
           "NSError": ("Error", "_error"), "CGColor": ("CGColor", "_cgColor"), "CGPath": ("CGPath", "_cgPath"), "CGImage": ("CGImage", "_cgImage"),
-          "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number")}
+          "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSDateComponents": ("DateComponents", "_components"), "NSDateInterval": ("DateInterval", "_interval"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number")}
 FOUNDATION_NAMES = {"NSAttributedStringKey": "NSAttributedString.Key", "NSNotificationName": "NSNotification.Name", "NSTimeInterval": "TimeInterval", "NSRunLoopMode": "RunLoop.Mode"}
 CG_ENUMS = {"CGBlendMode", "CGLineCap", "CGLineJoin"}
 
