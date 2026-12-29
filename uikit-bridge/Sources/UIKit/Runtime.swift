@@ -262,19 +262,19 @@ final class _Classes: @unchecked Sendable {
     private func add(to c: _P, _ t: AnyClass) {
         let own = members[ObjectIdentifier(t)]
         var seen: Set<String> = []
-        func take(_ list: [_Entry]) {
+        func take(_ list: [_Entry], from proto: String?) {
             for e in list where seen.insert((e.isClass ? "+" : "-") + String(e.selector)).inserted {
                 if let own { guard own.names.contains(e.name) || e.name.hasPrefix("init(") else { continue } } else if e.isOptional { continue }
-                if e.isClass { so_add_class_method(c, _S[e.selector]!, e.imp, e.types) } else { so_add_method(c, _S[e.selector]!, e.imp, e.types) }
+                if e.isClass { so_add_class_method(c, _S[e.selector]!, e.imp, e.types) } else { so_add_method(c, _S[e.selector]!, e.imp, e.types, proto) }
             }
         }
         var s: AnyClass? = _getSuperclass(t)
-        while let k = s { if let list = entries[ObjectIdentifier(k)] { take(list) }; s = _getSuperclass(k) }
+        while let k = s { if let list = entries[ObjectIdentifier(k)] { take(list, from: nil) }; s = _getSuperclass(k) }
         for p in _generatedProtocols where p.matches(t) {
-            take(p.entries)
+            take(p.entries, from: p.name)
             so_add_protocol(c, p.name)
         }
-        for name in (own?.actions ?? [:]).keys { so_add_method(c, so_sel(name), _actionImp, "@@:@@@") }
+        for name in (own?.actions ?? [:]).keys { so_add_method(c, so_sel(name), _actionImp, "@@:@@@", nil) }
     }
 
     // MARK: Swift objects that aren't UIKit's, such as a data source
@@ -300,7 +300,7 @@ final class _Classes: @unchecked Sendable {
         boxes[ObjectIdentifier(t)] = c
         types[c] = t
         add(to: c, t)
-        so_add_method(c, so_sel("init"), unsafeBitCast(_boxInit, to: _P.self), "@@:")
+        so_add_method(c, so_sel("init"), unsafeBitCast(_boxInit, to: _P.self), "@@:", nil)
         so_peer_ready(c)
         return c
     }

@@ -81,8 +81,24 @@ void *so_peer_class(const char *name, void *superclass) {
   return (void *)c;
 }
 void so_peer_ready(void *c) { objc_registerClassPair((Class)c); }
-void so_add_method(void *c, void *s, void *imp, const char *types) { class_addMethod((Class)c, (SEL)s, (IMP)imp, types); }
-void so_add_class_method(void *c, void *s, void *imp, const char *types) { class_addMethod(object_getClass((id)c), (SEL)s, (IMP)imp, types); }
+// This runtime can tell methods apart by their types, so a method gets exactly the types that its callers were compiled with.
+static const char *Types(Class c, SEL s, const char *protocol, BOOL instance, const char *fallback) {
+  Method m = class_getInstanceMethod(class_getSuperclass(c), s);
+  if (m) return method_getTypeEncoding(m);
+  Protocol *p = protocol ? objc_getProtocol(protocol) : nil;
+  if (p) for (int required = 0; required < 2; required++) {
+    struct objc_method_description d = protocol_getMethodDescription(p, s, required, instance);
+    if (d.types) return d.types;
+  }
+  return fallback;
+}
+void so_add_method(void *c, void *s, void *imp, const char *types, const char *protocol) {
+  class_addMethod((Class)c, (SEL)s, (IMP)imp, Types((Class)c, (SEL)s, protocol, YES, types));
+}
+void so_add_class_method(void *c, void *s, void *imp, const char *types) {
+  Class meta = object_getClass((id)c);
+  class_addMethod(meta, (SEL)s, (IMP)imp, Types(meta, (SEL)s, NULL, NO, types));
+}
 void so_add_protocol(void *c, const char *n) { Protocol *p = objc_getProtocol(n); if (p) class_addProtocol((Class)c, p); }
 bool so_is_peer(void *o) { return IsPeerClass(object_getClass((id)o)); }
 bool so_is_peer_class(void *c) { return IsPeerClass((Class)c); }

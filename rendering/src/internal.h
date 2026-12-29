@@ -23,6 +23,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -128,3 +129,5 @@ void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps
 void draw_material(SkCanvas *, const SrMaterial &, const SkRect &area, float opacity);
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);
+// Inside a group: runs `draw` once the group's own pixels exist. Else false.
+bool context_draw_live(SrContext *, std::function<void(SkCanvas *)> draw);

@@ -42,7 +42,7 @@ void so_pool_pop(void *pool);
 // that object, so the two live and die together.
 void *so_peer_class(const char *name, void *superclass);
 void so_peer_ready(void *cls);
-void so_add_method(void *cls, void *sel, void *imp, const char *types);
+void so_add_method(void *cls, void *sel, void *imp, const char *types, const char *_Nullable protocol);
 void so_add_class_method(void *cls, void *sel, void *imp, const char *types);
 void so_add_protocol(void *cls, const char *name);
 bool so_is_peer(void *object);

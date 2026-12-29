@@ -4,7 +4,9 @@ import SwiftSyntax
 // Rewrites copies of an app's sources so that stock Swift, which has no Objective-C interop on Linux, can compile them for the
 // UIKit in this folder. Lines and columns stay where they are, so compiler messages still point at the right place.
 //
-// usage: simrewrite --selectors <selectors.json> --output <folder> [--root <folder>] <file.swift>...     (one module at a time)
+// usage: simrewrite --selectors <selectors.json> --output <folder> [--module <name>] [--sources <file with one path per line>]
+//                   [--map <file>] [<file.swift>...]     (one module at a time)
+// --map gets a JSON object from each changed source to its copy. See "Source rewriter" in xcode-build/README.md.
 //
 //  - removes @objc, @IBAction, @IBOutlet, dynamic and the like
 //  - turns #selector(...) into Selector("...") and #keyPath(...) into a string
@@ -192,17 +194,20 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String)
     return "\nimport UIKit\n" + out + "@used @section(\".init_array\") private let _simLoad_\(id): @convention(c) () -> Void = { UIKit._simRegister { \(calls.joined(separator: "; ")) } }\n"
 }
 
-var files: [String] = [], output = ".", root = "", framework: [String: [String: String]] = [:]
+var files: [String] = [], output = ".", map = "", moduleName = "", framework: [String: [String: String]] = [:]
 var arguments = CommandLine.arguments.dropFirst().makeIterator()
 while let a = arguments.next() {
     switch a {
     case "--output": output = arguments.next()!
-    case "--root": root = arguments.next()!
+    case "--module": moduleName = arguments.next()!
+    case "--map": map = arguments.next()!
+    case "--sources": files += try String(contentsOfFile: arguments.next()!, encoding: .utf8).split(separator: "\n").map(String.init)
     case "--selectors": framework = try JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: URL(fileURLWithPath: arguments.next()!)))
     default: files.append(a)
     }
 }
-if !root.isEmpty && !root.hasSuffix("/") { root += "/" }
+files = files.filter { $0.hasSuffix(".swift") }
+var copies: [String: String] = [:]
 var all: [String: TypeInfo] = [:]
 var parsed: [(String, [UInt8], SourceFileSyntax, [String: TypeInfo])] = []
 for f in files {
@@ -230,11 +235,14 @@ for (f, bytes, tree, types) in parsed {
         at = range.upperBound
     }
     out += bytes[at...]
-    let name = f.hasPrefix(root) ? String(f.dropFirst(root.count)) : f.split(separator: "/").last.map(String.init)!
+    let name = (f.hasPrefix("/") ? String(f.dropFirst()) : f).replacingOccurrences(of: "../", with: "_/")
     let text = String(decoding: out, as: UTF8.self)
     let usesUIKit = text.contains("import UIKit") || types.values.contains { !$0.actions.isEmpty }
     let result = text + (usesUIKit ? table(types, all, file: name) : "")
+    if Array(result.utf8) == bytes && !map.isEmpty { continue }
+    copies[f] = output + "/" + name
     let path = URL(fileURLWithPath: output).appendingPathComponent(name)
     try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
     if (try? String(contentsOf: path, encoding: .utf8)) != result { try result.write(to: path, atomically: true, encoding: .utf8) }  // unchanged files keep their date
 }
+if !map.isEmpty { try JSONEncoder().encode(copies).write(to: URL(fileURLWithPath: map)) }

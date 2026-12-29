@@ -625,9 +625,22 @@ SrLayer *sr_layer_hit_test(SrLayer *l, SrPoint p, double time) {
     return hit(l, &parent, sk(p), time);
 }
 
+static bool has_glass(const SrLayer *l, double time) {
+    if (Presentation(l, time).num(SR_GLASS)) return true;
+    for (auto &c : l->children) if (has_glass(c.get(), time)) return true;
+    return false;
+}
 void sr_layer_render(SrLayer *l, SrContext *c, double time) {
     SkCanvas *canvas = context_canvas(c);
     if (!l || !canvas) return;
+    if (has_glass(l, time)) {
+        std::shared_ptr<SrLayer> kept(retained(l), sr_release);
+        const SkM44 m = canvas->getLocalToDevice();
+        if (context_draw_live(c, [=](SkCanvas *live) {
+            live->setMatrix(m);
+            Renderer{live, time}.draw_layer(kept.get(), Presentation(kept.get(), time));
+        })) return;
+    }
     canvas->save();
     Renderer{canvas, time}.draw_layer(l, Presentation(l, time));
     canvas->restore();

@@ -21,7 +21,8 @@ MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIBarButtonItem UIMenuEl
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
 UISearchDisplayController UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange""".split())
 # Default arguments that Apple's Swift interface has and Swift's importer doesn't add
-DEFAULTS = {"menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"}}
+DEFAULTS = {"menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
+            "buttonWithType:primaryAction:": {"type": ".system"}}
 MAIN_METHODS = {"makeContentView()"}
 NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction"}
 # Initializers inherited from the superclass that only forward to the class's own one.
@@ -411,7 +412,7 @@ class Generator:
         d.head = rest[:start].strip()
         end = closing(rest, start)
         d.params = [Param(self.w, p) for p in split(rest[start + 1:end])]
-        for p in d.params: p.default = DEFAULTS.get(d.selector, {}).get(p.name, p.default)
+        for p in d.params: p.default = DEFAULTS.get(d.selector, {}).get(p.label, p.default)
         tail = rest[end + 1:].strip()
         if tail.startswith("throws"): raise Unsupported("throws")
         if tail.startswith("where"): raise Unsupported("where")
