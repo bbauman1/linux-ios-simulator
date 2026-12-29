@@ -136,6 +136,8 @@ class Runner:
                 (out / value).write_bytes((data / "Documents" / value).read_bytes())
         elif kind == "tapAt": self.axe("tap", "-x", value[0], "-y", value[1])
         elif kind == "type": self.axe("type", value)
+        elif kind == "keys":  # taps the on-screen keyboard, which "type" would hide
+            for key in value: self.tap("AXLabel", {" ": "space", "\n": "return"}.get(key, key))
         elif kind == "swipe":
             x0, y0, x1, y1 = value
             self.axe("swipe", "--start-x", x0, "--start-y", y0, "--end-x", x1, "--end-y", y1, "--duration", "0.6")
