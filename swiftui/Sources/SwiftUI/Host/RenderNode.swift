@@ -91,6 +91,8 @@ import Foundation
         public var id: Int
         public var get: () -> String, set: (String) -> Void
         public var submit: () -> Void
+        /// Whether the keyboard starts sentences with a capital.
+        public var capitalizes: () -> Bool
         public var focusChanged: (Bool) -> Void
     }
 }

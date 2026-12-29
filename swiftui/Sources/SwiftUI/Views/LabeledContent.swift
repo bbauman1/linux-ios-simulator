@@ -60,11 +60,11 @@ extension DatePicker where Label == Text {
 
 // MARK: - Input settings
 
-// The keyboard is outside the core, so these have nothing to change yet.
+// The keyboard is outside the core, so most of these have nothing to change yet.
 public enum SubmitLabel: Hashable, Sendable { case done, go, send, join, route, search, `return`, next, `continue` }
 public enum TextInputAutocapitalization: Hashable, Sendable { case never, words, sentences, characters }
 extension View {
     public func autocorrectionDisabled(_ disable: Bool = true) -> some View { self }
-    public func textInputAutocapitalization(_ value: TextInputAutocapitalization?) -> some View { self }
+    public func textInputAutocapitalization(_ value: TextInputAutocapitalization?) -> some View { environment(\.autocapitalization, value ?? .sentences) }
     public func submitLabel(_ label: SubmitLabel) -> some View { self }
 }

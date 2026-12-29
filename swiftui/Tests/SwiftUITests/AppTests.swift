@@ -114,12 +114,47 @@ import ExampleApps
     @Test func searchFilters() {
         struct V: View {
             @State var q = ""
-            var body: some View { NavigationStack { List(["apple", "pear"].filter { q.isEmpty || $0.contains(q) }, id: \.self) { Text($0) }.navigationTitle("F").searchable(text: $q) } }
+            var body: some View { NavigationStack { List(["apple", "pear"].filter { q.isEmpty || $0.lowercased().contains(q.lowercased()) }, id: \.self) { Text($0) }.navigationTitle("F").searchable(text: $q) } }
         }
         let h = phone(V())
         #expect(h.tap(h.control(label: "Search")))
         #expect(h.type("pe"))
         #expect(h.labels.contains("pear") && !h.labels.contains("apple"))
+    }
+    @Test func searchingReplacesTheTitleUntilCancel() {
+        struct V: View { @State var q = ""; var body: some View { NavigationStack { List { Text(q.isEmpty ? "all" : q) }.navigationTitle("F").searchable(text: $q) } } }
+        let h = phone(V())
+        h.tap(h.control(label: "Search")); h.type("one two")
+        #expect(h.labels.contains("One two") && !h.labels.contains("F"))
+        h.tap(h.element(label: "Cancel"))
+        #expect(h.labels.contains("all") && h.labels.contains("F"))
+    }
+    @Test func largeTitleCollapsesAndHeadersPin() {
+        let h = phone(NavigationStack {
+            List { ForEach(0..<4) { s in Section("s\(s)") { ForEach(0..<8) { Text("\(s)-\($0)") } } } }.listStyle(.plain).navigationTitle("T")
+        })
+        let title = h.element(label: "T")!.frame, top = h.element(label: "s0")!.frame
+        h.scroll(at: CGPoint(x: 100, y: 400), by: CGSize(width: 0, height: -200))
+        #expect(h.element(label: "T")!.frame[3] < title[3])
+        let first = h.element(label: "s0")!.frame, row = h.element(label: "0-7")!.frame
+        #expect(first[1] < top[1] && first[1] > 0)
+        h.scroll(at: CGPoint(x: 100, y: 400), by: CGSize(width: 0, height: -20))
+        // The row moves on and the header stays.
+        #expect(h.element(label: "s0")!.frame == first && h.element(label: "0-7")!.frame[1] == row[1] - 20)
+    }
+    @Test func rowTapLeavesSteppersAlone() {
+        struct V: View { @State var n = 5; var body: some View { List { Stepper("n \(n)", value: $n) } } }
+        let h = phone(V())
+        h.tap(h.element(label: "n 5"))
+        #expect(h.labels.contains("n 5"))
+    }
+    @Test func flicksSnapToTheNextTarget() {
+        let h = phone(ScrollView(.horizontal) {
+            LazyHStack(spacing: 10) { ForEach(0..<6) { Text("c\($0)").frame(width: 200, height: 50) } }.scrollTargetLayout()
+        }.scrollTargetBehavior(.viewAligned))
+        let before = h.element(label: "c1")!.frame, y = before[1] + 5
+        h.scroll(at: CGPoint(x: 200, y: y), by: CGSize(width: -300, height: 0), isFlick: true)
+        #expect(abs(before[0] - h.element(label: "c1")!.frame[0] - 210) < 0.5)
     }
     @Test func toggleActivatesItsSwitch() {
         struct V: View { @State var on = false; var body: some View { Form { Toggle("Wi-Fi", isOn: $on) } } }

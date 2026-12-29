@@ -16,7 +16,7 @@ extension View {
 struct SearchField: View {
     let search: SearchContent
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.secondary).accessibilityHidden(true)
             TextFieldBody(prompt: search.prompt, isSecure: false, text: search.text)
                 .accessible { $0.role = "searchField"; $0.label = "Search" }
@@ -26,8 +26,9 @@ struct SearchField: View {
             }
         }
         .environment(\.textFieldStyle, .plain)
-        .padding(.horizontal, 8)
+        .environment(\.placeholderStyle, .secondary)
+        .padding(.horizontal, 6)
         .frame(height: 36)
-        .background(Color.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 10))
     }
 }

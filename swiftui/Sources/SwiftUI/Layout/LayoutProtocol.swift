@@ -191,11 +191,15 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
 
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let frames = frames(proposal)
+        var context = context
+        let report = context.reportChild
+        context.reportChild = nil
         let order = items.indices.sorted { (items[$0].traits.zIndex, $0) < (items[$1].traits.zIndex, $1) }
         return order.flatMap { index -> [RenderNode] in
             var frame = frames[index].rect
             if isRightToLeft { frame.origin.x = rect.width - frame.maxX }
             frame.origin = frame.origin + rect.origin
+            report?(frame.offsetBy(dx: context.origin.x, dy: context.origin.y))
             return items[index].render(in: frame, frames[index].proposal, context)
         }
     }

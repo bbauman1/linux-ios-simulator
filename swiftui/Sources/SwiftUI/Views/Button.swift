@@ -135,12 +135,17 @@ extension View {
     public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View { environment(\.buttonStyle, AnyButtonStyle(style)) }
 }
 
+private struct AlertKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isInAlert: Bool { get { self[AlertKey.self] } set { self[AlertKey.self] = newValue } } }
+
 public struct Button<Label: View>: View {
     let role: ButtonRole?, action: @MainActor () -> Void, label: Label
     @Environment(\.buttonStyle) private var style
+    @Environment(\.isInAlert) private var isInAlert
     public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
-        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: AnyView(label)), action: action))
+        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && role == .cancel ? AnyView(label.fontWeight(.semibold)) : AnyView(label)), action: action))
+            .trait { if let role { $0.buttonRole = role } }
     }
 }
 extension Button where Label == Text {

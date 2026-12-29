@@ -203,17 +203,19 @@ import Foundation
         return true
     }
     /// Moves a finger. Negative heights scroll towards the end of the content. A flick lets go at
-    /// speed: the content travels half as far again, an estimate that fits the test apps' captures.
+    /// speed: the content travels four fifths as far again, an estimate that fits test app 03.
     @discardableResult public func scroll(at point: CGPoint, by offset: CGSize, isFlick: Bool = false) -> Bool {
         guard let scroll = interactions(at: point).lazy.compactMap({ $0.interaction.onScroll }).first else { return false }
-        scroll(isFlick ? CGSize(width: offset.width * 1.5, height: offset.height * 1.5) : offset, isFlick)
+        scroll(isFlick ? CGSize(width: offset.width * 1.79, height: offset.height * 1.79) : offset, isFlick)
         update()
         return true
     }
     /// Types into the focused text field.
     @discardableResult public func type(_ string: String) -> Bool {
         guard let focused else { return false }
-        for character in string {
+        for var character in string {
+            let before = focused.get()
+            if focused.capitalizes(), before.isEmpty || [". ", "? ", "! "].contains(String(before.suffix(2))), let capital = character.uppercased().first { character = capital }
             if character == "\n" { focused.submit() } else if character == "\u{8}" { focused.set(String(focused.get().dropLast())) } else { focused.set(focused.get() + String(character)) }
             update()
         }

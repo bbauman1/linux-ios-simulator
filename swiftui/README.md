@@ -29,8 +29,9 @@ to it prints its accessibility tree, or draws when `SWIFTUI_HOST` names the `lib
 
 ## Status
 
-Test apps 01 to 06 build from unmodified sources and play their scripts to the end. Apps 01 and 02 have been compared with
-Apple's screenshots and match closely. App 07 needs UIKit.
+Test apps 01 to 06 build from unmodified sources and play their scripts to the end. They have been compared
+with Apple's iOS 18.0 screenshots (iPhone 16) in light and dark and match closely, apart from the gaps below. The look of
+iOS 26 and later is not attempted yet. App 07 needs UIKit.
 
 ## How it is put together
 
@@ -63,12 +64,13 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 
 ## Known gaps
 
-- Control, list and bar sizes follow published iOS 18 numbers and have not been compared with references yet.
+- Rows and control sizes at accessibility text sizes are still off.
+- How far a flick carries is one factor fitted to test app 03, not a model of deceleration.
 - Animations are reported to the host but not played by `SimRenderHost`.
 - Lazy stacks build all their children.
-- Large titles do not shrink on scroll, scrolling does not snap to targets, and swipe buttons and the menu, calendar and
-  keyboard are not drawn.
+- Swipe buttons and the menu, calendar and keyboard are not drawn.
 - `UIViewRepresentable` waits for UIKit.
 - Gestures beyond tap and long press, string catalogs, Markdown in text, `@Entry` and `onMove` are missing.
-- Materials are drawn as flat colors. Text in a gradient uses its first color.
-- `Image` and `Color` names are read from an uncompiled asset catalog (images) or not at all (colors).
+- Materials are drawn as flat colors, without the blur of what is behind bars. Text in a gradient uses its first color.
+- Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
+  real compiled catalog yet.

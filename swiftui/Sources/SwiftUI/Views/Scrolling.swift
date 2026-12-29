@@ -77,20 +77,27 @@ final class ScrollItem: UnaryItem {
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
             if isEnd, let behavior {
-                func snap(_ value: CGFloat, _ stops: [CGFloat], _ page: CGFloat) -> CGFloat {
+                func snap(_ value: CGFloat, _ stops: [CGFloat], _ page: CGFloat, from now: CGFloat) -> CGFloat {
                     if behavior == .paging { return page > 0 ? (value / page).rounded() * page : value }
-                    return stops.min { abs($0 - value) < abs($1 - value) } ?? value
+                    // One flick moves by at most one target.
+                    let sorted = stops.sorted()
+                    guard let current = sorted.indices.min(by: { abs(sorted[$0] - now) < abs(sorted[$1] - now) }) else { return value }
+                    return sorted[max(0, current - 1)...min(sorted.count - 1, current + 1)].min { abs($0 - value) < abs($1 - value) }!
                 }
                 let frames = targets?.frames ?? []
-                x = snap(x, frames.map { isRTL ? origin.x + page.width - $0.maxX + position.x - margins.trailing : $0.minX - origin.x + position.x - margins.leading }, page.width)
-                y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top }, page.height)
+                x = snap(x, frames.map { isRTL ? origin.x + page.width - $0.maxX + position.x - margins.trailing : $0.minX - origin.x + position.x - margins.leading }, page.width, from: position.x)
+                y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top }, page.height, from: position.y)
             }
+            // A large title ends up fully open or fully closed.
+            if isEnd, isUnderTitle, title?.isLarge.current == true, y > 0, y < TitleCollapse.height { y = y < TitleCollapse.height / 2 ? 0 : TitleCollapse.height }
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
         }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed)
-        node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), context.moved(by: area.origin))
+        var inner = context.moved(by: area.origin)
+        if axes.contains(.vertical) { inner.scrollTop = context.origin.y + rect.minY }
+        node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         return [node]
     }
 }
@@ -114,9 +121,9 @@ private final class ScrollTargetItem: UnaryItem {
     let targets: ScrollTargets?
     override init(_ base: LayoutItem, id: Int, env: EnvironmentValues) { targets = env.scrollTargets; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let nodes = super.render(in: rect, p, context)
-        targets?.frames += nodes.map { $0.frame.offsetBy(dx: context.origin.x, dy: context.origin.y) }
-        return nodes
+        var context = context
+        context.reportChild = { [targets] in targets?.frames.append($0) }
+        return super.render(in: rect, p, context)
     }
 }
 private struct ScrollTargetsKey: EnvironmentKey { static var defaultValue: ScrollTargets? { nil } }
@@ -151,7 +158,7 @@ struct ListSectionLabel<Content: View>: View {
     @Environment(\.listStyle) private var style
     var body: some View {
         if style == .plain {
-            content.font(.headline)
+            content.font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary)
         } else {
             content.font(.footnote).foregroundStyle(Color.secondary).textCase(isHeader ? .uppercase : nil)
         }
@@ -183,15 +190,20 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
             let groups = Self.groups(children)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(groups) { group in
-                    ForEach(group.headers) { $0.padding(EdgeInsets(top: isPlain ? 12 : 16, leading: 20, bottom: isPlain ? 6 : 7, trailing: 20)) }
+                    let extent = SectionExtent(), isFirst = group.id == groups.first?.id
+                    if isPlain {
+                        if !group.headers.isEmpty { Color.clear.frame(height: 22) }
+                        ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1)
+                    } else {
+                        Color.clear.frame(height: isFirst ? 0 : group.headers.isEmpty ? 35 + 1 / 3 : 17 + 2 / 3)
+                        ForEach(group.headers) { $0.padding(EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
+                    }
                     VStack(spacing: 0) {
                         ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, isInset: isInset, isPlain: isPlain) }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: isInset ? 10 : 0))
+                    .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
                     ForEach(group.footers) { $0.padding(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20)) }
-                    if !isPlain, let index = groups.firstIndex(where: { $0.id == group.id }), index + 1 < groups.count {
-                        Color.clear.frame(height: group.footers.isEmpty && groups[index + 1].headers.isEmpty ? 35 + 1 / 3 : 19)
-                    }
                 }
             }
             .padding(EdgeInsets(top: top, leading: isInset ? 20 : 0, bottom: isPlain ? 0 : 20, trailing: isInset ? 20 : 0))
@@ -199,6 +211,47 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isPlain ? Color.systemBackground : Color.groupedBackground)
         .transformPreference(BarKey.self) { $0.isGrouped = !isPlain }
+    }
+}
+/// Where a section's rows end in the window. Set while placing them, before the header is placed.
+private final class SectionExtent { nonisolated(unsafe) var bottom = CGFloat.infinity; nonisolated init() {} }
+private final class SectionExtentItem: UnaryItem {
+    let extent: SectionExtent
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) { self.extent = extent; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        extent.bottom = context.origin.y + rect.maxY
+        return super.render(in: rect, p, context)
+    }
+}
+/// The header of a plain section, which stays at the top while its rows scroll by.
+private struct PlainHeader: View {
+    let header: ChildView, extent: SectionExtent
+    var body: some View {
+        header.padding(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20)).frame(maxWidth: .infinity, alignment: .leading)
+            .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent) }
+    }
+}
+private final class PinnedItem: UnaryItem {
+    let extent: SectionExtent, bar: Paint, separator: Paint, pixel: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) {
+        self.extent = extent
+        (bar, separator, pixel) = (Material.bar.paint(in: env), .color(Color.separator.resolve(in: env)), 1 / env.displayScale)
+        super.init(base, id: id, env: env)
+    }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var frame = rect
+        if let top = context.scrollTop {
+            frame.origin.y = max(rect.minY, min(top - context.origin.y, extent.bottom - context.origin.y - rect.height))
+        }
+        var node = RenderNode(id: id, frame: frame)
+        node.children = base.render(in: node.bounds, p, context.moved(by: frame.origin))
+        func fill(_ id: Int, _ area: CGRect, _ paint: Paint) -> RenderNode { RenderNode(id: id, frame: area, content: .shape(Path(CGRect(origin: .zero, size: area.size)), paint, ShapeDrawing())) }
+        if frame.minY > rect.minY {
+            node.children.insert(fill(-id, node.bounds, bar), at: 0)
+        } else {
+            node.children.append(fill(-id, CGRect(x: isRightToLeft ? 0 : 20, y: rect.height - pixel, width: rect.width - 20, height: pixel), separator))
+        }
+        return [node]
     }
 }
 private struct ListRow: View {
@@ -233,6 +286,7 @@ private final class RowItem: UnaryItem {
         node.contentShape = Path(node.bounds)
         func rowAction(_ nodes: [RenderNode]) -> Interaction? {
             for node in nodes {
+                if let role = node.accessibility?.role, role == "tabGroup" || role == "stepper" { continue }
                 if let interaction = node.interaction, interaction.fillsRow { return interaction }
                 if let found = rowAction(node.children) { return found }
             }
@@ -247,6 +301,7 @@ private final class RowItem: UnaryItem {
         if let separatorInset {
             func firstText(_ nodes: [RenderNode], _ x: CGFloat) -> CGRect? {
                 for node in nodes {
+                    if node.accessibility?.role == "tabGroup" { continue }
                     if case .text = node.content { return node.frame.offsetBy(dx: x, dy: 0) }
                     if let found = firstText(node.children, x + node.frame.minX) { return found }
                 }

@@ -213,10 +213,10 @@ public struct NavigationStack<Data, Root: View>: View {
 /// Connects a screen's bar with the scroll view under it, whose movement hides a large title.
 @MainActor final class TitleCollapse {
     static let height: CGFloat = 52
-    let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false)
+    let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false)
     /// Where the content starts in the window. Set while placing the screen.
     var contentTop: CGFloat = 0
-    var collapsed: CGFloat { isLarge.current ? min(max(offset.current, 0), Self.height) : 0 }
+    var collapsed: CGFloat { isLarge.current && !isSearching.current ? min(max(offset.current, 0), Self.height) : 0 }
 }
 private struct TitleCollapseKey: EnvironmentKey { static var defaultValue: TitleCollapse? { nil } }
 private struct SheetKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -240,10 +240,10 @@ private struct NavigationBarHost: View {
     let bar: StateLocation<BarContent>, title: TitleCollapse, previous: StateLocation<BarContent>?, back: @MainActor () -> Void
     @Environment(\.isInSheet) private var isInSheet
     var body: some View {
-        let content = bar.get(), offset = title.offset.get(), isLarge = title.isLarge.get()
+        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil, isLarge = title.isLarge.get() && !isSearching
         if !content.isHidden {
             let isOverContent = offset > (isLarge ? TitleCollapse.height - 1 : 0)
-            NavigationBar(bar: content, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset, 0), TitleCollapse.height) : 0, backTitle: previous?.get().title, back: back)
+            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset, 0), TitleCollapse.height) : 0, backTitle: previous?.get().title, back: back)
                 .background(isOverContent ? AnyShapeStyle(Material.bar) : AnyShapeStyle(content.isGrouped ? Color.groupedBackground : Color.systemBackground))
                 .overlay(alignment: .bottom) { if isOverContent { Divider() } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
@@ -288,11 +288,11 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
 
 struct NavigationBar: View {
     @Environment(\.isInSheet) private var isInSheet
-    let bar: BarContent, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
+    let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side }.enumerated()) }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 16) {
+            if !isSearching { HStack(spacing: 16) {
                 if !isRoot {
                     Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
                         .padding(.leading, -8)
@@ -308,12 +308,22 @@ struct NavigationBar: View {
             .overlay {
                 if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
             }
+            }
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
                 title.font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
                     .padding(EdgeInsets(top: 3 + 2 / 3, leading: 16, bottom: 7 + 2 / 3, trailing: 16)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
                     .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : nil, alignment: .bottom).clipped()
             }
-            if let search = bar.search { SearchField(search: search).padding(EdgeInsets(top: 1, leading: 16, bottom: 15, trailing: 16)) }
+            if let content = bar.search {
+                // Searching replaces the title and buttons until Cancel.
+                HStack(spacing: 11) {
+                    SearchField(search: content).environment(\.focusBinding, Binding(get: { search.isSearching.get() }, set: { if $0 { search.isSearching.set(true, transaction: .current) } }))
+                    if isSearching {
+                        Button { content.text.wrappedValue = ""; search.isSearching.set(false, transaction: .current) } label: { Text(verbatim: "Cancel") }
+                    }
+                }
+                .padding(EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
+            }
         }
     }
 }
@@ -461,15 +471,25 @@ struct AlertBody<Message: View, Actions: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 3 + 2 / 3) { title.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 13)) }.environment(\.avoidsOrphans, true).multilineTextAlignment(.center).padding(EdgeInsets(top: 19 + 2 / 3, leading: 16, bottom: 20, trailing: 16))
-            ChildrenReader(actions) { children in
-                VStack(spacing: 0) {
+            ChildrenReader(actions.environment(\.isInAlert, true)) { children in
+                // Two choices sit side by side with Cancel first. In a longer list Cancel is last.
+                let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
+                if !isDialog, children.count == 2 {
+                    Divider()
+                    HStack(spacing: 0) {
+                        ForEach(Array((cancel + others).enumerated()), id: \.element.id) { index, child in
+                            child.frame(maxWidth: .infinity, minHeight: 44).modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }
+                                .overlay(alignment: .leading) { if index > 0 { Rectangle().fill(Color.separator).frame(width: 1 / 3) } }
+                        }
+                    }
+                } else { VStack(spacing: 0) {
                     if children.isEmpty { Divider(); Button("OK") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44) }
-                    ForEach(children) { child in
+                    ForEach(others + cancel) { child in
                         Divider()
                         // Every choice also closes the alert.
                         child.frame(maxWidth: .infinity, minHeight: 44).modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }
                     }
-                }
+                } }
             }
         }
         .frame(maxWidth: isDialog ? .infinity : 270)

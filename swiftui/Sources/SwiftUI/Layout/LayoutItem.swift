@@ -12,6 +12,7 @@ struct ItemTraits {
     /// Set for text: its extra space between lines, which also separates stacked texts.
     var textLeading: CGFloat?
     var tag: AnyHashable?
+    var buttonRole: ButtonRole?
     var layoutValues: [ObjectIdentifier: Any] = [:]
     var section: SectionTrait?
     /// Removes the row, from `ForEach.onDelete`.
@@ -34,6 +35,10 @@ struct RenderContext {
     var container: CGRect
     var safeArea: CGRect
     var spaces: [AnyHashable: CGPoint] = [:]
+    /// Top of the visible part of the vertical scroll view around this, in window coordinates.
+    var scrollTop: CGFloat?
+    /// Receives the frames of the next layout container's children, in window coordinates.
+    var reportChild: ((CGRect) -> Void)?
     func moved(by offset: CGPoint) -> RenderContext {
         var copy = self
         copy.origin = origin + offset
