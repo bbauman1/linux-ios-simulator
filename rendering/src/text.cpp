@@ -153,7 +153,21 @@ void SrTextLayout::build(int max_lines, bool ellipsis) {
         b->pushStyle(styles[i]);
         if (runs[i].attachment)
             b->addPlaceholder({(float)runs[i].box.size.width, (float)runs[i].box.size.height, tl::PlaceholderAlignment::kBaseline, tl::TextBaseline::kAlphabetic, 0});
-        else b->addText(runs[i].text);
+        else if (runs[i].font->tracking == runs[i].font->digit_tracking) b->addText(runs[i].text);
+        else {
+            // Digits have their own spacing. Styles that differ only in spacing
+            // are still shaped together, so kerning is not affected.
+            auto &t = runs[i].text;
+            auto digit = [&](size_t k) { return t[k] >= u'0' && t[k] <= u'9'; };
+            for (size_t at = 0, end; at < t.size(); at = end) {
+                for (end = at + 1; end < t.size() && digit(end) == digit(at);) end++;
+                tl::TextStyle s = styles[i];
+                if (digit(at)) s.setLetterSpacing((float)(runs[i].a.kern + runs[i].font->digit_tracking));
+                b->pushStyle(s);
+                b->addText(t.substr(at, end - at));
+                b->pop();
+            }
+        }
         b->pop();
     }
     para = b->Build();
@@ -444,14 +458,14 @@ class Painter : public tl::ParagraphPainter {
 public:
     Painter(SkCanvas *c, const SrTextLayout *l, float alpha) : c_(c), l_(l), alpha_(alpha) {}
     void drawTextBlob(const sk_sp<SkTextBlob> &b, float x, float y, const SkPaintOrID &p) override {
-        c_->drawTextBlob(b, x, y + shift(y), faded(std::get<SkPaint>(p)));
+        c_->drawTextBlob(b, x, baseline(y), faded(std::get<SkPaint>(p)));
     }
     void drawTextShadow(const sk_sp<SkTextBlob> &b, float x, float y, SkColor color, float sigma) override {
         SkPaint p;
         p.setAntiAlias(true);
         p.setColor(color);
         if (sigma > 0) p.setMaskFilter(SkMaskFilter::MakeBlur(kNormal_SkBlurStyle, sigma, false));
-        c_->drawTextBlob(b, x, y + shift(y), faded(p));
+        c_->drawTextBlob(b, x, baseline(y), faded(p));
     }
     void drawRect(const SkRect &r, const SkPaintOrID &p) override {  // run backgrounds
         const Line *l = l_->line_by_sk_y(r.centerY());
@@ -478,6 +492,16 @@ public:
     void save() override { c_->save(); }
     void restore() override { c_->restore(); }
 private:
+    // SkParagraph floors the baseline (raised or lowered by the run's offset) to
+    // a whole point. Finds which line and offset gave `y`, and undoes that.
+    float baseline(float y) const {
+        double best = 1e18, to = y;
+        for (auto &l : l_->lines) for (auto &r : l_->runs) {
+            double dist = std::fabs(std::floor(l.sk_baseline - r.a.baseline_offset) - y);
+            if (dist < best) { best = dist; to = l.baseline - r.a.baseline_offset; }
+        }
+        return (float)to;
+    }
     // Offset of the line whose baseline is nearest.
     float shift(float y) const {
         double best = 1e18, d = 0;

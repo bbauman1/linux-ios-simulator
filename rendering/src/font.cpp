@@ -210,16 +210,29 @@ class Manager : public SkFontMgr {
 // stand-in font keeps iOS line heights: 17 pt gives 20.29.
 constexpr double kAscent = 1950.0 / 2048, kDescent = 494.0 / 2048, kCap = 1443.0 / 2048, kXHeight = 1078.0 / 2048;
 
-// Letter spacing, in ems, that brings Inter to San Francisco's measured text
-// widths. San Francisco tightens as text grows to 17 pt, then switches to its
-// display cut. Fitted to test-apps/01-hello-uikit's reference frames.
-double system_tracking(double size, double weight) {
-    if (size >= 20) return 0.0154 + (weight - 700) * 0.00005;
-    static const double t[][2] = {{11, 0.005}, {12, 0}, {13, -0.0062}, {14, -0.0107}, {15, -0.0153}, {16, -0.0194}, {17, -0.0253}, {20, -0.0253}};
-    double em = t[0][1];
-    for (size_t i = 0; i + 1 < std::size(t); i++)
-        if (size > t[i][0]) em = t[i][1] + (t[i + 1][1] - t[i][1]) * std::min(1.0, (size - t[i][0]) / (t[i + 1][0] - t[i][0]));
-    return em + 0.0129 + (weight - 400) * 0.00005;
+// Letter spacing that brings Inter to San Francisco's measured text widths.
+// Digits have their own, because Inter's are narrower.
+struct Spacing { double size; double em[4][2]; };
+const Spacing kSpacing[] = {
+#include "system_font_spacing.inc"
+};
+void system_spacing(double size, double weight, double *other, double *digit) {
+    static const bool off = std::getenv("SIMRENDER_NO_SPACING") != nullptr;  // for fitting
+    if (off) return;
+    const Spacing *a = kSpacing, *end = std::end(kSpacing) - 1;
+    while (a < end && a[1].size <= size) a++;
+    const Spacing *b = a < end ? a + 1 : a;
+    // The text and display cuts meet at 20 pt; do not blend across them.
+    if (a->size < 20 && b->size >= 20) b = a;
+    double u = b == a ? 0 : std::clamp((size - a->size) / (b->size - a->size), 0.0, 1.0);
+    double w = std::clamp((weight - 400) / 100, 0.0, 3.0), out[2];
+    int i = std::min(2, (int)w);
+    for (int k = 0; k < 2; k++) {
+        auto at = [&](const Spacing *s) { return s->em[i][k] + (s->em[i + 1][k] - s->em[i][k]) * (w - i); };
+        out[k] = at(a) + (at(b) - at(a)) * u;
+    }
+    *other = out[0] * size;
+    *digit = out[1] * size;
 }
 
 SrFont *make(int face, const std::string &family, double size, double weight, bool italic) {
@@ -242,7 +255,7 @@ SrFont *make(int face, const std::string &family, double size, double weight, bo
     if (family.rfind("system", 0) == 0) {
         // Match capital height to San Francisco's.
         if (family != "system-mono" && m.fCapHeight > 0) f->draw_scale = kCap * size / m.fCapHeight;
-        if (family == "system" && face >= 0 && r.faces[face].family.rfind("inter", 0) == 0) f->tracking = system_tracking(size, weight) * size;
+        if (family == "system" && face >= 0 && r.faces[face].family.rfind("inter", 0) == 0) system_spacing(size, weight, &f->tracking, &f->digit_tracking);
         o.ascent = kAscent * size;
         o.descent = kDescent * size;
         o.cap_height = kCap * size;
@@ -350,7 +363,9 @@ void sr_font_advances(const SrFont *f, const uint16_t *g, double *out, int32_t n
     if (!f || !g || !out || n <= 0) return;
     std::vector<float> w(n);
     f->skfont().getWidths({g, (size_t)n}, w);
-    for (int i = 0; i < n; i++) out[i] = w[i] + (w[i] > 0 ? f->tracking : 0);
+    uint16_t digits[10];
+    for (int i = 0; i < 10; i++) digits[i] = f->typeface->unicharToGlyph('0' + i);
+    for (int i = 0; i < n; i++) out[i] = w[i] + (w[i] <= 0 ? 0 : std::find(digits, digits + 10, g[i]) != digits + 10 ? f->digit_tracking : f->tracking);
 }
 SrPath *sr_font_copy_glyph_path(const SrFont *f, uint16_t glyph) {
     auto *r = new SrPath;

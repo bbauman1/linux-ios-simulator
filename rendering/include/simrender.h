@@ -174,6 +174,8 @@ SR_API void sr_context_set_image_filter(SrContext *, SrImageFilter);
 SR_API void sr_context_set_shadow(SrContext *, SrSize offset, double blur, SrColor);
 
 SR_API void sr_context_fill_rect(SrContext *, SrRect);
+// CGContextStrokeRect. Dashes start at the top right corner and run along the top edge first.
+SR_API void sr_context_stroke_rect(SrContext *, SrRect);
 SR_API void sr_context_clear_rect(SrContext *, SrRect);
 SR_API void sr_context_draw_path(SrContext *, const SrPath *, uint32_t draw_mode);  // SR_DRAW_*
 SR_API void sr_context_draw_image(SrContext *, const SrImage *, SrRect);
@@ -181,6 +183,8 @@ SR_API void sr_context_draw_image(SrContext *, const SrImage *, SrRect);
 SR_API void sr_context_draw_image_tinted(SrContext *, const SrImage *, SrRect, SrColor tint);
 // cap insets in points of the image: UIImage.resizableImage(withCapInsets:), stretch mode.
 SR_API void sr_context_draw_image_nine(SrContext *, const SrImage *, double top, double left, double bottom, double right, SrRect);
+// The same in tile mode, which is what resizableImage(withCapInsets:) does by default.
+SR_API void sr_context_draw_image_nine_tiled(SrContext *, const SrImage *, double top, double left, double bottom, double right, SrRect);
 SR_API void sr_context_draw_picture(SrContext *, const SrPicture *);
 // Fills the current clip. Linear: p0 to p1. Radial: circle p0/r0 to circle
 // p1/r1. Conic: centre p0, starting at angle r0 (radians), clockwise on screen.
@@ -348,6 +352,8 @@ typedef enum {
     SR_MITER_LIMIT,         // 1: 10
     SR_LINE_DASH_PHASE,     // 1: 0
     SR_LINE_DASH_PATTERN,   // n: none
+    SR_EDGE_ANTIALIASING,   // 1: 1. CALayer.allowsEdgeAntialiasing, for square corners. UIKit's default is 0.
+    SR_CONTENTS_TILED,      // 1: 0. SR_CONTENTS_CENTER repeats instead of stretching (UIImage.ResizingMode.tile)
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).

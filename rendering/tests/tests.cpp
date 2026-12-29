@@ -122,11 +122,12 @@ static void texts() {
     NEAR(m.ascent + m.descent, 20.287109375, 1e-9);
     sr_release(f);
     SrParagraphStyle st = sr_paragraph_style_default();
-    // Frames in test-apps/01-hello-*/reference, rounded up to a third of a point there.
+    // Frames in test-apps/01-hello-*/reference, rounded up to a third of a point there. One spacing
+    // per size cannot match every string: the mean error over the measured set is 0.6%.
     const struct { const char *s; double size, weight, w; } want[] = {{"Hello, world", 34, 700, 183.667}, {"Tapped 0 times", 17, 400, 117.333}, {"Tap me", 17, 600, 58}};
     for (auto &w : want) {
         SrTextLayout *l = text(w.s, st, w.size, w.weight);
-        NEAR(std::ceil(sr_text_layout_size(l).width * 3 - 1e-6) / 3, w.w, 0.34);
+        NEAR(sr_text_layout_size(l).width / w.w, 1, 0.01);
         NEAR(sr_text_layout_size(l).height, w.size * 1.193359375, 1e-6);
         // A measured size must fit itself.
         SrParagraphStyle fit = st;
@@ -255,6 +256,72 @@ static void contexts() {
     p = read(i);
     CHECK(is(p.at(5, 0), 0, 0, 0, 0)); CHECK(is(p.at(10, 0), 242, 0, 13)); CHECK(is(p.at(25, 0), 0, 0, 255));
     sr_release(i); sr_release(c);
+}
+
+// Measured from Apple's 02-canvas screenshots.
+static void apple_details() {
+    // Text lands on the nearest pixel to its baseline at every size.
+    for (double size : {11.0, 13.0, 15.0, 17.0, 20.0, 28.0}) {
+        SrFont *f = sr_font_create("system", size, 400, false);
+        SrTextAttributes at = sr_text_attributes_default();
+        at.font = f;
+        SrText *t = sr_text_create();
+        sr_text_append(t, "H", 1, &at);
+        SrParagraphStyle st = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &st);
+        SrTextLine line;
+        CHECK(sr_text_layout_line(l, 0, &line));
+        SrContext *c = sr_context_create_bitmap(150, 150, 3);
+        sr_context_draw_text(c, l, sr_point(0, 0));
+        SrImage *i = sr_context_copy_image(c);
+        std::vector<uint8_t> px(150 * 150 * 4);
+        sr_image_read_rgba(i, px.data(), 150 * 4, true);
+        int bottom = 0;
+        for (int y = 0; y < 150; y++) for (int x = 0; x < 150; x++) if (px[(y * 150 + x) * 4 + 3] > 100) bottom = y + 1;
+        NEAR(bottom, std::round(line.baseline * 3), 0);
+        sr_release(i); sr_release(c); sr_release(l); sr_release(t); sr_release(f);
+    }
+    // A 4 x 1 image with one-point caps: the middle two pixels repeat.
+    const uint8_t strip[] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 255};
+    SrImage *i = sr_image_create_rgba(strip, 4, 1, 16, true, 1);
+    SrContext *c = sr_context_create_bitmap(8, 1, 1);
+    sr_context_set_image_filter(c, SR_FILTER_NONE);
+    sr_context_draw_image_nine_tiled(c, i, 0, 1, 0, 1, sr_rect(0, 0, 8, 1));
+    SrImage *o = sr_context_copy_image(c);
+    uint8_t row[32];
+    sr_image_read_rgba(o, row, 32, true);
+    CHECK(row[0] == 255 && row[5] == 255 && row[10] == 255 && row[13] == 255 && row[18] == 255 && row[28] == 0 && row[31] == 255);
+    sr_release(o); sr_release(c); sr_release(i);
+    // CGContextStrokeRect starts its dashes at the top right.
+    c = sr_context_create_bitmap(40, 40, 1);
+    const double dash[] = {5, 100};
+    sr_context_set_line_width(c, 2);
+    sr_context_set_line_dash(c, 0, dash, 2);
+    sr_context_stroke_rect(c, sr_rect(5, 5, 30, 30));
+    o = sr_context_copy_image(c);
+    std::vector<uint8_t> px(40 * 40 * 4);
+    sr_image_read_rgba(o, px.data(), 160, true);
+    CHECK(px[(5 * 40 + 32) * 4 + 3] == 255 && px[(5 * 40 + 7) * 4 + 3] == 0);
+    sr_release(o); sr_release(c);
+    // Without edge antialiasing a turned layer has no blended pixels.
+    for (int aa = 0; aa < 2; aa++) {
+        SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+        sr_layer_set_frame(l, sr_rect(10, 10, 20, 20));
+        sr_layer_set_color(l, SR_BACKGROUND_COLOR, sr_rgba(0, 0, 0, 1));
+        sr_layer_set_number(l, SR_EDGE_ANTIALIASING, aa);
+        sr_layer_set_affine_transform(l, {std::cos(0.3), std::sin(0.3), -std::sin(0.3), std::cos(0.3), 0, 0});
+        SrSurface *s = sr_surface_create(40, 40, 1);
+        SrLayer *root = sr_layer_create(SR_LAYER_PLAIN);
+        sr_layer_set_frame(root, sr_rect(0, 0, 40, 40));
+        sr_layer_insert(root, l, -1);
+        sr_surface_render(s, root, 0, sr_rgba(1, 1, 1, 1));
+        o = sr_surface_copy_image(s);
+        sr_image_read_rgba(o, px.data(), 160, true);
+        int blended = 0;
+        for (size_t k = 0; k < px.size(); k += 4) blended += px[k] != 0 && px[k] != 255;
+        CHECK((blended > 0) == (aa == 1));
+        sr_release(o); sr_release(s); sr_release(l); sr_release(root);
+    }
 }
 
 static void layers() {
@@ -427,7 +494,7 @@ static void animations() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); layers(); animations();
+    paths(); corners(); texts(); contexts(); apple_details(); layers(); animations();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

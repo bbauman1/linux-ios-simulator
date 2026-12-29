@@ -20,6 +20,9 @@ ctest --test-dir build/cmake --output-on-failure
 ```
 
 `build/cmake/tests/simrender_scenes <directory>` draws sample screens to PNG files.
+`simrender_canvas` draws the pages of `test-apps/02-canvas-uikit`, and `scripts/compare-canvas.py` compares them with
+Apple's screenshots. Fills, gradients, images, shadows and opacity match to within 2 levels of 255. Curved edges differ by
+fractions of a pixel, most in `.continuous` corners. Text sits on the same baselines but uses a different font.
 
 ## How a frame is made
 
@@ -38,14 +41,18 @@ sr_surface_write_png(screen, "frame.png");                 // or sr_surface_pixe
 - **Implicit animations and transactions.** The engine only runs animations it is given.
 - **Pixel rounding.** Text sizes are exact. UILabel rounds them up to whole pixels.
 - **`setNeedsDisplay`.** Record a new picture and set it on the layer.
+- **Layer edges.** UIKit leaves the edges of rotated square-cornered layers jagged; set `SR_EDGE_ANTIALIASING` to 0 for
+  that. SwiftUI smooths them, which is the default here.
+- **Resizable images.** UIKit tiles the middle by default: set `SR_CONTENTS_TILED` along with `SR_CONTENTS_CENTER`.
 - **Corner shape.** In Apple's screenshots (iOS 18.0 and 27.2), a view with only `layer.cornerRadius` set does not have
   circular corners. Use `SR_CORNER_UIKIT` for it. SwiftUI's `.circular` is a true circle (`SR_CORNER_CIRCULAR`).
 
 ## Fonts
 
 Apple's fonts are not included and must not be added. `"system"` is Inter, scaled to San Francisco's capital height, with
-San Francisco's line height and letter spacing fitted to measured widths. The spacing is fitted to only three strings so
-far (17 pt regular, 17 pt semibold, 34 pt bold), so other sizes and weights are estimates.
+San Francisco's line height, and letter spacing per size and weight fitted to `test-apps/reference-data/system-font-widths.json`
+(12 sizes from 11 to 48 pt, 4 weights, 7 strings). Over that set widths are off by 0.6% on average and 2.1% at most, so a
+line can still wrap differently from iOS when it only just fits. `scripts/fit-font-widths.py` redoes the fit.
 
 Fonts are looked up in `/usr/share/fonts`, or in the directories in `SIMRENDER_FONT_PATH` (separated by colons).
 Apps add their own with `sr_fonts_register_*`.

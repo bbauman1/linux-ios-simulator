@@ -139,7 +139,7 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *colors, const double *l
 }
 
 void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
-               const SkSamplingOptions &smp, const SkPaint &paint) {
+               const SkSamplingOptions &smp, const SkPaint &paint, bool tiled) {
     double l = std::max(0.0, caps[0]), t = std::max(0.0, caps[1]), r = std::max(0.0, caps[2]), b = std::max(0.0, caps[3]);
     double fx = l + r > dst.width() && l + r > 0 ? dst.width() / (l + r) : 1;
     double fy = t + b > dst.height() && t + b > 0 ? dst.height() / (t + b) : 1;
@@ -152,7 +152,14 @@ void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const do
     for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
         SkRect s = {sx[x], sy[y], sx[x + 1], sy[y + 1]}, d = {dx[x], dy[y], dx[x + 1], dy[y + 1]};
         if (s.isEmpty() || d.isEmpty()) continue;
-        canvas->drawImageRect(img, s, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint);
+        // A repeated piece keeps its size along the axis that would stretch.
+        float w = tiled && x == 1 ? s.width() / (float)scale : d.width(), h = tiled && y == 1 ? s.height() / (float)scale : d.height();
+        if (w == d.width() && h == d.height()) { canvas->drawImageRect(img, s, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+        canvas->save();
+        canvas->clipRect(d, false);
+        for (int j = 0; j * h < d.height(); j++) for (int i = 0; i * w < d.width(); i++)
+            canvas->drawImageRect(img, s, SkRect::MakeXYWH(d.fLeft + i * w, d.fTop + j * h, w, h), smp, &p, SkCanvas::kStrict_SrcRectConstraint);
+        canvas->restore();
     }
 }
 
@@ -294,6 +301,17 @@ void sr_context_set_shadow(SrContext *c, SrSize off, double blur, SrColor color)
 }
 
 void sr_context_fill_rect(SrContext *c, SrRect r) { NEED_CANVAS(); c->canvas->drawRect(sk(r), c->paint()); }
+void sr_context_stroke_rect(SrContext *c, SrRect r) {
+    SrPath *p = sr_path_create();
+    double x = r.origin.x, y = r.origin.y, w = r.size.width, h = r.size.height;
+    sr_path_move(p, x + w, y);
+    sr_path_line(p, x, y);
+    sr_path_line(p, x, y + h);
+    sr_path_line(p, x + w, y + h);
+    sr_path_close(p);
+    sr_context_draw_path(c, p, SR_DRAW_STROKE);
+    sr_release(p);
+}
 void sr_context_clear_rect(SrContext *c, SrRect r) {
     NEED_CANVAS();
     SkPaint p;
@@ -324,6 +342,12 @@ void sr_context_draw_image_nine(SrContext *c, const SrImage *i, double top, doub
     if (!i) return;
     double caps[4] = {left, top, right, bottom};
     draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint());
+}
+void sr_context_draw_image_nine_tiled(SrContext *c, const SrImage *i, double top, double left, double bottom, double right, SrRect r) {
+    NEED_CANVAS();
+    if (!i) return;
+    double caps[4] = {left, top, right, bottom};
+    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), true);
 }
 void sr_context_draw_picture(SrContext *c, const SrPicture *p) {
     NEED_CANVAS();

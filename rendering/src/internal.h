@@ -83,7 +83,7 @@ struct SrFont : SrObject {
     double size = 0, weight = 400;
     bool italic = false;
     double draw_scale = 1;  // glyph size relative to `size`
-    double tracking = 0;    // points added per character to match iOS widths
+    double tracking = 0, digit_tracking = 0;  // points added per character to match iOS widths
     SrFontMetrics metrics{};
     SkFont skfont() const;
 };
@@ -117,6 +117,6 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *, const double *locatio
                                 SkPoint p1, double r1, uint32_t options, const SkMatrix *local = nullptr);
 // Draws part of an image with fixed-size edges. `caps` is l, t, r, b in points.
 void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
-               const SkSamplingOptions &, const SkPaint &);
+               const SkSamplingOptions &, const SkPaint &, bool tiled = false);
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);

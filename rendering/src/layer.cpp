@@ -42,6 +42,7 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_FILL_COLOR, kBlack);
         set(SR_STROKE_COLOR, kClear);
         set(SR_MITER_LIMIT, {10});
+        set(SR_EDGE_ANTIALIASING, {1});
         for (int p : {SR_GRADIENT_COLORS, SR_GRADIENT_LOCATIONS, SR_LINE_DASH_PATTERN}) (*d)[p] = {0, {}};
         return d;
     }();
@@ -121,7 +122,7 @@ struct Renderer {
         else canvas->clipRect(p.bounds(), true);
     }
     void fill_shape(const Presentation &p, SkPaint &paint) {
-        paint.setAntiAlias(true);
+        paint.setAntiAlias(p.num(SR_CORNER_RADIUS) > 0 || p.num(SR_EDGE_ANTIALIASING));
         if (p.num(SR_CORNER_RADIUS) > 0) canvas->drawPath(shape(p), paint);
         else canvas->drawRect(p.bounds(), paint);
     }
@@ -198,7 +199,7 @@ struct Renderer {
         if (cc != kUnit) {
             double pw = src.width() / l->image->scale, ph = src.height() / l->image->scale;
             double caps[4] = {cc[0] * pw, cc[1] * ph, (1 - cc[0] - cc[2]) * pw, (1 - cc[1] - cc[3]) * ph};
-            draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint);
+            draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint, p.num(SR_CONTENTS_TILED) != 0);
         } else {
             canvas->drawImageRect(img, src, dst, smp, &paint, SkCanvas::kStrict_SrcRectConstraint);
         }
