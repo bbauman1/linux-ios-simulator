@@ -16,6 +16,7 @@ Works, each covered by a test that passes:
 - `@objc` protocols with optional methods, categories (`extension NSString { @objc ... }`), generic subclasses
 - Bridging of strings, arrays, dictionaries, sets, numbers, closures and errors, both ways
 - Key-value observing and coding on Swift properties
+- `Task`, actors, `@MainActor` classes and `async` methods on `NSObject` subclasses, which Objective-C sees with a completion handler
 - One app target with both languages: a bridging header one way, the generated `-Swift.h` the other
 - `test-apps/01-hello-uikit`, unmodified, on `uikit/`: plays its flow, and 0.45 to 0.47% of pixels differ from Apple's iOS 18.0 screenshots (light mode)
 
@@ -24,6 +25,7 @@ Not tested yet: the other UIKit test apps, Core Data managed classes, prebuilt f
 Known gaps:
 - Foundation here is GNUstep's classes. `Data`, `Date`, `URL` and the other Swift value types aren't there yet, so most larger apps won't compile.
 - Bridging a collection copies it. Apple's doesn't.
+- No `import Dispatch` yet, so no `DispatchQueue`.
 - `os(iOS)` and `targetEnvironment(simulator)` are false.
 - Printing an `NSObject` subclass's name gives the mangled form.
 
@@ -32,4 +34,5 @@ Known gaps:
   method table into the hidden subclasses used for observing, and fixes a lookup bug in `class_setSuperclass`.
 - `overlay/build.sh OUT`: the Swift modules ObjectiveC, CoreFoundation and Foundation over GNUstep. `overlay/build-uikit.sh OUT` adds CoreGraphics and UIKit.
 - `overlay/CoreFoundation/CGFloat.swift` comes from swift-corelibs-foundation (Apache-2.0 with runtime exception).
-- `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation and the mixed app.
+- `package.sh OUT.tar.xz`: everything above as one archive that runs from any folder. `package-readme.md` says how to install it.
+- `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation, async code and the mixed app.
