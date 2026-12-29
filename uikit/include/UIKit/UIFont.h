@@ -1,5 +1,6 @@
 #pragma once
 #import <UIKit/UIKitDefines.h>
+#import <UIKit/UITraitCollection.h>
 NS_ASSUME_NONNULL_BEGIN
 typedef CGFloat UIFontWeight NS_TYPED_EXTENSIBLE_ENUM;
 UIKIT_EXTERN const UIFontWeight UIFontWeightUltraLight, UIFontWeightThin, UIFontWeightLight, UIFontWeightRegular,
@@ -16,6 +17,7 @@ typedef NS_OPTIONS(uint32_t, UIFontDescriptorSymbolicTraits) {
 };
 @interface UIFontDescriptor : NSObject <NSCopying>
 + (UIFontDescriptor *)preferredFontDescriptorWithTextStyle:(UIFontTextStyle)style;
++ (UIFontDescriptor *)preferredFontDescriptorWithTextStyle:(UIFontTextStyle)style compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 @property(nonatomic, readonly) CGFloat pointSize;
 @property(nonatomic, readonly) UIFontDescriptorSymbolicTraits symbolicTraits;
 - (nullable UIFontDescriptor *)fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)traits;
@@ -30,6 +32,7 @@ typedef NS_OPTIONS(uint32_t, UIFontDescriptorSymbolicTraits) {
 + (UIFont *)italicSystemFontOfSize:(CGFloat)size;
 + (UIFont *)monospacedSystemFontOfSize:(CGFloat)size weight:(UIFontWeight)weight;
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)style;
++ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)style compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 + (nullable UIFont *)fontWithName:(NSString *)name size:(CGFloat)size;
 + (UIFont *)monospacedDigitSystemFontOfSize:(CGFloat)size weight:(UIFontWeight)weight;
 /// `size` 0 keeps the descriptor's size.
@@ -39,5 +42,17 @@ typedef NS_OPTIONS(uint32_t, UIFontDescriptorSymbolicTraits) {
 @property(class, nonatomic, readonly) CGFloat labelFontSize, buttonFontSize, systemFontSize;
 @property(nonatomic, readonly) NSString *familyName, *fontName;
 @property(nonatomic, readonly) CGFloat pointSize, ascender, descender, capHeight, xHeight, lineHeight, leading;
+@end
+/// Scales an app's own fonts and sizes with the text size setting.
+@interface UIFontMetrics : NSObject
+@property(class, nonatomic, readonly) UIFontMetrics *defaultMetrics;
++ (instancetype)metricsForTextStyle:(UIFontTextStyle)style;
+- (instancetype)initForTextStyle:(UIFontTextStyle)style;
+- (UIFont *)scaledFontForFont:(UIFont *)font;
+- (UIFont *)scaledFontForFont:(UIFont *)font maximumPointSize:(CGFloat)most;
+- (UIFont *)scaledFontForFont:(UIFont *)font compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
+- (UIFont *)scaledFontForFont:(UIFont *)font maximumPointSize:(CGFloat)most compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
+- (CGFloat)scaledValueForValue:(CGFloat)value;
+- (CGFloat)scaledValueForValue:(CGFloat)value compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 @end
 NS_ASSUME_NONNULL_END

@@ -42,6 +42,7 @@ Options:
   --device <id>      ${Object.keys(devices).join(", ")}
   --out <folder>     Where play saves its results
   --dark             Start in dark mode
+  --ios <version>    Whose look to use: 18 (default), or 27 with Liquid Glass
   --port <n>         Port for the API and viewer (default: any free one)
   --host <address>   Address to listen on (default: 127.0.0.1)
 
@@ -71,6 +72,7 @@ async function main(): Promise<void> {
       session: { type: "string", default: "default" },
       device: { type: "string", default: "iphone-17" },
       dark: { type: "boolean", default: false },
+      ios: { type: "string", default: "18" },
       port: { type: "string", default: "0" },
       out: { type: "string" },
       host: { type: "string", default: "127.0.0.1" },
@@ -78,6 +80,8 @@ async function main(): Promise<void> {
       help: { type: "boolean", short: "h", default: false },
     },
   });
+  if (options.ios !== "18" && options.ios !== "27") throw new Error(`Unknown iOS version ${options.ios}. Choose 18 or 27`);
+  const look = { SIM_IOS: options.ios };
   const app = split < 0 ? [] : argv.slice(split + 1);
   const [command, ...rest] = positionals;
   if (options.help || !command || command === "help") {
@@ -105,7 +109,7 @@ async function main(): Promise<void> {
   const start = async () => {
     const device = chosenDevice();
     if (findSession(options.session)) throw alreadyRunning();
-    const sim = new Simulator(app, device, options.dark);
+    const sim = new Simulator(app, device, options.dark, look);
     const server = await serve(sim, { host: options.host, port: Number(options.port) });
     const forget = saveSession(options.session, { url: server.url, token: server.token, viewerUrl: server.viewerUrl, pid: process.pid });
     let stopping: Promise<void> | undefined;
@@ -150,7 +154,7 @@ async function main(): Promise<void> {
   if (command === "play") {
     const [flow] = rest;
     if (!flow || !options.out || !app.length) throw new Error("Usage: simview play <flow.json> --out <folder> -- <app>");
-    const failures = await play(flow, options.out, app, chosenDevice(), options.dark);
+    const failures = await play(flow, options.out, app, chosenDevice(), options.dark, look);
     for (const failure of failures) console.error(failure);
     process.exit(failures.length ? 1 : 0);
   }

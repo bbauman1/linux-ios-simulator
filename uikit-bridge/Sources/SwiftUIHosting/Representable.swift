@@ -1,0 +1,139 @@
+@_spi(Host) import SwiftUI
+import UIKit
+// UIKit views and view controllers inside SwiftUI. The tree has an empty view with a marker in their place, and HostView
+// puts the UIKit view wherever the marker is drawn.
+
+@MainActor public struct UIViewRepresentableContext<Representable: UIViewRepresentable> {
+    public let coordinator: Representable.Coordinator
+    public internal(set) var transaction: Transaction, environment: EnvironmentValues
+}
+@preconcurrency @MainActor public protocol UIViewRepresentable: View where Body == _RepresentedView {
+    associatedtype UIViewType: UIView
+    associatedtype Coordinator = Void
+    typealias Context = UIViewRepresentableContext<Self>
+    func makeUIView(context: Context) -> UIViewType
+    func updateUIView(_ uiView: UIViewType, context: Context)
+    static func dismantleUIView(_ uiView: UIViewType, coordinator: Coordinator)
+    func makeCoordinator() -> Coordinator
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIViewType, context: Context) -> CGSize?
+}
+extension UIViewRepresentable {
+    public static func dismantleUIView(_ uiView: UIViewType, coordinator: Coordinator) {}
+    public func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIViewType, context: Context) -> CGSize? { nil }
+    public var body: _RepresentedView {
+        _RepresentedView(maker: Maker { env in
+            let coordinator = makeCoordinator()
+            func context(_ e: EnvironmentValues) -> Context { Context(coordinator: coordinator, transaction: Transaction(), environment: e) }
+            let view = makeUIView(context: context(env))
+            return Made(view: view, controller: nil, coordinator: coordinator, dismantle: { Self.dismantleUIView(view, coordinator: coordinator) })
+        } update: { made, env in
+            let view = made.view as! UIViewType, context = Context(coordinator: made.coordinator as! Coordinator, transaction: Transaction(), environment: env)
+            updateUIView(view, context: context)
+            made.size = { sizeThatFits($0, uiView: view, context: context) }
+        })
+    }
+}
+extension UIViewRepresentable where Coordinator == Void { public func makeCoordinator() -> Void {} }
+
+@MainActor public struct UIViewControllerRepresentableContext<Representable: UIViewControllerRepresentable> {
+    public let coordinator: Representable.Coordinator
+    public internal(set) var transaction: Transaction, environment: EnvironmentValues
+}
+@preconcurrency @MainActor public protocol UIViewControllerRepresentable: View where Body == _RepresentedView {
+    associatedtype UIViewControllerType: UIViewController
+    associatedtype Coordinator = Void
+    typealias Context = UIViewControllerRepresentableContext<Self>
+    func makeUIViewController(context: Context) -> UIViewControllerType
+    func updateUIViewController(_ uiViewController: UIViewControllerType, context: Context)
+    static func dismantleUIViewController(_ uiViewController: UIViewControllerType, coordinator: Coordinator)
+    func makeCoordinator() -> Coordinator
+    func sizeThatFits(_ proposal: ProposedViewSize, uiViewController: UIViewControllerType, context: Context) -> CGSize?
+}
+extension UIViewControllerRepresentable {
+    public static func dismantleUIViewController(_ uiViewController: UIViewControllerType, coordinator: Coordinator) {}
+    public func sizeThatFits(_ proposal: ProposedViewSize, uiViewController: UIViewControllerType, context: Context) -> CGSize? { nil }
+    public var body: _RepresentedView {
+        _RepresentedView(maker: Maker { env in
+            let coordinator = makeCoordinator()
+            let controller = makeUIViewController(context: Context(coordinator: coordinator, transaction: Transaction(), environment: env))
+            return Made(view: controller.view, controller: controller, coordinator: coordinator, dismantle: { Self.dismantleUIViewController(controller, coordinator: coordinator) })
+        } update: { made, env in
+            let controller = made.controller as! UIViewControllerType
+            let context = Context(coordinator: made.coordinator as! Coordinator, transaction: Transaction(), environment: env)
+            updateUIViewController(controller, context: context)
+            made.size = { sizeThatFits($0, uiViewController: controller, context: context) }
+        })
+    }
+}
+extension UIViewControllerRepresentable where Coordinator == Void { public func makeCoordinator() -> Void {} }
+
+// MARK: How it works
+
+@MainActor final class Made {
+    let view: UIView, controller: UIViewController?, coordinator: Any, dismantle: () -> Void
+    var size: (ProposedViewSize) -> CGSize? = { _ in nil }
+    let id = "_SIMView-" + UUID().uuidString
+    init(view: UIView, controller: UIViewController?, coordinator: Any, dismantle: @escaping () -> Void) {
+        self.view = view; self.controller = controller; self.coordinator = coordinator; self.dismantle = dismantle
+    }
+}
+struct Maker {
+    let make: @MainActor (EnvironmentValues) -> Made, update: @MainActor (Made, EnvironmentValues) -> Void
+    init(_ make: @escaping @MainActor (EnvironmentValues) -> Made, update: @escaping @MainActor (Made, EnvironmentValues) -> Void) { self.make = make; self.update = update }
+}
+/// Lives as long as the view is in the tree.
+@MainActor private final class Holder {
+    var made: Made?
+    weak var host: HostView?
+    func update(_ maker: Maker, _ env: EnvironmentValues) -> Made {
+        let m = made ?? maker.make(env)
+        maker.update(m, env)
+        guard made == nil else { return m }
+        made = m
+        host = env._uiHost.view
+        host?.embedded[m.id] = m.view
+        if let c = m.controller {
+            var next: UIResponder? = host
+            while let r = next, !(r is UIViewController) { next = r.next }
+            if let parent = next as? UIViewController { parent.addChild(c); c.didMove(toParent: parent) }
+        }
+        return m
+    }
+    isolated deinit {
+        guard let m = made else { return }
+        host?.embedded[m.id] = nil
+        if let c = m.controller { c.willMove(toParent: nil); m.view.removeFromSuperview(); c.removeFromParent() } else { m.view.removeFromSuperview() }
+        m.dismantle()
+    }
+}
+public struct _RepresentedView: View {
+    let maker: Maker
+    @State private var holder = Holder()
+    @Environment(\.self) private var environment
+    init(maker: Maker) { self.maker = maker }
+    public var body: some View {
+        let made = holder.update(maker, environment)
+        return ViewLayout(made: made) { SwiftUI.Color.clear }.accessibilityElement(children: .ignore).accessibilityIdentifier(made.id)
+    }
+}
+private struct ViewLayout: Layout {
+    let made: Made
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { MainActor.assumeIsolated { size(proposal) } }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for s in subviews { s.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+    }
+    @MainActor private func size(_ proposal: ProposedViewSize) -> CGSize {
+        if let own = made.size(proposal) { return own }
+        let v = made.view
+        if made.controller != nil { return CGSize(width: proposal.width ?? 10, height: proposal.height ?? 10) }
+        // Its content's size where it has one. It stretches to fill the space unless it insists on that size.
+        func side(_ content: CGFloat, _ offered: CGFloat?, _ axis: NSLayoutConstraint.Axis) -> CGFloat {
+            guard content >= 0 else { return offered ?? 10 }
+            guard let offered else { return content }
+            if offered > content { return v.contentHuggingPriority(for: axis).rawValue >= 750 ? content : offered }
+            return v.contentCompressionResistancePriority(for: axis).rawValue >= 750 ? content : offered
+        }
+        let content = v.intrinsicContentSize
+        return CGSize(width: side(content.width, proposal.width, .horizontal), height: side(content.height, proposal.height, .vertical))
+    }
+}

@@ -133,7 +133,10 @@ typedef enum {  // same numbering as CGBlendMode
     SR_BLEND_COLOR, SR_BLEND_LUMINOSITY, SR_BLEND_CLEAR, SR_BLEND_COPY, SR_BLEND_SOURCE_IN,
     SR_BLEND_SOURCE_OUT, SR_BLEND_SOURCE_ATOP, SR_BLEND_DESTINATION_OVER, SR_BLEND_DESTINATION_IN,
     SR_BLEND_DESTINATION_OUT, SR_BLEND_DESTINATION_ATOP, SR_BLEND_XOR, SR_BLEND_PLUS_DARKER,
-    SR_BLEND_PLUS_LIGHTER
+    SR_BLEND_PLUS_LIGHTER,
+    // For what sits on Liquid Glass and lets the light behind through, measured on the tab bar and alerts of iOS 27.2:
+    // coloured labels, and the capsule that marks a selection (any opaque colour; only its shape counts).
+    SR_BLEND_GLASS_TINT_LIGHT = 100, SR_BLEND_GLASS_TINT_DARK, SR_BLEND_GLASS_FILL_LIGHT, SR_BLEND_GLASS_FILL_DARK
 } SrBlendMode;
 typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
@@ -216,7 +219,8 @@ typedef struct {
 } SrMaterial;
 typedef enum {
     SR_MATERIAL_ULTRA_THIN = 0, SR_MATERIAL_THIN, SR_MATERIAL_REGULAR, SR_MATERIAL_THICK, SR_MATERIAL_ULTRA_THICK,
-    SR_MATERIAL_BAR  // navigation and tab bars, systemChromeMaterial
+    SR_MATERIAL_BAR,        // navigation and tab bars, systemChromeMaterial
+    SR_MATERIAL_SCROLL_EDGE  // content under the navigation bars of iOS 26 and later
 } SrMaterialKind;
 SR_API SrMaterial sr_material_system(SrMaterialKind, bool dark);
 // Fills the path with what is already drawn under it, seen through the
@@ -252,7 +256,7 @@ SR_API void sr_context_fill_glass(SrContext *, const SrGlassShape *, int32_t cou
 SR_API int32_t sr_fonts_register_file(const char *path);  // returns the number of faces added
 SR_API int32_t sr_fonts_register_directory(const char *path);  // recursive
 // The app's language, such as "ja" or "zh-Hant". It decides whether Chinese characters, which Japanese, Korean and Chinese
-// draw differently, get Japanese, Korean, traditional or simplified shapes (the default).
+// draw differently, get Japanese, Korean, traditional or simplified shapes (the default). It also decides how words are hyphenated.
 SR_API void sr_fonts_set_language(const char *bcp47);
 SR_API int32_t sr_fonts_register_data(const void *data, size_t length);
 SR_API bool sr_font_family_exists(const char *family);
@@ -348,6 +352,13 @@ typedef struct {
 } SrParagraphFormat;
 SR_API SrParagraphFormat sr_paragraph_format_default(void);
 SR_API void sr_text_set_paragraph_format(SrText *, SrRange, const SrParagraphFormat *);  // UTF-16; a later call wins
+
+// Lets lines end inside a word, with a hyphen, as NSParagraphStyle's hyphenationFactor does: when a line broken between words
+// would fill less than this share of its width (0: never, the default; 1: whenever a part of the next word fits). Uses the
+// language given to sr_fonts_set_language, if /usr/share/hyphen (or SIMRENDER_HYPHEN_PATH) has patterns for it; Ubuntu's
+// hyphen-en-us package has the English ones. A soft hyphen (U+00AD) in the text works without this call. The hyphens
+// drawn are not part of any range.
+SR_API void sr_text_set_hyphenation(SrText *, SrRange, double factor);  // UTF-16; a later call wins
 
 SR_API SrTextLayout *sr_text_layout_create(const SrText *, const SrParagraphStyle *);
 // Tight size: longest line and total height, not rounded. UILabel rounds this

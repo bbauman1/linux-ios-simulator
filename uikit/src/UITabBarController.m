@@ -2,9 +2,9 @@
 #import "UIKitPrivate.h"
 #import "SIMNib.h"
 
-// Measured on iOS 18.0 and 27.2 with test-apps/06-store-uikit. Glass is approximated.
+// Measured on iOS 18.0 and 27.2 with test-apps/06-store-uikit.
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
-static const CGFloat kGlassTab = 94, kGlassStep = 86, kGlassHeight = 62;
+static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 62;
 
 @interface UITabBar ()
 - (void)simReload;
@@ -49,7 +49,7 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86, kGlassHeight = 62;
     _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
     _label = [UILabel new];
     _label.text = item.title;
-    _label.font = [UIFont systemFontOfSize:10 weight:Glass() ? UIFontWeightSemibold : UIFontWeightMedium];
+    _label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
     [self addSubview:_icon];
     [self addSubview:_label];
     if (item.badgeValue) {
@@ -72,6 +72,9 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86, kGlassHeight = 62;
 }
 - (void)simShow:(BOOL)on tint:(UIColor *)tint other:(UIColor *)other {
   self.selected = on;
+  if (Glass()) { _label.font = [UIFont systemFontOfSize:10 weight:on ? UIFontWeightSemibold : UIFontWeightMedium]; [self setNeedsLayout]; }
+  SIMBlendOnGlass(_icon, Glass() && on && self.enabled, NO);
+  SIMBlendOnGlass(_label, Glass() && on && self.enabled, NO);
   _icon.image = on && _item.selectedImage ? _item.selectedImage : _item.image;
   _icon.tintColor = _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : on ? tint : other;
 }
@@ -83,7 +86,7 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86, kGlassHeight = 62;
   if (!_item.image) i = CGSizeZero;
   _icon.frame = CGRectMake(x, round((y - i.height / 2) * k) / k, i.width, i.height);
   t.width = MIN(t.width, self.bounds.size.width);
-  _label.frame = CGRectMake(round((mid - t.width / 2) * k) / k, round(((Glass() ? 42.33 : 40.5) - t.height / 2) * k) / k, t.width, t.height);
+  _label.frame = CGRectMake(round((mid - t.width / 2) * k) / k, round(((Glass() ? 41 : 40.5) - t.height / 2) * k) / k, t.width, t.height);
   CGSize b = _badge.intrinsicContentSize;
   CGFloat w = MAX(18, b.width + 10);
   _dot.frame = CGRectMake(round((mid + 11) * k) / k, 2, w, 18);
@@ -97,15 +100,14 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86, kGlassHeight = 62;
 @implementation UITabBar { UIView *_back, *_line, *_pill; NSArray<_UITabBarButton *> *_buttons; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
-    _back = [UIView new];
+    _back = Glass() ? [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR] : [UIView new];
     _back.userInteractionEnabled = NO;
     [self addSubview:_back];
     if (Glass()) {
-      _back.layer.cornerRadius = kGlassHeight / 2;
-      _back.layer.shadowOpacity = 0.1; _back.layer.shadowRadius = 10; _back.layer.shadowOffset = CGSizeMake(0, 2);
       _pill = [UIView new];
       _pill.layer.cornerRadius = 27;
-      _pill.backgroundColor = UIColor.tertiarySystemFillColor;
+      _pill.layer.cornerCurve = kCACornerCurveContinuous;
+      _pill.backgroundColor = UIColor.blackColor;
       [_back addSubview:_pill];
     } else {
       _line = [UIView new];
@@ -132,8 +134,9 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86, kGlassHeight = 62;
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simColors]; }
 - (void)simBackground {
   if (Glass()) {
-    BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    _back.backgroundColor = dark ? [UIColor colorWithWhite:0.12 alpha:0.85] : [UIColor colorWithWhite:1 alpha:0.85];
+    ((SIMGlassView *)_back).glassTint = _barTintColor;
+    SIMBlendOnGlass(_pill, YES, YES);
+    [self simColors];
     return;
   }
   _back.backgroundColor = _barTintColor;
@@ -177,7 +180,7 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86, kGlassHeight = 62;
     _back.hidden = !n;
     _pill.hidden = YES;
     for (NSUInteger i = 0; i < n; i++) {
-      _buttons[i].frame = CGRectMake(x + 4 + step * i, 4, kGlassTab, 54);
+      _buttons[i].frame = CGRectMake(round(x + 4 + step * i), 4, kGlassTab, 54);
       if (_buttons[i].selected) { _pill.frame = CGRectMake(4 + step * i, 4, kGlassTab, 54); _pill.hidden = NO; }
     }
     return;

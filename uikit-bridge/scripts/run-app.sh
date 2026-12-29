@@ -9,7 +9,10 @@ swift=${SWIFT_USR:-/opt/swift/usr}; gnustep=${GNUSTEP:-/opt/openswift/gnustep}; 
 rendering=${RENDERING:-/mnt/project-files/rendering}; symbols=${SYMBOLS:-/mnt/project-files/symbols}
 simbuild=${SIMBUILD:-$(dirname "$0")/../../xcode-build/.build/debug/simbuild}
 export LD_LIBRARY_PATH=$lib:$gnustep/lib:$rendering/lib:$symbols/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} PATH=$swift/bin:$PATH
+# simbuild doesn't notice a new UIKit, and an app built with an older one crashes
+if [ -z "${NOBUILD:-}" ] && [ -d "$out/build" ] && [ -n "$(find "$lib" -maxdepth 1 -name '*.swiftmodule' -newer "$out/build/.built" 2>&1)" ]; then rm -r "$out/build"; fi
 [ -n "${NOBUILD:-}" ] || "$simbuild" build "$app" -o "$out/build" --toolchain "$build/toolchain.json"
+[ ! -d "$out/build" ] || touch "$out/build/.built"
 bundle=$(ls -d "$out"/build/Products/*/*.app | head -1); program=$bundle/$(basename "$bundle" .app)
 count=$(python3 -Ic 'import json,sys; print(len(json.load(open(sys.argv[1]))["scenarios"]))' "$app/flow.json")
 status=0; pids=()

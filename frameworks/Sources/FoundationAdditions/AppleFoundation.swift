@@ -1,0 +1,58 @@
+import Foundation
+import Glibc
+
+// Small things that Apple's Foundation has, or shows from the modules below it. Names that Darwin has too are disfavored.
+
+public let NSURLSessionDownloadTaskResumeData = "NSURLSessionDownloadTaskResumeData"
+
+/// Foundation of iOS 18.
+public let NSFoundationVersionNumber = 3208.0
+public let NSFoundationVersionNumber_iOS_8_0 = 1140.11, NSFoundationVersionNumber_iOS_8_1 = 1141.1, NSFoundationVersionNumber_iOS_8_2 = 1142.14, NSFoundationVersionNumber_iOS_8_3 = 1144.17
+public let NSFoundationVersionNumber_iOS_8_4 = 1144.17, NSFoundationVersionNumber_iOS_8_x_Max = 1199.0, NSFoundationVersionNumber_iOS_9_0 = 1240.1, NSFoundationVersionNumber_iOS_9_x_Max = 1299.0
+
+extension URL {
+  /// There are no files that wait in iCloud, so this is the same as checking the file.
+  public func checkPromisedItemIsReachable() throws -> Bool { try checkResourceIsReachable() }
+}
+
+// Linux has no length in its socket addresses. What is written is ignored.
+extension sockaddr { @_disfavoredOverload public var sa_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
+extension sockaddr_in { @_disfavoredOverload public var sin_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
+extension sockaddr_in6 { @_disfavoredOverload public var sin6_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
+extension sockaddr_un { @_disfavoredOverload public var sun_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
+extension sockaddr_storage { @_disfavoredOverload public var ss_len: UInt8 { get { UInt8(clamping: MemoryLayout<Self>.size) } set {} } }
+
+// MARK: Compressed data
+extension NSData {
+  public enum CompressionAlgorithm: Int, Sendable {
+    case lzfse = 0, lz4, lzma, zlib
+    fileprivate var number: UInt32 { switch self { case .lzfse: 0x801; case .lz4: 0x100; case .lzma: 0x306; case .zlib: 0x205 } }
+  }
+  fileprivate typealias Work = @convention(c) (UnsafeMutablePointer<UInt8>, Int, UnsafePointer<UInt8>, Int, UnsafeMutableRawPointer?, UInt32) -> Int
+  /// These are in libCompression.so, which is next to this library.
+  nonisolated(unsafe) private static let library = dlopen("libCompression.so", RTLD_NOW)
+  fileprivate func converted(_ function: String, _ algorithm: CompressionAlgorithm, room: Int, _ code: CocoaError.Code) throws -> Data {
+    guard let library = Self.library, let symbol = dlsym(library, function) else { throw CocoaError(code) }
+    let work = unsafeBitCast(symbol, to: Work.self), source = bytes.assumingMemoryBound(to: UInt8.self)
+    var room = room
+    while room <= 1 << 32 {
+      var result = Data(count: room)
+      let count = result.withUnsafeMutableBytes { work($0.baseAddress!.assumingMemoryBound(to: UInt8.self), room, source, length, nil, algorithm.number) }
+      if count == 0 { throw CocoaError(code) }
+      if count < room { return result.prefix(count) }
+      room *= 4   // A full buffer may mean that there was more.
+    }
+    throw CocoaError(code)
+  }
+  /// `.zlib` is raw DEFLATE without a header, as on Apple's systems.
+  public func compressed(using algorithm: CompressionAlgorithm) throws -> NSData {
+    try converted("compression_encode_buffer", algorithm, room: length + length / 8 + 256, .init(rawValue: 5376)) as NSData
+  }
+  public func decompressed(using algorithm: CompressionAlgorithm) throws -> NSData {
+    try converted("compression_decode_buffer", algorithm, room: Swift.max(4096, length * 4), .init(rawValue: 5377)) as NSData
+  }
+}
+extension NSMutableData {
+  public func compress(using algorithm: CompressionAlgorithm) throws { setData(try compressed(using: algorithm) as Data) }
+  public func decompress(using algorithm: CompressionAlgorithm) throws { setData(try decompressed(using: algorithm) as Data) }
+}

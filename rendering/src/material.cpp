@@ -276,7 +276,10 @@ SrMaterial sr_material_system(SrMaterialKind kind, bool dark) {
         // bar and systemChromeMaterial
         {{22.5, 0.275, {0.6984, 0.7628, 0.8267, 0.8879, 0.9417, 0.9816, 1.0018, 1.0008, 0.9724}},
          {22.5, 0.500, {0.0762, 0.1713, 0.2339, 0.2727, 0.2939, 0.3042, 0.3111, 0.3203, 0.3425}}},
+        // scroll edge: fitted by eye to a few colors of test-apps/06-store-swiftui on iOS 27.2
+        {{4, 0.42, {0.58, 0.66, 0.74, 0.81, 0.875, 0.925, 0.955, 0.975, 1}},
+         {4, 0.42, {0.115, 0.14, 0.17, 0.21, 0.26, 0.29, 0.32, 0.34, 0.36}}},
     };
     int k = (int)kind;
-    return table[k < SR_MATERIAL_ULTRA_THIN || k > SR_MATERIAL_BAR ? SR_MATERIAL_REGULAR : k][dark ? 1 : 0];
+    return table[k < SR_MATERIAL_ULTRA_THIN || k > SR_MATERIAL_SCROLL_EDGE ? SR_MATERIAL_REGULAR : k][dark ? 1 : 0];
 }

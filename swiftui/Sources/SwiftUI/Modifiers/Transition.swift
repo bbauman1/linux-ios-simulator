@@ -10,6 +10,8 @@ import Foundation
     case move(Edge)
     /// Moves by a part of the window's size.
     case window(Edge, CGFloat)
+    /// Shows only this much of the top, in rounded corners. The first child is the shadow, which shrinks along.
+    case unroll(height: CGFloat, cornerRadius: CGFloat)
     /// Darkens the view with this much black.
     case dim(Double)
     /// The app's own, until it is laid out, and after that.
@@ -79,4 +81,5 @@ extension [TransitionPart] {
 extension Animation {
     // Estimates by eye of how long iOS takes. There is no reference recording yet.
     static let push = Animation.spring(response: 0.4, dampingFraction: 1), present = Animation.spring(response: 0.4, dampingFraction: 1), control = Animation.spring(response: 0.3, dampingFraction: 0.9)
+    static let menuOpen = Animation.spring(response: 0.32, dampingFraction: 0.8), menuClose = Animation.spring(response: 0.25, dampingFraction: 1)
 }

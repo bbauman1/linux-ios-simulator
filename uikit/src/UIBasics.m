@@ -47,6 +47,7 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   d->_family = family; d->_pointSize = size; d->_weight = weight; d->_italic = italic;
   return d;
 }
++ (UIFontDescriptor *)preferredFontDescriptorWithTextStyle:(UIFontTextStyle)s compatibleWithTraitCollection:(UITraitCollection *)t { return [UIFont preferredFontForTextStyle:s compatibleWithTraitCollection:t].fontDescriptor; }
 + (UIFontDescriptor *)preferredFontDescriptorWithTextStyle:(UIFontTextStyle)s { return [UIFont preferredFontForTextStyle:s].fontDescriptor; }
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (UIFontDescriptorSymbolicTraits)symbolicTraits {
@@ -102,25 +103,9 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   if (!f && sr_font_family_exists(name.UTF8String)) f = sr_font_create(name.UTF8String, s, 400, false);
   return f ? [[self alloc] initWithRenderer:f] : nil;
 }
-// Sizes and leading at the default ("Large") content size category, from the Human Interface Guidelines.
-+ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)style {
-  static NSDictionary<NSString *, NSNumber *> *sizes, *lines; static dispatch_once_t once;
-  dispatch_once(&once, ^{
-    sizes = @{UIFontTextStyleLargeTitle : @34, UIFontTextStyleTitle1 : @28, UIFontTextStyleTitle2 : @22,
-              UIFontTextStyleTitle3 : @20, UIFontTextStyleHeadline : @17, UIFontTextStyleBody : @17,
-              UIFontTextStyleCallout : @16, UIFontTextStyleSubheadline : @15, UIFontTextStyleFootnote : @13,
-              UIFontTextStyleCaption1 : @12, UIFontTextStyleCaption2 : @11};
-    lines = @{UIFontTextStyleLargeTitle : @41, UIFontTextStyleTitle1 : @34, UIFontTextStyleTitle2 : @28,
-              UIFontTextStyleTitle3 : @25, UIFontTextStyleHeadline : @22, UIFontTextStyleBody : @22,
-              UIFontTextStyleCallout : @21, UIFontTextStyleSubheadline : @20, UIFontTextStyleFootnote : @18,
-              UIFontTextStyleCaption1 : @16, UIFontTextStyleCaption2 : @13};
-  });
-  NSNumber *n = sizes[style];
-  BOOL heavy = [style isEqualToString:UIFontTextStyleHeadline];
-  UIFont *f = [self systemFontOfSize:n ? n.doubleValue : 17 weight:heavy ? UIFontWeightSemibold : UIFontWeightRegular];
-  f.simLineGap = MAX(0, (n ? lines[style].doubleValue : 22) - f.lineHeight);
-  return f;
-}
++ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s { return SIMPreferredFont(s, nil); }
++ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s compatibleWithTraitCollection:(UITraitCollection *)t { return SIMPreferredFont(s, t); }
+- (UIFont *)simFontIn:(UITraitCollection *)t { return SIMFontIn(self, t); }
 static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char *, size_t)) {
   char buf[256];
   size_t n = get(f, buf, sizeof buf);
@@ -154,39 +139,10 @@ static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char 
 KEY(Font, "NSFont") KEY(ParagraphStyle, "NSParagraphStyle") KEY(ForegroundColor, "NSColor") KEY(BackgroundColor, "NSBackgroundColor")
 KEY(Kern, "NSKern") KEY(UnderlineStyle, "NSUnderline") KEY(StrikethroughStyle, "NSStrikethrough") KEY(UnderlineColor, "NSUnderlineColor")
 KEY(StrikethroughColor, "NSStrikethroughColor") KEY(BaselineOffset, "NSBaselineOffset")
+KEY(Shadow, "NSShadow") KEY(Attachment, "NSAttachment") KEY(Link, "NSLink") KEY(Ligature, "NSLigature") KEY(Tracking, "CTTracking")
+KEY(StrokeColor, "NSStrokeColor") KEY(StrokeWidth, "NSStrokeWidth") KEY(Obliqueness, "NSObliqueness") KEY(Expansion, "NSExpansion")
+KEY(TextEffect, "NSTextEffect") KEY(WritingDirection, "NSWritingDirection")
 #undef KEY
-
-@implementation NSParagraphStyle
-@synthesize alignment = _alignment, lineBreakMode = _lineBreakMode, lineSpacing = _lineSpacing, paragraphSpacing = _paragraphSpacing,
-            lineHeightMultiple = _lineHeightMultiple, minimumLineHeight = _minimumLineHeight, maximumLineHeight = _maximumLineHeight;
-+ (NSParagraphStyle *)defaultParagraphStyle { return [NSParagraphStyle new]; }
-- (instancetype)init { if ((self = [super init])) _alignment = NSTextAlignmentNatural; return self; }
-- (id)simCopyAs:(Class)c {
-  NSParagraphStyle *p = [c new];
-  p->_alignment = _alignment; p->_lineBreakMode = _lineBreakMode; p->_lineSpacing = _lineSpacing; p->_paragraphSpacing = _paragraphSpacing;
-  p->_lineHeightMultiple = _lineHeightMultiple; p->_minimumLineHeight = _minimumLineHeight; p->_maximumLineHeight = _maximumLineHeight;
-  return p;
-}
-- (id)copyWithZone:(NSZone *)z { return [self class] == [NSParagraphStyle class] ? self : [self simCopyAs:[NSParagraphStyle class]]; }
-- (id)mutableCopyWithZone:(NSZone *)z { return [self simCopyAs:[NSMutableParagraphStyle class]]; }
-- (BOOL)isEqual:(id)o {
-  if (![o isKindOfClass:[NSParagraphStyle class]]) return NO;
-  NSParagraphStyle *p = o;
-  return p->_alignment == _alignment && p->_lineBreakMode == _lineBreakMode && p->_lineSpacing == _lineSpacing && p->_paragraphSpacing == _paragraphSpacing &&
-         p->_lineHeightMultiple == _lineHeightMultiple && p->_minimumLineHeight == _minimumLineHeight && p->_maximumLineHeight == _maximumLineHeight;
-}
-- (NSUInteger)hash { return (NSUInteger)(_alignment * 31 + _lineSpacing * 7 + _lineBreakMode); }
-@end
-@implementation NSMutableParagraphStyle
-@dynamic alignment, lineBreakMode, lineSpacing, paragraphSpacing, lineHeightMultiple, minimumLineHeight, maximumLineHeight;
-- (void)setAlignment:(NSTextAlignment)v { _alignment = v; }
-- (void)setLineBreakMode:(NSLineBreakMode)v { _lineBreakMode = v; }
-- (void)setLineSpacing:(CGFloat)v { _lineSpacing = v; }
-- (void)setParagraphSpacing:(CGFloat)v { _paragraphSpacing = v; }
-- (void)setLineHeightMultiple:(CGFloat)v { _lineHeightMultiple = v; }
-- (void)setMinimumLineHeight:(CGFloat)v { _minimumLineHeight = v; }
-- (void)setMaximumLineHeight:(CGFloat)v { _maximumLineHeight = v; }
-@end
 
 static int32_t LineStyle(NSNumber *n) {
   NSInteger v = n.integerValue;
@@ -194,6 +150,23 @@ static int32_t LineStyle(NSNumber *n) {
   if (v & NSUnderlineStylePatternDot) return SR_LINE_DOTTED;
   if (v & NSUnderlineStylePatternDash) return SR_LINE_DASHED;
   return (v & 0xf) == NSUnderlineStyleDouble ? SR_LINE_DOUBLE : SR_LINE_SINGLE;
+}
+// Space that the style adds, on top of what a text style's font asks for.
+static SrParagraphFormat Format(NSParagraphStyle *p, NSTextAlignment align, CGFloat gap, SrTabStop *tabs, int most) {
+  SrParagraphFormat f = sr_paragraph_format_default();
+  f.align = (SrTextAlign)align;
+  f.line_spacing = gap;
+  if (!p) return f;
+  if (p.alignment != NSTextAlignmentNatural) f.align = (SrTextAlign)p.alignment;
+  f.direction = p.baseWritingDirection == NSWritingDirectionRightToLeft ? SR_DIRECTION_RTL : p.baseWritingDirection == NSWritingDirectionLeftToRight ? SR_DIRECTION_LTR : SR_DIRECTION_NATURAL;
+  f.line_spacing += p.lineSpacing; f.line_height_multiple = p.lineHeightMultiple;
+  f.min_line_height = p.minimumLineHeight; f.max_line_height = p.maximumLineHeight;
+  f.paragraph_spacing = p.paragraphSpacing; f.paragraph_spacing_before = p.paragraphSpacingBefore;
+  f.first_line_indent = p.firstLineHeadIndent; f.head_indent = p.headIndent; f.tail_indent = p.tailIndent;
+  f.default_tab_interval = p.defaultTabInterval;
+  for (NSTextTab *t in p.tabStops) if (f.tab_count < most) tabs[f.tab_count++] = (SrTabStop){t.location, (SrTextAlign)t.alignment};
+  f.tabs = tabs;
+  return f;
 }
 SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger lines, NSTextAlignment align, NSLineBreakMode lineBreak) {
   SrText *t = sr_text_create();
@@ -210,28 +183,47 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
     UIColor *fg = d[NSForegroundColorAttributeName], *bg = d[NSBackgroundColorAttributeName];
     if (fg) a.color = SIMColor(fg.CGColor);
     if (bg) a.background = SIMColor(bg.CGColor);
-    a.kern = [d[NSKernAttributeName] doubleValue];
+    a.kern = [d[NSKernAttributeName] ?: d[NSTrackingAttributeName] doubleValue];
     a.baseline_offset = [d[NSBaselineOffsetAttributeName] doubleValue];
     a.underline = LineStyle(d[NSUnderlineStyleAttributeName]);
     a.strikethrough = LineStyle(d[NSStrikethroughStyleAttributeName]);
     UIColor *line = d[NSUnderlineColorAttributeName], *strike = d[NSStrikethroughColorAttributeName];
     if (line) a.underline_color = SIMColor(line.CGColor);
     if (strike) a.strikethrough_color = SIMColor(strike.CGColor);
+    NSShadow *shadow = d[NSShadowAttributeName];
+    if (shadow) {
+      a.shadow_offset = (SrSize){shadow.shadowOffset.width, shadow.shadowOffset.height};
+      a.shadow_blur = shadow.shadowBlurRadius;
+      a.shadow_color = SIMColor([shadow.shadowColor isKindOfClass:[UIColor class]] ? [shadow.shadowColor CGColor] : [UIColor colorWithWhite:0 alpha:1.0 / 3].CGColor);
+    }
     if (!para) para = d[NSParagraphStyleAttributeName];
-    NSData *utf8 = [[s.string substringWithRange:run] dataUsingEncoding:NSUTF8StringEncoding];
-    sr_text_append(t, utf8.bytes, utf8.length, &a);
+    NSString *part = [s.string substringWithRange:run];
+    NSTextAttachment *at = d[NSAttachmentAttributeName];
+    if (at && [part characterAtIndex:0] == 0xFFFC) {
+      CGRect box; UIImage *image = [at simImageWithFont:font color:fg box:&box];
+      for (NSUInteger k = 0; k < part.length; k++) sr_text_append_attachment(t, sr_rect(box.origin.x, -CGRectGetMaxY(box), box.size.width, box.size.height), image ? SIMImage(image.CGImage) : NULL);
+    } else {
+      NSData *utf8 = [part dataUsingEncoding:NSUTF8StringEncoding];
+      sr_text_append(t, utf8.bytes, utf8.length, &a);
+    }
     i = NSMaxRange(run);
   }
   SrParagraphStyle p = sr_paragraph_style_default();
   p.max_width = limit.width; p.max_height = limit.height;
   p.max_lines = (int32_t)lines;
   p.align = (SrTextAlign)align;
-  p.line_break = (SrLineBreak)lineBreak;
+  p.line_break = (SrLineBreak)(para.lineBreakMode && (lineBreak == NSLineBreakByTruncatingTail || lineBreak == NSLineBreakByWordWrapping) ? para.lineBreakMode : lineBreak);
   p.line_spacing = gap;  // measured on a body label: lines are 22 points apart
   if (para) {
-    if (para.alignment != NSTextAlignmentNatural) p.align = (SrTextAlign)para.alignment;
-    p.line_spacing += para.lineSpacing; p.paragraph_spacing = para.paragraphSpacing; p.line_height_multiple = para.lineHeightMultiple;
-    p.min_line_height = para.minimumLineHeight; p.max_line_height = para.maximumLineHeight;
+    NSString *all = s.string;
+    for (NSUInteger i = 0; i < all.length;) {
+      NSRange r = [all paragraphRangeForRange:NSMakeRange(i, 0)];
+      if (!r.length) break;
+      SrTabStop tabs[32];
+      SrParagraphFormat f = Format([s attribute:NSParagraphStyleAttributeName atIndex:i effectiveRange:NULL], align, gap, tabs, 32);
+      sr_text_set_paragraph_format(t, (SrRange){(int64_t)i, (int64_t)(NSMaxRange(r) - i)}, &f);
+      i = NSMaxRange(r);
+    }
   }
   SrTextLayout *l = sr_text_layout_create(t, &p);
   sr_release(t);

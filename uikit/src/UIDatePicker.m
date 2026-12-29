@@ -349,7 +349,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   if (_month) return CGSizeMake(320, _compact ? 1060.0 / 3 + 52 : 1060.0 / 3);
   return CGSizeMake(self.simCompactWidth, field);
 }
-- (CGSize)intrinsicContentSize { return [self simSize:36]; }
+- (CGSize)intrinsicContentSize { return [self simSize:_compact.day.hidden || _compact.time.hidden ? 103.0 / 3 : 36]; }  // both heights are measured
 - (CGSize)sizeThatFits:(CGSize)s { return [self simSize:103.0 / 3]; }
 - (void)layoutSubviews {
   [super layoutSubviews];

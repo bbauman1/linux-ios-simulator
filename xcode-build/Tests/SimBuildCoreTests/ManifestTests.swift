@@ -75,3 +75,12 @@ import Testing
         #expect(users.count == 2 && !users.contains { $0.contains("/Low") }, "\(users)")
     }
 }
+
+@Suite struct SubmoduleImportTests {
+    @Test func importsTheWholeModule() {
+        let text = "import UIKit.UIImage // image\n@preconcurrency import Foundation.NSURL\nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()"
+        #expect(ToolSteps.rewriteSubmoduleImports(text)
+            == "import UIKit         // image\n@preconcurrency import Foundation      \nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()")
+        #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
+    }
+}

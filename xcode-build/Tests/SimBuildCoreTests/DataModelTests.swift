@@ -65,6 +65,10 @@ import Testing
                      "extension ShopItem: Identifiable {}", "extension Gift {"] {
             #expect(source.contains(line), "\(line)")
         }
+        let macros = try DataModel(DataModel.versions(model(["Shop": shop])).current).swiftSource(macros: true)
+        #expect(!macros.contains("@objc") && !macros.contains("@nonobjc") && !macros.contains("@NSManaged"))
+        #expect(macros.contains("    @_NSManaged public var count: Int32"))
+        #expect(macros.contains("    @_NSManagedFunction public func insertIntoLists(_ value: NSManagedObject, at idx: Int)"))
         #expect(!source.contains("class Gift") && !source.contains("extension Gift: Identifiable") && !source.contains("extension List"))
     }
 

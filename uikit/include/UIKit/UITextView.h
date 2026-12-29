@@ -1,0 +1,62 @@
+#pragma once
+#import <UIKit/UIScrollView.h>
+#import <UIKit/UIFont.h>
+#import <UIKit/UITextInput.h>
+#import <UIKit/NSTextStorage.h>
+NS_ASSUME_NONNULL_BEGIN
+@class UITextView;
+typedef NS_ENUM(NSInteger, UITextItemInteraction) { UITextItemInteractionInvokeDefaultAction, UITextItemInteractionPresentActions, UITextItemInteractionPreview };
+/// Links in the text itself work; nothing is detected in plain text.
+typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
+  UIDataDetectorTypeNone = 0, UIDataDetectorTypePhoneNumber = 1 << 0, UIDataDetectorTypeLink = 1 << 1, UIDataDetectorTypeAddress = 1 << 2,
+  UIDataDetectorTypeCalendarEvent = 1 << 3, UIDataDetectorTypeAll = NSUIntegerMax,
+};
+@protocol UITextViewDelegate <NSObject, UIScrollViewDelegate>
+@optional
+- (BOOL)textViewShouldBeginEditing:(UITextView *)textView;
+- (BOOL)textViewShouldEndEditing:(UITextView *)textView;
+- (void)textViewDidBeginEditing:(UITextView *)textView;
+- (void)textViewDidEndEditing:(UITextView *)textView;
+- (BOOL)textView:(UITextView *)textView shouldChangeTextInRange:(NSRange)range replacementText:(NSString *)text;
+- (void)textViewDidChange:(UITextView *)textView;
+- (void)textViewDidChangeSelection:(UITextView *)textView;
+- (BOOL)textView:(UITextView *)textView shouldInteractWithURL:(NSURL *)URL inRange:(NSRange)characterRange interaction:(UITextItemInteraction)interaction;
+- (BOOL)textView:(UITextView *)textView shouldInteractWithTextAttachment:(NSTextAttachment *)textAttachment inRange:(NSRange)characterRange interaction:(UITextItemInteraction)interaction;
+@end
+@interface UITextView : UIScrollView <UITextInput, UIContentSizeCategoryAdjusting>
+- (instancetype)initWithFrame:(CGRect)frame;
+- (instancetype)initWithFrame:(CGRect)frame textContainer:(nullable NSTextContainer *)textContainer;
++ (instancetype)textViewUsingTextLayoutManager:(BOOL)usingTextLayoutManager;
+@property(nullable, nonatomic, weak) id<UITextViewDelegate> delegate;
+@property(null_resettable, nonatomic, copy) NSString *text;
+@property(null_resettable, nonatomic, copy) NSAttributedString *attributedText;
+@property(nullable, nonatomic, strong) UIFont *font;
+@property(nullable, nonatomic, strong) UIColor *textColor;
+@property(nonatomic) NSTextAlignment textAlignment;
+@property(nonatomic) NSRange selectedRange;
+@property(nonatomic, getter=isEditable) BOOL editable;
+@property(nonatomic, getter=isSelectable) BOOL selectable;
+@property(nonatomic) UIDataDetectorTypes dataDetectorTypes;
+@property(nonatomic) BOOL allowsEditingTextAttributes, clearsOnInsertion, adjustsFontForContentSizeCategory;
+@property(nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *typingAttributes;
+@property(null_resettable, nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *linkTextAttributes;
+@property(nonatomic, readonly) NSTextContainer *textContainer;
+@property(nonatomic) UIEdgeInsets textContainerInset;
+@property(nonatomic, readonly) NSLayoutManager *layoutManager;
+@property(nonatomic, readonly, strong) NSTextStorage *textStorage;
+@property(nullable, nonatomic, strong) UIView *inputView, *inputAccessoryView;
+@property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
+@property(nonatomic) UITextAutocorrectionType autocorrectionType;
+@property(nonatomic) UITextSpellCheckingType spellCheckingType;
+@property(nonatomic) UIKeyboardType keyboardType;
+@property(nonatomic) UIKeyboardAppearance keyboardAppearance;
+@property(nonatomic) UIReturnKeyType returnKeyType;
+@property(nonatomic) BOOL enablesReturnKeyAutomatically;
+@property(nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
+@property(null_unspecified, nonatomic, copy) UITextContentType textContentType;
+- (void)scrollRangeToVisible:(NSRange)range;
+@end
+UIKIT_EXTERN NSNotificationName const UITextViewTextDidBeginEditingNotification;
+UIKIT_EXTERN NSNotificationName const UITextViewTextDidChangeNotification;
+UIKIT_EXTERN NSNotificationName const UITextViewTextDidEndEditingNotification;
+NS_ASSUME_NONNULL_END
