@@ -17,7 +17,9 @@ Apple's iOS Simulator.
 | 9 | `09-menus-uikit`, `09-menus-swiftui` | Pull-down menu with sections, submenu, disabled and destructive items; pop-up button; context menu with preview; bar button menu. Clips of each opening and closing |
 | 10 | `10-calendar-uikit`, `10-calendar-swiftui` | `-page inline`, `compact`, `wheels` or `multiple`: date pickers and multi-date calendars. Dates are fixed in 2025, so today never shows |
 | 11 | `11-sheets-uikit`, `11-sheets-swiftui` | Sheet, sheet with three heights, full screen cover, alert, alert with a text field, action sheet, popover; closing by button and by dragging |
+| 12 | `12-text-uikit`, `12-text-swiftui` | Name, email, password and number keyboards, Return moving to the next field, a Done bar above the keyboard, text selection and edit menu, an editor that grows. No iOS 27.2 captures yet |
 | 13 | `13-grids-uikit`, `13-grids-swiftui` | `-page sections`: cards that snap sideways, grids, badges, pinned headers. `-page waterfall`: a custom layout. `-page outline`: a list with folders that open and close. The UIKit app has no iOS 27.2 captures yet |
+| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. Still missing: `bars-library-light` for UIKit and `bars-library-dark` for SwiftUI. In those two runs the tab bar stayed small in `bars-scrolled-back`, after one swipe back; `flow.json` now swipes twice |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -114,6 +116,7 @@ limits an app to those simulators. Steps run in order:
 | `swipe` | [x0, y0, x1, y1] in points |
 | `swipeLeft` | Identifier of a list row; a full swipe that triggers its delete action |
 | `type` | Text for the focused field; `\n` presses Return |
+| `keys` | Text to tap on the on-screen keyboard; `\n` taps return. The simulator must have its on-screen keyboard showing (I/O > Keyboard > Toggle Software Keyboard). `type` hides it again |
 | `wait` | Seconds |
 | `longPress` | Identifier, held for 1 second |
 | `drag` | [x0, y0, x1, y1] in points, with a short rest before moving |

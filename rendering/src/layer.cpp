@@ -435,7 +435,7 @@ struct Renderer {
         if (group) {
             SkPaint paint;
             paint.setAlphaf(opacity);
-            paint.setBlendMode(blend_mode(blend));
+            set_blend(paint, blend);
             sk_sp<SkImageFilter> f;
             if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
             if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, f);

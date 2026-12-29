@@ -235,6 +235,14 @@ import Foundation
             case .offset(let offset): node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
             case .move(let edge): shift(edge, size)
             case .window(let edge, let part): shift(edge, CGSize(width: window.width * part, height: window.height * part))
+            case .unroll(let height, let radius):
+                let shown = min(max(size.height + (height - size.height) * away, 1), size.height)
+                for i in node.children.indices {
+                    if i == 0 { node.children[i].transforms.append(.scale(x: 1, y: shown / max(size.height, 1), anchor: .top)) } else {
+                        let area = CGRect(x: -node.children[i].frame.minX, y: -node.children[i].frame.minY, width: size.width, height: shown)
+                        node.children[i].clip = RoundedRectangle(cornerRadius: min(radius, shown / 2)).path(in: area)
+                    }
+                }
             case .dim(let opacity):
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())

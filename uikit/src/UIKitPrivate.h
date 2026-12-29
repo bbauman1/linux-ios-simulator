@@ -31,11 +31,24 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 
 /// The appearance set for the whole device.
 extern UIUserInterfaceStyle SIMSystemStyle(void);
-/// The iOS version being imitated: 18 on the iPhone 16, else 27.
+/// The iOS version being imitated: what SIM_IOS says, or else 18 on the iPhone 16 and 27 on others.
 extern int SIMSystemVersion(void);
 /// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
 extern NSDictionary *SIMAssets(NSBundle *bundle);
 extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *traits, CGFloat scale);
+
+extern void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *traits, BOOL on);
+/// Turns the view's own rounded rectangle into Liquid Glass. Call again when its traits change.
+extern void SIMSetGlass(UIView *view, SrGlass kind, UIColor *tint);
+/// Lets the light of the glass below through: for coloured labels, or (fill) the capsule that marks a selection.
+/// Call again when the traits change.
+extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
+/// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
+@interface SIMGlassView : UIView
+- (instancetype)initWithKind:(SrGlass)kind;
+@property(nonatomic, readonly) SrGlass kind;
+@property(nonatomic, strong) UIColor *glassTint;
+@end
 
 @interface UIImage ()
 - (UIImage *)simImageForTraits:(UITraitCollection *)traits;
@@ -43,6 +56,10 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 @property(nonatomic, readonly) BOOL simResizable;
 @end
 
+@interface NSTextAttachment ()
+/// The image, coloured as the text around it if it is a template, and its box above the baseline.
+- (UIImage *)simImageWithFont:(UIFont *)font color:(UIColor *)color box:(CGRect *)box;
+@end
 @interface UIFont ()
 @property(nonatomic, readonly) SrFont *srFont;
 /// Text styles put more space between lines than the font itself does.
@@ -228,10 +245,33 @@ CGFloat SIMFitHeight(UIView *content, CGFloat width);
 - (void)simKey:(NSString *)name;
 @end
 @interface UITextField () <SIMKeyboardClient>
-@property(nonatomic, readonly) UIColor *simPlaceholderColor;
+@property(nonatomic, readonly) UIColor *simPlaceholderColor, *simClearColor;
 @end
-int64_t SIMByteIndex(NSString *s, NSUInteger i);
-NSUInteger SIMCharacterIndex(NSString *s, int64_t bytes);
+@interface UISearchBar ()
+/// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.
+@property(nonatomic) BOOL simFloats;
+@end
+@interface UITextPosition () { @public NSInteger _at; }
+@end
+@interface UITextRange () <NSCopying>
+@property(nonatomic) NSRange simRange;
+@end
+UITextPosition *SIMPosition(NSInteger i);
+UITextRange *SIMTextRange(NSRange r);
+@interface NSTextContainer ()
+@property(nonatomic, weak) NSLayoutManager *layoutManager;
+@property(nonatomic, weak) UITextView *simView;
+@end
+@interface NSLayoutManager ()
+- (void)simStorageChanged;
+@property(nonatomic, weak) NSTextStorage *simStorage;
+/// Valid until the text or the container changes.
+- (SrTextLayout *)simLayoutFor:(NSTextContainer *)c;
+@end
+@interface UITextView () <SIMKeyboardClient>
+- (void)simTextChanged;
+- (NSAttributedString *)simShown:(NSAttributedString *)text;
+@end
 NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapitalizationType t);
 @interface UINavigationItem (SIMChange)
 - (void)simChanged;
