@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 
 const CGFloat UITableViewAutomaticDimension = -1;
 
@@ -56,6 +57,12 @@ const CGFloat UITableViewAutomaticDimension = -1;
   }
   return self;
 }
+- (instancetype)initWithCoder:(NSCoder *)coder {
+  SEL s = @selector(initWithFrame:style:);
+  self = ((id(*)(id, SEL, CGRect, UITableViewStyle))SIMSystemMethod(self, s))(self, s, SIMNibFrame(coder), [SIMNibCreationValue(coder, @"style") integerValue]);
+  if (self) SIMNibDecode(coder, self);
+  return self;
+}
 - (UIColor *)separatorColor { return _separatorColor ?: UIColor.separatorColor; }
 - (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self reloadData]; }
 - (void)setDelegate:(id<UITableViewDelegate>)d { [super setDelegate:d]; [self reloadData]; }
@@ -66,10 +73,15 @@ const CGFloat UITableViewAutomaticDimension = -1;
 
 #pragma mark Reuse
 - (void)registerClass:(Class)c forCellReuseIdentifier:(NSString *)i { _classes[i] = c; }
+- (void)registerNib:(UINib *)n forCellReuseIdentifier:(NSString *)i { _classes[i] = (id)n; }
 - (void)registerClass:(Class)c forHeaderFooterViewReuseIdentifier:(NSString *)i { _headerClasses[i] = c; }
 - (UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)i {
   UITableViewCell *c = _spare[i].lastObject;
   if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; return c; }
+  if ([_classes[i] isKindOfClass:[UINib class]]) {
+    for (UITableViewCell *made in [(UINib *)_classes[i] instantiateWithOwner:nil options:nil]) if ([made isKindOfClass:[UITableViewCell class]]) { made.simReuse = i; return made; }
+    [NSException raise:NSInternalInconsistencyException format:@"The nib registered for %@ must hold one table view cell", i];
+  }
   return _classes[i] ? [[_classes[i] alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:i] : nil;
 }
 - (UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)i forIndexPath:(NSIndexPath *)p {
@@ -140,6 +152,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
   }
   [self simLoadTitles];
   [self simPosition];
+  [self simStayInside];  // the new content may be shorter
 }
 // Headers and footers are made for every section at once.
 - (UIView *)simTitle:(NSInteger)i footer:(BOOL)foot height:(CGFloat *)out {
@@ -158,6 +171,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
       if (_style == UITableViewStyleInsetGrouped) h.simTextMargin = 20 + self.simSide - self.simTitleSide;
       UIListContentConfiguration *c = foot && self.simGrouped ? [UIListContentConfiguration groupedFooterConfiguration] : h.defaultContentConfiguration;
       c.text = !foot && self.simGrouped && SIMSystemVersion() < 26 ? t.uppercaseString : t;
+      if (foot && h.simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = h.simTextMargin; c.directionalLayoutMargins = m; }
       h.contentConfiguration = c;
       v = h;
     }
@@ -396,6 +410,8 @@ const CGFloat UITableViewAutomaticDimension = -1;
       [c setHighlighted:NO animated:NO];
       for (NSIndexPath *o in before)
         if (![o isEqual:to] && [d respondsToSelector:@selector(tableView:didDeselectRowAtIndexPath:)]) [d tableView:self didDeselectRowAtIndexPath:o];
+      UITableViewCell *picked = [self cellForRowAtIndexPath:to];
+      [picked.simSelectTrigger performSelector:@selector(fire:) withObject:picked];
       if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)]) [d tableView:self didSelectRowAtIndexPath:to];
       return;
     }
@@ -577,13 +593,27 @@ const CGFloat UITableViewAutomaticDimension = -1;
 @end
 
 @implementation UITableViewController { UITableViewStyle _style; }
-- (instancetype)init { return [self initWithStyle:UITableViewStylePlain]; }
-- (instancetype)initWithStyle:(UITableViewStyle)s { if ((self = [super init])) { _style = s; _clearsSelectionOnViewWillAppear = YES; } return self; }
-- (void)loadView { self.tableView = [[UITableView alloc] initWithFrame:UIScreen.mainScreen.bounds style:_style]; }
+- (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { if ((self = [super initWithNibName:n bundle:b])) _clearsSelectionOnViewWillAppear = YES; return self; }
+- (instancetype)initWithStyle:(UITableViewStyle)s { if ((self = [super initWithNibName:nil bundle:nil])) { _style = s; _clearsSelectionOnViewWillAppear = YES; } return self; }
+- (void)loadView {
+  if (SIMNibLoadView(self, self.nibName, self.nibBundle)) {
+    UITableView *t = self.tableView;
+    if ([t isKindOfClass:[UITableView class]]) { if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
+    return;
+  }
+  self.tableView = [[UITableView alloc] initWithFrame:UIScreen.mainScreen.bounds style:_style];
+}
 - (UITableView *)tableView { return (UITableView *)self.view; }
 - (void)setTableView:(UITableView *)t { self.view = t; if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 0; }
-- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return nil; }
+// Static cells from a storyboard.
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return t.simStaticSections ? (NSInteger)t.simStaticSections.count : 1; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)[t.simStaticSections[s][@"cells"] count]; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return t.simStaticSections[p.section][@"cells"][p.row]; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return t.simStaticSections[s][@"header"]; }
+- (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s { return t.simStaticSections[s][@"footer"]; }
+- (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
+  return t.simStaticSections ? [t.simStaticSections[p.section][@"heights"][p.row] doubleValue] : t.rowHeight;
+}
 - (void)viewWillAppear:(BOOL)a {
   [super viewWillAppear:a];
   if (_clearsSelectionOnViewWillAppear) for (NSIndexPath *p in self.tableView.indexPathsForSelectedRows) [self.tableView deselectRowAtIndexPath:p animated:a];

@@ -20,11 +20,16 @@ typedef NS_ENUM(NSInteger, UIControlContentHorizontalAlignment) {
   UIControlContentHorizontalAlignmentRight, UIControlContentHorizontalAlignmentFill,
   UIControlContentHorizontalAlignmentLeading, UIControlContentHorizontalAlignmentTrailing,
 };
+typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
+  UIControlContentVerticalAlignmentCenter, UIControlContentVerticalAlignmentTop, UIControlContentVerticalAlignmentBottom, UIControlContentVerticalAlignmentFill,
+};
 @interface UIControl : UIView
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @property(nonatomic, getter=isSelected) BOOL selected;
 @property(nonatomic, getter=isHighlighted) BOOL highlighted;
 @property(nonatomic) UIControlContentHorizontalAlignment contentHorizontalAlignment;
+/// Only buttons follow this so far.
+@property(nonatomic) UIControlContentVerticalAlignment contentVerticalAlignment;
 @property(nonatomic, readonly) UIControlState state;
 @property(nonatomic, readonly, getter=isTracking) BOOL tracking;
 @property(nonatomic, readonly, getter=isTouchInside) BOOL touchInside;

@@ -1,0 +1,143 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { inflateSync } from "node:zlib";
+import { perform } from "../src/actions.ts";
+import type { Simulator } from "../src/simulator.ts";
+import { screen, startFake } from "./helpers.ts";
+
+let sim: Simulator;
+before(async () => { sim = await startFake(); });
+after(() => sim.close());
+const go = (action: string, input: object = {}) => screen(sim, action, input);
+
+test("tap changes the app and returns the new screen", async () => {
+  assert.match(await go("tap", { identifier: "item-0" }), /"Apples" #item-0 value="done"/);
+  assert.match(await go("tap", { x: 200, y: 200 }), /"Apples" #item-0 value="not done"/);
+});
+
+test("a tap waits for the page transition it starts", async () => {
+  assert.match(await go("tap", { label: "Settings" }), /button "Back" #back-button \[8, /);
+  const back = await go("tap", { identifier: "back-button" });
+  assert.match(back, /item-list \[0, /);
+  assert.doesNotMatch(back, /back-button/);
+});
+
+test("typing keeps accents, quotes and characters outside the basic plane", async () => {
+  const value = 'Crème "brûlée" \\ 🍮';
+  const text = await go("type_text", { value, identifier: "new-item-field", submit: true });
+  assert.ok(text.includes(`${JSON.stringify(value)} #item-0`), text);
+  await go("type_text", { value: "abc", identifier: "new-item-field" });
+  assert.match(await go("press_key", { key: "delete", count: 2 }), /#new-item-field value="a"/);
+  await go("press_key", { key: "delete" });
+});
+
+test("typing without a focused field is an error", async () => {
+  await go("tap", { identifier: "title" });
+  await assert.rejects(go("type_text", { value: "x" }), /no text field has focus/);
+});
+
+test("scroll_to reaches rows that did not exist, and reports the end", async () => {
+  assert.doesNotMatch(await go("tree"), /Yogurt/);
+  assert.match(await go("scroll_to", { label: "Yogurt" }), /"Yogurt"/);
+  await go("tap", { label: "Yogurt" });
+  await assert.rejects(go("scroll_to", { label: "Unicorn" }), /Reached the end/);
+  assert.match(await go("scroll_to", { label: "Apples", direction: "up" }), /"Apples"/);
+});
+
+test("the same swipe scrolls the same distance", async () => {
+  const offset = async () => {
+    await go("scroll_to", { identifier: "item-0", direction: "up" });
+    for (let i = 0; i < 3; i++) await go("swipe", { direction: "down" });
+    const text = await go("swipe", { direction: "up", distance: 0.2, duration: 400 });
+    return Number(/#item-15 .*\[0, ([-\d.]+),/.exec(text)![1]);
+  };
+  const [a, b] = [await offset(), await offset()];
+  assert.ok(Math.abs(a - b) < 12, `${a} and ${b}`);
+  await go("scroll_to", { identifier: "item-0", direction: "up" });
+});
+
+test("unclear targets explain themselves", async () => {
+  await assert.rejects(go("tap", { role: "genericElement" }), /elements match role="genericElement".*\n0: genericElement/);
+  await assert.rejects(go("tap", { identifier: "nope" }), /No element matches identifier="nope"/);
+  await assert.rejects(go("tap", { x: 500, y: 10 }), /outside the 402 x 874 screen/);
+  await assert.rejects(go("tap", { identifer: "typo" }), /Unrecognized key/);
+  await assert.rejects(go("constructor"), /no action called/);
+});
+
+test("simulated services reach the app", async () => {
+  assert.match(await go("send_push", { payload: { aps: { alert: { body: "Hello" } } } }), /notification "Hello"/);
+  await go("tap", { label: "Settings" });
+  await go("set_location", { latitude: 51.5, longitude: -0.12 });
+  assert.match(await go("open_url", { url: "groceries://item/1" }), /value="51\.5000, -0\.1200"[^]*groceries:\/\/item\/1/);
+  await go("set_appearance", { style: "dark" });
+  assert.equal(sim.state.dark, true);
+  await go("set_appearance", { style: "light" });
+  await go("tap", { label: "Back" });
+  await go("wait_for", { identifier: "push-banner", gone: true });
+});
+
+test("screenshots are valid PNGs of the settled screen, one pixel per point", async () => {
+  const { image, settled } = await perform(sim, "screenshot", {});
+  assert.equal(settled, true);
+  assert.deepEqual([image!.readUInt32BE(16), image!.readUInt32BE(20)], [402, 874]);
+  const data = image!.subarray(41, 41 + image!.readUInt32BE(33));
+  const rows = inflateSync(data);
+  assert.equal(rows.length, (402 * 3 + 1) * 874);
+  const at = (x: number, y: number) => [...rows.subarray(y * 1207 + 1 + x * 3, y * 1207 + 4 + x * 3)];
+  assert.deepEqual(at(5, 5), [0xf2, 0xf2, 0xf7]); // background: also proves red and blue are not swapped
+  assert.deepEqual(at(332, 144), [0x00, 0x7a, 0xff]); // Add button
+});
+
+test("an app that never settles is reported, not an error", async () => {
+  await go("tap", { label: "Settings" });
+  const result = await perform(sim, "tap", { identifier: "spinner-switch", settle_timeout: 300 });
+  assert.equal(result.settled, false);
+  assert.match(result.text!, /#spinner-switch value="1"/);
+  await perform(sim, "tap", { x: 200, y: 224 });
+  await go("tap", { label: "Back" });
+});
+
+test("a crash gives the reason, and restart recovers", async () => {
+  await go("tap", { label: "Settings" });
+  await assert.rejects(go("tap", { identifier: "crash-button" }), /SIGABRT[^]*Fatal error: crash button tapped/);
+  assert.equal(sim.state.status, "exited");
+  await assert.rejects(go("tree"), /not running/);
+  assert.match(await go("logs"), /stderr: Fatal error/);
+  assert.match(await go("restart"), /"Groceries"/);
+});
+
+test("other device sizes work", async () => {
+  const se = await startFake("iphone-se");
+  try {
+    assert.match(await screen(se, "tree"), /application "Groceries" \[0, 0, 375, 667\]/);
+    assert.equal((await perform(se, "screenshot", { full_resolution: true })).image!.readUInt32BE(16), 750);
+  } finally {
+    await se.close();
+  }
+});
+
+test("an app that cannot start says why", async () => {
+  const { Simulator } = await import("../src/simulator.ts");
+  const broken = new Simulator(["/nonexistent"], sim.state.device);
+  await broken.start();
+  await assert.rejects(broken.waitUntilRunning(), /could not start.*ENOENT/);
+  await broken.close();
+});
+
+test("naming a button's title taps the button, and plain groups are left out", async () => {
+  const { parseTree, outline } = await import("../src/tree.ts");
+  const root = parseTree({
+    role: "application", frame: [0, 0, 402, 874], children: [{ role: "group", frame: [0, 0, 402, 874], children: [
+      { role: "button", label: "Settings", frame: [310, 72, 84, 44], children: [{ role: "staticText", label: "Settings", frame: [312, 80, 80, 20] }] },
+    ] }],
+  });
+  assert.equal(outline(root), 'application [0, 0, 402, 874]\n  button "Settings" [310, 72, 84, 44]\n    staticText "Settings" [312, 80, 80, 20]');
+  const real = sim.tree;
+  sim.tree = async () => root;
+  try {
+    await go("tap", { label: "Settings" });
+  } finally {
+    sim.tree = real;
+  }
+  assert.match(await go("tap", { label: "Back" }), /#item-list/);
+});

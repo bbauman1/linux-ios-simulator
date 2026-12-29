@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { connect } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { once } from "node:events";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { WebSocket } from "ws";
+import { devices } from "../src/devices.ts";
+import { type RunningServer, serve } from "../src/server.ts";
+import { Simulator } from "../src/simulator.ts";
+import { fakeApp, startFake } from "./helpers.ts";
+
+let sim: Simulator;
+let server: RunningServer;
+before(async () => {
+  sim = await startFake();
+  server = await serve(sim);
+});
+after(async () => {
+  await sim.close();
+  await server.close();
+});
+
+const post = (action: string, body: string, token = server.token) =>
+  fetch(`${server.url}/api/${action}`, { method: "POST", body, headers: { authorization: `Bearer ${token}` } });
+
+test("the API needs the token", async () => {
+  assert.equal((await post("tree", "{}", "wrong")).status, 401);
+  assert.equal((await fetch(`${server.url}/api/tree`, { method: "POST" })).status, 401);
+  const socket = new WebSocket(`${server.url.replace("http", "ws")}/live?token=wrong`);
+  const [error] = await once(socket, "error");
+  assert.match(error.message, /401/);
+});
+
+test("bad requests and failed actions have different statuses", async () => {
+  assert.equal((await post("tree", "{")).status, 400);
+  assert.equal((await post("tap", '{"nope":1}')).status, 400);
+  assert.equal((await post("tap", '{"label":"Nope"}')).status, 409);
+  assert.equal((await post("tree", "{}")).status, 200);
+});
+
+test("the server only serves the viewer's own files", async () => {
+  assert.equal((await fetch(`${server.url}/`)).status, 200);
+  assert.equal((await fetch(`${server.url}/../package.json`)).status, 404);
+});
+
+test("bad data from an app stops it, not the server", async () => {
+  const waiting = new Simulator([], devices["iphone-se"]!);
+  await waiting.start();
+  const app = connect(waiting.socketPath);
+  await once(app, "connect");
+  app.write(Buffer.from([4, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4]));
+  await once(app, "close");
+  await assert.rejects(waiting.waitUntilRunning(), /disconnected/);
+  await waiting.close();
+});
+
+test("MCP tools start and drive an app", async () => {
+  const home = mkdtempSync(join(tmpdir(), "simview-test-"));
+  const client = new Client({ name: "test", version: "1" });
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [fileURLToPath(new URL("../bin/simview", import.meta.url)), "mcp", "--", fakeApp],
+      env: { ...process.env as Record<string, string>, SIMVIEW_HOME: home },
+    }));
+    assert.equal(statSync(join(home, "default.json")).mode & 0o777, 0o600);
+    const { tools } = await client.listTools();
+    assert.ok(tools.some((t) => t.name === "tap" && t.inputSchema.properties?.identifier));
+    const content = async (name: string, args: Record<string, unknown> = {}) =>
+      (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: any[] };
+    assert.match((await content("tap", { label: "Bread" })).content[0].text, /"Bread" #item-2 value="done"/);
+    assert.equal((await content("screenshot")).content[0].type, "image");
+    assert.match((await content("status")).content[0].text, /"viewer":"http/);
+    const failed = await content("tap", { label: "Nope" });
+    assert.equal(failed.isError, true);
+    assert.match(failed.content[0].text, /No element matches/);
+  } finally {
+    await client.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});

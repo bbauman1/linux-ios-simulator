@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulator</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="viewer.js"></script>
+</head>
+<body>
+  <header>
+    <div class="app">
+      <h1 id="app-name">Simulator</h1>
+      <span id="device-name"></span>
+      <span id="status" role="status"></span>
+    </div>
+    <div class="tools">
+      <button id="inspect" aria-pressed="false" title="Point at the screen to see elements instead of touching it">Inspect</button>
+      <button id="appearance">Dark mode</button>
+      <button id="simulate" aria-expanded="false" aria-controls="simulate-panel">Simulate</button>
+      <button id="screenshot">Screenshot</button>
+      <button id="restart">Restart</button>
+    </div>
+  </header>
+
+  <div id="simulate-panel" hidden>
+    <form data-action="send_push">
+      <label for="push">Push notification</label>
+      <div><input id="push" name="body" required value="Your order has shipped"><button>Send</button></div>
+    </form>
+    <form data-action="set_location">
+      <label for="latitude">Location (latitude, longitude)</label>
+      <div>
+        <input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" required value="37.3349">
+        <input name="longitude" aria-label="Longitude" type="number" step="any" min="-180" max="180" required value="-122.0090">
+        <button>Set</button>
+      </div>
+    </form>
+    <form data-action="open_url">
+      <label for="url">Open URL</label>
+      <div><input id="url" name="url" required placeholder="myapp://item/42"><button>Open</button></div>
+    </form>
+  </div>
+
+  <main>
+    <section id="stage" aria-label="Device">
+      <div id="device">
+        <div id="screen" tabindex="0" role="application" aria-label="App screen. Click to touch, scroll to swipe, type to enter text">
+          <canvas id="canvas" width="1" height="1"></canvas>
+          <div id="highlight" hidden></div>
+          <div id="finger" hidden></div>
+          <div id="stopped" hidden>
+            <strong>The app stopped</strong>
+            <p id="stop-reason"></p>
+            <button id="restart-stopped">Restart app</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <section class="panel" id="elements-panel">
+        <h2>Elements</h2>
+        <div id="tree" role="tree" aria-label="Accessibility tree"></div>
+        <dl id="details"></dl>
+      </section>
+      <section class="panel" id="logs-panel">
+        <h2>Output <button id="clear-logs">Clear</button></h2>
+        <div id="logs" role="log" tabindex="0"></div>
+      </section>
+    </aside>
+  </main>
+  <div id="notice" role="alert" hidden></div>
+</body>
+</html>

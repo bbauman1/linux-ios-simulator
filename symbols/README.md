@@ -3,10 +3,10 @@
 Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
 someone other than Apple.
 
-- 1,577 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- 1,665 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
 - `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
   listed name, and for `a` to `z` and `0` to `50`.
-- 288 of the names are stand-ins: a related picture, not what the name says (`tortoise` is a speedometer).
+- 95 of the names are stand-ins: a related picture, not what the name says (`faxmachine` is a printer).
   Lookup reports them as `SIM_SYMBOL_STAND_IN`.
 - Any other name gives a dashed box with a question mark, and `SIM_SYMBOL_MISSING`.
 
@@ -28,7 +28,7 @@ Names ending in an enclosure have two layers, for palette and hierarchical colou
 ## Sizes
 
 An app's layout depends on the size of Apple's images, so those sizes were measured on iOS 27.2 with `scripts/measure.swift`
-(`data/measurements.json`: numbers only, no artwork). Each icon is fitted into the size measured for its name. Other weights,
+(`data/measurements.json`: numbers only, no artwork). Each icon is fitted into the size measured for its name; names not measured yet get an estimate. Other weights,
 scales and point sizes follow a formula that is off by 0.2 points on average over 270 measured cases (12 to 100 pt).
 Results are not rounded; Apple's are whole pixels, and rounding to the nearest pixel comes closest.
 
@@ -70,5 +70,5 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 - Nine weights map to four: ultra light and thin; light; regular and medium; semibold to black.
 - Badges and slashes are part of the main layer, so they take its colour in palette mode. There is no multicolour mode.
 - No variable values (`speaker.wave.3` at 50%), symbol effects, or mirroring for right-to-left languages.
-- The listed names were checked against iOS 27.2, except about 20 `.badge.<x>.fill` names. Names made on demand, such as
+- The listed names were checked against iOS 27.2, except the 110 that `data/measurements.json` lacks. Names made on demand, such as
   `carrot.circle`, are not checked, so one may work here and be missing on iOS.
