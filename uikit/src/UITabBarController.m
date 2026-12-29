@@ -5,9 +5,17 @@
 // Measured on iOS 18.0 and 27.2 with test-apps/06-store-uikit.
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 62;
+// The small bar: circles of this size, this far from the edges of the screen and from the accessory. Measured with test-apps/14-glass-uikit.
+static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryUp = 56;
 
 @interface UITabBar ()
 - (void)simReload;
+@property(nonatomic) BOOL simWide, simShrinks;      // as wide as the screen allows, for a search tab or an accessory; may become small
+@property(nonatomic, readonly) BOOL simSmall;
+@property(nonatomic, weak) UITabBarItem *simSearchItem;
+@property(nonatomic, strong) UIView *simAccessory;  // the app's view
+@property(nonatomic, copy) void (^simExpand)(void);
+- (void)simSetSmall:(BOOL)small with:(void (^)(void))also;
 @property(nonatomic) BOOL simShowsBackground;
 @property(nonatomic, copy) void (^simTapped)(UITabBarItem *item);  // the tab bar controller's
 @end
@@ -41,7 +49,7 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 6
 
 @interface _UITabBarButton : UIControl
 @end
-@implementation _UITabBarButton { @package UITabBarItem *_item; UIImageView *_icon; UILabel *_label, *_badge; UIView *_dot; }
+@implementation _UITabBarButton { @package BOOL _folded, _gone; UITabBarItem *_item; UIImageView *_icon; UILabel *_label, *_badge; UIView *_dot; }
 - (instancetype)initWithItem:(UITabBarItem *)item {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = item;
@@ -77,7 +85,7 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 6
   if (Glass()) { _label.font = [UIFont systemFontOfSize:10 weight:on ? UIFontWeightSemibold : UIFontWeightMedium]; [self setNeedsLayout]; }
   SIMBlendOnGlass(_icon, Glass() && on && self.enabled, NO);
   SIMBlendOnGlass(_label, Glass() && on && self.enabled, NO);
-  _icon.image = on && _item.selectedImage ? _item.selectedImage : _item.image;
+  _icon.image = on && _item.selectedImage ? _item.selectedImage : Glass() ? _item.image.simFilled : _item.image;
   _icon.tintColor = _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : on ? tint : other;
   NSDictionary *a = [_item simTitleAttributesFor:!self.enabled ? UIControlStateDisabled : on ? UIControlStateSelected : UIControlStateNormal in:self.superview];
   if (a[NSFontAttributeName]) { _label.font = a[NSFontAttributeName]; [self setNeedsLayout]; }
@@ -86,7 +94,10 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 6
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize i = _icon.intrinsicContentSize, t = _label.intrinsicContentSize;
-  CGFloat mid = CGRectGetMidX(self.bounds), k = UIScreen.mainScreen.scale, y = Glass() ? 20 : 18;
+  CGFloat mid = CGRectGetMidX(self.bounds), k = UIScreen.mainScreen.scale, y = _folded ? self.bounds.size.height / 2 : Glass() ? 20 : 18;
+  // Each part fades by itself: a group with an opacity would hide the glass from the parts that blend with it.
+  _icon.alpha = _gone ? 0 : 1;
+  _label.alpha = _dot.alpha = _folded ? 0 : 1;
   CGFloat x = round((mid - i.width / 2) * k) / k;
   if (!_item.image) i = CGSizeZero;
   _icon.frame = CGRectMake(x, round((y - i.height / 2) * k) / k, i.width, i.height);
@@ -115,14 +126,14 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   UIView *_back, *_line, *_pill;
   NSArray<_UITabBarButton *> *_buttons;
   // Glass only. _bar holds the rest: _back, the tabs, the same tabs again as seen through the lens, and the lens.
-  UIView *_bar, *_base, *_glow, *_over, *_overBase;
-  SIMGlassView *_lens;
+  UIView *_bar, *_base, *_glow, *_over, *_overBase, *_room;
+  SIMGlassView *_lens, *_tail, *_accessoryGlass;  // the lens; the search button that splits off
   CAShapeLayer *_hole;
   NSArray<_UITabBarButton *> *_overs;
   CADisplayLink *_link;
   Spring _lift, _place;
-  CGFloat _step, _from, _start, _to;
-  BOOL _down;
+  CGFloat _step, _tab, _from, _start, _to;
+  BOOL _down, _moving;
 }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -145,7 +156,10 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
       _hole.simFollowsViews = YES;
       _hole.fillRule = kCAFillRuleEvenOdd;
       [self addSubview:_bar];
-      for (UIView *v in @[ _back, _base, _over, _lens ]) [_bar addSubview:v];
+      _tab = kGlassTab;
+      _tail = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
+      _tail.hidden = YES;
+      for (UIView *v in @[ _back, _tail, _base, _over, _lens ]) [_bar addSubview:v];
       [_back addSubview:_glow];
       _pill = [UIView new];
       _pill.layer.cornerRadius = 27;
@@ -220,12 +234,20 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 
 #pragma mark Lens
 - (NSInteger)simSelected { for (NSUInteger i = 0; i < _buttons.count; i++) if (_buttons[i]->_item == _selectedItem) return (NSInteger)i; return -1; }
-- (CGFloat)simMiddle:(NSInteger)i { return 4 + kGlassTab / 2 + _step * MAX(i, 0); }
+- (CGFloat)simMiddle:(NSInteger)i { return 4 + _tab / 2 + _step * MAX(i, 0); }
 - (void)simPlaceLens {
-  CGFloat up = MIN(MAX(_lift.at, 0), 1.1), w = kGlassTab + 2 * kLensOut * up, h = 54 + 2 * kLensOut * up;
+  CGFloat up = MIN(MAX(_lift.at, 0), 1.1), w = _tab + 2 * kLensOut * up, h = 54 + 2 * kLensOut * up;
   CGRect r = CGRectMake(_place.at - w / 2, (kGlassHeight - h) / 2, w, h);
   BOOL on = _link != nil;
   _pill.hidden = self.simSelected < 0;
+  if (_simSmall) {
+    _pill.frame = _back.bounds;
+    _pill.layer.cornerRadius = kSmall / 2;
+    _pill.alpha = _glow.alpha = 0;
+    _over.hidden = _lens.hidden = YES;
+    _base.layer.mask = nil;
+    return;
+  }
   _pill.frame = r;
   _pill.layer.cornerRadius = _over.layer.cornerRadius = h / 2;
   CGFloat clear = MIN(MAX((up - 0.2) / 0.6, 0), 1);
@@ -267,6 +289,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
   if (!Glass()) { [super touchesBegan:t withEvent:e]; return; }
+  if (_simSmall) return;
   CGFloat x = [t.anyObject locationInView:self].x - (_bar.center.x - _bar.bounds.size.width / 2);
   NSInteger i = MIN(MAX((NSInteger)round((x - [self simMiddle:0]) / MAX(_step, 1)), 0), (NSInteger)_buttons.count - 1);
   if (_down || i < 0 || !_buttons[i].enabled) return;
@@ -281,6 +304,15 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _to = MIN(MAX(_from + x - _start, [self simMiddle:0]), [self simMiddle:(NSInteger)_buttons.count - 1]);
 }
 - (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
+  if (Glass() && _simSmall) {
+    CGPoint p = [t.anyObject locationInView:self];
+    BOOL search = self.simSplits && CGRectContainsPoint([self simSmallSearch], p);
+    if (search || CGRectContainsPoint([self simSmallTab], p)) {
+      if (search) for (_UITabBarButton *b in _buttons) if (b->_item == _simSearchItem) { [self simTap:b]; break; }
+      if (_simExpand) _simExpand();
+    }
+    return;
+  }
   if (!_down) { [super touchesEnded:t withEvent:e]; return; }
   _down = NO;
   NSInteger i = (NSInteger)round((_to - [self simMiddle:0]) / MAX(_step, 1));
@@ -292,6 +324,46 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _down = NO;
   _to = [self simMiddle:self.simSelected];
 }
+
+#pragma mark Small bar
+- (BOOL)simSplits { return _simSearchItem && _simSearchItem != _selectedItem; }
+- (CGRect)simSmallTab { return CGRectMake(kSmallMargin, (kGlassHeight - kSmall) / 2, kSmall, kSmall); }
+- (CGRect)simSmallSearch { return CGRectMake(self.bounds.size.width - kSmallMargin - kSmall, (kGlassHeight - kSmall) / 2, kSmall, kSmall); }
+- (void)setSimWide:(BOOL)w { _simWide = w; [self setNeedsLayout]; }
+- (void)setSimAccessory:(UIView *)v {
+  if (v == _simAccessory) return;
+  [_simAccessory removeFromSuperview];
+  _simAccessory = v;
+  if (v && !_accessoryGlass) {
+    _accessoryGlass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
+    _room = [UIView new];
+    [self addSubview:_accessoryGlass];
+    [self addSubview:_room];
+  }
+  _accessoryGlass.hidden = _room.hidden = !v;
+  if (v) [_room addSubview:v];
+  [self setNeedsLayout];
+}
+// The bar shrinks to a circle with the selected tab, the search tab's button splits off, and the accessory moves between them.
+- (void)simSetSmall:(BOOL)small with:(void (^)(void))also {
+  if (small == _simSmall) return;
+  [self layoutIfNeeded];
+  _simSmall = small;
+  _moving = YES;
+  _tail.hidden = !self.simSplits;
+  sr_layer_set_number(_bar.layer.srLayer, SR_GLASS_SPACING, 8);
+  [UIView animateWithSpringDuration:0.35 bounce:0.1 initialSpringVelocity:0 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+    [self setNeedsLayout];
+    [self layoutIfNeeded];
+    if (also) also();
+  } completion:^(BOOL done) {
+    if (self->_simSmall != small || !done) return;
+    self->_moving = NO;
+    if (small) return;
+    self->_tail.hidden = YES;
+    sr_layer_set_number(self->_bar.layer.srLayer, SR_GLASS_SPACING, 0);
+  }];
+}
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 49 + (self.window ? self.window.safeAreaInsets.bottom : SIMScreenSafeArea().bottom)); }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 49); }
 - (void)layoutSubviews {
@@ -299,18 +371,36 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
   NSUInteger n = _buttons.count;
   if (Glass()) {
-    CGFloat step = kGlassStep, wide = 8 + kGlassTab + step * (n ? n - 1 : 0);
-    if (wide > w - 42 && n) { step = (w - 42 - 8 - kGlassTab) / MAX(1, n - 1); wide = w - 42; }
+    CGFloat step = _simWide && n ? (w - 42 - 18) / n : kGlassStep;
+    _tab = _simWide ? step + 10 : kGlassTab;
+    CGFloat wide = 8 + _tab + step * (n ? n - 1 : 0);
+    if (wide > w - 42 && n) { step = (w - 42 - 8 - _tab) / MAX(1, n - 1); wide = w - 42; }
     CGFloat x = (w - wide) / 2;
     _bar.bounds = CGRectMake(0, 0, wide, kGlassHeight);
     _bar.center = CGPointMake(x + wide / 2, kGlassHeight / 2);
-    _back.frame = _glow.frame = _base.frame = _bar.bounds;
+    CGRect tab = CGRectOffset(self.simSmallTab, -x, 0), search = CGRectOffset(self.simSmallSearch, -x, 0);
+    _base.frame = _bar.bounds;
+    _back.frame = _simSmall ? tab : _bar.bounds;
+    _glow.frame = _back.bounds;
+    _glow.layer.cornerRadius = _back.bounds.size.height / 2;
+    // Before it splits off, the search button's glass is hidden inside the bar's.
+    _tail.frame = _simSmall ? search : CGRectMake(wide - kSmall - 7, 7, kSmall, kSmall);
     _bar.hidden = !n;
     _step = step;
     for (NSUInteger i = 0; i < n; i++) {
-      _buttons[i].frame = CGRectMake(round(x + 4 + step * i) - x, 4, kGlassTab, 54);
-      _overs[i].bounds = CGRectMake(0, 0, kGlassTab, 54);
-      _overs[i].center = _buttons[i].center;
+      _UITabBarButton *b = _buttons[i];
+      BOOL kept = b->_item == _selectedItem || b->_item == _simSearchItem;
+      b->_folded = _simSmall;
+      b->_gone = _simSmall && !kept;
+      b.frame = !_simSmall ? CGRectMake(round(x + 4 + step * i) - x, 4, _tab, 54) : b->_item == _simSearchItem && self.simSplits ? search : tab;
+      [b setNeedsLayout];
+      _overs[i].bounds = CGRectMake(0, 0, _tab, 54);
+      _overs[i].center = CGPointMake(round(x + 4 + step * i) - x + _tab / 2, 31);
+    }
+    if (_simAccessory) {
+      CGFloat left = kSmallMargin + kSmall + kSmallGap;
+      _room.frame = _accessoryGlass.frame = _simSmall ? CGRectMake(left, 7, w - left - (self.simSplits ? left : kSmallMargin), kSmall) : CGRectMake(x, -kAccessoryUp, wide, kSmall);
+      _simAccessory.frame = _room.bounds;
     }
     if (!_link) { _to = [self simMiddle:self.simSelected]; _place = (Spring){_to, 0}; }
     [self simPlaceLens];
@@ -324,13 +414,56 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     _buttons[i].frame = CGRectMake(a, 1, b - a, MIN(48, h));
   }
 }
-- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { return Glass() ? CGRectContainsPoint(_bar.frame, p) : [super pointInside:p withEvent:e]; }
+- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { 
+  if (!Glass()) return [super pointInside:p withEvent:e];
+  if (_simAccessory && CGRectContainsPoint(_room.frame, p)) return YES;
+  return _simSmall ? CGRectContainsPoint(self.simSmallTab, p) || (self.simSplits && CGRectContainsPoint(self.simSmallSearch, p)) : CGRectContainsPoint(_bar.frame, p);
+}
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: @"Tab Bar"; }
 - (NSString *)simAccessibilityRole { return @"group"; }
-- (NSArray *)simAccessibilityChildren { return _buttons ?: @[]; }
+- (NSArray *)simAccessibilityChildren {
+  NSMutableArray *a = [NSMutableArray new];
+  if (_simAccessory && !_simSmall) [a addObject:_simAccessory];
+  for (_UITabBarButton *b in _buttons) if (!b->_gone) [a addObject:b];
+  if (_simAccessory && _simSmall) [a addObject:_simAccessory];
+  return a;
+}
 @end
 
-@implementation UITabBarController { UIView *_container; UIView *_carrier; NSUInteger _index; }
+@interface UITab ()
+- (UIViewController *)simController:(UITabBarController *)in;
+@end
+@implementation UITab { UITabViewControllerProvider _provider; }
+- (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i identifier:(NSString *)n viewControllerProvider:(UITabViewControllerProvider)p {
+  if ((self = [super init])) { _title = [t copy]; _image = i; _identifier = [n copy]; _provider = [p copy]; _enabled = YES; }
+  return self;
+}
+- (UIViewController *)simController:(UITabBarController *)in {
+  _tabBarController = in;
+  if (_viewController) return _viewController;
+  _viewController = _provider ? _provider(self) : nil;
+  if (!_viewController) _viewController = [UIViewController new];
+  UITabBarItem *i = [[UITabBarItem alloc] initWithTitle:_title image:_image tag:0];
+  i.badgeValue = _badgeValue;
+  i.enabled = _enabled;
+  _viewController.tabBarItem = i;
+  return _viewController;
+}
+- (void)setTitle:(NSString *)t { _title = [t copy]; _viewController.tabBarItem.title = t; }
+- (void)setImage:(UIImage *)i { _image = i; _viewController.tabBarItem.image = i; }
+- (void)setBadgeValue:(NSString *)b { _badgeValue = [b copy]; _viewController.tabBarItem.badgeValue = b; }
+- (void)setEnabled:(BOOL)e { _enabled = e; _viewController.tabBarItem.enabled = e; }
+@end
+@implementation UISearchTab
+- (instancetype)initWithViewControllerProvider:(UITabViewControllerProvider)p {
+  return [super initWithTitle:@"Search" image:[UIImage systemImageNamed:@"magnifyingglass"] identifier:@"search" viewControllerProvider:p];
+}
+@end
+@implementation UITabAccessory
+- (instancetype)initWithContentView:(UIView *)v { if ((self = [super init])) _contentView = v; return self; }
+@end
+
+@implementation UITabBarController { UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; }
 @synthesize viewControllers = _viewControllers;
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
   if ((self = [super initWithNibName:n bundle:b])) {
@@ -338,11 +471,15 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     _tabBar = [UITabBar new];
     __weak UITabBarController *me = self;
     _tabBar.simTapped = ^(UITabBarItem *i) { [me simTap:i]; };
+    _tabBar.simExpand = ^{ [me simShrink:NO]; };
+    _tabs = @[];
   }
   return self;
 }
 - (void)loadView {
   UIView *v = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  // iOS 27.2 shows the system background where a page has none of its own (test-apps/14-glass-uikit).
+  if (Glass()) v.backgroundColor = UIColor.systemBackgroundColor;
   _container = [[UIView alloc] initWithFrame:v.bounds];
   _container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   [v addSubview:_container];
@@ -350,10 +487,55 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   self.view = v;
   [self simShow];
 }
-- (CGFloat)simBarHeight { return _tabBarHidden ? 0 : 49; }
+- (CGFloat)simBarHeight { return _tabBarHidden ? 0 : 49 + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.selectedViewController; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
 - (BOOL)simBarAway { return _tabBar.hidden; }
+
+#pragma mark Small bar and accessory
+- (void)setTabs:(NSArray *)t { [self setTabs:t animated:NO]; }
+- (void)setTabs:(NSArray<UITab *> *)t animated:(BOOL)a {
+  _tabs = [t copy];
+  NSMutableArray *pages = [NSMutableArray new];
+  UITabBarItem *search = nil;
+  for (UITab *i in t) {
+    [pages addObject:[i simController:self]];
+    if ([i isKindOfClass:[UISearchTab class]]) search = i.viewController.tabBarItem;
+  }
+  _tabBar.simSearchItem = search;
+  _tabBar.simWide = search || _bottomAccessory;
+  [self setViewControllers:pages animated:a];
+}
+- (UITab *)simTabOf:(UIViewController *)c { for (UITab *t in _tabs) if (c && t.viewController == c) return t; return nil; }
+- (UITab *)selectedTab { return [self simTabOf:self.selectedViewController]; }
+- (void)setSelectedTab:(UITab *)t { if (t.viewController) self.selectedViewController = t.viewController; }
+- (void)setBottomAccessory:(UITabAccessory *)a { [self setBottomAccessory:a animated:NO]; }
+- (void)setBottomAccessory:(UITabAccessory *)a animated:(BOOL)animated {
+  _bottomAccessory = a;
+  if (!Glass()) return;
+  _tabBar.simAccessory = a.contentView;
+  _tabBar.simWide = _tabBar.simSearchItem || a;
+  [self simInsetAll];
+}
+- (void)simInsetAll { for (UIViewController *c in _viewControllers) if (c.viewIfLoaded) [self simInset:c]; }
+- (void)setTabBarMinimizeBehavior:(UITabBarMinimizeBehavior)b { _tabBarMinimizeBehavior = b; if (b != UITabBarMinimizeBehaviorOnScrollDown && b != UITabBarMinimizeBehaviorOnScrollUp) [self simShrink:NO]; }
+- (void)simShrink:(BOOL)small {
+  if (!Glass() || small == _tabBar.simSmall) return;
+  _scrolled = 0;
+  [_tabBar simSetSmall:small with:^{ [self simInsetAll]; }];
+}
+// Only a drag that ends at the top, or a tap on the small button, brings the bar back. Scrolling up elsewhere does not (iOS 27.2).
+- (void)simScrolled:(UIScrollView *)s by:(CGFloat)by {
+  if (!s.window || _tabBar.hidden) return;
+  if (_tabBarMinimizeBehavior != UITabBarMinimizeBehaviorOnScrollDown && _tabBarMinimizeBehavior != UITabBarMinimizeBehaviorOnScrollUp) return;
+  CGFloat top = -s.adjustedContentInset.top - s.simTopSlack, y = s.contentOffset.y;
+  BOOL down = _tabBarMinimizeBehavior == UITabBarMinimizeBehaviorOnScrollDown;
+  if (down && y <= top + 0.5) { [self simShrink:NO]; return; }
+  // The bar starts to shrink after about 40 points in one direction.
+  // A page that is still moving when the bar comes back does not shrink it again.
+  _scrolled = y <= top || (down ? by < 0 : by > 0) || (!s.dragging && _scrolled == 0) ? 0 : _scrolled + fabs(by);
+  if (_scrolled > 40) [self simShrink:YES];
+}
 
 #pragma mark Tabs
 - (NSArray *)viewControllers { return _viewControllers; }
@@ -405,13 +587,17 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   else [c.viewIfLoaded setNeedsLayout];
 }
 - (void)simTap:(UITabBarItem *)i {
+  UITab *was = self.selectedTab;
   NSUInteger n = [_tabBar.items indexOfObjectIdenticalTo:i];
   if (n >= _viewControllers.count) return;
   UIViewController *c = _viewControllers[n];
   if ([_delegate respondsToSelector:@selector(tabBarController:shouldSelectViewController:)] && ![_delegate tabBarController:self shouldSelectViewController:c]) return;
+  UITab *tab = [self simTabOf:c];
+  if (tab && [_delegate respondsToSelector:@selector(tabBarController:shouldSelectTab:)] && ![_delegate tabBarController:self shouldSelectTab:tab]) return;
   if (n != _index) self.selectedIndex = n;
   else if ([c isKindOfClass:[UINavigationController class]]) [self simAgain:(UINavigationController *)c];
   if ([_delegate respondsToSelector:@selector(tabBarController:didSelectViewController:)]) [_delegate tabBarController:self didSelectViewController:c];
+  if (tab && [_delegate respondsToSelector:@selector(tabBarController:didSelectTab:previousTab:)]) [_delegate tabBarController:self didSelectTab:tab previousTab:was];
 }
 // A second tap goes back to the first page, and there to its top.
 - (void)simAgain:(UINavigationController *)n {
@@ -465,7 +651,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (void)setTabBarHidden:(BOOL)h animated:(BOOL)a {
   if (h == _tabBarHidden) return;
   _tabBarHidden = h;
-  for (UIViewController *c in _viewControllers) if (c.viewIfLoaded) [self simInset:c];
+  [self simInsetAll];
   [self simSettleBar];
 }
 @end

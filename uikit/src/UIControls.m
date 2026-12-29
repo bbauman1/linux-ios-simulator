@@ -21,16 +21,55 @@ static NSString *FirstText(UIView *v) {
   return nil;
 }
 
+// The white handle of a switch, a slider or a segmented control. On iOS 27 it turns into a larger clear lens under a finger.
+// Measured with controls-light.mp4 of test-apps/14-glass-uikit.
+@interface _UILensHandle : UIView
+@property(nonatomic) BOOL lifted;
+@end
+@implementation _UILensHandle { @package UIView *_plain; SIMGlassView *_lens; CGSize _reach; }
+- (instancetype)initWithReach:(CGSize)r radius:(CGFloat)radius {
+  if ((self = [super initWithFrame:CGRectZero])) {
+    _reach = r;
+    self.userInteractionEnabled = NO;
+    _plain = Plain(self, radius, UIColor.whiteColor);
+    _plain.layer.cornerCurve = kCACornerCurveContinuous;
+    if (!Now()) return self;
+    _lens = [[SIMGlassView alloc] initWithKind:SR_GLASS_LENS];
+    _lens.alpha = 0;
+    [self addSubview:_lens];
+  }
+  return self;
+}
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGRect r = _lifted ? CGRectInset(self.bounds, -_reach.width, -_reach.height) : self.bounds;
+  _plain.frame = _lens.frame = r;
+  if (Now()) _plain.layer.cornerRadius = r.size.height / 2;
+  [_lens layoutIfNeeded];
+}
+- (void)setLifted:(BOOL)l {
+  if (l == _lifted || !Now()) return;
+  _lifted = l;
+  [self setNeedsLayout];
+  [UIView animateWithSpringDuration:0.25 bounce:0 initialSpringVelocity:0 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{
+    [self layoutIfNeeded];
+    self->_plain.alpha = l ? 0 : 1;
+    self->_lens.alpha = l ? 1 : 0;
+  } completion:nil];
+}
+@end
+
 #pragma mark Switch
 
-@implementation UISwitch { UIView *_track, *_knob; }
+@implementation UISwitch { UIView *_track; _UILensHandle *_knob; }
 - (CGSize)simSize { return Now() ? CGSizeMake(63, 28) : CGSizeMake(51, 31); }
 - (instancetype)initWithFrame:(CGRect)f {
   CGSize s = [self simSize];
   if ((self = [super initWithFrame:CGRectMake(f.origin.x, f.origin.y, s.width, s.height)])) {
     _track = Plain(self, s.height / 2, nil);
-    _knob = Plain(self, (s.height - 4) / 2, UIColor.whiteColor);
-    if (!Now()) Shadow(_knob, 0.15, 4, 3);
+    _knob = [[_UILensHandle alloc] initWithReach:CGSizeMake(10.5, 7) radius:(s.height - 4) / 2];
+    [self addSubview:_knob];
+    if (!Now()) Shadow(_knob->_plain, 0.15, 4, 3);
     [self simUpdate];
   }
   return self;
@@ -38,8 +77,9 @@ static NSString *FirstText(UIView *v) {
 - (void)setFrame:(CGRect)f { f.size = [self simSize]; [super setFrame:f]; }
 - (void)simUpdate {
   UIColor *off = Pair([UIColor colorWithRed:120 / 255.0 green:120 / 255.0 blue:128 / 255.0 alpha:0.16], [UIColor colorWithRed:120 / 255.0 green:120 / 255.0 blue:128 / 255.0 alpha:0.32]);
+  if (Now()) off = UIColor.tertiaryLabelColor;
   _track.backgroundColor = _on ? _onTintColor ?: UIColor.systemGreenColor : off;
-  _knob.backgroundColor = _thumbTintColor ?: UIColor.whiteColor;
+  _knob->_plain.backgroundColor = _thumbTintColor ?: UIColor.whiteColor;
   self.alpha = self.enabled ? 1 : 0.5;
   CGSize s = [self simSize];
   _track.frame = CGRectMake(0, 0, s.width, s.height);
@@ -50,7 +90,7 @@ static NSString *FirstText(UIView *v) {
 - (void)setOn:(BOOL)on animated:(BOOL)a { _on = on; if (a && self.window) [UIView animateWithDuration:0.25 animations:^{ [self simUpdate]; }]; else [self simUpdate]; }
 - (void)setOnTintColor:(UIColor *)c { _onTintColor = c; [self simUpdate]; }
 - (void)setThumbTintColor:(UIColor *)c { _thumbTintColor = c; [self simUpdate]; }
-- (void)simStateChanged { [super simStateChanged]; self.alpha = self.enabled ? 1 : 0.5; }
+- (void)simStateChanged { [super simStateChanged]; self.alpha = self.enabled ? 1 : 0.5; _knob.lifted = self.highlighted; }
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {
   BOOL flip = self.touchInside && self.enabled;
   [super touchesEnded:t withEvent:e];
@@ -77,7 +117,7 @@ static NSString *FirstText(UIView *v) {
 
 #pragma mark Slider
 
-@implementation UISlider { UIView *_low, *_high, *_thumb; CGFloat _grab; }
+@implementation UISlider { UIView *_low, *_high; _UILensHandle *_thumb; CGFloat _grab; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _maximumValue = 1;
@@ -85,8 +125,9 @@ static NSString *FirstText(UIView *v) {
     CGFloat t = Now() ? 6 : 4;
     _high = Plain(self, t / 2, nil);
     _low = Plain(self, t / 2, nil);
-    _thumb = Plain(self, Now() ? 12 : 13.5, UIColor.whiteColor);
-    Shadow(_thumb, 0.13, Now() ? 5 : 6, Now() ? 0 : 3);
+    _thumb = [[_UILensHandle alloc] initWithReach:CGSizeMake(10.5, 7) radius:Now() ? 12 : 13.5];
+    [self addSubview:_thumb];
+    Shadow(_thumb->_plain, 0.13, Now() ? 5 : 6, Now() ? 0 : 3);
     [self tintColorDidChange];
   }
   return self;
@@ -95,7 +136,7 @@ static NSString *FirstText(UIView *v) {
   [super tintColorDidChange];
   _low.backgroundColor = _minimumTrackTintColor ?: self.tintColor;
   _high.backgroundColor = _maximumTrackTintColor ?: Now() ? Pair([UIColor colorWithWhite:0 alpha:0.1], [UIColor colorWithWhite:1 alpha:0.1]) : UIColor.systemFillColor;
-  _thumb.backgroundColor = _thumbTintColor ?: UIColor.whiteColor;
+  _thumb->_plain.backgroundColor = _thumbTintColor ?: UIColor.whiteColor;
 }
 - (void)setMinimumTrackTintColor:(UIColor *)c { _minimumTrackTintColor = c; [self tintColorDidChange]; }
 - (void)setMaximumTrackTintColor:(UIColor *)c { _maximumTrackTintColor = c; [self tintColorDidChange]; }
@@ -124,6 +165,7 @@ static NSString *FirstText(UIView *v) {
   CGPoint p = [t locationInView:self];
   if (!CGRectContainsPoint(CGRectInset(_thumb.frame, -12, -12), p)) return NO;
   _grab = p.x - CGRectGetMidX(_thumb.frame);
+  _thumb.lifted = YES;
   return YES;
 }
 - (BOOL)continueTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
@@ -134,7 +176,8 @@ static NSString *FirstText(UIView *v) {
   if (_continuous && was != _value) [self sendActionsForControlEvents:UIControlEventValueChanged];
   return YES;
 }
-- (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { if (!_continuous) [self sendActionsForControlEvents:UIControlEventValueChanged]; }
+- (void)cancelTrackingWithEvent:(UIEvent *)e { [super cancelTrackingWithEvent:e]; _thumb.lifted = NO; }
+- (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { _thumb.lifted = NO; if (!_continuous) [self sendActionsForControlEvents:UIControlEventValueChanged]; }
 // The page doesn't scroll while the thumb is held.
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return g.view == self || !self.tracking; }
 - (CGRect)simAccessibilityRect { CGRect b = self.bounds; return Now() ? b : CGRectMake(-2, 5.0 / 3, b.size.width + 4, 31); }
@@ -164,13 +207,13 @@ static NSString *FirstText(UIView *v) {
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:CGRectMake(f.origin.x, f.origin.y, 94, 32)])) {
     _maximumValue = 100; _stepValue = 1; _continuous = _autorepeat = YES;
-    self.backgroundColor = UIColor.tertiarySystemFillColor;
+    self.backgroundColor = Now() ? Pair([UIColor colorWithRed:60 / 255.0 green:60 / 255.0 blue:67 / 255.0 alpha:0.08], [UIColor colorWithRed:235 / 255.0 green:235 / 255.0 blue:245 / 255.0 alpha:0.08]) : UIColor.tertiarySystemFillColor;
     self.layer.cornerRadius = Now() ? 16 : 8;
     self.clipsToBounds = YES;
     for (int i = 0; i < 2; i++) {
       _UIStepperButton *b = [_UIStepperButton new];
       b.glyph = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:i ? @"plus" : @"minus"]];
-      b.glyph.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:Now() ? UIImageSymbolWeightMedium : UIImageSymbolWeightRegular];
+      b.glyph.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:Now() ? 15 : 17 weight:Now() ? UIImageSymbolWeightBold : UIImageSymbolWeightRegular];
       b.glyph.contentMode = UIViewContentModeCenter;
       [b addSubview:b.glyph];
       b.accessibilityLabel = i ? @"Increment" : @"Decrement";
@@ -179,7 +222,7 @@ static NSString *FirstText(UIView *v) {
       [self addSubview:b];
       if (i) _plus = b; else _minus = b;
     }
-    _line = Plain(self, 0, UIColor.systemFillColor);
+    _line = Plain(self, 0, Now() ? UIColor.separatorColor : UIColor.systemFillColor);
     [self simUpdate];
   }
   return self;
@@ -241,7 +284,7 @@ static NSString *FirstText(UIView *v) {
   _image.frame = self.bounds;
 }
 - (void)simUpdate {
-  _label.font = [UIFont systemFontOfSize:13 weight:_on ? UIFontWeightSemibold : UIFontWeightMedium];
+  _label.font = [UIFont systemFontOfSize:13 weight:_on && !Now() ? UIFontWeightSemibold : UIFontWeightMedium];
   _label.textColor = _image.tintColor = _off ? UIColor.tertiaryLabelColor : UIColor.labelColor;
   [self setNeedsLayout];
 }
@@ -251,7 +294,7 @@ static NSString *FirstText(UIView *v) {
 - (NSString *)accessibilityValue { return _on ? @"1" : @"0"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
-@implementation UISegmentedControl { NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; UIView *_pill; NSInteger _pressed; }
+@implementation UISegmentedControl { NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; _UILensHandle *_pill; NSInteger _pressed; CGFloat _dragFrom, _dragged, _grabbed; BOOL _dragging; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _segments = [NSMutableArray new]; _lines = [NSMutableArray new];
@@ -259,9 +302,9 @@ static NSString *FirstText(UIView *v) {
     self.backgroundColor = UIColor.tertiarySystemFillColor;
     self.layer.cornerRadius = Now() ? 16 : 9;
     self.layer.cornerCurve = kCACornerCurveContinuous;
-    _pill = Plain(self, Now() ? 14 : 7, nil);
-    _pill.layer.cornerCurve = kCACornerCurveContinuous;
-    if (!Now()) Shadow(_pill, 0.12, 4, 3);
+    _pill = [[_UILensHandle alloc] initWithReach:CGSizeMake(9, 5) radius:Now() ? 14 : 7];
+    [self addSubview:_pill];
+    if (!Now()) Shadow(_pill->_plain, 0.12, 4, 3);
     _pill.hidden = YES;
     self.selectedSegmentTintColor = nil;
   }
@@ -283,8 +326,8 @@ static NSString *FirstText(UIView *v) {
 }
 - (void)setSelectedSegmentTintColor:(UIColor *)c {
   _selectedSegmentTintColor = c;
-  _pill.backgroundColor = c ?: Pair(UIColor.whiteColor, [UIColor colorWithRed:0.388 green:0.388 blue:0.4 alpha:0.93]);
-  if (!c && !Now()) _pill.backgroundColor = Pair(UIColor.whiteColor, [UIColor colorWithRed:105 / 255.0 green:105 / 255.0 blue:112 / 255.0 alpha:1]);
+  _pill->_plain.backgroundColor = c ?: Pair(UIColor.whiteColor, [UIColor colorWithRed:0.85 green:0.85 blue:0.89 alpha:1 / 3.0]);
+  if (!c && !Now()) _pill->_plain.backgroundColor = Pair(UIColor.whiteColor, [UIColor colorWithRed:105 / 255.0 green:105 / 255.0 blue:112 / 255.0 alpha:1]);
 }
 - (NSUInteger)numberOfSegments { return _segments.count; }
 - (void)simInsertSegment:(UISegment *)s at:(NSUInteger)i {
@@ -353,9 +396,11 @@ static NSString *FirstText(UIView *v) {
     l.frame = CGRectMake(r.origin.x - 1, (r.size.height - 18) / 2, 1, 18);
     l.alpha = Now() || i == _selectedSegmentIndex || i - 1 == _selectedSegmentIndex ? 0 : 1;
   }
-  BOOL show = _selectedSegmentIndex >= 0;
+  NSInteger at = _pressed >= 0 ? _pressed : _selectedSegmentIndex;
+  BOOL show = at >= 0;
   if (show) {
-    CGRect to = CGRectInset([self simRect:_selectedSegmentIndex], 2, 2);
+    CGRect to = CGRectInset([self simRect:at], 2, 2);
+    if (_dragging) to.origin.x = MIN(MAX(_dragFrom + _dragged, 2), self.bounds.size.width - 2 - to.size.width);
     if (_pill.hidden) [UIView performWithoutAnimation:^{ self->_pill.frame = to; }]; else _pill.frame = to;
   }
   _pill.hidden = !show;
@@ -371,7 +416,39 @@ static NSString *FirstText(UIView *v) {
   for (NSInteger i = 0; i < (NSInteger)_segments.count; i++) if (p.x < CGRectGetMaxX([self simRect:i])) return i;
   return (NSInteger)_segments.count - 1;
 }
+// On iOS 27 the selection moves to a touched segment at once, as a lens, and follows a finger that started on it.
+- (void)simSlide { [UIView animateWithSpringDuration:_dragging ? 0.12 : 0.25 bounce:0 initialSpringVelocity:0 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ [self setNeedsLayout]; [self layoutIfNeeded]; } completion:nil]; }
+- (void)touchesBegan:(NSSet *)ts withEvent:(UIEvent *)e {
+  [super touchesBegan:ts withEvent:e];
+  if (!Now() || _momentary) return;
+  NSInteger i = [self simAt:[[ts anyObject] locationInView:self]];
+  if (i < 0 || _segments[i].off) return;
+  _pressed = i;
+  _dragFrom = [[ts anyObject] locationInView:self].x;
+  _pill.lifted = YES;
+  [self simSlide];
+}
+- (void)touchesMoved:(NSSet *)ts withEvent:(UIEvent *)e {
+  [super touchesMoved:ts withEvent:e];
+  if (_pressed < 0) return;
+  CGFloat x = [[ts anyObject] locationInView:self].x;
+  if (!_dragging && fabs(x - _dragFrom) < 3) return;
+  if (!_dragging) { _dragging = YES; _grabbed = x; _dragFrom = [self simRect:_pressed].origin.x + 2; }
+  _dragged = x - _grabbed;
+  [self simSlide];
+}
+- (void)touchesCancelled:(NSSet *)ts withEvent:(UIEvent *)e { [super touchesCancelled:ts withEvent:e]; if (_pressed >= 0) [self simDrop]; }
+- (void)simDrop { _pressed = UISegmentedControlNoSegment; _dragging = NO; _pill.lifted = NO; [self simSlide]; }
 - (void)touchesEnded:(NSSet *)ts withEvent:(UIEvent *)e {
+  if (_pressed >= 0) {
+    NSInteger to = _dragging ? [self simAt:CGPointMake(CGRectGetMidX(_pill.frame), 0)] : self.touchInside ? _pressed : _selectedSegmentIndex;
+    [super touchesEnded:ts withEvent:e];
+    BOOL changed = to != _selectedSegmentIndex && to >= 0 && !_segments[to].off;
+    if (changed) _selectedSegmentIndex = to;
+    [self simDrop];
+    if (changed) [self simChosen:to];
+    return;
+  }
   BOOL inside = self.touchInside;
   NSInteger i = [self simAt:[[ts anyObject] locationInView:self]];
   [super touchesEnded:ts withEvent:e];

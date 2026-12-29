@@ -1,3 +1,4 @@
+#import <objc/runtime.h>
 #import "UIKitPrivate.h"
 
 @implementation UIVisualEffect
@@ -34,12 +35,30 @@ void SIMBlendOnGlass(UIView *v, BOOL on, BOOL fill) {
 
 @implementation SIMGlassView
 - (instancetype)initWithKind:(SrGlass)k {
-  if ((self = [super initWithFrame:CGRectZero])) { _kind = k; self.userInteractionEnabled = NO; self.layer.cornerCurve = kCACornerCurveContinuous; SIMSetGlass(self, k, nil); }
+  if ((self = [super initWithFrame:CGRectZero])) { _kind = k; _radius = -1; self.userInteractionEnabled = NO; self.layer.cornerCurve = kCACornerCurveContinuous; SIMSetGlass(self, k, nil); }
   return self;
 }
 - (void)setGlassTint:(UIColor *)c { _glassTint = c; SIMSetGlass(self, _kind, c); }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; SIMSetGlass(self, _kind, _glassTint); }
-- (void)layoutSubviews { [super layoutSubviews]; if (_kind != SR_GLASS_FROSTED) self.layer.cornerRadius = MIN(self.bounds.size.width, self.bounds.size.height) / 2; }
+- (void)layoutSubviews { [super layoutSubviews]; if (_kind != SR_GLASS_FROSTED) self.layer.cornerRadius = _radius >= 0 ? _radius : MIN(self.bounds.size.width, self.bounds.size.height) / 2; }
+@end
+
+@implementation UICornerRadius
++ (instancetype)fixedRadius:(CGFloat)r { UICornerRadius *c = [self new]; c->_simRadius = r; return c; }
++ (instancetype)containerConcentricRadius { return [self fixedRadius:0]; }
++ (instancetype)containerConcentricRadiusWithMinimum:(CGFloat)m { return [self fixedRadius:m]; }
+@end
+@implementation UICornerConfiguration { @package BOOL _capsule; CGFloat _most; UICornerRadius *_all; }
++ (instancetype)capsuleConfiguration { return [self capsuleConfigurationWithMaximumRadius:CGFLOAT_MAX]; }
++ (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)m { UICornerConfiguration *c = [self new]; c->_capsule = YES; c->_most = m; return c; }
++ (instancetype)configurationWithUniformRadius:(UICornerRadius *)r { UICornerConfiguration *c = [self new]; c->_all = r; return c; }
+- (id)copyWithZone:(NSZone *)z { return self; }
+- (CGFloat)simRadiusFor:(CGSize)s { CGFloat half = MIN(s.width, s.height) / 2; return _capsule ? MIN(half, _most) : MIN(half, _all.simRadius); }
+@end
+@implementation UIView (UICornerConfiguration)
+static char kCorners;
+- (UICornerConfiguration *)cornerConfiguration { return objc_getAssociatedObject(self, &kCorners); }
+- (void)setCornerConfiguration:(UICornerConfiguration *)c { objc_setAssociatedObject(self, &kCorners, c, OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self setNeedsLayout]; }
 @end
 
 @implementation UIVisualEffectView { UIView *_back; BOOL _capsule; }
@@ -86,6 +105,7 @@ void SIMBlendOnGlass(UIView *v, BOOL on, BOOL fill) {
   [super layoutSubviews];
   CGRect b = self.bounds;
   _back.frame = b;
+  if (self.cornerConfiguration) self.layer.cornerRadius = [self.cornerConfiguration simRadiusFor:b.size];
   CALayer *l = self.layer, *k = _back.layer;
   BOOL glass = [_effect isKindOfClass:[UIGlassEffect class]];
   k.cornerRadius = l.cornerRadius > 0 || !glass ? l.cornerRadius : MIN(b.size.width, b.size.height) / 2;

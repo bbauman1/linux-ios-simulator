@@ -56,10 +56,14 @@ extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 - (instancetype)initWithKind:(SrGlass)kind;
 @property(nonatomic, readonly) SrGlass kind;
 @property(nonatomic, strong) UIColor *glassTint;
+/// Below zero, the default, for a capsule.
+@property(nonatomic) CGFloat radius;
 @end
 
 @interface UIImage ()
 - (UIImage *)simImageForTraits:(UITraitCollection *)traits;
+/// The filled version of a symbol that has one, or the image itself.
+@property(nonatomic, readonly) UIImage *simFilled;
 @property(nonatomic, readonly) UIColor *simTint;
 @property(nonatomic, readonly) BOOL simResizable;
 @end
@@ -206,6 +210,7 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 - (void)simCarryBar:(UIView *)page;
 - (void)simSettleBar;
 - (void)simUpdateBackground;
+- (void)simScrolled:(UIScrollView *)scrollView by:(CGFloat)distance;  // under a finger, or by its own speed after that
 @end
 @interface UIViewController ()
 @property(nonatomic, readonly) UITabBarItem *simTabItem;  // nil until someone asks for it

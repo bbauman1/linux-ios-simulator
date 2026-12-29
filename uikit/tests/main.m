@@ -2434,6 +2434,102 @@ static void TestKeyboard(NSString *root) {
   SIMHostSetHardwareKeyboard(YES);
 }
 
+static CGRect FrameOf(NSString *ident) { NSArray<NSNumber *> *f = SIMHostFindElement(ident)[@"frame"]; return f ? CGRectMake(f[0].doubleValue, f[1].doubleValue, f[2].doubleValue, f[3].doubleValue) : CGRectNull; }
+static BOOL Near(CGRect a, CGFloat x, CGFloat y, CGFloat w, CGFloat h) { return fabs(a.origin.x - x) < 0.5 && fabs(a.origin.y - y) < 0.5 && fabs(a.size.width - w) < 0.5 && fabs(a.size.height - h) < 0.5; }
+// The controls of test-apps/14-glass-uikit; frames are those of iOS 27.2.
+static void TestGlass(NSString *root) {
+  UITabBarController *tabs = [UITabBarController new];
+  __block UIScrollView *scroll = nil;
+  UITabViewControllerProvider page = ^UIViewController *(UITab *t) {
+    UIViewController *c = [UIViewController new];
+    c.title = @"Page";
+    UIScrollView *s = [[UIScrollView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    s.contentSize = CGSizeMake(402, 3000);
+    c.view = s;
+    if (!scroll) scroll = s;
+    UIBarButtonItem *done = [[UIBarButtonItem alloc] initWithPrimaryAction:[UIAction actionWithTitle:@"Done" image:nil identifier:nil handler:^(UIAction *a) {}]];
+    done.style = UIBarButtonItemStyleProminent;
+    UIBarButtonItem *like = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"heart"] style:UIBarButtonItemStylePlain target:nil action:NULL];
+    UIBarButtonItem *share = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"heart"] style:UIBarButtonItemStylePlain target:nil action:NULL];
+    like.accessibilityIdentifier = @"like"; share.accessibilityIdentifier = @"share"; done.accessibilityIdentifier = @"done";
+    c.navigationItem.rightBarButtonItems = @[ done, [UIBarButtonItem fixedSpaceItem], share, like ];
+    return [[UINavigationController alloc] initWithRootViewController:c];
+  };
+  UISearchTab *search = [[UISearchTab alloc] initWithViewControllerProvider:page];
+  tabs.tabs = @[ [[UITab alloc] initWithTitle:@"Home" image:[UIImage systemImageNamed:@"house"] identifier:@"home" viewControllerProvider:page],
+                 [[UITab alloc] initWithTitle:@"Library" image:nil identifier:@"library" viewControllerProvider:page], search ];
+  tabs.tabBarMinimizeBehavior = UITabBarMinimizeBehaviorOnScrollDown;
+  UILabel *l = [UILabel new];
+  l.text = @"Now playing";
+  l.accessibilityIdentifier = @"accessory";
+  tabs.bottomAccessory = [[UITabAccessory alloc] initWithContentView:l];
+  gWindow.rootViewController = tabs;
+  SIMHostAdvance(0.1);
+  CHECK(tabs.selectedTab == tabs.tabs[0] && search.tabBarController == tabs);
+  CHECK(Near(FrameOf(@"Home"), 25, 795, 124, 54) && Near(FrameOf(@"Library"), 139, 795, 124, 54) && Near(FrameOf(@"Search"), 253, 795, 124, 54));
+  CHECK(Near(FrameOf(@"accessory"), 21, 735, 360, 48));
+  // The two images share a capsule, so they touch; the space keeps Done 12 points away.
+  CGRect like = FrameOf(@"like"), share = FrameOf(@"share"), done = FrameOf(@"done");
+  CHECK(fabs(CGRectGetMaxX(like) - share.origin.x) < 0.5 && fabs(done.origin.x - CGRectGetMaxX(share) - 12) < 0.5 && fabs(CGRectGetMaxX(done) - 386) < 0.5);
+  CGFloat inset = scroll.adjustedContentInset.bottom;
+  SIMHostSwipe(CGPointMake(200, 500), CGPointMake(200, 480), 0.3);
+  SIMHostAdvance(1);
+  CHECK(Near(FrameOf(@"Library"), 139, 795, 124, 54));  // not far enough
+  SIMHostSwipe(CGPointMake(200, 650), CGPointMake(200, 300), 0.3);
+  SIMHostAdvance(2);
+  CHECK(Near(FrameOf(@"Home"), 28, 798, 48, 48) && Near(FrameOf(@"Search"), 326, 798, 48, 48) && CGRectIsNull(FrameOf(@"Library")));
+  CHECK(Near(FrameOf(@"accessory"), 90, 798, 222, 48));
+  CHECK(fabs(inset - scroll.adjustedContentInset.bottom - 56) < 0.5);
+  // Scrolling up a little keeps it small, a tap brings it back.
+  SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 400), 0.6);
+  SIMHostAdvance(1);
+  CHECK(Near(FrameOf(@"Home"), 28, 798, 48, 48));
+  SIMHostTap(CGPointMake(51, 821));
+  SIMHostAdvance(1);
+  CHECK(Near(FrameOf(@"Home"), 25, 795, 124, 54) && Near(FrameOf(@"accessory"), 21, 735, 360, 48) && tabs.selectedIndex == 0);
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 500), 0.3);
+  SIMHostAdvance(1);
+  CHECK(CGRectIsNull(FrameOf(@"Library")));
+  for (int i = 0; i < 6; i++) { SIMHostSwipe(CGPointMake(200, 200), CGPointMake(200, 700), 0.2); SIMHostAdvance(1.5); }
+  CHECK(!CGRectIsNull(FrameOf(@"Library")));  // back at the top
+  SIMHostSwipe(CGPointMake(200, 650), CGPointMake(200, 300), 0.3);
+  SIMHostAdvance(2);
+  SIMHostTap(CGPointMake(350, 821));
+  SIMHostAdvance(1);
+  CHECK(tabs.selectedTab == search && !CGRectIsNull(FrameOf(@"Library")), "%@ %@ %@", tabs.selectedTab.title, NSStringFromCGRect(FrameOf(@"Library")), NSStringFromCGRect(FrameOf(@"Search")));
+
+  // Controls: a tap on a segment, and a drag of the selection.
+  UIViewController *c = [UIViewController new];
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"Day", @"Week", @"Month" ]];
+  s.frame = CGRectMake(24, 545, 340, 36);
+  s.selectedSegmentIndex = 0;
+  [c.view addSubview:s];
+  UIButtonConfiguration *k = [UIButtonConfiguration glassButtonConfiguration];
+  k.title = @"Glass";
+  UIButton *b = [UIButton buttonWithConfiguration:k primaryAction:nil];
+  [b sizeToFit];
+  CHECK(b.bounds.size.height > 30);
+  UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:[UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]];
+  v.frame = CGRectMake(0, 0, 80, 60);
+  v.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:12]];
+  [v layoutIfNeeded];
+  CHECK(v.layer.cornerRadius == 12);
+  v.cornerConfiguration = [UICornerConfiguration capsuleConfiguration];
+  [v layoutIfNeeded];
+  CHECK(v.layer.cornerRadius == 30);
+  gWindow.rootViewController = c;
+  SIMHostAdvance(0.1);
+  SIMHostTap(CGPointMake(307, 563));
+  SIMHostAdvance(0.5);
+  CHECK(s.selectedSegmentIndex == 2);
+  SIMHostSwipe(CGPointMake(307, 563), CGPointMake(194, 563), 0.4);
+  SIMHostAdvance(0.5);
+  CHECK(s.selectedSegmentIndex == 1);
+  SIMHostTap(CGPointMake(194, 563));
+  SIMHostAdvance(0.5);
+  CHECK(s.selectedSegmentIndex == 1);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -2491,6 +2587,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
+    TestGlass(dir);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

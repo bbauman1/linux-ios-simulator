@@ -118,6 +118,7 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 + (instancetype)flexibleSpaceItem { return [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:NULL]; }
 + (instancetype)fixedSpaceItemOfWidth:(CGFloat)w { UIBarButtonItem *i = [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFixedSpace target:nil action:NULL]; i.width = w; return i; }
 - (void)simChanged { [_simItem.simBar simReload]; [_simToolbar simReload]; }
++ (instancetype)fixedSpaceItem { return [self fixedSpaceItemOfWidth:0]; }
 #define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
 SETTER(UIBarButtonItemStyle, setStyle, _style, v)
 SETTER(UIView *, setCustomView, _customView, v)
@@ -155,6 +156,14 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
 @interface _UIButtonBarButton : UIControl
 @property(nonatomic) UIBarButtonItem *item;  // nil for the back button
 @property(nonatomic, copy) void (^tapped)(void);
+// On glass, neighbouring image buttons share one capsule. Each then has no glass of its own, but these margins around its image.
+@property(nonatomic) CGFloat lead, trail;
+@property(nonatomic) BOOL grouped;
+@end
+// A fixed or flexible space on glass: ends the capsule of the buttons before it.
+@interface _UIBarButtonSpace : UIView
+@end
+@implementation _UIBarButtonSpace
 @end
 UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (item.customView.window) return item.customView;
@@ -196,6 +205,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   return self;
 }
 - (BOOL)simBack { return _back; }
+- (BOOL)simShares { return _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor; }
+- (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g; }
 - (void)simOpenMenu {
   if (_shownMenu) return;
   __weak _UIButtonBarButton *me = self;
@@ -240,7 +251,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (CGSize)sizeThatFits:(CGSize)s {
   CGFloat w = _label.intrinsicContentSize.width + (_image ? _image.intrinsicContentSize.width : 0);
   if (!_label) w = _image ? _image.intrinsicContentSize.width : 0;
-  if (Glass()) return CGSizeMake(MAX(44, ceil(w + (_label ? 33 : 20))), 44);
+  if (_grouped) return CGSizeMake(w + _lead + _trail, 44);
+  if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 33 : 20))), 44);
   if (_image && !_label && !_back) return CGSizeMake(MAX(42, w + 8), 44);  // measured on iOS 18.0
   return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
 }
@@ -253,7 +265,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     _image.frame = CGRectMake(6.5, 0, i.width, b.size.height);
     CGFloat x = 31;
     _label.frame = CGRectMake(x, (b.size.height - t.height) / 2, MAX(0, b.size.width - x), t.height);
-  } else if (_image) _image.frame = b;
+  } else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : b;
   // iOS 18 keeps the title against the side facing the middle of the bar.
   else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : CGRectGetMidX(self.frame) > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }
@@ -278,6 +290,32 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   UILabel *_title, *_large;
   UIView *_largeClip, *_titleView;
   NSArray<UIView *> *_lefts, *_rights;
+  NSMutableArray<NSArray<_UIButtonBarButton *> *> *_groups;  // from left to right
+  NSMutableArray<SIMGlassView *> *_groupGlass;
+}
+// Measured on iOS 27.2 with test-apps/14-glass-uikit: 32 points between two images, 12.33 at the ends.
+- (void)simGroup:(NSArray<UIView *> *)views {
+  NSMutableArray *run = [NSMutableArray new];
+  void (^end)(void) = ^{
+    if (run.count > 1) {
+      if (!self->_groups) { self->_groups = [NSMutableArray new]; self->_groupGlass = [NSMutableArray new]; }
+      for (_UIButtonBarButton *b in run) {
+        b.grouped = YES;
+        b.lead = b == run.firstObject ? 37 / 3.0 : 16;
+        b.trail = b == run.lastObject ? 37 / 3.0 : 16;
+      }
+      SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
+      [self addSubview:g];
+      [self->_groups addObject:[run copy]];
+      [self->_groupGlass addObject:g];
+    }
+    [run removeAllObjects];
+  };
+  for (UIView *v in views) {
+    if ([v isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)v simShares]) [run addObject:v];
+    else end();
+  }
+  end();
 }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self || v == _largeClip ? nil : v; }
 - (void)layoutSubviews {
@@ -289,24 +327,34 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     if (![v isKindOfClass:[_UIButtonBarButton class]]) s = v.bounds.size;
     s.width = MIN(s.width, w / 2);
     v.frame = CGRectMake(l, Glass() ? 0 : (h - s.height) / 2, s.width, s.height);
-    l += s.width + gap;
+    l += s.width + ([self simJoined:v rights:NO] ? 0 : gap);
   }
   for (UIView *v in _rights) {
     CGSize s = [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
     v.frame = CGRectMake(w - r - s.width, Glass() ? 0 : (h - s.height) / 2, s.width, s.height);
-    r += s.width + gap;
+    r += s.width + ([self simJoined:v rights:YES] ? 0 : gap);
   }
+  for (NSUInteger i = 0; i < _groups.count; i++) _groupGlass[i].frame = CGRectUnion(_groups[i].firstObject.frame, _groups[i].lastObject.frame);
   // Centred, unless a button is in the way.
   CGSize t = _titleView ? _titleView.bounds.size : _title.intrinsicContentSize;
   if (_titleView && CGSizeEqualToSize(t, CGSizeZero)) t = [_titleView sizeThatFits:CGSizeMake(w - l - r, 44)];
+  BOOL blocked = Glass() && !_titleView && ((w - t.width) / 2 < l || (w + t.width) / 2 > w - r);
   l += 4; r += 4;
   t.width = MIN(t.width, MAX(0, w - l - r));
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
+  // iOS 27 moves a title that can't be centred to the leading side.
+  if (blocked) x = _lefts.count ? l : m;
   (_titleView ?: _title).frame = CGRectMake(round(x * k) / k, floor(((Glass() ? 44 : h) - t.height) / 2 * k) / k, t.width, t.height);
   CGFloat shown = self.bounds.size.height - h;
   _largeClip.frame = CGRectMake(0, h, w, MAX(0, shown));
   CGSize g = _large.intrinsicContentSize;
   _large.frame = CGRectMake(m, shown - LargeBottom() - g.height, MIN(g.width, w - 2 * m), g.height);
+}
+// No gap after this one: the next is in the same capsule, or it is a space.
+- (BOOL)simJoined:(UIView *)v rights:(BOOL)rights {
+  if ([v isKindOfClass:[_UIBarButtonSpace class]]) return YES;
+  for (NSArray *g in _groups) if ([g containsObject:v]) return v != (rights ? g.firstObject : g.lastObject);
+  return NO;
 }
 @end
 
@@ -389,7 +437,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 - (void)simReload { [self simShow:_items direction:0 animated:NO]; [_simOwner.viewIfLoaded setNeedsLayout]; }
 
 - (UIView *)simViewFor:(UIBarButtonItem *)b {
-  if (b.hidden || b.simSpace == 1) return nil;
+  if (b.hidden || (b.simSpace == 1 && !Glass())) return nil;
+  if (b.simSpace && Glass()) return [[_UIBarButtonSpace alloc] initWithFrame:CGRectMake(0, 0, b.simSpace == 2 ? b.width : 0, 1)];
   if (b.simSpace == 2) return [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.width, 1)];
   if (b.customView) { if (CGSizeEqualToSize(b.customView.bounds.size, CGSizeZero)) [b.customView sizeToFit]; return b.customView; }
   return [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:b.image back:NO];
@@ -425,6 +474,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     [c->_largeClip addSubview:c->_large];
     [c addSubview:c->_largeClip];
   }
+  if (Glass()) { [c simGroup:l]; [c simGroup:r.reverseObjectEnumerator.allObjects]; }
   for (UIView *v in l) [c addSubview:v];
   for (UIView *v in r) [c addSubview:v];
   return c;
