@@ -255,10 +255,18 @@ struct DataModel {
     var generatesObjectiveC: Bool { entities.contains { $0.generation != nil } && root.attributes["sourceLanguage"] != "Swift" }
 
     /// The classes and extensions that Xcode generates for this model, in one file.
-    func swiftSource() -> String {
+    /// With `macros`, for compilers without Objective-C: `CoreData` from frameworks/ has macros that do what `@NSManaged` does.
+    func swiftSource(macros: Bool = false) -> String {
         var text = "// Generated from \(name).xcdatamodel. Changes are overwritten.\n\npublic import Foundation\npublic import CoreData\n"
         for entity in entities where entity.generation != nil { text += "\n" + source(entity) }
-        return text
+        guard macros else { return text }
+        return text.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("@objc(") }
+            .map { line in
+                line.replacingOccurrences(of: "    @nonobjc public", with: "    public")
+                    .replacingOccurrences(of: "    @NSManaged public func", with: "    @_NSManagedFunction public func")
+                    .replacingOccurrences(of: "    @NSManaged public var", with: "    @_NSManaged public var")
+            }.joined(separator: "\n")
     }
 
     private func source(_ entity: Entity) -> String {
@@ -379,7 +387,7 @@ extension ToolSteps {
         try touch(stamp)
     }
 
-    public static func dataModelClasses(_ path: String, output: String) throws {
-        try Files.writeIfChanged(DataModel(DataModel.versions(path).current).swiftSource(), to: output)
+    public static func dataModelClasses(_ path: String, output: String, macros: Bool = false) throws {
+        try Files.writeIfChanged(DataModel(DataModel.versions(path).current).swiftSource(macros: macros), to: output)
     }
 }

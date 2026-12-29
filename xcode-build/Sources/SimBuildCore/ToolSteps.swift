@@ -117,7 +117,9 @@ public enum ToolSteps {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
         for path in paths where !keepConditions {
-            guard let text = readText(path), let rewritten = rewritePlatformConditions(text) else { continue }
+            guard let text = readText(path) else { continue }
+            let conditions = rewritePlatformConditions(text)
+            guard let rewritten = rewriteSubmoduleImports(conditions ?? text) ?? conditions else { continue }
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
             try Files.writeIfChanged(rewritten, to: copy)
             copies[path] = copy
@@ -182,6 +184,23 @@ public enum ToolSteps {
                 }
             }
             return result
+        }
+        return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// Turns `import UIKit.UIImage` into `import UIKit`. Apple's modules are C modules with a part for each header. Ours are
+    /// Swift modules, which have no parts.
+    static func rewriteSubmoduleImports(_ text: String) -> String? {
+        guard text.contains("import ") else { return nil }
+        let pattern = #/^((?:\s*@\w+(?:\([^)]*\))?)*\s*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+(\w+))((?:\.\w+)+)/#
+        let modules: Set = ["Accelerate", "AVFoundation", "Combine", "CoreGraphics", "CoreImage", "CoreLocationUI", "CoreText", "Foundation",
+                            "ImageIO", "ObjectiveC", "QuartzCore", "Security", "SwiftUI", "UIKit", "UniformTypeIdentifiers", "WebKit"]
+        var changed = false
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            guard line.contains("import "), line.contains("."), let match = line.firstMatch(of: pattern),
+                  modules.contains(String(match.2)) else { return String(line) }
+            changed = true
+            return match.1 + String(repeating: " ", count: match.3.count) + line[match.range.upperBound...]
         }
         return changed ? lines.joined(separator: "\n") : nil
     }

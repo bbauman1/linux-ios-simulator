@@ -368,8 +368,9 @@ struct Tool: ParsableCommand {
     struct DataModelClasses: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "data-model-classes")
         @Option var output: String
+        @Flag var macros = false
         @Argument var path: String
-        func run() throws { try ToolSteps.dataModelClasses(path, output: output) }
+        func run() throws { try ToolSteps.dataModelClasses(path, output: output, macros: macros) }
     }
 
     struct CompileManifest: ParsableCommand {
