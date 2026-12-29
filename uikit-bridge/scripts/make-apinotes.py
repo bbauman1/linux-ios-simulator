@@ -192,6 +192,7 @@ UIAccessibilityTraitAdjustable UIAccessibilityTraits.adjustable
 UIAccessibilityTraitAllowsDirectInteraction UIAccessibilityTraits.allowsDirectInteraction
 UIAccessibilityTraitCausesPageTurn UIAccessibilityTraits.causesPageTurn
 UIAccessibilityTraitTabBar UIAccessibilityTraits.tabBar
+UIGlassEffectStyle UIGlassEffect.Style
 UIWindowSceneSessionRoleApplication UISceneSessionRole.windowApplication
 """
 ENUMERATORS = """
