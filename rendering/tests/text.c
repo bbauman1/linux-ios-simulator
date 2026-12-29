@@ -74,7 +74,9 @@ int main(int argc, char **argv) {
         sr_text_set_paragraph_format(t, (SrRange){0, sr_text_length(t)}, &f);
         SrTextLayout *l = sr_text_layout_create(t, &p);
         SrSize z = sr_text_layout_size(l);
-        printf("%s\t%.3f\t%.3f", name, z.width, z.height);
+        // Like a label, count the space at which a line wraps.
+        double wide = sr_text_layout_width_with_spaces(l);
+        printf("%s\t%.3f\t%.3f", name, p.max_width > 0 && wide > p.max_width ? p.max_width : wide, z.height);
         SrTextLine n;
         for (int i = 0; sr_text_layout_line(l, i, &n); i++)
             printf("\t%lld,%lld,%.3f,%.3f,%.3f,%.3f,%.3f", (long long)n.range.location, (long long)n.range.length, n.rect.origin.x, n.rect.origin.y, n.rect.size.width, n.rect.size.height, n.baseline);
