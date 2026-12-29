@@ -710,6 +710,17 @@ static void glass_layers() {
     };
     CHECK(contrast(SR_GLASS_REGULAR) > 10);
     CHECK(contrast(SR_GLASS_FROSTED) <= 3);
+    // The lens is clear in the middle, and bends only what is near its rim.
+    sr_layer_set_number(g, SR_GLASS, SR_GLASS_LENS);
+    {
+        Pixels q = render(root, 200, 200, 2);
+        CHECK(is(q.at(200, 170), 255, 0, 0, 255, 3) && is(q.at(200, 240), 0, 0, 0, 255, 3));
+        sr_layer_set_frame(mark, sr_rect(99, 71, 2, 3));
+        Pixels r = render(root, 200, 200, 2);
+        sr_layer_set_number(g, SR_GLASS, SR_GLASS_NONE);
+        CHECK(r.v != render(root, 200, 200, 2).v);
+        sr_layer_set_frame(mark, sr_rect(99, 80, 2, 10));
+    }
     sr_layer_remove_from_parent(mark);
     sr_release(mark);
     sr_layer_set_number(g, SR_GLASS, SR_GLASS_REGULAR);

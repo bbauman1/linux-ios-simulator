@@ -64,7 +64,7 @@ import SimSymbols
             layers += 1
         }
         if let blend = node.glassBlend {
-            sr_context_set_blend_mode(context, blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
+            sr_context_set_blend_mode(context, blend.isGlow ? SR_BLEND_COLOR_DODGE : blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
             sr_context_begin_layer(context)
             layers += 1
         }

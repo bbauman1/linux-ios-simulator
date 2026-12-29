@@ -61,16 +61,16 @@ static SrLayer *content(SrLayer *root) {
 }
 static int by_value(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return (d > 0) - (d < 0); }
 
-enum { NOTHING, OLD_BLUR, GLASS, GLASS_CLEAR, GLASS_ALERT, GLASS_SIX, GLASS_RESIZED, GLASS_STILL, CASES };
+enum { NOTHING, OLD_BLUR, GLASS, GLASS_CLEAR, GLASS_ALERT, GLASS_SIX, GLASS_RESIZED, GLASS_STILL, GLASS_LENS, CASES };
 static void timing(void) {
     static const char *names[CASES] = {"no bar", "tab bar, plain backdrop blur", "tab bar, regular glass", "tab bar, clear glass",
                                        "alert-sized glass (300 x 170)", "six glass pieces (bars, buttons, search)",
-                                       "tab bar, glass changing size every frame", "tab bar, only content elsewhere moves"};
+                                       "tab bar, glass changing size every frame", "tab bar, only content elsewhere moves", "tab bar with the lens being dragged"};
     double base = 0;
     for (int c = 0; c < CASES; c++) {
         SrLayer *root = sr_layer_create(SR_LAYER_PLAIN);
         sr_layer_set_frame(root, sr_rect(0, 0, 402, 874));
-        SrLayer *list = content(root), *bar = NULL, *ticker = sr_layer_create(SR_LAYER_PLAIN);
+        SrLayer *list = content(root), *bar = NULL, *lens = NULL, *ticker = sr_layer_create(SR_LAYER_PLAIN);
         sr_layer_set_frame(ticker, sr_rect(20, 100, 40, 40));
         sr_layer_set_color(ticker, SR_BACKGROUND_COLOR, sr_rgba(1, 0, 0, 1));
         sr_layer_insert(root, ticker, -1);
@@ -83,6 +83,7 @@ static void timing(void) {
             glass(root, sr_rect(51, 352, 300, 170), 34, "frosted");
         } else if (c != NOTHING) {
             bar = glass(root, tab, 31, c == GLASS_CLEAR ? "clear" : "regular");
+            if (c == GLASS_LENS) lens = glass(root, sr_rect(100, 783, 119.3, 77), 38.5, "lens");
             if (c == GLASS_SIX) {
                 glass(root, sr_rect(16, 62, 44, 44), 22, "regular");
                 glass(root, sr_rect(342, 62, 44, 44), 22, "regular");
@@ -97,6 +98,7 @@ static void timing(void) {
             if (c == GLASS_STILL) sr_layer_set_point(ticker, SR_POSITION, 40 + f, 120);
             else sr_layer_set_rect(list, SR_BOUNDS, sr_rect(0, 5 * f, 402, 874));
             if (c == GLASS_RESIZED) sr_layer_set_frame(bar, sr_rect(106.667 - f * 0.2, 791, 188.667 + f * 0.4, 62));
+            if (lens) sr_layer_set_frame(lens, sr_rect(100 + f * 0.7, 783, 119.3, 77));
             double a = now_ms();
             sr_surface_render(s, root, f / 60.0, sr_rgba(1, 1, 1, 1));
             t[f] = now_ms() - a;

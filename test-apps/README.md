@@ -120,6 +120,7 @@ limits an app to those simulators. Steps run in order:
 | `wait` | Seconds |
 | `longPress` | Identifier, held for 1 second |
 | `drag` | [x0, y0, x1, y1] in points, with a short rest before moving |
+| `hold`, `lift` | A finger that comes down or moves to [x, y] and stays there, until `"lift": true`. Only the SwiftUI runner on Linux has them so far |
 | `record`, `stopRecord` | Name of a clip of the steps in between, light appearance only |
 | `copyFile` | File in the app's Documents folder to save with the reference output, light appearance only |
 | `relaunch` | Quit and start again, keeping saved data |
