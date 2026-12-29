@@ -27,6 +27,8 @@ struct SearchField: View {
         }
         .environment(\.textFieldStyle, AnyTextFieldStyle(kind: .plain))
         .environment(\.placeholderStyle, .secondary)
+        // The whole gray box, with the magnifying glass and the button.
+        .environment(\.fieldMargins, EdgeInsets(top: 7 + 5 / 6, leading: 30, bottom: 7 + 5 / 6, trailing: search.text.wrappedValue.isEmpty ? 6 : 31))
         .padding(.horizontal, 6)
         .frame(height: 36)
         .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 10))

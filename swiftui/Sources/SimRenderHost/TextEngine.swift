@@ -22,7 +22,9 @@ final class RenderTextEngine: TextEngine {
         case (nil, .monospaced): family = "system-mono"
         case (nil, .default): family = "system"
         }
-        var new = sr_font_create(family, Double(font.size), font.weight, font.isItalic)!
+        // A custom font goes by its PostScript name or by its family's.
+        let named = font.family == nil ? nil : sr_font_create_postscript(family, Double(font.size))
+        var new = named ?? sr_font_create(family, Double(font.size), font.weight, font.isItalic)!
         if font.monospacedDigits, let digits = sr_font_copy_monospaced_digits(new) {
             sr_release(UnsafeMutableRawPointer(new))
             new = digits
@@ -105,6 +107,23 @@ final class RenderTextEngine: TextEngine {
         return TextMetrics(size: CGSize(width: min(up(size.width), proposal.width.map { max($0, 0) } ?? .infinity), height: up(size.height)),
                            firstBaseline: CGFloat(first.baseline), lastBaseline: CGFloat(last.baseline))
     }
+    func caret(_ text: ResolvedText, width: CGFloat, _ index: Int) -> CGRect {
+        let layout = layout(text, width: width + 0.01, lines: nil)
+        defer { sr_release(UnsafeMutableRawPointer(layout)) }
+        return CGRect(sr_text_layout_caret(layout, Int64(index)))
+    }
+    func selectionRects(_ text: ResolvedText, width: CGFloat, _ range: Range<Int>) -> [CGRect] {
+        let layout = layout(text, width: width + 0.01, lines: nil)
+        defer { sr_release(UnsafeMutableRawPointer(layout)) }
+        var rects = [SrRect](repeating: SrRect(), count: 256)
+        let count = sr_text_layout_rects(layout, SrRange(location: Int64(range.lowerBound), length: Int64(range.count)), &rects, 256)
+        return rects.prefix(Int(min(count, 256))).map { CGRect($0) }
+    }
+    func index(_ text: ResolvedText, width: CGFloat, at point: CGPoint) -> Int {
+        let layout = layout(text, width: width + 0.01, lines: nil)
+        defer { sr_release(UnsafeMutableRawPointer(layout)) }
+        return Int(sr_text_layout_index_at(layout, SrPoint(x: Double(point.x), y: Double(point.y))))
+    }
     func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer) {
         let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, height: size.height))
         sr_context_draw_text(context, layout, SrPoint(x: 0, y: 0))
@@ -112,6 +131,7 @@ final class RenderTextEngine: TextEngine {
     }
 }
 
+extension CGRect { init(_ r: SrRect) { self.init(x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height) } }
 extension SrColor {
     init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }
 }
