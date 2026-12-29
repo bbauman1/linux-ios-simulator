@@ -50,7 +50,17 @@ typedef struct CAFrameRateRange { float minimum, maximum, preferred; } CAFrameRa
 @property(nonatomic) CAFrameRateRange preferredFrameRateRange;
 @end
 
+typedef NSString *CAValueFunctionName NS_TYPED_ENUM;
+extern CAValueFunctionName const kCAValueFunctionRotateX, kCAValueFunctionRotateY, kCAValueFunctionRotateZ;
+extern CAValueFunctionName const kCAValueFunctionScale, kCAValueFunctionScaleX, kCAValueFunctionScaleY, kCAValueFunctionScaleZ;
+extern CAValueFunctionName const kCAValueFunctionTranslate, kCAValueFunctionTranslateX, kCAValueFunctionTranslateY, kCAValueFunctionTranslateZ;
+/// Turns numbers into transforms for an animation of "transform". Those with three numbers, and those along z other than rotation, don't animate yet.
+@interface CAValueFunction : NSObject
++ (nullable instancetype)functionWithName:(CAValueFunctionName)name;
+@property(nonatomic, readonly) CAValueFunctionName name;
+@end
 @interface CAPropertyAnimation : CAAnimation
+@property(nullable, nonatomic, strong) CAValueFunction *valueFunction;
 + (instancetype)animationWithKeyPath:(nullable NSString *)path;
 @property(nullable, nonatomic, copy) NSString *keyPath;
 @property(nonatomic, getter=isAdditive) BOOL additive;
