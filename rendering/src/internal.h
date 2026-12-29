@@ -1,0 +1,122 @@
+// Shared internals. Not installed.
+#pragma once
+#include "simrender.h"
+
+#include "include/core/SkCanvas.h"
+#include "include/core/SkColorFilter.h"
+#include "include/core/SkColorSpace.h"
+#include "include/core/SkData.h"
+#include "include/core/SkFont.h"
+#include "include/core/SkImage.h"
+#include "include/core/SkM44.h"
+#include "include/core/SkMatrix.h"
+#include "include/core/SkPaint.h"
+#include "include/core/SkPath.h"
+#include "include/core/SkPathBuilder.h"
+#include "include/core/SkPathEffect.h"
+#include "include/core/SkPicture.h"
+#include "include/core/SkPictureRecorder.h"
+#include "include/core/SkShader.h"
+#include "include/core/SkSurface.h"
+#include "include/core/SkSurfaceProps.h"
+#include "include/core/SkTypeface.h"
+
+#include <atomic>
+#include <cmath>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+// Base of every handle. It must be the first base, so that a handle's address
+// is also its SrObject's address (sr_retain takes void *).
+struct SrObject {
+    mutable std::atomic<int> refs{1};
+    virtual ~SrObject() = default;
+};
+
+template <typename T> T *retained(const T *o) {
+    if (o) o->refs.fetch_add(1, std::memory_order_relaxed);
+    return const_cast<T *>(o);
+}
+inline void released(const SrObject *o) {
+    if (o && o->refs.fetch_sub(1, std::memory_order_acq_rel) == 1) delete o;
+}
+
+// Owning reference.
+template <typename T> class Ref {
+public:
+    Ref() = default;
+    explicit Ref(const T *p) : p_(retained(p)) {}
+    Ref(const Ref &o) : p_(retained(o.p_)) {}
+    Ref(Ref &&o) noexcept : p_(o.p_) { o.p_ = nullptr; }
+    ~Ref() { released(p_); }
+    Ref &operator=(Ref o) noexcept { std::swap(p_, o.p_); return *this; }
+    static Ref adopt(T *p) { Ref r; r.p_ = p; return r; }
+    T *get() const { return p_; }
+    T *operator->() const { return p_; }
+    explicit operator bool() const { return p_ != nullptr; }
+private:
+    T *p_ = nullptr;
+};
+
+struct SrPath : SrObject {
+    SkPathBuilder b;
+    SkPath path(bool even_odd = false) const {
+        SkPathBuilder copy = b;
+        copy.setFillType(even_odd ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
+        return copy.detach();
+    }
+};
+struct SrImage : SrObject {
+    sk_sp<SkImage> image;
+    double scale = 1;
+};
+struct SrPicture : SrObject {
+    sk_sp<SkPicture> picture;
+};
+
+struct SrFont : SrObject {
+    int face = -1;  // index in the font registry
+    sk_sp<SkTypeface> typeface;
+    std::string family;
+    double size = 0, weight = 400;
+    bool italic = false;
+    double draw_scale = 1;  // glyph size relative to `size`
+    double tracking = 0, digit_tracking = 0;  // points added per character to match iOS widths
+    SrFontMetrics metrics{};
+    SkFont skfont() const;
+};
+
+// Everything that touches the font registry or SkParagraph takes this lock.
+std::recursive_mutex &text_mutex();
+
+inline SkColor4f sk(SrColor c) { return {(float)c.r, (float)c.g, (float)c.b, (float)c.a}; }
+inline SkPoint sk(SrPoint p) { return {(float)p.x, (float)p.y}; }
+inline SkRect sk(SrRect r) {
+    return SkRect::MakeXYWH((float)r.origin.x, (float)r.origin.y, (float)r.size.width, (float)r.size.height).makeSorted();
+}
+inline SkMatrix sk(SrAffine t) {
+    return SkMatrix::MakeAll((float)t.a, (float)t.c, (float)t.tx, (float)t.b, (float)t.d, (float)t.ty, 0, 0, 1);
+}
+inline SrRect sr(const SkRect &r) { return {{r.x(), r.y()}, {r.width(), r.height()}}; }
+
+SkBlendMode blend_mode(int mode);
+SkSamplingOptions sampling(int filter);
+sk_sp<SkColorFilter> tint_filter(SkColor4f);
+sk_sp<SkColorFilter> matrix_filter(const double *matrix20);
+sk_sp<SkSurface> make_surface(int w, int h);
+SrImage *wrap_image(sk_sp<SkImage>, double scale);
+bool encode_image(SkImage *, double jpeg_quality, SrDataWriter, void *user);
+
+// Appends a rect with `radius` on the masked corners.
+void add_corner_rect(SkPathBuilder &, const SkRect &, double radius, uint32_t mask, int curve);
+void configure_stroke(SkPaint &, double width, int cap, int join, double miter);
+sk_sp<SkPathEffect> dash_effect(const double *lengths, int count, double phase);
+sk_sp<SkShader> gradient_shader(int type, const SrColor *, const double *locations, int count, SkPoint p0, double r0,
+                                SkPoint p1, double r1, uint32_t options, const SkMatrix *local = nullptr);
+// Draws part of an image with fixed-size edges. `caps` is l, t, r, b in points.
+void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
+               const SkSamplingOptions &, const SkPaint &, bool tiled = false);
+void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
+SkCanvas *context_canvas(SrContext *);
