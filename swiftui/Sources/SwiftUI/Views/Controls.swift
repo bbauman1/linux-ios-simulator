@@ -249,32 +249,34 @@ public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder
 
 struct TextInputField: View, PrimitiveView {
     typealias Body = Never
-    let prompt: Text, text: Binding<String>, isSecure: Bool
+    let prompt: Text, text: Binding<String>, isSecure: Bool, isMultiline: Bool
     func makeNode(_ context: NodeContext) -> Node { TextInputNode(context) }
 }
 struct TextFieldBody: View {
     let prompt: Text, isSecure: Bool
+    var isMultiline = false
     @Binding var text: String
     @Environment(\.textFieldStyle) private var style
     @Environment(\.isInAlert) private var isInAlert
-    @Environment(\.isInList) private var isInList
-    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         // Reading the text here subscribes this view to it.
-        let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure)
+        let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure, isMultiline: isMultiline)
+        // A text field is a little taller than its line.
+        let padded = field.padding(.vertical, 5 / 6)
         if isInAlert {
-            field.padding(7).background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.separator, lineWidth: 1 / 3))
+            padded.padding(EdgeInsets(top: 6 + 1 / 6, leading: 7, bottom: 6 + 1 / 6, trailing: 7)).background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.separator, lineWidth: 1 / 3))
                 .background(Color.adaptive(0xFFFFFF, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 6)).trait { $0.isTextInput = true }
+                .environment(\.fieldMargins, EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
         } else if style.kind == .roundedBorder {
-            field.padding(EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
+            padded.padding(EdgeInsets(top: 6, leading: 7, bottom: 6, trailing: 7))
                 .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
                 .background(Color.adaptive(0xFFFFFF, 0x000000), in: RoundedRectangle(cornerRadius: 5))
-        } else if isInList, typeSize.isAccessibilitySize {
-            // A text field is a little taller than its line, which shows once the text sets the row's height.
-            field.padding(.vertical, 1)
-        } else { field }
+                .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: 7, bottom: 6 + 5 / 6, trailing: 7))
+        } else { padded }
     }
 }
+private struct FieldMarginsKey: EnvironmentKey { static var defaultValue: EdgeInsets { EdgeInsets(top: 5 / 6, leading: 0, bottom: 5 / 6, trailing: 0) } }
+extension EnvironmentValues { var fieldMargins: EdgeInsets { get { self[FieldMarginsKey.self] } set { self[FieldMarginsKey.self] = newValue } } }
 /// Takes focus, shows the text or the prompt, and fills the width it is offered.
 final class TextInputNode: EvaluatingNode {
     private var child: Node?
@@ -284,7 +286,8 @@ final class TextInputNode: EvaluatingNode {
         super.update(view, env)
         if input == nil {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
-                          submit: { [unowned self] in self.env.submit?() }, capitalizes: { [unowned self] in self.env.autocapitalization == .sentences }, focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0 })
+                          submit: { [unowned self] in self.env.submit?() }, focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0 },
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             // The first field of an alert is ready for typing.
             if env.isInAlert { host.scheduleAfterLayout { [weak self] in if let self, isMounted { host.focusFirst(input) } } }
@@ -292,11 +295,22 @@ final class TextInputNode: EvaluatingNode {
         reevaluate()
     }
     private var field: TextInputField { view as! TextInputField }
+    private var lastString = "", isFocused = false, showsHandles = false, selection: Range<Int>?
     override func reevaluate() {
-        let (string, wantsFocus) = evaluate { (field.text.wrappedValue, env.focusBinding?.wrappedValue) }
-        let shown = field.isSecure ? String(repeating: "•", count: string.count) : string
+        let (string, wantsFocus) = evaluate {
+            isFocused = host.editing.focusedID.get() == id
+            selection = isFocused ? host.editing.selection.get() ?? -1..<(-1) : nil
+            showsHandles = isFocused && selection?.isEmpty == false
+            return (field.text.wrappedValue, env.focusBinding?.wrappedValue)
+        }
+        // Reading them subscribes to changes. Only the focused field depends on the selection.
+        if string != lastString, host.editing.focusedID.current == id, host.editing.selection.current != nil, host.editing.range.upperBound > string.count { host.editing.select(nil) }
+        lastString = string
+        var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
+        // An empty last line has a height too.
+        if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
         let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle)) : AnyView(Text(verbatim: shown))
-        child = reconcile(child, content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading), env)
+        child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, alignment: .leading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
                 guard let self, isMounted, env.focusBinding?.wrappedValue == wantsFocus else { return }
@@ -308,14 +322,19 @@ final class TextInputNode: EvaluatingNode {
         let interaction = Interaction()
         interaction.isEnabled = env.isEnabled
         interaction.text = input
+        let isEmpty = field.text.wrappedValue.isEmpty, selection = selection, tint = env.tintColor, host = host, env = env
+        input.geometry.isPrompt = isEmpty
+        interaction.onLongPress = { [input] in if let input { host.editing.longPress(input) } }
         let field = field, prompt = field.prompt.resolve(in: env).string, value = field.text.wrappedValue
         return super.makeItems().map { base in
-            EffectItem(base, id: host.itemID(id, base.id), env: env) {
+            FieldPlaceItem(EffectItem(base, id: host.itemID(id, base.id), env: env) { [input = input!] in
                 $0.interaction = interaction
                 $0.contentShape = Path($0.bounds)
+                input.geometry.record($0)
+                if selection != nil { $0.addSelection(host.editing.range, input.geometry, host.textEngine, tint) }
                 let shown = value.isEmpty ? prompt : field.isSecure ? String(repeating: "•", count: value.count) : value
-                $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "secureTextField" : "textField", value: shown)
-            }
+                $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "secureTextField" : "textField", value: shown, fieldMargins: env.fieldMargins)
+            }, id: base.id, env: env, geometry: input.geometry)
         }
     }
     override func willUnmount() {
@@ -325,16 +344,62 @@ final class TextInputNode: EvaluatingNode {
 }
 public struct TextField<Label: View>: View {
     let prompt: Text, text: Binding<String>
+    var isMultiline = false
     @Environment(\.textFieldStyle) private var style
     public var body: some View {
-        if let make = style.make { make(TextField<StyleContent>(prompt: prompt, text: text)) } else { TextFieldBody(prompt: prompt, isSecure: false, text: text) }
+        if let make = style.make { make(TextField<StyleContent>(prompt: prompt, text: text, isMultiline: isMultiline)) } else { TextFieldBody(prompt: prompt, isSecure: false, isMultiline: isMultiline, text: text) }
     }
-    init(prompt: Text, text: Binding<String>) { (self.prompt, self.text) = (prompt, text) }
+    init(prompt: Text, text: Binding<String>, isMultiline: Bool = false) { (self.prompt, self.text, self.isMultiline) = (prompt, text, isMultiline) }
 }
 extension TextField where Label == Text {
-    public init(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) { (self.prompt, self.text) = (prompt ?? Text(title), text) }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, text: Binding<String>, prompt: Text? = nil) { (self.prompt, self.text) = (prompt ?? Text(title), text) }
-    public init(_ title: LocalizedStringKey, text: Binding<String>, axis: Axis) { self.init(title, text: text) }
+    public init(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) { self.init(prompt: prompt ?? Text(title), text: text) }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, text: Binding<String>, prompt: Text? = nil) { self.init(prompt: prompt ?? Text(title), text: text) }
+    public init(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil, axis: Axis) { self.init(prompt: prompt ?? Text(title), text: text, isMultiline: axis == .vertical) }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, text: Binding<String>, prompt: Text? = nil, axis: Axis) { self.init(prompt: prompt ?? Text(title), text: text, isMultiline: axis == .vertical) }
+}
+/// A scrolling field for longer text.
+public struct TextEditor: View {
+    @Binding var text: String
+    @Environment(\.hidesScrollBackground) private var isBare
+    public init(text: Binding<String>) { _text = text }
+    public var body: some View {
+        ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: false, isMultiline: true).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) }
+            .background(isBare ? Color.clear : Color.systemBackground)
+    }
+}
+extension TextGeometry {
+    /// Finds the text among what a field drew.
+    func record(_ field: RenderNode) {
+        func search(_ node: RenderNode, _ origin: CGPoint) -> Bool {
+            if case .text(let found) = node.content { (text, size, self.origin) = (found, node.frame.size, origin); return true }
+            return node.children.contains { search($0, origin + $0.frame.origin) }
+        }
+        _ = search(field, .zero)
+    }
+}
+extension RenderNode {
+    /// The cursor, or the marked text with a handle at each end. Sizes measured on iOS 18.
+    @MainActor fileprivate mutating func addSelection(_ range: Range<Int>, _ geometry: TextGeometry, _ engine: any TextEngine, _ tint: Color.Resolved) {
+        func part(_ number: Int, _ path: Path, _ color: Color.Resolved) -> RenderNode {
+            var node = RenderNode(id: -id - (number << 41), frame: bounds)
+            node.content = .shape(path, .color(color), ShapeDrawing())
+            node.allowsHitTesting = false
+            return node
+        }
+        guard let first = geometry.caret(range.lowerBound, engine), let last = geometry.caret(range.upperBound, engine) else { return }
+        func line(_ caret: CGRect) -> CGRect { CGRect(x: caret.minX, y: caret.minY, width: 2, height: caret.height) }
+        if range.isEmpty { children.append(part(1, Path(roundedRect: line(first), cornerRadius: 1), tint)); return }
+        var marked = Path(), faded = tint
+        for rect in geometry.rects(range, engine) { marked.addRect(rect) }
+        faded.opacity *= 0.2
+        children.insert(part(2, marked, faded), at: 0)
+        let start = line(first), end = line(last).offsetBy(dx: -1, dy: 0), radius: CGFloat = 8.2
+        var handles = Path(start)
+        handles.addRect(end)
+        handles.addEllipse(in: CGRect(x: start.midX - radius, y: start.minY - 6 - radius, width: radius * 2, height: radius * 2))
+        handles.addEllipse(in: CGRect(x: end.midX - radius, y: end.maxY + 6 - radius, width: radius * 2, height: radius * 2))
+        children.append(part(3, handles, tint))
+    }
 }
 public struct SecureField<Label: View>: View {
     let prompt: Text, text: Binding<String>
