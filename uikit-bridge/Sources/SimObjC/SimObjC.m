@@ -222,6 +222,8 @@ void *so_set(void *const *o, long n) { return [NSSet setWithObjects:(const id *)
 void *so_set_array(void *s) { return [(NSSet *)s allObjects]; }
 void *so_date(double t) { return [NSDate dateWithTimeIntervalSinceReferenceDate:t]; }
 double so_date_value(void *d) { return [(NSDate *)d timeIntervalSinceReferenceDate]; }
+void *so_uuid(void *s) { return [[[NSUUID alloc] initWithUUIDString:(NSString *)s] autorelease]; }
+void *so_uuid_string(void *u) { return [(NSUUID *)u UUIDString]; }
 void *so_url(void *s) { return [NSURL URLWithString:(NSString *)s]; }
 void *so_url_string(void *u) { return [(NSURL *)u absoluteString]; }
 void *so_data(const void *b, long n) { return [NSData dataWithBytes:b length:n]; }
@@ -291,4 +293,12 @@ extern int SOPlayFlow(NSString *delegate);
 int so_application_main(int argc, char **argv, const char *principal, const char *delegate) {
   if (getenv("SIM_FLOW")) return SOPlayFlow([NSString stringWithUTF8String:delegate]);
   return UIApplicationMain(argc, argv, principal ? [NSString stringWithUTF8String:principal] : nil, delegate ? [NSString stringWithUTF8String:delegate] : nil);
+}
+
+#pragma mark Notifications
+
+void so_forward_notifications(void (*receive)(void *name, void *_Nullable object, void *_Nullable userInfo)) {
+  [NSNotificationCenter.defaultCenter addObserverForName:nil object:nil queue:nil usingBlock:^(NSNotification *n) {
+    if ([n.name hasPrefix:@"UI"]) receive((void *)n.name, (void *)n.object, (void *)n.userInfo);
+  }];
 }

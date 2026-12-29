@@ -23,3 +23,22 @@ extension UIApplication.LaunchOptionsKey {
 extension UICalendarView.Decoration {
     public static func customView(_ provider: @escaping () -> UIView) -> UICalendarView.Decoration { .init(customViewProvider: provider) }
 }
+
+// Numbers of font features, which apps get from Core Text through UIKit
+public let kNumberSpacingType = 6, kMonospacedNumbersSelector = 0, kProportionalNumbersSelector = 1
+public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1
+public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6
+public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
+
+// UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
+extension UIAppearance where Self: UIView {
+    public static func appearance() -> Self { appearance(whenContainedInInstancesOf: []) }
+    public static func appearance(whenContainedInInstancesOf containers: [any UIAppearanceContainer.Type]) -> Self {
+        let c = _classes.objc(for: Self.self), s = so_sel("appearanceWhenContainedInInstancesOfClasses:")
+        let list = _list(containers.compactMap { $0 as? AnyClass }) { _classes.objc(for: $0) }
+        let proxy = unsafeBitCast(so_lookup(c, nil, s), to: (@convention(c) (_P, _P, _P) -> _P?).self)(c, s, list)!
+        // Only UIKit's own classes can wrap an existing object, so an app's subclass gets a view that nobody sees
+        guard let known = _classes.byClass[c], let view = _adopting(_Pending(type: known.type, object: proxy, isInitialized: true), { so_retain(proxy); return known.make() }) as? Self else { return Self(frame: .zero) }
+        return view
+    }
+}
