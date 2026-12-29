@@ -23,6 +23,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -109,8 +110,9 @@ inline SrRect sr(const SkRect &r) { return {{r.x(), r.y()}, {r.width(), r.height
 
 SkBlendMode blend_mode(int mode);
 SkSamplingOptions sampling(int filter);
-// Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again.
-void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &);
+// Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's
+// matrix leads to real pixels even though it is recording.
+void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false);
 sk_sp<SkColorFilter> tint_filter(SkColor4f);
 sk_sp<SkColorFilter> matrix_filter(const double *matrix20);
 sk_sp<SkSurface> make_surface(int w, int h);
@@ -130,3 +132,5 @@ void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps
 void draw_material(SkCanvas *, const SrMaterial &, const SkRect &area, float opacity);
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);
+// Inside a group: runs `draw` once the group's own pixels exist. Else false.
+bool context_draw_live(SrContext *, std::function<void(SkCanvas *)> draw);
