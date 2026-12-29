@@ -57,7 +57,7 @@ says it had not settled.
 
 `simview play <flow.json> --out <folder> -- <app>` plays a script from `test-apps/` with real touches. It saves every
 `shot` as `<name>-<light|dark>.png` and `.json`, named like the references there. Each scenario starts with an empty home
-folder. It exits with 1 if a step failed.
+folder, which `{home}` in the app's command stands for. It exits with 1 if a step failed.
 
 ## HTTP
 

@@ -61,7 +61,3 @@ public func OSSwapInt16(_ value: UInt16) -> UInt16 { value.byteSwapped }
 public func OSSwapInt32(_ value: UInt32) -> UInt32 { value.byteSwapped }
 public func OSSwapInt64(_ value: UInt64) -> UInt64 { value.byteSwapped }
 
-// MARK: Memory
-/// Linux Foundation has no autoreleased objects, so this only runs the closure. On Apple's systems the function is in the
-/// ObjectiveC module, which Foundation shows to every file.
-public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result { try body() }

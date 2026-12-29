@@ -68,6 +68,9 @@ shadow. Nothing else is needed on that layer; contents and sublayers go on top.
 | Dark appearance | `SR_GLASS_DARK` |
 | `UIGlassContainerEffect`, `GlassEffectContainer(spacing:)` | `SR_GLASS_SPACING` on the layer around the pieces |
 
+Code that draws into an `SrContext` instead of layers calls `sr_context_fill_glass`, with a cache object it keeps for each
+piece of glass.
+
 iOS switches small glass between light and dark to suit what is behind it. `sr_layer_glass_luminance` gives that
 brightness as of the last frame; UIKit and SwiftUI decide when to switch, and animate it.
 

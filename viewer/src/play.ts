@@ -25,14 +25,17 @@ const flow = z.object({
   scenarios: z.array(z.object({ args: z.array(z.string()).default([]), steps: z.array(step) })),
 });
 
-/** Returns what went wrong, one line for each failed step. A failed step ends its scenario. */
+/**
+ * "{home}" in the app's command becomes the scenario's own empty folder.
+ * Returns what went wrong, one line for each failed step. A failed step ends its scenario.
+ */
 export async function play(file: string, out: string, app: string[], device: Device, dark: boolean): Promise<string[]> {
   const { scenarios } = flow.parse(JSON.parse(readFileSync(file, "utf8")));
   mkdirSync(out, { recursive: true });
   const failures: string[] = [];
   for (const [index, { args, steps }] of scenarios.entries()) {
     const home = mkdtempSync(join(tmpdir(), "simview-home-"));
-    const sim = new Simulator([...app, ...args], device, dark, { HOME: home, CFFIXED_USER_HOME: home });
+    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { HOME: home, CFFIXED_USER_HOME: home });
     let current = "start";
     try {
       await sim.start();
