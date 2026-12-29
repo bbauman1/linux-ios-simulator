@@ -41,8 +41,12 @@ Each of these has a test in `tests/main.m`:
   `UIGraphicsImageRenderer`; colours by name
 - Attributed text: fonts, designs, colours, kerning, underlines, paragraph style (one per text)
 - `UINavigationController` with large titles, bar buttons, edge swipe and search; `UITableView` with sections, self-sizing
-  cells, content configurations, reuse, batch updates and swipe actions (inset grouped looks are not measured yet)
+  cells, content configurations, reuse, batch updates and swipe actions
 - `UITextField` with delegate, caret, selection, clear button and secure entry, typed into from the viewer
+- `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact look only; a tap does
+  not open the calendar), `UIActivityIndicatorView` (does not turn, no test)
+- Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
+  with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
 - `UILabel`, `UIButton` (title only) and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
@@ -54,9 +58,13 @@ Scroll physics follow published constants and have not been measured against App
 Apple's iOS 18.0 reference. On iOS 27 the glass bars are only approximated and the search field sits under the title, not
 at the bottom of the screen. Swipe buttons and push timing are not measured yet.
 
+`04-settings-uikit` runs whole, except for its very large text setting. On iOS 18.0 its layout agrees with Apple's to within a
+pixel, apart from text widths, and 1.2 to 1.7% of a page's pixels differ visibly, mostly in text. iOS 27 is close but its
+materials are approximated.
+
 ## Not yet
 
-`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, form controls, collection views, table editing mode, diffable data sources, storyboards, `UIButton.Configuration`, visual format constraints, right-to-left
+`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection views, table editing mode, diffable data sources, storyboards, `UIButton.Configuration`, visual format constraints, right-to-left
 layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
 it yet.
 

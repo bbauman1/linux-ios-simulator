@@ -1,4 +1,5 @@
 #pragma once
+#import <UIKit/UIMenu.h>
 #import <UIKit/UIView.h>
 #import <UIKit/UITouch.h>
 NS_ASSUME_NONNULL_BEGIN
@@ -19,16 +20,6 @@ typedef NS_ENUM(NSInteger, UIControlContentHorizontalAlignment) {
   UIControlContentHorizontalAlignmentRight, UIControlContentHorizontalAlignmentFill,
   UIControlContentHorizontalAlignmentLeading, UIControlContentHorizontalAlignmentTrailing,
 };
-@class UIAction, UIImage;
-typedef void (^UIActionHandler)(__kindof UIAction *action);
-@interface UIAction : NSObject <NSCopying>
-+ (instancetype)actionWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable NSString *)identifier handler:(UIActionHandler)handler;
-@property(nonatomic, copy) NSString *title;
-@property(nullable, nonatomic, strong) UIImage *image;
-@property(nonatomic, readonly) NSString *identifier;
-+ (instancetype)actionWithHandler:(UIActionHandler)handler;
-@property(nonatomic, readonly, nullable) id sender;
-@end
 @interface UIControl : UIView
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @property(nonatomic, getter=isSelected) BOOL selected;
@@ -43,6 +34,8 @@ typedef void (^UIActionHandler)(__kindof UIAction *action);
 - (void)cancelTrackingWithEvent:(nullable UIEvent *)event;
 - (void)addTarget:(nullable id)target action:(SEL)action forControlEvents:(UIControlEvents)events;
 - (void)removeTarget:(nullable id)target action:(nullable SEL)action forControlEvents:(UIControlEvents)events;
+/// The menu opens on touch down when it is the primary action. Only buttons have one so far.
+@property(nonatomic) BOOL showsMenuAsPrimaryAction;
 - (void)addAction:(UIAction *)action forControlEvents:(UIControlEvents)events;
 @property(nonatomic, readonly) NSSet *allTargets;
 - (nullable NSArray<NSString *> *)actionsForTarget:(nullable id)target forControlEvent:(UIControlEvents)event;

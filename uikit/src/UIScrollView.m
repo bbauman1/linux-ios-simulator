@@ -102,7 +102,11 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   UIEdgeInsets i = self.adjustedContentInset;
   CGSize v = self.bounds.size;
   CGPoint lo = self.simMin;
-  return CGPointMake(MAX(lo.x, _contentSize.width + i.right - v.width), MAX(lo.y, _contentSize.height + i.bottom - v.height));
+  CGPoint hi = CGPointMake(MAX(lo.x, _contentSize.width + i.right - v.width), MAX(lo.y, _contentSize.height + i.bottom - v.height));
+  // Content that ends while a large title is folding away can still fold it all the way.
+  CGFloat large = [_simBarOwner simLargeHeight], closed = i.top + _simTopSlack - large;
+  if (large > 0 && hi.y > lo.y && hi.y < -closed) hi.y = -closed;
+  return hi;
 }
 - (BOOL)simCanScroll:(int)axis {
   CGPoint lo = self.simMin, hi = self.simMax;
@@ -194,7 +198,7 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
     [d scrollViewWillEndDragging:self withVelocity:CGPointMake(v[0] / 1000, v[1] / 1000) targetContentOffset:&target];
   // A large title ends up fully open or fully closed.
   CGFloat large = [_simBarOwner simLargeHeight], closed = self.adjustedContentInset.top + _simTopSlack - large;
-  if (large > 0 && target.y > -closed - large && target.y < -closed && hi.y >= -closed) target.y = target.y < -closed - large / 2 ? -closed - large : -closed;
+  if (large > 0 && target.y > -closed - large && target.y < -closed && hi.y >= -closed - 1e-6) target.y = target.y < -closed - large / 2 ? -closed - large : -closed;
   double tt[2] = {target.x, target.y}, now = SIMNow();
   BOOL moving = NO;
   for (int i = 0; i < 2; i++) {

@@ -15,7 +15,7 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
   [self viewWillDisappear:a];
 }
 - (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; [self viewDidDisappear:_animated]; } }
-- (instancetype)init { if ((self = [super init])) _children = [NSMutableArray new]; return self; }
+- (instancetype)init { if ((self = [super init])) { _children = [NSMutableArray new]; _modalPresentationStyle = UIModalPresentationAutomatic; } return self; }
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
 - (void)setView:(UIView *)v {
   _view.simViewController = nil;

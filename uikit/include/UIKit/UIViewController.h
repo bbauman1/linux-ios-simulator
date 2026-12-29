@@ -1,6 +1,11 @@
 #pragma once
 #import <UIKit/UIView.h>
 NS_ASSUME_NONNULL_BEGIN
+typedef NS_ENUM(NSInteger, UIModalPresentationStyle) {
+  UIModalPresentationFullScreen, UIModalPresentationPageSheet, UIModalPresentationFormSheet, UIModalPresentationCurrentContext, UIModalPresentationCustom,
+  UIModalPresentationOverFullScreen, UIModalPresentationOverCurrentContext, UIModalPresentationPopover, UIModalPresentationNone = -1, UIModalPresentationAutomatic = -2,
+};
+typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCoverVertical, UIModalTransitionStyleFlipHorizontal, UIModalTransitionStyleCrossDissolve, UIModalTransitionStylePartialCurl };
 @interface UIViewController : UIResponder <UITraitEnvironment>
 @property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 - (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle;
@@ -22,9 +27,20 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) UIEdgeInsets additionalSafeAreaInsets;
 @property(nullable, nonatomic, weak, readonly) UIViewController *parentViewController;
 @property(nonatomic, readonly) NSArray<__kindof UIViewController *> *childViewControllers;
+/// Full screen, sheets (full height only) and alerts. Popovers are shown as sheets, as on an iPhone.
+@property(nonatomic) UIModalPresentationStyle modalPresentationStyle;
+@property(nonatomic) UIModalTransitionStyle modalTransitionStyle;
+/// YES stops a sheet from being dragged away.
+@property(nonatomic, getter=isModalInPresentation) BOOL modalInPresentation;
 - (void)addChildViewController:(UIViewController *)child;
 - (void)removeFromParentViewController;
 - (void)willMoveToParentViewController:(nullable UIViewController *)parent;
 - (void)didMoveToParentViewController:(nullable UIViewController *)parent;
+@end
+@interface UIViewController (UIViewControllerPresentation)
+@property(nullable, nonatomic, readonly) UIViewController *presentedViewController;
+@property(nullable, nonatomic, readonly) UIViewController *presentingViewController;
+- (void)presentViewController:(UIViewController *)controller animated:(BOOL)animated completion:(void (^_Nullable)(void))completion;
+- (void)dismissViewControllerAnimated:(BOOL)animated completion:(void (^_Nullable)(void))completion;
 @end
 NS_ASSUME_NONNULL_END

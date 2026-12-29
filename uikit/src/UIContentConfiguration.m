@@ -64,7 +64,7 @@ static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
   BOOL now = SIMSystemVersion() >= 26;
   c.textProperties.font = [UIFont preferredFontForTextStyle:now ? UIFontTextStyleHeadline : UIFontTextStyleFootnote];
   c.textProperties.color = UIColor.secondaryLabelColor;
-  c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(17, 16, 7, 16);
+  c.directionalLayoutMargins = now ? NSDirectionalEdgeInsetsMake(12, 16, 17.0 / 3, 16) : NSDirectionalEdgeInsetsMake(46.0 / 3, 16, 7, 16);
   return c;
 }
 + (instancetype)groupedFooterConfiguration {

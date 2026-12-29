@@ -96,6 +96,8 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 - (void)simUpdateTraits;
 /// Space that bars over this view take from its safe area.
 @property(nonatomic, readonly, nullable) NSArray<UIView *> *simAccessibilityChildren;
+/// The frame to report, in own coordinates; the bounds unless a control says otherwise.
+@property(nonatomic, readonly) CGRect simAccessibilityRect;
 @property(nonatomic) UIEdgeInsets simBarInsets;
 - (void)simSafeAreaChanged;
 @end
@@ -132,6 +134,11 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 - (void)simContentScrolled:(UIScrollView *)s;
 @property(nonatomic, readonly) CGFloat simLargeHeight;
 @end
+/// Shows `menu` next to `from` and calls back with what was picked.
+void SIMShowMenu(UIMenu *menu, UIControl *from, void (^chosen)(UIAction *action));
+@interface UIMenu ()
+@property(nonatomic, readonly) NSArray<UIAction *> *simActions;
+@end
 @interface UIAction ()
 - (void)simPerformFrom:(id)sender;
 @end
@@ -141,6 +148,7 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
 @interface UITableViewCell ()
+@property(nonatomic) CGFloat simTextMargin;
 @property(nonatomic) CGFloat simSwipe;
 @property(nonatomic, copy) NSArray<UIContextualAction *> *simActions;
 @property(nonatomic) BOOL simSeparatorHidden, simTopSeparator;
@@ -149,10 +157,25 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 @end
 @interface UITableViewHeaderFooterView ()
 @property(nonatomic) BOOL simGrouped;
+@property(nonatomic) CGFloat simTextMargin;
 - (CGFloat)simHeightForWidth:(CGFloat)w;
 @end
 @interface UIContextualAction ()
 @property(nonatomic, copy) void (^simHandler)(UIContextualAction *, UIView *, void (^)(BOOL));
+@end
+@interface UITransitionView : UIView
+@end
+@interface UIDropShadowView : UIView
+@end
+/// Lets touches through where it has no subview.
+@interface SIMPassThrough : UIView
+@end
+@interface UIWindow ()
+- (void)endEditingForPresentation;
+@end
+@interface UIAlertController ()
+- (void)simTappedOutside;
+@property(nonatomic, readonly) NSArray<UIView *> *simParts;
 @end
 /// What the host's keyboard sends.
 @protocol SIMKeyboardClient

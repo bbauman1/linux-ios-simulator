@@ -12,6 +12,7 @@ static int gFailures, gChecks;
 #include "../examples/HelloApp.h"
 #include "../examples/CanvasApp.h"
 #include "../examples/ContactsApp.h"
+#include "../examples/SettingsApp.h"
 
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
@@ -720,6 +721,173 @@ static void TestTable(void) {
   CHECK(threw);
 }
 
+static void Both(NSString *dir, NSString *name) {
+  SIMHostSetDarkMode(YES);
+  SIMHostAdvance(0);
+  WriteOutput(dir, [name stringByAppendingString:@"-dark"]);
+  SIMHostSetDarkMode(NO);
+  SIMHostAdvance(0);
+  WriteOutput(dir, [name stringByAppendingString:@"-light"]);
+}
+// The steps of test-apps/04-settings-uikit/flow.json, then what it doesn't touch.
+static void TestSettings(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"settings"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  SettingsList *list = [SettingsList new];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:list];
+  SIMHostAdvance(0.1);
+  Both(dir, @"initial");
+  SIMHostTap(Center(@"wifi")); SIMHostTap(Center(@"Dark")); SIMHostTap(Center(@"Increment")); SIMHostTap(Center(@"Increment"));
+  SIMHostAdvance(0.5);
+  Both(dir, @"changed");
+  CHECK([SIMHostFindElement(@"wifi")[@"value"] isEqual:@"0"] && SIMHostFindElement(@"Off"));
+  CHECK([SIMHostFindElement(@"copiesLabel")[@"label"] isEqual:@"Copies: 3"]);
+  CHECK([SIMHostFindElement(@"Dark")[@"value"] isEqual:@"1"] && [SIMHostFindElement(@"Auto")[@"value"] isEqual:@"0"]);
+
+  SIMHostSwipe(CGPointMake(30, 700), CGPointMake(30, 300), 0.3);
+  SIMHostAdvance(1.5);
+  SIMHostTap(Center(@"reset"));
+  SIMHostAdvance(0.5);
+  Both(dir, @"reset-alert");
+  CHECK(list.presentedViewController && list.presentedViewController.presentingViewController == list.navigationController);
+  SIMHostTap(CGPointMake(20, 200));  // outside: an alert stays
+  SIMHostAdvance(0.5);
+  CHECK(list.presentedViewController);
+  SIMHostTap(Center(@"Reset"));
+  SIMHostAdvance(1);
+  Both(dir, @"after-reset");
+  CHECK(!list.presentedViewController && [SIMHostFindElement(@"copiesLabel")[@"label"] isEqual:@"Copies: 1"]);
+
+  // Drag the thumb to the end; the table must stay where it is.
+  CGFloat y = list.tableView.contentOffset.y;
+  CGPoint p = Center(@"volume");
+  SIMHostSwipe(p, CGPointMake(p.x + 120, p.y - 40), 0.3);
+  CHECK([SIMHostFindElement(@"volumeLabel")[@"label"] isEqual:@"Volume 100%"], "%@", SIMHostFindElement(@"volumeLabel")[@"label"]);
+  NEAR(list.tableView.contentOffset.y, y, 1e-9);
+
+  SIMHostTap(Center(@"language"));
+  SIMHostAdvance(0.5);
+  Both(dir, @"menu");
+  SIMHostTap(Center(@"Français"));
+  SIMHostAdvance(0.5);
+  CHECK([SIMHostFindElement(@"language")[@"label"] isEqual:@"Français"] && !SIMHostFindElement(@"日本語"));
+
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:[SettingsList new]];
+  SIMHostAdvance(0.1);
+  SIMHostTap(Center(@"name"));
+  SIMHostType(@"Sam Rivera\n");
+  SIMHostAdvance(1);
+  Both(dir, @"name-entered");
+}
+
+@interface Recorder : UIViewController
+@property(nonatomic) NSMutableArray *log;
+@end
+@implementation Recorder
+- (instancetype)init { if ((self = [super init])) _log = [NSMutableArray new]; return self; }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [_log addObject:@"willAppear"]; }
+- (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [_log addObject:@"didAppear"]; }
+- (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_log addObject:@"willDisappear"]; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_log addObject:@"didDisappear"]; }
+@end
+static void TestPresenting(NSString *dir) {
+  Recorder *a = [Recorder new], *b = [Recorder new];
+  a.view.backgroundColor = UIColor.systemTealColor;
+  b.view.backgroundColor = UIColor.systemBackgroundColor;
+  gWindow.rootViewController = a;
+  SIMHostAdvance(0);
+  __block int done = 0;
+  // A sheet leaves the screen below in place; full screen takes it away.
+  [a presentViewController:b animated:YES completion:^{ done++; }];
+  SIMHostAdvance(1);
+  Both(dir, @"sheet");
+  CHECK(done == 1 && a.presentedViewController == b && b.presentingViewController == a);
+  CHECK(a.log.count == 2 && [b.log isEqual:(@[ @"willAppear", @"didAppear" ])], "%@ %@", a.log, b.log);
+  CHECK(b.view.safeAreaInsets.top == 0);
+  SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 340), 0.6);  // springs back
+  SIMHostAdvance(1);
+  CHECK(a.presentedViewController == b);
+  SIMHostSwipe(CGPointMake(200, 200), CGPointMake(200, 750), 0.3);
+  SIMHostAdvance(1);
+  CHECK(!a.presentedViewController && !b.view.window && b.log.count == 4, "%@", b.log);
+  CHECK(CGAffineTransformIsIdentity(a.view.superview.transform));
+
+  [a.log removeAllObjects];
+  b.modalPresentationStyle = UIModalPresentationFullScreen;
+  [a presentViewController:b animated:YES completion:nil];
+  // Dismissing before it has arrived waits for it.
+  SIMHostAdvance(0.1);
+  [b dismissViewControllerAnimated:YES completion:^{ done++; }];
+  SIMHostAdvance(1.5);
+  CHECK(done == 2 && !a.presentedViewController);
+  CHECK([a.log isEqual:(@[ @"willDisappear", @"didDisappear", @"willAppear", @"didAppear" ])], "%@", a.log);
+  [a presentViewController:b animated:NO completion:^{ done++; }];
+  CHECK(done == 3 && b.view.window);
+  [a dismissViewControllerAnimated:NO completion:nil];
+  CHECK(!b.view.window);
+
+  __block NSString *typed = nil;
+  UIAlertController *q = [UIAlertController alertControllerWithTitle:@"Rename" message:nil preferredStyle:UIAlertControllerStyleAlert];
+  [q addTextFieldWithConfigurationHandler:^(UITextField *f) { f.placeholder = @"Name"; f.accessibilityIdentifier = @"rename"; }];
+  __weak UIAlertController *weak = q;
+  for (NSString *t in @[ @"Save", @"Save a Copy", @"Cancel" ])
+    [q addAction:[UIAlertAction actionWithTitle:t style:[t isEqual:@"Cancel"] ? UIAlertActionStyleCancel : UIAlertActionStyleDefault handler:^(UIAlertAction *x) { typed = weak.textFields[0].text; }]];
+  [a presentViewController:q animated:YES completion:nil];
+  SIMHostAdvance(0.5);
+  SIMHostType(@"Bob");
+  SIMHostAdvance(0.1);
+  Both(dir, @"alert-field");
+  CHECK([SIMHostFindElement(@"Cancel")[@"frame"][1] doubleValue] > [SIMHostFindElement(@"Save a Copy")[@"frame"][1] doubleValue]);
+  SIMHostTap(Center(@"Save"));
+  SIMHostAdvance(0.5);
+  CHECK([typed isEqual:@"Bob"], "%@", typed);
+
+  UIAlertController *s = [UIAlertController alertControllerWithTitle:nil message:@"Pick one" preferredStyle:UIAlertControllerStyleActionSheet];
+  [s addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:nil]];
+  __block BOOL cancelled = NO;
+  [s addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { cancelled = YES; }]];
+  [a presentViewController:s animated:YES completion:nil];
+  SIMHostAdvance(0.5);
+  Both(dir, @"action-sheet");
+  SIMHostTap(CGPointMake(200, 200));
+  SIMHostAdvance(0.5);
+  CHECK(cancelled && !a.presentedViewController);
+}
+static void TestControls(void) {
+  UIView *root = FreshRoot();
+  UIStepper *s = [UIStepper new];
+  s.frame = CGRectMake(20, 100, 0, 0);
+  s.maximumValue = 2; s.wraps = YES;
+  s.accessibilityIdentifier = @"s";
+  [root addSubview:s];
+  SIMHostAdvance(0);
+  for (int i = 0; i < 3; i++) SIMHostTap(Center(@"s-Increment"));
+  NEAR(s.value, 0, 0);
+  UISegmentedControl *g = [[UISegmentedControl alloc] initWithItems:@[ @"A", @"B", @"C" ]];
+  g.frame = CGRectMake(20, 200, 300, 32);
+  [root addSubview:g];
+  g.selectedSegmentIndex = 1;
+  [g insertSegmentWithTitle:@"Z" atIndex:0 animated:NO];
+  CHECK(g.selectedSegmentIndex == 2 && g.numberOfSegments == 4);
+  [g removeSegmentAtIndex:2 animated:NO];
+  CHECK(g.selectedSegmentIndex == UISegmentedControlNoSegment);
+  [g setEnabled:NO forSegmentAtIndex:0];
+  SIMHostAdvance(0);
+  SIMHostTap(Center(@"Z"));
+  CHECK(g.selectedSegmentIndex == -1);
+  UISlider *l = [[UISlider alloc] initWithFrame:CGRectMake(20, 300, 200, 33)];
+  l.minimumValue = 10; l.maximumValue = 20; l.value = 50;
+  NEAR(l.value, 20, 0);
+  // A switch keeps to its size, and Auto Layout sees it 2 points narrower.
+  UISwitch *w = [[UISwitch alloc] initWithFrame:CGRectMake(5, 5, 300, 300)];
+  w.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:w];
+  [NSLayoutConstraint activateConstraints:@[ [w.trailingAnchor constraintEqualToAnchor:root.leadingAnchor constant:200], [w.topAnchor constraintEqualToAnchor:root.topAnchor constant:400] ]];
+  SIMHostAdvance(0);
+  NEAR(CGRectGetMaxX(w.frame), 202, 1e-6); NEAR(w.frame.origin.y, 400, 1e-6);
+  NEAR(w.bounds.size.width, w.intrinsicContentSize.width + 2, 1e-6);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -731,6 +899,8 @@ int main(int argc, char **argv) {
       TestHello(dir);
       TestCanvas(dir);
       TestContacts(dir);
+      TestSettings(dir);
+      TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }
@@ -751,6 +921,9 @@ int main(int argc, char **argv) {
     TestContacts(dir);
     TestTable();
     TestTextField();
+    TestSettings(dir);
+    TestPresenting(dir);
+    TestControls();
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

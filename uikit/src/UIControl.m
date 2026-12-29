@@ -1,25 +1,5 @@
 #import "UIKitPrivate.h"
 
-@interface UIAction ()
-@property(nonatomic, copy) UIActionHandler simHandler;
-@property(nonatomic, weak) id sender;
-@end
-@implementation UIAction
-+ (instancetype)actionWithHandler:(UIActionHandler)h { UIAction *a = [self new]; a.simHandler = h; return a; }
-+ (instancetype)actionWithTitle:(NSString *)t image:(UIImage *)i identifier:(NSString *)n handler:(UIActionHandler)h {
-  UIAction *a = [self actionWithHandler:h];
-  a.title = t; a.image = i;
-  if (n) a->_identifier = [n copy];
-  return a;
-}
-- (instancetype)init { if ((self = [super init])) { _title = @""; _identifier = NSUUID.UUID.UUIDString; } return self; }
-- (id)copyWithZone:(NSZone *)z {
-  UIAction *a = [UIAction actionWithTitle:_title image:_image identifier:_identifier handler:self.simHandler];
-  return a;
-}
-- (void)simPerformFrom:(id)s { self.sender = s; if (self.simHandler) self.simHandler(self); }
-@end
-
 @interface SIMControlTarget : NSObject
 @property(nonatomic, weak) id target;
 @property(nonatomic) BOOL toResponderChain;  // the target was nil
@@ -83,7 +63,7 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   UIControl *keep = self;  // a handler may remove the control
   for (SIMControlTarget *x in [keep->_targets copy]) {
     if (!(x.events & e)) continue;
-    if (x.action) { x.action.sender = keep; x.action.simHandler(x.action); }
+    if (x.action) [x.action simPerformFrom:keep];
     else if (x.target || x.toResponderChain) [keep sendAction:x.selector to:x.target forEvent:event];
   }
 }

@@ -28,6 +28,25 @@
   if (_buttonType == UIButtonTypeCustom) return UIColor.whiteColor;
   return self.enabled ? self.tintColor : UIColor.tertiaryLabelColor;
 }
+- (void)setMenu:(UIMenu *)m { _menu = m; [self simPick:nil]; }
+- (void)setChangesSelectionAsPrimaryAction:(BOOL)c { _changesSelectionAsPrimaryAction = c; [self simPick:nil]; }
+// One item is always on: the picked one, else the one that was, else the first.
+- (void)simPick:(UIAction *)a {
+  if (!_changesSelectionAsPrimaryAction || !_menu) return;
+  NSArray<UIAction *> *as = _menu.simActions;
+  if (!a) for (UIAction *b in as) if (b.state == UIMenuElementStateOn) { a = b; break; }
+  if (!a) a = as.firstObject;
+  if (!a) return;
+  for (UIAction *b in as) b.state = b == a ? UIMenuElementStateOn : UIMenuElementStateOff;
+  [self setTitle:a.title forState:UIControlStateNormal];
+}
+- (BOOL)beginTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
+  if (_menu && self.showsMenuAsPrimaryAction) {
+    __weak UIButton *me = self;
+    SIMShowMenu(_menu, self, ^(UIAction *a) { [me simPick:a]; [a simPerformFrom:me]; });
+  }
+  return YES;
+}
 - (void)setContentEdgeInsets:(UIEdgeInsets)i { _contentEdgeInsets = i; [self invalidateIntrinsicContentSize]; [self setNeedsLayout]; }
 - (void)tintColorDidChange { [self simUpdate]; }
 - (void)simStateChanged { [super simStateChanged]; [self simUpdate]; }

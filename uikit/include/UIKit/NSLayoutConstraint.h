@@ -81,6 +81,8 @@ SIM_ANCHORS
 @property(nonatomic, readonly, copy) NSArray<__kindof UILayoutGuide *> *layoutGuides;
 - (void)addLayoutGuide:(UILayoutGuide *)layoutGuide;
 - (void)removeLayoutGuide:(UILayoutGuide *)layoutGuide;
+/// Auto Layout works on the frame less these insets.
+@property(nonatomic, readonly) UIEdgeInsets alignmentRectInsets;
 @property(nonatomic, readonly, strong) UILayoutGuide *safeAreaLayoutGuide, *layoutMarginsGuide;
 SIM_ANCHORS
 @property(nonatomic, readonly, strong) NSLayoutYAxisAnchor *firstBaselineAnchor, *lastBaselineAnchor;

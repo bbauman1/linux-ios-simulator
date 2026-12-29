@@ -27,6 +27,7 @@ typedef NS_OPTIONS(NSUInteger, UIViewAnimationOptions) {
 };
 UIKIT_EXTERN const CGFloat UIViewNoIntrinsicMetric;
 
+typedef NS_ENUM(NSInteger, UIViewTintAdjustmentMode) { UIViewTintAdjustmentModeAutomatic, UIViewTintAdjustmentModeNormal, UIViewTintAdjustmentModeDimmed };
 @interface UIView : UIResponder <CALayerDelegate, UITraitEnvironment>
 @property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 @property(class, nonatomic, readonly) Class layerClass;
@@ -93,6 +94,7 @@ UIKIT_EXTERN const CGFloat UIViewNoIntrinsicMetric;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) UIViewContentMode contentMode;
 @property(null_resettable, nonatomic, strong) UIColor *tintColor;
+@property(nonatomic) UIViewTintAdjustmentMode tintAdjustmentMode;
 - (void)tintColorDidChange;
 
 @property(nullable, nonatomic, copy) NSArray<__kindof UIGestureRecognizer *> *gestureRecognizers;

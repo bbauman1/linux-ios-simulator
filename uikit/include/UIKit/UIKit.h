@@ -26,6 +26,8 @@
 #import <UIKit/UITextInput.h>
 #import <UIKit/UITextField.h>
 #import <UIKit/UISearchController.h>
+#import <UIKit/UIControls.h>
+#import <UIKit/UIAlertController.h>
 #import <UIKit/UIWindow.h>
 #import <UIKit/UIScene.h>
 #import <UIKit/UIApplication.h>

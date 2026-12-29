@@ -101,7 +101,9 @@ const CGFloat UITableViewAutomaticDimension = -1;
 
 #pragma mark Data
 - (BOOL)simGrouped { return _style != UITableViewStylePlain; }
-- (CGFloat)simSide { return _style == UITableViewStyleInsetGrouped ? SIMSideMargin(self.bounds.size.width) : 0; }
+- (CGFloat)simSide { return _style != UITableViewStyleInsetGrouped ? 0 : SIMSystemVersion() < 26 ? 20 : SIMSideMargin(self.bounds.size.width); }
+// On iOS 18 headers and footers of inset groups run the whole width.
+- (CGFloat)simTitleSide { return SIMSystemVersion() < 26 ? 0 : self.simSide; }
 - (void)reloadData {
   for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
   [_cells removeAllObjects];
@@ -153,6 +155,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
     if (t) {
       UITableViewHeaderFooterView *h = [[UITableViewHeaderFooterView alloc] initWithReuseIdentifier:nil];
       h.simGrouped = self.simGrouped;
+      if (_style == UITableViewStyleInsetGrouped) h.simTextMargin = 20 + self.simSide - self.simTitleSide;
       UIListContentConfiguration *c = foot && self.simGrouped ? [UIListContentConfiguration groupedFooterConfiguration] : h.defaultContentConfiguration;
       c.text = !foot && self.simGrouped && SIMSystemVersion() < 26 ? t.uppercaseString : t;
       h.contentConfiguration = c;
@@ -163,11 +166,11 @@ const CGFloat UITableViewAutomaticDimension = -1;
   if (!foot && [d respondsToSelector:@selector(tableView:heightForHeaderInSection:)]) h = [d tableView:self heightForHeaderInSection:i];
   if (foot && [d respondsToSelector:@selector(tableView:heightForFooterInSection:)]) h = [d tableView:self heightForFooterInSection:i];
   if (h < 0) {
-    CGFloat w = MAX(0, self.bounds.size.width - 2 * self.simSide);
+    CGFloat w = MAX(0, self.bounds.size.width - 2 * self.simTitleSide);
     if ([v isKindOfClass:[UITableViewHeaderFooterView class]]) h = [(UITableViewHeaderFooterView *)v simHeightForWidth:w];
     else if (v) h = v.bounds.size.height > 0 ? v.bounds.size.height : [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:1000 verticalFittingPriority:50].height;
-    else h = !self.simGrouped ? 0 : foot ? 0 : i == 0 ? 35 : 17.5;
-    h = SIMCeilToPixel(h);
+    else h = !self.simGrouped ? 0 : foot ? 17.5 : i == 0 ? 35 : 17.5;
+    if (v) h = SIMCeilToPixel(h);
   }
   *out = h;
   return v;
@@ -188,12 +191,12 @@ const CGFloat UITableViewAutomaticDimension = -1;
   for (SIMSection *s in _sections) {
     s->y = y;
     y += s->pad + s->header;
+    if (self.simGrouped) { CGFloat k = UIScreen.mainScreen.scale; y = floor(y * k + 1e-6) / k; }  // rows start on a pixel
     for (NSInteger r = 0; r < s->count; r++) { s->rowY[r] = y; y += s->height[r]; }
     y += s->footer;
     s->end = y;
   }
   y += _tableFooterView.frame.size.height;
-  if (self.simGrouped && _sections.count) y += 20;
   CGSize z = CGSizeMake(self.bounds.size.width, y);
   if (!CGSizeEqualToSize(z, self.contentSize)) self.contentSize = z;
 }
@@ -225,6 +228,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
   UITableViewCell *c = [_dataSource tableView:self cellForRowAtIndexPath:p];
   if (!c) [NSException raise:NSInternalInconsistencyException format:@"UITableView (%@) failed to obtain a cell from its dataSource (%@)", self, _dataSource];
   c.simTable = self;
+  if (_style == UITableViewStyleInsetGrouped) c.simTextMargin = 20;
   if (_style != UITableViewStylePlain && [c.backgroundColor isEqual:UIColor.systemBackgroundColor]) c.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
   [c setSelected:[_selected containsObject:p] animated:NO];
   return c;
@@ -275,7 +279,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
   }
   for (NSIndexPath *p in _cells.allKeys)
     if (![keep containsObject:p]) { UITableViewCell *c = _cells[p]; [_cells removeObjectForKey:p]; [self simRecycle:c at:p]; }
-  CGFloat x = self.simSide, stick = top + self.adjustedContentInset.top;
+  CGFloat stick = top + self.adjustedContentInset.top;
   for (SIMSection *s in _sections) {
     BOOL on = s->end >= top && s->y <= bottom;
     for (int k = 0; k < 2; k++) {
@@ -283,9 +287,11 @@ const CGFloat UITableViewAutomaticDimension = -1;
       if (!h) continue;
       if (!on) { [h removeFromSuperview]; continue; }
       CGFloat hh = k ? s->footer : s->header, y = k ? s->end - hh : s->y + s->pad;
+      if (self.simGrouped) { CGFloat z = UIScreen.mainScreen.scale; y = floor(y * z + 1e-6) / z; }
       BOOL stuck = NO;
       if (!k && !self.simGrouped && y < stick) { y = MIN(stick, s->end - hh); stuck = YES; }  // plain headers stay in view
-      CGRect f = CGRectMake(x, y, v.size.width - 2 * x, hh);
+      CGFloat hx = self.simTitleSide;
+      CGRect f = CGRectMake(hx, y, v.size.width - 2 * hx, hh);
       BOOL fresh = h.superview != self;
       if (fresh) { [UIView performWithoutAnimation:^{ h.frame = f; }]; [self addSubview:h]; } else h.frame = f;
       if ([h isKindOfClass:[UITableViewHeaderFooterView class]] && !self.simGrouped && !h.layer.zPosition) h.layer.zPosition = 1;

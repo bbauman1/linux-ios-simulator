@@ -55,6 +55,18 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
 @implementation UISwipeActionPullView
 @end
 
+// New text moves the cell's other labels.
+@interface UITableViewLabel : UILabel
+@end
+@implementation UITableViewLabel
+- (void)invalidateIntrinsicContentSize {
+  [super invalidateIntrinsicContentSize];
+  UIView *v = self.superview;
+  while (v && ![v isKindOfClass:[UITableViewCell class]]) v = v.superview;
+  [v setNeedsLayout];
+}
+@end
+
 @implementation UITableViewCell {
   UITableViewCellStyle _style;
   UILabel *_text, *_detail; UIImageView *_image;
@@ -73,7 +85,8 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
     _selectionStyle = UITableViewCellSelectionStyleDefault;
     _contentView = [[UITableViewCellContentView alloc] initWithFrame:self.bounds];
     CGFloat v = Now() ? 15 : 11;
-    _contentView.layoutMargins = UIEdgeInsetsMake(v, Margin(), v, Margin());
+    _simTextMargin = Margin();
+    _contentView.layoutMargins = UIEdgeInsetsMake(v, _simTextMargin, v, _simTextMargin);
     _system = [[UISystemBackgroundView alloc] initWithFrame:self.bounds];
     _system.userInteractionEnabled = NO;
     [self addSubview:_system];
@@ -93,7 +106,7 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
 #pragma mark Content
 - (UILabel *)textLabel {
   if (!_text) {
-    _text = [UILabel new];
+    _text = [UITableViewLabel new];
     _text.font = [UIFont preferredFontForTextStyle:_style == UITableViewCellStyleValue2 ? UIFontTextStyleFootnote : UIFontTextStyleBody];
     if (_style == UITableViewCellStyleValue2) _text.textColor = self.tintColor;
     [_contentView addSubview:_text];
@@ -104,7 +117,7 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
 - (UILabel *)detailTextLabel {
   if (_style == UITableViewCellStyleDefault) return nil;
   if (!_detail) {
-    _detail = [UILabel new];
+    _detail = [UITableViewLabel new];
     _detail.font = [UIFont preferredFontForTextStyle:_style == UITableViewCellStyleSubtitle ? UIFontTextStyleCaption1 : _style == UITableViewCellStyleValue2 ? UIFontTextStyleFootnote : UIFontTextStyleBody];
     _detail.textColor = _style == UITableViewCellStyleValue1 ? UIColor.secondaryLabelColor : UIColor.labelColor;
     [_contentView addSubview:_detail];
@@ -164,14 +177,24 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
 - (void)simDetail { [self.simTable simAccessoryTapped:self]; }
 
 #pragma mark Layout
+- (void)setSimTextMargin:(CGFloat)m {
+  if (m == _simTextMargin) return;
+  _simTextMargin = m;
+  UIEdgeInsets i = _contentView.layoutMargins;
+  i.left = i.right = m;
+  _contentView.layoutMargins = i;
+  [self setNeedsLayout];
+}
 - (CGFloat)simContentWidth:(CGFloat)w { return _accessory ? w - 20 - _accessory.bounds.size.width : w; }
 - (CGFloat)simHeightForWidth:(CGFloat)w {
   CGFloat least = Now() ? 52 : 44, cw = [self simContentWidth:w], h = 0;
   if (_content) h = Fit(_content, cw);
   else if (_text || _detail || _image) {
-    CGFloat t = [_text sizeThatFits:CGSizeMake(cw - 2 * Margin(), 0)].height, d = [_detail sizeThatFits:CGSizeMake(cw - 2 * Margin(), 0)].height;
+    CGFloat t = [_text sizeThatFits:CGSizeMake(cw - 2 * _simTextMargin, 0)].height, d = [_detail sizeThatFits:CGSizeMake(cw - 2 * _simTextMargin, 0)].height;
     h = (_style == UITableViewCellStyleSubtitle && d > 0 ? t + d + 3 : MAX(t, d)) + 22;
-  } else if (_contentView.subviews.count) h = Fit(_contentView, cw);
+  } else if (_contentView.subviews.count) { h = Fit(_contentView, cw); if (h > 0) least = 0; }  // an app's own views decide alone
+  // Cells laid out the old way have room for the separator inside their 44 points.
+  if (!_content && (_text || _detail || _image)) least -= SeparatorRoom();
   return SIMCeilToPixel(MAX(least, h) + (self.simTable.separatorStyle == UITableViewCellSeparatorStyleNone ? 0 : SeparatorRoom()));
 }
 - (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; [self setNeedsLayout]; }
@@ -191,7 +214,7 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
   _contentView.frame = CGRectMake(dx, 0, cw, Now() || _separator.hidden ? h : h - 1 / k);
   CGSize a = _accessory.bounds.size;
   _accessory.frame = CGRectMake(PX(w - 20 - a.width + dx), PX((h - a.height) / 2), a.width, a.height);
-  CGFloat left = Margin(), m = left;
+  CGFloat left = _simTextMargin, m = left;
   if ([_content isKindOfClass:[UIListContentView class]]) left = ((UIListContentView *)_content).simTextLeading;
   if (!_content && (_text || _detail || _image)) {
     CGSize i = _image ? _image.intrinsicContentSize : CGSizeZero, t = _text ? _text.intrinsicContentSize : CGSizeZero, d = _detail ? _detail.intrinsicContentSize : CGSizeZero;
@@ -206,14 +229,14 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
       d.width = MIN(d.width, room);
       CGFloat tr = d.width > 0 ? MAX(0, room - d.width - 8) : room;
       if (_text.numberOfLines != 1) t = [_text sizeThatFits:CGSizeMake(tr, 0)];
-      _text.frame = CGRectMake(left, PX((h - t.height) / 2), _style == UITableViewCellStyleDefault && _text.textAlignment != NSTextAlignmentNatural ? tr : MIN(tr, t.width), t.height);
+      _text.frame = _style == UITableViewCellStyleDefault ? CGRectMake(left, 0, tr, h) : CGRectMake(left, PX((h - t.height) / 2), MIN(tr, t.width), t.height);
       _detail.frame = CGRectMake(cw - m - d.width, PX((h - d.height) / 2), d.width, d.height);
     }
   }
   if (left == m) left = 20;
-  CGFloat l = _hasInset ? _separatorInset.left : left, r = _hasInset ? _separatorInset.right : SIMSystemVersion() >= 26 ? 16 : 0;
+  CGFloat l = _hasInset ? _separatorInset.left : left, r = _hasInset ? _separatorInset.right : Now() ? _simTextMargin : 0;
   _separator.backgroundColor = self.simTable.separatorColor ?: UIColor.separatorColor;
-  _separator.frame = CGRectMake(l + dx, h - 1 / k, MAX(0, w - l - r), 1 / k);
+  _separator.frame = CGRectMake(l + dx, h - (Now() ? 1 : 1 / k), MAX(0, w - l - r), Now() ? 1 : 1 / k);
   _topSeparator.backgroundColor = _separator.backgroundColor;
   _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20), 1 / k);
   [self simLayoutPull];
@@ -332,7 +355,11 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
   }
   return _label;
 }
-- (UIListContentConfiguration *)defaultContentConfiguration { return _simGrouped ? [UIListContentConfiguration groupedHeaderConfiguration] : [UIListContentConfiguration plainHeaderConfiguration]; }
+- (UIListContentConfiguration *)defaultContentConfiguration {
+  UIListContentConfiguration *c = _simGrouped ? [UIListContentConfiguration groupedHeaderConfiguration] : [UIListContentConfiguration plainHeaderConfiguration];
+  if (_simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = _simTextMargin; c.directionalLayoutMargins = m; }
+  return c;
+}
 - (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
 - (void)setContentConfiguration:(id<UIContentConfiguration>)c { _content = Install(_content, c, _contentView); }
 - (CGFloat)simHeightForWidth:(CGFloat)w {

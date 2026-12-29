@@ -90,6 +90,7 @@ static Box Inset(Box b, UIEdgeInsets i) {
   b.x.c += i.left; b.y.c += i.top; b.w.c -= i.left + i.right; b.h.c -= i.top + i.bottom;
   return b;
 }
+static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.top, -i.left, -i.bottom, -i.right)); }
 - (Box)box:(id)item {
   Box b;
   NSData *have = [_boxes objectForKey:item];
@@ -108,9 +109,10 @@ static Box Inset(Box b, UIEdgeInsets i) {
   }
   UIView *v = item;
   if (v.translatesAutoresizingMaskIntoConstraints) {
-    Box p = [self box:v.superview];
+    Box p = Outset([self box:v.superview], v.superview == _root ? UIEdgeInsetsZero : v.superview.alignmentRectInsets);
     CGRect f = v.frame;
     b = (Box){Plus(p.x, Constant(f.origin.x), 1), Plus(p.y, Constant(f.origin.y), 1), Constant(f.size.width), Constant(f.size.height)};
+    b = Inset(b, v.alignmentRectInsets);
   } else {
     b = [self freeBox];
     CGSize s = v.simLayoutIntrinsicSize;
@@ -192,6 +194,7 @@ static void Collect(UIView *v, NSMutableArray *constraints, NSMutableArray<UIVie
   return views;
 }
 - (CGRect)rectOf:(id)item { return [self rect:[self box:item]]; }
+- (CGRect)frameOf:(UIView *)v { return [self rect:v == _root ? [self box:v] : Outset([self box:v], v.alignmentRectInsets)]; }
 - (BOOL)contentSize:(CGSize *)out of:(UIView *)v {
   NSData *d = [_content objectForKey:v];
   if (!d) return NO;
@@ -247,13 +250,13 @@ static void UpdateConstraints(UIView *v) {
     if (!again || round == 2)
       for (UIView *v in views) {
         SIMLayoutState *s = v.simLayout;
-        CGRect mine = [pass rectOf:v];
+        CGRect mine = [pass frameOf:v];
         for (UILayoutGuide *g in s->_guides) { CGRect f = [pass rectOf:g]; g.layoutFrame = CGRectOffset(f, -mine.origin.x, -mine.origin.y); }
         CGSize content;
         if ([v isKindOfClass:[UIScrollView class]] && [pass contentSize:&content of:v]) ((UIScrollView *)v).contentSize = content;
         if (v == root || v.translatesAutoresizingMaskIntoConstraints) continue;
         // Round edges, not sizes, so neighbours still touch.
-        CGRect p = [pass rectOf:v.superview];
+        CGRect p = [pass frameOf:v.superview];
         CGFloat x0 = Pixel(mine.origin.x) - Pixel(p.origin.x), y0 = Pixel(mine.origin.y) - Pixel(p.origin.y);
         CGFloat x1 = Pixel(CGRectGetMaxX(mine)) - Pixel(p.origin.x), y1 = Pixel(CGRectGetMaxY(mine)) - Pixel(p.origin.y);
         s->_solved = CGRectMake(x0, y0, MAX(0, x1 - x0), MAX(0, y1 - y0));
@@ -385,6 +388,7 @@ const CGSize UILayoutFittingCompressedSize = {0, 0}, UILayoutFittingExpandedSize
 ANCHORS
 Y(firstBaselineAnchor, NSLayoutAttributeFirstBaseline)
 Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
+- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsZero; }
 - (BOOL)translatesAutoresizingMaskIntoConstraints { SIMLayoutState *s = self.simLayoutIfLoaded; return !s || s->_translates; }
 - (void)setTranslatesAutoresizingMaskIntoConstraints:(BOOL)t { self.simLayout->_translates = t; [self simMarkLayoutDirty]; }
 - (NSArray *)constraints { SIMLayoutState *s = self.simLayoutIfLoaded; return s ? [s->_constraints copy] : @[]; }

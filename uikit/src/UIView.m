@@ -10,6 +10,7 @@ static BOOL gAnimationsEnabled = YES;
   __weak UIWindow *_window;
   NSMutableArray<UIGestureRecognizer *> *_recognizers;
   UIColor *_tint;
+  UIViewTintAdjustmentMode _tintAdjustmentMode;
   UIUserInterfaceStyle _style;  // in effect when last checked
 }
 + (Class)layerClass { return [CALayer class]; }
@@ -114,6 +115,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m { _layoutMargins = m; if (_simLayoutIfLoaded) [self simMarkLayoutDirty]; }
 - (NSArray<UIView *> *)simAccessibilityChildren { return nil; }
+- (CGRect)simAccessibilityRect { return self.bounds; }
 - (void)safeAreaInsetsDidChange {}
 - (CGSize)sizeThatFits:(CGSize)s { return self.bounds.size; }
 - (void)sizeToFit { CGRect b = self.bounds; b.size = [self sizeThatFits:b.size]; self.bounds = b; }
@@ -302,7 +304,16 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   _layer.hidden = h;
   if ([_superview isKindOfClass:[UIStackView class]]) [(UIStackView *)_superview simSubviewHiddenChanged];
 }
-- (UIColor *)tintColor { return _tint ?: _superview.tintColor ?: UIColor.systemBlueColor; }
+- (UIViewTintAdjustmentMode)tintAdjustmentMode {
+  return _tintAdjustmentMode != UIViewTintAdjustmentModeAutomatic ? _tintAdjustmentMode : _superview ? _superview.tintAdjustmentMode : UIViewTintAdjustmentModeNormal;
+}
+- (void)setTintAdjustmentMode:(UIViewTintAdjustmentMode)m { if (m == _tintAdjustmentMode) return; _tintAdjustmentMode = m; [self simTintChangedAll]; }
+- (void)simTintChangedAll { [self tintColorDidChange]; for (UIView *v in _subviews) [v simTintChangedAll]; }
+- (UIColor *)simOwnTint { return _tint ?: _superview.simOwnTint; }
+- (UIColor *)tintColor {
+  if (self.tintAdjustmentMode == UIViewTintAdjustmentModeDimmed) return [UIColor colorWithWhite:0.59 alpha:1];
+  return self.simOwnTint ?: UIColor.systemBlueColor;
+}
 - (void)setTintColor:(UIColor *)c { _tint = c; [self simTintChanged]; }
 - (void)simTintChanged {
   [self tintColorDidChange];

@@ -32,11 +32,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 
 // UIKit puts two container views between a window and its root view. Apps can
 // see them in the hierarchy, and accessibility trees show them.
-@interface UITransitionView : UIView
-@end
 @implementation UITransitionView
-@end
-@interface UIDropShadowView : UIView
 @end
 @implementation UIDropShadowView
 @end
@@ -85,6 +81,10 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
 - (void)makeKeyWindow { [UIApplication.sharedApplication simMakeKey:self]; }
 - (void)makeKeyAndVisible { self.hidden = NO; [self makeKeyWindow]; }
+- (void)endEditingForPresentation {
+  UIResponder *f = UIApplication.sharedApplication.simFirstResponder;
+  if ([f isKindOfClass:[UIView class]] && ((UIView *)f).window == self) [f resignFirstResponder];
+}
 - (void)becomeKeyWindow {}
 - (void)resignKeyWindow {}
 
@@ -408,7 +408,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
       [shown insertObject:s atIndex:i];
     }
   for (UIView *s in shown) [kids addObject:Element(s, w)];
-  CGRect f = [v convertRect:v.bounds toView:w];
+  CGRect f = [v convertRect:v.simAccessibilityRect toView:w];
   id none = [NSNull null];
   BOOL leaf = v.isAccessibilityElement;
   NSString *role = v.simAccessibilityRole;
