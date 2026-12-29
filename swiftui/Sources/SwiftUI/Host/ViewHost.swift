@@ -13,7 +13,7 @@ import Foundation
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
     /// Values the platform provides, such as the color scheme.
     public private(set) var environment: EnvironmentValues
-    /// The animation of the change that produced the latest `render()`, if any.
+    /// The animation of the changes since the previous `render()`, if any.
     public private(set) var animation: Animation?
 
     private var lastNodeID = 0
@@ -32,6 +32,8 @@ import Foundation
     private var focused: Interaction.TextInput?
     /// How often each view type's body ran. For tests.
     var bodyCounts: [ObjectIdentifier: Int] = [:]
+    /// Updates that gave up because views kept changing state. For tests.
+    private(set) var unsettledUpdates = 0
     func bodyCount<V: View>(_ type: V.Type) -> Int { bodyCounts[ObjectIdentifier(type)] ?? 0 }
 
     public init(size: CGSize, safeAreaInsets: EdgeInsets = EdgeInsets(), textEngine: any TextEngine = EstimatedTextEngine(),
@@ -100,23 +102,33 @@ import Foundation
     @discardableResult
     public func render() -> RenderNode {
         guard !isRendering else { return tree }
+        update()
+        isUpdateRequested = false
+        animation = pendingAnimation
+        pendingAnimation = nil
+        return tree
+    }
+    /// Settles the tree after input or before a query. The platform still gets the animation
+    /// from its next `render()`.
+    @discardableResult
+    private func update() -> RenderNode {
+        guard !isRendering else { return tree }
         isRendering = true
         defer { isRendering = false }
-        isUpdateRequested = false
-        animation = nil
         // Appearing views, onChange and preferences can change state again. The limit stops
         // views that never settle.
         for _ in 0..<32 {
             updateDirtyNodes()
             if needsLayout { layout() }
-            if let pendingAnimation { animation = pendingAnimation }
-            pendingAnimation = nil
             runAfterLayout()
             for observer in preferenceObservers.values where observer.node?.isMounted == true { observer.check() }
             if dirty.isEmpty, !needsLayout, afterLayout.isEmpty { return tree }
         }
         print("SwiftUI: the view tree did not settle after 32 updates in one frame")
-        dirty = []
+        unsettledUpdates += 1
+        // Try again in the next frame rather than leave views stale.
+        isUpdateRequested = false
+        DispatchQueue.main.async { MainActor.assumeIsolated { [weak self] in self?.requestUpdate() } }
         return tree
     }
     private func updateDirtyNodes() {
@@ -151,7 +163,7 @@ import Foundation
     // MARK: Input
 
     private func interactions(at point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)] {
-        render().hitTest(point) ?? []
+        update().hitTest(point) ?? []
     }
     /// Sends a tap. Returns false when nothing at the point responds.
     @discardableResult public func tap(at point: CGPoint) -> Bool {
@@ -162,10 +174,10 @@ import Foundation
             if let text = interaction.text { focus(text) }
             if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             interaction.onPress?(true)
-            render()
+            update()
             interaction.onPress?(false)
             interaction.onTap?()
-            render()
+            update()
             return true
         }
         return false
@@ -173,21 +185,21 @@ import Foundation
     @discardableResult public func longPress(at point: CGPoint) -> Bool {
         guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return false }
         action()
-        render()
+        update()
         return true
     }
     /// Performs the full swipe that deletes a list row.
     @discardableResult public func swipeToDelete(at point: CGPoint) -> Bool {
         guard let delete = interactions(at: point).lazy.compactMap({ $0.interaction.onDelete }).first else { return false }
         delete()
-        render()
+        update()
         return true
     }
     /// Moves a finger. Negative heights scroll towards the end of the content.
     @discardableResult public func scroll(at point: CGPoint, by offset: CGSize) -> Bool {
         guard let scroll = interactions(at: point).lazy.compactMap({ $0.interaction.onScroll }).first else { return false }
         scroll(offset)
-        render()
+        update()
         return true
     }
     /// Types into the focused text field.
@@ -195,7 +207,7 @@ import Foundation
         guard let focused else { return false }
         for character in string {
             if character == "\n" { focused.submit() } else if character == "\u{8}" { focused.set(String(focused.get().dropLast())) } else { focused.set(focused.get() + String(character)) }
-            render()
+            update()
         }
         return true
     }
@@ -209,7 +221,7 @@ import Foundation
         if isFocused { focus(text) } else if focused?.id == text.id { focused = nil; text.focusChanged(false) }
     }
 
-    public func accessibilityElements() -> [AccessibilityElement] { render().accessibilityElements() }
+    public func accessibilityElements() -> [AccessibilityElement] { update().accessibilityElements() }
     /// The first element with this identifier.
     public func element(identifier: String) -> AccessibilityElement? { find { $0.identifier == identifier } }
     public func element(label: String) -> AccessibilityElement? { find { $0.label == label } }

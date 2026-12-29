@@ -131,8 +131,9 @@ extension PreferenceKey where Value: ExpressibleByNilLiteral { public static var
 struct PreferenceView<Content: View, K: PreferenceKey>: View, PrimitiveView {
     typealias Body = Never
     let content: Content
-    /// Turns the content's own value into the value passed up.
-    let transform: (K.Value?) -> K.Value?
+    /// Turns the content's own value into the value passed up. The number identifies this version
+    /// of the closure.
+    let transform: (K.Value?, _ revision: Int) -> K.Value?
     var observe: (@MainActor (K.Value) -> Void)?
     var isSame: ((K.Value, K.Value) -> Bool)?
     func makeNode(_ context: NodeContext) -> Node { PreferenceNode<Content, K>(context) }
@@ -140,10 +141,13 @@ struct PreferenceView<Content: View, K: PreferenceKey>: View, PrimitiveView {
 final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
     private var child: Node?
     private var last: K.Value?
+    private var revision = 0
     override var children: [Node] { child.map { [$0] } ?? [] }
     private var current: PreferenceView<Content, K> { view as! PreferenceView<Content, K> }
     override func update(_ view: any View, _ env: EnvironmentValues) {
+        let old = (self.view as! PreferenceView<Content, K>?)?.transform
         super.update(view, env)
+        if old.map({ !valuesMatch($0, current.transform) }) ?? true { revision = host.nextNodeID() }
         child = reconcile(child, current.content, env)
         guard current.observe != nil else { return }
         host.observePreferences(self) { [unowned self] in
@@ -155,16 +159,20 @@ final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
     }
     override func preference<Other: PreferenceKey>(_ key: Other.Type) -> Other.Value? {
         guard key == K.self else { return super.preference(key) }
-        return current.transform(super.preference(K.self)) as! Other.Value?
+        return current.transform(super.preference(K.self), revision) as! Other.Value?
+    }
+    override func preferenceRevisions<Other: PreferenceKey>(_ key: Other.Type) -> [Int] {
+        let below = super.preferenceRevisions(key)
+        return key == K.self && current.observe == nil ? [revision] + below : below
     }
     override func willUnmount() { host.stopObservingPreferences(self) }
 }
 extension View {
-    public func preference<K: PreferenceKey>(key: K.Type = K.self, value: K.Value) -> some View { PreferenceView<Self, K>(content: self, transform: { _ in value }) }
+    public func preference<K: PreferenceKey>(key: K.Type = K.self, value: K.Value) -> some View { PreferenceView<Self, K>(content: self, transform: { _, _ in value }) }
     public func transformPreference<K: PreferenceKey>(_ key: K.Type = K.self, _ callback: @escaping (inout K.Value) -> Void) -> some View {
-        PreferenceView<Self, K>(content: self, transform: { var value = $0 ?? K.defaultValue; callback(&value); return value })
+        PreferenceView<Self, K>(content: self, transform: { old, _ in var value = old ?? K.defaultValue; callback(&value); return value })
     }
     public func onPreferenceChange<K: PreferenceKey>(_ key: K.Type = K.self, perform action: @escaping (K.Value) -> Void) -> some View where K.Value: Equatable {
-        PreferenceView<Self, K>(content: self, transform: { $0 }, observe: action, isSame: ==)
+        PreferenceView<Self, K>(content: self, transform: { value, _ in value }, observe: action, isSame: ==)
     }
 }

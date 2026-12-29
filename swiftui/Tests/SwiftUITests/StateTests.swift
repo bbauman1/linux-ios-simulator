@@ -157,10 +157,13 @@ import Testing
     @Test func animationIsReported() {
         struct Root: View { @State var on = false; var body: some View { Button(on ? "b" : "a") { withAnimation(.linear(duration: 2)) { on.toggle() } } } }
         let h = host(Root())
-        var seen: Animation?
-        h.onNeedsUpdate = { seen = Transaction.current.animation ?? seen }
+        h.render()
+        #expect(h.animation == nil)
         h.tap(h.element(label: "a"))
-        #expect(seen == .linear(duration: 2))
+        h.render()
+        #expect(h.animation == .linear(duration: 2))
+        h.render()
+        #expect(h.animation == nil)
     }
     @Test func disabledButtonsIgnoreTaps() {
         struct Root: View { @State var n = 0; var body: some View { Button("n\(n)") { n += 1 }.disabled(true) } }

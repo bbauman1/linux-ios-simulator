@@ -63,4 +63,23 @@ import ExampleApps
         #expect(h.element(label: "3 guests") != nil)
         #expect(abs(h.element(identifier: "bar")!.frame[2] - (402 - 72) * 0.75) < 0.01)
     }
+    @Test func pushedScreensThatDeclareDestinations() {
+        struct Folder: View {
+            let depth: Int
+            var body: some View {
+                VStack { NavigationLink("open \(depth + 1)", value: depth + 1); Text("depth \(depth)") }
+                    .navigationTitle("Folder \(depth)")
+                    .navigationDestination(for: Int.self) { Folder(depth: $0) }
+                    .toolbar { Button("tool \(depth)") {} }
+            }
+        }
+        let h = phone(NavigationStack { Folder(depth: 0) })
+        h.tap(h.element(label: "open 1"))
+        h.tap(h.element(label: "open 2"))
+        #expect(h.labels.contains("depth 2") && h.labels.contains("tool 2") && h.labels.contains("Folder 1"))
+        h.tap(h.element(label: "Folder 1"))
+        h.tap(h.element(label: "Folder 0"))
+        #expect(h.labels.contains("depth 0") && !h.labels.contains("depth 1"))
+        #expect(h.unsettledUpdates == 0)
+    }
 }

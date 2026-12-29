@@ -8,7 +8,7 @@ class StateLocationBase: @unchecked Sendable {
     @MainActor func invalidateDependents() { for entry in dependents.values { entry.node?.invalidate() } }
 
     func recordRead() {
-        guard Thread.isMainThread else { return }
+        guard MainQueue.isCurrent else { return }
         MainActor.assumeIsolated { StateTracking.current?.addDependency(self) }
     }
 }

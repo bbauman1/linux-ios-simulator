@@ -99,6 +99,8 @@ class Node {
         }
         return result
     }
+    /// Identifies the versions of everything that contributes to a preference.
+    func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] { children.flatMap { $0.preferenceRevisions(key) } }
 }
 
 @MainActor
@@ -151,9 +153,20 @@ class EvaluatingNode: Node {
 
 struct WeakNode: @unchecked Sendable { weak var node: EvaluatingNode? }
 
-/// Runs now when already on the main thread, otherwise soon.
+/// Whether the caller runs on the main actor. On Linux the main queue leaves the original main
+/// thread once an async `main` starts it, so `Thread.isMainThread` alone is not enough.
+enum MainQueue {
+    private static let key: DispatchSpecificKey<Bool> = {
+        let key = DispatchSpecificKey<Bool>()
+        DispatchQueue.main.setSpecific(key: key, value: true)
+        return key
+    }()
+    static var isCurrent: Bool { Thread.isMainThread || DispatchQueue.getSpecific(key: key) == true }
+}
+
+/// Runs now when already on the main actor, otherwise soon.
 func onMain(_ work: @escaping @MainActor () -> Void) {
-    if Thread.isMainThread {
+    if MainQueue.isCurrent {
         MainActor.assumeIsolated(work)
     } else {
         nonisolated(unsafe) let work = work

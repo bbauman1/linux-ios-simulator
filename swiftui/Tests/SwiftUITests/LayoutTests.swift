@@ -127,7 +127,7 @@ import ExampleApps
     @Test func backgroundReachesUnderBars() {
         let h = phone(Text("x").frame(maxWidth: .infinity, maxHeight: .infinity).background(.blue))
         #expect(h.render().leafFrames.contains(CGRect(x: 0, y: 0, width: 402, height: 874)))
-        #expect(phone(Color.blue).render().leafFrames.contains(CGRect(x: 0, y: 62, width: 402, height: 778)) == false)
+        #expect(phone(Color.blue).render().leafFrames.contains(CGRect(x: 0, y: 62, width: 402, height: 778)))
     }
     /// Frames from Apple's iOS 27.2 simulator, in test-apps/01-hello-swiftui/reference.
     @Test func helloMatchesApple() {

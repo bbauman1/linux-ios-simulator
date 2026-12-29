@@ -22,9 +22,11 @@ struct Navigator {
 private struct NavigatorKey: EnvironmentKey { static var defaultValue: Navigator? { nil } }
 extension EnvironmentValues { var navigator: Navigator? { get { self[NavigatorKey.self] } set { self[NavigatorKey.self] = newValue } } }
 
+/// Builds the screen for a pushed value. The revision changes when the declaring view ran again.
+struct NavigationDestination { let revision: Int, make: (AnyHashable) -> AnyView }
 struct DestinationKey: PreferenceKey {
-    static var defaultValue: [ObjectIdentifier: (AnyHashable) -> AnyView] { [:] }
-    static func reduce(value: inout [ObjectIdentifier: (AnyHashable) -> AnyView], nextValue: () -> [ObjectIdentifier: (AnyHashable) -> AnyView]) { value.merge(nextValue()) { a, _ in a } }
+    static var defaultValue: [ObjectIdentifier: NavigationDestination] { [:] }
+    static func reduce(value: inout [ObjectIdentifier: NavigationDestination], nextValue: () -> [ObjectIdentifier: NavigationDestination]) { value.merge(nextValue()) { a, _ in a } }
 }
 public enum NavigationBarItemTitleDisplayMode: Hashable, Sendable { case automatic, inline, large }
 public struct NavigationBarItem { public typealias TitleDisplayMode = NavigationBarItemTitleDisplayMode }
@@ -51,7 +53,11 @@ extension View {
     public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode } }
     public func navigationBarHidden(_ hidden: Bool) -> some View { transformPreference(BarKey.self) { $0.isHidden = hidden } }
     public func navigationDestination<D: Hashable, C: View>(for data: D.Type, @ViewBuilder destination: @escaping (D) -> C) -> some View {
-        transformPreference(DestinationKey.self) { $0[ObjectIdentifier(D.self)] = { AnyView(destination($0.base as! D)) } }
+        PreferenceView<Self, DestinationKey>(content: self) { value, revision in
+            var value = value ?? [:]
+            value[ObjectIdentifier(D.self)] = NavigationDestination(revision: revision) { AnyView(destination($0.base as! D)) }
+            return value
+        }
     }
     public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
         let entries = content().entries
@@ -103,8 +109,7 @@ public struct NavigationStack<Data, Root: View>: View {
     let path: Binding<[AnyHashable]>?
     @State private var entries: [NavigationEntry] = []
     @State private var nextID = 1
-    @State private var destinations = DestinationBox(map: [:])
-    @State private var bars: [Int: BarContent] = [:]
+    @State private var store = NavigationStore()
 
     public init(@ViewBuilder root: () -> Root) where Data == NavigationPath { (self.root, path) = (root(), nil) }
     public init(path: Binding<NavigationPath>, @ViewBuilder root: () -> Root) where Data == NavigationPath {
@@ -134,8 +139,7 @@ public struct NavigationStack<Data, Root: View>: View {
     private func content(_ entry: NavigationEntry) -> AnyView {
         switch entry.target {
         case .view(let view): return view
-        case .value(let value):
-            return destinations.map[ObjectIdentifier(type(of: value.base))]?(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill"))
+        case .value(let value): return AnyView(DestinationView(value: value, destination: store.destination(for: type(of: value.base))))
         }
     }
     public var body: some View {
@@ -147,21 +151,57 @@ public struct NavigationStack<Data, Root: View>: View {
             }
         }
         .environment(\.navigator, Navigator(push: push))
-        .observePreference(DestinationKey.self) { destinations.map.merge($0) { _, new in new } }
+        .observePreference(DestinationKey.self) { [store] in store.update($0) }
     }
     private func screen(_ content: some View, id: Int, previous: Int?) -> some View {
-        let bar = bars[id] ?? BarContent()
+        let bar = store.bar(for: id)
         return VStack(spacing: 0) {
-            if !bar.isHidden { NavigationBar(bar: bar, isRoot: previous == nil, backTitle: previous.flatMap { bars[$0]?.title }, back: pop) }
+            NavigationBarHost(bar: bar, previous: previous.map(store.bar(for:)), back: pop)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .observePreference(BarKey.self) { bars[id] = $0 }
+                .observePreference(BarKey.self) { bar.set($0, transaction: .current) }
         }
         .background(Color.systemBackground)
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
         .environment(\.isPresented, previous != nil)
     }
 }
-struct DestinationBox { var map: [ObjectIdentifier: (AnyHashable) -> AnyView] }
+/// What the screens of a stack report. Each part is stored separately and read by its own small
+/// view, so that a report never re-runs the screen it came from.
+@MainActor final class NavigationStore {
+    private var bars: [Int: StateLocation<BarContent>] = [:]
+    private var destinations: [ObjectIdentifier: StateLocation<NavigationDestination?>] = [:]
+    nonisolated init() {}
+    func bar(for screen: Int) -> StateLocation<BarContent> {
+        if let known = bars[screen] { return known }
+        let new = StateLocation(BarContent())
+        bars[screen] = new
+        return new
+    }
+    func destination(for type: Any.Type) -> StateLocation<NavigationDestination?> {
+        if let known = destinations[ObjectIdentifier(type)] { return known }
+        let new = StateLocation<NavigationDestination?>(nil)
+        destinations[ObjectIdentifier(type)] = new
+        return new
+    }
+    func update(_ reported: [ObjectIdentifier: NavigationDestination]) {
+        for (type, destination) in reported {
+            let location = destinations[type] ?? StateLocation(nil)
+            destinations[type] = location
+            if location.current?.revision != destination.revision { location.set(destination, transaction: .current) }
+        }
+    }
+}
+private struct DestinationView: View {
+    let value: AnyHashable, destination: StateLocation<NavigationDestination?>
+    var body: some View { destination.get()?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
+}
+private struct NavigationBarHost: View {
+    let bar: StateLocation<BarContent>, previous: StateLocation<BarContent>?, back: @MainActor () -> Void
+    var body: some View {
+        let content = bar.get()
+        if !content.isHidden { NavigationBar(bar: content, isRoot: previous == nil, backTitle: previous?.get().title, back: back) }
+    }
+}
 public typealias NavigationView = NavigationStack
 
 extension View {
@@ -173,23 +213,24 @@ struct PreferenceReporter<Content: View, K: PreferenceKey>: View, PrimitiveView 
     let content: Content, action: @MainActor (K.Value) -> Void
     func makeNode(_ context: NodeContext) -> Node { PreferenceReporterNode<Content, K>(context) }
 }
-/// Reports when the content changed, and not again for changes that its own report caused.
+/// Reports when a view that sets the preference ran again, came or went. Merely laying the
+/// content out again, or updating it with the same values, is not a change.
 final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     private var child: Node?
-    private var reported: [LayoutItem]?
-    private var isReporting = false
+    private var checked: [LayoutItem]?
+    private var reported: [Int]?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let view = view as! PreferenceReporter<Content, K>
-        child = reconcile(child, view.content, env)
+        child = reconcile(child, (view as! PreferenceReporter<Content, K>).content, env)
         host.observePreferences(self) { [unowned self] in
-            // Items are rebuilt exactly when something below changed.
-            let items = child?.items ?? []
-            if let reported, reported.elementsEqual(items, by: ===) { return }
-            reported = items
-            if isReporting { isReporting = false; return }
-            isReporting = true
+            // Items are rebuilt whenever something below changed, so equal ones settle it cheaply.
+            let new = child?.items ?? []
+            if let checked, checked.elementsEqual(new, by: ===) { return }
+            checked = new
+            let revisions = child?.preferenceRevisions(K.self) ?? []
+            guard revisions != reported else { return }
+            reported = revisions
             (self.view as! PreferenceReporter<Content, K>).action(child?.preference(K.self) ?? K.defaultValue)
         }
     }
