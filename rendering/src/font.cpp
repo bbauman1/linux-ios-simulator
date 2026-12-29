@@ -1,0 +1,359 @@
+// Font registry, matching and metrics.
+#include "font.h"
+
+#include "include/core/SkFontMetrics.h"
+#include "include/core/SkFontMgr.h"
+#include "include/core/SkStream.h"
+#include "include/ports/SkFontMgr_empty.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <map>
+#include <set>
+
+std::recursive_mutex &text_mutex() {
+    static auto *m = new std::recursive_mutex;  // never destroyed: used at exit
+    return *m;
+}
+using Lock = std::lock_guard<std::recursive_mutex>;
+
+namespace {
+struct Face {
+    sk_sp<SkTypeface> typeface;
+    std::string family, postscript;  // family is lower case
+    std::string display;
+    int weight;
+    bool italic, regular_width;
+};
+
+std::string lower(const char *s) {
+    std::string r = s ? s : "";
+    for (char &c : r) if (c >= 'A' && c <= 'Z') c += 32;
+    return r;
+}
+
+// Open fonts standing in for iOS families, best first.
+const std::map<std::string, std::vector<const char *>> &aliases() {
+    static const std::map<std::string, std::vector<const char *>> t = {
+        {"system", {"inter", "noto sans", "dejavu sans"}},
+        {"system-rounded", {"nunito", "inter", "dejavu sans"}},
+        {"system-serif", {"noto serif", "liberation serif", "dejavu serif"}},
+        {"system-mono", {"jetbrains mono", "dejavu sans mono", "liberation mono"}},
+        {"helvetica neue", {"liberation sans", "inter"}},
+        {"helvetica", {"liberation sans", "inter"}},
+        {"arial", {"liberation sans", "inter"}},
+        {"times new roman", {"liberation serif"}},
+        {"georgia", {"gelasio", "liberation serif", "dejavu serif"}},
+        {"courier new", {"liberation mono"}},
+        {"courier", {"liberation mono"}},
+        {"menlo", {"dejavu sans mono"}},
+        {"sf mono", {"jetbrains mono", "dejavu sans mono"}},
+        {"verdana", {"dejavu sans"}},
+    };
+    return t;
+}
+// Tried in this order for characters the chosen font lacks, then the rest.
+const char *const kFallback[] = {"inter", "noto sans", "dejavu sans", "noto sans cjk jp", "noto sans cjk sc", "wenquanyi zen hei",
+                                 "ipagothic", "noto sans arabic", "noto sans hebrew", "noto sans thai", "noto sans devanagari", "freesans"};
+const char kEmoji[] = "noto color emoji";
+
+class Manager;
+struct Registry {
+    std::vector<Face> faces;
+    std::vector<int> fallback;
+    sk_sp<SkFontMgr> loader = SkFontMgr_New_Custom_Empty();
+    sk_sp<skia::textlayout::FontCollection> collection;
+    bool scanned = false;
+
+    int add(sk_sp<SkData> data) {
+        int added = 0;
+        for (int index = 0; index < 64; index++) {
+            auto tf = loader->makeFromData(data, index);
+            if (!tf) break;
+            SkString name, ps;
+            tf->getFamilyName(&name);
+            tf->getPostScriptName(&ps);
+            SkFontStyle st = tf->fontStyle();
+            bool known = false;
+            for (auto &f : faces) known |= !f.postscript.empty() && f.postscript == ps.c_str();
+            if (!known) {
+                faces.push_back({tf, lower(name.c_str()), ps.c_str(), name.c_str(), st.weight(),
+                                 st.slant() != SkFontStyle::kUpright_Slant, st.width() == SkFontStyle::kNormal_Width});
+            }
+            added++;
+        }
+        if (added) { collection = nullptr; fallback.clear(); }
+        return added;
+    }
+    int add_file(const std::filesystem::path &p) {
+        auto data = SkData::MakeFromFileName(p.c_str());
+        return data ? add(std::move(data)) : 0;
+    }
+    int add_directory(const std::filesystem::path &dir) {
+        namespace fs = std::filesystem;
+        std::vector<fs::path> files;
+        std::error_code ec;
+        for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+            std::string ext = lower(it->path().extension().c_str());
+            if (ext == ".ttf" || ext == ".otf" || ext == ".ttc") files.push_back(it->path());
+        }
+        std::sort(files.begin(), files.end());  // the same order on every machine
+        int n = 0;
+        for (auto &f : files) n += add_file(f);
+        return n;
+    }
+    void scan() {
+        if (scanned) return;
+        scanned = true;
+        const char *env = std::getenv("SIMRENDER_FONT_PATH");
+        std::string paths = env && *env ? env : "/usr/share/fonts";
+        for (size_t at = 0; at <= paths.size();) {
+            size_t end = std::min(paths.find(':', at), paths.size());
+            if (end > at) add_directory(paths.substr(at, end - at));
+            at = end + 1;
+        }
+    }
+    bool has(const std::string &family) {
+        return std::any_of(faces.begin(), faces.end(), [&](auto &f) { return f.family == family; });
+    }
+    // Closest weight, using the CSS rule for ties; -1 if the family is absent.
+    int match(const std::string &family, double weight, bool italic) {
+        int best = -1;
+        double best_score = 1e9;
+        for (int i = 0; i < (int)faces.size(); i++) {
+            auto &f = faces[i];
+            if (f.family != family) continue;
+            double d = f.weight - weight;
+            double score = std::fabs(d) + ((weight > 500) == (d < 0) ? 0.5 : 0) + (f.italic != italic ? 2000 : 0) + (f.regular_width ? 0 : 1000);
+            if (score < best_score) { best_score = score; best = i; }
+        }
+        return best;
+    }
+    std::string resolve(const std::string &family) {
+        if (has(family)) return family;
+        auto it = aliases().find(family);
+        if (it != aliases().end()) for (auto *c : it->second) if (has(c)) return c;
+        return "";
+    }
+    const std::vector<int> &fallback_faces() {
+        if (!fallback.empty()) return fallback;
+        std::set<std::string> seen;
+        auto add_family = [&](const std::string &n) {
+            if (n == kEmoji || !seen.insert(n).second) return;
+            int i = match(n, 400, false);
+            if (i >= 0) fallback.push_back(i);
+        };
+        for (auto *n : kFallback) add_family(n);
+        std::set<std::string> rest;
+        for (auto &f : faces) rest.insert(f.family);
+        for (auto &n : rest) add_family(n);
+        int emoji = match(kEmoji, 400, false);  // last: it also has digits
+        if (emoji >= 0) fallback.push_back(emoji);
+        return fallback;
+    }
+};
+Registry &registry() {
+    static auto *r = new Registry;
+    r->scan();
+    return *r;
+}
+
+class OneFace : public SkFontStyleSet {
+public:
+    explicit OneFace(sk_sp<SkTypeface> t) : t_(std::move(t)) {}
+    int count() override { return t_ ? 1 : 0; }
+    void getStyle(int, SkFontStyle *s, SkString *n) override { if (s && t_) *s = t_->fontStyle(); if (n) n->reset(); }
+    sk_sp<SkTypeface> createTypeface(int) override { return t_; }
+    sk_sp<SkTypeface> matchStyle(const SkFontStyle &) override { return t_; }
+private:
+    sk_sp<SkTypeface> t_;
+};
+
+// Shows the registry to SkParagraph. Called only under text_mutex().
+class Manager : public SkFontMgr {
+    int onCountFamilies() const override { return 0; }
+    void onGetFamilyName(int, SkString *n) const override { n->reset(); }
+    sk_sp<SkFontStyleSet> onCreateStyleSet(int) const override { return sk_make_sp<OneFace>(nullptr); }
+    sk_sp<SkFontStyleSet> onMatchFamily(const char name[]) const override {
+        int i = -1;
+        if (name && !std::strncmp(name, "face#", 5)) i = std::atoi(name + 5);
+        auto &r = registry();
+        return sk_make_sp<OneFace>(i >= 0 && i < (int)r.faces.size() ? r.faces[i].typeface : nullptr);
+    }
+    sk_sp<SkTypeface> onMatchFamilyStyle(const char name[], const SkFontStyle &) const override {
+        return onMatchFamily(name)->createTypeface(0);
+    }
+    sk_sp<SkTypeface> onMatchFamilyStyleCharacter(const char[], const SkFontStyle &style, const char *tags[], int count, SkUnichar c) const override {
+        auto &r = registry();
+        for (int i = 0; i < count; i++) {
+            if (!std::strstr(tags[i], "Zsye")) continue;
+            int e = r.match(kEmoji, 400, false);
+            if (e >= 0 && r.faces[e].typeface->unicharToGlyph(c)) return r.faces[e].typeface;
+        }
+        for (int i : r.fallback_faces()) {
+            if (!r.faces[i].typeface->unicharToGlyph(c)) continue;
+            int m = r.match(r.faces[i].family, style.weight(), style.slant() != SkFontStyle::kUpright_Slant);
+            return r.faces[m].typeface->unicharToGlyph(c) ? r.faces[m].typeface : r.faces[i].typeface;
+        }
+        return nullptr;
+    }
+    sk_sp<SkTypeface> onMakeFromData(sk_sp<SkData>, int) const override { return nullptr; }
+    sk_sp<SkTypeface> onMakeFromStreamIndex(std::unique_ptr<SkStreamAsset>, int) const override { return nullptr; }
+    sk_sp<SkTypeface> onMakeFromStreamArgs(std::unique_ptr<SkStreamAsset>, const SkFontArguments &) const override { return nullptr; }
+    sk_sp<SkTypeface> onMakeFromFile(const char[], int) const override { return nullptr; }
+    sk_sp<SkTypeface> onLegacyMakeTypeface(const char[], SkFontStyle) const override { return nullptr; }
+};
+
+// San Francisco's published proportions, per point. Text laid out with the
+// stand-in font keeps iOS line heights: 17 pt gives 20.29.
+constexpr double kAscent = 1950.0 / 2048, kDescent = 494.0 / 2048, kCap = 1443.0 / 2048, kXHeight = 1078.0 / 2048;
+
+// Letter spacing, in ems, that brings Inter to San Francisco's measured text
+// widths. San Francisco tightens as text grows to 17 pt, then switches to its
+// display cut. Fitted to test-apps/01-hello-uikit's reference frames.
+double system_tracking(double size, double weight) {
+    if (size >= 20) return 0.0154 + (weight - 700) * 0.00005;
+    static const double t[][2] = {{11, 0.005}, {12, 0}, {13, -0.0062}, {14, -0.0107}, {15, -0.0153}, {16, -0.0194}, {17, -0.0253}, {20, -0.0253}};
+    double em = t[0][1];
+    for (size_t i = 0; i + 1 < std::size(t); i++)
+        if (size > t[i][0]) em = t[i][1] + (t[i + 1][1] - t[i][1]) * std::min(1.0, (size - t[i][0]) / (t[i + 1][0] - t[i][0]));
+    return em + 0.0129 + (weight - 400) * 0.00005;
+}
+
+SrFont *make(int face, const std::string &family, double size, double weight, bool italic) {
+    auto &r = registry();
+    auto *f = new SrFont;
+    f->face = face;
+    f->typeface = face >= 0 ? r.faces[face].typeface : SkTypeface::MakeEmpty();
+    f->family = family;
+    f->size = size;
+    f->weight = weight;
+    f->italic = italic;
+    SkFontMetrics m;
+    SkFont probe(f->typeface, (float)size);
+    probe.setHinting(SkFontHinting::kNone);
+    probe.getMetrics(&m);
+    auto &o = f->metrics;
+    o.size = size;
+    o.underline_position = m.fUnderlinePosition ? m.fUnderlinePosition : size * 0.1;
+    o.underline_thickness = m.fUnderlineThickness ? m.fUnderlineThickness : size * 0.05;
+    if (family.rfind("system", 0) == 0) {
+        // Match capital height to San Francisco's.
+        if (family != "system-mono" && m.fCapHeight > 0) f->draw_scale = kCap * size / m.fCapHeight;
+        if (family == "system" && face >= 0 && r.faces[face].family.rfind("inter", 0) == 0) f->tracking = system_tracking(size, weight) * size;
+        o.ascent = kAscent * size;
+        o.descent = kDescent * size;
+        o.cap_height = kCap * size;
+        o.x_height = kXHeight * size;
+    } else {
+        o.ascent = -m.fAscent;
+        o.descent = m.fDescent;
+        o.leading = std::max(0.f, m.fLeading);
+        o.cap_height = m.fCapHeight;
+        o.x_height = m.fXHeight;
+    }
+    return f;
+}
+size_t copy_name(const std::string &s, char *buf, size_t cap) {
+    if (buf && cap) {
+        size_t n = std::min(cap - 1, s.size());
+        std::memcpy(buf, s.data(), n);
+        buf[n] = 0;
+    }
+    return s.size();
+}
+}  // namespace
+
+sk_sp<skia::textlayout::FontCollection> fonts::collection() {
+    auto &r = registry();
+    if (!r.collection) {
+        r.collection = sk_make_sp<skia::textlayout::FontCollection>();
+        r.collection->setDefaultFontManager(sk_make_sp<Manager>());
+        // Layouts are kept by their owners; the cache would only add memory.
+        r.collection->getParagraphCache()->turnOn(false);
+    }
+    return r.collection;
+}
+SkString fonts::exact_family(int face) { return SkStringPrintf("face#%d", face); }
+
+SkFont SrFont::skfont() const {
+    SkFont f(typeface, (float)(size * draw_scale));
+    f.setHinting(SkFontHinting::kNone);
+    f.setSubpixel(true);
+    f.setEdging(SkFont::Edging::kAntiAlias);
+    f.setLinearMetrics(true);
+    return f;
+}
+
+int32_t sr_fonts_register_file(const char *path) { Lock l(text_mutex()); return path ? registry().add_file(path) : 0; }
+int32_t sr_fonts_register_directory(const char *path) { Lock l(text_mutex()); return path ? registry().add_directory(path) : 0; }
+int32_t sr_fonts_register_data(const void *d, size_t n) { Lock l(text_mutex()); return d && n ? registry().add(SkData::MakeWithCopy(d, n)) : 0; }
+bool sr_font_family_exists(const char *family) { Lock l(text_mutex()); return !registry().resolve(lower(family)).empty(); }
+void sr_fonts_visit_families(void (*visit)(void *, const char *), void *user) {
+    std::set<std::string> names;
+    {
+        Lock l(text_mutex());
+        for (auto &f : registry().faces) names.insert(f.display);
+    }
+    if (visit) for (auto &n : names) visit(user, n.c_str());
+}
+
+SrFont *sr_font_create(const char *family, double size, double weight, bool italic) {
+    Lock l(text_mutex());
+    auto &r = registry();
+    if (!(size > 0)) size = 17;
+    if (!(weight > 0)) weight = 400;
+    std::string name = lower(family), real = r.resolve(name);
+    if (real.empty()) { name = "system"; real = r.resolve(name); }
+    // Like San Francisco, the stand-in has separate text and display cuts.
+    if (name == "system" && real == "inter" && size >= 20 && r.has("inter display")) real = "inter display";
+    return make(r.match(real, weight, italic), name, size, weight, italic);
+}
+SrFont *sr_font_create_postscript(const char *ps, double size) {
+    Lock l(text_mutex());
+    auto &r = registry();
+    if (ps) for (int i = 0; i < (int)r.faces.size(); i++) {
+        auto &f = r.faces[i];
+        if (f.postscript == ps) return make(i, f.family, size > 0 ? size : 17, f.weight, f.italic);
+    }
+    return nullptr;
+}
+SrFontMetrics sr_font_metrics(const SrFont *f) { return f ? f->metrics : SrFontMetrics{}; }
+double sr_font_weight(const SrFont *f) { return f ? f->weight : 0; }
+bool sr_font_is_italic(const SrFont *f) { return f && f->italic; }
+size_t sr_font_family_name(const SrFont *f, char *buf, size_t cap) {
+    if (!f) return copy_name("", buf, cap);
+    Lock l(text_mutex());
+    bool alias = f->family.rfind("system", 0) == 0 || f->face < 0;
+    return copy_name(alias ? f->family : registry().faces[f->face].display, buf, cap);
+}
+size_t sr_font_postscript_name(const SrFont *f, char *buf, size_t cap) {
+    Lock l(text_mutex());
+    return copy_name(f && f->face >= 0 ? registry().faces[f->face].postscript : "", buf, cap);
+}
+bool sr_font_glyphs(const SrFont *f, const uint16_t *u, uint16_t *g, int32_t n) {
+    if (!f || !u || !g) return false;
+    bool all = true;
+    for (int i = 0; i < n; i++) {
+        SkUnichar c = u[i];
+        bool pair = (c & 0xFC00) == 0xD800 && i + 1 < n && (u[i + 1] & 0xFC00) == 0xDC00;
+        if (pair) c = 0x10000 + ((c - 0xD800) << 10) + (u[i + 1] - 0xDC00);
+        g[i] = f->typeface->unicharToGlyph(c);
+        all &= g[i] != 0;
+        if (pair) g[++i] = 0;
+    }
+    return all;
+}
+void sr_font_advances(const SrFont *f, const uint16_t *g, double *out, int32_t n) {
+    if (!f || !g || !out || n <= 0) return;
+    std::vector<float> w(n);
+    f->skfont().getWidths({g, (size_t)n}, w);
+    for (int i = 0; i < n; i++) out[i] = w[i] + (w[i] > 0 ? f->tracking : 0);
+}
+SrPath *sr_font_copy_glyph_path(const SrFont *f, uint16_t glyph) {
+    auto *r = new SrPath;
+    if (f) if (auto p = f->skfont().getPath(glyph)) r->b = SkPathBuilder(*p);
+    return r;
+}

@@ -1,0 +1,632 @@
+// The layer tree: properties, geometry, compositing and the surface.
+#include "layer.h"
+
+#include "include/core/SkBlurTypes.h"
+#include "include/core/SkMaskFilter.h"
+#include "include/effects/SkImageFilters.h"
+#include "include/effects/SkTrimPathEffect.h"
+
+#include <algorithm>
+#include <cstdio>
+
+std::atomic<uint64_t> g_tree_version{1};
+
+namespace {
+struct Default { int count; Values value; };
+const Values kIdentity = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+const Values kBlack = {0, 0, 0, 1}, kClear = {0, 0, 0, 0}, kUnit = {0, 0, 1, 1};
+
+const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
+    static const auto *table = [] {
+        auto *d = new std::array<Default, SR_LAYER_PROPERTY_COUNT>;
+        for (auto &x : *d) x = {1, {0}};  // most are a single number, 0
+        auto set = [&](int p, Values v) { int n = (int)v.size(); (*d)[p] = {n, std::move(v)}; };
+        set(SR_BOUNDS, kClear);
+        set(SR_POSITION, {0, 0});
+        set(SR_ANCHOR_POINT, {0.5, 0.5});
+        set(SR_TRANSFORM, kIdentity);
+        set(SR_SUBLAYER_TRANSFORM, kIdentity);
+        for (int p : {SR_OPACITY, SR_DOUBLE_SIDED, SR_CONTENTS_FILTER, SR_BACKDROP_SATURATION, SR_STROKE_END, SR_LINE_WIDTH}) set(p, {1});
+        set(SR_BACKGROUND_COLOR, kClear);
+        set(SR_CORNER_MASK, {15});
+        set(SR_BORDER_COLOR, kBlack);
+        set(SR_SHADOW_COLOR, kBlack);
+        set(SR_SHADOW_OFFSET, {0, -3});
+        set(SR_SHADOW_RADIUS, {3});
+        set(SR_CONTENTS_RECT, kUnit);
+        set(SR_CONTENTS_CENTER, kUnit);
+        set(SR_CONTENTS_TINT, kClear);
+        set(SR_COLOR_MATRIX, {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0});
+        set(SR_GRADIENT_START, {0.5, 0});
+        set(SR_GRADIENT_END, {0.5, 1});
+        set(SR_FILL_COLOR, kBlack);
+        set(SR_STROKE_COLOR, kClear);
+        set(SR_MITER_LIMIT, {10});
+        for (int p : {SR_GRADIENT_COLORS, SR_GRADIENT_LOCATIONS, SR_LINE_DASH_PATTERN}) (*d)[p] = {0, {}};
+        return d;
+    }();
+    return *table;
+}
+bool valid(int p) { return p >= 0 && p < SR_LAYER_PROPERTY_COUNT; }
+
+// ---------------------------------------------------------------- geometry
+SkM44 m44(const Values &v) {
+    float f[16];
+    for (int i = 0; i < 16; i++) f[i] = (float)v[i];
+    return SkM44::ColMajor(f);  // row-vector rows are column-vector columns
+}
+// Maps the layer's bounds coordinates to its parent's. Core Animation
+// flattens every layer into its parent's plane, so z ends as 0.
+SkM44 to_parent(const Presentation &p, const Presentation *parent) {
+    SkRect b = p.bounds();
+    auto &pos = p.get(SR_POSITION), &anchor = p.get(SR_ANCHOR_POINT);
+    SkM44 m;
+    if (parent && parent->get(SR_SUBLAYER_TRANSFORM) != kIdentity) {
+        SkRect pb = parent->bounds();
+        auto &pa = parent->get(SR_ANCHOR_POINT);
+        float ax = pb.x() + (float)pa[0] * pb.width(), ay = pb.y() + (float)pa[1] * pb.height();
+        m = SkM44::Translate(ax, ay) * m44(parent->get(SR_SUBLAYER_TRANSFORM)) * SkM44::Translate(-ax, -ay);
+    }
+    m.preConcat(SkM44::Translate((float)pos[0], (float)pos[1], (float)p.num(SR_Z_POSITION)));
+    if (p.get(SR_TRANSFORM) != kIdentity) m.preConcat(m44(p.get(SR_TRANSFORM)));
+    m.preConcat(SkM44::Translate(-(b.x() + (float)anchor[0] * b.width()), -(b.y() + (float)anchor[1] * b.height())));
+    m.setRow(2, {0, 0, 1, 0});
+    return m;
+}
+SkMatrix to_root(const SrLayer *l, double time) {
+    SkMatrix total;
+    Presentation p(l, time);
+    for (;;) {
+        if (!l->parent) { total.postConcat(to_parent(p, nullptr).asM33()); return total; }
+        Presentation q(l->parent, time);
+        total.postConcat(to_parent(p, &q).asM33());
+        p = std::move(q);
+        l = l->parent;
+    }
+}
+std::vector<SrLayer *> in_z_order(const SrLayer *l, double time) {
+    std::vector<SrLayer *> v;
+    bool sorted = true;
+    std::vector<double> z;
+    for (auto &c : l->children) {
+        v.push_back(c.get());
+        z.push_back(c->animations.empty() ? c->props[SR_Z_POSITION][0] : Presentation(c.get(), time).num(SR_Z_POSITION));
+        if (z.size() > 1 && z.back() < z[z.size() - 2]) sorted = false;
+    }
+    if (sorted) return v;
+    std::vector<size_t> order(v.size());
+    for (size_t i = 0; i < order.size(); i++) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return z[a] < z[b]; });
+    std::vector<SrLayer *> r;
+    for (size_t i : order) r.push_back(v[i]);
+    return r;
+}
+
+// ----------------------------------------------------------------- drawing
+bool clear(const SrColor &c) { return !(c.a > 0); }
+
+struct Renderer {
+    SkCanvas *canvas;
+    double time;
+
+    static SkPath shape(const Presentation &p, double inset = 0) {
+        SkPathBuilder b;
+        SkRect r = p.bounds().makeInset((float)inset, (float)inset);
+        if (r.width() <= 0 || r.height() <= 0) return SkPath();
+        add_corner_rect(b, r, std::max(0.0, p.num(SR_CORNER_RADIUS) - inset), (uint32_t)p.num(SR_CORNER_MASK), (int)p.num(SR_CORNER_CURVE));
+        return b.detach();
+    }
+    void clip_to_shape(const Presentation &p) {
+        if (p.num(SR_CORNER_RADIUS) > 0) canvas->clipPath(shape(p), true);
+        else canvas->clipRect(p.bounds(), true);
+    }
+    void fill_shape(const Presentation &p, SkPaint &paint) {
+        paint.setAntiAlias(true);
+        if (p.num(SR_CORNER_RADIUS) > 0) canvas->drawPath(shape(p), paint);
+        else canvas->drawRect(p.bounds(), paint);
+    }
+
+    // Everything this layer draws, sublayers included, in its own coordinates.
+    SkRect extent(const SrLayer *l, const Presentation &p) {
+        SkRect r = p.bounds();
+        if (!p.num(SR_MASKS_TO_BOUNDS)) {
+            if (l->kind == SR_LAYER_SHAPE && !p.path.isEmpty()) {
+                float w = (float)(p.num(SR_LINE_WIDTH) * std::max(1.0, p.num(SR_MITER_LIMIT)));
+                r.join(p.path.getBounds().makeOutset(w, w));
+            }
+            if (l->image) r.join(image_rect(l, p));
+            for (auto &c : l->children) {
+                Presentation q(c.get(), time);
+                if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) <= 0) continue;
+                SkM44 m = to_parent(q, &p);
+                if (m.row(3) != SkV4{0, 0, 0, 1}) return SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f);
+                r.join(m.asM33().mapRect(extent(c.get(), q)));
+            }
+            if (p.num(SR_SHADOW_OPACITY) > 0) {
+                auto &o = p.get(SR_SHADOW_OFFSET);
+                float s = (float)p.num(SR_SHADOW_RADIUS) * 3 + 1;
+                SkRect from = r;
+                if (l->has_shadow_path) from.join(l->shadow_path.getBounds());
+                r.join(from.makeOffset((float)o[0], (float)o[1]).makeOutset(s, s));
+            }
+        }
+        float blur = (float)p.num(SR_BLUR_RADIUS) * 3;
+        return r.makeOutset(blur + 1, blur + 1);
+    }
+
+    static SkRect image_rect(const SrLayer *l, const Presentation &p) {
+        SkRect b = p.bounds();
+        auto &cr = p.get(SR_CONTENTS_RECT);
+        double w = l->image->image->width() / l->image->scale * cr[2], h = l->image->image->height() / l->image->scale * cr[3];
+        int g = (int)p.num(SR_CONTENTS_GRAVITY);
+        if (g == SR_GRAVITY_RESIZE || !(w > 0) || !(h > 0)) return b;
+        if (g == SR_GRAVITY_RESIZE_ASPECT || g == SR_GRAVITY_RESIZE_ASPECT_FILL) {
+            double sx = b.width() / w, sy = b.height() / h, s = g == SR_GRAVITY_RESIZE_ASPECT ? std::min(sx, sy) : std::max(sx, sy);
+            w *= s;
+            h *= s;
+            g = SR_GRAVITY_CENTER;
+        }
+        double x = b.centerX() - w / 2, y = b.centerY() - h / 2;
+        if (g == SR_GRAVITY_LEFT || g == SR_GRAVITY_TOP_LEFT || g == SR_GRAVITY_BOTTOM_LEFT) x = b.fLeft;
+        if (g == SR_GRAVITY_RIGHT || g == SR_GRAVITY_TOP_RIGHT || g == SR_GRAVITY_BOTTOM_RIGHT) x = b.fRight - w;
+        if (g == SR_GRAVITY_TOP || g == SR_GRAVITY_TOP_LEFT || g == SR_GRAVITY_TOP_RIGHT) y = b.fTop;
+        if (g == SR_GRAVITY_BOTTOM || g == SR_GRAVITY_BOTTOM_LEFT || g == SR_GRAVITY_BOTTOM_RIGHT) y = b.fBottom - h;
+        return SkRect::MakeXYWH((float)x, (float)y, (float)w, (float)h);
+    }
+
+    void draw_contents(const SrLayer *l, const Presentation &p, float alpha) {
+        SrColor tint = p.color(SR_CONTENTS_TINT);
+        SkPaint paint;
+        paint.setAntiAlias(true);
+        paint.setAlphaf(alpha);
+        if (!clear(tint)) paint.setColorFilter(tint_filter(sk(tint)));
+        if (l->picture) {
+            canvas->save();
+            canvas->clipRect(p.bounds(), true);
+            if (alpha < 1 || !clear(tint)) canvas->drawPicture(l->picture->picture, nullptr, &paint);
+            else canvas->drawPicture(l->picture->picture);
+            canvas->restore();
+            return;
+        }
+        if (!l->image) return;
+        const SkImage *img = l->image->image.get();
+        auto &cr = p.get(SR_CONTENTS_RECT), &cc = p.get(SR_CONTENTS_CENTER);
+        float w = (float)img->width(), h = (float)img->height();
+        SkRect src = SkRect::MakeXYWH((float)cr[0] * w, (float)cr[1] * h, (float)cr[2] * w, (float)cr[3] * h);
+        SkRect dst = image_rect(l, p);
+        auto smp = sampling((int)p.num(SR_CONTENTS_FILTER));
+        if (cc != kUnit) {
+            double pw = src.width() / l->image->scale, ph = src.height() / l->image->scale;
+            double caps[4] = {cc[0] * pw, cc[1] * ph, (1 - cc[0] - cc[2]) * pw, (1 - cc[1] - cc[3]) * ph};
+            draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint);
+        } else {
+            canvas->drawImageRect(img, src, dst, smp, &paint, SkCanvas::kStrict_SrcRectConstraint);
+        }
+    }
+    void draw_gradient(const Presentation &p, float alpha) {
+        auto &c = p.get(SR_GRADIENT_COLORS), &loc = p.get(SR_GRADIENT_LOCATIONS), &a = p.get(SR_GRADIENT_START), &b = p.get(SR_GRADIENT_END);
+        int n = (int)(c.size() / 4), type = (int)p.num(SR_GRADIENT_TYPE);
+        if (!n) return;
+        std::vector<SrColor> colors(n);
+        for (int i = 0; i < n; i++) colors[i] = {c[4 * i], c[4 * i + 1], c[4 * i + 2], c[4 * i + 3]};
+        SkRect r = p.bounds();
+        // Work in unit coordinates so that radial gradients stretch with the
+        // layer, as CAGradientLayer's do.
+        SkMatrix unit = SkMatrix::Translate(r.x(), r.y()) * SkMatrix::Scale(r.width(), r.height());
+        SkPoint p0 = {(float)a[0], (float)a[1]}, p1 = {(float)b[0], (float)b[1]};
+        double r0 = 0, r1 = 0;
+        SkMatrix local = unit;
+        if (type == SR_GRADIENT_LINEAR) {
+            // Isolines stay perpendicular to the axis on screen.
+            p0 = unit.mapPoint(p0);
+            p1 = unit.mapPoint(p1);
+            local = SkMatrix::I();
+        } else if (type == SR_GRADIENT_RADIAL) {
+            // `end` is the corner of the ellipse's box.
+            local = unit * SkMatrix::Translate(p0.x(), p0.y()) * SkMatrix::Scale(std::fabs(p1.x() - p0.x()), std::fabs(p1.y() - p0.y()));
+            p0 = p1 = {0, 0};
+            r1 = 1;
+        } else {
+            p0 = unit.mapPoint(p0);
+            p1 = unit.mapPoint(p1);
+            r0 = std::atan2(p1.y() - p0.y(), p1.x() - p0.x());
+            local = SkMatrix::I();
+        }
+        auto shader = gradient_shader(type, colors.data(), (int)loc.size() == n ? loc.data() : nullptr, n, p0, r0, p1, r1,
+                                      SR_GRADIENT_DRAW_BEFORE | SR_GRADIENT_DRAW_AFTER, &local);
+        SkPaint paint;
+        paint.setAlphaf(alpha);
+        paint.setShader(std::move(shader));
+        fill_shape(p, paint);
+    }
+    void draw_shape(const Presentation &p, float alpha) {
+        if (p.path.isEmpty()) return;
+        SkPaint paint;
+        paint.setAntiAlias(true);
+        if (SrColor f = p.color(SR_FILL_COLOR); !clear(f)) {
+            f.a *= alpha;
+            paint.setColor4f(sk(f));
+            SkPathBuilder b(p.path);
+            b.setFillType(p.num(SR_FILL_EVEN_ODD) ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
+            canvas->drawPath(b.detach(), paint);
+        }
+        double start = std::clamp(p.num(SR_STROKE_START), 0.0, 1.0), end = std::clamp(p.num(SR_STROKE_END), 0.0, 1.0);
+        SrColor s = p.color(SR_STROKE_COLOR);
+        if (clear(s) || p.num(SR_LINE_WIDTH) <= 0 || start >= end) return;
+        s.a *= alpha;
+        paint.setColor4f(sk(s));
+        configure_stroke(paint, p.num(SR_LINE_WIDTH), (int)p.num(SR_LINE_CAP), (int)p.num(SR_LINE_JOIN), p.num(SR_MITER_LIMIT));
+        sk_sp<SkPathEffect> effect;
+        if (start > 0 || end < 1) effect = SkTrimPathEffect::Make((float)start, (float)end);
+        auto &d = p.get(SR_LINE_DASH_PATTERN);
+        if (auto dash = dash_effect(d.data(), (int)d.size(), p.num(SR_LINE_DASH_PHASE)))
+            effect = effect ? SkPathEffect::MakeCompose(dash, effect) : dash;
+        paint.setPathEffect(std::move(effect));
+        canvas->drawPath(p.path, paint);
+    }
+    void draw_border(const Presentation &p, float alpha) {
+        double w = p.num(SR_BORDER_WIDTH);
+        SrColor c = p.color(SR_BORDER_COLOR);
+        if (w <= 0 || clear(c)) return;
+        SkPathBuilder ring(shape(p));
+        ring.addPath(shape(p, w));
+        ring.setFillType(SkPathFillType::kEvenOdd);
+        SkPaint paint;
+        paint.setAntiAlias(true);
+        c.a *= alpha;
+        paint.setColor4f(sk(c));
+        canvas->drawPath(ring.detach(), paint);
+    }
+    void draw_backdrop(const Presentation &p) {
+        double blur = p.num(SR_BACKDROP_BLUR_RADIUS), sat = p.num(SR_BACKDROP_SATURATION);
+        if (blur <= 0 && sat == 1) return;
+        sk_sp<SkImageFilter> f;
+        if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, SkTileMode::kMirror, nullptr);
+        if (sat != 1) {
+            const double r = 0.2126 * (1 - sat), g = 0.7152 * (1 - sat), b = 0.0722 * (1 - sat);
+            const double m[20] = {r + sat, g, b, 0, 0, r, g + sat, b, 0, 0, r, g, b + sat, 0, 0, 0, 0, 0, 1, 0};
+            f = SkImageFilters::ColorFilter(matrix_filter(m), f);
+        }
+        canvas->save();
+        clip_to_shape(p);
+        SkRect b = p.bounds();
+        // The filter already holds the scene, so replace rather than blend.
+        SkPaint src;
+        src.setBlendMode(SkBlendMode::kSrc);
+        canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &src, f.get(), 0));
+        canvas->restore();
+        canvas->restore();
+    }
+
+    // The outline that casts the shadow, when it is simple enough to blur
+    // directly instead of rendering the layer twice.
+    bool simple_shadow(const SrLayer *l, const Presentation &p, SkPath *out) {
+        if (l->has_shadow_path) { *out = l->shadow_path; return true; }
+        if (p.color(SR_BACKGROUND_COLOR).a < 1 || l->kind == SR_LAYER_SHAPE) return false;
+        SkRect b = p.bounds();
+        if (l->image && !b.makeOutset(0.01f, 0.01f).contains(image_rect(l, p))) return false;
+        for (auto &c : l->children) {
+            Presentation q(c.get(), time);
+            if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) <= 0) continue;
+            SkM44 m = to_parent(q, &p);
+            if (m.row(3) != SkV4{0, 0, 0, 1}) return false;
+            // extent() pads by one point for antialiasing.
+            if (!b.makeOutset(1.01f, 1.01f).contains(m.asM33().mapRect(extent(c.get(), q)))) return false;
+            if (p.num(SR_CORNER_RADIUS) > 0 && !q.num(SR_MASKS_TO_BOUNDS) && !clear(q.color(SR_BACKGROUND_COLOR))) {
+                // An opaque child could cover the rounded corners.
+                float r = (float)p.num(SR_CORNER_RADIUS) * 0.3f;
+                if (!b.makeInset(r, r).contains(m.asM33().mapRect(q.bounds()))) return false;
+            }
+        }
+        *out = shape(p);
+        return true;
+    }
+
+    void draw_body(const SrLayer *l, const Presentation &p, float alpha) {
+        if (SrColor c = p.color(SR_BACKGROUND_COLOR); !clear(c)) {
+            SkPaint paint;
+            c.a *= alpha;
+            paint.setColor4f(sk(c));
+            fill_shape(p, paint);
+        }
+        bool clips = p.num(SR_MASKS_TO_BOUNDS) != 0;
+        if (clips) { canvas->save(); clip_to_shape(p); }
+        if (l->kind == SR_LAYER_GRADIENT) draw_gradient(p, alpha);
+        if (l->kind == SR_LAYER_SHAPE) draw_shape(p, alpha);
+        draw_contents(l, p, alpha);
+        for (SrLayer *c : in_z_order(l, time)) draw(c, &p);
+        if (clips) canvas->restore();
+        draw_border(p, alpha);
+    }
+
+    // Draws in the layer's own coordinates; the canvas is already placed.
+    void draw_layer(const SrLayer *l, const Presentation &p) {
+        float opacity = (float)std::clamp(p.num(SR_OPACITY), 0.0, 1.0);
+        bool shadow = p.num(SR_SHADOW_OPACITY) > 0 && !p.num(SR_MASKS_TO_BOUNDS) && !clear(p.color(SR_SHADOW_COLOR));
+        double blur = p.num(SR_BLUR_RADIUS);
+        bool matrix = p.get(SR_COLOR_MATRIX) != defaults()[SR_COLOR_MATRIX].value;
+        int blend = (int)p.num(SR_BLEND_MODE);
+        // One drawing operation can carry the opacity itself.
+        int parts = !clear(p.color(SR_BACKGROUND_COLOR)) + (l->image || l->picture) + (p.num(SR_BORDER_WIDTH) > 0) +
+                    (l->kind == SR_LAYER_GRADIENT) + 2 * (l->kind == SR_LAYER_SHAPE) + 2 * !l->children.empty() + 2 * shadow;
+        bool group = (opacity < 1 && parts > 1) || blend != SR_BLEND_NORMAL || blur > 0 || matrix || l->mask;
+        if (group) {
+            SkPaint paint;
+            paint.setAlphaf(opacity);
+            paint.setBlendMode(blend_mode(blend));
+            sk_sp<SkImageFilter> f;
+            if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
+            if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, f);
+            paint.setImageFilter(std::move(f));
+            SkRect b = extent(l, p);
+            canvas->saveLayer(&b, &paint);
+            opacity = 1;
+        }
+        draw_backdrop(p);
+        SkPath cast;
+        if (shadow) {
+            SrColor c = p.color(SR_SHADOW_COLOR);
+            c.a *= std::clamp(p.num(SR_SHADOW_OPACITY), 0.0, 1.0);
+            auto &o = p.get(SR_SHADOW_OFFSET);
+            float sigma = (float)std::max(0.0, p.num(SR_SHADOW_RADIUS));
+            if (simple_shadow(l, p, &cast)) {
+                SkPaint paint;
+                paint.setAntiAlias(true);
+                paint.setColor4f(sk(c));
+                if (sigma > 0) paint.setMaskFilter(SkMaskFilter::MakeBlur(kNormal_SkBlurStyle, sigma));
+                canvas->save();
+                canvas->translate((float)o[0], (float)o[1]);
+                canvas->drawPath(cast, paint);
+                canvas->restore();
+                shadow = false;
+            } else {
+                SkPaint paint;
+                paint.setImageFilter(SkImageFilters::DropShadow((float)o[0], (float)o[1], sigma, sigma, sk(c), SkColorSpace::MakeSRGB(), nullptr));
+                SkRect b = extent(l, p);
+                canvas->saveLayer(&b, &paint);
+            }
+        }
+        draw_body(l, p, opacity);
+        if (shadow) canvas->restore();
+        if (l->mask) {
+            SkPaint in;
+            in.setBlendMode(SkBlendMode::kDstIn);
+            canvas->saveLayer(nullptr, &in);
+            draw(l->mask.get(), nullptr);
+            canvas->restore();
+        }
+        if (group) canvas->restore();
+    }
+
+    void draw(const SrLayer *l, const Presentation *parent) {
+        Presentation p(l, time);
+        if (p.num(SR_HIDDEN) || p.num(SR_OPACITY) <= 0) return;
+        canvas->save();
+        canvas->concat(to_parent(p, parent));
+        bool visible = true;
+        if (!p.num(SR_DOUBLE_SIDED)) {
+            SkMatrix m = canvas->getLocalToDeviceAs3x3();
+            SkPoint q[3] = {{0, 0}, {1, 0}, {0, 1}};
+            m.mapPoints(q);
+            SkVector a = q[1] - q[0], b = q[2] - q[0];
+            visible = a.x() * b.y() - a.y() * b.x() > 0;
+        }
+        // Off-screen content that clips itself costs nothing.
+        if (visible && p.num(SR_MASKS_TO_BOUNDS) && p.num(SR_BLUR_RADIUS) <= 0) visible = !canvas->quickReject(p.bounds());
+        if (visible) draw_layer(l, p);
+        canvas->restore();
+    }
+};
+}  // namespace
+
+int property_count(int p) { return valid(p) ? defaults()[p].count : 0; }
+
+SrLayer::SrLayer() { for (int i = 0; i < SR_LAYER_PROPERTY_COUNT; i++) props[i] = defaults()[i].value; }
+SrLayer::~SrLayer() { for (auto &c : children) c->parent = nullptr; }
+
+SrLayer *sr_layer_create(SrLayerKind kind) {
+    auto *l = new SrLayer;
+    l->kind = kind;
+    return l;
+}
+void sr_layer_set(SrLayer *l, SrLayerProperty p, const double *v, int32_t n) {
+    if (!l || !valid(p) || n < 0 || (n && !v)) return;
+    int want = property_count(p);
+    if ((want && n != want) || (p == SR_GRADIENT_COLORS && n % 4)) return;
+    for (int i = 0; i < n; i++) if (!std::isfinite(v[i])) return;
+    auto &cur = l->props[p];
+    if ((int)cur.size() == n && std::equal(v, v + n, cur.begin())) return;
+    cur.assign(v, v + n);
+    g_tree_version++;
+}
+static int32_t give(const Values &v, double *out, int32_t cap) {
+    if (out) std::copy_n(v.begin(), std::min((size_t)std::max(0, cap), v.size()), out);
+    return (int32_t)v.size();
+}
+int32_t sr_layer_get(const SrLayer *l, SrLayerProperty p, double *out, int32_t cap) { return l && valid(p) ? give(l->props[p], out, cap) : 0; }
+int32_t sr_layer_get_presentation(const SrLayer *l, SrLayerProperty p, double time, double *out, int32_t cap) {
+    return l && valid(p) ? give(Presentation(l, time).get(p), out, cap) : 0;
+}
+void sr_layer_set_image(SrLayer *l, const SrImage *i) {
+    if (!l || (l->image.get() == i && !l->picture)) return;
+    l->image = Ref<SrImage>(i);
+    l->picture = {};
+    g_tree_version++;
+}
+void sr_layer_set_picture(SrLayer *l, const SrPicture *p) {
+    if (!l || (l->picture.get() == p && !l->image)) return;
+    l->picture = Ref<SrPicture>(p && p->picture ? p : nullptr);
+    l->image = {};
+    g_tree_version++;
+}
+void sr_layer_set_path(SrLayer *l, const SrPath *p) {
+    if (!l) return;
+    l->path = p ? p->path() : SkPath();
+    g_tree_version++;
+}
+void sr_layer_set_shadow_path(SrLayer *l, const SrPath *p) {
+    if (!l) return;
+    l->has_shadow_path = p != nullptr;
+    l->shadow_path = p ? p->path() : SkPath();
+    g_tree_version++;
+}
+void sr_layer_set_mask(SrLayer *l, SrLayer *mask) {
+    if (!l || l->mask.get() == mask || mask == l) return;
+    l->mask = Ref<SrLayer>(mask);
+    g_tree_version++;
+}
+void sr_layer_set_user_data(SrLayer *l, void *u) { if (l) l->user = u; }
+void *sr_layer_get_user_data(const SrLayer *l) { return l ? l->user : nullptr; }
+void sr_layer_set_name(SrLayer *l, const char *n) { if (l) l->name = n ? n : ""; }
+
+void sr_layer_remove_from_parent(SrLayer *l) {
+    if (!l || !l->parent) return;
+    auto &v = l->parent->children;
+    l->parent = nullptr;
+    g_tree_version++;
+    v.erase(std::find_if(v.begin(), v.end(), [&](auto &c) { return c.get() == l; }));  // may free l
+}
+void sr_layer_insert(SrLayer *parent, SrLayer *child, int32_t index) {
+    if (!parent || !child) return;
+    for (SrLayer *a = parent; a; a = a->parent) if (a == child) return;  // would make a cycle
+    Ref<SrLayer> keep(child);
+    sr_layer_remove_from_parent(child);
+    auto &v = parent->children;
+    size_t at = index < 0 || (size_t)index > v.size() ? v.size() : (size_t)index;
+    v.insert(v.begin() + (long)at, keep);
+    child->parent = parent;
+    g_tree_version++;
+}
+SrLayer *sr_layer_parent(const SrLayer *l) { return l ? l->parent : nullptr; }
+int32_t sr_layer_child_count(const SrLayer *l) { return l ? (int32_t)l->children.size() : 0; }
+SrLayer *sr_layer_child(const SrLayer *l, int32_t i) { return l && i >= 0 && i < (int)l->children.size() ? l->children[(size_t)i].get() : nullptr; }
+
+bool sr_layer_convert_point(const SrLayer *from, const SrLayer *to, SrPoint pt, double time, SrPoint *out) {
+    SkPoint q = sk(pt);
+    if (from) q = to_root(from, time).mapPoint(q);
+    if (to) {
+        auto inv = to_root(to, time).invert();
+        if (!inv) return false;
+        q = inv->mapPoint(q);
+    }
+    if (out) *out = {q.x(), q.y()};
+    return true;
+}
+static SrLayer *hit(SrLayer *l, const Presentation *parent, SkPoint at, double time) {
+    Presentation p(l, time);
+    if (p.num(SR_HIDDEN)) return nullptr;
+    auto inv = to_parent(p, parent).asM33().invert();
+    if (!inv) return nullptr;
+    SkPoint q = inv->mapPoint(at);
+    SkRect b = p.bounds();
+    bool inside = q.x() >= b.fLeft && q.x() < b.fRight && q.y() >= b.fTop && q.y() < b.fBottom;
+    if (p.num(SR_MASKS_TO_BOUNDS) && !inside) return nullptr;
+    auto order = in_z_order(l, time);
+    for (size_t i = order.size(); i-- > 0;) if (auto *h = hit(order[i], &p, q, time)) return h;
+    return inside ? l : nullptr;
+}
+SrLayer *sr_layer_hit_test(SrLayer *l, SrPoint p, double time) {
+    if (!l) return nullptr;
+    if (!l->parent) return hit(l, nullptr, sk(p), time);
+    Presentation parent(l->parent, time);
+    return hit(l, &parent, sk(p), time);
+}
+
+void sr_layer_render(SrLayer *l, SrContext *c, double time) {
+    SkCanvas *canvas = context_canvas(c);
+    if (!l || !canvas) return;
+    canvas->save();
+    Renderer{canvas, time}.draw_layer(l, Presentation(l, time));
+    canvas->restore();
+}
+
+static void json(std::string &s, const SrLayer *l, const Presentation *parent, const SkMatrix &outer, double time) {
+    static const char *kinds[] = {"layer", "gradient", "shape"};
+    Presentation p(l, time);
+    SkMatrix m = outer * to_parent(p, parent).asM33();
+    SkRect r = m.mapRect(p.bounds());
+    char buf[256];
+    std::snprintf(buf, sizeof buf, "{\"kind\":\"%s\",\"frame\":[%.10g,%.10g,%.10g,%.10g],\"opacity\":%.10g,\"hidden\":%s", kinds[l->kind],
+                  std::round(r.x() * 1000.0) / 1000, std::round(r.y() * 1000.0) / 1000, std::round(r.width() * 1000.0) / 1000,
+                  std::round(r.height() * 1000.0) / 1000, p.num(SR_OPACITY), p.num(SR_HIDDEN) ? "true" : "false");
+    s += buf;
+    if (!l->name.empty()) {
+        s += ",\"name\":\"";
+        for (unsigned char c : l->name) {
+            if (c == '"' || c == '\\') { s += '\\'; s += (char)c; }
+            else if (c < 0x20) { std::snprintf(buf, sizeof buf, "\\u%04x", c); s += buf; }
+            else s += (char)c;
+        }
+        s += '"';
+    }
+    if (!l->children.empty()) {
+        s += ",\"children\":[";
+        for (size_t i = 0; i < l->children.size(); i++) { if (i) s += ','; json(s, l->children[i].get(), &p, m, time); }
+        s += ']';
+    }
+    s += '}';
+}
+void sr_layer_write_json(const SrLayer *root, double time, SrDataWriter write, void *user) {
+    if (!root || !write) return;
+    std::string s;
+    json(s, root, nullptr, SkMatrix::I(), time);
+    write(user, s.data(), s.size());
+}
+
+// ----------------------------------------------------------------- surface
+struct SrSurface : SrObject {
+    sk_sp<SkSurface> surface;
+    double scale = 1;
+    const SrLayer *last_root = nullptr;
+    uint64_t version = 0;
+    bool animating = false;
+    double last_time = 0;
+    SkColor4f background{};
+};
+SrSurface *sr_surface_create(double w, double h, double scale) {
+    if (!(scale > 0)) return nullptr;
+    auto s = make_surface((int)std::lround(w * scale), (int)std::lround(h * scale));
+    if (!s) return nullptr;
+    auto *r = new SrSurface;
+    r->surface = std::move(s);
+    r->scale = scale;
+    return r;
+}
+bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor background) {
+    if (!s) return false;
+    uint64_t version = g_tree_version;
+    bool animating = root && tree_animating(root);
+    if (s->version == version && s->last_root == root && s->background == sk(background) &&
+        ((!animating && !s->animating) || s->last_time == time)) return false;
+    SkCanvas *c = s->surface->getCanvas();
+    c->clear(sk(background));
+    c->save();
+    c->scale((float)s->scale, (float)s->scale);
+    if (root) Renderer{c, time}.draw(root, nullptr);
+    c->restore();
+    s->version = version;
+    s->last_root = root;
+    s->animating = animating;
+    s->last_time = time;
+    s->background = sk(background);
+    return true;
+}
+int32_t sr_surface_pixel_width(const SrSurface *s) { return s ? s->surface->width() : 0; }
+int32_t sr_surface_pixel_height(const SrSurface *s) { return s ? s->surface->height() : 0; }
+const void *sr_surface_pixels(const SrSurface *s, int64_t *stride) {
+    SkPixmap p;
+    if (!s || !s->surface->peekPixels(&p)) return nullptr;
+    if (stride) *stride = (int64_t)p.rowBytes();
+    return p.addr();
+}
+SrImage *sr_surface_copy_image(const SrSurface *s) { return s ? wrap_image(s->surface->makeImageSnapshot(), s->scale) : nullptr; }
+bool sr_surface_write_png(const SrSurface *s, const char *path) {
+    if (!s || !path) return false;
+    struct Out { FILE *f; bool ok; } out = {std::fopen(path, "wb"), false};
+    if (!out.f) return false;
+    encode_image(s->surface->makeImageSnapshot().get(), -1, [](void *u, const void *d, size_t n) {
+        auto *o = (Out *)u;
+        o->ok = std::fwrite(d, 1, n, o->f) == n;
+    }, &out);
+    return (std::fclose(out.f) == 0) && out.ok;
+}

@@ -1,0 +1,434 @@
+// Unit tests. Prints each failure and returns the number of them.
+#include "simrender.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+static int failures, checks;
+#define CHECK(c) do { checks++; if (!(c)) { failures++; std::printf("%s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
+#define NEAR(a, b, tol) do { checks++; double a_ = (a), b_ = (b); if (!(std::fabs(a_ - b_) <= (tol))) { failures++; std::printf("%s:%d: %s = %g, expected %g\n", __FILE__, __LINE__, #a, a_, b_); } } while (0)
+
+struct Pixels {
+    std::vector<uint8_t> v; int w, h;
+    const uint8_t *at(int x, int y) const { return &v[(size_t)(y * w + x) * 4]; }
+};
+static Pixels read(const SrImage *i) {
+    Pixels p{{}, sr_image_pixel_width(i), sr_image_pixel_height(i)};
+    p.v.resize((size_t)(p.w * p.h) * 4);
+    CHECK(sr_image_read_rgba(i, p.v.data(), p.w * 4, true));
+    return p;
+}
+static Pixels render(SrLayer *root, double w, double h, double scale, double time = 0) {
+    SrSurface *s = sr_surface_create(w, h, scale);
+    CHECK(sr_surface_render(s, root, time, sr_rgba(1, 1, 1, 1)));
+    SrImage *i = sr_surface_copy_image(s);
+    Pixels p = read(i);
+    sr_release(i); sr_release(s);
+    return p;
+}
+static bool is(const uint8_t *p, int r, int g, int b, int a = 255, int tol = 2) {
+    bool ok = std::abs(p[0] - r) <= tol && std::abs(p[1] - g) <= tol && std::abs(p[2] - b) <= tol && std::abs(p[3] - a) <= tol;
+    if (!ok) std::printf("  pixel %d %d %d %d\n", p[0], p[1], p[2], p[3]);
+    return ok;
+}
+static SrLayer *box(SrRect f, SrColor c, SrLayer *parent = nullptr) {
+    SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+    sr_layer_set_frame(l, f);
+    sr_layer_set_color(l, SR_BACKGROUND_COLOR, c);
+    if (parent) { sr_layer_insert(parent, l, -1); sr_release(l); }
+    return l;
+}
+static const SrColor red = {1, 0, 0, 1}, green = {0, 1, 0, 1}, blue = {0, 0, 1, 1}, none = {0, 0, 0, 0};
+
+static void paths() {
+    SrPath *p = sr_path_create();
+    CHECK(sr_path_is_empty(p));
+    sr_path_add_arc(p, sr_point(50, 50), 10, 0, 2 * M_PI, true);
+    SrRect b = sr_path_bounds(p);
+    NEAR(b.origin.x, 40, 0.01); NEAR(b.size.height, 20, 0.01);
+    CHECK(sr_path_contains(p, sr_point(50, 50), false));
+    SrPath *q = sr_path_create();
+    sr_path_add_arc(q, sr_point(0, 0), 10, 0, M_PI / 2, true);  // clockwise on screen: through the lower right
+    b = sr_path_bounds(q);
+    NEAR(b.origin.y, 0, 0.01); NEAR(b.size.width, 10, 0.01);
+    SrPoint end;
+    CHECK(sr_path_current_point(q, &end));
+    NEAR(end.y, 10, 0.01);
+    SrPath *r = sr_path_create();
+    sr_path_add_arc(r, sr_point(0, 0), 10, 0, M_PI / 2, false);  // the long way round
+    NEAR(sr_path_bounds(r).origin.y, -10, 0.01);
+    SrPath *line = sr_path_create();
+    sr_path_move(line, 0, 0); sr_path_line(line, 100, 0);
+    SrPath *trim = sr_path_copy_trimmed(line, 0.25, 0.75), *stroke = sr_path_copy_stroked(line, 4, SR_CAP_SQUARE, SR_JOIN_MITER, 10);
+    NEAR(sr_path_bounds(trim).origin.x, 25, 0.01); NEAR(sr_path_bounds(trim).size.width, 50, 0.01);
+    NEAR(sr_path_bounds(stroke).size.width, 104, 0.01); NEAR(sr_path_bounds(stroke).size.height, 4, 0.01);
+    SrPath *a = sr_path_create(), *c = sr_path_create();
+    sr_path_add_rect(a, sr_rect(0, 0, 10, 10)); sr_path_add_rect(c, sr_rect(5, 0, 10, 10));
+    SrPath *cut = sr_path_copy_op(a, c, SR_OP_SUBTRACT);
+    NEAR(sr_path_bounds(cut).size.width, 5, 0.01);
+    int counts[5] = {};
+    sr_path_visit(a, [](void *u, SrPathElement e, const SrPoint *) { ((int *)u)[e]++; }, counts);
+    CHECK(counts[SR_PATH_MOVE] == 1 && counts[SR_PATH_LINE] >= 3 && counts[SR_PATH_CLOSE] == 1);
+    for (void *o : {(void *)p, (void *)q, (void *)r, (void *)line, (void *)trim, (void *)stroke, (void *)a, (void *)c, (void *)cut}) sr_release(o);
+}
+
+// How far the left edge is in from the side, in pixels, `row` pixels down.
+static double inset(const Pixels &p, int row) {
+    double n = 0;
+    for (int x = 0; x < p.w / 2; x++) n += (255 - p.at(x, row)[3]) / 255.0;
+    return n;
+}
+static void corners() {
+    // Measured from Apple's simulator: radius 24 at 3x.
+    const struct { SrCornerCurve curve; double at[5]; } want[] = {
+        {SR_CORNER_CIRCULAR, {38.0, 17.9, 7.3, 1.7, 0.0}}, {SR_CORNER_UIKIT, {38.5, 17.9, 7.5, 2.7, 0.6}}};
+    const int rows[] = {8, 24, 40, 56, 80};
+    for (auto &w : want) {
+        SrContext *c = sr_context_create_bitmap(360, 360, 3);
+        SrPath *p = sr_path_create();
+        sr_path_add_corner_rect(p, sr_rect(0, 0, 120, 120), 24, SR_CORNER_ALL, w.curve);
+        sr_context_draw_path(c, p, SR_DRAW_FILL);
+        SrImage *i = sr_context_copy_image(c);
+        Pixels px = read(i);
+        for (int k = 0; k < 5; k++) NEAR(inset(px, rows[k]), w.at[k], 0.35);
+        sr_release(i); sr_release(p); sr_release(c);
+    }
+    // A pill stays a pill with any curve, and the bounds always hold.
+    for (int curve = 0; curve < 3; curve++) for (double r : {5.0, 18.0, 25.0, 80.0}) {
+        SrPath *p = sr_path_create();
+        sr_path_add_corner_rect(p, sr_rect(10, 10, 100, 50), r, SR_CORNER_ALL, (SrCornerCurve)curve);
+        SrRect b = sr_path_bounds(p);
+        NEAR(b.origin.x, 10, 0.05); NEAR(b.size.width, 100, 0.1); NEAR(b.size.height, 50, 0.1);
+        sr_release(p);
+    }
+}
+
+static SrTextLayout *text(const char *s, SrParagraphStyle st, double size = 17, double weight = 400) {
+    SrFont *f = sr_font_create("system", size, weight, false);
+    SrTextAttributes a = sr_text_attributes_default();
+    a.font = f;
+    SrText *t = sr_text_create();
+    sr_text_append(t, s, std::strlen(s), &a);
+    SrTextLayout *l = sr_text_layout_create(t, &st);
+    sr_release(t); sr_release(f);
+    return l;
+}
+static void texts() {
+    SrFont *f = sr_font_create("system", 17, 400, false);
+    SrFontMetrics m = sr_font_metrics(f);
+    NEAR(m.ascent + m.descent, 20.287109375, 1e-9);
+    sr_release(f);
+    SrParagraphStyle st = sr_paragraph_style_default();
+    // Frames in test-apps/01-hello-*/reference, rounded up to a third of a point there.
+    const struct { const char *s; double size, weight, w; } want[] = {{"Hello, world", 34, 700, 183.667}, {"Tapped 0 times", 17, 400, 117.333}, {"Tap me", 17, 600, 58}};
+    for (auto &w : want) {
+        SrTextLayout *l = text(w.s, st, w.size, w.weight);
+        NEAR(std::ceil(sr_text_layout_size(l).width * 3 - 1e-6) / 3, w.w, 0.34);
+        NEAR(sr_text_layout_size(l).height, w.size * 1.193359375, 1e-6);
+        // A measured size must fit itself.
+        SrParagraphStyle fit = st;
+        fit.max_width = sr_text_layout_size(l).width; fit.max_height = sr_text_layout_size(l).height;
+        fit.line_break = SR_BREAK_TRUNCATE_TAIL;
+        SrTextLayout *again = text(w.s, fit, w.size, w.weight);
+        CHECK(sr_text_layout_line_count(again) == 1 && !sr_text_layout_is_truncated(again));
+        sr_release(again); sr_release(l);
+    }
+    const char *lorem = "The quick brown fox jumps over the lazy dog and runs away";
+    st.max_width = 150;
+    SrTextLayout *l = text(lorem, st);
+    int n = sr_text_layout_line_count(l);
+    CHECK(n >= 3);
+    NEAR(sr_text_layout_size(l).height, n * 20.287109375, 1e-6);
+    CHECK(sr_text_layout_size(l).width <= 150.01);
+    CHECK(sr_text_layout_ideal_width(l) > 400 && sr_text_layout_min_width(l) < 60);
+    SrTextLine a, b;
+    CHECK(sr_text_layout_line(l, 0, &a) && sr_text_layout_line(l, 1, &b));
+    CHECK(a.range.location == 0 && b.range.location == a.range.length);
+    NEAR(a.baseline, 17 * 1950.0 / 2048, 1e-6);
+    // Caret and tap agree.
+    for (int64_t i : {(int64_t)0, (int64_t)5, b.range.location + 2, (int64_t)std::strlen(lorem)}) {
+        SrRect c = sr_text_layout_caret(l, i);
+        CHECK(sr_text_layout_index_at(l, sr_point(c.origin.x + 0.2, c.origin.y + 5)) == i);
+    }
+    SrRect rects[8];
+    CHECK(sr_text_layout_rects(l, {a.range.length - 4, 8}, rects, 8) == 2);
+    NEAR(rects[1].origin.y, a.rect.size.height, 1e-6);
+    SrRange word = sr_text_layout_word_at(l, 5);
+    CHECK(word.location == 4 && word.length == 5);
+    sr_release(l);
+
+    st.line_spacing = 6; st.line_height_multiple = 1.5;
+    l = text(lorem, st);
+    NEAR(sr_text_layout_size(l).height, n * 20.287109375 * 1.5 + (n - 1) * 6, 1e-4);
+    sr_release(l);
+
+    st = sr_paragraph_style_default();
+    st.max_width = 150; st.max_lines = 1;
+    for (SrLineBreak mode : {SR_BREAK_TRUNCATE_HEAD, SR_BREAK_TRUNCATE_TAIL, SR_BREAK_TRUNCATE_MIDDLE}) {
+        st.line_break = mode;
+        l = text(lorem, st);
+        CHECK(sr_text_layout_is_truncated(l) && sr_text_layout_line_count(l) == 1);
+        double w = sr_text_layout_size(l).width;
+        CHECK(w <= 150.02 && w > 125);
+        if (mode == SR_BREAK_TRUNCATE_HEAD) CHECK(sr_text_layout_index_at(l, sr_point(149.9, 5)) >= (int64_t)std::strlen(lorem) - 1);
+        sr_release(l);
+    }
+    // Height limits drop lines.
+    st = sr_paragraph_style_default();
+    st.max_width = 150; st.max_height = 45; st.line_break = SR_BREAK_TRUNCATE_TAIL;
+    l = text(lorem, st);
+    CHECK(sr_text_layout_line_count(l) == 2 && sr_text_layout_is_truncated(l));
+    sr_release(l);
+
+    // Indices are UTF-16; bad UTF-8 does not break anything.
+    st = sr_paragraph_style_default();
+    l = text("a\xF0\x9F\x8E\x89z\n", st);
+    CHECK(sr_text_layout_line_count(l) == 2);
+    CHECK(sr_text_layout_caret(l, 3).origin.x > sr_text_layout_caret(l, 1).origin.x + 10);
+    NEAR(sr_text_layout_caret(l, 5).origin.y, 20.287, 0.01);  // after the newline
+    sr_release(l);
+    l = text("\xFF\xC3(\xE2\x82", st);
+    CHECK(sr_text_layout_size(l).width > 0);
+    sr_release(l);
+    l = text("", st);
+    CHECK(sr_text_layout_size(l).height == 0);
+    NEAR(sr_text_layout_caret(l, 0).size.height, 20.287, 0.01);
+    sr_release(l);
+
+    // Right to left by content, aligned to the right in a wide frame.
+    st.max_width = 300;
+    l = text("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", st);
+    CHECK(sr_text_layout_line(l, 0, &a) && a.rect.origin.x > 200);
+    CHECK(sr_text_layout_caret(l, 0).origin.x > sr_text_layout_caret(l, 4).origin.x);
+    sr_release(l);
+
+    // An attachment is one character with its own box.
+    SrText *t = sr_text_create();
+    sr_text_append(t, "ab", 2, nullptr);
+    sr_text_append_attachment(t, sr_rect(0, -30, 40, 30), nullptr);
+    sr_text_append(t, "c", 1, nullptr);
+    CHECK(sr_text_length(t) == 4);
+    l = sr_text_layout_create(t, nullptr);
+    CHECK(sr_text_layout_rects(l, {2, 1}, rects, 8) == 1);
+    NEAR(rects[0].size.width, 40, 0.01); NEAR(rects[0].origin.y, 0, 0.01); NEAR(rects[0].size.height, 30, 0.01);
+    NEAR(sr_text_layout_size(l).height, 30 + 17 * 494.0 / 2048, 0.01);
+    sr_release(l); sr_release(t);
+}
+
+static void contexts() {
+    SrContext *c = sr_context_create_bitmap(40, 40, 2);
+    sr_context_set_fill_color(c, red);
+    sr_context_save(c);
+    sr_context_translate(c, 5, 5);
+    NEAR(sr_context_get_ctm(c).tx, 5, 1e-6);
+    sr_context_set_fill_color(c, blue);
+    sr_context_fill_rect(c, sr_rect(0, 0, 5, 5));
+    sr_context_restore(c);
+    sr_context_restore(c);  // unbalanced: ignored
+    sr_context_fill_rect(c, sr_rect(10, 0, 5, 5));
+    sr_context_set_alpha(c, 0.5);
+    sr_context_begin_layer(c);
+    sr_context_fill_rect(c, sr_rect(0, 12, 6, 6));
+    sr_context_set_fill_color(c, green);
+    sr_context_fill_rect(c, sr_rect(0, 12, 6, 6));
+    sr_context_end_layer(c);
+    SrImage *i = sr_context_copy_image(c);
+    Pixels p = read(i);
+    CHECK(is(p.at(12, 12), 0, 0, 255)); CHECK(is(p.at(24, 4), 255, 0, 0)); CHECK(is(p.at(4, 28), 0, 128, 0, 128)); CHECK(is(p.at(2, 2), 0, 0, 0, 0));
+    // PNG round trip.
+    std::string png;
+    CHECK(sr_image_encode(i, -1, [](void *u, const void *d, size_t n) { ((std::string *)u)->assign((const char *)d, n); }, &png));
+    SrImage *back = sr_image_create_encoded(png.data(), png.size(), 2);
+    CHECK(back && read(back).v == p.v);
+    NEAR(sr_image_size(back).width, 20, 1e-9);
+    CHECK(!sr_image_create_encoded("nonsense", 8, 1));
+    sr_release(back); sr_release(i); sr_release(c);
+
+    // Unextended gradients stop at their ends.
+    c = sr_context_create_bitmap(30, 1, 1);
+    const SrColor colors[] = {red, blue};
+    sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, nullptr, 2, sr_point(10, 0), 0, sr_point(20, 0), 0, SR_GRADIENT_DRAW_AFTER);
+    i = sr_context_copy_image(c);
+    p = read(i);
+    CHECK(is(p.at(5, 0), 0, 0, 0, 0)); CHECK(is(p.at(10, 0), 242, 0, 13)); CHECK(is(p.at(25, 0), 0, 0, 255));
+    sr_release(i); sr_release(c);
+}
+
+static void layers() {
+    SrLayer *root = box(sr_rect(0, 0, 100, 100), sr_rgba(1, 1, 1, 1));
+    SrLayer *a = box(sr_rect(10, 10, 40, 40), red, root), *b = box(sr_rect(20, 20, 40, 40), blue, root);
+    SrLayer *c = box(sr_rect(5, 5, 100, 10), green, a);
+    CHECK(sr_layer_parent(c) == a && sr_layer_child_count(root) == 2);
+    Pixels p = render(root, 100, 100, 1);
+    CHECK(is(p.at(12, 12), 255, 0, 0)); CHECK(is(p.at(30, 30), 0, 0, 255)); CHECK(is(p.at(80, 17), 0, 255, 0));
+    CHECK(sr_layer_hit_test(root, sr_point(30, 30), NAN) == b);
+    CHECK(sr_layer_hit_test(root, sr_point(80, 17), NAN) == c);
+    sr_layer_set_number(a, SR_Z_POSITION, 1);
+    sr_layer_set_number(a, SR_MASKS_TO_BOUNDS, 1);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(30, 30), 255, 0, 0)); CHECK(is(p.at(80, 17), 255, 255, 255));
+    CHECK(sr_layer_hit_test(root, sr_point(30, 30), NAN) == a);
+    CHECK(sr_layer_hit_test(root, sr_point(80, 17), NAN) == root);
+
+    // Scrolling is a change of bounds origin.
+    sr_layer_set_rect(a, SR_BOUNDS, sr_rect(0, 5, 40, 40));
+    SrPoint q;
+    CHECK(sr_layer_convert_point(c, nullptr, sr_point(0, 0), NAN, &q));
+    NEAR(q.x, 15, 1e-4); NEAR(q.y, 10, 1e-4);
+    // A quarter turn about the anchor.
+    sr_layer_set_affine_transform(b, {0, 1, -1, 0, 0, 0});
+    CHECK(sr_layer_convert_point(b, root, sr_point(0, 0), NAN, &q));
+    NEAR(q.x, 60, 1e-4); NEAR(q.y, 20, 1e-4);
+
+    // Group opacity blends the layer and its sublayers as one.
+    sr_layer_remove_from_parent(b);
+    CHECK(sr_layer_child_count(root) == 1);
+    sr_layer_set_number(a, SR_OPACITY, 0.5);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(20, 12), 127, 255, 127)); CHECK(is(p.at(20, 40), 255, 127, 127));
+
+    // A mask shows only where it is opaque.
+    SrLayer *mask = box(sr_rect(0, 5, 20, 40), sr_rgba(0, 0, 0, 1));
+    sr_layer_set_number(a, SR_OPACITY, 1);
+    sr_layer_set_mask(a, mask);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(20, 40), 255, 0, 0)); CHECK(is(p.at(40, 40), 255, 255, 255));
+    sr_layer_set_mask(a, nullptr);
+    sr_release(mask);
+
+    // Border inside the bounds, above the sublayers.
+    sr_layer_set_number(a, SR_BORDER_WIDTH, 2);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(11, 30), 0, 0, 0)); CHECK(is(p.at(13, 30), 255, 0, 0)); CHECK(is(p.at(9, 30), 255, 255, 255));
+
+    // A shadow shows outside; clipping removes it. Both ways of drawing agree.
+    sr_layer_set_number(a, SR_BORDER_WIDTH, 0);
+    sr_layer_set_number(a, SR_SHADOW_OPACITY, 1);
+    sr_layer_set_point(a, SR_SHADOW_OFFSET, 0, 6);
+    sr_layer_set_number(a, SR_SHADOW_RADIUS, 2);
+    CHECK(is(render(root, 100, 100, 1).at(30, 53), 255, 255, 255));
+    sr_layer_set_number(a, SR_MASKS_TO_BOUNDS, 0);
+    sr_layer_remove_from_parent(c);
+    Pixels fast = render(root, 100, 100, 1);
+    CHECK(fast.at(30, 53)[0] < 60);
+    sr_layer_set_color(a, SR_BACKGROUND_COLOR, none);
+    box(sr_rect(0, 5, 40, 40), red, a);
+    Pixels slow = render(root, 100, 100, 1);
+    int worst = 0;
+    for (size_t k = 0; k < fast.v.size(); k++) worst = std::max(worst, std::abs(fast.v[k] - slow.v[k]));
+    CHECK(worst <= 8);  // Skia blurs the two with slightly different approximations
+
+    // No cycles; invalid values are ignored.
+    sr_layer_insert(a, root, -1);
+    CHECK(sr_layer_parent(root) == nullptr);
+    sr_layer_set_number(a, SR_OPACITY, NAN);
+    double o;
+    CHECK(sr_layer_get(a, SR_OPACITY, &o, 1) == 1 && o == 1);
+    std::string json;
+    sr_layer_set_name(a, "say \"hi\"");
+    sr_layer_write_json(root, NAN, [](void *u, const void *d, size_t n) { ((std::string *)u)->assign((const char *)d, n); }, &json);
+    CHECK(json.find("\"name\":\"say \\\"hi\\\"\"") != std::string::npos && json.find("\"frame\":[10,10,40,40]") != std::string::npos);
+    sr_release(root);
+}
+
+static double value(SrLayer *l, SrLayerProperty p, double t, int i = 0) {
+    double v[20] = {};
+    sr_layer_get_presentation(l, p, t, v, 20);
+    return v[i];
+}
+static SrAnimation *number(SrLayerProperty p, double from, double to, double duration) {
+    SrAnimation *a = sr_animation_create(p, duration);
+    sr_animation_add_keyframe(a, 0, &from, 1);
+    sr_animation_add_keyframe(a, 1, &to, 1);
+    return a;
+}
+static void animations() {
+    SrLayer *l = box(sr_rect(0, 0, 10, 10), red);
+    int done = 0;
+    SrAnimation *a = number(SR_OPACITY, 0, 1, 2);
+    sr_animation_set_completion(a, [](void *u, bool f) { *(int *)u += f ? 1 : 100; }, &done);
+    sr_layer_add_animation(l, a, "fade", 10);
+    sr_release(a);
+    NEAR(value(l, SR_OPACITY, 9), 1, 1e-9);  // not started, no backwards fill
+    NEAR(value(l, SR_OPACITY, 11), 0.5, 1e-9);
+    NEAR(value(l, SR_OPACITY, NAN), 1, 1e-9);
+    CHECK(sr_layer_tick(l, 11) && done == 0);
+    CHECK(!sr_layer_tick(l, 12) && done == 1 && !sr_layer_has_animation(l, "fade"));
+
+    a = number(SR_KEY_POSITION_X, 0, 100, 1);  // ease in, ease out
+    sr_animation_set_timing(a, -1, 0.42, 0, 0.58, 1);
+    sr_layer_add_animation(l, a, "move", 0);
+    sr_release(a);
+    NEAR(value(l, SR_POSITION, 0.5), 50, 1e-3);
+    NEAR(value(l, SR_POSITION, 0.25), 12.9, 0.1);
+    NEAR(value(l, SR_POSITION, 0.25, 1), 5, 1e-9);
+    a = number(SR_KEY_POSITION_X, 5, 6, 1);
+    sr_animation_set_completion(a, [](void *u, bool f) { *(int *)u += f ? 1 : 100; }, &done);
+    sr_layer_add_animation(l, a, "move", 0);
+    sr_release(a);
+    sr_layer_remove_animation(l, "move");
+    CHECK(done == 101);
+
+    a = number(SR_KEY_ROTATION_Z, 0, 2 * M_PI, 1);  // a spinner
+    sr_animation_set_repeat(a, INFINITY, false);
+    sr_layer_add_animation(l, a, "spin", 0);
+    sr_release(a);
+    NEAR(value(l, SR_TRANSFORM, 7.25, 1), 1, 1e-6);
+    CHECK(sr_layer_tick(l, 1e6));
+    sr_layer_remove_all_animations(l);
+
+    a = number(SR_OPACITY, 0, 1, 1);  // there and back, one and a half times
+    sr_animation_set_repeat(a, 1.5, true);
+    sr_animation_set_fill_mode(a, SR_FILL_BOTH, false);
+    sr_layer_add_animation(l, a, nullptr, 1);
+    sr_release(a);
+    NEAR(value(l, SR_OPACITY, 0), 0, 1e-9); NEAR(value(l, SR_OPACITY, 2.75), 0.25, 1e-9); NEAR(value(l, SR_OPACITY, 99), 1, 1e-9);
+    CHECK(!sr_layer_tick(l, 99));
+    sr_layer_remove_all_animations(l);
+
+    double settle = sr_spring_settling_duration(1, 100, 10, 0);  // overshoots, then rests
+    CHECK(settle > 1 && settle < 2);
+    a = number(SR_KEY_POSITION_Y, 0, 100, settle);
+    sr_animation_set_spring(a, 1, 100, 10, 0);
+    sr_layer_add_animation(l, a, "spring", 0);
+    sr_release(a);
+    NEAR(value(l, SR_POSITION, 0.3628, 1), 116.3, 0.1);
+    NEAR(value(l, SR_POSITION, settle - 1e-6, 1), 100, 0.2);
+    sr_layer_remove_all_animations(l);
+
+    // Transforms turn rather than shear, in 3D too.
+    double from[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, to[16] = {-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 1.0 / 500, 0, 0, 0, 1};
+    a = sr_animation_create(SR_TRANSFORM, 1);
+    sr_animation_add_keyframe(a, 0, from, 16);
+    sr_animation_add_keyframe(a, 1, to, 16);  // half a turn about y, with perspective
+    sr_layer_add_animation(l, a, "flip", 0);
+    sr_release(a);
+    NEAR(value(l, SR_TRANSFORM, 0.25, 0), std::cos(M_PI / 4), 1e-6);
+    NEAR(value(l, SR_TRANSFORM, 0.25, 5), 1, 1e-6);
+    NEAR(value(l, SR_TRANSFORM, 1 - 1e-9, 11), 1.0 / 500, 1e-6);
+    sr_layer_remove_all_animations(l);
+
+    // The surface redraws only when something changed.
+    SrSurface *s = sr_surface_create(10, 10, 1);
+    CHECK(sr_surface_render(s, l, 0, none) && !sr_surface_render(s, l, 1, none));
+    sr_layer_set_number(l, SR_OPACITY, 1);
+    CHECK(!sr_surface_render(s, l, 1, none));
+    sr_layer_set_number(l, SR_OPACITY, 0.5);
+    CHECK(sr_surface_render(s, l, 1, none));
+    a = number(SR_OPACITY, 0, 1, 1);
+    sr_layer_add_animation(l, a, "x", 1);
+    sr_release(a);
+    CHECK(sr_surface_render(s, l, 1.1, none) && sr_surface_render(s, l, 1.2, none) && !sr_surface_render(s, l, 1.2, none));
+    sr_release(s);
+    sr_release(l);
+}
+
+int main() {
+    paths(); corners(); texts(); contexts(); layers(); animations();
+    sr_release(nullptr);
+    std::printf("%d checks, %d failed\n", checks, failures);
+    return failures ? 1 : 0;
+}

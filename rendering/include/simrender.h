@@ -1,0 +1,481 @@
+// SimRender: drawing, text and layer tree for the Linux iOS simulator.
+//
+// Plain C interface, so Swift, Objective-C and C++ can all call it. UIKit,
+// Core Graphics, Core Text, Core Animation and SwiftUI shims sit on top.
+//
+// Conventions
+//  * Units are points; the scale factor is applied only by the surface.
+//  * The origin is top-left and y points down, as in UIKit. A shim for a raw
+//    CGBitmapContext applies its own flip.
+//  * SrPoint/SrSize/SrRect/SrAffine/SrTransform3D have the same memory layout
+//    as CGPoint/CGSize/CGRect/CGAffineTransform/CATransform3D on 64-bit.
+//  * Colours are non-premultiplied sRGB, components 0...1.
+//  * Strings are UTF-8 with an explicit byte length. Text *indices* are UTF-16
+//    code units, matching NSString/NSRange.
+//  * Every object is reference counted. Functions named *_create* or *_copy*
+//    return +1; release with sr_release. Setters retain what they are given.
+//    All functions accept NULL objects and then do nothing / return zero.
+//  * Times are absolute seconds chosen by the caller. The engine never reads
+//    the clock, so the same tree at the same time gives the same pixels.
+//  * Retain/release, paths, images and text layouts may be used from any
+//    thread. A layer tree or a context belongs to one thread at a time.
+#ifndef SIMRENDER_H
+#define SIMRENDER_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined(__cplusplus)
+extern "C" {
+#endif
+#define SR_API __attribute__((visibility("default")))
+
+#define SR_VERSION 1
+SR_API int32_t sr_version(void);
+
+typedef struct { double x, y; } SrPoint;
+typedef struct { double width, height; } SrSize;
+typedef struct { SrPoint origin; SrSize size; } SrRect;
+typedef struct { double a, b, c, d, tx, ty; } SrAffine;
+typedef struct { double m[16]; } SrTransform3D;  // m11, m12, m13, m14, m21, ...
+typedef struct { double r, g, b, a; } SrColor;
+typedef struct { int64_t location, length; } SrRange;  // UTF-16
+
+// ---------------------------------------------------------------- objects
+typedef struct SrObject SrObject;
+typedef struct SrPath SrPath;          // CGMutablePath
+typedef struct SrImage SrImage;        // CGImage plus scale
+typedef struct SrPicture SrPicture;    // recorded, resolution-independent drawing
+typedef struct SrContext SrContext;    // CGContext
+typedef struct SrFont SrFont;          // CTFont / UIFont
+typedef struct SrText SrText;          // NSAttributedString being built
+typedef struct SrTextLayout SrTextLayout;  // CTFrame / laid-out UILabel or Text
+typedef struct SrLayer SrLayer;        // CALayer
+typedef struct SrAnimation SrAnimation;    // CAAnimation
+typedef struct SrSurface SrSurface;    // the simulated screen
+
+SR_API void *sr_retain(void *object);
+SR_API void sr_release(void *object);
+
+// ------------------------------------------------------------------ paths
+typedef enum { SR_CAP_BUTT = 0, SR_CAP_ROUND = 1, SR_CAP_SQUARE = 2 } SrLineCap;    // = CGLineCap
+typedef enum { SR_JOIN_MITER = 0, SR_JOIN_ROUND = 1, SR_JOIN_BEVEL = 2 } SrLineJoin;  // = CGLineJoin
+typedef enum {
+    SR_CORNER_CIRCULAR = 0,    // a true quarter circle; SwiftUI's .circular
+    SR_CORNER_CONTINUOUS = 1,  // the UIBezierPath(roundedRect:) shape; .continuous
+    SR_CORNER_UIKIT = 2        // what a UIView's plain layer.cornerRadius draws on iOS 18
+                               // and 27, measured from screenshots. It is not a circle.
+} SrCornerCurve;
+enum {  // = CACornerMask / UIRectCorner
+    SR_CORNER_TOP_LEFT = 1, SR_CORNER_TOP_RIGHT = 2,
+    SR_CORNER_BOTTOM_LEFT = 4, SR_CORNER_BOTTOM_RIGHT = 8, SR_CORNER_ALL = 15
+};
+typedef enum { SR_PATH_MOVE = 0, SR_PATH_LINE = 1, SR_PATH_QUAD = 2, SR_PATH_CUBIC = 3, SR_PATH_CLOSE = 4 } SrPathElement;  // = CGPathElementType
+typedef enum { SR_OP_UNION = 0, SR_OP_INTERSECT = 1, SR_OP_SUBTRACT = 2, SR_OP_XOR = 3 } SrPathOp;
+
+SR_API SrPath *sr_path_create(void);
+SR_API SrPath *sr_path_copy(const SrPath *);
+SR_API SrPath *sr_path_copy_transformed(const SrPath *, SrAffine);
+SR_API void sr_path_move(SrPath *, double x, double y);
+SR_API void sr_path_line(SrPath *, double x, double y);
+SR_API void sr_path_quad(SrPath *, double cx, double cy, double x, double y);
+SR_API void sr_path_cubic(SrPath *, double c1x, double c1y, double c2x, double c2y, double x, double y);
+SR_API void sr_path_close(SrPath *);
+SR_API void sr_path_add_rect(SrPath *, SrRect);
+SR_API void sr_path_add_ellipse(SrPath *, SrRect);
+SR_API void sr_path_add_rounded_rect(SrPath *, SrRect, double radius_x, double radius_y);
+// One radius for the masked corners, circular or iOS "continuous" shape.
+SR_API void sr_path_add_corner_rect(SrPath *, SrRect, double radius, uint32_t corner_mask, SrCornerCurve);
+// Radians. `clockwise` means clockwise as seen on screen (UIBezierPath's
+// meaning; CGPathAddArc's flag is the opposite in y-down coordinates).
+// Joins to the current point with a line, if there is one.
+SR_API void sr_path_add_arc(SrPath *, SrPoint center, double radius, double start, double end, bool clockwise);
+SR_API void sr_path_add_arc_to(SrPath *, SrPoint tangent1, SrPoint tangent2, double radius);
+SR_API void sr_path_add_path(SrPath *, const SrPath *other, SrAffine);
+SR_API bool sr_path_is_empty(const SrPath *);
+SR_API bool sr_path_equal(const SrPath *, const SrPath *);
+SR_API bool sr_path_current_point(const SrPath *, SrPoint *out);
+SR_API SrRect sr_path_bounds(const SrPath *);         // boundingBoxOfPath (tight)
+SR_API SrRect sr_path_control_bounds(const SrPath *); // boundingBox
+SR_API bool sr_path_contains(const SrPath *, SrPoint, bool even_odd);
+SR_API SrPath *sr_path_copy_stroked(const SrPath *, double width, SrLineCap, SrLineJoin, double miter_limit);
+SR_API SrPath *sr_path_copy_dashed(const SrPath *, double phase, const double *lengths, int32_t count);
+SR_API SrPath *sr_path_copy_trimmed(const SrPath *, double start, double end);  // 0...1 by length
+SR_API SrPath *sr_path_copy_op(const SrPath *, const SrPath *, SrPathOp);
+typedef void (*SrPathVisitor)(void *user, SrPathElement, const SrPoint *points);
+SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
+
+// ----------------------------------------------------------------- images
+// RGBA, 8 bits per channel. `scale` is pixels per point.
+SR_API SrImage *sr_image_create_rgba(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, bool premultiplied, double scale);
+SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP
+SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
+SR_API SrImage *sr_image_create_from_picture(const SrPicture *, SrSize size, double scale, bool opaque);
+SR_API int32_t sr_image_pixel_width(const SrImage *);
+SR_API int32_t sr_image_pixel_height(const SrImage *);
+SR_API double sr_image_scale(const SrImage *);
+SR_API SrSize sr_image_size(const SrImage *);  // points
+SR_API bool sr_image_read_rgba(const SrImage *, void *out, int64_t bytes_per_row, bool premultiplied);
+// Calls `write` once with the encoded bytes. jpeg_quality < 0 means PNG.
+typedef void (*SrDataWriter)(void *user, const void *bytes, size_t length);
+SR_API bool sr_image_encode(const SrImage *, double jpeg_quality, SrDataWriter write, void *user);
+
+// ---------------------------------------------------------------- drawing
+typedef enum {  // same numbering as CGBlendMode
+    SR_BLEND_NORMAL = 0, SR_BLEND_MULTIPLY, SR_BLEND_SCREEN, SR_BLEND_OVERLAY, SR_BLEND_DARKEN,
+    SR_BLEND_LIGHTEN, SR_BLEND_COLOR_DODGE, SR_BLEND_COLOR_BURN, SR_BLEND_SOFT_LIGHT,
+    SR_BLEND_HARD_LIGHT, SR_BLEND_DIFFERENCE, SR_BLEND_EXCLUSION, SR_BLEND_HUE, SR_BLEND_SATURATION,
+    SR_BLEND_COLOR, SR_BLEND_LUMINOSITY, SR_BLEND_CLEAR, SR_BLEND_COPY, SR_BLEND_SOURCE_IN,
+    SR_BLEND_SOURCE_OUT, SR_BLEND_SOURCE_ATOP, SR_BLEND_DESTINATION_OVER, SR_BLEND_DESTINATION_IN,
+    SR_BLEND_DESTINATION_OUT, SR_BLEND_DESTINATION_ATOP, SR_BLEND_XOR, SR_BLEND_PLUS_DARKER,
+    SR_BLEND_PLUS_LIGHTER
+} SrBlendMode;
+typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
+typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
+enum { SR_GRADIENT_DRAW_BEFORE = 1, SR_GRADIENT_DRAW_AFTER = 2 };  // = CGGradientDrawingOptions
+enum { SR_DRAW_FILL = 1, SR_DRAW_EVEN_ODD = 2, SR_DRAW_STROKE = 4 };
+
+// A context that records. Use it for UIView.draw(_:), SwiftUI Canvas and
+// UIGraphicsImageRenderer, then finish it to get a picture.
+SR_API SrContext *sr_context_create_recording(SrSize size);
+// The same for an area that does not start at 0,0, such as the bounds of a
+// scrolled view. Drawing outside `rect` may be dropped.
+SR_API SrContext *sr_context_create_recording_rect(SrRect rect);
+SR_API SrPicture *sr_context_finish_recording(SrContext *);  // +1; the context is then inert
+// A context that owns pixels, transparent at first.
+SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
+SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
+
+SR_API void sr_context_save(SrContext *);
+SR_API void sr_context_restore(SrContext *);
+SR_API void sr_context_translate(SrContext *, double x, double y);
+SR_API void sr_context_scale(SrContext *, double x, double y);
+SR_API void sr_context_rotate(SrContext *, double radians);
+SR_API void sr_context_concat(SrContext *, SrAffine);
+SR_API SrAffine sr_context_get_ctm(const SrContext *);  // excludes the scale factor
+SR_API void sr_context_clip_rect(SrContext *, SrRect);
+SR_API void sr_context_clip_path(SrContext *, const SrPath *, bool even_odd);
+SR_API SrRect sr_context_get_clip_bounds(const SrContext *);
+
+// Graphics state, saved and restored with the context.
+SR_API void sr_context_set_fill_color(SrContext *, SrColor);
+SR_API void sr_context_set_stroke_color(SrContext *, SrColor);
+SR_API void sr_context_set_line_width(SrContext *, double);
+SR_API void sr_context_set_line_cap(SrContext *, SrLineCap);
+SR_API void sr_context_set_line_join(SrContext *, SrLineJoin);
+SR_API void sr_context_set_miter_limit(SrContext *, double);
+SR_API void sr_context_set_line_dash(SrContext *, double phase, const double *lengths, int32_t count);
+SR_API void sr_context_set_alpha(SrContext *, double);
+SR_API void sr_context_set_blend_mode(SrContext *, SrBlendMode);
+SR_API void sr_context_set_antialias(SrContext *, bool);
+SR_API void sr_context_set_image_filter(SrContext *, SrImageFilter);
+// `blur` as in CGContextSetShadow (twice the Gaussian sigma). Alpha 0 turns it off.
+SR_API void sr_context_set_shadow(SrContext *, SrSize offset, double blur, SrColor);
+
+SR_API void sr_context_fill_rect(SrContext *, SrRect);
+SR_API void sr_context_clear_rect(SrContext *, SrRect);
+SR_API void sr_context_draw_path(SrContext *, const SrPath *, uint32_t draw_mode);  // SR_DRAW_*
+SR_API void sr_context_draw_image(SrContext *, const SrImage *, SrRect);
+// Draws the image's alpha in one colour: UIImage template rendering mode.
+SR_API void sr_context_draw_image_tinted(SrContext *, const SrImage *, SrRect, SrColor tint);
+// cap insets in points of the image: UIImage.resizableImage(withCapInsets:), stretch mode.
+SR_API void sr_context_draw_image_nine(SrContext *, const SrImage *, double top, double left, double bottom, double right, SrRect);
+SR_API void sr_context_draw_picture(SrContext *, const SrPicture *);
+// Fills the current clip. Linear: p0 to p1. Radial: circle p0/r0 to circle
+// p1/r1. Conic: centre p0, starting at angle r0 (radians), clockwise on screen.
+// `locations` may be NULL for even spacing.
+SR_API void sr_context_draw_gradient(SrContext *, SrGradientType, const SrColor *colors, const double *locations, int32_t count, SrPoint p0, double r0, SrPoint p1, double r1, uint32_t options);
+SR_API void sr_context_draw_text(SrContext *, const SrTextLayout *, SrPoint origin);
+// Positions are baseline points in user space. Uses the fill colour.
+SR_API void sr_context_draw_glyphs(SrContext *, const SrFont *, const uint16_t *glyphs, const SrPoint *positions, int32_t count);
+// Everything until the matching end is composited as one, with the alpha,
+// blend mode and shadow in force at begin.
+SR_API void sr_context_begin_layer(SrContext *);
+SR_API void sr_context_end_layer(SrContext *);
+// Like begin_layer, with a blur and an optional 4x5 row-major colour matrix
+// (offsets 0...1) applied to the group. End it with sr_context_end_layer.
+SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const double *color_matrix);
+
+// ------------------------------------------------------------------ fonts
+// Family names understood besides the registered ones:
+//   "system", "system-rounded", "system-serif", "system-mono"
+// and common iOS names (Helvetica Neue, Menlo, Georgia, ...), which map to
+// open fonts. No Apple font is included. Unknown families fall back to
+// "system"; use sr_font_family_exists to tell.
+SR_API int32_t sr_fonts_register_file(const char *path);  // returns the number of faces added
+SR_API int32_t sr_fonts_register_directory(const char *path);  // recursive
+SR_API int32_t sr_fonts_register_data(const void *data, size_t length);
+SR_API bool sr_font_family_exists(const char *family);
+SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family), void *user);
+
+// `weight` is 100...900 (regular 400, medium 500, semibold 600, bold 700).
+SR_API SrFont *sr_font_create(const char *family, double size, double weight, bool italic);
+SR_API SrFont *sr_font_create_postscript(const char *name, double size);  // NULL if not registered
+typedef struct {
+    double size, ascent, descent, leading, cap_height, x_height, underline_position, underline_thickness;
+} SrFontMetrics;  // all positive points; UIFont.lineHeight = ascent + descent
+SR_API SrFontMetrics sr_font_metrics(const SrFont *);
+SR_API double sr_font_weight(const SrFont *);
+SR_API bool sr_font_is_italic(const SrFont *);
+SR_API size_t sr_font_family_name(const SrFont *, char *buffer, size_t capacity);  // returns the full length
+SR_API size_t sr_font_postscript_name(const SrFont *, char *buffer, size_t capacity);
+SR_API bool sr_font_glyphs(const SrFont *, const uint16_t *utf16, uint16_t *glyphs, int32_t count);  // like CTFontGetGlyphsForCharacters
+SR_API void sr_font_advances(const SrFont *, const uint16_t *glyphs, double *advances, int32_t count);
+SR_API SrPath *sr_font_copy_glyph_path(const SrFont *, uint16_t glyph);
+
+// ------------------------------------------------------------------- text
+typedef enum { SR_ALIGN_LEFT = 0, SR_ALIGN_CENTER = 1, SR_ALIGN_RIGHT = 2, SR_ALIGN_JUSTIFIED = 3, SR_ALIGN_NATURAL = 4 } SrTextAlign;  // = NSTextAlignment on iOS
+typedef enum {  // = NSLineBreakMode
+    SR_BREAK_WORD_WRAP = 0, SR_BREAK_CHAR_WRAP = 1, SR_BREAK_CLIP = 2,
+    SR_BREAK_TRUNCATE_HEAD = 3, SR_BREAK_TRUNCATE_TAIL = 4, SR_BREAK_TRUNCATE_MIDDLE = 5
+} SrLineBreak;
+typedef enum { SR_DIRECTION_NATURAL = 0, SR_DIRECTION_LTR = 1, SR_DIRECTION_RTL = 2 } SrTextDirection;
+enum { SR_LINE_NONE = 0, SR_LINE_SINGLE = 1, SR_LINE_DOUBLE = 2, SR_LINE_DOTTED = 3, SR_LINE_DASHED = 4 };
+
+typedef struct {
+    const SrFont *font;        // NULL: system 17
+    SrColor color;
+    SrColor background;        // alpha 0: none
+    double kern;               // extra points per character
+    double baseline_offset;    // positive raises
+    int32_t underline, strikethrough;  // SR_LINE_*
+    SrColor underline_color, strikethrough_color;  // alpha 0: use `color`
+    SrSize shadow_offset;
+    double shadow_blur;
+    SrColor shadow_color;      // alpha 0: none
+} SrTextAttributes;
+SR_API SrTextAttributes sr_text_attributes_default(void);  // system 17, black
+
+// Append runs in order.
+SR_API SrText *sr_text_create(void);
+SR_API void sr_text_append(SrText *, const char *utf8, size_t length, const SrTextAttributes *);
+// An inline box (NSTextAttachment, SwiftUI Image in Text). It is one UTF-16
+// unit, U+FFFC. bounds.origin.y is the offset below the baseline, so
+// -height sits on the baseline. `image` may be NULL.
+SR_API void sr_text_append_attachment(SrText *, SrRect bounds, const SrImage *image);
+SR_API int64_t sr_text_length(const SrText *);  // UTF-16
+
+typedef struct {
+    double max_width;       // <= 0 or infinite: unlimited
+    double max_height;      // <= 0 or infinite: unlimited; drops lines that do not fit
+    int32_t max_lines;      // 0: unlimited
+    SrTextAlign align;
+    SrLineBreak line_break; // the truncating modes wrap by word and truncate the last line
+    SrTextDirection direction;
+    double line_spacing;    // added between lines
+    double line_height_multiple;  // 0 or 1: natural
+    double min_line_height, max_line_height;  // 0: none
+    double paragraph_spacing;     // added after each newline
+} SrParagraphStyle;
+SR_API SrParagraphStyle sr_paragraph_style_default(void);
+
+SR_API SrTextLayout *sr_text_layout_create(const SrText *, const SrParagraphStyle *);
+// Tight size: longest line and total height, not rounded. UILabel rounds this
+// up to whole pixels.
+SR_API SrSize sr_text_layout_size(const SrTextLayout *);
+SR_API double sr_text_layout_min_width(const SrTextLayout *);  // longest unbreakable piece
+SR_API double sr_text_layout_ideal_width(const SrTextLayout *);  // width without wrapping
+SR_API bool sr_text_layout_is_truncated(const SrTextLayout *);
+SR_API int32_t sr_text_layout_line_count(const SrTextLayout *);
+typedef struct {
+    SrRect rect;       // full line box
+    double baseline;   // y from the top of the layout
+    double ascent, descent;
+    SrRange range;     // includes a trailing newline
+} SrTextLine;
+SR_API bool sr_text_layout_line(const SrTextLayout *, int32_t index, SrTextLine *out);
+// Position for a tap, and the caret for a position.
+SR_API int64_t sr_text_layout_index_at(const SrTextLayout *, SrPoint);
+SR_API SrRect sr_text_layout_caret(const SrTextLayout *, int64_t index);
+// Writes up to `capacity` rects and returns the total (selection highlights,
+// link hit areas, attachment frames).
+SR_API int32_t sr_text_layout_rects(const SrTextLayout *, SrRange, SrRect *out, int32_t capacity);
+SR_API SrRange sr_text_layout_word_at(const SrTextLayout *, int64_t index);
+
+// ----------------------------------------------------------------- layers
+typedef enum { SR_LAYER_PLAIN = 0, SR_LAYER_GRADIENT = 1, SR_LAYER_SHAPE = 2 } SrLayerKind;
+
+// Numeric properties. All are set, read and animated the same way, as an array
+// of doubles. The comment gives the component count and the default.
+typedef enum {
+    SR_BOUNDS = 0,          // 4: x y w h = 0
+    SR_POSITION,            // 2: 0 0
+    SR_ANCHOR_POINT,        // 2: 0.5 0.5
+    SR_Z_POSITION,          // 1: 0
+    SR_TRANSFORM,           // 16: identity (CATransform3D order)
+    SR_SUBLAYER_TRANSFORM,  // 16: identity
+    SR_OPACITY,             // 1: 1
+    SR_HIDDEN,              // 1: 0
+    SR_MASKS_TO_BOUNDS,     // 1: 0
+    SR_DOUBLE_SIDED,        // 1: 1
+    SR_BACKGROUND_COLOR,    // 4: clear
+    SR_CORNER_RADIUS,       // 1: 0
+    SR_CORNER_MASK,         // 1: 15 (SR_CORNER_*)
+    SR_CORNER_CURVE,        // 1: SR_CORNER_CIRCULAR
+    SR_BORDER_WIDTH,        // 1: 0
+    SR_BORDER_COLOR,        // 4: opaque black
+    SR_SHADOW_COLOR,        // 4: opaque black
+    SR_SHADOW_OPACITY,      // 1: 0
+    SR_SHADOW_OFFSET,       // 2: 0 -3
+    SR_SHADOW_RADIUS,       // 1: 3
+    SR_CONTENTS_GRAVITY,    // 1: SR_GRAVITY_RESIZE
+    SR_CONTENTS_RECT,       // 4: 0 0 1 1
+    SR_CONTENTS_CENTER,     // 4: 0 0 1 1
+    SR_CONTENTS_TINT,       // 4: clear (off); draws the contents' alpha in this colour
+    SR_CONTENTS_FILTER,     // 1: SR_FILTER_LINEAR
+    SR_BLEND_MODE,          // 1: SR_BLEND_NORMAL
+    // Effects used by UIVisualEffectView and SwiftUI modifiers.
+    SR_BLUR_RADIUS,         // 1: 0, blurs this layer and its sublayers
+    SR_COLOR_MATRIX,        // 20: identity, 4x5 row-major, on this layer and its sublayers
+    SR_BACKDROP_BLUR_RADIUS,// 1: 0, blurs what is behind this layer's rounded bounds
+    SR_BACKDROP_SATURATION, // 1: 1
+    // SR_LAYER_GRADIENT
+    SR_GRADIENT_TYPE,       // 1: SR_GRADIENT_LINEAR
+    SR_GRADIENT_COLORS,     // 4 per stop: none
+    SR_GRADIENT_LOCATIONS,  // 1 per stop: none = even
+    SR_GRADIENT_START,      // 2: 0.5 0 (unit coordinates)
+    SR_GRADIENT_END,        // 2: 0.5 1
+    // SR_LAYER_SHAPE
+    SR_FILL_COLOR,          // 4: opaque black
+    SR_FILL_EVEN_ODD,       // 1: 0
+    SR_STROKE_COLOR,        // 4: clear
+    SR_STROKE_START,        // 1: 0
+    SR_STROKE_END,          // 1: 1
+    SR_LINE_WIDTH,          // 1: 1
+    SR_LINE_CAP,            // 1: SR_CAP_BUTT
+    SR_LINE_JOIN,           // 1: SR_JOIN_MITER
+    SR_MITER_LIMIT,         // 1: 10
+    SR_LINE_DASH_PHASE,     // 1: 0
+    SR_LINE_DASH_PATTERN,   // n: none
+    SR_LAYER_PROPERTY_COUNT,
+
+    // Animation only: parts of the properties above (CAAnimation key paths).
+    SR_KEY_POSITION_X = 100, SR_KEY_POSITION_Y, SR_KEY_BOUNDS_ORIGIN, SR_KEY_BOUNDS_SIZE,
+    SR_KEY_ROTATION_X, SR_KEY_ROTATION_Y, SR_KEY_ROTATION_Z,   // transform.rotation.*
+    SR_KEY_SCALE, SR_KEY_SCALE_X, SR_KEY_SCALE_Y,              // transform.scale.*
+    SR_KEY_TRANSLATION_X, SR_KEY_TRANSLATION_Y,                // transform.translation.*
+    SR_KEY_PATH = 200                                          // shape path (sr_animation_add_path)
+} SrLayerProperty;
+
+typedef enum {
+    SR_GRAVITY_RESIZE = 0, SR_GRAVITY_RESIZE_ASPECT, SR_GRAVITY_RESIZE_ASPECT_FILL, SR_GRAVITY_CENTER,
+    SR_GRAVITY_TOP, SR_GRAVITY_BOTTOM, SR_GRAVITY_LEFT, SR_GRAVITY_RIGHT,
+    SR_GRAVITY_TOP_LEFT, SR_GRAVITY_TOP_RIGHT, SR_GRAVITY_BOTTOM_LEFT, SR_GRAVITY_BOTTOM_RIGHT
+} SrGravity;  // top is the top of the screen
+
+SR_API SrLayer *sr_layer_create(SrLayerKind);
+SR_API void sr_layer_set(SrLayer *, SrLayerProperty, const double *values, int32_t count);
+// Returns the property's component count and copies up to `capacity` of them.
+SR_API int32_t sr_layer_get(const SrLayer *, SrLayerProperty, double *out, int32_t capacity);
+// The same, with animations applied at `time`: CALayer.presentation().
+SR_API int32_t sr_layer_get_presentation(const SrLayer *, SrLayerProperty, double time, double *out, int32_t capacity);
+// Contents: an image, or a picture recorded by draw(_:). A picture is drawn in
+// the layer's bounds coordinates (not moved to the bounds origin) and clipped
+// to the bounds. Each replaces the other; NULL clears.
+SR_API void sr_layer_set_image(SrLayer *, const SrImage *);
+SR_API void sr_layer_set_picture(SrLayer *, const SrPicture *);
+SR_API void sr_layer_set_path(SrLayer *, const SrPath *);         // SR_LAYER_SHAPE; copied
+SR_API void sr_layer_set_shadow_path(SrLayer *, const SrPath *);  // copied
+SR_API void sr_layer_set_mask(SrLayer *, SrLayer *mask);          // mask is in this layer's coordinates
+// For the owner's use, for example an unretained UIView pointer.
+SR_API void sr_layer_set_user_data(SrLayer *, void *);
+SR_API void *sr_layer_get_user_data(const SrLayer *);
+SR_API void sr_layer_set_name(SrLayer *, const char *);
+
+// Tree. A parent retains its sublayers; inserting moves a layer from any
+// previous parent.
+SR_API void sr_layer_insert(SrLayer *parent, SrLayer *child, int32_t index);  // index < 0 or past the end: append
+SR_API void sr_layer_remove_from_parent(SrLayer *);
+SR_API SrLayer *sr_layer_parent(const SrLayer *);  // not retained
+SR_API int32_t sr_layer_child_count(const SrLayer *);
+SR_API SrLayer *sr_layer_child(const SrLayer *, int32_t index);  // not retained
+
+// Geometry. With `time`, uses presentation values; pass NAN for model values.
+SR_API bool sr_layer_convert_point(const SrLayer *from, const SrLayer *to, SrPoint, double time, SrPoint *out);  // NULL `to`/`from`: the root's superlayer space
+SR_API SrLayer *sr_layer_hit_test(SrLayer *, SrPoint in_superlayer, double time);  // deepest layer, not retained
+
+// ------------------------------------------------------------- animations
+typedef enum { SR_FILL_REMOVED = 0, SR_FILL_FORWARDS = 1, SR_FILL_BACKWARDS = 2, SR_FILL_BOTH = 3 } SrFillMode;
+typedef enum { SR_CALC_LINEAR = 0, SR_CALC_DISCRETE = 1, SR_CALC_CUBIC = 2 } SrCalculationMode;
+
+// One keyframe track. Two keyframes make a CABasicAnimation; more make a
+// CAKeyframeAnimation. Leave a CABasicAnimation's missing end out by reading
+// the model value first.
+SR_API SrAnimation *sr_animation_create(SrLayerProperty, double duration);
+// `key_time` is 0...1, increasing.
+SR_API void sr_animation_add_keyframe(SrAnimation *, double key_time, const double *values, int32_t count);
+SR_API void sr_animation_add_path(SrAnimation *, double key_time, const SrPath *);  // SR_KEY_PATH; same element structure to blend
+// Cubic Bezier. segment -1: the whole animation; n: between keyframes n and n+1.
+SR_API void sr_animation_set_timing(SrAnimation *, int32_t segment, double c1x, double c1y, double c2x, double c2y);
+// Replaces the timing curve with a damped spring (CASpringAnimation). The
+// duration stays as set; sr_spring_settling_duration gives the natural one.
+SR_API void sr_animation_set_spring(SrAnimation *, double mass, double stiffness, double damping, double initial_velocity);
+SR_API double sr_spring_settling_duration(double mass, double stiffness, double damping, double initial_velocity);
+SR_API void sr_animation_set_calculation_mode(SrAnimation *, SrCalculationMode);
+SR_API void sr_animation_set_repeat(SrAnimation *, double count, bool autoreverses);  // INFINITY: forever
+SR_API void sr_animation_set_speed(SrAnimation *, double speed, double time_offset);
+SR_API void sr_animation_set_fill_mode(SrAnimation *, SrFillMode, bool removed_on_completion);
+SR_API void sr_animation_set_additive(SrAnimation *, bool);
+// `finished` is false when the animation is removed or replaced early; the call
+// then comes from inside the removing or replacing function. Finished
+// animations are reported from sr_layer_tick.
+typedef void (*SrAnimationCompletion)(void *user, bool finished);
+SR_API void sr_animation_set_completion(SrAnimation *, SrAnimationCompletion, void *user);
+
+// Starts at `begin_time` (absolute, so now + delay). An animation belongs to
+// one layer; adding with a key already in use replaces that one. NULL key: anonymous.
+SR_API void sr_layer_add_animation(SrLayer *, SrAnimation *, const char *key, double begin_time);
+SR_API void sr_layer_remove_animation(SrLayer *, const char *key);
+SR_API void sr_layer_remove_all_animations(SrLayer *);
+SR_API bool sr_layer_has_animation(const SrLayer *, const char *key);
+// Call once per frame, before rendering. Removes finished animations in the
+// tree, then calls their completions. Returns true while any animation remains.
+SR_API bool sr_layer_tick(SrLayer *root, double time);
+
+// -------------------------------------------------------------- rendering
+// The simulated screen: size in points, scale 2 or 3.
+SR_API SrSurface *sr_surface_create(double width, double height, double scale);
+// Draws the tree and returns true, or returns false and leaves the pixels when
+// nothing has changed since the last frame. `root` is positioned in points.
+SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor background);
+SR_API int32_t sr_surface_pixel_width(const SrSurface *);
+SR_API int32_t sr_surface_pixel_height(const SrSurface *);
+// Premultiplied RGBA, valid until the next render. For streaming.
+SR_API const void *sr_surface_pixels(const SrSurface *, int64_t *bytes_per_row);
+SR_API SrImage *sr_surface_copy_image(const SrSurface *);
+SR_API bool sr_surface_write_png(const SrSurface *, const char *path);
+// Draws a layer and its sublayers, without its position: CALayer.render(in:).
+SR_API void sr_layer_render(SrLayer *, SrContext *, double time);
+// The tree as JSON (kind, name, frame on screen, opacity) for tests and agents.
+SR_API void sr_layer_write_json(const SrLayer *root, double time, SrDataWriter write, void *user);
+
+// ------------------------------------------------------ typed conveniences
+static inline SrColor sr_rgba(double r, double g, double b, double a) { SrColor c = {r, g, b, a}; return c; }
+static inline SrRect sr_rect(double x, double y, double w, double h) { SrRect r = {{x, y}, {w, h}}; return r; }
+static inline SrPoint sr_point(double x, double y) { SrPoint p = {x, y}; return p; }
+static inline SrSize sr_size(double w, double h) { SrSize s = {w, h}; return s; }
+static inline SrAffine sr_affine_identity(void) { SrAffine t = {1, 0, 0, 1, 0, 0}; return t; }
+static inline void sr_layer_set_number(SrLayer *l, SrLayerProperty p, double v) { sr_layer_set(l, p, &v, 1); }
+static inline void sr_layer_set_point(SrLayer *l, SrLayerProperty p, double x, double y) { double v[2] = {x, y}; sr_layer_set(l, p, v, 2); }
+static inline void sr_layer_set_rect(SrLayer *l, SrLayerProperty p, SrRect r) { double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; sr_layer_set(l, p, v, 4); }
+static inline void sr_layer_set_color(SrLayer *l, SrLayerProperty p, SrColor c) { double v[4] = {c.r, c.g, c.b, c.a}; sr_layer_set(l, p, v, 4); }
+static inline void sr_layer_set_transform(SrLayer *l, SrLayerProperty p, SrTransform3D t) { sr_layer_set(l, p, t.m, 16); }
+static inline void sr_layer_set_affine_transform(SrLayer *l, SrAffine t) {
+    double v[16] = {t.a, t.b, 0, 0, t.c, t.d, 0, 0, 0, 0, 1, 0, t.tx, t.ty, 0, 1};
+    sr_layer_set(l, SR_TRANSFORM, v, 16);
+}
+// Sets bounds size and position for the current anchor point, like UIView.frame
+// with an identity transform.
+static inline void sr_layer_set_frame(SrLayer *l, SrRect f) {
+    double a[2], b[4];
+    if (sr_layer_get(l, SR_ANCHOR_POINT, a, 2) != 2 || sr_layer_get(l, SR_BOUNDS, b, 4) != 4) return;
+    b[2] = f.size.width; b[3] = f.size.height;
+    sr_layer_set(l, SR_BOUNDS, b, 4);
+    sr_layer_set_point(l, SR_POSITION, f.origin.x + a[0] * f.size.width, f.origin.y + a[1] * f.size.height);
+}
+
+#if defined(__cplusplus)
+}
+#endif
+#endif  // SIMRENDER_H
