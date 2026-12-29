@@ -23,6 +23,9 @@ shared format (contract 6 in `docs/plan.md`): `role`, `label`, `identifier`, `va
 `children`, plus `enabled: false` when disabled. `device.json` records the device, iOS build, Xcode build and fixed settings.
 
 `reference-data/system-font-widths.json` holds measured text widths for Apple's system font, from `scripts/measure_fonts.sh`.
+`reference-data/build-settings/<app>.json` is what `xcodebuild -showBuildSettings -json` reports for each app (Debug, iOS
+Simulator, arm64), from `scripts/dump_build_settings.py`. Personal paths and names are replaced by `$REPO`, `$HOME`, `$TMP`,
+`$PATH` and `user`.
 
 Two devices, because iOS 26 and later draw system controls in a different style:
 
