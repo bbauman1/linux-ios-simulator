@@ -42,8 +42,9 @@ public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kS
 
 // UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
 extension UIView: UIAppearance, UIAppearanceContainer {}
+extension UIBarItem: UIAppearance {}
 extension UIViewController: UIAppearanceContainer {}
-extension UIAppearance where Self: UIView {
+extension UIAppearance where Self: _SIMObject {
     public static func appearance() -> Self { appearance(whenContainedInInstancesOf: []) }
     public static func appearance(whenContainedInInstancesOf containers: [any UIAppearanceContainer.Type]) -> Self {
         let c = _classes.objc(for: Self.self), s = so_sel("appearanceWhenContainedInInstancesOfClasses:")

@@ -79,6 +79,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @end
 @interface UIFont ()
 @property(nonatomic, readonly) SrFont *srFont;
++ (UIFont *)simFontWithRenderer:(const SrFont *)font;
 /// Text styles put more space between lines than the font itself does.
 @property(nonatomic) CGFloat simLineGap;
 /// Set on fonts that follow the text size setting; nil from it means no change.
@@ -302,12 +303,15 @@ UITextRange *SIMTextRange(NSRange r);
 @interface NSTextContainer ()
 @property(nonatomic, weak) NSLayoutManager *layoutManager;
 @property(nonatomic, weak) UITextView *simView;
+@property(nonatomic, readonly) BOOL simShapesLines;  // a subclass chooses where lines go
 @end
 @interface NSLayoutManager ()
 - (void)simStorageChanged;
 @property(nonatomic, weak) NSTextStorage *simStorage;
-/// Valid until the text or the container changes.
-- (SrTextLayout *)simLayoutFor:(NSTextContainer *)c;
+// In the container's coordinates
+- (CGRect)simCaretAt:(NSUInteger)index;
+- (NSRange)simWordAt:(NSUInteger)index;
+- (NSUInteger)simIndexAt:(CGPoint)point in:(NSTextContainer *)container;
 @end
 @interface UITextView () <SIMKeyboardClient>
 - (void)simTextChanged;
@@ -353,4 +357,8 @@ extern UIEdgeInsets SIMScreenSafeArea(void);
         animations:(void (^)(void))animations completion:(void (^)(BOOL finished))completion;
 @end
 /// Sends what was set on the class's appearance proxies, once per view.
-extern void SIMApplyAppearance(UIView *view);
+extern void SIMApplyAppearance(id object, UIResponder *container);
+@interface UIBarItem (SIM)
+/// The item's own attributes over those of its appearance proxies.
+- (NSDictionary *)simTitleAttributesFor:(UIControlState)state in:(UIView *)bar;
+@end

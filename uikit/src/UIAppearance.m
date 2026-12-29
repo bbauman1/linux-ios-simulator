@@ -20,18 +20,18 @@ static NSMutableArray<SIMAppearanceProxy *> *gProxies;
   for (NSInvocation *old in [_calls copy]) if (old.selector == i.selector && m.numberOfArguments == 3) [_calls removeObject:old];
   [_calls addObject:i];
 }
-- (BOOL)simApplies:(UIView *)v {
+- (BOOL)simApplies:(id)v in:(UIResponder *)r {
   if (![v isKindOfClass:_class]) return NO;
   // Each container must hold the one before it.
-  UIResponder *r = v;
   for (Class c in _containers) {
-    do r = r.nextResponder; while (r && ![r isKindOfClass:c]);
+    while (r && ![r isKindOfClass:c]) r = r.nextResponder;
     if (!r) return NO;
+    r = r.nextResponder;
   }
   return YES;
 }
 @end
-void SIMApplyAppearance(UIView *v) {
+void SIMApplyAppearance(id v, UIResponder *container) {
   if (!gProxies.count || objc_getAssociatedObject(v, @selector(appearance))) return;
   objc_setAssociatedObject(v, @selector(appearance), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   // From the general to the particular: superclasses first, then more containers.
@@ -39,18 +39,23 @@ void SIMApplyAppearance(UIView *v) {
     if (a->_class != b->_class) return [(id)a->_class isSubclassOfClass:b->_class] ? NSOrderedDescending : [(id)b->_class isSubclassOfClass:a->_class] ? NSOrderedAscending : NSOrderedSame;
     return a->_containers.count < b->_containers.count ? NSOrderedAscending : a->_containers.count > b->_containers.count ? NSOrderedDescending : NSOrderedSame;
   }];
-  for (SIMAppearanceProxy *p in sorted) if ([p simApplies:v]) for (NSInvocation *i in p->_calls) [i invokeWithTarget:v];
+  for (SIMAppearanceProxy *p in sorted) if ([p simApplies:v in:container]) for (NSInvocation *i in p->_calls) [i invokeWithTarget:v];
+}
+static id Proxy(Class cls, NSArray *containers) {
+  if (!gProxies) gProxies = [NSMutableArray new];
+  for (SIMAppearanceProxy *p in gProxies) if (p->_class == cls && [p->_containers isEqual:containers]) return p;
+  SIMAppearanceProxy *p = [SIMAppearanceProxy alloc];
+  p->_class = cls; p->_containers = [containers copy]; p->_calls = [NSMutableArray new];
+  [gProxies addObject:p];
+  return p;
 }
 @implementation UIView (UIAppearance)
-+ (instancetype)appearance { return [self appearanceWhenContainedInInstancesOfClasses:@[]]; }
-+ (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers {
-  if (!gProxies) gProxies = [NSMutableArray new];
-  for (SIMAppearanceProxy *p in gProxies) if (p->_class == self && [p->_containers isEqual:containers]) return (id)p;
-  SIMAppearanceProxy *p = [SIMAppearanceProxy alloc];
-  p->_class = self; p->_containers = [containers copy]; p->_calls = [NSMutableArray new];
-  [gProxies addObject:p];
-  return (id)p;
-}
++ (instancetype)appearance { return Proxy(self, @[]); }
++ (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, containers); }
+@end
+@implementation UIBarItem (UIAppearance)
++ (instancetype)appearance { return Proxy(self, @[]); }
++ (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, containers); }
 @end
 
 @implementation UIMotionEffect
