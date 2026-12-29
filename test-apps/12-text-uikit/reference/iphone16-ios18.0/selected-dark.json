@@ -1,0 +1,1548 @@
+{
+ "role": "application",
+ "label": "TextUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": []
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Text",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            44
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Text",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              179.667,
+              65.333,
+              33.667,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  16.5,
+                  16.5
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  113.667,
+                  361,
+                  249.667
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    113.667,
+                    16.5,
+                    16.5
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "textField",
+                   "label": null,
+                   "identifier": "name",
+                   "value": "Name",
+                   "frame": [
+                    16,
+                    113.667,
+                    361,
+                    34.0
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "textField",
+                   "label": null,
+                   "identifier": "email",
+                   "value": "Email",
+                   "frame": [
+                    16,
+                    159.667,
+                    361,
+                    34
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "textField",
+                   "label": null,
+                   "identifier": "password",
+                   "value": "Password",
+                   "frame": [
+                    16,
+                    205.667,
+                    361,
+                    34
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "textField",
+                   "label": null,
+                   "identifier": "amount",
+                   "value": "12.5",
+                   "frame": [
+                    16,
+                    251.667,
+                    361,
+                    34
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "scrollView",
+                   "label": null,
+                   "identifier": "editor",
+                   "value": "Edit this text.",
+                   "frame": [
+                    16,
+                    297.667,
+                    361,
+                    38
+                   ],
+                   "children": [
+                    {
+                     "role": "scrollIndicator",
+                     "label": "Vertical scroll bar, 1 page",
+                     "identifier": null,
+                     "value": "0%",
+                     "frame": [
+                      344,
+                      297.667,
+                      30,
+                      38
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        371,
+                        258.667,
+                        3,
+                        36
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "scrollIndicator",
+                     "label": "Horizontal scroll bar, 1 page",
+                     "identifier": null,
+                     "value": "0%",
+                     "frame": [
+                      16,
+                      313.667,
+                      361,
+                      19
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        -23,
+                        329.667,
+                        36,
+                        3
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "15 characters",
+                   "identifier": "count",
+                   "value": null,
+                   "frame": [
+                    16,
+                    347.667,
+                    361,
+                    15.667
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": []
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": []
+      },
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        517,
+        393,
+        335
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": "Toolbar",
+         "identifier": "Toolbar",
+         "value": null,
+         "frame": [
+          0,
+          517,
+          393,
+          44
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            517,
+            393,
+            44
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              517,
+              393,
+              44
+             ],
+             "children": [
+              {
+               "role": "button",
+               "label": "Done",
+               "identifier": "keyboard-done",
+               "value": null,
+               "frame": [
+                319.333,
+                517,
+                73.667,
+                44
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          561,
+          393,
+          233
+         ],
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        16.167,
+        250.667,
+        344.333,
+        48
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          16.167,
+          250.667,
+          344.333,
+          48
+         ],
+         "children": []
+        },
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          16.167,
+          250.667,
+          344.333,
+          48
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            16.167,
+            250.667,
+            344.333,
+            48
+           ],
+           "children": []
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            16.167,
+            250.667,
+            344.333,
+            48
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              21.5,
+              250.667,
+              277.667,
+              48
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                21.5,
+                250.667,
+                277.667,
+                48
+               ],
+               "children": [
+                {
+                 "role": "genericElement",
+                 "label": "Cut",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  21.5,
+                  250.667,
+                  56.333,
+                  48
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    37.5,
+                    261.667,
+                    24.333,
+                    18
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "Cut",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      37.5,
+                      261.667,
+                      24.333,
+                      18
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  77.833,
+                  250.667,
+                  0.333,
+                  48
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    77.833,
+                    250.667,
+                    0.333,
+                    48
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      77.833,
+                      250.667,
+                      0.333,
+                      48
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "genericElement",
+                 "label": "Copy",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  77.833,
+                  250.667,
+                  68,
+                  48
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    93.833,
+                    261.667,
+                    36,
+                    18
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "Copy",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      93.833,
+                      261.667,
+                      36,
+                      18
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  145.833,
+                  250.667,
+                  0.333,
+                  48
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    145.833,
+                    250.667,
+                    0.333,
+                    48
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      145.833,
+                      250.667,
+                      0.333,
+                      48
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "genericElement",
+                 "label": "Paste",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  145.833,
+                  250.667,
+                  70.333,
+                  48
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    161.833,
+                    261.667,
+                    38.333,
+                    18
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "paste",
+                     "identifier": "doc.on.clipboard",
+                     "value": null,
+                     "frame": [
+                      161.833,
+                      260.333,
+                      0,
+                      20.667
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Paste",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      161.833,
+                      261.667,
+                      38.333,
+                      18
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  216.167,
+                  250.667,
+                  0.333,
+                  48
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    216.167,
+                    250.667,
+                    0.333,
+                    48
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      216.167,
+                      250.667,
+                      0.333,
+                      48
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "genericElement",
+                 "label": "AutoFill",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  216.167,
+                  250.667,
+                  83,
+                  48
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    232.167,
+                    261.667,
+                    51,
+                    18
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "AutoFill",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      232.167,
+                      261.667,
+                      51,
+                      18
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Forward",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              299.167,
+              250.667,
+              33.667,
+              48
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        517,
+        393,
+        335
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          517,
+          393,
+          44
+         ],
+         "children": []
+        },
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          561,
+          393,
+          233
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            561,
+            393,
+            291
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              561,
+              393,
+              291
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                561,
+                393,
+                291
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          561,
+          393,
+          233
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            561,
+            393,
+            233
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              561,
+              393,
+              233
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "UIKeyboardLayoutStar Preview",
+               "value": null,
+               "frame": [
+                0,
+                561,
+                393,
+                233
+               ],
+               "children": [
+                {
+                 "role": "button",
+                 "label": "Q",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  568,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "W",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  39.333,
+                  568,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "E",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  78.667,
+                  568,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "R",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  118,
+                  568,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "T",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  157.333,
+                  568,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Y",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  196.667,
+                  568,
+                  39,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "U",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  235.667,
+                  568,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "I",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  275,
+                  568,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "O",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  314.333,
+                  568,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "P",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  353.667,
+                  568,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "A",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  19.333,
+                  622,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "S",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  58.667,
+                  622,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "D",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  98,
+                  622,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "F",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  137.333,
+                  622,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "G",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  177.191,
+                  622,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "H",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  216.524,
+                  622,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "J",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  255.857,
+                  622,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "K",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  295.191,
+                  622,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "L",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  334.524,
+                  622,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "shift",
+                 "identifier": "shift",
+                 "value": null,
+                 "frame": [
+                  0,
+                  676,
+                  50.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Z",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  58.667,
+                  676,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "X",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  98,
+                  676,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "C",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  137.333,
+                  676,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "V",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  177.191,
+                  676,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "B",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  216.524,
+                  676,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "N",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  255.857,
+                  676,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "M",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  295.191,
+                  676,
+                  39.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "delete",
+                 "identifier": "delete",
+                 "value": null,
+                 "frame": [
+                  342.725,
+                  676,
+                  50.333,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "numbers",
+                 "identifier": "more",
+                 "value": null,
+                 "frame": [
+                  0,
+                  730,
+                  98.667,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "space",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  97.333,
+                  730,
+                  197.667,
+                  46
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "return",
+                 "identifier": "Return",
+                 "value": null,
+                 "frame": [
+                  295,
+                  730,
+                  98,
+                  46
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "role": "genericElement",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          561,
+          393,
+          291
+         ],
+         "children": [
+          {
+           "role": "button",
+           "label": "Emoji",
+           "identifier": null,
+           "value": null,
+           "frame": [
+            8.477,
+            783.699,
+            68.085,
+            68.735
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              8.477,
+              783.699,
+              0,
+              0
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "button",
+           "label": "Dictate",
+           "identifier": "dictation",
+           "value": null,
+           "frame": [
+            316.437,
+            783.366,
+            68.085,
+            68.735
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              316.437,
+              783.366,
+              0,
+              0
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "button",
+           "label": "Dictate",
+           "identifier": "dictation",
+           "value": null,
+           "frame": [
+            316.437,
+            783.366,
+            68.085,
+            68.735
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              316.437,
+              783.366,
+              0,
+              0
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

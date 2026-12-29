@@ -38,4 +38,28 @@ typedef NSString *UITextContentType NS_TYPED_ENUM;
 @property(nonatomic, readonly, getter=isEmpty) BOOL empty;
 @property(nonatomic, readonly) UITextPosition *start, *end;
 @end
+/// The part of Apple's protocol that apps call. Text that an input method is still composing is not covered.
+@protocol UITextInput <UIKeyInput>
+@property(nullable, nonatomic, copy) UITextRange *selectedTextRange;
+@property(nonatomic, readonly) UITextPosition *beginningOfDocument, *endOfDocument;
+- (nullable NSString *)textInRange:(UITextRange *)range;
+- (void)replaceRange:(UITextRange *)range withText:(NSString *)text;
+- (nullable UITextRange *)textRangeFromPosition:(UITextPosition *)fromPosition toPosition:(UITextPosition *)toPosition;
+- (nullable UITextPosition *)positionFromPosition:(UITextPosition *)position offset:(NSInteger)offset;
+- (NSComparisonResult)comparePosition:(UITextPosition *)position toPosition:(UITextPosition *)other;
+- (NSInteger)offsetFromPosition:(UITextPosition *)from toPosition:(UITextPosition *)toPosition;
+- (CGRect)firstRectForRange:(UITextRange *)range;
+- (CGRect)caretRectForPosition:(UITextPosition *)position;
+- (nullable UITextPosition *)closestPositionToPoint:(CGPoint)point;
+@end
+/// Editing actions. The host sends copy, cut, paste and selectAll as key names.
+@protocol UIResponderStandardEditActions <NSObject>
+@optional
+- (void)cut:(nullable id)sender;
+- (void)copy:(nullable id)sender;
+- (void)paste:(nullable id)sender;
+- (void)delete:(nullable id)sender;
+- (void)select:(nullable id)sender;
+- (void)selectAll:(nullable id)sender;
+@end
 NS_ASSUME_NONNULL_END
