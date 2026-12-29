@@ -67,7 +67,7 @@ enum Templates {
     }
 
     /// `Bundle.module`, which SwiftPM would otherwise generate.
-    static func bundleAccessor(_ name: String) -> String {
+    static func bundleAccessor(_ name: String, objcInterop: Bool) -> String {
         """
         import Foundation
 
@@ -75,12 +75,12 @@ enum Templates {
 
         extension Foundation.Bundle {
             /// Resources of this package target.
-            static let module: Bundle = {
+            \(objcInterop ? "nonisolated(unsafe) " : "")static let module: Bundle = {
                 let name = \(swiftLiteral(name + ".bundle"))
                 let places = [Bundle.main.resourceURL, Bundle(for: BundleFinder.self).resourceURL, Bundle.main.bundleURL,
                               Bundle.main.executableURL?.deletingLastPathComponent()]
                 for place in places {
-                    if let url = place?.appendingPathComponent(name), let bundle = Bundle(url: url) { return bundle }
+                    if let url = place?.appendingPathComponent(name), let bundle = Bundle(url: url) as Bundle? { return bundle }
                 }
                 fatalError("cannot find \\(name)")
             }()

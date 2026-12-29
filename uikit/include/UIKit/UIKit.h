@@ -41,6 +41,9 @@
 #import <UIKit/UISearchController.h>
 #import <UIKit/UIControls.h>
 #import <UIKit/UIPageControl.h>
+#import <UIKit/UICoordinateSpace.h>
+#import <UIKit/UIPress.h>
+#import <UIKit/UITextInputMode.h>
 #import <UIKit/UIPickerView.h>
 #import <UIKit/UICalendarView.h>
 #import <UIKit/UIPresentationController.h>

@@ -130,7 +130,13 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = _layoutMargins; return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
 - (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
-- (void)setLayoutMargins:(UIEdgeInsets)m { _layoutMargins = m; if (_simLayoutIfLoaded) [self simMarkLayoutDirty]; }
+- (void)setLayoutMargins:(UIEdgeInsets)m {
+  if (UIEdgeInsetsEqualToEdgeInsets(m, _layoutMargins)) return;
+  _layoutMargins = m;
+  if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
+  [self layoutMarginsDidChange];
+}
+- (void)layoutMarginsDidChange {}
 - (NSArray<UIView *> *)simAccessibilityChildren { return nil; }
 - (CGRect)simAccessibilityRect { return self.bounds; }
 - (void)safeAreaInsetsDidChange {}

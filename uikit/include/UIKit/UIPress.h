@@ -1,0 +1,27 @@
+#pragma once
+// Buttons of remotes and keyboards, and the focus that moves between views. Nothing sends presses, and nothing has focus.
+#import <UIKit/UIEvent.h>
+#import <UIKit/UIGestureRecognizer.h>
+NS_ASSUME_NONNULL_BEGIN
+typedef NS_ENUM(NSInteger, UIPressPhase) { UIPressPhaseBegan, UIPressPhaseChanged, UIPressPhaseStationary, UIPressPhaseEnded, UIPressPhaseCancelled };
+typedef NS_ENUM(NSInteger, UIPressType) { UIPressTypeUpArrow, UIPressTypeDownArrow, UIPressTypeLeftArrow, UIPressTypeRightArrow, UIPressTypeSelect, UIPressTypeMenu, UIPressTypePlayPause };
+@interface UIPress : NSObject
+@property(nonatomic, readonly) NSTimeInterval timestamp;
+@property(nonatomic, readonly) UIPressPhase phase;
+@property(nonatomic, readonly) UIPressType type;
+@property(nonatomic, readonly) CGFloat force;
+@end
+@interface UIPressesEvent : UIEvent
+@property(nonatomic, readonly) NSSet<UIPress *> *allPresses;
+@end
+@interface UIResponder (UIPress)
+- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(nullable UIPressesEvent *)event;
+- (void)pressesChanged:(NSSet<UIPress *> *)presses withEvent:(nullable UIPressesEvent *)event;
+- (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(nullable UIPressesEvent *)event;
+- (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(nullable UIPressesEvent *)event;
+@end
+@interface UIFocusSystem : NSObject
+/// nil, as on an iPhone without a keyboard.
++ (nullable UIFocusSystem *)focusSystemForEnvironment:(id)environment;
+@end
+NS_ASSUME_NONNULL_END
