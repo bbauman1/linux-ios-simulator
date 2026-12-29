@@ -42,6 +42,8 @@ for another compiler.
 | GameplayKit | Random sources and distributions, state machines | Everything else. A seed gives the same numbers in every run, but not Apple's |
 | PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
 | WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
+| NaturalLanguage | `NLLanguageRecognizer` for 58 languages, `NLTokenizer`, token types, language and script from `NLTagger` | Word classes, names, lemmas, sentiment, embeddings. The language is guessed from scripts, letters and common words, not by a trained model: short texts go wrong more often than Apple's, and the probabilities are different |
+| Symbols | Every SF Symbols effect and its options, as values | Playing them, which is up to SwiftUI and UIKit: read `configuration` |
 | ObjectiveC | Associated objects, names and parents of classes | Methods: looking one up finds nothing, so apps that swap methods leave them alone |
 | MachO | The list of loaded images | Everything about the Mach-O file format |
 | SQLite3, zlib, libxml2 | The system's libraries under Apple's module names. libxml2 needs `libxml2-dev` when these are built | |

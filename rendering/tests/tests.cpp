@@ -1051,6 +1051,22 @@ static void other_scripts() {
     sr_release(l); sr_release(x);
 }
 
+// Half-covering black in the menus' shadow mode, against the values in test-apps/shadow-probe carried on to that strength.
+static void menu_shadow() {
+    struct { SrColor from; int to[3]; } cases[] = {
+        {{1, 1, 1, 1}, {236, 236, 236}}, {{128 / 255., 128 / 255., 128 / 255., 1}, {102, 103, 101}}, {{0, 0, 0, 1}, {0, 0, 0}},
+        {{1, 0, 0, 1}, {204, 0, 0}}, {{0, 0, 1, 1}, {14, 17, 224}}, {{48 / 255., 176 / 255., 199 / 255., 1}, {34, 149, 168}},
+    };
+    for (auto &c : cases) {
+        SrLayer *root = box(sr_rect(0, 0, 40, 40), c.from), *shade = box(sr_rect(10, 0, 30, 40), {0, 0, 0, 19 / 255.}, root);
+        double mode = SR_BLEND_MENU_SHADOW;
+        sr_layer_set(shade, SR_BLEND_MODE, &mode, 1);
+        Pixels p = render(root, 40, 40, 1);
+        CHECK(is(p.at(20, 20), c.to[0], c.to[1], c.to[2]));
+        CHECK(is(p.at(5, 20), (int)std::lround(c.from.r * 255), (int)std::lround(c.from.g * 255), (int)std::lround(c.from.b * 255)));
+        sr_release(root);
+    }
+}
 // Placing a layout's glyphs one by one gives the same picture as drawing the layout.
 static void glyph_runs() {
     SrFont *font = sr_font_create("system", 17, 400, false);
@@ -1295,7 +1311,7 @@ static void groups() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -49,6 +49,10 @@ static void Bitmaps(void) {
   CGContextDrawLinearGradient(c2, gr, CGPointMake(0, 0), CGPointMake(4, 0), 0);
   CHECK(copy[0] < copy[4] && copy[4] < copy[8] && copy[8] < copy[12]);
   CHECK(!CGBitmapContextCreate(NULL, 4, 4, 8, 16, rgb, kCGImageAlphaLast));  // as on iOS
+  CGColorRef color = CGColorCreateSRGB(1, 0, 0, 1);
+  CHECK(CFGetTypeID(i) == CGImageGetTypeID() && CFGetTypeID(color) == CGColorGetTypeID() && CFGetTypeID(rgb) == CGColorSpaceGetTypeID() && CFGetTypeID(c) == CGContextGetTypeID());
+  CHECK(CFGetTypeID(d) == CFDataGetTypeID() && CGImageGetTypeID() != CGColorGetTypeID());
+  CGColorRelease(color);
   CGGradientRelease(gr); CGImageRelease(i); CGContextRelease(c); CGContextRelease(c2); CGContextRelease(c3);
   CFRelease(d); CFRelease(t); CGColorSpaceRelease(rgb); CGColorSpaceRelease(g);
 }
