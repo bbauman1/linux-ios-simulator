@@ -33,7 +33,24 @@ public struct AppLauncher {
         for folder in ["Documents", "Library/Caches", "Library/Preferences", "tmp"] {
             try files.createDirectory(atPath: container.appending(path: folder), withIntermediateDirectories: true)
         }
+        try? files.removeItem(atPath: fontFolder)
+        for name in appFonts {
+            let font = executable.deletingLastPathComponent.appending(path: name), link = fontFolder.appending(path: name)
+            guard files.fileExists(atPath: font) else { continue }
+            try files.createDirectory(atPath: link.deletingLastPathComponent, withIntermediateDirectories: true)
+            try files.createSymbolicLink(atPath: link, withDestinationPath: font)
+        }
         if isNew { try Data().write(to: URL(fileURLWithPath: marker)) }
+    }
+
+    /// Links to the fonts that Info.plist lists. iOS loads those before the app starts, and no others from the app.
+    private var fontFolder: String { container.appending(path: ".simbuild-fonts") }
+
+    private var appFonts: [String] {
+        let path = executable.deletingLastPathComponent.appending(path: "Info.plist")
+        guard let data = FileManager.default.contents(atPath: path),
+              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return [] }
+        return (info["UIAppFonts"] as? [String] ?? []).filter { !$0.split(separator: "/").contains("..") }
     }
 
     public func environment(_ inherited: [String: String]) -> [String: String] {
@@ -43,6 +60,9 @@ public struct AppLauncher {
         let libraries = (inherited["LD_LIBRARY_PATH"] ?? "").split(separator: ":").map(String.init)
             + toolchain.librarySearchPaths + toolchain.runtimeLibraryPaths + toolchain.swiftLibraryPaths
         if !libraries.isEmpty { result["LD_LIBRARY_PATH"] = libraries.joined(separator: ":") }
+        if FileManager.default.fileExists(atPath: fontFolder) {
+            result["SIMRENDER_FONT_PATH"] = (result["SIMRENDER_FONT_PATH"] ?? "/usr/share/fonts") + ":" + fontFolder
+        }
         result["HOME"] = container
         result["CFFIXED_USER_HOME"] = container
         result["TMPDIR"] = container.appending(path: "tmp")
