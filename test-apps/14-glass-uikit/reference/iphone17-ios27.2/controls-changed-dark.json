@@ -1,0 +1,506 @@
+{
+ "role": "application",
+ "label": "GlassUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            440,
+            900
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "  Stripe 0",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 1",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              60,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 2",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              120,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 3",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              180,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 4",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              240,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 5",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              300,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 6",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              360,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 7",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              420,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 8",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              480,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 9",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              540,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 10",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              600,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 11",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              660,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 12",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              720,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 13",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              780,
+              440,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 14",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              840,
+              440,
+              60
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "staticText",
+           "label": "Tapped glass",
+           "identifier": "status",
+           "value": null,
+           "frame": [
+            200,
+            90,
+            180,
+            40
+           ],
+           "children": []
+          },
+          {
+           "role": "button",
+           "label": "Glass",
+           "identifier": "glass",
+           "value": null,
+           "frame": [
+            24,
+            150,
+            140,
+            44
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Glass",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              73,
+              161.667,
+              42,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "button",
+           "label": "Prominent",
+           "identifier": "prominent",
+           "value": null,
+           "frame": [
+            24,
+            210,
+            140,
+            44
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Prominent",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              55,
+              221.667,
+              78,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "button",
+           "label": "Clear",
+           "identifier": "clear",
+           "value": null,
+           "frame": [
+            24,
+            270,
+            140,
+            44
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Clear",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              74,
+              281.667,
+              40,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "button",
+           "label": "Heart",
+           "identifier": "heart",
+           "value": null,
+           "frame": [
+            24,
+            330,
+            44,
+            44
+           ],
+           "children": []
+          },
+          {
+           "role": "slider",
+           "label": null,
+           "identifier": "slider",
+           "value": 0.812214195728302,
+           "frame": [
+            24,
+            410,
+            340,
+            40
+           ],
+           "children": []
+          },
+          {
+           "role": "checkBox",
+           "label": null,
+           "identifier": "switch",
+           "value": "0",
+           "frame": [
+            24,
+            480,
+            63,
+            28
+           ],
+           "children": []
+          },
+          {
+           "role": "tabGroup",
+           "label": null,
+           "identifier": "segments",
+           "value": null,
+           "frame": [
+            24,
+            545,
+            340,
+            36
+           ],
+           "children": [
+            {
+             "role": "radioButton",
+             "label": "Day",
+             "identifier": null,
+             "value": 0,
+             "frame": [
+              24,
+              545,
+              113.333,
+              36
+             ],
+             "children": []
+            },
+            {
+             "role": "radioButton",
+             "label": "Week",
+             "identifier": null,
+             "value": 0,
+             "frame": [
+              137.333,
+              545,
+              113.333,
+              36
+             ],
+             "children": []
+            },
+            {
+             "role": "radioButton",
+             "label": "Month",
+             "identifier": null,
+             "value": 1,
+             "frame": [
+              250.667,
+              545,
+              113.333,
+              36
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "stepper",
+           "value": null,
+           "frame": [
+            24,
+            610,
+            94,
+            32
+           ],
+           "children": [
+            {
+             "role": "button",
+             "label": "Decrement",
+             "identifier": "stepper-Decrement",
+             "value": null,
+             "frame": [
+              24,
+              610,
+              47,
+              32
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Increment",
+             "identifier": "stepper-Increment",
+             "value": null,
+             "frame": [
+              71,
+              610,
+              47,
+              32
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

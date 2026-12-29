@@ -1,0 +1,49 @@
+import SwiftUI
+
+@main
+struct GlassApp: App {
+    /// The page comes from the launch argument `-page controls|merge|bars`.
+    private let page = UserDefaults.standard.string(forKey: "page") ?? "controls"
+
+    var body: some Scene {
+        WindowGroup {
+            switch page {
+            case "merge": MergePage()
+            case "bars": BarsPage()
+            default: ControlsPage()
+            }
+        }
+    }
+}
+
+/// Colored stripes, 60 points tall, with a number on each: something for the glass to bend and blur.
+struct Stripes: View {
+    private static let colors: [Color] = [.red, .yellow, .green, .blue, .purple, .white, .black]
+    let count: Int
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<count, id: \.self) { index in
+                Text("  Stripe \(index)")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(index % 7 == 5 ? .black : .white)
+                    .frame(maxWidth: .infinity, minHeight: 60, maxHeight: 60, alignment: .leading)
+                    .background(Self.colors[index % Self.colors.count])
+            }
+        }
+    }
+}
+
+/// Puts content at fixed points over the stripes, measured from the top left corner of the screen.
+struct StripedPage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Stripes(count: 15)
+            content
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .ignoresSafeArea()
+    }
+}
