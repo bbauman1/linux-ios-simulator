@@ -115,6 +115,8 @@ static void TestLabel(void) {
 }
 
 @interface Probe : UIControl
+@property(nonatomic) int swipes;
+@property(nonatomic) UISwipeGestureRecognizerDirection swipe;
 @property(nonatomic) int downs, ups, outs, cancels, taps, doubles, longs;
 @end
 @implementation Probe
@@ -133,6 +135,7 @@ static void TestLabel(void) {
 - (void)cancel { _cancels++; }
 - (void)tap { _taps++; }
 - (void)twice { _doubles++; }
+- (void)swiped:(UISwipeGestureRecognizer *)g { _swipe = g.direction; _swipes++; }
 - (void)longPress:(UIGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) _longs++; }
 @end
 
@@ -1962,6 +1965,60 @@ static void TestAnimator(void) {
 @end
 // What Objective-C pods lean on.
 typedef NS_ERROR_ENUM(NSCocoaErrorDomain, SampleError) { SampleErrorOne = 1 };
+@interface Keys : UIViewController
+@property(nonatomic) NSMutableArray *heard;
+@end
+@implementation Keys
+- (NSArray *)keyCommands { return @[ [UIKeyCommand keyCommandWithInput:UIKeyInputUpArrow modifierFlags:0 action:@selector(up:)], [UIKeyCommand keyCommandWithInput:@"n" modifierFlags:UIKeyModifierCommand action:@selector(up:)] ]; }
+- (void)up:(UIKeyCommand *)c { [self.heard addObject:c.input]; }
+- (void)fromMenu:(UIKeyCommand *)c { [self.heard addObject:c.title]; }
+@end
+@interface MenuApp : UIResponder <UIApplicationDelegate>
+@end
+@implementation MenuApp
+- (void)buildMenuWithBuilder:(id<UIMenuBuilder>)b {
+  [b removeMenuForIdentifier:UIMenuFormat];
+  CHECK(![b menuForIdentifier:UIMenuFormat] && ![b menuForIdentifier:UIMenuFont] && [b menuForIdentifier:UIMenuUndoRedo]);
+  UIKeyCommand *k = [UIKeyCommand commandWithTitle:@"Restart" image:nil action:@selector(fromMenu:) input:@"R" modifierFlags:0 propertyList:nil];
+  [b replaceChildrenOfMenuForIdentifier:UIMenuFile fromChildrenBlock:^(NSArray *old) { return [@[ k ] arrayByAddingObjectsFromArray:old]; }];
+  CHECK([b menuForIdentifier:UIMenuFile].children.firstObject == k && [b menuForIdentifier:UIMenuClose]);
+  UIMenu *mine = [UIMenu menuWithTitle:@"Mine" image:nil identifier:@"mine" options:0 children:@[]];
+  [b insertSiblingMenu:mine afterMenuForIdentifier:UIMenuFile];
+  CHECK([b menuForIdentifier:@"mine"] == mine);
+}
+@end
+static void TestKeys(void) {
+  Keys *k = [Keys new];
+  k.heard = [NSMutableArray new];
+  gWindow.rootViewController = k;
+  id<UIApplicationDelegate> old = UIApplication.sharedApplication.delegate;
+  MenuApp *app = [MenuApp new];
+  UIApplication.sharedApplication.delegate = app;
+  [UIMenuSystem.mainSystem setNeedsRebuild];
+  SIMHostKey(@"up"); SIMHostKey(@"down"); SIMHostType(@"nr");
+  CHECK(([k.heard isEqual:@[ UIKeyInputUpArrow, @"Restart" ]]), "%s", k.heard.description.UTF8String);
+  UIApplication.sharedApplication.delegate = old;
+  [UIMenuSystem.mainSystem setNeedsRebuild];
+
+  UIView *root = FreshRoot();
+  Probe *p = [Probe new];
+  for (int i = 0; i < 4; i++) {
+    UISwipeGestureRecognizer *g = [[UISwipeGestureRecognizer alloc] initWithTarget:p action:@selector(swiped:)];
+    CHECK(g.direction == UISwipeGestureRecognizerDirectionRight);
+    g.direction = 1 << i;
+    [root addGestureRecognizer:g];
+  }
+  CGPoint c = CGPointMake(200, 400);
+  CGPoint ends[] = {{320, 410}, {80, 390}, {210, 280}, {190, 520}};
+  for (int i = 0; i < 4; i++) {
+    SIMHostSwipe(c, ends[i], 0.2);
+    CHECK(p.swipe == 1 << i && p.swipes == i + 1, "%d: %d %d", i, (int)p.swipe, p.swipes);
+  }
+  SIMHostSwipe(c, CGPointMake(220, 400), 0.2);  // too short
+  SIMHostSwipe(c, CGPointMake(320, 400), 2);    // too slow
+  SIMHostSwipe(c, CGPointMake(300, 490), 0.2);  // aslant
+  CHECK(p.swipes == 4, "%d", p.swipes);
+}
 static void TestPods(void) {
   UIView *root = FreshRoot();
   UIView *a = Auto(root, [UIView new]), *b = Auto(root, [UIView new]);
@@ -2048,6 +2105,7 @@ int main(int argc, char **argv) {
     TestCoreAnimation();
     TestAnimator();
     TestPods();
+    TestKeys();
     TestPresenting(dir);
     TestControls();
     TestFlow();

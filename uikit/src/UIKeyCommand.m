@@ -1,0 +1,75 @@
+#import "UIKitPrivate.h"
+
+NSString *const UIKeyInputUpArrow = @"UIKeyInputUpArrow", *const UIKeyInputDownArrow = @"UIKeyInputDownArrow";
+NSString *const UIKeyInputLeftArrow = @"UIKeyInputLeftArrow", *const UIKeyInputRightArrow = @"UIKeyInputRightArrow";
+NSString *const UIKeyInputEscape = @"UIKeyInputEscape", *const UIKeyInputPageUp = @"UIKeyInputPageUp", *const UIKeyInputPageDown = @"UIKeyInputPageDown";
+NSString *const UIKeyInputHome = @"UIKeyInputHome", *const UIKeyInputEnd = @"UIKeyInputEnd", *const UIKeyInputDelete = @"\b";
+
+@implementation UICommand { @protected SEL _action; id _propertyList; }
+@synthesize title = _title, image = _image;
++ (instancetype)commandWithTitle:(NSString *)t image:(UIImage *)i action:(SEL)a propertyList:(id)p {
+  UICommand *c = [self new];
+  c.title = t; c.image = i; c->_action = a; c->_propertyList = p;
+  return c;
+}
+- (instancetype)init { if ((self = [super init])) _title = @""; return self; }
+- (SEL)action { return _action; }
+- (id)propertyList { return _propertyList; }
+- (id)copyWithZone:(NSZone *)z {
+  UICommand *c = [[self class] commandWithTitle:self.title image:self.image action:_action propertyList:_propertyList];
+  c.subtitle = self.subtitle; c.discoverabilityTitle = _discoverabilityTitle; c.attributes = _attributes; c.state = _state;
+  return c;
+}
+@end
+@implementation UIKeyCommand
++ (instancetype)keyCommandWithInput:(NSString *)i modifierFlags:(UIKeyModifierFlags)m action:(SEL)a { return [self commandWithTitle:@"" image:nil action:a input:i modifierFlags:m propertyList:nil]; }
++ (instancetype)commandWithTitle:(NSString *)t image:(UIImage *)i action:(SEL)a input:(NSString *)k modifierFlags:(UIKeyModifierFlags)m propertyList:(id)p {
+  UIKeyCommand *c = [self commandWithTitle:t image:i action:a propertyList:p];
+  c->_input = [k copy]; c->_modifierFlags = m;
+  return c;
+}
+- (instancetype)init { if ((self = [super init])) _allowsAutomaticLocalization = _allowsAutomaticMirroring = YES; return self; }
+- (id)copyWithZone:(NSZone *)z {
+  UIKeyCommand *c = [super copyWithZone:z];
+  c->_input = _input; c->_modifierFlags = _modifierFlags; c->_wantsPriorityOverSystemBehavior = _wantsPriorityOverSystemBehavior;
+  c->_allowsAutomaticLocalization = _allowsAutomaticLocalization; c->_allowsAutomaticMirroring = _allowsAutomaticMirroring;
+  return c;
+}
+@end
+
+static UIViewController *Front(UIViewController *c) {
+  for (;;) {
+    UIViewController *next = c.presentedViewController;
+    if (!next && [c isKindOfClass:[UINavigationController class]]) next = ((UINavigationController *)c).topViewController;
+    if (!next && [c isKindOfClass:[UITabBarController class]]) next = ((UITabBarController *)c).selectedViewController;
+    if (!next) return c;
+    c = next;
+  }
+}
+static UIResponder *Start(void) {
+  UIApplication *app = UIApplication.sharedApplication;
+  return app.simFirstResponder ?: Front(app.keyWindow.rootViewController) ?: app.keyWindow ?: app;
+}
+BOOL SIMSendCommand(UICommand *c, UIResponder *from) {
+  id target = [from ?: Start() targetForAction:c.action withSender:c];
+  if (target) SIMPerform(target, c.action, c, nil);
+  return target != nil;
+}
+BOOL SIMPressKey(NSString *k) {
+  static NSDictionary *names;
+  if (!names) names = @{@"up" : UIKeyInputUpArrow, @"down" : UIKeyInputDownArrow, @"left" : UIKeyInputLeftArrow, @"right" : UIKeyInputRightArrow, @"escape" : UIKeyInputEscape,
+                        @"pageup" : UIKeyInputPageUp, @"pagedown" : UIKeyInputPageDown, @"home" : UIKeyInputHome, @"end" : UIKeyInputEnd, @"delete" : UIKeyInputDelete, @"return" : @"\r", @"tab" : @"\t"};
+  NSString *input = names[k] ?: k;
+  UIResponder *start = Start();
+  UIKeyCommand *hit = nil;
+  BOOL (^match)(UIMenuElement *) = ^BOOL(UIMenuElement *e) {
+    if (![e isKindOfClass:[UIKeyCommand class]]) return NO;
+    UIKeyCommand *c = (UIKeyCommand *)e;
+    return !c.modifierFlags && !(c.attributes & UIMenuElementAttributesDisabled) && ([c.input caseInsensitiveCompare:input] == NSOrderedSame || ([k isEqualToString:@"return"] && [c.input isEqualToString:@"\n"]));
+  };
+  UIResponder *from = start;
+  for (UIResponder *r = start; r && !hit; r = r.nextResponder)
+    for (UIKeyCommand *c in r.keyCommands) if (match(c)) { hit = c; from = r; break; }
+  if (!hit) for (UIMenuElement *e in UIMenuSystem.mainSystem.simElements) if (match(e)) { hit = (UIKeyCommand *)e; break; }
+  return hit && SIMSendCommand(hit, from);
+}
