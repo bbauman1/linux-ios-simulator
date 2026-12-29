@@ -9,6 +9,9 @@
 @protocol SIMFrameClient <NSObject>
 /// Return NO to be unregistered.
 - (BOOL)simFrameAtTime:(NSTimeInterval)now;
+@optional
+/// Runs for as long as the app wants, so nothing waits for it to end.
+- (BOOL)simNeverSettles;
 @end
 extern void SIMAddFrameClient(id<SIMFrameClient> client);
 /// Runs after the current frame's layout, on the main thread.
@@ -263,3 +266,10 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @end
 
 extern UIEdgeInsets SIMScreenSafeArea(void);
+
+@interface UIView (SIMAnimate)
++ (void)simAnimate:(SIMAnimationState *)state duration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)options
+        animations:(void (^)(void))animations completion:(void (^)(BOOL finished))completion;
+@end
+/// Sends what was set on the class's appearance proxies, once per view.
+extern void SIMApplyAppearance(UIView *view);

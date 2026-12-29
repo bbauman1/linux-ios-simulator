@@ -8,4 +8,5 @@ sk_sp<skia::textlayout::FontCollection> collection();
 // The family name that makes SkParagraph pick exactly this face.
 SkString exact_family(int face);
 int emoji_face();  // -1 if there is none
+int text_face(int32_t character, double weight, bool italic);  // that draws it, but not as an emoji; -1 if there is none
 }

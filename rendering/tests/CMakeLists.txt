@@ -24,3 +24,8 @@ target_link_libraries(simrender_material PRIVATE simrender)
 add_executable(simrender_glass glass.c)
 target_link_libraries(simrender_glass PRIVATE simrender m)
 target_compile_options(simrender_glass PRIVATE -Wall -Wextra)
+
+# Lays out and draws samples in many scripts; see scripts/compare-text.py.
+add_executable(simrender_text text.c)
+target_link_libraries(simrender_text PRIVATE simrender)
+target_compile_options(simrender_text PRIVATE -Wall -Wextra)

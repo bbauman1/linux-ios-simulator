@@ -34,7 +34,7 @@ struct Run {
     bool tinted = false;  // with a.color
 };
 // A run is cut where characters need different treatment.
-enum class Kind { other, digit, emoji, tab };
+enum class Kind { other, digit, emoji, tab, foreign, symbol };
 struct Span { size_t start, end; Kind kind; };
 // Apple's emoji are wider than the text size, by an amount that depends on it.
 // These are iOS's widths, in points. Noto's are 1.245 em wide.
@@ -49,10 +49,11 @@ double emoji_font_size(double size) {
     }
     return w / 1.245;
 }
-std::vector<Span> spans(const std::u16string &t, bool digits) {
+// With `face`, letters it doesn't have are set apart, as `foreign`.
+std::vector<Span> spans(const std::u16string &t, bool digits, const SkTypeface *face) {
     std::vector<Span> out;
     auto add = [&](size_t a, size_t b, Kind k) {
-        if (!out.empty() && out.back().kind == k && k != Kind::tab) out.back().end = b;
+        if (!out.empty() && out.back().kind == k && k != Kind::tab && k != Kind::symbol) out.back().end = b;
         else out.push_back({a, b, k});
     };
     bool plain = std::all_of(t.begin(), t.end(), [](char16_t c) { return c < 0x200D; });
@@ -69,7 +70,8 @@ std::vector<Span> spans(const std::u16string &t, bool digits) {
         if (!emoji && end > i && u_hasBinaryProperty(c, UCHAR_EMOJI))
             for (size_t k = i; k < end; k++) emoji |= t[k] == 0xFE0F || t[k] == 0x200D || t[k] == 0xD83C;
         if (i < end && t[i] == 0xFE0E) emoji = false;
-        add(at, end, c == '\t' ? Kind::tab : emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit : Kind::other);
+        add(at, end, c == '\t' ? Kind::tab : emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit :
+                     face && c >= 0x250 && !u_isUWhiteSpace(c) && !u_iscntrl(c) && !face->unicharToGlyph(c) ? u_hasBinaryProperty(c, UCHAR_EMOJI) ? Kind::symbol : Kind::foreign : Kind::other);
     }
     ubrk_close(it);
     return out;
@@ -263,7 +265,7 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
             // are still shaped together, so kerning is not affected.
             const std::u16string t = runs[i].text.substr((size_t)a, (size_t)(z - a));
             const SrFont &f = *runs[i].font.get();
-            for (auto &x : spans(t, f.equal_digits || f.tracking != f.digit_tracking)) {
+            for (auto &x : spans(t, f.equal_digits || f.tracking != f.digit_tracking, f.tracking || f.draw_scale != 1 ? f.typeface.get() : nullptr)) {
                 if (x.kind == Kind::tab) {
                     auto w = tabs.find(at + a + (int64_t)x.start);
                     b->addPlaceholder({w == tabs.end() ? 0.f : (float)w->second, 1, tl::PlaceholderAlignment::kBaseline, tl::TextBaseline::kAlphabetic, 0});
@@ -277,6 +279,17 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
                     s.setFontFamilies({fonts::exact_family(emoji), fonts::exact_family(f.face)});
                     s.setFontSize((float)(emoji_font_size(f.size)));
                     s.setLetterSpacing((float)runs[i].a.kern);
+                } else if (x.kind == Kind::foreign || x.kind == Kind::symbol) {
+                    // Another font draws these. The spacing and scale that make ours look like Apple's are not for it.
+                    s.setFontSize((float)f.size);
+                    s.setLetterSpacing((float)runs[i].a.kern);
+                    if (x.kind == Kind::symbol) {
+                        // SkParagraph would take the emoji for a sign that has one, such as ✈.
+                        UChar32 c;
+                        U16_GET(t.data(), 0, x.start, x.end, c);
+                        int face = fonts::text_face(c, f.weight, f.italic);
+                        if (face >= 0) s.setFontFamilies({fonts::exact_family(face), fonts::exact_family(f.face)});
+                    }
                 }
                 b->pushStyle(s);
                 b->addText(t.substr(x.start, x.end - x.start));
@@ -817,7 +830,7 @@ void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) 
                 SkRect d = SkRect::MakeXYWH(boxes[0].rect.fLeft, (float)(line->baseline + r.box.origin.y), (float)r.box.size.width, (float)r.box.size.height);
                 SkPaint p;
                 p.setAlphaf(alpha);
-                if (r.image) c->drawImageRect(r.image->image, d, sampling(SR_FILTER_LINEAR), &p);
+                if (r.image) draw_image(c, r.image->image.get(), d, sampling(SR_FILTER_LINEAR), p);
                 else {
                     if (r.tinted) p.setColorFilter(SkColorFilters::Blend(sk(r.a.color), nullptr, SkBlendMode::kSrcIn));
                     c->save();

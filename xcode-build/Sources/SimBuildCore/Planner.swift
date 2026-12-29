@@ -251,7 +251,7 @@ public final class Planner {
             }
         }
 
-        if !key.host, !toolchain.foundationSources.isEmpty, usesFoundation(swift) { swift += toolchain.foundationSources }
+        if !key.host, !isLinuxPackage(target), !toolchain.foundationSources.isEmpty, usesFoundation(swift) { swift += toolchain.foundationSources }
 
         let isTestProgram = options.runsTests && target.kind == .unitTestBundle && !swift.isEmpty
         if isTestProgram {
@@ -403,10 +403,17 @@ public final class Planner {
         // Any header in the target can be included by its name alone.
         if settings.bool("USE_HEADERMAP", default: true), !target.headers.isEmpty {
             var entries: [String: String] = [:]
+            let hasModule = target.kind.isFramework && layout.wrapper != nil && settings.bool("DEFINES_MODULE")
             for header in target.headers {
                 let name = header.path.lastPathComponent
-                if entries[name] == nil { entries[name] = header.path }
-                if header.visibility != .project { entries["\(target.productName)/\(name)"] = header.path }
+                if header.visibility != .project, hasModule {
+                    // Headers of a framework's module are read from the framework. Next to the original there can be another
+                    // module map, and clang would take the header as part of that module.
+                    if entries[name] == nil { entries[name] = "\(target.productName)/\(name)" }
+                } else {
+                    if entries[name] == nil { entries[name] = header.path }
+                    if header.visibility != .project { entries["\(target.productName)/\(name)"] = header.path }
+                }
             }
             let path = layout.intermediates.appending(path: target.name + ".hmap")
             try Files.writeIfChanged(HeaderMap.data(entries), to: path)
@@ -476,6 +483,10 @@ public final class Planner {
 
     // MARK: Swift
 
+    private func isLinuxPackage(_ target: BuildTarget) -> Bool {
+        target.package.map { toolchain.linuxPackages.contains($0.identity.lowercased()) } ?? false
+    }
+
     private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
                            hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String, header: String?) {
@@ -510,7 +521,8 @@ public final class Planner {
             "-output-file-map", outputMap, "-swift-version", swiftLanguageMode(settings.string("SWIFT_VERSION")),
             optimization, "-g", "-j", "4",
         ]
-        let rewrites = !host && !toolchain.sourceRewriter.isEmpty && sources.contains { path in
+        let simulated = !host && !isLinuxPackage(target)
+        let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains { path in
             let text = readText(path) ?? ""
             return ["UIKit", "@objc", "#selector", "#keyPath", "@IB", "@NSManaged"].contains { text.contains($0) }
         }
@@ -525,6 +537,8 @@ public final class Planner {
         arguments += SwiftFeatures.flags(settings)
         arguments += otherSwiftFlags(settings)
         arguments += ["-I", layout.modules]
+        // The compiler's shared cache confuses modules of the same name from other builds.
+        arguments += ["-module-cache-path", locations.intermediates.appending(path: "ModuleCache")]
         arguments += settings.list("SWIFT_INCLUDE_PATHS")
             .flatMap { ["-I", absolute($0, relativeTo: settings.string("SRCROOT"))] }
         for macro in macros { arguments += ["-load-plugin-executable", "\(macro.executable)#\(macro.module)"] }
@@ -532,14 +546,14 @@ public final class Planner {
         var prepared: [String] = []
         if !host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
-            arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] }
+            if simulated { arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } }
             for name in extraModules.sorted() { arguments += (toolchain.modulePathsWhenImported[name] ?? []).flatMap { ["-I", $0] } }
             arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
             if target.package == nil { arguments += ["-F", layout.products] }
-            if !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
+            if simulated, !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
             }
-            if !toolchain.nativePlatformConditions || rewrites {
+            if simulated, !toolchain.nativePlatformConditions || rewrites {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),

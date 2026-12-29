@@ -102,6 +102,9 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 - `modulePathsWhenImported`: more module folders, by module name, as in `{ "Darwin": ["sdk/darwin"] }`. Only targets that
   import the module get them, along with the targets that depend on those. Packages that support Linux ask
   `canImport(Darwin)`, and would take their Apple branch if every target could find it.
+- `linuxPackages`: packages to build the way they are built for Linux, by name in lowercase. They get Linux's answers to `#if`
+  and none of the simulator's modules. Use it for packages that support Linux and rely on parts of Apple's systems that the
+  simulator lacks, such as `swift-numerics`.
 - `pluralStrings`: set to false when Foundation cannot read `.stringsdict` files. String catalogs are then built with only
   the "other" form of each plural. The rules, and a project's own `.stringsdict` files, go into files that end in `.plurals`
   instead. They have the same contents, and `String(localized:)` from `frameworks/` can read them.
@@ -118,6 +121,9 @@ simbuild build Tests/SimBuildCoreTests/Fixtures/HelloObjC --toolchain examples/u
 
 The first one expects UIKit in `uikit/build` and the runtime that `uikit/scripts/setup-runtime.sh` installs. Swift apps
 that use UIKit need the Swift compiler from `compiler/` and a Swift module for UIKit.
+
+Its `headerSearchPaths` holds stand-ins for the Foundation and UIKit headers, in `runtime/umbrella-headers`. Xcode's template
+for a framework includes one of them, and there is no Objective-C Foundation with this compiler.
 
 What the frameworks need to provide: a Swift module or clang module for each framework an app imports, built with
 `-module-link-name` so that the library is linked by importing it, and a `Darwin` module, because code that falls through

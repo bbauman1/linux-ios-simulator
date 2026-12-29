@@ -33,6 +33,7 @@ for another compiler.
 | BackgroundTasks | Registering, submitting, launching and expiring a task on request | Launching by itself |
 | LocalAuthentication | `LAContext` with an answer that you choose | `LARight` and keys behind biometrics |
 | CoreServices, MobileCoreServices | The older `UTType…` functions and `kUTType…` names | Everything else |
+| SwiftData | `@Model`, relationships, `#Predicate`, `@Query`, `@ModelActor`, unique values, migration plans, saving by itself | History, iCloud, undo, models that inherit from models, `willSet` in models, custom data stores |
 | SQLite3, zlib | The system's libraries under Apple's module names | |
 
 ## Worth knowing
@@ -66,6 +67,11 @@ for another compiler.
 - **Services and the host.** These use the default notification center. The modules post `SimulatorNotificationPresented`,
   `SimulatorReviewRequested` and `SimulatorBackgroundTaskCompleted`. A host posts `SimulatorNotificationTapped` with "identifier", and maybe
   "action" and "text", and `SimulatorBackgroundTaskLaunch` or `SimulatorBackgroundTaskExpire`.
+- **SwiftData** needs two more flags: `-plugin-path out/plugins` for its macros, and `-Xfrontend -enable-cross-import-overlays`, so that
+  a file that imports SwiftUI too gets `@Query` and `.modelContainer`. Those are in a module of their own, made by
+  `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
+- **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch
+  reads the whole table and applies the predicate in memory. A model's identifier is final when it is inserted, not when it is saved.
 - **Darwin** is not in `out/` itself but in `out/darwin/include`. Packages that also support Linux ask `canImport(Darwin)` and would
   take the code meant for Apple. Add `-I out/darwin/include` only for a target that imports Darwin. It also needs the `os` module of
   `xcode-build/runtime/os`; if you have no copy, use the one in `out/darwin/os`.
