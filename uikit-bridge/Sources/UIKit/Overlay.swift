@@ -76,6 +76,10 @@ public func UIApplicationMain(_ argc: Int32, _ argv: UnsafeMutablePointer<Unsafe
 }
 @MainActor
 func _start(principal: AnyClass?, delegate: AnyClass?) -> Int32 {
+    // UIKit posts to GNUstep's notification center, and apps listen to the one of Swift's Foundation
+    so_forward_notifications { name, object, info in
+        NotificationCenter.default.post(name: NSNotification.Name(_string(name)), object: _fromAny(object), userInfo: info.flatMap { _fromAny($0) as? [AnyHashable: Any] })
+    }
     so_each_frame { MainActor.assumeIsolated { _SIMFrames.run() }; _classes.purge(); _ = RunLoop.main.limitDate(forMode: .default) }
     return so_application_main(CommandLine.argc, CommandLine.unsafeArgv, principal.map { _string(so_string(so_class_name(_class($0)), strlen(so_class_name(_class($0))))) }, delegate.map { String(cString: so_class_name(_classes.anyClass($0))) })
 }

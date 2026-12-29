@@ -1,0 +1,55 @@
+#pragma once
+// The settings that apps ask about. An element's own labels and traits are in UIView.h.
+#import <UIKit/UIKitDefines.h>
+NS_ASSUME_NONNULL_BEGIN
+typedef uint32_t UIAccessibilityNotifications NS_TYPED_ENUM;
+UIKIT_EXTERN const UIAccessibilityNotifications UIAccessibilityScreenChangedNotification, UIAccessibilityLayoutChangedNotification,
+    UIAccessibilityAnnouncementNotification, UIAccessibilityPageScrolledNotification;
+typedef NSString *UIAccessibilityAssistiveTechnologyIdentifier NS_TYPED_ENUM;
+UIKIT_EXTERN UIAccessibilityAssistiveTechnologyIdentifier const UIAccessibilityNotificationVoiceOverIdentifier, UIAccessibilityNotificationSwitchControlIdentifier;
+/// No assistive technology runs here, so nobody is told and nothing has its focus.
+UIKIT_EXTERN void UIAccessibilityPostNotification(UIAccessibilityNotifications notification, id _Nullable argument);
+UIKIT_EXTERN id _Nullable UIAccessibilityFocusedElement(UIAccessibilityAssistiveTechnologyIdentifier _Nullable assistiveTechnologyIdentifier);
+/// These settings have the values of a new device and never change, so their notifications are never posted.
+UIKIT_EXTERN BOOL UIAccessibilityIsVoiceOverRunning(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsSwitchControlRunning(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsAssistiveTouchRunning(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsSpeakScreenEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsSpeakSelectionEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsReduceMotionEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsReduceTransparencyEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsBoldTextEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsGrayscaleEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsInvertColorsEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsMonoAudioEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsClosedCaptioningEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsGuidedAccessEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsShakeToUndoEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsOnOffSwitchLabelsEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityIsVideoAutoplayEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityDarkerSystemColorsEnabled(void);
+UIKIT_EXTERN BOOL UIAccessibilityShouldDifferentiateWithoutColor(void);
+UIKIT_EXTERN BOOL UIAccessibilityPrefersCrossFadeTransitions(void);
+UIKIT_EXTERN BOOL UIAccessibilityButtonShapesEnabled(void);
+UIKIT_EXTERN NSNotificationName const UIAccessibilityVoiceOverStatusDidChangeNotification,
+    UIAccessibilitySwitchControlStatusDidChangeNotification,
+    UIAccessibilityAssistiveTouchStatusDidChangeNotification,
+    UIAccessibilitySpeakScreenStatusDidChangeNotification,
+    UIAccessibilitySpeakSelectionStatusDidChangeNotification,
+    UIAccessibilityReduceMotionStatusDidChangeNotification,
+    UIAccessibilityReduceTransparencyStatusDidChangeNotification,
+    UIAccessibilityBoldTextStatusDidChangeNotification,
+    UIAccessibilityGrayscaleStatusDidChangeNotification,
+    UIAccessibilityInvertColorsStatusDidChangeNotification,
+    UIAccessibilityMonoAudioStatusDidChangeNotification,
+    UIAccessibilityClosedCaptioningStatusDidChangeNotification,
+    UIAccessibilityGuidedAccessStatusDidChangeNotification,
+    UIAccessibilityShakeToUndoDidChangeNotification,
+    UIAccessibilityOnOffSwitchLabelsDidChangeNotification,
+    UIAccessibilityVideoAutoplayStatusDidChangeNotification,
+    UIAccessibilityDarkerSystemColorsStatusDidChangeNotification,
+    UIAccessibilityShouldDifferentiateWithoutColorDidChangeNotification,
+    UIAccessibilityPrefersCrossFadeTransitionsStatusDidChangeNotification,
+    UIAccessibilityButtonShapesEnabledStatusDidChangeNotification,
+    UIAccessibilityAnnouncementDidFinishNotification, UIAccessibilityElementFocusedNotification;
+NS_ASSUME_NONNULL_END

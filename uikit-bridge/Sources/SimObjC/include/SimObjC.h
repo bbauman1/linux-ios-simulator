@@ -103,6 +103,10 @@ void *so_set(void *_Nonnull const *_Nullable objects, long count);
 void *so_set_array(void *set);
 void *so_date(double sinceReference);
 double so_date_value(void *date);
+/// Calls `receive` for each notification of UIKit, while it is posted.
+void so_forward_notifications(void (*receive)(void *name, void *_Nullable object, void *_Nullable userInfo));
+void *so_uuid(void *string);
+void *so_uuid_string(void *uuid);
 void *so_url(void *string);
 void *so_url_string(void *url);
 void *so_data(const void *_Nullable bytes, long count);
