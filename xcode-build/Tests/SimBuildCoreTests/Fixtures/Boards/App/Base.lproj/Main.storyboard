@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="24127" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="vcM-ai-n01">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <scenes>
+        <!--Counter View Controller-->
+        <scene sceneID="scM-ai-n01">
+            <objects>
+                <viewController id="vcM-ai-n01" customClass="CounterViewController" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="vwM-ai-n01">
+                        <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <stackView opaque="NO" contentMode="scaleToFill" axis="vertical" alignment="center" spacing="24" translatesAutoresizingMaskIntoConstraints="NO" id="stA-ck-001">
+                                <rect key="frame" x="24" y="99" width="345" height="230"/>
+                                <subviews>
+                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="From a storyboard" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="lbT-it-l01">
+                                        <rect key="frame" x="0.0" y="0.0" width="241" height="34"/>
+                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="28"/>
+                                        <color key="textColor" systemColor="labelColor"/>
+                                        <nil key="highlightedColor"/>
+                                    </label>
+                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Count: 0" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="lbC-ou-n01">
+                                        <rect key="frame" x="0.0" y="58" width="70" height="21"/>
+                                        <accessibility key="accessibilityConfiguration" identifier="count"/>
+                                        <fontDescription key="fontDescription" style="UICTFontTextStyleBody"/>
+                                        <color key="textColor" white="0.33333333333333331" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                        <nil key="highlightedColor"/>
+                                    </label>
+                                    <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="btT-ap-001">
+                                        <rect key="frame" x="0.0" y="103" width="200" height="50"/>
+                                        <accessibility key="accessibilityConfiguration" identifier="button"/>
+                                        <color key="backgroundColor" red="0.20000000000000001" green="0.40000000000000002" blue="0.90000000000000002" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                        <constraints>
+                                            <constraint firstAttribute="height" constant="50" id="cnB-tH-001"/>
+                                            <constraint firstAttribute="width" constant="200" id="cnB-tW-001"/>
+                                        </constraints>
+                                        <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="17"/>
+                                        <state key="normal" title="Tap">
+                                            <color key="titleColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                        </state>
+                                        <userDefinedRuntimeAttributes>
+                                            <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
+                                                <real key="value" value="12"/>
+                                            </userDefinedRuntimeAttribute>
+                                        </userDefinedRuntimeAttributes>
+                                        <connections>
+                                            <action selector="increment:" destination="vcM-ai-n01" eventType="touchUpInside" id="acT-ap-001"/>
+                                        </connections>
+                                    </button>
+                                </subviews>
+                            </stackView>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="mtR-ow-001" customClass="MeterView">
+                                <rect key="frame" x="24" y="361" width="345" height="16"/>
+                                <color key="backgroundColor" systemColor="systemGray5Color"/>
+                                <constraints>
+                                    <constraint firstAttribute="height" constant="16" id="cnM-tH-001"/>
+                                </constraints>
+                                <userDefinedRuntimeAttributes>
+                                    <userDefinedRuntimeAttribute type="color" keyPath="barColor">
+                                        <color key="value" red="0.95" green="0.45" blue="0.10000000000000001" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                    </userDefinedRuntimeAttribute>
+                                </userDefinedRuntimeAttributes>
+                            </view>
+                            <containerView opaque="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="cvE-mb-d01">
+                                <rect key="frame" x="24" y="409" width="345" height="120"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" secondItem="cvE-mb-d01" secondAttribute="height" multiplier="3:1" id="cnE-as-001"/>
+                                </constraints>
+                                <connections>
+                                    <segue destination="vcC-hi-l01" kind="embed" identifier="details" id="sgE-mb-001"/>
+                                </connections>
+                            </containerView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="sfA-re-001"/>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <constraints>
+                            <constraint firstItem="stA-ck-001" firstAttribute="top" secondItem="sfA-re-001" secondAttribute="top" constant="40" id="cn0-00-001"/>
+                            <constraint firstItem="stA-ck-001" firstAttribute="leading" secondItem="sfA-re-001" secondAttribute="leading" constant="24" id="cn0-00-002"/>
+                            <constraint firstItem="sfA-re-001" firstAttribute="trailing" secondItem="stA-ck-001" secondAttribute="trailing" constant="24" id="cn0-00-003"/>
+                            <constraint firstItem="mtR-ow-001" firstAttribute="top" secondItem="stA-ck-001" secondAttribute="bottom" constant="32" id="cn0-00-004"/>
+                            <constraint firstItem="mtR-ow-001" firstAttribute="leading" secondItem="stA-ck-001" secondAttribute="leading" id="cn0-00-005"/>
+                            <constraint firstItem="mtR-ow-001" firstAttribute="trailing" secondItem="stA-ck-001" secondAttribute="trailing" id="cn0-00-006"/>
+                            <constraint firstItem="cvE-mb-d01" firstAttribute="top" secondItem="mtR-ow-001" secondAttribute="bottom" constant="32" id="cn0-00-007">
+                                <variation key="heightClass=compact" constant="8"/>
+                            </constraint>
+                            <constraint firstItem="cvE-mb-d01" firstAttribute="leading" secondItem="stA-ck-001" secondAttribute="leading" id="cn0-00-008"/>
+                            <constraint firstItem="cvE-mb-d01" firstAttribute="trailing" secondItem="stA-ck-001" secondAttribute="trailing" id="cn0-00-009"/>
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="countLabel" destination="lbC-ou-n01" id="ou0-00-001"/>
+                        <outlet property="meter" destination="mtR-ow-001" id="ou0-00-002"/>
+                        <outletCollection property="labels" destination="lbT-it-l01" id="ou0-00-003"/>
+                        <outletCollection property="labels" destination="lbC-ou-n01" id="ou0-00-004"/>
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="frM-ai-n01" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="0.0" y="0.0"/>
+        </scene>
+        <!--Details View Controller-->
+        <scene sceneID="scC-hi-l01">
+            <objects>
+                <viewController storyboardIdentifier="Details" id="vcC-hi-l01" customClass="DetailsViewController" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="vwC-hi-l01">
+                        <rect key="frame" x="0.0" y="0.0" width="345" height="115"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <viewLayoutGuide key="safeArea" id="sfC-hi-l01"/>
+                        <color key="backgroundColor" red="0.92000000000000004" green="0.94999999999999996" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="frC-hi-l01" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="600" y="0.0"/>
+        </scene>
+    </scenes>
+    <resources>
+        <systemColor name="labelColor">
+            <color white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+        <systemColor name="systemGray5Color">
+            <color red="0.89803921568627454" green="0.89803921568627454" blue="0.91764705882352937" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </systemColor>
+    </resources>
+</document>

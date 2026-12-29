@@ -53,8 +53,10 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 simbuild build Tests/SimBuildCoreTests/Fixtures/HelloObjC --toolchain examples/uikit-objc-toolchain.json -o out
 ```
 
-It expects UIKit in `uikit/build` and the runtime that `uikit/scripts/setup-runtime.sh` installs. Swift apps need the
-Swift compiler from `compiler/` and Swift modules for the frameworks.
+`examples/swiftui-toolchain.json` builds SwiftUI apps with the stock compiler and the modules from `swiftui/`.
+
+The first one expects UIKit in `uikit/build` and the runtime that `uikit/scripts/setup-runtime.sh` installs. Swift apps
+that use UIKit need the Swift compiler from `compiler/` and a Swift module for UIKit.
 
 What the frameworks need to provide: a Swift module or clang module for each framework an app imports, built with
 `-module-link-name` so that the library is linked by importing it, and a `Darwin` module, because code that falls through
@@ -73,17 +75,26 @@ phase, xcconfig files and an Xcode 16 synchronized folder. The tests build it in
 
 - Asset catalogs become `Assets.simassets`, described in [`contracts/compiled-assets.md`](../contracts/compiled-assets.md).
   The Swift names for assets, such as `Image(.logo)`, are generated when the frameworks include `DeveloperToolsSupport`.
+- Storyboards and XIBs become JSON, described in [`contracts/compiled-nibs.md`](../contracts/compiled-nibs.md).
+  `runtime/nib` loads them. All 148 iOS files in the seven open source apps used for testing compile. What they use that is
+  not supported: bar appearances, title text attributes of navigation bars, and web view configurations.
 - String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux
   crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those.
 
 ## Not done yet
 
-These are reported as warnings when a project uses them: storyboards and XIBs (copied as XML), Core Data models, Metal,
+These are reported as warnings when a project uses them: Core Data models, Metal,
 custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks. Test bundles compile but
 have no runner. CocoaPods has not been tried.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.
+
+## Comparing with Xcode
+
+`scripts/compare-settings.py` compares build settings with the ones that Xcode reports, which are in
+`test-apps/reference-data/build-settings`. For the 14 test apps, the settings that both have differ only in folders, the machine's
+architecture, the SDK path, spacing, the order of `SUPPORTED_PLATFORMS`, and code signing.
 
 ## Design notes
 

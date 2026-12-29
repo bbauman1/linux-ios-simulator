@@ -702,10 +702,22 @@ public final class Planner {
                 stamps.append(stamp)
                 continue
             }
-            if type == "storyboard" || type == "xib" {
-                diagnostics.warn("copied as XML; the simulator has to read it directly", path: path)
-            }
             var destination = path.lastPathComponent
+            if type == "storyboard" || type == "xib", !resource.verbatim {
+                let name = path.lastPathComponent.deletingPathExtension
+                destination = type == "xib" ? name + ".nib" : name + ".storyboardc/storyboard.json"
+                if let region = resource.region { destination = "\(region).lproj/\(destination)" }
+                if let other = used.updateValue(path, forKey: destination), other != path {
+                    diagnostics.warn("\(target.id): two files are named \(name).\(type); using \(other)", path: path)
+                    used[destination] = other
+                    continue
+                }
+                let output = folder.appending(path: destination)
+                add("Compile \(path.lastPathComponent)", tool("nib", ["--module", target.moduleName, "--output", output, path]),
+                    inputs: [path], outputs: [output])
+                stamps.append(output)
+                continue
+            }
             if let region = resource.region, !resource.verbatim { destination = "\(region).lproj/\(destination)" }
             if let other = used[destination], other != path {
                 diagnostics.warn("\(target.id): two resources are named \(destination); using \(other)", path: path)

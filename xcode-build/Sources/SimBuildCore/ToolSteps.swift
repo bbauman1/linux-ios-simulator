@@ -65,6 +65,14 @@ public enum ToolSteps {
         try Data(files.keys.sorted().joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: stamp))
     }
 
+    /// A storyboard or XIB. The output always exists afterwards, because the build waits for it.
+    public static func nib(_ path: String, moduleName: String, output: String) throws {
+        let (compiled, warnings) = try NibCompiler.compile(path, moduleName: moduleName)
+        for warning in warnings { print(warning.description) }
+        try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)
+        try Data((jsonText(compiled ?? .object(["version": .int(1)])) + "\n").utf8).write(to: URL(fileURLWithPath: output))
+    }
+
     public static func infoPlist(spec: String, output: String) throws {
         try JSONDecoder().decode(InfoPlistSpec.self, from: read(spec)).write(to: output)
     }

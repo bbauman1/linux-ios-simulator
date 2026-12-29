@@ -3,11 +3,12 @@ import Foundation
 import FoundationXML
 #endif
 
-/// A small element tree, for schemes and workspace files.
+/// A small element tree, for schemes, workspaces and Interface Builder files.
 final class XMLTree {
     let name: String
     let attributes: [String: String]
     var children: [XMLTree] = []
+    var text = ""
 
     init(name: String, attributes: [String: String]) {
         self.name = name
@@ -45,6 +46,10 @@ final class XMLTree {
             stack.last?.children.append(node)
             if root == nil { root = node }
             stack.append(node)
+        }
+
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            stack.last?.text += string
         }
 
         func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName: String?) {

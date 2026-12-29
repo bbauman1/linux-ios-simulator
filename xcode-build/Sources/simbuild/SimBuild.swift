@@ -210,7 +210,7 @@ struct Build: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -252,6 +252,13 @@ struct Tool: ParsableCommand {
         @Option var output: String
         @Argument var path: String
         func run() throws { try ToolSteps.strings(path, output: output, stamp: stamp) }
+    }
+
+    struct Nib: ParsableCommand {
+        @Option var output: String
+        @Option var module: String
+        @Argument var path: String
+        func run() throws { try ToolSteps.nib(path, moduleName: module, output: output) }
     }
 
     struct PrepareSources: ParsableCommand {
