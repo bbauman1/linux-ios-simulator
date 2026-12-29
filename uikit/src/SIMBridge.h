@@ -21,13 +21,14 @@ static inline SrColor SIMColor(CGColorRef _Nullable c) {
 @interface SIMCGImage : NSObject { @public SrImage *_i; }
 - (instancetype)initTaking:(SrImage *)i;
 @end
-@interface SIMCGContext : NSObject { @public SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; CGFloat _flipped; /* a bitmap's height: its y axis points up */ }
+@interface SIMCGContext : NSObject { @public SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; NSMutableArray<NSNumber *> *_textModes; /* one for each saved state */ CGFloat _flipped; /* a bitmap's height: its y axis points up */ }
 - (instancetype)initTaking:(SrContext *)c;
 @property(nonatomic, readonly) CGContextRef ref;
 @end
 extern SrPath *_Nullable SIMPath(CGPathRef _Nullable p);
 extern SrImage *_Nullable SIMImage(CGImageRef _Nullable i);
 extern SrContext *_Nullable SIMContext(CGContextRef _Nullable c);
+extern CGTextDrawingMode SIMTextMode(CGContextRef _Nonnull c);
 
 /// Parameters in force inside a UIView animation block. nil outside one.
 @interface SIMAnimationState : NSObject
