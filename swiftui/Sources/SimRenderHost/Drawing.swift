@@ -105,7 +105,8 @@ import Foundation
         for _ in 0..<layers { sr_context_end_layer(context) }
     }
     private func draw(_ drawing: GlassDrawing, id: Int, _ context: OpaquePointer) {
-        let shapes = drawing.shapes.map { SrGlassShape(rect: SrRect($0.rect), corner_radius: Double($0.cornerRadius)) }
+        let shapes = drawing.shapes.map { SrGlassShape(rect: SrRect($0.rect), corner_radius: Double($0.cornerRadius), bottom_radius: $0.bottomRadius.map { max(Double($0), 0.01) } ?? 0,
+                                                       arrow_side: $0.arrow.map { $0.pointsUp ? 1 : 2 } ?? 0, arrow_at: Double($0.arrow?.x ?? 0), arrow_height: Double($0.arrow?.height ?? 0)) }
         var style = SrGlassStyle(kind: SrGlass(UInt32(drawing.kind.rawValue)), dark: drawing.isDark, tint: drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0), spacing: Double(drawing.spacing))
         let cache = glass[id]?.cache ?? sr_glass_cache_create()!
         glass[id] = (cache, true)

@@ -258,12 +258,18 @@ struct TextFieldBody: View {
     @Binding var text: String
     @Environment(\.textFieldStyle) private var style
     @Environment(\.isInAlert) private var isInAlert
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.prominentTint) private var alertTint
     var body: some View {
         // Reading the text here subscribes this view to it.
         let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure, isMultiline: isMultiline)
         // A text field is a little taller than its line.
         let padded = field.padding(.vertical, 5 / 6)
-        if isInAlert {
+        if isInAlert, usesGlass {
+            padded.padding(.horizontal, 15).frame(minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()).trait { $0.isTextInput = true }
+                .tint(alertTint.map { Color($0) })
+                .environment(\.fieldMargins, EdgeInsets(top: 13, leading: 15, bottom: 13, trailing: 15))
+        } else if isInAlert {
             padded.padding(EdgeInsets(top: 6 + 1 / 6, leading: 7, bottom: 6 + 1 / 6, trailing: 7)).background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.separator, lineWidth: 1 / 3))
                 .background(Color.adaptive(0xFFFFFF, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 6)).trait { $0.isTextInput = true }
                 .environment(\.fieldMargins, EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
@@ -425,6 +431,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
     @Environment(\.isInMenu) private var isInMenu
+    @Environment(\.buttonStyle) private var buttonStyle
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isOpen = false
     @State private var anchor = FloatingAnchor()
@@ -444,11 +451,13 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
             ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
         }
     }
+    /// Next to glass, a grey button with the choice has black text.
+    private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
         ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
-            .foregroundStyle(style == .automatic || style == .menu ? (isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(Color.primary))) { children in
+            .foregroundStyle(style == .automatic || style == .menu ? menuColor : AnyShapeStyle(Color.primary))) { children in
             switch style {
             case .segmented where usesGlass:
                 GlassSegments(children: Array(children), current: children.firstIndex(where: matches)) { choose(children[$0]) }
@@ -489,8 +498,8 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
                         HStack(spacing: 4) {
-                            ForEach(children.filter(matches)) { $0 }.modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle()))
-                            Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle())).accessibilityHidden(true)
+                            ForEach(children.filter(matches)) { $0 }.modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
+                            Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
                         .padding(.vertical, isInList && typeSize.isAccessibilitySize ? 14 : 0)

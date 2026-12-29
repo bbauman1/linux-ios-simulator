@@ -92,23 +92,30 @@ private struct ControlSizeKey: EnvironmentKey { static var defaultValue: Control
 extension EnvironmentValues { public var controlSize: ControlSize { get { self[ControlSizeKey.self] } set { self[ControlSizeKey.self] = newValue } } }
 extension View { public func controlSize(_ size: ControlSize) -> some View { environment(\.controlSize, size) } }
 
+private struct ButtonShape: Shape {
+    let radius: CGFloat
+    nonisolated func path(in rect: CGRect) -> Path { RoundedRectangle(cornerRadius: min(radius, rect.width / 2, rect.height / 2)).path(in: rect) }
+}
 struct FilledButtonBody: View {
     let configuration: ButtonStyleConfiguration, isProminent: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var size
     @Environment(\.colorScheme) private var scheme
     @Environment(\.tint) private var ownTint
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
         let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())
         let label = isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(Color.tertiary)
         let fill = !isEnabled ? AnyShapeStyle(Color.fill) : isProminent ? tint : ownTint != nil || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
+        // Next to glass, buttons are capsules.
+        let shape = ButtonShape(radius: usesGlass ? .infinity : padding.radius)
         configuration.label
             .foregroundStyle(label)
             .opacity(!configuration.isPressed ? 1 : isProminent ? 0.72 : scheme == .dark ? 0.8 : 0.55)
             .padding(EdgeInsets(top: padding.v, leading: padding.h, bottom: padding.v, trailing: padding.h))
-            .background(Color.white.opacity(!configuration.isPressed ? 0 : isProminent ? 0.24 : scheme == .dark ? 0.06 : 0), in: RoundedRectangle(cornerRadius: padding.radius))
-            .background(fill, in: RoundedRectangle(cornerRadius: padding.radius))
+            .background(Color.white.opacity(!configuration.isPressed ? 0 : isProminent ? 0.24 : scheme == .dark ? 0.06 : 0), in: shape)
+            .background(fill, in: shape)
     }
 }
 public struct BorderedButtonStyle: ButtonStyle {
@@ -129,8 +136,10 @@ extension ButtonStyle where Self == BorderedProminentButtonStyle { public static
 
 struct AnyButtonStyle {
     let make: @MainActor (PrimitiveButtonStyleConfiguration) -> AnyView
+    /// Whether it is the grey `.bordered` style.
+    var isBordered = false
     @MainActor init<S: PrimitiveButtonStyle>(_ style: S) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), configuration: $0)) } }
-    @MainActor init<S: ButtonStyle>(_ style: S) { self.init(PressStyleAdapter(style: style)) }
+    @MainActor init<S: ButtonStyle>(_ style: S) { self.init(PressStyleAdapter(style: style)); isBordered = style is BorderedButtonStyle }
 }
 private struct ButtonStyleKey: EnvironmentKey { static var defaultValue: AnyButtonStyle? { nil } }
 extension EnvironmentValues { var buttonStyle: AnyButtonStyle? { get { self[ButtonStyleKey.self] } set { self[ButtonStyleKey.self] = newValue } } }
@@ -146,9 +155,10 @@ public struct Button<Label: View>: View {
     let role: ButtonRole?, action: @MainActor () -> Void, label: Label
     @Environment(\.buttonStyle) private var style
     @Environment(\.isInAlert) private var isInAlert
+    @Environment(\.usesGlass) private var usesGlass
     public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
-        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && role == .cancel ? AnyView(label.fontWeight(.semibold)) : AnyView(label)), action: action))
+        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(label.fontWeight(.semibold)) : AnyView(label)), action: action))
             .trait { if let role { $0.buttonRole = role } }
     }
 }

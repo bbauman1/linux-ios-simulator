@@ -113,6 +113,9 @@ public struct Label<Title: View, Icon: View>: View {
                 icon.font(.system(size: 18, weight: .medium)).imageScale(.large).frame(height: usesGlass ? 48 : 38).accessibilityHidden(true)
                 title.padding(.top, usesGlass ? 39 + 1 / 3 : 36)
             }
+        case .both where isInMenu && usesGlass:
+            // The menu leaves room before the titles of all its rows.
+            title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: -44) }.trait { $0.menu.hasIcon = true }
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.accessibilityHidden(true) }
         case .both:
             HStack(spacing: isInList ? 16 : 8) {

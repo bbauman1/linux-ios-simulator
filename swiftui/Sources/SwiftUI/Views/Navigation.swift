@@ -128,6 +128,7 @@ public struct NavigationStack<Data, Root: View>: View {
     let path: Binding<[AnyHashable]>?
     @State private var entries: [NavigationEntry] = []
     @State private var nextID = 1
+    @Environment(\.sheetFloat) private var sheetFloat
     @State private var store = NavigationStore()
 
     public init(@ViewBuilder root: () -> Root) where Data == NavigationPath { (self.root, path) = (root(), nil) }
@@ -192,7 +193,7 @@ public struct NavigationStack<Data, Root: View>: View {
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
                 }
         }
-        .background(Color.systemBackground)
+        .background(Color.systemBackground.opacity(1 - sheetFloat))
         .interactive { if previous != nil { $0.goBack = pop } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
         .environment(\.isPresented, previous != nil)
@@ -345,7 +346,7 @@ struct NavigationBar: View {
             }
             HStack(spacing: 12) {
                 glassGroups(.trailing)
-                ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).tint(Color.white).padding(.horizontal, 10).barButtonGlass(tint: .accentColor) }
+                ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).padding(.horizontal, 16).barButtonGlass() }
             }
             ZStack { titleView }
         }
@@ -361,7 +362,7 @@ struct NavigationBar: View {
         return ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
             ChildrenReader(ForEach(group, id: \.offset) { $0.element.content }) { children in
                 let shared = children.filter { !$0.traits.drawsOwnGlass }
-                if !shared.isEmpty { HStack(spacing: 32) { ForEach(shared, id: \.id) { $0 } }.padding(.horizontal, shared.count > 1 ? 12 + 1 / 3 : 10).barButtonGlass() }
+                if !shared.isEmpty { HStack(spacing: 32) { ForEach(shared, id: \.id) { $0 } }.padding(.horizontal, shared.count > 1 ? 12 + 1 / 3 : 10).barButtonGlass().opacity(shared.allSatisfy(\.traits.isUnderMenu) ? 0 : 1) }
                 ForEach(children.filter { $0.traits.drawsOwnGlass }, id: \.id) { $0 }
             }
         }
@@ -381,11 +382,11 @@ struct NavigationBar: View {
             .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
             .imageScale(.large)
             .padding(.horizontal, 16)
-            .frame(height: isInSheet ? 56 : 44)
+            .frame(height: isInSheet && !usesGlass ? 56 : 44)
             .overlay {
                 if !usesGlass { titleView }
             }
-            .padding(.bottom, usesGlass ? 10 : 0)
+            .padding(EdgeInsets(top: usesGlass && isInSheet ? 16 : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
             }
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
                 title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
@@ -498,12 +499,14 @@ struct PresentationRoot<Content: View>: View {
     /// Sheets that leave part of the screen behind them uncovered.
     @State private var partial: Set<Int> = []
     @Environment(\.editing) private var editing
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content).avoidsKeyboard()
-                .environment(\.isTintDimmed, presented.contains { $0.kind != .floating })
+                .environment(\.isTintDimmed, !usesGlass && presented.contains { $0.kind != .floating })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }] in
                     // Changes of the content have their own animations.
                     $0.resetsAnimation = true
@@ -511,21 +514,21 @@ struct PresentationRoot<Content: View>: View {
                 }
                 .effect {
                     // The screen behind a held view sinks back.
-                    let scale: CGFloat = holdsPreview ? 0.955 : 1
+                    let scale: CGFloat = holdsPreview && !usesGlass ? 0.955 : 1
                     $0.transforms = [.scale(x: scale, y: scale, anchor: .center)]
-                    $0.blurRadius = holdsPreview ? 10 : 0
+                    $0.blurRadius = holdsPreview && !usesGlass ? 10 : 0
                 }
-                .modifyItems { [isCard = presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
+                .modifyItems { [isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
                 .observePreference(PresentationKey.self) { new in
                     let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
-                    if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? .menuOpen : .present }
+                    if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? (usesGlass ? .glassMenuOpen : .menuOpen) : .present }
                     else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
                     presented = new
                 }
                 .transformPreference(KeyboardBarKey.self) { [isBehind = presented.contains { $0.kind == .cover || $0.kind == .sheet }] in if isBehind { $0 = [] } }
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
             // Behind a held view.
-            if holdsPreview { Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+            if holdsPreview { (usesGlass ? Color.black.opacity(scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
             ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } }) }
             KeyboardHost()
@@ -538,6 +541,7 @@ struct PresentationRoot<Content: View>: View {
 private struct PresentationView: View {
     let item: Presentation, setFull: @MainActor (Bool) -> Void
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         switch item.kind {
         case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
@@ -545,6 +549,14 @@ private struct PresentationView: View {
             SheetView(item: item, setFull: setFull)
         case .popover:
             PopoverView(item: item, setFull: setFull)
+        case .dialog where usesGlass:
+            // The choices appear next to what they are about. A tap elsewhere cancels.
+            if let anchor = item.anchor {
+                ZStack {
+                    Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture { item.dismiss(); anchor.cancel?() }.accessibilityElement().accessibilityLabel("dismiss popup")
+                    item.content.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor) }
+                }
+            }
         case .alert, .dialog:
             ZStack(alignment: item.kind == .alert ? .center : .bottom) {
                 Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea()
@@ -597,13 +609,15 @@ struct PresentationSource<Content: View, Presented: View>: View {
             guard isPresented else { return }
             let view = PresentationRoot(content: presented())
                 .transformEnvironment(\.self) {
+                    let float = $0.sheetFloat
                     $0 = environment
+                    $0.sheetFloat = float
                     $0.dismiss = DismissAction(action: dismiss)
                     $0.isPresented = true
                     $0.navigator = nil
                     $0.titleCollapse = nil
                     $0.tabBarEdge = nil
-                    if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false) } else { $0.isInSheet = kind == .sheet || kind == .popover }
+                    if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false); if $0.usesGlass { $0.imageScale = .medium } } else { $0.isInSheet = kind == .sheet || kind == .popover }
                     $0.isInMenu = false
                     $0.isInBar = false
                     $0.isTintDimmed = false
@@ -615,10 +629,12 @@ struct PresentationSource<Content: View, Presented: View>: View {
 }
 struct AlertBody<Message: View, Actions: View>: View {
     let title: Text?, message: Message, actions: Actions, isDialog: Bool
+    var anchor: FloatingAnchor?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @Environment(\.usesGlass) private var usesGlass
-    @ViewBuilder var body: some View { if isDialog { dialog } else if usesGlass { glass } else { opaque } }
+    @Environment(\.tintColor) private var tintColor
+    @ViewBuilder var body: some View { if usesGlass { glass } else if isDialog { dialog } else { opaque } }
     /// The choices at the bottom of the screen, with Cancel on a card of its own.
     private var dialog: some View {
         ChildrenReader(actions.environment(\.isInAlert, true).font(.system(size: 20))) { children in
@@ -643,13 +659,18 @@ struct AlertBody<Message: View, Actions: View>: View {
     }
     private var hasHeader: Bool { title != nil || !(message is EmptyView) }
     private var glass: some View {
-        VStack(alignment: .leading, spacing: 21) {
+        VStack(alignment: .leading, spacing: isDialog ? 20 : 21) {
             VStack(alignment: .leading, spacing: 8) { title?.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 15)).lineSpacing(1.6).foregroundStyle(Color.adaptive(0x3C3C43, 0xFFFFFF, 0.6, 0.36)) }.environment(\.avoidsOrphans, true).padding(EdgeInsets(top: 22, leading: 30, bottom: 0, trailing: 30))
-            ChildrenReader(actions.environment(\.isInAlert, true).tint(Color.primary)) { children in
+            ChildrenReader(actions.environment(\.isInAlert, true).environment(\.prominentTint, tintColor).fontWeight(.medium).tint(Color.primary)) { children in
+                let fields = children.filter(\.traits.isTextInput), children = children.filter { !$0.traits.isTextInput }
                 let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
-                let choice = { (child: AnyView, role: ButtonRole?) in child.glassBlend(isEnabled: role == .destructive).frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
+                let choice = { (child: AnyView, role: ButtonRole?) in child.glassBlend(isEnabled: role == .destructive && !(isDialog && scheme == .light)).frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
+                if !fields.isEmpty { VStack(spacing: 8) { ForEach(fields) { $0 } }.fontWeight(.regular).padding(EdgeInsets(top: -5, leading: 15, bottom: -1, trailing: 15)) }
                 Group {
-                    if children.isEmpty { choice(AnyView(Button("OK") { dismiss() }), nil) } else if children.count == 2 {
+                    if isDialog {
+                        VStack(spacing: 8) { ForEach(others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
+                            .background { ForEach(cancel) { $0.modifyItems { [anchor] in CancelItem($0, id: $1, env: $2, anchor: anchor) } } }
+                    } else if children.isEmpty { choice(AnyView(Button("OK") { dismiss() }), nil) } else if children.count == 2 {
                         HStack(spacing: 8) { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     } else {
                         VStack(spacing: 8) { ForEach(others + cancel) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
@@ -658,9 +679,9 @@ struct AlertBody<Message: View, Actions: View>: View {
                 .padding(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
             }
         }
-        .frame(width: 320)
+        .frame(width: isDialog ? 240 : 320)
         .fixedSize(horizontal: false, vertical: true)
-        .glassEffect(.frosted, in: RoundedRectangle(cornerRadius: 34))
+        .glassEffect(isDialog ? .identity : .frosted, in: RoundedRectangle(cornerRadius: 34))
     }
     private var opaque: some View {
         VStack(spacing: 0) {
@@ -691,6 +712,19 @@ struct AlertBody<Message: View, Actions: View>: View {
         .frame(width: 270)
         .fixedSize(horizontal: false, vertical: true)
         .background(scheme == .dark ? Color(white: 0.123) : Color(red: 0.937, green: 0.937, blue: 0.945), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+/// Draws nothing, and keeps what the Cancel button would do.
+private final class CancelItem: UnaryItem {
+    let anchor: FloatingAnchor?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor?) { self.anchor = anchor; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        func find(_ nodes: [RenderNode]) -> (() -> Void)? {
+            for node in nodes { if let found = node.interaction?.onTap ?? find(node.children) { return found } }
+            return nil
+        }
+        anchor?.cancel = find(base.render(in: rect, p, context))
+        return []
     }
 }
 private final class AlertActionItem: UnaryItem {
@@ -759,7 +793,7 @@ extension View {
     @_disfavoredOverload public func alert<A: View, M: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions, message: message) }
     @_disfavoredOverload public func alert<A: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions) }
     public func confirmationDialog<A: View, M: View>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
-        presentation(isPresented, .dialog) { AlertBody(title: titleVisibility == .visible ? title : nil, message: message(), actions: actions(), isDialog: true) }
+        modifier(DialogSource(isPresented: isPresented) { AlertBody(title: titleVisibility == .visible ? title : nil, message: message(), actions: actions(), isDialog: true, anchor: $0) })
     }
     public func confirmationDialog<A: View>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(title, isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) { EmptyView() } }
     public func confirmationDialog<A: View, M: View, T>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
@@ -794,6 +828,16 @@ private struct PopoverSource<Presented: View>: ViewModifier {
     func body(content: Content) -> some View {
         content.modifyItems { [anchor] in FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor) }
             .present(isPresented, .popover, anchor: anchor, dismiss: { isPresented = false }, content: presented)
+    }
+}
+private struct DialogSource<Presented: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let presented: (FloatingAnchor) -> Presented
+    @State private var anchor = FloatingAnchor()
+    init(isPresented: Binding<Bool>, @ViewBuilder presented: @escaping (FloatingAnchor) -> Presented) { (_isPresented, self.presented) = (isPresented, presented) }
+    func body(content: Content) -> some View {
+        content.modifyItems { [anchor] in FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor) }
+            .present(isPresented, .dialog, anchor: anchor, dismiss: { isPresented = false }) { [anchor] in presented(anchor) }
     }
 }
 /// These read the binding in a body, so that the presenter updates when it changes.

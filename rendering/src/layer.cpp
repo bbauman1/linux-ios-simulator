@@ -330,12 +330,7 @@ struct Renderer {
         const float radius = (float)p.num(SR_CORNER_RADIUS) * scale, low = (float)p.num(SR_GLASS_BOTTOM_RADIUS) * scale;
         g->shapes.push_back({r, radius, low < 0 ? radius : low});
         if (auto &a = p.get(SR_GLASS_ARROW); a[0] > 0 && a[2] > 0) {
-            // A square on its corner. `turned` shapes are given by the box around them.
-            const int side = (int)a[0];
-            const SkPoint at = m.mapPoint({(float)a[1], (float)a[1]});
-            const float reach = ((float)a[2] + 0.8f) * scale;  // its tip is rounded off
-            const float x = side == 4 ? r.fLeft : side == 8 ? r.fRight : at.x(), y = side == 1 ? r.fTop : side == 2 ? r.fBottom : at.y();
-            g->shapes.push_back({SkRect::MakeLTRB(x - reach, y - reach, x + reach, y + reach), 3 * scale, 3 * scale, true});
+            g->shapes.push_back(glass_arrow(r, (int)a[0], m.mapPoint({(float)a[1], (float)a[1]}), (float)a[2], scale));
         }
     }
     void collect_glass(std::vector<Glass> &groups, const SrLayer *l, const Presentation &p, const SkMatrix &m, float spacing) {
