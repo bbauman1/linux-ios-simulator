@@ -228,87 +228,7 @@
                          "value": null,
                          "frame": [
                           0,
-                          0,
-                          402,
-                          874
-                         ],
-                         "children": [
-                          {
-                           "role": "group",
-                           "label": null,
-                           "identifier": null,
-                           "value": null,
-                           "frame": [
-                            0,
-                            0,
-                            402,
-                            156
-                           ],
-                           "children": []
-                          },
-                          {
-                           "role": "group",
-                           "label": null,
-                           "identifier": null,
-                           "value": null,
-                           "frame": [
-                            0,
-                            748,
-                            402,
-                            126
-                           ],
-                           "children": []
-                          }
-                         ]
-                        },
-                        {
-                         "role": "group",
-                         "label": null,
-                         "identifier": null,
-                         "value": null,
-                         "frame": [
-                          0,
-                          0,
-                          402,
-                          874
-                         ],
-                         "children": [
-                          {
-                           "role": "group",
-                           "label": null,
-                           "identifier": null,
-                           "value": null,
-                           "frame": [
-                            0,
-                            0,
-                            402,
-                            156
-                           ],
-                           "children": []
-                          },
-                          {
-                           "role": "group",
-                           "label": null,
-                           "identifier": null,
-                           "value": null,
-                           "frame": [
-                            0,
-                            748,
-                            402,
-                            126
-                           ],
-                           "children": []
-                          }
-                         ]
-                        },
-                        {
-                         "role": "group",
-                         "label": null,
-                         "identifier": null,
-                         "value": null,
-                         "frame": [
-                          0,
-                          109,
+                          -525,
                           440,
                           2400
                          ],
@@ -320,7 +240,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            109,
+                            -525,
                             440,
                             60
                            ],
@@ -333,7 +253,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            169,
+                            -465,
                             440,
                             60
                            ],
@@ -346,7 +266,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            229,
+                            -405,
                             440,
                             60
                            ],
@@ -359,7 +279,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            289,
+                            -345,
                             440,
                             60
                            ],
@@ -372,7 +292,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            349,
+                            -285,
                             440,
                             60
                            ],
@@ -385,7 +305,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            409,
+                            -225,
                             440,
                             60
                            ],
@@ -398,7 +318,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            469,
+                            -165,
                             440,
                             60
                            ],
@@ -411,7 +331,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            529,
+                            -105,
                             440,
                             60
                            ],
@@ -424,7 +344,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            589,
+                            -45,
                             440,
                             60
                            ],
@@ -437,7 +357,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            649,
+                            15,
                             440,
                             60
                            ],
@@ -450,7 +370,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            709,
+                            75,
                             440,
                             60
                            ],
@@ -463,7 +383,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            769,
+                            135,
                             440,
                             60
                            ],
@@ -476,7 +396,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            829,
+                            195,
                             440,
                             60
                            ],
@@ -489,7 +409,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            889,
+                            255,
                             440,
                             60
                            ],
@@ -502,7 +422,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            949,
+                            315,
                             440,
                             60
                            ],
@@ -515,7 +435,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1009,
+                            375,
                             440,
                             60
                            ],
@@ -528,7 +448,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1069,
+                            435,
                             440,
                             60
                            ],
@@ -541,7 +461,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1129,
+                            495,
                             440,
                             60
                            ],
@@ -554,7 +474,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1189,
+                            555,
                             440,
                             60
                            ],
@@ -567,7 +487,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1249,
+                            615,
                             440,
                             60
                            ],
@@ -580,7 +500,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1309,
+                            675,
                             440,
                             60
                            ],
@@ -593,7 +513,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1369,
+                            735,
                             440,
                             60
                            ],
@@ -606,7 +526,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1429,
+                            795,
                             440,
                             60
                            ],
@@ -619,7 +539,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1489,
+                            855,
                             440,
                             60
                            ],
@@ -632,7 +552,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1549,
+                            915,
                             440,
                             60
                            ],
@@ -645,7 +565,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1609,
+                            975,
                             440,
                             60
                            ],
@@ -658,7 +578,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1669,
+                            1035,
                             440,
                             60
                            ],
@@ -671,7 +591,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1729,
+                            1095,
                             440,
                             60
                            ],
@@ -684,7 +604,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1789,
+                            1155,
                             440,
                             60
                            ],
@@ -697,7 +617,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1849,
+                            1215,
                             440,
                             60
                            ],
@@ -710,7 +630,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1909,
+                            1275,
                             440,
                             60
                            ],
@@ -723,7 +643,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            1969,
+                            1335,
                             440,
                             60
                            ],
@@ -736,7 +656,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            2029,
+                            1395,
                             440,
                             60
                            ],
@@ -749,7 +669,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            2089,
+                            1455,
                             440,
                             60
                            ],
@@ -762,7 +682,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            2149,
+                            1515,
                             440,
                             60
                            ],
@@ -775,7 +695,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            2209,
+                            1575,
                             440,
                             60
                            ],
@@ -788,7 +708,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            2269,
+                            1635,
                             440,
                             60
                            ],
@@ -801,7 +721,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            2329,
+                            1695,
                             440,
                             60
                            ],
@@ -814,7 +734,7 @@
                            "value": null,
                            "frame": [
                             0,
-                            2389,
+                            1755,
                             440,
                             60
                            ],
@@ -827,9 +747,89 @@
                            "value": null,
                            "frame": [
                             0,
-                            2449,
+                            1815,
                             440,
                             60
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          0,
+                          402,
+                          874
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            0,
+                            402,
+                            156
+                           ],
+                           "children": []
+                          },
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            685,
+                            402,
+                            189
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          0,
+                          402,
+                          874
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            0,
+                            402,
+                            156
+                           ],
+                           "children": []
+                          },
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            685,
+                            402,
+                            189
                            ],
                            "children": []
                           }
@@ -839,12 +839,12 @@
                          "role": "scrollIndicator",
                          "label": "Vertical scroll bar, 4 pages",
                          "identifier": null,
-                         "value": "0%",
+                         "value": "36%",
                          "frame": [
                           369,
                           116,
                           30,
-                          675
+                          619
                          ],
                          "children": [
                           {
@@ -854,9 +854,9 @@
                            "value": null,
                            "frame": [
                             396,
-                            120.667,
+                            267,
                             3,
-                            225
+                            201.667
                            ],
                            "children": []
                           }
@@ -869,7 +869,7 @@
                          "value": "0%",
                          "frame": [
                           62,
-                          758,
+                          702,
                           278,
                           30
                          ],
@@ -881,7 +881,7 @@
                            "value": null,
                            "frame": [
                             65,
-                            785,
+                            729,
                             272,
                             3
                            ],
@@ -893,12 +893,12 @@
                          "role": "scrollIndicator",
                          "label": "Vertical scroll bar, 4 pages",
                          "identifier": null,
-                         "value": "0%",
+                         "value": "36%",
                          "frame": [
                           369,
                           116,
                           30,
-                          675
+                          619
                          ],
                          "children": [
                           {
@@ -908,9 +908,9 @@
                            "value": null,
                            "frame": [
                             396,
-                            120.667,
+                            267,
                             3,
-                            225
+                            201.667
                            ],
                            "children": []
                           }
@@ -923,7 +923,7 @@
                          "value": "0%",
                          "frame": [
                           62,
-                          758,
+                          702,
                           278,
                           30
                          ],
@@ -935,7 +935,7 @@
                            "value": null,
                            "frame": [
                             65,
-                            785,
+                            729,
                             272,
                             3
                            ],
@@ -1003,9 +1003,9 @@
              "value": null,
              "frame": [
               0,
-              742,
+              735,
               402,
-              132
+              139
              ],
              "children": [
               {
@@ -1020,6 +1020,33 @@
                 874
                ],
                "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  21,
+                  735,
+                  360,
+                  48
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Now playing",
+                   "identifier": "accessory",
+                   "value": null,
+                   "frame": [
+                    21,
+                    735,
+                    360,
+                    48
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
                 {
                  "role": "group",
                  "label": "Tab Bar",
@@ -1038,10 +1065,10 @@
                    "identifier": null,
                    "value": null,
                    "frame": [
-                    28,
-                    798,
-                    48,
-                    48
+                    21,
+                    791,
+                    360,
+                    62
                    ],
                    "children": [
                     {
@@ -1050,10 +1077,23 @@
                      "identifier": null,
                      "value": null,
                      "frame": [
-                      28,
-                      798,
-                      48,
-                      48
+                      21,
+                      791,
+                      124,
+                      54
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      21,
+                      791,
+                      360,
+                      62
                      ],
                      "children": [
                       {
@@ -1062,10 +1102,10 @@
                        "identifier": null,
                        "value": 1,
                        "frame": [
-                        28,
-                        798,
-                        48,
-                        48
+                        25,
+                        795,
+                        124,
+                        54
                        ],
                        "children": [
                         {
@@ -1074,10 +1114,64 @@
                          "identifier": "house.fill",
                          "value": null,
                          "frame": [
-                          35.333,
-                          808,
+                          70.333,
+                          801,
                           33.333,
                           28
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "radioButton",
+                       "label": "Library",
+                       "identifier": null,
+                       "value": 0,
+                       "frame": [
+                        139,
+                        795,
+                        124,
+                        54
+                       ],
+                       "children": [
+                        {
+                         "role": "image",
+                         "label": "Bookshelf",
+                         "identifier": "books.vertical.fill",
+                         "value": null,
+                         "frame": [
+                          184.333,
+                          800,
+                          33.333,
+                          29.333
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "radioButton",
+                       "label": "Search",
+                       "identifier": null,
+                       "value": 0,
+                       "frame": [
+                        253,
+                        795,
+                        124,
+                        54
+                       ],
+                       "children": [
+                        {
+                         "role": "image",
+                         "label": "Search",
+                         "identifier": "magnifyingglass",
+                         "value": null,
+                         "frame": [
+                          301.333,
+                          801.667,
+                          27.667,
+                          26.667
                          ],
                          "children": []
                         }
@@ -1091,12 +1185,134 @@
                      "identifier": null,
                      "value": null,
                      "frame": [
-                      28,
-                      798,
-                      48,
-                      48
+                      21,
+                      791,
+                      360,
+                      62
                      ],
                      "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      25,
+                      795,
+                      124,
+                      54
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        25,
+                        795,
+                        124,
+                        54
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          25,
+                          795,
+                          124,
+                          54
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          25,
+                          795,
+                          124,
+                          54
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            25,
+                            795,
+                            124,
+                            54
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              25,
+                              795,
+                              124,
+                              54
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                25,
+                                795,
+                                124,
+                                54
+                               ],
+                               "children": []
+                              }
+                             ]
+                            },
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              25,
+                              795,
+                              124,
+                              54
+                             ],
+                             "children": []
+                            }
+                           ]
+                          },
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            25,
+                            795,
+                            124,
+                            54
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
                     }
                    ]
                   },
@@ -1109,102 +1325,6 @@
                     326,
                     798,
                     48,
-                    48
-                   ],
-                   "children": [
-                    {
-                     "role": "group",
-                     "label": null,
-                     "identifier": null,
-                     "value": null,
-                     "frame": [
-                      326,
-                      798,
-                      48,
-                      48
-                     ],
-                     "children": [
-                      {
-                       "role": "group",
-                       "label": null,
-                       "identifier": null,
-                       "value": null,
-                       "frame": [
-                        326,
-                        798,
-                        48,
-                        48
-                       ],
-                       "children": [
-                        {
-                         "role": "radioButton",
-                         "label": "Search",
-                         "identifier": null,
-                         "value": 0,
-                         "frame": [
-                          326,
-                          798,
-                          48,
-                          48
-                         ],
-                         "children": [
-                          {
-                           "role": "image",
-                           "label": "Search",
-                           "identifier": "magnifyingglass",
-                           "value": null,
-                           "frame": [
-                            336.333,
-                            808.667,
-                            27.667,
-                            26.667
-                           ],
-                           "children": []
-                          }
-                         ]
-                        }
-                       ]
-                      },
-                      {
-                       "role": "group",
-                       "label": null,
-                       "identifier": null,
-                       "value": null,
-                       "frame": [
-                        326,
-                        798,
-                        48,
-                        48
-                       ],
-                       "children": []
-                      }
-                     ]
-                    }
-                   ]
-                  }
-                 ]
-                },
-                {
-                 "role": "group",
-                 "label": null,
-                 "identifier": null,
-                 "value": null,
-                 "frame": [
-                  90,
-                  798,
-                  222,
-                  48
-                 ],
-                 "children": [
-                  {
-                   "role": "staticText",
-                   "label": "Now playing",
-                   "identifier": "accessory",
-                   "value": null,
-                   "frame": [
-                    90,
-                    798,
-                    222,
                     48
                    ],
                    "children": []
@@ -1220,9 +1340,9 @@
                "value": null,
                "frame": [
                 0,
-                742,
+                735,
                 402,
-                132
+                139
                ],
                "children": [
                 {
@@ -1232,9 +1352,9 @@
                  "value": null,
                  "frame": [
                   0,
-                  742,
+                  735,
                   402,
-                  132
+                  139
                  ],
                  "children": [
                   {
@@ -1244,9 +1364,9 @@
                    "value": null,
                    "frame": [
                     0,
-                    742,
+                    735,
                     402,
-                    132
+                    139
                    ],
                    "children": [
                     {
@@ -1256,9 +1376,9 @@
                      "value": null,
                      "frame": [
                       0,
-                      742,
+                      735,
                       402,
-                      132
+                      139
                      ],
                      "children": [
                       {
@@ -1268,9 +1388,9 @@
                        "value": null,
                        "frame": [
                         0,
-                        742,
+                        735,
                         402,
-                        132
+                        139
                        ],
                        "children": [
                         {
@@ -1280,7 +1400,7 @@
                          "value": null,
                          "frame": [
                           0,
-                          742,
+                          735,
                           402,
                           139
                          ],
@@ -1297,9 +1417,9 @@
                      "value": null,
                      "frame": [
                       0,
-                      742,
+                      735,
                       402,
-                      132
+                      139
                      ],
                      "children": [
                       {
@@ -1309,7 +1429,7 @@
                        "value": null,
                        "frame": [
                         0,
-                        742,
+                        735,
                         402,
                         139
                        ],
@@ -1328,9 +1448,9 @@
                  "value": null,
                  "frame": [
                   0,
-                  742,
+                  735,
                   402,
-                  132
+                  139
                  ],
                  "children": [
                   {
@@ -1340,9 +1460,9 @@
                    "value": null,
                    "frame": [
                     0,
-                    742,
+                    735,
                     402,
-                    132
+                    139
                    ],
                    "children": [
                     {
@@ -1352,9 +1472,9 @@
                      "value": null,
                      "frame": [
                       0,
-                      742,
+                      735,
                       402,
-                      132
+                      139
                      ],
                      "children": [
                       {
@@ -1364,9 +1484,9 @@
                        "value": null,
                        "frame": [
                         0,
-                        742,
+                        735,
                         402,
-                        132
+                        139
                        ],
                        "children": [
                         {
@@ -1376,7 +1496,7 @@
                          "value": null,
                          "frame": [
                           0,
-                          742,
+                          735,
                           402,
                           139
                          ],
@@ -1393,9 +1513,9 @@
                      "value": null,
                      "frame": [
                       0,
-                      742,
+                      735,
                       402,
-                      132
+                      139
                      ],
                      "children": [
                       {
@@ -1405,7 +1525,7 @@
                        "value": null,
                        "frame": [
                         0,
-                        742,
+                        735,
                         402,
                         139
                        ],

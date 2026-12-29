@@ -1,0 +1,197 @@
+{
+ "version": 1,
+ "versionIdentifiers": [],
+ "entities": [
+  {
+   "name": "Author",
+   "class": "Author",
+   "module": "CoreDataTests",
+   "uniquenessConstraints": [
+    [
+     "name"
+    ]
+   ],
+   "attributes": [
+    {
+     "name": "name",
+     "type": "String"
+    },
+    {
+     "name": "born",
+     "type": "Date",
+     "optional": true
+    },
+    {
+     "name": "rating",
+     "type": "Double",
+     "default": 1.5
+    }
+   ],
+   "relationships": [
+    {
+     "name": "books",
+     "destination": "Book",
+     "inverse": "author",
+     "deleteRule": "cascade",
+     "optional": true,
+     "toMany": true
+    }
+   ]
+  },
+  {
+   "name": "Book",
+   "class": "Book",
+   "module": "CoreDataTests",
+   "attributes": [
+    {
+     "name": "title",
+     "type": "String",
+     "minimum": 2,
+     "maximum": 40
+    },
+    {
+     "name": "pageCount",
+     "type": "Integer 32",
+     "default": 0,
+     "renamingIdentifier": "pages"
+    },
+    {
+     "name": "isRead",
+     "type": "Boolean",
+     "default": false
+    },
+    {
+     "name": "tags",
+     "type": "Transformable",
+     "class": "[String]",
+     "optional": true
+    },
+    {
+     "name": "price",
+     "type": "Decimal",
+     "optional": true
+    },
+    {
+     "name": "key",
+     "type": "UUID",
+     "optional": true
+    },
+    {
+     "name": "link",
+     "type": "URI",
+     "optional": true
+    },
+    {
+     "name": "cover",
+     "type": "Binary",
+     "optional": true
+    },
+    {
+     "name": "language",
+     "type": "String",
+     "default": "en"
+    },
+    {
+     "name": "titleKey",
+     "type": "String",
+     "derivation": "canonical:(title)",
+     "optional": true
+    },
+    {
+     "name": "must",
+     "type": "String"
+    }
+   ],
+   "relationships": [
+    {
+     "name": "author",
+     "destination": "Author",
+     "inverse": "books",
+     "deleteRule": "nullify",
+     "optional": true,
+     "maximumCount": 1
+    },
+    {
+     "name": "genres",
+     "destination": "Genre",
+     "inverse": "books",
+     "deleteRule": "nullify",
+     "optional": true,
+     "toMany": true
+    },
+    {
+     "name": "chapters",
+     "destination": "Chapter",
+     "inverse": "book",
+     "deleteRule": "cascade",
+     "ordered": true,
+     "optional": true,
+     "toMany": true
+    }
+   ]
+  },
+  {
+   "name": "Genre",
+   "class": "Genre",
+   "module": "CoreDataTests",
+   "attributes": [
+    {
+     "name": "name",
+     "type": "String"
+    }
+   ],
+   "relationships": [
+    {
+     "name": "books",
+     "destination": "Book",
+     "inverse": "genres",
+     "deleteRule": "deny",
+     "optional": true,
+     "toMany": true
+    }
+   ]
+  },
+  {
+   "name": "Chapter",
+   "class": "Chapter",
+   "module": "CoreDataTests",
+   "attributes": [
+    {
+     "name": "name",
+     "type": "String",
+     "optional": true
+    }
+   ],
+   "relationships": [
+    {
+     "name": "book",
+     "destination": "Book",
+     "inverse": "chapters",
+     "deleteRule": "nullify",
+     "optional": true,
+     "maximumCount": 1
+    }
+   ]
+  },
+  {
+   "name": "Comic",
+   "class": "Comic",
+   "module": "CoreDataTests",
+   "parent": "Book",
+   "attributes": [
+    {
+     "name": "artist",
+     "type": "String",
+     "optional": true
+    }
+   ]
+  }
+ ],
+ "fetchRequests": [
+  {
+   "name": "Long",
+   "entity": "Book",
+   "predicate": "pageCount > $PAGES"
+  }
+ ]
+}
