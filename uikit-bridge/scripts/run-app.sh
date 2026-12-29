@@ -13,7 +13,7 @@ if [ -z "${NOBUILD:-}" ]; then
   find "$app/Sources" -name '*.swift' | sort > "$out/sources.txt"
   "$build/simrewrite" --selectors "$build/selectors.json" --output "$out/sources" --sources "$out/sources.txt"
   find "$out/sources" -name '*.swift' -print0 | xargs -0 "$swift/bin/swiftc" -parse-as-library -swift-version 5 -enable-experimental-feature SymbolLinkageMarkers \
-    -suppress-warnings -module-name App -I "$lib" -L "$lib" -I "$(dirname "$0")/../Sources/SimObjC/include" -Xlinker -rpath -Xlinker "$lib" \
+    -suppress-warnings -module-name App -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker "$lib" \
     -Xlinker -rpath-link -Xlinker "$gnustep/lib:$rendering/lib:$symbols/lib" -o "$bundle/App"
   (cd "$app/Sources" && find . -maxdepth 1 -type f ! -name '*.swift' -exec cp -t "$bundle" {} +)
 fi

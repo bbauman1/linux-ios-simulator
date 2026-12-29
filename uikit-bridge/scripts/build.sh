@@ -64,7 +64,22 @@ if [ ! "$build/simrewrite" -nt "$here/Sources/simrewrite/main.swift" ]; then
 fi
 cp "$gen/selectors.json" "$build/"
 
-flags=(-parse-as-library -swift-version 5 -I "$here/Sources/SimObjC/include" -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker '$ORIGIN' -suppress-warnings)
+mkdir -p "$lib/SimObjC" && cp "$here"/Sources/SimObjC/include/* "$lib/SimObjC/"
+flags=(-parse-as-library -swift-version 5 -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker '$ORIGIN' -suppress-warnings)
 swiftc ${UIKIT_OPT:--O} -wmo -num-threads 4 -emit-library -emit-module -module-name UIKit -module-link-name UIKit -emit-module-path "$lib/UIKit.swiftmodule" \
   -o "$lib/libUIKit.so" "${flags[@]}" -lSimObjC -Xlinker -rpath-link -Xlinker "$gnustep/lib" "$here"/Sources/UIKit/*.swift "$gen/Generated.swift"
 [ -z "${rewriter:-}" ] || wait $rewriter
+
+# For simbuild (xcode-build/). Paths are relative to this file.
+cat > "$build/toolchain.json" <<JSON
+{
+  "moduleSearchPaths": ["lib"],
+  "modulePathsWhenImported": { "Darwin": ["lib/darwin/include"] },
+  "librarySearchPaths": ["lib"],
+  "runtimeLibraryPaths": ["$gnustep/lib", "$rendering/lib", "$symbols/lib"],
+  "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation"],
+  "pluralStrings": false,
+  "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers"],
+  "sourceRewriter": ["simrewrite", "--selectors", "\$(TOOLCHAIN_FILE_DIR)/selectors.json"]
+}
+JSON

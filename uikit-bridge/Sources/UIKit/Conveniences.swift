@@ -8,14 +8,6 @@ extension UIAction {
         if state != .off { self.state = state }
     }
 }
-extension UIButton {
-    public convenience init(type: UIButton.ButtonType = .system, primaryAction: UIAction?) {
-        self.init(type: type)
-        guard let primaryAction else { return }
-        if !primaryAction.title.isEmpty { setTitle(primaryAction.title, for: .normal) }
-        addAction(primaryAction, for: .primaryActionTriggered)
-    }
-}
 // `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
 extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
 extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
