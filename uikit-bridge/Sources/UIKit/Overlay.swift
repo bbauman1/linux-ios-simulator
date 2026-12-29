@@ -81,6 +81,7 @@ func _start(principal: AnyClass?, delegate: AnyClass?) -> Int32 {
         NotificationCenter.default.post(name: NSNotification.Name(_string(name)), object: _fromAny(object), userInfo: info.flatMap { _fromAny($0) as? [AnyHashable: Any] })
     }
     so_each_frame { MainActor.assumeIsolated { _SIMFrames.run() }; _classes.purge(); _ = RunLoop.main.limitDate(forMode: .default) }
+    _classes.makeAll()
     return so_application_main(CommandLine.argc, CommandLine.unsafeArgv, principal.map { _string(so_string(so_class_name(_class($0)), strlen(so_class_name(_class($0))))) }, delegate.map { String(cString: so_class_name(_classes.anyClass($0))) })
 }
 extension UIApplicationDelegate {
@@ -92,4 +93,15 @@ public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows
     let pool = so_pool_push()
     defer { so_pool_pop(pool) }
     return try body()
+}
+
+// MARK: Geometry in NSValue
+
+extension NSValue {
+    public convenience init(cgRect: CGRect) { self.init(rect: cgRect) }
+    public convenience init(cgPoint: CGPoint) { self.init(point: cgPoint) }
+    public convenience init(cgSize: CGSize) { self.init(size: cgSize) }
+    public var cgRectValue: CGRect { rectValue }
+    public var cgPointValue: CGPoint { pointValue }
+    public var cgSizeValue: CGSize { sizeValue }
 }

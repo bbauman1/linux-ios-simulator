@@ -9,6 +9,11 @@ typedef NS_ENUM(NSInteger, UIScrollViewContentInsetAdjustmentBehavior) {
   UIScrollViewContentInsetAdjustmentAutomatic, UIScrollViewContentInsetAdjustmentScrollableAxes,
   UIScrollViewContentInsetAdjustmentNever, UIScrollViewContentInsetAdjustmentAlways,
 };
+typedef NS_ENUM(NSInteger, UIScrollViewIndicatorStyle) { UIScrollViewIndicatorStyleDefault, UIScrollViewIndicatorStyleBlack, UIScrollViewIndicatorStyleWhite };
+typedef NS_ENUM(NSInteger, UIScrollViewKeyboardDismissMode) {
+  UIScrollViewKeyboardDismissModeNone, UIScrollViewKeyboardDismissModeOnDrag, UIScrollViewKeyboardDismissModeInteractive,
+  UIScrollViewKeyboardDismissModeOnDragWithAccessory, UIScrollViewKeyboardDismissModeInteractiveWithAccessory,
+};
 @class UIScrollView;
 @protocol UIScrollViewDelegate <NSObject>
 @optional
@@ -19,6 +24,13 @@ typedef NS_ENUM(NSInteger, UIScrollViewContentInsetAdjustmentBehavior) {
 - (void)scrollViewWillBeginDecelerating:(UIScrollView *)scrollView;
 - (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView;
 - (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)scrollView;
+- (nullable UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView;
+- (void)scrollViewDidZoom:(UIScrollView *)scrollView;
+- (void)scrollViewWillBeginZooming:(UIScrollView *)scrollView withView:(nullable UIView *)view;
+- (void)scrollViewDidEndZooming:(UIScrollView *)scrollView withView:(nullable UIView *)view atScale:(CGFloat)scale;
+- (BOOL)scrollViewShouldScrollToTop:(UIScrollView *)scrollView;
+- (void)scrollViewDidScrollToTop:(UIScrollView *)scrollView;
+- (void)scrollViewDidChangeAdjustedContentInset:(UIScrollView *)scrollView;
 @end
 @interface UIScrollView : UIView <UIGestureRecognizerDelegate>
 @property(nonatomic) CGPoint contentOffset;
@@ -44,5 +56,21 @@ typedef NS_ENUM(NSInteger, UIScrollViewContentInsetAdjustmentBehavior) {
 - (BOOL)touchesShouldCancelInContentView:(UIView *)view;
 - (void)setContentOffset:(CGPoint)offset animated:(BOOL)animated;
 - (void)scrollRectToVisible:(CGRect)rect animated:(BOOL)animated;
+/// The delegate's viewForZoomingInScrollView: is scaled by a transform, and contentSize follows it.
+@property(nonatomic) CGFloat minimumZoomScale, maximumZoomScale, zoomScale;
+@property(nonatomic) BOOL bouncesZoom;
+@property(nonatomic, readonly, getter=isZooming) BOOL zooming;
+@property(nonatomic, readonly, getter=isZoomBouncing) BOOL zoomBouncing;
+@property(nullable, nonatomic, readonly) UIPinchGestureRecognizer *pinchGestureRecognizer;
+- (void)setZoomScale:(CGFloat)scale animated:(BOOL)animated;
+- (void)zoomToRect:(CGRect)rect animated:(BOOL)animated;
+@property(nonatomic) UIScrollViewIndicatorStyle indicatorStyle;
+/// Added to the adjusted content inset.
+@property(nonatomic) UIEdgeInsets scrollIndicatorInsets, verticalScrollIndicatorInsets, horizontalScrollIndicatorInsets;
+@property(nonatomic) BOOL automaticallyAdjustsScrollIndicatorInsets;
+- (void)flashScrollIndicators;
+- (void)adjustedContentInsetDidChange;
+/// The interactive modes close the keyboard as soon as a drag begins, like onDrag.
+@property(nonatomic) UIScrollViewKeyboardDismissMode keyboardDismissMode;
 @end
 NS_ASSUME_NONNULL_END

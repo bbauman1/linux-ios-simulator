@@ -145,6 +145,8 @@ void *_Nullable const *_Nonnull so_selectors(void);
 extern const char *_Nonnull const so_selector_names[];
 extern const int so_selector_count;
 
+/// The app starts with this delegate instead of a new one, and calls `launched` before it becomes active.
+void so_launch_with(void *delegate, void (*launched)(void));
 int so_application_main(int argc, char *_Nullable *_Nonnull argv, const char *_Nullable principal, const char *_Nullable delegate);
 // The app's run loop and the simulator's side
 void so_each_frame(void (*frame)(void));

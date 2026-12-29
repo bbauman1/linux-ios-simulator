@@ -156,12 +156,32 @@ public struct PinnedScrollableViews: OptionSet, Sendable {
 }
 /// Lazy stacks currently build every child. They take the full cross-axis width, as on iOS.
 public struct LazyVStack<Content: View>: View {
-    let layout: VStackLayout, content: Content
+    let layout: VStackLayout, content: Content, pinsHeaders: Bool
+    /// Footers do not stay at the bottom yet.
     public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, pinnedViews: PinnedScrollableViews = [], @ViewBuilder content: () -> Content) {
-        (layout, self.content) = (VStackLayout(alignment: alignment, spacing: spacing), content())
+        (layout, self.content, pinsHeaders) = (VStackLayout(alignment: alignment, spacing: spacing), content(), pinnedViews.contains(.sectionHeaders))
     }
-    public var body: some View {
-        LayoutView(layout: layout, content: content).frame(maxWidth: .infinity, alignment: Alignment(horizontal: layout.alignment, vertical: .center))
+    @ViewBuilder public var body: some View {
+        let alignment = Alignment(horizontal: layout.alignment, vertical: .center)
+        if pinsHeaders {
+            ChildrenReader(content) { children in
+                LayoutView(layout: layout, content: PinnedSections(children: children)).frame(maxWidth: .infinity, alignment: alignment)
+            }
+        } else { LayoutView(layout: layout, content: content).frame(maxWidth: .infinity, alignment: alignment) }
+    }
+}
+/// Keeps each header at the top of the scroll view until its section has gone by. Headers lie over
+/// the rows, and are placed after them, once it is known where the section ends.
+private struct PinnedSections: View {
+    let children: [ChildView]
+    var body: some View {
+        let extents = Dictionary(uniqueKeysWithValues: Set(children.compactMap { $0.traits.section?.id }).map { ($0, SectionExtent()) })
+        ForEach(children) { child in
+            if let section = child.traits.section, let extent = extents[section.id] {
+                let isHeader = section.role == .header
+                child.modifyItems { isHeader ? PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: false) : SectionExtentItem($0, id: $1, env: $2, extent: extent) }.zIndex(isHeader ? 1 : 0)
+            } else { child }
+        }
     }
 }
 public struct LazyHStack<Content: View>: View {

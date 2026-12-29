@@ -58,6 +58,9 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
 - (void)viewDidDisappear:(BOOL)a {}
 - (void)viewWillLayoutSubviews {}
 - (void)viewDidLayoutSubviews {}
+- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
+- (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v viewWillTransitionToSize:s withTransitionCoordinator:c]; }
+- (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v willTransitionToTraitCollection:t withTransitionCoordinator:c]; }
 - (void)viewSafeAreaInsetsDidChange {}
 - (void)setAdditionalSafeAreaInsets:(UIEdgeInsets)i {
   if (UIEdgeInsetsEqualToEdgeInsets(i, _additionalSafeAreaInsets)) return;

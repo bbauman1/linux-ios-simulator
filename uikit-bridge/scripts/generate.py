@@ -34,7 +34,8 @@ MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIBarButtonItem UIMenuEl
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
 UISearchDisplayController UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource""".split())
 # Default arguments that Apple's Swift interface has and Swift's importer doesn't add
-DEFAULTS = {"menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
+DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"identifier": "nil", "previewProvider": "nil", "actionProvider": "nil"},
+            "menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
             "buttonWithType:primaryAction:": {"type": ".system"}, "decorationWithColor:size:": {"color": "nil", "size": ".medium"}, "decorationWithImage:color:size:": {"color": "nil", "size": ".medium"},
             "buttonWithConfiguration:primaryAction:": {"primaryAction": "nil"},
             "animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion:":
@@ -138,6 +139,7 @@ class World:
     def existential(self, text):
         if "&" in text: return T(f"any {text}", "_P?", lambda e: f"_object({e})", lambda e: f"_w(protocol: (any {text}).self, {e}) {{ _ in fatalError() }}!")
         if text == "UIContentConfiguration": return T("any UIContentConfiguration", "_P?", lambda e: f"_content({e})", lambda e: f"_contentValue({e}!)")
+        if text == "NSCopying": return T("any NSCopying", "_P?", lambda e: f"_any({e})!", lambda e: f"_copying({e}!)")
         if text not in self.protocols: raise Unsupported("protocol " + text)
         return T(f"any {text}", "_P?", lambda e: f"_object({e})", lambda e: f"_w(protocol: (any {text}).self, {e}) {{ _Proxy_{text}($0) }}!")
 
@@ -189,6 +191,7 @@ class World:
             t = T(n, "SO" + k, lambda e: f"_c{k}({e})", lambda e: f"_s({e}, {n}.self)", "{%s=%s}" % (n, "d" * int(k))); t.default = n + "()"; return t
         if n in VALUES: s, f = VALUES[n]; return T(s, "_P?", lambda e: f"_ns({e})", lambda e: f"{f}({e}!)")
         if n == "OpaquePointer": return T("Selector", "_P?", lambda e: f"{e}.p", lambda e: f"Selector(p: {e}!)", ":")
+        if n == "UnsafeMutableRawPointer": return T(n, "_P?", lambda e: e, lambda e: f"{e}!", "^v")
         if n == "AnyClass": return T("AnyClass", "_P?", lambda e: f"_class({e})", lambda e: f"_type({e}!)", "#")
         if n == "Any": return T("Any", "_P?", lambda e: f"_any({e})", lambda e: f"_fromAny({e})!")
         if n == "AnyObject": return T("AnyObject", "_P?", lambda e: f"_object({e})", lambda e: f"_wrap({e})!")
@@ -270,7 +273,11 @@ class Generator:
         self.order = []          # class names, superclasses first
         self.getters = {}
         for h in stage.rglob("*.h"):
-            for m in re.finditer(r"@property\s*\(([^)]*getter=(\w+)[^)]*)\)[^;]*?(\w+)\s*(?:NS_\w+|API_\w+\([^)]*\)|UI_\w+)?\s*;", h.read_text()): self.getters[m[3]] = m[2]
+            # Two classes can have a property of one name, such as keyWindow, and only one of them its own getter
+            owner = None
+            for m in re.finditer(r"@(?:interface|protocol)\s+(\w+)|" + r"@property\s*\(([^)]*getter=(\w+)[^)]*)\)[^;]*?(\w+)\s*(?:NS_\w+|API_\w+\([^)]*\)|UI_\w+)?\s*;", h.read_text()):
+                if m[1]: owner = m[1]
+                else: self.getters[owner, m[4]] = m[3]
 
     def sel(self, name): return self.selectors.setdefault(name, len(self.selectors))
     def line(self, text=""): self.out.append(text)
@@ -433,7 +440,7 @@ class Generator:
             d.name = m[1]; d.type = self.w.type(m[2])
             d.settable = d.kind == "var" and (not m[3] or "set" in m[4])
             prop = d.selector
-            d.getter = self.getters.get(prop, prop)
+            d.getter = self.getters.get((re.search(r"objc\((?:cs|pl)\)(\w+)", d.usr)[1], prop), prop)
             d.setter = "set" + prop[0].upper() + prop[1:] + ":"
             return d
         d.failable = rest.startswith(("?", "!")) if d.kind == "init" else False
@@ -710,7 +717,9 @@ class Generator:
             s = self.sel(d.selector)
             call = f"unsafeBitCast(f, to: ({self.cfunc([t for t, _ in args], '_P?')}).self)({', '.join(['c', f'_S[{s}]!'] + [t.to(e) for t, e in args])})"
             a = ", ".join((f"{p.label}: " if p.label != '_' else '') + self.default(p) for p in primary.params)
-            if d.name == "init()" and any(signature(p) == "init()" for p in parent): continue
+            if d.name == "init()" and any(signature(p) == "init()" for p in parent):
+                if designated and primary.name != "init()": self.line(f"  public override convenience init() {{ self.init({a}) }}")
+                continue
             over = "override " if any(signature(p) == signature(d) for p in parent) else ""
             fail = "return nil" if d.failable else 'fatalError("%s returned nil")' % d.selector
             self.line(f"  public {over}convenience init{'?' if d.failable else ''}({', '.join(p.declare() for p in d.params)}) {{ guard _prepare(type(of: self), alloc: {'false' if d.cls else 'true'}, {s}, {{ c, f in {call} }}) else {{ {fail} }}; self.init({a}) }}")

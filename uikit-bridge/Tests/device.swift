@@ -26,6 +26,23 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         check("accessibility names", UIAccessibility.voiceOverStatusDidChangeNotification.rawValue == "UIAccessibilityVoiceOverStatusDidChangeNotification")
         check("application names", UIApplication.didEnterBackgroundNotification.rawValue == "UIApplicationDidEnterBackgroundNotification" && UIBackgroundTaskIdentifier.invalid.rawValue == 0)
 
+        let action = UIAction(title: "Sort", identifier: UIAction.Identifier("sort"), attributes: .disabled) { _ in }
+        check("actions", action.identifier.rawValue == "sort" && action.attributes == .disabled)
+        check("menu names", UIMenu.Identifier.file.rawValue == "com.apple.menu.file" && UIMenu(title: "", identifier: .file, children: [action]).identifier == .file)
+        let key = UIKeyCommand(title: "New", action: Selector("new:"), input: "N", modifierFlags: [.command, .shift])
+        check("key commands", key.input == "N" && key.modifierFlags.contains(.command) && key.title == "New" && UIKeyCommand.inputUpArrow == "UIKeyInputUpArrow")
+        let command = UICommand(title: "Copy", action: Selector("copy:"), state: .on)
+        check("commands", command.state == .on && command.title == "Copy")
+        let swipe = UISwipeGestureRecognizer()
+        swipe.direction = [.left, .right]
+        check("swipes", swipe.direction.contains(.left) && !swipe.direction.contains(.up))
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.5)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        UISelectionFeedbackGenerator().selectionChanged()
+        let alert = UIAlertView(); alert.title = "Defeat"
+        check("old alerts", alert.addButton(withTitle: "OK") == 0 && alert.numberOfButtons == 1 && alert.buttonTitle(at: 0) == "OK")
+        check("extensions", UIViewController().extensionContext == nil)
+
         let base = UIFont.systemFont(ofSize: 17)
         let digits = UIFont(descriptor: base.fontDescriptor.addingAttributes([.featureSettings: [[UIFontDescriptor.FeatureKey.featureIdentifier: kNumberSpacingType, UIFontDescriptor.FeatureKey.typeIdentifier: kMonospacedNumbersSelector]]]), size: 0)
         func width(_ s: String, _ f: UIFont) -> CGFloat { (s as NSString).size(withAttributes: [.font: f]).width }
@@ -40,7 +57,14 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         UINavigationBar.appearance().tintColor = .green
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100)), table = UITableView(), plain = UIScrollView()
         window.addSubview(table); window.addSubview(plain)
+        UIBarButtonItem.appearance().setTitleTextAttributes([.foregroundColor: UIColor.red], for: .normal)
+        let done = UIBarButtonItem(title: "Done", style: .done, target: nil, action: nil)
+        done.setTitleTextAttributes([.font: UIFont.boldSystemFont(ofSize: 20)], for: .normal)
+        check("bar item attributes", (done.titleTextAttributes(for: .normal)?[.font] as? UIFont)?.pointSize == 20 && done.titleTextAttributes(for: .highlighted) == nil)
         check("appearance", table.backgroundColor == .red && plain.backgroundColor != .red)
+
+        func identifier(_ x: any NSCopying) -> any NSCopying { UIContextMenuConfiguration(identifier: x).identifier }
+        check("identifiers", identifier(IndexPath(row: 3, section: 1) as NSCopying) as? IndexPath == IndexPath(row: 3, section: 1) && identifier("a" as NSString) as? String == "a")
 
         let center = NotificationCenter.default
         _ = center.addObserver(forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: nil) { _ in MainActor.assumeIsolated { Delegate.heard.append("launched") } }
