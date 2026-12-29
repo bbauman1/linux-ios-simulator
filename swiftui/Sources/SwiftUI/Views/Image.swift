@@ -6,13 +6,14 @@ public struct Image: View, Equatable, Sendable {
     public enum ResizingMode: Hashable, Sendable { case tile, stretch }
     public enum TemplateRenderingMode: Hashable, Sendable { case template, original }
     public enum Interpolation: Hashable, Sendable { case none, low, medium, high }
-    enum Source: Equatable, Sendable { case system(String), named(String) }
+    enum Source: Equatable, Sendable { case system(String), named(String), pixels(PixelImage?, scale: CGFloat, label: Text?) }
     let source: Source
     var isResizable = false
     var capInsets: EdgeInsets?
     var isTiled = false
     var renderingMode: TemplateRenderingMode?
     nonisolated public init(systemName: String) { source = .system(systemName) }
+    nonisolated init(pixels: PixelImage?, scale: CGFloat, label: Text?) { source = .pixels(pixels, scale: scale, label: label) }
     nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(name) }
     nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(name) }
     nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; copy.capInsets = capInsets == EdgeInsets() ? nil : capInsets; copy.isTiled = resizingMode == .tile; return copy }
@@ -45,6 +46,10 @@ extension Image: PrimitiveView {
                     natural = CGSize(width: side, height: side)
                 }
                 content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env)))
+            case .pixels(let pixels, let scale, let label):
+                natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
+                content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
+                                                                        capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled)) } ?? .group
             case .named(let name):
                 natural = node.host.imageSize(name) ?? CGSize(width: 100, height: 100)
                 content = .image(.named(name), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,

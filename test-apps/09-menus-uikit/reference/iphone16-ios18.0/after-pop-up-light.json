@@ -1,0 +1,232 @@
+{
+ "role": "application",
+ "label": "MenusUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Menus",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            44
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Menus",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              170,
+              65.333,
+              53.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "More",
+             "identifier": "more",
+             "value": null,
+             "frame": [
+              340.333,
+              53.667,
+              44.667,
+              44
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": "Last action: Large",
+                 "identifier": "status",
+                 "value": null,
+                 "frame": [
+                  16,
+                  113.667,
+                  135.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Options",
+                 "identifier": "options",
+                 "value": null,
+                 "frame": [
+                  16,
+                  158,
+                  84,
+                  34.333
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Options",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    28,
+                    165,
+                    60,
+                    20.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "button",
+                 "label": "Large",
+                 "identifier": "size",
+                 "value": null,
+                 "frame": [
+                  293.333,
+                  158,
+                  83.667,
+                  34.333
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Large",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    305.333,
+                    165,
+                    43.333,
+                    20.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "staticText",
+                 "label": "Hold me",
+                 "identifier": "card",
+                 "value": null,
+                 "frame": [
+                  96.667,
+                  452.333,
+                  200,
+                  120
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

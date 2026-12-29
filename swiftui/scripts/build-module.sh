@@ -4,6 +4,8 @@
 # `import SwiftUI` then links by itself, given -I <output> -L <output>. With SIMRENDER_DIR and
 # SIMSYMBOLS_DIR set it also builds libSimRenderHost.so: run an app with SWIFTUI_HOST=<that file> to
 # draw. The settings are listed in Sources/SimRenderHost/FlowRunner.swift.
+# With SIMFRAMEWORKS_DIR set to the output of frameworks/scripts/build.sh, SwiftUI uses the Core Graphics types from
+# there. Whoever imports it then needs that folder in its search paths too.
 set -euo pipefail
 mkdir -p "$1"; out=$(realpath "$1"); cd "$(dirname "$0")/../Sources"
 module() {  # name, extra flags
@@ -12,12 +14,13 @@ module() {  # name, extra flags
     -emit-module-path "$out/$name.swiftmodule" -o "$out/lib$name.so" -I "$out" -L "$out" -Xlinker -rpath -Xlinker '$ORIGIN' "$@" \
     $(find "$name" -name '*.swift') -suppress-warnings
 }
+frameworks=(); [ -z "${SIMFRAMEWORKS_DIR:-}" ] || frameworks=(-I "$SIMFRAMEWORKS_DIR" -L "$SIMFRAMEWORKS_DIR" -Xlinker -rpath -Xlinker "$SIMFRAMEWORKS_DIR")
 module Combine
-module SwiftUI
+module SwiftUI "${frameworks[@]}"
 if [ "${SIMRENDER_DIR:-}" ] && [ "${SIMSYMBOLS_DIR:-}" ]; then
   clang -c -fPIC HostAutostart/autostart.c -I HostAutostart/include -o "$out/autostart.o"
   clang -c -O2 -fPIC SimLink/simlink.c -o "$out/simlink.o"
-  module SimRenderHost "$out/autostart.o" "$out/simlink.o" -I SimLink -I "$SIMRENDER_DIR/include" -I "$SIMSYMBOLS_DIR/include" -L "$SIMRENDER_DIR/lib" -L "$SIMSYMBOLS_DIR/lib" -lsimrender -lsimsymbols \
+  module SimRenderHost "$out/autostart.o" "$out/simlink.o" "${frameworks[@]}" -I SimLink -I "$SIMRENDER_DIR/include" -I "$SIMSYMBOLS_DIR/include" -L "$SIMRENDER_DIR/lib" -L "$SIMSYMBOLS_DIR/lib" -lsimrender -lsimsymbols \
     -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMSYMBOLS_DIR/lib"
   rm "$out/autostart.o" "$out/simlink.o"
 fi

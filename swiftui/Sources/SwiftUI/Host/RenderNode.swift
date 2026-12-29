@@ -37,6 +37,8 @@ import Foundation
 @_spi(Host) public enum ImageSource: Hashable, Sendable {
     case system(SymbolRequest)
     case named(String)
+    /// Decorative images have no label.
+    case pixels(PixelImage, label: String?)
 }
 @_spi(Host) public enum RenderTransform: Hashable, Sendable {
     case scale(x: CGFloat, y: CGFloat, anchor: UnitPoint)
@@ -165,7 +167,8 @@ extension RenderNode {
         case .text(let text): result.insert(element("staticText", label: text.string), at: 0)
         case .image(.system(let symbol), _): result.insert(element("image", label: symbol.name), at: 0)
         case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
-        case .group, .shape, .glass: break
+        case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)
+        case .group, .shape, .glass, .image(.pixels, _): break
         }
         // `ignoreChildren` and `combineChildren` work out their own transformed area.
         if properties?.element != .ignoreChildren, properties?.element != .combineChildren {

@@ -769,6 +769,42 @@ static SrAnimation *number(SrLayerProperty p, double from, double to, double dur
     sr_animation_add_keyframe(a, 1, &to, 1);
     return a;
 }
+static void clocks() {
+    auto one = [](SrLayer *l, SrLayerProperty p, double v) { sr_layer_set(l, p, &v, 1); };
+    SrLayer *root = box(sr_rect(0, 0, 40, 40), blue), *mid = box(sr_rect(0, 0, 40, 40), red), *leaf = box(sr_rect(0, 0, 10, 10), green);
+    sr_layer_insert(root, mid, -1); sr_layer_insert(mid, leaf, -1);
+    CHECK(value(root, SR_SPEED, NAN) == 1 && sr_layer_convert_time(leaf, 7) == 7);
+    // Stopped, then scrubbed: the wall clock does not matter.
+    one(mid, SR_SPEED, 0);
+    int done = 0;
+    SrAnimation *a = number(SR_KEY_POSITION_X, 0, 100, 1);
+    sr_animation_set_completion(a, [](void *u, bool f) { *(int *)u += f ? 1 : 100; }, &done);
+    sr_layer_add_animation(leaf, a, "x", sr_layer_convert_time(leaf, 500));
+    sr_release(a);
+    one(mid, SR_TIME_OFFSET, 0.25);
+    NEAR(value(leaf, SR_POSITION, 500), 25, 1e-9); NEAR(value(leaf, SR_POSITION, 900), 25, 1e-9);
+    CHECK(sr_layer_tick(root, 900) && done == 0);
+    SrSurface *s = sr_surface_create(40, 40, 1);
+    CHECK(sr_surface_render(s, root, 900, none) && !sr_surface_render(s, root, 901, none));  // nothing moves
+    one(mid, SR_TIME_OFFSET, 0.5);
+    CHECK(sr_surface_render(s, root, 902, none));
+    // Resuming, as Apple's sample code for pausing a layer does.
+    one(mid, SR_TIME_OFFSET, 0); one(mid, SR_SPEED, 1); one(mid, SR_BEGIN_TIME, 902 - 0.5);
+    NEAR(value(leaf, SR_POSITION, 902), 50, 1e-9); NEAR(value(leaf, SR_POSITION, 902.25), 75, 1e-9);
+    // Clocks multiply down the tree.
+    one(mid, SR_BEGIN_TIME, 0); one(mid, SR_SPEED, 2); one(leaf, SR_SPEED, 3); one(leaf, SR_BEGIN_TIME, 1); one(leaf, SR_TIME_OFFSET, 5);
+    NEAR(sr_layer_convert_time(leaf, 4), (4 * 2 - 1) * 3 + 5, 1e-12);
+    one(leaf, SR_SPEED, 1); one(leaf, SR_BEGIN_TIME, 0); one(leaf, SR_TIME_OFFSET, 0);
+    CHECK(sr_layer_tick(root, 0.4) && done == 0 && !sr_layer_tick(root, 0.5) && done == 1);
+    // A mask follows the layer it masks.
+    SrLayer *mask = box(sr_rect(0, 0, 10, 10), red);
+    sr_layer_set_mask(mid, mask);
+    NEAR(sr_layer_convert_time(mask, 4), 8, 1e-12);
+    CHECK(!sr_layer_parent(mask));
+    sr_layer_set_mask(mid, nullptr);
+    NEAR(sr_layer_convert_time(mask, 4), 4, 1e-12);
+    sr_release(mask); sr_release(s); sr_release(leaf); sr_release(mid); sr_release(root);
+}
 static void animations() {
     SrLayer *l = box(sr_rect(0, 0, 10, 10), red);
     int done = 0;
@@ -851,7 +887,7 @@ static void animations() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations();
+    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
