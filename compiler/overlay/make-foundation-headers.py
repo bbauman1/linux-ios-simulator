@@ -204,7 +204,7 @@ ENUM_MACROS = """
 
 # Types whose values GNUstep declares away from the typedef: (header, type, how the value names start).
 LOOSE = [('NSURLRequest.h', 'NSURLRequestCachePolicy', 'NSURLRequestUseProtocolCachePolicy'), ('NSJSONSerialization.h', 'NSJSONReadingOptions', 'NSJSONReading'), ('NSJSONSerialization.h', 'NSJSONWritingOptions', 'NSJSONWriting'),
-         ('NSPropertyList.h', 'NSPropertyListMutabilityOptions', 'NSPropertyList(Immutable|Mutable)'),
+         ('NSPropertyList.h', 'NSPropertyListFormat', 'NSPropertyListOpenStepFormat'), ('NSPropertyList.h', 'NSPropertyListMutabilityOptions', 'NSPropertyList(Immutable|Mutable)'),
          ('NSRegularExpression.h', 'NSRegularExpressionOptions', None), ('NSRegularExpression.h', 'NSMatchingFlags', None),
          ('NSRegularExpression.h', 'NSMatchingOptions', None),
          ('NSPathUtilities.h', 'NSSearchPathDirectory', 'NSApplicationDirectory'), ('NSPathUtilities.h', 'NSSearchPathDomainMask', 'NSUserDomainMask'),
@@ -222,7 +222,7 @@ def loose(text, name, start):
         body = '\n' + blocks[0][1]; text = text[:blocks[0].start()] + text[blocks[0].end():]
     # GNUstep's own extra values would keep the compiler from finding the common prefix.
     body = re.sub(r'^\s*GS\w+[^\n]*\n', '', body, flags=re.M)
-    kind = 'NS_ENUM' if name.endswith(('Directory', 'Policy')) else 'NS_OPTIONS'
+    kind = 'NS_ENUM' if name.endswith(('Directory', 'Policy', 'Format')) else 'NS_OPTIONS'
     text, k = typedef.subn(lambda m: f'typedef {kind}(NSUInteger, {name}) {{{body}}};', text)
     if not body.strip() or k != 1: sys.exit(f'{name}: not converted')
     return text
@@ -247,6 +247,10 @@ FIXES = {
     'NSCharacterSet.h': [(r'^\+ \(id\)(?= characterSetWithContentsOfFile)', '+ (nullable instancetype)'), (r'^\+ \(id\)', '+ (instancetype)'), (r'nonnull\) id (?=\w+CharacterSet;)', 'nonnull) NSCharacterSet *')],
     'NSProcessInfo.h': [(r'^@class NSArray;', '#import <Foundation/NSArray.h>'), (r'^@class NSDictionary;', '#import <Foundation/NSDictionary.h>'), (r'nullable\) NSArray\* arguments', 'nonnull) NSArray<NSString *> *arguments'), (r'nullable\) NSDictionary\* environment', 'nonnull) NSDictionary<NSString *, NSString *> *environment')],
     'NSFileManager.h': [(r'^@class NSArray;', '#import <Foundation/NSArray.h>'), (r'(?<=includingPropertiesForKeys: \()NSArray\*(?=\))', 'nullable NSArray<NSString *> *')],
+    'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
+                         (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
+    'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
+    'NSOperation.h': [(r'nonnull\) id mainQueue;', 'nonnull) NSOperationQueue *mainQueue;')],
     'NSFileHandle.h': [(r'^\+ \((?:id|instancetype)\) fileHandleWith(Standard\w+|NullDevice);', r'@property (class, readonly, nonnull) NSFileHandle *fileHandleWith\1;')],
     'NSIndexSet.h': [(r'^\+ \(id\)', '+ (instancetype)'), (r'^- \(id\)(?= init)', '- (instancetype)')],
     # Regions are added per declaration below, and one can't open inside another.
@@ -265,6 +269,12 @@ def nonnull(m):
 def main(src, dst):
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(src, dst, symlinks=False)
+    # Apple's objc_AssociationPolicy is an enum with these as its cases.
+    p = os.path.join(dst, 'objc', 'runtime.h'); t = open(p).read()
+    t, k = re.subn(r'\benum\s*(\{[^{}]*OBJC_ASSOCIATION_ASSIGN[^{}]*\});', lambda m: 'enum __attribute__((enum_extensibility(open))) objc_AssociationPolicy : uintptr_t ' + m[1] + ';', t)
+    t, k2 = re.subn(r'^typedef\s+uintptr_t\s+objc_AssociationPolicy;', 'typedef enum objc_AssociationPolicy objc_AssociationPolicy;', t, flags=re.M)
+    if (k, k2) != (1, 1): sys.exit('objc_AssociationPolicy not found')
+    open(p, 'w').write(t)
     f = os.path.join(dst, 'Foundation')
     n = 0
     for name in sorted(os.listdir(f)):

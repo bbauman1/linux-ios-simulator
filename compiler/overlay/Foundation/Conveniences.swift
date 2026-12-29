@@ -13,3 +13,12 @@ extension NSLocking {
 extension NSPredicate {
   public convenience init(format: String, _ arguments: any CVarArg...) { self.init(format: format, argumentArray: arguments.map { $0 as Any }) }
 }
+
+extension ProcessInfo {
+  /// Seconds since the machine started.
+  public var systemUptime: TimeInterval {
+    var t = timespec()
+    clock_gettime(CLOCK_MONOTONIC, &t)
+    return TimeInterval(t.tv_sec) + TimeInterval(t.tv_nsec) / 1e9
+  }
+}

@@ -30,7 +30,7 @@ SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'NSFileManager.Director
 # NSFileManager, NSNotificationCenter and NSProcessInfo get their names in Foundation/Names.swift instead, because
 # FoundationEssentials has classes with the short names and only a Swift declaration hides those.
 TAGS = '''NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
-NSPropertyListMutabilityOptions PropertyListSerialization.MutabilityOptions|NSRegularExpressionOptions NSRegularExpression.Options
+NSPropertyListMutabilityOptions PropertyListSerialization.MutabilityOptions|NSPropertyListFormat PropertyListSerialization.PropertyListFormat|NSRegularExpressionOptions NSRegularExpression.Options
 NSMatchingOptions NSRegularExpression.MatchingOptions|NSMatchingFlags NSRegularExpression.MatchingFlags
 NSSearchPathDirectory NSFileManager.SearchPathDirectory|NSSearchPathDomainMask NSFileManager.SearchPathDomainMask
 NSDirectoryEnumerationOptions NSFileManager.DirectoryEnumerationOptions|NSCalendarOptions NSCalendar.Options|NSCalendarUnit NSCalendar.Unit
@@ -66,6 +66,9 @@ enumeratorAtPath: enumerator(atPath:)|enumeratorAtURL:includingPropertiesForKeys
 pathForResource:ofType: path(forResource:ofType:)|pathForResource:ofType:inDirectory: path(forResource:ofType:inDirectory:)
 objectForInfoDictionaryKey: object(forInfoDictionaryKey:)|localizedStringForKey:value:table: localizedString(forKey:value:table:)''',
 'NSRunLoop': 'addTimer:forMode: add(_:forMode:)|addPort:forMode: add(_:forMode:)|runMode:beforeDate: run(mode:before:)',
+'NSPropertyListSerialization': '''propertyListWithData:options:format:error: propertyList(from:options:format:)
+dataWithPropertyList:format:options:error: data(fromPropertyList:format:options:)''',
+'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)',
 'NSJSONSerialization': '''JSONObjectWithData:options:error: jsonObject(with:options:)|dataWithJSONObject:options:error: data(withJSONObject:options:)
 isValidJSONObject: isValidJSONObject(_:)''',
 'NSString': 'componentsSeparatedByCharactersInSet: components(separatedBy:)|stringByPaddingToLength:withString:startingAtIndex: padding(toLength:withPad:startingAt:)',
@@ -79,7 +82,7 @@ nonBaseCharacterSet nonBaseCharacters|alphanumericCharacterSet alphanumerics|dec
 punctuationCharacterSet punctuationCharacters|capitalizedLetterCharacterSet capitalizedLetters|symbolCharacterSet symbols|newlineCharacterSet newlines
 URLFragmentAllowedCharacterSet urlFragmentAllowed|URLHostAllowedCharacterSet urlHostAllowed|URLPasswordAllowedCharacterSet urlPasswordAllowed
 URLPathAllowedCharacterSet urlPathAllowed|URLQueryAllowedCharacterSet urlQueryAllowed|URLUserAllowedCharacterSet urlUserAllowed'''
-CLASS_LEVEL = {'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
+CLASS_LEVEL = {'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
 
 SET = 'Object Bool Double Float Integer'.split()
 def write_methods(f, c):
@@ -102,6 +105,7 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     f.write('- Name: NSURL\n  Properties:\n')
     for p in 'baseURL', 'absoluteURL', 'filePathURL':
         f.write(f'  - Name: {p}\n    PropertyKind: Instance\n    SwiftName: {p}\n')
+    f.write('- Name: NSProcessInfo\n  Properties:\n  - Name: systemUptime\n    PropertyKind: Instance\n    SwiftPrivate: true\n')  # A whole number here.
     f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
     for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
     f.write('Protocols:\n')
