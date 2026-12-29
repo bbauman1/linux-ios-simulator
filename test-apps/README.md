@@ -14,6 +14,7 @@ Apple's iOS Simulator.
 | 6 | `06-store-uikit`, `06-store-swiftui` | Tabs with badge, carousel and grid, async loading, bundled JSON, image assets, currency formatting, Combine or Observation |
 | 7 | `07-mixed-uikit`, `07-mixed-swiftui` | SwiftUI inside UIKit (`UIHostingController`) and UIKit inside SwiftUI (`UIViewRepresentable`), sharing state |
 | 8 | `08-motion-uikit`, `08-motion-swiftui` | `-page curves`: linear, ease and spring timing. `-page transitions`: views fading, scaling, sliding, turning; a card that grows; a changing number |
+| 9 | `09-menus-uikit`, `09-menus-swiftui` | Pull-down menu with sections, submenu, disabled and destructive items; pop-up button; context menu with preview; bar button menu. Clips of each opening and closing |
 | 10 | `10-calendar-uikit`, `10-calendar-swiftui` | `-page inline`, `compact`, `wheels` or `multiple`: date pickers and multi-date calendars. Dates are fixed in 2025, so today never shows |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
@@ -27,7 +28,7 @@ shared format (contract 6 in `docs/plan.md`): `role`, `label`, `identifier`, `va
 `reference-data/system-font-widths.json` holds measured text widths for Apple's system font, from `scripts/measure_fonts.sh`.
 `reference-data/system-font-widths-interface.json` does the same on iOS 18.0 for the strings in `interface-strings.txt`, plus some
 monospaced digits (`"design": "monospacedDigit"`), from `scripts/measure_interface_fonts.sh`.
-`reference-data/foundation-probe.json` is what Apple's Foundation on macOS 27.2 returns for durations, relative dates, units, names,
+`reference-data/foundation-probe.json` is what Apple's Foundation on macOS 27.2.1 returns for durations, relative dates, units, names,
 links, undo and Markdown, from `swift scripts/foundation-probe.swift`. Positional durations with `[.year, .month, .day]`,
 `[.year, .weekOfMonth, .day]` or a `DateComponents` value are left out, because Apple raises an exception for them.
 `reference-data/build-settings/<app>.json` is what `xcodebuild -showBuildSettings -json` reports for each app (Debug, iOS

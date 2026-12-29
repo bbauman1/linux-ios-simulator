@@ -96,9 +96,7 @@ rotated layers (a plain translucent fill). The neck between merging shapes is sl
 ## Fonts
 
 Apple's fonts are not included and must not be added. `"system"` is Inter, scaled to San Francisco's capital height, with
-San Francisco's line height, and letter spacing per size and weight fitted to `test-apps/reference-data/system-font-widths.json`
-(12 sizes from 11 to 48 pt, 4 weights, 7 strings). Over that set widths are off by 0.6% on average and 2.1% at most, so a
-line can still wrap differently from iOS when it only just fits. `scripts/fit-font-widths.py` redoes the fit.
+San Francisco's line height, and widths fitted as described under "Text widths".
 
 Fonts are looked up in `/usr/share/fonts`, or in the directories in `SIMRENDER_FONT_PATH` (separated by colons).
 Apps add their own with `sr_fonts_register_*`.
@@ -107,7 +105,8 @@ Apps add their own with `sr_fonts_register_*`.
 
 The system font is Inter, with its letter widths and spacing adjusted so that whole strings come out as wide as iOS makes
 them. `scripts/fit-font-widths.py` works the adjustments out from string widths in `test-apps/reference-data`. No Apple font
-or glyph data is used. The average error is 0.3%, or about 0.4 to 0.5% on strings that were not part of the fit.
+or glyph data is used. The average error is 0.3%, or about 0.4 to 0.5% on strings that were not part of the fit, and 2.3% at most, so a line that
+only just fits can still wrap differently.
 The adjusted copy of Inter exists only in memory; asking for "Inter" gives the original.
 
 ## Known gaps
