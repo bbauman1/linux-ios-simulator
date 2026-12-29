@@ -9,6 +9,8 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | --- | --- | --- |
 | [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, converted to outlines | `symbols/data/symbols.bin` | MIT, [text](symbols/licenses/phosphor-icons-MIT.txt) |
 | Lines of the [Swift](https://github.com/swiftlang/swift) compiler and runtime, inside a patch that changes them | `compiler/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
+| Lines of [libobjc2](https://github.com/gnustep/libobjc2), inside a patch that changes them | `compiler/patches/` | MIT, [text](compiler/patches/LICENSE-libobjc2.txt) |
+| `CGFloat.swift` from [swift-corelibs-foundation](https://github.com/swiftlang/swift-corelibs-foundation) | `compiler/overlay/CoreFoundation/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | Files that [CocoaPods](https://github.com/CocoaPods/CocoaPods) generates in a project, as a test fixture | `xcode-build/Tests/SimBuildCoreTests/Fixtures/Pods/` | MIT |
 
 ## Downloaded by `./sim setup`
