@@ -1,0 +1,16 @@
+{
+  "scenarios": [
+    { "args": ["-page", "sections"], "steps": [
+      { "shot": "sections" },
+      { "record": "cards" }, { "drag": [320, 250, 120, 250] }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "sections-next-card" },
+      { "drag": [200, 700, 200, 300] }, { "wait": 1 }, { "shot": "sections-pinned-header" },
+      { "swipe": [200, 750, 200, 150] }, { "swipe": [200, 750, 200, 150] }, { "swipe": [200, 750, 200, 150] }, { "swipe": [200, 750, 200, 150] }, { "wait": 1.5 }, { "shot": "sections-bottom" }
+    ] },
+    { "args": ["-page", "waterfall"], "steps": [{ "shot": "waterfall" }, { "swipe": [200, 750, 200, 150] }, { "swipe": [200, 750, 200, 150] }, { "wait": 1.5 }, { "shot": "waterfall-bottom" }] },
+    { "args": ["-page", "outline"], "steps": [
+      { "shot": "outline" },
+      { "record": "outline" }, { "tapLabel": "Vegetables" }, { "wait": 1 }, { "tapLabel": "Fruit" }, { "wait": 1 }, { "stopRecord": true },
+      { "shot": "outline-changed" }
+    ] }
+  ]
+}

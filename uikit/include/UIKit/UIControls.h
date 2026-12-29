@@ -61,7 +61,6 @@ typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorVi
 
 typedef NS_ENUM(NSInteger, UIDatePickerMode) { UIDatePickerModeTime, UIDatePickerModeDate, UIDatePickerModeDateAndTime, UIDatePickerModeCountDownTimer };
 typedef NS_ENUM(NSInteger, UIDatePickerStyle) { UIDatePickerStyleAutomatic, UIDatePickerStyleWheels, UIDatePickerStyleCompact, UIDatePickerStyleInline };
-/// Every style is shown as the compact one, and tapping it does not open the calendar yet.
 @interface UIDatePicker : UIControl
 @property(nonatomic) UIDatePickerMode datePickerMode;
 @property(nonatomic) UIDatePickerStyle preferredDatePickerStyle;
@@ -72,6 +71,7 @@ typedef NS_ENUM(NSInteger, UIDatePickerStyle) { UIDatePickerStyleAutomatic, UIDa
 @property(nonatomic, strong) NSDate *date;
 @property(nullable, nonatomic, strong) NSDate *minimumDate, *maximumDate;
 @property(nonatomic) NSInteger minuteInterval;
+@property(nonatomic) NSTimeInterval countDownDuration;
 - (void)setDate:(NSDate *)date animated:(BOOL)animated;
 @end
 NS_ASSUME_NONNULL_END

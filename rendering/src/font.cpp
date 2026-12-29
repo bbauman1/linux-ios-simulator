@@ -367,6 +367,16 @@ sk_sp<skia::textlayout::FontCollection> fonts::collection() {
     }
     return r.collection;
 }
+int fonts::text_face(int32_t c, double weight, bool italic) {
+    auto &r = registry();
+    const int emoji = emoji_face();
+    for (int i : r.fallback_faces()) {
+        if (i == emoji || !r.faces[i].typeface->unicharToGlyph(c)) continue;
+        int m = r.match(r.faces[i].family, weight, italic);
+        return r.faces[m].typeface->unicharToGlyph(c) ? m : i;
+    }
+    return -1;
+}
 int fonts::emoji_face() { return registry().match(kEmoji, 400, false); }
 SkString fonts::exact_family(int face) { return SkStringPrintf("face#%d", face); }
 
