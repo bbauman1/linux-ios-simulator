@@ -23,7 +23,7 @@ cat > "$sim/toolchain.json" <<JSON
     "Darwin": ["$sim/modules/uikit/darwin/include"], "MachO": ["$sim/modules/uikit/darwin/include"]
   },
   "swiftFlags": ["-D", "TAPSIM", "-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays",
-    "-plugin-path", "$sim/modules/uikit/plugins"],
+    "-plugin-path", "$sim/modules/uikit/plugins", "-plugin-path", "$sim/modules/swiftui/plugins"],
   "sourceRewriter": ["$sim/modules/uikit/simrewrite", "--selectors", "$sim/modules/uikit/selectors.json"],
   "environment": {
     "SWIFTUI_HOST": "$sim/modules/swiftui/libSimRenderHost.so",

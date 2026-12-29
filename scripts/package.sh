@@ -27,8 +27,8 @@ cp "$from"/share/swift/{LICENSE.txt,features.json} "$swift/share/swift/"
 
 cp -r "$sim/modules" "$to/.sim/"; rm -rf "$to/.sim/modules/frameworks"
 find "$to/.sim/modules" \( -name '*.swiftsourceinfo' -o -name '*.swiftdoc' \) -delete
-# SwiftUI's own folder is only used for the part that draws. The rest is in modules/uikit.
-find "$to/.sim/modules/swiftui" -type f ! -name 'libSimRenderHost.so' -delete
+# SwiftUI's own folder is only used for the part that draws and the macros. The rest is in modules/uikit.
+find "$to/.sim/modules/swiftui" -type f ! -name libSimRenderHost.so ! -path '*/plugins/*' -delete
 mkdir -p "$to"/.sim/{gnustep/lib,render/lib,symbols/lib}
 cp -P "$sim"/gnustep/lib/*.so* "$to/.sim/gnustep/lib/"
 cp -r "$sim/gnustep/lib/GNUstep" "$to/.sim/gnustep/lib/"
