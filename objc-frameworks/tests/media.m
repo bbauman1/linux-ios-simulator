@@ -19,8 +19,11 @@ static BOOL wait(dispatch_semaphore_t s) {
 static BOOL near(int a, int b) { return abs(a - b) <= 2; }
 static BOOL is(const uint8_t *p, int a, int b, int c, int d) { return near(p[0], a) && near(p[1], b) && near(p[2], c) && near(p[3], d); }
 
+int RunRuntimeTests(void);
 int main(void) {
   @autoreleasepool {
+    CHECK(!RunRuntimeTests());
+
     // Pixel buffers and pools
     CVPixelBufferRef b = NULL;
     CHECK(CVPixelBufferCreate(NULL, 5, 4, kCVPixelFormatType_32BGRA, NULL, &b) == kCVReturnSuccess && CVPixelBufferGetBytesPerRow(b) >= 20 && !CVPixelBufferGetPlaneCount(b));
