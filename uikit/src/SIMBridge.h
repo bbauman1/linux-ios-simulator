@@ -1,6 +1,7 @@
 // Private. Conversions between CoreGraphics types and the renderer's C types,
 // and the animation state shared by UIView and CALayer.
 #pragma once
+#pragma clang diagnostic ignored "-Wnullability-completeness"
 #import <CoreGraphics/CoreGraphics.h>
 #include "simrender.h"
 
@@ -10,6 +11,21 @@ static inline SrColor SIMColor(CGColorRef _Nullable c) {
   const CGFloat *k = CGColorGetComponents(c);
   return k ? sr_rgba(k[0], k[1], k[2], k[3]) : sr_rgba(0, 0, 0, 0);
 }
+
+// The objects behind CGPathRef, CGImageRef and CGContextRef.
+@interface SIMCGPath : NSObject { @public SrPath *_p; }
+- (instancetype)initTaking:(SrPath *)p;
+@end
+@interface SIMCGImage : NSObject { @public SrImage *_i; }
+- (instancetype)initTaking:(SrImage *)i;
+@end
+@interface SIMCGContext : NSObject { @public SrContext *_c; SIMCGPath *_path; }
+- (instancetype)initTaking:(SrContext *)c;
+@property(nonatomic, readonly) CGContextRef ref;
+@end
+extern SrPath *_Nullable SIMPath(CGPathRef _Nullable p);
+extern SrImage *_Nullable SIMImage(CGImageRef _Nullable i);
+extern SrContext *_Nullable SIMContext(CGContextRef _Nullable c);
 
 /// Parameters in force inside a UIView animation block. nil outside one.
 @interface SIMAnimationState : NSObject

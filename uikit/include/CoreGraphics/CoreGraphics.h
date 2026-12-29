@@ -22,6 +22,8 @@
 #define NS_NOESCAPE __attribute__((noescape))
 #endif
 typedef double CFTimeInterval;
+// These types are Objective-C objects underneath, so they can go in arrays.
+#define SIM_BRIDGED __attribute__((objc_bridge(id)))
 
 #ifdef __cplusplus
 #define CG_EXTERN extern "C"
@@ -86,7 +88,7 @@ CG_EXTERN CGSize CGSizeApplyAffineTransform(CGSize s, CGAffineTransform t);
 CG_EXTERN CGRect CGRectApplyAffineTransform(CGRect r, CGAffineTransform t);
 
 /// sRGB colour. Reference counted; an Objective-C object underneath.
-typedef struct CGColor *CGColorRef;
+typedef struct SIM_BRIDGED CGColor *CGColorRef;
 CG_EXTERN CGColorRef CGColorCreateSRGB(CGFloat r, CGFloat g, CGFloat b, CGFloat a);
 CG_EXTERN CGColorRef _Nullable CGColorRetain(CGColorRef _Nullable c);
 CG_EXTERN void CGColorRelease(CGColorRef _Nullable c);
@@ -95,31 +97,99 @@ CG_EXTERN const CGFloat *_Nullable CGColorGetComponents(CGColorRef _Nullable c);
 CG_EXTERN CGFloat CGColorGetAlpha(CGColorRef _Nullable c);
 CG_EXTERN bool CGColorEqualToColor(CGColorRef _Nullable a, CGColorRef _Nullable b);
 
-// Paths and contexts are the renderer's own objects.
-typedef const struct SrPath *CGPathRef;
-typedef struct SrPath *CGMutablePathRef;
-typedef struct SrContext *CGContextRef;
+typedef const struct SIM_BRIDGED CGPath *CGPathRef;
+typedef struct SIM_BRIDGED CGPath *CGMutablePathRef;
+typedef struct SIM_BRIDGED CGContext *CGContextRef;
+typedef struct SIM_BRIDGED CGImage *CGImageRef;
+typedef struct SIM_BRIDGED CGGradient *CGGradientRef;
 typedef NS_ENUM(int32_t, CGLineCap) { kCGLineCapButt, kCGLineCapRound, kCGLineCapSquare };
 typedef NS_ENUM(int32_t, CGLineJoin) { kCGLineJoinMiter, kCGLineJoinRound, kCGLineJoinBevel };
+typedef NS_ENUM(int32_t, CGPathDrawingMode) { kCGPathFill, kCGPathEOFill, kCGPathStroke, kCGPathFillStroke, kCGPathEOFillStroke };
+typedef NS_ENUM(int32_t, CGBlendMode) {
+  kCGBlendModeNormal, kCGBlendModeMultiply, kCGBlendModeScreen, kCGBlendModeOverlay, kCGBlendModeDarken, kCGBlendModeLighten,
+  kCGBlendModeColorDodge, kCGBlendModeColorBurn, kCGBlendModeSoftLight, kCGBlendModeHardLight, kCGBlendModeDifference,
+  kCGBlendModeExclusion, kCGBlendModeHue, kCGBlendModeSaturation, kCGBlendModeColor, kCGBlendModeLuminosity, kCGBlendModeClear,
+  kCGBlendModeCopy, kCGBlendModeSourceIn, kCGBlendModeSourceOut, kCGBlendModeSourceAtop, kCGBlendModeDestinationOver,
+  kCGBlendModeDestinationIn, kCGBlendModeDestinationOut, kCGBlendModeDestinationAtop, kCGBlendModeXOR, kCGBlendModePlusDarker,
+  kCGBlendModePlusLighter,
+};
+
+CG_EXTERN CGMutablePathRef CGPathCreateMutable(void);
+CG_EXTERN CGPathRef CGPathCreateCopy(CGPathRef p);
+CG_EXTERN CGMutablePathRef CGPathCreateMutableCopy(CGPathRef p);
+CG_EXTERN CGPathRef CGPathCreateWithRect(CGRect r, const CGAffineTransform *_Nullable m);
+CG_EXTERN CGPathRef CGPathCreateWithEllipseInRect(CGRect r, const CGAffineTransform *_Nullable m);
+CG_EXTERN CGPathRef CGPathCreateWithRoundedRect(CGRect r, CGFloat cw, CGFloat ch, const CGAffineTransform *_Nullable m);
 CG_EXTERN CGPathRef _Nullable CGPathRetain(CGPathRef _Nullable p);
 CG_EXTERN void CGPathRelease(CGPathRef _Nullable p);
+CG_EXTERN void CGPathMoveToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat x, CGFloat y);
+CG_EXTERN void CGPathAddLineToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat x, CGFloat y);
+CG_EXTERN void CGPathAddQuadCurveToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat cx, CGFloat cy, CGFloat x, CGFloat y);
+CG_EXTERN void CGPathAddCurveToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat c1x, CGFloat c1y, CGFloat c2x, CGFloat c2y, CGFloat x, CGFloat y);
+CG_EXTERN void CGPathAddRect(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGRect r);
+CG_EXTERN void CGPathAddEllipseInRect(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGRect r);
+CG_EXTERN void CGPathAddRoundedRect(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGRect r, CGFloat cw, CGFloat ch);
+/// In UIKit's flipped coordinates `clockwise` true runs counterclockwise on screen, as on iOS.
+CG_EXTERN void CGPathAddArc(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat x, CGFloat y, CGFloat radius, CGFloat start, CGFloat end, bool clockwise);
+CG_EXTERN void CGPathAddArcToPoint(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2, CGFloat radius);
+CG_EXTERN void CGPathAddPath(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGPathRef other);
+CG_EXTERN void CGPathCloseSubpath(CGMutablePathRef p);
+CG_EXTERN bool CGPathIsEmpty(CGPathRef p);
+CG_EXTERN bool CGPathEqualToPath(CGPathRef _Nullable a, CGPathRef _Nullable b);
+CG_EXTERN CGPoint CGPathGetCurrentPoint(CGPathRef p);
+CG_EXTERN CGRect CGPathGetBoundingBox(CGPathRef p);
+CG_EXTERN CGRect CGPathGetPathBoundingBox(CGPathRef p);
+CG_EXTERN bool CGPathContainsPoint(CGPathRef p, const CGAffineTransform *_Nullable m, CGPoint point, bool eoFill);
+
+CG_EXTERN CGImageRef _Nullable CGImageRetain(CGImageRef _Nullable i);
+CG_EXTERN void CGImageRelease(CGImageRef _Nullable i);
+CG_EXTERN size_t CGImageGetWidth(CGImageRef _Nullable i);
+CG_EXTERN size_t CGImageGetHeight(CGImageRef _Nullable i);
+
 CG_EXTERN void CGContextSaveGState(CGContextRef c);
 CG_EXTERN void CGContextRestoreGState(CGContextRef c);
 CG_EXTERN void CGContextTranslateCTM(CGContextRef c, CGFloat tx, CGFloat ty);
 CG_EXTERN void CGContextScaleCTM(CGContextRef c, CGFloat sx, CGFloat sy);
 CG_EXTERN void CGContextRotateCTM(CGContextRef c, CGFloat angle);
 CG_EXTERN void CGContextConcatCTM(CGContextRef c, CGAffineTransform t);
-CG_EXTERN void CGContextClipToRect(CGContextRef c, CGRect r);
+CG_EXTERN CGAffineTransform CGContextGetCTM(CGContextRef c);
 CG_EXTERN void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef _Nullable color);
 CG_EXTERN void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef _Nullable color);
+CG_EXTERN void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+CG_EXTERN void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
 CG_EXTERN void CGContextSetLineWidth(CGContextRef c, CGFloat w);
 CG_EXTERN void CGContextSetLineCap(CGContextRef c, CGLineCap cap);
 CG_EXTERN void CGContextSetLineJoin(CGContextRef c, CGLineJoin join);
+CG_EXTERN void CGContextSetMiterLimit(CGContextRef c, CGFloat limit);
+CG_EXTERN void CGContextSetLineDash(CGContextRef c, CGFloat phase, const CGFloat *_Nullable lengths, size_t count);
 CG_EXTERN void CGContextSetAlpha(CGContextRef c, CGFloat a);
+CG_EXTERN void CGContextSetBlendMode(CGContextRef c, CGBlendMode mode);
+CG_EXTERN void CGContextSetShadowWithColor(CGContextRef c, CGSize offset, CGFloat blur, CGColorRef _Nullable color);
+CG_EXTERN void CGContextBeginPath(CGContextRef c);
+CG_EXTERN void CGContextMoveToPoint(CGContextRef c, CGFloat x, CGFloat y);
+CG_EXTERN void CGContextAddLineToPoint(CGContextRef c, CGFloat x, CGFloat y);
+CG_EXTERN void CGContextAddLines(CGContextRef c, const CGPoint *_Nullable points, size_t count);
+CG_EXTERN void CGContextAddCurveToPoint(CGContextRef c, CGFloat c1x, CGFloat c1y, CGFloat c2x, CGFloat c2y, CGFloat x, CGFloat y);
+CG_EXTERN void CGContextAddQuadCurveToPoint(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat x, CGFloat y);
+CG_EXTERN void CGContextAddArc(CGContextRef c, CGFloat x, CGFloat y, CGFloat radius, CGFloat start, CGFloat end, int clockwise);
+CG_EXTERN void CGContextAddRect(CGContextRef c, CGRect r);
+CG_EXTERN void CGContextAddEllipseInRect(CGContextRef c, CGRect r);
+CG_EXTERN void CGContextAddPath(CGContextRef c, CGPathRef _Nullable p);
+CG_EXTERN void CGContextClosePath(CGContextRef c);
+CG_EXTERN void CGContextDrawPath(CGContextRef c, CGPathDrawingMode mode);
+CG_EXTERN void CGContextFillPath(CGContextRef c);
+CG_EXTERN void CGContextEOFillPath(CGContextRef c);
+CG_EXTERN void CGContextStrokePath(CGContextRef c);
+CG_EXTERN void CGContextClip(CGContextRef c);
+CG_EXTERN void CGContextEOClip(CGContextRef c);
+CG_EXTERN void CGContextClipToRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextFillRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextStrokeRect(CGContextRef c, CGRect r);
+CG_EXTERN void CGContextStrokeRectWithWidth(CGContextRef c, CGRect r, CGFloat width);
 CG_EXTERN void CGContextClearRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextFillEllipseInRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextStrokeEllipseInRect(CGContextRef c, CGRect r);
+/// Draws as Core Graphics does: upside down in a UIKit context. UIImage's drawInRect: is upright.
+CG_EXTERN void CGContextDrawImage(CGContextRef c, CGRect r, CGImageRef _Nullable image);
 
 NS_ASSUME_NONNULL_END

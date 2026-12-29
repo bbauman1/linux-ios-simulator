@@ -14,6 +14,11 @@ extern NSInteger SIMFiniteAnimations;
 @property(nonatomic, readonly) BOOL simOnScreen;
 + (SrLayerKind)simLayerKind;
 @property(nonatomic, readonly) SrLayer *_Nonnull srLayer;
+/// Set a renderer property, animating it inside a UIView animation block.
+- (void)simSet:(SrLayerProperty)p values:(const double *_Nonnull)v count:(int32_t)n;
+- (void)simSet:(SrLayerProperty)p number:(double)v;
+- (void)simSet:(SrLayerProperty)p color:(CGColorRef _Nullable)c;
+- (double)simNumber:(SrLayerProperty)p;
 - (void)simLayoutTree;
 - (void)simDisplayTree;
 @end

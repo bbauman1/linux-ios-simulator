@@ -6,6 +6,9 @@
 const SIMDevice SIMDeviceIPhone17 = {402, 874, 3, {62, 0, 34, 0}};
 const SIMDevice SIMDeviceIPhone16 = {393, 852, 3, {59, 0, 34, 0}};
 static SIMDevice gDevice = {402, 874, 3, {62, 0, 34, 0}};
+static BOOL gDark;
+UIUserInterfaceStyle SIMSystemStyle(void) { return gDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight; }
+int SIMSystemVersion(void) { return gDevice.width == 393 && gDevice.height == 852 ? 18 : 27; }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
 
 @implementation UIScreen
@@ -272,6 +275,11 @@ static NSMutableDictionary<NSNumber *, UITouch *> *gTouches;
 
 void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before launching"); gDevice = d; }
 
+void SIMHostSetDarkMode(BOOL dark) {
+  gDark = dark;
+  for (UIWindow *w in gApp.windows) [w simUpdateTraits];
+}
+
 static void Layout(void) { for (UIWindow *w in gApp.windows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
 void SIMFrame(void) {
   @autoreleasepool {
@@ -363,14 +371,29 @@ SrSurface *SIMScreenSurface(void) { return gSurface; }
 BOOL SIMHostWritePNG(NSString *path) { SIMRender(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
 
 static NSNumber *Rounded(CGFloat v) { return @(round(v * 1000) / 1000); }
+// Apple's trees list siblings by where they are: rows from the top, then left
+// to right. Tops up to about 10 points apart count as one row.
+static BOOL Before(CGRect a, CGRect b) {
+  CGFloat dy = a.origin.y - b.origin.y;
+  return fabs(dy) > 10 ? dy < 0 : a.origin.x < b.origin.x;
+}
 static NSDictionary *Element(UIView *v, UIWindow *w) {
   NSMutableArray *kids = [NSMutableArray new];
-  for (UIView *s in v.subviews) if (!s.hidden && s.alpha >= 0.01) [kids addObject:Element(s, w)];
+  // An element speaks for what is inside it, except that a control's parts stay visible.
+  NSMutableArray<UIView *> *shown = [NSMutableArray new];
+  if (!v.isAccessibilityElement || [v isKindOfClass:[UIControl class]])
+    for (UIView *s in v.subviews) if (!s.hidden && s.alpha >= 0.01) {
+      CGRect r = [s convertRect:s.bounds toView:w];
+      NSUInteger i = shown.count;
+      while (i > 0 && Before(r, [shown[i - 1] convertRect:shown[i - 1].bounds toView:w])) i--;
+      [shown insertObject:s atIndex:i];
+    }
+  for (UIView *s in shown) [kids addObject:Element(s, w)];
   CGRect f = [v convertRect:v.bounds toView:w];
   id none = [NSNull null];
   BOOL leaf = v.isAccessibilityElement;
   NSString *role = v.simAccessibilityRole;
-  if ([role isEqualToString:@"view"]) role = leaf ? @"GenericElement" : @"Group";
+  if ([role isEqualToString:@"view"]) role = leaf ? @"genericElement" : @"group";
   NSMutableDictionary *d = [@{
     @"role" : role, @"label" : (leaf ? v.accessibilityLabel : nil) ?: none,
     @"identifier" : v.accessibilityIdentifier ?: none, @"value" : v.accessibilityValue ?: none,
@@ -383,7 +406,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
 NSDictionary *SIMHostAccessibilityTree(void) {
   NSMutableArray *kids = [NSMutableArray new];
   for (UIWindow *w in gApp.windows) [kids addObject:Element(w, w)];
-  return @{@"role" : @"Application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],
+  return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],
            @"frame" : @[ @0, @0, @(gDevice.width), @(gDevice.height) ], @"children" : kids};
 }
 static NSDictionary *Find(NSDictionary *d, NSString *key, NSString *want) {

@@ -22,6 +22,8 @@ ninja -C build && ctest --test-dir build --output-on-failure
 The renderer comes from `rendering/`. Add `-DSIMLINK_DIR=<viewer/link>` to connect apps to the viewer, then run one with
 `simview run -- build/hello_uikit`.
 
+`-DSIMSYMBOLS_DIR=<folder with SimSymbols' include and lib>` adds `UIImage(systemName:)`.
+
 Swift and `@import UIKit` need the module maps for Foundation in `compiler/overlay/include`.
 
 ## What works
@@ -33,16 +35,23 @@ Each of these has a test in `tests/main.m`:
   `systemLayoutSizeFitting`, and `UIStackView` (fill and fill equally are tested; the other distributions are not)
 - `UIView` animations with curves and springs, and animated constraint changes
 - Tap, double tap, long press and pan recognizers, and `UIControl` target-action and `UIAction`
+- Light and dark mode: trait collections, overrides, dynamic and system colours, changes while running
+- `CGPath`, `CGContext`, `UIBezierPath`, `CAGradientLayer`, `CAShapeLayer` (the shape layer has no test yet)
+- `UIImage` from files, data, compiled asset catalogs and system symbols, resizable and template images, `UIImageView`,
+  `UIGraphicsImageRenderer`; colours by name
+- Attributed text: fonts, designs, colours, kerning, underlines, paragraph style (one per text)
 - `UILabel`, `UIButton` (title only) and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
-On `01-hello-uikit`, the accessibility tree equals Apple's for iPhone 17 on iOS 27.2 in all three light-mode shots,
-frames included. Scroll physics follow published constants and have not been measured against Apple's simulator.
+`01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
+element of the accessibility trees agrees, except that the title of the "Tap me" button is 58.33 points wide and not 58,
+because the open font is not Apple's. Outside text, at most 0.11% of a page's pixels differ visibly.
+Scroll physics follow published constants and have not been measured against Apple's simulator.
 
 ## Not yet
 
-Table and collection views, navigation, text input, images, `UIButton.Configuration`, dark mode and trait collections, visual format
-constraints, right-to-left layout, pinch and rotation, implicit animations on bare layers. No Swift app has been
-compiled against it yet.
+Table and collection views, navigation, text input, `UIButton.Configuration`, visual format constraints, right-to-left
+layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
+it yet.
 
 ## Licences of what it links
 

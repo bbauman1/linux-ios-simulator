@@ -1,4 +1,5 @@
-// Headless UIKit tests. Usage: uikit_tests [output folder for screenshots]
+// Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
+// With iphone16 it only takes the test apps' screenshots, on iOS 18.
 #import <SIMHost.h>
 #include <sys/stat.h>
 
@@ -9,6 +10,7 @@ static int gFailures, gChecks;
 
 
 #include "../examples/HelloApp.h"
+#include "../examples/CanvasApp.h"
 
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
@@ -29,15 +31,20 @@ static void WriteOutput(NSString *dir, NSString *name) {
 
 static void TestHello(NSString *dir) {
   CHECK(([gLog isEqualToArray:@[ @"willConnect", @"viewDidLoad", @"viewWillAppear", @"viewDidAppear" ]]), "%@", gLog);
-  WriteOutput(dir, @"initial");
+  SIMHostSetDarkMode(YES);
+  SIMHostAdvance(0);
+  WriteOutput(dir, @"initial-dark");
+  SIMHostSetDarkMode(NO);
+  SIMHostAdvance(0);
+  WriteOutput(dir, @"initial-light");
   CHECK([SIMHostFindElement(@"count")[@"label"] isEqual:@"Tapped 0 times"]);
   SIMHostTap(Center(@"tapButton"));
   CHECK([SIMHostFindElement(@"count")[@"label"] isEqual:@"Tapped 1 time"]);
-  WriteOutput(dir, @"tapped-once");
+  WriteOutput(dir, @"tapped-once-light");
   SIMHostTap(Center(@"tapButton"));
   SIMHostTap(Center(@"tapButton"));
   CHECK([SIMHostFindElement(@"count")[@"label"] isEqual:@"Tapped 3 times"]);
-  WriteOutput(dir, @"tapped-three-times");
+  WriteOutput(dir, @"tapped-three-times-light");
 }
 
 static void TestGeometry(void) {
@@ -395,11 +402,104 @@ static void TestStacksAndScroll(NSString *dir) {
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"stack.png"]);
 }
 
+static void TestCanvas(NSString *dir) {
+  for (NSString *name in CanvasPageNames())
+    for (NSString *mode in @[ @"light", @"dark" ]) {
+      SIMHostSetDarkMode([mode isEqual:@"dark"]);
+      gWindow.rootViewController = CanvasPage(name);
+      SIMHostAdvance(0);
+      WriteOutput(dir, [NSString stringWithFormat:@"%@-%@", name, mode]);
+    }
+  SIMHostSetDarkMode(NO);
+}
+
+@interface TraitView : UIView
+@property(nonatomic) int changes, draws;
+@property(nonatomic) CGFloat drawnWhite;
+@end
+@implementation TraitView
+- (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; self.changes++; }
+- (void)drawRect:(CGRect)r { CGFloat w; [UIColor.labelColor getRed:&w green:NULL blue:NULL alpha:NULL]; self.drawnWhite = w; self.draws++; }
+@end
+static CGFloat Red(CGColorRef c) { return CGColorGetComponents(c)[0]; }
+static void TestDarkMode(void) {
+  UIView *root = FreshRoot();
+  TraitView *v = [[TraitView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
+  TraitView *pinned = [[TraitView alloc] initWithFrame:CGRectMake(0, 60, 50, 50)];
+  v.backgroundColor = pinned.backgroundColor = UIColor.systemBackgroundColor;
+  pinned.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  [root addSubview:v];
+  [root addSubview:pinned];
+  SIMHostAdvance(0);
+  CHECK(v.changes == 0); NEAR(Red(v.layer.backgroundColor), 1, 1e-9); NEAR(v.drawnWhite, 0, 1e-9);
+  SIMHostSetDarkMode(YES);
+  SIMHostAdvance(0);
+  CHECK(v.changes == 1 && v.draws == 2); NEAR(Red(v.layer.backgroundColor), 0, 1e-9); NEAR(v.drawnWhite, 1, 1e-9);
+  CHECK(pinned.changes == 0 && pinned.draws == 1); NEAR(Red(pinned.layer.backgroundColor), 1, 1e-9);
+  CHECK(v.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  UIColor *faded = [UIColor.labelColor colorWithAlphaComponent:0.5];
+  NEAR(Red([faded resolvedColorWithTraitCollection:v.traitCollection].CGColor), 1, 1e-9);
+  NEAR(Red([faded resolvedColorWithTraitCollection:pinned.traitCollection].CGColor), 0, 1e-9);
+  UIColor *accent = [UIColor colorNamed:@"Accent"];
+  NEAR(Red([accent resolvedColorWithTraitCollection:pinned.traitCollection].CGColor), 0.5, 1e-9);
+  NEAR(Red([accent resolvedColorWithTraitCollection:v.traitCollection].CGColor), 48 / 255.0, 1e-9);
+  CHECK([UIColor colorNamed:@"Nothing"] == nil);
+  UIImage *i = [UIImage imageNamed:@"DarkPair"];
+  CHECK(i.scale == 1 && i.renderingMode == UIImageRenderingModeAlwaysTemplate);
+  UIImageView *iv = [[UIImageView alloc] initWithImage:i];
+  [root addSubview:iv];
+  size_t dark = CGImageGetWidth((__bridge CGImageRef)iv.layer.contents);
+  SIMHostSetDarkMode(NO);
+  SIMHostAdvance(0);
+  CHECK(CGImageGetWidth((__bridge CGImageRef)iv.layer.contents) == dark * 3);
+  CHECK(v.changes == 2);
+}
+static void TestImages(void) {
+  UIImage *i = [UIImage imageNamed:@"Pattern"];
+  CHECK(i.scale == 3); CHECK([UIImage imageNamed:@"Nothing"] == nil);
+  CHECK([UIImage imageWithData:[@"junk" dataUsingEncoding:NSUTF8StringEncoding]] == nil);
+  UIImage *made = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 5)] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.redColor setFill];
+    [c fillRect:CGRectMake(0, 0, 10, 5)];
+    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(1, 1, 3, 3)] fill];
+  }];
+  CHECK(made.size.width == 10 && made.size.height == 5 && made.scale == 3);
+  UIImage *back = [UIImage imageWithData:UIImagePNGRepresentation(made) scale:3];
+  CHECK(back.size.width == 10 && CGImageGetHeight(back.CGImage) == 15);
+  UIImageView *v = [[UIImageView alloc] initWithImage:made];
+  CHECK(CGSizeEqualToSize(v.bounds.size, made.size) && CGSizeEqualToSize(v.intrinsicContentSize, made.size));
+  UIImage *star = [UIImage systemImageNamed:@"star.fill"];
+  if (star) {
+    UIImage *big = [UIImage systemImageNamed:@"star.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:34]];
+    CHECK(star.symbolImage && star.scale == 3 && star.size.width > 15 && star.size.width < 25, "%g", star.size.width);
+    NEAR(big.size.width, star.size.width * 2, 2);
+    UIImageView *sv = [[UIImageView alloc] initWithImage:star];
+    sv.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:34];
+    NEAR(sv.intrinsicContentSize.width, big.size.width, 1e-9);
+    sv.tintColor = UIColor.redColor;
+    CHECK(star.baselineOffsetFromBottom > 0);
+  }
+  UIBezierPath *p = [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, 10, 10)];
+  [p appendPath:[UIBezierPath bezierPathWithRect:CGRectMake(2, 2, 6, 6)]];
+  CHECK([p containsPoint:CGPointMake(5, 5)]);
+  p.usesEvenOddFillRule = YES;
+  CHECK(![p containsPoint:CGPointMake(5, 5)]);
+  [p applyTransform:CGAffineTransformMakeTranslation(5, 0)];
+  NEAR(p.bounds.origin.x, 5, 1e-9);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
     [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
     gLog = [NSMutableArray new];
+    if (argc > 2 && !strcmp(argv[2], "iphone16")) {
+      SIMHostSetDevice(SIMDeviceIPhone16);
+      SIMHostLaunch(@"AppDelegate");
+      TestHello(dir);
+      TestCanvas(dir);
+      return gFailures != 0;
+    }
     SIMHostLaunch(@"AppDelegate");
     TestHello(dir);
     TestGeometry();
@@ -410,6 +510,9 @@ int main(int argc, char **argv) {
     TestAnimation();
     TestAutoLayout(dir);
     TestStacksAndScroll(dir);
+    TestCanvas(dir);
+    TestDarkMode();
+    TestImages();
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

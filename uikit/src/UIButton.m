@@ -66,7 +66,7 @@
   _label.frame = CGRectMake(round(x * scale) / scale, round((r.origin.y + (r.size.height - s.height) / 2) * scale) / scale, s.width, s.height);
 }
 - (BOOL)simPrimaryOnTap { return YES; }
-- (NSString *)simAccessibilityRole { return @"Button"; }
+- (NSString *)simAccessibilityRole { return @"button"; }
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: self.currentTitle; }
 @end

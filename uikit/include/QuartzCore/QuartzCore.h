@@ -11,6 +11,9 @@ CG_EXTERN const CATransform3D CATransform3DIdentity;
 CG_EXTERN CATransform3D CATransform3DMakeTranslation(CGFloat tx, CGFloat ty, CGFloat tz);
 CG_EXTERN CATransform3D CATransform3DMakeScale(CGFloat sx, CGFloat sy, CGFloat sz);
 CG_EXTERN CATransform3D CATransform3DMakeRotation(CGFloat angle, CGFloat x, CGFloat y, CGFloat z);
+CG_EXTERN CATransform3D CATransform3DTranslate(CATransform3D t, CGFloat tx, CGFloat ty, CGFloat tz);
+CG_EXTERN CATransform3D CATransform3DScale(CATransform3D t, CGFloat sx, CGFloat sy, CGFloat sz);
+CG_EXTERN CATransform3D CATransform3DRotate(CATransform3D t, CGFloat angle, CGFloat x, CGFloat y, CGFloat z);
 /// The result applies a first, then b.
 CG_EXTERN CATransform3D CATransform3DConcat(CATransform3D a, CATransform3D b);
 CG_EXTERN CATransform3D CATransform3DMakeAffineTransform(CGAffineTransform m);
@@ -22,6 +25,10 @@ CG_EXTERN CFTimeInterval CACurrentMediaTime(void);
 typedef NSString *CALayerCornerCurve NS_STRING_ENUM;
 CG_EXTERN CALayerCornerCurve const kCACornerCurveCircular;
 CG_EXTERN CALayerCornerCurve const kCACornerCurveContinuous;
+typedef NSString *CALayerContentsGravity NS_TYPED_ENUM;
+CG_EXTERN CALayerContentsGravity const kCAGravityResize, kCAGravityResizeAspect, kCAGravityResizeAspectFill, kCAGravityCenter,
+    kCAGravityTop, kCAGravityBottom, kCAGravityLeft, kCAGravityRight, kCAGravityTopLeft, kCAGravityTopRight,
+    kCAGravityBottomLeft, kCAGravityBottomRight;
 typedef NS_OPTIONS(NSUInteger, CACornerMask) {
   kCALayerMinXMinYCorner = 1, kCALayerMaxXMinYCorner = 2,
   kCALayerMinXMaxYCorner = 4, kCALayerMaxXMaxYCorner = 8,
@@ -58,6 +65,13 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 @property(nonatomic) float shadowOpacity;
 @property(nonatomic) CGSize shadowOffset;
 @property(nonatomic) CGFloat shadowRadius;
+@property(nonatomic) CATransform3D sublayerTransform;
+/// Smooths the edges of rotated square layers.
+@property(nonatomic) BOOL allowsEdgeAntialiasing;
+@property(nonatomic, nullable) CGPathRef shadowPath;
+/// A CGImageRef.
+@property(nonatomic, strong, nullable) id contents;
+@property(nonatomic, copy) CALayerContentsGravity contentsGravity;
 @property(nonatomic) CGFloat contentsScale;
 @property(nonatomic, strong, nullable) CALayer *mask;
 @property(nonatomic, copy, nullable) NSString *name;
@@ -89,6 +103,32 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 - (void)display;
 - (void)drawInContext:(CGContextRef)ctx;
 - (void)removeAllAnimations;
+@end
+
+typedef NSString *CAGradientLayerType NS_TYPED_ENUM;
+CG_EXTERN CAGradientLayerType const kCAGradientLayerAxial, kCAGradientLayerRadial, kCAGradientLayerConic;
+@interface CAGradientLayer : CALayer
+/// CGColorRefs.
+@property(nonatomic, copy, nullable) NSArray *colors;
+@property(nonatomic, copy, nullable) NSArray<NSNumber *> *locations;
+@property(nonatomic) CGPoint startPoint, endPoint;
+@property(nonatomic, copy) CAGradientLayerType type;
+@end
+
+typedef NSString *CAShapeLayerFillRule NS_TYPED_ENUM;
+typedef NSString *CAShapeLayerLineCap NS_TYPED_ENUM;
+typedef NSString *CAShapeLayerLineJoin NS_TYPED_ENUM;
+CG_EXTERN CAShapeLayerFillRule const kCAFillRuleNonZero, kCAFillRuleEvenOdd;
+CG_EXTERN CAShapeLayerLineCap const kCALineCapButt, kCALineCapRound, kCALineCapSquare;
+CG_EXTERN CAShapeLayerLineJoin const kCALineJoinMiter, kCALineJoinRound, kCALineJoinBevel;
+@interface CAShapeLayer : CALayer
+@property(nonatomic, nullable) CGPathRef path;
+@property(nonatomic, nullable) CGColorRef fillColor, strokeColor;
+@property(nonatomic, copy) CAShapeLayerFillRule fillRule;
+@property(nonatomic) CGFloat strokeStart, strokeEnd, lineWidth, miterLimit, lineDashPhase;
+@property(nonatomic, copy) CAShapeLayerLineCap lineCap;
+@property(nonatomic, copy) CAShapeLayerLineJoin lineJoin;
+@property(nonatomic, copy, nullable) NSArray<NSNumber *> *lineDashPattern;
 @end
 
 NS_ASSUME_NONNULL_END

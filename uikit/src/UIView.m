@@ -10,6 +10,7 @@ static BOOL gAnimationsEnabled = YES;
   __weak UIWindow *_window;
   NSMutableArray<UIGestureRecognizer *> *_recognizers;
   UIColor *_tint;
+  UIUserInterfaceStyle _style;  // in effect when last checked
 }
 + (Class)layerClass { return [CALayer class]; }
 - (instancetype)init { return [self initWithFrame:CGRectZero]; }
@@ -19,6 +20,7 @@ static BOOL gAnimationsEnabled = YES;
     _layer.delegate = self;
     _layer.contentsScale = UIScreen.mainScreen.scale;
     _subviews = [NSMutableArray new];
+    _style = SIMSystemStyle();
     _userInteractionEnabled = YES;
     _autoresizesSubviews = YES;
     _opaque = YES;
@@ -130,6 +132,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [_subviews insertObject:v atIndex:i];
   v->_superview = self;
   [self simPlaceLayer:v at:i];
+  [v simUpdateTraits];
   if (oldWindow != w) [v simSetWindow:w];
   [v didMoveToSuperview];
   [self didAddSubview:v];
@@ -246,10 +249,12 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (void)layoutSublayersOfLayer:(CALayer *)l {
   if (l != _layer) return;
   UIViewController *vc = self.simViewController;
-  [vc viewWillLayoutSubviews];
-  [self simSolveIfNeeded];
-  [self layoutSubviews];
-  [vc viewDidLayoutSubviews];
+  [self.traitCollection performAsCurrentTraitCollection:^{
+    [vc viewWillLayoutSubviews];
+    [self simSolveIfNeeded];
+    [self layoutSubviews];
+    [vc viewDidLayoutSubviews];
+  }];
 }
 - (BOOL)simDraws { return [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
 - (BOOL)simRedrawsOnResize { return NO; }
@@ -259,12 +264,12 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (void)drawLayer:(CALayer *)l inContext:(CGContextRef)c {
   if (l != _layer) return;
   UIGraphicsPushContext(c);
-  [self drawRect:self.bounds];
+  [self.traitCollection performAsCurrentTraitCollection:^{ [self drawRect:self.bounds]; }];
   UIGraphicsPopContext();
 }
 - (BOOL)clipsToBounds { return _layer.masksToBounds; }
 - (void)setClipsToBounds:(BOOL)c { _layer.masksToBounds = c; }
-- (void)setBackgroundColor:(UIColor *)c { _backgroundColor = c; _layer.backgroundColor = c.CGColor; }
+- (void)setBackgroundColor:(UIColor *)c { _backgroundColor = c; _layer.backgroundColor = [c resolvedColorWithTraitCollection:self.traitCollection].CGColor; }
 - (CGFloat)alpha { return _layer.opacity; }
 - (void)setAlpha:(CGFloat)a { _layer.opacity = MAX(0, MIN(1, a)); }
 - (BOOL)isHidden { return _layer.hidden; }
@@ -281,6 +286,29 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (void)tintColorDidChange {}
 - (NSString *)simAccessibilityRole { return @"view"; }
+
+#pragma mark Traits
+- (UITraitCollection *)traitCollection {
+  for (UIView *v = self; v; v = v->_superview) {
+    UIUserInterfaceStyle s = v->_overrideUserInterfaceStyle ?: v.simViewController.overrideUserInterfaceStyle;
+    if (s) return [UITraitCollection traitCollectionWithUserInterfaceStyle:s];
+  }
+  return [UITraitCollection traitCollectionWithUserInterfaceStyle:SIMSystemStyle()];
+}
+- (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [self simUpdateTraits]; }
+- (void)simUpdateTraits {
+  UITraitCollection *now = self.traitCollection, *old = [UITraitCollection traitCollectionWithUserInterfaceStyle:_style];
+  if (now == old) return;
+  _style = now.userInterfaceStyle;
+  [now performAsCurrentTraitCollection:^{
+    self->_layer.backgroundColor = self->_backgroundColor.CGColor;
+    [self setNeedsDisplay];
+    [self.simViewController traitCollectionDidChange:old];
+    [self traitCollectionDidChange:old];
+    for (UIView *v in [self->_subviews copy]) [v simUpdateTraits];
+  }];
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)old {}
 
 #pragma mark Gestures
 - (NSArray *)gestureRecognizers { return _recognizers.count ? [_recognizers copy] : nil; }

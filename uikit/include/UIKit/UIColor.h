@@ -1,5 +1,5 @@
 #pragma once
-#import <UIKit/UIKitDefines.h>
+#import <UIKit/UITraitCollection.h>
 NS_ASSUME_NONNULL_BEGIN
 @interface UIColor : NSObject <NSCopying>
 + (UIColor *)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a;
@@ -8,6 +8,13 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIColor *)colorWithCGColor:(CGColorRef)c;
 - (instancetype)initWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a;
 - (instancetype)initWithWhite:(CGFloat)w alpha:(CGFloat)a;
+/// A colour that depends on where it is used, for example on dark mode.
++ (UIColor *)colorWithDynamicProvider:(UIColor * (^)(UITraitCollection *traits))provider;
+- (instancetype)initWithDynamicProvider:(UIColor * (^)(UITraitCollection *traits))provider;
+- (UIColor *)resolvedColorWithTraitCollection:(UITraitCollection *)traits;
+/// From the app's asset catalog.
++ (nullable UIColor *)colorNamed:(NSString *)name;
++ (nullable UIColor *)colorNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 - (UIColor *)colorWithAlphaComponent:(CGFloat)a;
 - (BOOL)getRed:(nullable CGFloat *)r green:(nullable CGFloat *)g blue:(nullable CGFloat *)b alpha:(nullable CGFloat *)a;
 @property(nonatomic, readonly) CGColorRef CGColor;
@@ -17,9 +24,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setStroke;
 @property(class, nonatomic, readonly) UIColor *blackColor, *whiteColor, *clearColor, *grayColor, *darkGrayColor, *lightGrayColor;
 @property(class, nonatomic, readonly) UIColor *redColor, *greenColor, *blueColor, *cyanColor, *yellowColor, *magentaColor, *orangeColor, *purpleColor, *brownColor;
-@property(class, nonatomic, readonly) UIColor *systemRedColor, *systemGreenColor, *systemBlueColor, *systemOrangeColor, *systemYellowColor, *systemPinkColor, *systemPurpleColor, *systemTealColor, *systemIndigoColor;
+@property(class, nonatomic, readonly) UIColor *systemRedColor, *systemGreenColor, *systemBlueColor, *systemOrangeColor, *systemYellowColor, *systemPinkColor, *systemPurpleColor, *systemTealColor, *systemIndigoColor, *systemMintColor, *systemCyanColor, *systemBrownColor;
 @property(class, nonatomic, readonly) UIColor *systemGrayColor, *systemGray2Color, *systemGray3Color, *systemGray4Color, *systemGray5Color, *systemGray6Color;
-@property(class, nonatomic, readonly) UIColor *labelColor, *secondaryLabelColor, *tertiaryLabelColor, *separatorColor;
-@property(class, nonatomic, readonly) UIColor *systemBackgroundColor, *secondarySystemBackgroundColor, *tertiarySystemBackgroundColor, *systemGroupedBackgroundColor;
+@property(class, nonatomic, readonly) UIColor *labelColor, *secondaryLabelColor, *tertiaryLabelColor, *quaternaryLabelColor, *placeholderTextColor, *separatorColor, *opaqueSeparatorColor, *linkColor, *tintColor;
+@property(class, nonatomic, readonly) UIColor *systemFillColor, *secondarySystemFillColor, *tertiarySystemFillColor, *quaternarySystemFillColor;
+@property(class, nonatomic, readonly) UIColor *systemBackgroundColor, *secondarySystemBackgroundColor, *tertiarySystemBackgroundColor, *systemGroupedBackgroundColor, *secondarySystemGroupedBackgroundColor, *tertiarySystemGroupedBackgroundColor;
 @end
 NS_ASSUME_NONNULL_END

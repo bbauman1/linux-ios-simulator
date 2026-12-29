@@ -1,6 +1,7 @@
 #pragma once
 #import <UIKit/UIResponder.h>
 #import <UIKit/UIGeometry.h>
+#import <UIKit/UITraitCollection.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIColor, UIWindow, UIViewController, UIGestureRecognizer;
 typedef NS_ENUM(NSInteger, UIViewContentMode) {
@@ -26,7 +27,8 @@ typedef NS_OPTIONS(NSUInteger, UIViewAnimationOptions) {
 };
 UIKIT_EXTERN const CGFloat UIViewNoIntrinsicMetric;
 
-@interface UIView : UIResponder <CALayerDelegate>
+@interface UIView : UIResponder <CALayerDelegate, UITraitEnvironment>
+@property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 @property(class, nonatomic, readonly) Class layerClass;
 - (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
 - (instancetype)init;

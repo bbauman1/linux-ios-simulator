@@ -7,6 +7,8 @@ typedef struct { CGFloat width, height, scale; UIEdgeInsets safeArea; } SIMDevic
 UIKIT_EXTERN const SIMDevice SIMDeviceIPhone17, SIMDeviceIPhone16;
 /// Call before launching. Defaults to iPhone 17.
 UIKIT_EXTERN void SIMHostSetDevice(SIMDevice device);
+/// Works before and after launching.
+UIKIT_EXTERN void SIMHostSetDarkMode(BOOL dark);
 /// Launches the app without entering a run loop, and takes over the clock:
 /// time moves only in SIMHostAdvance, so runs are repeatable.
 UIKIT_EXTERN void SIMHostLaunch(NSString *_Nullable delegateClassName);

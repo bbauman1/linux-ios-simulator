@@ -90,15 +90,15 @@
   if (!self.text.length || CGRectIsEmpty(r)) return;
   SrTextLayout *l = [self simLayout:r.size lines:_numberOfLines];
   CGFloat scale = UIScreen.mainScreen.scale, h = sr_text_layout_size(l).height;
-  CGFloat y = r.origin.y + round(MAX(0, r.size.height - h) / 2 * scale) / scale;
+  CGFloat y = r.origin.y + round(MAX(0, r.size.height - h) / 2 * scale + 1e-6) / scale;  // halves go down
   CGContextRef c = UIGraphicsGetCurrentContext();
   CGContextSaveGState(c);
   CGContextClipToRect(c, r);
-  sr_context_draw_text(c, l, sr_point(r.origin.x, y));
+  sr_context_draw_text(SIMContext(c), l, sr_point(r.origin.x, y));
   CGContextRestoreGState(c);
   sr_release(l);
 }
-- (NSString *)simAccessibilityRole { return @"StaticText"; }
+- (NSString *)simAccessibilityRole { return @"staticText"; }
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: self.text; }
 @end

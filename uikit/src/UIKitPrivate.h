@@ -26,6 +26,20 @@ extern CGFloat SIMCeilToPixel(CGFloat v);
 extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit, NSInteger lines,
                                          NSTextAlignment align, NSLineBreakMode lineBreak);
 
+/// The appearance set for the whole device.
+extern UIUserInterfaceStyle SIMSystemStyle(void);
+/// The iOS version being imitated: 18 on the iPhone 16, else 27.
+extern int SIMSystemVersion(void);
+/// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
+extern NSDictionary *SIMAssets(NSBundle *bundle);
+extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *traits, CGFloat scale);
+
+@interface UIImage ()
+- (UIImage *)simImageForTraits:(UITraitCollection *)traits;
+@property(nonatomic, readonly) UIColor *simTint;
+@property(nonatomic, readonly) BOOL simResizable;
+@end
+
 @interface UIFont ()
 @property(nonatomic, readonly) SrFont *srFont;
 @end
@@ -78,6 +92,8 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 /// Content depends on size, so a resize must redraw.
 @property(nonatomic, readonly) BOOL simRedrawsOnResize;
 - (void)simSetWindow:(UIWindow *)window;
+/// Notices a new light or dark setting, here and below.
+- (void)simUpdateTraits;
 @end
 
 @interface UIView (SIMLayoutEngine)

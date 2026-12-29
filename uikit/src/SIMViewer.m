@@ -33,6 +33,7 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
         case SIMLINK_CONFIGURE:
           if (started) break;
           SIMHostSetDevice((SIMDevice){e.width, e.height, e.scale, {e.safe_top, 0, e.safe_bottom, 0}});
+          SIMHostSetDarkMode(e.dark != 0);
           SIMStartApp(principal, delegate);
           started = YES;
           break;
@@ -48,6 +49,10 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
         case SIMLINK_TREE:
           if (started) { SIMFrame(); ReplyTree(link, e.request_id); }
           else simlink_reply_error(link, e.request_id, "the app has not started");
+          break;
+        case SIMLINK_APPEARANCE:
+          SIMHostSetDarkMode(e.dark != 0);
+          if (e.request_id) simlink_reply_ok(link, e.request_id);
           break;
         case SIMLINK_IDLE: [waiting addObject:@(e.request_id)]; break;
         default:

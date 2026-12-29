@@ -1,7 +1,8 @@
 #pragma once
 #import <UIKit/UIView.h>
 NS_ASSUME_NONNULL_BEGIN
-@interface UIViewController : UIResponder
+@interface UIViewController : UIResponder <UITraitEnvironment>
+@property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 - (instancetype)init;
 @property(null_resettable, nonatomic, strong) UIView *view;
 @property(nullable, nonatomic, readonly, strong) UIView *viewIfLoaded;

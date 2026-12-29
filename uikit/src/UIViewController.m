@@ -7,6 +7,7 @@
   _view.simViewController = nil;
   _view = v;
   v.simViewController = self;
+  if (_overrideUserInterfaceStyle) [v simUpdateTraits];
   v.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);  // the system minimum on iPhone; the safe area is added to it
 }
 - (UIView *)viewIfLoaded { return _view; }
@@ -33,6 +34,12 @@
   [_view safeAreaInsetsDidChange];
   [_view setNeedsLayout];
 }
+- (UITraitCollection *)traitCollection {
+  if (_view) return _view.traitCollection;
+  return [UITraitCollection traitCollectionWithUserInterfaceStyle:_overrideUserInterfaceStyle ?: SIMSystemStyle()];
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)old {}
+- (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; }
 - (NSArray *)childViewControllers { return [_children copy]; }
 - (void)addChildViewController:(UIViewController *)c {
   [c.parentViewController removeFromParentViewController];

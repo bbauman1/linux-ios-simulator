@@ -12,86 +12,13 @@ NSString *NSStringFromUIEdgeInsets(UIEdgeInsets i) {
 
 #pragma mark Drawing context stack
 
-static NSMutableArray<NSValue *> *gContexts;
-CGContextRef UIGraphicsGetCurrentContext(void) { return gContexts.lastObject.pointerValue; }
+static NSMutableArray *gContexts;  // SIMCGContext
+CGContextRef UIGraphicsGetCurrentContext(void) { return (__bridge CGContextRef)gContexts.lastObject; }
 void UIGraphicsPushContext(CGContextRef c) {
   if (!gContexts) gContexts = [NSMutableArray new];
-  [gContexts addObject:[NSValue valueWithPointer:c]];
+  [gContexts addObject:(__bridge id)c];
 }
 void UIGraphicsPopContext(void) { [gContexts removeLastObject]; }
-
-#pragma mark UIColor
-
-@implementation UIColor { CGColorRef _c; }
-- (instancetype)initWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a {
-  if ((self = [super init])) _c = CGColorCreateSRGB(r, g, b, a);
-  return self;
-}
-- (instancetype)initWithWhite:(CGFloat)w alpha:(CGFloat)a { return [self initWithRed:w green:w blue:w alpha:a]; }
-- (void)dealloc { CGColorRelease(_c); }
-- (id)copyWithZone:(NSZone *)zone { return self; }
-- (CGColorRef)CGColor { return _c; }
-- (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIColor class]] && CGColorEqualToColor(_c, ((UIColor *)o)->_c); }
-- (NSUInteger)hash {
-  const CGFloat *k = CGColorGetComponents(_c);
-  return (NSUInteger)(k[0] * 255) << 24 ^ (NSUInteger)(k[1] * 255) << 16 ^ (NSUInteger)(k[2] * 255) << 8 ^ (NSUInteger)(k[3] * 255);
-}
-- (NSString *)description {
-  const CGFloat *k = CGColorGetComponents(_c);
-  return [NSString stringWithFormat:@"<UIColor sRGB %g %g %g %g>", k[0], k[1], k[2], k[3]];
-}
-+ (UIColor *)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a { return [[self alloc] initWithRed:r green:g blue:b alpha:a]; }
-+ (UIColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a { return [[self alloc] initWithWhite:w alpha:a]; }
-+ (UIColor *)colorWithHue:(CGFloat)h saturation:(CGFloat)s brightness:(CGFloat)v alpha:(CGFloat)a {
-  CGFloat (^f)(CGFloat) = ^(CGFloat n) {
-    CGFloat k = fmod(n + h * 6, 6);
-    return v - v * s * MAX(0, MIN(MIN(k, 4 - k), 1));
-  };
-  return [self colorWithRed:f(5) green:f(3) blue:f(1) alpha:a];
-}
-+ (UIColor *)colorWithCGColor:(CGColorRef)c {
-  const CGFloat *k = CGColorGetComponents(c);
-  return k ? [self colorWithRed:k[0] green:k[1] blue:k[2] alpha:k[3]] : self.clearColor;
-}
-- (UIColor *)colorWithAlphaComponent:(CGFloat)a {
-  const CGFloat *k = CGColorGetComponents(_c);
-  return [UIColor colorWithRed:k[0] green:k[1] blue:k[2] alpha:a];
-}
-- (BOOL)getRed:(CGFloat *)r green:(CGFloat *)g blue:(CGFloat *)b alpha:(CGFloat *)a {
-  const CGFloat *k = CGColorGetComponents(_c);
-  if (r) *r = k[0]; if (g) *g = k[1]; if (b) *b = k[2]; if (a) *a = k[3];
-  return YES;
-}
-- (void)setFill { CGContextRef c = UIGraphicsGetCurrentContext(); if (c) CGContextSetFillColorWithColor(c, _c); }
-- (void)setStroke { CGContextRef c = UIGraphicsGetCurrentContext(); if (c) CGContextSetStrokeColorWithColor(c, _c); }
-- (void)set { [self setFill]; [self setStroke]; }
-
-#define COLOR(name, r, g, b, a) + (UIColor *)name { \
-  static UIColor *c; static dispatch_once_t once; \
-  dispatch_once(&once, ^{ c = [[UIColor alloc] initWithRed:(r) / 255.0 green:(g) / 255.0 blue:(b) / 255.0 alpha:a]; }); return c; }
-COLOR(blackColor, 0, 0, 0, 1)            COLOR(whiteColor, 255, 255, 255, 1)
-COLOR(clearColor, 0, 0, 0, 0)            COLOR(grayColor, 127.5, 127.5, 127.5, 1)
-COLOR(darkGrayColor, 85, 85, 85, 1)      COLOR(lightGrayColor, 170, 170, 170, 1)
-COLOR(redColor, 255, 0, 0, 1)            COLOR(greenColor, 0, 255, 0, 1)
-COLOR(blueColor, 0, 0, 255, 1)           COLOR(cyanColor, 0, 255, 255, 1)
-COLOR(yellowColor, 255, 255, 0, 1)       COLOR(magentaColor, 255, 0, 255, 1)
-COLOR(orangeColor, 255, 127.5, 0, 1)     COLOR(purpleColor, 127.5, 0, 127.5, 1)
-COLOR(brownColor, 153, 102, 51, 1)
-// Light appearance values. Dark mode needs trait collections, which come later.
-COLOR(systemRedColor, 255, 59, 48, 1)    COLOR(systemGreenColor, 52, 199, 89, 1)
-COLOR(systemBlueColor, 0, 122, 255, 1)   COLOR(systemOrangeColor, 255, 149, 0, 1)
-COLOR(systemYellowColor, 255, 204, 0, 1) COLOR(systemPinkColor, 255, 45, 85, 1)
-COLOR(systemPurpleColor, 175, 82, 222, 1) COLOR(systemTealColor, 48, 176, 199, 1)
-COLOR(systemIndigoColor, 88, 86, 214, 1)
-COLOR(systemGrayColor, 142, 142, 147, 1) COLOR(systemGray2Color, 174, 174, 178, 1)
-COLOR(systemGray3Color, 199, 199, 204, 1) COLOR(systemGray4Color, 209, 209, 214, 1)
-COLOR(systemGray5Color, 229, 229, 234, 1) COLOR(systemGray6Color, 242, 242, 247, 1)
-COLOR(labelColor, 0, 0, 0, 1)            COLOR(secondaryLabelColor, 60, 60, 67, 0.6)
-COLOR(tertiaryLabelColor, 60, 60, 67, 0.3) COLOR(separatorColor, 60, 60, 67, 0.29)
-COLOR(systemBackgroundColor, 255, 255, 255, 1) COLOR(secondarySystemBackgroundColor, 242, 242, 247, 1)
-COLOR(tertiarySystemBackgroundColor, 255, 255, 255, 1) COLOR(systemGroupedBackgroundColor, 242, 242, 247, 1)
-#undef COLOR
-@end
 
 #pragma mark UIFont
 
@@ -111,7 +38,35 @@ static double RendererWeight(UIFontWeight w) {
   return 900;
 }
 
-@implementation UIFont { SrFont *_font; SrFontMetrics _m; }
+UIFontDescriptorSystemDesign const UIFontDescriptorSystemDesignDefault = @"NSCTFontUIFontDesignDefault",
+    UIFontDescriptorSystemDesignSerif = @"NSCTFontUIFontDesignSerif", UIFontDescriptorSystemDesignRounded = @"NSCTFontUIFontDesignRounded",
+    UIFontDescriptorSystemDesignMonospaced = @"NSCTFontUIFontDesignMonospaced";
+@implementation UIFontDescriptor { @package NSString *_family; double _weight; BOOL _italic; }
+static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weight, BOOL italic) {
+  UIFontDescriptor *d = [UIFontDescriptor new];
+  d->_family = family; d->_pointSize = size; d->_weight = weight; d->_italic = italic;
+  return d;
+}
++ (UIFontDescriptor *)preferredFontDescriptorWithTextStyle:(UIFontTextStyle)s { return [UIFont preferredFontForTextStyle:s].fontDescriptor; }
+- (id)copyWithZone:(NSZone *)z { return self; }
+- (UIFontDescriptorSymbolicTraits)symbolicTraits {
+  return (_italic ? UIFontDescriptorTraitItalic : 0) | (_weight >= 600 ? UIFontDescriptorTraitBold : 0) |
+         ([_family isEqual:@"system-mono"] ? UIFontDescriptorTraitMonoSpace : 0);
+}
+- (UIFontDescriptor *)fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)t {
+  double w = t & UIFontDescriptorTraitBold ? MAX(_weight, 600) : _weight >= 600 ? 400 : _weight;
+  return Descriptor(_family, _pointSize, w, (t & UIFontDescriptorTraitItalic) != 0);
+}
+- (UIFontDescriptor *)fontDescriptorWithDesign:(UIFontDescriptorSystemDesign)d {
+  if (![_family hasPrefix:@"system"]) return nil;
+  NSString *f = @{UIFontDescriptorSystemDesignSerif : @"system-serif", UIFontDescriptorSystemDesignRounded : @"system-rounded",
+                  UIFontDescriptorSystemDesignMonospaced : @"system-mono"}[d] ?: @"system";
+  return Descriptor(f, _pointSize, _weight, _italic);
+}
+- (UIFontDescriptor *)fontDescriptorWithSize:(CGFloat)s { return Descriptor(_family, s, _weight, _italic); }
+@end
+
+@implementation UIFont { SrFont *_font; SrFontMetrics _m; NSString *_family; }
 // Takes over the caller's reference.
 - (instancetype)initWithRenderer:(SrFont *)f {
   if ((self = [super init])) { _font = f; _m = sr_font_metrics(f); }
@@ -121,7 +76,16 @@ static double RendererWeight(UIFontWeight w) {
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (SrFont *)srFont { return _font; }
 + (UIFont *)family:(const char *)f size:(CGFloat)s weight:(UIFontWeight)w italic:(bool)i {
-  return [[self alloc] initWithRenderer:sr_font_create(f, s, RendererWeight(w), i)];
+  UIFont *font = [[self alloc] initWithRenderer:sr_font_create(f, s, RendererWeight(w), i)];
+  font->_family = @(f);
+  return font;
+}
++ (UIFont *)monospacedDigitSystemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self systemFontOfSize:s weight:w]; }
+- (UIFontDescriptor *)fontDescriptor { return Descriptor(_family ?: self.familyName, _m.size, sr_font_weight(_font), sr_font_is_italic(_font)); }
++ (UIFont *)fontWithDescriptor:(UIFontDescriptor *)d size:(CGFloat)s {
+  UIFont *f = [[self alloc] initWithRenderer:sr_font_create(d->_family.UTF8String, s > 0 ? s : d.pointSize, d->_weight, d->_italic)];
+  f->_family = d->_family;
+  return f;
 }
 + (UIFont *)systemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:0 italic:false]; }
 + (UIFont *)systemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self family:"system" size:s weight:w italic:false]; }
@@ -153,9 +117,7 @@ static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char 
 }
 - (NSString *)familyName { return FontString(_font, sr_font_family_name); }
 - (NSString *)fontName { return FontString(_font, sr_font_postscript_name); }
-- (UIFont *)fontWithSize:(CGFloat)s {
-  return [[UIFont alloc] initWithRenderer:sr_font_create(self.familyName.UTF8String, s, sr_font_weight(_font), sr_font_is_italic(_font))];
-}
+- (UIFont *)fontWithSize:(CGFloat)s { return [UIFont fontWithDescriptor:self.fontDescriptor size:s]; }
 + (CGFloat)labelFontSize { return 17; }
 + (CGFloat)buttonFontSize { return 18; }
 + (CGFloat)systemFontSize { return 14; }
@@ -177,16 +139,54 @@ static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char 
 
 #pragma mark Text
 
-NSString *const NSFontAttributeName = @"NSFont";
-NSString *const NSForegroundColorAttributeName = @"NSColor";
-NSString *const NSBackgroundColorAttributeName = @"NSBackgroundColor";
-NSString *const NSKernAttributeName = @"NSKern";
-NSString *const NSUnderlineStyleAttributeName = @"NSUnderline";
-NSString *const NSStrikethroughStyleAttributeName = @"NSStrikethrough";
-NSString *const NSBaselineOffsetAttributeName = @"NSBaselineOffset";
+#define KEY(n, v) NSAttributedStringKey const NS##n##AttributeName = @v;
+KEY(Font, "NSFont") KEY(ParagraphStyle, "NSParagraphStyle") KEY(ForegroundColor, "NSColor") KEY(BackgroundColor, "NSBackgroundColor")
+KEY(Kern, "NSKern") KEY(UnderlineStyle, "NSUnderline") KEY(StrikethroughStyle, "NSStrikethrough") KEY(UnderlineColor, "NSUnderlineColor")
+KEY(StrikethroughColor, "NSStrikethroughColor") KEY(BaselineOffset, "NSBaselineOffset")
+#undef KEY
 
+@implementation NSParagraphStyle
+@synthesize alignment = _alignment, lineBreakMode = _lineBreakMode, lineSpacing = _lineSpacing, paragraphSpacing = _paragraphSpacing,
+            lineHeightMultiple = _lineHeightMultiple, minimumLineHeight = _minimumLineHeight, maximumLineHeight = _maximumLineHeight;
++ (NSParagraphStyle *)defaultParagraphStyle { return [NSParagraphStyle new]; }
+- (instancetype)init { if ((self = [super init])) _alignment = NSTextAlignmentNatural; return self; }
+- (id)simCopyAs:(Class)c {
+  NSParagraphStyle *p = [c new];
+  p->_alignment = _alignment; p->_lineBreakMode = _lineBreakMode; p->_lineSpacing = _lineSpacing; p->_paragraphSpacing = _paragraphSpacing;
+  p->_lineHeightMultiple = _lineHeightMultiple; p->_minimumLineHeight = _minimumLineHeight; p->_maximumLineHeight = _maximumLineHeight;
+  return p;
+}
+- (id)copyWithZone:(NSZone *)z { return [self class] == [NSParagraphStyle class] ? self : [self simCopyAs:[NSParagraphStyle class]]; }
+- (id)mutableCopyWithZone:(NSZone *)z { return [self simCopyAs:[NSMutableParagraphStyle class]]; }
+- (BOOL)isEqual:(id)o {
+  if (![o isKindOfClass:[NSParagraphStyle class]]) return NO;
+  NSParagraphStyle *p = o;
+  return p->_alignment == _alignment && p->_lineBreakMode == _lineBreakMode && p->_lineSpacing == _lineSpacing && p->_paragraphSpacing == _paragraphSpacing &&
+         p->_lineHeightMultiple == _lineHeightMultiple && p->_minimumLineHeight == _minimumLineHeight && p->_maximumLineHeight == _maximumLineHeight;
+}
+- (NSUInteger)hash { return (NSUInteger)(_alignment * 31 + _lineSpacing * 7 + _lineBreakMode); }
+@end
+@implementation NSMutableParagraphStyle
+@dynamic alignment, lineBreakMode, lineSpacing, paragraphSpacing, lineHeightMultiple, minimumLineHeight, maximumLineHeight;
+- (void)setAlignment:(NSTextAlignment)v { _alignment = v; }
+- (void)setLineBreakMode:(NSLineBreakMode)v { _lineBreakMode = v; }
+- (void)setLineSpacing:(CGFloat)v { _lineSpacing = v; }
+- (void)setParagraphSpacing:(CGFloat)v { _paragraphSpacing = v; }
+- (void)setLineHeightMultiple:(CGFloat)v { _lineHeightMultiple = v; }
+- (void)setMinimumLineHeight:(CGFloat)v { _minimumLineHeight = v; }
+- (void)setMaximumLineHeight:(CGFloat)v { _maximumLineHeight = v; }
+@end
+
+static int32_t LineStyle(NSNumber *n) {
+  NSInteger v = n.integerValue;
+  if (!v) return SR_LINE_NONE;
+  if (v & NSUnderlineStylePatternDot) return SR_LINE_DOTTED;
+  if (v & NSUnderlineStylePatternDash) return SR_LINE_DASHED;
+  return (v & 0xf) == NSUnderlineStyleDouble ? SR_LINE_DOUBLE : SR_LINE_SINGLE;
+}
 SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger lines, NSTextAlignment align, NSLineBreakMode lineBreak) {
   SrText *t = sr_text_create();
+  NSParagraphStyle *para = nil;
   for (NSUInteger i = 0; i < s.length;) {
     NSRange run;
     NSDictionary *d = [s attributesAtIndex:i effectiveRange:&run];
@@ -199,8 +199,12 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
     if (bg) a.background = SIMColor(bg.CGColor);
     a.kern = [d[NSKernAttributeName] doubleValue];
     a.baseline_offset = [d[NSBaselineOffsetAttributeName] doubleValue];
-    a.underline = [d[NSUnderlineStyleAttributeName] intValue] ? SR_LINE_SINGLE : SR_LINE_NONE;
-    a.strikethrough = [d[NSStrikethroughStyleAttributeName] intValue] ? SR_LINE_SINGLE : SR_LINE_NONE;
+    a.underline = LineStyle(d[NSUnderlineStyleAttributeName]);
+    a.strikethrough = LineStyle(d[NSStrikethroughStyleAttributeName]);
+    UIColor *line = d[NSUnderlineColorAttributeName], *strike = d[NSStrikethroughColorAttributeName];
+    if (line) a.underline_color = SIMColor(line.CGColor);
+    if (strike) a.strikethrough_color = SIMColor(strike.CGColor);
+    if (!para) para = d[NSParagraphStyleAttributeName];
     NSData *utf8 = [[s.string substringWithRange:run] dataUsingEncoding:NSUTF8StringEncoding];
     sr_text_append(t, utf8.bytes, utf8.length, &a);
     i = NSMaxRange(run);
@@ -210,6 +214,11 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
   p.max_lines = (int32_t)lines;
   p.align = (SrTextAlign)align;
   p.line_break = (SrLineBreak)lineBreak;
+  if (para) {
+    if (para.alignment != NSTextAlignmentNatural) p.align = (SrTextAlign)para.alignment;
+    p.line_spacing = para.lineSpacing; p.paragraph_spacing = para.paragraphSpacing; p.line_height_multiple = para.lineHeightMultiple;
+    p.min_line_height = para.minimumLineHeight; p.max_line_height = para.maximumLineHeight;
+  }
   SrTextLayout *l = sr_text_layout_create(t, &p);
   sr_release(t);
   return l;
