@@ -158,6 +158,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
   for (_UIAlertButton *b in _buttons) if (b.action.style == UIAlertActionStyleCancel) { [self simChoose:b]; return; }
 }
 - (void)viewDidLayoutSubviews {
+  if (_fields.count) SIMFollowKeyboard(self.view);
   [super viewDidLayoutSubviews];
   if (self.simGlass) { [self simLayoutGlass]; return; }
   BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet;
@@ -197,7 +198,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     _panel.frame = CGRectMake(8, end - y, w, y);
     _panel.hidden = y == 0;
   } else {
-    CGFloat mid = (safe.top + b.size.height - safe.bottom) / 2;
+    CGFloat mid = (safe.top + b.size.height - MAX(safe.bottom, SIMKeyboardOverlap(self.view))) / 2;
     _panel.frame = CGRectMake(ceil((b.size.width - w) / 2 / px) * px, floor((mid - y / 2) / px) * px, w, y);
   }
 }
@@ -224,7 +225,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
   y += 16;
   CGRect b = self.view.bounds;
   UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
-  CGFloat mid = (safe.top + b.size.height - safe.bottom) / 2;
+  CGFloat mid = (safe.top + b.size.height - MAX(safe.bottom, SIMKeyboardOverlap(self.view))) / 2;
   _panel.frame = CGRectMake((b.size.width - w) / 2, floor((mid - y / 2) / px + 0.5) * px, w, y);
 }
 - (NSArray<UIView *> *)simParts { NSMutableArray *a = [NSMutableArray arrayWithObject:_panel]; if (_bottom) [a addObject:_bottom]; return a; }

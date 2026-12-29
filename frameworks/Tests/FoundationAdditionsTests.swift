@@ -169,6 +169,21 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
+    same(NSError().code, 0, "NSError()"); same(NSError(domain: "a", code: 3).code, 3, "NSError with a domain")
+    let progress = Progress(totalUnitCount: 10), seen = Seen()
+    var observation: NSKeyValueObservation? = progress.observe(\.fractionCompleted, options: [.initial, .new]) { _, change in seen.add(change.newValue ?? -1) }
+    progress.completedUnitCount = 5; try await Task.sleep(nanoseconds: 400_000_000)
+    same(seen.all, [0, 0.5], "observe a Progress")
+    observation?.invalidate(); observation = nil
+    progress.completedUnitCount = 10; try await Task.sleep(nanoseconds: 300_000_000)
+    same(seen.all, [0, 0.5], "invalidated")
     finish("FoundationAdditions")
   }
+}
+
+final class Seen: @unchecked Sendable {
+  private let lock = NSLock()
+  private var values: [Double] = []
+  func add(_ value: Double) { lock.withLock { values.append(value) } }
+  var all: [Double] { lock.withLock { values } }
 }

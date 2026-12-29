@@ -23,8 +23,8 @@ for another compiler.
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
 | Compression | The C API with `COMPRESSION_ZLIB` | Other algorithms return an error; `InputFilter` and `OutputFilter` |
-| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB | PDF, patterns, clipping to a mask, fonts, 16-bit and float pixels |
-| ImageIO | Reading PNG, JPEG, WebP and icon files with PNG frames, thumbnails, orientation; writing PNG and JPEG | GIF, HEIC, animation, metadata other than size and orientation |
+| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, `CGFont` and glyphs | PDF, patterns, clipping to a mask, 16-bit and float pixels |
+| ImageIO | Reading PNG, JPEG, animated GIF and WebP, and icon files with PNG frames, also while they load; thumbnails, orientation; writing PNG, JPEG and animated GIF | HEIC, animated PNG, metadata other than size, orientation and animation |
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
@@ -42,6 +42,9 @@ for another compiler.
 | GameplayKit | Random sources and distributions, state machines | Everything else. A seed gives the same numbers in every run, but not Apple's |
 | PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
 | WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
+| Accelerate | The common vector arithmetic of vDSP, box and tent blur and channel order of vImage. Plain loops, not tuned for speed | Everything else: FFT, BLAS, vForce, image scaling and conversion |
+| CoreHaptics | Says that the device has no haptics, as the iOS simulator does; making an engine throws | Playing anything |
+| CoreText | Fonts, descriptors, the font manager, lines, runs, truncation, justification, typesetters and frames, on the renderer | Vertical text, font features and variations, cascade lists. Tables, glyph counts and units per em are only known for fonts that the app brings along. Run delegates are never freed, because Linux Foundation leaks the attributes of attributed strings |
 | NaturalLanguage | `NLLanguageRecognizer` for 58 languages, `NLTokenizer`, token types, language and script from `NLTagger` | Word classes, names, lemmas, sentiment, embeddings. The language is guessed from scripts, letters and common words, not by a trained model: short texts go wrong more often than Apple's, and the probabilities are different |
 | Symbols | Every SF Symbols effect and its options, as values | Playing them, which is up to SwiftUI and UIKit: read `configuration` |
 | ObjectiveC | Associated objects, names and parents of classes | Methods: looking one up finds nothing, so apps that swap methods leave them alone |

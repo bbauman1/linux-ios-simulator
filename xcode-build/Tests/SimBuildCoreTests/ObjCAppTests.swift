@@ -27,4 +27,22 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let arguments = try #require(link.first { $0.hasSuffix("link-arguments.rsp") }).dropFirst()
         #expect(try String(contentsOfFile: String(arguments), encoding: .utf8).contains("-lUIKit"))
     }
+
+    @Test(arguments: [false, true]) func buildsExtensionsOnlyWhenAsked(extensions: Bool) throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("extension-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output))
+        let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"])
+        graph.add(BuildTarget(id: "HelloObjC/Widget", name: "Widget", kind: .appExtension, container: app.container, settings: app.settings))
+        graph.targets[app.id]?.addDependency("HelloObjC/Widget", link: false)
+
+        func plannedDependencies(_ roots: [String]) throws -> [String] {
+            _ = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild", extensions: extensions)).plan(targets: roots)
+            return try #require(graph.targets[app.id]).dependencies.map(\.id)
+        }
+        // Asking for the extension by name always builds it.
+        #expect(try plannedDependencies([app.id, "HelloObjC/Widget"]).contains("HelloObjC/Widget"))
+        #expect(try plannedDependencies([app.id]).contains("HelloObjC/Widget") == extensions)
+    }
 }

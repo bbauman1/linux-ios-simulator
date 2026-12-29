@@ -73,7 +73,7 @@ void SIMEndImplicitTransaction(void) {
 }
 + (void)flush {
   SIMEndImplicitTransaction();
-  for (UIWindow *w in UIApplication.sharedApplication.windows) [w layoutIfNeeded];
+  for (UIWindow *w in UIApplication.sharedApplication.simWindows) [w layoutIfNeeded];
 }
 + (void)lock {}
 + (void)unlock {}

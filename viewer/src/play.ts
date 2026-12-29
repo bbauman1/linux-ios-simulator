@@ -18,6 +18,7 @@ const step = z.strictObject({
   drag: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   swipeLeft: z.string(),
   type: z.string(),
+  keys: z.string(),
   wait: z.number(),
   relaunch: z.boolean(),
   record: z.string().regex(/^[\w-]+$/),
@@ -40,9 +41,11 @@ export async function play(file: string, out: string, app: string[], device: Dev
   const { scenarios } = parsed.data;
   mkdirSync(out, { recursive: true });
   const failures: string[] = [];
+  // Scripts that tap keys need the on-screen keyboard. The others were recorded with a hardware keyboard, which hides it.
+  const keyboard = scenarios.some(({ steps }) => steps.some((s) => s.keys !== undefined)) ? "0" : "1";
   for (const [index, { args, steps }] of scenarios.entries()) {
     const home = mkdtempSync(join(tmpdir(), "simview-home-"));
-    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { ...environment, HOME: home, CFFIXED_USER_HOME: home });
+    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { SIM_HARDWARE_KEYBOARD: keyboard, ...environment, HOME: home, CFFIXED_USER_HOME: home });
     let current = "start";
     let clip = "";
     try {
@@ -97,6 +100,24 @@ function capturedSwipe(from: [number, number], to: [number, number]): [number, n
   return [...rest, ...line(from, to, 104).filter((_, i) => i >= 26 && (i - 26) % 3 === 0)];
 }
 
+/** Taps one key of the on-screen keyboard, after shift or the key for the other page when it isn't showing. */
+async function tapKey(sim: Simulator, character: string): Promise<void> {
+  const label = character === " " ? "space" : character === "\n" ? "return" : character;
+  const tap = async (query: Query) => {
+    const { element, frame } = await find(sim, query);
+    await press(sim, tapPoint(element, frame), 50);
+    await sim.settle();
+  };
+  const shows = async (query: Query) => findAll(await sim.tree(), query).length > 0;
+  if (character === "\n" && !(await shows({ label }))) return tap({ identifier: "Return" });
+  if (!(await shows({ label }))) {
+    const letter = character.toLowerCase() !== character.toUpperCase();
+    if (letter !== (await shows({ identifier: "shift" }))) await tap({ identifier: "more" });
+    if (letter && !(await shows({ label }))) await tap({ identifier: "shift" });
+  }
+  await tap({ label });
+}
+
 async function perform(sim: Simulator, s: z.infer<typeof step>, base: string): Promise<void> {
   if (s.tap !== undefined || s.tapLabel !== undefined) {
     const { element, frame } = await find(sim, { identifier: s.tap, label: s.tapLabel });
@@ -125,6 +146,7 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string): P
       if (text) await sim.request("text", { text });
     }
   }
+  if (s.keys !== undefined) for (const key of s.keys) await tapKey(sim, key);
   if (s.wait) await sleep(s.wait * 1000);
   if (s.relaunch) await sim.restart();
   if (s.shot !== undefined) {

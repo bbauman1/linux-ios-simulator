@@ -99,7 +99,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (_contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) return i;
   UIEdgeInsets s = self.safeAreaInsets;
   BOOL all = _contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentAlways;
-  if (all || _contentSize.height > 0 || _alwaysBounceVertical) { i.top += s.top; i.bottom += s.bottom; }
+  if (all || _contentSize.height > 0 || _alwaysBounceVertical) { i.top += s.top; i.bottom += MAX(s.bottom, _simKeyboardInset); }
   if (all || _contentSize.width > self.bounds.size.width || _alwaysBounceHorizontal) { i.left += s.left; i.right += s.right; }
   return i;
 }

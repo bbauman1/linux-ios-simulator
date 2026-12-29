@@ -59,6 +59,15 @@ UIKIT_EXTERN const CGSize UICollectionViewFlowLayoutAutomaticSize;
 @property(nonatomic) BOOL sectionHeadersPinToVisibleBounds, sectionFootersPinToVisibleBounds;
 @end
 
+/// Between two layouts, by its progress.
+@interface UICollectionViewTransitionLayout : UICollectionViewLayout
+- (instancetype)initWithCurrentLayout:(UICollectionViewLayout *)currentLayout nextLayout:(UICollectionViewLayout *)newLayout;
+@property(nonatomic) CGFloat transitionProgress;
+@property(nonatomic, readonly) UICollectionViewLayout *currentLayout, *nextLayout;
+- (void)updateValue:(CGFloat)value forAnimatedKey:(NSString *)key;
+- (CGFloat)valueForAnimatedKey:(NSString *)key;
+@end
+
 #pragma mark Cells
 @interface UICollectionReusableView : UIView
 @property(nullable, nonatomic, readonly, copy) NSString *reuseIdentifier;

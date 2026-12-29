@@ -5,6 +5,7 @@
 #pragma once
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
+#include <CoreText/SFNTLayoutTypes.h>
 
 #define CT_EXTERN CG_EXTERN
 #ifndef CT_AVAILABLE
