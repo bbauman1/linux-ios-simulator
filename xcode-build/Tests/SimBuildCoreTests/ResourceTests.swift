@@ -95,6 +95,9 @@ import Testing
         #expect(!requires("#if canImport(Darwin)\nimport Darwin\n#endif"))
         #expect(!requires("#if canImport(Glibc)\nimport Glibc\n#else\nimport Darwin\n#endif"))
         #expect(!requires("#if !os(iOS)\nimport Darwin\n#endif"))
+        #expect(requires("#if !os(watchOS) && canImport(UIKit) // phones\nimport Darwin\n#endif"))
+        #expect(!requires("#if !os(watchOS) && DEBUG\nimport Darwin\n#endif"))
+        #expect(!requires("#if (os(iOS) && DEBUG) || TEST\nimport Darwin\n#endif"))
         #expect(!requires("// import Darwin\nlet Darwin = 1"))
     }
 }
