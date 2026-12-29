@@ -42,6 +42,7 @@ public func CFUUIDGetTypeID() -> CFTypeID { 38 }
 public func CFDateGetTypeID() -> CFTypeID { 42 }
 public func CFAttributedStringGetTypeID() -> CFTypeID { 62 }
 public func CFEqual(_ a: CFTypeRef!, _ b: CFTypeRef!) -> Bool { a === b || (a as? NSObject).map { $0.isEqual(b) } ?? false }
+public func CFCopyDescription(_ value: CFTypeRef!) -> CFString! { "\(value!)" as NSString }
 
 // MARK: Collections
 public func CFArrayGetCount(_ array: CFArray!) -> CFIndex { array.count }

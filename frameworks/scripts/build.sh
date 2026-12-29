@@ -66,7 +66,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  swift_module SwiftData Sources/SwiftData:Sources/SQLiteFile -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
-for name in GameplayKit WidgetKit Symbols Accelerate _Testing_UIKit; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in GameplayKit WidgetKit Symbols Accelerate _Testing_UIKit CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 (for name in Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
@@ -78,7 +78,8 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module CoreText Sources/CoreText -swift-version 5 -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
-   swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module) &
+   swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
+     -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender) &
 else
   echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText and ImageIO" >&2
 fi
