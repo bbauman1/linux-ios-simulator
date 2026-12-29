@@ -1,6 +1,9 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
 
+@interface UISearchTextField ()
+@property(nonatomic) BOOL simFloats;  // in the glass capsule at the bottom of the screen
+@end
 @implementation UISearchTextField
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -23,12 +26,27 @@
   }
   return self;
 }
+- (void)setSimFloats:(BOOL)f {
+  if (f == _simFloats) return;
+  _simFloats = f;
+  self.backgroundColor = f ? nil : UIColor.tertiarySystemFillColor;
+  self.leftView.tintColor = f ? UIColor.labelColor : UIColor.secondaryLabelColor;
+  ((UIImageView *)self.leftView).preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:f ? UIImageSymbolWeightMedium : UIImageSymbolWeightRegular];
+  self.font = [UIFont systemFontOfSize:17 weight:f ? UIFontWeightMedium : UIFontWeightRegular];
+  [self setNeedsLayout];
+}
+- (UIColor *)simClearColor { return _simFloats ? UIColor.labelColor : super.simClearColor; }
 - (UIColor *)simPlaceholderColor { return UIColor.secondaryLabelColor; }
-- (CGRect)leftViewRectForBounds:(CGRect)b { CGSize s = self.leftView.bounds.size; return CGRectMake(b.origin.x + 6, b.origin.y + 25.0 / 3, s.width, s.height); }
-- (CGRect)clearButtonRectForBounds:(CGRect)b { return CGRectMake(CGRectGetMaxX(b) - 76.0 / 3, b.origin.y + 26.0 / 3, 59.0 / 3, 19); }
+- (CGRect)leftViewRectForBounds:(CGRect)b { CGSize s = self.leftView.bounds.size; return CGRectMake(b.origin.x + (_simFloats ? 12 : 6), b.origin.y + (_simFloats ? 4 : 25.0 / 3), s.width, s.height); }
+- (CGRect)clearButtonRectForBounds:(CGRect)b {
+  if (_simFloats) return CGRectMake(CGRectGetMaxX(b) - 100.0 / 3, b.origin.y + 11.0 / 3, 20, 20);
+  return CGRectMake(CGRectGetMaxX(b) - 76.0 / 3, b.origin.y + 26.0 / 3, 59.0 / 3, 19);
+}
 - (CGRect)textRectForBounds:(CGRect)b {
   CGFloat r = self.text.length && self.editing ? 30 : 6;
-  return CGRectMake(b.origin.x + 31.5, b.origin.y, MAX(0, b.size.width - 31.5 - r), b.size.height);
+  CGFloat l = _simFloats ? 41 : 31.5;
+  if (_simFloats) r += 8;
+  return CGRectMake(b.origin.x + l, b.origin.y, MAX(0, b.size.width - l - r), b.size.height);
 }
 @end
 
@@ -36,7 +54,7 @@
 @property(nonatomic, copy) void (^simEvent)(int);  // 0 began, 1 text changed, 2 cancel
 @property(nonatomic) BOOL simInBar;
 @end
-@implementation UISearchBar { UIButton *_cancel; }
+@implementation UISearchBar { UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _searchTextField = [UISearchTextField new];
@@ -46,6 +64,28 @@
   }
   return self;
 }
+// Measured on iOS 27.2 with test-apps/03-contacts-uikit.
+- (void)setSimFloats:(BOOL)f {
+  if (f == _simFloats) return;
+  _simFloats = f;
+  if (f && !_glass) {
+    _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
+    _round = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
+    _close = [UIButton buttonWithType:UIButtonTypeCustom];
+    [_close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightMedium]] forState:UIControlStateNormal];
+    _close.tintColor = UIColor.labelColor;
+    _close.accessibilityLabel = @"close";
+    [_close addTarget:self action:@selector(simCancel) forControlEvents:UIControlEventTouchUpInside];
+    [self insertSubview:_glass atIndex:0];
+    [self insertSubview:_round atIndex:0];
+    [self addSubview:_close];
+  }
+  _glass.hidden = !f;
+  _searchTextField.simFloats = f;
+  [self simShowClose];
+  [self setNeedsLayout];
+}
+- (void)simShowClose { _round.alpha = _close.alpha = _simFloats && _showsCancelButton ? 1 : 0; }
 - (NSString *)text { return _searchTextField.text; }
 - (void)setText:(NSString *)t { _searchTextField.text = t; }
 - (NSString *)placeholder { return _searchTextField.placeholder; }
@@ -54,7 +94,7 @@
 - (void)setShowsCancelButton:(BOOL)s animated:(BOOL)a {
   if (s == _showsCancelButton) return;
   _showsCancelButton = s;
-  if (s && !_cancel) {
+  if (s && !_cancel && !_simFloats) {
     _cancel = [UIButton buttonWithType:UIButtonTypeSystem];
     _cancel.titleLabel.font = [UIFont systemFontOfSize:17];
     [_cancel setTitle:@"Cancel" forState:UIControlStateNormal];
@@ -63,17 +103,30 @@
     [self addSubview:_cancel];
     [UIView performWithoutAnimation:^{ self->_cancel.frame = CGRectMake(self.bounds.size.width, self->_searchTextField.frame.origin.y + 2, 53, 30); [self->_cancel layoutIfNeeded]; }];
   }
-  [UIView animateWithDuration:a ? 0.25 : 0 animations:^{ self->_cancel.alpha = s ? 1 : 0; [self setNeedsLayout]; [self layoutIfNeeded]; }];
+  [UIView animateWithDuration:a ? 0.25 : 0 animations:^{ self->_cancel.alpha = s ? 1 : 0; [self simShowClose]; [self setNeedsLayout]; [self layoutIfNeeded]; }];
 }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 56); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 56); }
 - (void)layoutSubviews {
   [super layoutSubviews];
+  if (_simFloats) {
+    CGSize b = self.bounds.size;
+    CGRect f = CGRectMake(0, 0, b.width - (_showsCancelButton ? b.height + 12 : 0), b.height);
+    _glass.frame = f;
+    _searchTextField.frame = CGRectInset(f, 0, 10);
+    _round.frame = CGRectMake(b.width - b.height, 0, b.height, b.height);
+    _close.frame = CGRectInset(_round.frame, 5, 5);
+    _cancel.alpha = 0;
+    return;
+  }
   CGFloat w = self.bounds.size.width, m = _simInBar ? 16 : 8, y = _simInBar ? 0 : 10, c = ceil(_cancel.titleLabel.intrinsicContentSize.width);
   _searchTextField.frame = CGRectMake(m, y, MAX(0, w - 2 * m - (_showsCancelButton ? c + 11 : 0)), 36);
   if (_cancel) _cancel.frame = CGRectMake(_showsCancelButton ? w - m - c : w, y + 2, c, 30);
 }
-- (NSArray *)simAccessibilityChildren { return _cancel ? @[ _searchTextField, _cancel ] : @[ _searchTextField ]; }
+- (NSArray *)simAccessibilityChildren {
+  if (_simFloats) return _showsCancelButton ? @[ _searchTextField, _close ] : @[ _searchTextField ];
+  return _cancel ? @[ _searchTextField, _cancel ] : @[ _searchTextField ];
+}
 
 #define ASK(sel) ([_delegate respondsToSelector:@selector(sel)])
 - (BOOL)textFieldShouldBeginEditing:(UITextField *)t { return !ASK(searchBarShouldBeginEditing:) || [_delegate searchBarShouldBeginEditing:self]; }

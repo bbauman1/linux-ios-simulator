@@ -12,10 +12,12 @@
 #include "include/codec/SkWebpDecoder.h"
 #include "include/effects/SkGradient.h"
 #include "include/effects/SkImageFilters.h"
+#include "include/effects/SkRuntimeEffect.h"
 #include "include/encode/SkJpegEncoder.h"
 #include "include/encode/SkPngEncoder.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <list>
 #include <mutex>
@@ -111,13 +113,33 @@ bool encode_image(SkImage *image, double q, SrDataWriter write, void *user) {
 bool sr_image_encode(const SrImage *i, double q, SrDataWriter write, void *user) { return i && encode_image(i->image.get(), q, write, user); }
 
 // ---------------------------------------------------------------- helpers
-SkBlendMode blend_mode(int m) {
+bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_FILL_DARK; }
+// out = color + behind * (1 - scale) - drop, by the coverage of what is drawn
+static sk_sp<SkBlender> glass_blender(int m) {
+    static const auto all = [] {
+        auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
+            "uniform half color, scale, drop;"
+            "half4 main(half4 s, half4 d) {"
+            "  half a = s.a + d.a * (1 - s.a);"
+            "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) - drop * s.a, 0, a), a);"
+            "}"));
+        std::array<sk_sp<SkBlender>, 4> out;
+        static const float k[4][3] = {{1, 0.7f, 0.3f}, {1, 0.4f, 0}, {0, 0, 0.078f}, {0, 0.07f, 0.08f}};
+        for (int i = 0; effect && i < 4; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
+        return out;
+    }();
+    return all[m - SR_BLEND_GLASS_TINT_LIGHT];
+}
+static SkBlendMode blend_mode(int m) {
     using B = SkBlendMode;
     static const B t[] = {B::kSrcOver, B::kMultiply, B::kScreen, B::kOverlay, B::kDarken, B::kLighten, B::kColorDodge,
         B::kColorBurn, B::kSoftLight, B::kHardLight, B::kDifference, B::kExclusion, B::kHue, B::kSaturation, B::kColor,
         B::kLuminosity, B::kClear, B::kSrc, B::kSrcIn, B::kSrcOut, B::kSrcATop, B::kDstOver, B::kDstIn, B::kDstOut,
         B::kDstATop, B::kXor, B::kDarken /* plus darker: closest */, B::kPlus};
     return (unsigned)m < std::size(t) ? t[m] : B::kSrcOver;
+}
+void set_blend(SkPaint &p, int m) {
+    if (is_glass_blend(m)) p.setBlender(glass_blender(m)); else p.setBlendMode(blend_mode(m));
 }
 SkSamplingOptions sampling(int f) {
     if (f == SR_FILTER_NONE) return SkSamplingOptions(SkFilterMode::kNearest);
@@ -314,7 +336,7 @@ struct SrContext : SrObject {
         c.fA *= (float)st.alpha;
         p.setColor4f(c);
         p.setAntiAlias(st.aa);
-        p.setBlendMode(blend_mode(st.blend));
+        set_blend(p, st.blend);
         p.setImageFilter(shadow());
         if (stroke) {
             configure_stroke(p, st.width, st.cap, st.join, st.miter);
@@ -339,7 +361,8 @@ struct SrContext : SrObject {
     };
     std::vector<Group> groups;
     static bool needs_everything(const SkPaint &p) {  // changes pixels outside what is drawn
-        switch (p.getBlendMode_or(SkBlendMode::kClear)) {
+        // The only blenders without a mode are the ones for glass.
+        switch (p.getBlendMode_or(SkBlendMode::kSrcOver)) {
         case SkBlendMode::kClear: case SkBlendMode::kSrc: case SkBlendMode::kSrcIn: case SkBlendMode::kSrcOut:
         case SkBlendMode::kDstIn: case SkBlendMode::kDstATop: case SkBlendMode::kModulate: return true;
         default: return p.getImageFilter() && !p.getImageFilter()->canComputeFastBounds();

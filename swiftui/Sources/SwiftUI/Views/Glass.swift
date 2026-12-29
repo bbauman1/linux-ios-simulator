@@ -151,7 +151,6 @@ private final class GlassContainerItem: UnaryItem {
 /// The floating tab bar. It starts at the top of the space the iOS 18 bar would have and hangs 13 points into the safe area.
 struct GlassTabBar: View {
     let labels: [TabItemKey.Item], current: Int, select: @MainActor (Int) -> Void
-    @Environment(\.colorScheme) private var scheme
     /// Neighbouring selection capsules would overlap by this much.
     private static let overlap: CGFloat = 7 + 1 / 3, inset: CGFloat = 4, height: CGFloat = 62
     var body: some View {
@@ -159,15 +158,15 @@ struct GlassTabBar: View {
             let count = CGFloat(max(labels.count, 1)), extra = 2 * Self.inset + Self.overlap
             let pitch = min(86 + 2 / 3, (space.size.width - 42 - extra) / count), width = pitch * count + extra
             ZStack(alignment: .topLeading) {
-                Capsule().fill(Color.black.opacity(scheme == .dark ? 0.3 : 0.057))
+                Capsule().fill(Color.black).glassBlend(isFill: true)
                     .frame(width: pitch + Self.overlap, height: Self.height - 2 * Self.inset)
                     .offset(x: Self.inset + pitch * CGFloat(current), y: Self.inset)
                     .animation(.snappy, value: current)
                 HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
-                            TabLabel(content: item.label).fontWeight(offset == current ? .semibold : nil)
-                                .foregroundStyle(offset == current ? AnyShapeStyle(GlassTintStyle()) : AnyShapeStyle(Color.primary))
+                            TabLabel(content: item.label).fontWeight(offset == current ? .semibold : nil).glassBlend(isEnabled: offset == current)
+                                .foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
                                 .frame(width: pitch, height: Self.height, alignment: .top).contentShape(Rectangle())
                                 .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 6 + 1 / 3) } }
                         }
@@ -184,14 +183,16 @@ struct GlassTabBar: View {
         .frame(height: 49)
     }
 }
-/// The tint of content on glass: a little darker in light appearance and much lighter in dark. Measured with blue on iOS 27.2.
-struct GlassTintStyle: PaintableStyle {
-    func paint(in env: EnvironmentValues) -> Paint {
-        guard case .color(var color) = TintShapeStyle().paint(in: env), !env.isTintDimmed else { return TintShapeStyle().paint(in: env) }
-        let change: Float = env.colorScheme == .dark ? 78 / 255 : -14 / 255
-        func shift(_ value: Float) -> Float { min(max(value + change, 0), 1) }
-        (color.red, color.green, color.blue) = (shift(color.red), shift(color.green), shift(color.blue))
-        return .color(color)
+extension View {
+    /// Lets the light of the glass below through. For coloured labels, and the capsule that marks a selection.
+    func glassBlend(isFill: Bool = false, isEnabled: Bool = true) -> some View { modifier(GlassBlendModifier(isFill: isFill, isEnabled: isEnabled)) }
+}
+private struct GlassBlendModifier: ViewModifier {
+    let isFill: Bool, isEnabled: Bool
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        let blend = isEnabled ? GlassBlend(isFill: isFill, isDark: scheme == .dark) : nil
+        content.effect { $0.glassBlend = blend }
     }
 }
 struct TabBadge: View {

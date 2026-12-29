@@ -133,7 +133,10 @@ typedef enum {  // same numbering as CGBlendMode
     SR_BLEND_COLOR, SR_BLEND_LUMINOSITY, SR_BLEND_CLEAR, SR_BLEND_COPY, SR_BLEND_SOURCE_IN,
     SR_BLEND_SOURCE_OUT, SR_BLEND_SOURCE_ATOP, SR_BLEND_DESTINATION_OVER, SR_BLEND_DESTINATION_IN,
     SR_BLEND_DESTINATION_OUT, SR_BLEND_DESTINATION_ATOP, SR_BLEND_XOR, SR_BLEND_PLUS_DARKER,
-    SR_BLEND_PLUS_LIGHTER
+    SR_BLEND_PLUS_LIGHTER,
+    // For what sits on Liquid Glass and lets the light behind through, measured on the tab bar and alerts of iOS 27.2:
+    // coloured labels, and the capsule that marks a selection (any opaque colour; only its shape counts).
+    SR_BLEND_GLASS_TINT_LIGHT = 100, SR_BLEND_GLASS_TINT_DARK, SR_BLEND_GLASS_FILL_LIGHT, SR_BLEND_GLASS_FILL_DARK
 } SrBlendMode;
 typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
@@ -216,7 +219,8 @@ typedef struct {
 } SrMaterial;
 typedef enum {
     SR_MATERIAL_ULTRA_THIN = 0, SR_MATERIAL_THIN, SR_MATERIAL_REGULAR, SR_MATERIAL_THICK, SR_MATERIAL_ULTRA_THICK,
-    SR_MATERIAL_BAR  // navigation and tab bars, systemChromeMaterial
+    SR_MATERIAL_BAR,        // navigation and tab bars, systemChromeMaterial
+    SR_MATERIAL_SCROLL_EDGE  // content under the navigation bars of iOS 26 and later
 } SrMaterialKind;
 SR_API SrMaterial sr_material_system(SrMaterialKind, bool dark);
 // Fills the path with what is already drawn under it, seen through the
@@ -251,6 +255,9 @@ SR_API void sr_context_fill_glass(SrContext *, const SrGlassShape *, int32_t cou
 // "system"; use sr_font_family_exists to tell.
 SR_API int32_t sr_fonts_register_file(const char *path);  // returns the number of faces added
 SR_API int32_t sr_fonts_register_directory(const char *path);  // recursive
+// The app's language, such as "ja" or "zh-Hant". It decides whether Chinese characters, which Japanese, Korean and Chinese
+// draw differently, get Japanese, Korean, traditional or simplified shapes (the default).
+SR_API void sr_fonts_set_language(const char *bcp47);
 SR_API int32_t sr_fonts_register_data(const void *data, size_t length);
 SR_API bool sr_font_family_exists(const char *family);
 SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family), void *user);
@@ -275,6 +282,8 @@ SR_API SrPath *sr_font_copy_glyph_path(const SrFont *, uint16_t glyph);
 
 // ------------------------------------------------------------------- text
 typedef enum { SR_ALIGN_LEFT = 0, SR_ALIGN_CENTER = 1, SR_ALIGN_RIGHT = 2, SR_ALIGN_JUSTIFIED = 3, SR_ALIGN_NATURAL = 4 } SrTextAlign;  // = NSTextAlignment on iOS
+// NATURAL is left, unless the direction is set to RTL. As in UIKit, Arabic or Hebrew letters alone do not move text to the
+// right: in an app that runs in such a language, ask for the right.
 typedef enum {  // = NSLineBreakMode
     SR_BREAK_WORD_WRAP = 0, SR_BREAK_CHAR_WRAP = 1, SR_BREAK_CLIP = 2,
     SR_BREAK_TRUNCATE_HEAD = 3, SR_BREAK_TRUNCATE_TAIL = 4, SR_BREAK_TRUNCATE_MIDDLE = 5

@@ -32,6 +32,9 @@
 #import <UIKit/UIDiffableDataSource.h>
 #import <UIKit/UITextInput.h>
 #import <UIKit/UITextField.h>
+#import <UIKit/NSTextStorage.h>
+#import <UIKit/UITextView.h>
+#import <UIKit/UIPasteboard.h>
 #import <UIKit/UISearchController.h>
 #import <UIKit/UIControls.h>
 #import <UIKit/UIPickerView.h>
@@ -39,6 +42,7 @@
 #import <UIKit/UIAlertController.h>
 #import <UIKit/UINib.h>
 #import <UIKit/UIStoryboard.h>
+#import <UIKit/UIVisualEffectView.h>
 #import <UIKit/UIWindow.h>
 #import <UIKit/UIScene.h>
 #import <UIKit/UIApplication.h>
