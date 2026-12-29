@@ -93,7 +93,8 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 - Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`,
   `PhaseAnimator`, `KeyframeAnimator`, `TimelineView`, and bar titles that move
   separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
-- Menus, date pickers and wheels follow published descriptions of iOS 18. There is no reference capture of them yet.
+- Menus follow published descriptions of iOS 18. There is no reference capture of them yet.
+- Foundation on Linux always uses the `en_001` region, so an app's own `Date.formatted()` gives "18 Mar 2025" where Apple's simulator gives "Mar 18, 2025".
 - Lazy stacks build all their children.
 - Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` waits for UIKit.
