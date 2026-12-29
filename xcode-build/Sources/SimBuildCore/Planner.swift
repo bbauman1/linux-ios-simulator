@@ -510,7 +510,13 @@ public final class Planner {
             "-output-file-map", outputMap, "-swift-version", swiftLanguageMode(settings.string("SWIFT_VERSION")),
             optimization, "-g", "-j", "4",
         ]
-        arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
+        let rewrites = !host && !toolchain.sourceRewriter.isEmpty && sources.contains { path in
+            let text = readText(path) ?? ""
+            return ["UIKit", "@objc", "#selector", "#keyPath", "@IB", "@NSManaged"].contains { text.contains($0) }
+        }
+        // Rewriting one file can depend on another, which the compiler would not notice when it only looks for changed files.
+        arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"]
+            : (rewrites ? [] : ["-incremental"]) + ["-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
@@ -533,12 +539,15 @@ public final class Planner {
             if !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
             }
-            if !toolchain.nativePlatformConditions {
+            if !toolchain.nativePlatformConditions || rewrites {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
-                                             "--overlay", overlay]),
-                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, options.tool], outputs: [overlay])
+                                             "--overlay", overlay]
+                                            + (toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
+                                            + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter : [])),
+                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, options.tool]
+                        + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
                 arguments += ["-vfsoverlay", overlay]
                 prepared.append(overlay)
             }

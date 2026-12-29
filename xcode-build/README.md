@@ -134,6 +134,23 @@ swift build && swift test
 `Tests/SimBuildCoreTests/Fixtures/Sampler` is an app with a framework, C code, a local package with resources, a script
 phase, xcconfig files and an Xcode 16 synchronized folder. `Fixtures/Pods` has two apps that use a pod. The tests build it in Debug and Release and check what it prints.
 
+## Source rewriter
+
+`sourceRewriter` in the toolchain file names a program that changes Swift code before it is compiled, as in
+`"sourceRewriter": ["../tools/rewrite", "--names", "$(TOOLCHAIN_FILE_DIR)/names.json"]`. It exists for code that stock Swift cannot compile on Linux, such as `@objc`
+and `#selector`. simbuild runs it once for each Swift module that mentions UIKit, `@objc`, `#selector`, `#keyPath`, `@IB…` or
+`@NSManaged`, and adds these arguments:
+
+| Argument | Meaning |
+| --- | --- |
+| `--module <name>` | The module's name |
+| `--sources <file>` | A text file with one source path on each line. Their platform conditions are already answered |
+| `--output <folder>` | Where to write changed files |
+| `--map <file>` | JSON to write: an object from each changed source path to its new copy |
+
+The compiler reads the copies under the original names, so a rewriter should keep the line numbers. A status other than 0 stops
+the build. These modules are compiled whole after a change, because one file's rewriting can depend on another file.
+
 ## Resources
 
 - Asset catalogs become `Assets.simassets`, described in [`contracts/compiled-assets.md`](../contracts/compiled-assets.md).
