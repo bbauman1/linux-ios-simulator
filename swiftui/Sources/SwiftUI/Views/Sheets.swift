@@ -1,0 +1,230 @@
+import Foundation
+
+// MARK: - How a sheet or popover shows
+
+/// A height that a sheet can rest at.
+public struct PresentationDetent: Hashable, @unchecked Sendable {
+    /// What a custom height can depend on.
+    @dynamicMemberLookup public struct Context {
+        public let maxDetentValue: CGFloat
+        let environment: EnvironmentValues
+        public subscript<T>(dynamicMember path: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: path] }
+    }
+    enum Kind: Hashable { case large, medium, fraction(CGFloat), height(CGFloat), custom(ObjectIdentifier) }
+    let kind: Kind
+    var resolve: ((Context) -> CGFloat?)?
+    public static let medium = Self(kind: .medium), large = Self(kind: .large)
+    public static func fraction(_ fraction: CGFloat) -> Self { Self(kind: .fraction(fraction)) }
+    public static func height(_ height: CGFloat) -> Self { Self(kind: .height(height)) }
+    public static func custom<D: CustomPresentationDetent>(_ type: D.Type) -> Self { Self(kind: .custom(ObjectIdentifier(type)), resolve: { D.height(in: $0) }) }
+    public static func == (a: Self, b: Self) -> Bool { a.kind == b.kind }
+    public func hash(into hasher: inout Hasher) { hasher.combine(kind) }
+    /// The height above the bottom safe area.
+    func height(_ context: Context) -> CGFloat {
+        let wanted: CGFloat = switch kind {
+        case .large: context.maxDetentValue
+        // Measured: 419.33 of 749 on an iPhone 16.
+        case .medium: (context.maxDetentValue * 0.56 * 3).rounded() / 3
+        case .fraction(let part): context.maxDetentValue * part
+        case .height(let height): height
+        case .custom: resolve?(context) ?? 0
+        }
+        return min(max(wanted, 0), context.maxDetentValue)
+    }
+}
+public protocol CustomPresentationDetent { static func height(in context: PresentationDetent.Context) -> CGFloat? }
+extension CustomPresentationDetent { public typealias Context = PresentationDetent.Context }
+
+public struct PresentationAdaptation: Hashable, Sendable {
+    enum Kind { case automatic, none, popover, sheet, cover }
+    let kind: Kind
+    public static let automatic = Self(kind: .automatic), none = Self(kind: .none), popover = Self(kind: .popover), sheet = Self(kind: .sheet), fullScreenCover = Self(kind: .cover)
+}
+public struct PresentationBackgroundInteraction: Sendable {
+    enum Kind: Sendable { case automatic, enabled, disabled, upThrough(PresentationDetent) }
+    let kind: Kind
+    public static let automatic = Self(kind: .automatic), enabled = Self(kind: .enabled), disabled = Self(kind: .disabled)
+    public static func enabled(upThrough detent: PresentationDetent) -> Self { Self(kind: .upThrough(detent)) }
+}
+public struct PresentationContentInteraction: Equatable, Sendable {
+    let resizes: Bool?
+    public static let automatic = Self(resizes: nil), resizes = Self(resizes: true), scrolls = Self(resizes: false)
+}
+
+/// What the content asks of the sheet or popover it is in.
+struct PresentationSettings {
+    var detents: Set<PresentationDetent>?, selection: Binding<PresentationDetent>?
+    var indicator = Visibility.automatic, cornerRadius: CGFloat?, background: AnyView?
+    var interaction = PresentationBackgroundInteraction.automatic, content = PresentationContentInteraction.automatic
+    var adaptation = PresentationAdaptation.automatic, isLocked = false
+}
+struct PresentationSettingsKey: PreferenceKey {
+    static var defaultValue: PresentationSettings { .init() }
+    static func reduce(value: inout PresentationSettings, nextValue: () -> PresentationSettings) {
+        let next = nextValue()
+        if value.detents == nil { (value.detents, value.selection) = (next.detents, next.selection) }
+        if value.indicator == .automatic { value.indicator = next.indicator }
+        value.cornerRadius = value.cornerRadius ?? next.cornerRadius
+        value.background = value.background ?? next.background
+        if case .automatic = value.interaction.kind { value.interaction = next.interaction }
+        if value.content == .automatic { value.content = next.content }
+        if value.adaptation == .automatic { value.adaptation = next.adaptation }
+        value.isLocked = value.isLocked || next.isLocked
+    }
+}
+extension View {
+    private func settings(_ change: @escaping (inout PresentationSettings) -> Void) -> some View { transformPreference(PresentationSettingsKey.self, change) }
+    public func presentationDetents(_ detents: Set<PresentationDetent>) -> some View { settings { $0.detents = detents } }
+    public func presentationDetents(_ detents: Set<PresentationDetent>, selection: Binding<PresentationDetent>) -> some View { settings { ($0.detents, $0.selection) = (detents, selection) } }
+    public func presentationDragIndicator(_ visibility: Visibility) -> some View { settings { $0.indicator = visibility } }
+    public func presentationCornerRadius(_ radius: CGFloat?) -> some View { settings { $0.cornerRadius = radius } }
+    public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { let view = AnyView(Rectangle().fill(style)); return settings { $0.background = view } }
+    public func presentationBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View {
+        let view = AnyView(ZStack(alignment: alignment) { content() }); return settings { $0.background = view }
+    }
+    public func presentationBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { settings { $0.interaction = interaction } }
+    public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View { settings { $0.content = behavior } }
+    public func presentationCompactAdaptation(_ adaptation: PresentationAdaptation) -> some View { settings { $0.adaptation = adaptation } }
+    public func presentationCompactAdaptation(horizontal: PresentationAdaptation, vertical: PresentationAdaptation) -> some View { settings { $0.adaptation = horizontal } }
+    public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { settings { $0.isLocked = isDisabled } }
+}
+
+// MARK: - Sheet
+
+/// A sheet that rests at one of its heights, follows a finger between them, and closes when it is pulled below them.
+struct SheetView: View {
+    let item: Presentation
+    /// Tells the screen behind whether it should sink back, which it does only under a sheet of full height.
+    let setFull: @MainActor (Bool) -> Void
+    @State private var settings = PresentationSettings()
+    @State private var chosen: PresentationDetent?
+    /// How far a finger has moved the sheet from where it rests. Down is positive.
+    @State private var distance: CGFloat = 0
+    @Environment(\.self) private var environment
+    @Environment(\.isInSheet) private var isInSheet
+    var body: some View {
+        GeometryReader { proxy in
+            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - 10, environment: environment))
+        }
+    }
+    private var resting: PresentationDetent? {
+        guard let detents = settings.detents, !detents.isEmpty else { return nil }
+        if let wanted = settings.selection?.wrappedValue ?? chosen, detents.contains(wanted) { return wanted }
+        return nil
+    }
+    private func sheet(_ context: PresentationDetent.Context) -> some View {
+        let large = context.maxDetentValue
+        let heights = (settings.detents.flatMap { $0.isEmpty ? nil : $0 } ?? [.large]).map { (detent: $0, height: $0.height(context)) }.sorted { $0.height < $1.height }
+        let rest = heights.first { $0.detent == resting }?.height ?? heights[0].height
+        let lowest = heights[0].height, highest = heights.last!.height
+        // Between its heights the sheet changes size. Below them it moves, and above them it resists.
+        let wanted = rest - distance, isFull = rest >= large - 1
+        let height = min(max(wanted, lowest), highest) + (wanted > highest && highest < large ? TouchTracker.rubberBand(wanted - highest, 100) : 0)
+        let below = settings.isLocked && wanted < lowest ? TouchTracker.rubberBand(lowest - wanted, 300) : max(lowest - wanted, 0)
+        let isLocked = settings.isLocked
+        return ZStack(alignment: .bottom) {
+            // The first sheet of full height turns the screen behind it into a card that is dimmed already.
+            Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : isInSheet || !isFull ? 0.12 : 0).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
+                .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
+            item.content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { if let background = settings.background { background.ignoresSafeArea() } else { Color.systemBackground.ignoresSafeArea() } }
+                .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) { SheetGrabber() } }
+                .clipShape(SheetShape(radius: settings.cornerRadius ?? 10))
+                .frame(height: height)
+                .offset(y: below)
+                .observePreference(PresentationSettingsKey.self) { settings = $0 }
+                .interactive {
+                    $0.pullsBothWays = heights.count > 1 && settings.content != .scrolls
+                    $0.pull = DragHandler(minimumDistance: 10, changed: { drag, _ in distance = drag.location.y - drag.start.y }, ended: { drag, _ in
+                        let moved = drag.location.y - drag.start.y, end = rest - moved - Deceleration.distance(drag.velocity.height)
+                        if !isLocked, end < lowest * 0.6 { return item.dismiss() }
+                        let target = heights.min { abs($0.height - end) < abs($1.height - end) }!.detent
+                        withAnimation(.present) {
+                            distance = 0
+                            if heights.count > 1 { chosen = target; settings.selection?.wrappedValue = target }
+                        }
+                    }, cancelled: { withAnimation(.present) { distance = 0 } })
+                }
+                .animation(.present, value: resting)
+                .transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
+        }
+        .onChange(of: isFull, initial: true) { setFull($1) }
+    }
+    private func letsTouchesThrough(_ heights: [(detent: PresentationDetent, height: CGFloat)], _ rest: CGFloat) -> Bool {
+        switch settings.interaction.kind {
+        case .enabled: true
+        case .upThrough(let top): rest <= (heights.first { $0.detent == top }?.height ?? 0)
+        case .automatic, .disabled: false
+        }
+    }
+}
+private struct SheetGrabber: View {
+    var body: some View {
+        Capsule().fill(Color.adaptive(0xC4C4C6, 0x626267)).frame(width: 36, height: 5).frame(width: 76, height: 25)
+            .accessibilityElement().accessibilityLabel("Sheet Grabber").padding(.top, -5)
+    }
+}
+/// Rounded at the top, and open at the bottom so that the sheet covers the home indicator area.
+private struct SheetShape: Shape {
+    var radius: CGFloat
+    func path(in rect: CGRect) -> Path {
+        UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius).path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 200))
+    }
+}
+
+// MARK: - Popover
+
+/// On an iPhone a popover is a sheet, unless its content asks to stay a bubble.
+struct PopoverView: View {
+    let item: Presentation, setFull: @MainActor (Bool) -> Void
+    @State private var isBubble = false
+    var body: some View {
+        ZStack {
+            if isBubble, let anchor = item.anchor {
+                Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
+                item.content.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor) }.onAppear { setFull(false) }
+            } else {
+                SheetView(item: item, setFull: setFull)
+            }
+        }
+        .observePreference(PresentationSettingsKey.self) { isBubble = [.popover, .none].contains($0.adaptation) }
+    }
+}
+/// Places the content above the anchor, or below it when there is no room, on a bubble that points at it.
+private final class BubbleItem: UnaryItem {
+    let anchor: FloatingAnchor, fill: Paint
+    static let arrow = CGSize(width: 26, height: 13), radius: CGFloat = 13
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) { self.anchor = anchor; var raised = env; raised.isInSheet = true; fill = .color(Color.systemBackground.resolve(in: raised)); super.init(base, id: id, env: env) }
+    override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let area = context.safeArea.insetBy(dx: 10, dy: 10), arrow = Self.arrow, from = anchor.frame
+        let size = base.size(ProposedViewSize(width: area.width, height: area.height))
+        let isAbove = from.minY - arrow.height - size.height >= area.minY || from.minY - area.minY > area.maxY - from.maxY
+        let x = min(max(((from.midX - size.width / 2) * 3).rounded(.down) / 3, area.minX), max(area.minX, area.maxX - size.width))
+        let y = isAbove ? from.minY - arrow.height - size.height : from.maxY + arrow.height
+        let frame = CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size)
+        let tip = min(max(from.midX - x, Self.radius + arrow.width / 2), size.width - Self.radius - arrow.width / 2)
+        var node = RenderNode(id: id, frame: frame)
+        var shape = RoundedRectangle(cornerRadius: Self.radius).path(in: node.bounds)
+        let edge = isAbove ? size.height : 0, point = isAbove ? size.height + arrow.height : -arrow.height, inside = isAbove ? edge - 1 : edge + 1
+        // Slightly hollow sides and a blunt tip.
+        shape.move(to: CGPoint(x: tip - arrow.width / 2, y: inside))
+        shape.addLine(to: CGPoint(x: tip - arrow.width / 2, y: edge))
+        shape.addQuadCurve(to: CGPoint(x: tip - 2, y: point + (isAbove ? -1 : 1)), control: CGPoint(x: tip - arrow.width / 4 - 1, y: edge + (point - edge) * 0.35))
+        shape.addQuadCurve(to: CGPoint(x: tip + 2, y: point + (isAbove ? -1 : 1)), control: CGPoint(x: tip, y: point + (isAbove ? 1 : -1)))
+        shape.addQuadCurve(to: CGPoint(x: tip + arrow.width / 2, y: edge), control: CGPoint(x: tip + arrow.width / 4 + 1, y: edge + (point - edge) * 0.35))
+        shape.addLine(to: CGPoint(x: tip + arrow.width / 2, y: inside))
+        shape.closeSubpath()
+        var back = RenderNode(id: -id, frame: node.bounds)
+        back.content = .shape(shape, fill, ShapeDrawing())
+        var content = RenderNode(id: -id - (1 << 41), frame: node.bounds)
+        content.clip = RoundedRectangle(cornerRadius: Self.radius).path(in: node.bounds)
+        content.children = base.render(in: node.bounds, ProposedViewSize(width: size.width, height: size.height), context.moved(by: frame.origin))
+        node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: Self.radius, opacity: 0.42), back, content]
+        // Keeps taps beside the content from closing it.
+        node.contentShape = Path(node.bounds)
+        let parts = [TransitionPart.opacity]
+        node.transition = NodeTransition(insertion: parts, removal: parts)
+        return [node]
+    }
+}

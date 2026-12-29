@@ -111,6 +111,8 @@ import Foundation
     var drag: DragHandler?
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.
     var pull: DragHandler?
+    /// The sheet can grow too, so `pull` also takes movements up.
+    var pullsBothWays = false
     /// Goes back, for a swipe that starts at the leading edge.
     var goBack: (() -> Void)?
     /// Moves the content by a finger movement in points. The flag says that the finger let go, so
@@ -135,6 +137,7 @@ import Foundation
         /// Whether the keyboard starts sentences with a capital.
         public var capitalizes: () -> Bool
         public var focusChanged: (Bool) -> Void
+        var isInAlert = false
     }
 }
 
