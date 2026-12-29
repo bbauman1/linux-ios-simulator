@@ -51,7 +51,7 @@ Comparing against Linux output:
 
 | Step | Value |
 | --- | --- |
-| `tap`, `tapLabel` | Accessibility identifier or label. If several match, prefer the control over plain text |
+| `tap`, `tapLabel` | Accessibility identifier or label. If several match, prefer the control over plain text. A label also matches after a comma, as in `Copies: 1, Increment` |
 | `tapAt` | [x, y] in points |
 | `swipe` | [x0, y0, x1, y1] in points |
 | `swipeLeft` | Identifier of a list row; a full swipe that triggers its delete action |

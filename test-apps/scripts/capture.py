@@ -82,7 +82,9 @@ class Runner:
             found = []
             def walk(n):
                 f = n["frame"]
-                if n[key] == text and n["enabled"] and f["width"] > 0 and f["height"] > 0: found.append(n)
+                # SwiftUI steppers put the row's label first: "Copies: 1, Increment".
+                match = n[key] == text or (key == "AXLabel" and (n[key] or "").endswith(", " + text))
+                if match and n["enabled"] and f["width"] > 0 and f["height"] > 0: found.append(n)
                 for c in n["children"]: walk(c)
             for root in json.loads(self.axe("describe-ui")): walk(root)
             if found: break
@@ -95,8 +97,10 @@ class Runner:
         n = self.find(key, text)
         f = n["frame"]
         # A SwiftUI toggle's frame is the whole row, but only the switch at its trailing end reacts.
-        x = f["x"] + (f["width"] - 32 if n["type"] in ("CheckBox", "Switch") else f["width"] / 2)
-        self.axe("tap", "-x", round(x, 1), "-y", round(f["y"] + f["height"] / 2, 1))
+        toggle = n["type"] in ("CheckBox", "Switch")
+        x = f["x"] + (f["width"] - 32 if toggle else f["width"] / 2)
+        self.axe("tap", "-x", round(x, 1), "-y", round(f["y"] + f["height"] / 2, 1),
+                 "--tap-style", "physical" if toggle else "automatic")
 
     def step(self, step, out, mode):
         kind, value = next(iter(step.items()))

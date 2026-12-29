@@ -9,9 +9,10 @@ final class ShopViewController: UICollectionViewController {
 
     init(cart: Cart) {
         self.cart = cart
-        super.init(collectionViewLayout: UICollectionViewCompositionalLayout { index, _ in
+        super.init(collectionViewLayout: UICollectionViewCompositionalLayout { index, environment in
             let isFeatured = index == 0
-            let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .fractionalHeight(1)))
+            let columnWidth = (environment.container.effectiveContentSize.width - 48) / 2
+            let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: isFeatured ? .fractionalWidth(1) : .absolute(columnWidth), heightDimension: .fractionalHeight(1)))
             let group = NSCollectionLayoutGroup.horizontal(
                 layoutSize: .init(widthDimension: isFeatured ? .absolute(260) : .fractionalWidth(1), heightDimension: .absolute(isFeatured ? 200 : 230)),
                 repeatingSubitem: item, count: isFeatured ? 1 : 2)

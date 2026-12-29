@@ -25,6 +25,8 @@ final class SettingsViewController: UITableViewController, UITextFieldDelegate {
         navigationController?.navigationBar.prefersLargeTitles = true
 
         nameField.placeholder = "Your name"
+        nameField.font = .preferredFont(forTextStyle: .body)
+        nameField.adjustsFontForContentSizeCategory = true
         nameField.returnKeyType = .done
         nameField.autocorrectionType = .no
         nameField.delegate = self
