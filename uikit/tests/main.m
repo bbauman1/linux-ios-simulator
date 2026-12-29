@@ -2459,6 +2459,92 @@ static void TestTableEditing(NSString *root) {
   CHECK(n.toolbar.hidden && v.tableView.adjustedContentInset.bottom == low);
   w.rootViewController = before; SIMHostAdvance(0.2);
 }
+// Slides the new page in from below, or the old one out.
+@interface Slider : NSObject <UIViewControllerAnimatedTransitioning, UINavigationControllerDelegate, UIViewControllerTransitioningDelegate>
+@property(nonatomic) UIPercentDrivenInteractiveTransition *hand;
+@property(nonatomic) BOOL back;
+@property(nonatomic) int ended;
+@end
+@implementation Slider
+- (NSTimeInterval)transitionDuration:(id)c { return 0.4; }
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
+  UIView *from = [c viewForKey:UITransitionContextFromViewKey], *to = [c viewForKey:UITransitionContextToViewKey], *box = c.containerView;
+  CGFloat h = box.bounds.size.height;
+  if (to) { if (_back) [box insertSubview:to belowSubview:from]; else [box addSubview:to]; to.frame = [c finalFrameForViewController:[c viewControllerForKey:UITransitionContextToViewControllerKey]]; }
+  UIView *moves = _back ? from : to;
+  if (!_back) moves.transform = CGAffineTransformMakeTranslation(0, h);
+  [UIView animateWithDuration:0.4 delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ moves.transform = self.back ? CGAffineTransformMakeTranslation(0, h) : CGAffineTransformIdentity; } completion:^(BOOL f) {
+    moves.transform = CGAffineTransformIdentity;
+    [c completeTransition:!c.transitionWasCancelled];
+  }];
+}
+- (void)animationEnded:(BOOL)done { _ended = done ? 1 : -1; }
+- (id)navigationController:(UINavigationController *)n animationControllerForOperation:(UINavigationControllerOperation)o fromViewController:(UIViewController *)a toViewController:(UIViewController *)b { _back = o == UINavigationControllerOperationPop; return self; }
+- (id)navigationController:(UINavigationController *)n interactionControllerForAnimationController:(id)a { return _hand; }
+- (id)animationControllerForPresentedController:(UIViewController *)p presentingController:(UIViewController *)q sourceController:(UIViewController *)s { _back = NO; return self; }
+- (id)animationControllerForDismissedController:(UIViewController *)d { _back = YES; return self; }
+- (id)interactionControllerForDismissal:(id)a { return _hand; }
+@end
+@interface Page : UIViewController
+@property(nonatomic) NSMutableString *log;
+@end
+@implementation Page
+- (void)viewDidLoad { [super viewDidLoad]; self.view.backgroundColor = UIColor.systemYellowColor; }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [_log appendFormat:@"+%@ ", self.title]; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_log appendFormat:@"-%@ ", self.title]; }
+@end
+static CGFloat ShownY(UIView *v) { double p[2]; CALayer *l = v.layer.presentationLayer ?: v.layer; (void)p; return l.affineTransform.ty; }
+static void TestTransitions(void) {
+  UIWindow *w = FreshRoot().window;
+  UIViewController *before = w.rootViewController;
+  NSMutableString *log = [NSMutableString new];
+  Page *a = [Page new], *b = [Page new];
+  a.title = @"A"; b.title = @"B"; a.log = b.log = log;
+  Slider *s = [Slider new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
+  n.delegate = s;
+  w.rootViewController = n; SIMHostAdvance(0.1);
+  CGFloat h = w.bounds.size.height, top = a.view.safeAreaInsets.top;
+  [n pushViewController:b animated:YES]; SIMHostAdvance(0.2);
+  CHECK(fabs(ShownY(b.view) - h / 2) < 30, "%g", ShownY(b.view));
+  CHECK(b.view.safeAreaInsets.top == top, "%g %g", b.view.safeAreaInsets.top, top);
+  SIMHostAdvance(0.5);
+  CHECK(s.ended == 1 && b.view.window && !a.view.window && b.view.safeAreaInsets.top == top && SIMHostFindElement(@"B"));
+  // Pulled down by hand, let go, and back up.
+  s.hand = [UIPercentDrivenInteractiveTransition new];
+  [n popViewControllerAnimated:YES]; SIMHostAdvance(0.3);
+  CHECK(fabs(ShownY(b.view)) < 1 && n.transitionCoordinator.interactive, "%g", ShownY(b.view));
+  [s.hand updateInteractiveTransition:0.25]; SIMHostAdvance(0.1);
+  CHECK(fabs(ShownY(b.view) - h / 4) < 1, "%g", ShownY(b.view));
+  __block int told = 0;
+  [n.transitionCoordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> c) { told = c.cancelled ? -1 : 1; }];
+  [s.hand cancelInteractiveTransition]; SIMHostAdvance(0.6);
+  CHECK(told == -1 && s.ended == -1 && n.topViewController == b && n.viewControllers.count == 2 && b.view.window && !a.view.window && ShownY(b.view) == 0);
+  CHECK(b.parentViewController == n && SIMHostFindElement(@"B") && !n.transitionCoordinator);
+  // Again, and through to the end.
+  [log setString:@""];
+  [n popViewControllerAnimated:YES]; SIMHostAdvance(0.1);
+  [s.hand updateInteractiveTransition:0.6]; [s.hand finishInteractiveTransition]; SIMHostAdvance(0.6);
+  CHECK(n.topViewController == a && a.view.window && !b.view.window && !b.parentViewController && a.view.safeAreaInsets.top == top);
+  CHECK([log isEqual:@"+A -B "], "%s", log.UTF8String);
+  n.delegate = nil;
+  // The same for something presented.
+  b = [Page new]; b.title = @"P"; b.log = log;
+  b.modalPresentationStyle = UIModalPresentationFullScreen;
+  b.transitioningDelegate = s;
+  [a presentViewController:b animated:YES completion:nil]; SIMHostAdvance(0.6);
+  CHECK(b.view.window && a.presentedViewController == b);
+  [a dismissViewControllerAnimated:YES completion:nil]; SIMHostAdvance(0.1);
+  [s.hand updateInteractiveTransition:0.5]; SIMHostAdvance(0.1);
+  CHECK(fabs(ShownY(b.view.superview) - h / 2) < 1, "%g", ShownY(b.view.superview));
+  s.ended = 0; [s.hand cancelInteractiveTransition]; SIMHostAdvance(0.6);
+  CHECK(s.ended == -1);
+  CHECK(b.view.window && a.presentedViewController == b && ShownY(b.view.superview) == 0);
+  [a dismissViewControllerAnimated:YES completion:nil]; SIMHostAdvance(0.1);
+  [s.hand finishInteractiveTransition]; SIMHostAdvance(0.6);
+  CHECK(!b.view.window && !a.presentedViewController && a.view.window);
+  w.rootViewController = before; SIMHostAdvance(0.1);
+}
 static void TestEditMenu(void) {
   UIView *root = FreshRoot();
   Bubble *b = [[Bubble alloc] initWithFrame:CGRectMake(50, 300, 200, 40)];
@@ -2695,7 +2781,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions();
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }

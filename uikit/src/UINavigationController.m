@@ -1,4 +1,5 @@
 #import <objc/runtime.h>
+#import "SIMTransition.h"
 #import "SIMMenu.h"
 #import "SIMNib.h"
 
@@ -558,6 +559,19 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 
 @interface UINavigationController (SIMGestures) <UIGestureRecognizerDelegate>
 @end
+// A push or pop by the app's own animator. The pages' views are loose in the container meanwhile.
+@interface SIMNavigationTransition : SIMTransitionContext
+@property(nonatomic) UIView *container;
+@property(nonatomic) UIViewController *from, *to;
+@end
+@implementation SIMNavigationTransition
+- (UIView *)containerView { return _container; }
+- (UIViewController *)viewControllerForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewControllerKey] ? _from : [k isEqual:UITransitionContextToViewControllerKey] ? _to : nil; }
+- (UIView *)viewForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewKey] ? _from.view : [k isEqual:UITransitionContextToViewKey] ? _to.view : nil; }
+- (CGRect)initialFrameForViewController:(UIViewController *)vc { return vc == _from ? _container.bounds : CGRectZero; }
+- (CGRect)finalFrameForViewController:(UIViewController *)vc { return vc == _to ? _container.bounds : CGRectZero; }
+@end
+
 static const CGFloat kToolbar = 44;
 @implementation UINavigationController {
   NSMutableArray<UIViewController *> *_stack;
@@ -567,6 +581,7 @@ static const CGFloat kToolbar = 44;
   dispatch_block_t _finish;                // ends the running transition now
   UIPanGestureRecognizer *_edge;
   UIViewControllerWrapperView *_under;     // what an edge swipe uncovers
+  NSArray<UIViewController *> *_settled;   // the pages before the running transition
 }
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
   if ((self = [super initWithNibName:n bundle:b])) [self simSetUp];
@@ -655,22 +670,36 @@ static const CGFloat kToolbar = 44;
     [self.viewIfLoaded setNeedsLayout];
     for (UIViewController *g in gone) if (![_stack containsObject:g]) [g removeFromParentViewController];
     if (d > 0) [to didMoveToParentViewController:self];
+    _settled = [_stack copy];
     return;
   }
   a = a && from && to && self.view.window && UIView.areAnimationsEnabled;
   id<UINavigationControllerDelegate> del = self.delegate;
   if (to && [del respondsToSelector:@selector(navigationController:willShowViewController:animated:)]) [del navigationController:self willShowViewController:to animated:a];
+  SIMNavigationTransition *x = nil;
+  NSArray *before = _settled;
+  _settled = [_stack copy];
+  if (a && !_under && [del respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) {
+    id<UIViewControllerAnimatedTransitioning> own = [del navigationController:self animationControllerForOperation:d < 0 ? UINavigationControllerOperationPop : UINavigationControllerOperationPush fromViewController:from toViewController:to];
+    if (own) {
+      x = [SIMNavigationTransition new];
+      x.container = _container; x.from = from; x.to = to; x.simAnimator = own;
+      if ([del respondsToSelector:@selector(navigationController:interactionControllerForAnimationController:)]) x.simInteractor = [del navigationController:self interactionControllerForAnimationController:own];
+    }
+  }
+  NSTimeInterval time = x ? [x.simAnimator transitionDuration:x] : kPushTime;
   BOOL visible = self.view.window != nil;
   if (a) to.simInTransition = from.simInTransition = YES;
   if (visible) { [from simBeginDisappear:a]; }
-  SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:_container from:from to:to animated:a duration:kPushTime];
+  SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:_container from:from to:to animated:a duration:time];
+  x.simCoordinator = k;
   UIViewControllerWrapperView *old = _wrapper, *now = _under;
   BOOL uncovered = now != nil;
   _under = nil;
   if (to && !uncovered) {
     now = [self simWrap:to];
     if (visible) [to simBeginAppear:a];
-    if (d < 0 && old) [_container insertSubview:now belowSubview:old]; else [_container addSubview:now];
+    if (x) {} else if (d < 0 && old) [_container insertSubview:now belowSubview:old]; else [_container addSubview:now];
   }
   _wrapper = now; _shown = to;
   [_toolbar setItems:to.toolbarItems animated:a];
@@ -678,7 +707,7 @@ static const CGFloat kToolbar = 44;
   // The tab bar moves with the page that shows it.
   BOOL hides = [self simHidesTabs:to];
   if (a && !uncovered && tabs && hides != tabs.simBarAway) [tabs simCarryBar:hides ? old : now];
-  [_navigationBar simShow:items direction:d animated:a];
+  if (!x) [_navigationBar simShow:items direction:d animated:a];
   UIScrollView *s = [self simScrollOf:to];
   [self simScrollOf:from].simBarOwner = nil;
   [self simLayoutBarFor:s fresh:YES];
@@ -688,6 +717,19 @@ static const CGFloat kToolbar = 44;
     UINavigationController *n = me;
     if (!n || (a && !n->_finish)) return;
     n->_finish = nil;
+    if (x) {
+      BOOL undo = x.transitionWasCancelled;
+      from.view.simBarInsets = to.view.simBarInsets = UIEdgeInsetsZero;
+      [(undo ? to : from).view removeFromSuperview];
+      UIViewControllerWrapperView *stay = undo ? old : now;
+      UIView *v = (undo ? from : to).view;
+      v.frame = stay.bounds;
+      [stay addSubview:v];
+      stay.frame = n->_container.bounds;
+      [n->_container addSubview:stay];
+      if ([x.simAnimator respondsToSelector:@selector(animationEnded:)]) [x.simAnimator animationEnded:!undo];
+      if (undo) { [n simUndo:before direction:d from:from to:to wrapper:old]; [tabs simSettleBar]; [k end]; return; }
+    }
     [old removeFromSuperview];
     [from.viewIfLoaded removeFromSuperview];
     now.transform = CGAffineTransformIdentity;
@@ -703,6 +745,17 @@ static const CGFloat kToolbar = 44;
   if (!a) { [k run]; done(); return; }
   _finish = done;
   _container.userInteractionEnabled = NO;
+  if (x) {
+    from.view.simBarInsets = old.simBarInsets;
+    to.view.simBarInsets = now.simBarInsets;
+    from.view.frame = _container.bounds;
+    [_container addSubview:from.view];
+    [old removeFromSuperview];
+    x.complete = ^(BOOL f) { done(); };
+    UINavigationBar *bar = _navigationBar;
+    [x simStart:time alongside:^{ [bar simShow:items direction:d animated:YES]; [k run]; }];
+    return;
+  }
   CGFloat w = _container.bounds.size.width;
   CGAffineTransform right = CGAffineTransformMakeTranslation(w, 0), left = CGAffineTransformMakeTranslation(-w * 0.3, 0);
   if (!uncovered) [UIView performWithoutAnimation:^{ now.transform = d < 0 ? left : right; [now layoutIfNeeded]; }];
@@ -711,6 +764,26 @@ static const CGFloat kToolbar = 44;
     old.transform = d < 0 ? right : left;
     [k run];
   } completion:^(BOOL f) { done(); }];
+}
+
+// An interactive transition was given up: everything as it was.
+- (void)simUndo:(NSArray<UIViewController *> *)before direction:(int)d from:(UIViewController *)from to:(UIViewController *)to wrapper:(UIViewControllerWrapperView *)old {
+  [to simBeginDisappear:YES]; [from simBeginAppear:YES];
+  for (UIViewController *c in _stack) if (![before containsObject:c]) { [c willMoveToParentViewController:nil]; [c removeFromParentViewController]; }
+  [_stack setArray:before];
+  _settled = before;
+  _wrapper = old; _shown = from;
+  _container.userInteractionEnabled = YES;
+  to.simInTransition = from.simInTransition = NO;
+  [to simEndDisappear]; [from simEndAppear];
+  NSMutableArray *items = [NSMutableArray new];
+  for (UIViewController *c in _stack) [items addObject:c.navigationItem];
+  [_navigationBar simShow:items direction:-d animated:NO];
+  [_toolbar setItems:from.toolbarItems animated:NO];
+  UIScrollView *s = [self simScrollOf:from];
+  [self simScrollOf:to].simBarOwner = nil;
+  [self simLayoutBarFor:s fresh:YES];
+  s.simBarOwner = self;
 }
 
 #pragma mark Bar layout
@@ -788,6 +861,8 @@ static const CGFloat kToolbar = 44;
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)t { return _stack.count > 1 && !_finish && [t locationInView:self.view].x < 24; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   CGPoint v = [_edge velocityInView:self.view];
+  // An app with its own animations brings its own gesture too.
+  if ([self.delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
   return v.x > fabs(v.y) && !_navigationBarHidden && !self.topViewController.navigationItem.hidesBackButton;
 }
 - (void)simEdge:(UIPanGestureRecognizer *)g {

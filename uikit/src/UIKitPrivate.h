@@ -270,6 +270,8 @@ CGFloat SIMFitHeight(UIView *content, CGFloat width);
 /// What transitionCoordinator returns while a screen comes or goes.
 @interface SIMTransitionCoordinator : NSObject <UIViewControllerTransitionCoordinator>
 @property(class, nonatomic, readonly) SIMTransitionCoordinator *current;
+- (void)simInteractionStarted;
+- (void)simInteractionEnded:(BOOL)cancelled;
 + (instancetype)beginIn:(UIView *)container from:(UIViewController *)from to:(UIViewController *)to animated:(BOOL)a duration:(NSTimeInterval)d;
 - (BOOL)concerns:(UIViewController *)vc;
 - (void)run;  // inside the animation

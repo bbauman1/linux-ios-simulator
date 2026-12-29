@@ -1,5 +1,6 @@
 #pragma once
 #import <UIKit/UIViewController.h>
+#import <UIKit/UIViewPropertyAnimator.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIPresentationController, UIBarButtonItem;
 typedef NSString *UITransitionContextViewControllerKey NS_TYPED_ENUM;
@@ -17,6 +18,10 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nonatomic, readonly) BOOL transitionWasCancelled;
 @property(nonatomic, readonly) UIModalPresentationStyle presentationStyle;
 - (void)completeTransition:(BOOL)didComplete;
+- (void)updateInteractiveTransition:(CGFloat)percentComplete;
+- (void)finishInteractiveTransition;
+- (void)cancelInteractiveTransition;
+- (void)pauseInteractiveTransition;
 - (nullable __kindof UIViewController *)viewControllerForKey:(UITransitionContextViewControllerKey)key;
 - (nullable __kindof UIView *)viewForKey:(UITransitionContextViewKey)key;
 - (CGRect)initialFrameForViewController:(UIViewController *)controller;
@@ -27,6 +32,25 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 - (void)animateTransition:(id<UIViewControllerContextTransitioning>)context;
 @optional
 - (void)animationEnded:(BOOL)completed;
+- (id<UIViewImplicitlyAnimating>)interruptibleAnimatorForTransition:(id<UIViewControllerContextTransitioning>)context;
+@end
+@protocol UIViewControllerInteractiveTransitioning <NSObject>
+- (void)startInteractiveTransition:(id<UIViewControllerContextTransitioning>)context;
+@optional
+@property(nonatomic, readonly) CGFloat completionSpeed;
+@property(nonatomic, readonly) UIViewAnimationCurve completionCurve;
+@property(nonatomic, readonly) BOOL wantsInteractiveStart;
+@end
+/// Runs an animator's animations by hand. Keyframe animations go straight to their end.
+@interface UIPercentDrivenInteractiveTransition : NSObject <UIViewControllerInteractiveTransitioning>
+@property(nonatomic, readonly) CGFloat duration, percentComplete;
+@property(nonatomic) CGFloat completionSpeed;
+@property(nonatomic) UIViewAnimationCurve completionCurve;
+@property(nonatomic) BOOL wantsInteractiveStart;
+- (void)updateInteractiveTransition:(CGFloat)percentComplete;
+- (void)pauseInteractiveTransition;
+- (void)finishInteractiveTransition;
+- (void)cancelInteractiveTransition;
 @end
 @protocol UIViewControllerTransitionCoordinatorContext <NSObject>
 @property(nonatomic, readonly, getter=isAnimated) BOOL animated;
@@ -41,11 +65,14 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @end
 @protocol UIViewControllerTransitionCoordinator <UIViewControllerTransitionCoordinatorContext>
 - (BOOL)animateAlongsideTransition:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))animation completion:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))completion;
+- (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext> context))handler;
 @end
 @protocol UIViewControllerTransitioningDelegate <NSObject>
 @optional
 - (nullable id<UIViewControllerAnimatedTransitioning>)animationControllerForPresentedController:(UIViewController *)presented presentingController:(UIViewController *)presenting sourceController:(UIViewController *)source NS_SWIFT_NAME(animationController(forPresented:presenting:source:));
 - (nullable id<UIViewControllerAnimatedTransitioning>)animationControllerForDismissedController:(UIViewController *)dismissed NS_SWIFT_NAME(animationController(forDismissed:));
+- (nullable id<UIViewControllerInteractiveTransitioning>)interactionControllerForPresentation:(id<UIViewControllerAnimatedTransitioning>)animator NS_SWIFT_NAME(interactionControllerForPresentation(using:));
+- (nullable id<UIViewControllerInteractiveTransitioning>)interactionControllerForDismissal:(id<UIViewControllerAnimatedTransitioning>)animator NS_SWIFT_NAME(interactionControllerForDismissal(using:));
 - (nullable UIPresentationController *)presentationControllerForPresentedViewController:(UIViewController *)presented presentingViewController:(nullable UIViewController *)presenting sourceViewController:(UIViewController *)source NS_SWIFT_NAME(presentationController(forPresented:presenting:source:));
 @end
 

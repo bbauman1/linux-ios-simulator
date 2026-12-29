@@ -67,8 +67,11 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @end
 
 @class UINavigationController, UIToolbar;
+typedef NS_ENUM(NSInteger, UINavigationControllerOperation) { UINavigationControllerOperationNone, UINavigationControllerOperationPush, UINavigationControllerOperationPop };
 @protocol UINavigationControllerDelegate <NSObject>
 @optional
+- (nullable id<UIViewControllerAnimatedTransitioning>)navigationController:(UINavigationController *)nav animationControllerForOperation:(UINavigationControllerOperation)operation fromViewController:(UIViewController *)from toViewController:(UIViewController *)to NS_SWIFT_NAME(navigationController(_:animationControllerFor:from:to:));
+- (nullable id<UIViewControllerInteractiveTransitioning>)navigationController:(UINavigationController *)nav interactionControllerForAnimationController:(id<UIViewControllerAnimatedTransitioning>)animator NS_SWIFT_NAME(navigationController(_:interactionControllerFor:));
 - (void)navigationController:(UINavigationController *)nav willShowViewController:(UIViewController *)vc animated:(BOOL)animated;
 - (void)navigationController:(UINavigationController *)nav didShowViewController:(UIViewController *)vc animated:(BOOL)animated;
 @end
