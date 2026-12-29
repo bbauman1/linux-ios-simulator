@@ -4,6 +4,9 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UIEvent, UITouch, UIKeyCommand;
 @protocol UIMenuBuilder;
+/// Not posted: text comes from a hardware keyboard, and nothing covers the screen.
+UIKIT_EXTERN NSNotificationName const UIKeyboardWillShowNotification, UIKeyboardDidShowNotification, UIKeyboardWillHideNotification, UIKeyboardDidHideNotification, UIKeyboardWillChangeFrameNotification, UIKeyboardDidChangeFrameNotification;
+UIKIT_EXTERN NSString *const UIKeyboardFrameBeginUserInfoKey, *const UIKeyboardFrameEndUserInfoKey, *const UIKeyboardAnimationDurationUserInfoKey, *const UIKeyboardAnimationCurveUserInfoKey, *const UIKeyboardIsLocalUserInfoKey;
 @interface UIResponder : NSObject <UIResponderStandardEditActions>
 @property(nonatomic, readonly, nullable) UIResponder *nextResponder;
 @property(nonatomic, readonly) BOOL canBecomeFirstResponder, canResignFirstResponder, isFirstResponder;
