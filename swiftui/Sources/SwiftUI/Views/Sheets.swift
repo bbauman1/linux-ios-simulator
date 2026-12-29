@@ -220,7 +220,7 @@ private final class BubbleItem: UnaryItem {
         var content = RenderNode(id: -id - (1 << 41), frame: node.bounds)
         content.clip = RoundedRectangle(cornerRadius: Self.radius).path(in: node.bounds)
         content.children = base.render(in: node.bounds, ProposedViewSize(width: size.width, height: size.height), context.moved(by: frame.origin))
-        node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: Self.radius, opacity: 0.42), back, content]
+        node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: Self.radius, isBubble: true), back, content]
         // Keeps taps beside the content from closing it.
         node.contentShape = Path(node.bounds)
         let parts = [TransitionPart.opacity]

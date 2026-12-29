@@ -56,6 +56,8 @@ import Foundation
     public var isFill: Bool, isDark: Bool
     /// Brightens what is below instead, as if lit from behind.
     public var isGlow = false
+    /// The shadow of a floating panel, which changes the colours behind it more than black does.
+    public var isPanelShadow = false
 }
 @_spi(Host) public struct RenderNode {
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.

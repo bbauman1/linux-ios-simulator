@@ -51,6 +51,10 @@ import Foundation
     }
     private func drawContent(_ node: RenderNode, _ context: OpaquePointer) {
         var node = node
+        if node.glassBlend?.isPanelShadow == true, node.opacity < 1 {
+            node.children = node.children.map { var child = $0; child.opacity *= node.opacity; return child }
+            node.opacity = 1
+        }
         // Materials and glass see only their own layer, so they fade by themselves instead of with one.
         if node.opacity < 1, node.shadow == nil, node.mask == nil, hasMaterial(node) {
             let opacity = node.opacity
@@ -69,7 +73,7 @@ import Foundation
             layers += 1
         }
         if let blend = node.glassBlend {
-            sr_context_set_blend_mode(context, blend.isGlow ? SR_BLEND_COLOR_DODGE : blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
+            sr_context_set_blend_mode(context, blend.isPanelShadow ? SR_BLEND_MENU_SHADOW : blend.isGlow ? SR_BLEND_COLOR_DODGE : blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
             sr_context_begin_layer(context)
             layers += 1
         }
