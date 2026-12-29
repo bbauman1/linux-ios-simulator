@@ -22,7 +22,7 @@ typedef void (^UIActionHandler)(__kindof UIAction *action);
 @property(nonatomic, readonly, nullable) id sender;
 @end
 typedef NS_OPTIONS(NSUInteger, UIMenuOptions) { UIMenuOptionsDisplayInline = 1 << 0, UIMenuOptionsDestructive = 1 << 1, UIMenuOptionsSingleSelection = 1 << 5, UIMenuOptionsDisplayAsPalette = 1 << 7 };
-/// Submenus are shown inline for now.
+/// Palettes are shown as ordinary rows for now.
 @interface UIMenu : UIMenuElement
 + (instancetype)menuWithChildren:(NSArray<UIMenuElement *> *)children;
 + (instancetype)menuWithTitle:(NSString *)title children:(NSArray<UIMenuElement *> *)children;
@@ -30,6 +30,12 @@ typedef NS_OPTIONS(NSUInteger, UIMenuOptions) { UIMenuOptionsDisplayInline = 1 <
 @property(nonatomic, readonly) NSString *identifier;
 @property(nonatomic, readonly) UIMenuOptions options;
 @property(nonatomic, readonly) NSArray<UIMenuElement *> *children;
+@property(nonatomic, readonly) NSArray<UIMenuElement *> *selectedElements;
 - (UIMenu *)menuByReplacingChildren:(NSArray<UIMenuElement *> *)children;
+@end
+/// Elements that are made when the menu opens.
+@interface UIDeferredMenuElement : UIMenuElement
++ (instancetype)elementWithProvider:(void (^)(void (^completion)(NSArray<UIMenuElement *> *elements)))elementProvider;
++ (instancetype)elementWithUncachedProvider:(void (^)(void (^completion)(NSArray<UIMenuElement *> *elements)))elementProvider;
 @end
 NS_ASSUME_NONNULL_END

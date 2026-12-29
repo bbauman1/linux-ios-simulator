@@ -1,0 +1,45 @@
+import Foundation
+
+@objc enum Mode: Int { case slow, fast }
+
+@objc protocol CounterDelegate: NSObjectProtocol {
+  @objc(counter:didChangeTo:) func counter(_ counter: Counter, didChangeTo value: Int)
+}
+struct Oops: Error, CustomNSError { var errorCode: Int; static var errorDomain = "Mixed" }
+
+@objc(Counter) class Counter: NSObject {
+  @objc private(set) var value: Int
+  @objc weak var delegate: CounterDelegate?
+  @objc var onChange: ((Int) -> Void)?
+  @objc var labels: [String] { ["one", "two"] }
+  @objc init(start: Int) { value = start }
+  @objc func increment() { value += 1; delegate?.counter(self, didChangeTo: value); onChange?(value) }
+  @objc class func makeDefault() -> Counter { Counter(start: 100) }
+  @objc(failWithCode:error:) func fail(code: Int) throws { throw Oops(errorCode: code) }
+}
+
+@objc(Fancy) class Fancy: LegacyStore {
+  var extra = [1, 2, 3]
+  override var name: String { get { "fancy" } set {} }
+}
+
+var bad = 0
+func check(_ ok: Bool, _ what: String) { if !ok { bad += 1 }; print(ok ? "ok  " : "FAIL", what) }
+
+@main struct Main {
+  static func main() {
+    let s = LegacyStore(name: "db")
+    check(s.name == "db" && s.items() == ["a", "b"], "Swift uses an ObjC class")
+    do { try s.saveValue("x"); check(s.saves == 1, "ObjC BOOL+NSError method succeeds") } catch { check(false, "unexpected throw") }
+    do { try s.saveValue(""); check(false, "should throw") } catch let e as NSError {
+      check(e.code == 42 && e.localizedDescription == "empty value", "NSError becomes a Swift throw")
+    }
+    var got = ""
+    s.fetch { name, count in got = "\(name)\(count)" }
+    check(got == "db7", "Swift closure as an ObjC block")
+    let f = Fancy(name: "z")
+    check(f.describe() == "<fancy>" && f.extra.count == 3, "Swift subclass of an app's ObjC class")
+    let objc = Int(runObjCSide())
+    print(bad + objc, "failures")
+  }
+}

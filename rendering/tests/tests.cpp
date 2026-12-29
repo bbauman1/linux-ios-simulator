@@ -2,6 +2,7 @@
 #include "simrender.h"
 
 #include <cmath>
+#include <fstream>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -1037,6 +1038,65 @@ static void other_scripts() {
     sr_release(l); sr_release(x);
 }
 
+static void hyphenation() {
+    auto lay = [](const char *s, double width, double factor, SrTextAlign align = SR_ALIGN_LEFT, int lines = 0, double weight = 400) {
+        SrText *x = sr_text_create();
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = sr_font_create("system", 17, weight, false);
+        sr_text_append(x, s, strlen(s), &a);
+        if (factor > 0) sr_text_set_hyphenation(x, {0, sr_text_length(x)}, factor);
+        SrParagraphStyle p = sr_paragraph_style_default();
+        p.max_width = width; p.align = align; p.max_lines = lines;
+        if (lines) p.line_break = SR_BREAK_TRUNCATE_TAIL;
+        SrTextLayout *l = sr_text_layout_create(x, &p);
+        sr_release(x); sr_release((void *)a.font);
+        return l;
+    };
+    auto lengths = [](SrTextLayout *l) {
+        std::vector<int64_t> v;
+        SrTextLine n;
+        int64_t at = 0;
+        for (int i = 0; sr_text_layout_line(l, i, &n); i++) { CHECK(n.range.location == at); at += n.range.length; v.push_back(n.range.length); }
+        return v;
+    };
+    // Soft hyphens need no patterns. One that isn't at the end of a line doesn't show.
+    SrTextLayout *l = lay("inter\u00ADnationalization", 130, 0), *plain = lay("internationalization", 0, 0), *soft = lay("inter\u00ADnationalization", 0, 0);
+    CHECK(lengths(l) == (std::vector<int64_t>{6, 15}));
+    NEAR(sr_text_layout_size(soft).width, sr_text_layout_size(plain).width, 0.6);
+    SrTextLayout *shown = lay("inter-", 0, 0);
+    SrTextLine a;
+    sr_text_layout_line(l, 0, &a);
+    NEAR(a.rect.size.width, sr_text_layout_size(shown).width, 0.6);
+    for (auto x : {l, plain, soft, shown}) sr_release(x);
+    // Every line of justified text reaches both edges but the last, also when each is laid out by itself.
+    l = lay("Several short words that fill a few li\u00ADnes of text here", 120, 0, SR_ALIGN_JUSTIFIED);
+    const int n = sr_text_layout_line_count(l);
+    CHECK(n > 2);
+    for (int i = 0; i + 1 < n; i++) { sr_text_layout_line(l, i, &a); NEAR(a.rect.size.width, 120, 0.1); }
+    sr_text_layout_line(l, n - 1, &a);
+    CHECK(a.rect.size.width < 119);
+    sr_release(l);
+
+    if (!std::ifstream("/usr/share/hyphen/hyph_en_US.dic")) { std::printf("no hyphenation patterns; some checks skipped\n"); return; }
+    const char *text = "Extraordinarily complicated internationalization";
+    l = lay(text, 150, 1);
+    CHECK(lengths(l) == (std::vector<int64_t>{16, 17, 15}));  // as on iOS 18: inter-nationalization
+    CHECK(sr_text_layout_size(l).width <= 150.01);
+    sr_release(l);
+    l = lay(text, 150, 0);
+    CHECK(lengths(l)[1] == 12);
+    sr_release(l);
+    l = lay(text, 150, 0.3);  // the lines are fuller than that already
+    CHECK(lengths(l)[1] == 12);
+    sr_release(l);
+    l = lay(text, 150, 1, SR_ALIGN_LEFT, 2);
+    CHECK(sr_text_layout_line_count(l) == 2 && sr_text_layout_is_truncated(l));
+    sr_release(l);
+    l = lay("internationalization", 60, 1);  // wider than the line, so divided anyway
+    for (int i = 0; sr_text_layout_line(l, i, &a); i++) CHECK(a.rect.size.width <= 60.01);
+    sr_release(l);
+}
+
 // Groups are recorded, then drawn into a layer as large as their contents.
 static void groups() {
     SrColor blue = {0, 0, 1, 1}, red = {1, 0, 0, 1};
@@ -1134,7 +1194,7 @@ static void groups() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
