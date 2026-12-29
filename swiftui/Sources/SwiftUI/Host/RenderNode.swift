@@ -52,7 +52,7 @@ import Foundation
 /// One element of the drawing, positioned in its parent's coordinates.
 @_spi(Host) public struct RenderNode {
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
-    public let id: Int
+    public internal(set) var id: Int
     public var frame: CGRect
     public var content: RenderContent = .group
     public var opacity = 1.0

@@ -93,7 +93,7 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 - Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`,
   `PhaseAnimator`, `KeyframeAnimator`, `TimelineView`, and bar titles that move
   separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
-- Menus follow published descriptions of iOS 18. There is no reference capture of them yet.
+- While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
 - Foundation on Linux always uses the `en_001` region, so an app's own `Date.formatted()` gives "18 Mar 2025" where Apple's simulator gives "Mar 18, 2025".
 - Lazy stacks build all their children.
 - Swipe buttons and the keyboard are not drawn.
@@ -104,3 +104,8 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 - Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.
+
+## Inside other interfaces
+
+`EmbeddedHost` in `SimRenderHost` (`@_spi(Host)`) draws SwiftUI views into a renderer context that someone else owns, at any
+place, and `ViewHost.sizeThatFits` gives their size. `scripts/embedded-check.sh` tries both.

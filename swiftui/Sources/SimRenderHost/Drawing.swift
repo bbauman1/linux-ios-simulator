@@ -1,6 +1,6 @@
 import Foundation
-import SimRender
-import SimSymbols
+@_implementationOnly import SimRender
+@_implementationOnly import SimSymbols
 @_spi(Host) import SwiftUI
 
 /// Draws the core's render nodes with the rendering engine.
@@ -16,10 +16,14 @@ import SimSymbols
         defer { sr_release(UnsafeMutableRawPointer(context)) }
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
+        draw(root, in: context)
+        return sr_context_copy_image(context)!
+    }
+    /// Draws one whole frame.
+    func draw(_ root: RenderNode, in context: OpaquePointer) {
         draw(root, context)
         for (id, entry) in glass where !entry.isUsed { sr_release(UnsafeMutableRawPointer(entry.cache)); glass[id] = nil }
         for id in glass.keys { glass[id]?.isUsed = false }
-        return sr_context_copy_image(context)!
     }
 
     private func draw(_ node: RenderNode, _ context: OpaquePointer) {
