@@ -35,7 +35,7 @@ import Testing
         func open() { host.tap(host.element(label: "Options")) }
         open()
         let copy = host.frame(label: "Copy")!, old = host.frame(label: "Old")!, loud = host.frame(label: "Loud")!
-        #expect(copy[3] == 44 && old[1] - copy[1] < 45 && abs(loud[1] - old[1] - 52) < 1e-6)
+        #expect(abs(copy[3] - 43.67) < 0.01 && old[1] - copy[1] < 45 && abs(loud[1] - old[1] - 51.67) < 0.01)
         host.tap(host.element(label: "Copy"))
         #expect(host.labels.first == "copied" && !host.labels.contains("Loud"))
         open()

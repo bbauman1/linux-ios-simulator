@@ -1,0 +1,9 @@
+#!/bin/bash
+# usage: scripts/embedded-check.sh <folder from build-module.sh> <picture.png>, with SIMRENDER_DIR set, and
+# SIMFRAMEWORKS_DIR if the modules were built with it.
+set -euo pipefail
+lib=$(realpath "$1"); work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+folders=("$lib" "$SIMRENDER_DIR/lib"); [ -z "${SIMFRAMEWORKS_DIR:-}" ] || folders+=("$SIMFRAMEWORKS_DIR")
+search=(); for folder in "${folders[@]}"; do search+=(-I "$folder" -L "$folder" -Xlinker -rpath -Xlinker "$folder"); done
+swiftc -swift-version 5 -parse-as-library "${search[@]}" -I "$SIMRENDER_DIR/include" -lsimrender "$(dirname "$0")/embedded-check.swift" -o "$work/check"
+"$work/check" "$2"

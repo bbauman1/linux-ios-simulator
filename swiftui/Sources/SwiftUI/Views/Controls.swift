@@ -5,10 +5,12 @@ import Foundation
 
 /// Title on the leading edge, control on the trailing edge.
 struct LabeledRow<Title: View, Control: View>: View {
-    let title: Title, control: Control
+    let title: Title
+    var hidesTitle = false
+    let control: Control
     @Environment(\.labelsAreHidden) private var labelsAreHidden
     var body: some View {
-        if labelsAreHidden { control.compactInList() } else { HStack { title; Spacer(); control.compactInList() } }
+        if labelsAreHidden || hidesTitle { control.compactInList() } else { HStack { title; Spacer(); control.compactInList() } }
     }
 }
 /// Lets a control reach into the margins of its list row, so that the text sets the row's height.
@@ -301,6 +303,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isOpen = false
+    @State private var anchor = FloatingAnchor()
     public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
     private func choose(_ child: ChildView) {
@@ -320,7 +323,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
         ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = .system(size: 13) } }
-            .foregroundStyle(isInList && (style == .automatic || style == .menu) ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Color.primary))) { children in
+            .foregroundStyle(style == .automatic || style == .menu ? (isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(Color.primary))) { children in
             switch style {
             case .segmented:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
@@ -354,15 +357,17 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
                     .frame(maxWidth: .infinity).background { WheelBand() }
             case .automatic, .menu:
-                    LabeledRow(title: label, control: Button { isOpen = true } label: {
+                    // Outside lists the button stands alone.
+                    LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
                         HStack(spacing: 4) {
-                            ForEach(children.filter(matches)) { $0 }.foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle()))
+                            ForEach(children.filter(matches)) { $0 }.modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle()))
                             Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle())).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
                         .padding(.vertical, isInList && typeSize.isAccessibilitySize ? 14 : 0)
                     }
-                    .floating(isPresented: $isOpen, width: 250) { MenuRows(content: options) })
+                    .environment(\.showsMenu, isOpen)
+                    .menu(isPresented: $isOpen, anchor: anchor) { options })
             }
         }
     }
