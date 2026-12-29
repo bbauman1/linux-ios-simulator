@@ -27,12 +27,20 @@ import Testing
             import os.log
             public func speak(_ name: String) { Logger(subsystem: "noisy", category: "test").info("Hello \\(name, privacy: .public)") }
             """,
+            "Sources/Noisy/Lock.swift": """
+            import Foundation
+            func locked(_ lock: UnsafeMutablePointer<os_unfair_lock>) { os_unfair_lock_lock(lock) }
+            let session: URLSession? = nil
+            """,
             "Tests/NoisyTests/NoisyTests.swift": """
             import XCTest
             import Noisy
             final class NoisyTests: XCTestCase { func testSpeaks() { speak("Ann") } }
             """,
-            "toolchain.json": #"{ "moduleSearchPaths": ["lib"], "librarySearchPaths": ["lib"] }"#,
+            "toolchain.json": #"""
+            { "moduleSearchPaths": ["lib"], "librarySearchPaths": ["lib"],
+                "implicitImports": ["FoundationNetworking", "os_lock"] }
+            """#,
         ]
         for (path, text) in files {
             let url = URL(fileURLWithPath: folder + "/" + path)

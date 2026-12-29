@@ -23,6 +23,8 @@ public struct Toolchain: Codable, Sendable {
     /// Where the simulator's UIKit, SwiftUI and other modules are.
     public var moduleSearchPaths: [String] = []
     public var frameworkSearchPaths: [String] = []
+    /// Modules that every Swift file sees without importing them, because Apple's Foundation includes what is in them.
+    public var implicitImports: [String] = []
     public var headerSearchPaths: [String] = []
     public var librarySearchPaths: [String] = []
 
@@ -50,6 +52,7 @@ public struct Toolchain: Codable, Sendable {
         try read(.targetTriple, \.targetTriple)
         try read(.swiftFlags, \.swiftFlags); try read(.clangFlags, \.clangFlags)
         try read(.objcFlags, \.objcFlags); try read(.linkFlags, \.linkFlags)
+        try read(.implicitImports, \.implicitImports)
         try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
         try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
