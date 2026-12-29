@@ -5,7 +5,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$here/../..; out=$1; inc=$out/include
 rm -rf "$inc"/{UIKit,QuartzCore,CoreGraphics}; mkdir -p "$out/maps"
 cp -r "$root"/uikit/include/{UIKit,QuartzCore,CoreGraphics} "$inc/"
-cp "$root/uikit/include/SIMHost.h" "$inc/"
+cp "$root/uikit/include/SIMHost.h" "$here/include/CoreGraphics.apinotes" "$inc/"
 python3 -I "$root/uikit-bridge/scripts/make-apinotes.py" "$root/uikit/include" "$inc"
 cp "$root/uikit-bridge/include/QuartzCore.apinotes" "$inc/"
 grep -q "^module UIKit" "$inc/module.modulemap" || cat "$root/uikit/include/module.modulemap" >> "$inc/module.modulemap"
