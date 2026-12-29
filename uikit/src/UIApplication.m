@@ -203,7 +203,14 @@ static NSArray<NSDictionary *> *SceneEntries(UISceneSessionRole role) {
 
 static UIApplication *gApp;
 
+const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid = 0;
+#define NOTE(n) NSNotificationName const UIApplication##n = @"UIApplication" #n;
+NOTE(DidFinishLaunchingNotification) NOTE(DidBecomeActiveNotification) NOTE(WillResignActiveNotification) NOTE(DidEnterBackgroundNotification)
+NOTE(WillEnterForegroundNotification) NOTE(WillTerminateNotification) NOTE(DidReceiveMemoryWarningNotification) NOTE(SignificantTimeChangeNotification)
+NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNotification) NOTE(ProtectedDataWillBecomeUnavailable) NOTE(ProtectedDataDidBecomeAvailable)
+
 @implementation UIApplication {
+  NSUInteger _lastTask;
   NSMutableArray<UIWindow *> *_visible;
   __weak UIWindow *_key;
   id _delegateOwner;
@@ -223,6 +230,17 @@ static UIApplication *gApp;
   return self;
 }
 - (NSArray *)windows { return [_visible copy]; }
+- (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirection {
+  NSString *l = [NSBundle.mainBundle.preferredLocalizations.firstObject componentsSeparatedByString:@"-"].firstObject;
+  return [@[ @"ar", @"he", @"fa", @"ur", @"ps", @"yi", @"dv", @"ug", @"ckb" ] containsObject:l ?: @""] ? UIUserInterfaceLayoutDirectionRightToLeft : UIUserInterfaceLayoutDirectionLeftToRight;
+}
+- (BOOL)isProtectedDataAvailable { return YES; }
+- (UIBackgroundRefreshStatus)backgroundRefreshStatus { return UIBackgroundRefreshStatusAvailable; }
+- (BOOL)supportsMultipleScenes { return NO; }
+- (UIBackgroundTaskIdentifier)beginBackgroundTaskWithExpirationHandler:(void (^)(void))h { return [self beginBackgroundTaskWithName:nil expirationHandler:h]; }
+- (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h { return __sync_add_and_fetch(&_lastTask, 1); }
+- (void)endBackgroundTask:(UIBackgroundTaskIdentifier)i {}
+- (NSTimeInterval)backgroundTimeRemaining { return DBL_MAX; }
 - (UIWindow *)keyWindow { return _key; }
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
@@ -272,6 +290,7 @@ static UIApplication *gApp;
   NSString *main = scenes ? nil : [b objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
+  [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidFinishLaunchingNotification object:self];
   [w makeKeyAndVisible];
   if (scenes) [self simConnectScene:d];
   self.applicationState = UIApplicationStateActive;
@@ -282,6 +301,7 @@ static UIApplication *gApp;
   } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
     [d applicationDidBecomeActive:self];
   }
+  [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:self];
 }
 // A window with the storyboard's first screen, given to the delegate before it hears of the launch.
 - (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate {

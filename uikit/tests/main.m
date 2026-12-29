@@ -877,6 +877,28 @@ static void TestStore(NSString *root) {
   gWindow.rootViewController = [[StoreTabs alloc] initWithFile:file];
   SIMHostAdvance(0.5);  // the products arrive through the main dispatch queue
   Both(dir, @"shop");
+  if (UIScreen.mainScreen.bounds.size.width == 402) {
+    // As in tab-drag-light.mp4: held on Shop, dragged to Cart, let go.
+    UITabBarController *tabs = (UITabBarController *)gWindow.rootViewController;
+    CGPoint b = Center(@"Cart"), a = CGPointMake(b.x - 86.67, b.y);  // "Shop" is also the page's title
+    SIMHostTouch(UITouchPhaseBegan, 1, a); SIMHostAdvance(0.05);
+    SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-lifting.png"]);
+    SIMHostAdvance(0.35);
+    SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-shop.png"]);
+    for (int i = 1; i <= 60; i++) {
+      SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(a.x + (b.x - a.x) * i / 60, a.y)); SIMHostAdvance(1 / 60.0);
+      if (i == 30) SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-between.png"]);
+    }
+    SIMHostAdvance(0.2);
+    CHECK(tabs.selectedIndex == 0);
+    SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-cart.png"]);
+    SIMHostTouch(UITouchPhaseEnded, 1, b); SIMHostAdvance(0.05);
+    CHECK(tabs.selectedIndex == 1);
+    SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-landing.png"]);
+    SIMHostAdvance(1);
+    SIMHostTap(a); SIMHostAdvance(1);
+    CHECK(tabs.selectedIndex == 0);
+  }
   CHECK([SIMHostFindElement(@"Shop")[@"role"] length] && SIMHostFindElement(@"featured-1"));
   SIMHostSwipe(CGPointMake(330, 280), CGPointMake(60, 280), 0.3); SIMHostAdvance(1);
   Both(dir, @"carousel-scrolled");

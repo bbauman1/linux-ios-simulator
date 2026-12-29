@@ -70,8 +70,10 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 6
   }
   return self;
 }
-- (void)simShow:(BOOL)on tint:(UIColor *)tint other:(UIColor *)other {
+// `lit`: drawn as the selected tab, which on glass only the part under the lens is while a finger is down.
+- (void)simShow:(BOOL)on lit:(BOOL)lit tint:(UIColor *)tint other:(UIColor *)other {
   self.selected = on;
+  on = lit;
   if (Glass()) { _label.font = [UIFont systemFontOfSize:10 weight:on ? UIFontWeightSemibold : UIFontWeightMedium]; [self setNeedsLayout]; }
   SIMBlendOnGlass(_icon, Glass() && on && self.enabled, NO);
   SIMBlendOnGlass(_label, Glass() && on && self.enabled, NO);
@@ -97,13 +99,51 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 6
 - (NSString *)accessibilityValue { return self.selected ? @"1" : @"0"; }
 @end
 
-@implementation UITabBar { UIView *_back, *_line, *_pill; NSArray<_UITabBarButton *> *_buttons; }
+// The selection on glass is a grey capsule. Under a finger it lifts into a clear lens, which follows the finger and shows the
+// tabs under it larger and in the tint colour. Measured on iOS 27.2 with tab-drag-light.mp4 of test-apps/06-store-uikit.
+static const CGFloat kLensOut = 8.6, kLensGrow = 1.15, kBarGrow = 1.0765, kLensSpeed = 32;
+typedef struct { CGFloat at, speed; } Spring;
+static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically damped
+  CGFloat d = s->at - to, c = s->speed + w * d, e = exp(-w * t);
+  s->at = to + (d + c * t) * e;
+  s->speed = (s->speed - w * c * t) * e;
+}
+@implementation UITabBar {
+  UIView *_back, *_line, *_pill;
+  NSArray<_UITabBarButton *> *_buttons;
+  // Glass only. _bar holds the rest: _back, the tabs, the same tabs again as seen through the lens, and the lens.
+  UIView *_bar, *_base, *_glow, *_over, *_overBase;
+  SIMGlassView *_lens;
+  CAShapeLayer *_hole;
+  NSArray<_UITabBarButton *> *_overs;
+  CADisplayLink *_link;
+  Spring _lift, _place;
+  CGFloat _step, _from, _start, _to;
+  BOOL _down;
+}
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _back = Glass() ? [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR] : [UIView new];
     _back.userInteractionEnabled = NO;
-    [self addSubview:_back];
+    if (!Glass()) [self addSubview:_back];
     if (Glass()) {
+      _bar = [UIView new]; _base = [UIView new]; _over = [UIView new]; _overBase = [UIView new]; _glow = [UIView new];
+      _bar.userInteractionEnabled = NO;
+      _over.clipsToBounds = YES;
+      _over.layer.cornerCurve = kCACornerCurveContinuous;
+      [_over addSubview:_overBase];
+      // Brightens the glass by a twentieth and keeps its colours.
+      _glow.backgroundColor = [UIColor colorWithWhite:0.05 alpha:1];
+      sr_layer_set_number(_glow.layer.srLayer, SR_BLEND_MODE, SR_BLEND_COLOR_DODGE);
+      _glow.layer.cornerRadius = kGlassHeight / 2;
+      _glow.layer.cornerCurve = kCACornerCurveContinuous;
+      _lens = [[SIMGlassView alloc] initWithKind:SR_GLASS_LENS];
+      _hole = [CAShapeLayer new];
+      _hole.simFollowsViews = YES;
+      _hole.fillRule = kCAFillRuleEvenOdd;
+      [self addSubview:_bar];
+      for (UIView *v in @[ _back, _base, _over, _lens ]) [_bar addSubview:v];
+      [_back addSubview:_glow];
       _pill = [UIView new];
       _pill.layer.cornerRadius = 27;
       _pill.layer.cornerCurve = kCACornerCurveContinuous;
@@ -145,26 +185,109 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 6
 }
 - (void)simReload {
   for (UIView *v in _buttons) [v removeFromSuperview];
+  for (UIView *v in _overs) [v removeFromSuperview];
+  NSMutableArray *o = [NSMutableArray new];
   NSMutableArray *a = [NSMutableArray new];
   for (UITabBarItem *i in _items) {
     _UITabBarButton *b = [[_UITabBarButton alloc] initWithItem:i];
     [b addTarget:self action:@selector(simTap:) forControlEvents:UIControlEventTouchUpInside];
-    [self addSubview:b];
+    [_base ?: self addSubview:b];
     [a addObject:b];
+    if (!Glass()) continue;
+    b = [[_UITabBarButton alloc] initWithItem:i];
+    [_overBase addSubview:b];
+    [o addObject:b];
   }
   _buttons = a;
+  _overs = o;
   [self simColors];
   [self setNeedsLayout];
 }
 - (void)simColors {
   UIColor *other = _unselectedItemTintColor ?: (Glass() ? UIColor.labelColor : UIColor.systemGrayColor);
-  for (_UITabBarButton *b in _buttons) [b simShow:b->_item == _selectedItem tint:self.tintColor other:other];
+  for (_UITabBarButton *b in _buttons) [b simShow:b->_item == _selectedItem lit:b->_item == _selectedItem && !_link tint:self.tintColor other:other];
+  for (_UITabBarButton *b in _overs) [b simShow:b->_item == _selectedItem lit:YES tint:self.tintColor other:other];
 }
 - (void)simTap:(_UITabBarButton *)b {
   UITabBarItem *i = b->_item;
   if (_simTapped) { _simTapped(i); return; }
   self.selectedItem = i;
   if ([_delegate respondsToSelector:@selector(tabBar:didSelectItem:)]) [_delegate tabBar:self didSelectItem:i];
+}
+
+#pragma mark Lens
+- (NSInteger)simSelected { for (NSUInteger i = 0; i < _buttons.count; i++) if (_buttons[i]->_item == _selectedItem) return (NSInteger)i; return -1; }
+- (CGFloat)simMiddle:(NSInteger)i { return 4 + kGlassTab / 2 + _step * MAX(i, 0); }
+- (void)simPlaceLens {
+  CGFloat up = MIN(MAX(_lift.at, 0), 1.1), w = kGlassTab + 2 * kLensOut * up, h = 54 + 2 * kLensOut * up;
+  CGRect r = CGRectMake(_place.at - w / 2, (kGlassHeight - h) / 2, w, h);
+  BOOL on = _link != nil;
+  _pill.hidden = self.simSelected < 0;
+  _pill.frame = r;
+  _pill.layer.cornerRadius = _over.layer.cornerRadius = h / 2;
+  CGFloat clear = MIN(MAX((up - 0.2) / 0.6, 0), 1);
+  _pill.alpha = 1 - clear;
+  _glow.alpha = MIN(up, 1);
+  _over.hidden = _lens.hidden = !on;
+  CGFloat s = 1 + (kBarGrow - 1) * up, g = 1 + (kLensGrow - 1) * up;
+  _bar.transform = on ? CGAffineTransformMakeScale(s, s) : CGAffineTransformIdentity;
+  if (!on) { _base.layer.mask = nil; return; }
+  _over.frame = _lens.frame = r;
+  _overBase.frame = CGRectMake(-r.origin.x, -r.origin.y, _bar.bounds.size.width, kGlassHeight);
+  for (UIView *b in _overs) b.transform = CGAffineTransformMakeScale(g, g);
+  _lens.alpha = clear;
+  // Under the lens, only the tinted tabs show.
+  UIBezierPath *p = [UIBezierPath bezierPathWithRect:CGRectInset(_bar.bounds, -20, -20)];
+  [p appendPath:[UIBezierPath bezierPathWithRoundedRect:r cornerRadius:h / 2]];
+  _hole.path = p.CGPath;
+  if (_base.layer.mask != _hole) _base.layer.mask = _hole;
+}
+- (void)simStartLens {
+  if (_link) return;
+  _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(simLensFrame:)];
+  [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+  [self simColors];
+}
+- (void)simLensFrame:(CADisplayLink *)l {
+  // After a tap the lens stays up until it is nearly there.
+  BOOL up = _down || fabs(_place.at - _to) > 12;
+  Step(&_lift, up ? 1 : 0, kLensSpeed, l.duration);
+  Step(&_place, _to, _down ? 60 : kLensSpeed, l.duration);
+  if (!up && _lift.at < 0.003 && fabs(_place.at - _to) < 0.1) {
+    [_link invalidate];
+    _link = nil;
+    _lift = (Spring){0, 0};
+    _place = (Spring){_to, 0};
+    [self simColors];
+  }
+  [self simPlaceLens];
+}
+- (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
+  if (!Glass()) { [super touchesBegan:t withEvent:e]; return; }
+  CGFloat x = [t.anyObject locationInView:self].x - (_bar.center.x - _bar.bounds.size.width / 2);
+  NSInteger i = MIN(MAX((NSInteger)round((x - [self simMiddle:0]) / MAX(_step, 1)), 0), (NSInteger)_buttons.count - 1);
+  if (_down || i < 0 || !_buttons[i].enabled) return;
+  _down = YES;
+  _start = x;
+  _from = _to = [self simMiddle:i];
+  [self simStartLens];
+}
+- (void)touchesMoved:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
+  if (!_down) { [super touchesMoved:t withEvent:e]; return; }
+  CGFloat x = [t.anyObject locationInView:self].x - (_bar.center.x - _bar.bounds.size.width / 2);
+  _to = MIN(MAX(_from + x - _start, [self simMiddle:0]), [self simMiddle:(NSInteger)_buttons.count - 1]);
+}
+- (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
+  if (!_down) { [super touchesEnded:t withEvent:e]; return; }
+  _down = NO;
+  NSInteger i = (NSInteger)round((_to - [self simMiddle:0]) / MAX(_step, 1));
+  if (i >= 0 && i < (NSInteger)_buttons.count && _buttons[i].enabled) [self simTap:_buttons[i]];
+  _to = [self simMiddle:self.simSelected];
+}
+- (void)touchesCancelled:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
+  if (!_down) { [super touchesCancelled:t withEvent:e]; return; }
+  _down = NO;
+  _to = [self simMiddle:self.simSelected];
 }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 49 + (self.window ? self.window.safeAreaInsets.bottom : SIMScreenSafeArea().bottom)); }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 49); }
@@ -176,13 +299,18 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 6
     CGFloat step = kGlassStep, wide = 8 + kGlassTab + step * (n ? n - 1 : 0);
     if (wide > w - 42 && n) { step = (w - 42 - 8 - kGlassTab) / MAX(1, n - 1); wide = w - 42; }
     CGFloat x = (w - wide) / 2;
-    _back.frame = CGRectMake(x, 0, wide, kGlassHeight);
-    _back.hidden = !n;
-    _pill.hidden = YES;
+    _bar.bounds = CGRectMake(0, 0, wide, kGlassHeight);
+    _bar.center = CGPointMake(x + wide / 2, kGlassHeight / 2);
+    _back.frame = _glow.frame = _base.frame = _bar.bounds;
+    _bar.hidden = !n;
+    _step = step;
     for (NSUInteger i = 0; i < n; i++) {
-      _buttons[i].frame = CGRectMake(round(x + 4 + step * i), 4, kGlassTab, 54);
-      if (_buttons[i].selected) { _pill.frame = CGRectMake(4 + step * i, 4, kGlassTab, 54); _pill.hidden = NO; }
+      _buttons[i].frame = CGRectMake(round(x + 4 + step * i) - x, 4, kGlassTab, 54);
+      _overs[i].bounds = CGRectMake(0, 0, kGlassTab, 54);
+      _overs[i].center = _buttons[i].center;
     }
+    if (!_link) { _to = [self simMiddle:self.simSelected]; _place = (Spring){_to, 0}; }
+    [self simPlaceLens];
     return;
   }
   _back.frame = self.bounds;
@@ -193,7 +321,7 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 6
     _buttons[i].frame = CGRectMake(a, 1, b - a, MIN(48, h));
   }
 }
-- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { return Glass() ? CGRectContainsPoint(_back.frame, p) : [super pointInside:p withEvent:e]; }
+- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { return Glass() ? CGRectContainsPoint(_bar.frame, p) : [super pointInside:p withEvent:e]; }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: @"Tab Bar"; }
 - (NSString *)simAccessibilityRole { return @"group"; }
 - (NSArray *)simAccessibilityChildren { return _buttons ?: @[]; }
