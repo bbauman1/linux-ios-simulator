@@ -16,6 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) NSInteger numberOfLines;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @property(nonatomic) CGFloat preferredMaxLayoutWidth;
+/// Text size settings are not simulated, so this has no effect.
+@property(nonatomic) BOOL adjustsFontForContentSizeCategory;
 - (CGRect)textRectForBounds:(CGRect)bounds limitedToNumberOfLines:(NSInteger)lines;
 - (void)drawTextInRect:(CGRect)rect;
 @end

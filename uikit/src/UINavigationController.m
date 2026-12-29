@@ -1,0 +1,620 @@
+#import <objc/runtime.h>
+#import "UIKitPrivate.h"
+
+// Heights and looks follow published descriptions of iOS 18 and iOS 26. They
+// have not been measured against Apple's simulator yet.
+static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
+static CGFloat BarHeight(void) { return Glass() ? 54 : 44; }
+static const CGFloat kLargeHeight = 52, kPushTime = 0.35;
+CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
+
+#pragma mark Items
+
+@interface UINavigationBar ()
+- (void)simReload;
+@property(nonatomic) CGFloat simLarge;         // points of large title showing, more than kLargeHeight when pulled
+@property(nonatomic) BOOL simShowsBackground;  // content is under the bar
+@property(nonatomic, weak) UINavigationController *simOwner;
+- (void)simShow:(NSArray<UINavigationItem *> *)items direction:(int)d animated:(BOOL)animated;
+- (BOOL)simWantsLarge;
+@end
+@interface UINavigationItem ()
+@property(nonatomic, weak) UINavigationBar *simBar;
+@end
+@interface UIBarButtonItem ()
+@property(nonatomic, weak) UINavigationItem *simItem;
+@property(nonatomic) int simSpace;  // 1 flexible, 2 fixed
+@end
+
+@implementation UIBarButtonItem
+- (instancetype)init { if ((self = [super init])) _enabled = YES; return self; }
+- (instancetype)initWithTitle:(NSString *)t style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
+  if ((self = [self init])) { _title = [t copy]; _style = s; _target = g; _action = a; }
+  return self;
+}
+- (instancetype)initWithImage:(UIImage *)i style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
+  if ((self = [self initWithTitle:nil style:s target:g action:a])) _image = i;
+  return self;
+}
+- (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n target:(id)g action:(SEL)a {
+  static NSDictionary<NSNumber *, NSArray *> *all; static dispatch_once_t once;  // label, symbol
+  dispatch_once(&once, ^{
+    all = @{@(UIBarButtonSystemItemAdd) : @[ @"Add", @"plus" ], @(UIBarButtonSystemItemCompose) : @[ @"Compose", @"square.and.pencil" ],
+            @(UIBarButtonSystemItemReply) : @[ @"Reply", @"arrowshape.turn.up.left" ], @(UIBarButtonSystemItemAction) : @[ @"Share", @"square.and.arrow.up" ],
+            @(UIBarButtonSystemItemOrganize) : @[ @"Organize", @"folder" ], @(UIBarButtonSystemItemBookmarks) : @[ @"Bookmarks", @"book" ],
+            @(UIBarButtonSystemItemSearch) : @[ @"Search", @"magnifyingglass" ], @(UIBarButtonSystemItemRefresh) : @[ @"Refresh", @"arrow.clockwise" ],
+            @(UIBarButtonSystemItemStop) : @[ @"Stop", @"xmark" ], @(UIBarButtonSystemItemCamera) : @[ @"Camera", @"camera" ],
+            @(UIBarButtonSystemItemTrash) : @[ @"Delete", @"trash" ], @(UIBarButtonSystemItemPlay) : @[ @"Play", @"play.fill" ],
+            @(UIBarButtonSystemItemPause) : @[ @"Pause", @"pause.fill" ], @(UIBarButtonSystemItemRewind) : @[ @"Rewind", @"backward.fill" ],
+            @(UIBarButtonSystemItemFastForward) : @[ @"Fast forward", @"forward.fill" ], @(UIBarButtonSystemItemUndo) : @[ @"Undo", @"arrow.uturn.backward" ],
+            @(UIBarButtonSystemItemRedo) : @[ @"Redo", @"arrow.uturn.forward" ], @(UIBarButtonSystemItemClose) : @[ @"Close", @"xmark" ],
+            @(UIBarButtonSystemItemDone) : @[ @"Done" ], @(UIBarButtonSystemItemCancel) : @[ @"Cancel" ],
+            @(UIBarButtonSystemItemEdit) : @[ @"Edit" ], @(UIBarButtonSystemItemSave) : @[ @"Save" ]};
+  });
+  NSArray<NSString *> *d = all[@(n)];
+  if ((self = [self initWithTitle:d.count == 1 ? d[0] : nil style:n == UIBarButtonSystemItemDone || n == UIBarButtonSystemItemSave ? UIBarButtonItemStyleDone : UIBarButtonItemStylePlain target:g action:a])) {
+    if (d.count == 2) { _image = [UIImage systemImageNamed:d[1]]; self.accessibilityLabel = d[0]; }
+    // iOS 26 shows these two as symbols.
+    if (Glass() && n == UIBarButtonSystemItemDone) { _image = [UIImage systemImageNamed:@"checkmark"]; self.accessibilityLabel = d[0]; }
+    if (Glass() && n == UIBarButtonSystemItemCancel) { _image = [UIImage systemImageNamed:@"xmark"]; self.accessibilityLabel = d[0]; }
+    _simSpace = n == UIBarButtonSystemItemFlexibleSpace ? 1 : n == UIBarButtonSystemItemFixedSpace ? 2 : 0;
+  }
+  return self;
+}
+- (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n primaryAction:(UIAction *)a {
+  if ((self = [self initWithBarButtonSystemItem:n target:nil action:NULL])) _primaryAction = [a copy];
+  return self;
+}
+- (instancetype)initWithPrimaryAction:(UIAction *)a {
+  if ((self = [self initWithTitle:a.title style:UIBarButtonItemStylePlain target:nil action:NULL])) { _image = a.image; _primaryAction = [a copy]; }
+  return self;
+}
+- (instancetype)initWithCustomView:(UIView *)v { if ((self = [self init])) _customView = v; return self; }
+- (void)simChanged { [_simItem.simBar simReload]; }
+#define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
+SETTER(NSString *, setTitle, _title, [v copy])
+SETTER(UIImage *, setImage, _image, v)
+SETTER(UIBarButtonItemStyle, setStyle, _style, v)
+SETTER(UIView *, setCustomView, _customView, v)
+SETTER(BOOL, setEnabled, _enabled, v)
+SETTER(BOOL, setHidden, _hidden, v)
+SETTER(CGFloat, setWidth, _width, v)
+SETTER(UIColor *, setTintColor, _tintColor, v)
+- (void)setAccessibilityIdentifier:(NSString *)i { [super setAccessibilityIdentifier:i]; [self simChanged]; }
+@end
+
+@implementation UINavigationItem
+- (instancetype)initWithTitle:(NSString *)t { if ((self = [self init])) _title = [t copy]; return self; }
+- (void)simChanged { [_simBar simReload]; }
+SETTER(NSString *, setTitle, _title, [v copy])
+SETTER(NSString *, setBackButtonTitle, _backButtonTitle, [v copy])
+SETTER(UIView *, setTitleView, _titleView, v)
+SETTER(UIBarButtonItem *, setBackBarButtonItem, _backBarButtonItem, v)
+SETTER(BOOL, setHidesBackButton, _hidesBackButton, v)
+SETTER(BOOL, setLeftItemsSupplementBackButton, _leftItemsSupplementBackButton, v)
+SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTitleDisplayMode, v)
+- (void)setLeftBarButtonItems:(NSArray *)v { _leftBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
+- (void)setRightBarButtonItems:(NSArray *)v { _rightBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
+- (UIBarButtonItem *)leftBarButtonItem { return _leftBarButtonItems.firstObject; }
+- (UIBarButtonItem *)rightBarButtonItem { return _rightBarButtonItems.firstObject; }
+- (void)setLeftBarButtonItem:(UIBarButtonItem *)b { self.leftBarButtonItems = b ? @[ b ] : nil; }
+- (void)setRightBarButtonItem:(UIBarButtonItem *)b { self.rightBarButtonItems = b ? @[ b ] : nil; }
+- (void)setLeftBarButtonItem:(UIBarButtonItem *)b animated:(BOOL)a { self.leftBarButtonItem = b; }
+- (void)setRightBarButtonItem:(UIBarButtonItem *)b animated:(BOOL)a { self.rightBarButtonItem = b; }
+@end
+
+#pragma mark Bar views
+
+@interface _UIButtonBarButton : UIControl
+@property(nonatomic) UIBarButtonItem *item;  // nil for the back button
+@property(nonatomic, copy) void (^tapped)(void);
+@end
+@implementation _UIButtonBarButton { UILabel *_label; UIImageView *_image; UIView *_glass; BOOL _back; }
+- (instancetype)initWithItem:(UIBarButtonItem *)item title:(NSString *)title image:(UIImage *)image back:(BOOL)back {
+  if ((self = [super initWithFrame:CGRectZero])) {
+    _item = item; _back = back;
+    BOOL done = item.style == UIBarButtonItemStyleDone;
+    if (item.tintColor) self.tintColor = item.tintColor;
+    if (Glass()) {
+      _glass = [UIView new];
+      _glass.userInteractionEnabled = NO;
+      _glass.backgroundColor = done ? self.tintColor : [UIColor colorWithDynamicProvider:^(UITraitCollection *t) {
+        return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.16 alpha:0.85] : [UIColor colorWithWhite:1 alpha:0.85];
+      }];
+      _glass.layer.shadowOpacity = 0.1; _glass.layer.shadowRadius = 10; _glass.layer.shadowOffset = CGSizeMake(0, 2);
+      [self addSubview:_glass];
+    }
+    if (image) {
+      _image = [[UIImageView alloc] initWithImage:image];
+      _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:back ? UIImageSymbolWeightSemibold : done ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
+      _image.contentMode = UIViewContentModeCenter;
+      [self addSubview:_image];
+    }
+    if (title.length && (!image || (back && !Glass()))) {
+      _label = [UILabel new];
+      _label.text = title;
+      _label.font = [UIFont systemFontOfSize:17 weight:done ? UIFontWeightSemibold : Glass() ? UIFontWeightMedium : UIFontWeightRegular];
+      _label.isAccessibilityElement = NO;
+      [self addSubview:_label];
+    }
+    self.enabled = item ? item.enabled : YES;
+    self.accessibilityIdentifier = item.accessibilityIdentifier ?: (back && Glass() ? @"BackButton" : nil);
+    self.accessibilityLabel = item.accessibilityLabel ?: title;
+    [self addTarget:self action:@selector(simTap:event:) forControlEvents:UIControlEventTouchUpInside];
+    [self simStateChanged];
+  }
+  return self;
+}
+- (BOOL)simBack { return _back; }
+- (void)simTap:(id)s event:(UIEvent *)e {
+  if (_tapped) { _tapped(); return; }
+  if (_item.primaryAction) [_item.primaryAction simPerformFrom:_item];
+  else if (_item.action) [UIApplication.sharedApplication sendAction:_item.action to:_item.target from:_item forEvent:e];
+}
+- (void)tintColorDidChange { [self simStateChanged]; }
+- (void)simStateChanged {
+  [super simStateChanged];
+  BOOL done = _item.style == UIBarButtonItemStyleDone;
+  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
+  _label.textColor = c;
+  _image.tintColor = c;
+  _label.alpha = _image.alpha = self.highlighted ? 0.3 : 1;
+}
+- (CGSize)sizeThatFits:(CGSize)s {
+  CGFloat w = _label.intrinsicContentSize.width + (_image ? _image.intrinsicContentSize.width : 0);
+  if (!_label) w = _image ? _image.intrinsicContentSize.width : 0;
+  if (Glass()) return CGSizeMake(MAX(44, ceil(w + (_label ? 33 : 20))), 44);
+  return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
+}
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGRect b = self.bounds;
+  _glass.frame = b;
+  _glass.layer.cornerRadius = b.size.height / 2;
+  CGSize i = _image ? _image.intrinsicContentSize : CGSizeZero, t = _label.intrinsicContentSize;
+  if (_label && _image) {  // the iOS 18 back button
+    _image.frame = CGRectMake(6.5, 0, i.width, b.size.height);
+    CGFloat x = 31;
+    _label.frame = CGRectMake(x, (b.size.height - t.height) / 2, MAX(0, b.size.width - x), t.height);
+  } else if (_image) _image.frame = b;
+  // iOS 18 keeps the title against the side facing the middle of the bar.
+  else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : CGRectGetMidX(self.frame) > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
+}
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (NSArray *)simAccessibilityChildren { return @[]; }
+- (BOOL)isAccessibilityElement { return YES; }
+@end
+@interface _UINavigationBarTitle : UILabel
+@end
+@implementation _UINavigationBarTitle
+- (NSString *)simAccessibilityRole { return @"heading"; }
+@end
+@interface _UIBarBackground : UIView
+@end
+@implementation _UIBarBackground
+@end
+// The parts that belong to one navigation item; a push cross-fades two of them.
+@interface _UINavigationBarContentView : UIView
+@end
+@implementation _UINavigationBarContentView {
+  @package
+  UILabel *_title, *_large;
+  UIView *_largeClip, *_titleView;
+  NSArray<UIView *> *_lefts, *_rights;
+}
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self || v == _largeClip ? nil : v; }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGFloat w = self.bounds.size.width, h = BarHeight(), m = SIMSideMargin(w), gap = Glass() ? 12 : 0, l = Glass() ? m : m - 8, r = l;
+  if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
+  for (UIView *v in _lefts) {
+    CGSize s = [v sizeThatFits:CGSizeMake(w / 2, 44)];
+    if (![v isKindOfClass:[_UIButtonBarButton class]]) s = v.bounds.size;
+    s.width = MIN(s.width, w / 2);
+    v.frame = CGRectMake(l, Glass() ? 0 : (h - s.height) / 2, s.width, s.height);
+    l += s.width + gap;
+  }
+  for (UIView *v in _rights) {
+    CGSize s = [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
+    v.frame = CGRectMake(w - r - s.width, Glass() ? 0 : (h - s.height) / 2, s.width, s.height);
+    r += s.width + gap;
+  }
+  // Centred, unless a button is in the way.
+  CGSize t = _titleView ? _titleView.bounds.size : _title.intrinsicContentSize;
+  if (_titleView && CGSizeEqualToSize(t, CGSizeZero)) t = [_titleView sizeThatFits:CGSizeMake(w - l - r, 44)];
+  l += 4; r += 4;
+  t.width = MIN(t.width, MAX(0, w - l - r));
+  CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
+  (_titleView ?: _title).frame = CGRectMake(round(x * k) / k, floor(((Glass() ? 44 : h) - t.height) / 2 * k) / k, t.width, t.height);
+  CGFloat shown = self.bounds.size.height - h;
+  _largeClip.frame = CGRectMake(0, h, w, MAX(0, shown));
+  CGSize g = _large.intrinsicContentSize;
+  _large.frame = CGRectMake(m, shown - 23.0 / 3 - g.height, MIN(g.width, w - 2 * m), g.height);
+}
+@end
+
+UIColor *SIMBarColor(UITraitCollection *t) {
+  return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.085 alpha:0.86] : [UIColor colorWithWhite:0.965 alpha:0.86];
+}
+@implementation UINavigationBar { _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; CAGradientLayer *_fade; }
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    _back = [_UIBarBackground new];
+    _back.userInteractionEnabled = NO;
+    _line = [UIView new];
+    _line.backgroundColor = UIColor.separatorColor;
+    [self addSubview:_back];
+    if (Glass()) { _fade = [CAGradientLayer new]; [_back.layer addSublayer:_fade]; }
+    else [_back addSubview:_line];
+    [self simBackground];
+  }
+  return self;
+}
+- (NSString *)accessibilityIdentifier { return super.accessibilityIdentifier ?: self.topItem.title; }
+- (NSArray *)simAccessibilityChildren {
+  if (!_content) return @[];
+  [_content layoutIfNeeded];
+  NSMutableArray *a = [NSMutableArray new];
+  for (UIView *v in _content->_lefts) [a addObject:v];
+  if (_simLarge < 10) { UIView *t = _content->_titleView ?: _content->_title; if (t) [a addObject:t]; }
+  for (UIView *v in _content->_rights) [a addObject:v];
+  if (_simLarge >= 10 && _content->_large) [a addObject:_content->_large];
+  return a;
+}
+- (UINavigationItem *)topItem { return _items.lastObject; }
+- (UINavigationItem *)backItem { return _items.count > 1 ? _items[_items.count - 2] : nil; }
+- (void)setItems:(NSArray *)i { [self simShow:i direction:0 animated:NO]; }
+- (void)setPrefersLargeTitles:(BOOL)p { _prefersLargeTitles = p; [self simReload]; }
+- (void)setTitleTextAttributes:(NSDictionary *)a { _titleTextAttributes = [a copy]; [self simReload]; }
+- (void)setLargeTitleTextAttributes:(NSDictionary *)a { _largeTitleTextAttributes = [a copy]; [self simReload]; }
+- (void)setBarTintColor:(UIColor *)c { _barTintColor = c; [self simBackground]; }
+- (void)setSimShowsBackground:(BOOL)s { if (s != _simShowsBackground) { _simShowsBackground = s; [self simBackground]; } }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBackground]; }
+- (void)simBackground {
+  BOOL on = _simShowsBackground;
+  BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+  if (Glass()) {  // content fades out towards the top of the screen
+    UIColor *c = _barTintColor ?: (dark ? UIColor.blackColor : UIColor.whiteColor);
+    _back.backgroundColor = _barTintColor;
+    _fade.colors = @[ (__bridge id)[c colorWithAlphaComponent:0.85].CGColor, (__bridge id)[c colorWithAlphaComponent:0].CGColor ];
+    _fade.opacity = on ? 1 : 0;
+    return;
+  }
+  _back.backgroundColor = _barTintColor ?: (on ? SIMBarColor(self.traitCollection) : UIColor.clearColor);
+  sr_layer_set_number(_back.layer.srLayer, SR_BACKDROP_BLUR_RADIUS, on && !_barTintColor ? 20 : 0);
+  _line.alpha = on ? 1 : 0;
+}
+- (BOOL)simWantsLarge {
+  if (!_prefersLargeTitles) return NO;
+  for (UINavigationItem *i in _items.reverseObjectEnumerator)  // automatic follows the item below
+    if (i.largeTitleDisplayMode != UINavigationItemLargeTitleDisplayModeAutomatic) return i.largeTitleDisplayMode == UINavigationItemLargeTitleDisplayModeAlways;
+  return YES;
+}
+- (void)setSimLarge:(CGFloat)l { _simLarge = l; [self simPlaceTitles]; [self setNeedsLayout]; }
+- (void)simPlaceTitles { _content->_title.alpha = _content->_titleView || _simLarge < 10 ? 1 : 0; }
+- (void)simReload { [self simShow:_items direction:0 animated:NO]; [_simOwner.viewIfLoaded setNeedsLayout]; }
+
+- (UIView *)simViewFor:(UIBarButtonItem *)b {
+  if (b.hidden || b.simSpace == 1) return nil;
+  if (b.simSpace == 2) return [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.width, 1)];
+  if (b.customView) { if (CGSizeEqualToSize(b.customView.bounds.size, CGSizeZero)) [b.customView sizeToFit]; return b.customView; }
+  return [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:b.image back:NO];
+}
+- (_UINavigationBarContentView *)simBuild {
+  UINavigationItem *top = self.topItem, *under = self.backItem;
+  _UINavigationBarContentView *c = [[_UINavigationBarContentView alloc] initWithFrame:self.bounds];
+  NSMutableArray *l = [NSMutableArray new], *r = [NSMutableArray new];
+  if (under && !top.hidesBackButton && (!top.leftBarButtonItems.count || top.leftItemsSupplementBackButton)) {
+    NSString *t = under.backBarButtonItem.title ?: under.backButtonTitle ?: under.title;
+    _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:t.length ? t : @"Back" image:[UIImage systemImageNamed:@"chevron.backward"] back:YES];
+    __weak UINavigationBar *me = self;
+    b.tapped = ^{ [me.simOwner popViewControllerAnimated:YES]; };
+    [l addObject:b];
+  }
+  for (UIBarButtonItem *b in top.leftBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [l addObject:v]; }
+  for (UIBarButtonItem *b in top.rightBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [r addObject:v]; }
+  c->_lefts = l; c->_rights = r; c->_titleView = top.titleView;
+  if (!top.titleView) {
+    c->_title = [_UINavigationBarTitle new];
+    c->_title.font = _titleTextAttributes[NSFontAttributeName] ?: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    c->_title.textColor = _titleTextAttributes[NSForegroundColorAttributeName] ?: UIColor.labelColor;
+    c->_title.text = top.title;
+    [c addSubview:c->_title];
+  } else [c addSubview:top.titleView];
+  if ([self simWantsLarge]) {
+    c->_largeClip = [UIView new];
+    c->_largeClip.clipsToBounds = YES;
+    c->_large = [_UINavigationBarTitle new];
+    c->_large.font = _largeTitleTextAttributes[NSFontAttributeName] ?: [UIFont systemFontOfSize:34 weight:UIFontWeightBold];
+    c->_large.textColor = _largeTitleTextAttributes[NSForegroundColorAttributeName] ?: UIColor.labelColor;
+    c->_large.text = top.title;
+    [c->_largeClip addSubview:c->_large];
+    [c addSubview:c->_largeClip];
+  }
+  for (UIView *v in l) [c addSubview:v];
+  for (UIView *v in r) [c addSubview:v];
+  return c;
+}
+- (void)simShow:(NSArray<UINavigationItem *> *)items direction:(int)d animated:(BOOL)animated {
+  for (UINavigationItem *i in _items) i.simBar = nil;
+  _items = [items copy];
+  for (UINavigationItem *i in _items) i.simBar = self;
+  _UINavigationBarContentView *old = _content;
+  _content = [self simBuild];
+  [self addSubview:_content];
+  [self simPlaceTitles];
+  if (!animated) { [old removeFromSuperview]; [self setNeedsLayout]; return; }
+  CGFloat dx = d * self.bounds.size.width / 3;
+  [UIView performWithoutAnimation:^{
+    self->_content.frame = self.bounds;
+    [self->_content layoutIfNeeded];
+    self->_content.alpha = 0;
+    self->_content->_title.transform = self->_content->_large.transform = CGAffineTransformMakeTranslation(dx, 0);
+  }];
+  old.userInteractionEnabled = NO;
+  [UIView animateWithDuration:kPushTime animations:^{
+    self->_content.alpha = 1; old.alpha = 0;
+    self->_content->_title.transform = self->_content->_large.transform = CGAffineTransformIdentity;
+    old->_title.transform = old->_large.transform = CGAffineTransformMakeTranslation(-dx, 0);
+  } completion:^(BOOL f) { [old removeFromSuperview]; }];
+}
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGFloat top = self.frame.origin.y, w = self.bounds.size.width, h = self.bounds.size.height;
+  _back.frame = CGRectMake(0, -top, w, top + h);
+  _fade.frame = _back.bounds;
+  CGFloat px = 1 / UIScreen.mainScreen.scale;
+  _line.frame = CGRectMake(0, top + h, w, px);
+  _content.frame = self.bounds;
+  [_content setNeedsLayout];
+}
+- (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e {
+  if (!Glass()) return [super pointInside:p withEvent:e];
+  UIView *v = [_content hitTest:[self convertPoint:p toView:_content] withEvent:e];  // glass bars let touches through between buttons
+  return v != nil;
+}
+@end
+
+#pragma mark Controller
+
+@interface UILayoutContainerView : UIView
+@end
+@implementation UILayoutContainerView
+// The bar comes before what it covers.
+- (NSArray *)simAccessibilityChildren { return self.subviews.reverseObjectEnumerator.allObjects; }
+@end
+@interface UINavigationTransitionView : UIView
+@end
+@implementation UINavigationTransitionView
+@end
+@interface UIViewControllerWrapperView : UIView
+@end
+@implementation UIViewControllerWrapperView
+@end
+
+@interface UINavigationController () <UIGestureRecognizerDelegate>
+@end
+@implementation UINavigationController {
+  NSMutableArray<UIViewController *> *_stack;
+  UINavigationTransitionView *_container;
+  UIViewControllerWrapperView *_wrapper;   // holds the shown controller's view
+  UIViewController *_shown;
+  dispatch_block_t _finish;                // ends the running transition now
+  UIPanGestureRecognizer *_edge;
+  UIViewControllerWrapperView *_under;     // what an edge swipe uncovers
+}
+- (instancetype)init {
+  if ((self = [super init])) { _stack = [NSMutableArray new]; _navigationBar = [UINavigationBar new]; _navigationBar.simOwner = self; }
+  return self;
+}
+- (instancetype)initWithRootViewController:(UIViewController *)r { if ((self = [self init])) [self pushViewController:r animated:NO]; return self; }
+- (void)loadView {
+  UIView *v = [[UILayoutContainerView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  _container = [[UINavigationTransitionView alloc] initWithFrame:v.bounds];
+  _container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  _container.clipsToBounds = YES;
+  [v addSubview:_container];
+  [v addSubview:_navigationBar];
+  _edge = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(simEdge:)];
+  _edge.delegate = self;
+  [v addGestureRecognizer:_edge];
+  self.view = v;
+}
+- (void)viewDidLoad { [super viewDidLoad]; [self simShowTop:0 animated:NO]; }
+- (UIGestureRecognizer *)interactivePopGestureRecognizer { return _edge; }
+- (UIViewController *)topViewController { return _stack.lastObject; }
+- (UIViewController *)visibleViewController { return _stack.lastObject; }
+- (NSArray *)viewControllers { return [_stack copy]; }
+- (void)setViewControllers:(NSArray *)v { [self setViewControllers:v animated:NO]; }
+- (void)setViewControllers:(NSArray<UIViewController *> *)v animated:(BOOL)a {
+  if (_finish) _finish();
+  NSArray *old = [_stack copy];
+  for (UIViewController *c in old) if (![v containsObject:c]) [c willMoveToParentViewController:nil];
+  int d = [old containsObject:v.lastObject] ? -1 : 1;
+  [_stack setArray:v ?: @[]];
+  for (UIViewController *c in v) if (![old containsObject:c]) [self addChildViewController:c];
+  [self simShowTop:d animated:a gone:old];
+}
+- (void)pushViewController:(UIViewController *)c animated:(BOOL)a {
+  if ([_stack containsObject:c]) [NSException raise:NSInvalidArgumentException format:@"Pushing the same view controller instance more than once is not supported (%@)", c];
+  if (_finish) _finish();
+  [self addChildViewController:c];
+  [_stack addObject:c];
+  [self simShowTop:1 animated:a];
+}
+- (UIViewController *)popViewControllerAnimated:(BOOL)a { return _stack.count < 2 ? nil : [self popToViewController:_stack[_stack.count - 2] animated:a].lastObject; }
+- (NSArray *)popToRootViewControllerAnimated:(BOOL)a { return _stack.count < 2 ? @[] : [self popToViewController:_stack[0] animated:a]; }
+- (NSArray *)popToViewController:(UIViewController *)c animated:(BOOL)a {
+  NSUInteger i = [_stack indexOfObjectIdenticalTo:c];
+  if (i == NSNotFound) [NSException raise:NSInternalInconsistencyException format:@"Tried to pop to a view controller that doesn't exist."];
+  if (_finish) _finish();
+  NSArray<UIViewController *> *gone = [_stack subarrayWithRange:NSMakeRange(i + 1, _stack.count - i - 1)];
+  for (UIViewController *g in gone) [g willMoveToParentViewController:nil];
+  [_stack removeObjectsInArray:gone];
+  [self simShowTop:-1 animated:a gone:gone];
+  return gone;
+}
+- (UIScrollView *)simScrollOf:(UIViewController *)c {
+  UIView *v = c.viewIfLoaded;
+  if ([v isKindOfClass:[UIScrollView class]]) return (UIScrollView *)v;
+  UIView *first = v.subviews.firstObject;
+  return [first isKindOfClass:[UIScrollView class]] ? (UIScrollView *)first : nil;
+}
+- (void)simShowTop:(int)d animated:(BOOL)a { [self simShowTop:d animated:a gone:nil]; }
+- (UIViewControllerWrapperView *)simWrap:(UIViewController *)c {
+  UIViewControllerWrapperView *w = [[UIViewControllerWrapperView alloc] initWithFrame:_container.bounds];
+  w.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  UIView *v = c.view;
+  // Back under the bar as it was, so that a scroll view keeps its place.
+  NSValue *last = objc_getAssociatedObject(c, @selector(simWrap:));
+  if (last) w.simBarInsets = last.UIEdgeInsetsValue;
+  v.frame = w.bounds;
+  v.autoresizingMask = w.autoresizingMask;
+  [w addSubview:v];
+  return w;
+}
+- (void)simShowTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
+  UIViewController *to = _stack.lastObject, *from = _shown;
+  NSMutableArray *items = [NSMutableArray new];
+  for (UIViewController *c in _stack) [items addObject:c.navigationItem];
+  if (!_container || to == from) {
+    [_navigationBar simShow:items direction:d animated:NO];
+    [self.viewIfLoaded setNeedsLayout];
+    for (UIViewController *g in gone) if (![_stack containsObject:g]) [g removeFromParentViewController];
+    if (d > 0) [to didMoveToParentViewController:self];
+    return;
+  }
+  a = a && from && to && self.view.window && UIView.areAnimationsEnabled;
+  id<UINavigationControllerDelegate> del = self.delegate;
+  if (to && [del respondsToSelector:@selector(navigationController:willShowViewController:animated:)]) [del navigationController:self willShowViewController:to animated:a];
+  BOOL visible = self.view.window != nil;
+  if (a) to.simInTransition = from.simInTransition = YES;
+  if (visible) { [from simBeginDisappear:a]; }
+  UIViewControllerWrapperView *old = _wrapper, *now = _under;
+  BOOL uncovered = now != nil;
+  _under = nil;
+  if (to && !uncovered) {
+    now = [self simWrap:to];
+    if (visible) [to simBeginAppear:a];
+    if (d < 0 && old) [_container insertSubview:now belowSubview:old]; else [_container addSubview:now];
+  }
+  _wrapper = now; _shown = to;
+  [_navigationBar simShow:items direction:d animated:a];
+  UIScrollView *s = [self simScrollOf:to];
+  [self simScrollOf:from].simBarOwner = nil;
+  [self simLayoutBarFor:s fresh:YES];
+  s.simBarOwner = self;
+  __weak UINavigationController *me = self;
+  dispatch_block_t done = ^{
+    UINavigationController *n = me;
+    if (!n || (a && !n->_finish)) return;
+    n->_finish = nil;
+    [old removeFromSuperview];
+    [from.viewIfLoaded removeFromSuperview];
+    now.transform = CGAffineTransformIdentity;
+    n->_container.userInteractionEnabled = YES;
+    to.simInTransition = from.simInTransition = NO;
+    if (a) { [from simEndDisappear]; [to simEndAppear]; }
+    for (UIViewController *g in gone) if (![n->_stack containsObject:g]) [g removeFromParentViewController];
+    if (d > 0) [to didMoveToParentViewController:n];
+    if (to && [del respondsToSelector:@selector(navigationController:didShowViewController:animated:)]) [del navigationController:n didShowViewController:to animated:a];
+  };
+  if (!a) { done(); return; }
+  _finish = done;
+  _container.userInteractionEnabled = NO;
+  CGFloat w = _container.bounds.size.width;
+  CGAffineTransform right = CGAffineTransformMakeTranslation(w, 0), left = CGAffineTransformMakeTranslation(-w * 0.3, 0);
+  if (!uncovered) [UIView performWithoutAnimation:^{ now.transform = d < 0 ? left : right; [now layoutIfNeeded]; }];
+  [UIView animateWithDuration:kPushTime animations:^{
+    now.transform = CGAffineTransformIdentity;
+    old.transform = d < 0 ? right : left;
+  } completion:^(BOOL f) { done(); }];
+}
+
+#pragma mark Bar layout
+- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] ? kLargeHeight : 0; }
+- (void)simLayoutBarFor:(UIScrollView *)s fresh:(BOOL)fresh {
+  if (!_wrapper) return;
+  CGFloat top = self.view.safeAreaInsets.top, w = self.view.bounds.size.width;
+  if (!self.view.window) top = SIMScreenSafeArea().top;
+  // Under a tall status bar, iOS 18 starts the bar a little above the safe area.
+  CGFloat lift = !Glass() && !_navigationBarHidden && top > 50 ? 16.0 / 3 : 0;
+  top -= lift;
+  CGFloat h = _navigationBarHidden ? 0 : BarHeight(), large = self.simLargeHeight, shown = large, y = s ? s.contentOffset.y : 0;
+  // A scroll view that has been placed keeps its position; a new one starts at its top.
+  BOOL placed = s && y != 0;
+  if (placed) shown = MAX(0, -y - top - h);
+  if (!large) shown = 0;
+  CGFloat extra = MIN(shown, large);
+  s.simTopSlack = large - extra;
+  _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, 0, 0);
+  if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -BarHeight() : top, w, BarHeight() + shown);
+  _navigationBar.simLarge = shown;
+  _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5;
+}
+- (void)simContentScrolled:(UIScrollView *)s { if (s == [self simScrollOf:_shown]) [self simLayoutBarFor:s fresh:NO]; }
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  UIScrollView *s = [self simScrollOf:_shown];
+  if (s && !s.simBarOwner) s.simBarOwner = self;
+  [self simLayoutBarFor:s fresh:NO];
+}
+- (void)setNavigationBarHidden:(BOOL)h { [self setNavigationBarHidden:h animated:NO]; }
+- (void)setNavigationBarHidden:(BOOL)h animated:(BOOL)a {
+  if (h == _navigationBarHidden) return;
+  _navigationBarHidden = h;
+  if (!self.viewIfLoaded) return;
+  if (!h) _navigationBar.hidden = NO;
+  [UIView animateWithDuration:a ? 0.2 : 0 animations:^{
+    [self simLayoutBarFor:[self simScrollOf:self->_shown] fresh:NO];
+    [self->_navigationBar layoutIfNeeded];
+  } completion:^(BOOL f) { self->_navigationBar.hidden = self->_navigationBarHidden; }];
+}
+
+#pragma mark Swipe back
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)t { return _stack.count > 1 && !_finish && [t locationInView:self.view].x < 24; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+  CGPoint v = [_edge velocityInView:self.view];
+  return v.x > fabs(v.y) && !_navigationBarHidden && !self.topViewController.navigationItem.hidesBackButton;
+}
+- (void)simEdge:(UIPanGestureRecognizer *)g {
+  CGFloat w = _container.bounds.size.width, x = MAX(0, [g translationInView:self.view].x);
+  UIViewController *below = _stack.count > 1 ? _stack[_stack.count - 2] : nil;
+  if (g.state == UIGestureRecognizerStateBegan && below && !_under) {
+    below.simInTransition = YES;
+    [below simBeginAppear:YES];
+    _under = [self simWrap:below];
+    [_container insertSubview:_under belowSubview:_wrapper];
+  }
+  if (!_under) return;
+  if (g.state == UIGestureRecognizerStateEnded && (x > w / 2 || [g velocityInView:self.view].x > 300)) { [self popViewControllerAnimated:YES]; return; }
+  if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) {
+    _wrapper.transform = CGAffineTransformMakeTranslation(x, 0);
+    _under.transform = CGAffineTransformMakeTranslation(-0.3 * (w - x), 0);
+    return;
+  }
+  UIViewControllerWrapperView *u = _under;
+  _under = nil;
+  [below simBeginDisappear:YES];
+  [UIView animateWithDuration:0.25 animations:^{
+    self->_wrapper.transform = CGAffineTransformIdentity;
+    u.transform = CGAffineTransformMakeTranslation(-0.3 * w, 0);
+  } completion:^(BOOL f) { [u removeFromSuperview]; below.simInTransition = NO; [below simEndDisappear]; }];
+}
+@end
+
+@implementation UIViewController (UINavigationControllerItem)
+- (UINavigationItem *)navigationItem {
+  UINavigationItem *i = objc_getAssociatedObject(self, @selector(navigationItem));
+  if (!i) {
+    i = [[UINavigationItem alloc] initWithTitle:self.title];
+    objc_setAssociatedObject(self, @selector(navigationItem), i, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+  return i;
+}
+- (UINavigationController *)navigationController {
+  for (UIViewController *p = self.parentViewController; p; p = p.parentViewController) if ([p isKindOfClass:[UINavigationController class]]) return (id)p;
+  return nil;
+}
+@end

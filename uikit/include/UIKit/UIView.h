@@ -45,6 +45,7 @@ UIKIT_EXTERN const CGFloat UIViewNoIntrinsicMetric;
 @property(nonatomic) BOOL autoresizesSubviews;
 @property(nonatomic) UIViewAutoresizing autoresizingMask;
 @property(nonatomic) UIEdgeInsets layoutMargins;
+@property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
 @property(nonatomic, readonly) UIEdgeInsets safeAreaInsets;
 - (void)safeAreaInsetsDidChange;
 - (CGSize)sizeThatFits:(CGSize)size;

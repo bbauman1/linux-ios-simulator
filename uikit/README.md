@@ -47,9 +47,13 @@ element of the accessibility trees agrees, except that the title of the "Tap me"
 because the open font is not Apple's. Outside text, at most 0.11% of a page's pixels differ visibly.
 Scroll physics follow published constants and have not been measured against Apple's simulator.
 
+`03-contacts-uikit` runs without its search field (navigation, large titles, table, detail page, swipe to delete). Its
+layout follows Apple's iOS 18.0 reference; the glass bars of iOS 27 are only approximated. Inset grouped tables, swipe
+buttons and push timing are not measured yet.
+
 ## Not yet
 
-Table and collection views, navigation, text input, `UIButton.Configuration`, visual format constraints, right-to-left
+Text input and search fields, form controls, collection views, table editing mode, diffable data sources, storyboards, `UIButton.Configuration`, visual format constraints, right-to-left
 layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
 it yet.
 

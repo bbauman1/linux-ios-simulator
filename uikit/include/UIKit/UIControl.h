@@ -19,9 +19,13 @@ typedef NS_ENUM(NSInteger, UIControlContentHorizontalAlignment) {
   UIControlContentHorizontalAlignmentRight, UIControlContentHorizontalAlignmentFill,
   UIControlContentHorizontalAlignmentLeading, UIControlContentHorizontalAlignmentTrailing,
 };
-@class UIAction;
+@class UIAction, UIImage;
 typedef void (^UIActionHandler)(__kindof UIAction *action);
-@interface UIAction : NSObject
+@interface UIAction : NSObject <NSCopying>
++ (instancetype)actionWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable NSString *)identifier handler:(UIActionHandler)handler;
+@property(nonatomic, copy) NSString *title;
+@property(nullable, nonatomic, strong) UIImage *image;
+@property(nonatomic, readonly) NSString *identifier;
 + (instancetype)actionWithHandler:(UIActionHandler)handler;
 @property(nonatomic, readonly, nullable) id sender;
 @end

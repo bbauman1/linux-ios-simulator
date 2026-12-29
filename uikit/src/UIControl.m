@@ -6,6 +6,18 @@
 @end
 @implementation UIAction
 + (instancetype)actionWithHandler:(UIActionHandler)h { UIAction *a = [self new]; a.simHandler = h; return a; }
++ (instancetype)actionWithTitle:(NSString *)t image:(UIImage *)i identifier:(NSString *)n handler:(UIActionHandler)h {
+  UIAction *a = [self actionWithHandler:h];
+  a.title = t; a.image = i;
+  if (n) a->_identifier = [n copy];
+  return a;
+}
+- (instancetype)init { if ((self = [super init])) { _title = @""; _identifier = NSUUID.UUID.UUIDString; } return self; }
+- (id)copyWithZone:(NSZone *)z {
+  UIAction *a = [UIAction actionWithTitle:_title image:_image identifier:_identifier handler:self.simHandler];
+  return a;
+}
+- (void)simPerformFrom:(id)s { self.sender = s; if (self.simHandler) self.simHandler(self); }
 @end
 
 @interface SIMControlTarget : NSObject

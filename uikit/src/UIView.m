@@ -78,21 +78,42 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
              (m & UIViewAutoresizingFlexibleHeight) != 0, (m & UIViewAutoresizingFlexibleBottomMargin) != 0);
   self.frame = f;
 }
+// What is left of the superview's safe area here, plus bars and the controller's own additions.
 - (UIEdgeInsets)safeAreaInsets {
-  UIWindow *w = self.window;
-  if (!w) return UIEdgeInsetsZero;
+  if (!self.window) return UIEdgeInsetsZero;
   UIEdgeInsets s = SIMScreenSafeArea();
-  if ((UIView *)w != self) {
-    CGRect f = [self convertRect:self.bounds toView:w], b = w.bounds;
-    s.top = MAX(0, s.top - CGRectGetMinY(f));
-    s.left = MAX(0, s.left - CGRectGetMinX(f));
-    s.bottom = MAX(0, s.bottom - (CGRectGetMaxY(b) - CGRectGetMaxY(f)));
-    s.right = MAX(0, s.right - (CGRectGetMaxX(b) - CGRectGetMaxX(f)));
+  UIView *p = _superview;
+  if (p) {
+    s = p.safeAreaInsets;
+    // A transform, such as a slide during a push, doesn't count.
+    CGPoint c = self.center, k = self.layer.anchorPoint;
+    CGSize z = self.bounds.size;
+    CGRect f = CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height), b = p.bounds;
+    if (s.top > 0) s.top = MAX(0, s.top - (CGRectGetMinY(f) - CGRectGetMinY(b)));
+    if (s.left > 0) s.left = MAX(0, s.left - (CGRectGetMinX(f) - CGRectGetMinX(b)));
+    if (s.bottom > 0) s.bottom = MAX(0, s.bottom - (CGRectGetMaxY(b) - CGRectGetMaxY(f)));
+    if (s.right > 0) s.right = MAX(0, s.right - (CGRectGetMaxX(b) - CGRectGetMaxX(f)));
   }
-  UIEdgeInsets a = self.simViewController.additionalSafeAreaInsets;
-  return UIEdgeInsetsMake(s.top + a.top, s.left + a.left, s.bottom + a.bottom, s.right + a.right);
+  UIEdgeInsets a = self.simViewController.additionalSafeAreaInsets, c = _simBarInsets;
+  return UIEdgeInsetsMake(s.top + a.top + c.top, s.left + a.left + c.left, s.bottom + a.bottom + c.bottom, s.right + a.right + c.right);
 }
+- (void)setSimBarInsets:(UIEdgeInsets)i {
+  if (UIEdgeInsetsEqualToEdgeInsets(i, _simBarInsets)) return;
+  _simBarInsets = i;
+  [self simSafeAreaChanged];
+}
+- (void)simSafeAreaChanged {
+  [self safeAreaInsetsDidChange];
+  [self.simViewController viewSafeAreaInsetsDidChange];
+  if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
+  [self setNeedsLayout];
+  if ([self isKindOfClass:[UIScrollView class]]) return;  // its content does not sit under the bars
+  for (UIView *v in [_subviews copy]) [v simSafeAreaChanged];
+}
+- (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = _layoutMargins; return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
+- (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m { _layoutMargins = m; if (_simLayoutIfLoaded) [self simMarkLayoutDirty]; }
+- (NSArray<UIView *> *)simAccessibilityChildren { return nil; }
 - (void)safeAreaInsetsDidChange {}
 - (CGSize)sizeThatFits:(CGSize)s { return self.bounds.size; }
 - (void)sizeToFit { CGRect b = self.bounds; b.size = [self sizeThatFits:b.size]; self.bounds = b; }
@@ -187,7 +208,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (void)simWillMoveToWindow:(UIWindow *)w {
   UIViewController *vc = self.simViewController;
-  if (w) [vc viewWillAppear:NO]; else [vc viewWillDisappear:NO];
+  if (w) [vc simBeginAppear:NO]; else [vc simBeginDisappear:NO];
   [self willMoveToWindow:w];
   for (UIView *v in [_subviews copy]) [v simWillMoveToWindow:w];
 }
@@ -198,7 +219,10 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
   UIViewController *vc = self.simViewController;
   if (!vc) return;
-  SIMAfterLayout(^{ if (w) [vc viewDidAppear:NO]; else [vc viewDidDisappear:NO]; });
+  SIMAfterLayout(^{
+    if (vc.simInTransition) return;
+    if (w) [vc simEndAppear]; else [vc simEndDisappear];
+  });
 }
 - (BOOL)isDescendantOfView:(UIView *)v {
   for (UIView *p = self; p; p = p->_superview) if (p == v) return YES;

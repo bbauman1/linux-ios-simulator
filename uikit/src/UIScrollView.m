@@ -22,6 +22,7 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   int _lock;  // 1: horizontal only, 2: vertical only
   CALayer *_bars[2];
   double _barsUntil;
+  BOOL _seenWindow;
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -55,6 +56,7 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   self.bounds = b;
   [self setNeedsLayout];
   [self simPlaceBars];
+  [_simBarOwner simContentScrolled:self];
   id<UIScrollViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(scrollViewDidScroll:)]) [d scrollViewDidScroll:self];
 }
@@ -65,6 +67,7 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
 }
 // Content resting at its top stays there when the inset changes.
 - (void)simInsetsMayHaveChanged {
+  if (_seenWindow && !self.window) return;  // off screen there is no safe area; it is caught up with on return
   UIEdgeInsets old = _appliedInset, now = self.adjustedContentInset;
   if (UIEdgeInsetsEqualToEdgeInsets(old, now)) return;
   _appliedInset = now;
@@ -76,24 +79,15 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
 - (UIEdgeInsets)adjustedContentInset {
   UIEdgeInsets i = _contentInset;
   if (_contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) return i;
-  // Measured from the frame, since the bounds move with the content.
-  UIView *p = self.superview;
-  UIEdgeInsets s = p ? p.safeAreaInsets : UIEdgeInsetsZero;
-  CGRect f = self.frame, b = p.bounds;
+  UIEdgeInsets s = self.safeAreaInsets;
   BOOL all = _contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentAlways;
-  if (all || _contentSize.height > 0 || _alwaysBounceVertical) {
-    i.top += MAX(0, s.top - (CGRectGetMinY(f) - CGRectGetMinY(b)));
-    i.bottom += MAX(0, s.bottom - (CGRectGetMaxY(b) - CGRectGetMaxY(f)));
-  }
-  if (all || _contentSize.width > f.size.width || _alwaysBounceHorizontal) {
-    i.left += MAX(0, s.left - (CGRectGetMinX(f) - CGRectGetMinX(b)));
-    i.right += MAX(0, s.right - (CGRectGetMaxX(b) - CGRectGetMaxX(f)));
-  }
+  if (all || _contentSize.height > 0 || _alwaysBounceVertical) { i.top += s.top; i.bottom += s.bottom; }
+  if (all || _contentSize.width > self.bounds.size.width || _alwaysBounceHorizontal) { i.left += s.left; i.right += s.right; }
   return i;
 }
 - (void)simSetWindow:(UIWindow *)w {
   [super simSetWindow:w];
-  if (w) [self simInsetsMayHaveChanged];
+  if (w) { _seenWindow = YES; [self simInsetsMayHaveChanged]; }
 }
 - (void)setFrame:(CGRect)f {
   [super setFrame:f];
@@ -103,7 +97,7 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   [super layoutSubviews];
   [self simInsetsMayHaveChanged];  // Auto Layout moves the view without setFrame:
 }
-- (CGPoint)simMin { UIEdgeInsets i = self.adjustedContentInset; return CGPointMake(-i.left, -i.top); }
+- (CGPoint)simMin { UIEdgeInsets i = self.adjustedContentInset; return CGPointMake(-i.left, -i.top - _simTopSlack); }
 - (CGPoint)simMax {
   UIEdgeInsets i = self.adjustedContentInset;
   CGSize v = self.bounds.size;
@@ -198,6 +192,9 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   CGPoint natural = CGPointMake(to[0], to[1]), target = natural;
   if ([d respondsToSelector:@selector(scrollViewWillEndDragging:withVelocity:targetContentOffset:)])
     [d scrollViewWillEndDragging:self withVelocity:CGPointMake(v[0] / 1000, v[1] / 1000) targetContentOffset:&target];
+  // A large title ends up fully open or fully closed.
+  CGFloat large = [_simBarOwner simLargeHeight], closed = self.adjustedContentInset.top + _simTopSlack - large;
+  if (large > 0 && target.y > -closed - large && target.y < -closed && hi.y >= -closed) target.y = target.y < -closed - large / 2 ? -closed - large : -closed;
   double tt[2] = {target.x, target.y}, now = SIMNow();
   BOOL moving = NO;
   for (int i = 0; i < 2; i++) {

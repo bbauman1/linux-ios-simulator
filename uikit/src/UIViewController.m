@@ -1,6 +1,20 @@
 #import "UIKitPrivate.h"
 
-@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; }
+typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
+@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated; }
+- (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { return [self init]; }
+- (void)simBeginAppear:(BOOL)a {
+  if (_appearance == Appearing || _appearance == Shown) return;
+  _appearance = Appearing; _animated = a;
+  [self viewWillAppear:a];
+}
+- (void)simEndAppear { if (_appearance == Appearing) { _appearance = Shown; [self viewDidAppear:_animated]; } }
+- (void)simBeginDisappear:(BOOL)a {
+  if (_appearance == Disappearing || _appearance == Gone) return;
+  _appearance = Disappearing; _animated = a;
+  [self viewWillDisappear:a];
+}
+- (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; [self viewDidDisappear:_animated]; } }
 - (instancetype)init { if ((self = [super init])) _children = [NSMutableArray new]; return self; }
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
 - (void)setView:(UIView *)v {
@@ -19,6 +33,7 @@
   if (!_view) [NSException raise:NSInternalInconsistencyException format:@"-[%@ loadView] didn't set a view", NSStringFromClass([self class])];
   [self viewDidLoad];
 }
+- (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; }
 - (void)viewDidLoad {}
 - (void)viewWillAppear:(BOOL)a {}
 - (void)viewDidAppear:(BOOL)a {}

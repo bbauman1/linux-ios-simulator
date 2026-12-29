@@ -256,3 +256,20 @@ void SIMRunAfterLayout(void) {
   [gAfterLayout removeAllObjects];
   for (dispatch_block_t b in blocks) b();
 }
+
+@implementation NSValue (UIGeometryExtensions)
++ (NSValue *)valueWithCGPoint:(CGPoint)v { return [NSValue valueWithBytes:&v objCType:@encode(CGPoint)]; }
+- (CGPoint)CGPointValue { CGPoint v; [self getValue:&v]; return v; }
++ (NSValue *)valueWithCGSize:(CGSize)v { return [NSValue valueWithBytes:&v objCType:@encode(CGSize)]; }
+- (CGSize)CGSizeValue { CGSize v; [self getValue:&v]; return v; }
++ (NSValue *)valueWithCGRect:(CGRect)v { return [NSValue valueWithBytes:&v objCType:@encode(CGRect)]; }
+- (CGRect)CGRectValue { CGRect v; [self getValue:&v]; return v; }
++ (NSValue *)valueWithCGVector:(CGVector)v { return [NSValue valueWithBytes:&v objCType:@encode(CGVector)]; }
+- (CGVector)CGVectorValue { CGVector v; [self getValue:&v]; return v; }
++ (NSValue *)valueWithCGAffineTransform:(CGAffineTransform)v { return [NSValue valueWithBytes:&v objCType:@encode(CGAffineTransform)]; }
+- (CGAffineTransform)CGAffineTransformValue { CGAffineTransform v; [self getValue:&v]; return v; }
++ (NSValue *)valueWithUIEdgeInsets:(UIEdgeInsets)v { return [NSValue valueWithBytes:&v objCType:@encode(UIEdgeInsets)]; }
+- (UIEdgeInsets)UIEdgeInsetsValue { UIEdgeInsets v; [self getValue:&v]; return v; }
++ (NSValue *)valueWithDirectionalEdgeInsets:(NSDirectionalEdgeInsets)v { return [NSValue valueWithBytes:&v objCType:@encode(NSDirectionalEdgeInsets)]; }
+- (NSDirectionalEdgeInsets)directionalEdgeInsetsValue { NSDirectionalEdgeInsets v; [self getValue:&v]; return v; }
+@end

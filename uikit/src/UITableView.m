@@ -1,0 +1,585 @@
+#import "UIKitPrivate.h"
+
+const CGFloat UITableViewAutomaticDimension = -1;
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wobjc-protocol-method-implementation"  // Foundation declares some of these but has no code for them
+@implementation NSIndexPath (UIKitAdditions)
++ (instancetype)indexPathForRow:(NSInteger)r inSection:(NSInteger)s { NSUInteger i[] = {(NSUInteger)s, (NSUInteger)r}; return [NSIndexPath indexPathWithIndexes:i length:2]; }
++ (instancetype)indexPathForItem:(NSInteger)i inSection:(NSInteger)s { return [self indexPathForRow:i inSection:s]; }
+- (NSInteger)section { return (NSInteger)[self indexAtPosition:0]; }
+- (NSInteger)row { return (NSInteger)[self indexAtPosition:1]; }
+- (NSInteger)item { return self.row; }
+@end
+#pragma clang diagnostic pop
+#define IP(r, s) [NSIndexPath indexPathForRow:r inSection:s]
+
+// One section's measurements. Rows not yet shown have an estimated height.
+@interface SIMSection : NSObject { @public CGFloat y, pad, header, footer, end; NSInteger count; double *height, *rowY; BOOL *measured; UIView *headerView, *footerView; BOOL titlesLoaded; }
+@end
+@implementation SIMSection
+- (void)resize:(NSInteger)n { count = n; free(height); free(rowY); free(measured); height = calloc(n + 1, 8); rowY = calloc(n + 1, 8); measured = calloc(n + 1, sizeof(BOOL)); }
+- (void)dealloc { free(height); free(rowY); free(measured); }
+@end
+
+@interface UITableView () <UIGestureRecognizerDelegate>
+@end
+@implementation UITableView {
+  NSMutableArray<SIMSection *> *_sections;  // nil: not loaded
+  NSMutableDictionary<NSIndexPath *, UITableViewCell *> *_cells;
+  NSMutableDictionary<NSString *, NSMutableArray *> *_spare, *_spareHeaders;
+  NSMutableDictionary<NSString *, Class> *_classes, *_headerClasses;
+  NSMutableSet<NSIndexPath *> *_selected;
+  NSIndexPath *_pressed;
+  CGFloat _width;
+  int _nesting;
+  NSMutableSet *_del, *_ins, *_reload; NSMutableIndexSet *_delS, *_insS, *_reloadS; NSMutableArray<NSArray<NSIndexPath *> *> *_moves;
+  BOOL _updating, _instant, _placing;
+  UIPanGestureRecognizer *_swipe;
+  UITableViewCell *_open;          // showing swipe actions
+  CGFloat _openWidth; BOOL _fullSwipe;
+}
+@dynamic delegate;
+- (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f style:UITableViewStylePlain]; }
+- (instancetype)initWithFrame:(CGRect)f style:(UITableViewStyle)s {
+  if ((self = [super initWithFrame:f])) {
+    _style = s;
+    _cells = [NSMutableDictionary new]; _spare = [NSMutableDictionary new]; _spareHeaders = [NSMutableDictionary new];
+    _classes = [NSMutableDictionary new]; _headerClasses = [NSMutableDictionary new]; _selected = [NSMutableSet new];
+    _rowHeight = _estimatedRowHeight = _sectionHeaderHeight = _sectionFooterHeight = _sectionHeaderTopPadding = UITableViewAutomaticDimension;
+    _separatorStyle = UITableViewCellSeparatorStyleSingleLine;
+    _allowsSelection = YES;
+    self.alwaysBounceVertical = YES;
+    self.backgroundColor = s == UITableViewStylePlain ? UIColor.systemBackgroundColor : UIColor.systemGroupedBackgroundColor;
+    _swipe = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(simSwipe:)];
+    [self addGestureRecognizer:_swipe];
+  }
+  return self;
+}
+- (UIColor *)separatorColor { return _separatorColor ?: UIColor.separatorColor; }
+- (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self reloadData]; }
+- (void)setDelegate:(id<UITableViewDelegate>)d { [super setDelegate:d]; [self reloadData]; }
+- (void)setRowHeight:(CGFloat)h { _rowHeight = h; [self reloadData]; }
+- (void)setTableHeaderView:(UIView *)v { [_tableHeaderView removeFromSuperview]; _tableHeaderView = v; if (v) [self addSubview:v]; [self simPosition]; [self setNeedsLayout]; }
+- (void)setTableFooterView:(UIView *)v { [_tableFooterView removeFromSuperview]; _tableFooterView = v; if (v) [self addSubview:v]; [self simPosition]; [self setNeedsLayout]; }
+- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
+
+#pragma mark Reuse
+- (void)registerClass:(Class)c forCellReuseIdentifier:(NSString *)i { _classes[i] = c; }
+- (void)registerClass:(Class)c forHeaderFooterViewReuseIdentifier:(NSString *)i { _headerClasses[i] = c; }
+- (UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)i {
+  UITableViewCell *c = _spare[i].lastObject;
+  if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; return c; }
+  return _classes[i] ? [[_classes[i] alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:i] : nil;
+}
+- (UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)i forIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [self dequeueReusableCellWithIdentifier:i];
+  if (!c) [NSException raise:NSInternalInconsistencyException format:@"unable to dequeue a cell with identifier %@ - must register a nib or a class for the identifier or connect a prototype cell in a storyboard", i];
+  return c;
+}
+- (UITableViewHeaderFooterView *)dequeueReusableHeaderFooterViewWithIdentifier:(NSString *)i {
+  UITableViewHeaderFooterView *v = _spareHeaders[i].lastObject;
+  if (v) { [_spareHeaders[i] removeLastObject]; [v prepareForReuse]; return v; }
+  return _headerClasses[i] ? [[_headerClasses[i] alloc] initWithReuseIdentifier:i] : nil;
+}
+- (void)simRecycle:(UITableViewCell *)c at:(NSIndexPath *)p {
+  [c removeFromSuperview];
+  if (c == _open) _open = nil;
+  if (c.reuseIdentifier) {
+    if (!_spare[c.reuseIdentifier]) _spare[c.reuseIdentifier] = [NSMutableArray new];
+    [_spare[c.reuseIdentifier] addObject:c];
+  }
+  if (p && [self.delegate respondsToSelector:@selector(tableView:didEndDisplayingCell:forRowAtIndexPath:)]) [self.delegate tableView:self didEndDisplayingCell:c forRowAtIndexPath:p];
+}
+- (void)simRecycleHeader:(UIView *)v {
+  [v removeFromSuperview];
+  NSString *i = [v isKindOfClass:[UITableViewHeaderFooterView class]] ? ((UITableViewHeaderFooterView *)v).reuseIdentifier : nil;
+  if (!i) return;
+  if (!_spareHeaders[i]) _spareHeaders[i] = [NSMutableArray new];
+  [_spareHeaders[i] addObject:v];
+}
+
+#pragma mark Data
+- (BOOL)simGrouped { return _style != UITableViewStylePlain; }
+- (CGFloat)simSide { return _style == UITableViewStyleInsetGrouped ? SIMSideMargin(self.bounds.size.width) : 0; }
+- (void)reloadData {
+  for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
+  [_cells removeAllObjects];
+  for (SIMSection *s in _sections) { [self simRecycleHeader:s->headerView]; [self simRecycleHeader:s->footerView]; }
+  _sections = nil;
+  [_selected removeAllObjects];
+  _pressed = nil;
+  [self setNeedsLayout];
+}
+- (NSInteger)simAskSections {
+  id<UITableViewDataSource> d = _dataSource;
+  return !d ? 0 : [d respondsToSelector:@selector(numberOfSectionsInTableView:)] ? [d numberOfSectionsInTableView:self] : 1;
+}
+- (CGFloat)simEstimate:(NSIndexPath *)p {
+  id<UITableViewDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(tableView:estimatedHeightForRowAtIndexPath:)]) return [d tableView:self estimatedHeightForRowAtIndexPath:p];
+  return _estimatedRowHeight > 0 ? _estimatedRowHeight : SIMSystemVersion() >= 26 ? 53 : 44 + 1.0 / 3;
+}
+- (void)simFillHeight:(SIMSection *)s row:(NSInteger)r section:(NSInteger)n {
+  id<UITableViewDelegate> d = self.delegate;
+  CGFloat h = [d respondsToSelector:@selector(tableView:heightForRowAtIndexPath:)] ? [d tableView:self heightForRowAtIndexPath:IP(r, n)] : _rowHeight;
+  s->measured[r] = h >= 0;
+  s->height[r] = h >= 0 ? h : [self simEstimate:IP(r, n)];
+}
+- (void)simLoad {
+  if (_sections) return;
+  _sections = [NSMutableArray new];
+  NSInteger n = [self simAskSections];
+  for (NSInteger i = 0; i < n; i++) {
+    SIMSection *s = [SIMSection new];
+    [s resize:[_dataSource tableView:self numberOfRowsInSection:i]];
+    for (NSInteger r = 0; r < s->count; r++) [self simFillHeight:s row:r section:i];
+    [_sections addObject:s];
+  }
+  [self simLoadTitles];
+  [self simPosition];
+}
+// Headers and footers are made for every section at once.
+- (UIView *)simTitle:(NSInteger)i footer:(BOOL)foot height:(CGFloat *)out {
+  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDataSource> ds = _dataSource;
+  UIView *v = nil;
+  if (!foot && [d respondsToSelector:@selector(tableView:viewForHeaderInSection:)]) v = [d tableView:self viewForHeaderInSection:i];
+  if (foot && [d respondsToSelector:@selector(tableView:viewForFooterInSection:)]) v = [d tableView:self viewForFooterInSection:i];
+  if (!v) {
+    NSString *t = nil;
+    if (!foot && [ds respondsToSelector:@selector(tableView:titleForHeaderInSection:)]) t = [ds tableView:self titleForHeaderInSection:i];
+    if (foot && [ds respondsToSelector:@selector(tableView:titleForFooterInSection:)]) t = [ds tableView:self titleForFooterInSection:i];
+    if (t) {
+      UITableViewHeaderFooterView *h = [[UITableViewHeaderFooterView alloc] initWithReuseIdentifier:nil];
+      h.simGrouped = self.simGrouped;
+      UIListContentConfiguration *c = foot && self.simGrouped ? [UIListContentConfiguration groupedFooterConfiguration] : h.defaultContentConfiguration;
+      c.text = !foot && self.simGrouped && SIMSystemVersion() < 26 ? t.uppercaseString : t;
+      h.contentConfiguration = c;
+      v = h;
+    }
+  }
+  CGFloat h = foot ? _sectionFooterHeight : _sectionHeaderHeight;
+  if (!foot && [d respondsToSelector:@selector(tableView:heightForHeaderInSection:)]) h = [d tableView:self heightForHeaderInSection:i];
+  if (foot && [d respondsToSelector:@selector(tableView:heightForFooterInSection:)]) h = [d tableView:self heightForFooterInSection:i];
+  if (h < 0) {
+    CGFloat w = MAX(0, self.bounds.size.width - 2 * self.simSide);
+    if ([v isKindOfClass:[UITableViewHeaderFooterView class]]) h = [(UITableViewHeaderFooterView *)v simHeightForWidth:w];
+    else if (v) h = v.bounds.size.height > 0 ? v.bounds.size.height : [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:1000 verticalFittingPriority:50].height;
+    else h = !self.simGrouped ? 0 : foot ? 0 : i == 0 ? 35 : 17.5;
+    h = SIMCeilToPixel(h);
+  }
+  *out = h;
+  return v;
+}
+- (void)simLoadTitles {
+  for (NSInteger i = 0; i < (NSInteger)_sections.count; i++) {
+    SIMSection *s = _sections[i];
+    if (s->titlesLoaded) continue;
+    s->titlesLoaded = YES;
+    s->headerView = [self simTitle:i footer:NO height:&s->header];
+    s->footerView = [self simTitle:i footer:YES height:&s->footer];
+    s->pad = !self.simGrouped && s->headerView ? (_sectionHeaderTopPadding >= 0 ? _sectionHeaderTopPadding : 22) : 0;
+  }
+}
+- (void)simPosition {
+  if (!_sections) return;
+  CGFloat y = _tableHeaderView.frame.size.height;
+  for (SIMSection *s in _sections) {
+    s->y = y;
+    y += s->pad + s->header;
+    for (NSInteger r = 0; r < s->count; r++) { s->rowY[r] = y; y += s->height[r]; }
+    y += s->footer;
+    s->end = y;
+  }
+  y += _tableFooterView.frame.size.height;
+  if (self.simGrouped && _sections.count) y += 20;
+  CGSize z = CGSizeMake(self.bounds.size.width, y);
+  if (!CGSizeEqualToSize(z, self.contentSize)) self.contentSize = z;
+}
+
+#pragma mark Layout
+- (CGRect)simRowRect:(SIMSection *)s row:(NSInteger)r { CGFloat x = self.simSide; return CGRectMake(x, s->rowY[r], self.bounds.size.width - 2 * x, s->height[r]); }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  if (self.bounds.size.width <= 0) return;
+  if (_width != self.bounds.size.width) {
+    BOOL first = _width == 0;
+    _width = self.bounds.size.width;
+    if (!first) [self simRemeasure];
+  }
+  [self simLoad];
+  if (_updating) { [self simPlace]; return; }
+  // Scrolling and new rows move at once, even inside someone else's animation.
+  if (SIMAnimationState.current) { [self simPlace]; return; }
+  [UIView performWithoutAnimation:^{ [self simPlace]; }];
+}
+- (void)simRemeasure {
+  for (NSInteger i = 0; i < (NSInteger)_sections.count; i++) {
+    SIMSection *s = _sections[i];
+    for (NSInteger r = 0; r < s->count; r++) [self simFillHeight:s row:r section:i];
+  }
+  [self simPosition];
+}
+- (UITableViewCell *)simMakeCell:(NSIndexPath *)p {
+  UITableViewCell *c = [_dataSource tableView:self cellForRowAtIndexPath:p];
+  if (!c) [NSException raise:NSInternalInconsistencyException format:@"UITableView (%@) failed to obtain a cell from its dataSource (%@)", self, _dataSource];
+  c.simTable = self;
+  if (_style != UITableViewStylePlain && [c.backgroundColor isEqual:UIColor.systemBackgroundColor]) c.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
+  [c setSelected:[_selected containsObject:p] animated:NO];
+  return c;
+}
+// Laying out a new cell can come back here through the table; once is enough.
+- (void)simPlace {
+  if (_placing) return;
+  _placing = YES;
+  @try { [self simPlaceNow]; } @finally { _placing = NO; }
+}
+- (void)simPlaceNow {
+  CGRect v = self.bounds;
+  CGFloat top = CGRectGetMinY(v), bottom = CGRectGetMaxY(v);
+  _backgroundView.frame = v;
+  if (_tableHeaderView) { CGRect f = _tableHeaderView.frame; f.origin = CGPointZero; f.size.width = v.size.width; _tableHeaderView.frame = f; }
+  NSMutableSet *keep = [NSMutableSet new];
+  id<UITableViewDelegate> d = self.delegate;
+  for (NSInteger i = 0; i < (NSInteger)_sections.count; i++) {
+    SIMSection *s = _sections[i];
+    if (s->end < top) continue;
+    if (s->y > bottom) break;
+    // Binary search for the first visible row.
+    NSInteger lo = 0, hi = s->count;
+    while (lo < hi) { NSInteger m = (lo + hi) / 2; if (s->rowY[m] + s->height[m] <= top) lo = m + 1; else hi = m; }
+    for (NSInteger r = lo; r < s->count && s->rowY[r] < bottom; r++) {
+      NSIndexPath *p = IP(r, i);
+      UITableViewCell *c = _cells[p];
+      BOOL fresh = !c;
+      if (fresh) { c = [self simMakeCell:p]; _cells[p] = c; }
+      if (!s->measured[r]) {
+        s->measured[r] = YES;
+        CGFloat h = [c simHeightForWidth:v.size.width - 2 * self.simSide];
+        if (h != s->height[r]) { s->height[r] = h; [self simPosition]; }
+      }
+      [keep addObject:p];
+      CGRect f = [self simRowRect:s row:r];
+      if (fresh) [UIView performWithoutAnimation:^{ c.frame = f; [self simStyle:c row:r of:s]; }];
+      else { c.frame = f; [self simStyle:c row:r of:s]; }
+      if (fresh) {
+        if (d && [d respondsToSelector:@selector(tableView:willDisplayCell:forRowAtIndexPath:)]) [d tableView:self willDisplayCell:c forRowAtIndexPath:p];
+        [self insertSubview:c atIndex:_backgroundView ? 1 : 0];
+        if (_updating) {
+          [UIView performWithoutAnimation:^{ c.alpha = 0; [c layoutIfNeeded]; }];
+          c.alpha = 1;
+        }
+      }
+    }
+  }
+  for (NSIndexPath *p in _cells.allKeys)
+    if (![keep containsObject:p]) { UITableViewCell *c = _cells[p]; [_cells removeObjectForKey:p]; [self simRecycle:c at:p]; }
+  CGFloat x = self.simSide, stick = top + self.adjustedContentInset.top;
+  for (SIMSection *s in _sections) {
+    BOOL on = s->end >= top && s->y <= bottom;
+    for (int k = 0; k < 2; k++) {
+      UIView *h = k ? s->footerView : s->headerView;
+      if (!h) continue;
+      if (!on) { [h removeFromSuperview]; continue; }
+      CGFloat hh = k ? s->footer : s->header, y = k ? s->end - hh : s->y + s->pad;
+      BOOL stuck = NO;
+      if (!k && !self.simGrouped && y < stick) { y = MIN(stick, s->end - hh); stuck = YES; }  // plain headers stay in view
+      CGRect f = CGRectMake(x, y, v.size.width - 2 * x, hh);
+      BOOL fresh = h.superview != self;
+      if (fresh) { [UIView performWithoutAnimation:^{ h.frame = f; }]; [self addSubview:h]; } else h.frame = f;
+      if ([h isKindOfClass:[UITableViewHeaderFooterView class]] && !self.simGrouped && !h.layer.zPosition) h.layer.zPosition = 1;
+      if (!self.simGrouped && SIMSystemVersion() < 26 && [h isKindOfClass:[UITableViewHeaderFooterView class]]) [self simBackHeader:h stuck:stuck];
+    }
+  }
+  if (_tableFooterView) {
+    CGRect f = _tableFooterView.frame;
+    f.origin = CGPointMake(0, _sections.lastObject ? _sections.lastObject->end : _tableHeaderView.frame.size.height);
+    f.size.width = v.size.width;
+    _tableFooterView.frame = f;
+  }
+}
+- (void)simStyle:(UITableViewCell *)c row:(NSInteger)r of:(SIMSection *)s {
+  BOOL last = r == s->count - 1, inset = _style == UITableViewStyleInsetGrouped;
+  // iOS 18 also draws a line under each header of a plain table.
+  c.simTopSeparator = r == 0 && s->headerView && !self.simGrouped && _separatorStyle != UITableViewCellSeparatorStyleNone && SIMSystemVersion() < 26;
+  c.simSeparatorHidden = _separatorStyle == UITableViewCellSeparatorStyleNone || (inset && last);
+  if (!inset) return;
+  c.layer.cornerRadius = r == 0 || last ? (SIMSystemVersion() >= 26 ? 26 : 10) : 0;
+  c.layer.cornerCurve = kCACornerCurveContinuous;
+  c.layer.maskedCorners = (r == 0 ? kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner : 0) | (last ? kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner : 0);
+}
+
+// A header held at the top takes the bar's material.
+- (void)simBackHeader:(UIView *)h stuck:(BOOL)on {
+  h.backgroundColor = on ? SIMBarColor(self.traitCollection) : nil;
+  sr_layer_set_number(h.layer.srLayer, SR_BACKDROP_BLUR_RADIUS, on ? 20 : 0);
+}
+- (NSString *)simAccessibilityRole { return @"scrollView"; }
+#pragma mark Queries
+- (NSInteger)numberOfSections { [self simLoad]; return (NSInteger)_sections.count; }
+- (NSInteger)numberOfRowsInSection:(NSInteger)s { [self simLoad]; return _sections[s]->count; }
+- (CGRect)rectForRowAtIndexPath:(NSIndexPath *)p {
+  [self simLoad];
+  if (p.section >= (NSInteger)_sections.count || p.row >= _sections[p.section]->count) return CGRectZero;
+  return [self simRowRect:_sections[p.section] row:p.row];
+}
+- (CGRect)rectForSection:(NSInteger)i { [self simLoad]; SIMSection *s = _sections[i]; return CGRectMake(0, s->y, self.bounds.size.width, s->end - s->y); }
+- (NSIndexPath *)indexPathForRowAtPoint:(CGPoint)q {
+  [self simLoad];
+  for (NSInteger i = 0; i < (NSInteger)_sections.count; i++) {
+    SIMSection *s = _sections[i];
+    for (NSInteger r = 0; q.y >= s->y && q.y < s->end && r < s->count; r++) if (q.y >= s->rowY[r] && q.y < s->rowY[r] + s->height[r]) return IP(r, i);
+  }
+  return nil;
+}
+- (NSIndexPath *)indexPathForCell:(UITableViewCell *)c { return [_cells allKeysForObject:c].firstObject; }
+- (UITableViewCell *)cellForRowAtIndexPath:(NSIndexPath *)p { return _cells[p]; }
+- (UIView *)headerViewForSection:(NSInteger)s { return s < (NSInteger)_sections.count && _sections[s]->headerView.superview ? _sections[s]->headerView : nil; }
+- (NSArray *)indexPathsForVisibleRows { return [_cells.allKeys sortedArrayUsingSelector:@selector(compare:)]; }
+- (NSArray *)visibleCells { NSMutableArray *a = [NSMutableArray new]; for (NSIndexPath *p in self.indexPathsForVisibleRows) [a addObject:_cells[p]]; return a; }
+- (void)scrollToRowAtIndexPath:(NSIndexPath *)p atScrollPosition:(UITableViewScrollPosition)at animated:(BOOL)a {
+  [self layoutIfNeeded];
+  CGRect r = [self rectForRowAtIndexPath:p];
+  if (at == UITableViewScrollPositionNone) { [self scrollRectToVisible:r animated:a]; return; }
+  UIEdgeInsets i = self.adjustedContentInset;
+  CGFloat view = self.bounds.size.height - i.top - i.bottom, y = r.origin.y - i.top;
+  if (at == UITableViewScrollPositionMiddle) y -= (view - r.size.height) / 2;
+  if (at == UITableViewScrollPositionBottom) y -= view - r.size.height;
+  CGFloat most = MAX(-i.top, self.contentSize.height + i.bottom - self.bounds.size.height);
+  [self setContentOffset:CGPointMake(self.contentOffset.x, MAX(-i.top, MIN(most, y))) animated:a];
+}
+
+#pragma mark Selection
+- (NSArray *)indexPathsForSelectedRows { return _selected.count ? [_selected.allObjects sortedArrayUsingSelector:@selector(compare:)] : nil; }
+- (NSIndexPath *)indexPathForSelectedRow { return self.indexPathsForSelectedRows.firstObject; }
+- (void)selectRowAtIndexPath:(NSIndexPath *)p animated:(BOOL)a scrollPosition:(UITableViewScrollPosition)at {
+  if (!_allowsMultipleSelection || !p) for (NSIndexPath *o in [_selected copy]) if (![o isEqual:p]) [self deselectRowAtIndexPath:o animated:a];
+  if (!p) return;
+  [_selected addObject:p];
+  [_cells[p] setSelected:YES animated:a];
+  if (at != UITableViewScrollPositionNone) [self scrollToRowAtIndexPath:p atScrollPosition:at animated:a];
+}
+- (void)deselectRowAtIndexPath:(NSIndexPath *)p animated:(BOOL)a { [_selected removeObject:p]; [_cells[p] setSelected:NO animated:a]; }
+- (void)simCell:(UITableViewCell *)c touch:(UITouchPhase)phase {
+  NSIndexPath *p = [self indexPathForCell:c];
+  id<UITableViewDelegate> d = self.delegate;
+  if (phase == UITouchPhaseBegan) {
+    _pressed = nil;
+    if (_open) { [self simCloseSwipe]; return; }
+    if (!p || !_allowsSelection) return;
+    if ([d respondsToSelector:@selector(tableView:shouldHighlightRowAtIndexPath:)] && ![d tableView:self shouldHighlightRowAtIndexPath:p]) return;
+    _pressed = p;
+    [c setHighlighted:YES animated:NO];
+    return;
+  }
+  NSIndexPath *pressed = _pressed;
+  _pressed = nil;
+  if (!pressed) return;
+  if (phase == UITouchPhaseEnded && [pressed isEqual:p]) {
+    if (_allowsMultipleSelection && [_selected containsObject:p]) {
+      [c setHighlighted:NO animated:NO];
+      [self deselectRowAtIndexPath:p animated:NO];
+      if ([d respondsToSelector:@selector(tableView:didDeselectRowAtIndexPath:)]) [d tableView:self didDeselectRowAtIndexPath:p];
+      return;
+    }
+    NSIndexPath *to = [d respondsToSelector:@selector(tableView:willSelectRowAtIndexPath:)] ? [d tableView:self willSelectRowAtIndexPath:p] : p;
+    if (to) {
+      NSArray *before = _allowsMultipleSelection ? nil : self.indexPathsForSelectedRows;
+      [self selectRowAtIndexPath:to animated:NO scrollPosition:UITableViewScrollPositionNone];
+      [c setHighlighted:NO animated:NO];
+      for (NSIndexPath *o in before)
+        if (![o isEqual:to] && [d respondsToSelector:@selector(tableView:didDeselectRowAtIndexPath:)]) [d tableView:self didDeselectRowAtIndexPath:o];
+      if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)]) [d tableView:self didSelectRowAtIndexPath:to];
+      return;
+    }
+  }
+  [c setHighlighted:NO animated:NO];
+}
+- (void)simAccessoryTapped:(UITableViewCell *)c {
+  NSIndexPath *p = [self indexPathForCell:c];
+  if (p && [self.delegate respondsToSelector:@selector(tableView:accessoryButtonTappedForRowWithIndexPath:)]) [self.delegate tableView:self accessoryButtonTappedForRowWithIndexPath:p];
+}
+
+#pragma mark Swipe actions
+- (UISwipeActionsConfiguration *)simActionsAt:(NSIndexPath *)p {
+  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDataSource> ds = _dataSource;
+  if ([ds respondsToSelector:@selector(tableView:canEditRowAtIndexPath:)] && ![ds tableView:self canEditRowAtIndexPath:p]) return nil;
+  if ([d respondsToSelector:@selector(tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:)]) return [d tableView:self trailingSwipeActionsConfigurationForRowAtIndexPath:p];
+  if (![ds respondsToSelector:@selector(tableView:commitEditingStyle:forRowAtIndexPath:)]) return nil;
+  NSString *t = [d respondsToSelector:@selector(tableView:titleForDeleteConfirmationButtonForRowAtIndexPath:)] ? [d tableView:self titleForDeleteConfirmationButtonForRowAtIndexPath:p] : nil;
+  __weak UITableView *me = self;
+  return [UISwipeActionsConfiguration configurationWithActions:@[ [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:t ?: @"Delete"
+      handler:^(UIContextualAction *a, UIView *v, void (^done)(BOOL)) {
+        UITableView *t = me;
+        UITableViewCell *c = t ? t->_open : nil;
+        NSIndexPath *now = c ? [t indexPathForCell:c] : nil;
+        if (now) [t.dataSource tableView:t commitEditingStyle:UITableViewCellEditingStyleDelete forRowAtIndexPath:now];
+        done(now != nil);
+      }] ]];
+}
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+  if (g != _swipe) return [super gestureRecognizerShouldBegin:g];
+  CGPoint v = [_swipe velocityInView:nil];
+  if (fabs(v.x) <= fabs(v.y)) return NO;
+  if (_open) return YES;
+  if (v.x > 0) return NO;
+  NSIndexPath *p = [self indexPathForRowAtPoint:[_swipe locationInView:self]];
+  UITableViewCell *c = p ? _cells[p] : nil;
+  UISwipeActionsConfiguration *k = c ? [self simActionsAt:p] : nil;
+  if (!k.actions.count) return NO;
+  c.simActions = k.actions;
+  _open = c;
+  _fullSwipe = k.performsFirstActionWithFullSwipe;
+  _openWidth = 82 * k.actions.count;
+  return YES;
+}
+- (void)simSwipe:(UIPanGestureRecognizer *)g {
+  if (!_open) return;
+  static CGFloat start;
+  if (g.state == UIGestureRecognizerStateBegan) start = _open.simSwipe;
+  CGFloat x = MAX(0, start - [g translationInView:nil].x), w = _open.bounds.size.width;
+  if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) { _open.simSwipe = x; return; }
+  if (g.state != UIGestureRecognizerStateEnded) { [self simCloseSwipe]; return; }
+  CGFloat v = [g velocityInView:nil].x;
+  if (_fullSwipe && x > w * 0.55) { [self simPerform:_open.simActions.firstObject from:_open]; return; }
+  if (v > 200 || (x < _openWidth / 2 && v > -200)) { [self simCloseSwipe]; return; }
+  UITableViewCell *c = _open;
+  [UIView animateWithDuration:0.25 animations:^{ c.simSwipe = self->_openWidth; }];
+}
+- (void)simCloseSwipe {
+  UITableViewCell *c = _open;
+  _open = nil;
+  [UIView animateWithDuration:0.25 animations:^{ c.simSwipe = 0; } completion:^(BOOL f) { if (c.simSwipe == 0) c.simActions = nil; }];
+}
+- (void)simPerform:(UIContextualAction *)a from:(UIView *)source {
+  UITableViewCell *c = _open;
+  if (a.style == UIContextualActionStyleDestructive) [UIView animateWithDuration:0.2 animations:^{ c.simSwipe = c.bounds.size.width; }];
+  __weak UITableView *me = self;
+  a.simHandler(a, source, ^(BOOL ok) {
+    UITableView *t = me;
+    // Still in the table: the row was not deleted.
+    if (t && t->_open == c && c && [t indexPathForCell:c]) [t simCloseSwipe];
+  });
+}
+
+#pragma mark Updates
+- (void)beginUpdates {
+  if (_nesting++) return;
+  [self simLoad];
+  _del = [NSMutableSet new]; _ins = [NSMutableSet new]; _reload = [NSMutableSet new]; _moves = [NSMutableArray new];
+  _delS = [NSMutableIndexSet new]; _insS = [NSMutableIndexSet new]; _reloadS = [NSMutableIndexSet new];
+  _instant = NO;
+}
+#define UPDATE(...) [self beginUpdates]; if (a == UITableViewRowAnimationNone) _instant = YES; __VA_ARGS__; [self endUpdates]
+- (void)insertSections:(NSIndexSet *)s withRowAnimation:(UITableViewRowAnimation)a { UPDATE([_insS addIndexes:s]); }
+- (void)deleteSections:(NSIndexSet *)s withRowAnimation:(UITableViewRowAnimation)a { UPDATE([_delS addIndexes:s]); }
+- (void)reloadSections:(NSIndexSet *)s withRowAnimation:(UITableViewRowAnimation)a { UPDATE([_reloadS addIndexes:s]); }
+- (void)insertRowsAtIndexPaths:(NSArray *)p withRowAnimation:(UITableViewRowAnimation)a { UPDATE([_ins addObjectsFromArray:p]); }
+- (void)deleteRowsAtIndexPaths:(NSArray *)p withRowAnimation:(UITableViewRowAnimation)a { UPDATE([_del addObjectsFromArray:p]); }
+- (void)reloadRowsAtIndexPaths:(NSArray *)p withRowAnimation:(UITableViewRowAnimation)a { UPDATE([_reload addObjectsFromArray:p]); }
+- (void)moveRowAtIndexPath:(NSIndexPath *)f toIndexPath:(NSIndexPath *)t { [self beginUpdates]; [_moves addObject:@[ f, t ]]; [self endUpdates]; }
+- (void)performBatchUpdates:(void (NS_NOESCAPE ^)(void))u completion:(void (^)(BOOL))done {
+  [self beginUpdates];
+  if (u) u();
+  [self simEndUpdates:done];
+}
+- (void)endUpdates { [self simEndUpdates:nil]; }
+- (void)simEndUpdates:(void (^)(BOOL))done {
+  if (_nesting == 0 || --_nesting) return;
+  NSArray<SIMSection *> *old = _sections;
+  NSInteger n = [self simAskSections], was = (NSInteger)old.count;
+  if (n != was + (NSInteger)_insS.count - (NSInteger)_delS.count)
+    [NSException raise:NSInternalInconsistencyException format:@"Invalid update: invalid number of sections. The number of sections contained in the table view after the update (%d) must be equal to the number of sections contained in the table view before the update (%d), plus or minus the number of sections inserted or deleted (%d inserted, %d deleted).", (int)n, (int)was, (int)_insS.count, (int)_delS.count];
+  NSMutableDictionary<NSIndexPath *, NSIndexPath *> *map = [NSMutableDictionary new];  // old to new, for rows that stay
+  NSMutableDictionary<NSIndexPath *, NSIndexPath *> *moved = [NSMutableDictionary new];
+  NSMutableSet *arrivals = [NSMutableSet new];
+  for (NSArray *m in _moves) { moved[m[0]] = m[1]; [arrivals addObject:m[1]]; }
+  NSMutableArray<SIMSection *> *fresh = [NSMutableArray new];
+  NSInteger o = 0;
+  for (NSInteger i = 0; i < n; i++) {
+    SIMSection *s = [SIMSection new];
+    [s resize:[_dataSource tableView:self numberOfRowsInSection:i]];
+    for (NSInteger r = 0; r < s->count; r++) [self simFillHeight:s row:r section:i];
+    if (![_insS containsIndex:i]) {
+      while ([_delS containsIndex:o]) o++;
+      SIMSection *b = old[o];
+      if (![_reloadS containsIndex:o]) {
+        NSInteger to = 0, gone = 0, came = 0;
+        for (NSInteger r = 0; r < s->count; r++) if ([_ins containsObject:IP(r, i)] || [arrivals containsObject:IP(r, i)]) came++;
+        for (NSInteger r = 0; r < b->count; r++) {
+          NSIndexPath *p = IP(r, o);
+          if ([_del containsObject:p] || moved[p]) { gone++; continue; }
+          while (to < s->count && ([_ins containsObject:IP(to, i)] || [arrivals containsObject:IP(to, i)])) to++;
+          if (to < s->count) { map[p] = IP(to, i); to++; }
+        }
+        if (s->count != b->count - gone + came)
+          [NSException raise:NSInternalInconsistencyException format:@"Invalid update: invalid number of rows in section %d. The number of rows contained in an existing section after the update (%d) must be equal to the number of rows contained in that section before the update (%d), plus or minus the number of rows inserted or deleted from that section (%d inserted, %d deleted) and plus or minus the number of rows moved into or out of that section.", (int)i, (int)s->count, (int)b->count, (int)came, (int)gone];
+        s->headerView = b->headerView; s->footerView = b->footerView; s->header = b->header; s->footer = b->footer; s->pad = b->pad;
+        s->titlesLoaded = YES;
+        b->headerView = b->footerView = nil;
+      }
+      o++;
+    }
+    [fresh addObject:s];
+  }
+  [map addEntriesFromDictionary:moved];
+  for (NSIndexPath *p in map) {
+    NSIndexPath *q = map[p];
+    SIMSection *b = old[p.section], *s = fresh[q.section];
+    if (b->measured[p.row] && !s->measured[q.row] && ![_reload containsObject:p]) { s->measured[q.row] = YES; s->height[q.row] = b->height[p.row]; }
+  }
+  NSMutableArray<UIView *> *leaving = [NSMutableArray new];
+  NSMutableDictionary *cells = [NSMutableDictionary new];
+  for (NSIndexPath *p in _cells) {
+    NSIndexPath *q = map[p];
+    if (q && ![_reload containsObject:p]) cells[q] = _cells[p]; else [leaving addObject:_cells[p]];
+  }
+  for (SIMSection *b in old) { if (b->headerView.superview) [leaving addObject:b->headerView]; if (b->footerView.superview) [leaving addObject:b->footerView]; }
+  NSMutableSet *selected = [NSMutableSet new];
+  for (NSIndexPath *p in _selected) if (map[p]) [selected addObject:map[p]];
+  _selected = selected; _cells = cells; _sections = fresh;
+  _pressed = nil;
+  if (_open && [leaving containsObject:_open]) _open = nil;
+  [self simLoadTitles];
+  BOOL animate = !_instant && self.window && UIView.areAnimationsEnabled;
+  for (UIView *v in leaving) [self sendSubviewToBack:v];
+  _updating = animate;
+  void (^change)(void) = ^{
+    [self simPosition];
+    // Deleting near the end can leave the table scrolled past it.
+    UIEdgeInsets i = self.adjustedContentInset;
+    CGFloat most = MAX(-i.top, self.contentSize.height + i.bottom - self.bounds.size.height);
+    if (self.contentOffset.y > most && !self.dragging) self.contentOffset = CGPointMake(self.contentOffset.x, most);
+    [self simPlace];
+    for (UIView *v in leaving) v.alpha = 0;
+  };
+  void (^after)(BOOL) = ^(BOOL f) {
+    for (UIView *v in leaving) {
+      [v removeFromSuperview];
+      v.alpha = 1;
+      if ([v isKindOfClass:[UITableViewCell class]]) [self simRecycle:(UITableViewCell *)v at:nil]; else [self simRecycleHeader:v];
+    }
+    if (done) done(f);
+  };
+  if (animate) [UIView animateWithDuration:0.3 animations:change completion:after];
+  else [UIView performWithoutAnimation:^{ change(); after(YES); }];
+  _updating = NO;
+  [self setNeedsLayout];
+}
+@end
+
+@implementation UITableViewController { UITableViewStyle _style; }
+- (instancetype)init { return [self initWithStyle:UITableViewStylePlain]; }
+- (instancetype)initWithStyle:(UITableViewStyle)s { if ((self = [super init])) { _style = s; _clearsSelectionOnViewWillAppear = YES; } return self; }
+- (void)loadView { self.tableView = [[UITableView alloc] initWithFrame:UIScreen.mainScreen.bounds style:_style]; }
+- (UITableView *)tableView { return (UITableView *)self.view; }
+- (void)setTableView:(UITableView *)t { self.view = t; if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 0; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return nil; }
+- (void)viewWillAppear:(BOOL)a {
+  [super viewWillAppear:a];
+  if (_clearsSelectionOnViewWillAppear) for (NSIndexPath *p in self.tableView.indexPathsForSelectedRows) [self.tableView deselectRowAtIndexPath:p animated:a];
+}
+@end

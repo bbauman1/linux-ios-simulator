@@ -1,0 +1,361 @@
+#import "UIKitPrivate.h"
+
+@interface UIListContentView ()
+@property(nonatomic, readonly) CGFloat simTextLeading;
+@end
+// Fills the content view with whatever the configuration makes, reusing it when it can.
+static UIView<UIContentView> *Install(UIView<UIContentView> *old, id<UIContentConfiguration> c, UIView *into) {
+  if (c && old && [(id)old.configuration isKindOfClass:[(id)c class]]) { old.configuration = c; return old; }
+  [old removeFromSuperview];
+  UIView<UIContentView> *v = [c makeContentView];
+  if (!v) return nil;
+  v.frame = into.bounds;
+  v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [into insertSubview:v atIndex:0];
+  return v;
+}
+static CGFloat Fit(UIView *v, CGFloat w) {
+  if ([v isKindOfClass:[UIListContentView class]]) return [v sizeThatFits:CGSizeMake(w, 0)].height;
+  return [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
+}
+
+static BOOL Now(void) { return SIMSystemVersion() >= 26; }
+static CGFloat Margin(void) { return Now() ? 16 : 20; }  // of the text; separators and accessories always use 20
+static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.scale; }
+
+// What a cell draws behind its content.
+@interface UISystemBackgroundView : UIView
+@end
+@implementation UISystemBackgroundView
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    UIView *v = [[UIView alloc] initWithFrame:self.bounds];
+    v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self addSubview:v];
+  }
+  return self;
+}
+@end
+@interface _UITableViewCellAccessory : UIImageView
+@end
+@implementation _UITableViewCellAccessory
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (BOOL)isAccessibilityElement { return YES; }
+@end
+@interface UITableViewCellContentView : UIView
+@end
+@implementation UITableViewCellContentView
+@end
+@interface _UITableViewCellSeparatorView : UIView
+@end
+@implementation _UITableViewCellSeparatorView
+@end
+@interface UISwipeActionPullView : UIView
+@end
+@implementation UISwipeActionPullView
+@end
+
+@implementation UITableViewCell {
+  UITableViewCellStyle _style;
+  UILabel *_text, *_detail; UIImageView *_image;
+  UIView<UIContentView> *_content;
+  _UITableViewCellSeparatorView *_separator, *_topSeparator;
+  UISystemBackgroundView *_system;
+  UIView *_accessory, *_defaultSelected;
+  UISwipeActionPullView *_pull;
+  BOOL _hasInset;
+}
+- (instancetype)initWithFrame:(CGRect)f { return [self initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; }
+- (instancetype)initWithStyle:(UITableViewCellStyle)s reuseIdentifier:(NSString *)i {
+  if ((self = [super initWithFrame:CGRectMake(0, 0, 320, 44)])) {
+    _style = s;
+    _reuseIdentifier = [i copy];
+    _selectionStyle = UITableViewCellSelectionStyleDefault;
+    _contentView = [[UITableViewCellContentView alloc] initWithFrame:self.bounds];
+    CGFloat v = Now() ? 15 : 11;
+    _contentView.layoutMargins = UIEdgeInsetsMake(v, Margin(), v, Margin());
+    _system = [[UISystemBackgroundView alloc] initWithFrame:self.bounds];
+    _system.userInteractionEnabled = NO;
+    [self addSubview:_system];
+    [self addSubview:_contentView];
+    _separator = [_UITableViewCellSeparatorView new];
+    _topSeparator = [_UITableViewCellSeparatorView new];
+    _topSeparator.hidden = YES;
+    [self addSubview:_topSeparator];
+    [self addSubview:_separator];
+    self.clipsToBounds = YES;
+    self.backgroundColor = UIColor.systemBackgroundColor;
+  }
+  return self;
+}
+- (void)prepareForReuse { self.simSwipe = 0; self.simActions = nil; [self setHighlighted:NO animated:NO]; [self setSelected:NO animated:NO]; }
+
+#pragma mark Content
+- (UILabel *)textLabel {
+  if (!_text) {
+    _text = [UILabel new];
+    _text.font = [UIFont preferredFontForTextStyle:_style == UITableViewCellStyleValue2 ? UIFontTextStyleFootnote : UIFontTextStyleBody];
+    if (_style == UITableViewCellStyleValue2) _text.textColor = self.tintColor;
+    [_contentView addSubview:_text];
+    [self setNeedsLayout];
+  }
+  return _text;
+}
+- (UILabel *)detailTextLabel {
+  if (_style == UITableViewCellStyleDefault) return nil;
+  if (!_detail) {
+    _detail = [UILabel new];
+    _detail.font = [UIFont preferredFontForTextStyle:_style == UITableViewCellStyleSubtitle ? UIFontTextStyleCaption1 : _style == UITableViewCellStyleValue2 ? UIFontTextStyleFootnote : UIFontTextStyleBody];
+    _detail.textColor = _style == UITableViewCellStyleValue1 ? UIColor.secondaryLabelColor : UIColor.labelColor;
+    [_contentView addSubview:_detail];
+    [self setNeedsLayout];
+  }
+  return _detail;
+}
+- (UIImageView *)imageView {
+  if (!_image) { _image = [UIImageView new]; [_contentView addSubview:_image]; [self setNeedsLayout]; }
+  return _image;
+}
+- (UIListContentConfiguration *)defaultContentConfiguration {
+  switch (_style) {
+    case UITableViewCellStyleSubtitle: return [UIListContentConfiguration subtitleCellConfiguration];
+    case UITableViewCellStyleValue1: case UITableViewCellStyleValue2: return [UIListContentConfiguration valueCellConfiguration];
+    default: return [UIListContentConfiguration cellConfiguration];
+  }
+}
+- (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
+- (void)setContentConfiguration:(id<UIContentConfiguration>)c {
+  _content = Install(_content, c, _contentView);
+  [_text removeFromSuperview]; [_detail removeFromSuperview]; [_image removeFromSuperview];
+  _text = _detail = nil; _image = nil;
+  [self setNeedsLayout];
+}
+- (void)setAccessoryType:(UITableViewCellAccessoryType)t {
+  if (t == _accessoryType) return;
+  _accessoryType = t;
+  [self simMakeAccessory];
+}
+- (void)setAccessoryView:(UIView *)v { _accessoryView = v; [self simMakeAccessory]; }
+- (void)simMakeAccessory {
+  [_accessory removeFromSuperview];
+  _accessory = _accessoryView;
+  BOOL detail = _accessoryType == UITableViewCellAccessoryDetailButton || _accessoryType == UITableViewCellAccessoryDetailDisclosureButton;
+  if (!_accessory && _accessoryType != UITableViewCellAccessoryNone) {
+    NSString *n = detail ? @"info.circle" : _accessoryType == UITableViewCellAccessoryCheckmark ? @"checkmark" : @"chevron.right";
+    UIImageView *v = [[_UITableViewCellAccessory alloc] initWithImage:[UIImage systemImageNamed:n]];
+    v.accessibilityLabel = [n hasPrefix:@"chevron"] ? @"chevron" : n;
+    v.preferredSymbolConfiguration = detail ? [UIImageSymbolConfiguration configurationWithPointSize:22]
+        : [UIImageSymbolConfiguration configurationWithPointSize:_accessoryType == UITableViewCellAccessoryCheckmark ? 17 : 14 weight:UIImageSymbolWeightSemibold];
+    if (_accessoryType == UITableViewCellAccessoryDisclosureIndicator) v.tintColor = UIColor.tertiaryLabelColor;
+    [v sizeToFit];
+    if (_accessoryType == UITableViewCellAccessoryDisclosureIndicator) v.bounds = CGRectMake(0, 0, 31.0 / 3, 14);
+    if (detail) {
+      UIControl *c = [[UIControl alloc] initWithFrame:v.bounds];
+      [c addSubview:v];
+      [c addTarget:self action:@selector(simDetail) forControlEvents:UIControlEventTouchUpInside];
+      c.isAccessibilityElement = YES;
+      c.accessibilityLabel = @"More Info";
+      _accessory = c;
+    } else _accessory = v;
+  }
+  if (_accessory) { if (CGSizeEqualToSize(_accessory.bounds.size, CGSizeZero)) [_accessory sizeToFit]; [self addSubview:_accessory]; }
+  [self setNeedsLayout];
+}
+- (void)simDetail { [self.simTable simAccessoryTapped:self]; }
+
+#pragma mark Layout
+- (CGFloat)simContentWidth:(CGFloat)w { return _accessory ? w - 20 - _accessory.bounds.size.width : w; }
+- (CGFloat)simHeightForWidth:(CGFloat)w {
+  CGFloat least = Now() ? 52 : 44, cw = [self simContentWidth:w], h = 0;
+  if (_content) h = Fit(_content, cw);
+  else if (_text || _detail || _image) {
+    CGFloat t = [_text sizeThatFits:CGSizeMake(cw - 2 * Margin(), 0)].height, d = [_detail sizeThatFits:CGSizeMake(cw - 2 * Margin(), 0)].height;
+    h = (_style == UITableViewCellStyleSubtitle && d > 0 ? t + d + 3 : MAX(t, d)) + 22;
+  } else if (_contentView.subviews.count) h = Fit(_contentView, cw);
+  return SIMCeilToPixel(MAX(least, h) + (self.simTable.separatorStyle == UITableViewCellSeparatorStyleNone ? 0 : SeparatorRoom()));
+}
+- (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; [self setNeedsLayout]; }
+- (void)setSimTopSeparator:(BOOL)t { _topSeparator.hidden = !t; }
+- (BOOL)simTopSeparator { return !_topSeparator.hidden; }
+- (void)setSimSeparatorHidden:(BOOL)h { _simSeparatorHidden = h; _separator.hidden = h; }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGRect b = self.bounds;
+  CGFloat w = b.size.width, h = b.size.height, dx = -_simSwipe, k = UIScreen.mainScreen.scale;
+#define PX(v) (round((v) * k) / k)
+  CGFloat cw = [self simContentWidth:w];
+  _backgroundView.frame = CGRectOffset(b, dx, 0);
+  UIView *sel = _selectedBackgroundView ?: _defaultSelected;
+  sel.frame = CGRectOffset(b, dx, 0);
+  _system.frame = CGRectOffset(b, dx, 0);
+  _contentView.frame = CGRectMake(dx, 0, cw, Now() || _separator.hidden ? h : h - 1 / k);
+  CGSize a = _accessory.bounds.size;
+  _accessory.frame = CGRectMake(PX(w - 20 - a.width + dx), PX((h - a.height) / 2), a.width, a.height);
+  CGFloat left = Margin(), m = left;
+  if ([_content isKindOfClass:[UIListContentView class]]) left = ((UIListContentView *)_content).simTextLeading;
+  if (!_content && (_text || _detail || _image)) {
+    CGSize i = _image ? _image.intrinsicContentSize : CGSizeZero, t = _text ? _text.intrinsicContentSize : CGSizeZero, d = _detail ? _detail.intrinsicContentSize : CGSizeZero;
+    if (i.width > 0) { _image.frame = CGRectMake(m, PX((h - i.height) / 2), i.width, i.height); left += i.width + 16; }
+    CGFloat room = MAX(0, cw - left - m);
+    if (_style == UITableViewCellStyleSubtitle) {
+      if (_text.numberOfLines != 1) t = [_text sizeThatFits:CGSizeMake(room, 0)];
+      CGFloat block = t.height + (d.height > 0 ? d.height + 3 : 0), y = PX((h - block) / 2);
+      _text.frame = CGRectMake(left, y, MIN(room, t.width), t.height);
+      _detail.frame = CGRectMake(left, y + t.height + 3, MIN(room, d.width), d.height);
+    } else {
+      d.width = MIN(d.width, room);
+      CGFloat tr = d.width > 0 ? MAX(0, room - d.width - 8) : room;
+      if (_text.numberOfLines != 1) t = [_text sizeThatFits:CGSizeMake(tr, 0)];
+      _text.frame = CGRectMake(left, PX((h - t.height) / 2), _style == UITableViewCellStyleDefault && _text.textAlignment != NSTextAlignmentNatural ? tr : MIN(tr, t.width), t.height);
+      _detail.frame = CGRectMake(cw - m - d.width, PX((h - d.height) / 2), d.width, d.height);
+    }
+  }
+  if (left == m) left = 20;
+  CGFloat l = _hasInset ? _separatorInset.left : left, r = _hasInset ? _separatorInset.right : SIMSystemVersion() >= 26 ? 16 : 0;
+  _separator.backgroundColor = self.simTable.separatorColor ?: UIColor.separatorColor;
+  _separator.frame = CGRectMake(l + dx, h - 1 / k, MAX(0, w - l - r), 1 / k);
+  _topSeparator.backgroundColor = _separator.backgroundColor;
+  _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20), 1 / k);
+  [self simLayoutPull];
+#undef PX
+}
+
+#pragma mark Selection
+- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
+- (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; [self simShowSelection:NO]; }
+- (void)setSelected:(BOOL)s { [self setSelected:s animated:NO]; }
+- (void)setHighlighted:(BOOL)h { [self setHighlighted:h animated:NO]; }
+- (void)setSelected:(BOOL)s animated:(BOOL)a { _selected = s; [self simShowSelection:a]; }
+- (void)setHighlighted:(BOOL)h animated:(BOOL)a { _highlighted = h; [self simShowSelection:a]; }
+- (void)simShowSelection:(BOOL)animated {
+  BOOL on = (_selected || _highlighted) && _selectionStyle != UITableViewCellSelectionStyleNone;
+  UIView *v = _selectedBackgroundView ?: _defaultSelected;
+  if (on && !v) {
+    v = _defaultSelected = [UIView new];
+    v.backgroundColor = UIColor.systemGray4Color;
+  }
+  if (on) {
+    v.alpha = 1;
+    v.frame = self.bounds;
+    if (v.superview != self) [self insertSubview:v belowSubview:_contentView];
+  } else if (v.superview) {
+    if (!animated) { [v removeFromSuperview]; return; }
+    [UIView animateWithDuration:0.35 animations:^{ v.alpha = 0; } completion:^(BOOL f) { if (v.alpha == 0) [v removeFromSuperview]; }];
+  }
+}
+- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self.simTable simCell:self touch:UITouchPhaseBegan]; }
+- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {}
+- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {
+  [self.simTable simCell:self touch:[self pointInside:[[t anyObject] locationInView:self] withEvent:e] ? UITouchPhaseEnded : UITouchPhaseCancelled];
+}
+- (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { [self.simTable simCell:self touch:UITouchPhaseCancelled]; }
+
+#pragma mark Swipe actions
+- (void)setSimActions:(NSArray<UIContextualAction *> *)a {
+  _simActions = [a copy];
+  [_pull removeFromSuperview];
+  _pull = nil;
+  if (!a.count) return;
+  _pull = [UISwipeActionPullView new];
+  _pull.clipsToBounds = YES;
+  [self insertSubview:_pull atIndex:0];
+  // The first action sits at the edge.
+  for (UIContextualAction *x in a) {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.backgroundColor = x.backgroundColor;
+    [b setTitle:x.title forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:17];
+    b.accessibilityLabel = x.title;
+    if (x.image) {
+      [b setTitle:nil forState:UIControlStateNormal];
+      UIImageView *i = [[UIImageView alloc] initWithImage:x.image];
+      i.tintColor = UIColor.whiteColor;
+      i.contentMode = UIViewContentModeCenter;
+      i.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+      i.frame = b.bounds;
+      [b addSubview:i];
+    }
+    __weak UITableViewCell *me = self;
+    __weak UIButton *source = b;
+    [b addAction:[UIAction actionWithHandler:^(UIAction *z) { [me.simTable simPerform:x from:source]; }] forControlEvents:UIControlEventTouchUpInside];
+    [_pull insertSubview:b atIndex:0];
+  }
+}
+- (void)setSimSwipe:(CGFloat)s { _simSwipe = s; [self setNeedsLayout]; [self layoutIfNeeded]; }
+- (void)simLayoutPull {
+  if (!_pull) return;
+  CGRect b = self.bounds;
+  CGFloat s = MAX(0, _simSwipe);
+  _pull.frame = CGRectMake(b.size.width - s, 0, s, b.size.height);
+  NSArray<UIView *> *views = _pull.subviews;  // last action first
+  CGFloat each = s / MAX(1, views.count);
+  [views enumerateObjectsUsingBlock:^(UIView *v, NSUInteger i, BOOL *stop) { v.frame = CGRectMake(i * each, 0, each, b.size.height); }];
+}
+
+// The content's own views show up directly in the cell.
+- (NSArray *)simAccessibilityChildren {
+  NSMutableArray *a = [NSMutableArray arrayWithObjects:_topSeparator, _system, nil];
+  [a addObjectsFromArray:[_content isKindOfClass:[UIListContentView class]] ? _content.subviews : _contentView.subviews];
+  [a addObject:_separator];
+  if (_accessory) [a addObject:_accessory];
+  if (_pull) [a addObjectsFromArray:_pull.subviews];
+  return a;
+}
+- (NSString *)accessibilityValue { return super.accessibilityValue ?: @""; }
+@end
+
+@implementation UITableViewHeaderFooterView { UIView<UIContentView> *_content; UILabel *_label; }
+- (instancetype)initWithFrame:(CGRect)f { return [self initWithReuseIdentifier:nil]; }
+- (instancetype)initWithReuseIdentifier:(NSString *)i {
+  if ((self = [super initWithFrame:CGRectMake(0, 0, 320, 28)])) {
+    _reuseIdentifier = [i copy];
+    _contentView = [[UIView alloc] initWithFrame:self.bounds];
+    _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _contentView.layoutMargins = UIEdgeInsetsMake(4, Margin(), 4, Margin());
+    [self addSubview:_contentView];
+  }
+  return self;
+}
+- (void)prepareForReuse {}
+- (NSString *)simAccessibilityRole { return self.isAccessibilityElement ? @"heading" : @"group"; }
+- (BOOL)isAccessibilityElement { return self.accessibilityLabel != nil; }
+- (NSString *)accessibilityLabel {
+  id c = _content.configuration;
+  return super.accessibilityLabel ?: [c isKindOfClass:[UIListContentConfiguration class]] ? ((UIListContentConfiguration *)c).text : _label.text;
+}
+- (UILabel *)textLabel {
+  if (!_label) {
+    UIListContentTextProperties *p = self.defaultContentConfiguration.textProperties;
+    _label = [UILabel new];
+    _label.font = p.font; _label.textColor = p.color;
+    [_contentView addSubview:_label];
+  }
+  return _label;
+}
+- (UIListContentConfiguration *)defaultContentConfiguration { return _simGrouped ? [UIListContentConfiguration groupedHeaderConfiguration] : [UIListContentConfiguration plainHeaderConfiguration]; }
+- (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
+- (void)setContentConfiguration:(id<UIContentConfiguration>)c { _content = Install(_content, c, _contentView); }
+- (CGFloat)simHeightForWidth:(CGFloat)w {
+  if (_content) return MAX(28, Fit(_content, w));
+  if (_label) return MAX(28, _label.intrinsicContentSize.height + 8);
+  return _contentView.subviews.count ? Fit(_contentView, w) : 28;
+}
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGSize s = _label.intrinsicContentSize;
+  CGRect b = self.bounds;
+  _label.frame = CGRectMake(Margin(), (b.size.height - s.height) / 2, MAX(0, b.size.width - 32), s.height);
+}
+@end
+
+@implementation UIContextualAction
++ (instancetype)contextualActionWithStyle:(UIContextualActionStyle)s title:(NSString *)t handler:(void (^)(UIContextualAction *, UIView *, void (^)(BOOL)))h {
+  UIContextualAction *a = [self new];
+  a->_style = s; a.title = t; a.simHandler = h;
+  return a;
+}
+- (UIColor *)backgroundColor { return _backgroundColor ?: _style == UIContextualActionStyleDestructive ? UIColor.systemRedColor : UIColor.systemGrayColor; }
+@end
+@implementation UISwipeActionsConfiguration
++ (instancetype)configurationWithActions:(NSArray *)a { UISwipeActionsConfiguration *c = [self new]; c->_actions = [a copy]; c.performsFirstActionWithFullSwipe = YES; return c; }
+@end

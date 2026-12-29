@@ -11,6 +11,7 @@ static int gFailures, gChecks;
 
 #include "../examples/HelloApp.h"
 #include "../examples/CanvasApp.h"
+#include "../examples/ContactsApp.h"
 
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
@@ -488,6 +489,171 @@ static void TestImages(void) {
   NEAR(p.bounds.origin.x, 5, 1e-9);
 }
 
+@interface LogVC : UIViewController
+@property(nonatomic, copy) NSString *name;
+@end
+@implementation LogVC
+- (void)viewDidLoad { [super viewDidLoad]; self.view.backgroundColor = UIColor.whiteColor; }
+- (void)viewWillAppear:(BOOL)a { Log([NSString stringWithFormat:@"%@ willAppear %d", _name, a]); }
+- (void)viewDidAppear:(BOOL)a { Log([NSString stringWithFormat:@"%@ didAppear %d", _name, a]); }
+- (void)viewWillDisappear:(BOOL)a { Log([NSString stringWithFormat:@"%@ willDisappear %d", _name, a]); }
+- (void)viewDidDisappear:(BOOL)a { Log([NSString stringWithFormat:@"%@ didDisappear %d", _name, a]); }
+@end
+static LogVC *Named(NSString *n) { LogVC *v = [LogVC new]; v.name = n; v.title = n; return v; }
+static void TestNavigation(void) {
+  [gLog removeAllObjects];
+  LogVC *a = Named(@"A"), *b = Named(@"B");
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
+  gWindow.rootViewController = n;
+  SIMHostAdvance(0.1);
+  CHECK(([gLog isEqualToArray:@[ @"A willAppear 0", @"A didAppear 0" ]]), "%@", gLog);
+  CGFloat bar = n.navigationBar.frame.size.height;
+  NEAR(a.view.safeAreaInsets.top, 62 + bar, 1e-9);
+  [gLog removeAllObjects];
+  [n pushViewController:b animated:YES];
+  SIMHostAdvance(0.1);
+  CHECK(([gLog isEqualToArray:@[ @"A willDisappear 1", @"B willAppear 1" ]]), "%@", gLog);
+  CHECK(a.view.window && b.view.window && b.navigationController == n && n.topViewController == b);
+  SIMHostAdvance(0.5);
+  CHECK(([[gLog subarrayWithRange:NSMakeRange(2, gLog.count - 2)] isEqualToArray:@[ @"A didDisappear 1", @"B didAppear 1" ]]), "%@", gLog);
+  CHECK(!a.view.window);
+  [gLog removeAllObjects];
+  SIMHostTap(Center(@"BackButton"));
+  SIMHostAdvance(0.6);
+  CHECK(([gLog isEqualToArray:@[ @"B willDisappear 1", @"A willAppear 1", @"B didDisappear 1", @"A didAppear 1" ]]), "%@", gLog);
+  CHECK(!b.parentViewController && n.viewControllers.count == 1);
+  // Swipe from the edge: a short one springs back, a long one pops.
+  [n pushViewController:b animated:NO];
+  SIMHostAdvance(0.1);
+  SIMHostSwipe(CGPointMake(5, 400), CGPointMake(60, 400), 1);
+  SIMHostAdvance(0.5);
+  CHECK(n.topViewController == b && b.view.window && !a.view.window);
+  [gLog removeAllObjects];
+  SIMHostSwipe(CGPointMake(5, 400), CGPointMake(300, 400), 0.3);
+  SIMHostAdvance(0.6);
+  CHECK(n.topViewController == a && a.view.window && !b.view.window);
+  CHECK([gLog.lastObject isEqual:@"A didAppear 1"], "%@", gLog);
+  [n setNavigationBarHidden:YES animated:NO];
+  SIMHostAdvance(0);
+  NEAR(a.view.safeAreaInsets.top, 62, 1e-9);
+}
+
+static void TestContacts(NSString *dir) {
+  ContactList *list = [ContactList new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:list];
+  gWindow.rootViewController = n;
+  SIMHostAdvance(0.1);
+  WriteOutput(dir, @"contacts-list");
+  UITableView *t = list.tableView;
+  CGFloat inset = t.adjustedContentInset.top, bar = n.navigationBar.frame.size.height;
+  NEAR(inset, CGRectGetMaxY(n.navigationBar.frame), 1e-9);
+  NEAR(t.contentOffset.y, -inset, 1e-9);
+  CHECK(t.numberOfSections == 15 && t.visibleCells.count >= 5);
+  CHECK(SIMHostFindElement(@"Austin"));
+  SIMHostTap(Center(@"toggleCities"));
+  CHECK(!SIMHostFindElement(@"Austin"));
+  SIMHostTap(Center(@"toggleCities"));
+  // Scrolling folds the large title away; pulling down brings it back.
+  SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 300), 0.25);
+  SIMHostAdvance(2);
+  WriteOutput(dir, @"contacts-scrolled");
+  NEAR(n.navigationBar.frame.size.height, bar - 52, 1e-9);
+  CHECK(t.contentOffset.y > 100);
+  SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 800), 0.1);
+  SIMHostAdvance(3);
+  NEAR(n.navigationBar.frame.size.height, bar, 1e-6);
+  NEAR(t.contentOffset.y, -inset, 1e-6);
+  // A small drag must not leave it half open.
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 565), 1);
+  SIMHostAdvance(2);
+  CGFloat h = n.navigationBar.frame.size.height;
+  CHECK(fabs(h - bar) < 1e-6 || fabs(h - bar + 52) < 1e-6, "%g", h);
+  t.contentOffset = CGPointMake(0, -inset);
+  SIMHostAdvance(0);
+
+  SIMHostTap(Center(@"contact-barnes"));
+  SIMHostAdvance(0.15);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"contacts-pushing.png"]);
+  SIMHostAdvance(0.6);
+  WriteOutput(dir, @"contacts-detail");
+  CHECK([SIMHostFindElement(@"name")[@"label"] isEqual:@"Bea Barnes"] && [SIMHostFindElement(@"city-value")[@"label"] isEqual:@"Boston"]);
+  SIMHostTap(CGPointMake(30, 80));
+  SIMHostAdvance(0.8);
+  CHECK(n.topViewController == list && !t.indexPathForSelectedRow);
+  NEAR(t.contentOffset.y, -inset, 1e-6);
+
+  // Partial swipe opens Delete, a tap elsewhere closes it, a full swipe deletes.
+  CGPoint p = Center(@"contact-aziz");
+  SIMHostSwipe(CGPointMake(380, p.y), CGPointMake(290, p.y), 0.4);
+  SIMHostAdvance(0.5);
+  WriteOutput(dir, @"contacts-swiped");
+  CHECK(SIMHostFindElement(@"Delete"));
+  SIMHostTap(Center(@"contact-abbott"));
+  SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"Delete") && n.topViewController == list);
+  SIMHostSwipe(CGPointMake(380, p.y), CGPointMake(30, p.y), 0.3);
+  SIMHostAdvance(0.1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"contacts-deleting.png"]);
+  SIMHostAdvance(0.8);
+  CHECK(!SIMHostFindElement(@"contact-aziz") && [t numberOfRowsInSection:0] == 1);
+  p = Center(@"contact-abbott");
+  SIMHostSwipe(CGPointMake(380, p.y), CGPointMake(290, p.y), 0.4);
+  SIMHostAdvance(0.5);
+  SIMHostTap(Center(@"Delete"));
+  SIMHostAdvance(0.8);
+  CHECK(t.numberOfSections == 14 && !SIMHostFindElement(@"contact-abbott"));
+  WriteOutput(dir, @"contacts-after-delete");
+}
+
+// 1,000 rows whose text wraps, changed in batches.
+@interface BigTable : UITableViewController
+@property(nonatomic, strong) NSMutableArray<NSString *> *rows;
+@property(nonatomic) int made;
+@end
+@implementation BigTable
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)_rows.count; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"x"];
+  if (!c) { c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"x"]; _made++; }
+  c.textLabel.numberOfLines = 0;
+  c.textLabel.text = _rows[p.row];
+  return c;
+}
+@end
+static void TestTable(void) {
+  BigTable *b = [[BigTable alloc] initWithStyle:UITableViewStyleInsetGrouped];
+  b.rows = [NSMutableArray new];
+  for (int i = 0; i < 1000; i++) [b.rows addObject:[NSString stringWithFormat:@"Row %d%@", i, i % 3 ? @"" : @" with enough words in it that the text has to go on to a second line of the cell"]];
+  gWindow.rootViewController = b;
+  SIMHostAdvance(0);
+  UITableView *t = b.tableView;
+  CGRect r0 = [t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]], r1 = [t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
+  CHECK(r0.size.height > r1.size.height && r0.origin.x == 16 && r0.size.width == 370, "%@", NSStringFromCGRect(r0));
+  for (int i = 0; i < 5; i++) { SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 100), 0.08); SIMHostAdvance(0.3); }
+  SIMHostAdvance(3);
+  CHECK(b.made < 30, "%d cells made", b.made);
+  [t scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:999 inSection:0] atScrollPosition:UITableViewScrollPositionBottom animated:NO];
+  SIMHostAdvance(0);
+  t.contentOffset = CGPointMake(0, -t.adjustedContentInset.top);
+  SIMHostAdvance(0);
+  [t performBatchUpdates:^{
+    [b.rows removeObjectAtIndex:1];
+    [b.rows insertObject:@"New" atIndex:0];
+    [t deleteRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:1 inSection:0] ] withRowAnimation:UITableViewRowAnimationFade];
+    [t insertRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationFade];
+  } completion:nil];
+  SIMHostAdvance(0.5);
+  for (int i = 0; i < 4; i++) {
+    UITableViewCell *c = [t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:0]];
+    CHECK([c.textLabel.text isEqual:b.rows[i]], "%@", c.textLabel.text);
+    CHECK(CGRectEqualToRect(c.frame, [t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:0]]));
+  }
+  BOOL threw = NO;
+  @try { [t deleteRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationNone]; }
+  @catch (NSException *e) { threw = [e.name isEqual:NSInternalInconsistencyException]; }
+  CHECK(threw);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -498,6 +664,8 @@ int main(int argc, char **argv) {
       SIMHostLaunch(@"AppDelegate");
       TestHello(dir);
       TestCanvas(dir);
+      TestContacts(dir);
+      printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }
     SIMHostLaunch(@"AppDelegate");
@@ -513,6 +681,9 @@ int main(int argc, char **argv) {
     TestCanvas(dir);
     TestDarkMode();
     TestImages();
+    TestNavigation();
+    TestContacts(dir);
+    TestTable();
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

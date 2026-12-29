@@ -381,7 +381,9 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   NSMutableArray *kids = [NSMutableArray new];
   // An element speaks for what is inside it, except that a control's parts stay visible.
   NSMutableArray<UIView *> *shown = [NSMutableArray new];
-  if (!v.isAccessibilityElement || [v isKindOfClass:[UIControl class]])
+  NSArray<UIView *> *fixed = v.simAccessibilityChildren;  // views that give their own order
+  for (UIView *s in fixed) if (!s.hidden && s.alpha >= 0.01) [shown addObject:s];
+  if (!fixed && (!v.isAccessibilityElement || [v isKindOfClass:[UIControl class]]))
     for (UIView *s in v.subviews) if (!s.hidden && s.alpha >= 0.01) {
       CGRect r = [s convertRect:s.bounds toView:w];
       NSUInteger i = shown.count;

@@ -94,6 +94,10 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 - (void)simSetWindow:(UIWindow *)window;
 /// Notices a new light or dark setting, here and below.
 - (void)simUpdateTraits;
+/// Space that bars over this view take from its safe area.
+@property(nonatomic, readonly, nullable) NSArray<UIView *> *simAccessibilityChildren;
+@property(nonatomic) UIEdgeInsets simBarInsets;
+- (void)simSafeAreaChanged;
 @end
 
 @interface UIView (SIMLayoutEngine)
@@ -109,6 +113,51 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 /// Tells a label its width. YES when that changes its height.
 - (BOOL)simSetLayoutWidth:(CGFloat)w;
 @end
+@interface UIViewController ()
+/// Appearance callbacks, each sent once per change however often these are called.
+- (void)simBeginAppear:(BOOL)animated;
+- (void)simEndAppear;
+- (void)simBeginDisappear:(BOOL)animated;
+- (void)simEndDisappear;
+/// A container is animating this controller and sends the End calls itself.
+@property(nonatomic) BOOL simInTransition;
+@end
+@interface UIScrollView ()
+/// A navigation bar follows this scroll view.
+@property(nonatomic, weak) UINavigationController *simBarOwner;
+/// How much further the bar above can grow when the content is pulled down.
+@property(nonatomic) CGFloat simTopSlack;
+@end
+@interface UINavigationController ()
+- (void)simContentScrolled:(UIScrollView *)s;
+@property(nonatomic, readonly) CGFloat simLargeHeight;
+@end
+@interface UIAction ()
+- (void)simPerformFrom:(id)sender;
+@end
+@interface UITableView ()
+- (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;
+- (void)simAccessoryTapped:(UITableViewCell *)cell;
+- (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
+@end
+@interface UITableViewCell ()
+@property(nonatomic) CGFloat simSwipe;
+@property(nonatomic, copy) NSArray<UIContextualAction *> *simActions;
+@property(nonatomic) BOOL simSeparatorHidden, simTopSeparator;
+@property(nonatomic, weak) UITableView *simTable;
+- (CGFloat)simHeightForWidth:(CGFloat)w;
+@end
+@interface UITableViewHeaderFooterView ()
+@property(nonatomic) BOOL simGrouped;
+- (CGFloat)simHeightForWidth:(CGFloat)w;
+@end
+@interface UIContextualAction ()
+@property(nonatomic, copy) void (^simHandler)(UIContextualAction *, UIView *, void (^)(BOOL));
+@end
+/// The system's side margin: 16 points, or 20 on the wider phones.
+UIColor *_Nonnull SIMBarColor(UITraitCollection *_Nonnull t);
+extern CGFloat SIMSideMargin(CGFloat width);
+
 @interface UIStackView ()
 - (void)simSubviewHiddenChanged;
 @end

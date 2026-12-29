@@ -10,6 +10,7 @@ typedef NS_OPTIONS(NSUInteger, UIRectEdge) {
 };
 UIKIT_EXTERN const UIEdgeInsets UIEdgeInsetsZero;
 static inline UIEdgeInsets UIEdgeInsetsMake(CGFloat t, CGFloat l, CGFloat b, CGFloat r) { UIEdgeInsets i = {t, l, b, r}; return i; }
+static inline NSDirectionalEdgeInsets NSDirectionalEdgeInsetsMake(CGFloat t, CGFloat l, CGFloat b, CGFloat r) { NSDirectionalEdgeInsets i = {t, l, b, r}; return i; }
 static inline bool UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsets a, UIEdgeInsets b) {
   return a.top == b.top && a.left == b.left && a.bottom == b.bottom && a.right == b.right;
 }
@@ -20,4 +21,23 @@ UIKIT_EXTERN NSString *NSStringFromCGPoint(CGPoint p);
 UIKIT_EXTERN NSString *NSStringFromCGSize(CGSize s);
 UIKIT_EXTERN NSString *NSStringFromCGRect(CGRect r);
 UIKIT_EXTERN NSString *NSStringFromUIEdgeInsets(UIEdgeInsets i);
+NS_ASSUME_NONNULL_END
+
+NS_ASSUME_NONNULL_BEGIN
+@interface NSValue (UIGeometryExtensions)
++ (NSValue *)valueWithCGPoint:(CGPoint)v;
+- (CGPoint)CGPointValue;
++ (NSValue *)valueWithCGSize:(CGSize)v;
+- (CGSize)CGSizeValue;
++ (NSValue *)valueWithCGRect:(CGRect)v;
+- (CGRect)CGRectValue;
++ (NSValue *)valueWithCGVector:(CGVector)v;
+- (CGVector)CGVectorValue;
++ (NSValue *)valueWithCGAffineTransform:(CGAffineTransform)v;
+- (CGAffineTransform)CGAffineTransformValue;
++ (NSValue *)valueWithUIEdgeInsets:(UIEdgeInsets)v;
+- (UIEdgeInsets)UIEdgeInsetsValue;
++ (NSValue *)valueWithDirectionalEdgeInsets:(NSDirectionalEdgeInsets)v;
+- (NSDirectionalEdgeInsets)directionalEdgeInsetsValue;
+@end
 NS_ASSUME_NONNULL_END
