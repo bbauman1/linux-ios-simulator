@@ -38,6 +38,7 @@ struct BarContent {
     var search: SearchContent?
     /// The content is a grouped list, whose background continues under the bar.
     var isGrouped = false
+    func showsLargeTitle(isRoot: Bool) -> Bool { title != nil && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
     static var defaultValue: BarContent { BarContent() }
@@ -79,7 +80,8 @@ extension View {
 public struct ToolbarItemPlacement: Equatable, Sendable {
     enum Side { case leading, trailing, center, bottom }
     let side: Side
-    public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing)
+    var isEmphasized = false
+    public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom)
 }
@@ -159,11 +161,16 @@ public struct NavigationStack<Data, Root: View>: View {
         .observePreference(DestinationKey.self) { [store] in store.update($0) }
     }
     private func screen(_ content: some View, id: Int, previous: Int?) -> some View {
-        let bar = store.bar(for: id)
+        let bar = store.bar(for: id), title = store.title(for: id)
         return VStack(spacing: 0) {
-            NavigationBarHost(bar: bar, previous: previous.map(store.bar(for:)), back: pop)
+            NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)), back: pop)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .observePreference(BarKey.self) { bar.set($0, transaction: .current) }
+                .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
+                .environment(\.titleCollapse, title)
+                .observePreference(BarKey.self) {
+                    bar.set($0, transaction: .current)
+                    title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
+                }
         }
         .background(Color.systemBackground)
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
@@ -174,12 +181,19 @@ public struct NavigationStack<Data, Root: View>: View {
 /// view, so that a report never re-runs the screen it came from.
 @MainActor final class NavigationStore {
     private var bars: [Int: StateLocation<BarContent>] = [:]
+    private var titles: [Int: TitleCollapse] = [:]
     private var destinations: [ObjectIdentifier: StateLocation<NavigationDestination?>] = [:]
     nonisolated init() {}
     func bar(for screen: Int) -> StateLocation<BarContent> {
         if let known = bars[screen] { return known }
         let new = StateLocation(BarContent())
         bars[screen] = new
+        return new
+    }
+    func title(for screen: Int) -> TitleCollapse {
+        if let known = titles[screen] { return known }
+        let new = TitleCollapse()
+        titles[screen] = new
         return new
     }
     func destination(for type: Any.Type) -> StateLocation<NavigationDestination?> {
@@ -196,15 +210,45 @@ public struct NavigationStack<Data, Root: View>: View {
         }
     }
 }
+/// Connects a screen's bar with the scroll view under it, whose movement hides a large title.
+@MainActor final class TitleCollapse {
+    static let height: CGFloat = 52
+    let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false)
+    /// Where the content starts in the window. Set while placing the screen.
+    var contentTop: CGFloat = 0
+    var collapsed: CGFloat { isLarge.current ? min(max(offset.current, 0), Self.height) : 0 }
+}
+private struct TitleCollapseKey: EnvironmentKey { static var defaultValue: TitleCollapse? { nil } }
+private struct SheetKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    var titleCollapse: TitleCollapse? { get { self[TitleCollapseKey.self] } set { self[TitleCollapseKey.self] = newValue } }
+    var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
+}
+private final class ContentTopItem: UnaryItem {
+    let title: TitleCollapse
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, title: TitleCollapse) { self.title = title; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        title.contentTop = context.origin.y + rect.minY
+        return super.render(in: rect, p, context)
+    }
+}
 private struct DestinationView: View {
     let value: AnyHashable, destination: StateLocation<NavigationDestination?>
     var body: some View { destination.get()?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
 }
 private struct NavigationBarHost: View {
-    let bar: StateLocation<BarContent>, previous: StateLocation<BarContent>?, back: @MainActor () -> Void
+    let bar: StateLocation<BarContent>, title: TitleCollapse, previous: StateLocation<BarContent>?, back: @MainActor () -> Void
+    @Environment(\.isInSheet) private var isInSheet
     var body: some View {
-        let content = bar.get()
-        if !content.isHidden { NavigationBar(bar: content, isRoot: previous == nil, backTitle: previous?.get().title, back: back).background(content.isGrouped ? Color.groupedBackground : Color.systemBackground) }
+        let content = bar.get(), offset = title.offset.get(), isLarge = title.isLarge.get()
+        if !content.isHidden {
+            let isOverContent = offset > (isLarge ? TitleCollapse.height - 1 : 0)
+            NavigationBar(bar: content, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset, 0), TitleCollapse.height) : 0, backTitle: previous?.get().title, back: back)
+                .background(isOverContent ? AnyShapeStyle(Material.bar) : AnyShapeStyle(content.isGrouped ? Color.groupedBackground : Color.systemBackground))
+                .overlay(alignment: .bottom) { if isOverContent { Divider() } }
+                // On iPhones with a Dynamic Island the bar starts a little above the safe area.
+                .padding(.top, isInSheet ? 0 : -5 - 1 / 3)
+        }
     }
 }
 public typealias NavigationView = NavigationStack
@@ -243,28 +287,31 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
 }
 
 struct NavigationBar: View {
-    let bar: BarContent, isRoot: Bool, backTitle: Text?, back: @MainActor () -> Void
+    @Environment(\.isInSheet) private var isInSheet
+    let bar: BarContent, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side }.enumerated()) }
     var body: some View {
-        let isLarge = bar.title != nil && (bar.mode == .large || (bar.mode == .automatic && isRoot))
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16) {
                 if !isRoot {
-                    Button(action: back) { HStack(spacing: 6) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
+                    Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
+                        .padding(.leading, -8)
                 }
                 ForEach(items(.leading), id: \.offset) { $0.element.content }
                 Spacer(minLength: 0)
-                ForEach(items(.trailing), id: \.offset) { $0.element.content }
+                ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }
             }
             .environment(\.labelStyle, .iconOnly)
+            .imageScale(.large)
             .padding(.horizontal, 16)
-            .frame(height: 44)
+            .frame(height: isInSheet ? 56 : 44)
             .overlay {
-                if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge { title.font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
+                if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
             }
-            if isLarge, let title = bar.title {
+            if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
                 title.font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 16).frame(minHeight: 52)
+                    .padding(EdgeInsets(top: 3 + 2 / 3, leading: 16, bottom: 7 + 2 / 3, trailing: 16)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
+                    .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : nil, alignment: .bottom).clipped()
             }
             if let search = bar.search { SearchField(search: search).padding(EdgeInsets(top: 1, leading: 16, bottom: 15, trailing: 16)) }
         }
@@ -323,28 +370,54 @@ struct PresentationRoot<Content: View>: View {
     var body: some View {
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: content).observePreference(PresentationKey.self) { presented = $0 }.culled(presented.contains { $0.kind == .cover })
+            Single(content: content)
+                .environment(\.isTintDimmed, !presented.isEmpty)
+                .modifyItems { [isCard = presented.contains { $0.kind == .sheet }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
+                .observePreference(PresentationKey.self) { presented = $0 }.culled(presented.contains { $0.kind == .cover })
             ForEach(presented) { PresentationView(item: $0) }
         }
     }
 }
 private struct PresentationView: View {
     let item: Presentation
+    @Environment(\.isInSheet) private var isInSheet
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         switch item.kind {
         case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground)
         case .sheet:
             ZStack {
-                Color.black.opacity(0.2).ignoresSafeArea().onTapGesture(perform: item.dismiss)
+                // The first sheet turns the screen behind it into a card that is dimmed already.
+                Color.black.opacity(isInSheet ? 0.12 : 0).ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss)
                 item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground)
                     .clipShape(SheetShape()).padding(.top, 10)
             }
         case .alert, .dialog:
             ZStack(alignment: item.kind == .alert ? .center : .bottom) {
-                Color.black.opacity(0.2).ignoresSafeArea()
+                Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea()
                 item.content.padding(item.kind == .alert ? 0 : 8)
             }
         }
+    }
+}
+/// Shrinks the screen behind a sheet into a card on black.
+private final class SheetBackdropItem: UnaryItem {
+    let isCard: Bool, isDark: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool) { isDark = env.colorScheme == .dark; self.isCard = isCard && !env.isInSheet; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard isCard else { return super.render(in: rect, p, context) }
+        let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y), scale = (window.width - 32) / window.width
+        var black = RenderNode(id: -id, frame: window)
+        black.content = .shape(Path(black.bounds), .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
+        var card = RenderNode(id: id, frame: window.offsetBy(dx: 0, dy: context.safeArea.minY - context.container.minY))
+        card.clip = RoundedRectangle(cornerRadius: 10 / scale).path(in: card.bounds)
+        card.transforms = [.scale(x: scale, y: scale, anchor: .top)]
+        // The content keeps its place in the window as far as its own layout can tell.
+        card.children = super.render(in: rect.offsetBy(dx: -window.minX, dy: -window.minY), p, context.moved(by: window.origin))
+        var dim = RenderNode(id: -id - (1 << 40), frame: card.bounds)
+        dim.content = .shape(Path(dim.bounds), .color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: 0.08) : .init(red: 0, green: 0, blue: 0, opacity: 0.12)), ShapeDrawing())
+        card.children.append(dim)
+        return [black, card]
     }
 }
 /// Rounded at the top, and open at the bottom so that the sheet covers the home indicator area.
@@ -362,7 +435,7 @@ private struct PresentationSource<Content: View, Presented: View>: View {
     @State private var id = PresentationSource.makeID()
     private static func makeID() -> Int { Int.random(in: 1...Int.max) }
     var body: some View {
-        let environment = environment, dismiss = dismiss
+        let environment = environment, dismiss = dismiss, kind = kind
         content.transformPreference(PresentationKey.self) { list in
             guard isPresented else { return }
             let view = PresentationRoot(content: presented())
@@ -371,6 +444,10 @@ private struct PresentationSource<Content: View, Presented: View>: View {
                     $0.dismiss = DismissAction(action: dismiss)
                     $0.isPresented = true
                     $0.navigator = nil
+                    $0.titleCollapse = nil
+                    $0.tabBarEdge = nil
+                    $0.isInSheet = kind == .sheet
+                    $0.isTintDimmed = false
                     $0.isInList = false
                 }
             list.append(Presentation(id: id, kind: kind, content: AnyView(view), dismiss: dismiss))
@@ -380,9 +457,10 @@ private struct PresentationSource<Content: View, Presented: View>: View {
 struct AlertBody<Message: View, Actions: View>: View {
     let title: Text, message: Message, actions: Actions, isDialog: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 4) { title.font(.headline); message.font(.footnote) }.multilineTextAlignment(.center).padding(16)
+            VStack(spacing: 3 + 2 / 3) { title.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 13)) }.environment(\.avoidsOrphans, true).multilineTextAlignment(.center).padding(EdgeInsets(top: 19 + 2 / 3, leading: 16, bottom: 20, trailing: 16))
             ChildrenReader(actions) { children in
                 VStack(spacing: 0) {
                     if children.isEmpty { Divider(); Button("OK") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44) }
@@ -396,7 +474,7 @@ struct AlertBody<Message: View, Actions: View>: View {
         }
         .frame(maxWidth: isDialog ? .infinity : 270)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color.groupedCell, in: RoundedRectangle(cornerRadius: 14))
+        .background(scheme == .dark ? Color(white: 0.123) : Color(red: 0.937, green: 0.937, blue: 0.945), in: RoundedRectangle(cornerRadius: 14))
     }
 }
 private final class AlertActionItem: UnaryItem {
@@ -473,13 +551,15 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var index = 0
     @State private var labels: [TabItemKey.Item] = []
     @State private var isBarHidden = false
+    @State private var edge = TabBarEdge()
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
         let selected = selection?.wrappedValue
         VStack(spacing: 0) {
-            ChildrenReader(content) { children in
+            ChildrenReader(content.environment(\.tabBarEdge, edge)) { children in
                 let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
                 ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(maxWidth: .infinity, maxHeight: .infinity).culled($0 != current) } }
+                    .modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) }
                 if !isBarHidden { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button {
@@ -487,11 +567,11 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                             if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
                         } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
-                                .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).contentShape(Rectangle())
                                 .overlay(alignment: .top) {
                                     if let badge = item.badge {
                                         badge.font(.system(size: 13)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                                            .background(Color.red, in: Capsule()).offset(x: 14, y: 2).accessibilityHidden(true)
+                                            .background(Color.red, in: Capsule()).offset(x: 20, y: 3).accessibilityHidden(true)
                                     }
                                 }
                         }
@@ -500,8 +580,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     }
                 }
                 .frame(height: 49)
-                .background(.bar)
-                .overlay(alignment: .top) { Divider() } }
+                .modifier(TabBarBackground(edge: edge)) }
             }
         }
         .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
@@ -509,9 +588,35 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     }
 }
 extension TabView where SelectionValue == Int { public init(@ViewBuilder content: () -> Content) { (selection, self.content) = (nil, content()) } }
+/// Whether the scroll view above the tab bar has more content under it. Without any, the bar is clear.
+final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(unsafe) var contentBottom: CGFloat = 0
+    /// What the scroll views say while the content is being placed.
+    nonisolated(unsafe) var found = false
+    nonisolated init() {}
+}
+private struct TabBarBackground: ViewModifier {
+    let edge: TabBarEdge
+    func body(content: Content) -> some View {
+        let isOver = edge.isOverContent.get()
+        content.background(isOver ? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear)).overlay(alignment: .top) { if isOver { Divider() } }
+    }
+}
+private final class ContentBottomItem: UnaryItem {
+    let edge: TabBarEdge
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edge: TabBarEdge) { self.edge = edge; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        edge.contentBottom = context.origin.y + rect.maxY
+        edge.found = false
+        let nodes = super.render(in: rect, p, context), isOver = edge.found
+        if edge.isOverContent.current != isOver { context.host.scheduleAfterLayout { [edge] in edge.isOverContent.set(isOver, transaction: .current) } }
+        return nodes
+    }
+}
+private struct TabBarEdgeKey: EnvironmentKey { static var defaultValue: TabBarEdge? { nil } }
+extension EnvironmentValues { var tabBarEdge: TabBarEdge? { get { self[TabBarEdgeKey.self] } set { self[TabBarEdgeKey.self] = newValue } } }
 private struct TabLabel: View {
     let content: AnyView
-    var body: some View { VStack(spacing: 2) { content }.environment(\.isTabLabel, true).font(.system(size: 10, weight: .medium)) }
+    var body: some View { ZStack(alignment: .top) { content }.environment(\.isTabLabel, true).font(.system(size: 10, weight: .medium)) }
 }
 private struct TabLabelKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self] } set { self[TabLabelKey.self] = newValue } } }

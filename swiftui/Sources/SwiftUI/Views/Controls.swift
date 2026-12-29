@@ -98,15 +98,16 @@ public struct Stepper<Label: View>: View {
     public var body: some View {
         LabeledRow(title: label, control: HStack(spacing: 0) {
             half("minus", "Decrement", decrement)
-            Rectangle().fill(Color.separator).frame(width: 1, height: 18)
+            Rectangle().fill(Color.controlDivider).frame(width: 1, height: 18)
             half("plus", "Increment", increment)
         }
         .frame(width: 94, height: 32)
-        .background(Color.fill, in: RoundedRectangle(cornerRadius: 8)))
+        .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 8)))
+        .accessible { $0.element = .containChildren; $0.role = "stepper" }
     }
     private func half(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
         Button(action: action ?? {}) {
-            Image(systemName: symbol).foregroundStyle(action == nil ? Color.tertiary : .primary).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            Image(systemName: symbol).fontWeight(.medium).foregroundStyle(action == nil ? Color.tertiary : .primary).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(action == nil)
@@ -194,7 +195,8 @@ struct TextFieldBody: View {
         let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure)
         if style == .roundedBorder {
             field.padding(EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
-                .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.separator, lineWidth: 0.5))
+                .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
+                .background(Color.adaptive(0xFFFFFF, 0x000000), in: RoundedRectangle(cornerRadius: 5))
         } else { field }
     }
 }
@@ -271,6 +273,8 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @Binding var selection: Selection
     let label: Label, content: Content
     @Environment(\.pickerStyle) private var style
+    @Environment(\.colorScheme) private var scheme
+    private var isDark: Bool { scheme == .dark }
     @State private var isOpen = false
     public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
@@ -281,23 +285,28 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     public var body: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
-        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = .system(size: 13, weight: .medium) } }) { children in
+        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = .system(size: 13) } }) { children in
             switch style {
             case .segmented:
-                HStack(spacing: 0) {
-                    ForEach(children) { child in
-                        let isSelected = child.traits.tag == AnyHashable(selection)
+                ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
+                let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
+                HStack(spacing: 1) {
+                    ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+                        let isSelected = index == current
                         Button { choose(child) } label: {
-                            child.frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .background { if isSelected { RoundedRectangle(cornerRadius: 7).fill(Color.groupedCell).shadow(radius: 2, y: 1) } }
+                            (isSelected && index < selectedForms.count ? selectedForms[index] : child).frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background { if isSelected { RoundedRectangle(cornerRadius: 7).fill(isDark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white).shadow(color: .black.opacity(0.12), radius: 4, y: 3).padding(2) } }
+                                .overlay(alignment: .leading) { if index > 0, !isSelected, index - 1 != current { Capsule().fill(Color.controlDivider).frame(width: 1, height: 15).offset(x: -1) } }
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessible { $0.role = "radioButton"; $0.value = isSelected ? "1" : "0" }
                     }
                 }
-                .padding(2)
-                .frame(height: 32)
-                .background(Color.secondaryFill, in: RoundedRectangle(cornerRadius: 9))
+                .frame(height: 31)
+                .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 9))
+                .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
+                }
             case .inline:
                 ForEach(children) { child in
                     Button { choose(child) } label: {

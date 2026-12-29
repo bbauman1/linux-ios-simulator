@@ -4,7 +4,8 @@ import SimRender
 
 /// Plays one scenario of a test app's flow.json and saves its screenshots and accessibility
 /// trees. Settings come from the environment, because the arguments belong to the app:
-///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_ASSETS, SIM_SCHEME (light or dark),
+///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_SCHEME (light or dark), SIM_ASSETS (an .xcassets
+///   folder, for apps whose bundle has no compiled Assets.simassets),
 ///   SIM_DEVICE (iphone17 or iphone16), SIM_LABEL (app name)
 @_cdecl("swiftui_sim_host_install")
 public func installHost() {
@@ -36,7 +37,12 @@ private struct Flow: Decodable {
             (size, insets) = (CGSize(width: 402, height: 874), EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
         }
         text = RenderTextEngine(scale: scale)
-        assets = AssetCatalog(folder: environment["SIM_ASSETS"].map { URL(fileURLWithPath: $0) }, scale: scale)
+        assets = AssetCatalog(folder: environment["SIM_ASSETS"].map { URL(fileURLWithPath: $0) }, scale: scale, isDark: isDark)
+        SwiftUI.Color.lookUp = { [assets] name, isDark in MainActor.assumeIsolated { assets.color(name, isDark: isDark) } }
+        // Apps expect these folders to exist, as they do in an iOS app container.
+        if let home = environment["CFFIXED_USER_HOME"] {
+            for folder in ["Documents", "Library/Caches", "tmp"] { try? FileManager.default.createDirectory(atPath: home + "/" + folder, withIntermediateDirectories: true) }
+        }
         drawing = Drawing(text: text, assets: assets)
     }
 
@@ -70,8 +76,8 @@ private struct Flow: Decodable {
             let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
             if let index = names.firstIndex(of: String(category.dropFirst("UICTContentSizeCategory".count))) { values.dynamicTypeSize = DynamicTypeSize.allCases[index] }
         }
-        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) },
-                        symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, rootView: makeRootView())
+        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) }, 
+                        symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         settle(0.2)
     }
     private func check(_ done: Bool, _ what: String) {
@@ -82,7 +88,7 @@ private struct Flow: Decodable {
         if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }
         if let label = step.tapLabel { check(host.tap(host.control(label: label)), "tapLabel \(label)") }
         if let p = step.tapAt { check(host.tap(at: CGPoint(x: p[0], y: p[1])), "tapAt \(p)") }
-        if let s = step.swipe { check(host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1])), "swipe \(s)") }
+        if let s = step.swipe { check(host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1]), isFlick: true), "swipe \(s)") }
         if let id = step.swipeLeft {
             let frame = host.element(identifier: id)?.frame
             check(frame.map { host.swipeToDelete(at: CGPoint(x: $0[0] + $0[2] / 2, y: $0[1] + $0[3] / 2)) } ?? false, "swipeLeft \(id)")

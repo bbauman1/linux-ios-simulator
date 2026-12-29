@@ -2,9 +2,14 @@ import Foundation
 
 public struct ViewSpacing: Sendable {
     var isFlexibleGap = false
+    var textLeading: CGFloat?
     public static let zero = ViewSpacing()
     public init() {}
-    public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat { isFlexibleGap || next.isFlexibleGap ? 0 : 8 }
+    public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat {
+        if isFlexibleGap || next.isFlexibleGap { return 0 }
+        if axis == .vertical, textLeading != nil, let leading = next.textLeading { return (leading * 3 - 0.001).rounded(.up) / 3 }
+        return 8
+    }
     public mutating func formUnion(_ other: ViewSpacing, edges: Edge.Set = .all) {}
     public func union(_ other: ViewSpacing, edges: Edge.Set = .all) -> ViewSpacing { self }
 }
@@ -23,6 +28,7 @@ public struct LayoutSubview: Equatable {
     public var spacing: ViewSpacing {
         var spacing = ViewSpacing()
         spacing.isFlexibleGap = MainActor.assumeIsolated { item.traits.isSpacer }
+        spacing.textLeading = MainActor.assumeIsolated { item.traits.textLeading }
         return spacing
     }
     public subscript<K: LayoutValueKey>(key: K.Type) -> K.Value {

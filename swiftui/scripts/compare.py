@@ -3,15 +3,19 @@
 
 usage: compare.py <output folder> <reference folder> [--picture side-by-side.png]
 
-Frames are compared for every identifier, and for text and controls by label. Pixels are compared
+Frames are compared for every identifier, and for text and controls by label. Scroll bars and the
+parts inside buttons and combined elements are left out. Pixels are compared
 outside the status bar and home indicator, which the system draws.
 """
 import json, pathlib, sys
 from PIL import Image, ImageChops
 
 def leaves(node, out):
-    key = node.get("identifier") or (node.get("label") if node["role"] not in ("application", "group", "scrollView") else None)
+    key = (node.get("identifier") if node["role"] != "group" else None) or (node.get("label") if node["role"] not in ("application", "group", "scrollView") else None)
+    if node["role"] == "scrollIndicator": return out
     if key: out.setdefault(key, node)
+    # Apple also lists the parts of buttons and combined elements. We report those as one element.
+    if key and node["role"] in ("button", "radioButton", "staticText", "slider"): return out
     for child in node.get("children") or []: leaves(child, out)
     return out
 

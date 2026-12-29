@@ -20,6 +20,8 @@ public struct Font: Hashable, Sendable {
             }
         }
     }
+    /// Line heights at the default text size, from the Human Interface Guidelines.
+    private static let lineHeights: [TextStyle: CGFloat] = [.largeTitle: 41, .title: 34, .title2: 28, .title3: 25, .headline: 22, .body: 22, .callout: 21, .subheadline: 20, .footnote: 18, .caption: 16, .caption2: 13]
     public struct Weight: Hashable, Sendable {
         @_spi(Host) public let value: Double  // 100...900, as in CSS and OpenType
         public static let ultraLight = Self(value: 100), thin = Self(value: 200), light = Self(value: 300), regular = Self(value: 400), medium = Self(value: 500)
@@ -57,6 +59,8 @@ public struct Font: Hashable, Sendable {
         switch base {
         case .system(let size): font = ResolvedFont(size: size)
         case .style(let style): font = ResolvedFont(size: style.sizes[setting], weight: style == .headline ? 600 : 400)
+            // Text styles space their lines a little wider than the font alone.
+            font.leading = max(0, (Self.lineHeights[style]! / style.sizes[3] - 1.193359375) * font.size)
         case .custom(let name, let size, let style): font = ResolvedFont(family: name, size: style.map { size * $0.sizes[setting] / $0.sizes[3] } ?? size)
         }
         if let weight { font.weight = weight.value }
@@ -75,4 +79,6 @@ public struct Font: Hashable, Sendable {
     public var isItalic = false
     public var design = Font.Design.default
     public var monospacedDigits = false
+    /// Extra space between lines.
+    public var leading: CGFloat = 0
 }

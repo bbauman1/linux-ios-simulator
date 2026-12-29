@@ -108,7 +108,7 @@ import ExampleApps
         struct V: View { @State var n = 0; var body: some View { List { Text("row \(n)").swipeActions { Button("Add") { n += 1 }; Button("Other") { n = 9 } } } } }
         let h = phone(V())
         let f = h.element(label: "row 0")!.frame
-        #expect(h.swipeToDelete(at: CGPoint(x: f[0], y: f[1])))
+        #expect(h.swipeToDelete(at: CGPoint(x: f[0] + f[2] / 2, y: f[1] + f[3] / 2)))
         #expect(h.labels == ["row 1"])
     }
     @Test func searchFilters() {

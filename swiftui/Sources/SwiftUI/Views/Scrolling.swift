@@ -3,14 +3,17 @@ import Foundation
 public struct ScrollView<Content: View>: View {
     let axes: Axis.Set, content: Content
     @Environment(\.scrollMargins) private var margins
+    @Environment(\.scrollBehavior) private var behavior
+    @State private var targets = ScrollTargets()
     public init(_ axes: Axis.Set = .vertical, showsIndicators: Bool = true, @ViewBuilder content: () -> Content) { (self.axes, self.content) = (axes, content()) }
     public var body: some View {
-        let content = content.environment(\.scrollMargins, EdgeInsets())
-        ScrollContainer(axes: axes, content: axes == .horizontal ? AnyView(HStack { content }.padding(margins)) : AnyView(VStack { content }.padding(margins)))
+        let content = content.environment(\.scrollMargins, EdgeInsets()).environment(\.scrollBehavior, nil).environment(\.scrollTargets, targets)
+        ScrollContainer(behavior: behavior, targets: targets, margins: margins, axes: axes, content: axes == .horizontal ? AnyView(HStack { content }.padding(margins)) : AnyView(VStack { content }.padding(margins)))
     }
 }
 struct ScrollContainer<Content: View>: View, PrimitiveView {
     typealias Body = Never
+    var behavior: ScrollTargetBehaviorKind? = nil, targets: ScrollTargets? = nil, margins = EdgeInsets()
     let axes: Axis.Set, content: Content
     func makeNode(_ context: NodeContext) -> Node { ScrollNode<Content>(context) }
 }
@@ -28,7 +31,8 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     }
     override func makeItems() -> [LayoutItem] {
         guard let content = child?.singleItem() else { return [] }
-        return [ScrollItem(content, id: host.itemID(id, 0), env: env, axes: (view as! ScrollContainer<Content>).axes, offset: { [unowned self] in offset }, setOffset: { [unowned self] in
+        let view = view as! ScrollContainer<Content>
+        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in offset }, setOffset: { [unowned self] in
             guard offset != $0 else { return }
             offset = $0
             invalidate()
@@ -36,9 +40,11 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     }
 }
 final class ScrollItem: UnaryItem {
-    let axes: Axis.Set, offset: () -> CGPoint, setOffset: (CGPoint) -> Void
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void) {
-        (self.axes, self.offset, self.setOffset) = (axes, offset, setOffset)
+    let axes: Axis.Set, offset: () -> CGPoint, setOffset: (CGPoint) -> Void, env: EnvironmentValues
+    let behavior: ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void) {
+        (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
+        (self.behavior, self.targets, self.margins) = (behavior, targets, margins)
         super.init(base, id: id, env: env)
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: axes.contains(.horizontal) ? nil : p.width, height: axes.contains(.vertical) ? nil : p.height) }
@@ -51,19 +57,39 @@ final class ScrollItem: UnaryItem {
         // Content scrolls under the bars, with insets that keep its ends clear of them.
         let area = context.extended(rect, edges: axes == .horizontal ? .horizontal : .vertical)
         let content = base.size(childProposal(p))
-        let limit = CGPoint(x: max(0, content.width - rect.width), y: max(0, content.height - rect.height))
+        // The first scroll view under a large title moves the title away before its own content.
+        let title = axes.contains(.vertical) ? env.titleCollapse : nil
+        let isUnderTitle = title.map { abs(context.origin.y + rect.minY - $0.contentTop) < 1 } ?? false
+        let collapsed = isUnderTitle ? title!.collapsed : 0
+        let limit = CGPoint(x: max(0, content.width - rect.width), y: max(0, content.height - (rect.height - collapsed)))
         let current = offset(), position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
+        if axes.contains(.vertical), let bar = env.tabBarEdge, abs(context.origin.y + rect.maxY - bar.contentBottom) < 1 {
+            bar.found = position.y < limit.y - 0.5
+        }
+        if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
         var node = RenderNode(id: id, frame: area)
         node.clip = Path(node.bounds)
         node.contentShape = Path(node.bounds)
         let interaction = Interaction(), axes = axes, setOffset = setOffset
-        interaction.onScroll = { delta in
-            setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(position.x - delta.width, 0), limit.x) : 0,
-                              y: axes.contains(.vertical) ? min(max(position.y - delta.height, 0), limit.y) : 0))
+        // Where the targets start, as scroll positions. Read when a flick ends.
+        targets?.frames = []
+        let origin = context.origin + rect.origin, behavior = behavior, targets = targets, margins = margins, page = rect.size, isRTL = isRightToLeft
+        interaction.onScroll = { delta, isEnd in
+            var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
+            if isEnd, let behavior {
+                func snap(_ value: CGFloat, _ stops: [CGFloat], _ page: CGFloat) -> CGFloat {
+                    if behavior == .paging { return page > 0 ? (value / page).rounded() * page : value }
+                    return stops.min { abs($0 - value) < abs($1 - value) } ?? value
+                }
+                let frames = targets?.frames ?? []
+                x = snap(x, frames.map { isRTL ? origin.x + page.width - $0.maxX + position.x - margins.trailing : $0.minX - origin.x + position.x - margins.leading }, page.width)
+                y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top }, page.height)
+            }
+            setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
         }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
-        let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y)
+        let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), context.moved(by: area.origin))
         return [node]
     }
@@ -73,15 +99,32 @@ extension View {
     public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View {
         environment(\.scrollMargins, placement == .scrollIndicators ? EdgeInsets() : EdgeInsets(edges, length ?? 0))
     }
-    /// Scrolling does not snap yet.
-    public func scrollTargetLayout(isEnabled: Bool = true) -> some View { self }
-    public func scrollTargetBehavior(_ behavior: ScrollTargetBehaviorKind) -> some View { self }
+    /// Each child of the layout is a place where scrolling can stop.
+    public func scrollTargetLayout(isEnabled: Bool = true) -> some View { modifyItems { isEnabled ? ScrollTargetItem($0, id: $1, env: $2) : $0 } }
+    public func scrollTargetBehavior(_ behavior: ScrollTargetBehaviorKind) -> some View { environment(\.scrollBehavior, behavior) }
     public func scrollDisabled(_ disabled: Bool) -> some View { self }
 }
 public struct ScrollIndicatorVisibility: Equatable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), visible = Self(name: "visible"), hidden = Self(name: "hidden"), never = Self(name: "never") }
 
 public enum ScrollTargetBehaviorKind: Sendable { case viewAligned, paging }
 public enum ContentMarginPlacement: Sendable { case automatic, scrollContent, scrollIndicators }
+/// Where the children of a `scrollTargetLayout` are in the window.
+final class ScrollTargets { nonisolated(unsafe) var frames: [CGRect] = []; nonisolated init() {} }
+private final class ScrollTargetItem: UnaryItem {
+    let targets: ScrollTargets?
+    override init(_ base: LayoutItem, id: Int, env: EnvironmentValues) { targets = env.scrollTargets; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let nodes = super.render(in: rect, p, context)
+        targets?.frames += nodes.map { $0.frame.offsetBy(dx: context.origin.x, dy: context.origin.y) }
+        return nodes
+    }
+}
+private struct ScrollTargetsKey: EnvironmentKey { static var defaultValue: ScrollTargets? { nil } }
+private struct ScrollBehaviorKey: EnvironmentKey { static var defaultValue: ScrollTargetBehaviorKind? { nil } }
+extension EnvironmentValues {
+    var scrollTargets: ScrollTargets? { get { self[ScrollTargetsKey.self] } set { self[ScrollTargetsKey.self] = newValue } }
+    var scrollBehavior: ScrollTargetBehaviorKind? { get { self[ScrollBehaviorKey.self] } set { self[ScrollBehaviorKey.self] = newValue } }
+}
 private struct ScrollMarginsKey: EnvironmentKey { static var defaultValue: EdgeInsets { EdgeInsets() } }
 extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollMarginsKey.self] } set { self[ScrollMarginsKey.self] = newValue } } }
 
@@ -117,6 +160,7 @@ struct ListSectionLabel<Content: View>: View {
 public struct List<SelectionValue: Hashable, Content: View>: View {
     let content: Content
     @Environment(\.listStyle) private var style
+    @Environment(\.titleCollapse) private var title
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { self.content = content() }
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = [] }
     private static func groups(_ children: [ChildView]) -> [Group] {
@@ -134,20 +178,23 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     }
     public var body: some View {
         let isPlain = style == .plain, isInset = style != .plain && style != .grouped
+        let top: CGFloat = isPlain || title?.isLarge.get() == true ? 0 : 20
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true)) { children in
             let groups = Self.groups(children)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(groups) { group in
-                    ForEach(group.headers) { $0.padding(EdgeInsets(top: isPlain ? 12 : 16, leading: isInset ? 20 : 16, bottom: isPlain ? 6 : 7, trailing: 16)) }
+                    ForEach(group.headers) { $0.padding(EdgeInsets(top: isPlain ? 12 : 16, leading: 20, bottom: isPlain ? 6 : 7, trailing: 20)) }
                     VStack(spacing: 0) {
-                        ForEach(group.rows) { row in ListRow(row: row, isLast: row.id == group.rows.last?.id, isInset: isInset) }
+                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, isInset: isInset, isPlain: isPlain) }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: isInset ? 10 : 0))
-                    ForEach(group.footers) { $0.padding(EdgeInsets(top: 8, leading: isInset ? 20 : 16, bottom: 8, trailing: 16)) }
-                    if !isPlain, group.id != groups.last?.id { Color.clear.frame(height: 19) }
+                    ForEach(group.footers) { $0.padding(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20)) }
+                    if !isPlain, let index = groups.firstIndex(where: { $0.id == group.id }), index + 1 < groups.count {
+                        Color.clear.frame(height: group.footers.isEmpty && groups[index + 1].headers.isEmpty ? 35 + 1 / 3 : 19)
+                    }
                 }
             }
-            .padding(EdgeInsets(top: isPlain ? 0 : 20, leading: isInset ? 16 : 0, bottom: isPlain ? 0 : 20, trailing: isInset ? 16 : 0))
+            .padding(EdgeInsets(top: top, leading: isInset ? 20 : 0, bottom: isPlain ? 0 : 20, trailing: isInset ? 20 : 0))
         })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isPlain ? Color.systemBackground : Color.groupedBackground)
@@ -155,24 +202,29 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     }
 }
 private struct ListRow: View {
-    let row: ChildView, isLast: Bool, isInset: Bool
+    let row: ChildView, hasSeparator: Bool, isInset: Bool, isPlain: Bool
     @Environment(\.defaultMinListRowHeight) private var minimumHeight
     var body: some View {
         let traits = row.traits
-        let insets = traits.list.insets ?? EdgeInsets(top: 11, leading: isInset ? 20 : 16, bottom: 11, trailing: isInset ? 20 : 16)
+        let insets = traits.list.insets ?? EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
         row.frame(maxWidth: .infinity, alignment: .leading)
             .padding(insets)
             .frame(minHeight: minimumHeight)
-            .background { traits.list.background ?? AnyView(Color.groupedCell) }
-            .overlay(alignment: .bottom) { if !isLast, !traits.list.hidesSeparator { Divider().padding(.leading, insets.leading) } }
-            .modifyItems { RowItem($0, id: $1, env: $2, delete: traits.delete) }
+            .background { traits.list.background ?? AnyView(isPlain ? Color.systemBackground : Color.groupedCell) }
+            .modifyItems { RowItem($0, id: $1, env: $2, delete: traits.delete, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil) }
     }
 }
-/// Makes the whole row respond when it holds a button, and carries swipe to delete.
+/// Makes the whole row respond when it holds a button, carries swipe to delete, and draws the
+/// separator, which starts where the row's first text does.
 private final class RowItem: UnaryItem {
     let delete: (@MainActor () -> Void)?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, delete: (@MainActor () -> Void)?) {
+    let separatorInset: CGFloat?, separator: Paint, separatorID: Int, pixel: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, delete: (@MainActor () -> Void)?, separatorInset: CGFloat?) {
         self.delete = delete
+        self.separatorInset = separatorInset
+        separator = .color(Color.separator.resolve(in: env))
+        separatorID = -id
+        pixel = 1 / env.displayScale
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
@@ -191,6 +243,20 @@ private final class RowItem: UnaryItem {
         interaction.onTap = action?.onTap
         interaction.onDelete = delete
         node.interaction = interaction
+        node.accessibility = AccessibilityProperties(givesFrameToContent: true)
+        if let separatorInset {
+            func firstText(_ nodes: [RenderNode], _ x: CGFloat) -> CGRect? {
+                for node in nodes {
+                    if case .text = node.content { return node.frame.offsetBy(dx: x, dy: 0) }
+                    if let found = firstText(node.children, x + node.frame.minX) { return found }
+                }
+                return nil
+            }
+            let text = firstText(node.children, 0)
+            let start = text.map { isRightToLeft ? rect.width - $0.maxX : $0.minX } ?? separatorInset
+            let line = CGRect(x: isRightToLeft ? 0 : start, y: rect.height - pixel, width: rect.width - start, height: pixel)
+            node.children.append(RenderNode(id: separatorID, frame: line, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
+        }
         return [node]
     }
 }

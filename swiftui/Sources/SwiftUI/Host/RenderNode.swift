@@ -77,8 +77,9 @@ import Foundation
     public var tapCount = 1
     public var onPress: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
-    /// Moves the content by a finger movement in points.
-    public var onScroll: ((CGSize) -> Void)?
+    /// Moves the content by a finger movement in points. The flag says that the finger let go, so
+    /// that scrolling can settle on a target.
+    public var onScroll: ((CGSize, _ isEnd: Bool) -> Void)?
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
     public var text: TextInput?
@@ -101,6 +102,8 @@ import Foundation
     public var label: String?, value: String?, hint: String?, identifier: String?
     public var isHidden = false
     public var isDisabled = false
+    /// List rows: a single button or text inside is reported with the row's frame.
+    var givesFrameToContent = false
 }
 
 /// Same fields as the project's shared accessibility JSON.
@@ -114,6 +117,13 @@ import Foundation
     /// Where activating the element taps, when that is not its middle. Not part of the JSON.
     public var activationPoint: CGPoint?
     private enum CodingKeys: String, CodingKey { case role, label, identifier, value, frame, enabled, children }
+    func scaled(_ x: Double, _ y: Double, around c: CGPoint) -> Self {
+        var copy = self
+        copy.frame = [c.x + (frame[0] - c.x) * x, c.y + (frame[1] - c.y) * y, frame[2] * x, frame[3] * y]
+        copy.activationPoint = activationPoint.map { CGPoint(x: c.x + ($0.x - c.x) * x, y: c.y + ($0.y - c.y) * y) }
+        copy.children = children.map { $0.scaled(x, y, around: c) }
+        return copy
+    }
 }
 
 extension RenderNode {
@@ -132,7 +142,18 @@ extension RenderNode {
         case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
         case .group, .shape: break
         }
+        // `ignoreChildren` and `combineChildren` work out their own transformed area.
+        if properties?.element != .ignoreChildren, properties?.element != .combineChildren {
+            for case .scale(let x, let y, let anchor) in transforms {
+                let c = CGPoint(x: rect.minX + rect.width * anchor.x, y: rect.minY + rect.height * anchor.y)
+                result = result.map { $0.scaled(Double(x), Double(y), around: c) }
+            }
+        }
         guard let properties else { return result }
+        if properties.givesFrameToContent, result.count == 1, ["button", "staticText", "genericElement"].contains(result[0].role) {
+            if result[0].activationPoint == nil, result[0].role != "button" { result[0].activationPoint = firstControl(origin) }
+            result[0].frame = [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) }
+        }
         func joinedLabel() -> String? {
             let labels = result.compactMap(\.label)
             return labels.isEmpty ? nil : labels.joined(separator: ", ")
@@ -147,6 +168,10 @@ extension RenderNode {
             result = [single]
         case .combineChildren:
             result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
+            // Apple counts what the content covers, before clipping.
+            let drawn = contentFrame.offsetBy(dx: origin.x, dy: origin.y).union(rect)
+            result[0].frame = [drawn.minX, drawn.minY, drawn.width, drawn.height].map { Double($0) }
+            if drawn != rect, interaction?.onTap != nil { result[0].activationPoint = CGPoint(x: rect.midX, y: rect.midY) }
             if interaction == nil { result[0].activationPoint = firstControl(origin) }
         case .containChildren:
             var container = element(properties.role ?? "group")

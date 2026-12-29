@@ -210,7 +210,11 @@ import SimSymbols
                 }
             }, UnsafeMutableRawPointer(path))
             // Resizable symbols stretch to their frame.
-            if symbol.width > 0, symbol.height > 0 { sr_context_scale(context, Double(rect.width) / symbol.width, Double(rect.height) / symbol.height) }
+            let ink = Symbols.vertical(&symbol)
+            if symbol.width > 0, ink.height > 0 {
+                sr_context_scale(context, Double(rect.width) / symbol.width, Double(rect.height) / ink.height)
+                sr_context_translate(context, 0, -ink.top)
+            }
             sr_context_set_fill_color(context, drawing.tint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
             sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
         }
@@ -233,7 +237,61 @@ extension SrRect {
 @MainActor final class AssetCatalog {
     private let folder: URL?, scale: CGFloat
     private var cache: [String: OpaquePointer?] = [:]
-    init(folder: URL?, scale: CGFloat) { (self.folder, self.scale) = (folder, scale) }
+    /// The catalog that `simbuild` compiled into the app, described in contracts/compiled-assets.md.
+    private struct Compiled: Decodable {
+        struct Rendition: Decodable { var file: String, scale: Double?, traits: [String: Trait]? }
+        struct ImageEntry: Decodable { var renditions: [Rendition] }
+        struct ColorEntry: Decodable { var space: String?, components: [Double]?, system: String?, traits: [String: Trait]? }
+        /// Trait values are mostly strings. Others only need to be told apart from absent ones.
+        struct Trait: Decodable {
+            var text: String?
+            init(from decoder: Decoder) throws { text = try? decoder.singleValueContainer().decode(String.self) }
+        }
+        var images: [String: ImageEntry]?, colors: [String: [ColorEntry]]?
+    }
+    private let compiled: Compiled?, compiledFolder: URL, isDark: Bool
+    init(folder: URL?, scale: CGFloat, isDark: Bool) {
+        (self.folder, self.scale, self.isDark) = (folder, scale, isDark)
+        compiledFolder = Bundle.main.bundleURL.appendingPathComponent("Assets.simassets")
+        let index = compiledFolder.appendingPathComponent("index.json")
+        if let data = try? Data(contentsOf: index) {
+            do { compiled = try JSONDecoder().decode(Compiled.self, from: data) } catch { print("Cannot read \(index.path): \(error)"); compiled = nil }
+        } else { compiled = nil }
+    }
+    /// Nil when a trait contradicts the environment, otherwise how many match.
+    private func rank(_ traits: [String: Compiled.Trait]?, isDark: Bool) -> Int? {
+        var matches = 0
+        for (name, value) in traits ?? [:] {
+            switch name {
+            case "luminosity": guard value.text == (isDark ? "dark" : "light") else { return nil }
+            case "idiom": guard value.text == "iphone" || value.text == "universal" else { return nil }
+            case "highContrast": return nil
+            case "gamut": guard value.text != "display-P3" else { continue }
+            case "widthClass": guard value.text == "compact" else { return nil }
+            case "heightClass": guard value.text == "regular" else { return nil }
+            default: continue
+            }
+            matches += 1
+        }
+        return matches
+    }
+    private func compiledImage(_ name: String) -> OpaquePointer? {
+        let choices = (compiled?.images?[name]?.renditions ?? []).compactMap { r in rank(r.traits, isDark: isDark).map { (r, $0) } }
+        guard let most = choices.map(\.1).max() else { return nil }
+        // Nearest scale from above, else the largest there is.
+        let best = choices.filter { $0.1 == most }.map(\.0).min {
+            let a = $0.scale ?? 1, b = $1.scale ?? 1, target = Double(scale)
+            return (a >= target ? a : 1000 - a) < (b >= target ? b : 1000 - b)
+        }!
+        guard let data = try? Data(contentsOf: compiledFolder.appendingPathComponent(best.file)) else { return nil }
+        return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.scale ?? 1) }
+    }
+    func color(_ name: String, isDark: Bool) -> SwiftUI.Color.Resolved? {
+        let choices = (compiled?.colors?[name] ?? []).compactMap { c in rank(c.traits, isDark: isDark).map { (c, $0) } }
+        guard let entry = choices.max(by: { $0.1 < $1.1 })?.0, let c = entry.components, c.count == 4 else { return nil }
+        let space: SwiftUI.Color.RGBColorSpace = entry.space == "display-p3" ? .displayP3 : entry.space == "extended-linear-srgb" ? .sRGBLinear : .sRGB
+        return SwiftUI.Color(space, red: c[0], green: c[1], blue: c[2], opacity: c[3]).resolve(in: EnvironmentValues())
+    }
 
     private struct Contents: Decodable {
         struct Entry: Decodable { var filename: String?, scale: String? }
@@ -246,6 +304,7 @@ extension SrRect {
         return image
     }
     private func load(_ name: String) -> OpaquePointer? {
+        if let image = compiledImage(name) { return image }
         guard let set = folder?.appendingPathComponent(name + ".imageset"),
               let json = try? Data(contentsOf: set.appendingPathComponent("Contents.json")),
               let contents = try? JSONDecoder().decode(Contents.self, from: json) else { return nil }
@@ -270,9 +329,26 @@ extension SrRect {
         if match == SIM_SYMBOL_MISSING, reported.insert(request.name).inserted { print("No icon for symbol \(request.name)") }
         return symbol
     }
+    static func exists(_ name: String) -> Bool {
+        var symbol = SimSymbol()
+        return sim_symbol_lookup(name, 17, 4, SimSymbolScale(2), &symbol) == SIM_SYMBOL_MATCH
+    }
+    /// SwiftUI lays a symbol out by its outline's height, without the space that UIImage has above
+    /// and below. Measured from the rows of test app 05.
+    static func vertical(_ symbol: inout SimSymbol) -> (top: Double, height: Double) {
+        var range = (Double.infinity, -Double.infinity)
+        withUnsafeMutablePointer(to: &range) { range in
+            sim_symbol_visit(&symbol, -1, { range, element, p in
+                let range = range!.assumingMemoryBound(to: (Double, Double).self)
+                for i in 0..<[1, 1, 2, 3, 0][Int(element)] { range.pointee = (min(range.pointee.0, p![i].y), max(range.pointee.1, p![i].y)) }
+            }, range)
+        }
+        return range.0 < range.1 ? (range.0, range.1 - range.0) : (0, symbol.height)
+    }
     static func metrics(_ request: SymbolRequest, scale: CGFloat) -> SymbolMetrics {
-        let symbol = lookup(request)
+        var symbol = lookup(request)
+        let ink = vertical(&symbol)
         func round(_ v: Double) -> CGFloat { (CGFloat(v) * scale).rounded() / scale }
-        return SymbolMetrics(size: CGSize(width: round(symbol.width), height: round(symbol.height)), baseline: round(symbol.baseline))
+        return SymbolMetrics(size: CGSize(width: round(symbol.width), height: round(ink.height)), baseline: round(symbol.baseline - (symbol.height - ink.top - ink.height)))
     }
 }

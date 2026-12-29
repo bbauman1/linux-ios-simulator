@@ -10,6 +10,7 @@ import Foundation
     public let imageSize: (String) -> CGSize?
     /// Size of a named symbol. Nil falls back to an estimate.
     public let symbolMetrics: (SymbolRequest) -> SymbolMetrics?
+    public var hasSymbol: (String) -> Bool
     public var size: CGSize { didSet { if size != oldValue { needsLayout = true; requestUpdate() } } }
     /// Parts of the window covered by the status bar, home indicator and similar.
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
@@ -40,9 +41,10 @@ import Foundation
 
     public init(size: CGSize, safeAreaInsets: EdgeInsets = EdgeInsets(), textEngine: any TextEngine = EstimatedTextEngine(),
                 environment: EnvironmentValues = EnvironmentValues(), imageSize: @escaping (String) -> CGSize? = { _ in nil },
-                symbolMetrics: @escaping (SymbolRequest) -> SymbolMetrics? = { _ in nil }, rootView: some View) {
+                symbolMetrics: @escaping (SymbolRequest) -> SymbolMetrics? = { _ in nil }, hasSymbol: @escaping (String) -> Bool = { _ in false }, rootView: some View) {
         self.imageSize = imageSize
         self.symbolMetrics = symbolMetrics
+        self.hasSymbol = hasSymbol
         self.size = size
         self.safeAreaInsets = safeAreaInsets
         self.textEngine = textEngine
@@ -200,10 +202,11 @@ import Foundation
         update()
         return true
     }
-    /// Moves a finger. Negative heights scroll towards the end of the content.
-    @discardableResult public func scroll(at point: CGPoint, by offset: CGSize) -> Bool {
+    /// Moves a finger. Negative heights scroll towards the end of the content. A flick lets go at
+    /// speed: the content travels half as far again, an estimate that fits the test apps' captures.
+    @discardableResult public func scroll(at point: CGPoint, by offset: CGSize, isFlick: Bool = false) -> Bool {
         guard let scroll = interactions(at: point).lazy.compactMap({ $0.interaction.onScroll }).first else { return false }
-        scroll(offset)
+        scroll(isFlick ? CGSize(width: offset.width * 1.5, height: offset.height * 1.5) : offset, isFlick)
         update()
         return true
     }

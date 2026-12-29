@@ -9,6 +9,8 @@ struct ItemTraits {
     var layoutPriority = 0.0
     var zIndex = 0.0
     var isSpacer = false
+    /// Set for text: its extra space between lines, which also separates stacked texts.
+    var textLeading: CGFloat?
     var tag: AnyHashable?
     var layoutValues: [ObjectIdentifier: Any] = [:]
     var section: SectionTrait?

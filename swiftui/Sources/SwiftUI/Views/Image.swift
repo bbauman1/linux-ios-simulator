@@ -34,7 +34,9 @@ extension Image: PrimitiveView {
                 var font = env.font ?? .body
                 if let weight = env.fontWeight { font.weight = weight }
                 let resolved = font.resolve(in: env)
-                let request = SymbolRequest(name: name, font: resolved, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
+                // Tab bars prefer the filled form of a symbol.
+                let filled = name + ".fill", usesFilled = env.isTabLabel && !name.hasSuffix(".fill") && node.host.hasSymbol(filled)
+                let request = SymbolRequest(name: usesFilled ? filled : name, font: resolved, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
                 if let metrics = node.host.symbolMetrics(request) {
                     natural = metrics.size
                     baseline = metrics.baseline
@@ -64,7 +66,10 @@ public struct Label<Title: View, Icon: View>: View {
         case .iconOnly: if let title = title as? Text { icon.accessibilityLabel(title) } else { icon }
         case .titleOnly: title
         case .both where isTabLabel:
-            VStack(spacing: 2) { icon.font(.system(size: 20)).accessibilityHidden(true); title }
+            ZStack(alignment: .top) {
+                icon.font(.system(size: 18, weight: .medium)).imageScale(.large).frame(height: 38).accessibilityHidden(true)
+                title.padding(.top, 36)
+            }
         case .both:
             HStack(spacing: isInList ? 16 : 8) {
                 if isInList { icon.foregroundStyle(.tint).frame(width: 28) } else { icon }

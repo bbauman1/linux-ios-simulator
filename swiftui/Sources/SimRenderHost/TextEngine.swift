@@ -1,3 +1,4 @@
+import Foundation
 import SimRender
 @_spi(Host) import SwiftUI
 
@@ -25,6 +26,24 @@ final class RenderTextEngine: TextEngine {
 
     /// A laid-out text, to be released by the caller.
     func layout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
+        let layout = plainLayout(text, width: width, lines: lines)
+        let count = sr_text_layout_line_count(layout)
+        guard text.avoidsOrphans, count > 1, text.runs.count == 1 else { return layout }
+        // A single word on the last line takes the word before it along.
+        var last = SrTextLine()
+        _ = sr_text_layout_line(layout, count - 1, &last)
+        let string = text.runs[0].string as NSString, ending = string.substring(from: Int(last.range.location))
+        guard !ending.trimmingCharacters(in: .whitespacesAndNewlines).contains(" ") else { return layout }
+        let before = string.substring(to: Int(last.range.location)).trimmingCharacters(in: .whitespaces)
+        guard let space = before.lastIndex(of: " ") else { return layout }
+        var moved = text
+        moved.runs[0].string = before[..<space] + "\n" + before[before.index(after: space)...] + " " + ending
+        let new = plainLayout(moved, width: width, lines: lines)
+        guard sr_text_layout_line_count(new) == count else { sr_release(UnsafeMutableRawPointer(new)); return layout }
+        sr_release(UnsafeMutableRawPointer(layout))
+        return new
+    }
+    private func plainLayout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
         let string = sr_text_create()!
         defer { sr_release(UnsafeMutableRawPointer(string)) }
         for run in text.runs.isEmpty ? [.init(string: "\u{200B}", font: text.emptyFont, paint: .color(.init(red: 0, green: 0, blue: 0)))] : text.runs {

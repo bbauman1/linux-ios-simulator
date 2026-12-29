@@ -109,11 +109,15 @@ public struct Text: View, Equatable, Sendable {
         return formatter.string(from: date)
     }
     func resolve(in env: EnvironmentValues) -> ResolvedText {
-        ResolvedText(runs: runs(env, outer: []).filter { !$0.string.isEmpty }, emptyFont: (env.font ?? .body).resolve(in: env),
+        let runs = runs(env, outer: []).filter { !$0.string.isEmpty }, emptyFont = (env.font ?? .body).resolve(in: env)
+        let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
+        return ResolvedText(runs: runs, emptyFont: emptyFont,
                      alignment: env.multilineTextAlignment, truncation: env.truncationMode, lineLimit: env.lineLimit,
-                     lineSpacing: env.lineSpacing, minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft)
+                     lineSpacing: env.lineSpacing + largest.leading, minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
     }
 }
+private struct OrphanKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var avoidsOrphans: Bool { get { self[OrphanKey.self] } set { self[OrphanKey.self] = newValue } } }
 extension Text: PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {
         LeafNode(context) { node, view in
@@ -127,6 +131,7 @@ final class TextItem: LayoutItem {
     init(id: Int, text: ResolvedText, engine: any TextEngine) {
         (self.text, self.engine) = (text, engine)
         super.init(id: id)
+        traits.textLeading = (text.runs.map(\.font).max { $0.size < $1.size } ?? text.emptyFont).leading
     }
     private func measure(_ proposal: ProposedViewSize) -> TextMetrics {
         if let known = metrics[proposal] { return known }
@@ -208,6 +213,8 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
     public var lineSpacing: CGFloat
     public var minimumScaleFactor: CGFloat
     public var isRightToLeft: Bool
+    /// Keeps a single word from ending up alone on the last line, as alerts do.
+    public var avoidsOrphans = false
     public var string: String { runs.map(\.string).joined() }
 }
 @_spi(Host) public struct TextMetrics: Hashable, Sendable {

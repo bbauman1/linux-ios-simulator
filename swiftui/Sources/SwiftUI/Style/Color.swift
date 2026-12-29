@@ -14,6 +14,8 @@ public struct Color: Hashable, Sendable {
         case hierarchical(Int)
         case opacity(Color, Double)
         case named(String)
+        /// A background, which is lighter in dark sheets.
+        case surface(light: Resolved, dark: Resolved, elevated: Resolved)
         case mix(Color, Color, Double)
     }
     let provider: Provider
@@ -37,9 +39,11 @@ public struct Color: Hashable, Sendable {
     }
     /// A color from the asset catalog. The host looks the name up.
     public init(_ name: String, bundle: Bundle? = nil) { provider = .named(name) }
+    /// Finds a color of the app's asset catalog, by name and whether the appearance is dark. The host sets this.
+    @_spi(Host) nonisolated(unsafe) public static var lookUp: (String, Bool) -> Resolved? = { _, _ in nil }
     public init(_ resolved: Resolved) { provider = .fixed(resolved) }
 
-    private static func adaptive(_ light: UInt32, _ dark: UInt32, _ lightAlpha: Float = 1, _ darkAlpha: Float = 1) -> Color {
+    static func adaptive(_ light: UInt32, _ dark: UInt32, _ lightAlpha: Float = 1, _ darkAlpha: Float = 1) -> Color {
         func rgb(_ v: UInt32, _ a: Float) -> Resolved {
             Resolved(red: Float(v >> 16 & 255) / 255, green: Float(v >> 8 & 255) / 255, blue: Float(v & 255) / 255, opacity: a)
         }
@@ -57,9 +61,15 @@ public struct Color: Hashable, Sendable {
     public static let accentColor = Color(.accent)
     static let tertiary = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3), quaternary = adaptive(0x3C3C43, 0xEBEBF5, 0.18, 0.16)
     static let separator = adaptive(0x3C3C43, 0x545458, 0.29, 0.6)
-    static let systemBackground = adaptive(0xFFFFFF, 0x000000)
-    static let groupedBackground = adaptive(0xF2F2F7, 0x000000), groupedCell = adaptive(0xFFFFFF, 0x1C1C1E)
-    static let fill = adaptive(0x787880, 0x787880, 0.2, 0.36), secondaryFill = adaptive(0x787880, 0x787880, 0.16, 0.32)
+    static let systemBackground = surface(0xFFFFFF, 0x000000, 0x1C1C1E)
+    static let groupedBackground = surface(0xF2F2F7, 0x000000, 0x1C1C1E), groupedCell = surface(0xFFFFFF, 0x1C1C1E, 0x2C2C2E)
+    private static func surface(_ light: UInt32, _ dark: UInt32, _ elevated: UInt32) -> Color {
+        guard case .adaptive(let l, let d) = adaptive(light, dark).provider, case .adaptive(_, let e) = adaptive(light, elevated).provider else { fatalError() }
+        return Color(.surface(light: l, dark: d, elevated: e))
+    }
+    static let fill = adaptive(0x787880, 0x787880, 0.2, 0.36), secondaryFill = adaptive(0x787880, 0x787880, 0.16, 0.32), tertiaryFill = adaptive(0x767680, 0x767680, 0.12, 0.24)
+    /// The thin line between the halves of a control.
+    static let controlDivider = adaptive(0x3C3C43, 0x545458, 0.135, 0.6)
     static let placeholder = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3)
 
     /// The UIKit colors that apps pass to `Color(_:)`. UIColor takes over once UIKit is linked.
@@ -83,6 +93,7 @@ public struct Color: Hashable, Sendable {
         switch provider {
         case .fixed(let color): return color
         case .adaptive(let light, let dark): return env.colorScheme == .dark ? dark : light
+        case .surface(let light, let dark, let elevated): return env.colorScheme == .dark ? (env.isInSheet ? elevated : dark) : light
         case .accent:
             if let tint = env.tint, case .color(let color) = tint.paint(in: env.withoutTint) { return color }
             return Color.blue.resolve(in: env)
@@ -91,7 +102,7 @@ public struct Color: Hashable, Sendable {
             var color = base.resolve(in: env)
             color.opacity *= Float(opacity)
             return color
-        case .named: return Color.gray.resolve(in: env)
+        case .named(let name): return Color.lookUp(name, env.colorScheme == .dark) ?? Color.gray.resolve(in: env)
         case .mix(let a, let b, let t):
             let a = a.resolve(in: env), b = b.resolve(in: env), t = Float(t)
             func mix(_ x: Float, _ y: Float) -> Float { x + (y - x) * t }
@@ -178,9 +189,12 @@ public struct ForegroundStyle: PaintableStyle {
     public init() {}
     func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.paint(in: env) ?? .color(Color.primary.resolve(in: env)) }
 }
+private struct TintDimmedKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isTintDimmed: Bool { get { self[TintDimmedKey.self] } set { self[TintDimmedKey.self] = newValue } } }
+/// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
-    func paint(in env: EnvironmentValues) -> Paint { env.tint?.paint(in: env.withoutTint) ?? .color(Color.accentColor.resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint { env.isTintDimmed ? .color(Color.gray.resolve(in: env)) : env.tint?.paint(in: env.withoutTint) ?? .color(Color.accentColor.resolve(in: env)) }
 }
 public struct BackgroundStyle: PaintableStyle {
     public init() {}
