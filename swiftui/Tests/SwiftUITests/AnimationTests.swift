@@ -178,6 +178,44 @@ import Testing
         #expect(player.color(9).isEmpty)
     }
 
+    @Test func sheetsRestAtTheirHeights() {
+        struct Content: View {
+            @State var isShown = false
+            @State var detent = PresentationDetent.medium
+            var body: some View {
+                Button("Show") { isShown = true }.sheet(isPresented: $isShown) {
+                    Color.red.ignoresSafeArea().presentationDetents([.height(200), .medium, .large], selection: $detent)
+                }
+                Text(detent == .large ? "large" : detent == .medium ? "medium" : "small")
+            }
+        }
+        let host = phone(VStack { Content() })
+        func top() -> CGFloat {
+            var found: CGFloat = -1
+            func walk(_ node: RenderNode, _ y: CGFloat) {
+                if case .shape(_, .color(let color), _) = node.content, color.red > 0.9, color.green < 0.4 { found = y + node.frame.minY }
+                for child in node.children { walk(child, y + node.frame.minY) }
+            }
+            walk(host.render(), 0)
+            return found
+        }
+        func drag(_ from: CGFloat, _ to: CGFloat, at time: Double) {
+            host.touchBegan(at: CGPoint(x: 200, y: from), time: time)
+            for i in 1...10 { host.touchMoved(at: CGPoint(x: 200, y: from + (to - from) * CGFloat(i) / 10), time: time + Double(i) / 10) }
+            host.touchEnded(at: CGPoint(x: 200, y: to), time: time + 1.5)
+            host.advance(to: time + 3)
+        }
+        host.tap(host.element(label: "Show"))
+        // The large height is 768 here, from 10 below the top safe area down to the bottom one.
+        #expect(abs(top() - (840 - 430)) < 0.4 && host.labels.contains("medium"))
+        drag(430, 640, at: 1)
+        #expect(top() == 640 && host.labels.contains("small"))
+        drag(660, 90, at: 5)
+        #expect(top() == 72 && host.labels.contains("large"))
+        drag(90, 800, at: 10)
+        #expect(top() == -1)
+    }
+
     // MARK: Values and transitions of the app's own
 
     private struct Shift: ViewModifier, Animatable {

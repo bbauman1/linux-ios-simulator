@@ -254,6 +254,8 @@ import Foundation
         focused = text
         text.focusChanged(true)
     }
+    /// Alerts have several fields appear at once, and only the first gets the focus.
+    func focusFirst(_ text: Interaction.TextInput) { if focused.map({ $0.id > text.id || !$0.isInAlert }) ?? true { focus(text) } }
     func setFocus(_ text: Interaction.TextInput, _ isFocused: Bool) {
         if isFocused { focus(text) } else if focused?.id == text.id { focused = nil; text.focusChanged(false) }
     }

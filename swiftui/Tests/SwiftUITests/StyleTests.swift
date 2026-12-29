@@ -77,6 +77,32 @@ import Testing
         model.name = "c"
         #expect(names == ["a", "b"])
     }
+    @Test func mergingKeepsEveryValue() {
+        let a = PassthroughSubject<Int, Never>(), b = PassthroughSubject<Int, Never>(), c = [7, 8].publisher
+        var values: [Int] = [], isOver = false
+        let merged = a.merge(with: b, c).sink(receiveCompletion: { _ in isOver = true }, receiveValue: { values.append($0) })
+        a.send(1); b.send(2); a.send(completion: .finished); b.send(3)
+        #expect(values == [7, 8, 1, 2, 3] && !isOver)
+        b.send(completion: .finished)
+        #expect(isOver)
+        merged.cancel()
+        // With limited demand nothing is lost either.
+        var two: [Int] = [], finished = false
+        Publishers.Merge([1, 2].publisher, [3, 4].publisher).prefix(3).sink(receiveCompletion: { _ in finished = true }, receiveValue: { two.append($0) }).cancel()
+        #expect(two.count == 3 && finished)
+        var slow: (any Subscription)?, got: [Int] = [], ended = false
+        Publishers.MergeMany([1, 2].publisher, [3].publisher).subscribe(AnySubscriber(receiveSubscription: { slow = $0; $0.request(.max(1)) }, receiveValue: { got.append($0); return .none }, receiveCompletion: { _ in ended = true }))
+        #expect(got.count == 1)
+        slow?.request(.max(2))
+        #expect(got.sorted() == [1, 2, 3] && ended)
+        enum Broken: Error { case it }
+        var failures = 0
+        let bad = PassthroughSubject<Int, Broken>(), good = PassthroughSubject<Int, Broken>()
+        let sink = bad.merge(with: good).sink(receiveCompletion: { if case .failure = $0 { failures += 1 } }, receiveValue: { _ in failures += 10 })
+        bad.send(completion: .failure(.it)); good.send(1)
+        #expect(failures == 1)
+        sink.cancel()
+    }
     @Test func schedulersFuturesAndValues() async throws {
         let subject = PassthroughSubject<Int, Never>()
         async let last = subject.debounce(for: .milliseconds(30), scheduler: DispatchQueue.global()).first().values.first { _ in true }
