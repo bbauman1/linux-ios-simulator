@@ -1,0 +1,55 @@
+// How the command line and MCP find a running server: one private file per session.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+export interface Session { url: string; token: string; viewerUrl: string; pid: number }
+
+const directory = process.env.SIMVIEW_HOME ?? join(homedir(), ".simview");
+
+function path(name: string): string {
+  if (!/^[\w-]+$/.test(name)) throw new Error("A session name can only have letters, digits, - and _");
+  return join(directory, `${name}.json`);
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+export function findSession(name: string): Session | null {
+  try {
+    const session = JSON.parse(readFileSync(path(name), "utf8")) as Session;
+    return alive(session.pid) ? session : null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+/** Returns a function that removes the file again. */
+export function saveSession(name: string, session: Session): () => void {
+  const file = path(name);
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  rmSync(file, { force: true }); // so that the mode below always applies
+  writeFileSync(file, JSON.stringify(session), { mode: 0o600 });
+  return () => rmSync(file, { force: true });
+}
+
+export async function call(session: Session, action: string, input: unknown): Promise<{ image?: Buffer; json?: any; settled: boolean }> {
+  const response = await fetch(`${session.url}/api/${action}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${session.token}`, "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (response.headers.get("content-type") === "image/png") {
+    return { image: Buffer.from(await response.arrayBuffer()), settled: response.headers.get("x-settled") !== "false" };
+  }
+  const json = await response.json() as any;
+  if (!response.ok) throw new Error(json.error);
+  return { json, settled: json.settled !== false };
+}

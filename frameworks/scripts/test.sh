@@ -1,0 +1,15 @@
+#!/bin/bash
+# Builds and runs the tests against a folder that build.sh made. usage: scripts/test.sh <lib folder> [name ...]
+# Each file in Tests is a program on its own. It exits with 1 if a check fails.
+set -uo pipefail
+lib=$(realpath "$1"); shift
+here=$(cd "$(dirname "$0")/.." && pwd); work=$(mktemp -d); trap 'rm -r "$work"' EXIT
+export lib here work
+one() {
+  mkdir -p "$work/$1/home"
+  swiftc -swift-version 6 -parse-as-library -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker "$lib" "$here/Tests/Support/Check.swift" "$here/Tests/$1.swift" -o "$work/$1/test" &&
+    (cd "$here/Tests" && HOME="$work/$1/home" CFFIXED_USER_HOME="$work/$1/home" timeout 60 "$work/$1/test") || { echo "FAILED $1"; return 1; }
+}
+export -f one
+names=("$@"); [ $# -gt 0 ] || names=($(cd "$here/Tests" && ls *.swift | sed 's/\.swift$//'))
+printf '%s\n' "${names[@]}" | xargs -P "$(nproc)" -I{} bash -c 'one {} 2>&1'

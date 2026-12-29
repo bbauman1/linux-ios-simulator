@@ -1,0 +1,87 @@
+// Checks lookup rules and that every name has a sane outline. No renderer needed.
+#include "simsymbols.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+static int failures;
+#define CHECK(condition) do { if (!(condition)) { printf("line %d: %s\n", __LINE__, #condition); failures++; } } while (0)
+
+typedef struct { double l, t, r, b; int elements, open; } Box;
+static void grow(void *user, int32_t element, const SimSymbolPoint *p) {
+    static const int counts[] = {1, 1, 2, 3, 0};
+    Box *box = user;
+    box->elements++;
+    if (element == 0) { CHECK(!box->open); box->open = 1; }
+    if (element == 4) box->open = 0;
+    for (int i = 0; i < counts[element]; i++) {
+        box->l = fmin(box->l, p[i].x); box->r = fmax(box->r, p[i].x);
+        box->t = fmin(box->t, p[i].y); box->b = fmax(box->b, p[i].y);
+    }
+}
+static Box outline(const SimSymbol *s, int layer) {
+    Box box = {1e9, 1e9, -1e9, -1e9, 0, 0};
+    sim_symbol_visit(s, layer, grow, &box);
+    CHECK(!box.open);
+    return box;
+}
+static SimSymbolMatch look(const char *name, SimSymbol *s) { return sim_symbol_lookup(name, 17, 4, SIM_SYMBOL_MEDIUM, s); }
+
+int main(void) {
+    SimSymbol s, t;
+    int count = 0;
+    const char *previous = "";
+    for (const char *name; (name = sim_symbol_name_at(count)); count++) {
+        CHECK(strcmp(previous, name) < 0);
+        previous = name;
+        for (int weight = 1; weight <= 9; weight++) {
+            CHECK(sim_symbol_lookup(name, 17, weight, SIM_SYMBOL_MEDIUM, &s) != SIM_SYMBOL_MISSING);
+            Box box = outline(&s, -1);
+            // Control points may lie slightly outside the curve.
+            if (box.l < -1 || box.t < -1 || box.r > s.width + 1 || box.b > s.height + 1 || box.r - box.l < 2) {
+                printf("%s weight %d: outline outside its image\n", name, weight);
+                failures++;
+            }
+        }
+    }
+    CHECK(count > 1000);
+
+    CHECK(look("star.fill", &s) == SIM_SYMBOL_MATCH && s.layer_count == 1);
+    CHECK(look("star.circle.fill", &s) == SIM_SYMBOL_MATCH && s.layer_count == 2);
+    CHECK(outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+    CHECK(look("plus.circle", &s) == SIM_SYMBOL_MATCH && look("circle", &t) == SIM_SYMBOL_MATCH);
+    CHECK(fabs(s.width - t.width) < 0.05);
+    CHECK(look("a.circle", &s) == SIM_SYMBOL_MATCH && look("50.square.fill", &s) == SIM_SYMBOL_MATCH);
+    CHECK(look("51.circle", &s) == SIM_SYMBOL_MISSING);
+    CHECK(look("a", &s) == SIM_SYMBOL_MISSING && look("=a", &s) == SIM_SYMBOL_MISSING);
+    CHECK(look("wifi.fill", &s) == SIM_SYMBOL_STAND_IN);
+    CHECK(look("character.ar", &s) == SIM_SYMBOL_STAND_IN && look("textformat.size.ar", &s) == SIM_SYMBOL_STAND_IN);
+    CHECK(look("star.sla", &s) == SIM_SYMBOL_MISSING);  // a prefix is not a match
+    CHECK(look("carrot.slash", &s) == SIM_SYMBOL_MISSING);  // never drop a slash: it reverses the meaning
+    CHECK(look("", &s) == SIM_SYMBOL_MISSING && look(NULL, &s) == SIM_SYMBOL_MISSING);
+    CHECK(outline(&s, -1).elements > 10);
+
+    sim_symbol_lookup("heart", 17, 4, SIM_SYMBOL_MEDIUM, &s);
+    sim_symbol_lookup("heart", 34, 4, SIM_SYMBOL_MEDIUM, &t);
+    CHECK(fabs(t.width - 2 * s.width) < 1e-9 && fabs(t.baseline - 2 * s.baseline) < 1e-9);
+    sim_symbol_lookup("heart", 17, 4, SIM_SYMBOL_LARGE, &t);
+    CHECK(t.width > s.width);
+
+    // Apple's sizes at 17 pt (iOS 27.2), to about a pixel.
+    static const struct { const char *name; int weight; SimSymbolScale scale; double width, height, baseline; } apple[] = {
+        {"circle", 4, 2, 19.67, 19.67, 3.67}, {"star.circle", 9, 3, 27.33, 27.33, 7.67}, {"plus.square", 4, 2, 19.33, 18, 3},
+        {"chevron.right", 4, 2, 12.67, 17.33, 2.67}, {"heart", 7, 1, 17, 15, 1.67}, {"square.and.arrow.up", 4, 2, 19, 22.67, 4},
+    };
+    for (size_t i = 0; i < sizeof apple / sizeof *apple; i++) {
+        sim_symbol_lookup(apple[i].name, 17, apple[i].weight, apple[i].scale, &s);
+        if (fabs(s.width - apple[i].width) > 0.5 || fabs(s.height - apple[i].height) > 0.5 || fabs(s.baseline - apple[i].baseline) > 0.5) {
+            printf("%s: %.2f x %.2f, baseline %.2f\n", apple[i].name, s.width, s.height, s.baseline);
+            failures++;
+        }
+    }
+    CHECK(look("ellipsis", &s) && s.baseline < 0);
+    CHECK(look("rocket", &s) == SIM_SYMBOL_MISSING);  // not an iOS name
+    printf("%d names, %d failures\n", count, failures);
+    return failures != 0;
+}

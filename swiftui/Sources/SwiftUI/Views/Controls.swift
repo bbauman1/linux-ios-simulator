@@ -1,0 +1,365 @@
+import Foundation
+
+// Control sizes follow the published UIKit metrics for iOS 18. Fidelity is checked against the
+// reference captures as they arrive.
+
+/// Title on the leading edge, control on the trailing edge.
+struct LabeledRow<Title: View, Control: View>: View {
+    let title: Title, control: Control
+    @Environment(\.labelsAreHidden) private var labelsAreHidden
+    var body: some View {
+        if labelsAreHidden { control.compactInList() } else { HStack { title; Spacer(); control.compactInList() } }
+    }
+}
+/// Lets a control reach into the margins of its list row, so that the text sets the row's height.
+private struct CompactInList: ViewModifier {
+    @Environment(\.isInList) private var isInList
+    func body(content: Content) -> some View { content.padding(.vertical, isInList ? -7 : 0) }
+}
+extension View { func compactInList() -> some View { modifier(CompactInList()) } }
+private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } } }
+extension View { public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
+
+public struct Toggle<Label: View>: View {
+    @Binding var isOn: Bool
+    let label: Label
+    @Environment(\.isInMenu) private var isInMenu
+    public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
+    public var body: some View {
+        let isOn = isOn, binding = $isOn
+        if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else { LabeledRow(title: label, control: Switch(isOn: isOn).interactive { $0.onTap = { binding.wrappedValue.toggle() } })
+            .accessible {
+                $0.element = .combineChildren
+                $0.role = "switch"
+                $0.value = isOn ? "1" : "0"
+            } }
+    }
+}
+private struct Switch: View {
+    let isOn: Bool
+    @Environment(\.isInList) private var isInList
+    @Environment(\.tint) private var tint
+    @Environment(\.isEnabled) private var isEnabled
+    var body: some View {
+        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
+            .frame(width: 51, height: 31)
+            .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 2, y: 1) }
+            .animation(.control, value: isOn)
+            .opacity(isEnabled ? 1 : 0.5)
+            .padding(.trailing, isInList ? -2 : 0)
+    }
+}
+extension Toggle where Label == Text {
+    public init(_ title: LocalizedStringKey, isOn: Binding<Bool>) { self.init(isOn: isOn) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, isOn: Binding<Bool>) { self.init(isOn: isOn) { Text(title) } }
+}
+
+public struct Slider<Label: View>: View {
+    let fraction: Binding<Double>, label: Label
+    @Environment(\.isEnabled) private var isEnabled
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+        self.label = label()
+        let low = Double(bounds.lowerBound), span = max(Double(bounds.upperBound) - low, .leastNonzeroMagnitude)
+        fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
+            var raw = min(max(new, 0), 1) * span
+            if let step { raw = (raw / Double(step)).rounded() * Double(step) }
+            onEditingChanged(true)
+            value.wrappedValue = V(low + min(raw, span))
+            onEditingChanged(false)
+        })
+    }
+    public var body: some View {
+        let fraction = fraction, current = min(max(fraction.wrappedValue, 0), 1)
+        GeometryReader { proxy in
+            let x = current * (proxy.size.width - 27)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.fill).frame(height: 4)
+                Capsule().fill(.tint).frame(width: x + 13.5, height: 4)
+                Circle().fill(.white).frame(width: 27, height: 27).shadow(radius: 3, y: 1).offset(x: x)
+            }
+            .frame(height: proxy.size.height)
+        }
+        .frame(height: 31)
+        .opacity(isEnabled ? 1 : 0.5)
+        .contentShape(Rectangle())
+        .interactive { $0.onSlide = { fraction.wrappedValue = $0 } }
+        .accessible {
+            $0.element = .ignoreChildren
+            $0.role = "slider"
+            $0.value = "\(Int((current * 100).rounded()))%"
+        }
+        .compactInList()
+    }
+}
+extension Slider where Label == EmptyView {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+        self.init(value: value, in: bounds, step: step, label: { EmptyView() }, onEditingChanged: onEditingChanged)
+    }
+}
+
+public struct Stepper<Label: View>: View {
+    let label: Label, increment: (() -> Void)?, decrement: (() -> Void)?
+    public init(@ViewBuilder label: () -> Label, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?) { (self.label, increment, decrement) = (label(), onIncrement, onDecrement) }
+    public init<V: Strideable>(value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, @ViewBuilder label: () -> Label) {
+        let up = value.wrappedValue.advanced(by: step), down = value.wrappedValue.advanced(by: -step)
+        self.init(label: label, onIncrement: bounds.map { up <= $0.upperBound } ?? true ? { value.wrappedValue = up } : nil,
+                  onDecrement: bounds.map { down >= $0.lowerBound } ?? true ? { value.wrappedValue = down } : nil)
+    }
+    public var body: some View {
+        LabeledRow(title: label, control: HStack(spacing: 0) {
+            half("minus", "Decrement", decrement)
+            Rectangle().fill(Color.controlDivider).frame(width: 1, height: 18)
+            half("plus", "Increment", increment)
+        }
+        .frame(width: 94, height: 32)
+        .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 8)))
+        .accessible { $0.element = .containChildren; $0.role = "stepper" }
+    }
+    private func half(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
+        Button(action: action ?? {}) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(action == nil ? Color.primary.opacity(0.5) : .primary).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(action == nil)
+        .accessibilityLabel(Text(verbatim: name))
+    }
+}
+extension Stepper where Label == Text {
+    public init(_ title: LocalizedStringKey, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?) { self.init(label: { Text(title) }, onIncrement: onIncrement, onDecrement: onDecrement) }
+    public init<V: Strideable>(_ title: LocalizedStringKey, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1) { self.init(value: value, in: bounds, step: step) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol, V: Strideable>(_ title: S, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1) { self.init(value: value, in: bounds, step: step) { Text(title) } }
+}
+
+public struct ProgressView<Label: View>: View {
+    let value: Double?, label: Label
+    public init(value: Double?, total: Double = 1, @ViewBuilder label: () -> Label) { (self.value, self.label) = (value.map { min(max($0 / total, 0), 1) }, label()) }
+    public var body: some View {
+        if let value {
+            VStack(alignment: .leading, spacing: 8) {
+                label
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.fill)
+                        Capsule().fill(.tint).frame(width: proxy.size.width * value)
+                    }
+                }
+                .frame(height: 4)
+                .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator"; $0.value = "\(Int((value * 100).rounded()))%" }
+            }
+        } else {
+            VStack(spacing: 8) {
+                Circle().stroke(Color.secondary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 4])).frame(width: 20, height: 20)
+                    .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator" }
+                label
+            }
+        }
+    }
+}
+extension ProgressView where Label == EmptyView {
+    public init() { self.init(value: nil) { EmptyView() } }
+    public init<V: BinaryFloatingPoint>(value: V?, total: V = 1) { self.init(value: value.map { Double($0) }, total: Double(total)) { EmptyView() } }
+}
+extension ProgressView where Label == Text {
+    public init(_ title: LocalizedStringKey) { self.init(value: nil) { Text(title) } }
+    public init<V: BinaryFloatingPoint>(_ title: LocalizedStringKey, value: V?, total: V = 1) { self.init(value: value.map { Double($0) }, total: Double(total)) { Text(title) } }
+}
+
+// MARK: - Text fields
+
+public struct SubmitTriggers: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let text = Self(rawValue: 1), search = Self(rawValue: 2)
+}
+private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color { .placeholder } }
+private struct AutocapitalizationKey: EnvironmentKey { static var defaultValue: TextInputAutocapitalization { .sentences } }
+extension EnvironmentValues {
+    var placeholderStyle: Color { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
+    var autocapitalization: TextInputAutocapitalization { get { self[AutocapitalizationKey.self] } set { self[AutocapitalizationKey.self] = newValue } }
+}
+private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
+private struct FocusKey: EnvironmentKey { static var defaultValue: Binding<Bool>? { nil } }
+extension EnvironmentValues {
+    var submit: (() -> Void)? { get { self[SubmitKey.self] } set { self[SubmitKey.self] = newValue } }
+    var focusBinding: Binding<Bool>? { get { self[FocusKey.self] } set { self[FocusKey.self] = newValue } }
+}
+extension View {
+    public func onSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View { environment(\.submit, action) }
+    public func focused(_ condition: FocusState<Bool>.Binding) -> some View { environment(\.focusBinding, condition.binding) }
+    public func focused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
+        environment(\.focusBinding, Binding(get: { binding.wrappedValue == value }, set: { isFocused in
+            if isFocused { binding.wrappedValue = value } else if binding.wrappedValue == value { binding.wrappedValue = binding.reset }
+        }))
+    }
+}
+public enum TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder }
+private struct FieldStyleKey: EnvironmentKey { static var defaultValue: TextFieldStyleKind { .automatic } }
+extension EnvironmentValues { var textFieldStyle: TextFieldStyleKind { get { self[FieldStyleKey.self] } set { self[FieldStyleKey.self] = newValue } } }
+extension View { public func textFieldStyle(_ style: TextFieldStyleKind) -> some View { environment(\.textFieldStyle, style) } }
+
+struct TextInputField: View, PrimitiveView {
+    typealias Body = Never
+    let prompt: Text, text: Binding<String>, isSecure: Bool
+    func makeNode(_ context: NodeContext) -> Node { TextInputNode(context) }
+}
+struct TextFieldBody: View {
+    let prompt: Text, isSecure: Bool
+    @Binding var text: String
+    @Environment(\.textFieldStyle) private var style
+    var body: some View {
+        // Reading the text here subscribes this view to it.
+        let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure)
+        if style == .roundedBorder {
+            field.padding(EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
+                .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
+                .background(Color.adaptive(0xFFFFFF, 0x000000), in: RoundedRectangle(cornerRadius: 5))
+        } else { field }
+    }
+}
+/// Takes focus, shows the text or the prompt, and fills the width it is offered.
+final class TextInputNode: EvaluatingNode {
+    private var child: Node?
+    private var input: Interaction.TextInput!
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        if input == nil {
+            input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
+                          submit: { [unowned self] in self.env.submit?() }, capitalizes: { [unowned self] in self.env.autocapitalization == .sentences }, focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0 })
+        }
+        reevaluate()
+    }
+    private var field: TextInputField { view as! TextInputField }
+    override func reevaluate() {
+        let (string, wantsFocus) = evaluate { (field.text.wrappedValue, env.focusBinding?.wrappedValue) }
+        let shown = field.isSecure ? String(repeating: "•", count: string.count) : string
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle)) : AnyView(Text(verbatim: shown))
+        child = reconcile(child, content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading), env)
+        if let wantsFocus {
+            host.scheduleAfterLayout { [weak self] in
+                guard let self, isMounted, env.focusBinding?.wrappedValue == wantsFocus else { return }
+                host.setFocus(input, wantsFocus)
+            }
+        }
+    }
+    override func makeItems() -> [LayoutItem] {
+        let interaction = Interaction()
+        interaction.isEnabled = env.isEnabled
+        interaction.text = input
+        let field = field, prompt = field.prompt.resolve(in: env).string, value = field.text.wrappedValue
+        return super.makeItems().map { base in
+            EffectItem(base, id: host.itemID(id, base.id), env: env) {
+                $0.interaction = interaction
+                $0.contentShape = Path($0.bounds)
+                let shown = value.isEmpty ? prompt : field.isSecure ? String(repeating: "•", count: value.count) : value
+                $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "secureTextField" : "textField", value: shown)
+            }
+        }
+    }
+    override func willUnmount() {
+        super.willUnmount()
+        if let input { host.setFocus(input, false) }
+    }
+}
+public struct TextField<Label: View>: View {
+    let prompt: Text, text: Binding<String>
+    public var body: some View { TextFieldBody(prompt: prompt, isSecure: false, text: text) }
+}
+extension TextField where Label == Text {
+    public init(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) { (self.prompt, self.text) = (prompt ?? Text(title), text) }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, text: Binding<String>, prompt: Text? = nil) { (self.prompt, self.text) = (prompt ?? Text(title), text) }
+    public init(_ title: LocalizedStringKey, text: Binding<String>, axis: Axis) { self.init(title, text: text) }
+}
+public struct SecureField<Label: View>: View {
+    let prompt: Text, text: Binding<String>
+    public var body: some View { TextFieldBody(prompt: prompt, isSecure: true, text: text) }
+}
+extension SecureField where Label == Text {
+    public init(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) { (self.prompt, self.text) = (prompt ?? Text(title), text) }
+}
+
+// MARK: - Picker
+
+public enum PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel }
+private struct PickerStyleKey: EnvironmentKey { static var defaultValue: PickerStyleKind { .automatic } }
+extension EnvironmentValues { var pickerStyle: PickerStyleKind { get { self[PickerStyleKey.self] } set { self[PickerStyleKey.self] = newValue } } }
+extension View { public func pickerStyle(_ style: PickerStyleKind) -> some View { environment(\.pickerStyle, style) } }
+
+public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
+    @Binding var selection: Selection
+    let label: Label, content: Content
+    @Environment(\.pickerStyle) private var style
+    @Environment(\.colorScheme) private var scheme
+    private var isDark: Bool { scheme == .dark }
+    @Environment(\.isInList) private var isInList
+    @Environment(\.isInMenu) private var isInMenu
+    @State private var isOpen = false
+    public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
+    private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
+    private func choose(_ child: ChildView) {
+        if let value = child.traits.tag?.base as? Selection { selection = value }
+    }
+    public var body: some View {
+        if isInMenu { options } else { control }
+    }
+    /// The choices as menu rows.
+    private var options: some View {
+        let selection = selection
+        return ChildrenReader(content) { children in
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
+        }
+    }
+    @ViewBuilder private var control: some View {
+        let selection = selection
+        // Segments keep one text size at every Dynamic Type setting.
+        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = .system(size: 13) } }
+            .foregroundStyle(isInList && (style == .automatic || style == .menu) ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Color.primary))) { children in
+            switch style {
+            case .segmented:
+                ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
+                let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
+                HStack(spacing: 1) {
+                    ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+                        let isSelected = index == current
+                        Button { choose(child) } label: {
+                            (isSelected && index < selectedForms.count ? selectedForms[index] : child).frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background { if isSelected { RoundedRectangle(cornerRadius: 7).fill(isDark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white).shadow(color: .black.opacity(0.12), radius: 4, y: 3).padding(2) } }
+                                .overlay(alignment: .leading) { if index > 0, !isSelected, index - 1 != current { Capsule().fill(Color.controlDivider).frame(width: 1, height: 15).offset(x: -1) } }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessible { $0.role = "radioButton"; $0.value = isSelected ? "1" : "0" }
+                    }
+                }
+                .frame(height: 31)
+                .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 9))
+                .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
+                .compactInList()
+                }
+            case .inline:
+                ForEach(children) { child in
+                    Button { choose(child) } label: {
+                        HStack { child; Spacer(); if matches(child) { Image(systemName: "checkmark").foregroundStyle(.tint) } }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            case .wheel:
+                WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
+                    .frame(maxWidth: .infinity).background { WheelBand() }
+            case .automatic, .menu:
+                    LabeledRow(title: label, control: Button { isOpen = true } label: {
+                        HStack(spacing: 4) {
+                            ForEach(children.filter(matches)) { $0 }.foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle()))
+                            Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle())).accessibilityHidden(true)
+                        }
+                    }
+                    .floating(isPresented: $isOpen, width: 250) { MenuRows(content: options) })
+            }
+        }
+    }
+}
+extension Picker where Label == Text {
+    public init(_ title: LocalizedStringKey, selection: Binding<Selection>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<Selection>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
+}

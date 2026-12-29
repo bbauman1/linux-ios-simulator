@@ -1,0 +1,76 @@
+import Foundation
+
+/// One way in which a view that is not there yet, or not any more, differs from one that is.
+@_spi(Host) public enum TransitionPart: Hashable, Sendable {
+    case opacity
+    case blur(CGFloat)
+    case scale(x: CGFloat, y: CGFloat, anchor: UnitPoint)
+    case offset(CGSize)
+    /// Moves by the view's own size.
+    case move(Edge)
+    /// Moves by a part of the window's size.
+    case window(Edge, CGFloat)
+    /// Darkens the view with this much black.
+    case dim(Double)
+}
+@_spi(Host) public struct NodeTransition: Hashable, Sendable {
+    public var insertion: [TransitionPart], removal: [TransitionPart]
+    /// Replaces the animation of the change.
+    public var animation: Animation?
+    static let standard = NodeTransition(insertion: [.opacity], removal: [.opacity])
+}
+public struct AnyTransition: Sendable {
+    let value: NodeTransition
+    private init(_ value: NodeTransition) { self.value = value }
+    private init(_ parts: [TransitionPart]) { value = NodeTransition(insertion: parts, removal: parts) }
+
+    public static let identity = AnyTransition([]), opacity = AnyTransition([.opacity])
+    public static var scale: AnyTransition { scale(scale: 0) }
+    public static func scale(scale: CGFloat, anchor: UnitPoint = .center) -> AnyTransition { .init([.scale(x: scale, y: scale, anchor: anchor)]) }
+    public static func offset(_ offset: CGSize) -> AnyTransition { .init([.offset(offset)]) }
+    public static func offset(x: CGFloat = 0, y: CGFloat = 0) -> AnyTransition { offset(CGSize(width: x, height: y)) }
+    public static func move(edge: Edge) -> AnyTransition { .init([.move(edge)]) }
+    public static var slide: AnyTransition { asymmetric(insertion: move(edge: .leading), removal: move(edge: .trailing)) }
+    public static func push(from edge: Edge) -> AnyTransition {
+        let opposite: Edge = switch edge { case .top: .bottom; case .bottom: .top; case .leading: .trailing; case .trailing: .leading }
+        return asymmetric(insertion: move(edge: edge).combined(with: .opacity), removal: move(edge: opposite).combined(with: .opacity))
+    }
+    public static var blurReplace: AnyTransition { .init([.opacity, .blur(8), .scale(x: 0.95, y: 0.95, anchor: .center)]) }
+    public static func asymmetric(insertion: AnyTransition, removal: AnyTransition) -> AnyTransition {
+        .init(NodeTransition(insertion: insertion.value.insertion, removal: removal.value.removal, animation: insertion.value.animation ?? removal.value.animation))
+    }
+    public func combined(with other: AnyTransition) -> AnyTransition {
+        .init(NodeTransition(insertion: value.insertion + other.value.insertion, removal: value.removal + other.value.removal, animation: value.animation ?? other.value.animation))
+    }
+    public func animation(_ animation: Animation?) -> AnyTransition { var copy = value; copy.animation = animation; return .init(copy) }
+    static func parts(insertion: [TransitionPart], removal: [TransitionPart]) -> AnyTransition { .init(NodeTransition(insertion: insertion, removal: removal)) }
+}
+extension View {
+    /// How the view comes and goes when that happens in an animation. The default is a fade.
+    public func transition(_ transition: AnyTransition) -> some View {
+        modifyItems { base, id, env in
+            let isRTL = env.layoutDirection == .rightToLeft
+            var value = transition.value
+            (value.insertion, value.removal) = (value.insertion.mirrored(isRTL), value.removal.mirrored(isRTL))
+            return EffectItem(base, id: id, env: env) { [value] in $0.transition = value }
+        }
+    }
+}
+extension [TransitionPart] {
+    /// The drawing side only knows left and right.
+    func mirrored(_ isRTL: Bool) -> Self {
+        guard isRTL else { return self }
+        func flip(_ edge: Edge) -> Edge { edge == .leading ? .trailing : edge == .trailing ? .leading : edge }
+        return map {
+            switch $0 {
+            case .move(let edge): .move(flip(edge))
+            case .window(let edge, let part): .window(flip(edge), part)
+            default: $0
+            }
+        }
+    }
+}
+extension Animation {
+    // Estimates by eye of how long iOS takes. There is no reference recording yet.
+    static let push = Animation.spring(response: 0.4, dampingFraction: 1), present = Animation.spring(response: 0.4, dampingFraction: 1), control = Animation.spring(response: 0.3, dampingFraction: 0.9)
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme version = "1.7">
+   <BuildAction>
+      <BuildActionEntries>
+         <BuildActionEntry buildForRunning = "YES">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "A00000000000000000000020" BuildableName = "Sampler.app" BlueprintName = "Sampler" ReferencedContainer = "container:Sampler.xcodeproj"></BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <LaunchAction buildConfiguration = "Debug">
+      <BuildableProductRunnable>
+         <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "A00000000000000000000020" BuildableName = "Sampler.app" BlueprintName = "Sampler" ReferencedContainer = "container:Sampler.xcodeproj"></BuildableReference>
+      </BuildableProductRunnable>
+   </LaunchAction>
+</Scheme>

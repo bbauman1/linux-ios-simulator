@@ -1,0 +1,5 @@
+#include? "Local.xcconfig"
+APP_NAME = Sampler
+SWIFT_VERSION = 5.0
+SAMPLER_FLAGS = BASE_FLAG // trailing comment
+SAMPLER_FLAGS[config=Debug] = $(inherited) DEBUG_FLAG

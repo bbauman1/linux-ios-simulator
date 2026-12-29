@@ -1,0 +1,95 @@
+# Viewer and agent controls (track G)
+
+Runs one app process and lets coding agents and people use it:
+
+- **Agents** get an accessibility tree, screenshots, taps, text input, simulated
+  services and logs, through MCP, HTTP or the command line.
+- **People** get a live, touchable screen in the browser, with an element inspector
+  and the app's output.
+
+`fake-app/` is a stand-in app for tests: a small grocery list in C,
+drawn with Cairo. An app joins in by speaking the protocol in [PROTOCOL.md](PROTOCOL.md),
+most easily through `link/simlink.h`.
+
+## Set up and try it (Ubuntu 24.04)
+
+Needs Node 22.18 or later. The fake app also needs a C compiler and Cairo.
+
+```sh
+sudo apt install build-essential pkg-config libcairo2-dev fonts-inter
+npm ci
+make                              # builds build/fake-app
+bin/simview run -- build/fake-app # prints the viewer link
+```
+
+Then, in another terminal:
+
+```sh
+bin/simview tree
+bin/simview tap label=Settings
+bin/simview screenshot out=screen.png
+bin/simview --help                # every action and option
+```
+
+`simview run` without an app waits for one started elsewhere, such as in a debugger.
+
+UIKit apps join by themselves when `uikit/` is built with `-DSIMLINK_DIR=<this folder>/link`.
+
+`render-app/` shows the real renderer in the viewer. Put `simrender.h` and `libsimrender.so`
+from the `rendering/` track in `build/simrender/`, run `make build/render-app`, and start it the
+same way. Its main loop is the pattern for UIKit to follow.
+
+## Agents over MCP
+
+```json
+{ "mcpServers": { "ios-simulator": {
+    "command": "/path/to/viewer/bin/simview", "args": ["mcp", "--", "/path/to/app"] } } }
+```
+
+Leave out `--` and the app to control one that `simview run` already started. Then a
+person can watch in the browser while the agent works. Its touches show up as a dot.
+
+Every action first resolves its target in the accessibility tree, sends real touches,
+waits until the app is idle and returns the new tree. If an app stays busy, the result
+says it had not settled.
+
+## HTTP
+
+`POST /api/<action>` with a JSON body and `Authorization: Bearer <token>`. The token is in
+the viewer link. Results are `{ "text", "data", "settled" }`, and `screenshot` returns a PNG.
+Status 400 means the request is wrong, 409 that the app could not do it.
+
+The server listens on 127.0.0.1 only, unless `--host` says otherwise. Anyone with the token
+controls the app, so use HTTPS or an SSH tunnel beyond your own machine.
+
+## Tests
+
+```sh
+npm run check   # types
+npm test        # needs Chromium for the viewer tests, which are skipped without it
+```
+
+## How it fits together
+
+| File | Job |
+| --- | --- |
+| `link/simlink.[ch]` | App side of the link, plain C with no dependencies |
+| `src/link.ts`, `src/simulator.ts` | Server side of the link, and the app process |
+| `src/actions.ts` | The table of actions that HTTP, MCP and the command line share |
+| `src/tree.ts`, `src/framebuffer.ts` | Finding elements; PNG and stream encoding |
+| `src/server.ts`, `src/mcp.ts`, `src/cli.ts` | The three ways in |
+| `web/` | The viewer page, with no build step |
+
+The viewer gets lossless screen changes, compressed with deflate, over a WebSocket. Text stays
+sharp, and a slow connection skips frames instead of lagging. Flat UI compresses well, but
+photos and video do not, so those will need a video codec later.
+
+## Not done yet
+
+StoreKit and other simulated services, multi-touch, rotation, input method (IME) and phone
+keyboards in the viewer, and video encoding.
+
+## Dependencies
+
+`ws`, `@modelcontextprotocol/sdk` and `zod` (all MIT). For development: `typescript` and
+`playwright-core` (Apache-2.0). Cairo (LGPL or MPL) is used by the fake app only.

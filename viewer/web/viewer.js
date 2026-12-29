@@ -1,0 +1,382 @@
+const $ = (id) => document.getElementById(id);
+const token = new URLSearchParams(location.hash.slice(1)).get("token");
+const canvas = $("canvas");
+const context = canvas.getContext("2d", { alpha: false });
+const screen = $("screen");
+
+let socket = null;
+let state = null;
+let tree = null;
+let selected = null; // path of child indexes, which survives a refresh
+let inspecting = false;
+
+// ---- Server ----
+
+function notice(text, forMs = 5000) {
+  $("notice").textContent = text;
+  $("notice").hidden = false;
+  clearTimeout(notice.timer);
+  if (forMs) notice.timer = setTimeout(() => { $("notice").hidden = true; }, forMs);
+}
+
+async function act(name, input = {}) {
+  const response = await fetch(`api/${name}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) throw new Error((await response.json()).error);
+  return response;
+}
+
+const attempt = (name, input) => act(name, input).catch((error) => notice(error.message));
+
+function send(message) {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
+
+function connect(delay = 500) {
+  const url = new URL("live", location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.search = new URLSearchParams({ token });
+  url.hash = "";
+  const current = socket = new WebSocket(url);
+  current.binaryType = "arraybuffer";
+  let drawing = Promise.resolve();
+  current.onopen = () => {
+    delay = 500;
+    $("notice").hidden = true;
+    $("logs").replaceChildren();
+  };
+  current.onmessage = ({ data }) => {
+    if (typeof data !== "string") {
+      drawing = drawing.then(() => drawFrame(data)).catch(console.error).then(() => {
+        if (current === socket) send({ type: "ack" });
+      });
+      return;
+    }
+    const message = JSON.parse(data);
+    if (message.type === "state") showState(message.state);
+    else if (message.type === "log") addLogs(message.lines);
+    else if (message.type === "agentTouch") showAgentTouch(message);
+  };
+  current.onclose = () => {
+    setStatus("Not connected", true);
+    notice("Lost the connection to the simulator. Trying again. If it was restarted, open the new link it printed.", 0);
+    setTimeout(() => connect(Math.min(delay * 2, 10000)), delay);
+  };
+}
+
+// ---- Screen ----
+
+async function drawFrame(buffer) {
+  const length = new DataView(buffer).getUint32(0, true);
+  const { width, height, strips } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)));
+  let offset = 4 + length;
+  const images = await Promise.all(strips.map(async ({ rect: [x, y, w, h], bytes }) => {
+    const packed = new Blob([new Uint8Array(buffer, offset, bytes)]);
+    offset += bytes;
+    const raw = packed.stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    const pixels = new Uint8ClampedArray(await new Response(raw).arrayBuffer());
+    return [new ImageData(pixels, w, h), x, y];
+  }));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  for (const [image, x, y] of images) context.putImageData(image, x, y);
+  refreshTreeSoon();
+}
+
+function setStatus(text, bad = false) {
+  $("status").textContent = text;
+  $("status").classList.toggle("bad", bad);
+}
+
+function showState(next) {
+  state = next;
+  const { device, app, status, exit, dark } = state;
+  $("app-name").textContent = app?.name ?? "Simulator";
+  document.title = app?.name ?? "Simulator";
+  $("device-name").textContent = `${device.name}, ${device.width} × ${device.height}`;
+  setStatus({ running: "Running", starting: "Starting", stopped: "Stopped", exited: "Stopped" }[status], status === "exited");
+  $("appearance").textContent = dark ? "Light mode" : "Dark mode";
+  $("device").style.setProperty("--w", device.width);
+  $("device").style.setProperty("--h", device.height);
+  $("device").style.setProperty("--corner", device.cornerRadius);
+  $("stopped").hidden = status !== "exited";
+  $("stop-reason").textContent = exit ? `It ${exit}. See the output for details.` : "";
+  for (const id of ["inspect", "appearance", "simulate", "screenshot"]) $(id).disabled = status !== "running";
+  if (status === "running") refreshTreeSoon();
+  else showTree(null);
+}
+
+function toPoints(event) {
+  const box = screen.getBoundingClientRect();
+  return {
+    x: Math.min(Math.max((event.clientX - box.left) / box.width, 0), 0.9999) * state.device.width,
+    y: Math.min(Math.max((event.clientY - box.top) / box.height, 0), 0.9999) * state.device.height,
+  };
+}
+
+const touching = new Set();
+function touch(phase, event) {
+  send({ type: "touch", phase, touchId: event.pointerId, ...toPoints(event) });
+}
+
+screen.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || state?.status !== "running") return;
+  if (inspecting) {
+    select(elementAt(toPoints(event)));
+    return;
+  }
+  endWheel();
+  screen.setPointerCapture(event.pointerId);
+  touching.add(event.pointerId);
+  touch("began", event);
+});
+screen.addEventListener("pointermove", (event) => {
+  if (touching.has(event.pointerId)) touch("moved", event);
+  else if (inspecting && tree) hover(elementAt(toPoints(event)));
+});
+for (const [name, phase] of [["pointerup", "ended"], ["pointercancel", "cancelled"]]) {
+  screen.addEventListener(name, (event) => {
+    if (touching.delete(event.pointerId)) touch(phase, event);
+  });
+}
+screen.addEventListener("pointerleave", () => hover(null));
+
+// iOS has no wheel, so scrolling becomes a finger that drags and then rests,
+// which adds no momentum on top of the trackpad's own.
+const WHEEL_TOUCH = 999;
+let wheel = null;
+function endWheel() {
+  if (!wheel) return;
+  clearTimeout(wheel.timer);
+  send({ type: "touch", phase: "ended", touchId: WHEEL_TOUCH, x: wheel.x, y: wheel.y });
+  wheel = null;
+}
+screen.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  if (inspecting || touching.size || state?.status !== "running") return;
+  const { width, height } = state.device;
+  const unit = event.deltaMode === 1 ? 16 : 1;
+  const outside = (x, y) => x < 0 || y < 0 || x >= width || y >= height;
+  if (wheel && outside(wheel.x - event.deltaX * unit, wheel.y - event.deltaY * unit)) endWheel();
+  if (!wheel) {
+    wheel = toPoints(event);
+    send({ type: "touch", phase: "began", touchId: WHEEL_TOUCH, x: wheel.x, y: wheel.y });
+  }
+  wheel.x = Math.min(Math.max(wheel.x - event.deltaX * unit, 0), width - 1);
+  wheel.y = Math.min(Math.max(wheel.y - event.deltaY * unit, 0), height - 1);
+  send({ type: "touch", phase: "moved", touchId: WHEEL_TOUCH, x: wheel.x, y: wheel.y });
+  clearTimeout(wheel.timer);
+  wheel.timer = setTimeout(endWheel, 120);
+}, { passive: false });
+
+const keys = {
+  Enter: "return", Backspace: "delete", Tab: "tab", Escape: "escape",
+  ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+};
+screen.addEventListener("keydown", (event) => {
+  if (event.target !== screen || event.ctrlKey || event.metaKey || event.isComposing) return;
+  if (event.key === "Tab" && event.shiftKey) return; // keep a way out for keyboard users
+  if (keys[event.key]) send({ type: "key", key: keys[event.key] });
+  else if ([...event.key].length === 1) send({ type: "text", text: event.key });
+  else return;
+  event.preventDefault();
+});
+document.addEventListener("paste", (event) => {
+  if (document.activeElement !== screen) return;
+  const text = event.clipboardData.getData("text/plain");
+  if (text) send({ type: "text", text });
+});
+
+function place(box, [x, y, w, h]) {
+  const { width, height } = state.device;
+  box.style.left = `${x / width * 100}%`;
+  box.style.top = `${y / height * 100}%`;
+  if (w === undefined) return;
+  box.style.width = `${w / width * 100}%`;
+  box.style.height = `${h / height * 100}%`;
+}
+
+function showAgentTouch({ phase, x, y }) {
+  const finger = $("finger");
+  clearTimeout(showAgentTouch.timer);
+  place(finger, [x, y]);
+  finger.hidden = false;
+  if (phase === "ended" || phase === "cancelled") {
+    showAgentTouch.timer = setTimeout(() => { finger.hidden = true; }, 350);
+  }
+}
+
+// ---- Elements ----
+
+let treeTimer = null;
+let treeBusy = false;
+function refreshTreeSoon() {
+  // Wait for a pause in drawing, but not for ever if something keeps moving.
+  treeTimer ??= setTimeout(async () => {
+    treeTimer = null;
+    if (treeBusy) return refreshTreeSoon();
+    if (state?.status !== "running" || document.hidden) return;
+    treeBusy = true;
+    try {
+      const { data } = await (await act("tree", { settle_timeout: 500 })).json();
+      if (state?.status === "running") showTree(data);
+    } catch {
+      // The app stopped in between. The state message covers it.
+    } finally {
+      treeBusy = false;
+    }
+  }, 200);
+}
+document.addEventListener("visibilitychange", refreshTreeSoon);
+
+function showTree(next) {
+  if (next && tree && JSON.stringify(next) === JSON.stringify(tree)) return;
+  tree = next;
+  const rows = [];
+  const visit = (element, depth, path) => {
+    const row = document.createElement("button");
+    row.setAttribute("role", "treeitem");
+    row.setAttribute("aria-level", depth + 1);
+    row.style.setProperty("--depth", depth);
+    row.dataset.path = path;
+    const part = (className, text) => {
+      const span = document.createElement("span");
+      span.className = className;
+      span.textContent = text;
+      row.append(span);
+    };
+    part("role", element.role);
+    if (element.label) part("label", ` ${element.label}`);
+    if (element.identifier) part("id", ` #${element.identifier}`);
+    rows.push(row);
+    element.children.forEach((child, i) => visit(child, depth + 1, path ? `${path}.${i}` : `${i}`));
+  };
+  if (tree) visit(tree, 0, "");
+  $("tree").replaceChildren(...rows);
+  if (selected !== null && !elementFor(selected)) selected = null;
+  showSelection();
+}
+
+function elementFor(path) {
+  if (!tree) return null;
+  return path === "" ? tree : path.split(".").reduce((e, i) => e?.children[i], tree) ?? null;
+}
+
+/** The path of the last drawn, and so topmost, deepest element at a point. */
+function elementAt({ x, y }) {
+  const inside = ([left, top, w, h]) => x >= left && y >= top && x < left + w && y < top + h;
+  const find = (element, path) => {
+    // A scroll view hides what is outside it. Other parents may not.
+    if (element.role === "scrollView" && !inside(element.frame)) return null;
+    for (let i = element.children.length - 1; i >= 0; i--) {
+      const found = find(element.children[i], path ? `${path}.${i}` : `${i}`);
+      if (found !== null) return found;
+    }
+    return inside(element.frame) ? path : null;
+  };
+  return tree && find(tree, "");
+}
+
+let hovered = null;
+function hover(path) {
+  if (path === hovered) return;
+  hovered = path;
+  showSelection();
+}
+
+function select(path) {
+  selected = path;
+  showSelection();
+  $("tree").querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+}
+
+function showSelection() {
+  for (const row of $("tree").children) {
+    row.setAttribute("aria-selected", row.dataset.path === selected);
+    row.classList.toggle("hovered", row.dataset.path === hovered);
+  }
+  const shown = hovered ?? selected;
+  const element = shown === null ? null : elementFor(shown);
+  $("highlight").hidden = !element;
+  if (element) place($("highlight"), element.frame);
+  const picked = selected === null ? null : elementFor(selected);
+  $("details").replaceChildren(...(picked ? ["role", "label", "identifier", "value", "frame"] : []).flatMap((key) => {
+    const term = document.createElement("dt");
+    const value = document.createElement("dd");
+    term.textContent = key;
+    value.textContent = key === "frame" ? picked.frame.map((n) => Math.round(n * 10) / 10).join(", ") : picked[key] || "none";
+    return [term, value];
+  }));
+}
+
+$("tree").addEventListener("click", (event) => {
+  const row = event.target.closest("button");
+  if (row) select(row.dataset.path === selected ? null : row.dataset.path);
+});
+$("tree").addEventListener("pointerover", (event) => hover(event.target.closest("button")?.dataset.path ?? null));
+$("tree").addEventListener("pointerleave", () => hover(null));
+
+// ---- Output ----
+
+function addLogs(lines) {
+  const logs = $("logs");
+  const atEnd = logs.scrollHeight - logs.scrollTop - logs.clientHeight < 30;
+  logs.append(...lines.map(({ stream, text }) => {
+    const line = document.createElement("div");
+    line.className = stream;
+    line.textContent = text || " ";
+    return line;
+  }));
+  while (logs.childElementCount > 2000) logs.firstChild.remove();
+  if (atEnd) logs.scrollTop = logs.scrollHeight;
+}
+$("clear-logs").addEventListener("click", () => $("logs").replaceChildren());
+
+// ---- Tools ----
+
+$("inspect").addEventListener("click", () => {
+  inspecting = !inspecting;
+  $("inspect").setAttribute("aria-pressed", inspecting);
+  screen.classList.toggle("inspecting", inspecting);
+  if (!inspecting) select(null);
+});
+$("appearance").addEventListener("click", () => attempt("set_appearance", { style: state.dark ? "light" : "dark" }));
+$("simulate").addEventListener("click", () => {
+  const panel = $("simulate-panel");
+  panel.hidden = !panel.hidden;
+  $("simulate").setAttribute("aria-expanded", !panel.hidden);
+});
+$("simulate-panel").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const fields = Object.fromEntries(new FormData(form));
+  attempt(form.dataset.action, {
+    send_push: () => ({ payload: { aps: { alert: { body: fields.body } } } }),
+    set_location: () => ({ latitude: Number(fields.latitude), longitude: Number(fields.longitude) }),
+    open_url: () => ({ url: fields.url }),
+  }[form.dataset.action]());
+});
+$("screenshot").addEventListener("click", async () => {
+  try {
+    const blob = await (await act("screenshot", { full_resolution: true })).blob();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `${state.app?.name ?? "screenshot"}.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  } catch (error) {
+    notice(error.message);
+  }
+});
+for (const id of ["restart", "restart-stopped"]) $(id).addEventListener("click", () => attempt("restart"));
+
+if (token) connect();
+else {
+  setStatus("Not connected", true);
+  notice('This link has no access token. Open the full link that "simview run" printed.', 0);
+}

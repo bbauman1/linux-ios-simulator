@@ -1,0 +1,48 @@
+# Compiled assets
+
+Written by `xcode-build`, read by UIKit (`UIImage(named:)`, `UIColor(named:)`, `NSDataAsset`) and SwiftUI (`Image`, `Color`).
+
+Each app, framework or package resource bundle that has asset catalogs contains one folder, `Assets.simassets`, in place of
+Apple's `Assets.car`. It holds `index.json` and a `files` folder. Paths in the index are relative to `Assets.simassets`.
+The source files (PNG, JPEG, PDF, SVG and so on) are copied unchanged.
+
+```json
+{
+  "version": 1,
+  "images": {
+    "logo": {
+      "rendering": "template",
+      "preservesVector": false,
+      "renditions": [
+        { "file": "files/1f-logo@2x.png", "scale": 2, "traits": {} },
+        { "file": "files/2a-logo-dark@2x.png", "scale": 2, "traits": { "luminosity": "dark" } }
+      ]
+    }
+  },
+  "colors": {
+    "Accent": [
+      { "space": "srgb", "components": [0.5, 0.2, 1, 1], "traits": {} },
+      { "system": "systemBlueColor", "traits": { "luminosity": "dark" } }
+    ]
+  },
+  "data": { "seed": [{ "file": "files/3c-seed.json", "type": "public.json", "traits": {} }] },
+  "symbols": {},
+  "appIcons": {},
+  "appIcon": "AppIcon",
+  "accentColor": "Accent"
+}
+```
+
+- Absent keys mean "any" or "not set". Readers must ignore keys that they do not know.
+- Names in a folder that provides a namespace include it: `Icons/star`.
+- `rendering`: `original`, `template` or absent for automatic.
+- `renditions`: `scale` is absent for a single-scale file. App icons have `size` in points. Stretchable images have
+  `capInsets` (`left`, `right`, `top`, `bottom`, in pixels) and `centerMode`.
+- `components`: red, green, blue and alpha. `space` is the name in the catalog, such as `srgb`, `display-p3` or
+  `extended-linear-srgb`. The numbers are in that space.
+- `system`: the name of a system colour, given instead of components.
+- `traits`: `idiom` (`iphone`, `ipad`), `luminosity` (`dark`, `light`), `highContrast`, `gamut`, `widthClass`, `heightClass`,
+  `direction`, `locale`, `subtype`.
+
+To choose a variant, drop those with a trait that contradicts the environment, prefer the one that matches the most traits,
+then the scale nearest to the screen's from above.
