@@ -67,7 +67,7 @@ Each of these has a test in `tests/main.m`:
   destructive and disabled rows, submenus that open over their parent, deferred elements and pop-up buttons that keep the choice;
   `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
   Palettes show as plain rows, subtitles and the order of a menu above its button are guesses, and iOS 27 glass menus are not done.
-- `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
+- `UICollectionView`: flow and compositional layouts (scrolling either way), lists with swipe actions, accessories and self-sizing cells, batch
   updates and moves; `UICollectionViewDiffableDataSource` its snapshots and section snapshots with outline disclosure. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
@@ -133,7 +133,7 @@ compared with Apple; spacing at the other four is scaled from it, and iOS 27 is 
 
 ## Not yet
 
-the text caret's blinking, collection layouts that scroll sideways as a whole, right-to-left
+the text caret's blinking, right-to-left
 layout, pinch and rotation, PDF and SVG images. The custom Swift compiler runs
 only `01-hello-uikit` against it so far.
 

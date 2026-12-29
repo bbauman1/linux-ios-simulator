@@ -2557,6 +2557,44 @@ static void TestTransitions(void) {
   CHECK(!b.view.window && !a.presentedViewController && a.view.window);
   w.rootViewController = before; SIMHostAdvance(0.1);
 }
+@interface AcrossItems : CountedItems
+@end
+@implementation AcrossItems
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)c { return 3; }
+- (UICollectionReusableView *)collectionView:(UICollectionView *)c viewForSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return [c dequeueReusableSupplementaryViewOfKind:k withReuseIdentifier:@"h" forIndexPath:p]; }
+@end
+// Four 100 x 100 items a section, two to a column, with a 30 point pinned header over each.
+static void TestAcross(void) {
+  UIView *root = FreshRoot();
+#define ABS(v) [NSCollectionLayoutDimension absoluteDimension:v]
+#define ALL_W [NSCollectionLayoutDimension fractionalWidthDimension:1]
+  NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:ABS(100) heightDimension:ABS(100)]];
+  NSCollectionLayoutGroup *g = [NSCollectionLayoutGroup verticalGroupWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:ABS(100) heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]] subitems:@[ item ]];
+  NSCollectionLayoutSection *sec = [NSCollectionLayoutSection sectionWithGroup:g];
+  sec.interGroupSpacing = 10; sec.contentInsets = NSDirectionalEdgeInsetsMake(5, 20, 5, 20);
+  NSCollectionLayoutBoundarySupplementaryItem *h = [NSCollectionLayoutBoundarySupplementaryItem boundarySupplementaryItemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:ABS(80) heightDimension:ABS(30)] elementKind:UICollectionElementKindSectionHeader alignment:NSRectAlignmentTopLeading];
+  h.pinToVisibleBounds = YES;
+  sec.boundarySupplementaryItems = @[ h ]; sec.supplementariesFollowContentInsets = NO;
+  UICollectionViewCompositionalLayoutConfiguration *conf = [UICollectionViewCompositionalLayoutConfiguration new];
+  conf.scrollDirection = UICollectionViewScrollDirectionHorizontal; conf.interSectionSpacing = 50;
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, 300, 250) collectionViewLayout:[[UICollectionViewCompositionalLayout alloc] initWithSection:sec configuration:conf]];
+  [v registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  [v registerClass:[UICollectionReusableView class] forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"h"];
+  AcrossItems *items = [AcrossItems new];
+  v.dataSource = items;
+  [root addSubview:v]; SIMHostAdvance(0.1);
+  CHECK(CGSizeEqualToSize(v.contentSize, CGSizeMake(3 * 250 + 2 * 50, 250)), "%s", NSStringFromCGSize(v.contentSize).UTF8String);
+#define FRAME(i, s) [v layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:s]].frame
+  CHECK(CGRectEqualToRect(FRAME(1, 0), CGRectMake(20, 135, 100, 100)) && CGRectEqualToRect(FRAME(2, 1), CGRectMake(430, 35, 100, 100)), "%s", NSStringFromCGRect(FRAME(2, 1)).UTF8String);
+  CHECK(v.visibleCells.count == 4, "%d", (int)v.visibleCells.count);
+  SIMHostSwipe(CGPointMake(250, 200), CGPointMake(50, 200), 0.3); SIMHostAdvance(3);
+  CHECK(v.contentOffset.x > 100 && v.contentOffset.y == 0, "%f", v.contentOffset.x);
+  v.contentOffset = CGPointMake(100, 0); SIMHostAdvance(0.1);
+  UICollectionReusableView *head = [v supplementaryViewForElementKind:UICollectionElementKindSectionHeader atIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  CHECK(CGRectEqualToRect(head.frame, CGRectMake(100, 0, 80, 30)), "%s", NSStringFromCGRect(head.frame).UTF8String);
+  v.contentOffset = CGPointMake(550, 0); SIMHostAdvance(0.1);
+  CHECK([v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:2]] && ![v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]]);
+}
 static void TestTextInput(void) {
   UIView *root = FreshRoot();
   UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 200, 200)];
@@ -2903,7 +2941,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestTextInput(); TestMoreNames(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }

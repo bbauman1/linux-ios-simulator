@@ -123,11 +123,12 @@ typedef NS_ENUM(NSInteger, UIContentInsetsReference) { UIContentInsetsReferenceA
 @property(nonatomic) UIContentInsetsReference contentInsetsReference, supplementaryContentInsetsReference;
 @end
 @interface UICollectionViewCompositionalLayoutConfiguration : NSObject <NSCopying>
+@property(nonatomic) UICollectionViewScrollDirection scrollDirection;
 @property(nonatomic) CGFloat interSectionSpacing;
 @property(nonatomic) UIContentInsetsReference contentInsetsReference;
 @end
 typedef NSCollectionLayoutSection *_Nullable (^UICollectionViewCompositionalLayoutSectionProvider)(NSInteger section, id<NSCollectionLayoutEnvironment> environment);
-/// Scrolls vertically; sections may scroll sideways on their own.
+/// Sections of a layout that scrolls vertically may scroll sideways on their own.
 @interface UICollectionViewCompositionalLayout : UICollectionViewLayout
 - (instancetype)initWithSection:(NSCollectionLayoutSection *)section;
 - (instancetype)initWithSection:(NSCollectionLayoutSection *)section configuration:(UICollectionViewCompositionalLayoutConfiguration *)configuration;

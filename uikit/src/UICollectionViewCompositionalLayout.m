@@ -143,7 +143,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 @end
 @implementation UICollectionViewCompositionalLayoutConfiguration
-- (id)copyWithZone:(NSZone *)z { UICollectionViewCompositionalLayoutConfiguration *c = [UICollectionViewCompositionalLayoutConfiguration new]; c.interSectionSpacing = _interSectionSpacing; c.contentInsetsReference = _contentInsetsReference; return c; }
+- (id)copyWithZone:(NSZone *)z { UICollectionViewCompositionalLayoutConfiguration *c = [UICollectionViewCompositionalLayoutConfiguration new]; c.scrollDirection = _scrollDirection; c.interSectionSpacing = _interSectionSpacing; c.contentInsetsReference = _contentInsetsReference; return c; }
 @end
 
 @interface SIMLayoutEnvironment : NSObject <NSCollectionLayoutEnvironment, NSCollectionLayoutContainer> { @public CGSize _size; }
@@ -355,8 +355,34 @@ static CGRect PixelRect(CGRect r) {
   }
   return y;
 }
+// One section of a layout that scrolls sideways: groups go from left to right, and headers sit above and footers below, as wide as the section.
+- (CGFloat)addAcross:(SIMCompositionalSection *)s at:(CGFloat)x section:(NSInteger)i count:(NSInteger)count insets:(NSDirectionalEdgeInsets)c {
+  NSCollectionLayoutSection *sec = s->_section;
+  CGSize all = _environment->_size;
+  SIMCompositionalSection *trial = [SIMCompositionalSection new];  // the edges' heights are needed before the section's width is known
+  trial->_section = sec;
+  CGFloat top = [self addEdges:YES at:0 width:all.width to:trial section:i], low = [self addEdges:NO at:0 width:all.width to:trial section:i], start = x;
+  CGSize in = CGSizeMake(all.width, MAX(0, all.height - top - low - c.top - c.bottom));
+  x += c.leading;
+  for (NSInteger n = 0; n < count;) {
+    NSInteger before = n;
+    CGSize z = [self add:sec->_group at:CGPointMake(x, top + c.top) in:in force:-1 down:YES index:&n count:count to:s section:i];
+    if (n == before) break;
+    x += z.width + (n < count ? sec.interGroupSpacing : 0);
+  }
+  x += c.trailing;
+  for (UICollectionViewLayoutAttributes *e in s->_items) e.frame = PixelRect(e.frame);
+  NSUInteger own = s->_others.count;
+  [self addEdges:YES at:0 width:x - start to:s section:i];
+  [self addEdges:NO at:all.height - low width:x - start to:s section:i];
+  for (NSUInteger k = own; k < s->_others.count; k++) s->_others[k].center = CGPointMake(s->_others[k].center.x + start, s->_others[k].center.y);
+  for (UICollectionViewLayoutAttributes *e in s->_pinned) e.center = CGPointMake(e.center.x + start, e.center.y);
+  s->_start = start; s->_end = x;
+  return x;
+}
 - (void)prepareLayout {
   UICollectionView *v = self.collectionView;
+  BOOL across = _configuration.scrollDirection == UICollectionViewScrollDirectionHorizontal;
   UIEdgeInsets a = v.adjustedContentInset;
   CGFloat w = v.bounds.size.width - a.left - a.right, y = 0;
   if (w != _width) { _width = w; [_asked removeAllObjects]; }
@@ -373,6 +399,8 @@ static CGRect PixelRect(CGRect r) {
     NSDirectionalEdgeInsets c = sec.contentInsets;
     UIContentInsetsReference ref = sec.contentInsetsReference ?: _configuration.contentInsetsReference;
     if (ref == UIContentInsetsReferenceLayoutMargins || ref == UIContentInsetsReferenceReadableContent) { UIEdgeInsets m = v.layoutMargins; c.leading += m.left; c.trailing += m.right; }
+    if (across) y = [self addAcross:s at:y section:i count:count insets:c];
+    if (!across) {
     if (i == 0 && [sec->_list grouped] && c.top > 0) c.top *= 2;  // the first group has no footer above it
     s->_start = y;
     y = [self addEdges:YES at:y width:w to:s section:i] + c.top;
@@ -411,24 +439,32 @@ static CGRect PixelRect(CGRect r) {
     }
     y = [self addEdges:NO at:y + c.bottom width:w to:s section:i];
     s->_end = y;
+    }
     NSInteger di = 0;
     for (NSCollectionLayoutDecorationItem *x2 in sec.decorationItems) {
       UICollectionViewLayoutAttributes *b = [UICollectionViewLayoutAttributes layoutAttributesForDecorationViewOfKind:x2.elementKind withIndexPath:[NSIndexPath indexPathForItem:di++ inSection:i]];
       NSDirectionalEdgeInsets e = x2.contentInsets;
-      b.frame = CGRectMake(e.leading, s->_start + e.top, w - e.leading - e.trailing, y - s->_start - e.top - e.bottom);
+      b.frame = across ? CGRectMake(s->_start + e.leading, e.top, y - s->_start - e.leading - e.trailing, _environment->_size.height - e.top - e.bottom)
+                       : CGRectMake(e.leading, s->_start + e.top, w - e.leading - e.trailing, y - s->_start - e.top - e.bottom);
       b.zIndex = x2.zIndex;
       [s->_others addObject:b];
     }
     if (i + 1 < total) y += _configuration.interSectionSpacing;
     [_sections addObject:s];
   }
-  _content = CGSizeMake(w, y);
+  _content = across ? CGSizeMake(y, _environment->_size.height) : CGSizeMake(w, y);
 }
 - (NSDictionary *)simSideways { return _sideways; }
 - (CGSize)collectionViewContentSize { return _content; }
 - (UICollectionViewLayoutAttributes *)pin:(UICollectionViewLayoutAttributes *)e in:(SIMCompositionalSection *)s {
   UICollectionView *v = self.collectionView;
   CGRect f = e.frame, b = UIEdgeInsetsInsetRect(v.bounds, v.adjustedContentInset);
+  if (_configuration.scrollDirection == UICollectionViewScrollDirectionHorizontal) {
+    f.origin.x = MAX(s->_start, MIN(MAX(f.origin.x, b.origin.x), s->_end - f.size.width));
+    e = [e copy];
+    e.frame = f;
+    return e;
+  }
   BOOL low = f.origin.y - s->_start > (s->_end - s->_start) / 2 && s->_items.count;
   f.origin.y = low ? MAX(MIN(f.origin.y, CGRectGetMaxY(b) - f.size.height), s->_start) : MIN(MAX(f.origin.y, b.origin.y), s->_end - f.size.height);
   e = [e copy];
@@ -439,10 +475,11 @@ static CGRect PixelRect(CGRect r) {
   NSMutableArray *a = [NSMutableArray new];
   UICollectionView *v = self.collectionView;
   NSInteger i = -1;
+  BOOL across = _configuration.scrollDirection == UICollectionViewScrollDirectionHorizontal;
   for (SIMCompositionalSection *s in _sections) {
     i++;
-    if (s->_start > CGRectGetMaxY(r)) break;
-    if (s->_end < CGRectGetMinY(r)) continue;
+    if (s->_start > (across ? CGRectGetMaxX(r) : CGRectGetMaxY(r))) break;
+    if (s->_end < (across ? CGRectGetMinX(r) : CGRectGetMinY(r))) continue;
     CGFloat dx = _sideways[@(i)] ? [v simSidewaysOffset:i] : 0;
     CGRect moved = CGRectOffset(r, dx, 0);
     for (UICollectionViewLayoutAttributes *e in s->_items) if (CGRectIntersectsRect(e.frame, moved)) [a addObject:e];
