@@ -102,11 +102,11 @@ Apps add their own with `sr_fonts_register_*`.
 
 ## Known gaps
 
-- One paragraph style per layout: no indents or tab stops, and no breaking by character.
+- No breaking by character. Paragraph formats (indents, tab stops, alignment, spacing) are not compared with Apple's yet.
 - An underline and a strikethrough on the same run share one style and colour.
 - `plusDarker` blending is approximated.
 - Colour is sRGB only; Display P3 has to be converted first.
-- No SF Symbols replacement, no emitter, replicator or 3D transform layers.
+- No emitter, replicator or 3D transform layers.
 - CPU rendering only.
 
 ## Third-party code
