@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <array>
 #include <vector>
 
 static int failures, checks;
@@ -324,6 +325,61 @@ static void apple_details() {
     }
 }
 
+static void materials() {
+    // Left half black, right half red, seen through the bar material.
+    SrLayer *root = sr_layer_create(SR_LAYER_PLAIN), *red = sr_layer_create(SR_LAYER_PLAIN), *bar = sr_layer_create(SR_LAYER_PLAIN);
+    sr_layer_set_frame(root, sr_rect(0, 0, 200, 60));
+    sr_layer_set_color(root, SR_BACKGROUND_COLOR, sr_rgba(0, 0, 0, 1));
+    sr_layer_set_frame(red, sr_rect(100, 0, 100, 60));
+    sr_layer_set_color(red, SR_BACKGROUND_COLOR, sr_rgba(1, 0, 0, 1));
+    sr_layer_set_frame(bar, sr_rect(0, 0, 200, 40));
+    SrMaterial m = sr_material_system(SR_MATERIAL_BAR, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
+    sr_layer_insert(root, red, -1);
+    sr_layer_insert(root, bar, -1);
+    auto at = [&](int x, int y) {
+        SrSurface *s = sr_surface_create(200, 60, 1);
+        sr_surface_render(s, root, 0, sr_rgba(0, 0, 0, 1));
+        SrImage *i = sr_surface_copy_image(s);
+        std::vector<uint8_t> px(200 * 60 * 4);
+        sr_image_read_rgba(i, px.data(), 800, true);
+        sr_release(i); sr_release(s);
+        return std::array<int, 4>{px[(y * 200 + x) * 4], px[(y * 200 + x) * 4 + 1], px[(y * 200 + x) * 4 + 2], px[(y * 200 + x) * 4 + 3]};
+    };
+    auto far = at(0, 20), corner = at(0, 0), middle = at(100, 20), below = at(20, 50);
+    NEAR(far[0], m.curve[0] * 255, 3);      // too far away to see any red
+    NEAR(corner[0], far[0], 1);             // and no darker at the edges
+    CHECK(far[3] == 255 && middle[0] > far[0] + 30 && below[0] == 0);
+    // Fading shows the scene through, even though the layer has contents of its own.
+    sr_layer_set_number(bar, SR_OPACITY, 0.5);
+    sr_layer_set_number(bar, SR_BORDER_WIDTH, 1);
+    sr_layer_set_color(bar, SR_BORDER_COLOR, sr_rgba(0, 0, 0, 0));
+    sr_layer_set_color(bar, SR_BACKGROUND_COLOR, sr_rgba(0, 0, 0, 0.001));
+    auto faded = at(100, 20);
+    NEAR(faded[0], (middle[0] + 255) / 2, 3);
+    sr_release(bar); sr_release(red); sr_release(root);
+}
+
+// A photo stored sideways comes out as stored, with its orientation on the side.
+static void orientation() {
+    std::vector<uint8_t> px(40 * 20 * 4, 255);
+    SrImage *i = sr_image_create_rgba(px.data(), 40, 20, 160, true, 1);
+    std::string jpeg;
+    CHECK(sr_image_encode(i, 0.9, [](void *u, const void *d, size_t n) { ((std::string *)u)->append((const char *)d, n); }, &jpeg));
+    CHECK(sr_image_encoded_orientation(jpeg.data(), jpeg.size()) == 1);
+    for (char o = 1; o <= 8; o++) {
+        // An APP1 segment holding one Exif tag, 0x0112, right after the start marker.
+        const char app1[] = {'\xff', '\xe1', 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1,
+                             1, 0x12, 0, 3, 0, 0, 0, 1, 0, o, 0, 0, 0, 0, 0, 0};
+        std::string turned = jpeg.substr(0, 2) + std::string(app1, sizeof app1) + jpeg.substr(2);
+        CHECK(sr_image_encoded_orientation(turned.data(), turned.size()) == o);
+        SrImage *b = sr_image_create_encoded(turned.data(), turned.size(), 1);
+        CHECK(b && sr_image_pixel_width(b) == 40 && sr_image_pixel_height(b) == 20);
+        sr_release(b);
+    }
+    sr_release(i);
+}
+
 static void layers() {
     SrLayer *root = box(sr_rect(0, 0, 100, 100), sr_rgba(1, 1, 1, 1));
     SrLayer *a = box(sr_rect(10, 10, 40, 40), red, root), *b = box(sr_rect(20, 20, 40, 40), blue, root);
@@ -494,7 +550,7 @@ static void animations() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); apple_details(); layers(); animations();
+    paths(); corners(); texts(); contexts(); apple_details(); materials(); orientation(); layers(); animations();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

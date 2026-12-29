@@ -25,10 +25,16 @@ SrPath *wrap(const SkPath &p) {
 
 // A corner as offsets from the rect's corner, in units of the radius, going
 // from the horizontal edge to the vertical one: cubic, line, cubic, cubic.
-// The continuous values are the widely published measurements of the shape
-// that UIBezierPath(roundedRect:cornerRadius:) returns.
 struct Corner { SkPoint p[11]; };
-const Corner kContinuous = {{{1.52866471f, 0},
+// Fitted to the radius 30 square in Apple's screenshots of test-apps/02-canvas
+// (0.03 px RMS error at 3x, the same on iOS 18.0 and 27.2, UIKit and SwiftUI).
+const Corner kContinuous = {{{1.52866f, 0},
+    {1.036f, 0.0069f}, {0.849f, 0.0097f}, {0.648f, 0.0727f},
+    {0.648f, 0.0727f},
+    {0.3812f, 0.1571f}, {0.1571f, 0.3812f}, {0.0727f, 0.648f},
+    {0.0097f, 0.849f}, {0.0069f, 1.036f}, {0, 1.52866f}}};
+// The widely published measurements of UIBezierPath(roundedRect:cornerRadius:).
+const Corner kBezierPath = {{{1.52866471f, 0},
     {1.08849323f, 0}, {0.86840689f, 0}, {0.66993427f, 0.06549600f},
     {0.63149399f, 0.07491100f},
     {0.37282392f, 0.16905899f}, {0.16906013f, 0.37282401f}, {0.07491176f, 0.63149399f},
@@ -64,13 +70,44 @@ Corner circular_corner() {
 }
 }  // namespace
 
+SkPath for_filling(const SkPath &p) {
+    if (!(p.getSegmentMasks() & (SkPath::kConic_SegmentMask | SkPath::kCubic_SegmentMask))) return p;
+    SkPathBuilder b(p.getFillType());
+    auto cubic = [&](SkPoint p0, SkPoint p1, SkPoint p2, SkPoint p3) {
+        for (int left = 4; left > 1; left--) {  // cut off the first 1/left of what remains
+            const float t = 1.0f / left;
+            auto mix = [t](SkPoint u, SkPoint v) { return u + (v - u) * t; };
+            SkPoint a = mix(p0, p1), m = mix(p1, p2), c = mix(p2, p3), am = mix(a, m), mc = mix(m, c), mid = mix(am, mc);
+            b.cubicTo(a, am, mid);
+            p0 = mid; p1 = mc; p2 = c;
+        }
+        b.cubicTo(p1, p2, p3);
+    };
+    SkPath::Iter it(p, false);
+    while (auto r = it.next()) {
+        auto q = r->fPoints;
+        switch (r->fVerb) {
+            case SkPathVerb::kMove: b.moveTo(q[0]); break;
+            case SkPathVerb::kLine: b.lineTo(q[1]); break;
+            case SkPathVerb::kQuad: b.quadTo(q[1], q[2]); break;
+            case SkPathVerb::kCubic: cubic(q[0], q[1], q[2], q[3]); break;
+            case SkPathVerb::kClose: b.close(); break;
+            case SkPathVerb::kConic: {
+                const float w = r->conicWeight(), k = 4 * w / (3 * (1 + w));
+                cubic(q[0], q[0] + (q[1] - q[0]) * k, q[2] + (q[1] - q[2]) * k, q[2]);
+            }
+        }
+    }
+    return b.detach();
+}
+
 void add_corner_rect(SkPathBuilder &b, const SkRect &r, double radius, uint32_t mask, int curve) {
     double half = std::min(r.width(), r.height()) / 2;
     radius = std::min(radius, half);
     mask &= SR_CORNER_ALL;
     if (!(radius > 0) || !mask) { b.addRect(r); return; }
     double room = half / radius;  // 1: a full semicircle, no space to ease out
-    if ((curve != SR_CORNER_CONTINUOUS && curve != SR_CORNER_UIKIT) || room <= 1.0001) {
+    if ((curve != SR_CORNER_CONTINUOUS && curve != SR_CORNER_UIKIT && curve != SR_CORNER_BEZIER_PATH) || room <= 1.0001) {
         SkVector rad = {(float)radius, (float)radius}, none = {0, 0};
         SkVector radii[4] = {mask & SR_CORNER_TOP_LEFT ? rad : none, mask & SR_CORNER_TOP_RIGHT ? rad : none,
                              mask & SR_CORNER_BOTTOM_RIGHT ? rad : none, mask & SR_CORNER_BOTTOM_LEFT ? rad : none};
@@ -80,7 +117,7 @@ void add_corner_rect(SkPathBuilder &b, const SkRect &r, double radius, uint32_t 
         return;
     }
     static const Corner circle = circular_corner();
-    const Corner &smooth = curve == SR_CORNER_UIKIT ? kUIKit : kContinuous;
+    const Corner &smooth = curve == SR_CORNER_UIKIT ? kUIKit : curve == SR_CORNER_BEZIER_PATH ? kBezierPath : kContinuous;
     float u = (float)std::min(1.0, (room - 1) / (smooth.p[0].x() - 1));
     SkPoint c[11];
     for (int i = 0; i < 11; i++) c[i] = (circle.p[i] * (1 - u) + smooth.p[i] * u) * (float)radius;
