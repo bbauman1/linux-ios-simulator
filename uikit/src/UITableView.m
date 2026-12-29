@@ -181,7 +181,14 @@ const CGFloat UITableViewAutomaticDimension = -1;
     CGFloat w = MAX(0, self.bounds.size.width - 2 * self.simTitleSide);
     if ([v isKindOfClass:[UITableViewHeaderFooterView class]]) h = [(UITableViewHeaderFooterView *)v simHeightForWidth:w];
     else if (v) h = v.bounds.size.height > 0 ? v.bounds.size.height : [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:1000 verticalFittingPriority:50].height;
-    else h = !self.simGrouped ? 0 : foot ? 17.5 : i == 0 ? 35 : 17.5;
+    else if (!foot && i == 0 && self.simGrouped) {
+      // Measured on iOS 18.0: right under a large title, a table that never has headers starts at once.
+      UIViewController *c = self.simViewController;
+      SEL title = @selector(tableView:titleForHeaderInSection:);
+      BOOL own = [ds isKindOfClass:[UITableViewController class]] && !_simStaticSections && [(NSObject *)ds methodForSelector:title] == [UITableViewController instanceMethodForSelector:title];
+      BOOL asks = ([ds respondsToSelector:title] && !own) || [d respondsToSelector:@selector(tableView:viewForHeaderInSection:)];
+      h = !asks && c.navigationController.simLargeHeight > 0 ? 0 : 35;
+    } else h = self.simGrouped ? 17.5 : 0;
     if (v) h = SIMCeilToPixel(h);
   }
   *out = h;

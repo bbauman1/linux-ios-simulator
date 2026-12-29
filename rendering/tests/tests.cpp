@@ -73,6 +73,27 @@ static void paths() {
     int counts[5] = {};
     sr_path_visit(a, [](void *u, SrPathElement e, const SrPoint *) { ((int *)u)[e]++; }, counts);
     CHECK(counts[SR_PATH_MOVE] == 1 && counts[SR_PATH_LINE] >= 3 && counts[SR_PATH_CLOSE] == 1);
+    // Elements come back as they went in, also through a copy or an addition.
+    SrPath *k = sr_path_create(), *k2 = sr_path_create();
+    sr_path_move(k, 0, 0); sr_path_cubic(k, 1, 5, 9, 5, 10, 0); sr_path_close(k);
+    sr_path_add_path(k2, k, sr_affine_identity());
+    for (const SrPath *each : {k, k2}) {
+        std::vector<double> seen;
+        sr_path_visit(each, [](void *u, SrPathElement e, const SrPoint *at) {
+            auto &v = *(std::vector<double> *)u;
+            v.push_back(-1 - (double)e);
+            for (int i = 0; i < (e == SR_PATH_CUBIC ? 3 : e == SR_PATH_MOVE ? 1 : 0); i++) { v.push_back(at[i].x); v.push_back(at[i].y); }
+        }, &seen);
+        CHECK((seen == std::vector<double>{-1 - (double)SR_PATH_MOVE, 0, 0, -1 - (double)SR_PATH_CUBIC, 1, 5, 9, 5, 10, 0, -1 - (double)SR_PATH_CLOSE}));
+    }
+    NEAR(sr_path_control_bounds(k).size.height, 5, 1e-6);
+    NEAR(sr_path_bounds(k).size.height, 3.75, 1e-4);
+    SrPath *oval = sr_path_create();
+    sr_path_add_ellipse(oval, sr_rect(0, 0, 10, 10));
+    int parts[5] = {};
+    sr_path_visit(oval, [](void *u, SrPathElement e, const SrPoint *) { ((int *)u)[e]++; }, parts);
+    CHECK(parts[SR_PATH_MOVE] == 1 && parts[SR_PATH_CUBIC] == 4 && parts[SR_PATH_LINE] == 0 && parts[SR_PATH_CLOSE] == 1);
+    sr_release(k); sr_release(k2); sr_release(oval);
     for (void *o : {(void *)p, (void *)q, (void *)r, (void *)line, (void *)trim, (void *)stroke, (void *)a, (void *)c, (void *)cut}) sr_release(o);
 }
 
@@ -299,6 +320,21 @@ static void texts() {
         }
         sr_release(f1); sr_release(f2);
     }
+    l = text("\xF0\x9F\x91\x8B", sr_paragraph_style_default(), 28);
+    NEAR(sr_text_layout_size(l).width, 32, 0.15);
+    sr_release(l);
+    l = text("Tap me", sr_paragraph_style_default(), 17, 600);
+    NEAR(std::ceil(sr_text_layout_size(l).width * 3 - 1e-6) / 3, 58, 0.34);  // one pixel
+    sr_release(l);
+    // The space where a line wraps counts only here.
+    st = sr_paragraph_style_default();
+    st.max_width = 150;
+    l = text(lorem, st);
+    CHECK(sr_text_layout_width_with_spaces(l) > sr_text_layout_size(l).width + 2 && sr_text_layout_width_with_spaces(l) < sr_text_layout_size(l).width + 8);
+    sr_release(l);
+    l = text("Tap me", sr_paragraph_style_default());
+    NEAR(sr_text_layout_width_with_spaces(l), sr_text_layout_size(l).width, 0.02);
+    sr_release(l);
     // Height limits drop lines.
     st = sr_paragraph_style_default();
     st.max_width = 150; st.max_height = 45; st.line_break = SR_BREAK_TRUNCATE_TAIL;
@@ -754,6 +790,42 @@ static SrAnimation *number(SrLayerProperty p, double from, double to, double dur
     sr_animation_add_keyframe(a, 1, &to, 1);
     return a;
 }
+static void clocks() {
+    auto one = [](SrLayer *l, SrLayerProperty p, double v) { sr_layer_set(l, p, &v, 1); };
+    SrLayer *root = box(sr_rect(0, 0, 40, 40), blue), *mid = box(sr_rect(0, 0, 40, 40), red), *leaf = box(sr_rect(0, 0, 10, 10), green);
+    sr_layer_insert(root, mid, -1); sr_layer_insert(mid, leaf, -1);
+    CHECK(value(root, SR_SPEED, NAN) == 1 && sr_layer_convert_time(leaf, 7) == 7);
+    // Stopped, then scrubbed: the wall clock does not matter.
+    one(mid, SR_SPEED, 0);
+    int done = 0;
+    SrAnimation *a = number(SR_KEY_POSITION_X, 0, 100, 1);
+    sr_animation_set_completion(a, [](void *u, bool f) { *(int *)u += f ? 1 : 100; }, &done);
+    sr_layer_add_animation(leaf, a, "x", sr_layer_convert_time(leaf, 500));
+    sr_release(a);
+    one(mid, SR_TIME_OFFSET, 0.25);
+    NEAR(value(leaf, SR_POSITION, 500), 25, 1e-9); NEAR(value(leaf, SR_POSITION, 900), 25, 1e-9);
+    CHECK(sr_layer_tick(root, 900) && done == 0);
+    SrSurface *s = sr_surface_create(40, 40, 1);
+    CHECK(sr_surface_render(s, root, 900, none) && !sr_surface_render(s, root, 901, none));  // nothing moves
+    one(mid, SR_TIME_OFFSET, 0.5);
+    CHECK(sr_surface_render(s, root, 902, none));
+    // Resuming, as Apple's sample code for pausing a layer does.
+    one(mid, SR_TIME_OFFSET, 0); one(mid, SR_SPEED, 1); one(mid, SR_BEGIN_TIME, 902 - 0.5);
+    NEAR(value(leaf, SR_POSITION, 902), 50, 1e-9); NEAR(value(leaf, SR_POSITION, 902.25), 75, 1e-9);
+    // Clocks multiply down the tree.
+    one(mid, SR_BEGIN_TIME, 0); one(mid, SR_SPEED, 2); one(leaf, SR_SPEED, 3); one(leaf, SR_BEGIN_TIME, 1); one(leaf, SR_TIME_OFFSET, 5);
+    NEAR(sr_layer_convert_time(leaf, 4), (4 * 2 - 1) * 3 + 5, 1e-12);
+    one(leaf, SR_SPEED, 1); one(leaf, SR_BEGIN_TIME, 0); one(leaf, SR_TIME_OFFSET, 0);
+    CHECK(sr_layer_tick(root, 0.4) && done == 0 && !sr_layer_tick(root, 0.5) && done == 1);
+    // A mask follows the layer it masks.
+    SrLayer *mask = box(sr_rect(0, 0, 10, 10), red);
+    sr_layer_set_mask(mid, mask);
+    NEAR(sr_layer_convert_time(mask, 4), 8, 1e-12);
+    CHECK(!sr_layer_parent(mask));
+    sr_layer_set_mask(mid, nullptr);
+    NEAR(sr_layer_convert_time(mask, 4), 4, 1e-12);
+    sr_release(mask); sr_release(s); sr_release(leaf); sr_release(mid); sr_release(root);
+}
 static void animations() {
     SrLayer *l = box(sr_rect(0, 0, 10, 10), red);
     int done = 0;
@@ -836,7 +908,7 @@ static void animations() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations();
+    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

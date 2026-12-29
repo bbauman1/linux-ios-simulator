@@ -50,7 +50,7 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
   if (!_view) [NSException raise:NSInternalInconsistencyException format:@"-[%@ loadView] didn't set a view", NSStringFromClass([self class])];
   [self viewDidLoad];
 }
-- (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; }
+- (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; self.simTabItem.title = t; }
 - (void)viewDidLoad {}
 - (void)viewWillAppear:(BOOL)a {}
 - (void)viewDidAppear:(BOOL)a {}

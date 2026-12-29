@@ -26,7 +26,7 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_ANCHOR_POINT, {0.5, 0.5});
         set(SR_TRANSFORM, kIdentity);
         set(SR_SUBLAYER_TRANSFORM, kIdentity);
-        for (int p : {SR_OPACITY, SR_DOUBLE_SIDED, SR_CONTENTS_FILTER, SR_BACKDROP_SATURATION, SR_STROKE_END, SR_LINE_WIDTH}) set(p, {1});
+        for (int p : {SR_OPACITY, SR_DOUBLE_SIDED, SR_CONTENTS_FILTER, SR_BACKDROP_SATURATION, SR_STROKE_END, SR_LINE_WIDTH, SR_SPEED}) set(p, {1});
         set(SR_BACKGROUND_COLOR, kClear);
         set(SR_CORNER_MASK, {15});
         set(SR_BORDER_COLOR, kBlack);
@@ -252,7 +252,7 @@ struct Renderer {
             paint.setColor4f(sk(f));
             SkPathBuilder b(p.path);
             b.setFillType(p.num(SR_FILL_EVEN_ODD) ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
-            canvas->drawPath(b.detach(), paint);
+            canvas->drawPath(for_filling(b.detach()), paint);
         }
         double start = std::clamp(p.num(SR_STROKE_START), 0.0, 1.0), end = std::clamp(p.num(SR_STROKE_END), 0.0, 1.0);
         SrColor s = p.color(SR_STROKE_COLOR);
@@ -266,7 +266,7 @@ struct Renderer {
         if (auto dash = dash_effect(d.data(), (int)d.size(), p.num(SR_LINE_DASH_PHASE)))
             effect = effect ? SkPathEffect::MakeCompose(dash, effect) : dash;
         paint.setPathEffect(std::move(effect));
-        canvas->drawPath(p.path, paint);
+        canvas->drawPath(for_filling(p.path), paint);
     }
     void draw_border(const Presentation &p, float alpha) {
         double w = p.num(SR_BORDER_WIDTH);
@@ -503,7 +503,10 @@ struct Renderer {
 int property_count(int p) { return valid(p) ? defaults()[p].count : 0; }
 
 SrLayer::SrLayer() { for (int i = 0; i < SR_LAYER_PROPERTY_COUNT; i++) props[i] = defaults()[i].value; }
-SrLayer::~SrLayer() { for (auto &c : children) c->parent = nullptr; }
+SrLayer::~SrLayer() {
+    for (auto &c : children) c->parent = nullptr;
+    if (mask && mask->masked == this) mask->masked = nullptr;
+}
 
 SrLayer *sr_layer_create(SrLayerKind kind) {
     auto *l = new SrLayer;
@@ -548,12 +551,14 @@ void sr_layer_set_path(SrLayer *l, const SrPath *p) {
 void sr_layer_set_shadow_path(SrLayer *l, const SrPath *p) {
     if (!l) return;
     l->has_shadow_path = p != nullptr;
-    l->shadow_path = p ? p->path() : SkPath();
+    l->shadow_path = p ? p->drawn() : SkPath();
     g_tree_version++;
 }
 void sr_layer_set_mask(SrLayer *l, SrLayer *mask) {
     if (!l || l->mask.get() == mask || mask == l) return;
+    if (l->mask && l->mask->masked == l) l->mask->masked = nullptr;
     l->mask = Ref<SrLayer>(mask);
+    if (mask) mask->masked = l;
     g_tree_version++;
 }
 void sr_layer_set_user_data(SrLayer *l, void *u) { if (l) l->user = u; }
@@ -683,7 +688,7 @@ SrSurface *sr_surface_create(double w, double h, double scale) {
 bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor background) {
     if (!s) return false;
     uint64_t version = g_tree_version;
-    bool animating = root && tree_animating(root);
+    bool animating = root && tree_animating(root, true);
     if (s->version == version && s->last_root == root && s->background == sk(background) &&
         ((!animating && !s->animating) || s->last_time == time)) return false;
     SkCanvas *c = s->surface->getCanvas();
