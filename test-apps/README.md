@@ -27,8 +27,9 @@ shared format (contract 6 in `docs/plan.md`): `role`, `label`, `identifier`, `va
 `reference-data/build-settings/<app>.json` is what `xcodebuild -showBuildSettings -json` reports for each app (Debug, iOS
 Simulator, arm64), from `scripts/dump_build_settings.py`. Personal paths and names are replaced by `$REPO`, `$HOME`, `$TMP`,
 `$PATH` and `user`.
-`reference-data/symbol-measurements.json` holds sizes and baseline offsets of Apple's symbol images on iOS 27.2, from
-`symbols/scripts/measure.swift` on branch `symbols/open-icons`. It contains no artwork.
+`reference-data/symbol-measurements.json` holds measurements of Apple's symbol images on iOS 27.2, from
+`symbols/scripts/measure.swift`. It contains no artwork. `symbols` lists width, height, baseline from the bottom and the four
+alignment insets of the `UIImage`; `swiftUI` lists width, height and baseline from the top of `Image(systemName:)`.
 
 Two devices, because iOS 26 and later draw system controls in a different style:
 
@@ -58,6 +59,13 @@ Comparing against Linux output:
 
 `06-store-uikit/reference/iphone17-ios27.2/tab-drag-light.mp4` shows the tab bar selection being held for 0.4 seconds and then
 dragged from Shop to Cart over 1.5 seconds. The first 6 seconds or so are still. The frame rate varies, so use the frame times.
+
+## Materials
+
+`material-probe` does the same for the blurred materials of iOS 18.0. `scripts/capture_materials.sh` writes
+`material-probe/reference/iphone16-ios18.0/<page>-<material>-<light|dark>.png`, and `corners-light.png` for corner shapes.
+The home indicator stays faintly visible near the bottom edge, at pixels x 380-800, y 2517-2531; leave it out of any fit.
+In dark mode `thick` and `ultraThick` are the same on every page.
 
 ## Motion
 
