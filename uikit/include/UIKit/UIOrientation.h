@@ -40,7 +40,16 @@ typedef NS_ENUM(NSInteger, UIBarStyle) { UIBarStyleDefault = 0, UIBarStyleBlack 
 - (void)setNeedsUpdateOfHomeIndicatorAutoHidden;
 - (void)setNeedsUpdateOfScreenEdgesDeferringSystemGestures;
 @end
+@interface UIViewController (UIContainerEdges)
+/// Kept, but not followed: views always reach under bars.
+@property(nonatomic) BOOL extendedLayoutIncludesOpaqueBars, automaticallyAdjustsScrollViewInsets;
+@property(nonatomic) UIRectEdge edgesForExtendedLayout;
+@end
+UIKIT_EXTERN NSNotificationName const UIApplicationDidChangeStatusBarOrientationNotification, UIApplicationWillChangeStatusBarOrientationNotification,
+    UIApplicationDidChangeStatusBarFrameNotification, UIApplicationWillChangeStatusBarFrameNotification;
 @interface UIApplication (UIOrientation)
+- (void)setStatusBarStyle:(UIStatusBarStyle)style animated:(BOOL)animated;
+- (void)setStatusBarHidden:(BOOL)hidden withAnimation:(UIStatusBarAnimation)animation;
 @property(nonatomic, readonly) UIInterfaceOrientation statusBarOrientation;
 @property(nonatomic, readonly) CGRect statusBarFrame;
 @property(nonatomic, readonly) UIStatusBarStyle statusBarStyle;

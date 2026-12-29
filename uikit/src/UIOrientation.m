@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import <objc/runtime.h>
 @implementation UIViewController (UIOrientation)
 - (BOOL)shouldAutorotate { return YES; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskAllButUpsideDown; }
@@ -18,7 +19,22 @@
 - (void)setNeedsUpdateOfHomeIndicatorAutoHidden {}
 - (void)setNeedsUpdateOfScreenEdgesDeferringSystemGestures {}
 @end
+NSNotificationName const UIApplicationDidChangeStatusBarOrientationNotification = @"UIApplicationDidChangeStatusBarOrientationNotification",
+    UIApplicationWillChangeStatusBarOrientationNotification = @"UIApplicationWillChangeStatusBarOrientationNotification",
+    UIApplicationDidChangeStatusBarFrameNotification = @"UIApplicationDidChangeStatusBarFrameNotification",
+    UIApplicationWillChangeStatusBarFrameNotification = @"UIApplicationWillChangeStatusBarFrameNotification";
+NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
+@implementation UIViewController (UIContainerEdges)
+- (BOOL)extendedLayoutIncludesOpaqueBars { return [objc_getAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars)) boolValue]; }
+- (void)setExtendedLayoutIncludesOpaqueBars:(BOOL)v { objc_setAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (BOOL)automaticallyAdjustsScrollViewInsets { return [objc_getAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets)) ?: @YES boolValue]; }
+- (void)setAutomaticallyAdjustsScrollViewInsets:(BOOL)v { objc_setAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (UIRectEdge)edgesForExtendedLayout { return [objc_getAssociatedObject(self, @selector(edgesForExtendedLayout)) ?: @(UIRectEdgeAll) unsignedIntegerValue]; }
+- (void)setEdgesForExtendedLayout:(UIRectEdge)v { objc_setAssociatedObject(self, @selector(edgesForExtendedLayout), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@end
 @implementation UIApplication (UIOrientation)
+- (void)setStatusBarStyle:(UIStatusBarStyle)s animated:(BOOL)a {}
+- (void)setStatusBarHidden:(BOOL)h withAnimation:(UIStatusBarAnimation)a {}
 - (UIInterfaceOrientation)statusBarOrientation { return UIInterfaceOrientationPortrait; }
 - (CGRect)statusBarFrame { return CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, self.keyWindow.safeAreaInsets.top); }
 - (UIStatusBarStyle)statusBarStyle { return UIStatusBarStyleDefault; }
