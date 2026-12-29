@@ -36,6 +36,35 @@ public enum ToolSteps {
         try touch(stamp)
     }
 
+    public static func assets(spec: String, output: String) throws {
+        let compiler = AssetCatalogCompiler.compile(spec: try JSONDecoder().decode(AssetSpec.self, from: read(spec)))
+        for warning in compiler.warnings { print(warning.description) }
+        let folder = output.appending(path: "files")
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where compiler.files["files/" + name] == nil {
+            try FileManager.default.removeItem(atPath: folder.appending(path: name))
+        }
+        for (name, source) in compiler.files { try sync(source, output.appending(path: name)) }
+        // Always rewritten, because what counts is that the files beside it are now in place.
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+        try Data((jsonText(compiler.assets) + "\n").utf8).write(to: URL(fileURLWithPath: output.appending(path: "index.json")))
+    }
+
+    public static func assetSymbols(catalogs: [String], output: String, extensions: Bool, isPackage: Bool) throws {
+        let compiler = AssetCatalogCompiler()
+        catalogs.forEach(compiler.add)
+        try Files.writeIfChanged(AssetSymbols.swiftSource(compiler.assets, extensions: extensions, isPackage: isPackage), to: output)
+    }
+
+    public static func strings(_ path: String, output: String, stamp: String) throws {
+        let files = try StringCatalog.compile(path)
+        // Languages that have been taken out of the catalog since the last build.
+        let earlier = (readText(stamp) ?? "").split(separator: "\n").map(String.init)
+        for name in earlier where files[name] == nil { try? FileManager.default.removeItem(atPath: output.appending(path: name)) }
+        for (name, data) in files { try Files.writeIfChanged(data, to: output.appending(path: name)) }
+        try touch(stamp)
+        try Data(files.keys.sorted().joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: stamp))
+    }
+
     public static func infoPlist(spec: String, output: String) throws {
         try JSONDecoder().decode(InfoPlistSpec.self, from: read(spec)).write(to: output)
     }

@@ -213,6 +213,16 @@ public final class Planner {
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
 
+        let catalogs = key.host ? [] : target.resources.map { settings.expand($0.path) }.filter { $0.pathExtension == "xcassets" && Files.exists($0) }
+        if !catalogs.isEmpty, !swift.isEmpty, settings.bool("ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS", default: true) {
+            let output = layout.derived.appending(path: "GeneratedAssetSymbols.swift")
+            var arguments = ["--output", output] + (target.package == nil ? [] : ["--package"])
+            if settings.bool("ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS") { arguments.append("--extensions") }
+            add("Generate asset names for \(target.name)", tool("asset-symbols", arguments + catalogs),
+                inputs: catalogs.flatMap(Files.allFiles), outputs: [output])
+            swift.append(output)
+        }
+
         let dependencyKeys = closure(of: key)
         let headers = try planHeaders(target, layout, hasSwift: !swift.isEmpty)
         output.interface = headers.outputs
@@ -673,6 +683,7 @@ public final class Planner {
         var copies: [ResourceCopy] = []
         var inputs: [String] = []
         var used: [String: String] = [:]
+        var catalogs: [String] = []
         for resource in target.resources {
             let path = settings.expand(resource.path)
             guard Files.exists(path) else {
@@ -680,6 +691,17 @@ public final class Planner {
                 continue
             }
             let type = path.pathExtension
+            if type == "xcassets", !resource.verbatim {
+                catalogs.append(path)
+                continue
+            }
+            if type == "xcstrings", !resource.verbatim {
+                let stamp = layout.intermediates.appending(path: "Strings/\(path.lastPathComponent).stamp")
+                add("Compile \(path.lastPathComponent)", tool("strings", ["--stamp", stamp, "--output", folder, path]),
+                    inputs: [path], outputs: [stamp])
+                stamps.append(stamp)
+                continue
+            }
             if type == "storyboard" || type == "xib" {
                 diagnostics.warn("copied as XML; the simulator has to read it directly", path: path)
             }
@@ -692,6 +714,20 @@ public final class Planner {
             used[destination] = path
             copies.append(ResourceCopy(source: path, destination: folder.appending(path: destination)))
             inputs += Files.isDirectory(path) ? Files.allFiles(path) : [path]
+        }
+        if !catalogs.isEmpty {
+            func name(_ setting: String) -> String? {
+                let value = settings.string(setting)
+                return value.isEmpty ? nil : value
+            }
+            let spec = try write(jsonText(AssetSpec(
+                catalogs: catalogs, appIcon: name("ASSETCATALOG_COMPILER_APPICON_NAME"),
+                accentColor: name("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME"))) + "\n",
+                layout.intermediates.appending(path: "assets.json"))
+            let index = folder.appending(path: "Assets.simassets/index.json")
+            add("Compile asset catalogs for \(target.name)", tool("assets", ["--spec", spec, "--output", index.deletingLastPathComponent]),
+                inputs: catalogs.flatMap(Files.allFiles) + [spec], outputs: [index])
+            stamps.append(index)
         }
         if !copies.isEmpty {
             let list = try write(jsonText(copies) + "\n", layout.intermediates.appending(path: "resources.json"))

@@ -77,7 +77,10 @@ final class PackageLoader {
             let known = Set(directories.map(\.path))
             manifests += try readManifests(resolved.filter { !known.contains($0.path) })
         }
-        for manifest in manifests { addPackage(manifest.identity, at: manifest.path, manifest.json) }
+        let own = Set(local)
+        for manifest in manifests {
+            addPackage(manifest.identity, at: manifest.path, manifest.json, includeTests: own.contains(manifest.path))
+        }
         for entry in pending { connect(entry.target, package: entry.package, entry.dependency) }
     }
 
@@ -124,6 +127,12 @@ final class PackageLoader {
         if changed || pinsChanged || !Files.exists(state) || options.updatePackages {
             let result = try runProcess([options.toolchain.hostSwift, "package", "--package-path", directory, "resolve"])
             guard result.status == 0 else {
+                // Binary downloads come last and cannot run on Linux anyway, so carry on when they fail.
+                let failures = result.errors.split(separator: "\n").filter { $0.contains("error:") }
+                if !failures.isEmpty, failures.allSatisfy({ $0.contains("binary target") }) {
+                    graph.diagnostics.warn("some binary-only packages could not be downloaded; they need stand-ins anyway")
+                    return checkouts(in: directory)
+                }
                 let reason = (result.errors + result.output).split(separator: "\n").filter { $0.contains("error:") }
                 graph.diagnostics.error("package resolution failed: " + (reason.isEmpty ? result.errors.trimmed
                     : reason.joined(separator: "; ")))
@@ -143,6 +152,14 @@ final class PackageLoader {
             guard let subpath = entry["subpath"] as? String else { return nil }
             return (identity, directory.appending(path: ".build/checkouts/" + subpath))
         }
+    }
+
+    /// The packages that were fetched before SwiftPM gave up.
+    private func checkouts(in directory: String) -> [(identity: String, path: String)] {
+        let folder = directory.appending(path: ".build/checkouts")
+        return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
+            .map { (packageIdentity($0), folder.appending(path: $0)) }
+            .filter { Files.exists($0.1.appending(path: "Package.swift")) }
     }
 
     private struct Manifest { var identity: String; var path: String; var json: [String: Any] }
@@ -188,7 +205,7 @@ final class PackageLoader {
 
     private func targetID(_ package: String, _ target: String) -> String { "\(package):\(target)" }
 
-    private func addPackage(_ identity: String, at directory: String, _ json: [String: Any]) {
+    private func addPackage(_ identity: String, at directory: String, _ json: [String: Any], includeTests: Bool) {
         let packageName = json["name"] as? String ?? identity
         identityByName[packageName.lowercased()] = identity
         let traits = enabledTraits(json)
@@ -199,7 +216,7 @@ final class PackageLoader {
             let targets = (product["targets"] as? [String] ?? []).map { targetID(identity, $0) }
             products[name, default: []].append(Product(package: identity, kind: kind, targets: targets))
         }
-        for target in json["targets"] as? [[String: Any]] ?? [] {
+        for target in json["targets"] as? [[String: Any]] ?? [] where includeTests || target["type"] as? String != "test" {
             addTarget(target, identity: identity, packageName: packageName, directory: directory, package: json, traits: traits)
         }
     }

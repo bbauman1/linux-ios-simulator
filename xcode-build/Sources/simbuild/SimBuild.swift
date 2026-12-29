@@ -7,7 +7,7 @@ struct SimBuild: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "simbuild",
         abstract: "Reads Xcode projects, workspaces and Swift packages on Linux and builds them for the simulator.",
-        subcommands: [List.self, Describe.self, Settings.self, Plan.self, Build.self, Tool.self])
+        subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Tool.self])
 }
 
 struct ProjectOptions: ParsableArguments {
@@ -95,6 +95,23 @@ struct Settings: ParsableCommand {
         let graph = try project.load()
         let scope = try graph.target(named: target).settings
         for name in names.isEmpty ? scope.names : names { print("\(name) = \(scope.string(name))") }
+    }
+}
+
+struct Imports: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "List the modules a target and its packages import that the project does not contain.")
+    @OptionGroup var project: ProjectOptions
+    @Option(name: .shortAndLong) var target: [String]
+    @Flag(help: "Print JSON with every file and line.") var json = false
+
+    func run() throws {
+        let graph = try project.load()
+        report(graph.diagnostics)
+        let result = try ImportReport.make(graph: graph, roots: try target.map { try graph.target(named: $0).id }, allPlaces: json)
+        if json { print(try jsonText(result)) } else {
+            for module in result.modules { print("\(module.files)\t\(module.name)\t\(module.targets.count) targets") }
+        }
     }
 }
 
@@ -193,7 +210,8 @@ struct Build: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, PrepareSources.self, RunScript.self])
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self,
+                      PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
         @Option var stamp: String
@@ -212,6 +230,28 @@ struct Tool: ParsableCommand {
         @Option var spec: String
         @Option var output: String
         func run() throws { try ToolSteps.infoPlist(spec: spec, output: output) }
+    }
+
+    struct Assets: ParsableCommand {
+        @Option var spec: String
+        @Option var output: String
+        func run() throws { try ToolSteps.assets(spec: spec, output: output) }
+    }
+
+    struct AssetSymbolNames: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "asset-symbols")
+        @Option var output: String
+        @Flag var extensions = false
+        @Flag var package = false
+        @Argument var catalogs: [String]
+        func run() throws { try ToolSteps.assetSymbols(catalogs: catalogs, output: output, extensions: extensions, isPackage: package) }
+    }
+
+    struct Strings: ParsableCommand {
+        @Option var stamp: String
+        @Option var output: String
+        @Argument var path: String
+        func run() throws { try ToolSteps.strings(path, output: output, stamp: stamp) }
     }
 
     struct PrepareSources: ParsableCommand {

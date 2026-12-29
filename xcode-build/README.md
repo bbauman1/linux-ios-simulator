@@ -13,6 +13,7 @@ swift build
 .build/debug/simbuild list MyApp.xcodeproj             # targets and schemes
 .build/debug/simbuild settings MyApp -t MyApp          # resolved build settings
 .build/debug/simbuild describe MyApp -t MyApp          # sources, resources, dependencies, as JSON
+.build/debug/simbuild imports MyApp -t MyApp           # Apple modules the app and its packages need
 .build/debug/simbuild plan MyApp -t MyApp -o out       # writes out/plan.json and out/build.ninja
 .build/debug/simbuild build MyApp -t MyApp -o out      # and runs it
 ```
@@ -58,6 +59,13 @@ swift build && swift test
 
 `Tests/SimBuildCoreTests/Fixtures/Sampler` is an app with a framework, C code, a local package with resources, a script
 phase, xcconfig files and an Xcode 16 synchronized folder. The tests build it in Debug and Release and check what it prints.
+
+## Resources
+
+- Asset catalogs become `Assets.simassets`, described in [`contracts/compiled-assets.md`](../contracts/compiled-assets.md).
+  The Swift names for assets, such as `Image(.logo)`, are generated when the frameworks include `DeveloperToolsSupport`.
+- String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux
+  crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those.
 
 ## Not done yet
 

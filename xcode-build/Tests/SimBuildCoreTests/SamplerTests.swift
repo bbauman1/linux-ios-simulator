@@ -25,7 +25,7 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         let app = try graph.target(named: "Sampler")
         #expect(app.kind == .application)
         #expect(Set(app.sources.map(\.path.lastPathComponent)) == ["Main.swift", "RowView.swift", "Generated.swift"])
-        #expect(Set(app.resources.map(\.path.lastPathComponent)) == ["words.txt", "Localizable.strings"])
+        #expect(Set(app.resources.map(\.path.lastPathComponent)) == ["words.txt", "Localizable.strings", "Counts.xcstrings", "Assets.xcassets"])
         #expect(app.resources.first { $0.path.hasSuffix(".strings") }?.region == "en")
         #expect(app.settings.string("PRODUCT_BUNDLE_IDENTIFIER") == "dev.simulator.sampler")
         #expect(app.settings.list("SWIFT_ACTIVE_COMPILATION_CONDITIONS") == ["DEBUG", "BASE_FLAG", "DEBUG_FLAG"])
@@ -64,7 +64,25 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         bundle: dev.simulator.sampler 1.2
         resource: some words
         string: Hello from en
+        catalog: Done
 
         """)
+
+        // Checked as a file: the stock Linux Foundation crashes when it looks up a plural.
+        let plural = NSDictionary(contentsOfFile: app.path + "/en.lproj/Counts.stringsdict") as? [String: [String: Any]]
+        #expect((plural?["%lld items"]?["value"] as? [String: String])?["one"] == "%lld item")
+        #expect(FileManager.default.fileExists(atPath: app.path + "/fr.lproj/Counts.strings"))
+
+        let index = try Data(contentsOf: URL(fileURLWithPath: app.path + "/Assets.simassets/index.json"))
+        let assets = try JSONDecoder().decode(CompiledAssets.self, from: index)
+        #expect(Set(assets.images.keys) == ["logo", "Icons/star"])
+        let logo = try #require(assets.images["logo"])
+        #expect(logo.rendering == "template")
+        #expect(logo.renditions.map(\.scale) == [2, 2])
+        #expect(logo.renditions.map(\.traits.luminosity) == [nil, "dark"])
+        #expect(logo.renditions.allSatisfy { FileManager.default.fileExists(atPath: app.path + "/Assets.simassets/" + $0.file) })
+        #expect(assets.colors["Accent"]?.map(\.components) == [[0.5, 0.2, 1, 1], nil])
+        #expect(assets.colors["Accent"]?.last?.system == "systemBlueColor")
+        #expect(assets.accentColor == (configuration == "Debug" ? "Accent" : nil))
     }
 }

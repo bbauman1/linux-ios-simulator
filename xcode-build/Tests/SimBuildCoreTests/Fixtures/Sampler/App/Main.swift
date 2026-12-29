@@ -23,6 +23,7 @@ enum Sampler {
         let text = Bundle.main.url(forResource: "words", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
         lines.append("resource: \(text?.trimmingCharacters(in: .newlines) ?? "none")")
         lines.append("string: \(NSLocalizedString("hello", comment: ""))")
+        lines.append("catalog: \(NSLocalizedString("Done", tableName: "Counts", comment: ""))")
         print(lines.joined(separator: "\n"))
     }
 }
