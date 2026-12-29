@@ -61,7 +61,7 @@ NOTE(ElementFocused)
   return self;
 }
 - (instancetype)initWithName:(NSString *)n image:(UIImage *)i actionHandler:(UIAccessibilityCustomActionHandler)h {
-  if ((self = [self initWithName:n image:i target:nil selector:NULL])) _actionHandler = [h copy];
+  if ((self = [self initWithName:n image:i target:nil selector:(SEL _Nonnull)NULL])) _actionHandler = [h copy];
   return self;
 }
 - (instancetype)initWithName:(NSString *)n target:(id)t selector:(SEL)s { return [self initWithName:n image:nil target:t selector:s]; }

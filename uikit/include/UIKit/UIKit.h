@@ -51,3 +51,4 @@
 #import <UIKit/UIScene.h>
 #import <UIKit/UIApplication.h>
 #import <UIKit/UIDevice.h>
+#import <UIKit/UIOrientation.h>
