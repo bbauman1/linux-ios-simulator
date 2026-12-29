@@ -12,6 +12,9 @@ import Foundation
     case window(Edge, CGFloat)
     /// Darkens the view with this much black.
     case dim(Double)
+    /// The app's own, until it is laid out, and after that.
+    case custom(CustomTransition)
+    case blend(TransitionBlend)
 }
 @_spi(Host) public struct NodeTransition: Hashable, Sendable {
     public var insertion: [TransitionPart], removal: [TransitionPart]
@@ -47,7 +50,10 @@ public struct AnyTransition: Sendable {
 }
 extension View {
     /// How the view comes and goes when that happens in an animation. The default is a fade.
-    public func transition(_ transition: AnyTransition) -> some View {
+    @ViewBuilder public func transition(_ transition: AnyTransition) -> some View {
+        if transition.value.hasCustom { CustomTransitionView(content: self, transition: transition.value) } else { builtInTransition(transition) }
+    }
+    private func builtInTransition(_ transition: AnyTransition) -> some View {
         modifyItems { base, id, env in
             let isRTL = env.layoutDirection == .rightToLeft
             var value = transition.value

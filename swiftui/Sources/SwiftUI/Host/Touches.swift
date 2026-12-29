@@ -191,10 +191,11 @@ extension ViewHost {
                 }
             }
         }
+        advanceValues(to: time)
         settleTree()
     }
     /// Whether `advance` has something to do as time passes, even when no more input comes.
-    public var isAdvancing: Bool { coasting != nil || releasing != nil || pendingLongPress }
+    public var isAdvancing: Bool { coasting != nil || releasing != nil || pendingLongPress || isPlayingValues }
     private var pendingLongPress: Bool {
         guard let touch, case .pending = touch.phase else { return false }
         return touch.pressed == nil || touch.targets.contains { $0.interaction.onLongPress != nil }
