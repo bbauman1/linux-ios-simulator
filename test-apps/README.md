@@ -16,6 +16,7 @@ Apple's iOS Simulator.
 | 8 | `08-motion-uikit`, `08-motion-swiftui` | `-page curves`: linear, ease and spring timing. `-page transitions`: views fading, scaling, sliding, turning; a card that grows; a changing number |
 | 9 | `09-menus-uikit`, `09-menus-swiftui` | Pull-down menu with sections, submenu, disabled and destructive items; pop-up button; context menu with preview; bar button menu. Clips of each opening and closing |
 | 10 | `10-calendar-uikit`, `10-calendar-swiftui` | `-page inline`, `compact`, `wheels` or `multiple`: date pickers and multi-date calendars. Dates are fixed in 2025, so today never shows |
+| 11 | `11-sheets-uikit`, `11-sheets-swiftui` | Sheet, sheet with three heights, full screen cover, alert, alert with a text field, action sheet, popover; closing by button and by dragging |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 

@@ -1,0 +1,339 @@
+{
+ "role": "application",
+ "label": "SheetsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Sheets",
+               "value": null,
+               "frame": [
+                0,
+                53.667,
+                393,
+                44
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "Sheets",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  169,
+                  65.333,
+                  55.333,
+                  20.333
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  393,
+                  852
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    393,
+                    852
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      393,
+                      852
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "Result: Trips",
+                       "identifier": "status",
+                       "value": null,
+                       "frame": [
+                        16,
+                        113.667,
+                        93.667,
+                        20.333
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Sheet",
+                       "identifier": "sheet",
+                       "value": null,
+                       "frame": [
+                        16,
+                        146,
+                        361,
+                        44
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Resizable sheet",
+                       "identifier": "detents",
+                       "value": null,
+                       "frame": [
+                        16,
+                        202,
+                        361,
+                        44
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Full screen",
+                       "identifier": "cover",
+                       "value": null,
+                       "frame": [
+                        16,
+                        258,
+                        361,
+                        44
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Alert",
+                       "identifier": "alert",
+                       "value": null,
+                       "frame": [
+                        16,
+                        314,
+                        361,
+                        44
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Alert with text",
+                       "identifier": "prompt",
+                       "value": null,
+                       "frame": [
+                        16,
+                        370,
+                        361,
+                        44
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Choices",
+                       "identifier": "choices",
+                       "value": null,
+                       "frame": [
+                        16,
+                        426,
+                        361,
+                        44
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Popover",
+                       "identifier": "popover",
+                       "value": null,
+                       "frame": [
+                        16,
+                        482,
+                        361,
+                        44
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": []
+      },
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        852,
+        393,
+        233
+       ],
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
