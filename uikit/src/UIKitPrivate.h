@@ -295,6 +295,32 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @property(nonatomic, readonly) BOOL simWantsKeyboard;
 /// Up to 60 characters.
 @property(nonatomic, readonly) NSString *simBeforeCaret;
+- (NSRange)simWordRangeAt:(NSUInteger)index;
+/// The delegate's edit menu, or nil.
+- (UIMenu *)simEditMenuFor:(NSRange)range suggested:(NSArray<UIMenuElement *> *)actions;
+@end
+/// The bubble with Cut, Copy and Paste. One is open at a time.
+@interface SIMEditMenu : NSObject
++ (instancetype)showElements:(NSArray<UIMenuElement *> *)elements at:(CGRect)targetInWindow in:(UIView *)view arrow:(UIEditMenuArrowDirection)direction closed:(void (^)(void))closed;
+/// What the responder can do now, with the app's UIMenuController items.
++ (NSArray<UIMenuElement *> *)standardActionsFor:(UIResponder *)responder;
++ (SIMEditMenu *)open;
++ (NSTimeInterval)closedAt;
+/// A touch anywhere else closes it, and still does what it does.
++ (void)touchBeganAt:(CGPoint)point;
+@property(nonatomic, readonly) UIView *view, *panel;
+@property(nonatomic, readonly) CGRect frame;
+- (void)move:(CGRect)targetInWindow;
+- (void)close;
+@end
+extern UIColor *SIMSelectionColor(UIView *view);
+/// Selection handles, holding to place the caret, and the edit menu of a text field or text view.
+@interface SIMTextSelection : NSObject
+- (instancetype)initWithView:(UIView<UITextInput> *)view;
+- (void)update;
+- (void)showMenu;
+/// After a tap: the menu opens if the caret was there already.
+- (void)tapped:(BOOL)sameCaret;
 @end
 /// How much of the screen the keyboard and the view above it take, and how much of a view they cover.
 extern CGFloat SIMKeyboardHeight(void), SIMKeyboardOverlap(UIView *view);

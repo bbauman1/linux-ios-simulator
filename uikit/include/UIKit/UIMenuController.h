@@ -6,7 +6,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSString *title;
 @property(nonatomic) SEL action;
 @end
-/// The old Copy and Paste bubble. It keeps what the app sets, but nothing is shown yet.
+/// The old Copy and Paste bubble. UIEditMenuInteraction is the newer way.
 @interface UIMenuController : NSObject
 @property(class, nonatomic, readonly) UIMenuController *sharedMenuController;
 @property(nonatomic, getter=isMenuVisible) BOOL menuVisible;

@@ -413,6 +413,7 @@ void SIMSendTouch(UITouchPhase phase, NSInteger ident, CGPoint p, NSTimeInterval
              return [@(b.windowLevel) compare:@(a.windowLevel)]; }])
         if ([w hitTest:p withEvent:nil]) { t.window = w; break; }
       gTouches[@(ident)] = t;
+      [SIMEditMenu touchBeganAt:p];
     } else if (!t) {
       return;
     } else {
