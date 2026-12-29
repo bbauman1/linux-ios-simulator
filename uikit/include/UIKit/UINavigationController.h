@@ -1,5 +1,5 @@
 #pragma once
-#import <UIKit/UIViewController.h>
+#import <UIKit/UIPresentationController.h>
 #import <UIKit/UIControl.h>
 #import <UIKit/UIImage.h>
 #import <UIKit/UIBarItem.h>
@@ -13,7 +13,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
   UIBarButtonSystemItemPause, UIBarButtonSystemItemRewind, UIBarButtonSystemItemFastForward, UIBarButtonSystemItemUndo, UIBarButtonSystemItemRedo,
   UIBarButtonSystemItemClose = 24,
 };
-@interface UIBarButtonItem : UIBarItem
+@interface UIBarButtonItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item target:(nullable id)target action:(nullable SEL)action;

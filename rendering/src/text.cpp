@@ -36,7 +36,7 @@ struct Run {
     bool tinted = false;  // with a.color
 };
 // A run is cut where characters need different treatment.
-enum class Kind { other, digit, emoji, tab, foreign, symbol };
+enum class Kind { other, digit, emoji, tab, foreign, symbol, pair };  // pair: a t before another t
 struct Span { size_t start, end; Kind kind; UScriptCode script; };
 // The fonts that stand in for Apple's in other scripts differ in size, spacing
 // and height above the line. These bring them close, at the four sizes that
@@ -106,7 +106,7 @@ std::vector<Span> spans(const std::u16string &t, bool digits, const SkTypeface *
         emoji = !as_text && (emoji || (lacking && u_hasBinaryProperty(c, UCHAR_EMOJI)));
         const bool greek = face && c >= 0x370 && c < 0x400;
         add(at, end, c == '\t' ? Kind::tab : emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit :
-                     lacking ? as_text ? Kind::symbol : Kind::foreign : Kind::other,
+                     lacking ? as_text ? Kind::symbol : Kind::foreign : face && c == 't' && end < t.size() && t[end] == 't' ? Kind::pair : Kind::other,
             !emoji && (lacking || greek) ? script_of(c) : USCRIPT_COMMON);
     }
     ubrk_close(it);
@@ -333,6 +333,10 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
                 if (x.kind == Kind::digit) {
                     s.setLetterSpacing((float)(runs[i].a.kern + f.digit_tracking));
                     if (f.equal_digits) s.addFontFeature(SkString("tnum"), 1);
+                } else if (x.kind == Kind::pair) {
+                    // Inter's touch. San Francisco's don't: strings with a double t are this much wider on iOS.
+                    const double heavy = std::clamp((f.weight - 400) / 300.0, 0.0, 1.0);
+                    s.setLetterSpacing((float)(runs[i].a.kern + f.tracking + f.size * (f.size < 20 ? 0.024 : 0.041 - 0.018 * heavy)));
                 } else if (x.kind == Kind::emoji && emoji >= 0) {
                     s.setFontFamilies({fonts::exact_family(emoji), fonts::exact_family(f.face)});
                     s.setFontSize((float)(emoji_font_size(f.size)));

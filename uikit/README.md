@@ -53,12 +53,15 @@ Each of these has a test in `tests/main.m`:
 - `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact with
   its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
   `UIActivityIndicatorView` (does not turn, no test)
-- Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet.
+- Presenting, measured against test app 11 on iOS 18.0: full screen, sheets with detents, a grabber and an undimmed height, popovers
+  with an arrow, `UIAlertController` as alert and action sheet, and the delegate calls when someone drags a sheet away. Apps can bring
+  their own `UIPresentationController` and `UIViewControllerAnimatedTransitioning`, and `transitionCoordinator` works for these and
+  for pushes. How long sheets and alerts take is an estimate, since the recordings drop frames. Interactive transitions, custom push
+  animations and iOS 27's inset sheets and popover action sheets are not done
 - Menus, measured against test app 09 on iOS 18.0: `UIMenu` on buttons and bar buttons with sections, inline groups, states,
   destructive and disabled rows, submenus that open over their parent, deferred elements and pop-up buttons that keep the choice;
   `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
   Palettes show as plain rows, subtitles and the order of a menu above its button are guesses, and iOS 27 glass menus are not done.
-  The looks of sheets and action sheets are not measured yet
 - `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
   updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
@@ -115,9 +118,9 @@ compared with Apple; spacing at the other four is scaled from it, and iOS 27 is 
 
 ## Not yet
 
-the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
-layout, pinch and rotation, PDF and SVG images. No Swift app has been compiled against
-it yet.
+the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
+layout, pinch and rotation, PDF and SVG images. The custom Swift compiler runs
+only `01-hello-uikit` against it so far.
 
 ## Licences of what it links
 

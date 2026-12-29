@@ -135,6 +135,12 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
 @property(nonatomic) UIBarButtonItem *item;  // nil for the back button
 @property(nonatomic, copy) void (^tapped)(void);
 @end
+UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
+  if (item.customView.window) return item.customView;
+  if ([root isKindOfClass:[_UIButtonBarButton class]] && ((_UIButtonBarButton *)root).item == item) return root;
+  for (UIView *v in root.subviews) { UIView *f = SIMViewOfBarItem(v, item); if (f) return f; }
+  return nil;
+}
 @implementation _UIButtonBarButton { _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; SIMGlassView *_glass; BOOL _back; }
 - (instancetype)initWithItem:(UIBarButtonItem *)item title:(NSString *)title image:(UIImage *)image back:(BOOL)back {
   if ((self = [super initWithFrame:CGRectZero])) {
@@ -575,6 +581,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
   BOOL visible = self.view.window != nil;
   if (a) to.simInTransition = from.simInTransition = YES;
   if (visible) { [from simBeginDisappear:a]; }
+  SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:_container from:from to:to animated:a duration:kPushTime];
   UIViewControllerWrapperView *old = _wrapper, *now = _under;
   BOOL uncovered = now != nil;
   _under = nil;
@@ -608,8 +615,9 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
     for (UIViewController *g in gone) if (![n->_stack containsObject:g]) [g removeFromParentViewController];
     if (d > 0) [to didMoveToParentViewController:n];
     if (to && [del respondsToSelector:@selector(navigationController:didShowViewController:animated:)]) [del navigationController:n didShowViewController:to animated:a];
+    [k end];
   };
-  if (!a) { done(); return; }
+  if (!a) { [k run]; done(); return; }
   _finish = done;
   _container.userInteractionEnabled = NO;
   CGFloat w = _container.bounds.size.width;
@@ -618,6 +626,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
   [UIView animateWithDuration:kPushTime animations:^{
     now.transform = CGAffineTransformIdentity;
     old.transform = d < 0 ? right : left;
+    [k run];
   } completion:^(BOOL f) { done(); }];
 }
 
