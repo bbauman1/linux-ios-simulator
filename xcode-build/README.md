@@ -94,6 +94,7 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
   Swift and Objective-C modules.
 - `nativePlatformConditions`: the compiler itself treats `#if os(iOS)` as true. The stock Linux compiler does not, so by
   default it reads copies of those files with the conditions already answered. Line and column numbers are unchanged.
+  In the same copies, `import UIKit.UIImage` becomes `import UIKit`, because only C modules can be imported in parts.
 - `implicitImports`: modules that every Swift file sees without importing them. Apple's Foundation includes `URLSession`,
   Core Foundation and the unfair locks, and app code relies on it. On Linux these are in `FoundationNetworking`,
   `CoreFoundation` and `os_lock`. Targets that import neither Foundation nor one of Apple's frameworks do not get them.
@@ -119,10 +120,16 @@ simbuild build Tests/SimBuildCoreTests/Fixtures/HelloObjC --toolchain examples/u
 
 `examples/swiftui-toolchain.json` builds SwiftUI apps with the stock compiler and the modules from `swiftui/`.
 
-The first one expects UIKit in `uikit/build` and the runtime that `uikit/scripts/setup-runtime.sh` installs. Swift apps
-that use UIKit need the Swift compiler from `compiler/` and a Swift module for UIKit.
+The first one expects UIKit in `uikit/build` and the runtime that `uikit/scripts/setup-runtime.sh` installs.
 
-Its `headerSearchPaths` holds stand-ins for the Foundation and UIKit headers, in `runtime/umbrella-headers`. Xcode's template
+Swift apps that use UIKit build with the stock compiler too. `uikit-bridge/scripts/build.sh out` makes the UIKit module, the
+program that rewrites `@objc` and `#selector`, and a toolchain file for simbuild:
+
+```sh
+simbuild run ../test-apps/03-contacts-uikit --toolchain out/toolchain.json -o build
+```
+
+In the SwiftUI example, `headerSearchPaths` holds stand-ins for the Foundation and UIKit headers, in `runtime/umbrella-headers`. Xcode's template
 for a framework includes one of them, and there is no Objective-C Foundation with this compiler.
 
 What the frameworks need to provide: a Swift module or clang module for each framework an app imports, built with

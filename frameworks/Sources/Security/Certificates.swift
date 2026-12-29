@@ -1,5 +1,6 @@
 @_implementationOnly import CSecurity
 import Foundation
+import FoundationNetworking
 
 func owned(_ bytes: SimBytes) -> Data? {
     guard let start = bytes.bytes else { return nil }
@@ -119,7 +120,12 @@ func splitDER(_ data: Data) -> [SecCertificate] {
 public final class SecPolicy: Sendable {
     let isTLS: Bool
     let hostName: String?
-    init(isTLS: Bool, hostName: String?) { self.isTLS = isTLS; self.hostName = hostName }
+    /// Nothing here can ask whether a certificate was revoked, so a policy that insists on an answer always fails.
+    let needsRevocationAnswer: Bool
+    init(isTLS: Bool, hostName: String?, needsRevocationAnswer: Bool = false) { self.isTLS = isTLS; self.hostName = hostName; self.needsRevocationAnswer = needsRevocationAnswer }
+}
+public func SecPolicyCreateRevocation(_ flags: CFOptionFlags) -> SecPolicy? {
+    SecPolicy(isTLS: false, hostName: nil, needsRevocationAnswer: flags & kSecRevocationRequirePositiveResponse != 0)
 }
 public func SecPolicyCreateBasicX509() -> SecPolicy { SecPolicy(isTLS: false, hostName: nil) }
 public func SecPolicyCreateSSL(_ server: Bool, _ hostname: CFString?) -> SecPolicy {
@@ -168,7 +174,7 @@ public final class SecTrust: @unchecked Sendable {
                     }
                 }
                 let chain = owned(bytes).map(splitDER) ?? []
-                result = (Self.code(status), chain.isEmpty ? Array(certificates.prefix(1)) : chain)
+                result = (status == SimTrustOK && policy.needsRevocationAnswer ? errSecIncompleteCertRevocationCheck : Self.code(status), chain.isEmpty ? Array(certificates.prefix(1)) : chain)
                 if result.status != errSecSuccess { break }
             }
             evaluated = result
@@ -229,6 +235,7 @@ public func SecTrustEvaluateWithError(_ trust: SecTrust, _ error: UnsafeMutableP
     case errSecCertificateExpired: "certificate is expired"
     case errSecCertificateNotValidYet: "certificate is not valid yet"
     case errSecHostNameMismatch: "certificate name does not match input"
+    case errSecIncompleteCertRevocationCheck: "certificate revocation check did not complete"
     default: "certificate is not trusted"
     }
     error?.pointee = failure(status, "“\(name)” \(reason)")
@@ -258,3 +265,24 @@ public func SecTrustGetCertificateAtIndex(_ trust: SecTrust, _ index: CFIndex) -
     return chain.indices.contains(index) ? chain[index] : nil
 }
 public func SecTrustCopyKey(_ trust: SecTrust) -> SecKey? { SecCertificateCopyKey(trust.certificates[0]) }
+@available(*, deprecated, renamed: "SecTrustCopyKey")
+public func SecTrustCopyPublicKey(_ trust: SecTrust) -> SecKey? { SecTrustCopyKey(trust) }
+@available(*, deprecated, renamed: "SecTrustEvaluateWithError")
+@discardableResult
+public func SecTrustEvaluate(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus { SecTrustGetTrustResult(trust, result) }
+
+// MARK: Passwords shared with websites. There is no iCloud Keychain, so there are none.
+public func SecAddSharedWebCredential(_ domain: CFString, _ account: CFString, _ password: CFString?, _ completion: @escaping @Sendable (CFError?) -> Void) {
+    DispatchQueue.global().async { completion(failure(errSecNotAvailable, "shared web credentials are not available")) }
+}
+public func SecRequestSharedWebCredential(_ domain: CFString?, _ account: CFString?, _ completion: @escaping @Sendable (CFArray?, CFError?) -> Void) {
+    DispatchQueue.global().async { completion(nil, failure(errSecItemNotFound, "no matching items found")) }
+}
+public func SecCreateSharedWebCredentialPassword() -> CFString? {
+    let letters = Array("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+    return (0..<4).map { _ in String((0..<3).map { _ in letters.randomElement()! }) }.joined(separator: "-") as NSString
+}
+
+// MARK: Certificates of servers. URLSession on Linux checks them by itself and never asks the app.
+extension URLProtectionSpace { public var serverTrust: SecTrust? { nil } }
+extension URLCredential { public convenience init(trust: SecTrust) { self.init(user: "", password: "", persistence: .none) } }

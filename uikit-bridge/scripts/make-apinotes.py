@@ -47,6 +47,16 @@ UISheetPresentationControllerDetentIdentifier UISheetPresentationController.Dete
 UIBarButtonItemStyle UIBarButtonItem.Style
 UIListContentTextProperties UIListContentConfiguration.TextProperties
 UIListContentImageProperties UIListContentConfiguration.ImageProperties
+UIButtonConfiguration UIButton.Configuration
+UIButtonConfigurationSize UIButtonConfigurationSize
+UIButtonConfigurationTitleAlignment UIButtonConfigurationTitleAlignment
+UIButtonConfigurationCornerStyle UIButtonConfigurationCornerStyle
+UICollectionLayoutListAppearance UICollectionLayoutListConfiguration.Appearance
+UICollectionLayoutListHeaderMode UICollectionLayoutListConfiguration.HeaderMode
+UICollectionLayoutListFooterMode UICollectionLayoutListConfiguration.FooterMode
+UICollectionLayoutSectionOrthogonalScrollingBehavior UICollectionLayoutSectionOrthogonalScrollingBehavior
+UIViewAnimatingState UIViewAnimatingState
+UIViewAnimatingPosition UIViewAnimatingPosition
 UITextRange UITextRange
 UITextPosition UITextPosition
 """
@@ -55,7 +65,7 @@ OUTER = """UITableViewHeaderFooterView UITableViewCell UITableViewController UIT
 UINavigationItem UINavigationController UINavigationBar UITabBarItem UITabBarController UITabBar UIProgressView UIImage UIFontDescriptor UIFont UITouch UIEvent
 UIGestureRecognizer UISwipeGestureRecognizer UIAlertController UIAlertAction UIContextualAction UIApplication UIScene UIStackView UIMenuElement UIMenu UIAction UIView UILabel
 UIButton UIControl UITextField UITextView UISearchBar UISearchController UISegmentedControl UIWindow UIPageControl UIPageViewController UISplitViewController
-UIToolbar UIBlurEffect UIVibrancyEffect UIImageView UIFeedbackGenerator UIImpactFeedbackGenerator UINotificationFeedbackGenerator""".split()
+UIToolbar UIBlurEffect UIGlassEffect UIVibrancyEffect UIImageView UIFeedbackGenerator UIImpactFeedbackGenerator UINotificationFeedbackGenerator""".split()
 STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", "UIEventSubtype": "UIEvent.EventSubtype", "UIButtonType": "UIButton.ButtonType",
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
@@ -95,6 +105,40 @@ UIListContentConfiguration +subtitleCellConfiguration subtitleCell()
 UIListContentConfiguration +valueCellConfiguration valueCell()
 UIAlertController addTextFieldWithConfigurationHandler: addTextField(configurationHandler:)
 NSParagraphStyle +defaultParagraphStyle default()
+NSCollectionLayoutDimension +fractionalWidthDimension: fractionalWidth(_:)
+NSCollectionLayoutDimension +fractionalHeightDimension: fractionalHeight(_:)
+NSCollectionLayoutDimension +absoluteDimension: absolute(_:)
+NSCollectionLayoutDimension +estimatedDimension: estimated(_:)
+NSCollectionLayoutSpacing +fixedSpacing: fixed(_:)
+NSCollectionLayoutSpacing +flexibleSpacing: flexible(_:)
+NSCollectionLayoutGroup +horizontalGroupWithLayoutSize:repeatingSubitem:count: horizontal(layoutSize:repeatingSubitem:count:)
+NSCollectionLayoutGroup +horizontalGroupWithLayoutSize:subitem:count: horizontal(layoutSize:subitem:count:)
+NSCollectionLayoutGroup +horizontalGroupWithLayoutSize:subitems: horizontal(layoutSize:subitems:)
+NSCollectionLayoutGroup +verticalGroupWithLayoutSize:repeatingSubitem:count: vertical(layoutSize:repeatingSubitem:count:)
+NSCollectionLayoutGroup +verticalGroupWithLayoutSize:subitem:count: vertical(layoutSize:subitem:count:)
+NSCollectionLayoutGroup +verticalGroupWithLayoutSize:subitems: vertical(layoutSize:subitems:)
+NSCollectionLayoutGroup +customGroupWithLayoutSize:itemProvider: custom(layoutSize:itemProvider:)
+NSCollectionLayoutDecorationItem +backgroundDecorationItemWithElementKind: background(elementKind:)
+UIListContentConfiguration +plainHeaderConfiguration plainHeader()
+UIListContentConfiguration +groupedHeaderConfiguration groupedHeader()
+UIListContentConfiguration +groupedFooterConfiguration groupedFooter()
+UIBackgroundConfiguration +clearConfiguration clear()
+UIBackgroundConfiguration +listPlainCellConfiguration listPlainCell()
+UIBackgroundConfiguration +listGroupedCellConfiguration listGroupedCell()
+UICollectionViewCompositionalLayout +layoutWithListConfiguration: list(using:)
+NSCollectionLayoutSection +sectionWithListConfiguration:layoutEnvironment: list(using:layoutEnvironment:)
+UICollectionViewCompositionalLayout initWithSectionProvider: init(sectionProvider:)
+UICollectionViewCell updateConfigurationUsingState: updateConfiguration(using:)
+UIView +animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion: animate(springDuration:bounce:initialSpringVelocity:delay:options:animations:completion:)
+UIButton +systemButtonWithPrimaryAction: systemButton(primaryAction:)
+UIButtonConfiguration +plainButtonConfiguration plain()
+UIButtonConfiguration +tintedButtonConfiguration tinted()
+UIButtonConfiguration +grayButtonConfiguration gray()
+UIButtonConfiguration +filledButtonConfiguration filled()
+UIButtonConfiguration +borderlessButtonConfiguration borderless()
+UIButtonConfiguration +borderedButtonConfiguration bordered()
+UIButtonConfiguration +borderedTintedButtonConfiguration borderedTinted()
+UIButtonConfiguration +borderedProminentButtonConfiguration borderedProminent()
 """
 anchors = ""
 for relation, name in [("EqualTo", "equalTo"), ("GreaterThanOrEqualTo", "greaterThanOrEqualTo"), ("LessThanOrEqualTo", "lessThanOrEqualTo")]:
@@ -128,6 +172,26 @@ UILayoutFittingExpandedSize UIView.layoutFittingExpandedSize
 UITextFieldTextDidBeginEditingNotification UITextField.textDidBeginEditingNotification
 UITextFieldTextDidEndEditingNotification UITextField.textDidEndEditingNotification
 UITextFieldTextDidChangeNotification UITextField.textDidChangeNotification
+UICollectionElementKindSectionHeader UICollectionView.elementKindSectionHeader
+UICollectionElementKindSectionFooter UICollectionView.elementKindSectionFooter
+UIAccessibilityTraitNone UIAccessibilityTraits.none
+UIAccessibilityTraitButton UIAccessibilityTraits.button
+UIAccessibilityTraitLink UIAccessibilityTraits.link
+UIAccessibilityTraitHeader UIAccessibilityTraits.header
+UIAccessibilityTraitSearchField UIAccessibilityTraits.searchField
+UIAccessibilityTraitImage UIAccessibilityTraits.image
+UIAccessibilityTraitSelected UIAccessibilityTraits.selected
+UIAccessibilityTraitPlaysSound UIAccessibilityTraits.playsSound
+UIAccessibilityTraitKeyboardKey UIAccessibilityTraits.keyboardKey
+UIAccessibilityTraitStaticText UIAccessibilityTraits.staticText
+UIAccessibilityTraitSummaryElement UIAccessibilityTraits.summaryElement
+UIAccessibilityTraitNotEnabled UIAccessibilityTraits.notEnabled
+UIAccessibilityTraitUpdatesFrequently UIAccessibilityTraits.updatesFrequently
+UIAccessibilityTraitStartsMediaSession UIAccessibilityTraits.startsMediaSession
+UIAccessibilityTraitAdjustable UIAccessibilityTraits.adjustable
+UIAccessibilityTraitAllowsDirectInteraction UIAccessibilityTraits.allowsDirectInteraction
+UIAccessibilityTraitCausesPageTurn UIAccessibilityTraits.causesPageTurn
+UIAccessibilityTraitTabBar UIAccessibilityTraits.tabBar
 UIWindowSceneSessionRoleApplication UISceneSessionRole.windowApplication
 """
 ENUMERATORS = """

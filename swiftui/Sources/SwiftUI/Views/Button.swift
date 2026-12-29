@@ -46,8 +46,9 @@ private struct PressStyleAdapter<S: ButtonStyle>: PrimitiveButtonStyle {
 private struct PressableButton<S: ButtonStyle>: View {
     let style: S, configuration: PrimitiveButtonStyleConfiguration
     @State private var isPressed = false
+    @Environment(\.showsMenu) private var showsMenu
     var body: some View {
-        PressStyleBody(box: StyleBox(style: style), configuration: .init(role: configuration.role, label: configuration.label, isPressed: isPressed))
+        PressStyleBody(box: StyleBox(style: style), configuration: .init(role: configuration.role, label: configuration.label, isPressed: isPressed || showsMenu))
             .buttonBehavior(configuration.action) { isPressed = $0 }
     }
 }
@@ -95,16 +96,19 @@ struct FilledButtonBody: View {
     let configuration: ButtonStyleConfiguration, isProminent: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var size
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.tint) private var ownTint
     var body: some View {
         let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
         let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())
         let label = isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(Color.tertiary)
-        let fill = !isEnabled ? AnyShapeStyle(Color.fill) : isProminent ? tint : AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15))
+        let fill = !isEnabled ? AnyShapeStyle(Color.fill) : isProminent ? tint : ownTint != nil || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
         configuration.label
             .foregroundStyle(label)
+            .opacity(!configuration.isPressed ? 1 : isProminent ? 0.72 : scheme == .dark ? 0.8 : 0.55)
             .padding(EdgeInsets(top: padding.v, leading: padding.h, bottom: padding.v, trailing: padding.h))
+            .background(Color.white.opacity(!configuration.isPressed ? 0 : isProminent ? 0.24 : scheme == .dark ? 0.06 : 0), in: RoundedRectangle(cornerRadius: padding.radius))
             .background(fill, in: RoundedRectangle(cornerRadius: padding.radius))
-            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
 public struct BorderedButtonStyle: ButtonStyle {

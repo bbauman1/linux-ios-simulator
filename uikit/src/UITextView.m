@@ -1,0 +1,384 @@
+#import "UIKitPrivate.h"
+
+NSNotificationName const UITextViewTextDidBeginEditingNotification = @"UITextViewTextDidBeginEditingNotification";
+NSNotificationName const UITextViewTextDidChangeNotification = @"UITextViewTextDidChangeNotification";
+NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewTextDidEndEditingNotification";
+
+@interface _UITextCanvasView : UIView
+@property(nonatomic, weak) UITextView *owner;
+@end
+@interface UITextView ()
+- (void)simDrawText;
+@end
+@implementation _UITextCanvasView
+- (BOOL)simRedrawsOnResize { return YES; }
+- (void)drawRect:(CGRect)r { [_owner simDrawText]; }
+@end
+
+@implementation UITextView {
+  NSTextStorage *_storage; NSTextContainer *_container;
+  NSMutableDictionary *_typing;
+  _UITextCanvasView *_canvas; UIView *_caret;
+  NSRange _selection;
+  BOOL _editing, _quiet;
+  CGFloat _upDownX, _layoutWidth;  // where up and down keep to; -1 when nothing is kept
+}
+@dynamic delegate;
++ (instancetype)textViewUsingTextLayoutManager:(BOOL)u { return [self new]; }
+- (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f textContainer:nil]; }
+- (instancetype)initWithFrame:(CGRect)f textContainer:(NSTextContainer *)c {
+  if ((self = [super initWithFrame:f])) {
+    _quiet = YES;
+    _container = c;
+    if (!c.layoutManager) {
+      NSLayoutManager *m = [NSLayoutManager new];
+      if (!c) _container = [[NSTextContainer alloc] initWithSize:CGSizeMake(f.size.width, CGFLOAT_MAX)];
+      _container.widthTracksTextView = YES;
+      [m addTextContainer:_container];
+      _storage = [NSTextStorage new];
+      [_storage addLayoutManager:m];
+    } else _storage = c.layoutManager.textStorage;
+    _container.simView = self;
+    _layoutManager = _container.layoutManager;
+    _typing = [@{NSFontAttributeName : [UIFont systemFontOfSize:12]} mutableCopy];
+    _textAlignment = NSTextAlignmentNatural;
+    _editable = _selectable = YES;
+    _autocapitalizationType = UITextAutocapitalizationTypeSentences;
+    _textContainerInset = UIEdgeInsetsMake(8, 0, 8, 0);
+    _upDownX = -1;
+    self.alwaysBounceVertical = YES;
+    if (!self.backgroundColor) self.backgroundColor = UIColor.systemBackgroundColor;
+    _canvas = [_UITextCanvasView new];
+    _canvas.owner = self;
+    _canvas.userInteractionEnabled = NO;
+    [self addSubview:_canvas];
+    _caret = [UIView new];
+    _caret.userInteractionEnabled = NO;
+    _caret.layer.cornerRadius = 1;
+    _caret.hidden = YES;
+    [self addSubview:_caret];
+    _quiet = NO;
+  }
+  return self;
+}
+- (NSTextContainer *)textContainer { return _container; }
+- (NSTextStorage *)textStorage { return _storage; }
+- (void)simTextChanged {
+  if (_quiet) return;
+  _selection.location = MIN(_selection.location, _storage.length);
+  _selection.length = MIN(_selection.length, _storage.length - _selection.location);
+  [_canvas setNeedsDisplay];
+  [self setNeedsLayout];
+  if (!self.scrollEnabled) [self invalidateIntrinsicContentSize];
+}
+
+#pragma mark Text
+- (NSString *)text { return [_storage.string copy]; }
+- (void)setText:(NSString *)t {
+  [self simSetStorage:[[NSAttributedString alloc] initWithString:t ?: @"" attributes:_typing]];
+}
+- (NSAttributedString *)attributedText { return [[NSAttributedString alloc] initWithAttributedString:_storage]; }
+- (void)setAttributedText:(NSAttributedString *)a {
+  a = a ?: [NSAttributedString new];
+  if (a.length) { _typing = [[a attributesAtIndex:a.length - 1 effectiveRange:NULL] mutableCopy]; [_typing removeObjectForKey:NSAttachmentAttributeName]; [_typing removeObjectForKey:NSLinkAttributeName]; }
+  if (!_typing[NSFontAttributeName]) _typing[NSFontAttributeName] = [UIFont systemFontOfSize:12];
+  [self simSetStorage:a];
+}
+- (void)simSetStorage:(NSAttributedString *)a {
+  [_storage replaceCharactersInRange:NSMakeRange(0, _storage.length) withAttributedString:a];
+  _selection = NSMakeRange(a.length, 0);
+  [self simTextChanged];
+}
+- (void)simAttribute:(NSString *)k value:(id)v {
+  if (v) _typing[k] = v; else [_typing removeObjectForKey:k];
+  NSRange all = NSMakeRange(0, _storage.length);
+  if (all.length) { if (v) [_storage addAttribute:k value:v range:all]; else [_storage removeAttribute:k range:all]; }
+  [self simTextChanged];
+}
+- (UIFont *)font { return _storage.length ? [_storage attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] : _typing[NSFontAttributeName]; }
+- (void)setFont:(UIFont *)f { [self simAttribute:NSFontAttributeName value:f ?: [UIFont systemFontOfSize:12]]; }
+- (UIColor *)textColor { return (_storage.length ? [_storage attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] : _typing[NSForegroundColorAttributeName]) ?: UIColor.labelColor; }
+- (void)setTextColor:(UIColor *)c { [self simAttribute:NSForegroundColorAttributeName value:c]; }
+- (void)setTextAlignment:(NSTextAlignment)a {
+  _textAlignment = a;
+  NSMutableParagraphStyle *p = [_typing[NSParagraphStyleAttributeName] ?: NSParagraphStyle.defaultParagraphStyle mutableCopy];
+  p.alignment = a;
+  _typing[NSParagraphStyleAttributeName] = [p copy];
+  [_storage beginEditing];
+  for (NSUInteger i = 0; i < _storage.length;) {
+    NSRange r;
+    NSParagraphStyle *old = [_storage attribute:NSParagraphStyleAttributeName atIndex:i effectiveRange:&r];
+    p = [old ?: NSParagraphStyle.defaultParagraphStyle mutableCopy];
+    p.alignment = a;
+    [_storage addAttribute:NSParagraphStyleAttributeName value:[p copy] range:r];
+    i = NSMaxRange(r);
+  }
+  [_storage endEditing];
+  [self simTextChanged];
+}
+- (NSDictionary *)typingAttributes { return [_typing copy]; }
+- (void)setTypingAttributes:(NSDictionary *)a { _typing = [a mutableCopy]; if (!_typing[NSFontAttributeName]) _typing[NSFontAttributeName] = [UIFont systemFontOfSize:12]; if (!_storage.length) [self simTextChanged]; }
+- (NSDictionary *)linkTextAttributes { return _linkTextAttributes ?: @{NSForegroundColorAttributeName : self.tintColor}; }
+- (void)simLooksChanged { [_layoutManager simStorageChanged]; }
+- (void)setTextContainerInset:(UIEdgeInsets)i { _textContainerInset = i; [self simTextChanged]; }
+- (void)setSecureTextEntry:(BOOL)s { _secureTextEntry = s; [self simLooksChanged]; }
+- (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = self.tintColor; if (_layoutManager) [self simLooksChanged]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simLooksChanged]; }
+- (void)setScrollEnabled:(BOOL)e { [super setScrollEnabled:e]; [self invalidateIntrinsicContentSize]; }
+// What is drawn: links in their colour, and the label colour wherever a run has none.
+- (NSAttributedString *)simShown:(NSAttributedString *)s {
+  NSMutableAttributedString *a = [s mutableCopy];
+  if (_secureTextEntry) [a replaceCharactersInRange:NSMakeRange(0, a.length) withString:[@"" stringByPaddingToLength:a.length withString:@"\u2022" startingAtIndex:0]];
+  for (NSUInteger i = 0; i < a.length;) {
+    NSRange r;
+    NSDictionary *d = [a attributesAtIndex:i effectiveRange:&r];
+    if (d[NSLinkAttributeName]) [a addAttributes:self.linkTextAttributes range:r];
+    else if (!d[NSForegroundColorAttributeName]) [a addAttribute:NSForegroundColorAttributeName value:UIColor.labelColor range:r];
+    if (!d[NSFontAttributeName]) [a addAttribute:NSFontAttributeName value:[UIFont systemFontOfSize:12] range:r];
+    i = NSMaxRange(r);
+  }
+  return a;
+}
+
+#pragma mark Layout
+- (CGFloat)simTextHeight:(CGFloat)width used:(CGFloat *)used {
+  if (_container.widthTracksTextView) _container.size = CGSizeMake(MAX(1, width - _textContainerInset.left - _textContainerInset.right), CGFLOAT_MAX);
+  CGRect r = [_layoutManager usedRectForTextContainer:_container];
+  if (used) *used = r.size.width;
+  return r.size.height;
+}
+- (CGSize)simSizeFor:(CGFloat)width {
+  CGFloat used, h;
+  _quiet = YES;
+  h = [self simTextHeight:width > 0 ? width : 1e7 used:&used];
+  if (self.bounds.size.width > 0) [self simTextHeight:self.bounds.size.width used:NULL];
+  _quiet = NO;
+  UIEdgeInsets i = _textContainerInset;
+  CGFloat w = SIMCeilToPixel(used + i.left + i.right);
+  return CGSizeMake(width > 0 ? MIN(width, w) : w, SIMCeilToPixel(h + i.top + i.bottom));
+}
+- (CGSize)sizeThatFits:(CGSize)s { return [self simSizeFor:s.width < 1e6 ? s.width : 0]; }
+- (CGSize)intrinsicContentSize { return self.scrollEnabled ? CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric) : [self simSizeFor:0]; }
+- (CGSize)simLayoutIntrinsicSize {
+  CGSize s = self.intrinsicContentSize;
+  if (self.scrollEnabled || _layoutWidth <= 0 || _layoutWidth >= s.width) return s;
+  return CGSizeMake(s.width, [self simSizeFor:_layoutWidth].height);
+}
+- (BOOL)simSetLayoutWidth:(CGFloat)w {
+  if (self.scrollEnabled || fabs(w - _layoutWidth) < 0.01) return NO;
+  CGFloat before = self.simLayoutIntrinsicSize.height;
+  _layoutWidth = w;
+  return self.simLayoutIntrinsicSize.height != before;
+}
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGSize b = self.bounds.size;
+  UIEdgeInsets i = _textContainerInset;
+  CGSize was = _container.size;
+  _quiet = YES;
+  CGFloat h = [self simTextHeight:b.width used:NULL];
+  _quiet = NO;
+  if (!CGSizeEqualToSize(was, _container.size)) [_canvas setNeedsDisplay];
+  CGSize content = CGSizeMake(b.width, SIMCeilToPixel(h + i.top + i.bottom));
+  if (!CGSizeEqualToSize(content, self.contentSize)) self.contentSize = content;
+  [UIView performWithoutAnimation:^{
+    self->_canvas.frame = CGRectMake(i.left, i.top, b.width - i.left - i.right, ceil(h) + 1);
+    self->_caret.hidden = !self->_editing || self->_selection.length;
+    self->_caret.backgroundColor = self.tintColor;
+    self->_caret.frame = [self caretRectForPosition:SIMPosition((NSInteger)self->_selection.location)];
+  }];
+}
+- (void)simDrawText {
+  NSRange all = [_layoutManager glyphRangeForTextContainer:_container];
+  if ((_editing || self.isFirstResponder) && _selection.length) {
+    [[self.tintColor colorWithAlphaComponent:0.2] setFill];
+    [_layoutManager enumerateEnclosingRectsForGlyphRange:_selection withinSelectedGlyphRange:_selection inTextContainer:_container usingBlock:^(CGRect r, BOOL *stop) { CGContextFillRect(UIGraphicsGetCurrentContext(), r); }];
+  }
+  [_layoutManager drawBackgroundForGlyphRange:all atPoint:CGPointZero];
+  [_layoutManager drawGlyphsForGlyphRange:all atPoint:CGPointZero];
+}
+- (void)scrollRangeToVisible:(NSRange)r {
+  if (!self.scrollEnabled) return;
+  [self layoutIfNeeded];
+  CGRect a = [self caretRectForPosition:SIMPosition((NSInteger)MIN(r.location, _storage.length))], b = [self caretRectForPosition:SIMPosition((NSInteger)MIN(NSMaxRange(r), _storage.length))];
+  CGRect all = CGRectUnion(a, b);
+  all.origin.x = self.bounds.origin.x; all.size.width = 1;
+  if (all.size.height > self.bounds.size.height) all = b;
+  if (CGRectGetMinY(all) <= _textContainerInset.top) { all.size.height += all.origin.y; all.origin.y = 0; }
+  if (CGRectGetMaxY(all) >= self.contentSize.height - _textContainerInset.bottom - 1) all.size.height = self.contentSize.height - all.origin.y;
+  [self scrollRectToVisible:all animated:NO];
+}
+
+#pragma mark Editing
+- (BOOL)canBecomeFirstResponder { return (_editable || _selectable) && self.window; }
+- (BOOL)becomeFirstResponder {
+  if (_editing) return YES;
+  id<UITextViewDelegate> d = self.delegate;
+  if (!self.canBecomeFirstResponder) return NO;
+  if (!_editable) return [super becomeFirstResponder];
+  if ([d respondsToSelector:@selector(textViewShouldBeginEditing:)] && ![d textViewShouldBeginEditing:self]) return NO;
+  if (![super becomeFirstResponder]) return NO;
+  _editing = YES;
+  [self simTextChanged];
+  if ([d respondsToSelector:@selector(textViewDidBeginEditing:)]) [d textViewDidBeginEditing:self];
+  [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidBeginEditingNotification object:self];
+  return YES;
+}
+- (BOOL)resignFirstResponder {
+  if (!_editing) { BOOL ok = [super resignFirstResponder]; if (_selection.length) [self simTextChanged]; return ok; }
+  id<UITextViewDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(textViewShouldEndEditing:)] && ![d textViewShouldEndEditing:self] && self.window) return NO;
+  if (![super resignFirstResponder]) return NO;
+  _editing = NO;
+  [self simTextChanged];
+  if ([d respondsToSelector:@selector(textViewDidEndEditing:)]) [d textViewDidEndEditing:self];
+  [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidEndEditingNotification object:self];
+  return YES;
+}
+- (void)setEditable:(BOOL)e { _editable = e; if (!e && _editing) [self resignFirstResponder]; }
+- (void)willMoveToWindow:(UIWindow *)w { [super willMoveToWindow:w]; if (!w && _editing) [self resignFirstResponder]; }
+- (BOOL)hasText { return _storage.length > 0; }
+- (NSRange)selectedRange { return _selection; }
+- (void)setSelectedRange:(NSRange)r {
+  r.location = MIN(r.location, _storage.length);
+  r.length = MIN(r.length, _storage.length - r.location);
+  _upDownX = -1;
+  if (NSEqualRanges(r, _selection)) return;
+  _selection = r;
+  [self simTextChanged];
+  // New text looks like the text before it.
+  if (_storage.length) { NSUInteger i = r.location ? r.location - 1 : 0; [self simTypeLike:i]; }
+  if (_editing) [self scrollRangeToVisible:NSMakeRange(NSMaxRange(r), 0)];
+  if ([self.delegate respondsToSelector:@selector(textViewDidChangeSelection:)]) [self.delegate textViewDidChangeSelection:self];
+}
+- (void)simTypeLike:(NSUInteger)i {
+  NSMutableDictionary *d = [[_storage attributesAtIndex:i effectiveRange:NULL] mutableCopy];
+  [d removeObjectForKey:NSAttachmentAttributeName]; [d removeObjectForKey:NSLinkAttributeName];
+  if (!d[NSFontAttributeName]) d[NSFontAttributeName] = [UIFont systemFontOfSize:12];
+  _typing = d;
+}
+- (BOOL)simReplace:(NSRange)r with:(NSString *)s {
+  id<UITextViewDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] && ![d textView:self shouldChangeTextInRange:r replacementText:s]) return NO;
+  NSDictionary *typing = [_typing copy];
+  [_storage replaceCharactersInRange:r withAttributedString:[[NSAttributedString alloc] initWithString:s attributes:typing]];
+  _selection = NSMakeRange(r.location + s.length, 0);
+  _upDownX = -1;
+  [self simTextChanged];
+  [self scrollRangeToVisible:_selection];
+  if ([d respondsToSelector:@selector(textViewDidChangeSelection:)]) [d textViewDidChangeSelection:self];
+  if ([d respondsToSelector:@selector(textViewDidChange:)]) [d textViewDidChange:self];
+  [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
+  return YES;
+}
+- (void)insertText:(NSString *)t { [self simReplace:_selection with:t]; }
+- (void)simType:(NSString *)t { if (_editing) [self insertText:SIMCapitalizeTyped(t, [_storage.string substringToIndex:_selection.location], _autocapitalizationType)]; }
+- (void)deleteBackward {
+  NSRange r = _selection;
+  if (!r.length) { if (!r.location) return; r = [_storage.string rangeOfComposedCharacterSequenceAtIndex:r.location - 1]; }
+  [self simReplace:r with:@""];
+}
+- (void)simKey:(NSString *)k {
+  NSString *s = _storage.string;
+  NSUInteger a = _selection.location, b = NSMaxRange(_selection), n = s.length;
+  if ([k isEqualToString:@"copy"]) { [self copy:nil]; return; }
+  if ([k isEqualToString:@"selectAll"]) { [self selectAll:nil]; return; }
+  if (!_editing) return;
+  if ([k isEqualToString:@"return"]) [self insertText:@"\n"];
+  else if ([k isEqualToString:@"delete"] || [k isEqualToString:@"backspace"]) [self deleteBackward];
+  else if ([k isEqualToString:@"cut"]) [self cut:nil];
+  else if ([k isEqualToString:@"paste"]) [self paste:nil];
+  else if ([k isEqualToString:@"left"]) self.selectedRange = NSMakeRange(_selection.length || !a ? a : [s rangeOfComposedCharacterSequenceAtIndex:a - 1].location, 0);
+  else if ([k isEqualToString:@"right"]) self.selectedRange = NSMakeRange(_selection.length || b >= n ? b : NSMaxRange([s rangeOfComposedCharacterSequenceAtIndex:b]), 0);
+  else if ([k isEqualToString:@"home"]) self.selectedRange = NSMakeRange(0, 0);
+  else if ([k isEqualToString:@"end"]) self.selectedRange = NSMakeRange(n, 0);
+  else if ([k isEqualToString:@"up"] || [k isEqualToString:@"down"]) {
+    BOOL up = [k isEqualToString:@"up"];
+    CGRect c = [self caretRectForPosition:SIMPosition((NSInteger)(up ? a : b))];
+    CGFloat x = _upDownX >= 0 ? _upDownX : c.origin.x, y = up ? c.origin.y - 2 : CGRectGetMaxY(c) + 2, top = _textContainerInset.top;
+    BOOL out = up ? y < top : y > top + [_layoutManager usedRectForTextContainer:_container].size.height;
+    self.selectedRange = NSMakeRange(out ? (up ? 0 : n) : (NSUInteger)((UITextPosition *)[self closestPositionToPoint:CGPointMake(x, y)])->_at, 0);
+    _upDownX = x;
+  }
+}
+- (void)touchesEnded:(NSSet *)ts withEvent:(UIEvent *)e {
+  UITouch *t = ts.anyObject;
+  [super touchesEnded:ts withEvent:e];
+  CGPoint p = [t locationInView:self];
+  if (![self pointInside:p withEvent:e]) return;
+  if (!_editable && t.tapCount == 1 && [self simFollow:p]) return;
+  if (!_editable && (!_selectable || t.tapCount < 2)) { if (_selection.length) self.selectedRange = NSMakeRange(_selection.location, 0); return; }
+  if (![self becomeFirstResponder] || !_storage.length) return;
+  NSInteger at = [self closestPositionToPoint:p]->_at;
+  if (t.tapCount >= 3) self.selectedRange = [_storage.string paragraphRangeForRange:NSMakeRange((NSUInteger)at, 0)];
+  else if (t.tapCount == 2) { SrRange w = sr_text_layout_word_at([_layoutManager simLayoutFor:_container], at); self.selectedRange = NSMakeRange((NSUInteger)w.location, (NSUInteger)w.length); }
+  else self.selectedRange = NSMakeRange((NSUInteger)at, 0);
+}
+// Links and attachments, in text that can't be edited.
+- (BOOL)simFollow:(CGPoint)p {
+  if (!_storage.length || !_selectable) return NO;
+  CGPoint q = CGPointMake(p.x - _textContainerInset.left, p.y - _textContainerInset.top);
+  NSUInteger i = [_layoutManager characterIndexForPoint:q inTextContainer:_container fractionOfDistanceBetweenInsertionPoints:NULL];
+  if (!CGRectContainsPoint(CGRectInset([_layoutManager boundingRectForGlyphRange:NSMakeRange(i, 1) inTextContainer:_container], -4, -4), q)) return NO;
+  id<UITextViewDelegate> d = self.delegate;
+  NSRange r;
+  id link = [_storage attribute:NSLinkAttributeName atIndex:i longestEffectiveRange:&r inRange:NSMakeRange(0, _storage.length)];
+  if (link) {
+    NSURL *u = [link isKindOfClass:[NSURL class]] ? link : [NSURL URLWithString:[link description]];
+    if (u && (![d respondsToSelector:@selector(textView:shouldInteractWithURL:inRange:interaction:)] || [d textView:self shouldInteractWithURL:u inRange:r interaction:UITextItemInteractionInvokeDefaultAction]))
+      [UIApplication.sharedApplication openURL:u options:@{} completionHandler:nil];
+    return YES;
+  }
+  NSTextAttachment *a = [_storage attribute:NSAttachmentAttributeName atIndex:i effectiveRange:&r];
+  if (a && [d respondsToSelector:@selector(textView:shouldInteractWithTextAttachment:inRange:interaction:)]) { [d textView:self shouldInteractWithTextAttachment:a inRange:r interaction:UITextItemInteractionInvokeDefaultAction]; return YES; }
+  return NO;
+}
+
+#pragma mark Positions
+- (UITextRange *)selectedTextRange { return SIMTextRange(_selection); }
+- (void)setSelectedTextRange:(UITextRange *)r { if (r) self.selectedRange = r.simRange; }
+- (UITextPosition *)beginningOfDocument { return SIMPosition(0); }
+- (UITextPosition *)endOfDocument { return SIMPosition((NSInteger)_storage.length); }
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p offset:(NSInteger)o { NSInteger i = p->_at + o; return i < 0 || i > (NSInteger)_storage.length ? nil : SIMPosition(i); }
+- (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return SIMTextRange(NSMakeRange((NSUInteger)MIN(a->_at, b->_at), (NSUInteger)labs(a->_at - b->_at))); }
+- (NSInteger)offsetFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return b->_at - a->_at; }
+- (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return a->_at < b->_at ? NSOrderedAscending : a->_at > b->_at ? NSOrderedDescending : NSOrderedSame; }
+- (NSString *)textInRange:(UITextRange *)r { return NSMaxRange(r.simRange) <= _storage.length ? [_storage.string substringWithRange:r.simRange] : nil; }
+- (void)replaceRange:(UITextRange *)r withText:(NSString *)t { [self simReplace:r.simRange with:t]; }
+- (CGRect)caretRectForPosition:(UITextPosition *)p {
+  CGFloat pad = _container.lineFragmentPadding, k = UIScreen.mainScreen.scale, h = [_typing[NSFontAttributeName] lineHeight];
+  CGFloat x = _textContainerInset.left + pad, y = _textContainerInset.top;
+  if (!_storage.length) {
+    CGFloat room = self.bounds.size.width - _textContainerInset.left - _textContainerInset.right - 2 * pad;
+    if (_textAlignment == NSTextAlignmentCenter) x += room / 2; else if (_textAlignment == NSTextAlignmentRight) x += room - 2;
+    return CGRectMake(x, y, 2, h);
+  }
+  SrRect c = sr_text_layout_caret([_layoutManager simLayoutFor:_container], p->_at);
+  return CGRectMake(round((x + c.origin.x) * k) / k, y + c.origin.y, 2, c.size.height > 0 ? c.size.height : h);
+}
+- (CGRect)firstRectForRange:(UITextRange *)r {
+  __block CGRect first = CGRectNull;
+  [_layoutManager enumerateEnclosingRectsForGlyphRange:r.simRange withinSelectedGlyphRange:r.simRange inTextContainer:_container usingBlock:^(CGRect b, BOOL *stop) { first = b; *stop = YES; }];
+  return CGRectIsNull(first) ? [self caretRectForPosition:r.start] : CGRectOffset(first, _textContainerInset.left, _textContainerInset.top);
+}
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p {
+  if (!_storage.length) return SIMPosition(0);
+  return SIMPosition(sr_text_layout_index_at([_layoutManager simLayoutFor:_container], sr_point(p.x - _textContainerInset.left - _container.lineFragmentPadding, p.y - _textContainerInset.top)));
+}
+- (void)copy:(id)s { if (_selection.length && !_secureTextEntry) UIPasteboard.generalPasteboard.string = [_storage.string substringWithRange:_selection]; }
+- (void)cut:(id)s { if (_selection.length && _editing && !_secureTextEntry) { [self copy:s]; [self deleteBackward]; } }
+- (void)paste:(id)s { NSString *t = UIPasteboard.generalPasteboard.string; if (t.length && _editing) [self insertText:t]; }
+- (void)selectAll:(id)s { self.selectedRange = NSMakeRange(0, _storage.length); }
+- (BOOL)canPerformAction:(SEL)a withSender:(id)s {
+  if (a == @selector(copy:)) return _selection.length > 0 && !_secureTextEntry;
+  if (a == @selector(cut:)) return _editing && _selection.length > 0 && !_secureTextEntry;
+  if (a == @selector(paste:)) return _editing && UIPasteboard.generalPasteboard.hasStrings;
+  if (a == @selector(selectAll:)) return _selectable && _storage.length > _selection.length;
+  return [super canPerformAction:a withSender:s];
+}
+
+- (NSString *)simAccessibilityRole { return @"textView"; }
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)accessibilityValue { return super.accessibilityValue ?: _secureTextEntry ? [self simShown:_storage].string : self.text; }
+- (NSArray *)simAccessibilityChildren { return @[]; }
+@end

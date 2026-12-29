@@ -29,6 +29,7 @@ void *so_alloc(void *c) { return [(Class)c alloc]; }
 void *so_retain(void *o) { return objc_retain((id)o); }
 void so_release(void *o) { objc_release((id)o); }
 void *so_autorelease(void *o) { return objc_autorelease((id)o); }
+void *so_main_run_loop(void) { return [NSRunLoop mainRunLoop]; }
 so_ref so_copy(void *o) { return [(id)o copy]; }
 bool so_equal(void *a, void *b) { return [(id)a isEqual:(id)b]; }
 unsigned long so_hash(void *o) { return [(id)o hash]; }
