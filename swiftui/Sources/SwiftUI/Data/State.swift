@@ -1,0 +1,393 @@
+import Foundation
+
+/// Where a piece of state lives, and which nodes read it.
+class StateLocationBase: @unchecked Sendable {
+    @MainActor private var dependents: [ObjectIdentifier: WeakNode] = [:]
+    @MainActor func addDependent(_ node: EvaluatingNode) { dependents[ObjectIdentifier(node)] = WeakNode(node: node) }
+    @MainActor func removeDependent(_ node: EvaluatingNode) { dependents[ObjectIdentifier(node)] = nil }
+    @MainActor func invalidateDependents() { for entry in dependents.values { entry.node?.invalidate() } }
+
+    func recordRead() {
+        guard MainQueue.isCurrent else { return }
+        MainActor.assumeIsolated { StateTracking.current?.addDependency(self) }
+    }
+}
+
+final class StateLocation<Value>: StateLocationBase, @unchecked Sendable {
+    private let lock = NSRecursiveLock()
+    private var value: Value
+    init(_ value: Value) { self.value = value }
+    var current: Value { lock.withLock { value } }
+    func get() -> Value {
+        recordRead()
+        return current
+    }
+    func set(_ newValue: Value, transaction: Transaction) {
+        let old = lock.withLock { () -> Value in
+            defer { value = newValue }
+            return value
+        }
+        guard !valuesMatch(old, newValue) else { return }
+        onMain {
+            Transaction.applying(transaction) { self.invalidateDependents() }
+        }
+    }
+}
+
+@propertyWrapper
+public struct State<Value>: DynamicProperty {
+    private let initial: Value
+    private var location: StateLocation<Value>?
+    public init(wrappedValue: Value) { initial = wrappedValue }
+    public init(initialValue: Value) { initial = initialValue }
+    public var wrappedValue: Value {
+        get { location?.get() ?? initial }
+        nonmutating set { location?.set(newValue, transaction: .current) }
+    }
+    public var projectedValue: Binding<Value> {
+        guard let location else { return .constant(initial) }
+        return Binding(identity: .init(object: location, path: []),
+                       get: { location.get() },
+                       set: { location.set($0, transaction: $1) })
+    }
+}
+extension State where Value: ExpressibleByNilLiteral {
+    public init() { self.init(wrappedValue: nil) }
+}
+extension State: StoredProperty {
+    mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
+        let location = slot.object as? StateLocation<Value> ?? StateLocation(initial)
+        slot.object = location
+        self.location = location
+    }
+}
+extension State: ViewValueComparable {
+    // Only the first initial value counts, so a new one is not a change.
+    func isSameViewValue(as other: Any) -> Bool { true }
+}
+
+@propertyWrapper
+@dynamicMemberLookup
+public struct Binding<Value> {
+    /// What the binding points at, so that two bindings to the same place compare equal.
+    struct Identity: Equatable {
+        let object: AnyObject
+        let path: [AnyHashable]
+        static func == (a: Identity, b: Identity) -> Bool { a.object === b.object && a.path == b.path }
+    }
+    let identity: Identity?
+    public var transaction = Transaction()
+    private let getter: () -> Value
+    private let setter: (Value, Transaction) -> Void
+
+    init(identity: Identity?, get: @escaping () -> Value, set: @escaping (Value, Transaction) -> Void) {
+        self.identity = identity
+        getter = get
+        setter = set
+    }
+    public init(get: @escaping () -> Value, set: @escaping (Value) -> Void) {
+        self.init(identity: nil, get: get, set: { value, _ in set(value) })
+    }
+    public init(get: @escaping () -> Value, set: @escaping (Value, Transaction) -> Void) {
+        self.init(identity: nil, get: get, set: set)
+    }
+    public init(projectedValue: Binding<Value>) { self = projectedValue }
+    public static func constant(_ value: Value) -> Binding<Value> {
+        Binding(identity: nil, get: { value }, set: { _, _ in })
+    }
+
+    public var wrappedValue: Value {
+        get { getter() }
+        nonmutating set {
+            var active = Transaction.current
+            if active.animation == nil { active.animation = transaction.animation }
+            setter(newValue, active)
+        }
+    }
+    public var projectedValue: Binding<Value> { self }
+
+    public subscript<Subject>(dynamicMember keyPath: WritableKeyPath<Value, Subject>) -> Binding<Subject> {
+        derived(keyPath, get: { $0[keyPath: keyPath] }, set: { $0[keyPath: keyPath] = $1 })
+    }
+    func derived<Subject>(_ step: AnyHashable, get: @escaping (Value) -> Subject, set: @escaping (inout Value, Subject) -> Void) -> Binding<Subject> {
+        let base = self
+        return Binding<Subject>(
+            identity: identity.map { .init(object: $0.object, path: $0.path + [step]) },
+            get: { get(base.getter()) },
+            set: { subject, transaction in
+                var value = base.getter()
+                set(&value, subject)
+                base.setter(value, transaction)
+            })
+    }
+    public func animation(_ animation: Animation? = .default) -> Binding<Value> {
+        var copy = self
+        copy.transaction.animation = animation
+        return copy
+    }
+    public init?(_ base: Binding<Value?>) {
+        guard let value = base.wrappedValue else { return nil }
+        self = base.derived("unwrap", get: { $0 ?? value }, set: { $0 = $1 })
+    }
+    public init<V>(_ base: Binding<V>) where Value == V? {
+        self = base.derived("wrap", get: { $0 }, set: { if let new = $1 { $0 = new } })
+    }
+}
+extension Binding: DynamicProperty {}
+extension Binding: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool {
+        guard let identity, let other = (other as? Binding<Value>)?.identity else { return false }
+        return identity == other
+    }
+}
+extension Binding: Identifiable where Value: Identifiable {
+    public var id: Value.ID { wrappedValue.id }
+}
+extension Binding: Sequence where Value: MutableCollection {
+    public typealias Element = Binding<Value.Element>
+    public typealias Iterator = IndexingIterator<Binding<Value>>
+}
+extension Binding: Collection where Value: MutableCollection {
+    public typealias Index = Value.Index
+    public typealias Indices = Value.Indices
+    public var startIndex: Value.Index { wrappedValue.startIndex }
+    public var endIndex: Value.Index { wrappedValue.endIndex }
+    public var indices: Value.Indices { wrappedValue.indices }
+    public func index(after i: Value.Index) -> Value.Index { wrappedValue.index(after: i) }
+    public subscript(position: Value.Index) -> Binding<Value.Element> {
+        let last = wrappedValue[position]
+        func isValid(_ value: Value) -> Bool { position >= value.startIndex && position < value.endIndex }
+        // A row can be asked for its value while it is being removed, hence the checks.
+        let step = (position as? any Hashable).map { AnyHashable($0) }
+        let binding = derived(step ?? AnyHashable(0), get: { isValid($0) ? $0[position] : last }, set: { if isValid($0) { $0[position] = $1 } })
+        if step != nil { return binding }
+        return Binding<Value.Element>(identity: nil, get: { binding.wrappedValue }, set: { binding.setter($0, $1) })
+    }
+}
+extension Binding: BidirectionalCollection where Value: BidirectionalCollection & MutableCollection {
+    public func index(before i: Value.Index) -> Value.Index { wrappedValue.index(before: i) }
+}
+extension Binding: RandomAccessCollection where Value: RandomAccessCollection & MutableCollection {}
+
+// MARK: - Observable objects
+
+@propertyWrapper
+@dynamicMemberLookup
+public struct Bindable<Value> {
+    public var wrappedValue: Value
+    public init(wrappedValue: Value) where Value: AnyObject & Observable { self.wrappedValue = wrappedValue }
+    public init(_ wrappedValue: Value) where Value: AnyObject & Observable { self.wrappedValue = wrappedValue }
+    public var projectedValue: Bindable<Value> { self }
+    public subscript<Subject>(dynamicMember keyPath: ReferenceWritableKeyPath<Value, Subject>) -> Binding<Subject> where Value: AnyObject {
+        objectBinding(wrappedValue, keyPath)
+    }
+}
+extension Bindable: DynamicProperty {}
+
+func objectBinding<Object: AnyObject, Subject>(_ object: Object, _ keyPath: ReferenceWritableKeyPath<Object, Subject>) -> Binding<Subject> {
+    Binding(identity: .init(object: object, path: [keyPath]),
+            get: { object[keyPath: keyPath] },
+            set: { value, transaction in Transaction.applying(transaction) { object[keyPath: keyPath] = value } })
+}
+
+@MainActor
+final class ObjectSubscription {
+    let object: AnyObject
+    var cancellable: AnyCancellable?
+    init<Object: ObservableObject>(_ object: Object, node: EvaluatingNode) {
+        self.object = object
+        let reference = WeakNode(node: node)
+        cancellable = object.objectWillChange.sink { _ in onMain { reference.node?.invalidate() } }
+    }
+    static func update<Object: ObservableObject>(_ slot: PropertySlot, _ object: Object, node: EvaluatingNode) {
+        if (slot.object as? ObjectSubscription)?.object !== object {
+            slot.object = ObjectSubscription(object, node: node)
+        }
+    }
+}
+
+@propertyWrapper
+public struct ObservedObject<ObjectType: ObservableObject>: DynamicProperty {
+    @dynamicMemberLookup
+    public struct Wrapper {
+        let object: ObjectType
+        public subscript<Subject>(dynamicMember keyPath: ReferenceWritableKeyPath<ObjectType, Subject>) -> Binding<Subject> {
+            // Views holding a binding do not subscribe to the object, so never treat it as unchanged.
+            Binding(get: { object[keyPath: keyPath] }, set: { value, transaction in
+                Transaction.applying(transaction) { object[keyPath: keyPath] = value }
+            })
+        }
+    }
+    public var wrappedValue: ObjectType
+    public init(wrappedValue: ObjectType) { self.wrappedValue = wrappedValue }
+    public init(initialValue: ObjectType) { wrappedValue = initialValue }
+    public var projectedValue: Wrapper { Wrapper(object: wrappedValue) }
+}
+extension ObservedObject: StoredProperty {
+    mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
+        ObjectSubscription.update(slot, wrappedValue, node: node)
+    }
+}
+
+@propertyWrapper
+public struct StateObject<ObjectType: ObservableObject>: DynamicProperty {
+    private let thunk: () -> ObjectType
+    private var object: ObjectType?
+    public init(wrappedValue thunk: @autoclosure @escaping () -> ObjectType) { self.thunk = thunk }
+    public var wrappedValue: ObjectType { object ?? thunk() }
+    public var projectedValue: ObservedObject<ObjectType>.Wrapper { .init(object: wrappedValue) }
+}
+extension StateObject: StoredProperty {
+    mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
+        let object = (slot.object as? ObjectSubscription)?.object as? ObjectType ?? thunk()
+        ObjectSubscription.update(slot, object, node: node)
+        self.object = object
+    }
+}
+extension StateObject: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { true }
+}
+
+@propertyWrapper
+public struct EnvironmentObject<ObjectType: ObservableObject>: DynamicProperty {
+    private var object: ObjectType?
+    public init() {}
+    public var wrappedValue: ObjectType {
+        guard let object else {
+            fatalError("No ObservableObject of type \(ObjectType.self) found. A View.environmentObject(_:) for \(ObjectType.self) may be missing as an ancestor of this view.")
+        }
+        return object
+    }
+    public var projectedValue: ObservedObject<ObjectType>.Wrapper { .init(object: wrappedValue) }
+}
+extension EnvironmentObject: StoredProperty {
+    mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
+        object = env.object(ObjectType.self)
+        let installed = object
+        slot.environmentIsCurrent = { $0.object(ObjectType.self) === installed }
+        if let object { ObjectSubscription.update(slot, object, node: node) }
+    }
+}
+extension EnvironmentObject: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { true }
+}
+
+// MARK: - Other wrappers
+
+@propertyWrapper
+public struct AppStorage<Value>: DynamicProperty {
+    private let key: String
+    private let store: UserDefaults
+    private let read: (UserDefaults, String) -> Value
+    private let write: (UserDefaults, String, Value) -> Void
+    private var location: StateLocation<Int>?
+
+    init(key: String, store: UserDefaults?, read: @escaping (UserDefaults, String) -> Value, write: @escaping (UserDefaults, String, Value) -> Void) {
+        self.key = key
+        self.store = store ?? .standard
+        self.read = read
+        self.write = write
+    }
+    public var wrappedValue: Value {
+        get {
+            location?.recordRead()
+            return read(store, key)
+        }
+        nonmutating set {
+            write(store, key, newValue)
+            AppStorageLocations.shared.changed(key, store)
+        }
+    }
+    public var projectedValue: Binding<Value> {
+        let copy = self
+        return Binding(identity: location.map { .init(object: $0, path: []) }, get: { copy.wrappedValue }, set: { value, _ in copy.wrappedValue = value })
+    }
+}
+extension AppStorage: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { (other as? AppStorage<Value>).map { $0.key == key && $0.store === store } ?? false }
+}
+extension AppStorage: StoredProperty {
+    mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
+        location = AppStorageLocations.shared.location(key, store)
+    }
+}
+/// One location per key, so every view that shows the key updates together.
+final class AppStorageLocations: @unchecked Sendable {
+    static let shared = AppStorageLocations()
+    private struct Key: Hashable { let store: ObjectIdentifier; let key: String }
+    private let lock = NSLock()
+    private var locations: [Key: StateLocation<Int>] = [:]
+    func location(_ key: String, _ store: UserDefaults) -> StateLocation<Int> {
+        lock.withLock {
+            let id = Key(store: ObjectIdentifier(store), key: key)
+            if let known = locations[id] { return known }
+            let location = StateLocation(0)
+            locations[id] = location
+            return location
+        }
+    }
+    func changed(_ key: String, _ store: UserDefaults) {
+        let location = location(key, store)
+        location.set(location.current + 1, transaction: .current)
+    }
+}
+public protocol _AppStorageValue {}
+extension Bool: _AppStorageValue {}
+extension Int: _AppStorageValue {}
+extension Double: _AppStorageValue {}
+extension String: _AppStorageValue {}
+extension Data: _AppStorageValue {}
+extension AppStorage where Value: _AppStorageValue {
+    public init(wrappedValue: Value, _ key: String, store: UserDefaults? = nil) {
+        self.init(key: key, store: store, read: { store, key in
+            guard let object = store.object(forKey: key) else { return wrappedValue }
+            if Value.self == Bool.self { return store.bool(forKey: key) as! Value }
+            if Value.self == Int.self { return store.integer(forKey: key) as! Value }
+            if Value.self == Double.self { return store.double(forKey: key) as! Value }
+            return (object as? Value) ?? wrappedValue
+        }, write: { store, key, value in store.set(value, forKey: key) })
+    }
+}
+extension AppStorage where Value: RawRepresentable, Value.RawValue: _AppStorageValue {
+    public init(wrappedValue: Value, _ key: String, store: UserDefaults? = nil) {
+        self.init(key: key, store: store,
+                  read: { ($0.object(forKey: $1) as? Value.RawValue).flatMap(Value.init(rawValue:)) ?? wrappedValue },
+                  write: { $0.set($2.rawValue, forKey: $1) })
+    }
+}
+
+@propertyWrapper
+public struct FocusState<Value: Hashable>: DynamicProperty {
+    private var location: StateLocation<Value>?
+    private let initial: Value
+    public init() where Value == Bool { initial = false }
+    public init<T: Hashable>() where Value == T? { initial = nil }
+    public var wrappedValue: Value {
+        get { location?.get() ?? initial }
+        nonmutating set { location?.set(newValue, transaction: .current) }
+    }
+    @propertyWrapper
+    public struct Binding {
+        let binding: SwiftUI.Binding<Value>
+        let reset: Value
+        public var wrappedValue: Value {
+            get { binding.wrappedValue }
+            nonmutating set { binding.wrappedValue = newValue }
+        }
+        public var projectedValue: Binding { self }
+    }
+    public var projectedValue: Binding {
+        guard let location else { return Binding(binding: .constant(initial), reset: initial) }
+        return Binding(binding: .init(identity: .init(object: location, path: []), get: { location.get() }, set: { location.set($0, transaction: $1) }), reset: initial)
+    }
+}
+extension FocusState: StoredProperty {
+    mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
+        let location = slot.object as? StateLocation<Value> ?? StateLocation(initial)
+        slot.object = location
+        self.location = location
+    }
+}
+extension FocusState: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { true }
+}
