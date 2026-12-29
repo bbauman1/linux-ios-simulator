@@ -12,6 +12,7 @@ UIControlEvents UIControl.Event
 UIDatePickerMode UIDatePicker.Mode
 UIBarButtonSystemItem UIBarButtonItem.SystemItem
 UITextBorderStyle UITextField.BorderStyle
+UITableViewCellStyle UITableViewCell.CellStyle
 UITextFieldDidEndEditingReason UITextField.DidEndEditingReason
 UISceneConnectionOptions UIScene.ConnectionOptions
 UISceneSessionRole UISceneSession.Role

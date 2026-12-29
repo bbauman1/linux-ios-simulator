@@ -40,25 +40,28 @@ void so_pool_pop(void *pool);
 
 // Classes made for Swift classes. An instance keeps a pointer to its Swift object, and retain and release go to
 // that object, so the two live and die together.
-typedef struct {
-  void (*retain)(void *swift);
-  void (*release)(void *swift);
-  bool (*alive)(void *swift);
-  /// Objective-C code is making an instance of a Swift class: returns the Objective-C half, +1, or NULL.
-  so_ref (*create)(void *cls, void *sel, const void *_Nullable const *_Nullable arguments);
-} SOHooks;
-void so_set_hooks(SOHooks hooks);
 void *so_peer_class(const char *name, void *superclass);
 void so_peer_ready(void *cls);
 void so_add_method(void *cls, void *sel, void *imp, const char *types);
+void so_add_class_method(void *cls, void *sel, void *imp, const char *types);
 void so_add_protocol(void *cls, const char *name);
 bool so_is_peer(void *object);
+bool so_is_peer_class(void *cls);
 so_ref so_swift(void *object);             // the Swift object, or NULL
 void so_set_swift(void *object, so_ref swift);
 /// The nearest class that wasn't made here.
 void *so_framework_class(void *object);
-unsigned long so_native_count(void *object);
-void so_dealloc(void *object);
+
+// Swift
+/// Calls an allocating Swift initializer that takes no arguments, for the class `type`. +1.
+void *so_make(void *initializer, void *type);
+bool so_swift_is_dead(void *swift);
+void so_swift_unowned_retain(void *swift);
+void so_swift_unowned_release(void *swift);
+/// Code of the app's modules that runs when they are loaded leaves a function here for later.
+void so_register(void (*load)(void));
+long so_registration_count(void);
+void (*so_registration(long i))(void);
 
 // Blocks
 void *so_block(void *invoke, void *context, void (*release)(void *context));  // +1
@@ -81,6 +84,8 @@ long long so_number_int_value(void *n);
 char so_number_type(void *n);                      // 'd', 'q' or 'B'
 void *so_array(void *_Nonnull const *_Nullable objects, long count);
 long so_count(void *collection);
+long so_length(void *data);
+long so_count_indexes(void *path);
 void *so_array_get(void *array, long i);
 void *so_dictionary(void *_Nonnull const *_Nullable keys, void *_Nonnull const *_Nullable values, long count);
 void *so_dictionary_keys(void *dictionary);        // an array
@@ -121,9 +126,13 @@ so_ref so_cgimage_sr(void *image);
 so_ref so_cgcontext_sr(void *context);
 
 // Written by scripts/generate.py
-extern const void *_Nonnull const so_globals[];
-extern void *_Nonnull const so_functions[];
+const void *so_global(long i);
+void *so_function(long i);
+void *_Nullable const *_Nonnull so_selectors(void);
+extern const char *_Nonnull const so_selector_names[];
+extern const int so_selector_count;
 
+int so_application_main(int argc, char *_Nullable *_Nonnull argv, const char *_Nullable principal, const char *_Nullable delegate);
 // The app's run loop and the simulator's side
 void so_each_frame(void (*frame)(void));
 void so_host_device(double width, double height, double scale, double top, double bottom);

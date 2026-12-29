@@ -1,0 +1,120 @@
+import SimObjC
+// Methods that Objective-C finds by selector: what @objc, @IBAction and @IBOutlet give on Apple's systems. The build tool
+// (simrewrite) collects them in copies of the app's sources and registers them here.
+
+let _actionImp: _P = unsafeBitCast({ (o, s, a, b, c) -> _P? in
+    guard let live = _live(o) else { return nil }
+    let name = String(cString: so_sel_name(s)), count = name.utf8.count { $0 == UInt8(ascii: ":") }
+    let r = _run(live, name, [a, b, c].prefix(count).map(_fromAny))
+    return _returned_any(r)
+} as @convention(c) (_P, _P, _P?, _P?, _P?) -> _P?, to: _P.self)
+
+/// nil when the object's class has no such method.
+func _action(_ o: AnyObject, _ name: String) -> ((AnyObject, [Any?]) -> Any?)? {
+    _classes.loadMembers()
+    var t: AnyClass? = type(of: o)
+    while let k = t {
+        if let f = _classes.members[ObjectIdentifier(k)]?.actions[name] { return f }
+        t = _getSuperclass(k)
+    }
+    return nil
+}
+func _run(_ o: AnyObject, _ name: String, _ arguments: [Any?]) -> Any? { _action(o, name)?(o, arguments) }
+
+/// `o.perform(selector, with: arguments…)` for any object, the app's or the framework's.
+@discardableResult
+func _perform(_ o: AnyObject, _ s: Selector, _ arguments: [Any?]) -> Any? {
+    if let f = _action(o, s.description) { return f(o, arguments) }
+    let p = _object(o)
+    guard so_responds(p, s.p) else { fatalError("\(type(of: o)) has no method \(s) that can be called by name. Is it marked @objc?") }
+    let a = arguments.map(_any) + [nil, nil]
+    let r = unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?, _P?) -> Void).self)
+    r(p, s.p, a[0], a[1])
+    return nil
+}
+
+public func _simRegister(_ load: @escaping @convention(c) () -> Void) { so_register(load) }
+public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String: @MainActor (T, _SIMArguments) -> Any?]) {
+    guard let c = type as? AnyClass else { return }
+    var m = _classes.members[ObjectIdentifier(c)] ?? _SIMMembers(names: [], actions: [:])
+    m.names.formUnion(names)
+    for (name, f) in actions {
+        let f = unsafeBitCast(f, to: ((T, _SIMArguments) -> Any?).self)
+        m.actions[name] = { o, a in f(o as! T, _SIMArguments(a: a)) }
+    }
+    _classes.members[ObjectIdentifier(c)] = m
+}
+public struct _SIMArguments {
+    var a: [Any?]
+    public func callAsFunction<T>(_ i: Int) -> T {
+        let v = i < a.count ? a[i] : nil
+        if let t = v as? T { return t }
+        if let n = v as? Double, let t = CGFloat(n) as? T { return t }
+        if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }
+        guard let none = Optional<Any>.none as? T else { fatalError("The method expects \(T.self) and got nil") }
+        return none
+    }
+}
+
+// MARK: Foundation methods that take a selector. Swift's Foundation for Linux leaves them out.
+
+extension NSObjectProtocol where Self: NSObject {
+    @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
+    @discardableResult public func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [a])) }
+    @discardableResult public func perform(_ s: Selector!, with a: Any!, with b: Any!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [a, b])) }
+    public func perform(_ s: Selector, with a: Any?, afterDelay delay: TimeInterval) {
+        let request = _Delayed(self, s)
+        request.timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { _ in
+            _Delayed.all.removeAll { $0 === request }
+            _perform(self, s, [a])
+        }
+        _Delayed.all.append(request)
+    }
+    public func responds(to s: Selector!) -> Bool { _action(self, s.description) != nil || so_responds(_object(self), s.p) }
+}
+extension NSObject {
+    public class func cancelPreviousPerformRequests(withTarget target: Any) { _Delayed.cancel { $0.target === target as AnyObject } }
+    public class func cancelPreviousPerformRequests(withTarget target: Any, selector: Selector, object: Any?) { _Delayed.cancel { $0.target === target as AnyObject && $0.selector == selector } }
+}
+private func _result(_ v: Any?) -> Unmanaged<AnyObject>? { v.map { Unmanaged.passUnretained($0 as AnyObject) } }
+private final class _Delayed {
+    nonisolated(unsafe) static var all: [_Delayed] = []
+    let target: AnyObject, selector: Selector
+    var timer: Timer?
+    init(_ t: AnyObject, _ s: Selector) { target = t; selector = s }
+    static func cancel(_ which: (_Delayed) -> Bool) { all.filter(which).forEach { $0.timer?.invalidate() }; all.removeAll(where: which) }
+}
+extension Timer {
+    public convenience init(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
+        let target = target as AnyObject
+        self.init(timeInterval: timeInterval, repeats: repeats) { t in _perform(target, selector, [t]) }
+    }
+    @discardableResult
+    public class func scheduledTimer(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) -> Timer {
+        let t = Timer(timeInterval: timeInterval, target: target, selector: selector, userInfo: userInfo, repeats: repeats)
+        RunLoop.current.add(t, forMode: .default)
+        return t
+    }
+}
+private struct _Observer { weak var target: AnyObject?; let id: ObjectIdentifier; let name: Notification.Name?; let token: Any }
+nonisolated(unsafe) private var _observers: [_Observer] = []
+extension NotificationCenter {
+    public func addObserver(_ observer: Any, selector: Selector, name: Notification.Name?, object: Any?) {
+        let target = observer as AnyObject
+        _observers.removeAll { o in if o.target == nil { removeObserver(o.token) }; return o.target == nil }
+        let token = addObserver(forName: name, object: object, queue: nil) { [weak target] n in
+            if let target { _perform(target, selector, [n]) }
+        }
+        _observers.append(_Observer(target: target, id: ObjectIdentifier(target), name: name, token: token))
+    }
+    /// For an observer that was added with a selector.
+    public func removeObserver(_ observer: AnyObject) {
+        _observers.removeAll { o in if o.target === observer { removeObserver(o.token) }; return o.target === observer }
+    }
+    public func removeObserver(_ observer: AnyObject, name: Notification.Name?, object: Any?) {
+        _observers.removeAll { o in
+            guard o.target === observer, name == nil || o.name == name else { return false }
+            removeObserver(o.token); return true
+        }
+    }
+}

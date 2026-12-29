@@ -20,7 +20,10 @@ bool so_is_kind(void *o, void *c) { return [(id)o isKindOfClass:(Class)c]; }
 bool so_responds(void *o, void *s) { return class_respondsToSelector(object_getClass((id)o), (SEL)s); }
 bool so_instances_respond(void *c, void *s) { return class_respondsToSelector((Class)c, (SEL)s); }
 void *so_lookup(void *o, so_ref c, void *s) { return (void *)class_getMethodImplementation(c ? (Class)c : object_getClass((id)o), (SEL)s); }
-void *so_class_lookup(void *c, void *s) { return (void *)class_getMethodImplementation(object_getClass((id)c), (SEL)s); }
+void *so_class_lookup(void *c, void *s) {
+  [(Class)c class];  // a class that was never sent a message has no method table yet
+  return (void *)class_getMethodImplementation(object_getClass((id)c), (SEL)s);
+}
 void *so_alloc(void *c) { return [(Class)c alloc]; }
 void *so_retain(void *o) { return objc_retain((id)o); }
 void so_release(void *o) { objc_release((id)o); }
@@ -34,8 +37,9 @@ void so_pool_pop(void *p) { objc_autoreleasePoolPop(p); }
 
 #pragma mark Swift classes
 
-static SOHooks gHooks;
-void so_set_hooks(SOHooks h) { gHooks = h; }
+extern void *swift_retain(void *);
+extern void swift_release(void *);
+extern bool swift_isDeallocating(void *);
 
 // The pointer to the Swift object sits behind the instance variables.
 static void **Slot(id o) { return (void **)object_getIndexedIvars(o); }
@@ -47,17 +51,17 @@ static id PeerAlloc(Class self, SEL _cmd, NSZone *z) { return class_createInstan
 static BOOL PeerYes(id self, SEL _cmd) { return YES; }
 static id PeerRetain(id self, SEL _cmd) {
   void *s = *Slot(self);
-  if (s) { gHooks.retain(s); return self; }
+  if (s) { swift_retain(s); return self; }
   return ((id (*)(id, SEL))class_getMethodImplementation(Root(), _cmd))(self, _cmd);
 }
 static void PeerRelease(id self, SEL _cmd) {
   void *s = *Slot(self);
-  if (s) { gHooks.release(s); return; }
+  if (s) { swift_release(s); return; }
   ((void (*)(id, SEL))class_getMethodImplementation(Root(), _cmd))(self, _cmd);
 }
 static NSUInteger PeerCount(id self, SEL _cmd) {
   void *s = *Slot(self);
-  return s ? gHooks.alive(s) : 0;  // read when a weak reference is loaded
+  return s ? !swift_isDeallocating(s) : 0;  // read when a weak reference is loaded
 }
 
 void *so_peer_class(const char *name, void *superclass) {
@@ -78,8 +82,10 @@ void *so_peer_class(const char *name, void *superclass) {
 }
 void so_peer_ready(void *c) { objc_registerClassPair((Class)c); }
 void so_add_method(void *c, void *s, void *imp, const char *types) { class_addMethod((Class)c, (SEL)s, (IMP)imp, types); }
+void so_add_class_method(void *c, void *s, void *imp, const char *types) { class_addMethod(object_getClass((id)c), (SEL)s, (IMP)imp, types); }
 void so_add_protocol(void *c, const char *n) { Protocol *p = objc_getProtocol(n); if (p) class_addProtocol((Class)c, p); }
 bool so_is_peer(void *o) { return IsPeerClass(object_getClass((id)o)); }
+bool so_is_peer_class(void *c) { return IsPeerClass((Class)c); }
 so_ref so_swift(void *o) { return *Slot((id)o); }
 void so_set_swift(void *o, so_ref s) { *Slot((id)o) = s; }
 void *so_framework_class(void *o) {
@@ -87,8 +93,31 @@ void *so_framework_class(void *o) {
   while (IsPeerClass(c)) c = class_getSuperclass(c);
   return (void *)c;
 }
-unsigned long so_native_count(void *o) { return NSExtraRefCount((id)o) + 1; }
-void so_dealloc(void *o) { [(id)o dealloc]; }
+
+#pragma mark Swift
+
+typedef __attribute__((swiftcall)) void *(*Initializer)(__attribute__((swift_context)) void *);
+void *so_make(void *f, void *type) { return ((Initializer)f)(type); }
+extern void *swift_unownedRetain(void *);
+extern void swift_unownedRelease(void *);
+bool so_swift_is_dead(void *s) { return swift_isDeallocating(s); }
+void so_swift_unowned_retain(void *s) { swift_unownedRetain(s); }
+void so_swift_unowned_release(void *s) { swift_unownedRelease(s); }
+
+static void (**gLoads)(void);
+static long gLoadCount;
+void so_register(void (*f)(void)) { gLoads = realloc(gLoads, (gLoadCount + 1) * sizeof f); gLoads[gLoadCount++] = f; }
+long so_registration_count(void) { return gLoadCount; }
+void (*so_registration(long i))(void) { return gLoads[i]; }
+
+void *const *so_selectors(void) {
+  static void **all;
+  if (!all) {
+    all = malloc(sizeof(void *) * (so_selector_count + 1));
+    for (int i = 0; i < so_selector_count; i++) all[i] = (void *)sel_registerName(so_selector_names[i]);
+  }
+  return all;
+}
 
 #pragma mark Blocks
 
@@ -147,6 +176,8 @@ char so_number_type(void *n) {
 }
 void *so_array(void *const *o, long n) { return [NSArray arrayWithObjects:(const id *)o count:n]; }
 long so_count(void *c) { return [(NSArray *)c count]; }
+long so_length(void *d) { return [(NSData *)d length]; }
+long so_count_indexes(void *p) { return [(NSIndexPath *)p length]; }
 void *so_array_get(void *a, long i) { return [(NSArray *)a objectAtIndex:i]; }
 void *so_dictionary(void *const *k, void *const *v, long n) { return [NSDictionary dictionaryWithObjects:(const id *)v forKeys:(const id *)k count:n]; }
 void *so_dictionary_keys(void *d) { return [(NSDictionary *)d allKeys]; }
@@ -219,3 +250,8 @@ so_ref so_cgcontext_sr(void *c) { return SIMContext(c); }
 @end
 void so_each_frame(void (*f)(void)) { SOFrameClient *c = [SOFrameClient new]; c->frame = f; SIMAddFrameClient(c); }
 void so_host_device(double w, double h, double s, double top, double bottom) { SIMHostSetDevice((SIMDevice){w, h, s, {top, 0, bottom, 0}}); }
+extern int SOPlayFlow(NSString *delegate);
+int so_application_main(int argc, char **argv, const char *principal, const char *delegate) {
+  if (getenv("SIM_FLOW")) return SOPlayFlow([NSString stringWithUTF8String:delegate]);
+  return UIApplicationMain(argc, argv, principal ? [NSString stringWithUTF8String:principal] : nil, delegate ? [NSString stringWithUTF8String:delegate] : nil);
+}
