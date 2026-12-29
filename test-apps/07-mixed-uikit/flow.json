@@ -1,0 +1,5 @@
+{
+  "scenarios": [
+    { "steps": [{ "shot": "initial" }, { "tap": "uikitAdd" }, { "tap": "swiftuiAdd" }, { "tap": "swiftuiAdd" }, { "shot": "three-taps" }] }
+  ]
+}

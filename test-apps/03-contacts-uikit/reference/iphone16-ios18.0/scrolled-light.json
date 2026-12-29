@@ -1,0 +1,1318 @@
+{
+ "role": "application",
+ "label": "ContactsUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Contacts",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            96
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Contacts",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              160.333,
+              65.333,
+              72.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Show Cities",
+             "identifier": "toggleCities",
+             "value": null,
+             "frame": [
+              287.667,
+              53.667,
+              97.333,
+              44
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Search",
+             "frame": [
+              16,
+              98.667,
+              361,
+              36
+             ],
+             "children": [
+              {
+               "role": "image",
+               "label": "Search",
+               "identifier": "magnifyingglass",
+               "value": null,
+               "frame": [
+                22,
+                107.0,
+                20.333,
+                18.667
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "scrollView",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852.0
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "E",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  7.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-eriksen",
+                 "value": "",
+                 "frame": [
+                  0,
+                  35.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    35.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    35.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      35.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Finn Eriksen",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20.0,
+                    47.667,
+                    91.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    79.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    50.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-fletcher",
+                 "value": "",
+                 "frame": [
+                  0,
+                  130.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    130.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    130.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      130.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Grace Fletcher",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    142.0,
+                    112.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    174.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    145.0,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "F",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  149.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-fujita",
+                 "value": "",
+                 "frame": [
+                  0,
+                  174.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    174.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      174.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Hana Fujita",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    186.333,
+                    85,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    218.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    189.333,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "G",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  240.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-georgiev",
+                 "value": "",
+                 "frame": [
+                  0,
+                  268.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    268.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    268.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      268.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Ivan Georgiev",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    280.667,
+                    104,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    312.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    283.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "H",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  335.0,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-harper",
+                 "value": "",
+                 "frame": [
+                  0,
+                  363.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    363.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    363.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      363.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "June Harper",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    375.0,
+                    94,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    407.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    378.0,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-hoffmann",
+                 "value": "",
+                 "frame": [
+                  0,
+                  407.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    407.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      407.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Karl Hoffmann",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    419.333,
+                    109.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    451.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    422.333,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "I",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  473.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-ivanova",
+                 "value": "",
+                 "frame": [
+                  0,
+                  501.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    501.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    501.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      501.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Lena Ivanova",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20.0,
+                    513.667,
+                    98.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    545.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    516.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "J",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  568.0,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-jimenez",
+                 "value": "",
+                 "frame": [
+                  0,
+                  596.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    596.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    596.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      596.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Mateo Jimenez",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    608.0,
+                    116,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    640.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    611.0,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "K",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  662.333,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-kelly",
+                 "value": "",
+                 "frame": [
+                  0,
+                  690.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    690.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    690.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      690.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Nora Kelly",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    702.333,
+                    77.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    734.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    705.333,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "L",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  756.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-lloyd",
+                 "value": "",
+                 "frame": [
+                  0,
+                  784.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    784.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    784.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      784.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Owen Lloyd",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20.0,
+                    796.667,
+                    89.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    828.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    799.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "M",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  851.0,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 3 pages",
+                 "identifier": null,
+                 "value": "70%",
+                 "frame": [
+                  360,
+                  155,
+                  30,
+                  647.667
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    387,
+                    396,
+                    3,
+                    300.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  49.333,
+                  819.0,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846.0,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 3 pages",
+                 "identifier": null,
+                 "value": "70%",
+                 "frame": [
+                  360,
+                  155,
+                  30,
+                  647.667
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    387,
+                    396,
+                    3,
+                    300.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  49.333,
+                  819.0,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846.0,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

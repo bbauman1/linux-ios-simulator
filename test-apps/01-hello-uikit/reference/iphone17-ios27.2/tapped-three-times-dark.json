@@ -1,0 +1,136 @@
+{
+ "role": "application",
+ "label": "HelloUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "genericElement",
+           "label": "Blue square",
+           "identifier": "square",
+           "value": null,
+           "frame": [
+            141,
+            200,
+            120,
+            120
+           ],
+           "children": []
+          },
+          {
+           "role": "staticText",
+           "label": "Hello, world",
+           "identifier": "title",
+           "value": null,
+           "frame": [
+            20,
+            352,
+            362,
+            41
+           ],
+           "children": []
+          },
+          {
+           "role": "staticText",
+           "label": "Tapped 3 times",
+           "identifier": "count",
+           "value": null,
+           "frame": [
+            20,
+            405,
+            362,
+            21
+           ],
+           "children": []
+          },
+          {
+           "role": "button",
+           "label": "Tap me",
+           "identifier": "tapButton",
+           "value": null,
+           "frame": [
+            101,
+            458,
+            200,
+            50
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Tap me",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              172,
+              472.667,
+              58,
+              21
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+  "scenarios": [
+    { "args": ["-page", "shapes"], "steps": [{ "shot": "shapes" }] },
+    { "args": ["-page", "paths"], "steps": [{ "shot": "paths" }] },
+    { "args": ["-page", "gradients"], "steps": [{ "shot": "gradients" }] },
+    { "args": ["-page", "transforms"], "steps": [{ "shot": "transforms" }] },
+    { "args": ["-page", "images"], "steps": [{ "shot": "images" }] },
+    { "args": ["-page", "text"], "steps": [{ "shot": "text" }] }
+  ]
+}

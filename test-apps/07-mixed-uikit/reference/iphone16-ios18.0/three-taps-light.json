@@ -1,0 +1,178 @@
+{
+ "role": "application",
+ "label": "MixedUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            24,
+            139,
+            345,
+            201.333
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "UIKit count: 3",
+             "identifier": "uikitCount",
+             "value": null,
+             "frame": [
+              24,
+              139,
+              345,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Add from UIKit",
+             "identifier": "uikitAdd",
+             "value": null,
+             "frame": [
+              24,
+              179.333,
+              345,
+              34.333
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "Add from UIKit",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                140.667,
+                186.333,
+                111.333,
+                20.333
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              24,
+              233.667,
+              345,
+              106.667
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                24,
+                233.667,
+                345,
+                106.667
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": "SwiftUI count: 3",
+                 "identifier": "swiftuiCount",
+                 "value": null,
+                 "frame": [
+                  132.667,
+                  253.667,
+                  127.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Add from SwiftUI",
+                 "identifier": "swiftuiAdd",
+                 "value": null,
+                 "frame": [
+                  120,
+                  286,
+                  153.333,
+                  34.333
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
