@@ -101,17 +101,19 @@ portable tests pass here; the other one checks how a key path is printed.
 
 ## Known gaps
 
-- How far a flick carries is one factor fitted to test app 03, not a model of deceleration.
+- In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
 - Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`,
   `PhaseAnimator`, `KeyframeAnimator`, `TimelineView`, and bar titles that move
   separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
-- Lazy stacks build all their children.
+- Lazy stacks build all their children. Footers do not stay at the bottom, and grids do not pin headers.
+- How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses. Rows cannot be moved.
+- Popovers point at the whole view, whatever attachment anchor they ask for.
 - Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
-- Tap, long press and drag gestures work, with one finger. Pinching, rotating and combining gestures are missing. Swiping back
+- Tap, long press and drag gestures work, with one finger, and a drag can follow a long press. Pinching and rotating are missing. Swiping back
   from the edge pops the screen but does not follow the finger.
 - String catalogs, Markdown in text and `onMove` are missing.
 - Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
