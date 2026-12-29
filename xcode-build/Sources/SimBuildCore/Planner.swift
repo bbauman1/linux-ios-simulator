@@ -10,7 +10,12 @@ public struct PlanOptions: Sendable {
     /// Make unit test targets into programs that run their tests.
     public var runsTests: Bool
 
-    public init(tool: String, scripts: Scripts = .auto, runsTests: Bool = false) {
+    /// Build the widgets and other extensions inside an app too. The simulator can't start them, so an app is
+    /// built without them unless this is set.
+    public var extensions: Bool
+
+    public init(tool: String, scripts: Scripts = .auto, runsTests: Bool = false, extensions: Bool = false) {
+        self.extensions = extensions
         self.tool = tool
         self.scripts = scripts
         self.runsTests = runsTests
@@ -65,6 +70,7 @@ public final class Planner {
     }
 
     public func plan(targets roots: [String]) throws -> BuildPlan {
+        leaveOutWhatCannotStart(roots)
         for target in try graph.closure(of: roots) {
             if target.kind == .macro || target.kind == .unsupported { continue }
             try planOnce(target, host: false)
@@ -75,6 +81,16 @@ public final class Planner {
             plan.tasks[index].inputs.append(options.tool)
         }
         return plan
+    }
+
+    /// Takes extensions and watch apps out of the apps that contain them, with everything only they need.
+    private func leaveOutWhatCannotStart(_ roots: [String]) {
+        for (id, target) in graph.targets where target.kind == .application {
+            graph.targets[id]?.dependencies.removeAll { dependency in
+                guard !roots.contains(dependency.id), let kind = graph.targets[dependency.id]?.kind else { return false }
+                return kind == .unsupported || (kind == .appExtension && !options.extensions)
+            }
+        }
     }
 
     // MARK: Dependencies
