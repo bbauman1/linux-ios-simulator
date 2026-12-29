@@ -1,0 +1,75 @@
+@testable @_spi(Host) import SwiftUI
+import Testing
+
+@MainActor @Suite struct TextEditingTests {
+    private struct Page: View {
+        enum Field { case name, notes }
+        @State var name = ""
+        @State var notes = "one two three"
+        @FocusState var focus: Field?
+        var body: some View {
+            VStack(spacing: 10) {
+                TextField("Name", text: $name).focused($focus, equals: .name).onSubmit { focus = .notes }.submitLabel(.next).accessibilityIdentifier("name")
+                TextField("Notes", text: $notes, axis: .vertical).focused($focus, equals: .notes).accessibilityIdentifier("notes")
+                Text("[\(notes)] \(focus == .notes ? "in notes" : focus == .name ? "in name" : "no field")")
+                Spacer()
+                Text("bottom")
+            }
+            .toolbar { ToolbarItemGroup(placement: .keyboard) { if focus == .notes { Button("Hide") { focus = nil } } } }
+        }
+    }
+    private func has(_ host: ViewHost, _ text: String) -> Bool { host.labels.contains { $0.hasPrefix(text) } }
+
+    @Test func typingReplacesTheSelection() {
+        let host = phone(Page()), editing = host.editing!
+        host.tap(host.element(identifier: "notes"))
+        #expect(editing.input != nil)
+        editing.select(4..<7)
+        host.type("2", capitalizes: false)
+        #expect(has(host, "[one 2 three]"))
+        host.moveCaret(by: -1)
+        host.type("\u{8}x\ny", capitalizes: false)
+        #expect(has(host, "[onex\ny2 three]"))
+        editing.perform(.selectAll); editing.perform(.cut)
+        #expect(has(host, "[]"))
+        editing.perform(.paste); editing.perform(.paste)
+        #expect(has(host, "[onex\ny2 threeonex\ny2 three]"))
+    }
+    @Test func tapsPlaceTheCursorBetweenWords() {
+        let host = phone(Page()), editing = host.editing!
+        let frame = host.element(identifier: "notes")!.frame
+        func tap(_ x: Double, _ time: Double) { host.touchBegan(at: CGPoint(x: x, y: frame[1] + 10), time: time); host.touchEnded(at: CGPoint(x: x, y: frame[1] + 10), time: time + 0.05) }
+        tap(frame[0] + frame[2] - 2, 0)
+        #expect(editing.range == 13..<13)
+        tap(frame[0] + 1, 1)
+        #expect(editing.range == 0..<0)
+        tap(frame[0] + 5, 1.2)
+        #expect(editing.range == 0..<3 && host.element(label: "Copy") != nil)
+    }
+    @Test func keyboardShowsAndMakesRoom() {
+        let host = phone(Page())
+        let bottom = host.element(label: "bottom")!.frame[1]
+        host.showsKeyboard = true
+        #expect(host.keyboardFrame.height == 0)
+        host.tap(host.element(identifier: "name"))
+        #expect(host.keyboardFrame.height > 200 && host.element(label: "bottom")!.frame[1] < bottom - 180)
+        // It starts with capitals.
+        host.tap(host.control(label: "H")); host.tap(host.control(label: "i"))
+        #expect(host.element(identifier: "name")?.value == "Hi" && host.element(label: "Hide") == nil)
+        let height = host.keyboardFrame.height
+        host.tap(host.control(label: "next"))
+        #expect(has(host, "[one two three] in notes") && host.keyboardFrame.height == height + 44)
+        host.tap(host.control(label: "return")); host.tap(host.control(label: "numbers")); host.tap(host.control(label: "7")); host.tap(host.control(label: "delete")); host.tap(host.control(label: "8"))
+        #expect(has(host, "[one two three\n8]"))
+        host.tap(host.control(label: "Hide"))
+        #expect(has(host, "[one two three\n8] no field") && host.keyboardFrame.height == 0 && host.element(label: "bottom")!.frame[1] == bottom)
+    }
+    @Test func returnEndsTheEditing() {
+        struct One: View { @State var text = ""; @FocusState var isOn: Bool; var body: some View { VStack { TextField("a", text: $text).focused($isOn).accessibilityIdentifier("a"); Text(isOn ? "on" : "off") } } }
+        let host = phone(One())
+        host.tap(host.element(identifier: "a"))
+        #expect(host.labels.contains("on"))
+        host.type("b\n")
+        #expect(host.labels.contains("off") && !host.type("c"))
+    }
+}

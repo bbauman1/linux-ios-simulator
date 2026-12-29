@@ -43,6 +43,8 @@ struct RenderContext {
     /// starts under the status bar grows to the top of the screen, as on iOS.
     var barArea: CGRect { get { ignoredArea ?? safeArea } set { ignoredArea = newValue } }
     var ignoredArea: CGRect?
+    /// The safe area as it was before the keyboard took part of it.
+    var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
     /// Top of the visible part of the vertical scroll view around this, in window coordinates.
     var scrollTop: CGFloat?
