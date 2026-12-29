@@ -6,7 +6,7 @@ import SimRender
 /// trees. Settings come from the environment, because the arguments belong to the app:
 ///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_SCHEME (light or dark), SIM_ASSETS (an .xcassets
 ///   folder, for apps whose bundle has no compiled Assets.simassets),
-///   SIM_DEVICE (iphone17 or iphone16), SIM_LABEL (app name)
+///   SIM_DEVICE (iphone17 or iphone16), SIM_IOS (18 or 27: the look of bars and alerts), SIM_LABEL (app name)
 /// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
 @_cdecl("swiftui_sim_host_install")
 public func installHost() {
@@ -36,6 +36,7 @@ private struct Flow: Decodable {
 @MainActor func launchValues(isDark: Bool) -> EnvironmentValues {
     var values = EnvironmentValues()
     values.colorScheme = isDark ? .dark : .light
+    if let version = ProcessInfo.processInfo.environment["SIM_IOS"].flatMap({ Int($0) }) { values.systemVersion = version }
     if let category = UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") {
         let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
         if let index = names.firstIndex(of: String(category.dropFirst("UICTContentSizeCategory".count))) { values.dynamicTypeSize = DynamicTypeSize.allCases[index] }

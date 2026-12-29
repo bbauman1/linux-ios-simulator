@@ -30,8 +30,17 @@ to it prints its accessibility tree, or draws when `SWIFTUI_HOST` names the `lib
 ## Status
 
 Test apps 01 to 06 build from unmodified sources and play their scripts to the end. They have been compared
-with Apple's iOS 18.0 screenshots (iPhone 16) in light and dark and match closely, apart from the gaps below. The look of
-iOS 26 and later is not attempted yet. App 07 needs UIKit.
+with Apple's iOS 18.0 screenshots (iPhone 16) in light and dark and match closely, apart from the gaps below. App 07 needs UIKit.
+
+## Liquid Glass and the iOS 27 look
+
+Set `SIM_IOS=27` when running an app to get glass tab bars, bar buttons and alerts, and the iOS 26 system colors. Without it
+apps look like iOS 18. `glassEffect(_:in:)`, `GlassEffectContainer` and the `.glass` and `.glassProminent` button styles work
+in either look. The glass itself is drawn by SimRender, described in `rendering/README.md`.
+
+Measured on test app 06 against iOS 27.2 in light and dark. Not done yet: the lens that lifts while dragging between tabs,
+glass search fields, sheets and menus, and the new shapes of lists, steppers and buttons. The tint on dark glass was
+measured with blue only.
 
 ## How it is put together
 

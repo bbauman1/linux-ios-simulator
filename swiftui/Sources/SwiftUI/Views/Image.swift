@@ -61,6 +61,7 @@ public struct Label<Title: View, Icon: View>: View {
     @Environment(\.isInList) private var isInList
     @Environment(\.isTabLabel) private var isTabLabel
     @Environment(\.isInMenu) private var isInMenu
+    @Environment(\.usesGlass) private var usesGlass
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
     public var body: some View {
         switch style.kind {
@@ -68,8 +69,8 @@ public struct Label<Title: View, Icon: View>: View {
         case .titleOnly: title
         case .both where isTabLabel:
             ZStack(alignment: .top) {
-                icon.font(.system(size: 18, weight: .medium)).imageScale(.large).frame(height: 38).accessibilityHidden(true)
-                title.padding(.top, 36)
+                icon.font(.system(size: 18, weight: .medium)).imageScale(.large).frame(height: usesGlass ? 48 : 38).accessibilityHidden(true)
+                title.padding(.top, usesGlass ? 39 + 1 / 3 : 36)
             }
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.accessibilityHidden(true) }
         case .both:

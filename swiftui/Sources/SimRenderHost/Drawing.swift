@@ -6,7 +6,10 @@ import SimSymbols
 /// Draws the core's render nodes with the rendering engine.
 @MainActor final class Drawing {
     let text: RenderTextEngine, assets: AssetCatalog
+    /// What each piece of glass keeps between frames, by node, and whether this frame drew it.
+    private var glass: [Int: (cache: OpaquePointer, isUsed: Bool)] = [:]
     init(text: RenderTextEngine, assets: AssetCatalog) { (self.text, self.assets) = (text, assets) }
+    deinit { for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) } }
 
     func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor) -> OpaquePointer {
         let context = sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!
@@ -14,6 +17,8 @@ import SimSymbols
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
         draw(root, context)
+        for (id, entry) in glass where !entry.isUsed { sr_release(UnsafeMutableRawPointer(entry.cache)); glass[id] = nil }
+        for id in glass.keys { glass[id]?.isUsed = false }
         return sr_context_copy_image(context)!
     }
 
@@ -33,11 +38,12 @@ import SimSymbols
     }
     private func drawContent(_ node: RenderNode, _ context: OpaquePointer) {
         var node = node
-        // A material sees only its own layer, so it fades by itself instead of with one.
+        // Materials and glass see only their own layer, so they fade by themselves instead of with one.
         if node.opacity < 1, node.shadow == nil, node.mask == nil, hasMaterial(node) {
             let opacity = node.opacity
             node.opacity = 1
             if case .shape(let path, let paint, let drawing) = node.content { node.content = .shape(path, paint.opacity(opacity), drawing) }
+            if case .glass(var glass) = node.content { glass.opacity *= opacity; node.content = .glass(glass) }
             node.children = node.children.map { var child = $0; child.opacity *= opacity; return child }
         }
         var layers = 0
@@ -61,6 +67,7 @@ import SimSymbols
         switch node.content {
         case .group: break
         case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
+        case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string): text.draw(string, size: node.frame.size, in: context)
         case .image(let source, let drawing): draw(source, drawing, CGRect(origin: .zero, size: node.frame.size), context)
         }
@@ -75,8 +82,20 @@ import SimSymbols
         }
         for _ in 0..<layers { sr_context_end_layer(context) }
     }
+    private func draw(_ drawing: GlassDrawing, id: Int, _ context: OpaquePointer) {
+        let shapes = drawing.shapes.map { SrGlassShape(rect: SrRect($0.rect), corner_radius: Double($0.cornerRadius)) }
+        var style = SrGlassStyle(kind: SrGlass(UInt32(drawing.kind.rawValue)), dark: drawing.isDark, tint: drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0), spacing: Double(drawing.spacing))
+        let cache = glass[id]?.cache ?? sr_glass_cache_create()!
+        glass[id] = (cache, true)
+        sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, drawing.opacity, cache)
+    }
+    /// Fitted by eye and by five colors of test-apps/06-store-swiftui on iOS 27.2.
+    private static func scrollEdge(isDark: Bool) -> SrMaterial {
+        SrMaterial(blur_radius: 4, chroma: 0.42, curve: isDark ? (0.115, 0.14, 0.17, 0.21, 0.26, 0.29, 0.32, 0.34, 0.36) : (0.58, 0.66, 0.74, 0.81, 0.875, 0.925, 0.955, 0.975, 1))
+    }
     private func hasMaterial(_ node: RenderNode) -> Bool {
         if case .shape(_, .material, _) = node.content { return true }
+        if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
     }
     private func apply(_ transform: RenderTransform, _ node: RenderNode, _ context: OpaquePointer) {
@@ -168,7 +187,7 @@ import SimSymbols
                 path = stroked!
             }
             if case .material(let level, let c) = paint {
-                var material = sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
+                var material = level == 6 ? Self.scrollEdge(isDark: c.red < 0.5) : sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
                 sr_context_fill_material(context, path, drawing.evenOdd, &material, Double(c.opacity))
                 return
             }
