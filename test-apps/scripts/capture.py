@@ -8,7 +8,7 @@ accessibility tree: role, label, identifier, value, frame [x, y, w, h] in points
 <app>/reference/<device>/device.json records the device, iOS build, Xcode build and fixed settings.
 """
 from concurrent.futures import ThreadPoolExecutor
-import argparse, hashlib, json, pathlib, subprocess, sys, time
+import argparse, hashlib, json, pathlib, signal, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEVICES = {
@@ -47,7 +47,7 @@ def tree(node):
 class StepFailed(Exception): pass
 
 class Runner:
-    def __init__(self, udid): self.udid = udid
+    def __init__(self, udid): self.udid, self.clip = udid, None
     def sim(self, *a, check=True): return run("xcrun", "simctl", *a, check=check)
     def axe(self, *a): return run("axe", *a, "--udid", self.udid)
 
@@ -102,6 +102,12 @@ class Runner:
         self.axe("tap", "-x", round(x, 1), "-y", round(f["y"] + f["height"] / 2, 1),
                  "--tap-style", "physical" if toggle else "automatic")
 
+    def stop_clip(self):
+        clip, self.clip = self.clip, None
+        if clip:
+            clip.send_signal(signal.SIGINT)
+            clip.communicate()
+
     def step(self, step, out, mode):
         kind, value = next(iter(step.items()))
         if kind == "tap": self.tap("AXUniqueId", value)
@@ -110,6 +116,24 @@ class Runner:
             f = self.find("AXUniqueId", value)["frame"]
             y = f["y"] + f["height"] / 2
             self.axe("drag", "--start-x", f["x"] + f["width"] - 30, "--start-y", y, "--end-x", f["x"] + 10, "--end-y", y, "--duration", "0.8")
+        elif kind == "longPress":
+            f = self.find("AXUniqueId", value)["frame"]
+            self.axe("tap", "-x", round(f["x"] + f["width"] / 2, 1), "-y", round(f["y"] + f["height"] / 2, 1), "--hold", 1)
+        elif kind == "drag":
+            x0, y0, x1, y1 = value
+            self.axe("drag", "--start-x", x0, "--start-y", y0, "--end-x", x1, "--end-y", y1, "--duration", "1", "--hold", "0.2")
+        elif kind == "record":  # a clip of the steps up to "stopRecord"; light appearance only
+            if mode == "light":
+                path = out / f"{value}-light.mp4"
+                self.clip = subprocess.Popen(["xcrun", "simctl", "io", self.udid, "recordVideo", "--codec=h264", "--mask=ignored",
+                                              "--force", str(path)], stderr=subprocess.PIPE, text=True)
+                while "Recording started" not in (line := self.clip.stderr.readline()):
+                    if not line: raise StepFailed(f"recording {value} did not start")
+        elif kind == "stopRecord": self.stop_clip()
+        elif kind == "copyFile":  # a file the app wrote to its Documents folder; light appearance only
+            if mode == "light":
+                data = pathlib.Path(self.sim("get_app_container", self.udid, self.bundle, "data").strip())
+                (out / value).write_bytes((data / "Documents" / value).read_bytes())
         elif kind == "tapAt": self.axe("tap", "-x", value[0], "-y", value[1])
         elif kind == "type": self.axe("type", value)
         elif kind == "swipe":
@@ -159,6 +183,7 @@ def main():
             bundle = f"dev.simref.{proj}"
             product = ROOT / "build" / app.name / "Build/Products/Debug-iphonesimulator" / f"{proj}.app"
             flow, out = json.loads((app / "flow.json").read_text()), app / "reference" / folder
+            if key not in flow.get("devices", DEVICES): continue
             out.mkdir(parents=True, exist_ok=True)
             for old in out.iterdir(): old.unlink()
             print(key, app.name, flush=True)
@@ -173,6 +198,7 @@ def main():
                     except StepFailed as e:
                         failures.append(f"{key} {app.name} {mode}: {e}")
                         print("FAILED", failures[-1], flush=True)
+                    r.stop_clip()
                     r.sim("terminate", r.udid, bundle, check=False)
             xcode = run("xcodebuild", "-version").split("\n")
             (out / "device.json").write_text(json.dumps({

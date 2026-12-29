@@ -1,0 +1,19 @@
+{
+  "scenarios": [
+    { "args": ["-page", "curves", "-trace", "YES"], "steps": [
+      { "shot": "curves-start" },
+      { "record": "curves" }, { "tap": "play" }, { "wait": 3 }, { "stopRecord": true },
+      { "shot": "curves-end" }, { "copyFile": "curves.trace.json" }
+    ] },
+    { "args": ["-page", "curves", "-progress", "0.25"], "steps": [{ "shot": "curves-0.25s" }] },
+    { "args": ["-page", "curves", "-progress", "0.5"], "steps": [{ "shot": "curves-0.50s" }] },
+    { "args": ["-page", "curves", "-progress", "0.75"], "steps": [{ "shot": "curves-0.75s" }] },
+    { "args": ["-page", "transitions"], "steps": [
+      { "shot": "transitions-start" },
+      { "record": "transitions" },
+      { "tap": "toggle" }, { "wait": 1 }, { "tap": "expand" }, { "wait": 1 }, { "tap": "count" }, { "wait": 1 },
+      { "stopRecord": true }, { "shot": "transitions-end" },
+      { "tap": "toggle" }, { "tap": "expand" }, { "wait": 1 }, { "shot": "transitions-back" }
+    ] }
+  ]
+}
