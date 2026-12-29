@@ -1,3 +1,4 @@
+import SimObjC
 // Initializers and methods that Apple adds for Swift, mostly for their default arguments.
 
 extension UIAction {
@@ -31,14 +32,16 @@ public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kSty
 public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
 
 // UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
+extension UIView: UIAppearance, UIAppearanceContainer {}
+extension UIViewController: UIAppearanceContainer {}
 extension UIAppearance where Self: UIView {
     public static func appearance() -> Self { appearance(whenContainedInInstancesOf: []) }
     public static func appearance(whenContainedInInstancesOf containers: [any UIAppearanceContainer.Type]) -> Self {
         let c = _classes.objc(for: Self.self), s = so_sel("appearanceWhenContainedInInstancesOfClasses:")
         let list = _list(containers.compactMap { $0 as? AnyClass }) { _classes.objc(for: $0) }
-        let proxy = unsafeBitCast(so_lookup(c, nil, s), to: (@convention(c) (_P, _P, _P) -> _P?).self)(c, s, list)!
+        let proxy = unsafeBitCast(so_class_lookup(c, s), to: (@convention(c) (_P, _P, _P) -> _P?).self)(c, s, list)!
         // Only UIKit's own classes can wrap an existing object, so an app's subclass gets a view that nobody sees
-        guard let known = _classes.byClass[c], let view = _adopting(_Pending(type: known.type, object: proxy, isInitialized: true), { so_retain(proxy); return known.make() }) as? Self else { return Self(frame: .zero) }
+        guard let known = _classes.byClass[c], let view = _adopting(_Pending(type: known.type, object: proxy, isInitialized: true), { so_retain(proxy); return known.make() }) as? Self else { return _new(Self.self) as! Self }
         return view
     }
 }

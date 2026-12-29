@@ -20,7 +20,10 @@ const char *so_class_name(void *c) { return class_getName((Class)c); }
 bool so_is_kind(void *o, void *c) { return [(id)o isKindOfClass:(Class)c]; }
 bool so_responds(void *o, void *s) { return class_respondsToSelector(object_getClass((id)o), (SEL)s); }
 bool so_instances_respond(void *c, void *s) { return class_respondsToSelector((Class)c, (SEL)s); }
-void *so_lookup(void *o, so_ref c, void *s) { return (void *)class_getMethodImplementation(c ? (Class)c : object_getClass((id)o), (SEL)s); }
+void *so_lookup(void *o, so_ref c, void *s) {
+  void *f = (void *)class_getMethodImplementation(c ? (Class)c : object_getClass((id)o), (SEL)s);
+  return f ?: (void *)objc_msg_lookup((id)o, (SEL)s);  // a proxy, which has to be asked itself
+}
 void *so_class_lookup(void *c, void *s) {
   [(Class)c class];  // a class that was never sent a message has no method table yet
   return (void *)class_getMethodImplementation(object_getClass((id)c), (SEL)s);

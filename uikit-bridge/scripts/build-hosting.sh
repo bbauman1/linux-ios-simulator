@@ -25,3 +25,5 @@ swiftc ${UIKIT_OPT:--O} -wmo -parse-as-library -swift-version 5 -suppress-warnin
   -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
   -Xcc -fmodule-map-file="$rendering/include/module.modulemap" -Xcc -fmodule-map-file="$symbols/include/module.modulemap" \
   -L "$rendering/lib" -L "$symbols/lib" -lsimrender -lsimsymbols -Xlinker -rpath-link -Xlinker "$gnustep/lib" "${sources[@]}"
+# The same for SwiftData and the others that frameworks/ joins to SwiftUI
+PATH=$swift/bin:$PATH "$root/frameworks/scripts/build-overlays.sh" "$lib" "$lib"
