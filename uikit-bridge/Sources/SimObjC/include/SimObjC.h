@@ -12,6 +12,7 @@ typedef struct { double a, b; } SO2;            // CGPoint, CGSize, CGVector, UI
 typedef struct { double a, b, c, d; } SO4;      // CGRect, UIEdgeInsets, NSDirectionalEdgeInsets
 typedef struct { double a, b, c, d, e, f; } SO6;  // CGAffineTransform
 typedef struct { double m[16]; } SO16;          // CATransform3D
+typedef struct { float a, b, c; } SOF3;           // CAFrameRateRange
 typedef struct { long a, b; } SORange;          // NSRange
 
 // Runtime
@@ -31,6 +32,7 @@ void *so_alloc(void *cls);                 // +1
 void *so_retain(void *object);
 void so_release(void *object);
 void *so_autorelease(void *object);
+void *so_main_run_loop(void);
 so_ref so_copy(void *object);              // +1
 bool so_equal(void *a, void *b);
 unsigned long so_hash(void *object);

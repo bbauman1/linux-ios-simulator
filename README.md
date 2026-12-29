@@ -3,7 +3,7 @@
 Run iOS apps on Linux, from source, without a Mac. Your app is built from its Xcode project into a native Linux program,
 against clean-room versions of SwiftUI, UIKit and Apple's other frameworks. Use it in a browser, or let a coding agent drive it.
 
-**Early days.** Our own SwiftUI test apps run. UIKit apps written in Swift don't yet.
+**Early days.** Our own test apps run. Third-party apps don't yet.
 
 <p align="center"><img src="docs/images/demo.gif" width="300" alt="Scrolling a SwiftUI shop app, opening a product and adding it to the cart"></p>
 
@@ -13,9 +13,13 @@ against clean-room versions of SwiftUI, UIKit and Apple's other frameworks. Use 
 
 ![Shop, product page, task list, contacts and a settings alert in dark mode](docs/images/swiftui.png)
 
-**UIKit test apps**, as Objective-C copies of the Swift originals:
+**Liquid Glass**, the iOS 26 and later look, in the same SwiftUI shop app:
 
-![Shop, cart, swipe to delete, contact page and settings in dark mode](docs/images/uikit.png)
+![A glass tab bar and alert over the shop app, in light and dark mode](docs/images/glass.png)
+
+**UIKit test apps**, also from unmodified Swift source:
+
+![Contacts, a contact page, search in dark mode, settings and an alert in dark mode](docs/images/uikit.png)
 
 **In the browser**, with the element tree that agents use:
 
@@ -26,13 +30,13 @@ against clean-room versions of SwiftUI, UIKit and Apple's other frameworks. Use 
 | | Status |
 | --- | --- |
 | SwiftUI apps | ✅ Test apps 01 to 06 run, in light and dark, and closely match iOS 18: lists, forms, navigation, tabs, sheets, alerts, saved data |
-| UIKit apps in Objective-C | ✅ Test apps 01 to 06 run, plus storyboards and XIBs: tables, collection views, tabs, Auto Layout, navigation, controls, menus, alerts |
-| UIKit apps in Swift | ❌ Needs a Swift compiler that understands Objective-C on Linux, which is being built |
+| UIKit apps in Swift | 🟡 Test apps 01 to 04 run and closely match iOS 18, but [need a manual build](uikit-bridge). `./sim` can't run them yet |
+| UIKit apps in Objective-C | ✅ Copies of test apps 01 to 06 run, plus storyboards and XIBs: tables, collection views, tabs, Auto Layout, navigation, controls, menus, alerts |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
-| System frameworks | 🟡 CryptoKit, CommonCrypto, Security, CoreGraphics, ImageIO and others, [in part](frameworks) |
+| System frameworks | 🟡 SwiftData, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
-| Liquid Glass (iOS 26 and later) | 🟡 The renderer draws it. Apps can't use it yet and look like iOS 18 |
+| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, bar buttons, alerts and `glassEffect` in SwiftUI. Not in search fields, sheets, menus or UIKit yet |
 | Third-party apps | ❌ None has run yet |
 
 [STATUS.md](STATUS.md) has the result for each test app. Text uses the open font Inter in place of Apple's San Francisco.
@@ -59,7 +63,7 @@ If a step fails, show me the error. STATUS.md says what isn't supported yet.
 ```
 
 To see your own app, ask for its folder, the one with the `.xcodeproj`, instead of `test-apps/06-store-swiftui`.
-It has to be SwiftUI only for now.
+It has to be SwiftUI only for now. Apps look like iOS 18. Put `SIM_IOS=27` before `./sim run` for Liquid Glass.
 
 ### On your own machine
 
@@ -90,13 +94,13 @@ Coding agents can also connect over MCP, with `./sim mcp`.
 
 ## To do
 
-- [ ] UIKit apps written in Swift
+- [ ] UIKit apps through `./sim`, and the rest of the UIKit test apps
 - [ ] SwiftUI and UIKit in the same app
-- [ ] Liquid Glass in SwiftUI and UIKit
+- [ ] Liquid Glass in UIKit and the rest of SwiftUI
 - [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, string catalogs, swipe buttons
 - [ ] UIKit: `UITextView`, copy and paste, Dynamic Type, right-to-left layout
 - [ ] On-screen keyboard
-- [ ] Core Data, StoreKit and other services
+- [ ] Core Data
 - [ ] A real open source app, start to finish
 - [ ] React Native
 
@@ -106,9 +110,10 @@ Coding agents can also connect over MCP, with `./sim mcp`.
 | --- | --- |
 | [`swiftui/`](swiftui), [`uikit/`](uikit) | The two UI frameworks |
 | [`rendering/`](rendering), [`symbols/`](symbols) | Drawing, text and animation on Skia, and icons |
+| [`uikit-bridge/`](uikit-bridge) | Lets Swift apps use our UIKit with the standard Swift compiler |
 | [`xcode-build/`](xcode-build) | `simbuild`, which builds Xcode projects |
 | [`frameworks/`](frameworks) | Apple's modules that are not about the screen |
-| [`compiler/`](compiler) | Swift with Objective-C support for Linux |
+| [`compiler/`](compiler) | A second route for Swift UIKit apps: Swift with Objective-C support |
 | [`viewer/`](viewer) | Browser viewer and agent controls |
 | [`test-apps/`](test-apps) | Our test apps |
 | [`contracts/`](contracts), [`docs/`](docs) | Shared formats, and the plan |

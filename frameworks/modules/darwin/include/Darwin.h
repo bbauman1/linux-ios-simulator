@@ -209,6 +209,11 @@ static inline bool OSAtomicCompareAndSwap64Barrier(int64_t old, int64_t new_valu
 static inline bool OSAtomicCompareAndSwap64(int64_t old, int64_t new_value, sim_atomic64 value) { return OSAtomicCompareAndSwap64Barrier(old, new_value, value); }
 static inline void OSMemoryBarrier(void) { __atomic_thread_fence(__ATOMIC_SEQ_CST); }
 
+// ---- <mach-o/dyld.h>. The images are the ones that were loaded when it was first asked.
+uint32_t _dyld_image_count(void);
+const char *_dyld_get_image_name(uint32_t index);
+intptr_t _dyld_get_image_vmaddr_slide(uint32_t index);
+
 enum { OSUnknownByteOrder, OSLittleEndian, OSBigEndian };
 static inline int32_t OSHostByteOrder(void) { return OSLittleEndian; }
 #ifdef __cplusplus
