@@ -42,7 +42,8 @@ public struct Toolchain: Codable, Sendable {
     /// false, a rewritten copy of the affected files is given to the compiler instead.
     public var nativePlatformConditions = false
 
-    /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form.
+    /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form, and
+    /// the rules go into `.plurals` files instead.
     public var pluralStrings = true
 
     public init() {}

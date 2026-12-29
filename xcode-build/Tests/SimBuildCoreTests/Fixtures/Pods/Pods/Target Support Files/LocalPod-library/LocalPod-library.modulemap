@@ -1,0 +1,6 @@
+module LocalPod {
+  umbrella header "LocalPod-library-umbrella.h"
+
+  export *
+  module * { export * }
+}
