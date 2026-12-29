@@ -145,6 +145,7 @@ UICollectionViewCompositionalLayout initWithSectionProvider: init(sectionProvide
 UICollectionViewCell updateConfigurationUsingState: updateConfiguration(using:)
 UIView +animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion: animate(springDuration:bounce:initialSpringVelocity:delay:options:animations:completion:)
 UIButton +systemButtonWithPrimaryAction: systemButton(primaryAction:)
+UIAlertView dismissWithClickedButtonIndex:animated: dismiss(withClickedButtonIndex:animated:)
 UIResponder buildMenuWithBuilder: buildMenu(with:)
 UIMenuBuilder menuForIdentifier: menu(for:)
 UIMenuBuilder actionForIdentifier: action(for:)
