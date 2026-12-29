@@ -79,9 +79,9 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 - Lazy stacks build all their children.
 - Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` waits for UIKit.
-- Tap, long press and drag gestures work, with one finger. Pinching, rotating and combining gestures are missing, and so are
-  bouncing at the ends of a scroll view, swiping back and pulling a sheet down.
+- Tap, long press and drag gestures work, with one finger. Pinching, rotating and combining gestures are missing. Swiping back
+  from the edge pops the screen but does not follow the finger.
 - String catalogs, Markdown in text, `@Entry` and `onMove` are missing.
-- Materials are drawn as flat colors, without the blur of what is behind bars. Text in a gradient uses its first color.
+- Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.
