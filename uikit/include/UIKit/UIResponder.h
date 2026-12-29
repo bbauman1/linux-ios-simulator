@@ -2,7 +2,13 @@
 #import <UIKit/UIKitDefines.h>
 #import <UIKit/UITextInput.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIEvent, UITouch, UIKeyCommand;
+typedef NS_ENUM(NSInteger, UIEventSubtype) {
+  UIEventSubtypeNone = 0, UIEventSubtypeMotionShake = 1,
+  UIEventSubtypeRemoteControlPlay = 100, UIEventSubtypeRemoteControlPause, UIEventSubtypeRemoteControlStop, UIEventSubtypeRemoteControlTogglePlayPause,
+  UIEventSubtypeRemoteControlNextTrack, UIEventSubtypeRemoteControlPreviousTrack, UIEventSubtypeRemoteControlBeginSeekingBackward,
+  UIEventSubtypeRemoteControlEndSeekingBackward, UIEventSubtypeRemoteControlBeginSeekingForward, UIEventSubtypeRemoteControlEndSeekingForward,
+};
+@class UIView, UIEvent, UITouch, UIKeyCommand;
 @protocol UIMenuBuilder;
 @interface UIResponder : NSObject <UIResponderStandardEditActions>
 @property(nonatomic, readonly, nullable) UIResponder *nextResponder;
@@ -13,6 +19,14 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event;
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event;
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event;
+/// Shakes and headset buttons. Nothing sends them yet.
+- (void)motionBegan:(UIEventSubtype)motion withEvent:(nullable UIEvent *)event;
+- (void)motionEnded:(UIEventSubtype)motion withEvent:(nullable UIEvent *)event;
+- (void)motionCancelled:(UIEventSubtype)motion withEvent:(nullable UIEvent *)event;
+- (void)remoteControlReceivedWithEvent:(nullable UIEvent *)event;
+/// Kept for the app to read: there is no on-screen keyboard yet for these to replace or sit on.
+@property(nullable, nonatomic, readonly, strong) __kindof UIView *inputView, *inputAccessoryView;
+- (void)reloadInputViews;
 - (BOOL)canPerformAction:(SEL)action withSender:(nullable id)sender;
 - (nullable id)targetForAction:(SEL)action withSender:(nullable id)sender;
 @property(nullable, nonatomic, readonly) NSArray<UIKeyCommand *> *keyCommands;
