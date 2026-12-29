@@ -47,6 +47,10 @@ function connect(delay = 500) {
     delay = 500;
     $("notice").hidden = true;
     $("logs").replaceChildren();
+    // Browsers only decode video for pages from this computer or over HTTPS.
+    globalThis.VideoDecoder?.isConfigSupported(videoConfig).then(({ supported }) => {
+      if (supported && current === socket) send({ type: "canPlayVideo" });
+    }, () => {});
   };
   current.onmessage = ({ data }) => {
     if (typeof data !== "string") {
@@ -69,10 +73,35 @@ function connect(delay = 500) {
 
 // ---- Screen ----
 
+// A slow connection gets video while the screen moves, and the exact screen once it is still.
+const videoConfig = { codec: "vp8", optimizeForLatency: true };
+let decoder = null;
+let decoded = null;
+
+/** The server sends the next frame of video only after this one is drawn, so one is waited for at a time. */
+function decodeVideo(data, key) {
+  return new Promise((resolve, reject) => {
+    decoded = { resolve, reject };
+    if (key) {
+      if (decoder && decoder.state !== "closed") decoder.close();
+      decoder = new VideoDecoder({ output: (frame) => decoded.resolve(frame), error: (error) => decoded.reject(error) });
+      decoder.configure(videoConfig);
+    }
+    decoder.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: performance.now() * 1000, data }));
+  });
+}
+
 async function drawFrame(buffer) {
   const length = new DataView(buffer).getUint32(0, true);
-  const { width, height, strips } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)));
+  const { kind, key, width, height, strips } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)));
   let offset = 4 + length;
+  if (kind === "video") {
+    const frame = await decodeVideo(new Uint8Array(buffer, offset), key);
+    context.drawImage(frame, 0, 0, canvas.width, canvas.height);
+    frame.close();
+    refreshTreeSoon();
+    return;
+  }
   const images = await Promise.all(strips.map(async ({ rect: [x, y, w, h], bytes }) => {
     const packed = new Blob([new Uint8Array(buffer, offset, bytes)]);
     offset += bytes;

@@ -111,10 +111,12 @@ export async function encodeForViewer(fb: Framebuffer, rect: Rect): Promise<Buff
   const data = await Promise.all(
     strips.map((r) => deflateRawAsync(fb.crop(r), { level: constants.Z_BEST_SPEED })),
   );
-  const header = Buffer.from(JSON.stringify({
-    width, height,
-    strips: strips.map((r, i) => ({ rect: r, bytes: data[i]!.length })),
-  }));
+  return packFrame({ width, height, strips: strips.map((r, i) => ({ rect: r, bytes: data[i]!.length })) }, data);
+}
+
+/** The length of the JSON header, the header, then the data. */
+export function packFrame(description: object, data: Buffer[]): Buffer {
+  const header = Buffer.from(JSON.stringify(description));
   const length = Buffer.alloc(4);
   length.writeUInt32LE(header.length);
   return Buffer.concat([length, header, ...data]);
