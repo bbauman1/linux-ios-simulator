@@ -32,3 +32,27 @@ static inline kern_return_t vm_protect(vm_map_t t, vm_address_t at, vm_size_t si
 /// Nanoseconds.
 static inline uint64_t mach_absolute_time(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000000ull + t.tv_nsec; }
 static inline kern_return_t mach_timebase_info(mach_timebase_info_t i) { i->numer = i->denom = 1; return KERN_SUCCESS; }
+// How much memory this program uses.
+#include <stdio.h>
+typedef int *task_info_t;
+typedef unsigned int mach_msg_type_number_t, natural_t;
+typedef struct { int seconds, microseconds; } time_value_t;
+struct task_basic_info { int suspend_count; vm_size_t virtual_size, resident_size; time_value_t user_time, system_time; int policy; };
+typedef struct task_basic_info task_basic_info_data_t;
+#define TASK_BASIC_INFO 20
+#define TASK_BASIC_INFO_COUNT (sizeof(struct task_basic_info) / sizeof(int))
+static inline kern_return_t task_info(task_t t, unsigned flavor, task_info_t out, mach_msg_type_number_t *count) {
+  if (flavor != TASK_BASIC_INFO || *count < TASK_BASIC_INFO_COUNT) return KERN_FAILURE;
+  struct task_basic_info info = {0};
+  unsigned long pages = 0, resident = 0;
+  FILE *f = fopen("/proc/self/statm", "r");
+  if (!f) return KERN_FAILURE;
+  int n = fscanf(f, "%lu %lu", &pages, &resident);
+  fclose(f);
+  if (n != 2) return KERN_FAILURE;
+  info.virtual_size = pages * getpagesize();
+  info.resident_size = resident * getpagesize();
+  *(struct task_basic_info *)out = info;
+  return KERN_SUCCESS;
+}
+static inline const char *mach_error_string(kern_return_t e) { return e == KERN_SUCCESS ? "(os/kern) successful" : "(os/kern) failure"; }

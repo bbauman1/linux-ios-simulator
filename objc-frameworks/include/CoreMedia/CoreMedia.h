@@ -1,5 +1,5 @@
 #pragma once
-// Media times work. Nothing makes samples or formats yet: the functions that would answer kCMSampleBufferError_AllocationFailed.
+// Times, and samples that hold a picture. Samples with sound or encoded data are missing.
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreVideo/CoreVideo.h>

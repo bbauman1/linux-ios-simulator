@@ -26,7 +26,7 @@ typedef void (^CMDeviceMotionHandler)(CMDeviceMotion *_Nullable motion, NSError 
 @property(readonly, nonatomic, getter=isDeviceMotionAvailable) BOOL deviceMotionAvailable;
 @property(readonly, nonatomic, getter=isAccelerometerActive) BOOL accelerometerActive;
 @property(readonly, nonatomic, getter=isDeviceMotionActive) BOOL deviceMotionActive;
-@property(nonatomic) NSTimeInterval accelerometerUpdateInterval, deviceMotionUpdateInterval;
+@property(nonatomic) NSTimeInterval accelerometerUpdateInterval, deviceMotionUpdateInterval, gyroUpdateInterval, magnetometerUpdateInterval;
 @property(nullable, readonly) CMAccelerometerData *accelerometerData;
 @property(nullable, readonly) CMDeviceMotion *deviceMotion;
 - (void)startAccelerometerUpdates;

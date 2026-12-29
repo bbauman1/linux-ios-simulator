@@ -5,6 +5,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreVideo/CoreVideo.h>
+#import <ImageIO/ImageIO.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIImage, UIColor, EAGLContext;
 typedef int CIFormat;
@@ -44,6 +45,7 @@ FOUNDATION_EXPORT NSString *const kCIContextWorkingColorSpace, *const kCIContext
 @property(readonly) NSDictionary<NSString *, id> *properties;
 @property(readonly, nullable) CGImageRef CGImage;
 @property(readonly, nullable) CVPixelBufferRef pixelBuffer;
+@property(readonly, nullable) CGColorSpaceRef colorSpace;
 - (CIImage *)imageByApplyingTransform:(CGAffineTransform)transform;
 - (CIImage *)imageByApplyingOrientation:(int)orientation;
 - (CIImage *)imageByCroppingToRect:(CGRect)rect;
@@ -58,8 +60,12 @@ FOUNDATION_EXPORT NSString *const kCIContextWorkingColorSpace, *const kCIContext
 + (instancetype)contextWithEAGLContext:(EAGLContext *)context;
 + (instancetype)contextWithEAGLContext:(EAGLContext *)context options:(nullable NSDictionary<NSString *, id> *)options;
 - (nullable CGImageRef)createCGImage:(CIImage *)image fromRect:(CGRect)rect CF_RETURNS_RETAINED;
+- (BOOL)writeJPEGRepresentationOfImage:(CIImage *)image toURL:(NSURL *)url colorSpace:(CGColorSpaceRef)space options:(NSDictionary *)options error:(NSError *_Nullable *_Nullable)error;
+- (nullable NSData *)JPEGRepresentationOfImage:(CIImage *)image colorSpace:(CGColorSpaceRef)space options:(NSDictionary *)options;
 - (void)render:(CIImage *)image toCVPixelBuffer:(CVPixelBufferRef)buffer;
 - (void)render:(CIImage *)image toCVPixelBuffer:(CVPixelBufferRef)buffer bounds:(CGRect)bounds colorSpace:(nullable CGColorSpaceRef)space;
+/// Draws nothing: contexts have no surface of their own.
+- (void)drawImage:(CIImage *)image inRect:(CGRect)inRect fromRect:(CGRect)fromRect;
 - (void)clearCaches;
 @end
 @interface CIFilter : NSObject
@@ -73,7 +79,7 @@ FOUNDATION_EXPORT NSString *const kCIContextWorkingColorSpace, *const kCIContext
 @property(readonly) CGRect bounds;
 @end
 @interface CIFaceFeature : CIFeature
-@property(readonly) BOOL hasLeftEyePosition, hasRightEyePosition, hasMouthPosition, hasFaceAngle;
+@property(readonly) BOOL hasLeftEyePosition, hasRightEyePosition, hasMouthPosition, hasFaceAngle, hasSmile, leftEyeClosed, rightEyeClosed;
 @property(readonly) CGPoint leftEyePosition, rightEyePosition, mouthPosition;
 @property(readonly) float faceAngle;
 @end

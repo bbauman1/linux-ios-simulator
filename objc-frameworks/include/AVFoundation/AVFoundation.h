@@ -38,6 +38,13 @@ typedef NS_ENUM(NSInteger, AVError) { AVErrorUnknown = -11800, AVErrorOutOfMemor
   AVErrorDecodeFailed = -11821, AVErrorFileFormatNotRecognized = -11828, AVErrorNoImageAtTime = -11832, AVErrorOperationNotAllowed = -11837, AVErrorOperationCancelled = -11878 };
 FOUNDATION_EXPORT CGRect AVMakeRectWithAspectRatioInsideRect(CGSize aspectRatio, CGRect bounds);
 
+@interface NSValue (NSValueAVFoundationExtensions)
++ (NSValue *)valueWithCMTime:(CMTime)time;
++ (NSValue *)valueWithCMTimeRange:(CMTimeRange)range;
+@property(readonly) CMTime CMTimeValue;
+@property(readonly) CMTimeRange CMTimeRangeValue;
+@end
+
 // MARK: Assets
 typedef NS_ENUM(NSInteger, AVKeyValueStatus) { AVKeyValueStatusUnknown, AVKeyValueStatusLoading, AVKeyValueStatusLoaded, AVKeyValueStatusFailed, AVKeyValueStatusCancelled };
 @protocol AVAsynchronousKeyValueLoading
@@ -243,6 +250,7 @@ typedef NS_ENUM(NSInteger, AVAssetWriterStatus) { AVAssetWriterStatusUnknown, AV
 - (instancetype)initWithAssetWriterInput:(AVAssetWriterInput *)input sourcePixelBufferAttributes:(nullable NSDictionary<NSString *, id> *)attributes;
 @property(nonatomic, readonly) AVAssetWriterInput *assetWriterInput;
 @property(nonatomic, readonly, nullable) CVPixelBufferPoolRef pixelBufferPool;
+@property(nonatomic, readonly, nullable) NSDictionary<NSString *, id> *sourcePixelBufferAttributes;
 - (BOOL)appendPixelBuffer:(CVPixelBufferRef)pixelBuffer withPresentationTime:(CMTime)presentationTime;
 @end
 @interface AVAssetWriter : NSObject
@@ -305,6 +313,7 @@ typedef NS_ENUM(NSInteger, AVPlayerTimeControlStatus) { AVPlayerTimeControlStatu
 @interface AVPlayerItemVideoOutput : AVPlayerItemOutput
 - (instancetype)initWithPixelBufferAttributes:(nullable NSDictionary<NSString *, id> *)attributes;
 @property(nonatomic, readonly, weak, nullable) id<AVPlayerItemOutputPullDelegate> delegate;
+- (instancetype)initWithOutputSettings:(nullable NSDictionary<NSString *, id> *)settings;
 - (BOOL)hasNewPixelBufferForItemTime:(CMTime)itemTime;
 - (nullable CVPixelBufferRef)copyPixelBufferForItemTime:(CMTime)itemTime itemTimeForDisplay:(nullable CMTime *)outTime CF_RETURNS_RETAINED;
 - (void)setDelegate:(nullable id<AVPlayerItemOutputPullDelegate>)delegate queue:(nullable dispatch_queue_t)queue;
@@ -320,6 +329,7 @@ typedef NS_ENUM(NSInteger, AVPlayerTimeControlStatus) { AVPlayerTimeControlStatu
 @property(nonatomic, readonly, nullable) NSError *error;
 @property(nonatomic, readonly) CMTime duration;
 @property(nonatomic, readonly) CGSize presentationSize;
+@property(nonatomic, readonly) BOOL canPlayReverse, canPlayFastForward, canPlaySlowForward;
 @property(nonatomic, readonly) NSArray<NSValue *> *loadedTimeRanges, *seekableTimeRanges;
 @property(nonatomic, readonly, getter=isPlaybackLikelyToKeepUp) BOOL playbackLikelyToKeepUp;
 @property(nonatomic, readonly, getter=isPlaybackBufferEmpty) BOOL playbackBufferEmpty;
@@ -334,6 +344,7 @@ typedef NS_ENUM(NSInteger, AVPlayerTimeControlStatus) { AVPlayerTimeControlStatu
 - (void)removeOutput:(AVPlayerItemOutput *)output;
 - (void)seekToTime:(CMTime)time completionHandler:(nullable void (^)(BOOL finished))completionHandler;
 - (void)seekToTime:(CMTime)time toleranceBefore:(CMTime)before toleranceAfter:(CMTime)after completionHandler:(nullable void (^)(BOOL finished))completionHandler;
+- (void)seekToTime:(CMTime)time toleranceBefore:(CMTime)before toleranceAfter:(CMTime)after;
 - (void)cancelPendingSeeks;
 @end
 @interface AVPlayer : NSObject
@@ -351,6 +362,7 @@ typedef NS_ENUM(NSInteger, AVPlayerTimeControlStatus) { AVPlayerTimeControlStatu
 @property(nonatomic) BOOL automaticallyWaitsToMinimizeStalling, allowsExternalPlayback, preventsDisplaySleepDuringVideoPlayback;
 - (void)play;
 - (void)pause;
+- (void)playImmediatelyAtRate:(float)rate;
 - (void)replaceCurrentItemWithPlayerItem:(nullable AVPlayerItem *)item;
 - (CMTime)currentTime;
 - (void)seekToTime:(CMTime)time;
@@ -441,6 +453,7 @@ FOUNDATION_EXPORT NSString *const AVCaptureSessionRuntimeErrorNotification, *con
 @property(nonatomic, readonly) CMFormatDescriptionRef formatDescription;
 @property(nonatomic, readonly) NSArray<AVFrameRateRange *> *videoSupportedFrameRateRanges;
 @property(nonatomic, readonly) CGFloat videoMaxZoomFactor;
+@property(nonatomic, readonly) NSArray<NSNumber *> *secondaryNativeResolutionZoomFactors;
 @property(nonatomic, readonly) float videoFieldOfView;
 @property(nonatomic, readonly, getter=isVideoHDRSupported) BOOL videoHDRSupported;
 - (BOOL)isVideoStabilizationModeSupported:(AVCaptureVideoStabilizationMode)mode;
@@ -622,6 +635,7 @@ FOUNDATION_EXPORT NSString *const AVCaptureSessionRuntimeErrorNotification, *con
 @interface AVCapturePhotoOutput : AVCaptureOutput
 @property(nonatomic, readonly) NSArray<AVVideoCodecType> *availablePhotoCodecTypes;
 @property(nonatomic, readonly) NSArray<NSNumber *> *supportedFlashModes;
+@property(nonatomic, readonly) BOOL isFlashScene;
 @property(nonatomic) AVCapturePhotoQualityPrioritization maxPhotoQualityPrioritization;
 @property(nonatomic, getter=isHighResolutionCaptureEnabled) BOOL highResolutionCaptureEnabled;
 - (void)capturePhotoWithSettings:(AVCapturePhotoSettings *)settings delegate:(id<AVCapturePhotoCaptureDelegate>)delegate;

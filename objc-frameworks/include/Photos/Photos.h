@@ -5,8 +5,9 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreMedia/CoreMedia.h>
 #import <dispatch/dispatch.h>
+#import <AVFoundation/AVFoundation.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIImage, AVAsset, AVPlayerItem, AVAudioMix, AVAssetExportSession, CLLocation, PHFetchOptions, PHObjectPlaceholder, PHChange, PHAsset;
+@class UIImage, CLLocation, PHFetchOptions, PHObjectPlaceholder, PHChange, PHAsset, PHLivePhoto;
 typedef NS_ENUM(NSInteger, PHAssetMediaType) { PHAssetMediaTypeUnknown, PHAssetMediaTypeImage, PHAssetMediaTypeVideo, PHAssetMediaTypeAudio };
 typedef NS_OPTIONS(NSUInteger, PHAssetMediaSubtype) {
   PHAssetMediaSubtypeNone = 0, PHAssetMediaSubtypePhotoPanorama = 1, PHAssetMediaSubtypePhotoHDR = 2, PHAssetMediaSubtypePhotoScreenshot = 4, PHAssetMediaSubtypePhotoLive = 8, PHAssetMediaSubtypePhotoDepthEffect = 16,
@@ -65,6 +66,8 @@ typedef NS_ENUM(NSInteger, PHPhotosError) { PHPhotosErrorInternalError = -1, PHP
 @property(nonatomic, readonly) PHAssetCollectionSubtype assetCollectionSubtype;
 @property(nonatomic, readonly) NSUInteger estimatedAssetCount;
 @property(nonatomic, readonly, nullable) NSDate *startDate, *endDate;
+@property(nonatomic, readonly, nullable) CLLocation *approximateLocation;
+@property(nonatomic, readonly) NSArray<NSString *> *localizedLocationNames;
 + (PHFetchResult<PHAssetCollection *> *)fetchAssetCollectionsWithType:(PHAssetCollectionType)type subtype:(PHAssetCollectionSubtype)subtype options:(nullable PHFetchOptions *)options;
 + (PHFetchResult<PHAssetCollection *> *)fetchAssetCollectionsWithLocalIdentifiers:(NSArray<NSString *> *)identifiers options:(nullable PHFetchOptions *)options;
 @end
@@ -152,6 +155,7 @@ typedef NSUInteger PHContentEditingInputRequestID;
 @property(nonatomic, readonly) PHAssetResourceType type;
 @property(nonatomic, readonly, copy) NSString *assetLocalIdentifier, *uniformTypeIdentifier, *originalFilename;
 + (NSArray<PHAssetResource *> *)assetResourcesForAsset:(PHAsset *)asset;
++ (NSArray<PHAssetResource *> *)assetResourcesForLivePhoto:(PHLivePhoto *)livePhoto;
 @end
 typedef void (^PHAssetResourceProgressHandler)(double progress);
 @interface PHAssetResourceRequestOptions : NSObject <NSCopying>
