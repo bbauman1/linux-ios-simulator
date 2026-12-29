@@ -191,6 +191,7 @@ class World:
             t = T(n, "SO" + k, lambda e: f"_c{k}({e})", lambda e: f"_s({e}, {n}.self)", "{%s=%s}" % (n, "d" * int(k))); t.default = n + "()"; return t
         if n in VALUES: s, f = VALUES[n]; return T(s, "_P?", lambda e: f"_ns({e})", lambda e: f"{f}({e}!)")
         if n == "OpaquePointer": return T("Selector", "_P?", lambda e: f"{e}.p", lambda e: f"Selector(p: {e}!)", ":")
+        if n == "UnsafeMutableRawPointer": return T(n, "_P?", lambda e: e, lambda e: f"{e}!", "^v")
         if n == "AnyClass": return T("AnyClass", "_P?", lambda e: f"_class({e})", lambda e: f"_type({e}!)", "#")
         if n == "Any": return T("Any", "_P?", lambda e: f"_any({e})", lambda e: f"_fromAny({e})!")
         if n == "AnyObject": return T("AnyObject", "_P?", lambda e: f"_object({e})", lambda e: f"_wrap({e})!")
@@ -272,7 +273,11 @@ class Generator:
         self.order = []          # class names, superclasses first
         self.getters = {}
         for h in stage.rglob("*.h"):
-            for m in re.finditer(r"@property\s*\(([^)]*getter=(\w+)[^)]*)\)[^;]*?(\w+)\s*(?:NS_\w+|API_\w+\([^)]*\)|UI_\w+)?\s*;", h.read_text()): self.getters[m[3]] = m[2]
+            # Two classes can have a property of one name, such as keyWindow, and only one of them its own getter
+            owner = None
+            for m in re.finditer(r"@(?:interface|protocol)\s+(\w+)|" + r"@property\s*\(([^)]*getter=(\w+)[^)]*)\)[^;]*?(\w+)\s*(?:NS_\w+|API_\w+\([^)]*\)|UI_\w+)?\s*;", h.read_text()):
+                if m[1]: owner = m[1]
+                else: self.getters[owner, m[4]] = m[3]
 
     def sel(self, name): return self.selectors.setdefault(name, len(self.selectors))
     def line(self, text=""): self.out.append(text)
@@ -435,7 +440,7 @@ class Generator:
             d.name = m[1]; d.type = self.w.type(m[2])
             d.settable = d.kind == "var" and (not m[3] or "set" in m[4])
             prop = d.selector
-            d.getter = self.getters.get(prop, prop)
+            d.getter = self.getters.get((re.search(r"objc\((?:cs|pl)\)(\w+)", d.usr)[1], prop), prop)
             d.setter = "set" + prop[0].upper() + prop[1:] + ":"
             return d
         d.failable = rest.startswith(("?", "!")) if d.kind == "init" else False
