@@ -171,7 +171,7 @@ static void draw_list(void) {
             cairo_stroke(cr);
         }
         text(items[i], 56, y + ROW / 2, 17, 0, 0, done[i] ? SECONDARY : TEXT);
-        ax("cell", items[i], id, done[i] ? "done" : "not done", origin, y, W, ROW);
+        ax("genericElement", items[i], id, done[i] ? "done" : "not done", origin, y, W, ROW);
         /* The list scrolls under the header, so only the visible part is tappable. */
         double visible = fmax(y, y0);
         hit(0, visible, W, y + ROW - visible, A_ITEM, i);
@@ -182,9 +182,9 @@ static void draw_list(void) {
     char left[32];
     snprintf(left, sizeof left, "%d left", remaining);
     text("Groceries", 16, top + 30, 32, 1, 0, TEXT);
-    ax("header", "Groceries", "title", "", origin + 16, top + 10, 200, 40);
+    ax("heading", "Groceries", "title", "", origin + 16, top + 10, 200, 40);
     text(left, W - 104, top + 32, 15, 0, 1, SECONDARY);
-    ax("text", left, "remaining", "", origin + W - 164, top + 18, 60, 28);
+    ax("staticText", left, "remaining", "", origin + W - 164, top + 18, 60, 28);
     text("Settings", W - 16, top + 32, 17, 0, 1, TINT);
     ax("button", "Settings", "settings-button", "", origin + W - 92, top + 10, 84, 44);
     hit(W - 92, top + 10, 84, 44, A_SETTINGS, 0);
@@ -211,7 +211,7 @@ static void toggle(double y, const char *label, const char *id, int on, int acti
     text(label, 32, y + ROW / 2, 17, 0, 0, TEXT);
     round_rect(W - 83, y + 10.5, 51, 31, 15.5, on ? GREEN : LINE);
     round_rect(on ? W - 61 : W - 81, y + 12.5, 27, 27, 13.5, WHITE);
-    ax("switch", label, id, on ? "1" : "0", origin + 16, y, W - 32, ROW);
+    ax("checkBox", label, id, on ? "1" : "0", origin + 16, y, W - 32, ROW);
     hit(16, y, W - 32, ROW, action, 0);
 }
 
@@ -219,7 +219,7 @@ static void info(double y, const char *label, const char *id, const char *value)
     round_rect(16, y, W - 32, ROW, 10, CARD);
     text(label, 32, y + ROW / 2, 17, 0, 0, TEXT);
     text(value, W - 32, y + ROW / 2, 17, 0, 1, SECONDARY);
-    ax("text", label, id, value, origin + 16, y, W - 32, ROW);
+    ax("staticText", label, id, value, origin + 16, y, W - 32, ROW);
 }
 
 static void draw_settings(void) {
@@ -230,7 +230,7 @@ static void draw_settings(void) {
     ax("button", "Back", "back-button", "", origin + 8, top + 4, 64, 44);
     hit(8, top + 4, 64, 44, A_BACK, 0);
     text("Settings", W / 2, top + 26, 17, 1, 0.5, TEXT);
-    ax("header", "Settings", "title", "", origin + W / 2 - 50, top + 4, 100, 44);
+    ax("heading", "Settings", "title", "", origin + W / 2 - 50, top + 4, 100, 44);
     toggle(y, "Dark Mode", "dark-switch", dark, A_DARK);
     toggle(y + 64, "Endless spinner", "spinner-switch", spinning, A_SPIN);
     info(y + 128, "Location", "location", location);
