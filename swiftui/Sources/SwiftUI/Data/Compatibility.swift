@@ -1,0 +1,69 @@
+import Foundation
+
+// Older names that many apps still use.
+
+public enum ColorRenderingMode: Hashable, Sendable { case nonLinear, linear, extendedLinear }
+
+public enum ContentSizeCategory: Hashable, CaseIterable, Sendable {
+    case extraSmall, small, medium, large, extraLarge, extraExtraLarge, extraExtraExtraLarge
+    case accessibilityMedium, accessibilityLarge, accessibilityExtraLarge, accessibilityExtraExtraLarge, accessibilityExtraExtraExtraLarge
+    public var isAccessibilityCategory: Bool { size.isAccessibilitySize }
+    var size: DynamicTypeSize { DynamicTypeSize.allCases[Self.allCases.firstIndex(of: self)!] }
+    init(_ size: DynamicTypeSize) { self = Self.allCases[DynamicTypeSize.allCases.firstIndex(of: size)!] }
+    public static func < (a: Self, b: Self) -> Bool { a.size < b.size }
+    public static func <= (a: Self, b: Self) -> Bool { a.size <= b.size }
+    public static func > (a: Self, b: Self) -> Bool { a.size > b.size }
+    public static func >= (a: Self, b: Self) -> Bool { a.size >= b.size }
+}
+private struct AccessibilityEnabledKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    public var sizeCategory: ContentSizeCategory { get { ContentSizeCategory(dynamicTypeSize) } set { dynamicTypeSize = newValue.size } }
+    public var accessibilityEnabled: Bool { get { self[AccessibilityEnabledKey.self] } set { self[AccessibilityEnabledKey.self] = newValue } }
+    public var accessibilityReduceMotion: Bool { false }
+    public var accessibilityReduceTransparency: Bool { false }
+    public var accessibilityDifferentiateWithoutColor: Bool { false }
+    public var accessibilityInvertColors: Bool { false }
+}
+
+/// The older way for a presented view to close itself.
+public struct PresentationMode {
+    public internal(set) var isPresented: Bool
+    var action: (() -> Void)?
+    public mutating func dismiss() { action?() }
+}
+extension EnvironmentValues {
+    public var presentationMode: Binding<PresentationMode> {
+        let isPresented = isPresented, dismiss = dismiss
+        return Binding(get: { PresentationMode(isPresented: isPresented) { MainActor.assumeIsolated { dismiss() } } }, set: { _ in })
+    }
+}
+extension View { public func environment(_ keyPath: WritableKeyPath<EnvironmentValues, ContentSizeCategory>, _ value: ContentSizeCategory) -> some View { environment(\.dynamicTypeSize, value.size) } }
+
+@MainActor @preconcurrency public protocol NavigationViewStyle {}
+public struct DefaultNavigationViewStyle: NavigationViewStyle { public init() {} }
+public struct StackNavigationViewStyle: NavigationViewStyle { public init() {} }
+public struct DoubleColumnNavigationViewStyle: NavigationViewStyle { public init() {} }
+public struct ColumnNavigationViewStyle: NavigationViewStyle {}
+extension NavigationViewStyle where Self == DefaultNavigationViewStyle { public static var automatic: Self { .init() } }
+extension NavigationViewStyle where Self == StackNavigationViewStyle { public static var stack: Self { .init() } }
+extension NavigationViewStyle where Self == ColumnNavigationViewStyle { public static var columns: Self { .init() } }
+extension View {
+    /// A phone always shows one column.
+    public func navigationViewStyle<S: NavigationViewStyle>(_ style: S) -> some View { self }
+    public func navigationBarTitle(_ title: Text) -> some View { navigationTitle(title) }
+    public func navigationBarTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(title) }
+    @_disfavoredOverload public func navigationBarTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(title) }
+    public func navigationBarTitle(_ title: Text, displayMode: NavigationBarItem.TitleDisplayMode) -> some View { navigationTitle(title).navigationBarTitleDisplayMode(displayMode) }
+    public func navigationBarTitle(_ title: LocalizedStringKey, displayMode: NavigationBarItem.TitleDisplayMode) -> some View { navigationTitle(title).navigationBarTitleDisplayMode(displayMode) }
+    @_disfavoredOverload public func navigationBarTitle<S: StringProtocol>(_ title: S, displayMode: NavigationBarItem.TitleDisplayMode) -> some View { navigationTitle(title).navigationBarTitleDisplayMode(displayMode) }
+    public func statusBar(hidden: Bool) -> some View { self }
+    public func statusBarHidden(_ hidden: Bool = true) -> some View { self }
+    public func navigationBarItems<L: View>(leading: L) -> some View { toolbar { ToolbarItem(placement: .topBarLeading) { leading } } }
+    public func navigationBarItems<T: View>(trailing: T) -> some View { toolbar { ToolbarItem(placement: .topBarTrailing) { trailing } } }
+    public func navigationBarItems<L: View, T: View>(leading: L, trailing: T) -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarLeading) { leading }
+            ToolbarItem(placement: .topBarTrailing) { trailing }
+        }
+    }
+}

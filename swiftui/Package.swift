@@ -9,7 +9,7 @@ let settings: [SwiftSetting] = [.swiftLanguageMode(.v5)] + (frameworks.map { [.u
 let links: [LinkerSetting] = frameworks.map { [.unsafeFlags(["-L", $0, "-Xlinker", "-rpath", "-Xlinker", $0])] } ?? []
 
 var targets: [Target] = [
-    .target(name: "Combine", swiftSettings: settings),
+    .target(name: "Combine", exclude: ["LICENSE-OpenCombine"], swiftSettings: settings),
     .target(name: "SwiftUI", dependencies: ["Combine"], swiftSettings: settings, linkerSettings: links),
     // App code that imports only SwiftUI, so the same files also compile in Xcode.
     .target(name: "ExampleApps", dependencies: ["SwiftUI"], path: "Examples/ExampleApps", swiftSettings: settings),
