@@ -1,0 +1,151 @@
+{
+ "role": "application",
+ "label": "CalendarSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Mar 18, 2025 at 2:30 PM",
+             "identifier": "status",
+             "value": null,
+             "frame": [
+              16,
+              80,
+              185.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "group",
+             "label": "Date",
+             "identifier": "picker",
+             "value": null,
+             "frame": [
+              16,
+              124.333,
+              214.667,
+              36.0
+             ],
+             "children": [
+              {
+               "role": "button",
+               "label": "Date and Time Picker",
+               "identifier": null,
+               "value": "2:30 PM, Mar 18, 2025",
+               "frame": [
+                16,
+                124.333,
+                214.667,
+                36.0
+               ],
+               "children": [
+                {
+                 "role": "button",
+                 "label": "Mar 18, 2025",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  124.333,
+                  124.333,
+                  36.0
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "2:30 PM",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  144.333,
+                  124.333,
+                  86.333,
+                  36.0
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

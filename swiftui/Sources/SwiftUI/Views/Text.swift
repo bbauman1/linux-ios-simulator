@@ -120,13 +120,22 @@ private struct OrphanKey: EnvironmentKey { static var defaultValue: Bool { false
 extension EnvironmentValues { var avoidsOrphans: Bool { get { self[OrphanKey.self] } set { self[OrphanKey.self] = newValue } } }
 extension Text: PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {
-        LeafNode(context) { node, view in
-            TextItem(id: node.host.itemID(node.id, 0), text: (view as! Text).resolve(in: node.env), engine: node.host.textEngine)
+        let transition = ContentTransitionState()
+        return LeafNode(context) { node, view in
+            let item = TextItem(id: node.host.itemID(node.id, 0), text: (view as! Text).resolve(in: node.env), engine: node.host.textEngine)
+            let kind = node.env.contentTransition.kind
+            if kind != .identity {
+                transition.update(kind)
+                item.split = { [unowned host = node.host] in transition.split($0, kind, in: $1, host) }
+            }
+            return item
         }
     }
 }
 final class TextItem: LayoutItem {
     let text: ResolvedText, engine: any TextEngine
+    /// Draws the text in parts instead, for content transitions.
+    var split: ((TextItem, CGRect) -> RenderNode?)?
     private var metrics: [ProposedViewSize: TextMetrics] = [:]
     init(id: Int, text: ResolvedText, engine: any TextEngine) {
         (self.text, self.engine) = (text, engine)
@@ -146,7 +155,7 @@ final class TextItem: LayoutItem {
         return nil
     }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        [RenderNode(id: id, frame: rect, content: .text(text))]
+        [split?(self, rect) ?? RenderNode(id: id, frame: rect, content: .text(text))]
     }
 }
 
