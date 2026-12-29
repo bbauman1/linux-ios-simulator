@@ -137,7 +137,7 @@ import ExampleApps
         // Only the width depends on the font.
         #expect(abs(h.frame("title")![1] - 352.167) < 0.01 && abs(h.frame("title")![3] - 40.667) < 0.01)
         #expect(abs(h.frame("count")![1] - 405.333) < 0.01 && abs(h.frame("count")![3] - 20.333) < 0.01)
-        #expect(h.element(identifier: "tapButton")?.role == "Button")
+        #expect(h.element(identifier: "tapButton")?.role == "button")
         #expect(h.element(identifier: "tapButton")?.label == "Tap me")
     }
 }
