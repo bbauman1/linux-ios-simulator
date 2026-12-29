@@ -65,6 +65,13 @@ Changes are animated by passing each tree to `Animator.update(_:animation:at:)` 
 `playsAnimatedValues`, call `advance(to:)` before each frame and `render(at:)` with the same clock. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
 without playing animations; with `SIM_RECORD=60` it also saves every frame at 60 frames per second.
 
+## Core Graphics types
+
+With `SIMFRAMEWORKS_DIR` set to the output of `frameworks/scripts/build.sh`, SwiftUI uses and re-exports the `CoreGraphics`
+module from there. That adds `Path.cgPath`, path operations, images from a `CGImage` and `GraphicsContext.withCGContext`
+(`Style/CoreGraphics.swift`). Without it the core still builds and tests, with only `CGLineCap` and `CGLineJoin` of its own.
+Tests with it need the renderer's `lib` folder in `LD_LIBRARY_PATH`.
+
 ## Clean-room rule
 
 Written from Apple's public documentation, published measurements and the reference captures in `test-apps/`. No Apple SDK

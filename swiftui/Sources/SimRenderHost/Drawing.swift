@@ -201,9 +201,7 @@ import SimSymbols
     }
 
     private func draw(_ source: ImageSource, _ drawing: ImageDrawing, _ rect: CGRect, _ context: OpaquePointer) {
-        switch source {
-        case .named(let name):
-            guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
+        func show(_ image: OpaquePointer) {
             if let tint = drawing.tint {
                 sr_context_draw_image_tinted(context, image, SrRect(rect), tint.averageColor)
             } else if drawing.capInsets != nil || drawing.isTiled {
@@ -212,6 +210,15 @@ import SimSymbols
             } else {
                 sr_context_draw_image(context, image, SrRect(rect))
             }
+        }
+        switch source {
+        case .pixels(let pixels, _):
+            // Shown at the screen's scale. Cap insets of such images count in pixels.
+            let image = pixels.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(pixels.width), Int32(pixels.height), Int64(pixels.width * 4), true, 1) }
+            if let image { show(image); sr_release(UnsafeMutableRawPointer(image)) }
+        case .named(let name):
+            guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
+            show(image)
         case .system(let request):
             var symbol = Symbols.lookup(request)
             let path = sr_path_create()!

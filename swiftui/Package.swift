@@ -2,11 +2,15 @@
 import Foundation
 import PackageDescription
 
-let settings: [SwiftSetting] = [.swiftLanguageMode(.v5)]
+// The shared Core Graphics types, as frameworks/scripts/build.sh makes them. Without SIMFRAMEWORKS_DIR the
+// core builds without them.
+let frameworks = Context.environment["SIMFRAMEWORKS_DIR"]
+let settings: [SwiftSetting] = [.swiftLanguageMode(.v5)] + (frameworks.map { [.unsafeFlags(["-I", $0])] } ?? [])
+let links: [LinkerSetting] = frameworks.map { [.unsafeFlags(["-L", $0, "-Xlinker", "-rpath", "-Xlinker", $0])] } ?? []
 
 var targets: [Target] = [
     .target(name: "Combine", swiftSettings: settings),
-    .target(name: "SwiftUI", dependencies: ["Combine"], swiftSettings: settings),
+    .target(name: "SwiftUI", dependencies: ["Combine"], swiftSettings: settings, linkerSettings: links),
     // App code that imports only SwiftUI, so the same files also compile in Xcode.
     .target(name: "ExampleApps", dependencies: ["SwiftUI"], path: "Examples/ExampleApps", swiftSettings: settings),
     .testTarget(name: "SwiftUITests", dependencies: ["SwiftUI", "ExampleApps"], swiftSettings: settings),
