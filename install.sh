@@ -1,9 +1,9 @@
 #!/bin/bash
 # Installs tapsim, an iOS simulator for Linux, from a ready-made package.
-#   curl -fsSL https://github.com/bbauman1/linux-ios-simulator/releases/latest/download/install.sh | bash
+#   curl -fsSL https://github.com/bbauman1/tapsim/releases/latest/download/install.sh | bash
 # TAPSIM_HOME is the folder to install to (~/.tapsim), and TAPSIM_PACKAGE a package that is already downloaded.
 set -euo pipefail
-repo=${TAPSIM_REPO:-bbauman1/linux-ios-simulator}
+repo=${TAPSIM_REPO:-bbauman1/tapsim}
 download() {  # file, to: from the latest release
   curl -fsSL --retry 3 "https://github.com/$repo/releases/latest/download/$1" -o "$2" && return
   echo "Could not download $1 from the latest release of github.com/$repo" >&2; return 1
