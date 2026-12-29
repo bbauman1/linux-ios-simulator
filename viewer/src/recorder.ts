@@ -1,6 +1,7 @@
 // Records the screen to an MP4 file with ffmpeg.
 import { type ChildProcess, spawn } from "node:child_process";
 import type { Rect } from "./framebuffer.ts";
+import { ReducedImage } from "./reduced.ts";
 import type { Simulator, Touch } from "./simulator.ts";
 
 const FPS = 30;
@@ -15,12 +16,7 @@ export class Recorder {
   readonly #ffmpeg: ChildProcess;
   readonly #finished: Promise<void>;
   readonly #timer: NodeJS.Timeout;
-  readonly #reduce: number;
-  readonly #width: number;
-  readonly #height: number;
-  readonly #source: [width: number, height: number];
-  /** The screen, reduced, as RGB. */
-  readonly #image: Buffer;
+  readonly #image: ReducedImage;
   #written = Promise.resolve();
   #busy = false;
   #last = performance.now();
@@ -31,18 +27,11 @@ export class Recorder {
 
   constructor(sim: Simulator, file: string) {
     this.#sim = sim;
-    const fb = sim.framebuffer;
-    this.#reduce = fb.width > 1000 ? 2 : 1;
-    this.#source = [fb.width, fb.height];
-    // H.264 needs even sizes.
-    this.#width = Math.floor(fb.width / this.#reduce / 2) * 2;
-    this.#height = Math.floor(fb.height / this.#reduce / 2) * 2;
-    this.#image = Buffer.alloc(this.#width * this.#height * 3);
-    this.#copy([0, 0, fb.width, fb.height]);
+    this.#image = new ReducedImage(sim.framebuffer);
 
     const bt709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
     this.#ffmpeg = spawn("ffmpeg", [
-      "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${this.#width}x${this.#height}`, "-r", String(FPS), "-i", "-",
+      "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${this.#image.width}x${this.#image.height}`, "-r", String(FPS), "-i", "-",
       "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
       "-pix_fmt", "yuv420p", ...bt709, "-movflags", "+faststart", "-y", file,
     ], { stdio: ["pipe", "ignore", "pipe"] });
@@ -87,9 +76,7 @@ export class Recorder {
   }
 
   readonly #onFrame = (rect: Rect) => {
-    const fb = this.#sim.framebuffer;
-    if (fb.width !== this.#source[0] || fb.height !== this.#source[1]) return;
-    this.#copy(rect);
+    this.#image.update(rect);
     this.#changed = true;
   };
 
@@ -123,7 +110,7 @@ export class Recorder {
 
   async #write(count: number): Promise<void> {
     this.#busy = true;
-    const frame = Buffer.from(this.#image);
+    const frame = Buffer.from(this.#image.pixels);
     for (const { x, y } of this.#touches.values()) this.#drawTouch(frame, x, y);
     this.#frames += count;
     const input = this.#ffmpeg.stdin!;
@@ -134,43 +121,17 @@ export class Recorder {
     this.#busy = false;
   }
 
-  /** Brings the part of the screen inside `rect` into the reduced image. */
-  #copy([x, y, w, h]: Rect): void {
-    const { pixels, width: sourceWidth } = this.#sim.framebuffer;
-    const n = this.#reduce;
-    const right = Math.min(this.#width, Math.ceil((x + w) / n));
-    const bottom = Math.min(this.#height, Math.ceil((y + h) / n));
-    const left = Math.floor(x / n);
-    for (let row = Math.floor(y / n); row < bottom; row++) {
-      let to = (row * this.#width + left) * 3;
-      let from = (row * n * sourceWidth + left * n) * 4;
-      if (n === 1) {
-        for (let column = left; column < right; column++, from += 4) {
-          this.#image[to++] = pixels[from]!;
-          this.#image[to++] = pixels[from + 1]!;
-          this.#image[to++] = pixels[from + 2]!;
-        }
-      } else {
-        const below = sourceWidth * 4;
-        for (let column = left; column < right; column++, from += 8) {
-          for (let c = 0; c < 3; c++) {
-            this.#image[to++] = (pixels[from + c]! + pixels[from + 4 + c]! + pixels[from + below + c]! + pixels[from + below + 4 + c]! + 2) >> 2;
-          }
-        }
-      }
-    }
-  }
-
   #drawTouch(frame: Buffer, x: number, y: number): void {
-    const scale = this.#sim.state.device.scale / this.#reduce;
+    const scale = this.#sim.state.device.scale / this.#image.reduce;
+    const { width, height } = this.#image;
     const [cx, cy, radius] = [x * scale, y * scale, 18 * scale];
-    for (let row = Math.max(0, Math.ceil(cy - radius)); row < Math.min(this.#height, cy + radius); row++) {
-      for (let column = Math.max(0, Math.ceil(cx - radius)); column < Math.min(this.#width, cx + radius); column++) {
+    for (let row = Math.max(0, Math.ceil(cy - radius)); row < Math.min(height, cy + radius); row++) {
+      for (let column = Math.max(0, Math.ceil(cx - radius)); column < Math.min(width, cx + radius); column++) {
         const distance = Math.hypot(column - cx, row - cy);
         if (distance > radius) continue;
         // Gray with a light rim shows on both light and dark screens.
         const [level, strength] = distance > radius - 2 * scale ? [255, 0.8] : [110, 0.5];
-        const at = (row * this.#width + column) * 3;
+        const at = (row * width + column) * 3;
         for (let c = at; c < at + 3; c++) frame[c] = frame[c]! * (1 - strength) + level * strength;
       }
     }

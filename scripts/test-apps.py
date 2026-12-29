@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Builds the test apps from their Xcode projects, plays their scripts live with real touches, and
-compares every shot with Apple's iOS 18.0 simulator. Run it through `./sim test`.
+compares every shot with Apple's iOS 18.0 simulator. Run it through `./tapsim test`.
 
-usage: ./sim test [app ...] [--dark] [--write]
+usage: ./tapsim test [app ...] [--dark] [--write]
 
 Screenshots and logs go to .sim/test/. --write puts the results into STATUS.md.
 """
@@ -47,7 +47,7 @@ def test(app, scheme):
     worst = max(shots, key=shots.get)
     return "works", f"{statistics.median(shots.values()):.1f}% of pixels differ in the middle one of {len(shots)} shots, {shots[worst]:.1f}% in the worst ({worst})"
 
-parser = argparse.ArgumentParser(prog="./sim test")
+parser = argparse.ArgumentParser(prog="./tapsim test")
 parser.add_argument("apps", nargs="*")
 parser.add_argument("--dark", action="store_true")
 parser.add_argument("--write", action="store_true")
@@ -68,6 +68,6 @@ if options.write:
     table = "\n".join(["| App | Result | Details |", "| --- | --- | --- |"]
                       + [f"| `{a}` | {results[a][0]} | {results[a][1].replace('|', '/')} |" for a in every])
     text = status.read_text()
-    start, end = "<!-- results: written by ./sim test --write -->\n", "\n<!-- end of results -->"
+    start, end = "<!-- results: written by ./tapsim test --write -->\n", "\n<!-- end of results -->"
     status.write_text(text[:text.index(start) + len(start)] + table + text[text.index(end):])
 sys.exit(0 if all(r[0] in ("works", "runs") for r in results.values()) else 1)

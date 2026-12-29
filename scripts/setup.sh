@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds everything the simulator needs into .sim/, from source. Run it through `./sim setup`.
+# Builds everything the simulator needs into .sim/, from source. Run it through `./tapsim setup`.
 # Running it again only rebuilds the parts whose sources changed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -124,4 +124,4 @@ json.dump({
     "environment": {"SWIFTUI_HOST": f"{sim}/modules/swiftui/libSimRenderHost.so"},
 }, open(f"{sim}/toolchain.json", "w"), indent=2)
 PY
-echo "Ready. Try: ./sim run test-apps/03-contacts-swiftui"
+echo "Ready. Try: ./tapsim run test-apps/03-contacts-swiftui"

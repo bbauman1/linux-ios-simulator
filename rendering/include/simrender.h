@@ -1,4 +1,4 @@
-// SimRender: drawing, text and layer tree for the Linux iOS simulator.
+// SimRender: drawing, text and layer tree for tapsim.
 //
 // Plain C interface, so Swift, Objective-C and C++ can all call it. UIKit,
 // Core Graphics, Core Text, Core Animation and SwiftUI shims sit on top.
@@ -513,6 +513,21 @@ SR_API SrLayer *sr_layer_hit_test(SrLayer *, SrPoint in_superlayer, double time)
 // Brightness behind a glass layer or container when it was last drawn, 0...1, or -1 if it never was. Small glass such as
 // bars turns dark over dark content, and so do its labels; the owner decides when, and sets SR_GLASS_DARK.
 SR_API double sr_layer_glass_luminance(const SrLayer *);
+
+// ------------------------------------------------------------- picker wheels
+// Where iOS draws the rows of a picker wheel. Lay every row out in the middle of its column, vertically centred in the
+// picker, with its anchor point at its centre, and give its layer this transform.
+typedef struct {
+    SrTransform3D transform;  // CATransform3D order, with perspective
+    SrPoint center;           // how far it moves the row's centre, for taps and accessibility
+    double opacity;           // from 1 at the front down to 0; multiply it with the text's own
+} SrWheelRow;
+// `rows` is the distance from the front in rows, positive below, with a fraction while the wheel turns. `x` is from the
+// middle of the whole picker to the row's centre. `scale` shrinks the row: iOS draws rows outside the band at 0.9 of
+// the size of the chosen one. Returns false when the row can't be seen.
+SR_API bool sr_wheel_row(double rows, double row_height, double picker_height, double x, double scale, SrWheelRow *out);
+// The reverse, for taps: the distance from the front, in rows, of what shows `y` below the middle.
+SR_API double sr_wheel_rows_at(double y, double row_height, double picker_height);
 
 // ------------------------------------------------------------- animations
 typedef enum { SR_FILL_REMOVED = 0, SR_FILL_FORWARDS = 1, SR_FILL_BACKWARDS = 2, SR_FILL_BOTH = 3 } SrFillMode;
