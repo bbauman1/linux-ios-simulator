@@ -74,10 +74,12 @@ Each of these has a test in `tests/main.m`:
   are measured, those of small, tinted, pressed and disabled ones are not
 - `UIVisualEffectView` with `UIGlassEffect`, `UIGlassContainerEffect` and `UIBlurEffect`. `UIVibrancyEffect` leaves content as
   it is, and `interactive` glass does not react to touches yet
-- The iOS 27 look: glass tab bar with the lens that lifts under a finger, bar buttons, alerts and search
-  field, measured on 27.2. It is the default on the iPhone 17.
-  `SIM_IOS=18` or `SIM_IOS=27` chooses for any device. Missing: glass sheets,
-  action sheets and menus, and a floating search field above a tab bar
+- The iOS 27 look, measured on 27.2 and the default on the iPhone 17. `SIM_IOS=18` or `SIM_IOS=27` chooses for any device.
+  - Glass tab bar with the lens that lifts under a finger, `UITab`, `UISearchTab`, `bottomAccessory` and `tabBarMinimizeBehavior`
+  - Bar buttons that share a piece of glass, alerts, and the search field
+  - Glass button configurations; switches, sliders and segmented controls whose handles turn into a lens
+  - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
+  - Missing: glass sheets, action sheets and menus, a floating search field above a tab bar, and the search field that a search tab opens
 - `UILabel` and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every

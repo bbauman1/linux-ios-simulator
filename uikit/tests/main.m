@@ -1319,6 +1319,114 @@ static void TestLayoutManager(void) {
   [one writeToFile:@"/tmp/out/layout-a.png" atomically:YES]; [two writeToFile:@"/tmp/out/layout-b.png" atomically:YES];
 }
 
+// Zooming, and names that Telegram's modules use
+@interface ZoomSpy : NSObject <UIScrollViewDelegate> { @public UIView *_shown; int _began, _zoomed, _ended; CGFloat _final; } @end
+@implementation ZoomSpy
+- (UIView *)viewForZoomingInScrollView:(UIScrollView *)s { return _shown; }
+- (void)scrollViewWillBeginZooming:(UIScrollView *)s withView:(UIView *)v { _began++; }
+- (void)scrollViewDidZoom:(UIScrollView *)s { _zoomed++; }
+- (void)scrollViewDidEndZooming:(UIScrollView *)s withView:(UIView *)v atScale:(CGFloat)k { _ended++; _final = k; }
+@end
+static void Pinch(CGPoint middle, CGFloat from, CGFloat to) {
+  for (int i = 0; i < 2; i++) SIMHostTouch(UITouchPhaseBegan, i, CGPointMake(middle.x + (i ? from : -from), middle.y));
+  for (int n = 1; n <= 20; n++) {
+    CGFloat d = from + (to - from) * n / 20;
+    for (int i = 0; i < 2; i++) SIMHostTouch(UITouchPhaseMoved, i, CGPointMake(middle.x + (i ? d : -d), middle.y));
+    SIMHostAdvance(1.0 / 60);
+  }
+  for (int i = 0; i < 2; i++) SIMHostTouch(UITouchPhaseEnded, i, CGPointMake(middle.x + (i ? to : -to), middle.y));
+}
+static void TestZoom(void) {
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  UIScrollView *v = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 100, 300, 300)];
+  v.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  UIView *in = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 600)];
+  [v addSubview:in]; [c.view addSubview:v];
+  v.contentSize = in.bounds.size;
+  ZoomSpy *spy = [ZoomSpy new];
+  spy->_shown = in; v.delegate = spy;
+  CHECK(!v.pinchGestureRecognizer && v.zoomScale == 1);
+  v.maximumZoomScale = 3;
+  CHECK(v.pinchGestureRecognizer != nil);
+  v.contentOffset = CGPointMake(0, 100);
+  v.zoomScale = 2;
+  // The middle stays where it is.
+  NEAR(v.contentSize.width, 600, 0.01); NEAR(v.contentSize.height, 1200, 0.01); NEAR(v.contentOffset.x, 150, 0.01); NEAR(v.contentOffset.y, 350, 0.01); NEAR(in.frame.origin.x, 0, 0.01);
+  v.zoomScale = 9; NEAR(v.zoomScale, 3, 0.001);
+  [v zoomToRect:CGRectMake(100, 200, 150, 150) animated:NO];
+  NEAR(v.zoomScale, 2, 0.001); NEAR(v.contentOffset.x, 200, 0.01); NEAR(v.contentOffset.y, 400, 0.01);
+  [v setZoomScale:1 animated:YES]; SIMHostAdvance(1);
+  NEAR(v.zoomScale, 1, 0.001); CHECK(spy->_ended == 1 && spy->_final == 1, "%d", spy->_ended);
+  // Two fingers keep hold of what is under them.
+  v.contentOffset = CGPointMake(0, 100); SIMHostAdvance(0.1);
+  CGPoint finger = CGPointMake(200, 250), was = [in convertPoint:finger fromView:nil];
+  Pinch(finger, 40, 90);
+  CGPoint is = [in convertPoint:finger fromView:nil];
+  CHECK(spy->_began == 1 && spy->_ended == 2 && v.zoomScale > 1.6 && v.zoomScale < 2.3, "%d %d %g", spy->_began, spy->_ended, v.zoomScale);
+  NEAR(is.x, was.x, 1); NEAR(is.y, was.y, 1);
+  SIMHostAdvance(1);
+  // Past the limit it gives a little, and goes back.
+  Pinch(finger, 20, 90);
+  CHECK(v.zoomBouncing && !v.zooming); SIMHostAdvance(1);
+  CHECK(!v.zoomBouncing); NEAR(v.zoomScale, 3, 0.001);
+  Pinch(finger, 90, 15); SIMHostAdvance(1);
+  NEAR(v.zoomScale, 1, 0.001); NEAR(v.contentOffset.x, 0, 0.01);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(150, 300));
+  CGFloat y = v.contentOffset.y;
+  for (int n = 1; n <= 10; n++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(150, 300 - 8 * n)); SIMHostAdvance(1.0 / 60); }
+  CHECK(v.contentOffset.y > y + 40, "one finger still scrolls: %g", v.contentOffset.y - y);
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(150, 220)); SIMHostAdvance(2);
+  // The keyboard's owner lets go when a drag begins.
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(0, 40, 200, 30)];
+  [c.view addSubview:f]; [f becomeFirstResponder];
+  CHECK(f.isFirstResponder);
+  CHECK([v endEditing:NO] && f.isFirstResponder);
+  v.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(150, 200));
+  for (int n = 1; n <= 5; n++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(150, 200 + 8 * n)); SIMHostAdvance(1.0 / 60); }
+  CHECK(!f.isFirstResponder);
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(150, 240)); SIMHostAdvance(2);
+  [f becomeFirstResponder];
+  CHECK([c.view endEditing:YES] && !f.isFirstResponder);
+}
+static void TestSmallNames(void) {
+  CGFloat h, s, b, a;
+  [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
+  NEAR(h, 0.7, 0.001); NEAR(s, 0.4, 0.001); NEAR(b, 0.8, 0.001); NEAR(a, 0.5, 0.001);
+  UIImage *dot = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(9, 9)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.whiteColor setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, 9, 9)] fill]; }];
+  UIImage *wide = [dot stretchableImageWithLeftCapWidth:4 topCapHeight:4];
+  CHECK(UIEdgeInsetsEqualToEdgeInsets(wide.capInsets, UIEdgeInsetsMake(4, 4, 4, 4)) && wide.leftCapWidth == 4 && wide.resizingMode == UIImageResizingModeStretch);
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(10, 300, 100, 100)], *m = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 50, 100)];
+  v.backgroundColor = UIColor.redColor; m.backgroundColor = UIColor.blackColor; v.maskView = m;
+  [c.view addSubview:v];
+  __block NSTimeInterval d = 0;
+  [UIView animateWithDuration:0.7 animations:^{ d = UIView.inheritedAnimationDuration; }];
+  NEAR(d, 0.7, 0.001); CHECK(UIView.inheritedAnimationDuration == 0 && v.layer.mask == m.layer);
+  UIPointerInteraction *p = [[UIPointerInteraction alloc] initWithDelegate:nil];
+  [v addInteraction:p];
+  CHECK(p.view == v && [[UIPointerRegion regionWithRect:v.bounds identifier:@"a"] isEqual:[UIPointerRegion regionWithRect:v.bounds identifier:@"a"]]);
+  // A turn given through a value function
+  CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform"];
+  turn.valueFunction = [CAValueFunction functionWithName:kCAValueFunctionRotateZ];
+  turn.fromValue = @0; turn.toValue = @(M_PI); turn.duration = 1;
+  [v.layer addAnimation:turn forKey:@"turn"]; SIMHostAdvance(0.5);
+  NEAR(((CALayer *)v.layer.presentationLayer).transform.m11, 0, 0.1);
+  // Confetti
+  CAEmitterCell *cell = [CAEmitterCell emitterCell];
+  cell.contents = (__bridge id)dot.CGImage; cell.contentsScale = dot.scale; cell.birthRate = 50; cell.lifetime = 1; cell.velocity = 100; cell.emissionRange = M_PI; cell.yAcceleration = 50;
+  cell.color = UIColor.greenColor.CGColor;
+  CAEmitterLayer *e = [CAEmitterLayer new];
+  e.emitterPosition = CGPointMake(200, 400); e.emitterCells = @[cell];
+  [c.view.layer addSublayer:e];
+  for (int i = 0; i < 120; i++) SIMHostAdvance(1.0 / 60);
+  CHECK(labs((long)e.sublayers.count - 50) <= 3, "%lu particles", (unsigned long)e.sublayers.count);
+  CHECK(((CALayer *)e.sublayers.firstObject).position.y != ((CALayer *)e.sublayers.lastObject).position.y);
+  e.birthRate = 0; for (int i = 0; i < 80; i++) SIMHostAdvance(1.0 / 60);
+  CHECK(!e.sublayers.count, "%lu left", (unsigned long)e.sublayers.count);
+}
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
   gWindow.rootViewController = c;
@@ -2196,6 +2304,102 @@ static void TestPods(void) {
   __unused int nothing;
 }
 
+static CGRect FrameOf(NSString *ident) { NSArray<NSNumber *> *f = SIMHostFindElement(ident)[@"frame"]; return f ? CGRectMake(f[0].doubleValue, f[1].doubleValue, f[2].doubleValue, f[3].doubleValue) : CGRectNull; }
+static BOOL Near(CGRect a, CGFloat x, CGFloat y, CGFloat w, CGFloat h) { return fabs(a.origin.x - x) < 0.5 && fabs(a.origin.y - y) < 0.5 && fabs(a.size.width - w) < 0.5 && fabs(a.size.height - h) < 0.5; }
+// The controls of test-apps/14-glass-uikit; frames are those of iOS 27.2.
+static void TestGlass(NSString *root) {
+  UITabBarController *tabs = [UITabBarController new];
+  __block UIScrollView *scroll = nil;
+  UITabViewControllerProvider page = ^UIViewController *(UITab *t) {
+    UIViewController *c = [UIViewController new];
+    c.title = @"Page";
+    UIScrollView *s = [[UIScrollView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    s.contentSize = CGSizeMake(402, 3000);
+    c.view = s;
+    if (!scroll) scroll = s;
+    UIBarButtonItem *done = [[UIBarButtonItem alloc] initWithPrimaryAction:[UIAction actionWithTitle:@"Done" image:nil identifier:nil handler:^(UIAction *a) {}]];
+    done.style = UIBarButtonItemStyleProminent;
+    UIBarButtonItem *like = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"heart"] style:UIBarButtonItemStylePlain target:nil action:NULL];
+    UIBarButtonItem *share = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"heart"] style:UIBarButtonItemStylePlain target:nil action:NULL];
+    like.accessibilityIdentifier = @"like"; share.accessibilityIdentifier = @"share"; done.accessibilityIdentifier = @"done";
+    c.navigationItem.rightBarButtonItems = @[ done, [UIBarButtonItem fixedSpaceItem], share, like ];
+    return [[UINavigationController alloc] initWithRootViewController:c];
+  };
+  UISearchTab *search = [[UISearchTab alloc] initWithViewControllerProvider:page];
+  tabs.tabs = @[ [[UITab alloc] initWithTitle:@"Home" image:[UIImage systemImageNamed:@"house"] identifier:@"home" viewControllerProvider:page],
+                 [[UITab alloc] initWithTitle:@"Library" image:nil identifier:@"library" viewControllerProvider:page], search ];
+  tabs.tabBarMinimizeBehavior = UITabBarMinimizeBehaviorOnScrollDown;
+  UILabel *l = [UILabel new];
+  l.text = @"Now playing";
+  l.accessibilityIdentifier = @"accessory";
+  tabs.bottomAccessory = [[UITabAccessory alloc] initWithContentView:l];
+  gWindow.rootViewController = tabs;
+  SIMHostAdvance(0.1);
+  CHECK(tabs.selectedTab == tabs.tabs[0] && search.tabBarController == tabs);
+  CHECK(Near(FrameOf(@"Home"), 25, 795, 124, 54) && Near(FrameOf(@"Library"), 139, 795, 124, 54) && Near(FrameOf(@"Search"), 253, 795, 124, 54));
+  CHECK(Near(FrameOf(@"accessory"), 21, 735, 360, 48));
+  // The two images share a capsule, so they touch; the space keeps Done 12 points away.
+  CGRect like = FrameOf(@"like"), share = FrameOf(@"share"), done = FrameOf(@"done");
+  CHECK(fabs(CGRectGetMaxX(like) - share.origin.x) < 0.5 && fabs(done.origin.x - CGRectGetMaxX(share) - 12) < 0.5 && fabs(CGRectGetMaxX(done) - 386) < 0.5);
+  CGFloat inset = scroll.adjustedContentInset.bottom;
+  SIMHostSwipe(CGPointMake(200, 500), CGPointMake(200, 480), 0.3);
+  SIMHostAdvance(1);
+  CHECK(Near(FrameOf(@"Library"), 139, 795, 124, 54));  // not far enough
+  SIMHostSwipe(CGPointMake(200, 650), CGPointMake(200, 300), 0.3);
+  SIMHostAdvance(2);
+  CHECK(Near(FrameOf(@"Home"), 28, 798, 48, 48) && Near(FrameOf(@"Search"), 326, 798, 48, 48) && CGRectIsNull(FrameOf(@"Library")));
+  CHECK(Near(FrameOf(@"accessory"), 90, 798, 222, 48));
+  CHECK(fabs(inset - scroll.adjustedContentInset.bottom - 56) < 0.5);
+  // Scrolling up a little keeps it small, a tap brings it back.
+  SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 400), 0.6);
+  SIMHostAdvance(1);
+  CHECK(Near(FrameOf(@"Home"), 28, 798, 48, 48));
+  SIMHostTap(CGPointMake(51, 821));
+  SIMHostAdvance(1);
+  CHECK(Near(FrameOf(@"Home"), 25, 795, 124, 54) && Near(FrameOf(@"accessory"), 21, 735, 360, 48) && tabs.selectedIndex == 0);
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 500), 0.3);
+  SIMHostAdvance(1);
+  CHECK(CGRectIsNull(FrameOf(@"Library")));
+  for (int i = 0; i < 6; i++) { SIMHostSwipe(CGPointMake(200, 200), CGPointMake(200, 700), 0.2); SIMHostAdvance(1.5); }
+  CHECK(!CGRectIsNull(FrameOf(@"Library")));  // back at the top
+  SIMHostSwipe(CGPointMake(200, 650), CGPointMake(200, 300), 0.3);
+  SIMHostAdvance(2);
+  SIMHostTap(CGPointMake(350, 821));
+  SIMHostAdvance(1);
+  CHECK(tabs.selectedTab == search && !CGRectIsNull(FrameOf(@"Library")), "%@ %@ %@", tabs.selectedTab.title, NSStringFromCGRect(FrameOf(@"Library")), NSStringFromCGRect(FrameOf(@"Search")));
+
+  // Controls: a tap on a segment, and a drag of the selection.
+  UIViewController *c = [UIViewController new];
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"Day", @"Week", @"Month" ]];
+  s.frame = CGRectMake(24, 545, 340, 36);
+  s.selectedSegmentIndex = 0;
+  [c.view addSubview:s];
+  UIButtonConfiguration *k = [UIButtonConfiguration glassButtonConfiguration];
+  k.title = @"Glass";
+  UIButton *b = [UIButton buttonWithConfiguration:k primaryAction:nil];
+  [b sizeToFit];
+  CHECK(b.bounds.size.height > 30);
+  UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:[UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]];
+  v.frame = CGRectMake(0, 0, 80, 60);
+  v.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:12]];
+  [v layoutIfNeeded];
+  CHECK(v.layer.cornerRadius == 12);
+  v.cornerConfiguration = [UICornerConfiguration capsuleConfiguration];
+  [v layoutIfNeeded];
+  CHECK(v.layer.cornerRadius == 30);
+  gWindow.rootViewController = c;
+  SIMHostAdvance(0.1);
+  SIMHostTap(CGPointMake(307, 563));
+  SIMHostAdvance(0.5);
+  CHECK(s.selectedSegmentIndex == 2);
+  SIMHostSwipe(CGPointMake(307, 563), CGPointMake(194, 563), 0.4);
+  SIMHostAdvance(0.5);
+  CHECK(s.selectedSegmentIndex == 1);
+  SIMHostTap(CGPointMake(194, 563));
+  SIMHostAdvance(0.5);
+  CHECK(s.selectedSegmentIndex == 1);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -2214,7 +2418,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -2251,6 +2455,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
+    TestGlass(dir);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

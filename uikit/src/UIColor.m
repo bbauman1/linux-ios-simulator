@@ -107,6 +107,16 @@ static void P3ToSRGB(double *p) {
   if (w) *w = k[0]; if (a) *a = k[3];
   return YES;
 }
+- (BOOL)getHue:(CGFloat *)h saturation:(CGFloat *)s brightness:(CGFloat *)v alpha:(CGFloat *)a {
+  const CGFloat *k = CGColorGetComponents(self.CGColor);
+  CGFloat hi = MAX(k[0], MAX(k[1], k[2])), lo = MIN(k[0], MIN(k[1], k[2])), d = hi - lo, t = 0;
+  if (d > 0) t = hi == k[0] ? (k[1] - k[2]) / d : hi == k[1] ? 2 + (k[2] - k[0]) / d : 4 + (k[0] - k[1]) / d;
+  if (h) *h = (t < 0 ? t + 6 : t) / 6;
+  if (s) *s = hi > 0 ? d / hi : 0;
+  if (v) *v = hi;
+  if (a) *a = k[3];
+  return YES;
+}
 - (BOOL)getRed:(CGFloat *)r green:(CGFloat *)g blue:(CGFloat *)b alpha:(CGFloat *)a {
   const CGFloat *k = CGColorGetComponents(self.CGColor);
   if (r) *r = k[0]; if (g) *g = k[1]; if (b) *b = k[2]; if (a) *a = k[3];
