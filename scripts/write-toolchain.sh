@@ -16,7 +16,7 @@ cat > "$sim/toolchain.json" <<JSON
   "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock", "FoundationAdditions", "Combine", "Security"],
   "foundationSources": ["$sim/modules/uikit/shadow/FoundationShadow.swift"],
   "headerSearchPaths": ["$headers", "$sim/modules/uikit"],
-  "linuxPackages": ["swift-numerics", "xctest-dynamic-overlay", "zipfoundation"],
+  "linuxPackages": ["opencombine", "swift-log", "swift-numerics", "xctest-dynamic-overlay", "zipfoundation"],
   "pluralStrings": false,
   "runtimeLibraryPaths": ["$sim/foundation", "$sim/render/lib", "$sim/symbols/lib", "$sim/swift/usr/lib/swift/linux", "$sim/gnustep/lib"],
   "modulePathsWhenImported": {
