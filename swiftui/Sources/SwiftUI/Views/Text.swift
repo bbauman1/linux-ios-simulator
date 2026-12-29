@@ -250,6 +250,10 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
 /// Measures text. The renderer provides the real one, `EstimatedTextEngine` stands in for tests.
 @_spi(Host) public protocol TextEngine {
     @MainActor func measure(_ text: ResolvedText, in proposal: ProposedViewSize) -> TextMetrics
+    // For editing. Indices count UTF-16 units.
+    @MainActor func caret(_ text: ResolvedText, width: CGFloat, _ index: Int) -> CGRect
+    @MainActor func selectionRects(_ text: ResolvedText, width: CGFloat, _ range: Range<Int>) -> [CGRect]
+    @MainActor func index(_ text: ResolvedText, width: CGFloat, at point: CGPoint) -> Int
 }
 
 /// Deterministic text metrics without any font files. Line heights follow the system font's

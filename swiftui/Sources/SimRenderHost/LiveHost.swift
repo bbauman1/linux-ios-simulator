@@ -99,6 +99,8 @@ import Foundation
             switch String(cString: event.text) {
             case "return": type("\n", id)
             case "delete": type("\u{8}", id)
+            case "left", "right":
+                if host.moveCaret(by: String(cString: event.text) == "left" ? -1 : 1) { simlink_reply_ok(link, id) } else { simlink_reply_error(link, id, "no text field has focus") }
             default: simlink_reply_error(link, id, "this key is not supported by SwiftUI yet")
             }
         case SIMLINK_TREE:
@@ -126,6 +128,7 @@ import Foundation
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: launchValues(isDark: isDark), imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
+        host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"
         needsRender = true
     }
     private func loadAssets(_ text: RenderTextEngine) {

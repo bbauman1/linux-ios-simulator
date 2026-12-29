@@ -19,11 +19,18 @@ extension LabeledContent where Label == Text, Content == Text {
 
 // MARK: - Input settings
 
-// The keyboard is outside the core, so most of these have nothing to change yet.
 public enum SubmitLabel: Hashable, Sendable { case done, go, send, join, route, search, `return`, next, `continue` }
 public enum TextInputAutocapitalization: Hashable, Sendable { case never, words, sentences, characters }
 extension View {
     public func autocorrectionDisabled(_ disable: Bool = true) -> some View { self }
     public func textInputAutocapitalization(_ value: TextInputAutocapitalization?) -> some View { environment(\.autocapitalization, value ?? .sentences) }
-    public func submitLabel(_ label: SubmitLabel) -> some View { self }
+    public func submitLabel(_ label: SubmitLabel) -> some View { environment(\.submitLabel, label) }
+    /// For `keyboardType`, which takes a UIKit type.
+    @_spi(Host) public func keyboardKind(_ kind: KeyboardKind) -> some View { environment(\.keyboardKind, kind) }
+}
+private struct SubmitLabelKey: EnvironmentKey { static var defaultValue: SubmitLabel { .return } }
+private struct KeyboardKindKey: EnvironmentKey { static var defaultValue: KeyboardKind { .text } }
+extension EnvironmentValues {
+    var submitLabel: SubmitLabel { get { self[SubmitLabelKey.self] } set { self[SubmitLabelKey.self] = newValue } }
+    var keyboardKind: KeyboardKind { get { self[KeyboardKindKey.self] } set { self[KeyboardKindKey.self] = newValue } }
 }

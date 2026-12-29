@@ -167,6 +167,8 @@ final class ScrollItem: UnaryItem {
     }
 }
 extension View {
+    /// Whether lists, forms and text editors have their usual background.
+    public func scrollContentBackground(_ visibility: Visibility) -> some View { environment(\.hidesScrollBackground, visibility == .hidden) }
     public func scrollIndicators(_ visibility: ScrollIndicatorVisibility) -> some View { self }
     public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View {
         environment(\.scrollMargins, placement == .scrollIndicators ? EdgeInsets() : EdgeInsets(edges, length ?? 0))
@@ -198,6 +200,8 @@ extension EnvironmentValues {
     var scrollTargets: ScrollTargets? { get { self[ScrollTargetsKey.self] } set { self[ScrollTargetsKey.self] = newValue } }
     var scrollBehavior: _ScrollTargetBehaviorKind? { get { self[ScrollBehaviorKey.self] } set { self[ScrollBehaviorKey.self] = newValue } }
 }
+private struct HidesBackgroundKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var hidesScrollBackground: Bool { get { self[HidesBackgroundKey.self] } set { self[HidesBackgroundKey.self] = newValue } } }
 private struct ScrollMarginsKey: EnvironmentKey { static var defaultValue: EdgeInsets { EdgeInsets() } }
 extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollMarginsKey.self] } set { self[ScrollMarginsKey.self] = newValue } } }
 
@@ -233,6 +237,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     let content: Content
     var selection: ListSelection?
     @Environment(\.editMode) private var editMode
+    @Environment(\.hidesScrollBackground) private var isBare
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
@@ -278,7 +283,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
             .padding(EdgeInsets(top: top, leading: isInset ? 20 : 0, bottom: isPlain ? 0 : 20, trailing: isInset ? 20 : 0))
         })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(isPlain ? Color.systemBackground : Color.groupedBackground)
+        .background(isBare ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)
         .transformPreference(BarKey.self) { $0.isGrouped = !isPlain }
     }
 }
