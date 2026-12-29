@@ -64,6 +64,7 @@ import Foundation
     public var opacity = 1.0
     /// In the node's own coordinates.
     public var clip: Path?
+    public var clipsEvenOdd = false
     /// Shows the content only where these are opaque.
     public var mask: [RenderNode]?
     public var transforms: [RenderTransform] = []

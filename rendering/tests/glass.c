@@ -61,11 +61,11 @@ static SrLayer *content(SrLayer *root) {
 }
 static int by_value(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return (d > 0) - (d < 0); }
 
-enum { NOTHING, OLD_BLUR, GLASS, GLASS_CLEAR, GLASS_ALERT, GLASS_SIX, GLASS_RESIZED, GLASS_STILL, GLASS_LENS, CASES };
+enum { NOTHING, OLD_BLUR, GLASS, GLASS_CLEAR, GLASS_ALERT, GLASS_SIX, GLASS_RESIZED, GLASS_STILL, GLASS_LENS, GLASS_CAPSULE, CASES };
 static void timing(void) {
     static const char *names[CASES] = {"no bar", "tab bar, plain backdrop blur", "tab bar, regular glass", "tab bar, clear glass",
                                        "alert-sized glass (300 x 170)", "six glass pieces (bars, buttons, search)",
-                                       "tab bar, glass changing size every frame", "tab bar, only content elsewhere moves", "tab bar with the lens being dragged"};
+                                       "tab bar, glass changing size every frame", "tab bar, only content elsewhere moves", "tab bar with the lens being dragged", "tab bar with the selection capsule"};
     double base = 0;
     for (int c = 0; c < CASES; c++) {
         SrLayer *root = sr_layer_create(SR_LAYER_PLAIN);
@@ -83,6 +83,15 @@ static void timing(void) {
             glass(root, sr_rect(51, 352, 300, 170), 34, "frosted");
         } else if (c != NOTHING) {
             bar = glass(root, tab, 31, c == GLASS_CLEAR ? "clear" : "regular");
+            if (c == GLASS_CAPSULE) {
+                SrLayer *pill = sr_layer_create(SR_LAYER_PLAIN);
+                sr_layer_set_frame(pill, sr_rect(4, 4, 94, 54));
+                sr_layer_set_number(pill, SR_CORNER_RADIUS, 27);
+                sr_layer_set_color(pill, SR_BACKGROUND_COLOR, sr_rgba(0, 0, 0, 1));
+                sr_layer_set_number(pill, SR_BLEND_MODE, SR_BLEND_GLASS_FILL_LIGHT);
+                sr_layer_insert(bar, pill, -1);
+                sr_release(pill);
+            }
             if (c == GLASS_LENS) lens = glass(root, sr_rect(100, 783, 119.3, 77), 38.5, "lens");
             if (c == GLASS_SIX) {
                 glass(root, sr_rect(16, 62, 44, 44), 22, "regular");

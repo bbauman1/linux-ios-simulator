@@ -80,7 +80,7 @@ import Foundation
             sr_context_begin_layer(context)
             layers += 1
         }
-        if let clip = node.clip { withPath(clip) { sr_context_clip_path(context, $0, false) } }
+        if let clip = node.clip { withPath(clip) { sr_context_clip_path(context, $0, node.clipsEvenOdd) } }
         switch node.content {
         case .group: break
         case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)

@@ -185,7 +185,7 @@ struct GlassTabBar: View {
                     }
                 }
                 .padding(.horizontal, extra / 2)
-                .mask { PillShape(pill: pill, isHole: true).fill(Color.black, style: FillStyle(eoFill: true)) }
+                .clipShape(PillShape(pill: pill, isHole: true), style: FillStyle(eoFill: true))
                 HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { _, item in
                         tab(item, pitch, isSelected: true).scaleEffect(isLifted ? Self.magnification : 1)
