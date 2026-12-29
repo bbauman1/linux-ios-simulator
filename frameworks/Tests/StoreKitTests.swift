@@ -31,7 +31,9 @@ final class Shop: NSObject, SKProductsRequestDelegate, SKPaymentTransactionObser
     var unfinished = 0; for await _ in Transaction.unfinished { unfinished += 1 }; same(unfinished, 1, "unfinished"); await bought.finish()
     guard case .success(let again) = try await pro.purchase() else { fatalError() }; same(again.unsafePayloadValue.id, bought.id, "bought once")
     _ = try await coin.purchase(options: [.quantity(3)]); same(await coin.latestTransaction?.unsafePayloadValue.purchasedQuantity, 3, "quantity"); let coinLeft = await coin.currentEntitlement; check(coinLeft == nil, "used up")
-    _ = try await club.purchase(); same(try await club.subscription!.status.first?.state, .subscribed, "subscribed"); let secondTrial = await club.subscription!.isEligibleForIntroOffer; check(!secondTrial, "no second trial")
+    _ = try await club.purchase(); let joined = await club.latestTransaction?.unsafePayloadValue
+    same(joined?.offerType, .introductory, "offer"); same(joined?.offerPaymentModeStringRepresentation, "FREE_TRIAL", "offer payment"); same(joined?.price, 0, "trial price"); same(bought.price, pro.price, "price"); same(bought.currencyCode, "USD", "currency"); same(bought.storefrontCountryCode, "USA", "storefront")
+    same(try await club.subscription!.status.first?.state, .subscribed, "subscribed"); let secondTrial = await club.subscription!.isEligibleForIntroOffer; check(!secondTrial, "no second trial")
     var owned: [String] = []; for await item in Transaction.currentEntitlements { owned.append(item.unsafePayloadValue.productID) }; same(owned, ["club", "pro"], "entitlements")
     try await Task.sleep(for: .milliseconds(50)); _ = try await bought.beginRefundRequest(in: NSObject()); same(await updates.value, bought.id, "a refund is an update"); let proLeft = await pro.currentEntitlement; check(proLeft == nil, "refunded")
     do { _ = try await coin.purchase(options: [.quantity(0)]); check(false, "quantity 0") } catch { check(error is Product.PurchaseError, "quantity 0") }
