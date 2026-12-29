@@ -214,3 +214,54 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
   _asked = now;
 }
 @end
+
+@implementation UICollectionViewTransitionLayout { NSMutableDictionary<NSString *, NSNumber *> *_values; }
+- (instancetype)initWithCurrentLayout:(UICollectionViewLayout *)a nextLayout:(UICollectionViewLayout *)b {
+  if ((self = [super init])) { _currentLayout = a; _nextLayout = b; _values = [NSMutableDictionary new]; }
+  return self;
+}
+- (void)simAttach:(UICollectionView *)v { [super simAttach:v]; [_currentLayout simAttach:v]; [_nextLayout simAttach:v]; }
+- (void)setTransitionProgress:(CGFloat)p { _transitionProgress = p; [self invalidateLayout]; }
+- (void)updateValue:(CGFloat)v forAnimatedKey:(NSString *)k { _values[k] = @(v); }
+- (CGFloat)valueForAnimatedKey:(NSString *)k { return _values[k].doubleValue; }
+- (void)prepareLayout { [super prepareLayout]; [_currentLayout simPrepare]; [_nextLayout simPrepare]; }
+static CGFloat Mix(CGFloat a, CGFloat b, CGFloat t) { return a + (b - a) * t; }
+- (CGSize)collectionViewContentSize {
+  CGSize a = _currentLayout.collectionViewContentSize, b = _nextLayout.collectionViewContentSize;
+  return CGSizeMake(Mix(a.width, b.width, _transitionProgress), Mix(a.height, b.height, _transitionProgress));
+}
+- (UICollectionViewLayoutAttributes *)simMix:(UICollectionViewLayoutAttributes *)a with:(UICollectionViewLayoutAttributes *)b {
+  if (!a || !b) return a ?: b;
+  UICollectionViewLayoutAttributes *m = [a copy];
+  CGFloat t = _transitionProgress;
+  CGAffineTransform p = a.transform, q = b.transform;
+  m.transform = CGAffineTransformIdentity;
+  m.size = CGSizeMake(Mix(a.size.width, b.size.width, t), Mix(a.size.height, b.size.height, t));
+  m.center = CGPointMake(Mix(a.center.x, b.center.x, t), Mix(a.center.y, b.center.y, t));
+  m.transform = CGAffineTransformMake(Mix(p.a, q.a, t), Mix(p.b, q.b, t), Mix(p.c, q.c, t), Mix(p.d, q.d, t), Mix(p.tx, q.tx, t), Mix(p.ty, q.ty, t));
+  m.alpha = Mix(a.alpha, b.alpha, t);
+  m.zIndex = t < 0.5 ? a.zIndex : b.zIndex;
+  return m;
+}
+- (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p {
+  return [self simMix:[_currentLayout layoutAttributesForItemAtIndexPath:p] with:[_nextLayout layoutAttributesForItemAtIndexPath:p]];
+}
+- (UICollectionViewLayoutAttributes *)layoutAttributesForSupplementaryViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
+  return [self simMix:[_currentLayout layoutAttributesForSupplementaryViewOfKind:k atIndexPath:p] with:[_nextLayout layoutAttributesForSupplementaryViewOfKind:k atIndexPath:p]];
+}
+- (NSArray *)layoutAttributesForElementsInRect:(CGRect)r {
+  // What either layout shows there, or shows on the way.
+  NSMutableArray *out = [NSMutableArray new];
+  NSMutableSet *seen = [NSMutableSet new];
+  for (UICollectionViewLayout *l in @[ _currentLayout, _nextLayout ])
+    for (UICollectionViewLayoutAttributes *a in [l layoutAttributesForElementsInRect:CGRectInset(r, -r.size.width, -r.size.height)]) {
+      NSArray *key = @[ @(a.representedElementCategory), a.representedElementKind ?: @"", a.indexPath ];
+      if ([seen containsObject:key] || a.representedElementCategory == UICollectionElementCategoryDecorationView) continue;
+      [seen addObject:key];
+      UICollectionViewLayoutAttributes *m = a.representedElementCategory == UICollectionElementCategoryCell ? [self layoutAttributesForItemAtIndexPath:a.indexPath]
+          : [self layoutAttributesForSupplementaryViewOfKind:a.representedElementKind atIndexPath:a.indexPath];
+      if (m && CGRectIntersectsRect(m.frame, r)) [out addObject:m];
+    }
+  return out;
+}
+@end

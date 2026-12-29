@@ -17,6 +17,7 @@ static int gFailures, gChecks;
 #include "../examples/MenusApp.h"
 #include "../examples/SheetsApp.h"
 #include "../examples/GridsApp.h"
+#include "../examples/TextApp.h"
 #include "../examples/TasksApp.h"
 #include "../examples/StoreApp.h"
 #include "../examples/MotionApp.h"
@@ -2304,6 +2305,186 @@ static void TestPods(void) {
   __unused int nothing;
 }
 
+@interface CountedItems : NSObject <UICollectionViewDataSource>
+@end
+@implementation CountedItems
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 4; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p { return [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p]; }
+@end
+// The steps of test-apps/12-text-uikit/flow.json, then what it doesn't touch.
+static void TapKeys(NSString *text) {
+  for (NSUInteger i = 0; i < text.length; i++) {
+    NSString *c = [text substringWithRange:NSMakeRange(i, 1)];
+    if ([c isEqual:@"\n"]) { SIMHostTap(Center(@"Return")); SIMHostAdvance(0.1); continue; }
+    if ([c isEqual:@" "]) c = @"space";
+    else if (!SIMHostFindElement(c)) {
+      BOOL shows = SIMHostFindElement(@"shift") != nil, letter = [NSCharacterSet.letterCharacterSet characterIsMember:[c characterAtIndex:0]];
+      SIMHostTap(Center(letter ? (shows ? @"shift" : @"letters") : @"numbers")); SIMHostAdvance(0.1);
+      if (letter && !SIMHostFindElement(c)) { SIMHostTap(Center(@"shift")); SIMHostAdvance(0.1); }
+    }
+    CHECK(SIMHostFindElement(c), "no key %@", c);
+    SIMHostTap(Center(c)); SIMHostAdvance(0.1);
+  }
+}
+static void TestOldNames(void) {
+  UIFont *f = [UIFont systemFontOfSize:17];
+  CGSize one = [@"Hello there" sizeWithFont:f], two = [@"Hello there" sizeWithFont:f constrainedToSize:CGSizeMake(60, 100) lineBreakMode:NSLineBreakByWordWrapping];
+  CHECK(one.height < 25 && two.width <= 60 && two.height > 1.5 * one.height, "%f %f", two.width, two.height);
+  NSMutableData *data = [NSMutableData new];
+  NSKeyedArchiver *a = [[NSKeyedArchiver alloc] initForWritingWithMutableData:data];
+  [a encodeCGSize:CGSizeMake(3, 4.5) forKey:@"s"]; [a encodeCGRect:CGRectMake(1, 2, 3, 4) forKey:@"r"]; [a finishEncoding];
+  NSKeyedUnarchiver *u = [[NSKeyedUnarchiver alloc] initForReadingWithData:data];
+  CHECK([u decodeCGSizeForKey:@"s"].height == 4.5 && CGRectEqualToRect([u decodeCGRectForKey:@"r"], CGRectMake(1, 2, 3, 4)) && [u decodeCGPointForKey:@"none"].x == 0);
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 200, 80)];
+  v.text = @"ab";
+  [v setMarkedText:@"xyz" selectedRange:NSMakeRange(1, 0)];
+  CHECK([v.text isEqual:@"abxyz"] && v.markedTextRange && v.selectedRange.location == 3);
+  [v setMarkedText:@"q" selectedRange:NSMakeRange(1, 0)];
+  CHECK([v.text isEqual:@"abq"], "%@", v.text);
+  [v unmarkText];
+  CHECK(!v.markedTextRange && [v.text isEqual:@"abq"]);
+  UICollectionViewFlowLayout *small = [UICollectionViewFlowLayout new], *large = [UICollectionViewFlowLayout new];
+  small.itemSize = CGSizeMake(50, 50); large.itemSize = CGSizeMake(100, 100);
+  UICollectionViewTransitionLayout *t = [[UICollectionViewTransitionLayout alloc] initWithCurrentLayout:small nextLayout:large];
+  CountedItems *items = [CountedItems new];
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 300) collectionViewLayout:t];
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  c.dataSource = items;
+  t.transitionProgress = 0.5;
+  [c layoutIfNeeded];
+  CHECK([c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width == 75, "%f", [c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width);
+}
+@interface Bubble : UIView <UIEditMenuInteractionDelegate>
+@end
+@implementation Bubble
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (void)copy:(id)s { UIPasteboard.generalPasteboard.string = @"bubble"; }
+- (void)translate:(id)s { UIPasteboard.generalPasteboard.string = @"translated"; }
+- (UIMenu *)editMenuInteraction:(UIEditMenuInteraction *)i menuForConfiguration:(UIEditMenuConfiguration *)c suggestedActions:(NSArray *)a {
+  NSMutableArray *all = [a mutableCopy];
+  for (int n = 0; n < 6; n++) [all addObject:[UIAction actionWithTitle:[NSString stringWithFormat:@"Action %d", n] image:nil identifier:nil handler:^(UIAction *x) { UIPasteboard.generalPasteboard.string = x.title; }]];
+  return [UIMenu menuWithChildren:all];
+}
+@end
+static void TestEditMenu(void) {
+  UIView *root = FreshRoot();
+  Bubble *b = [[Bubble alloc] initWithFrame:CGRectMake(50, 300, 200, 40)];
+  [root addSubview:b];
+  [b becomeFirstResponder];
+  UIEditMenuInteraction *i = [[UIEditMenuInteraction alloc] initWithDelegate:b];
+  [b addInteraction:i];
+  [i presentEditMenuWithConfiguration:[UIEditMenuConfiguration configurationWithIdentifier:nil sourcePoint:CGPointMake(100, 0)]]; SIMHostAdvance(0.5);
+  CHECK(SIMHostFindElement(@"Copy") && !SIMHostFindElement(@"Paste") && SIMHostFindElement(@"Action 0") && !SIMHostFindElement(@"Action 5"));
+  for (int n = 0; n < 4 && !SIMHostFindElement(@"Action 5"); n++) { SIMHostTap(Center(@"Forward")); SIMHostAdvance(0.2); }
+  CHECK(SIMHostFindElement(@"Action 5") && SIMHostFindElement(@"Back") && !SIMHostFindElement(@"Forward"));
+  SIMHostTap(Center(@"Action 5")); SIMHostAdvance(0.5);
+  CHECK([UIPasteboard.generalPasteboard.string isEqual:@"Action 5"] && !SIMHostFindElement(@"Back"));
+  UIMenuController *m = UIMenuController.sharedMenuController;
+  m.menuItems = @[ [[UIMenuItem alloc] initWithTitle:@"Translate" action:@selector(translate:)] ];
+  [m showMenuFromView:b rect:b.bounds]; SIMHostAdvance(0.5);
+  CHECK(m.menuVisible && m.menuFrame.size.height == 48 && CGRectGetMaxY(m.menuFrame) < 300);
+  SIMHostTap(Center(@"Translate")); SIMHostAdvance(0.5);
+  CHECK(!m.menuVisible && [UIPasteboard.generalPasteboard.string isEqual:@"translated"]);
+  [m showMenuFromView:b rect:b.bounds]; SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(200, 700)); SIMHostAdvance(0.5);
+  CHECK(!m.menuVisible && !SIMHostFindElement(@"Translate"));
+  m.menuItems = nil;
+  [b resignFirstResponder];
+}
+static void TestKeyboard(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"text"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  SIMHostSetHardwareKeyboard(NO);
+  NSMutableArray *notes = [NSMutableArray new];
+  NSArray *names = @[ UIKeyboardWillShowNotification, UIKeyboardDidShowNotification, UIKeyboardWillHideNotification, UIKeyboardDidHideNotification ];
+  NSMutableArray *watching = [NSMutableArray new];
+  __block CGRect end = CGRectZero;
+  for (NSString *n in names) [watching addObject:[NSNotificationCenter.defaultCenter addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *x) {
+    [notes addObject:[n substringWithRange:NSMakeRange(10, n.length - 22)]];
+    end = [x.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+  }]];
+  TextViewController *page = [TextViewController new];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:page]; SIMHostAdvance(0.5);
+  UIView *follower = [UIView new];
+  follower.translatesAutoresizingMaskIntoConstraints = NO;
+  [page.view addSubview:follower];
+  [NSLayoutConstraint activateConstraints:@[ [follower.bottomAnchor constraintEqualToAnchor:page.view.keyboardLayoutGuide.topAnchor], [follower.heightAnchor constraintEqualToConstant:10], [follower.leadingAnchor constraintEqualToAnchor:page.view.leadingAnchor], [follower.widthAnchor constraintEqualToConstant:0] ]];
+  SIMHostAdvance(0);
+  CGFloat h = UIScreen.mainScreen.bounds.size.height;
+  CHECK(CGRectGetMaxY(follower.frame) == h - 34, "%f", CGRectGetMaxY(follower.frame));
+  Both(dir, @"start");
+  SIMHostTap(Center(@"name")); SIMHostAdvance(1);
+  CHECK([notes isEqual:(@[ @"WillShow", @"DidShow" ])], "%@", notes);
+  CHECK(end.origin.y == h - 291 && end.size.height == 291);
+  CHECK(CGRectGetMaxY(follower.frame) == h - 291, "%f", CGRectGetMaxY(follower.frame));
+  TapKeys(@"Hi");
+  CHECK([SIMHostFindElement(@"name")[@"value"] isEqual:@"Hi"], "%@", SIMHostFindElement(@"name"));
+  Both(dir, @"name-typed");
+  SIMHostTap(Center(@"next")); SIMHostAdvance(1);
+  Both(dir, @"email-keyboard");
+  CHECK(end.size.height == 336);
+  TapKeys(@"a@b");
+  CHECK([SIMHostFindElement(@"email")[@"value"] isEqual:@"a@b"], "%@", SIMHostFindElement(@"email"));
+  SIMHostTap(Center(@"next")); SIMHostAdvance(1);
+  TapKeys(@"abc"); SIMHostAdvance(2);
+  Both(dir, @"password-typed");
+  [notes removeAllObjects];
+  SIMHostTap(Center(@"done")); SIMHostAdvance(1);
+  CHECK([notes isEqual:(@[ @"WillHide", @"DidHide" ])], "%@", notes);
+  CHECK(!SIMHostFindElement(@"space") && CGRectGetMaxY(follower.frame) == h - 34);
+  Both(dir, @"fields-done");
+
+  page = [TextViewController new];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:page]; SIMHostAdvance(0.5);
+  SIMHostTap(Center(@"amount")); SIMHostAdvance(1);
+  TapKeys(@"12.5");
+  CHECK([SIMHostFindElement(@"amount")[@"value"] isEqual:@"12.5"], "%@", SIMHostFindElement(@"amount"));
+  Both(dir, @"decimal-pad");
+  SIMHostTap(Center(@"keyboard-done")); SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"keyboard-done"));
+  SIMHostTap(Center(@"editor")); SIMHostAdvance(1);
+  UITextView *editor = (UITextView *)[page valueForKey:@"_editor"];
+  UIPasteboard.generalPasteboard.string = @"pasted";
+  CGPoint mid = Center(@"editor");
+  SIMHostTouch(UITouchPhaseBegan, 0, mid); SIMHostAdvance(1); SIMHostTouch(UITouchPhaseEnded, 0, mid); SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Select All") && SIMHostFindElement(@"Paste") && !SIMHostFindElement(@"Copy"));
+  Both(dir, @"edit-menu");
+  SIMHostTap(Center(@"Select All")); SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Copy") && !SIMHostFindElement(@"Select All") && editor.selectedRange.length == 15);
+  Both(dir, @"selected");
+  // The lower handle, dragged left over "text."
+  CGRect last = [editor convertRect:[editor caretRectForPosition:editor.endOfDocument] toView:nil];
+  CGFloat to = [editor convertRect:[editor caretRectForPosition:[editor positionFromPosition:editor.beginningOfDocument offset:10]] toView:nil].origin.x;
+  SIMHostSwipe(CGPointMake(last.origin.x + 1, CGRectGetMaxY(last) + 6), CGPointMake(to + 1, CGRectGetMaxY(last) + 6), 0.5); SIMHostAdvance(0.5);
+  CHECK(NSEqualRanges(editor.selectedRange, NSMakeRange(0, 10)), "%@", NSStringFromRange(editor.selectedRange));
+  SIMHostTap(Center(@"Copy")); SIMHostAdvance(0.5);
+  CHECK([UIPasteboard.generalPasteboard.string isEqual:@"Edit this "] && !SIMHostFindElement(@"Copy"), "%@", UIPasteboard.generalPasteboard.string);
+  [editor selectAll:nil]; SIMHostAdvance(0.5);
+  TapKeys(@"Ok\nTwo\nThree"); SIMHostAdvance(1);
+  CHECK([editor.text isEqual:@"Ok\nTwo\nThree"], "%@", editor.text);
+  Both(dir, @"editor-lines");
+  // Capital letters: two taps on shift lock it. Two spaces end a sentence. Delete repeats while held.
+  editor.text = @"x"; SIMHostAdvance(0.1);
+  CGPoint shift = Center(@"shift");
+  SIMHostTap(shift); SIMHostAdvance(0.05); SIMHostTap(shift); SIMHostAdvance(0.1);
+  TapKeys(@"AB");
+  SIMHostTap(shift); SIMHostAdvance(0.1);
+  TapKeys(@"c  d");
+  CHECK([editor.text isEqual:@"xABc. d"] || [editor.text isEqual:@"xABc. D"], "%@", editor.text);
+  SIMHostTouch(UITouchPhaseBegan, 0, Center(@"delete")); SIMHostAdvance(2); SIMHostTouch(UITouchPhaseEnded, 0, Center(@"delete")); SIMHostAdvance(0.1);
+  CHECK(!editor.text.length, "%@", editor.text);
+  // A hardware keyboard sends the keys away and keeps the view above them.
+  SIMHostType(@"q"); SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"space") && SIMHostFindElement(@"keyboard-done"));
+  CHECK(CGRectGetMaxY(gWindow.bounds) - end.origin.y == 44 + 34, "%f", end.origin.y);
+  SIMHostKey(@"keyboard"); SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"space"));
+  SIMHostTap(Center(@"keyboard-done")); SIMHostAdvance(1);
+  Both(dir, @"editor-done");
+  for (id w in watching) [NSNotificationCenter.defaultCenter removeObserver:w];
+  SIMHostSetHardwareKeyboard(YES);
+}
+
 static CGRect FrameOf(NSString *ident) { NSArray<NSNumber *> *f = SIMHostFindElement(ident)[@"frame"]; return f ? CGRectMake(f[0].doubleValue, f[1].doubleValue, f[2].doubleValue, f[3].doubleValue) : CGRectNull; }
 static BOOL Near(CGRect a, CGFloat x, CGFloat y, CGFloat w, CGFloat h) { return fabs(a.origin.x - x) < 0.5 && fabs(a.origin.y - y) < 0.5 && fabs(a.size.width - w) < 0.5 && fabs(a.size.height - h) < 0.5; }
 // The controls of test-apps/14-glass-uikit; frames are those of iOS 27.2.
@@ -2410,6 +2591,7 @@ int main(int argc, char **argv) {
     CHECK(system([NSString stringWithFormat:@"'%s' /tmp -AppleLanguages '(fr)'", argv[0]].UTF8String) == 0);
     if (argc > 2 && !strcmp(argv[2], "iphone16")) {
       SIMHostSetDevice(SIMDeviceIPhone16);
+      SIMHostSetHardwareKeyboard(YES);
       SIMHostLaunch(@"AppDelegate");
       TestHello(dir);
       TestCanvas(dir);
@@ -2420,10 +2602,11 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu();
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }
+    SIMHostSetHardwareKeyboard(YES);
     SIMHostLaunch(@"AppDelegate");
     TestHello(dir);
     TestGeometry();

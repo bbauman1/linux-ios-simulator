@@ -192,6 +192,8 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic, weak) UIViewController<SIMBarOwner> *simBarOwner;
 /// How much further the bar above can grow when the content is pulled down.
 @property(nonatomic) CGFloat simTopSlack;
+/// What the keyboard covers, in a table controller's table.
+@property(nonatomic) CGFloat simKeyboardInset;
 @end
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
@@ -290,6 +292,43 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @protocol SIMKeyboardClient
 - (void)simType:(NSString *)text;
 - (void)simKey:(NSString *)name;
+@property(nonatomic, readonly) BOOL simWantsKeyboard;
+/// Up to 60 characters.
+@property(nonatomic, readonly) NSString *simBeforeCaret;
+- (NSRange)simWordRangeAt:(NSUInteger)index;
+/// The delegate's edit menu, or nil.
+- (UIMenu *)simEditMenuFor:(NSRange)range suggested:(NSArray<UIMenuElement *> *)actions;
+@end
+/// The bubble with Cut, Copy and Paste. One is open at a time.
+@interface SIMEditMenu : NSObject
++ (instancetype)showElements:(NSArray<UIMenuElement *> *)elements at:(CGRect)targetInWindow in:(UIView *)view arrow:(UIEditMenuArrowDirection)direction closed:(void (^)(void))closed;
+/// What the responder can do now, with the app's UIMenuController items.
++ (NSArray<UIMenuElement *> *)standardActionsFor:(UIResponder *)responder;
++ (SIMEditMenu *)open;
++ (NSTimeInterval)closedAt;
+/// A touch anywhere else closes it, and still does what it does.
++ (void)touchBeganAt:(CGPoint)point;
+@property(nonatomic, readonly) UIView *view, *panel;
+@property(nonatomic, readonly) CGRect frame;
+- (void)move:(CGRect)targetInWindow;
+- (void)close;
+@end
+extern UIColor *SIMSelectionColor(UIView *view);
+/// Selection handles, holding to place the caret, and the edit menu of a text field or text view.
+@interface SIMTextSelection : NSObject
+- (instancetype)initWithView:(UIView<UITextInput> *)view;
+- (void)update;
+- (void)showMenu;
+/// After a tap: the menu opens if the caret was there already.
+- (void)tapped:(BOOL)sameCaret;
+@end
+/// How much of the screen the keyboard and the view above it take, and how much of a view they cover.
+extern CGFloat SIMKeyboardHeight(void), SIMKeyboardOverlap(UIView *view);
+/// The view is laid out again, animated, when the keyboard comes or goes. An object with simKeyboardChanged gets that instead.
+extern void SIMFollowKeyboard(id view);
+extern UIWindow *SIMKeyboardWindow(void);
+@protocol SIMKeyboardFollower
+- (void)simKeyboardChanged;
 @end
 @interface UITextField () <SIMKeyboardClient>
 @property(nonatomic, readonly) UIColor *simPlaceholderColor, *simClearColor;
@@ -351,6 +390,7 @@ extern CGFloat SIMSideMargin(CGFloat width);
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
 @property(nonatomic, weak) UIResponder *simFirstResponder;
+@property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
 @property(nonatomic, readonly) CALayer *simScreenLayer;
 @end

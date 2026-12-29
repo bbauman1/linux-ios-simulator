@@ -27,6 +27,9 @@
 #define CF_ENUM(...) NS_ENUM(__VA_ARGS__)
 #define CF_OPTIONS(...) NS_OPTIONS(__VA_ARGS__)
 #endif
+typedef uint32_t FourCharCode;
+typedef float Float32;
+typedef double Float64;
 #define SIM_CF(kind) __attribute__((objc_bridge(kind)))
 #define SIM_CF_MUTABLE(kind) __attribute__((objc_bridge_mutable(kind)))
 
@@ -47,6 +50,8 @@ typedef struct { CFIndex location, length; } CFRange;
 CF_INLINE CFRange CFRangeMake(CFIndex l, CFIndex n) { CFRange r = {l, n}; return r; }
 typedef CF_ENUM(CFIndex, CFComparisonResult) { kCFCompareLessThan = -1L, kCFCompareEqualTo = 0, kCFCompareGreaterThan = 1 };
 
+// Functions here follow the naming rules, so ARC converts what goes in and out without bridging casts.
+#pragma clang arc_cf_code_audited begin
 typedef const void SIM_CF(id) *CFTypeRef;
 typedef const struct SIM_CF(id) __CFAllocator *CFAllocatorRef;
 typedef const struct SIM_CF(NSString) __CFString *CFStringRef;
@@ -234,10 +239,21 @@ CF_EXPORT const double kCFCoreFoundationVersionNumber;
 #define kCFCoreFoundationVersionNumber_iOS_10_0 1348
 #define kCFCoreFoundationVersionNumber_iOS_11_0 1443.00
 
+#pragma clang arc_cf_code_audited end
+
 // Core Graphics functions that take CF types. CoreGraphics.h itself only knows Foundation.
 #import <CoreGraphics/CoreGraphics.h>
 #define CGDataProviderCreateWithCFData(d) CGDataProviderCreateWithNSData((__bridge NSData *)(CFDataRef)(d))
 #define CGDataProviderCopyData(p) ((__bridge_retained CFDataRef)CGDataProviderCopyNSData(p))
+// Core Graphics' own declaration takes the colors as an NSArray; apps also pass a CFArray.
+static inline __attribute__((overloadable)) CF_RETURNS_RETAINED CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef space, CFArrayRef colors, const CGFloat *locations) {
+  return CGGradientCreateWithColors(space, (__bridge NSArray *)colors, locations);
+}
+#pragma clang arc_cf_code_audited begin
+CF_EXPORT CFStringRef CFURLCreateStringByAddingPercentEscapes(CFAllocatorRef a, CFStringRef s, CFStringRef leave, CFStringRef escape, CFStringEncoding encoding) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapes(CFAllocatorRef a, CFStringRef s, CFStringRef leave) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CFAllocatorRef a, CFStringRef s, CFStringRef leave, CFStringEncoding encoding) CF_RETURNS_RETAINED;
+#pragma clang arc_cf_code_audited end
 #include <libkern/OSByteOrder.h>
 #include <CoreFoundation/CFSocket.h>
 #include <CoreFoundation/CFStream.h>
