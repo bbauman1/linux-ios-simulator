@@ -50,6 +50,39 @@ static struct gs_ivar_list *convert_ivars(const apple_ivar_list *in, size_t slid
   return out;
 }
 
+static void add_descriptions(Protocol *p, const apple_method_list *in, BOOL required, BOOL instance) {
+  for (uint32_t i = 0; in && i < in->count; i++)
+    protocol_addMethodDescription(p, sel_registerTypedName_np(in->list[i].name, in->list[i].types),
+                                  in->list[i].types, required, instance);
+}
+
+// The registered protocol for a record Swift emitted, creating it if no
+// Objective-C code in the process defines it.
+static Protocol *protocol_for(const apple_protocol *in) {
+  Protocol *p = objc_getProtocol(in->name);
+  if (p) return p;
+  if (!(p = objc_allocateProtocol(in->name))) return objc_getProtocol(in->name);
+  for (uintptr_t i = 0; in->protocols && i < in->protocols->count; i++)
+    protocol_addProtocol(p, protocol_for(in->protocols->list[i]));
+  add_descriptions(p, in->methods, YES, YES);
+  add_descriptions(p, in->classMethods, YES, NO);
+  add_descriptions(p, in->optionalMethods, NO, YES);
+  add_descriptions(p, in->optionalClassMethods, NO, NO);
+  objc_registerProtocol(p);
+  return p;
+}
+
+static void add_protocols(Class cls, const apple_protocol_list *in) {
+  for (uintptr_t i = 0; in && i < in->count; i++) class_addProtocol(cls, protocol_for(in->list[i]));
+}
+
+static void add_methods(Class cls, const apple_method_list *in) {
+  // A category's method wins over the class's own, as in Objective-C.
+  for (uint32_t i = 0; in && i < in->count; i++)
+    class_replaceMethod(cls, sel_registerTypedName_np(in->list[i].name, in->list[i].types),
+                        in->list[i].imp, in->list[i].types);
+}
+
 static void convert(swift_gs_class *c, int meta) {
   struct gs_class *g = (void *)c;
   const apple_class_ro *ro = ro_of(c);
@@ -75,7 +108,7 @@ enum { gs_flag_resolved = 1 << 9, gs_flag_swift = 1 << 30 };
 static int is_swift(swift_gs_class *c) { return (((struct gs_class *)c)->info & gs_flag_swift) != 0; }
 static int is_loaded(swift_gs_class *c) { return (((struct gs_class *)c)->info & gs_flag_resolved) != 0; }
 
-void swift_gnustep_registerClass(swift_gs_class *cls) {
+__attribute__((visibility("default"))) void swift_gnustep_registerClass(swift_gs_class *cls) {
   if (is_loaded(cls)) return;
   // Swift superclasses may be later in the same image's list.
   if (cls->superclass && is_swift(cls->superclass)) swift_gnustep_registerClass(cls->superclass);
@@ -84,16 +117,24 @@ void swift_gnustep_registerClass(swift_gs_class *cls) {
   void *list[1] = {cls};
   struct gs_init init = {.cls_begin = list, .cls_end = list + 1};
   __objc_load(&init);
+  add_protocols((Class)cls, ro_of(cls)->protocols);
 }
 
-void swift_gnustep_registerClasses(swift_gs_class **classes, size_t count) {
+__attribute__((visibility("default"))) void swift_gnustep_registerClasses(swift_gs_class **classes, size_t count) {
   for (size_t i = 0; i < count; i++)
     if (classes[i]) swift_gnustep_registerClass(classes[i]);
 }
 
-void swift_gnustep_registerImage(void *objcInit, swift_gs_class **begin, swift_gs_class **end) {
+__attribute__((visibility("default"))) void swift_gnustep_registerImage(void *objcInit, swift_gs_class **begin, swift_gs_class **end,
+    const apple_category **categories, const apple_category **categoriesEnd) {
   // Load the image's Clang classes first: Swift classes may inherit from them.
   // libobjc2 ignores the image's own later call for the same record.
   if (objcInit) __objc_load(objcInit);
   swift_gnustep_registerClasses(begin, end - begin);
+  for (const apple_category **c = categories; c < categoriesEnd; c++) {
+    if (!*c || !(*c)->cls) continue;
+    add_methods((*c)->cls, (*c)->methods);
+    add_methods(object_getClass((id)(*c)->cls), (*c)->classMethods);
+    add_protocols((*c)->cls, (*c)->protocols);
+  }
 }
