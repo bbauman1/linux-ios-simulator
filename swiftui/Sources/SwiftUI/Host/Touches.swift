@@ -136,6 +136,7 @@ extension ViewHost {
         case .dragging(let handler, let origin): handler.ended(dragPoint(touch, time), origin)
         case .scrolling(let id):
             guard let target = interaction(id) else { break }
+            if let node = node(where: { $0.id == id })?.node, TouchTracker.rubberBand(touch.stretch.height, node.frame.height) > RefreshableContent<EmptyView>.pullDistance { target.onRefresh?() }
             let axes = target.scrollAxes, velocity = CGSize(width: axes.contains(.horizontal) ? velocity.width : 0, height: axes.contains(.vertical) ? velocity.height : 0)
             let isFast = hypot(velocity.width, velocity.height) > 50 && touch.stretch == .zero
             if target.settlesOnTargets || !isFast {

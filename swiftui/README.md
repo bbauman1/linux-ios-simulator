@@ -96,7 +96,7 @@ headers, private interfaces, fonts or symbols. OpenSwiftUI was considered as a b
 Apple's private implementation, and it has no lists, forms, navigation stack, scroll view or tabs.
 
 `Sources/Combine` is [OpenCombine](https://github.com/OpenCombine/OpenCombine) (MIT, license beside the sources), which
-its authors wrote from Combine's public interface and tested behavior. Only `Locks.swift` is ours. 1,485 of its 1,486
+its authors wrote from Combine's public interface and tested behavior. Only `Locks.swift` and `Merge.swift` are ours. 1,485 of its 1,486
 portable tests pass here; the other one checks how a key path is printed.
 
 ## Known gaps

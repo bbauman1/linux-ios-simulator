@@ -24,6 +24,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     var offset = CGPoint.zero, stretch = CGSize.zero
     private let paging = PageState()
     private var page: Int?
+    private var refreshing: Task<Void, Never>?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
@@ -31,7 +32,35 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     }
     override func reevaluate() {
         page = evaluate { (view as! ScrollContainer<Content>).page?.wrappedValue }
-        child = reconcile(child, (view as! ScrollContainer<Content>).content, env)
+        updateContent()
+    }
+    private func updateContent() {
+        let view = view as! ScrollContainer<Content>
+        if env.refresh != nil, view.axes == .vertical, view.page == nil {
+            // Only the outermost scroll view refreshes.
+            var inner = env
+            inner.refresh = nil
+            child = reconcile(child, RefreshableContent(content: view.content, isRefreshing: refreshing != nil), inner)
+        } else {
+            child = reconcile(child, view.content, env)
+        }
+    }
+    private func refresh() {
+        guard refreshing == nil, let action = env.refresh else { return }
+        refreshing = Task { @MainActor [weak self] in
+            await action()
+            guard let self, isMounted else { return }
+            endRefreshing()
+        }
+        withAnimation { invalidate() }
+    }
+    private func endRefreshing() {
+        refreshing = nil
+        withAnimation { invalidate() }
+    }
+    override func willUnmount() {
+        super.willUnmount()
+        refreshing?.cancel()
     }
     override func makeItems() -> [LayoutItem] {
         guard let content = child?.singleItem() else { return [] }
@@ -44,16 +73,16 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             guard stretch != $0 else { return }
             stretch = $0
             invalidate()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) })]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() })]
     }
 }
 final class ScrollItem: UnaryItem {
     let axes: Axis.Set, offset: () -> CGPoint, setOffset: (CGPoint) -> Void, env: EnvironmentValues
     let behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets
     let stretch: CGSize, setStretch: (CGSize) -> Void
-    let paging: PageState, page: (index: Int, set: (Int) -> Void)?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?) {
-        (self.paging, self.page) = (paging, page)
+    let paging: PageState, page: (index: Int, set: (Int) -> Void)?, refresh: (() -> Void)?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?) {
+        (self.paging, self.page, self.refresh) = (paging, page, refresh)
         (self.stretch, self.setStretch) = (stretch, setStretch)
         (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
         (self.behavior, self.targets, self.margins) = (behavior, targets, margins)
@@ -95,6 +124,7 @@ final class ScrollItem: UnaryItem {
         interaction.scrollAxes = axes
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         interaction.settlesOnTargets = behavior != nil
+        interaction.onRefresh = refresh
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
             // Where the finger went down decides how far one flick can go.

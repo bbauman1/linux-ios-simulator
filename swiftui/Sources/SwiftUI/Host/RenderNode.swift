@@ -124,6 +124,8 @@ import Foundation
     public var scrollAxes = Axis.Set.vertical, settlesOnTargets = false
     /// Moves the content past its end by some points, without changing the scroll position.
     var onStretch: ((CGSize) -> Void)?
+    /// Loads new content, once the finger has pulled far enough and lets go.
+    var onRefresh: (() -> Void)?
     var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
