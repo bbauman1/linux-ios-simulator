@@ -62,7 +62,7 @@ extension View {
         }
     }
     public func onTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View { interactive { $0.onTap = action; $0.tapCount = count } }
-    public func onLongPressGesture(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10, perform action: @escaping () -> Void, onPressingChanged: ((Bool) -> Void)? = nil) -> some View { interactive { $0.onLongPress = action; $0.onPress = onPressingChanged } }
+    public func onLongPressGesture(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10, perform action: @escaping () -> Void, onPressingChanged: ((Bool) -> Void)? = nil) -> some View { interactive { $0.onLongPress = action; $0.longPressDuration = minimumDuration; $0.onPress = onPressingChanged } }
     public func coordinateSpace<T: Hashable>(name: T) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: AnyHashable(name)) { _ in } } }
     public func coordinateSpace(_ name: NamedCoordinateSpace) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: name.name) { _ in } } }
 

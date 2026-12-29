@@ -260,7 +260,7 @@ struct WheelColumn<Row: View>: View {
             }
         }
         .frame(height: Self.height).clipped().contentShape(Rectangle())
-        .interactive { $0.onScroll = { move(-$0.height / Self.step, isEnd: $1) } }
+        .interactive { $0.settlesOnTargets = true; $0.onScroll = { move(-$0.height / Self.step, isEnd: $1) } }
     }
 }
 /// The gray bar behind the selected rows.
