@@ -18,7 +18,7 @@ Start a session on your app's repository and paste this:
 ```text
 Build my iOS app and show me what it looks like, using tapsim, an iOS simulator for Linux.
 
-1. Install it: git clone --depth 1 https://github.com/bbauman1/linux-ios-simulator ~/tapsim && ~/tapsim/tapsim setup
+1. Install it: git clone --depth 1 https://github.com/bbauman1/tapsim ~/tapsim && ~/tapsim/tapsim setup
    This takes 7 to 15 minutes, so run it in the background and wait until it prints "Ready".
 2. Find the folder with my app's .xcodeproj or .xcworkspace and run ~/tapsim/tapsim run <that folder> --background
 3. Run ~/tapsim/tapsim start_recording, then use the app like a person would: tapsim tree shows what is on screen,
@@ -35,7 +35,7 @@ tapsim supports only part of iOS. If my app doesn't build, don't change my code.
 You need Ubuntu 24.04 (x86_64), Node.js 22.18 or later, and about 4 GB of disk space.
 
 ```sh
-git clone --depth 1 https://github.com/bbauman1/linux-ios-simulator ~/tapsim
+git clone --depth 1 https://github.com/bbauman1/tapsim ~/tapsim
 export PATH="$HOME/tapsim:$PATH"
 tapsim setup              # once, about 7 minutes on 4 cores
 tapsim run ~/my-app       # the folder with your .xcodeproj. Prints a link to open in your browser
