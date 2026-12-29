@@ -348,11 +348,6 @@ struct Renderer {
             canvas->restore();
         }
     }
-    static SkColor4f plain_glass(const GlassStyle &s, float alpha) {
-        if (s.tint.fA > 0) return {s.tint.fR, s.tint.fG, s.tint.fB, s.tint.fA * 0.9f * alpha};
-        float v = s.dark ? 0.15f : 0.97f;
-        return {v, v, v, (s.kind == SR_GLASS_CLEAR ? 0.12f : 0.6f) * alpha};
-    }
     void draw_own_glass(const SrLayer *l, const Presentation &p) {
         SkMatrix m = canvas->getLocalToDeviceAs3x3();
         if (p.num(SR_GLASS_SPACING) > 0) {
