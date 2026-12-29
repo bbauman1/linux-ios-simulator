@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #if __has_include(<_foundation_unicode/unumberformatter.h>)   // the ICU inside Swift's Foundation
+#include <_foundation_unicode/ubrk.h>
 #include <_foundation_unicode/ulistformatter.h>
 #include <_foundation_unicode/unum.h>
 #include <_foundation_unicode/unumberformatter.h>
@@ -9,6 +10,7 @@
 #include <_foundation_unicode/ureldatefmt.h>
 #include <_foundation_unicode/ustring.h>
 #else
+#include <unicode/ubrk.h>
 #include <unicode/ulistformatter.h>
 #include <unicode/unum.h>
 #include <unicode/unumberformatter.h>
@@ -102,3 +104,13 @@ int32_t sim_add32(int32_t amount, volatile int32_t *value) { return __atomic_add
 int64_t sim_add64(int64_t amount, volatile int64_t *value) { return __atomic_add_fetch(value, amount, __ATOMIC_SEQ_CST); }
 bool sim_swap32(int32_t old, int32_t new_value, volatile int32_t *value) { return __atomic_compare_exchange_n(value, &old, new_value, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
 bool sim_swap64(int64_t old, int64_t new_value, volatile int64_t *value) { return __atomic_compare_exchange_n(value, &old, new_value, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+
+int32_t sim_text_breaks(bool words, const uint16_t *text, int32_t length, int32_t *ends, int32_t *kinds, int32_t capacity) {
+  UErrorCode error = U_ZERO_ERROR;
+  UBreakIterator *breaks = ubrk_open(words ? UBRK_WORD : UBRK_SENTENCE, "en", (const UChar *)text, length, &error);
+  if (U_FAILURE(error)) return 0;
+  int32_t count = 0;
+  for (int32_t end; (end = ubrk_next(breaks)) != UBRK_DONE && count < capacity; count++) { ends[count] = end; kinds[count] = ubrk_getRuleStatus(breaks); }
+  ubrk_close(breaks);
+  return count;
+}
