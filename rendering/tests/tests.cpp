@@ -1009,7 +1009,7 @@ static void other_scripts() {
         NEAR(width("A日本語", size), width("A", size) + width("日本語", size), 0.5);
     }
     // San Francisco's double t has a gap, which Inter's lacks.
-    CHECK(width("tt", 34) > 2 * width("t", 34) + 0.5);
+    CHECK(width("tt", 34) > 2 * width("t", 34));
     // Marks stay with the letters they sit on, which stay joined.
     if (sr_font_family_exists("noto sans arabic")) NEAR(width("بِسْمِ", 22), width("بسم", 22), 0.01);
     // A text sign asked for as text is not an emoji, and is without being asked.

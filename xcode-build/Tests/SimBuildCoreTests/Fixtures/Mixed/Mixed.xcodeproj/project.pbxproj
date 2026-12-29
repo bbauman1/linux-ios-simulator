@@ -1,0 +1,22 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		A1 /* Mixed.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Mixed.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A2 /* Mixed */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Mixed; sourceTree = "<group>"; };
+		A3 = {isa = PBXGroup; children = (A2, A1); sourceTree = "<group>"; };
+		A4 /* Sources */ = {isa = PBXSourcesBuildPhase; files = (); };
+		A5 /* Mixed */ = {isa = PBXNativeTarget; buildConfigurationList = A6; buildPhases = (A4); buildRules = (); dependencies = ();
+			fileSystemSynchronizedGroups = (A2); name = Mixed; productName = Mixed; productReference = A1; productType = "com.apple.product-type.application"; };
+		A6 = {isa = XCConfigurationList; buildConfigurations = (A7); defaultConfigurationName = Debug; };
+		A7 /* Debug */ = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+			CLANG_ENABLE_OBJC_ARC = YES; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.example.mixed; PRODUCT_NAME = Mixed;
+			SDKROOT = iphoneos; SWIFT_OBJC_BRIDGING_HEADER = "Mixed/Legacy.h"; SWIFT_VERSION = 5.0; }; };
+		A8 /* Project object */ = {isa = PBXProject; buildConfigurationList = A9; mainGroup = A3; productRefGroup = A3; projectDirPath = ""; projectRoot = ""; targets = (A5); };
+		A9 = {isa = XCConfigurationList; buildConfigurations = (AA); defaultConfigurationName = Debug; };
+		AA /* Debug */ = {isa = XCBuildConfiguration; name = Debug; buildSettings = { ONLY_ACTIVE_ARCH = YES; }; };
+	};
+	rootObject = A8;
+}
