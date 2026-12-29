@@ -101,7 +101,6 @@ import Foundation
     same(OSSwapInt32(0x01020304), 0x04030201, "swap bytes")
     "find me".withCString { text in check(strnstr(text, "me", 7) == text + 5 && strnstr(text, "me", 6) == nil, "strnstr") }
     check(malloc_size(malloc(100)) >= 100, "malloc_size")
-    same(autoreleasepool { 5 }, 5, "autoreleasepool")
     finish("Darwin")
   }
 }

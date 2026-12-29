@@ -1,0 +1,162 @@
+import Foundation
+
+extension URL {
+  private static func folder(_ kind: FileManager.SearchPathDirectory) -> URL {
+    FileManager.default.urls(for: kind, in: .userDomainMask).first ?? homeDirectory
+  }
+  public static var documentsDirectory: URL { folder(.documentDirectory) }
+  public static var cachesDirectory: URL { folder(.cachesDirectory) }
+  public static var libraryDirectory: URL { folder(.libraryDirectory) }
+  public static var applicationSupportDirectory: URL { folder(.applicationSupportDirectory) }
+  public static var downloadsDirectory: URL { folder(.downloadsDirectory) }
+  public static var desktopDirectory: URL { folder(.desktopDirectory) }
+  public static var picturesDirectory: URL { folder(.picturesDirectory) }
+  public static var moviesDirectory: URL { folder(.moviesDirectory) }
+  public static var musicDirectory: URL { folder(.musicDirectory) }
+  public static var sharedPublicDirectory: URL { folder(.sharedPublicDirectory) }
+  public static var userDirectory: URL { folder(.userDirectory) }
+}
+
+extension FileManager {
+  /// A folder that an app shares with its extensions. It is in `SIMULATOR_SHARED_CONTAINERS` if that is set, so that several
+  /// apps can share it, and otherwise in the app's own home. Any group is allowed, since there are no entitlements here.
+  open func containerURL(forSecurityApplicationGroupIdentifier group: String) -> URL? {
+    guard !group.isEmpty, !group.contains("/"), group != ".." else { return nil }
+    let root = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_CONTAINERS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+      ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library/Group Containers", isDirectory: true)
+    let folder = root.appendingPathComponent(group, isDirectory: true)
+    try? createDirectory(at: folder.appendingPathComponent("Library/Caches"), withIntermediateDirectories: true)
+    return folder
+  }
+  /// There is no iCloud, as on a device where nobody is signed in.
+  public var ubiquityIdentityToken: (any NSCoding & NSCopying & NSObjectProtocol)? { nil }
+  public func url(forUbiquityContainerIdentifier identifier: String?) -> URL? { nil }
+  public func isUbiquitousItem(at url: URL) -> Bool { false }
+  public func startDownloadingUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
+}
+
+public protocol NSFilePresenter: NSObjectProtocol {
+  var presentedItemURL: URL? { get }
+  var presentedItemOperationQueue: OperationQueue { get }
+  func relinquishPresentedItem(toReader reader: @escaping @Sendable ((@Sendable () -> Void)?) -> Void)
+  func relinquishPresentedItem(toWriter writer: @escaping @Sendable ((@Sendable () -> Void)?) -> Void)
+  func savePresentedItemChanges(completionHandler: @escaping @Sendable (Error?) -> Void)
+  func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable (Error?) -> Void)
+  func presentedItemDidMove(to newURL: URL)
+  func presentedItemDidChange()
+  func presentedSubitemDidAppear(at url: URL)
+  func presentedSubitemDidChange(at url: URL)
+}
+extension NSFilePresenter {
+  public func relinquishPresentedItem(toReader reader: @escaping @Sendable ((@Sendable () -> Void)?) -> Void) { reader(nil) }
+  public func relinquishPresentedItem(toWriter writer: @escaping @Sendable ((@Sendable () -> Void)?) -> Void) { writer(nil) }
+  public func savePresentedItemChanges(completionHandler: @escaping @Sendable (Error?) -> Void) { completionHandler(nil) }
+  public func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable (Error?) -> Void) { completionHandler(nil) }
+  public func presentedItemDidMove(to newURL: URL) {}
+  public func presentedItemDidChange() {}
+  public func presentedSubitemDidAppear(at url: URL) {}
+  public func presentedSubitemDidChange(at url: URL) {}
+}
+
+open class NSFileAccessIntent: NSObject, @unchecked Sendable {
+  public let url: URL
+  let writes: Bool
+  init(_ url: URL, writes: Bool) { self.url = url; self.writes = writes }
+  open class func readingIntent(with url: URL, options: NSFileCoordinator.ReadingOptions = []) -> Self { unsafeDowncast(NSFileAccessIntent(url, writes: false), to: Self.self) }
+  open class func writingIntent(with url: URL, options: NSFileCoordinator.WritingOptions = []) -> Self { unsafeDowncast(NSFileAccessIntent(url, writes: true), to: Self.self) }
+}
+
+/// Lets one part of an app at a time change a file, and tells the others. It works within one process: an app and its extension
+/// do not wait for each other.
+open class NSFileCoordinator: NSObject, @unchecked Sendable {
+  public struct ReadingOptions: OptionSet, Sendable {
+    public let rawValue: UInt
+    public init(rawValue: UInt) { self.rawValue = rawValue }
+    public static let withoutChanges = Self(rawValue: 1), resolvesSymbolicLink = Self(rawValue: 2), immediatelyAvailableMetadataOnly = Self(rawValue: 4), forUploading = Self(rawValue: 8)
+  }
+  public struct WritingOptions: OptionSet, Sendable {
+    public let rawValue: UInt
+    public init(rawValue: UInt) { self.rawValue = rawValue }
+    public static let forDeleting = Self(rawValue: 1), forMoving = Self(rawValue: 2), forMerging = Self(rawValue: 4), forReplacing = Self(rawValue: 8), contentIndependentMetadataOnly = Self(rawValue: 16)
+  }
+  private struct Weak: @unchecked Sendable { weak var presenter: (any NSFilePresenter)? }
+  private nonisolated(unsafe) static var presenters: [any NSFilePresenter] = []
+  private static let listLock = NSLock()
+  /// One access at a time in the whole process. It can be entered again on the same thread, for coordinations inside others.
+  private static let access = NSRecursiveLock()
+
+  open class func addFilePresenter(_ presenter: any NSFilePresenter) { listLock.withLock { presenters.append(presenter) } }
+  open class func removeFilePresenter(_ presenter: any NSFilePresenter) { listLock.withLock { presenters.removeAll { $0 === presenter } } }
+  open class var filePresenters: [any NSFilePresenter] { listLock.withLock { presenters } }
+
+  private weak var own: (any NSFilePresenter)?
+  private let cancelled = NSLock(), state = State()
+  private final class State: @unchecked Sendable { var cancelled = false }
+  open var purposeIdentifier = UUID().uuidString
+  public init(filePresenter: (any NSFilePresenter)? = nil) { own = filePresenter; super.init() }
+  public override convenience init() { self.init(filePresenter: nil) }
+  open func cancel() { cancelled.withLock { state.cancelled = true } }
+
+  private func run(_ error: UnsafeMutablePointer<NSError?>?, _ body: () -> Void) -> Bool {
+    if cancelled.withLock({ state.cancelled }) { error?.pointee = CocoaError(.userCancelled) as NSError; return false }
+    Self.access.lock()
+    defer { Self.access.unlock() }
+    body()
+    return true
+  }
+  private func tell(_ url: URL, _ event: @escaping @Sendable (any NSFilePresenter) -> Void) {
+    let path = url.standardizedFileURL.path
+    for presenter in Self.filePresenters where presenter !== own {
+      guard let shown = presenter.presentedItemURL?.standardizedFileURL.path else { continue }
+      let boxed = Weak(presenter: presenter)
+      if shown == path { presenter.presentedItemOperationQueue.addOperation { if let presenter = boxed.presenter { event(presenter) } } }
+      else if path.hasPrefix(shown + "/") { presenter.presentedItemOperationQueue.addOperation { boxed.presenter?.presentedSubitemDidChange(at: url) } }
+    }
+  }
+
+  open func coordinate(readingItemAt url: URL, options: ReadingOptions = [], error: UnsafeMutablePointer<NSError?>?, byAccessor reader: (URL) -> Void) {
+    _ = run(error) { reader(options.contains(.resolvesSymbolicLink) ? url.resolvingSymlinksInPath() : url) }
+  }
+  open func coordinate(writingItemAt url: URL, options: WritingOptions = [], error: UnsafeMutablePointer<NSError?>?, byAccessor writer: (URL) -> Void) {
+    if run(error, { writer(url) }) { tell(url) { $0.presentedItemDidChange() } }
+  }
+  open func coordinate(readingItemAt reading: URL, options: ReadingOptions = [], writingItemAt writing: URL, options writingOptions: WritingOptions = [],
+                       error: UnsafeMutablePointer<NSError?>?, byAccessor body: (URL, URL) -> Void) {
+    if run(error, { body(reading, writing) }) { tell(writing) { $0.presentedItemDidChange() } }
+  }
+  open func coordinate(writingItemAt first: URL, options: WritingOptions = [], writingItemAt second: URL, options secondOptions: WritingOptions = [],
+                       error: UnsafeMutablePointer<NSError?>?, byAccessor body: (URL, URL) -> Void) {
+    if run(error, { body(first, second) }) { tell(first) { $0.presentedItemDidChange() }; tell(second) { $0.presentedItemDidChange() } }
+  }
+  open func coordinate(with intents: [NSFileAccessIntent], queue: OperationQueue, byAccessor accessor: @escaping @Sendable (Error?) -> Void) {
+    queue.addOperation {
+      var error: NSError?
+      if self.run(&error, { accessor(nil) }) { for intent in intents where intent.writes { self.tell(intent.url) { $0.presentedItemDidChange() } } } else { accessor(error) }
+    }
+  }
+  open func item(at old: URL, willMoveTo new: URL) {}
+  open func item(at old: URL, didMoveTo new: URL) { tell(old) { $0.presentedItemDidMove(to: new) } }
+}
+
+/// iCloud's key-value store, for a device where nobody is signed in: values stay on this machine.
+open class NSUbiquitousKeyValueStore: NSObject, @unchecked Sendable {
+  public static let `default` = NSUbiquitousKeyValueStore()
+  public static let didChangeExternallyNotification = Notification.Name("NSUbiquitousKeyValueStoreDidChangeExternallyNotification")
+  private static let name = "simulator.NSUbiquitousKeyValueStore"
+  private let defaults = UserDefaults(suiteName: name)!
+  open func object(forKey key: String) -> Any? { defaults.object(forKey: key) }
+  open func set(_ value: Any?, forKey key: String) { defaults.set(value, forKey: key) }
+  open func removeObject(forKey key: String) { defaults.removeObject(forKey: key) }
+  open func string(forKey key: String) -> String? { defaults.string(forKey: key) }
+  open func array(forKey key: String) -> [Any]? { defaults.array(forKey: key) }
+  open func dictionary(forKey key: String) -> [String: Any]? { defaults.dictionary(forKey: key) }
+  open func data(forKey key: String) -> Data? { defaults.data(forKey: key) }
+  open func longLong(forKey key: String) -> Int64 { Int64(defaults.integer(forKey: key)) }
+  open func double(forKey key: String) -> Double { defaults.double(forKey: key) }
+  open func bool(forKey key: String) -> Bool { defaults.bool(forKey: key) }
+  open func set(_ value: Int64, forKey key: String) { defaults.set(Int(value), forKey: key) }
+  open func set(_ value: Double, forKey key: String) { defaults.set(value, forKey: key) }
+  open func set(_ value: Bool, forKey key: String) { defaults.set(value, forKey: key) }
+  open var dictionaryRepresentation: [String: Any] { UserDefaults.standard.persistentDomain(forName: Self.name) ?? [:] }
+  @discardableResult open func synchronize() -> Bool { defaults.synchronize() }
+}
