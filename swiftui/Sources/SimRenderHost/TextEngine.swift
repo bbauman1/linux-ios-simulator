@@ -18,7 +18,11 @@ final class RenderTextEngine: TextEngine {
         case (nil, .monospaced): family = "system-mono"
         case (nil, .default): family = "system"
         }
-        let new = sr_font_create(family, Double(font.size), font.weight, font.isItalic)!
+        var new = sr_font_create(family, Double(font.size), font.weight, font.isItalic)!
+        if font.monospacedDigits, let digits = sr_font_copy_monospaced_digits(new) {
+            sr_release(UnsafeMutableRawPointer(new))
+            new = digits
+        }
         fonts[font] = new
         return new
     }

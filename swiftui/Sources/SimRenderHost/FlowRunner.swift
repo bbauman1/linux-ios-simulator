@@ -16,7 +16,7 @@ public func installHost() {
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, swipe: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, swipe: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
@@ -50,7 +50,9 @@ private struct Flow: Decodable {
     let text: RenderTextEngine, assets: AssetCatalog, drawing: Drawing
     var host: ViewHost!
     var failures = 0
-    var animator = Animator(), clock = 0.0, frames = 0
+    var animator = Animator(), frames = 0
+    static var recordingClock = 0.0
+    var clock: Double { get { Self.recordingClock } set { Self.recordingClock = newValue } }
 
     init(makeRootView: @escaping () -> AnyView) {
         self.makeRootView = makeRootView
@@ -66,8 +68,10 @@ private struct Flow: Decodable {
         drawing = Drawing(text: text, assets: assets)
     }
 
+    private var isRecording: Bool { environment["SIM_RECORD"] != nil }
     func run() {
         prepareProcess()
+        if isRecording { MediaClock.now = { MainActor.assumeIsolated { FlowRunner.recordingClock } } }
         launch()
         let steps: [Flow.Step]
         if let path = environment["SIM_FLOW"], let data = FileManager.default.contents(atPath: path) {
@@ -86,6 +90,7 @@ private struct Flow: Decodable {
         animator = Animator()
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: launchValues(isDark: isDark), imageSize: { [assets] in assets.size($0) }, 
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
+        host.playsAnimatedValues = isRecording
         settle(0.2)
     }
     private func check(_ done: Bool, _ what: String) {
@@ -103,28 +108,37 @@ private struct Flow: Decodable {
         }
         if let string = step.type { check(host.type(string), "type \(string)") }
         if step.relaunch == true { launch() }
+        // Files that an app wrote about itself. Screenshot runs cut waits short, so they may have none.
+        if let name = step.copyFile, let home = environment["CFFIXED_USER_HOME"], isRecording {
+            let target = (environment["SIM_OUT"] ?? ".") + "/" + name
+            try? FileManager.default.removeItem(atPath: target)
+            check((try? FileManager.default.copyItem(atPath: home + "/Documents/" + name, toPath: target)) != nil, "copyFile \(name)")
+        }
         // Lets tasks and timers run. Screenshots show the final state without playing animations,
         // so scripted waits can be shorter.
-        settle(min(step.wait ?? 0, 0.3))
+        settle(isRecording ? step.wait ?? 0 : min(step.wait ?? 0, 0.3))
     }
     private func settle(_ seconds: TimeInterval) {
-        host.render()
+        if !isRecording { host.render() }
         record()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
-        host.render()
+        if !isRecording { host.render() }
         record()
     }
     /// With `SIM_RECORD` set to a number of frames per second, plays what just changed on a clock of
     /// its own and saves every frame, so that recordings do not depend on the machine's speed.
     private func record() {
         guard let rate = environment["SIM_RECORD"].flatMap(Double.init), rate > 0 else { return }
-        animator.update(host.render(), animation: host.animation, at: clock)
+        func update() { animator.update(host.render(at: clock), animation: host.animation, at: clock) }
+        update()
         // Endless animations are cut off after one second.
-        let end = max(animator.end, animator.isAnimating ? clock + 1 : clock)
-        while animator.isAnimating, clock < end {
+        let start = clock
+        while animator.isAnimating || host.isAdvancing, clock < max(animator.end, start + (animator.isAnimating ? 1 : 0), host.isAdvancing ? start + 5 : 0) {
             clock += 1 / rate
+            host.advance(to: clock)
+            if host.needsUpdate { update() }
             frames += 1
-            write(animator.frame(at: clock), to: String(format: "frame-%05d", frames))
+            write(animator.frame(at: clock), to: String(format: "frame-%@-%05d", environment["SIM_SCENARIO"] ?? "0", frames))
         }
     }
     private func save(_ name: String) {

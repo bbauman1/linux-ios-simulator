@@ -1,5 +1,6 @@
 // Images and drawing contexts.
 #include "internal.h"
+#include "glass.h"
 
 #include "include/core/SkBitmap.h"
 #include "include/codec/SkCodec.h"
@@ -393,6 +394,31 @@ void sr_context_draw_glyphs(SrContext *c, const SrFont *f, const uint16_t *g, co
     std::vector<SkPoint> p(n);
     for (int i = 0; i < n; i++) p[i] = sk(pos[i]);
     c->canvas->drawGlyphs({g, (size_t)n}, p, {0, 0}, f->skfont(), c->paint());
+}
+struct SrGlassCache : SrObject { GlassCache cache; };
+SrGlassCache *sr_glass_cache_create(void) { return new SrGlassCache; }
+double sr_glass_cache_luminance(const SrGlassCache *k) { return k ? k->cache.luminance : -1; }
+void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t count, const SrGlassStyle *style, double opacity, SrGlassCache *kept) {
+    NEED_CANVAS();
+    const float alpha = (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha);
+    if (!shapes || !style || style->kind == SR_GLASS_NONE || !(alpha > 0)) return;
+    const SkMatrix m = c->canvas->getLocalToDeviceAs3x3();
+    const float scale = std::sqrt(std::fabs(m.getScaleX() * m.getScaleY()));
+    const GlassStyle s{style->kind, style->dark, sk(style->tint), scale, (float)style->spacing};
+    std::vector<GlassShape> list;
+    for (int32_t i = 0; i < count; i++) {
+        SkRect r = m.mapRect(sk(shapes[i].rect));
+        if (!r.isEmpty()) list.push_back({r, (float)shapes[i].corner_radius * scale});
+    }
+    GlassCache once;
+    if (m.isScaleTranslate() && draw_glass(c->canvas, list, s, alpha, kept ? kept->cache : once)) return;
+    SkPaint paint;
+    paint.setAntiAlias(true);
+    paint.setColor4f(plain_glass(s, alpha));
+    for (int32_t i = 0; i < count; i++) {
+        const float r = (float)shapes[i].corner_radius;
+        c->canvas->drawRoundRect(sk(shapes[i].rect), r, r, paint);
+    }
 }
 void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, const SrMaterial *m, double opacity) {
     NEED_CANVAS();

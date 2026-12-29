@@ -706,6 +706,32 @@ static void glass_layers() {
     CHECK(render(root, 200, 200, 2).at(200, 260)[0] > 120);         // turned: the plain fill
     sr_release(root);
 
+    // Drawn in a context, glass looks the same as on a layer.
+    root = box(sr_rect(0, 0, 200, 200), white);
+    box(sr_rect(0, 100, 200, 100), black, root);
+    glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_REGULAR, root);
+    SrContext *context = sr_context_create_bitmap(400, 400, 2);
+    SrGlassCache *cache = sr_glass_cache_create();
+    CHECK(sr_glass_cache_luminance(cache) == -1);
+    const SrGlassShape shape = {sr_rect(40, 70, 120, 60), 30};
+    const SrGlassStyle style = {SR_GLASS_REGULAR, false, none, 0};
+    for (SrGlassCache *k : {(SrGlassCache *)nullptr, cache, cache, cache}) {
+        sr_context_set_fill_color(context, white);
+        sr_context_fill_rect(context, sr_rect(0, 0, 200, 200));
+        sr_context_set_fill_color(context, black);
+        sr_context_fill_rect(context, sr_rect(0, 100, 200, 100));
+        sr_context_fill_glass(context, &shape, 1, &style, 1, k);
+        SrImage *image = sr_context_copy_image(context);
+        CHECK(read(image).v == render(root, 200, 200, 2).v);
+        sr_release(image);
+    }
+    CHECK(sr_glass_cache_luminance(cache) > 0.1 && sr_glass_cache_luminance(cache) < 0.9);
+    sr_context_fill_glass(context, nullptr, 1, &style, 1, cache);
+    sr_context_fill_glass(context, &shape, 0, &style, 1, cache);
+    sr_release(cache);
+    sr_release(context);
+    sr_release(root);
+
     // Two circles 4 points apart flow together in a container and stay apart without one.
     root = box(sr_rect(0, 0, 200, 100), black);
     SrLayer *group = box(sr_rect(0, 0, 200, 100), none, root);
