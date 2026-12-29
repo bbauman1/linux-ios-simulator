@@ -55,6 +55,29 @@ int main(void) {
     CGContextRestoreGState(c);
     CHECK(Alpha(c, 15, 15) == 255); CHECK(Alpha(c, 15, 25) == 0); CHECK(Alpha(c, 30, 15) == 0);
     CHECK(CGRectIsInfinite(CGRectInfinite) && !CGRectIsInfinite(CGRectMake(0, 0, 1, 1)) && !CGRectIsNull(CGRectInfinite));
+
+    CHECK(CGBitmapContextGetBitsPerComponent(c) == 8 && CGBitmapContextGetAlphaInfo(c) == kCGImageAlphaPremultipliedLast);
+    CHECK(CGBitmapContextGetBitmapInfo(o) == kCGImageAlphaNoneSkipLast && CGColorSpaceGetModel(CGBitmapContextGetColorSpace(c)) == kCGColorSpaceModelRGB);
+    CHECK(!CGBitmapContextGetColorSpace(NULL) && !CGBitmapContextGetBitsPerComponent(NULL));
+
+    CGMutablePathRef p = CGPathCreateMutable();
+    CGPathMoveToPoint(p, NULL, 1, 2); CGPathAddLineToPoint(p, NULL, 3, 4); CGPathAddCurveToPoint(p, NULL, 5, 6, 7, 8, 9, 10); CGPathCloseSubpath(p);
+    NSMutableString *seen = [NSMutableString string];
+    CGPathApplyWithBlock(p, ^(const CGPathElement *e) {
+      static const int counts[] = {1, 1, 2, 3, 0};
+      [seen appendFormat:@"%d", (int)e->type];
+      for (int i = 0; i < counts[e->type]; i++) [seen appendFormat:@" %g,%g", e->points[i].x, e->points[i].y];
+      [seen appendString:@";"];
+    });
+    CHECK([seen isEqualToString:@"0 1,2;1 3,4;3 5,6 7,8 9,10;4;"]);
+    CGPathRelease(p);
+
+    CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray(), rgb = CGColorSpaceCreateDeviceRGB();
+    CGColorRef red = CGColorCreateSRGB(1, 0, 0, 0.5), same = CGColorCreateCopyByMatchingToColorSpace(rgb, kCGRenderingIntentDefault, red, nil);
+    CGColorRef grey = CGColorCreateCopyByMatchingToColorSpace(gray, kCGRenderingIntentDefault, red, nil);
+    CHECK(CGColorEqualToColor(red, same));
+    NEAR(CGColorGetComponents(grey)[0], pow(0.2126, 1 / 2.2), 1e-6); NEAR(CGColorGetAlpha(grey), 0.5, 1e-6);
+    CGColorRelease(red); CGColorRelease(same); CGColorRelease(grey); CGColorSpaceRelease(gray); CGColorSpaceRelease(rgb);
     CGImageRelease(mask); CGImageRelease(light); CGContextRelease(m); CGContextRelease(c); CGContextRelease(o);
     printf("%d checks, %d failed\n", checks, failures);
   }
