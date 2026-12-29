@@ -67,3 +67,20 @@ extension View {
         }
     }
 }
+
+/// Compiles, and does nothing: there is nothing here to feel.
+public struct SensoryFeedback: Equatable, Sendable {
+    public enum Weight: Hashable, Sendable { case light, medium, heavy }
+    public enum Flexibility: Hashable, Sendable { case rigid, solid, soft }
+    let name: String
+    public static let success = Self(name: "success"), warning = Self(name: "warning"), error = Self(name: "error"), selection = Self(name: "selection")
+    public static let increase = Self(name: "increase"), decrease = Self(name: "decrease"), start = Self(name: "start"), stop = Self(name: "stop")
+    public static let alignment = Self(name: "alignment"), levelChange = Self(name: "levelChange"), impact = Self(name: "impact"), pathComplete = Self(name: "pathComplete")
+    public static func impact(weight: Weight = .medium, intensity: Double = 1) -> Self { impact }
+    public static func impact(flexibility: Flexibility, intensity: Double = 1) -> Self { impact }
+}
+extension View {
+    public func sensoryFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T) -> some View { self }
+    public func sensoryFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T, condition: @escaping (T, T) -> Bool) -> some View { self }
+    public func sensoryFeedback<T: Equatable>(trigger: T, _ feedback: @escaping (T, T) -> SensoryFeedback?) -> some View { self }
+}
