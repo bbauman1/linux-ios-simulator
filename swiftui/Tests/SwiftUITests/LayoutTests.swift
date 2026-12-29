@@ -43,11 +43,17 @@ import ExampleApps
         #expect(h.frame("t")![1] + 15 == h.frame("b")![1] + 40)
     }
     @Test func customAlignmentGuideCrossesContainers() {
-        let h = host(300, 200, VStack(alignment: .leading, spacing: 0) {
-            Box("a", 100, 10)
-            HStack(spacing: 0) { Box("b", 50, 10).alignmentGuide(.leading) { _ in -20 } }
-        })
-        #expect(h.frame("b")![0] - h.frame("a")![0] == 20)
+        struct Mark: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { 0 } }
+        func gap(_ guide: HorizontalAlignment) -> Double {
+            let h = host(300, 200, VStack(alignment: guide, spacing: 0) {
+                Box("a", 100, 10)
+                HStack(spacing: 0) { Box("b", 50, 10).alignmentGuide(guide) { _ in -20 } }
+            })
+            return h.frame("b")![0] - h.frame("a")![0]
+        }
+        #expect(gap(HorizontalAlignment(Mark.self)) == 20)
+        // Measured on iOS: the built-in edges and centers stay inside.
+        #expect(gap(.leading) == 0)
     }
     @Test func flexibleFrames() {
         let h = host(300, 200, VStack(spacing: 0) {

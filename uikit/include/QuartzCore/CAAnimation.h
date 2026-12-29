@@ -39,12 +39,15 @@ CG_EXTERN CAMediaTimingFunctionName const kCAMediaTimingFunctionLinear, kCAMedia
 - (void)animationDidStart:(CAAnimation *)anim;
 - (void)animationDidStop:(CAAnimation *)anim finished:(BOOL)flag;
 @end
+typedef struct CAFrameRateRange { float minimum, maximum, preferred; } CAFrameRateRange;
 
 @interface CAAnimation : NSObject <NSCopying, CAMediaTiming, CAAction>
 + (instancetype)animation;
 @property(nullable, nonatomic, strong) CAMediaTimingFunction *timingFunction;
 @property(nullable, nonatomic, strong) id<CAAnimationDelegate> delegate;
 @property(nonatomic, getter=isRemovedOnCompletion) BOOL removedOnCompletion;
+/// Kept, but not followed: animations run at the screen's 60 frames a second.
+@property(nonatomic) CAFrameRateRange preferredFrameRateRange;
 @end
 
 @interface CAPropertyAnimation : CAAnimation
@@ -109,7 +112,6 @@ CG_EXTERN NSString *const kCATransactionAnimationDuration, *const kCATransaction
 + (void)setValue:(nullable id)anObject forKey:(NSString *)key;
 @end
 
-typedef struct CAFrameRateRange { float minimum, maximum, preferred; } CAFrameRateRange;
 CG_EXTERN const CAFrameRateRange CAFrameRateRangeDefault;
 CG_EXTERN CAFrameRateRange CAFrameRateRangeMake(float minimum, float maximum, float preferred);
 

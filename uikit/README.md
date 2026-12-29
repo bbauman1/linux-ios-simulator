@@ -63,7 +63,7 @@ Each of these has a test in `tests/main.m`:
   `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
   Palettes show as plain rows, subtitles and the order of a menu above its button are guesses, and iOS 27 glass menus are not done.
 - `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
-  updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Grouped lists and
+  updates and moves; `UICollectionViewDiffableDataSource` its snapshots and section snapshots with outline disclosure. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
   relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.

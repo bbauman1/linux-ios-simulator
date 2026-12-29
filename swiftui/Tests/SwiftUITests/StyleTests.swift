@@ -91,3 +91,20 @@ import Testing
         #expect(decoded == Point())
     }
 }
+
+@MainActor @Suite struct WheelTests {
+    @Test func placesAreReversible() {
+        for rows in [-3.2, -1, 0, 0.4, 2, 4] {
+            let place = WheelPlace(rows: rows, rowHeight: 32, pickerHeight: 216, x: -90), p = CGPoint(x: 12, y: -7), back = place.unproject(place.project(p))
+            #expect(abs(back.x - p.x) < 1e-6 && abs(back.y - p.y) < 1e-6)
+        }
+        #expect(WheelPlace(rows: 0, rowHeight: 32, pickerHeight: 216, x: 50).project(.zero) == .zero)
+    }
+    @Test func tapsFindTheRowsWhereTheyAreDrawn() {
+        struct Page: View { @State var n = 5; var body: some View { VStack(spacing: 0) { Picker("n", selection: $n) { ForEach(0..<20) { Text("\($0)") } }.pickerStyle(.wheel).labelsHidden().frame(height: 216); Text("n\(n)") } } }
+        let host = host(300, 300, Page())
+        // The third row below the band is drawn 81 points down, not 96.
+        host.tap(at: CGPoint(x: 150, y: 32 + 108 + 76))
+        #expect(host.labels.contains("n8"))
+    }
+}

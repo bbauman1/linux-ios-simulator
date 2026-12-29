@@ -52,7 +52,7 @@ find "$to/.sim" -type f \( -name '*.so*' -o -perm -u+x \) | while read -r file; 
     IFS=: read -ra folders <<< "$old"
     for folder in "${folders[@]}"; do
       case $folder in
-        "$sim/build/uikit"*|"$sim/modules/.new-"*) continue ;;
+        ''|"$sim/build/uikit"*|"$sim/modules/.new-"*) continue ;;
         "$sim/modules/frameworks") folder=$to/.sim/modules/uikit ;;
         "$sim"*) folder=$to/.sim${folder#"$sim"} ;;
       esac
