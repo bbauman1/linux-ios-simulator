@@ -38,6 +38,10 @@ typedef NS_ENUM(NSInteger, UIScrollViewContentInsetAdjustmentBehavior) {
 @property(nonatomic, readonly, getter=isDecelerating) BOOL decelerating;
 @property(nonatomic, readonly) UIPanGestureRecognizer *panGestureRecognizer;
 @property(nonatomic, readonly, strong) UILayoutGuide *contentLayoutGuide, *frameLayoutGuide;
+/// Kept, but not followed: there is no status bar to tap, and views hear of touches at once.
+@property(nonatomic) BOOL scrollsToTop, delaysContentTouches, canCancelContentTouches;
+- (BOOL)touchesShouldBegin:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event inContentView:(UIView *)view;
+- (BOOL)touchesShouldCancelInContentView:(UIView *)view;
 - (void)setContentOffset:(CGPoint)offset animated:(BOOL)animated;
 - (void)scrollRectToVisible:(CGRect)rect animated:(BOOL)animated;
 @end

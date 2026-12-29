@@ -83,6 +83,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 @property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
 @property(nonatomic, readonly) UIEdgeInsets safeAreaInsets;
 - (void)safeAreaInsetsDidChange;
+/// Called when layoutMargins is set, not when the safe area moves.
+- (void)layoutMarginsDidChange;
 - (CGSize)sizeThatFits:(CGSize)size;
 - (void)sizeToFit;
 @property(nonatomic, readonly) CGSize intrinsicContentSize;
