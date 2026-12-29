@@ -1,0 +1,84 @@
+import SimObjC
+// The parts of UIKit that Swift sees differently from its headers.
+
+struct _Generated { var name: String; var type: AnyClass; var make: () -> AnyObject; var maker: String?; var entries: [_Entry] }
+struct _GeneratedProtocol { var name: String; var matches: (AnyClass) -> Bool; var entries: [_Entry] }
+nonisolated(unsafe) let _generatedProtocols = _generatedProtocolList()
+func _free(_ f: @escaping @MainActor () -> AnyObject) -> () -> AnyObject { unsafeBitCast(f, to: (() -> AnyObject).self) }
+func _enum<E: RawRepresentable>(_: E.Type, _ v: E.RawValue) -> E where E.RawValue: BinaryInteger { E(rawValue: v) ?? E(rawValue: 0)! }
+/// What Objective-C gets from an object that is already gone.
+func _none<T>() -> T {
+    withUnsafeTemporaryAllocation(byteCount: max(MemoryLayout<T>.size, 1), alignment: MemoryLayout<T>.alignment) { b in
+        b.initializeMemory(as: UInt8.self, repeating: 0)
+        return b.baseAddress!.load(as: T.self)
+    }
+}
+func _metaFramework(_ cls: _P, _ s: _P) -> _P {
+    var c = cls
+    while so_is_peer_class(c), let up = so_superclass(c) { c = up }
+    return so_class_lookup(c, s)
+}
+func _argument<T>(_ i: Int) -> T {
+    let v = _thread.c.arguments[i]
+    if let t = v as? T { return t }
+    return Optional<Any>.none as! T
+}
+func _number(_ p: _P) -> NSNumber { NSNumber(value: so_number_double_value(p)) }
+
+/// The decoder that the storyboard loader passes to `init(coder:)`.
+final class _Coder: NSCoder { let p: _P; init(p: _P) { self.p = p; super.init() } }
+func _ns(_ c: NSCoder) -> _P? { (c as? _Coder)?.p }
+func _coder(_ p: _P) -> NSCoder { _Coder(p: p) }
+
+// MARK: Geometry
+
+public struct UIEdgeInsets: Hashable, Sendable {
+    public var top, left, bottom, right: CGFloat
+    public init() { self.init(top: 0, left: 0, bottom: 0, right: 0) }
+    public init(top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat) { self.top = top; self.left = left; self.bottom = bottom; self.right = right }
+    public static let zero = UIEdgeInsets()
+}
+public struct NSDirectionalEdgeInsets: Hashable, Sendable {
+    public var top, leading, bottom, trailing: CGFloat
+    public init() { self.init(top: 0, leading: 0, bottom: 0, trailing: 0) }
+    public init(top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat) { self.top = top; self.leading = leading; self.bottom = bottom; self.trailing = trailing }
+    public static let zero = NSDirectionalEdgeInsets()
+}
+public struct UIOffset: Hashable, Sendable {
+    public var horizontal, vertical: CGFloat
+    public init() { self.init(horizontal: 0, vertical: 0) }
+    public init(horizontal: CGFloat, vertical: CGFloat) { self.horizontal = horizontal; self.vertical = vertical }
+    public static let zero = UIOffset()
+}
+extension CGRect {
+    public func inset(by i: UIEdgeInsets) -> CGRect {
+        CGRect(x: origin.x + i.left, y: origin.y + i.top, width: size.width - i.left - i.right, height: size.height - i.top - i.bottom)
+    }
+}
+public struct CATransform3D: Sendable {
+    public var m11, m12, m13, m14, m21, m22, m23, m24, m31, m32, m33, m34, m41, m42, m43, m44: CGFloat
+    public init() { m11 = 0; m12 = 0; m13 = 0; m14 = 0; m21 = 0; m22 = 0; m23 = 0; m24 = 0; m31 = 0; m32 = 0; m33 = 0; m34 = 0; m41 = 0; m42 = 0; m43 = 0; m44 = 0 }
+}
+extension IndexPath {
+    public init(row: Int, section: Int) { self.init(indexes: [section, row]) }
+    public init(item: Int, section: Int) { self.init(indexes: [section, item]) }
+    public var section: Int { get { self[0] } set { self[0] = newValue } }
+    public var row: Int { get { self[1] } set { self[1] = newValue } }
+    public var item: Int { get { self[1] } set { self[1] = newValue } }
+}
+
+// MARK: Starting an app
+
+@MainActor
+@discardableResult
+public func UIApplicationMain(_ argc: Int32, _ argv: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>, _ principal: String?, _ delegate: String?) -> Int32 {
+    _start(principal: principal.flatMap { NSClassFromString($0) }, delegate: delegate.flatMap { NSClassFromString($0) })
+}
+@MainActor
+func _start(principal: AnyClass?, delegate: AnyClass?) -> Int32 {
+    so_each_frame { _classes.purge(); _ = RunLoop.main.limitDate(forMode: .default) }
+    return so_application_main(CommandLine.argc, CommandLine.unsafeArgv, principal.map { _string(so_string(so_class_name(_class($0)), strlen(so_class_name(_class($0))))) }, delegate.map { String(cString: so_class_name(_classes.anyClass($0))) })
+}
+extension UIApplicationDelegate {
+    @MainActor public static func main() { exit(_start(principal: nil, delegate: Self.self as? AnyClass)) }
+}

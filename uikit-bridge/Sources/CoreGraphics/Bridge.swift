@@ -1,0 +1,24 @@
+import Foundation
+@_implementationOnly import SimRender
+// Added to the CoreGraphics of frameworks/ when it is built for UIKit apps: hands the renderer's objects to and from the
+// CoreGraphics objects of our Objective-C UIKit.
+extension CGPath {
+    public var _simRef: UnsafeMutableRawPointer { UnsafeMutableRawPointer(ref) }
+    public static func _sim(copying ref: UnsafeMutableRawPointer) -> CGPath { CGPath(taking: sr_path_copy(OpaquePointer(ref))) }
+    public var _simCopy: UnsafeMutableRawPointer { UnsafeMutableRawPointer(sr_path_copy(ref)) }
+}
+extension CGImage {
+    public var _simRetained: UnsafeMutableRawPointer { sr_retain(UnsafeMutableRawPointer(ref)); return UnsafeMutableRawPointer(ref) }
+    public static func _sim(retaining ref: UnsafeMutableRawPointer) -> CGImage {
+        sr_retain(ref)
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        return CGImage(taking: OpaquePointer(ref), format: PixelFormat(space: space, info: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), bitsPerPixel: nil)!, space: space)
+    }
+}
+extension CGColor {
+    public var _simComponents: [Double] { srgb }
+}
+extension CGContext {
+    /// The context that UIKit is drawing in, with UIKit's origin at the top left. `owner` is the Objective-C context.
+    public static func _sim(live ref: UnsafeMutableRawPointer, owner: UnsafeMutableRawPointer) -> CGContext { CGContext(live: OpaquePointer(ref), owner: owner) }
+}
