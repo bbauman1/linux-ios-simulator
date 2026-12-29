@@ -3,7 +3,12 @@ module ObjectiveC [system] {
   header "ObjectiveCUmbrella.h"
   export *
 }
+module CoreFoundation [system] {
+  header "CoreFoundation/CFCGTypes.h"
+  export *
+}
 module Foundation [system] {
   header "FoundationUmbrella.h"
+  header "Foundation/Foundation.h"
   export *
 }
