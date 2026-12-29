@@ -409,10 +409,14 @@ struct SrContext : SrObject {
         if (box.isEmpty()) return;
         auto inverse = canvas->getLocalToDeviceAs3x3().invert();
         SkRect local = inverse->mapRect(SkRect::Make(box.roundOut()).makeOutset(1, 1));
+        // Skia takes a blender of its own kind to change everything it can reach.
+        canvas->save();
+        if (!g.paint.asBlendMode()) canvas->clipRect(local);
         canvas->saveLayer(&local, &g.paint);
         canvas->setMatrix(SkM44());
         if (drawable) canvas->drawDrawable(drawable.get());
         else canvas->drawPicture(picture);
+        canvas->restore();
         canvas->restore();
     }
     // Drawing that reads the pixels under it waits until the group is drawn.

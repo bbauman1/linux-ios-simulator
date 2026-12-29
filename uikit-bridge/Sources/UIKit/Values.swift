@@ -39,6 +39,8 @@ func _indexSet(_ p: _P) -> IndexSet {
 }
 func _ns(_ d: Date) -> _P { so_date(d.timeIntervalSinceReferenceDate) }
 func _date(_ p: _P) -> Date { Date(timeIntervalSinceReferenceDate: so_date_value(p)) }
+func _ns(_ u: UUID) -> _P { so_uuid(_ns(u.uuidString)) }
+func _uuid(_ p: _P) -> UUID { UUID(uuidString: _string(so_uuid_string(p)))! }
 func _ns(_ u: URL) -> _P { so_url(_ns(u.absoluteString)) }
 func _url(_ p: _P) -> URL { URL(string: _string(so_url_string(p)))! }
 func _ns(_ d: Data) -> _P { d.withUnsafeBytes { so_data($0.baseAddress, $0.count) } }
@@ -132,7 +134,8 @@ func _any(_ v: Any?) -> _P? {
     }
     let m = Mirror(reflecting: v)
     if m.displayStyle == .optional { return m.children.first.flatMap { _any($0.value) } }
-    if let r = v as? any RawRepresentable, let raw = _raw(r) { return raw }
+    // The system's own named values are plain strings and numbers for UIKit. An app's enum must come back as what it was.
+    if let r = v as? any RawRepresentable, ["UIKit.", "Foundation"].contains(where: _typeName(Swift.type(of: v), qualified: true).hasPrefix), let raw = _raw(r) { return raw }
     if Swift.type(of: v) is AnyClass { return _classes.box(v as AnyObject) }
     return so_box(Unmanaged.passRetained(_Box(v)).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() }
 }
@@ -140,6 +143,7 @@ private func _raw<R: RawRepresentable>(_ r: R) -> _P? {
     switch r.rawValue {
     case let v as String: return _ns(v)
     case let v as any BinaryInteger: return so_number_int(Int64(truncatingIfNeeded: v))
+    case let v as any BinaryFloatingPoint: return so_number_double(Double(v))
     default: return nil
     }
 }

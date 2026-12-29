@@ -15,9 +15,24 @@ UIKIT_EXTERN UIFontDescriptorSystemDesign const UIFontDescriptorSystemDesignDefa
 typedef NS_OPTIONS(uint32_t, UIFontDescriptorSymbolicTraits) {
   UIFontDescriptorTraitItalic = 1 << 0, UIFontDescriptorTraitBold = 1 << 1, UIFontDescriptorTraitMonoSpace = 1 << 10,
 };
+typedef NSString *UIFontDescriptorAttributeName NS_TYPED_ENUM;
+UIKIT_EXTERN UIFontDescriptorAttributeName const UIFontDescriptorFamilyAttribute, UIFontDescriptorNameAttribute, UIFontDescriptorFaceAttribute,
+    UIFontDescriptorSizeAttribute, UIFontDescriptorTraitsAttribute, UIFontDescriptorFeatureSettingsAttribute, UIFontDescriptorTextStyleAttribute;
+typedef NSString *UIFontDescriptorFeatureKey NS_TYPED_ENUM;
+UIKIT_EXTERN UIFontDescriptorFeatureKey const UIFontFeatureTypeIdentifierKey, UIFontFeatureSelectorIdentifierKey;
+typedef NSString *UIFontDescriptorTraitKey NS_TYPED_ENUM;
+UIKIT_EXTERN UIFontDescriptorTraitKey const UIFontSymbolicTrait, UIFontWeightTrait, UIFontWidthTrait, UIFontSlantTrait;
 @interface UIFontDescriptor : NSObject <NSCopying>
++ (UIFontDescriptor *)fontDescriptorWithFontAttributes:(NSDictionary<UIFontDescriptorAttributeName, id> *)attributes;
++ (UIFontDescriptor *)fontDescriptorWithName:(NSString *)name size:(CGFloat)size;
+@property(nonatomic, readonly) NSDictionary<UIFontDescriptorAttributeName, id> *fontAttributes;
+/// Family, name, size, weight, slant and equally wide digits change the font. Other font features are kept and not drawn.
+- (UIFontDescriptor *)fontDescriptorByAddingAttributes:(NSDictionary<UIFontDescriptorAttributeName, id> *)attributes;
+- (UIFontDescriptor *)fontDescriptorWithFamily:(NSString *)family;
+- (nullable id)objectForKey:(UIFontDescriptorAttributeName)attribute;
 + (UIFontDescriptor *)preferredFontDescriptorWithTextStyle:(UIFontTextStyle)style;
 + (UIFontDescriptor *)preferredFontDescriptorWithTextStyle:(UIFontTextStyle)style compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
+@property(nonatomic, readonly) NSString *postscriptName;
 @property(nonatomic, readonly) CGFloat pointSize;
 @property(nonatomic, readonly) UIFontDescriptorSymbolicTraits symbolicTraits;
 - (nullable UIFontDescriptor *)fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)traits;

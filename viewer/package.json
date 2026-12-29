@@ -2,7 +2,7 @@
   "name": "simview",
   "version": "0.1.0",
   "private": true,
-  "description": "Agent API and browser viewer for the Linux iOS simulator",
+  "description": "Agent API and browser viewer for tapsim, an iOS simulator for Linux",
   "type": "module",
   "bin": {
     "simview": "bin/simview"

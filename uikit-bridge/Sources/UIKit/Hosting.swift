@@ -23,3 +23,7 @@ nonisolated(unsafe) private var _withRole: Set<_P> = []
     so_add_method(c, so_sel("simAccessibilityRole"), unsafeBitCast(role, to: _P.self), "@@:", nil)
 }
 @MainActor public func _simStart(delegate: AnyClass) -> Int32 { _start(principal: nil, delegate: delegate) }
+extension UIFont {
+    /// The renderer's font.
+    public var _simRef: UnsafeMutableRawPointer { let s = so_sel("srFont"); return unsafeBitCast(so_lookup(_o, nil, s), to: (@convention(c) (_P, _P) -> _P?).self)(_o, s)! }
+}

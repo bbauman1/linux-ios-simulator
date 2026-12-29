@@ -51,7 +51,7 @@ STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "CGR
            "CGAffineTransform": "6", "CATransform3D": "16"}
 SCALARS = {"Int": "q", "UInt": "Q", "Int32": "i", "UInt32": "I", "Int64": "q", "UInt64": "Q", "Float": "f", "Double": "d"}
 VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_indexPath"), "NSIndexSet": ("IndexSet", "_indexSet"), "NSDate": ("Date", "_date"),
-          "NSURL": ("URL", "_url"), "NSData": ("Data", "_data"), "NSTimeZone": ("TimeZone", "_timeZone"), "NSLocale": ("Locale", "_locale"),
+          "NSURL": ("URL", "_url"), "NSUUID": ("UUID", "_uuid"), "NSData": ("Data", "_data"), "NSTimeZone": ("TimeZone", "_timeZone"), "NSLocale": ("Locale", "_locale"),
           "NSCalendar": ("Calendar", "_calendar"), "NSBundle": ("Bundle", "_bundle"), "NSAttributedString": ("NSAttributedString", "_attributed"),
           "NSError": ("Error", "_error"), "CGColor": ("CGColor", "_cgColor"), "CGPath": ("CGPath", "_cgPath"), "CGImage": ("CGImage", "_cgImage"),
           "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSDateComponents": ("DateComponents", "_components"), "NSDateInterval": ("DateInterval", "_interval"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number")}

@@ -3,6 +3,7 @@ import Testing
 
 @MainActor private func glassPhone(_ view: some View) -> ViewHost { phone(view.environment(\.systemVersion, 27)) }
 private func panes(_ node: RenderNode) -> [GlassDrawing] {
+    guard node.opacity > 0 else { return [] }
     var own: [GlassDrawing] = []
     if case .glass(let drawing) = node.content { own = [drawing] }
     return own + node.children.flatMap(panes)
@@ -11,8 +12,8 @@ private struct TwoTabs: View {
     @State private var tab = 0
     var body: some View {
         TabView(selection: $tab) {
-            Color.white.tabItem { Label("Shop", systemImage: "bag") }.tag(0)
-            Color.white.tabItem { Label("Cart", systemImage: "cart") }.tag(1)
+            Text("Shop page").tabItem { Label("Shop", systemImage: "bag") }.tag(0)
+            Text("Cart page").tabItem { Label("Cart", systemImage: "cart") }.tag(1)
         }
     }
 }
@@ -44,6 +45,24 @@ private struct TwoTabs: View {
         #expect(glass.count == 1)
         let size = glass.first?.shapes.first?.rect.size ?? .zero
         #expect(abs(size.width - 188.67) < 0.4 && size.height == 62)
+    }
+    @Test func theSelectionLiftsIntoALensThatFollowsTheFinger() {
+        let host = glassPhone(TwoTabs())
+        let y = 874 - 34 - 49 + 31.0, first = CGPoint(x: 157.7, y: y), second = CGPoint(x: 244.3, y: y)
+        func selected() -> Int { host.render(); return host.element(label: "Cart page") != nil ? 1 : 0 }
+        #expect(selected() == 0)
+        host.touchBegan(at: first, time: 1)
+        #expect(panes(host.render()).map(\.kind) == [.regular, .lens])
+        for i in 1...10 { host.touchMoved(at: CGPoint(x: first.x + (second.x - first.x) * Double(i) / 10, y: y), time: 1 + Double(i) / 60) }
+        // The page changes when the finger lifts.
+        #expect(selected() == 0)
+        #expect(panes(host.render()).map(\.kind) == [.regular, .lens])
+        host.touchEnded(at: second, time: 2)
+        #expect(selected() == 1)
+        #expect(panes(host.render()).map(\.kind) == [.regular])
+        host.touchBegan(at: first, time: 3)
+        host.touchEnded(at: first, time: 3.2)
+        #expect(selected() == 0)
     }
     @Test func systemColorsFollowTheLook() {
         var env = EnvironmentValues()

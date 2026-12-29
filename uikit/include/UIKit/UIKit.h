@@ -14,6 +14,7 @@
 #import <UIKit/UIView.h>
 #import <UIKit/UIViewPropertyAnimator.h>
 #import <UIKit/UIAppearance.h>
+#import <UIKit/UIAccessibility.h>
 #import <UIKit/NSLayoutConstraint.h>
 #import <UIKit/UIGestureRecognizer.h>
 #import <UIKit/UIControl.h>
@@ -48,3 +49,4 @@
 #import <UIKit/UIWindow.h>
 #import <UIKit/UIScene.h>
 #import <UIKit/UIApplication.h>
+#import <UIKit/UIDevice.h>

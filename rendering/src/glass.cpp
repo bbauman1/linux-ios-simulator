@@ -113,6 +113,8 @@ struct Map {
     std::vector<uint8_t> rim;         // light added, 0...kRimMost
     std::vector<uint8_t> cover;       // 0 outside, 255 inside
     std::vector<uint8_t> ink;         // outline just outside
+    std::vector<int16_t> tx, ty;      // lens only: one step of the colour fringes, in 1/64 pixel
+    std::vector<uint8_t> dim;         // lens only: shade under the upper rim
     // Columns with glass, columns past the bevel, where nothing bends, and columns that hide the backdrop.
     struct Row { int first, last, flat_first, flat_last, solid_first, solid_last; };
     std::vector<Row> rows;
@@ -171,6 +173,37 @@ SR_CLONES void join(Field &d, const Field &e, float k) {
         d.zone[i] += (e.zone[i] - d.zone[i]) * t;
     }
 }
+// The lifted lens, fitted to a recording of the tab bar of iOS 27.2 (test-apps/06-store-uikit, tab-drag-light.mp4). It reads
+// outwards, so what surrounds it shows in the rim. The colours are split along the rim, not across it.
+struct LensCurves {
+    static constexpr float kDepth = 16.1f;  // points, for a lens 71.5 points high
+    Curve shift{[](float u) { return table(u, kShift); }}, split{[](float u) { return table(u, kSplit); }}, dim{[](float u) { return table(u, kDim); }};
+    // At 0, 1/13, ... of the depth, in points (dim: of 1)
+    static constexpr float kShift[14] = {0, 0.77f, 2.48f, 4.18f, 4.95f, 4.03f, 3.65f, 3.41f, 3.05f, 2.4f, 1.5f, 0.8f, 0.3f, 0};
+    static constexpr float kSplit[14] = {5.73f, 5.73f, 5.73f, 5.73f, 5.73f, 5.7f, 5.57f, 3.92f, 2.6f, 1.7f, 0.6f, 0, 0, 0};
+    static constexpr float kDim[14] = {0, 0.004f, 0.016f, 0.033f, 0.044f, 0.052f, 0.06f, 0.063f, 0.057f, 0.047f, 0.035f, 0.024f, 0.013f, 0};
+    static float table(float u, const float *t) {
+        float at = u * 13;
+        int i = std::min((int)at, 12);
+        return mix(t[i], t[i + 1], at - (float)i);
+    }
+};
+constexpr int kFringes = 7;
+// Of the reads at -3...3 steps along the rim, out of 256.
+constexpr uint32_t kFringe[3][kFringes] = {{0, 10, 23, 44, 51, 62, 66}, {13, 26, 51, 76, 51, 26, 13}, {66, 62, 51, 44, 23, 10, 0}};
+SR_CLONES void lens_bevel(const Field &f, const LensCurves &k, float depth, float px, int16_t *__restrict sx, int16_t *__restrict sy, int16_t *__restrict tx, int16_t *__restrict ty, uint8_t *__restrict dim) {
+    const float inv = Curve::N / depth, far = px * 64, step = px * 64 / 3;
+    for (int i = 0; i < kRun; i++) {
+        float at = std::min(std::max(f.d[i], 0.f) * inv, (float)Curve::N);
+        int j = (int)at;
+        float t = at - (float)j, s = mix(k.shift.v[j], k.shift.v[j + 1], t) * far, c = mix(k.split.v[j], k.split.v[j + 1], t) * step;
+        sx[i] = (int16_t)(int)(f.nx[i] * s);
+        sy[i] = (int16_t)(int)(f.ny[i] * s);
+        tx[i] = (int16_t)(int)(f.ny[i] * c);
+        ty[i] = (int16_t)(int)(-f.nx[i] * c);
+        dim[i] = (uint8_t)(int)(mix(k.dim.v[j], k.dim.v[j + 1], t) * std::max(-f.ny[i], 0.f) * 255 + 0.5f);
+    }
+}
 struct Optics {
     const Curve *rim;  // by depth, 0...7 points
     float per_px;      // points per pixel
@@ -227,7 +260,8 @@ template <typename F> std::pair<int, int> longest(int from, int to, F f) {
 void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &st) {
     static const Curve cdf([](float u) { return u < 0.02f ? 0.f : 0.5f * std::erfc(-(u * 6 - 3) * 0.70710678f); });  // -3...3 sigma
     static const Curve rims[3] = {Curve([](float u) { return rim_light(0, u * 21); }), Curve([](float u) { return rim_light(1, u * 21); }), Curve([](float u) { return rim_light(2, u * 21); })};
-    const bool clear = st.kind == SR_GLASS_CLEAR;
+    const bool lens = st.kind == SR_GLASS_LENS, clear = st.kind == SR_GLASS_CLEAR || lens;
+    static const LensCurves curves;
     const float px = st.scale, k = st.merge * px;
     std::vector<Prepared> p;
     SkRect all = SkRect::MakeEmpty();
@@ -245,9 +279,14 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     const int w = m.box.width(), h = m.box.height();
     for (auto *v : {&m.sx, &m.sy}) v->resize((size_t)w * (size_t)h);
     for (auto *v : {&m.rim, &m.cover, &m.ink}) v->resize((size_t)w * (size_t)h);
+    for (auto *v : {&m.tx, &m.ty}) v->resize(lens ? (size_t)w * (size_t)h : 0);
+    m.dim.resize(m.tx.size());
+    // Smaller lenses have a smaller bevel.
+    const float bevels = px * std::min(size / 71.5f, 1.f), lens_depth = LensCurves::kDepth * bevels;
     m.rows.assign((size_t)h, {w, 0, 0, 0, 0, 0});
     std::vector<char> flat((size_t)w);
-    const Optics o{&rims[clear ? 2 : st.dark ? 1 : 0], 1 / px, clear || st.dark ? 0.f : 0.19f};
+    static const Curve lens_rim([](float u) { float d = std::fabs(u * 7 - 1.25f); return 0.055f * unit(1.8f - 1.8f * d); });
+    const Optics o{&(lens ? lens_rim : rims[clear ? 2 : st.dark ? 1 : 0]), 1 / px, lens ? 0.22f : clear || st.dark ? 0.f : 0.19f};
     for (int y = 0; y < h; y++) {
         const size_t row = (size_t)y * (size_t)w;
         Map::Row &r = m.rows[(size_t)y];
@@ -261,13 +300,18 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
             if (straight && before >= 0) {
                 for (auto *v : {&m.sx, &m.sy}) std::memcpy(&(*v)[at], &(*v)[row + (size_t)before], kRun * sizeof(int16_t));
                 for (auto *v : {&m.rim, &m.cover, &m.ink}) std::memcpy(&(*v)[at], &(*v)[row + (size_t)before], kRun);
+                if (lens) {
+                    for (auto *v : {&m.tx, &m.ty}) std::memcpy(&(*v)[at], &(*v)[row + (size_t)before], kRun * sizeof(int16_t));
+                    std::memcpy(&m.dim[at], &m.dim[row + (size_t)before], kRun);
+                }
                 std::memcpy(&flat[(size_t)x], &flat[(size_t)before], kRun);
                 continue;
             }
             if (straight) before = x;
             field(X, Y, 1);
             bevel(f, o, &m.sx[at], &m.sy[at], &m.rim[at], &m.cover[at], &m.ink[at]);
-            for (int i = 0; i < kRun; i++) flat[(size_t)(x + i)] = f.d[i] >= f.zone[i] && m.rim[at + (size_t)i] == 0;
+            if (lens) lens_bevel(f, curves, lens_depth, bevels, &m.sx[at], &m.sy[at], &m.tx[at], &m.ty[at], &m.dim[at]);
+            for (int i = 0; i < kRun; i++) flat[(size_t)(x + i)] = f.d[i] >= (lens ? lens_depth : f.zone[i]) && m.rim[at + (size_t)i] == 0;
         }
         const uint8_t *c = &m.cover[row], *ink = &m.ink[row];
         while (r.last < w && !c[r.last] && !ink[r.last]) r.last++;
@@ -280,9 +324,9 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
 
     m.shade.clear();
     m.shade_rows.clear();
-    if (clear) return;
+    if (clear && !lens) return;
     const float big = largeness(size);
-    const Shadow sh{mix(0.016f, st.dark ? 0.165f : 0.12f, big), mix(4, 18.5f, big) * px, mix(4, 8, big) * px};
+    const Shadow sh = lens ? Shadow{0.054f, 2.5f * px, 8.4f * px} : Shadow{mix(0.016f, st.dark ? 0.165f : 0.12f, big), mix(4, 18.5f, big) * px, mix(4, 8, big) * px};
     const float spread = 2.1f * sh.sigma;
     m.shadow_box = all.makeOffset(0, sh.dy).makeOutset(spread, spread).roundOut();
     const int sw = m.shadow_box.width(), shh = m.shadow_box.height();
@@ -532,6 +576,28 @@ SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
     }
 }
 
+// The lens, from its reads along the rim (one read if nothing is split here).
+SR_CLONES void add_fringe(const uint32_t *__restrict s, const uint32_t *__restrict weight, uint32_t *__restrict rb, uint32_t *__restrict g) {
+    const uint32_t r = weight[0], gr = weight[1], b = weight[2];
+    for (int i = 0; i < kRun; i++) {
+        rb[i] += (s[i] & 255) * r + ((s[i] >> 16 & 255) * b << 16);
+        g[i] += (s[i] >> 8 & 255) * gr;
+    }
+}
+SR_CLONES void lens_shade(const uint32_t *__restrict rb, const uint32_t *__restrict g, const uint8_t *__restrict dim, const Run &q, float alpha, uint32_t *__restrict out) {
+    for (int i = 0; i < kRun; i++) {
+        const float keep = (1 - (float)(int)dim[i] * (1 / 255.f)) * (1 / 65280.f);
+        const float R = (float)(int)(rb[i] & 0xffff) * keep, G = (float)(int)g[i] * keep, B = (float)(int)(rb[i] >> 16) * keep;
+        const float a = 0.2126f * R + 0.7152f * G + 0.0722f * B, light = q.rim[i] * (1 + 1.1f * a), ink = q.ink[i] * (1 - std::max(0.f, a - 0.5f));
+        const float k = q.cover[i] * alpha * 255, over = (q.cover[i] + (1 - q.cover[i]) * ink) * alpha * 255 + 0.5f;
+        out[i] = (uint32_t)(int)(std::min(R + light, 1.f) * k + 0.5f) | (uint32_t)(int)(std::min(G + light, 1.f) * k + 0.5f) << 8 |
+                 (uint32_t)(int)(std::min(B + light, 1.f) * k + 0.5f) << 16 | (uint32_t)(int)over << 24;
+    }
+}
+SR_CLONES void along(const int16_t *__restrict s, const int16_t *__restrict t, int by, int16_t *__restrict out) {
+    for (int i = 0; i < kRun; i++) out[i] = (int16_t)(s[i] + by * t[i]);
+}
+
 // ------------------------------------------------------------ compositing
 SR_CLONES void blend_over(uint8_t *__restrict d, const uint8_t *__restrict s, int pixels) {
     auto *__restrict p = (uint32_t *)d;
@@ -578,6 +644,14 @@ GlassCache::~GlassCache() = default;
 // Blurs the backdrop and picks the colour response.
 static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     const GlassStyle &style = d.style;
+    if (style.kind == SR_GLASS_LENS) {  // sharp, but copied, because the lens is drawn over what it reads
+        d.soft.size(back.w, back.h);
+        for (int y = 0; y < back.h; y++) std::memcpy(d.soft.row(y), back.row(y), (size_t)back.w * 4);
+        Shade f{};
+        f.clear = true;
+        f.alpha = d.alpha;
+        return f;
+    }
     const bool clear = style.kind == SR_GLASS_CLEAR;
     if (clear) {  // a sigma of about 1.1 points
         halve(back, d.half);
@@ -622,6 +696,40 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
         f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : mix(table[1][i], table[2][i], largeness(size));
     if (f.frosted && f.dark) f.k[0] -= 0.031f;  // dark alerts are a little darker
     return f;
+}
+
+static void render_lens_row(GlassCache::Data &d, int y, int x0, int x1, uint32_t *out) {
+    const Map &m = d.map;
+    const Map::Row &r = m.rows[(size_t)y];
+    const Bits &from = d.soft;
+    const int ox = m.box.fLeft - d.source.fLeft, oy = m.box.fTop - d.source.fTop;
+    const size_t row = (size_t)y * (size_t)m.box.width();
+    alignas(64) Run q;
+    alignas(64) uint32_t rb[kRun], g[kRun];
+    alignas(64) int16_t sx[kRun], sy[kRun];
+    for (int x = x0 / kRun * kRun; x < x1; x += kRun) {
+        const size_t at = row + (size_t)x;
+        if (d.alpha >= 1 && x >= r.flat_first && x + kRun <= r.flat_last && x + ox >= 0 && x + ox + kRun <= from.w && y + oy >= 0 && y + oy < from.h) {
+            std::memcpy(out + x, from.row(y + oy) + x + ox, sizeof q.s);
+            continue;
+        }
+        const int16_t *tx = &m.tx[at], *ty = &m.ty[at];
+        int split = 0;
+        for (int i = 0; i < kRun; i++) split |= tx[i] | ty[i];
+        std::memset(rb, 0, sizeof rb);
+        std::memset(g, 0, sizeof g);
+        for (int j = split ? 0 : kFringes / 2; j < (split ? kFringes : kFringes / 2 + 1); j++) {
+            along(&m.sx[at], tx, j - kFringes / 2, sx);
+            along(&m.sy[at], ty, j - kFringes / 2, sy);
+            fetch(from.px.data(), from.w, from.h, (float)(x + ox), (float)(y + oy), 1, sx, sy, q.s);
+            const uint32_t w[3] = {split ? kFringe[0][j] : 256, split ? kFringe[1][j] : 256, split ? kFringe[2][j] : 256};
+            add_fringe(q.s, w, rb, g);
+        }
+        widen_bytes(&m.rim[at], kRimMost / 255, q.rim);
+        widen_bytes(&m.cover[at], 1 / 255.f, q.cover);
+        widen_bytes(&m.ink[at], 1 / 255.f, q.ink);
+        lens_shade(rb, g, &m.dim[at], q, d.alpha, out + x);
+    }
 }
 
 // Row y of the glass, columns x0 to x1 rounded out to whole runs, into `out` (a whole row of m.box).
@@ -723,8 +831,8 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
     size_t lit = 0;
     if (part.intersect(clip)) {
         // What the glass can read: itself, and for regular glass the reach of the wide blur.
-        const bool clear = style.kind == SR_GLASS_CLEAR;
-        const int margin = (int)std::ceil((clear ? 4 : kWideSigma * 2.6f) * style.scale), cell = std::max(2, (int)std::lround(kWideCell * style.scale));
+        const bool lens = style.kind == SR_GLASS_LENS;
+        const int margin = (int)std::ceil((lens ? 8 : style.kind == SR_GLASS_CLEAR ? 4 : kWideSigma * 2.6f) * style.scale), cell = std::max(2, (int)std::lround(kWideCell * style.scale));
         SkIRect source = tight.roundOut().makeOutset(margin, margin);
         // Cells stay put on screen, so that nothing shimmers when the glass moves.
         source.fLeft = (int)std::floor((float)source.fLeft / (float)cell) * cell;
@@ -778,7 +886,10 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
             const Map::Row &r = m.rows[(size_t)gy];
             const int a = std::max(r.first, part.fLeft - left), b = std::min(r.last, part.fRight - left);
             uint32_t *glass_row = d.out.row(still ? gy : 0);
-            if (a < b && (!still || keep)) render_row(d, f, gy, a, b, glass_row, &light, &lit);
+            if (a < b && (!still || keep)) {
+                if (style.kind == SR_GLASS_LENS) render_lens_row(d, gy, a, b, glass_row);
+                else render_row(d, f, gy, a, b, glass_row, &light, &lit);
+            }
             auto over = [&](int from, int to, bool solid) {
                 from = std::max(from, a);
                 to = std::min(to, b);
@@ -809,5 +920,5 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
 SkColor4f plain_glass(const GlassStyle &s, float alpha) {
     if (s.tint.fA > 0) return {s.tint.fR, s.tint.fG, s.tint.fB, s.tint.fA * 0.9f * alpha};
     float v = s.dark ? 0.15f : 0.97f;
-    return {v, v, v, (s.kind == SR_GLASS_CLEAR ? 0.12f : 0.6f) * alpha};
+    return {v, v, v, (s.kind == SR_GLASS_CLEAR || s.kind == SR_GLASS_LENS ? 0.12f : 0.6f) * alpha};
 }

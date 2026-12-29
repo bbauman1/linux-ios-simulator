@@ -30,16 +30,4 @@ typedef NS_ENUM(NSInteger, UIInterpolatingMotionEffectType) { UIInterpolatingMot
 - (void)removeMotionEffect:(UIMotionEffect *)effect;
 @property(copy, nonatomic) NSArray<__kindof UIMotionEffect *> *motionEffects;
 @end
-
-typedef uint32_t UIAccessibilityNotifications NS_TYPED_ENUM;
-UIKIT_EXTERN const UIAccessibilityNotifications UIAccessibilityScreenChangedNotification, UIAccessibilityLayoutChangedNotification,
-    UIAccessibilityAnnouncementNotification, UIAccessibilityPageScrolledNotification;
-typedef NSString *UIAccessibilityAssistiveTechnologyIdentifier NS_TYPED_ENUM;
-UIKIT_EXTERN UIAccessibilityAssistiveTechnologyIdentifier const UIAccessibilityNotificationVoiceOverIdentifier, UIAccessibilityNotificationSwitchControlIdentifier;
-/// No assistive technology runs here, so nobody is told and nothing has its focus.
-UIKIT_EXTERN void UIAccessibilityPostNotification(UIAccessibilityNotifications notification, id _Nullable argument);
-UIKIT_EXTERN id _Nullable UIAccessibilityFocusedElement(UIAccessibilityAssistiveTechnologyIdentifier _Nullable assistiveTechnologyIdentifier);
-UIKIT_EXTERN BOOL UIAccessibilityIsVoiceOverRunning(void);
-UIKIT_EXTERN BOOL UIAccessibilityIsReduceMotionEnabled(void);
-UIKIT_EXTERN BOOL UIAccessibilityIsReduceTransparencyEnabled(void);
 NS_ASSUME_NONNULL_END

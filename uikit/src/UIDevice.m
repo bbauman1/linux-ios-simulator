@@ -1,0 +1,50 @@
+#import "UIKitPrivate.h"
+#import "SIMHostPrivate.h"
+
+NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOrientationDidChangeNotification",
+    UIDeviceBatteryStateDidChangeNotification = @"UIDeviceBatteryStateDidChangeNotification",
+    UIDeviceBatteryLevelDidChangeNotification = @"UIDeviceBatteryLevelDidChangeNotification",
+    UIDeviceProximityStateDidChangeNotification = @"UIDeviceProximityStateDidChangeNotification";
+
+@implementation UIDevice { NSInteger _asked; }
++ (UIDevice *)currentDevice {
+  static UIDevice *d; static dispatch_once_t once;
+  dispatch_once(&once, ^{ d = [UIDevice new]; });
+  return d;
+}
+- (NSString *)name { return @"iPhone"; }
+- (NSString *)model { return @"iPhone"; }
+- (NSString *)localizedModel { return @"iPhone"; }
+- (NSString *)systemName { return @"iOS"; }
+- (NSString *)systemVersion {
+  const char *v = getenv("SIMULATOR_RUNTIME_VERSION");
+  return v ? @(v) : SIMSystemVersion() >= 27 ? @"27.2" : [NSString stringWithFormat:@"%d.0", SIMSystemVersion()];
+}
+- (UIUserInterfaceIdiom)userInterfaceIdiom { return UIUserInterfaceIdiomPhone; }
+- (NSUUID *)identifierForVendor {
+  NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+  NSString *s = [d stringForKey:@"SIMIdentifierForVendor"];
+  if (!s) [d setObject:s = NSUUID.UUID.UUIDString forKey:@"SIMIdentifierForVendor"];
+  return [[NSUUID alloc] initWithUUIDString:s];
+}
+- (UIDeviceOrientation)orientation { return _asked > 0 ? UIDeviceOrientationPortrait : UIDeviceOrientationUnknown; }
+- (BOOL)isGeneratingDeviceOrientationNotifications { return _asked > 0; }
+- (void)beginGeneratingDeviceOrientationNotifications { _asked++; }
+- (void)endGeneratingDeviceOrientationNotifications { if (_asked > 0) _asked--; }
+- (UIDeviceBatteryState)batteryState { return UIDeviceBatteryStateUnknown; }
+- (float)batteryLevel { return -1; }
+- (void)setProximityMonitoringEnabled:(BOOL)on {}  // reads NO afterwards, as on a device without the sensor
+- (BOOL)isProximityMonitoringEnabled { return NO; }
+- (BOOL)proximityState { return NO; }
+- (BOOL)isMultitaskingSupported { return YES; }
+@end
+
+@implementation UIScreen (UIScreenDetails)
+static CGFloat gBrightness = 0.5;
+- (UITraitCollection *)traitCollection { return [UITraitCollection simStyle:SIMSystemStyle() elevated:NO]; }
+- (CGRect)nativeBounds { CGSize s = self.bounds.size; return CGRectMake(0, 0, s.width * self.scale, s.height * self.scale); }
+- (CGFloat)nativeScale { return self.scale; }
+- (NSInteger)maximumFramesPerSecond { return 60; }
+- (CGFloat)brightness { return gBrightness; }
+- (void)setBrightness:(CGFloat)b { gBrightness = MIN(MAX(b, 0), 1); }
+@end

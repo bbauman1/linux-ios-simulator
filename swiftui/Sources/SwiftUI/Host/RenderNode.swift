@@ -53,6 +53,8 @@ import Foundation
 @_spi(Host) public struct GlassBlend: Hashable, Sendable {
     /// Whether it is the capsule that marks a selection, and not a coloured label.
     public var isFill: Bool, isDark: Bool
+    /// Brightens what is below instead, as if lit from behind.
+    public var isGlow = false
 }
 @_spi(Host) public struct RenderNode {
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
@@ -62,6 +64,7 @@ import Foundation
     public var opacity = 1.0
     /// In the node's own coordinates.
     public var clip: Path?
+    public var clipsEvenOdd = false
     /// Shows the content only where these are opaque.
     public var mask: [RenderNode]?
     public var transforms: [RenderTransform] = []
