@@ -1,0 +1,3 @@
+module CoreGraphics [system] { header "CoreGraphics/CoreGraphics.h" export * }
+module QuartzCore [system] { header "QuartzCore/QuartzCore.h" export * }
+module UIKit [system] { umbrella header "UIKit/UIKit.h" export * }

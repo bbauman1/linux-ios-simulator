@@ -1,0 +1,491 @@
+{
+ "role": "application",
+ "label": "TasksSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Tasks",
+               "value": null,
+               "frame": [
+                0,
+                62,
+                402,
+                106
+               ],
+               "children": [
+                {
+                 "role": "button",
+                 "label": "Add",
+                 "identifier": "add",
+                 "value": null,
+                 "frame": [
+                  346,
+                  66,
+                  36,
+                  36
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "heading",
+                 "label": "Tasks",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  119.667,
+                  90,
+                  40.667
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  402,
+                  874
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    402,
+                    874
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      402,
+                      874
+                     ],
+                     "children": [
+                      {
+                       "role": "tabGroup",
+                       "label": null,
+                       "identifier": "filter",
+                       "value": null,
+                       "frame": [
+                        16,
+                        176,
+                        370,
+                        31
+                       ],
+                       "children": [
+                        {
+                         "role": "radioButton",
+                         "label": "All",
+                         "identifier": null,
+                         "value": 0,
+                         "frame": [
+                          16,
+                          176,
+                          123.333,
+                          32
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "radioButton",
+                         "label": "Active",
+                         "identifier": null,
+                         "value": 1,
+                         "frame": [
+                          139.333,
+                          176,
+                          123.333,
+                          32
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "radioButton",
+                         "label": "Done",
+                         "identifier": null,
+                         "value": 0,
+                         "frame": [
+                          262.667,
+                          176,
+                          123.333,
+                          32
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "scrollView",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        215,
+                        402,
+                        659
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          -1103,
+                          402,
+                          2692
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          215,
+                          402,
+                          56
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            215,
+                            402,
+                            56
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              0,
+                              215,
+                              402,
+                              56
+                             ],
+                             "children": [
+                              {
+                               "role": "button",
+                               "label": "Call the dentist",
+                               "identifier": "task-2",
+                               "value": null,
+                               "frame": [
+                                0,
+                                215,
+                                402,
+                                56
+                               ],
+                               "children": [
+                                {
+                                 "role": "image",
+                                 "label": "Circle",
+                                 "identifier": "circle",
+                                 "value": null,
+                                 "frame": [
+                                  18,
+                                  232,
+                                  21.667,
+                                  21.667
+                                 ],
+                                 "children": []
+                                },
+                                {
+                                 "role": "staticText",
+                                 "label": "Call the dentist",
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  57.667,
+                                  232.833,
+                                  114.333,
+                                  20.333
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          57.667,
+                          270,
+                          328.333,
+                          1
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Vertical scroll bar, 1 page",
+                         "identifier": null,
+                         "value": "0%",
+                         "frame": [
+                          369,
+                          215,
+                          30,
+                          597
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            396,
+                            716.333,
+                            3,
+                            92.667
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Vertical scroll bar, 1 page",
+                         "identifier": null,
+                         "value": "0%",
+                         "frame": [
+                          369,
+                          215,
+                          30,
+                          597
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            396,
+                            716.333,
+                            3,
+                            92.667
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": "Toolbar",
+               "identifier": "Toolbar",
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  402,
+                  874
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

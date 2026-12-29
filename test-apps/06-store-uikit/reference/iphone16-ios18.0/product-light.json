@@ -1,0 +1,543 @@
+{
+ "role": "application",
+ "label": "StoreUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Stoneware Mug",
+                 "value": null,
+                 "frame": [
+                  0,
+                  53.667,
+                  393,
+                  44
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Shop",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    53.667,
+                    70,
+                    44
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "heading",
+                   "label": "Stoneware Mug",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    134.333,
+                    65.333,
+                    124.333,
+                    20.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  393,
+                  852
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    393,
+                    852
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      393,
+                      852
+                     ],
+                     "children": [
+                      {
+                       "role": "scrollView",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        0,
+                        393,
+                        751.667
+                       ],
+                       "children": [
+                        {
+                         "role": "image",
+                         "label": null,
+                         "identifier": "mug",
+                         "value": null,
+                         "frame": [
+                          0,
+                          97.667,
+                          393,
+                          320
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          16,
+                          433.667,
+                          361,
+                          168.0
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Stoneware Mug",
+                           "identifier": "productName",
+                           "value": null,
+                           "frame": [
+                            16,
+                            433.667,
+                            361,
+                            33.667
+                           ],
+                           "children": []
+                          },
+                          {
+                           "role": "staticText",
+                           "label": "$18.50",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            16,
+                            479.333,
+                            361,
+                            24
+                           ],
+                           "children": []
+                          },
+                          {
+                           "role": "staticText",
+                           "label": "A heavy mug with a wide handle. Keeps coffee warm for longer than it should.",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            16,
+                            515.333,
+                            361,
+                            42.333
+                           ],
+                           "children": []
+                          },
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            16,
+                            569.667,
+                            361,
+                            32
+                           ],
+                           "children": [
+                            {
+                             "role": "staticText",
+                             "label": "Quantity: 2",
+                             "identifier": "quantityLabel",
+                             "value": null,
+                             "frame": [
+                              16,
+                              569.667,
+                              83.667,
+                              32
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": "quantity",
+                             "value": null,
+                             "frame": [
+                              283,
+                              569.667,
+                              94,
+                              32
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                283,
+                                569.667,
+                                94,
+                                32
+                               ],
+                               "children": [
+                                {
+                                 "role": "image",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  283,
+                                  569.667,
+                                  46.5,
+                                  32
+                                 ],
+                                 "children": []
+                                },
+                                {
+                                 "role": "button",
+                                 "label": "Decrement",
+                                 "identifier": "quantity-Decrement",
+                                 "value": null,
+                                 "frame": [
+                                  283,
+                                  569.667,
+                                  46.5,
+                                  32
+                                 ],
+                                 "children": []
+                                },
+                                {
+                                 "role": "image",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  329.5,
+                                  569.667,
+                                  1,
+                                  32
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "image",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    329.5,
+                                    569.667,
+                                    1,
+                                    32
+                                   ],
+                                   "children": []
+                                  }
+                                 ]
+                                },
+                                {
+                                 "role": "image",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  330.5,
+                                  569.667,
+                                  46.5,
+                                  32
+                                 ],
+                                 "children": []
+                                },
+                                {
+                                 "role": "button",
+                                 "label": "Increment",
+                                 "identifier": "quantity-Increment",
+                                 "value": null,
+                                 "frame": [
+                                  330.5,
+                                  569.667,
+                                  46.5,
+                                  32
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Vertical scroll bar, 1 page",
+                         "identifier": null,
+                         "value": "0%",
+                         "frame": [
+                          360,
+                          97.667,
+                          30,
+                          654
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            387,
+                            -39.0,
+                            3,
+                            36
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Horizontal scroll bar, 1 page",
+                         "identifier": null,
+                         "value": "0%",
+                         "frame": [
+                          0,
+                          718.667,
+                          393,
+                          30
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            -42,
+                            745.667,
+                            36,
+                            3
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Vertical scroll bar, 1 page",
+                         "identifier": null,
+                         "value": "0%",
+                         "frame": [
+                          360,
+                          97.667,
+                          30,
+                          654
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            387,
+                            -39.0,
+                            3,
+                            36
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Horizontal scroll bar, 1 page",
+                         "identifier": null,
+                         "value": "0%",
+                         "frame": [
+                          0,
+                          718.667,
+                          393,
+                          30
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            -42,
+                            745.667,
+                            36,
+                            3
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "button",
+                       "label": "Add to Cart",
+                       "identifier": "addToCart",
+                       "value": null,
+                       "frame": [
+                        16,
+                        759.667,
+                        361,
+                        50.333
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": "Add to Cart",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          152.667,
+                          774.667,
+                          87.333,
+                          20.333
+                         ],
+                         "children": []
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

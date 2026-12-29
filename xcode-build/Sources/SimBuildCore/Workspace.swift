@@ -1,0 +1,110 @@
+import Foundation
+
+public struct LoadOptions {
+    public var context: SettingsContext
+    public var locations: BuildLocations
+    public var toolchain: Toolchain
+    /// Settings given on the command line, above everything in the project.
+    public var overrides: [String: String]
+    /// Reading a package runs its manifest, and may download other packages.
+    public var readPackages: Bool
+    public var updatePackages = false
+
+    public init(context: SettingsContext = SettingsContext(), locations: BuildLocations, toolchain: Toolchain = Toolchain(),
+                overrides: [String: String] = [:], readPackages: Bool = true) {
+        self.context = context
+        self.locations = locations
+        self.toolchain = toolchain
+        self.overrides = overrides
+        self.readPackages = readPackages
+    }
+}
+
+public enum Workspace {
+    /// Finds what to open in a folder, the way a person would: workspace, then project, then package.
+    public static func find(_ path: String) throws -> String {
+        let path = absolute(path, relativeTo: FileManager.default.currentDirectoryPath)
+        guard Files.exists(path) else { throw SimBuildError("no such file: \(path)") }
+        if ["xcodeproj", "xcworkspace"].contains(path.pathExtension) { return path }
+        if path.lastPathComponent == "Package.swift" { return path.deletingLastPathComponent }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+        for type in ["xcworkspace", "xcodeproj"] {
+            let matches = names.filter { $0.pathExtension == type }.sorted()
+            if matches.count == 1 { return path.appending(path: matches[0]) }
+            if matches.count > 1 { throw SimBuildError("several candidates in \(path): \(matches.joined(separator: ", "))") }
+        }
+        if names.contains("Package.swift") { return path }
+        throw SimBuildError("no workspace, project or Package.swift in \(path)")
+    }
+
+    public static func load(_ rawPath: String, options: LoadOptions) throws -> BuildGraph {
+        let path = try find(rawPath)
+        let graph = BuildGraph(diagnostics: Diagnostics())
+        let projects = XcodeProjectLoader(graph: graph, options: options)
+        let packages = PackageLoader(graph: graph, options: options)
+        var local: [String] = []
+        var resolved: [String] = []
+
+        switch path.pathExtension {
+        case "xcodeproj": try projects.load(path)
+        case "xcworkspace":
+            resolved.append(path.appending(path: "xcshareddata/swiftpm/Package.resolved"))
+            for item in try contents(of: path) {
+                if item.pathExtension == "xcodeproj" {
+                    if Files.exists(item) { try projects.load(item) }
+                    else { graph.diagnostics.warn("project in the workspace is missing: \(item)", path: path) }
+                } else if Files.exists(item.appending(path: "Package.swift")) { local.append(item) }
+            }
+            projects.loadSchemes(path)
+        default:
+            local.append(path)
+            resolved.append(path.appending(path: "Package.resolved"))
+        }
+        projects.resolveProducts()
+
+        try packages.load(local: local + projects.localPackages, remote: projects.remotePackages,
+                          resolvedFiles: resolved + projects.resolvedFiles)
+        if options.readPackages {
+            for target in graph.allTargets {
+                for reference in target.packageProducts {
+                    guard let ids = packages.targets(for: reference) else {
+                        graph.diagnostics.error("\(target.id) needs package product '\(reference.product)', which was not found")
+                        continue
+                    }
+                    for id in ids where graph.targets[id] != nil { target.addDependency(id, link: true) }
+                }
+            }
+        }
+        for target in graph.allTargets where !target.buildRulePatterns.isEmpty {
+            graph.diagnostics.warn("\(target.id) has custom build rules, which are not run: "
+                + target.buildRulePatterns.joined(separator: ", "))
+        }
+        return graph
+    }
+
+    private static func contents(of workspace: String) throws -> [String] {
+        let file = workspace.appending(path: "contents.xcworkspacedata")
+        guard let root = XMLTree.read(file) else { throw SimBuildError("cannot read \(file)") }
+        let container = workspace.deletingLastPathComponent
+        var result: [String] = []
+        func visit(_ node: XMLTree, base: String) {
+            for child in node.children {
+                let location = child.attributes["location"] ?? ""
+                let colon = location.firstIndex(of: ":") ?? location.startIndex
+                let kind = location[..<colon]
+                let relative = String(location[colon...].dropFirst())
+                let path: String
+                switch kind {
+                case "absolute": path = standardize(relative)
+                case "container": path = absolute(relative, relativeTo: container)
+                case "self": path = container
+                default: path = absolute(relative, relativeTo: base)
+                }
+                if child.name == "FileRef" { result.append(path) }
+                else if child.name == "Group" { visit(child, base: path) }
+            }
+        }
+        visit(root, base: container)
+        return result
+    }
+}

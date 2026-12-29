@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="24127" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="DetailsViewController">
+            <connections>
+                <outlet property="badgeLabel" destination="lbB-ad-g01" id="ouB-ad-g01"/>
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" customClass="UIResponder"/>
+        <view contentMode="scaleToFill" id="vwB-ad-g01">
+            <rect key="frame" x="0.0" y="0.0" width="220" height="44"/>
+            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+            <subviews>
+                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Badge" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="lbB-ad-g01">
+                    <rect key="frame" x="85" y="12" width="50" height="20"/>
+                    <accessibility key="accessibilityConfiguration" identifier="badge"/>
+                    <fontDescription key="fontDescription" type="system" weight="medium" pointSize="17"/>
+                    <color key="textColor" red="0.10000000000000001" green="0.20000000000000001" blue="0.5" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                    <nil key="highlightedColor"/>
+                </label>
+            </subviews>
+            <constraints>
+                <constraint firstItem="lbB-ad-g01" firstAttribute="centerX" secondItem="vwB-ad-g01" secondAttribute="centerX" id="cnB-dX-001"/>
+                <constraint firstItem="lbB-ad-g01" firstAttribute="centerY" secondItem="vwB-ad-g01" secondAttribute="centerY" id="cnB-dY-001"/>
+            </constraints>
+        </view>
+    </objects>
+</document>

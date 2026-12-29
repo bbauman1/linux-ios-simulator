@@ -1,0 +1,354 @@
+// Every action an agent can take. HTTP, the command line and MCP all use this table.
+import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
+import type { Simulator } from "./simulator.ts";
+import {
+  describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame,
+} from "./tree.ts";
+
+/** `image` is a PNG. `settled` is false if the app was still busy when we stopped waiting. */
+export interface Result { text?: string; image?: Buffer; data?: unknown; settled?: boolean }
+
+export interface Action<S extends z.ZodRawShape = z.ZodRawShape> {
+  description: string;
+  input: S;
+  readOnly?: boolean;
+  run(sim: Simulator, input: z.infer<z.ZodObject<S>>): Promise<Result>;
+}
+
+const action = <S extends z.ZodRawShape>(a: Action<S>): Action => a as unknown as Action;
+
+const query = {
+  identifier: z.string().optional().describe("Exact accessibility identifier. The most reliable choice"),
+  label: z.string().optional().describe("Exact accessibility label"),
+  text: z.string().optional().describe("Part of the label or value, ignoring case"),
+  role: z.string().optional().describe("Role, such as button or textField. Narrows the other fields"),
+  index: z.number().int().min(0).optional().describe("Which match to use, from 0, when several fit"),
+};
+const point = {
+  x: z.number().optional().describe("Screen points from the left. Use with y instead of naming an element"),
+  y: z.number().optional().describe("Screen points from the top"),
+};
+const settleTimeout = z.number().min(0).max(60_000).default(5000)
+  .describe("How long to wait for animations to finish, in ms");
+
+function pickQuery(input: Query): Query | null {
+  const { identifier, label, text, role, index } = input;
+  if (identifier === undefined && label === undefined && text === undefined && role === undefined) return null;
+  return { identifier, label, text, role, index };
+}
+
+function isVisible(root: Element, element: Element): boolean {
+  return visibleFrame(root, element) !== null;
+}
+
+function resolve(root: Element, wanted: Query): { element: Element; frame: Frame } {
+  const all = findAll(root, wanted);
+  if (!all.length) throw new Error(`No element matches ${describeQuery(wanted)}. The screen has:\n${outline(root)}`);
+  const visible = all.filter((e) => isVisible(root, e));
+  if (!visible.length) {
+    throw new Error(`${describe(all[0]!)} is off screen. Use scroll_to first`);
+  }
+  if (visible.length > 1 && wanted.index === undefined) {
+    throw new Error(`${visible.length} elements match ${describeQuery(wanted)}. Add an index or be more exact:\n${
+      visible.map((e, i) => `${i}: ${describe(e)}`).join("\n")}`);
+  }
+  const element = visible[wanted.index ?? 0];
+  if (!element) throw new Error(`Only ${visible.length} elements match ${describeQuery(wanted)}`);
+  if (element.enabled === false) throw new Error(`${describe(element)} is disabled`);
+  return { element, frame: visibleFrame(root, element)! };
+}
+
+async function locate(sim: Simulator, input: Query & { x?: number | undefined; y?: number | undefined }): Promise<[number, number]> {
+  const wanted = pickQuery(input);
+  if (wanted) {
+    if (input.x !== undefined || input.y !== undefined) throw new Error("Give an element or x and y, not both");
+    // Coordinates read during an animation would be stale by the time of the tap.
+    await sim.settle();
+    const [x, y, w, h] = resolve(await sim.tree(), wanted).frame;
+    return [x + w / 2, y + h / 2];
+  }
+  if (input.x === undefined || input.y === undefined) {
+    throw new Error("Give identifier, label, text or role, or both x and y");
+  }
+  const { width, height } = sim.state.device;
+  if (input.x < 0 || input.y < 0 || input.x >= width || input.y >= height) {
+    throw new Error(`(${input.x}, ${input.y}) is outside the ${width} x ${height} screen`);
+  }
+  return [input.x, input.y];
+}
+
+const AGENT_TOUCH = 0;
+const STEP = 16;
+let clock = 0;
+
+/** Touch times are evenly spaced whatever the real timing, so gestures repeat exactly. */
+async function drag(sim: Simulator, points: [number, number][]): Promise<void> {
+  clock += 1000;
+  for (const [i, [x, y]] of points.entries()) {
+    const phase = i === 0 ? "began" : i === points.length - 1 ? "ended" : "moved";
+    const touch = { phase, touchId: AGENT_TOUCH, x, y, time: clock } as const;
+    sim.touch(touch);
+    sim.emit("agentTouch", touch);
+    if (phase !== "ended") {
+      clock += STEP;
+      await sleep(STEP);
+    }
+  }
+}
+
+async function press(sim: Simulator, [x, y]: [number, number], duration: number): Promise<void> {
+  const steps = Math.max(2, Math.round(duration / STEP) + 1);
+  await drag(sim, Array.from({ length: steps }, () => [x, y]));
+}
+
+type Direction = "up" | "down" | "left" | "right";
+
+/** Moves the finger in `direction` across `fraction` of the area. */
+async function swipe(sim: Simulator, area: Frame, direction: Direction, fraction: number, duration: number, hold: boolean): Promise<void> {
+  const [x, y, w, h] = area;
+  const horizontal = direction === "left" || direction === "right";
+  const distance = (horizontal ? w : h) * fraction * (direction === "up" || direction === "left" ? -1 : 1);
+  const steps = Math.max(3, Math.round(duration / STEP));
+  const points = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+    const offset = distance * (i / steps - 0.5);
+    return horizontal ? [x + w / 2 + offset, y + h / 2] : [x + w / 2, y + h / 2 + offset];
+  });
+  // Resting before lifting the finger leaves no speed for momentum scrolling.
+  if (hold) for (let i = 0; i < 8; i++) points.push(points.at(-1)!);
+  await drag(sim, points);
+}
+
+async function afterwards(sim: Simulator, timeout: number): Promise<Result> {
+  const settled = await sim.settle(timeout);
+  const tree = await sim.tree();
+  return { text: outline(tree), data: tree, settled };
+}
+
+const direction = z.enum(["up", "down", "left", "right"]);
+
+export const actions: Record<string, Action> = {
+  status: action({
+    description: "The running app, the device (sizes in points) and whether the app has crashed",
+    input: {},
+    readOnly: true,
+    run: async (sim) => ({ data: sim.state }),
+  }),
+
+  tree: action({
+    description: "The accessibility tree of the current screen: role, label, #identifier, value and [x, y, width, height] in points",
+    input: { settle_timeout: settleTimeout },
+    readOnly: true,
+    run: (sim, input) => afterwards(sim, input.settle_timeout),
+  }),
+
+  screenshot: action({
+    description: "A PNG of the screen. One pixel is one point, so positions in it can be used for tap",
+    input: {
+      full_resolution: z.boolean().default(false).describe("Use the device's own pixels instead of one per point"),
+      settle_timeout: settleTimeout,
+    },
+    readOnly: true,
+    run: async (sim, input) => {
+      const settled = await sim.settle(input.settle_timeout);
+      return { image: await sim.framebuffer.png(input.full_resolution ? 1 : sim.state.device.scale), settled };
+    },
+  }),
+
+  tap: action({
+    description: "Tap an element or a point, then return the new screen",
+    input: { ...query, ...point, settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await press(sim, await locate(sim, input), 50);
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  long_press: action({
+    description: "Press and hold an element or a point",
+    input: { ...query, ...point, duration: z.number().min(100).max(10_000).default(700).describe("ms"), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await press(sim, await locate(sim, input), input.duration);
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  swipe: action({
+    description: "Swipe across an element, or the whole screen. The direction is the finger's: up shows content further down",
+    input: {
+      direction, ...query,
+      distance: z.number().gt(0).max(1).default(0.6).describe("Share of the element's size to cross"),
+      duration: z.number().min(50).max(5000).default(250).describe("ms"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, input) => {
+      const wanted = pickQuery(input);
+      if (wanted) await sim.settle();
+      const { width, height } = sim.state.device;
+      const area: Frame = wanted ? resolve(await sim.tree(), wanted).frame : [0, 0, width, height];
+      await swipe(sim, area, input.direction, input.distance, input.duration, false);
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  scroll_to: action({
+    description: "Scroll until an element is on screen. Also finds list rows that do not exist until they are scrolled to",
+    input: {
+      ...query,
+      direction: direction.default("down").describe("Where the element is, compared with what is on screen now"),
+      container: z.string().optional().describe("Identifier of the scroll view. By default the largest one"),
+      max_swipes: z.number().int().min(1).max(100).default(30),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, input) => {
+      const wanted = pickQuery(input);
+      if (!wanted) throw new Error("Give identifier, label, text or role");
+      const finger = ({ up: "down", down: "up", left: "right", right: "left" } as const)[input.direction];
+      await sim.settle(input.settle_timeout);
+      let tree = await sim.tree();
+      for (let i = 0; ; i++) {
+        const match = findAll(tree, wanted)[wanted.index ?? 0];
+        const seen = match && visibleFrame(tree, match);
+        if (seen && seen[2] * seen[3] >= match.frame[2] * match.frame[3] * 0.6) {
+          return { text: outline(tree), data: tree, settled: true };
+        }
+        if (i === input.max_swipes) throw new Error(`${describeQuery(wanted)} was not found after ${i} swipes`);
+        const views = findAll(tree, input.container ? { identifier: input.container } : { role: "scrollView" });
+        const area = views.map((v) => visibleFrame(tree, v)).filter((f) => f !== null)
+          .sort((a, b) => b[2] * b[3] - a[2] * a[3])[0];
+        if (!area) throw new Error("There is no scroll view on screen");
+        const before = outline(tree);
+        await swipe(sim, area, finger, 0.6, 300, true);
+        await sim.settle(input.settle_timeout);
+        tree = await sim.tree();
+        if (outline(tree) === before) {
+          throw new Error(`Reached the end without finding ${describeQuery(wanted)}. The screen has:\n${before}`);
+        }
+      }
+    },
+  }),
+
+  type_text: action({
+    description: "Type into the focused text field. Name an element to tap it first",
+    input: { value: z.string().describe("The text to type"), ...query, submit: z.boolean().default(false).describe("Press return afterwards"), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      if (pickQuery(input)) {
+        await press(sim, await locate(sim, input), 50);
+        await sim.settle(input.settle_timeout);
+      }
+      await sim.request("text", { text: input.value });
+      if (input.submit) await sim.request("key", { key: "return" });
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  press_key: action({
+    description: "Press a keyboard key",
+    input: {
+      key: z.enum(["return", "delete", "tab", "escape", "up", "down", "left", "right"]),
+      count: z.number().int().min(1).max(500).default(1),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, input) => {
+      for (let i = 0; i < input.count; i++) await sim.request("key", { key: input.key });
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  wait_for: action({
+    description: "Wait until an element is on screen, or with gone, until it is not",
+    input: { ...query, gone: z.boolean().default(false), timeout: z.number().min(0).max(120_000).default(10_000).describe("ms") },
+    readOnly: true,
+    run: async (sim, input) => {
+      const wanted = pickQuery(input);
+      if (!wanted) throw new Error("Give identifier, label, text or role");
+      const deadline = Date.now() + input.timeout;
+      for (;;) {
+        const tree = await sim.tree();
+        const found = findAll(tree, wanted).filter((e) => isVisible(tree, e)).length > (wanted.index ?? 0);
+        if (found !== input.gone) return { text: outline(tree), data: tree };
+        if (Date.now() >= deadline) {
+          throw new Error(`${describeQuery(wanted)} was still ${input.gone ? "there" : "missing"} after ${input.timeout} ms. The screen has:\n${outline(tree)}`);
+        }
+        await sleep(100);
+      }
+    },
+  }),
+
+  set_appearance: action({
+    description: "Switch between light and dark mode",
+    input: { style: z.enum(["light", "dark"]), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.setDark(input.style === "dark");
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  set_location: action({
+    description: "Set the device's simulated location",
+    input: { latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.request("location", { latitude: input.latitude, longitude: input.longitude });
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  send_push: action({
+    description: "Deliver a simulated push notification",
+    input: {
+      payload: z.record(z.string(), z.unknown()).describe('APNs payload, such as {"aps":{"alert":{"title":"Hi","body":"There"}}}'),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, input) => {
+      await sim.request("push", { payload: input.payload });
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  open_url: action({
+    description: "Open a deep link or universal link in the app",
+    input: { url: z.string().min(1), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.request("openURL", { url: input.url });
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  logs: action({
+    description: "The app's recent output, including from before a crash",
+    input: {
+      lines: z.number().int().min(1).max(5000).default(100),
+      after: z.number().int().min(0).default(0).describe("Only lines numbered after this"),
+    },
+    readOnly: true,
+    run: async (sim, input) => {
+      const lines = sim.logs.filter((l) => l.n > input.after).slice(-input.lines);
+      return { data: lines, text: lines.map((l) => `${l.n} ${l.stream}: ${l.text}`).join("\n") || "No output" };
+    },
+  }),
+
+  restart: action({
+    description: "Stop the app and start it again, also after a crash",
+    input: { settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.restart();
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+};
+
+const queues = new WeakMap<Simulator, Promise<unknown>>();
+
+/** Checks the input and runs the action. Actions that change the app take turns. */
+export async function perform(sim: Simulator, name: string, input: unknown): Promise<Result> {
+  const chosen = Object.hasOwn(actions, name) ? actions[name] : undefined;
+  if (!chosen) throw new InputError(`There is no action called ${name}`);
+  const parsed = z.strictObject(chosen.input).safeParse(input ?? {});
+  if (!parsed.success) throw new InputError(z.prettifyError(parsed.error));
+  if (chosen.readOnly) return chosen.run(sim, parsed.data);
+  const turn = (queues.get(sim) ?? Promise.resolve()).then(() => chosen.run(sim, parsed.data));
+  queues.set(sim, turn.catch(() => {}));
+  return turn;
+}
+
+export class InputError extends Error {}

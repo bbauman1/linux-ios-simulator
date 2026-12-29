@@ -1,0 +1,85 @@
+#pragma once
+#import <UIKit/UIViewController.h>
+#import <UIKit/UIControl.h>
+#import <UIKit/UIImage.h>
+NS_ASSUME_NONNULL_BEGIN
+typedef NS_ENUM(NSInteger, UIBarButtonItemStyle) { UIBarButtonItemStylePlain = 0, UIBarButtonItemStyleDone = 2, UIBarButtonItemStyleProminent = 2 };
+typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
+  UIBarButtonSystemItemDone, UIBarButtonSystemItemCancel, UIBarButtonSystemItemEdit, UIBarButtonSystemItemSave, UIBarButtonSystemItemAdd,
+  UIBarButtonSystemItemFlexibleSpace, UIBarButtonSystemItemFixedSpace, UIBarButtonSystemItemCompose, UIBarButtonSystemItemReply,
+  UIBarButtonSystemItemAction, UIBarButtonSystemItemOrganize, UIBarButtonSystemItemBookmarks, UIBarButtonSystemItemSearch,
+  UIBarButtonSystemItemRefresh, UIBarButtonSystemItemStop, UIBarButtonSystemItemCamera, UIBarButtonSystemItemTrash, UIBarButtonSystemItemPlay,
+  UIBarButtonSystemItemPause, UIBarButtonSystemItemRewind, UIBarButtonSystemItemFastForward, UIBarButtonSystemItemUndo, UIBarButtonSystemItemRedo,
+  UIBarButtonSystemItemClose = 24,
+};
+@interface UIBarButtonItem : NSObject
+- (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
+- (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
+- (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item target:(nullable id)target action:(nullable SEL)action;
+- (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item primaryAction:(nullable UIAction *)action;
+- (instancetype)initWithPrimaryAction:(nullable UIAction *)action;
+- (instancetype)initWithCustomView:(UIView *)view;
+@property(nullable, nonatomic, copy) NSString *title;
+@property(nullable, nonatomic, strong) UIImage *image;
+@property(nonatomic) UIBarButtonItemStyle style;
+@property(nullable, nonatomic, weak) id target;
+@property(nullable, nonatomic) SEL action;
+@property(nullable, nonatomic, copy) UIAction *primaryAction;
+@property(nullable, nonatomic, strong) UIView *customView;
+@property(nonatomic, getter=isEnabled) BOOL enabled;
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@property(nonatomic) CGFloat width;
+@property(nonatomic) NSInteger tag;
+@property(nullable, nonatomic, strong) UIColor *tintColor;
+@end
+
+typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
+  UINavigationItemLargeTitleDisplayModeAutomatic, UINavigationItemLargeTitleDisplayModeAlways, UINavigationItemLargeTitleDisplayModeNever,
+};
+@interface UINavigationItem : NSObject
+- (instancetype)initWithTitle:(NSString *)title;
+@property(nullable, nonatomic, copy) NSString *title, *backButtonTitle;
+@property(nullable, nonatomic, strong) UIView *titleView;
+@property(nullable, nonatomic, strong) UIBarButtonItem *backBarButtonItem, *leftBarButtonItem, *rightBarButtonItem;
+@property(nullable, nonatomic, copy) NSArray<UIBarButtonItem *> *leftBarButtonItems, *rightBarButtonItems;
+@property(nonatomic) BOOL hidesBackButton, leftItemsSupplementBackButton;
+@property(nonatomic) UINavigationItemLargeTitleDisplayMode largeTitleDisplayMode;
+- (void)setLeftBarButtonItem:(nullable UIBarButtonItem *)item animated:(BOOL)animated;
+- (void)setRightBarButtonItem:(nullable UIBarButtonItem *)item animated:(BOOL)animated;
+@end
+
+@interface UINavigationBar : UIView
+@property(nonatomic) BOOL prefersLargeTitles;
+@property(nullable, nonatomic, readonly) UINavigationItem *topItem, *backItem;
+@property(nullable, nonatomic, copy) NSArray<UINavigationItem *> *items;
+@property(nullable, nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *titleTextAttributes, *largeTitleTextAttributes;
+/// Colours the bar behind the status bar too.
+@property(nullable, nonatomic, strong) UIColor *barTintColor;
+@end
+
+@class UINavigationController;
+@protocol UINavigationControllerDelegate <NSObject>
+@optional
+- (void)navigationController:(UINavigationController *)nav willShowViewController:(UIViewController *)vc animated:(BOOL)animated;
+- (void)navigationController:(UINavigationController *)nav didShowViewController:(UIViewController *)vc animated:(BOOL)animated;
+@end
+@interface UINavigationController : UIViewController
+- (instancetype)initWithRootViewController:(UIViewController *)root;
+- (void)pushViewController:(UIViewController *)vc animated:(BOOL)animated;
+- (nullable UIViewController *)popViewControllerAnimated:(BOOL)animated;
+- (nullable NSArray<__kindof UIViewController *> *)popToViewController:(UIViewController *)vc animated:(BOOL)animated;
+- (nullable NSArray<__kindof UIViewController *> *)popToRootViewControllerAnimated:(BOOL)animated;
+- (void)setViewControllers:(NSArray<UIViewController *> *)vcs animated:(BOOL)animated;
+@property(nonatomic, copy) NSArray<__kindof UIViewController *> *viewControllers;
+@property(nullable, nonatomic, readonly, strong) UIViewController *topViewController, *visibleViewController;
+@property(nonatomic, readonly) UINavigationBar *navigationBar;
+@property(nonatomic, getter=isNavigationBarHidden) BOOL navigationBarHidden;
+- (void)setNavigationBarHidden:(BOOL)hidden animated:(BOOL)animated;
+@property(nullable, nonatomic, readonly) UIGestureRecognizer *interactivePopGestureRecognizer;
+@property(nullable, nonatomic, weak) id<UINavigationControllerDelegate> delegate;
+@end
+@interface UIViewController (UINavigationControllerItem)
+@property(nonatomic, readonly, strong) UINavigationItem *navigationItem;
+@property(nullable, nonatomic, readonly, strong) UINavigationController *navigationController;
+@end
+NS_ASSUME_NONNULL_END

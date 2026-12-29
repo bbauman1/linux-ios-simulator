@@ -1,0 +1,305 @@
+{
+ "role": "application",
+ "label": "CanvasSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Thin Regular Medium Bold Black",
+             "identifier": "weights",
+             "value": null,
+             "frame": [
+              20,
+              81.833,
+              254.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Default Serif Rounded Mono",
+             "identifier": "designs",
+             "value": null,
+             "frame": [
+              20,
+              115.833,
+              213,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Left aligned",
+             "identifier": "left",
+             "value": null,
+             "frame": [
+              20,
+              151.833,
+              89.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Centered",
+             "identifier": "center",
+             "value": null,
+             "frame": [
+              159.667,
+              181.833,
+              70.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Right aligned",
+             "identifier": "right",
+             "value": null,
+             "frame": [
+              270.667,
+              211.833,
+              99.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "The quick brown fox jumps over the lazy dog, then turns around and does it all over again.",
+             "identifier": "wrapped",
+             "value": null,
+             "frame": [
+              20,
+              257.667,
+              348,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "The quick brown fox jumps over the lazy dog, then turns around and does it all over again.",
+             "identifier": "truncated",
+             "value": null,
+             "frame": [
+              20,
+              321.833,
+              342.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "The quick brown fox jumps over the lazy dog, then turns around and does it all over again.",
+             "identifier": "twoLines",
+             "value": null,
+             "frame": [
+              20,
+              351.667,
+              348,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "The quick brown fox jumps over the lazy dog, then turns around and does it all over again.",
+             "identifier": "spacing",
+             "value": null,
+             "frame": [
+              20,
+              425.667,
+              348,
+              48.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Underline Strike Kern Color",
+             "identifier": "decorated",
+             "value": null,
+             "frame": [
+              20,
+              506.833,
+              222,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Ünïcödé  日本語  العربية  हिन्दी",
+             "identifier": "scripts",
+             "value": null,
+             "frame": [
+              20,
+              541.833,
+              215.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Emoji 👋🏽 👩‍👩‍👧 🇯🇵",
+             "identifier": "emoji",
+             "value": null,
+             "frame": [
+              20,
+              573.833,
+              123.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "11 point text",
+             "identifier": "size11",
+             "value": null,
+             "frame": [
+              20,
+              621.333,
+              63.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "13 point text",
+             "identifier": "size13",
+             "value": null,
+             "frame": [
+              20,
+              652.167,
+              75,
+              15.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "15 point text",
+             "identifier": "size15",
+             "value": null,
+             "frame": [
+              20,
+              683,
+              84.667,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "20 point text",
+             "identifier": "size20",
+             "value": null,
+             "frame": [
+              20,
+              712,
+              110.667,
+              24
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "28 point text",
+             "identifier": "size28",
+             "value": null,
+             "frame": [
+              20,
+              739.167,
+              152,
+              33.667
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
