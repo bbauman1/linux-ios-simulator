@@ -13,6 +13,7 @@ static int gFailures, gChecks;
 #include "../examples/CanvasApp.h"
 #include "../examples/ContactsApp.h"
 #include "../examples/SettingsApp.h"
+#include "../examples/TasksApp.h"
 
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
@@ -799,6 +800,42 @@ static void TestSettings(NSString *root) {
   Both(dir, @"name-entered");
 }
 
+// The steps of test-apps/05-tasks-uikit/flow.json, then a swipe.
+static void TestTasks(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"tasks"], *file = [root stringByAppendingPathComponent:@"tasks.json"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
+  TaskList *list = [[TaskList alloc] initWithStore:[[TaskStore alloc] initWithFile:file]];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:list];
+  SIMHostAdvance(0.1);
+  Both(dir, @"empty");
+  SIMHostTap(Center(@"add")); SIMHostAdvance(1);
+  Both(dir, @"editor");
+  CHECK([SIMHostFindElement(@"save")[@"enabled"] isEqual:@NO]);
+  SIMHostTap(Center(@"title")); SIMHostType(@"Buy milk"); SIMHostTap(Center(@"notes")); SIMHostType(@"Two bottles");
+  SIMHostTap(Center(@"High")); SIMHostTap(Center(@"save")); SIMHostAdvance(1);
+  SIMHostTap(Center(@"add")); SIMHostAdvance(1);
+  SIMHostTap(Center(@"title")); SIMHostType(@"Call the dentist"); SIMHostTap(Center(@"save")); SIMHostAdvance(1);
+  Both(dir, @"two-tasks");
+  CHECK([SIMHostFindElement(@"task-1")[@"label"] isEqual:@"Buy milk, Two bottles"] && [SIMHostFindElement(@"task-1")[@"value"] isEqual:@"High"]);
+  CHECK(!SIMHostFindElement(@"empty"));
+  SIMHostTap(Center(@"task-1")); SIMHostAdvance(1);
+  Both(dir, @"first-done");
+  SIMHostTap(Center(@"Active")); SIMHostAdvance(1);
+  Both(dir, @"active-only");
+  CHECK(!SIMHostFindElement(@"task-1") && SIMHostFindElement(@"task-2"));
+  list = [[TaskList alloc] initWithStore:[[TaskStore alloc] initWithFile:file]];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:list];
+  SIMHostAdvance(0.5);
+  Both(dir, @"after-relaunch");
+  CHECK(list.collectionView.visibleCells.count == 2);
+  CGPoint p = Center(@"task-1");
+  SIMHostSwipe(CGPointMake(300, p.y), CGPointMake(200, p.y), 0.3); SIMHostAdvance(0.5);
+  Both(dir, @"swiped");
+  SIMHostTap(Center(@"Delete")); SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"task-1") && SIMHostFindElement(@"task-2") && list.collectionView.visibleCells.count == 1);
+}
+
 @interface Recorder : UIViewController
 @property(nonatomic) NSMutableArray *log;
 @end
@@ -809,6 +846,98 @@ static void TestSettings(NSString *root) {
 - (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_log addObject:@"willDisappear"]; }
 - (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_log addObject:@"didDisappear"]; }
 @end
+// Flow layout and batch updates.
+@interface GridSource : NSObject <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
+@property(nonatomic) NSMutableArray<NSMutableArray<NSString *> *> *rows;
+@property(nonatomic) NSIndexPath *picked;
+@end
+@implementation GridSource
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)c { return (NSInteger)_rows.count; }
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return (NSInteger)_rows[(NSUInteger)s].count; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *v = [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  v.accessibilityIdentifier = _rows[(NSUInteger)p.section][(NSUInteger)p.item];
+  return v;
+}
+- (UICollectionReusableView *)collectionView:(UICollectionView *)c viewForSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
+  UICollectionReusableView *v = [c dequeueReusableSupplementaryViewOfKind:k withReuseIdentifier:@"h" forIndexPath:p];
+  v.accessibilityIdentifier = [NSString stringWithFormat:@"head-%d", (int)p.section];
+  return v;
+}
+- (void)collectionView:(UICollectionView *)c didSelectItemAtIndexPath:(NSIndexPath *)p { _picked = p; }
+@end
+static NSString *Shown(UICollectionView *c) {
+  NSMutableArray *a = [NSMutableArray new];
+  for (NSIndexPath *p in [c.indexPathsForVisibleItems sortedArrayUsingSelector:@selector(compare:)]) [a addObject:[c cellForItemAtIndexPath:p].accessibilityIdentifier ?: @"?"];
+  return [a componentsJoinedByString:@" "];
+}
+static void TestFlow(void) {
+  UIView *root = FreshRoot();
+  UICollectionViewFlowLayout *flow = [UICollectionViewFlowLayout new];
+  flow.itemSize = CGSizeMake(80, 40);
+  flow.minimumInteritemSpacing = 10; flow.minimumLineSpacing = 12;
+  flow.sectionInset = UIEdgeInsetsMake(5, 20, 7, 20);
+  flow.headerReferenceSize = CGSizeMake(0, 30);
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, 300, 400) collectionViewLayout:flow];
+  c.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  [c registerClass:[UICollectionReusableView class] forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"h"];
+  GridSource *g = [GridSource new];
+  g.rows = [@[ [@[ @"a", @"b", @"c", @"d" ] mutableCopy], [@[ @"x", @"y" ] mutableCopy] ] mutableCopy];
+  c.dataSource = g; c.delegate = g;
+  [root addSubview:c];
+  SIMHostAdvance(0);
+  NSIndexPath *(^at)(NSInteger, NSInteger) = ^(NSInteger s, NSInteger i) { return [NSIndexPath indexPathForItem:i inSection:s]; };
+  // 260 free, three 80 wide items, so 10 between them.
+  CGRect f = [c layoutAttributesForItemAtIndexPath:at(0, 1)].frame;
+  NEAR(f.origin.x, 110, 0.01); NEAR(f.origin.y, 35, 0.01);
+  f = [c layoutAttributesForItemAtIndexPath:at(0, 3)].frame;
+  NEAR(f.origin.x, 20, 0.01); NEAR(f.origin.y, 87, 0.01);
+  f = [c layoutAttributesForItemAtIndexPath:at(1, 0)].frame;
+  NEAR(f.origin.y, 87 + 40 + 7 + 30 + 5, 0.01);
+  NEAR(c.contentSize.height, 169 + 40 + 7, 0.01);
+  CHECK([Shown(c) isEqual:@"a b c d x y"], "%@", Shown(c));
+  SIMHostTap(Center(@"y"));
+  CHECK([g.picked isEqual:at(1, 1)], "%@", g.picked);
+  UICollectionViewCell *d = [c cellForItemAtIndexPath:at(0, 3)];
+  __block BOOL done = NO;
+  [c performBatchUpdates:^{
+    [g.rows[0] removeObjectAtIndex:0];
+    [g.rows[0] insertObject:@"n" atIndex:3];
+    [c deleteItemsAtIndexPaths:@[ at(0, 0) ]];
+    [c insertItemsAtIndexPaths:@[ at(0, 3) ]];
+  } completion:^(BOOL f) { done = YES; }];
+  SIMHostAdvance(1);
+  CHECK(done);
+  CHECK([Shown(c) isEqual:@"b c d n x y"], "%@", Shown(c));
+  CHECK([c cellForItemAtIndexPath:at(0, 2)] == d);
+  CHECK([c.indexPathsForSelectedItems isEqual:@[ at(1, 1) ]], "%@", c.indexPathsForSelectedItems);
+  NSString *m = g.rows[1][0]; [g.rows[1] removeObjectAtIndex:0]; [g.rows[0] insertObject:m atIndex:0];
+  [c moveItemAtIndexPath:at(1, 0) toIndexPath:at(0, 0)];
+  SIMHostAdvance(1);
+  CHECK([Shown(c) isEqual:@"x b c d n y"], "%@", Shown(c));
+  [g.rows removeObjectAtIndex:0];
+  [c deleteSections:[NSIndexSet indexSetWithIndex:0]];
+  SIMHostAdvance(1);
+  CHECK([Shown(c) isEqual:@"y"], "%@", Shown(c));
+  CHECK([c supplementaryViewForElementKind:UICollectionElementKindSectionHeader atIndexPath:at(0, 0)] != nil);
+  // Sideways, with more items than fit.
+  NSMutableArray *many = [NSMutableArray new];
+  for (int i = 0; i < 50; i++) [many addObject:[NSString stringWithFormat:@"i%d", i]];
+  g.rows = [@[ many ] mutableCopy];
+  flow.scrollDirection = UICollectionViewScrollDirectionHorizontal;
+  flow.headerReferenceSize = CGSizeZero;
+  c.frame = CGRectMake(0, 100, 300, 60);
+  [c reloadData];
+  SIMHostAdvance(0);
+  NEAR(c.contentSize.width, 40 + 50 * 80 + 49 * 12, 0.01);
+  CHECK(c.visibleCells.count < 7, "%d", (int)c.visibleCells.count);
+  [c scrollToItemAtIndexPath:at(0, 20) atScrollPosition:UICollectionViewScrollPositionLeft animated:NO];
+  SIMHostAdvance(0);
+  NEAR(c.contentOffset.x, 20 + 20 * 92, 0.01);
+  CHECK([c cellForItemAtIndexPath:at(0, 20)] != nil && ![c cellForItemAtIndexPath:at(0, 0)]);
+}
+
 static void TestPresenting(NSString *dir) {
   Recorder *a = [Recorder new], *b = [Recorder new];
   a.view.backgroundColor = UIColor.systemTealColor;
@@ -912,6 +1041,9 @@ int main(int argc, char **argv) {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
     [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
     gLog = [NSMutableArray new];
+    // Started once more by itself, to check the launch argument.
+    if (argc > 2 && !strcmp(argv[2], "-AppleLanguages")) return ![NSLocale.preferredLanguages.firstObject isEqual:@"fr"];
+    CHECK(system([NSString stringWithFormat:@"'%s' /tmp -AppleLanguages '(fr)'", argv[0]].UTF8String) == 0);
     if (argc > 2 && !strcmp(argv[2], "iphone16")) {
       SIMHostSetDevice(SIMDeviceIPhone16);
       SIMHostLaunch(@"AppDelegate");
@@ -919,6 +1051,7 @@ int main(int argc, char **argv) {
       TestCanvas(dir);
       TestContacts(dir);
       TestSettings(dir);
+      TestTasks(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
@@ -941,8 +1074,10 @@ int main(int argc, char **argv) {
     TestTable();
     TestTextField();
     TestSettings(dir);
+    TestTasks(dir);
     TestPresenting(dir);
     TestControls();
+    TestFlow();
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;
