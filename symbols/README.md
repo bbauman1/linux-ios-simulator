@@ -36,6 +36,14 @@ measured get an estimate. Other weights, scales and point sizes follow a formula
 `missing` names in it: `measure.swift` only checks names that are listed.
 Results are not rounded; Apple's are whole pixels, and rounding to the nearest pixel comes closest.
 
+## Style
+
+- Lines are equally thick in every icon of the same size and weight, however much the icon was scaled to fit. The generator
+  redraws each icon with the stroke that comes out right, for all nine weights (`STROKES` in `scripts/generate.py`). Icons shrunk with `at=` are the exception: their lines get thinner.
+- Line ends are round, and frames have soft corners. Marks inside a circle or square are as thick as its outline.
+- Overlapping parts are separated by a gap. A slash has its gap on one side.
+- Small details stay thinner than the rest at heavy weights, so that they don't run together.
+
 ## Build and test (Ubuntu 24.04)
 
 ```sh
@@ -62,7 +70,8 @@ project need neither Python nor a download.
 
 - [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, MIT, [licence text](licenses/phosphor-icons-MIT.txt).
   It has thin, light, regular and bold outlines and solid versions, close to how SF Symbols is organised.
-- Our own drawings, in [`scripts/own_icons.py`](scripts/own_icons.py): shapes, letters, digits, badges, and things Phosphor lacks.
+- Our own drawings: the most used icons in [`scripts/soft_icons.py`](scripts/soft_icons.py), and letters, digits,
+  badges and things Phosphor lacks in [`scripts/own_icons.py`](scripts/own_icons.py).
 - Combinations of the two (slashes, badges, a mark inside a bubble), made by `scripts/generate.py`.
 
 Rules: do not copy, trace or convert Apple's artwork, or the glyphs of the SF Pro font. Do not take icons from sets that
@@ -71,7 +80,8 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 
 ## Known gaps
 
-- Nine weights map to four: ultra light and thin; light; regular and medium; semibold to black.
+- The drawings differ from Apple's on purpose. Style and size are close, details are not.
+- Solid icons without inner lines look the same at every weight.
 - Badges and slashes are part of the main layer, so they take its colour in palette mode. There is no multicolour mode.
 - No variable values (`speaker.wave.3` at 50%), symbol effects, or mirroring for right-to-left languages.
 - Names were checked against iOS 27.2, including shapes such as `carrot.circle`, which iOS lacks. Those count as missing here too.

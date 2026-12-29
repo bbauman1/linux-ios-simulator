@@ -15,10 +15,17 @@ import pathops
 from pathops import Path, PathOp, PathVerb
 
 import own_icons as own
+import soft_icons as soft
 
 ROOT = File(__file__).resolve().parent.parent
 PHOSPHOR = ROOT / "build/phosphor/assets"
-WEIGHTS = {"thin": 8, "light": 12, "regular": 16, "bold": 24}  # stroke widths, in 256-unit boxes
+PHOSPHOR_STROKES = {"thin": 8, "light": 12, "regular": 16, "bold": 24}  # in 256-unit boxes
+STROKES = [5, 8, 12, 16, 18.5, 21.5, 25, 29, 33]  # ultralight to black, as in simsymbols.c
+THICKEST = 38  # more would close small holes
+# As in simsymbols.c: how the size of an image follows from the measured one, in ems.
+CIRCLE_SIZE, MARGIN = 0.996, 0.087
+EXTRA = [-0.0551, -0.0428, -0.0232, 0, 0.0091, 0.0197, 0.0324, 0.052, 0.0672]
+INNER_FIT, INNER_LONGEST = 0.6, 122
 UNITS = 64  # stored coordinates are 1/64 unit
 
 BADGES = {  # name: (icon, on a disc?)
@@ -125,8 +132,10 @@ def svg_arc(path, p0, rx, ry, rotation, large, sweep, p1):
 phosphor_cache = {}
 
 
-def phosphor(name, weight, solid):
-    folder = "fill" if solid else weight
+def phosphor(name, w, solid):
+    """An icon with strokes w wide: the nearest of Phosphor's weights, made thicker or thinner."""
+    nearest = min(PHOSPHOR_STROKES, key=lambda k: abs(PHOSPHOR_STROKES[k] - w))
+    folder = "fill" if solid else nearest
     key = (name, folder)
     if key not in phosphor_cache:
         file = name if folder == "regular" else f"{name}-{folder}"
@@ -136,22 +145,24 @@ def phosphor(name, weight, solid):
             path.addPath(parse_svg_path(d))
         path.simplify()  # no overlaps, so even-odd and non-zero filling agree
         phosphor_cache[key] = path
-    return phosphor_cache[key]
+    path = phosphor_cache[key]
+    change = 0 if solid else w - PHOSPHOR_STROKES[nearest]
+    if abs(change) < 0.4:
+        return path
+    return (own.union if change > 0 else own.subtract)(path, own.stroke(path, abs(change)))
 
 
-def placed(icon, place, weight):
-    """A second icon at "x,y,size", or where it was drawn if `place` is empty. Shrinking thins the lines, so make up for it."""
-    draw = lambda w: own.number(int(icon), WEIGHTS[w]) if icon.isdigit() else recipe(icon.replace("^", "|"), w)
+def placed(icon, place, w):
+    """A second icon at "x,y,size", or where it was drawn if `place` is empty. Its strokes end up w wide."""
+    draw = lambda w: own.number(int(icon), w) if icon.isdigit() else recipe(icon.replace("^", "|"), w)
     if not place:
-        return draw(weight)
+        return draw(w)
     x, y, size = map(float, place.split(","))
-    l, t, r, b = draw(weight).bounds
-    scale = size / max(r - l, b - t)
-    order = list(WEIGHTS)
-    used = min(order[order.index(weight):], key=lambda w: abs(WEIGHTS[w] * scale - WEIGHTS[weight]))
-    mark = fitted(draw(used), x, y, size)
-    thin = min(0.8 * WEIGHTS[weight] - WEIGHTS[used] * scale, 5)  # more would close small holes
-    return mark if "!" in icon or thin < 0.5 else own.union(mark, own.stroke(mark, thin))
+    stroke = w
+    for _ in range(2):
+        l, t, r, b = draw(stroke).bounds
+        stroke = min(0.95 * w * max(r - l, b - t) / size, THICKEST)
+    return fitted(draw(stroke), x, y, size)
 
 
 def recipe(text, weight):
@@ -160,7 +171,9 @@ def recipe(text, weight):
     solid = base.endswith("!")
     base = base.rstrip("!")
     if base.startswith("own:"):
-        path = getattr(own, base[4:])(WEIGHTS[weight], solid)
+        path = getattr(own, base[4:])(weight, solid)
+    elif base.startswith("soft:"):
+        path = getattr(soft, base[5:])(weight, solid)
     else:
         path = phosphor(base, weight, solid)
     for change in changes:
@@ -185,7 +198,7 @@ def recipe(text, weight):
         if key == "half":
             x, y, w, h = {"left": (0, 0, 128, 256), "right": (128, 0, 128, 256),
                           "top": (0, 0, 256, 128), "bottom": (0, 128, 256, 128)}[value]
-            half = pathops.op(recipe(base + "!", weight), own.round_rect(x, y, w, h, 0.01), PathOp.INTERSECTION)
+            half = own.combine(recipe(base + "!", weight), own.round_rect(x, y, w, h, 0.01), PathOp.INTERSECTION)
             path = own.union(path, half)
             continue
         if key == "badge":
@@ -218,11 +231,14 @@ def silhouette(path):
     return own.union(*filled)
 
 
-def slashed(path, weight):
-    w = WEIGHTS[weight]
-    line = own.polyline((48, 40), (208, 216))
-    gap = own.polyline((48 + 1.4 * w, 40 - 1.27 * w), (208 + 1.4 * w, 216 - 1.27 * w))
-    return own.union(own.subtract(own.subtract(path, own.stroke(line, w)), own.stroke(gap, w * 1.1)), own.stroke(line, w))
+def slashed(path, w):
+    l, t, r, b = path.bounds
+    x, y, h = (l + r) / 2, (t + b) / 2, 101
+    line = own.polyline((x - h, y - h), (x + h, y + h))
+    clear = min(0.8 * w, 13)  # the gap on one side of the line
+    move = (w + clear) / 2 / math.sqrt(2)
+    gap = own.polyline((x - h + move, y - h - move), (x + h + move, y + h - move))
+    return own.union(own.subtract(own.subtract(path, own.stroke(line, w)), own.stroke(gap, clear)), own.stroke(line, w))
 
 
 def fitted(path, cx, cy, size):
@@ -237,18 +253,18 @@ def badged(path, badge, weight):
         l, t, r, b = path.bounds
         x, y = min(r - 20, 208), max(t + 20, 48)
         return own.union(own.subtract(path, own.disc(x, y, 50)), own.disc(x, y, 34))
-    x, y, radius, gap = 200, 196, 46, 14
+    l, t, r, b = path.bounds
+    x, y, radius, gap = r - 14, b - 18, 48, 13
     if on_disc:
-        mark = fitted(phosphor(icon, "bold", False), x, y, 46)
-        mark = own.union(mark, own.stroke(mark, 3))
+        mark = fitted(phosphor(icon, 24 + weight / 2, False), x, y, 48)
         return own.union(own.subtract(path, own.disc(x, y, radius + gap)), own.subtract(own.disc(x, y, radius), mark))
-    mark = fitted(phosphor(icon, weight, True), x, y, 88)
+    mark = fitted(soft.person(weight, True) if icon == "user" else phosphor(icon, weight, True), x, y, 88)
     return own.union(own.subtract(own.subtract(path, mark), own.stroke(mark, 2 * gap)), mark)
 
 
 def source_of(text):
     base = text.split("|")[0].rstrip("!")
-    return ("this project", base[4:]) if base.startswith("own:") else ("Phosphor Icons 2.1.1 (MIT)", base)
+    return ("this project", base.split(":")[1]) if base.startswith(("own:", "soft:")) else ("Phosphor Icons 2.1.1 (MIT)", base)
 
 
 def read_table():
@@ -318,12 +334,7 @@ def read_table():
         add("=" + letter, "=" + letter, lambda w, x=letter: own.letter(x, w), "=" + letter, False, ["own:letters"])
     for value in range(51):
         add(f"={value}", f"={value}", lambda w, x=value: own.number(x, w), f"={value}", False, ["own:digits"])
-    add("=fallback", "=fallback", lambda w: own.fallback(WEIGHTS[w], False), "=fallback", False, ["own:fallback"])
-    # letter() and number() take a stroke width
-    for name, icon in icons.items():
-        if name.startswith("=") and name != "=fallback":
-            draw = icon[1]
-            icon[1] = lambda w, draw=draw: draw(WEIGHTS[w])
+    add("=fallback", "=fallback", lambda w: own.fallback(w, False), "=fallback", False, ["own:fallback"])
     return icons
 
 
@@ -341,26 +352,61 @@ def encode(path):
     return raw + b"\0" * (-len(raw) % 2)
 
 
+def strokes_for(draw, size):
+    """The stroke for each weight that is right after the library fits the drawing into the measured size."""
+    result = []
+    for w, extra in zip(STROKES, EXTRA):
+        stroke = w
+        for _ in range(2 if size[0] else 0):
+            l, t, r, b = draw(stroke).bounds
+            standard = CIRCLE_SIZE / 208
+            fit = min((size[0] / 100 + extra - 2 * MARGIN) / (r - l), (size[1] / 100 + extra - 2 * MARGIN) / (b - t))
+            loose = min((size[0] / 100 + extra) / (r - l), (size[1] / 100 + extra) / (b - t))
+            fit = max(fit, min(loose, 0.8 * standard))
+            stroke = min(w * standard / fit, THICKEST)
+        result.append(round(stroke * 2) / 2)
+    return tuple(result)
+
+
+def strokes_inside(draw):
+    """The same for a drawing inside a circle or square."""
+    result = []
+    for w in STROKES:
+        stroke = w / INNER_FIT
+        for _ in range(2):
+            l, t, r, b = draw(min(stroke, THICKEST)).bounds
+            stroke = w / min(INNER_FIT, INNER_LONGEST / max(r - l, b - t))
+        result.append(round(min(stroke, THICKEST) * 2) / 2)
+    return tuple(result)
+
+
 def main():
     icons = read_table()
     glyphs, glyph_ids, blob, offsets = [], {}, bytearray(), {}
-    draws = {}
+    draws, drawn = {}, {}
     for key, draw, *_ in icons.values():
         draws.setdefault(key, draw)
 
-    def glyph(key):
-        if key not in glyph_ids:
-            draw = draws.get(key) or (lambda weight: recipe(key, weight))
+    def drawing(key):
+        draw = draws.get(key) or (lambda w: recipe(key, w))
+        def cached(w):
+            if (key, w) not in drawn:
+                drawn[key, w] = draw(w)
+            return drawn[key, w]
+        return cached
+
+    def glyph(key, strokes):
+        if (key, strokes) not in glyph_ids:
             entry = []
-            for weight in WEIGHTS:
-                raw = encode(draw(weight))
+            for w in strokes:
+                raw = encode(drawing(key)(w))
                 if raw not in offsets:
                     offsets[raw] = len(blob)
                     blob.extend(raw)
                 entry.append(offsets[raw])
-            glyph_ids[key] = len(glyphs)
+            glyph_ids[key, strokes] = len(glyphs)
             glyphs.append(entry)
-        return glyph_ids[key]
+        return glyph_ids[key, strokes]
 
     metrics_file = ROOT / "data/measurements.json"
     measurements = json.loads(metrics_file.read_text()) if metrics_file.exists() else {}
@@ -386,12 +432,15 @@ def main():
         for i, shape in enumerate(SHAPES):
             for j, full in enumerate((f"{plain}.{shape}", f"{plain}.{shape}.fill")):
                 flags |= (not checked or full in enclosed) << (1 + 2 * i + j)
-        table += struct.pack("<IHHHHHhhh", len(names), glyph(key), glyph(inner), flags, round(width * 100),
+        outer = glyph(key, strokes_for(drawing(key), size))
+        # Names that never appear in a shape need no second drawing.
+        inside = glyph(inner, strokes_inside(drawing(inner))) if flags >> 1 else outer
+        table += struct.pack("<IHHHHHhhh", len(names), outer, inside, flags, round(width * 100),
                              round(height * 100), round(baseline * 100), round(left * 100), round(right * 100))
         names += name.encode() + b"\0"
     names += b"\0" * (-len(names) % 4)
-    glyph_table = b"".join(struct.pack("<4I", *entry) for entry in glyphs)
-    header = struct.pack("<4sIII", b"SYM1", len(ordered), len(glyphs), len(names))
+    glyph_table = b"".join(struct.pack("<9I", *entry) for entry in glyphs)
+    header = struct.pack("<4sIII", b"SYM2", len(ordered), len(glyphs), len(names))
     (ROOT / "data/symbols.bin").write_bytes(header + table + glyph_table + names + blob)
 
     with open(ROOT / "data/icons.tsv", "w") as out:
