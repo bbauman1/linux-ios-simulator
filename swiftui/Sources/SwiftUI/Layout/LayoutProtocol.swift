@@ -180,6 +180,8 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
             ? layout.explicitAlignment(of: HorizontalAlignment(key.id), in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
             : layout.explicitAlignment(of: VerticalAlignment(key.id), in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
         if let own { return own }
+        // Measured on iOS: containers pass on baselines and an app's own guides, but not these.
+        if key.isEdgeOrCenter { return nil }
         let values = zip(items, frames(proposal)).compactMap { item, frame in
             item.explicitGuide(key, frame.proposal).map { $0 + (key.axis == .horizontal ? frame.rect.minX : frame.rect.minY) }
         }

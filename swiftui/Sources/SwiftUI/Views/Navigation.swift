@@ -15,9 +15,13 @@ struct NavigationEntry: Identifiable {
     enum Target { case value(AnyHashable), view(AnyView) }
     let id: Int
     let target: Target
+    /// Tells the link that opened this that it was closed.
+    var onPop: (@MainActor () -> Void)?
 }
 struct Navigator {
-    let push: @MainActor (NavigationEntry.Target) -> Void
+    /// Shows a screen and gives the number that `remove` takes.
+    let push: @MainActor (NavigationEntry.Target, _ onPop: (@MainActor () -> Void)?) -> Int
+    let remove: @MainActor (Int) -> Void
 }
 private struct NavigatorKey: EnvironmentKey { static var defaultValue: Navigator? { nil } }
 extension EnvironmentValues { var navigator: Navigator? { get { self[NavigatorKey.self] } set { self[NavigatorKey.self] = newValue } } }
@@ -131,13 +135,21 @@ public struct NavigationStack<Data, Root: View>: View {
         guard let path else { return entries }
         return path.wrappedValue.enumerated().map { NavigationEntry(id: -$0 - 1, target: .value($1)) } + entries
     }
-    private func push(_ target: NavigationEntry.Target) {
-        if case .value(let value) = target, let path { path.wrappedValue.append(value); return }
-        entries.append(NavigationEntry(id: nextID, target: target))
+    private func push(_ target: NavigationEntry.Target, onPop: (@MainActor () -> Void)?) -> Int {
+        if case .value(let value) = target, let path { path.wrappedValue.append(value); return 0 }
+        let id = nextID
+        entries.append(NavigationEntry(id: id, target: target, onPop: onPop))
         nextID += 1
+        return id
+    }
+    private func remove(_ id: Int) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        let closed = entries[index...]
+        entries.removeSubrange(index...)
+        for entry in closed { entry.onPop?() }
     }
     private func pop() {
-        if !entries.isEmpty { entries.removeLast() } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
+        if let last = entries.popLast() { last.onPop?() } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
     }
     private func content(_ entry: NavigationEntry) -> AnyView {
         switch entry.target {
@@ -155,7 +167,7 @@ public struct NavigationStack<Data, Root: View>: View {
             }
         }
         .animation(.push, value: screens.map(\.id))
-        .environment(\.navigator, Navigator(push: push))
+        .environment(\.navigator, Navigator(push: push, remove: remove))
         .observePreference(DestinationKey.self) { [store] in store.update($0) }
     }
     /// A screen moves aside a little and gets darker under the next one.
@@ -356,12 +368,32 @@ struct NavigationBar: View {
 
 public struct NavigationLink<Label: View, Destination: View>: View {
     let label: Label, target: NavigationEntry.Target?
+    /// Opens and closes the screen from the app's state, for the older initializers.
+    var isActive: Binding<Bool>?
+    @State private var opened: Int?
     @Environment(\.navigator) private var navigator
     @Environment(\.isInList) private var isInList
     public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination()))) }
     public init(destination: Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination))) }
+    public init(destination: Destination, isActive: Binding<Bool>, @ViewBuilder label: () -> Label) { self.init(destination: destination, label: label); self.isActive = isActive }
+    public init(isActive: Binding<Bool>, @ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { self.init(destination: destination(), isActive: isActive, label: label) }
+    public init<V: Hashable>(destination: Destination, tag: V, selection: Binding<V?>, @ViewBuilder label: () -> Label) {
+        self.init(destination: destination, isActive: Binding(get: { selection.wrappedValue == tag }, set: {
+            if $0 { selection.wrappedValue = tag } else if selection.wrappedValue == tag { selection.wrappedValue = nil }
+        }), label: label)
+    }
+    public init<V: Hashable>(tag: V, selection: Binding<V?>, @ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { self.init(destination: destination(), tag: tag, selection: selection, label: label) }
     public var body: some View {
-        let button = Button { if let target { navigator?.push(target) } } label: {
+        if let isActive {
+            button.onChange(of: isActive.wrappedValue, initial: true) { _, isOpen in
+                if isOpen, opened == nil, let target {
+                    opened = navigator?.push(target) { opened = nil; isActive.wrappedValue = false }
+                } else if !isOpen, let id = opened { opened = nil; navigator?.remove(id) }
+            }
+        } else { button }
+    }
+    @ViewBuilder private var button: some View {
+        let button = Button { if let isActive { isActive.wrappedValue = true } else if let target { _ = navigator?.push(target, nil) } } label: {
             if isInList {
                 HStack {
                     label
@@ -404,6 +436,7 @@ struct PresentationRoot<Content: View>: View {
     let content: Content
     @State private var presented: [Presentation] = []
     @State private var motion = Animation.present
+    @State private var editMode = EditMode.inactive
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }
         ZStack {
@@ -434,6 +467,7 @@ struct PresentationRoot<Content: View>: View {
             ForEach(presented) { PresentationView(item: $0) }
         }
         .animation(motion, value: presented.map(\.id))
+        .environment(\.editMode, $editMode)
     }
 }
 private struct PresentationView: View {
@@ -548,14 +582,37 @@ struct PresentationSource<Content: View, Presented: View>: View {
     }
 }
 struct AlertBody<Message: View, Actions: View>: View {
-    let title: Text, message: Message, actions: Actions, isDialog: Bool
+    let title: Text?, message: Message, actions: Actions, isDialog: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @Environment(\.usesGlass) private var usesGlass
-    @ViewBuilder var body: some View { if usesGlass, !isDialog { glass } else { opaque } }
+    @ViewBuilder var body: some View { if isDialog { dialog } else if usesGlass { glass } else { opaque } }
+    /// The choices at the bottom of the screen, with Cancel on a card of its own.
+    private var dialog: some View {
+        ChildrenReader(actions.environment(\.isInAlert, true).font(.system(size: 20))) { children in
+            let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
+            let choice = { (child: ChildView) in child.frame(maxWidth: .infinity, minHeight: 57).contentShape(Rectangle()).modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) } }
+            VStack(spacing: 8) {
+                VStack(spacing: 0) {
+                    if hasHeader {
+                        VStack(spacing: 6 + 1 / 3) { title?.fontWeight(.semibold); message }.font(.system(size: 13)).foregroundStyle(Color.secondary).multilineTextAlignment(.center)
+                            .padding(EdgeInsets(top: 14 + 2 / 3, leading: 16, bottom: 24 + 2 / 3, trailing: 16)).frame(maxWidth: .infinity)
+                    }
+                    ForEach(Array(others.enumerated()), id: \.element.id) { index, child in
+                        if index > 0 || hasHeader { Divider() }
+                        choice(child)
+                    }
+                }
+                .background(scheme == .dark ? Color(white: 0.128) : Color(white: 0.941), in: RoundedRectangle(cornerRadius: 13))
+                Group { if cancel.isEmpty { Button("Cancel", role: .cancel) { dismiss() }.environment(\.isInAlert, true).font(.system(size: 20)).frame(maxWidth: .infinity, minHeight: 57) } else { ForEach(cancel) { choice($0) } } }
+                    .background(scheme == .dark ? Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255) : Color.white, in: RoundedRectangle(cornerRadius: 13))
+            }
+        }
+    }
+    private var hasHeader: Bool { title != nil || !(message is EmptyView) }
     private var glass: some View {
         VStack(alignment: .leading, spacing: 21) {
-            VStack(alignment: .leading, spacing: 8) { title.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 15)).lineSpacing(1.6).foregroundStyle(Color.adaptive(0x3C3C43, 0xFFFFFF, 0.6, 0.36)) }.environment(\.avoidsOrphans, true).padding(EdgeInsets(top: 22, leading: 30, bottom: 0, trailing: 30))
+            VStack(alignment: .leading, spacing: 8) { title?.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 15)).lineSpacing(1.6).foregroundStyle(Color.adaptive(0x3C3C43, 0xFFFFFF, 0.6, 0.36)) }.environment(\.avoidsOrphans, true).padding(EdgeInsets(top: 22, leading: 30, bottom: 0, trailing: 30))
             ChildrenReader(actions.environment(\.isInAlert, true).tint(Color.primary)) { children in
                 let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
                 let choice = { (child: AnyView, role: ButtonRole?) in child.glassBlend(isEnabled: role == .destructive).frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
@@ -575,11 +632,11 @@ struct AlertBody<Message: View, Actions: View>: View {
     }
     private var opaque: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 3 + 2 / 3) { title.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 13)) }.environment(\.avoidsOrphans, true).multilineTextAlignment(.center).padding(EdgeInsets(top: 19 + 2 / 3, leading: 16, bottom: 20, trailing: 16))
+            VStack(spacing: 3 + 2 / 3) { title?.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 13)) }.environment(\.avoidsOrphans, true).multilineTextAlignment(.center).padding(EdgeInsets(top: 19 + 2 / 3, leading: 16, bottom: 20, trailing: 16))
             ChildrenReader(actions.environment(\.isInAlert, true)) { children in
                 // Two choices sit side by side with Cancel first. In a longer list Cancel is last.
                 let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
-                if !isDialog, children.count == 2 {
+                if children.count == 2 {
                     Divider()
                     HStack(spacing: 0) {
                         ForEach(Array((cancel + others).enumerated()), id: \.element.id) { index, child in
@@ -597,7 +654,7 @@ struct AlertBody<Message: View, Actions: View>: View {
                 } }
             }
         }
-        .frame(maxWidth: isDialog ? .infinity : 270)
+        .frame(width: 270)
         .fixedSize(horizontal: false, vertical: true)
         .background(scheme == .dark ? Color(white: 0.123) : Color(red: 0.937, green: 0.937, blue: 0.945), in: RoundedRectangle(cornerRadius: 14))
     }
@@ -638,12 +695,51 @@ extension View {
             view.present(value != nil, .sheet, dismiss: { item.wrappedValue = nil }, onDismiss: onDismiss) { if let value { content(value).id(value.id) } }
         })
     }
-    public func alert<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
-        modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .alert, dismiss: { isPresented.wrappedValue = false }) { AlertBody(title: Text(title), message: message(), actions: actions(), isDialog: false) } })
+    func presentation<V: View>(_ isPresented: Binding<Bool>, _ kind: Presentation.Kind, @ViewBuilder _ content: @escaping () -> V) -> some View {
+        modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, kind, dismiss: { isPresented.wrappedValue = false }, content: content) })
     }
-    public func alert<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(title, isPresented: isPresented, actions: actions) { EmptyView() } }
-    public func confirmationDialog<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View {
-        modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .dialog, dismiss: { isPresented.wrappedValue = false }) { AlertBody(title: Text(title), message: EmptyView(), actions: actions(), isDialog: true) } })
+    func presentation<Item: Identifiable, V: View>(_ item: Binding<Item?>, _ kind: Presentation.Kind, @ViewBuilder _ content: @escaping (Item) -> V) -> some View {
+        modifier(ItemPresentation(item: item) { view, value in
+            view.present(value != nil, kind, dismiss: { item.wrappedValue = nil }) { if let value { content(value).id(value.id) } }
+        })
+    }
+    public func alert<A: View, M: View>(_ title: Text, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
+        presentation(isPresented, .alert) { AlertBody(title: title, message: message(), actions: actions(), isDialog: false) }
+    }
+    public func alert<A: View>(_ title: Text, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(title, isPresented: isPresented, actions: actions) { EmptyView() } }
+    public func alert<A: View, M: View, T>(_ title: Text, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
+        alert(title, isPresented: isPresented) { if let data { actions(data) } } message: { if let data { message(data) } }
+    }
+    public func alert<A: View, T>(_ title: Text, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(title, isPresented: isPresented) { if let data { actions(data) } } }
+    public func alert<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { alert(Text(title), isPresented: isPresented, actions: actions, message: message) }
+    public func alert<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(Text(title), isPresented: isPresented, actions: actions) }
+    public func alert<A: View, M: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions, message: message) }
+    public func alert<A: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions) }
+    @_disfavoredOverload public func alert<A: View, M: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { alert(Text(title), isPresented: isPresented, actions: actions, message: message) }
+    @_disfavoredOverload public func alert<A: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(Text(title), isPresented: isPresented, actions: actions) }
+    @_disfavoredOverload public func alert<A: View, M: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions, message: message) }
+    @_disfavoredOverload public func alert<A: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions) }
+    public func confirmationDialog<A: View, M: View>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
+        presentation(isPresented, .dialog) { AlertBody(title: titleVisibility == .visible ? title : nil, message: message(), actions: actions(), isDialog: true) }
+    }
+    public func confirmationDialog<A: View>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(title, isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) { EmptyView() } }
+    public func confirmationDialog<A: View, M: View, T>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
+        confirmationDialog(title, isPresented: isPresented, titleVisibility: titleVisibility) { if let data { actions(data) } } message: { if let data { message(data) } }
+    }
+    public func confirmationDialog<A: View, T>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { confirmationDialog(title, isPresented: isPresented, titleVisibility: titleVisibility) { if let data { actions(data) } } }
+    public func confirmationDialog<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions, message: message) }
+    public func confirmationDialog<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) }
+    public func confirmationDialog<A: View, M: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions, message: message) }
+    public func confirmationDialog<A: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions) }
+    @_disfavoredOverload public func confirmationDialog<A: View, M: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions, message: message) }
+    @_disfavoredOverload public func confirmationDialog<A: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) }
+    @_disfavoredOverload public func confirmationDialog<A: View, M: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions, message: message) }
+    @_disfavoredOverload public func confirmationDialog<A: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions) }
+    public func alert<E: LocalizedError, A: View>(isPresented: Binding<Bool>, error: E?, @ViewBuilder actions: @escaping () -> A) -> some View {
+        alert(Text(verbatim: error?.errorDescription ?? ""), isPresented: isPresented, actions: actions)
+    }
+    public func alert<E: LocalizedError, A: View, M: View>(isPresented: Binding<Bool>, error: E?, @ViewBuilder actions: @escaping (E) -> A, @ViewBuilder message: @escaping (E) -> M) -> some View {
+        alert(Text(verbatim: error?.errorDescription ?? ""), isPresented: isPresented, presenting: error, actions: actions, message: message)
     }
 }
 /// These read the binding in a body, so that the presenter updates when it changes.

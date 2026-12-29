@@ -1,0 +1,119 @@
+import Foundation
+@testable @_spi(Host) import SwiftUI
+import Testing
+
+/// Older and less common names that open source apps use.
+@MainActor @Suite struct NamesTests {
+    struct Sheets: View {
+        @State var shows = false
+        @State var result = "none"
+        var body: some View {
+            VStack {
+                Text(result)
+                Button("Open") { shows = true }
+            }
+            .actionSheet(isPresented: $shows) {
+                ActionSheet(title: Text("Sort by"), message: nil, buttons: [.default(Text("Score")) { result = "score" }, .cancel { result = "cancelled" }])
+            }
+        }
+    }
+    @Test func actionSheetRunsItsButtonsAndCloses() {
+        let host = phone(Sheets())
+        host.tap("Open")
+        #expect(host.shows("Sort by") && host.shows("Cancel"))
+        host.tap("Score")
+        #expect(host.shows("score"))
+        #expect(!host.shows("Sort by"))
+    }
+    struct Links: View {
+        @State var chosen: String?
+        var body: some View {
+            NavigationView {
+                VStack {
+                    Text("chosen: \(chosen ?? "nothing")")
+                    NavigationLink(destination: Button("Close") { chosen = nil }, tag: "a", selection: $chosen) { Text("Row a") }
+                    NavigationLink(destination: Text("Screen b"), tag: "b", selection: $chosen) { Text("Row b") }
+                }
+            }
+        }
+    }
+    @Test func linksFollowTheirSelection() {
+        let host = phone(Links())
+        host.tap("Row a")
+        #expect(host.shows("Close"))
+        host.tap("Close")
+        #expect(host.shows("chosen: nothing"))
+        host.tap("Row b")
+        #expect(host.shows("Screen b"))
+    }
+    struct Picks: View {
+        @State var chosen: Set<Int> = []
+        @State var mode = EditMode.active
+        var body: some View {
+            VStack {
+                Text("sum \(chosen.reduce(0, +))")
+                List(selection: $chosen) { ForEach([1, 2, 4], id: \.self) { Text("row \($0)") } }.environment(\.editMode, $mode)
+            }
+        }
+    }
+    @Test func editModePicksSeveralRows() {
+        let host = phone(Picks())
+        host.tap("row 1"); host.tap("row 4")
+        #expect(host.shows("sum 5"))
+        host.tap("row 1")
+        #expect(host.shows("sum 4"))
+    }
+    @Test func explicitCenterStaysInsideTheStack() {
+        // As measured on iOS: the red box is in the plain center.
+        let host = host(300, 200, VStack(spacing: 0) {
+            HStack(spacing: 0) { Box("a", 20, 20); Box("b", 20, 20).alignmentGuide(VerticalAlignment.center) { $0[.bottom] } }
+            Color.clear
+        }.overlay { Box("mark", 20, 20) })
+        #expect(host.frame("mark") == CGRect(x: 140, y: 90, width: 20, height: 20))
+        #expect(host.frame("a")!.minY != host.frame("b")!.minY)
+    }
+    struct Held: View {
+        @GestureState var state = "idle"
+        @State var ended = "no"
+        var body: some View {
+            Text("\(state) \(ended)").frame(width: 300, height: 200).contentShape(Rectangle())
+                .gesture(LongPressGesture(minimumDuration: 0.3).sequenced(before: DragGesture())
+                    .updating($state) { value, state, _ in
+                        switch value {
+                        case .first(true): state = "pressing"
+                        case .second(true, let drag): state = drag.map { "moved \(Int($0.translation.width))" } ?? "held"
+                        default: state = "idle"
+                        }
+                    }
+                    .onEnded { if case .second(_, let drag?) = $0 { ended = "by \(Int(drag.translation.width))" } })
+        }
+    }
+    @Test func dragFollowsALongPress() {
+        let host = host(300, 200, Held())
+        host.touchBegan(at: CGPoint(x: 50, y: 50), time: 0)
+        #expect(host.shows("pressing no"))
+        host.advance(to: 0.4)
+        #expect(host.shows("held no"))
+        host.touchMoved(at: CGPoint(x: 90, y: 50), time: 0.5)
+        #expect(host.shows("moved 40 no"))
+        host.touchEnded(at: CGPoint(x: 90, y: 50), time: 0.6)
+        #expect(host.shows("idle by 40"))
+        // Moving too soon does nothing.
+        host.touchBegan(at: CGPoint(x: 50, y: 50), time: 2)
+        host.touchMoved(at: CGPoint(x: 90, y: 50), time: 2.1)
+        host.touchEnded(at: CGPoint(x: 90, y: 50), time: 2.2)
+        host.advance(to: 3)
+        #expect(host.shows("idle by 40"))
+        // Lifting without a drag goes back too.
+        host.touchBegan(at: CGPoint(x: 50, y: 50), time: 4)
+        host.advance(to: 4.5)
+        host.touchEnded(at: CGPoint(x: 50, y: 50), time: 4.6)
+        host.advance(to: 5)
+        #expect(host.shows("idle by 40"))
+    }
+    @Test func placeholdersHideTheText() {
+        let host = host(300, 200, VStack { Text("secret").redacted(reason: .placeholder); Text("open") })
+        func texts(_ node: RenderNode) -> [String] { (if case .text(let text) = node.content { [text.string] } else { [] }) + node.children.flatMap(texts) }
+        #expect(texts(host.update()) == ["open"])
+    }
+}

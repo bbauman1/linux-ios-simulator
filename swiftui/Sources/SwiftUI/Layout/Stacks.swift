@@ -359,6 +359,7 @@ final class ContentItem: LayoutItem {
     /// Distance from the bottom edge up to the text baseline.
     private let baseline: CGFloat?
     private let morph: ShapeMorph?
+    var opacity = 1.0
     init(id: Int, size: @escaping (ProposedViewSize) -> CGSize, content: @escaping (CGRect) -> RenderContent, baseline: CGFloat? = nil, morph: ShapeMorph? = nil) {
         (sizing, self.content, self.baseline, self.morph) = (size, content, baseline, morph)
         super.init(id: id)
@@ -369,6 +370,8 @@ final class ContentItem: LayoutItem {
         return size(proposal).height - baseline
     }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        [RenderNode(id: id, frame: rect, content: content(CGRect(origin: .zero, size: rect.size)), morph: morph)]
+        var node = RenderNode(id: id, frame: rect, content: content(CGRect(origin: .zero, size: rect.size)), morph: morph)
+        node.opacity = opacity
+        return [node]
     }
 }

@@ -24,6 +24,8 @@ enum Deceleration {
     var samples: [(time: Double, point: CGPoint)]
     var location: CGPoint { samples.last!.point }
     var pressed: Interaction?
+    /// The long press that is over and may turn into a drag.
+    var held: Interaction?
     /// The touch stopped a moving scroll view, so it is not a tap.
     let stoppedScrolling: Bool
     init(_ point: CGPoint, _ time: Double, _ targets: [Target], stoppedScrolling: Bool) {
@@ -126,6 +128,7 @@ extension ViewHost {
         let velocity = touch.velocity(at: time)
         switch touch.phase {
         case .pending:
+            if let held = touch.held { held.endOfPress?(); release(touch, at: time); break }
             if touch.stoppedScrolling { release(touch, at: time); break }
             if touch.pressed == nil { showPress(of: touch) }
             tap(touch, time)
@@ -148,6 +151,7 @@ extension ViewHost {
         guard let touch else { return }
         self.touch = nil
         touch.pressed?.onPress?(false)
+        if case .pending = touch.phase { touch.held?.endOfPress?() }
         if case .dragging(let handler, _) = touch.phase { handler.cancelled() }
         if case .scrolling(let id) = touch.phase { settle(id, .zero) }
         settleTree()
@@ -158,10 +162,10 @@ extension ViewHost {
         if let touch, case .pending = touch.phase {
             let held = time - touch.startTime
             if touch.pressed == nil, held >= Self.pressDelay, !touch.stoppedScrolling { showPress() }
-            if let target = touch.targets.first(where: { $0.interaction.isEnabled && $0.interaction.onLongPress != nil })?.interaction, held >= target.longPressDuration {
-                touch.phase = .spent
+            if touch.held == nil, let target = touch.targets.first(where: { $0.interaction.isEnabled && $0.interaction.onLongPress != nil })?.interaction, held >= target.longPressDuration {
+                if target.endOfPress != nil { touch.held = target } else { touch.phase = .spent }
                 target.onLongPress?()
-                release(touch, at: time)
+                if touch.held == nil { release(touch, at: time) }
             }
         }
         if let moving = coasting, let bounce = moving.bounce {
@@ -198,7 +202,7 @@ extension ViewHost {
     public var isAdvancing: Bool { coasting != nil || releasing != nil || pendingLongPress || isPlayingValues }
     private var pendingLongPress: Bool {
         guard let touch, case .pending = touch.phase else { return false }
-        return touch.pressed == nil || touch.targets.contains { $0.interaction.onLongPress != nil }
+        return touch.pressed == nil || (touch.held == nil && touch.targets.contains { $0.interaction.onLongPress != nil })
     }
 
     // MARK: Steps
@@ -229,10 +233,11 @@ extension ViewHost {
             touch.pressed = nil
         }
         for (interaction, id) in touch.targets where interaction.isEnabled {
-            if let drag = interaction.drag, distance >= drag.minimumDistance {
+            if let held = touch.held, held !== interaction { continue }
+            if let drag = interaction.drag, distance >= drag.minimumDistance, interaction.endOfPress == nil || touch.held === interaction {
                 return choose(.dragging(drag, origin: node(where: { $0.id == id })?.origin ?? .zero))
             }
-            guard distance > Self.slop else { continue }
+            guard distance > Self.slop, touch.held == nil else { continue }
             if let goBack = interaction.goBack, touch.start.x < 24, isHorizontal, moved.width > 0 { choose(.spent); return goBack() }
             // Pulled down at its top, the content of a sheet moves the sheet.
             if interaction.onScroll != nil, !isHorizontal, moved.height > 0, interaction.scrollPosition.y <= 0, touch.targets.contains(where: { $0.interaction.pull != nil }) { continue }
