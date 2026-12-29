@@ -3,19 +3,20 @@ import Foundation
 public struct Font: Hashable, Sendable {
     public enum TextStyle: CaseIterable, Hashable, Sendable {
         case largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2
-        /// Size at the default Dynamic Type setting, from the Human Interface Guidelines.
-        var size: CGFloat {
+        /// Sizes for each Dynamic Type setting, extra small to accessibility 5, from the Human
+        /// Interface Guidelines.
+        var sizes: [CGFloat] {
             switch self {
-            case .largeTitle: return 34
-            case .title: return 28
-            case .title2: return 22
-            case .title3: return 20
-            case .headline, .body: return 17
-            case .callout: return 16
-            case .subheadline: return 15
-            case .footnote: return 13
-            case .caption: return 12
-            case .caption2: return 11
+            case .largeTitle: return [31, 32, 33, 34, 36, 38, 40, 44, 48, 52, 56, 60]
+            case .title: return [25, 26, 27, 28, 30, 32, 34, 38, 43, 48, 53, 58]
+            case .title2: return [19, 20, 21, 22, 24, 26, 28, 34, 39, 44, 50, 56]
+            case .title3: return [17, 18, 19, 20, 22, 24, 26, 31, 37, 43, 49, 55]
+            case .headline, .body: return [14, 15, 16, 17, 19, 21, 23, 28, 33, 40, 47, 53]
+            case .callout: return [13, 14, 15, 16, 18, 20, 22, 26, 32, 38, 44, 51]
+            case .subheadline: return [12, 13, 14, 15, 17, 19, 21, 25, 30, 36, 42, 49]
+            case .footnote: return [12, 12, 12, 13, 15, 17, 19, 23, 27, 33, 38, 44]
+            case .caption: return [11, 11, 11, 12, 14, 16, 18, 22, 26, 32, 37, 43]
+            case .caption2: return [11, 11, 11, 11, 13, 15, 17, 20, 24, 29, 34, 40]
             }
         }
     }
@@ -51,15 +52,12 @@ public struct Font: Hashable, Sendable {
     public func monospacedDigit() -> Font { with { $0.monospacedDigits = true } }
 
     func resolve(in env: EnvironmentValues) -> ResolvedFont {
-        // Body sizes from the Human Interface Guidelines. Other styles scale by the same ratio,
-        // which is only approximate.
-        let bodySizes: [CGFloat] = [14, 15, 16, 17, 19, 21, 23, 28, 33, 40, 47, 53]
-        let scale = bodySizes[env.dynamicTypeSize.rawValue] / 17
+        let setting = env.dynamicTypeSize.rawValue
         var font: ResolvedFont
         switch base {
         case .system(let size): font = ResolvedFont(size: size)
-        case .style(let style): font = ResolvedFont(size: (style.size * scale).rounded(), weight: style == .headline ? 600 : 400)
-        case .custom(let name, let size, let style): font = ResolvedFont(family: name, size: style == nil ? size : size * scale)
+        case .style(let style): font = ResolvedFont(size: style.sizes[setting], weight: style == .headline ? 600 : 400)
+        case .custom(let name, let size, let style): font = ResolvedFont(family: name, size: style.map { size * $0.sizes[setting] / $0.sizes[3] } ?? size)
         }
         if let weight { font.weight = weight.value }
         font.isItalic = isItalic

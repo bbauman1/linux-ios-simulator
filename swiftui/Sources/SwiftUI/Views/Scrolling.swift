@@ -2,9 +2,11 @@ import Foundation
 
 public struct ScrollView<Content: View>: View {
     let axes: Axis.Set, content: Content
+    @Environment(\.scrollMargins) private var margins
     public init(_ axes: Axis.Set = .vertical, showsIndicators: Bool = true, @ViewBuilder content: () -> Content) { (self.axes, self.content) = (axes, content()) }
     public var body: some View {
-        ScrollContainer(axes: axes, content: axes == .horizontal ? AnyView(HStack { content }) : AnyView(VStack { content }))
+        let content = content.environment(\.scrollMargins, EdgeInsets())
+        ScrollContainer(axes: axes, content: axes == .horizontal ? AnyView(HStack { content }.padding(margins)) : AnyView(VStack { content }.padding(margins)))
     }
 }
 struct ScrollContainer<Content: View>: View, PrimitiveView {
@@ -60,6 +62,7 @@ final class ScrollItem: UnaryItem {
                               y: axes.contains(.vertical) ? min(max(position.y - delta.height, 0), limit.y) : 0))
         }
         node.interaction = interaction
+        node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), context.moved(by: area.origin))
         return [node]
@@ -67,9 +70,20 @@ final class ScrollItem: UnaryItem {
 }
 extension View {
     public func scrollIndicators(_ visibility: ScrollIndicatorVisibility) -> some View { self }
+    public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View {
+        environment(\.scrollMargins, placement == .scrollIndicators ? EdgeInsets() : EdgeInsets(edges, length ?? 0))
+    }
+    /// Scrolling does not snap yet.
+    public func scrollTargetLayout(isEnabled: Bool = true) -> some View { self }
+    public func scrollTargetBehavior(_ behavior: ScrollTargetBehaviorKind) -> some View { self }
     public func scrollDisabled(_ disabled: Bool) -> some View { self }
 }
 public struct ScrollIndicatorVisibility: Equatable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), visible = Self(name: "visible"), hidden = Self(name: "hidden"), never = Self(name: "never") }
+
+public enum ScrollTargetBehaviorKind: Sendable { case viewAligned, paging }
+public enum ContentMarginPlacement: Sendable { case automatic, scrollContent, scrollIndicators }
+private struct ScrollMarginsKey: EnvironmentKey { static var defaultValue: EdgeInsets { EdgeInsets() } }
+extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollMarginsKey.self] } set { self[ScrollMarginsKey.self] = newValue } } }
 
 // MARK: - List
 
@@ -137,6 +151,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isPlain ? Color.systemBackground : Color.groupedBackground)
+        .transformPreference(BarKey.self) { $0.isGrouped = !isPlain }
     }
 }
 private struct ListRow: View {

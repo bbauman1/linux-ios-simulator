@@ -62,6 +62,19 @@ public struct Color: Hashable, Sendable {
     static let fill = adaptive(0x787880, 0x787880, 0.2, 0.36), secondaryFill = adaptive(0x787880, 0x787880, 0.16, 0.32)
     static let placeholder = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3)
 
+    /// The UIKit colors that apps pass to `Color(_:)`. UIColor takes over once UIKit is linked.
+    public struct SystemColor: Sendable {
+        let color: Color
+        public static let label = Self(color: .primary), secondaryLabel = Self(color: .secondary), tertiaryLabel = Self(color: .tertiary), quaternaryLabel = Self(color: .quaternary)
+        public static let systemBackground = Self(color: .systemBackground), secondarySystemBackground = Self(color: adaptive(0xF2F2F7, 0x1C1C1E)), tertiarySystemBackground = Self(color: adaptive(0xFFFFFF, 0x2C2C2E))
+        public static let systemGroupedBackground = Self(color: .groupedBackground), secondarySystemGroupedBackground = Self(color: .groupedCell), tertiarySystemGroupedBackground = Self(color: adaptive(0xF2F2F7, 0x2C2C2E))
+        public static let separator = Self(color: .separator), systemFill = Self(color: .fill), secondarySystemFill = Self(color: .secondaryFill)
+        public static let systemGray = Self(color: .gray), systemGray2 = Self(color: adaptive(0xAEAEB2, 0x636366)), systemGray3 = Self(color: adaptive(0xC7C7CC, 0x48484A))
+        public static let systemGray4 = Self(color: adaptive(0xD1D1D6, 0x3A3A3C)), systemGray5 = Self(color: adaptive(0xE5E5EA, 0x2C2C2E)), systemGray6 = Self(color: adaptive(0xF2F2F7, 0x1C1C1E))
+        public static let systemBlue = Self(color: .blue), systemRed = Self(color: .red), systemGreen = Self(color: .green), systemOrange = Self(color: .orange), systemYellow = Self(color: .yellow)
+    }
+    @_disfavoredOverload public init(_ color: SystemColor) { self = color.color }
+
     public func opacity(_ opacity: Double) -> Color { Color(.opacity(self, opacity)) }
     public func mix(with other: Color, by fraction: Double) -> Color { Color(.mix(self, other, fraction)) }
     public var gradient: AnyGradient { AnyGradient(Gradient(colors: [mix(with: .white, by: 0.2), self])) }

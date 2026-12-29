@@ -62,7 +62,7 @@ struct StackSolver {
             if axis == .horizontal { result.children[index].position.y -= crossMin } else { result.children[index].position.x -= crossMin }
         }
         result.size[axis] = position
-        result.size[cross] = crossMax - crossMin
+        result.size[cross] = dimensions.contains { (cross == .horizontal ? $0.width : $0.height) == .infinity } ? .infinity : crossMax - crossMin
         return result
     }
 
@@ -114,6 +114,9 @@ public struct ZStackLayout: Layout {
             box = box.union(CGRect(x: start.x, y: start.y, width: d.width, height: d.height))
             return start
         }
+        // Alignment has no meaning in an unlimited space, only the size does.
+        if subviews.contains(where: { $0.sizeThatFits(proposal).width == .infinity }) { box.origin.x = 0; box.size.width = .infinity }
+        if subviews.contains(where: { $0.sizeThatFits(proposal).height == .infinity }) { box.origin.y = 0; box.size.height = .infinity }
         return (box.isNull ? .zero : box, starts)
     }
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { box(proposal, subviews).box.size }

@@ -58,7 +58,13 @@ struct AppView<A: App>: View {
 /// How `App.main()` shows the app. The default prints the accessibility tree, so an app can run
 /// before there is a renderer.
 @_spi(Host) @MainActor public enum AppHost {
+    private static var triedLibrary = false
     public static var run: (_ makeRootView: @escaping () -> AnyView) -> Void = { makeRootView in
+        // A host library installs itself here when it is loaded.
+        if let library = ProcessInfo.processInfo.environment["SWIFTUI_HOST"], !triedLibrary {
+            triedLibrary = true
+            if dlopen(library, RTLD_NOW) == nil { print("Cannot load \(library): \(String(cString: dlerror()))") } else { return run(makeRootView) }
+        }
         let host = ViewHost(size: CGSize(width: 402, height: 874), safeAreaInsets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0), rootView: makeRootView())
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

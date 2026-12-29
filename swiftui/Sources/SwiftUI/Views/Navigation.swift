@@ -35,6 +35,9 @@ struct BarContent {
     var mode = NavigationBarItemTitleDisplayMode.automatic
     var items: [ToolbarEntry] = []
     var isHidden = false
+    var search: SearchContent?
+    /// The content is a grouped list, whose background continues under the bar.
+    var isGrouped = false
 }
 struct BarKey: PreferenceKey {
     static var defaultValue: BarContent { BarContent() }
@@ -44,6 +47,8 @@ struct BarKey: PreferenceKey {
         if value.mode == .automatic { value.mode = next.mode }
         value.items += next.items
         value.isHidden = value.isHidden || next.isHidden
+        value.search = value.search ?? next.search
+        value.isGrouped = value.isGrouped || next.isGrouped
     }
 }
 extension View {
@@ -199,7 +204,7 @@ private struct NavigationBarHost: View {
     let bar: StateLocation<BarContent>, previous: StateLocation<BarContent>?, back: @MainActor () -> Void
     var body: some View {
         let content = bar.get()
-        if !content.isHidden { NavigationBar(bar: content, isRoot: previous == nil, backTitle: previous?.get().title, back: back) }
+        if !content.isHidden { NavigationBar(bar: content, isRoot: previous == nil, backTitle: previous?.get().title, back: back).background(content.isGrouped ? Color.groupedBackground : Color.systemBackground) }
     }
 }
 public typealias NavigationView = NavigationStack
@@ -251,6 +256,7 @@ struct NavigationBar: View {
                 Spacer(minLength: 0)
                 ForEach(items(.trailing), id: \.offset) { $0.element.content }
             }
+            .environment(\.labelStyle, .iconOnly)
             .padding(.horizontal, 16)
             .frame(height: 44)
             .overlay {
@@ -258,8 +264,9 @@ struct NavigationBar: View {
             }
             if isLarge, let title = bar.title {
                 title.font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 16).frame(height: 52)
+                    .padding(.horizontal, 16).frame(minHeight: 52)
             }
+            if let search = bar.search { SearchField(search: search).padding(EdgeInsets(top: 1, leading: 16, bottom: 15, trailing: 16)) }
         }
     }
 }
@@ -330,7 +337,7 @@ private struct PresentationView: View {
             ZStack {
                 Color.black.opacity(0.2).ignoresSafeArea().onTapGesture(perform: item.dismiss)
                 item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground)
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10)).padding(.top, 10)
+                    .clipShape(SheetShape()).padding(.top, 10)
             }
         case .alert, .dialog:
             ZStack(alignment: item.kind == .alert ? .center : .bottom) {
@@ -338,6 +345,12 @@ private struct PresentationView: View {
                 item.content.padding(item.kind == .alert ? 0 : 8)
             }
         }
+    }
+}
+/// Rounded at the top, and open at the bottom so that the sheet covers the home indicator area.
+private struct SheetShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10).path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 200))
     }
 }
 /// Adds a presentation while `isPresented`.
@@ -445,19 +458,21 @@ private struct ItemPresentation<Item>: ViewModifier {
 // MARK: - Tabs
 
 struct TabItemKey: PreferenceKey {
-    static var defaultValue: [AnyView] { [] }
-    static func reduce(value: inout [AnyView], nextValue: () -> [AnyView]) { value += nextValue() }
+    struct Item { let label: AnyView; var badge: Text? }
+    static var defaultValue: [Item] { [] }
+    static func reduce(value: inout [Item], nextValue: () -> [Item]) { value += nextValue() }
 }
 extension View {
     public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
         let label = AnyView(label())
-        return Single(content: self).preference(key: TabItemKey.self, value: [label])
+        return Single(content: self).preference(key: TabItemKey.self, value: [.init(label: label)])
     }
 }
 public struct TabView<SelectionValue: Hashable, Content: View>: View {
     let selection: Binding<SelectionValue>?, content: Content
     @State private var index = 0
-    @State private var labels: [AnyView] = []
+    @State private var labels: [TabItemKey.Item] = []
+    @State private var isBarHidden = false
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
         let selected = selection?.wrappedValue
@@ -465,23 +480,31 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
             ChildrenReader(content) { children in
                 let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
                 ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(maxWidth: .infinity, maxHeight: .infinity).culled($0 != current) } }
-                HStack(spacing: 0) {
-                    ForEach(Array(labels.enumerated()), id: \.offset) { offset, label in
+                if !isBarHidden { HStack(spacing: 0) {
+                    ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button {
                             index = offset
                             if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
                         } label: {
-                            TabLabel(content: label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
+                            TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                                .overlay(alignment: .top) {
+                                    if let badge = item.badge {
+                                        badge.font(.system(size: 13)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                                            .background(Color.red, in: Capsule()).offset(x: 14, y: 2).accessibilityHidden(true)
+                                    }
+                                }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityValue(item.badge ?? Text(verbatim: ""))
                     }
                 }
                 .frame(height: 49)
                 .background(.bar)
-                .overlay(alignment: .top) { Divider() }
+                .overlay(alignment: .top) { Divider() } }
             }
         }
+        .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
         .observePreference(TabItemKey.self) { labels = $0 }
     }
 }

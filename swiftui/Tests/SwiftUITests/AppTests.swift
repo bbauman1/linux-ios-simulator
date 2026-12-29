@@ -83,3 +83,48 @@ import ExampleApps
         #expect(h.unsettledUpdates == 0)
     }
 }
+
+@MainActor @Suite struct ControlTests {
+    @Test func tabViewFillsTheScreen() {
+        let h = phone(TabView {
+            Tab("One", systemImage: "star") { NavigationStack { ScrollView { Text("first") }.navigationTitle("T") } }
+            Tab("Two", systemImage: "heart") { Text("second") }.badge(3)
+        })
+        #expect(h.element(label: "Two")!.frame[1] > 780)
+        #expect(h.element(label: "Two")?.value == "3")
+        h.tap(h.element(label: "Two"))
+        #expect(h.labels.contains("second") && !h.labels.contains("first"))
+    }
+    @Test func tabBarReturnsAfterPop() {
+        let h = phone(TabView {
+            Tab("One", systemImage: "star") { NavigationStack { NavigationLink("open") { Text("inside").toolbarVisibility(.hidden, for: .tabBar) }.navigationTitle("T") } }
+        })
+        h.tap(h.element(label: "open"))
+        #expect(h.element(label: "One") == nil)
+        h.tap(h.element(label: "T"))
+        #expect(h.element(label: "One") != nil)
+    }
+    @Test func swipeActionsRunTheFirstButton() {
+        struct V: View { @State var n = 0; var body: some View { List { Text("row \(n)").swipeActions { Button("Add") { n += 1 }; Button("Other") { n = 9 } } } } }
+        let h = phone(V())
+        let f = h.element(label: "row 0")!.frame
+        #expect(h.swipeToDelete(at: CGPoint(x: f[0], y: f[1])))
+        #expect(h.labels == ["row 1"])
+    }
+    @Test func searchFilters() {
+        struct V: View {
+            @State var q = ""
+            var body: some View { NavigationStack { List(["apple", "pear"].filter { q.isEmpty || $0.contains(q) }, id: \.self) { Text($0) }.navigationTitle("F").searchable(text: $q) } }
+        }
+        let h = phone(V())
+        #expect(h.tap(h.control(label: "Search")))
+        #expect(h.type("pe"))
+        #expect(h.labels.contains("pear") && !h.labels.contains("apple"))
+    }
+    @Test func toggleActivatesItsSwitch() {
+        struct V: View { @State var on = false; var body: some View { Form { Toggle("Wi-Fi", isOn: $on) } } }
+        let h = phone(V())
+        h.tap(h.element(label: "Wi-Fi"))
+        #expect(h.element(label: "Wi-Fi")?.value == "1")
+    }
+}

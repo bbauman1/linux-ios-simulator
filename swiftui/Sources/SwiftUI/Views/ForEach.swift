@@ -125,20 +125,22 @@ struct ChildView: View, PrimitiveView, Identifiable {
     var traits: ItemTraits { item.traits }
     func makeNode(_ context: NodeContext) -> Node { LeafNode(context) { ($1 as! ChildView).item } }
 }
-final class ChildrenReaderNode<Content: View, Result: View>: Node {
+final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
     private var content: Node?, result: Node?
     override var children: [Node] { [content, result].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         content = reconcile(content, (view as! ChildrenReader<Content, Result>).content, env)
-        build()
+        reevaluate()
     }
-    private func build() {
-        result = reconcile(result, (view as! ChildrenReader<Content, Result>).build((content?.items ?? []).map(ChildView.init)), env)
+    override func reevaluate() {
+        let children = (content?.items ?? []).map(ChildView.init)
+        let view = evaluate { (self.view as! ChildrenReader<Content, Result>).build(children) }
+        result = reconcile(result, view, env)
     }
     override func makeItems() -> [LayoutItem] {
         // The children may have changed on their own since the last update.
-        build()
+        reevaluate()
         return result?.items ?? []
     }
 }

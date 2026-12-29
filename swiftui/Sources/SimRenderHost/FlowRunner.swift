@@ -66,9 +66,13 @@ private struct Flow: Decodable {
         host?.close()
         var values = EnvironmentValues()
         values.colorScheme = isDark ? .dark : .light
+        if let category = UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") {
+            let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
+            if let index = names.firstIndex(of: String(category.dropFirst("UICTContentSizeCategory".count))) { values.dynamicTypeSize = DynamicTypeSize.allCases[index] }
+        }
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, rootView: makeRootView())
-        host.render()
+        settle(0.2)
     }
     private func check(_ done: Bool, _ what: String) {
         if !done { print("FAILED \(what)"); failures += 1 }
@@ -86,7 +90,11 @@ private struct Flow: Decodable {
         if let string = step.type { check(host.type(string), "type \(string)") }
         if step.relaunch == true { launch() }
         // Lets tasks and timers run. Nothing animates here, so scripted waits can be shorter.
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: min(step.wait ?? 0, 1)))
+        settle(min(step.wait ?? 0, 0.3))
+    }
+    private func settle(_ seconds: TimeInterval) {
+        host.render()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
         host.render()
     }
     private func save(_ name: String) {

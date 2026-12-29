@@ -24,6 +24,14 @@ scripts/compare.py out/canvas ../test-apps/02-canvas-swiftui/reference/iphone17-
 
 `run-app.sh` needs `python3`; `compare.py` needs Pillow.
 
+`scripts/build-module.sh <folder>` builds `libSwiftUI.so` and its module for tools that call `swiftc` directly. An app linked
+to it prints its accessibility tree, or draws when `SWIFTUI_HOST` names the `libSimRenderHost.so` from the same script.
+
+## Status
+
+Test apps 01 to 06 build from unmodified sources and play their scripts to the end. Apps 01 and 02 have been compared with
+Apple's screenshots and match closely. App 07 needs UIKit.
+
 ## How it is put together
 
 | Folder in `Sources/` | Contents |
@@ -58,6 +66,9 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 - Control, list and bar sizes follow published iOS 18 numbers and have not been compared with references yet.
 - Animations are reported to the host but not played by `SimRenderHost`.
 - Lazy stacks build all their children.
+- Large titles do not shrink on scroll, scrolling does not snap to targets, and swipe buttons and the menu, calendar and
+  keyboard are not drawn.
+- `UIViewRepresentable` waits for UIKit.
 - Gestures beyond tap and long press, string catalogs, Markdown in text, `@Entry` and `onMove` are missing.
 - Materials are drawn as flat colors. Text in a gradient uses its first color.
 - `Image` and `Color` names are read from an uncompiled asset catalog (images) or not at all (colors).

@@ -111,11 +111,14 @@ import Foundation
     public var frame: [Double]
     public var enabled: Bool?
     public var children: [AccessibilityElement] = []
+    /// Where activating the element taps, when that is not its middle. Not part of the JSON.
+    public var activationPoint: CGPoint?
+    private enum CodingKeys: String, CodingKey { case role, label, identifier, value, frame, enabled, children }
 }
 
 extension RenderNode {
     /// The elements an assistive client or a test agent sees, in reading order of the view tree.
-    @_spi(Host) public func accessibilityElements(origin: CGPoint = .zero) -> [AccessibilityElement] {
+    @_spi(Host) @MainActor public func accessibilityElements(origin: CGPoint = .zero) -> [AccessibilityElement] {
         let rect = CGRect(origin: origin + frame.origin, size: frame.size)
         func element(_ role: String, label: String? = nil, value: String? = nil) -> AccessibilityElement {
             AccessibilityElement(role: role, label: label, identifier: nil, value: value, frame: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) })
@@ -142,7 +145,9 @@ extension RenderNode {
             var single = element(properties.role ?? "genericElement")
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
-        case .combineChildren: result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
+        case .combineChildren:
+            result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
+            if interaction == nil { result[0].activationPoint = firstControl(origin) }
         case .containChildren:
             var container = element(properties.role ?? "group")
             container.children = result
@@ -158,6 +163,16 @@ extension RenderNode {
         return result
     }
 
+    /// The middle of the first thing inside that takes taps.
+    @MainActor private func firstControl(_ origin: CGPoint) -> CGPoint? {
+        let position = origin + frame.origin
+        for child in children {
+            let start = position + child.frame.origin
+            if child.interaction?.onTap != nil { return CGPoint(x: start.x + child.frame.width / 2, y: start.y + child.frame.height / 2) }
+            if let found = child.firstControl(position) { return found }
+        }
+        return nil
+    }
     /// The box around everything drawn in the node, transformed, in the parent's coordinates.
     /// Null when nothing is drawn.
     var contentFrame: CGRect {

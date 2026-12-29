@@ -280,7 +280,8 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     }
     public var body: some View {
         let selection = selection
-        ChildrenReader(content) { children in
+        // Segments keep one text size at every Dynamic Type setting.
+        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = .system(size: 13, weight: .medium) } }) { children in
             switch style {
             case .segmented:
                 HStack(spacing: 0) {
@@ -294,7 +295,6 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .font(.system(size: 13, weight: .medium))
                 .padding(2)
                 .frame(height: 32)
                 .background(Color.secondaryFill, in: RoundedRectangle(cornerRadius: 9))

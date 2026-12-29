@@ -61,7 +61,7 @@ public struct Label<Title: View, Icon: View>: View {
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
     public var body: some View {
         switch style.kind {
-        case .iconOnly: icon
+        case .iconOnly: if let title = title as? Text { icon.accessibilityLabel(title) } else { icon }
         case .titleOnly: title
         case .both where isTabLabel:
             VStack(spacing: 2) { icon.font(.system(size: 20)).accessibilityHidden(true); title }

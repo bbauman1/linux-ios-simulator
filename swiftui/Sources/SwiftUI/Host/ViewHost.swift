@@ -248,8 +248,9 @@ import Foundation
     }
     /// Taps the middle of an element, as the test scripts do.
     @discardableResult public func tap(_ element: AccessibilityElement?) -> Bool {
-        guard let frame = element?.frame else { return false }
-        return tap(at: CGPoint(x: frame[0] + frame[2] / 2, y: frame[1] + frame[3] / 2))
+        guard let element else { return false }
+        let frame = element.frame
+        return tap(at: element.activationPoint ?? CGPoint(x: frame[0] + frame[2] / 2, y: frame[1] + frame[3] / 2))
     }
 }
 
