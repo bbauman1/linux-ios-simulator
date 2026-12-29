@@ -12,7 +12,7 @@ Background: `/mnt/project-files/linux-ios-simulator-brief.md`.
 
 | Track | Thread | Needs the custom compiler? | State | Waits for |
 | --- | --- | --- | --- | --- |
-| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Runtime half prototyped; first patch written; compiler building, nothing proven from Swift yet | - |
+| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Compiler rebuilding with Objective-C support turned on in Swift's own runtime (the fork had left it off); nothing proven from Swift yet | - |
 | B. Rendering engine | Build the simulator's rendering engine | No | In progress | - |
 | C. SwiftUI core | Build SwiftUI support for Linux | No, until UIKit hosting | In progress | A and E for UIHostingController / UIViewRepresentable |
 | D. Xcode project building | Build Xcode projects on Linux | For Swift UIKit apps | `simbuild` builds an Objective-C UIKit app from its project | A |
@@ -21,6 +21,8 @@ Background: `/mnt/project-files/linux-ios-simulator-brief.md`.
 | G. Agent API and browser viewer | Build browser viewer and agent controls | No | First version done | - |
 | H. Icons | Build open replacements for SF Symbols | No | Started. Phosphor Icons (MIT) and our own drawings, used by UIKit and SwiftUI | - |
 | I. Apple non-UI modules | Add Apple's system frameworks on Linux | No | Started. `os`, CommonCrypto, CryptoKit, Darwin and similar, first with stock Swift 6.3.3 | A for modules with `@objc` API |
+| J. Liquid Glass | Render Liquid Glass efficiently on Linux | No | Prototype under way | B |
+| K. Backup route for Swift UIKit apps | Run Swift UIKit apps without the custom compiler | No | Started. Stock Swift plus source rewriting, in case A fails or runs late | E |
 
 ## Why UIKit can start now
 Write UIKit in Objective-C / Objective-C++, with stock clang and `libobjc2`. Checked on 2026-12-29: subclassing `NSObject`, target-action, KVO, blocks and ARC all ran on Linux with GNUstep Foundation. Swift apps then see UIKit through its headers. The custom compiler is needed only when a Swift app subclasses or calls it.
@@ -86,7 +88,7 @@ Repository: https://github.com/bbauman1/linux-ios-simulator (private). One top-l
 
 Working rules:
 - Branch per track (`compiler/...`, `rendering/...`), small commits, push often: cloud machine disks are temporary.
-- **How work lands (Brett, 2026-12-29):** when a step is finished and tested, bring the latest `main` into your branch, open a pull request, and merge it right away. Nobody reviews it; the pull request is the paper trail, so say in it what was tested and what wasn't. Never force-push `main`.
+- **How work lands (Brett, 2026-12-29):** when a step is finished and tested, bring the latest `main` into your branch, open a pull request, and merge it right away. Nobody reviews it; the pull request is the paper trail, so say in it what was tested and what wasn't. Don't assign Brett, request their review or @mention them, because each of those sends an email. Never force-push `main`.
 - `main` is where tracks pick up each other's work. Don't build on another track's unmerged branch.
 - Don't commit build output, downloaded toolchains, or anything from Apple's SDK, fonts or SF Symbols.
 - Each folder has a README with how to build and test it on Ubuntu 24.04.
