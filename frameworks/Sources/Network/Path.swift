@@ -2,7 +2,7 @@
 import Dispatch
 import Foundation
 import Glibc
-import Synchronization
+internal import Synchronization
 
 public struct NWInterface: Hashable, Sendable, CustomDebugStringConvertible {
     public enum InterfaceType: Hashable, Sendable { case other, wifi, cellular, wiredEthernet, loopback }

@@ -61,7 +61,8 @@ Raw touches go in through `touchBegan`, `touchMoved`, `touchEnded` and `advance(
 long presses, drags and scrolling that slows down. Call `advance` before each frame while `isAdvancing` is true.
 
 Changes are animated by passing each tree to `Animator.update(_:animation:at:)` and drawing `Animator.frame(at:)` while
-`isAnimating` is true. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
+`isAnimating` is true. Views and modifiers with their own `animatableData` run their body for every frame instead: set
+`playsAnimatedValues`, call `advance(to:)` before each frame and `render(at:)` with the same clock. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
 without playing animations; with `SIM_RECORD=60` it also saves every frame at 60 frames per second.
 
 ## Clean-room rule
@@ -73,16 +74,16 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 ## Known gaps
 
 - How far a flick carries is one factor fitted to test app 03, not a model of deceleration.
-- Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`, `Animatable`
-  views (animatable shapes work), custom `Transition` types, blending text into other text, and bar titles that move
+- Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`,
+  `PhaseAnimator`, `KeyframeAnimator`, `TimelineView`, and bar titles that move
   separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
 - Menus, date pickers and wheels follow published descriptions of iOS 18. There is no reference capture of them yet.
 - Lazy stacks build all their children.
 - Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` waits for UIKit.
-- Tap, long press and drag gestures work, with one finger. Pinching, rotating and combining gestures are missing, and so are
-  bouncing at the ends of a scroll view, swiping back and pulling a sheet down.
+- Tap, long press and drag gestures work, with one finger. Pinching, rotating and combining gestures are missing. Swiping back
+  from the edge pops the screen but does not follow the finger.
 - String catalogs, Markdown in text, `@Entry` and `onMove` are missing.
-- Materials are drawn as flat colors, without the blur of what is behind bars. Text in a gradient uses its first color.
+- Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.

@@ -1,6 +1,7 @@
 // Layers, animations and presentation values.
 #pragma once
 #include "internal.h"
+#include "glass.h"
 
 #include <array>
 #include <map>
@@ -48,6 +49,7 @@ struct SrLayer : SrObject {
     std::vector<Ref<SrAnimation>> animations;
     void *user = nullptr;
     std::string name;
+    mutable std::map<int, GlassCache> glass;  // by index of the style within a container
 
     SrLayer();
     ~SrLayer() override;

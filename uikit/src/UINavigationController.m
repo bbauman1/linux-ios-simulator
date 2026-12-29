@@ -14,6 +14,7 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 @interface UINavigationBar ()
 - (void)simReload;
 @property(nonatomic) CGFloat simLarge;         // points of large title showing, more than kLargeHeight when pulled
+@property(nonatomic) CGFloat simPad;           // space above and below the items, in a sheet
 @property(nonatomic) BOOL simShowsBackground;  // content is under the bar
 @property(nonatomic, weak) UINavigationController *simOwner;
 - (void)simShow:(NSArray<UINavigationItem *> *)items direction:(int)d animated:(BOOL)animated;
@@ -172,6 +173,7 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
   CGFloat w = _label.intrinsicContentSize.width + (_image ? _image.intrinsicContentSize.width : 0);
   if (!_label) w = _image ? _image.intrinsicContentSize.width : 0;
   if (Glass()) return CGSizeMake(MAX(44, ceil(w + (_label ? 33 : 20))), 44);
+  if (_image && !_label && !_back) return CGSizeMake(MAX(42, w + 8), 44);  // measured on iOS 18.0
   return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
 }
 - (void)layoutSubviews {
@@ -241,8 +243,10 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
 }
 @end
 
-UIColor *SIMBarColor(UITraitCollection *t) {
-  return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.085 alpha:0.86] : [UIColor colorWithWhite:0.965 alpha:0.86];
+void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, BOOL on) {
+  SrMaterial m = {0};
+  if (on) m = sr_material_system(kind, t.userInterfaceStyle == UIUserInterfaceStyleDark);
+  sr_layer_set(layer.srLayer, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
 }
 @implementation UINavigationBar { _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; CAGradientLayer *_fade; UISearchBar *_search; BOOL _searching; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -274,7 +278,7 @@ UIColor *SIMBarColor(UITraitCollection *t) {
 - (UISearchController *)simSearch { return self.topItem.searchController; }
 - (CGFloat)simFixedHeight {
   UISearchController *s = self.simSearch;
-  return !s ? BarHeight() : s.active && s.hidesNavigationBarDuringPresentation ? kSearchHeight : BarHeight() + kSearchHeight;
+  return !s ? BarHeight() + 2 * _simPad : s.active && s.hidesNavigationBarDuringPresentation ? kSearchHeight : BarHeight() + 2 * _simPad + kSearchHeight;
 }
 - (UINavigationItem *)topItem { return _items.lastObject; }
 - (UINavigationItem *)backItem { return _items.count > 1 ? _items[_items.count - 2] : nil; }
@@ -295,8 +299,8 @@ UIColor *SIMBarColor(UITraitCollection *t) {
     _fade.opacity = on ? 1 : 0;
     return;
   }
-  _back.backgroundColor = _barTintColor ?: (on ? SIMBarColor(self.traitCollection) : UIColor.clearColor);
-  sr_layer_set_number(_back.layer.srLayer, SR_BACKDROP_BLUR_RADIUS, on && !_barTintColor ? 20 : 0);
+  _back.backgroundColor = _barTintColor;
+  SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, self.traitCollection, on && !_barTintColor);
   _line.alpha = on ? 1 : 0;
 }
 - (BOOL)simWantsLarge {
@@ -369,7 +373,7 @@ UIColor *SIMBarColor(UITraitCollection *t) {
   if (!animated) { [old removeFromSuperview]; [self setNeedsLayout]; return; }
   CGFloat dx = d * self.bounds.size.width / 3;
   [UIView performWithoutAnimation:^{
-    self->_content.frame = CGRectMake(0, 0, self.bounds.size.width, BarHeight() + self->_simLarge);
+    self->_content.frame = CGRectMake(0, self->_simPad, self.bounds.size.width, BarHeight() + self->_simLarge);
     [self->_content layoutIfNeeded];
     self->_content.alpha = 0;
     self->_content->_title.transform = self->_content->_large.transform = CGAffineTransformMakeTranslation(dx, 0);
@@ -388,7 +392,7 @@ UIColor *SIMBarColor(UITraitCollection *t) {
   _fade.frame = _back.bounds;
   CGFloat px = 1 / UIScreen.mainScreen.scale;
   _line.frame = CGRectMake(0, top + h, w, px);
-  _content.frame = CGRectMake(0, 0, w, BarHeight() + _simLarge);
+  _content.frame = CGRectMake(0, _simPad, w, BarHeight() + _simLarge);
   BOOL searching = _search && self.simSearch.active && self.simSearch.hidesNavigationBarDuringPresentation;
   if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
   _content.userInteractionEnabled = !searching;
@@ -571,6 +575,8 @@ UIColor *SIMBarColor(UITraitCollection *t) {
   // Under a tall status bar, iOS 18 starts the bar a little above the safe area.
   CGFloat lift = !Glass() && !_navigationBarHidden && top > 50 ? 16.0 / 3 : 0;
   top -= lift;
+  // Measured on iOS 18.0: in a sheet, 6 points of space above and below the items.
+  _navigationBar.simPad = !Glass() && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated ? 6 : 0;
   CGFloat fixed = _navigationBar.simFixedHeight, h = _navigationBarHidden ? 0 : fixed, large = self.simLargeHeight, shown = large, y = s ? s.contentOffset.y : 0;
   // A scroll view that has been placed keeps its position; a new one starts at its top.
   BOOL placed = s && y != 0;

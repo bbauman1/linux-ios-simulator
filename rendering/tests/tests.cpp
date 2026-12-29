@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <array>
 #include <vector>
 
 static int failures, checks;
@@ -116,6 +117,88 @@ static SrTextLayout *text(const char *s, SrParagraphStyle st, double size = 17, 
     sr_release(t); sr_release(f);
     return l;
 }
+static void paragraph_formats() {
+    // A bullet list: a tab to 20 points, and later lines indented to the same place.
+    const char *body = "\xE2\x80\xA2\tThe quick brown fox jumps over the lazy dog\nCentred\n\nEnd\n";
+    const int64_t n = 2 + 43 + 1;
+    SrText *t = sr_text_create();
+    sr_text_append(t, body, std::strlen(body), nullptr);
+    SrTabStop stops[] = {{20, SR_ALIGN_LEFT}};
+    SrParagraphFormat f = sr_paragraph_format_default();
+    f.head_indent = 20; f.tabs = stops; f.tab_count = 1; f.paragraph_spacing = 10;
+    sr_text_set_paragraph_format(t, {0, n}, &f);
+    f = sr_paragraph_format_default();
+    f.align = SR_ALIGN_CENTER; f.paragraph_spacing_before = 5; f.min_line_height = 40;
+    sr_text_set_paragraph_format(t, {n, 8}, &f);
+    SrParagraphStyle st = sr_paragraph_style_default();
+    st.max_width = 200;
+    SrTextLayout *l = sr_text_layout_create(t, &st);
+    int count = sr_text_layout_line_count(l);
+    CHECK(count >= 6);
+    SrTextLine a, b;
+    SrRect r[4];
+    CHECK(sr_text_layout_rects(l, {2, 1}, r, 4) == 1);
+    NEAR(r[0].origin.x, 20, 0.02);  // "T" at the tab stop
+    CHECK(sr_text_layout_line(l, 0, &a) && a.range.location == 0);
+    for (int i = 1; i < count; i++) {
+        CHECK(sr_text_layout_line(l, i, &b) && b.range.location == a.range.location + a.range.length);
+        if (b.range.location < n) { NEAR(b.rect.origin.x, 20, 0.01); NEAR(b.rect.origin.y, a.rect.origin.y + a.rect.size.height, 1e-6); }
+        if (b.range.location == n) {
+            NEAR(b.rect.origin.y, a.rect.origin.y + a.rect.size.height + 15, 1e-6);
+            NEAR(b.rect.origin.x + b.rect.size.width / 2, 100, 0.05);
+            NEAR(b.rect.size.height, 40, 1e-9);
+        }
+        a = b;
+    }
+    CHECK(a.range.location == sr_text_length(t) && a.range.length == 0);  // the empty last line
+    for (int64_t i = 0; i < sr_text_length(t); i++) {
+        SrRect c = sr_text_layout_caret(l, i);
+        CHECK(sr_text_layout_index_at(l, sr_point(c.origin.x + 0.2, c.origin.y + 5)) == i);
+        SrRange w = sr_text_layout_word_at(l, i);
+        CHECK(w.location <= i && i < w.location + w.length);
+    }
+    double whole = sr_text_layout_size(l).height;
+    sr_release(l);
+    for (int lines = 1; lines < count; lines++) {
+        st.max_lines = lines; st.line_break = SR_BREAK_TRUNCATE_TAIL;
+        l = sr_text_layout_create(t, &st);
+        CHECK(sr_text_layout_line_count(l) == lines && sr_text_layout_is_truncated(l) && sr_text_layout_size(l).height < whole);
+        CHECK(sr_text_layout_size(l).width <= 200.03);
+        sr_release(l);
+    }
+    st = sr_paragraph_style_default();  // no width limit
+    l = sr_text_layout_create(t, &st);
+    CHECK(sr_text_layout_line_count(l) == 5);
+    CHECK(sr_text_layout_line(l, 1, &a));
+    NEAR(a.rect.origin.x + a.rect.size.width / 2, sr_text_layout_size(l).width / 2, 0.05);
+    sr_release(l); sr_release(t);
+
+    // Right and centred stops, the default interval, and a tail indent.
+    t = sr_text_create();
+    sr_text_append(t, "a\tbcd\tef\tg", 10, nullptr);
+    SrTabStop two[] = {{100, SR_ALIGN_RIGHT}, {150, SR_ALIGN_CENTER}};
+    f = sr_paragraph_format_default();
+    f.tabs = two; f.tab_count = 2;
+    sr_text_set_paragraph_format(t, {0, 10}, &f);
+    l = sr_text_layout_create(t, nullptr);
+    CHECK(sr_text_layout_rects(l, {4, 1}, r, 4) == 1);
+    NEAR(r[0].origin.x + r[0].size.width, 100, 0.1);
+    CHECK(sr_text_layout_rects(l, {6, 2}, r, 4) >= 1);
+    NEAR(r[0].origin.x + r[0].size.width / 2, 150, 0.1);
+    CHECK(sr_text_layout_rects(l, {9, 1}, r, 4) == 1);
+    NEAR(r[0].origin.x, 168, 0.1);
+    sr_release(l); sr_release(t);
+    t = sr_text_create();
+    sr_text_append(t, "right", 5, nullptr);
+    f = sr_paragraph_format_default();
+    f.align = SR_ALIGN_RIGHT; f.tail_indent = -30;
+    sr_text_set_paragraph_format(t, {0, 5}, &f);
+    st.max_width = 200;
+    l = sr_text_layout_create(t, &st);
+    CHECK(sr_text_layout_line(l, 0, &a));
+    NEAR(a.rect.origin.x + a.rect.size.width, 170, 0.05);
+    sr_release(l); sr_release(t);
+}
 static void texts() {
     SrFont *f = sr_font_create("system", 17, 400, false);
     SrFontMetrics m = sr_font_metrics(f);
@@ -177,6 +260,45 @@ static void texts() {
         if (mode == SR_BREAK_TRUNCATE_HEAD) CHECK(sr_text_layout_index_at(l, sr_point(149.9, 5)) >= (int64_t)std::strlen(lorem) - 1);
         sr_release(l);
     }
+    // The cut comes at the last character that fits, not the last word.
+    st = sr_paragraph_style_default();
+    st.max_lines = 1; st.line_break = SR_BREAK_TRUNCATE_TAIL;
+    for (int i = 0; i < 40; i++) {
+        st.max_width = 80 + i * 7.3;
+        l = text(lorem, st);
+        CHECK(sr_text_layout_line(l, 0, &a));
+        std::string next(lorem, (size_t)a.range.length + 1);
+        next += "\xE2\x80\xA6";
+        SrTextLayout *more = text(next.c_str(), sr_paragraph_style_default());
+        CHECK(sr_text_layout_size(l).width <= st.max_width + 0.02 && sr_text_layout_size(more).width > st.max_width);
+        sr_release(more); sr_release(l);
+    }
+    st.max_width = 300;
+    l = text("first\nsecond", st);
+    CHECK(sr_text_layout_line(l, 0, &a) && a.range.length == 5 && sr_text_layout_is_truncated(l));
+    sr_release(l);
+    // Equal-width digits.
+    {
+        SrFont *f1 = sr_font_create("system", 48, 700, false), *f2 = sr_font_copy_monospaced_digits(f1);
+        uint16_t u[3] = {'1', '8', 'a'}, g[3];
+        double w1[3], w2[3];
+        sr_font_glyphs(f2, u, g, 3);
+        sr_font_advances(f1, g, w1, 3); sr_font_advances(f2, g, w2, 3);
+        CHECK(w1[0] < w1[1] - 2 && w2[0] == w2[1] && w1[2] == w2[2]);
+        SrTextAttributes at = sr_text_attributes_default();
+        at.font = f2;
+        double seen = 0;
+        for (const char *s : {"1118", "0000", "2345"}) {
+            SrText *t = sr_text_create();
+            sr_text_append(t, s, 4, &at);
+            l = sr_text_layout_create(t, nullptr);
+            if (seen) NEAR(sr_text_layout_size(l).width, seen, 0.01);
+            seen = sr_text_layout_size(l).width;
+            NEAR(seen, w2[0] * 4, 0.05);
+            sr_release(l); sr_release(t);
+        }
+        sr_release(f1); sr_release(f2);
+    }
     // Height limits drop lines.
     st = sr_paragraph_style_default();
     st.max_width = 150; st.max_height = 45; st.line_break = SR_BREAK_TRUNCATE_TAIL;
@@ -217,6 +339,25 @@ static void texts() {
     NEAR(rects[0].size.width, 40, 0.01); NEAR(rects[0].origin.y, 0, 0.01); NEAR(rects[0].size.height, 30, 0.01);
     NEAR(sr_text_layout_size(l).height, 30 + 17 * 494.0 / 2048, 0.01);
     sr_release(l); sr_release(t);
+
+    // A picture in text takes the tint and is sharp at the scale it is drawn.
+    SrContext *rec = sr_context_create_recording({4, 4});
+    sr_context_set_fill_color(rec, sr_rgba(0, 1, 0, 1));
+    sr_context_fill_rect(rec, sr_rect(0, 0, 2, 4));
+    SrPicture *pic = sr_context_finish_recording(rec);
+    sr_release(rec);
+    SrColor red = sr_rgba(1, 0, 0, 1);
+    t = sr_text_create();
+    sr_text_append_picture(t, sr_rect(0, -20, 20, 20), pic, {4, 4}, &red);
+    l = sr_text_layout_create(t, nullptr);
+    SrContext *bc = sr_context_create_bitmap(20, 20, 1);
+    sr_context_draw_text(bc, l, {0, 0});
+    uint8_t px[20 * 20 * 4];
+    SrImage *shot = sr_context_copy_image(bc);
+    CHECK(sr_image_read_rgba(shot, px, 80, true));
+    sr_release(shot);
+    CHECK(px[10 * 80 + 9 * 4] == 255 && px[10 * 80 + 9 * 4 + 1] == 0 && px[10 * 80 + 9 * 4 + 3] == 255 && px[10 * 80 + 10 * 4 + 3] == 0);
+    sr_release(bc); sr_release(l); sr_release(t); sr_release(pic);
 }
 
 static void contexts() {
@@ -324,6 +465,71 @@ static void apple_details() {
     }
 }
 
+static void materials() {
+    // Thicker materials let less of the backdrop through.
+    for (bool dark : {false, true}) {
+        double before = 1;
+        for (int k = SR_MATERIAL_ULTRA_THIN; k <= SR_MATERIAL_THICK; k++) {
+            SrMaterial m = sr_material_system((SrMaterialKind)k, dark);
+            double range = m.curve[8] - m.curve[0];
+            CHECK(range < before && m.chroma > 0 && m.blur_radius > 20);
+            before = range;
+        }
+    }
+    // Left half black, right half red, seen through the bar material.
+    SrLayer *root = sr_layer_create(SR_LAYER_PLAIN), *red = sr_layer_create(SR_LAYER_PLAIN), *bar = sr_layer_create(SR_LAYER_PLAIN);
+    sr_layer_set_frame(root, sr_rect(0, 0, 200, 60));
+    sr_layer_set_color(root, SR_BACKGROUND_COLOR, sr_rgba(0, 0, 0, 1));
+    sr_layer_set_frame(red, sr_rect(100, 0, 100, 60));
+    sr_layer_set_color(red, SR_BACKGROUND_COLOR, sr_rgba(1, 0, 0, 1));
+    sr_layer_set_frame(bar, sr_rect(0, 0, 200, 40));
+    SrMaterial m = sr_material_system(SR_MATERIAL_BAR, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
+    sr_layer_insert(root, red, -1);
+    sr_layer_insert(root, bar, -1);
+    auto at = [&](int x, int y) {
+        SrSurface *s = sr_surface_create(200, 60, 1);
+        sr_surface_render(s, root, 0, sr_rgba(0, 0, 0, 1));
+        SrImage *i = sr_surface_copy_image(s);
+        std::vector<uint8_t> px(200 * 60 * 4);
+        sr_image_read_rgba(i, px.data(), 800, true);
+        sr_release(i); sr_release(s);
+        return std::array<int, 4>{px[(y * 200 + x) * 4], px[(y * 200 + x) * 4 + 1], px[(y * 200 + x) * 4 + 2], px[(y * 200 + x) * 4 + 3]};
+    };
+    auto far = at(0, 20), corner = at(0, 0), middle = at(100, 20), below = at(20, 50);
+    NEAR(far[0], m.curve[0] * 255, 3);      // too far away to see any red
+    NEAR(corner[0], far[0], 1);             // and no darker at the edges
+    CHECK(far[3] == 255 && middle[0] > far[0] + 30 && below[0] == 0);
+    // Fading shows the scene through, even though the layer has contents of its own.
+    sr_layer_set_number(bar, SR_OPACITY, 0.5);
+    sr_layer_set_number(bar, SR_BORDER_WIDTH, 1);
+    sr_layer_set_color(bar, SR_BORDER_COLOR, sr_rgba(0, 0, 0, 0));
+    sr_layer_set_color(bar, SR_BACKGROUND_COLOR, sr_rgba(0, 0, 0, 0.001));
+    auto faded = at(100, 20);
+    NEAR(faded[0], (middle[0] + 255) / 2, 3);
+    sr_release(bar); sr_release(red); sr_release(root);
+}
+
+// A photo stored sideways comes out as stored, with its orientation on the side.
+static void orientation() {
+    std::vector<uint8_t> px(40 * 20 * 4, 255);
+    SrImage *i = sr_image_create_rgba(px.data(), 40, 20, 160, true, 1);
+    std::string jpeg;
+    CHECK(sr_image_encode(i, 0.9, [](void *u, const void *d, size_t n) { ((std::string *)u)->append((const char *)d, n); }, &jpeg));
+    CHECK(sr_image_encoded_orientation(jpeg.data(), jpeg.size()) == 1);
+    for (char o = 1; o <= 8; o++) {
+        // An APP1 segment holding one Exif tag, 0x0112, right after the start marker.
+        const char app1[] = {'\xff', '\xe1', 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1,
+                             1, 0x12, 0, 3, 0, 0, 0, 1, 0, o, 0, 0, 0, 0, 0, 0};
+        std::string turned = jpeg.substr(0, 2) + std::string(app1, sizeof app1) + jpeg.substr(2);
+        CHECK(sr_image_encoded_orientation(turned.data(), turned.size()) == o);
+        SrImage *b = sr_image_create_encoded(turned.data(), turned.size(), 1);
+        CHECK(b && sr_image_pixel_width(b) == 40 && sr_image_pixel_height(b) == 20);
+        sr_release(b);
+    }
+    sr_release(i);
+}
+
 static void layers() {
     SrLayer *root = box(sr_rect(0, 0, 100, 100), sr_rgba(1, 1, 1, 1));
     SrLayer *a = box(sr_rect(10, 10, 40, 40), red, root), *b = box(sr_rect(20, 20, 40, 40), blue, root);
@@ -398,6 +604,142 @@ static void layers() {
     sr_layer_set_name(a, "say \"hi\"");
     sr_layer_write_json(root, NAN, [](void *u, const void *d, size_t n) { ((std::string *)u)->assign((const char *)d, n); }, &json);
     CHECK(json.find("\"name\":\"say \\\"hi\\\"\"") != std::string::npos && json.find("\"frame\":[10,10,40,40]") != std::string::npos);
+    sr_release(root);
+}
+
+static SrLayer *glass(SrRect f, double radius, int kind, SrLayer *parent) {
+    SrLayer *l = box(f, none, parent);
+    sr_layer_set_number(l, SR_CORNER_RADIUS, radius);
+    sr_layer_set_number(l, SR_GLASS, kind);
+    return l;
+}
+static void glass_layers() {
+    const SrColor white = {1, 1, 1, 1}, black = {0, 0, 0, 1};
+    // White above, black below: glass across the edge.
+    SrLayer *root = box(sr_rect(0, 0, 200, 200), white);
+    SrLayer *back = box(sr_rect(0, 100, 200, 100), black, root);
+    SrLayer *g = glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_CLEAR, root);
+    Pixels p = render(root, 200, 200, 2);
+    CHECK(is(p.at(200, 60), 255, 255, 255) && is(p.at(200, 300), 0, 0, 0));  // clear glass casts no shadow
+    CHECK(is(p.at(200, 215), 32, 32, 32, 255, 6));  // 0.1248 of white over black
+    sr_layer_set_frame(back, sr_rect(0, 110, 200, 90));
+    p = render(root, 200, 200, 2);
+    CHECK(p.at(200, 240)[0] < 60 && p.at(200, 256)[0] > 200);  // near the lower rim the lens reads across the edge
+    sr_layer_set_frame(back, sr_rect(0, 100, 200, 100));
+
+    sr_layer_set_number(g, SR_GLASS, SR_GLASS_REGULAR);
+    p = render(root, 200, 200, 2);
+    CHECK(p.at(200, 215)[0] > 120);                 // lighter than clear glass
+    sr_layer_set_number(g, SR_GLASS_DARK, 1);
+    CHECK(render(root, 200, 200, 2).at(200, 170)[0] < p.at(200, 170)[0] - 30);
+    sr_layer_set_number(g, SR_GLASS_DARK, 0);
+    sr_layer_set_color(g, SR_GLASS_TINT, blue);
+    p = render(root, 200, 200, 2);
+    CHECK(p.at(200, 170)[2] > 200 && p.at(200, 170)[0] < 40);
+    sr_layer_set_color(g, SR_GLASS_TINT, none);
+
+    // A mark behind shows through regular glass, not through frosted glass. (Light glass hides detail over white.)
+    sr_layer_set_number(g, SR_GLASS_DARK, 1);
+    SrLayer *mark = box(sr_rect(99, 80, 2, 10), red);
+    sr_layer_insert(root, mark, 1);
+    auto contrast = [&](int kind) {
+        sr_layer_set_number(g, SR_GLASS, kind);
+        Pixels q = render(root, 200, 200, 2);
+        return std::abs(q.at(200, 170)[1] - q.at(190, 170)[1]);
+    };
+    CHECK(contrast(SR_GLASS_REGULAR) > 10);
+    CHECK(contrast(SR_GLASS_FROSTED) <= 3);
+    sr_layer_remove_from_parent(mark);
+    sr_release(mark);
+    sr_layer_set_number(g, SR_GLASS, SR_GLASS_REGULAR);
+    sr_layer_set_number(g, SR_GLASS_DARK, 0);
+
+    // One tree over many frames, with what the glass keeps between them, gives the same pixels as a new tree.
+    SrSurface *s = sr_surface_create(200, 200, 2);
+    SrLayer *ticker = box(sr_rect(0, 0, 4, 4), red, root);
+    for (int i = 0; i < 7; i++) {
+        const SrRect tick = sr_rect(i * 4, 0, 4, 4);                                          // elsewhere: the picture is reused
+        const SrRect dark = i >= 4 ? sr_rect(0, 90, 200, 110) : sr_rect(0, 100, 200, 100);    // behind the glass
+        const SrRect f = i == 6 ? sr_rect(43, 70, 110, 60) : sr_rect(i == 5 ? 43 : 40, 70, 120, 60);
+        sr_layer_set_frame(ticker, tick);
+        sr_layer_set_frame(back, dark);
+        sr_layer_set_frame(g, f);
+        CHECK(sr_surface_render(s, root, 0, white));
+        SrImage *image = sr_surface_copy_image(s);
+        SrLayer *fresh = box(sr_rect(0, 0, 200, 200), white);
+        box(dark, black, fresh);
+        glass(f, 30, SR_GLASS_REGULAR, fresh);
+        box(tick, red, fresh);
+        CHECK(read(image).v == render(fresh, 200, 200, 2).v);
+        sr_release(image);
+        sr_release(fresh);
+    }
+    sr_surface_render(s, root, 0, white);
+    CHECK(!sr_surface_render(s, root, 0, white));
+    sr_release(s);
+    double light = sr_layer_glass_luminance(g);
+    CHECK(light > 0.1 && light < 0.9);
+
+    sr_layer_set_number(g, SR_OPACITY, 0);
+    CHECK(is(render(root, 200, 200, 2).at(196, 240), 0, 0, 0));
+    sr_layer_set_number(g, SR_OPACITY, 0.5);
+    int half = render(root, 200, 200, 2).at(196, 240)[0];
+    sr_layer_set_number(g, SR_OPACITY, 1);
+    CHECK(half > 20 && std::abs(render(root, 200, 200, 2).at(196, 240)[0] - 2 * half) <= 3);
+    // Partly or fully off screen, tiny, empty and huge must not crash.
+    for (SrRect f : {sr_rect(-60, 70, 120, 60), sr_rect(150, 170, 120, 60), sr_rect(300, 300, 50, 50), sr_rect(10, 10, 1, 1), sr_rect(10, 10, 0, 20), sr_rect(-500, -500, 1500, 1500), sr_rect(0, 0, 1e7, 1e7)})
+        for (int kind : {SR_GLASS_REGULAR, SR_GLASS_CLEAR, SR_GLASS_FROSTED})
+            for (double scale : {1.0, 2.0, 3.0}) {
+                sr_layer_set_frame(g, f);
+                sr_layer_set_number(g, SR_GLASS, kind);
+                render(root, 200, 200, scale);
+            }
+    sr_layer_remove_from_parent(g);
+    SrLayer *clip = box(sr_rect(50, 50, 100, 100), none, root);
+    sr_layer_set_number(clip, SR_MASKS_TO_BOUNDS, 1);
+    sr_layer_set_number(clip, SR_CORNER_RADIUS, 50);
+    SrLayer *inside = glass(sr_rect(0, 0, 100, 100), 0, SR_GLASS_REGULAR, clip);
+    p = render(root, 200, 200, 2);
+    CHECK(is(p.at(104, 296), 0, 0, 0) && p.at(200, 260)[0] > 120);  // cut off by the round clip; there inside it
+    const double c = std::cos(0.3), n = std::sin(0.3), turn[16] = {c, n, 0, 0, -n, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    sr_layer_set(inside, SR_TRANSFORM, turn, 16);
+    CHECK(render(root, 200, 200, 2).at(200, 260)[0] > 120);         // turned: the plain fill
+    sr_release(root);
+
+    // Drawn in a context, glass looks the same as on a layer.
+    root = box(sr_rect(0, 0, 200, 200), white);
+    box(sr_rect(0, 100, 200, 100), black, root);
+    glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_REGULAR, root);
+    SrContext *context = sr_context_create_bitmap(400, 400, 2);
+    SrGlassCache *cache = sr_glass_cache_create();
+    CHECK(sr_glass_cache_luminance(cache) == -1);
+    const SrGlassShape shape = {sr_rect(40, 70, 120, 60), 30};
+    const SrGlassStyle style = {SR_GLASS_REGULAR, false, none, 0};
+    for (SrGlassCache *k : {(SrGlassCache *)nullptr, cache, cache, cache}) {
+        sr_context_set_fill_color(context, white);
+        sr_context_fill_rect(context, sr_rect(0, 0, 200, 200));
+        sr_context_set_fill_color(context, black);
+        sr_context_fill_rect(context, sr_rect(0, 100, 200, 100));
+        sr_context_fill_glass(context, &shape, 1, &style, 1, k);
+        SrImage *image = sr_context_copy_image(context);
+        CHECK(read(image).v == render(root, 200, 200, 2).v);
+        sr_release(image);
+    }
+    CHECK(sr_glass_cache_luminance(cache) > 0.1 && sr_glass_cache_luminance(cache) < 0.9);
+    sr_context_fill_glass(context, nullptr, 1, &style, 1, cache);
+    sr_context_fill_glass(context, &shape, 0, &style, 1, cache);
+    sr_release(cache);
+    sr_release(context);
+    sr_release(root);
+
+    // Two circles 4 points apart flow together in a container and stay apart without one.
+    root = box(sr_rect(0, 0, 200, 100), black);
+    SrLayer *group = box(sr_rect(0, 0, 200, 100), none, root);
+    glass(sr_rect(16, 10, 80, 80), 40, SR_GLASS_REGULAR, group);
+    glass(sr_rect(100, 10, 80, 80), 40, SR_GLASS_REGULAR, group);
+    CHECK(is(render(root, 200, 100, 2).at(196, 100), 0, 0, 0));
+    sr_layer_set_number(group, SR_GLASS_SPACING, 30);
+    CHECK(render(root, 200, 100, 2).at(196, 100)[0] > 100);
     sr_release(root);
 }
 
@@ -494,7 +836,7 @@ static void animations() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); apple_details(); layers(); animations();
+    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

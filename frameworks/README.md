@@ -25,6 +25,8 @@ for another compiler.
 | Compression | The C API with `COMPRESSION_ZLIB` | Other algorithms return an error; `InputFilter` and `OutputFilter` |
 | CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB | PDF, patterns, clipping to a mask, fonts, 16-bit and float pixels |
 | ImageIO | Reading PNG, JPEG, WebP and icon files with PNG frames, thumbnails, orientation; writing PNG and JPEG | GIF, HEIC, animation, metadata other than size and orientation |
+| Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
+| FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, Markdown blocks, iCloud |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
 | SQLite3, zlib | The system's libraries under Apple's module names | |
 
@@ -39,7 +41,21 @@ for another compiler.
 - **Network state.** `SIM_NETWORK=none`, `wifi`, `cellular` or `ethernet` makes an app see that kind of connection. It does not
   block traffic.
 - **Dynamic types.** The identifier of a type for an unknown extension looks different from the one an iPhone makes.
-
+- **FoundationAdditions** is not a module of Apple's. It holds what Apple's Foundation has and Linux Foundation lacks: formatters for
+  durations, relative dates, lists, units and names; `UndoManager`; `String(localized:)` with plurals; Markdown in `AttributedString`;
+  `NSDataDetector`; `NSItemProvider`; `NSUserActivity`; `NSFileCoordinator`; shared app folders; weak collections; associated objects;
+  memory pressure and more. Import it in every file with `-Xfrontend -import-module -Xfrontend FoundationAdditions`, so that code that only
+  says `import Foundation` compiles. It uses public Foundation API and ICU only. `NSLocalizedString` still goes to Linux Foundation, which
+  crashes on keys in a `.stringsdict`.
+- **Settings for FoundationAdditions.** `SIM_THERMAL_STATE=fair|serious|critical`, `SIM_LOW_POWER_MODE=1`, and
+  `SIMULATOR_SHARED_CONTAINERS`, a folder for app groups that several apps share. Posting `SimulatorMemoryPressure` to the default
+  notification center, with 1, 2 or 4 under "event", sets off memory pressure sources.
+- **Darwin** is not in `out/` itself but in `out/darwin/include`. Packages that also support Linux ask `canImport(Darwin)` and would
+  take the code meant for Apple. Add `-I out/darwin/include` only for a target that imports Darwin. It also needs the `os` module of
+  `xcode-build/runtime/os`; if you have no copy, use the one in `out/darwin/os`.
+- **sysctl.** `hw.machine` is this computer's own processor, as in Apple's simulator. The version comes from
+  `SIMULATOR_RUNTIME_VERSION` and `SIMULATOR_RUNTIME_BUILD_VERSION`, or else is 18.0.
+- **Swift Testing** imports `_Testing_CoreGraphics` by itself in files that import both Testing and CoreGraphics. It is empty here.
 - **CoreGraphics.** This one is for packages built with stock Swift. Apps that use `uikit/` get the CoreGraphics in there instead.
   Never load both into one process: an image of one is not an image of the other.
 

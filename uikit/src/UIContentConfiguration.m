@@ -145,7 +145,7 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
   if (!_config.attributedText && fabs(th - _text.font.lineHeight) < 0.4) th = _text.font.lineHeight;
   if (!_config.secondaryAttributedText && fabs(sh - _second.font.lineHeight) < 0.4) sh = _second.font.lineHeight;
   CGFloat block = side ? MAX(th, sh) : th + sh + (both ? _config.textToSecondaryTextVerticalPadding : 0);
-  CGFloat total = MAX(block, i.height) + m.top + m.bottom;
+  CGFloat total = MAX(block + m.top + m.bottom, i.height + 8);
   if (!apply) return total;
   CGFloat scale = UIScreen.mainScreen.scale;
 #define PX(v) (round((v) * scale) / scale)

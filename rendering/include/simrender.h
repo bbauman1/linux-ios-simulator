@@ -54,6 +54,7 @@ typedef struct SrTextLayout SrTextLayout;  // CTFrame / laid-out UILabel or Text
 typedef struct SrLayer SrLayer;        // CALayer
 typedef struct SrAnimation SrAnimation;    // CAAnimation
 typedef struct SrSurface SrSurface;    // the simulated screen
+typedef struct SrGlassCache SrGlassCache;  // what glass keeps between frames
 
 SR_API void *sr_retain(void *object);
 SR_API void sr_release(void *object);
@@ -63,9 +64,10 @@ typedef enum { SR_CAP_BUTT = 0, SR_CAP_ROUND = 1, SR_CAP_SQUARE = 2 } SrLineCap;
 typedef enum { SR_JOIN_MITER = 0, SR_JOIN_ROUND = 1, SR_JOIN_BEVEL = 2 } SrLineJoin;  // = CGLineJoin
 typedef enum {
     SR_CORNER_CIRCULAR = 0,    // a true quarter circle; SwiftUI's .circular
-    SR_CORNER_CONTINUOUS = 1,  // the UIBezierPath(roundedRect:) shape; .continuous
-    SR_CORNER_UIKIT = 2        // what a UIView's plain layer.cornerRadius draws on iOS 18
+    SR_CORNER_CONTINUOUS = 1,  // .continuous in SwiftUI and CALayerCornerCurve
+    SR_CORNER_UIKIT = 2,       // what a UIView's plain layer.cornerRadius draws on iOS 18
                                // and 27, measured from screenshots. It is not a circle.
+    SR_CORNER_BEZIER_PATH = 3  // UIBezierPath(roundedRect:cornerRadius:), slightly different again
 } SrCornerCurve;
 enum {  // = CACornerMask / UIRectCorner
     SR_CORNER_TOP_LEFT = 1, SR_CORNER_TOP_RIGHT = 2,
@@ -109,7 +111,9 @@ SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
 // ----------------------------------------------------------------- images
 // RGBA, 8 bits per channel. `scale` is pixels per point.
 SR_API SrImage *sr_image_create_rgba(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, bool premultiplied, double scale);
-SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP
+SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP; pixels as stored
+// The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
+SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
 SR_API SrImage *sr_image_create_from_picture(const SrPicture *, SrSize size, double scale, bool opaque);
 SR_API int32_t sr_image_pixel_width(const SrImage *);
@@ -201,6 +205,44 @@ SR_API void sr_context_end_layer(SrContext *);
 // (offsets 0...1) applied to the group. End it with sr_context_end_layer.
 SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const double *color_matrix);
 
+// Materials: UIBlurEffect, SwiftUI's Material and the bars. The colours behind
+// are remapped, then blurred, using only what lies inside the material's own
+// bounds. Luminance goes through `curve`; the colour's distance from grey is
+// multiplied by `chroma`. Values are the measured looks of iOS 18.
+typedef struct {
+    double blur_radius;  // points, as in SR_BLUR_RADIUS
+    double chroma;
+    double curve[9];     // output luminance for inputs 0, 1/8 ... 1
+} SrMaterial;
+typedef enum {
+    SR_MATERIAL_ULTRA_THIN = 0, SR_MATERIAL_THIN, SR_MATERIAL_REGULAR, SR_MATERIAL_THICK, SR_MATERIAL_ULTRA_THICK,
+    SR_MATERIAL_BAR  // navigation and tab bars, systemChromeMaterial
+} SrMaterialKind;
+SR_API SrMaterial sr_material_system(SrMaterialKind, bool dark);
+// Fills the path with what is already drawn under it, seen through the
+// material. For fades pass `opacity`: inside sr_context_begin_layer only the
+// layer's own drawing is visible to it, not what is below the layer.
+SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd, const SrMaterial *, double opacity);
+
+// Liquid Glass (UIGlassEffect, glassEffect(_:in:)): the shapes, over what is already drawn, with rim light, outline and
+// shadow. Draw contents on top. As with materials, pass `opacity` for fades instead of using a layer. Under rotation or in
+// a recorded context it falls back to a plain translucent fill. The layer tree has the same as SR_GLASS.
+typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
+               SR_GLASS_FROSTED = 3 /* alerts: like regular glass, but nothing behind it stays sharp */ } SrGlass;
+typedef struct { SrRect rect; double corner_radius; } SrGlassShape;
+typedef struct {
+    SrGlass kind;
+    bool dark;       // dark appearance (regular and frosted glass)
+    SrColor tint;    // clear for none
+    double spacing;  // shapes closer than about half of this flow together
+} SrGlassStyle;
+// Keep one cache for each piece of glass (or group that flows together) from frame to frame, or pass NULL: the picture is
+// the same, but slower to make.
+SR_API SrGlassCache *sr_glass_cache_create(void);
+// Average brightness behind the glass in its last frame, 0...1, or -1 before that. See sr_layer_glass_luminance.
+SR_API double sr_glass_cache_luminance(const SrGlassCache *);
+SR_API void sr_context_fill_glass(SrContext *, const SrGlassShape *, int32_t count, const SrGlassStyle *, double opacity, SrGlassCache *);
+
 // ------------------------------------------------------------------ fonts
 // Family names understood besides the registered ones:
 //   "system", "system-rounded", "system-serif", "system-mono"
@@ -216,6 +258,9 @@ SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family
 // `weight` is 100...900 (regular 400, medium 500, semibold 600, bold 700).
 SR_API SrFont *sr_font_create(const char *family, double size, double weight, bool italic);
 SR_API SrFont *sr_font_create_postscript(const char *name, double size);  // NULL if not registered
+// The same font with digits of equal width (monospacedDigitSystemFont,
+// Font.monospacedDigit()). Layouts and sr_font_advances follow it.
+SR_API SrFont *sr_font_copy_monospaced_digits(const SrFont *);
 typedef struct {
     double size, ascent, descent, leading, cap_height, x_height, underline_position, underline_thickness;
 } SrFontMetrics;  // all positive points; UIFont.lineHeight = ascent + descent
@@ -258,6 +303,10 @@ SR_API void sr_text_append(SrText *, const char *utf8, size_t length, const SrTe
 // unit, U+FFFC. bounds.origin.y is the offset below the baseline, so
 // -height sits on the baseline. `image` may be NULL.
 SR_API void sr_text_append_attachment(SrText *, SrRect bounds, const SrImage *image);
+// The same, drawn from a recording at any size without blurring. The recording
+// covers `size` points and is stretched to the box. With `tint` (NULL: none) it
+// is drawn in that one colour, as template images and symbols are.
+SR_API void sr_text_append_picture(SrText *, SrRect bounds, const SrPicture *, SrSize size, const SrColor *tint);
 SR_API int64_t sr_text_length(const SrText *);  // UTF-16
 
 typedef struct {
@@ -273,6 +322,27 @@ typedef struct {
     double paragraph_spacing;     // added after each newline
 } SrParagraphStyle;
 SR_API SrParagraphStyle sr_paragraph_style_default(void);
+
+// Settings for single paragraphs, as in NSParagraphStyle. A paragraph uses the
+// format that covers its first character, and nothing from SrParagraphStyle but
+// the limits and the line break mode. Without one it follows SrParagraphStyle.
+typedef struct {
+    double location;           // points from the leading edge
+    SrTextAlign align;         // LEFT or NATURAL: text starts there; CENTER; RIGHT: text ends there
+} SrTabStop;
+typedef struct {
+    SrTextAlign align;
+    SrTextDirection direction;
+    double line_spacing, line_height_multiple, min_line_height, max_line_height;
+    double paragraph_spacing, paragraph_spacing_before;
+    double first_line_indent, head_indent;  // from the leading edge
+    double tail_indent;        // above 0: from the leading edge; otherwise from the trailing edge
+    const SrTabStop *tabs;     // copied
+    int32_t tab_count;
+    double default_tab_interval;  // after the last stop; 0: every 28 points
+} SrParagraphFormat;
+SR_API SrParagraphFormat sr_paragraph_format_default(void);
+SR_API void sr_text_set_paragraph_format(SrText *, SrRange, const SrParagraphFormat *);  // UTF-16; a later call wins
 
 SR_API SrTextLayout *sr_text_layout_create(const SrText *, const SrParagraphStyle *);
 // Tight size: longest line and total height, not rounded. UILabel rounds this
@@ -354,6 +424,18 @@ typedef enum {
     SR_LINE_DASH_PATTERN,   // n: none
     SR_EDGE_ANTIALIASING,   // 1: 1. CALayer.allowsEdgeAntialiasing, for square corners. UIKit's default is 0.
     SR_CONTENTS_TILED,      // 1: 0. SR_CONTENTS_CENTER repeats instead of stretching (UIImage.ResizingMode.tile)
+    SR_MATERIAL,            // 11: 0 (off). An SrMaterial, drawn below the background colour in the layer's rounded
+                            // bounds. Fades with the layer's opacity, but not with a parent's.
+    // Liquid Glass (UIGlassEffect, glassEffect(_:in:)), over whatever is behind this layer's rounded bounds. It draws its own
+    // rim light, outline and shadow, and nothing else is needed on the layer. Contents and sublayers go on top.
+    // Works under scaling and translation. Under rotation or in a recorded context it falls back to a plain translucent fill.
+    // Put opacity on the glass layer itself, not on a layer above it: glass in a faded group cannot see the screen.
+    SR_GLASS,               // 1: SR_GLASS_NONE
+    SR_GLASS_DARK,          // 1: 0. 1: dark appearance (regular glass). See sr_layer_glass_luminance.
+    SR_GLASS_TINT,          // 4: clear (off). UIGlassEffect.tintColor
+    // On a plain layer around several glass layers: they are drawn as one, below all of this layer's sublayers, and those
+    // closer than about half this distance flow together. UIGlassContainerEffect.spacing, GlassEffectContainer(spacing:).
+    SR_GLASS_SPACING,       // 1: 0 (not a container)
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
@@ -400,6 +482,10 @@ SR_API SrLayer *sr_layer_child(const SrLayer *, int32_t index);  // not retained
 // Geometry. With `time`, uses presentation values; pass NAN for model values.
 SR_API bool sr_layer_convert_point(const SrLayer *from, const SrLayer *to, SrPoint, double time, SrPoint *out);  // NULL `to`/`from`: the root's superlayer space
 SR_API SrLayer *sr_layer_hit_test(SrLayer *, SrPoint in_superlayer, double time);  // deepest layer, not retained
+
+// Brightness behind a glass layer or container when it was last drawn, 0...1, or -1 if it never was. Small glass such as
+// bars turns dark over dark content, and so do its labels; the owner decides when, and sets SR_GLASS_DARK.
+SR_API double sr_layer_glass_luminance(const SrLayer *);
 
 // ------------------------------------------------------------- animations
 typedef enum { SR_FILL_REMOVED = 0, SR_FILL_FORWARDS = 1, SR_FILL_BACKWARDS = 2, SR_FILL_BOTH = 3 } SrFillMode;

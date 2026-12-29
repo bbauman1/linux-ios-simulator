@@ -80,5 +80,21 @@ import Testing
         let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: [String: Any]]
         #expect(plist?["k"]?["NSStringLocalizedFormatKey"] as? String == "%1$#@birds@ by %2$@")
         #expect((plist?["k"]?["birds"] as? [String: String])?["one"] == "%1$lld bird")
+
+        let flat = try StringCatalog.compile(path, plurals: false)
+        let strings = try PropertyListSerialization.propertyList(from: #require(flat[String(name.dropLast(4))]), format: nil) as? [String: String]
+        #expect(flat[String(name.dropLast(11)) + "plurals"] == data)
+        #expect(flat.count == 2 && strings == ["k": "%1$lld birds by %2$@"])
+    }
+
+    @Test func requiredModules() {
+        func requires(_ text: String) -> Bool { ImportReport.requires("Darwin", text) }
+        #expect(requires("import Foundation\nimport Darwin.C\n"))
+        #expect(requires("#if os(iOS) || os(macOS)\nimport Darwin\n#else\nimport Glibc\n#endif"))
+        #expect(requires("#if DEBUG\nlet a = 1\n#endif\nimport Darwin"))
+        #expect(!requires("#if canImport(Darwin)\nimport Darwin\n#endif"))
+        #expect(!requires("#if canImport(Glibc)\nimport Glibc\n#else\nimport Darwin\n#endif"))
+        #expect(!requires("#if !os(iOS)\nimport Darwin\n#endif"))
+        #expect(!requires("// import Darwin\nlet Darwin = 1"))
     }
 }

@@ -11,17 +11,27 @@ func measure(_ name: String, _ size: CGFloat, _ weight: UIImage.SymbolWeight, _ 
     guard let image = UIImage(systemName: name, withConfiguration: configuration) else { return nil }
     let insets = image.alignmentRectInsets
     return [image.size.width, image.size.height, image.baselineOffsetFromBottom ?? 0,
-            insets.top, insets.left, insets.bottom, insets.right].map(Double.init)
+            insets.top, insets.left, insets.bottom, insets.right].map { Double($0) }
+}
+
+/// Reports its only child's size and baseline. (A stack with one child never asks for the baseline.)
+struct Probe: Layout {
+    let report: ([Double]) -> Void
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let child = subviews[0].dimensions(in: .unspecified)
+        report([Double(child.width), Double(child.height), Double(child[VerticalAlignment.firstTextBaseline])])
+        return CGSize(width: child.width, height: child.height)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {}
 }
 
 /// The size SwiftUI gives Image(systemName:), and its baseline measured from the top. It differs from UIImage.size.
 @MainActor func measureInSwiftUI(_ name: String, _ size: CGFloat, _ weight: Font.Weight, _ scale: Image.Scale) -> [Double] {
-    var baseline = 0.0
+    var result: [Double] = []
+    let probe = Probe { result = $0 }
     let image = Image(systemName: name).font(.system(size: size, weight: weight)).imageScale(scale)
-        .alignmentGuide(.firstTextBaseline) { baseline = $0[.firstTextBaseline]; return baseline }
-    let host = UIHostingController(rootView: HStack(alignment: .firstTextBaseline, spacing: 0) { image })
-    let fitted = host.sizeThatFits(in: CGSize(width: 2000, height: 2000))
-    return [fitted.width, fitted.height, baseline].map(Double.init)
+    _ = UIHostingController(rootView: probe { image }).sizeThatFits(in: CGSize(width: 2000, height: 2000))
+    return result
 }
 
 let names = try! String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8).split(separator: "\n").map(String.init)

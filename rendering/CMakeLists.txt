@@ -15,7 +15,7 @@ set(SKIA_LIBS "${SKIA_DIR}/out/simrender" CACHE PATH "Skia build output")
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET harfbuzz freetype2 icu-uc icu-i18n libpng libjpeg libwebp libwebpmux libwebpdemux zlib expat)
 
-add_library(simrender SHARED src/path.cpp src/context.cpp src/font.cpp src/text.cpp src/animation.cpp src/layer.cpp)
+add_library(simrender SHARED src/path.cpp src/context.cpp src/font.cpp src/text.cpp src/animation.cpp src/layer.cpp src/material.cpp src/glass.cpp)
 target_include_directories(simrender PUBLIC include PRIVATE "${SKIA_DIR}")
 target_compile_options(simrender PRIVATE -Wall -Wextra -Wno-unused-parameter -fvisibility=hidden -fvisibility-inlines-hidden)
 # These must match how build-skia.sh configures Skia.
