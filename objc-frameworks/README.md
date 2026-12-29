@@ -11,7 +11,9 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 
 Build and test, after `./tapsim setup` and `apt-get install libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri libgbm1`:
 
-    cmake -G Ninja -B build -S objc-frameworks -DCMAKE_PREFIX_PATH=.sim/gnustep && ninja -C build && build/objc_frameworks_tests
+    cmake -G Ninja -B build -S objc-frameworks -DCMAKE_C_COMPILER=clang -DCMAKE_OBJC_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+      -DGNUSTEP_PREFIX=$PWD/.sim/gnustep -DSIMRENDER_LIBRARY=$PWD/.sim/render/lib/libsimrender.so
+    ninja -C build && build/objc_frameworks_tests
 
 Compile an app with `-include SIMFoundation.h`. It brings what Apple's `<Foundation/Foundation.h>` brings and GNUstep's
 doesn't. Nothing in `setup` builds this folder yet.

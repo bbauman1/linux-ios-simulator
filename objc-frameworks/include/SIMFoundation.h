@@ -21,12 +21,16 @@
 #import <CoreFoundation/CoreFoundation.h>
 #include <os/lock.h>
 enum { kNilOptions = 0 };
+@interface NSThread (SIMFoundation)
+/// Kept for source compatibility: every thread runs at the same priority.
+@property double threadPriority;
+@end
 #ifndef OS_UNFAIR_LOCK_AVAILABILITY
 #define OS_UNFAIR_LOCK_AVAILABILITY
-#endif
 #endif
 #include <pthread.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 /// Whether this is the main thread. Apple's <pthread.h> has it.
 static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid(); }
+#endif

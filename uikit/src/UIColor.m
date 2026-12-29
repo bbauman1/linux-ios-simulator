@@ -101,6 +101,12 @@ static void P3ToSRGB(double *p) {
   const CGFloat *k = CGColorGetComponents(_c);
   return [UIColor colorWithRed:k[0] green:k[1] blue:k[2] alpha:a];
 }
+- (BOOL)getWhite:(CGFloat *)w alpha:(CGFloat *)a {
+  const CGFloat *k = CGColorGetComponents(self.CGColor);
+  if (k[0] != k[1] || k[1] != k[2]) return NO;
+  if (w) *w = k[0]; if (a) *a = k[3];
+  return YES;
+}
 - (BOOL)getRed:(CGFloat *)r green:(CGFloat *)g blue:(CGFloat *)b alpha:(CGFloat *)a {
   const CGFloat *k = CGColorGetComponents(self.CGColor);
   if (r) *r = k[0]; if (g) *g = k[1]; if (b) *b = k[2]; if (a) *a = k[3];

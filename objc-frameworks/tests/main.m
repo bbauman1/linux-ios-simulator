@@ -103,8 +103,66 @@ static void OpenGL(void) {
   [EAGLContext setCurrentContext:nil];
   CHECK(!EAGLContext.currentContext);
 }
+
+@interface Counter : NSObject { @public int n; }
+@end
+@implementation Counter
+- (void)hit { n++; }
+@end
+static void RunLoop(void) {
+  Counter *c = [Counter new];
+  NSTimer *t = [NSTimer timerWithTimeInterval:0.01 target:c selector:@selector(hit) userInfo:nil repeats:YES];
+  [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];
+  Counter *once = [Counter new];
+  [once performSelector:@selector(hit) withObject:nil afterDelay:0.01 inModes:@[ NSRunLoopCommonModes ]];
+  [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+  [t invalidate];
+  CHECK(c->n > 2 && once->n == 1);
+}
+
+static UIPinchGestureRecognizer *pinch;
+static UIRotationGestureRecognizer *turn;
+static UIPageControl *pages;
+@interface TestApp : UIResponder <UIApplicationDelegate>
+@property(nullable, nonatomic, strong) UIWindow *window;
+@end
+@implementation TestApp
+- (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary *)o {
+  _window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  _window.rootViewController = [UIViewController new];
+  UIView *v = _window.rootViewController.view;
+  [v addGestureRecognizer:pinch = [UIPinchGestureRecognizer new]];
+  [v addGestureRecognizer:turn = [UIRotationGestureRecognizer new]];
+  pages = [[UIPageControl alloc] initWithFrame:CGRectMake(100, 500, 200, 26)];
+  pages.numberOfPages = 4;
+  [v addSubview:pages];
+  [_window makeKeyAndVisible];
+  return YES;
+}
+@end
+static void Gestures(void) {
+  SIMHostLaunch(@"TestApp");
+  SIMHostAdvance(0.1);
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(150, 300));
+  SIMHostTouch(UITouchPhaseBegan, 2, CGPointMake(250, 300));
+  SIMHostAdvance(1 / 60.0);
+  SIMHostTouch(UITouchPhaseMoved, 2, CGPointMake(260, 300)); SIMHostAdvance(1 / 60.0);  // begins: 110 apart
+  CHECK(pinch.state == UIGestureRecognizerStateBegan && pinch.scale == 1);
+  SIMHostTouch(UITouchPhaseMoved, 2, CGPointMake(370, 300)); SIMHostAdvance(1 / 60.0);
+  CHECK(fabs(pinch.scale - 2) < 1e-6 && pinch.velocity > 0 && turn.rotation == 0);
+  SIMHostTouch(UITouchPhaseEnded, 2, CGPointMake(370, 300));
+  CHECK(pinch.scale == 1 || pinch.state == UIGestureRecognizerStateEnded);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(150, 300));
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(290, 513)); SIMHostTap(CGPointMake(290, 513));
+  CHECK(pages.currentPage == 2 && [pages.accessibilityValue isEqual:@"page 3 of 4"]);
+  SIMHostTap(CGPointMake(110, 513));
+  CHECK(pages.currentPage == 1);
+  CHECK(CGRectEqualToRect(pages.accessibilityFrame, CGRectMake(100, 500, 200, 26)) && pages.accessibilityActivationPoint.x == 200);
+}
+
 int main(void) {
-  @autoreleasepool { Bitmaps(); Core(); OpenGL(); }
+  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }

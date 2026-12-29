@@ -125,6 +125,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 @property(nonatomic, copy, nullable) UIColor *backgroundColor;
 @property(nonatomic) CGFloat alpha;
 @property(nonatomic, getter=isOpaque) BOOL opaque;
+/// Kept, but not followed: every drawing starts on a clear surface.
+@property(nonatomic) BOOL clearsContextBeforeDrawing;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) UIViewContentMode contentMode;
 @property(null_resettable, nonatomic, strong) UIColor *tintColor;

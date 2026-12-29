@@ -7,7 +7,8 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GLES REQUIRED egl glesv2)
 
-add_library(CoreFoundation SHARED src/CoreFoundation.m)
+add_library(CoreFoundation SHARED src/CoreFoundation.m ../xcode-build/runtime/os/Sources/lock.c)
+target_include_directories(CoreFoundation PUBLIC ../xcode-build/runtime/os/include)
 set_source_files_properties(src/CoreFoundation.m PROPERTIES COMPILE_OPTIONS -fno-objc-arc)  # comes after the -fobjc-arc from UIKit
 add_library(OpenGLES SHARED src/OpenGLES.m)
 target_compile_options(OpenGLES PRIVATE -Wall)

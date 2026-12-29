@@ -223,3 +223,11 @@ void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void)) 
   CFRunLoopAddObserver(r, o, kCFRunLoopCommonModes);
   CFRelease(o);
 }
+
+#pragma mark What Foundation has on Apple's systems and GNUstep's lacks
+
+@implementation NSThread (SIMFoundation)
+// Every thread runs at the same priority here.
+- (void)setThreadPriority:(double)p {}
+- (double)threadPriority { return 0.5; }
+@end

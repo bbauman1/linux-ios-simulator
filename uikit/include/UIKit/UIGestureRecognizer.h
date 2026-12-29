@@ -24,6 +24,9 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @property(nullable, nonatomic, readonly) UIView *view;
 @property(nonatomic) BOOL cancelsTouchesInView;
+/// Kept, but not followed yet: views hear of touches at once.
+@property(nonatomic) BOOL delaysTouchesBegan, delaysTouchesEnded;
+@property(nullable, nonatomic, copy) NSString *name;
 @property(nonatomic, readonly) NSUInteger numberOfTouches;
 - (void)requireGestureRecognizerToFail:(UIGestureRecognizer *)other;
 - (CGPoint)locationInView:(nullable UIView *)view;
@@ -48,5 +51,20 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 @interface UILongPressGestureRecognizer : UIGestureRecognizer
 @property(nonatomic) NSTimeInterval minimumPressDuration;
 @property(nonatomic) CGFloat allowableMovement;
+@end
+/// Two fingers moving apart or together.
+@interface UIPinchGestureRecognizer : UIGestureRecognizer
+@property(nonatomic) CGFloat scale;
+/// Scale per second.
+@property(nonatomic, readonly) CGFloat velocity;
+@end
+/// Two fingers turning. In radians, clockwise.
+@interface UIRotationGestureRecognizer : UIGestureRecognizer
+@property(nonatomic) CGFloat rotation;
+@property(nonatomic, readonly) CGFloat velocity;
+@end
+/// A pan that starts at the edge of the screen.
+@interface UIScreenEdgePanGestureRecognizer : UIPanGestureRecognizer
+@property(nonatomic) UIRectEdge edges;
 @end
 NS_ASSUME_NONNULL_END
