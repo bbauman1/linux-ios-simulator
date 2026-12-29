@@ -344,8 +344,9 @@ struct Tool: ParsableCommand {
     struct Strings: ParsableCommand {
         @Option var stamp: String
         @Option var output: String
+        @Flag var noPlurals = false
         @Argument var path: String
-        func run() throws { try ToolSteps.strings(path, output: output, stamp: stamp) }
+        func run() throws { try ToolSteps.strings(path, output: output, stamp: stamp, plurals: !noPlurals) }
     }
 
     struct Nib: ParsableCommand {

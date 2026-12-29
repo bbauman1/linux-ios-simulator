@@ -106,8 +106,9 @@ void add_corner_rect(SkPathBuilder &b, const SkRect &r, double radius, uint32_t 
     radius = std::min(radius, half);
     mask &= SR_CORNER_ALL;
     if (!(radius > 0) || !mask) { b.addRect(r); return; }
-    double room = half / radius;  // 1: a full semicircle, no space to ease out
-    if ((curve != SR_CORNER_CONTINUOUS && curve != SR_CORNER_UIKIT && curve != SR_CORNER_BEZIER_PATH) || room <= 1.0001) {
+    // How far each edge can ease into the curve. 1: a full semicircle, no space.
+    const double along_x = r.width() / 2 / radius, along_y = r.height() / 2 / radius;
+    if ((curve != SR_CORNER_CONTINUOUS && curve != SR_CORNER_UIKIT && curve != SR_CORNER_BEZIER_PATH) || std::max(along_x, along_y) <= 1.0001) {
         SkVector rad = {(float)radius, (float)radius}, none = {0, 0};
         SkVector radii[4] = {mask & SR_CORNER_TOP_LEFT ? rad : none, mask & SR_CORNER_TOP_RIGHT ? rad : none,
                              mask & SR_CORNER_BOTTOM_RIGHT ? rad : none, mask & SR_CORNER_BOTTOM_LEFT ? rad : none};
@@ -118,9 +119,13 @@ void add_corner_rect(SkPathBuilder &b, const SkRect &r, double radius, uint32_t 
     }
     static const Corner circle = circular_corner();
     const Corner &smooth = curve == SR_CORNER_UIKIT ? kUIKit : curve == SR_CORNER_BEZIER_PATH ? kBezierPath : kContinuous;
-    float u = (float)std::min(1.0, (room - 1) / (smooth.p[0].x() - 1));
+    auto ease = [&](double room) { return (float)std::clamp((room - 1) / (smooth.p[0].x() - 1), 0.0, 1.0); };
+    const float ux = ease(along_x), uy = ease(along_y);
     SkPoint c[11];
-    for (int i = 0; i < 11; i++) c[i] = (circle.p[i] * (1 - u) + smooth.p[i] * u) * (float)radius;
+    for (int i = 0; i < 11; i++) {
+        const float u = i < 6 ? ux : uy;  // the first half belongs to the horizontal edge
+        c[i] = (circle.p[i] * (1 - u) + smooth.p[i] * u) * (float)radius;
+    }
 
     // Clockwise from the top right. Each corner is the table, mirrored.
     auto corner = [&](SkPoint at, float sx, float sy, bool from_horizontal, bool on, bool first) {

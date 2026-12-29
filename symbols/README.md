@@ -3,7 +3,7 @@
 Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
 someone other than Apple.
 
-- 1,668 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- 1,653 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
 - `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
   listed name, and for `a` to `z` and `0` to `50`.
 - 22 of the names are stand-ins: a related picture, not what the name says (`faxmachine` is a printer).
@@ -29,7 +29,11 @@ Names ending in an enclosure have two layers, for palette and hierarchical colou
 
 An app's layout depends on the size of Apple's images, so those sizes were measured on iOS 27.2 with `scripts/measure.swift`
 (`data/measurements.json`: numbers only, no artwork). Each icon is fitted into the size measured for its name; names not
-measured yet get an estimate. Other weights, scales and point sizes follow a formula that is off by 0.2 points on average over 270 measured cases (12 to 100 pt).
+measured get an estimate. Other weights, scales and point sizes follow a formula that is off by 0.2 points on average over 270 measured cases (12 to 100 pt).
+
+`sim_symbol_layout` gives the alignment insets and the drawn rectangle. SwiftUI lays an icon out at
+`(width - left - right) x height`, which matched all 1,650 measured names. When new measurements replace the file, keep the old
+`missing` names in it: `measure.swift` only checks names that are listed.
 Results are not rounded; Apple's are whole pixels, and rounding to the nearest pixel comes closest.
 
 ## Build and test (Ubuntu 24.04)
@@ -70,5 +74,5 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 - Nine weights map to four: ultra light and thin; light; regular and medium; semibold to black.
 - Badges and slashes are part of the main layer, so they take its colour in palette mode. There is no multicolour mode.
 - No variable values (`speaker.wave.3` at 50%), symbol effects, or mirroring for right-to-left languages.
-- The listed names were checked against iOS 27.2, except the 113 that `data/measurements.json` lacks. Names made on demand, such as
-  `carrot.circle`, are not checked, so one may work here and be missing on iOS.
+- Names were checked against iOS 27.2, including shapes such as `carrot.circle`, which iOS lacks. Those count as missing here too.
+  Names that only other iOS versions have are not covered.

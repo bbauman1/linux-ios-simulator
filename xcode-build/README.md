@@ -79,6 +79,11 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 - `implicitImports`: modules that every Swift file sees without importing them. Apple's Foundation includes `URLSession`,
   Core Foundation and the unfair locks, and app code relies on it. On Linux these are in `FoundationNetworking`,
   `CoreFoundation` and `os_lock`. Targets that import neither Foundation nor one of Apple's frameworks do not get them.
+- `modulePathsWhenImported`: more module folders, by module name, as in `{ "Darwin": ["sdk/darwin"] }`. Only targets that
+  import the module get them, along with the targets that depend on those. Packages that support Linux ask
+  `canImport(Darwin)`, and would take their Apple branch if every target could find it.
+- `pluralStrings`: set to false when Foundation cannot read `.stringsdict` files. String catalogs are then built with only
+  the "other" form of each plural, and a project's own `.stringsdict` files are left out with a warning.
 - `hostSwift`, `hostSwiftc`: stock compilers for package manifests and macros, which run on the build machine.
 
 `examples/uikit-objc-toolchain.json` builds Objective-C apps against `uikit/` from this repo and GNUstep:
@@ -119,7 +124,7 @@ phase, xcconfig files and an Xcode 16 synchronized folder. The tests build it in
   generated and compiled too. They use `@objc` and `@NSManaged`, so they need a `CoreData` module and a Swift compiler with
   Objective-C interop. All 32 model versions in the test apps compile.
 - String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux
-  crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those.
+  crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those. Until then, use `pluralStrings`.
 
 ## Not done yet
 

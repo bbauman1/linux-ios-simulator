@@ -118,4 +118,51 @@ import Testing
         _ = drag(host, CGPoint(x: 350, y: row[1] + 10), CGPoint(x: 30, y: row[1] + 10), from: 2, seconds: 0.3)
         #expect(!host.labels.contains("a") && host.labels.contains("b"))
     }
+
+    @Test func scrollViewsBounce() {
+        let host = host(100, 200, ScrollView { Box("content", 100, 500) })
+        host.touchBegan(at: CGPoint(x: 50, y: 50), time: 0)
+        host.touchMoved(at: CGPoint(x: 50, y: 150), time: 0.2)
+        let pulled = host.frame("content")![1]
+        #expect(pulled > 30 && pulled < 60)
+        // Back up: first the stretch goes, then the content scrolls.
+        host.touchMoved(at: CGPoint(x: 50, y: 50), time: 0.4)
+        #expect(host.frame("content")![1] == 0)
+        host.touchMoved(at: CGPoint(x: 50, y: 30), time: 0.6)
+        #expect(abs(host.frame("content")![1] + 20) < 1e-6)
+        host.touchMoved(at: CGPoint(x: 50, y: 150), time: 0.8)
+        host.touchEnded(at: CGPoint(x: 50, y: 150), time: 1.2)
+        #expect(host.frame("content")![1] == 0 && !host.isAdvancing)
+        // A fast flick runs into the end, goes a little further and comes back.
+        var time = drag(host, CGPoint(x: 50, y: 190), CGPoint(x: 50, y: 40), from: 2, seconds: 0.1)
+        var lowest = 0.0
+        while host.isAdvancing, time < 20 { time += 1 / 60; host.advance(to: time); lowest = min(lowest, host.frame("content")![1]) }
+        #expect(lowest < -305 && host.frame("content")![1] == -300)
+    }
+
+    @Test func pullingASheetDownAndSwipingBack() {
+        struct Content: View {
+            @State var isShown = false
+            var body: some View { NavigationStack { VStack { NavigationLink("Next") { Text("Second") }; Button("Sheet") { isShown = true } }.sheet(isPresented: $isShown) { ScrollView { Box("inner", 300, 2000) } } } }
+        }
+        let host = phone(Content())
+        host.tap(host.element(label: "Sheet"))
+        let rest = host.frame("inner")![1]
+        host.touchBegan(at: CGPoint(x: 200, y: 200), time: 0)
+        host.touchMoved(at: CGPoint(x: 200, y: 300), time: 0.5)
+        #expect(host.frame("inner")![1] == rest + 100)
+        host.touchEnded(at: CGPoint(x: 200, y: 300), time: 1)
+        #expect(host.frame("inner")![1] == rest)
+        // Upwards it scrolls as usual, and downwards again too until it is at its top.
+        _ = drag(host, CGPoint(x: 200, y: 600), CGPoint(x: 200, y: 500), from: 2, seconds: 0.3, holdsAtEnd: true)
+        #expect(abs(host.frame("inner")![1] - (rest - 100)) < 1e-6)
+        _ = drag(host, CGPoint(x: 200, y: 500), CGPoint(x: 200, y: 600), from: 3, seconds: 0.3, holdsAtEnd: true)
+        #expect(abs(host.frame("inner")![1] - rest) < 1e-6)
+        _ = drag(host, CGPoint(x: 200, y: 200), CGPoint(x: 200, y: 700), from: 4, seconds: 0.3)
+        #expect(host.frame("inner") == nil)
+        host.tap(host.element(label: "Next"))
+        #expect(host.labels.contains("Second"))
+        _ = drag(host, CGPoint(x: 5, y: 400), CGPoint(x: 200, y: 400), from: 6, seconds: 0.3)
+        #expect(!host.labels.contains("Second"))
+    }
 }

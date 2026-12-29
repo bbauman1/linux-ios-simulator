@@ -222,13 +222,17 @@ public struct TestScan {
         }
 
         @main @MainActor struct SimbuildTestRunner {
-            static func main() async {
+            static func main() {
                 if CommandLine.arguments.contains("--simbuild-xctest") {
                     let tests = simbuildTests(ProcessInfo.processInfo.environment["SIMBUILD_TEST_FILTER"] ?? "")
                     if tests.isEmpty { exit(69) }
                     XCTMain(tests, arguments: [CommandLine.arguments[0]])
                 } else {
-                    \(usesSwiftTesting ? "await Testing.__swiftPMEntryPoint() as Never" : "exit(69)")
+                    \(usesSwiftTesting ? """
+                    // An asynchronous main would give the main actor to another thread on Linux. Code under test may check.
+                    Task { await Testing.__swiftPMEntryPoint() as Never }
+                    while true { RunLoop.main.run() }
+                    """.replacingOccurrences(of: "\n", with: "\n            ") : "exit(69)")
                 }
             }
         }

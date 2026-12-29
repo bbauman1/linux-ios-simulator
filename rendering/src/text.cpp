@@ -3,6 +3,8 @@
 #include "font.h"
 
 #include "include/core/SkBlurTypes.h"
+#include "include/core/SkColorFilter.h"
+#include "include/core/SkPicture.h"
 #include "include/core/SkMaskFilter.h"
 #include "modules/skparagraph/include/ParagraphBuilder.h"
 #include "modules/skparagraph/include/ParagraphPainter.h"
@@ -10,6 +12,8 @@
 
 #include <unicode/ubidi.h>
 #include <unicode/ubrk.h>
+#include <unicode/uchar.h>
+#include <unicode/utf16.h>
 
 #include <algorithm>
 
@@ -24,7 +28,41 @@ struct Run {
     bool attachment = false;
     SrRect box{};
     Ref<SrImage> image;
+    Ref<SrPicture> picture;
+    SrSize picture_size{};
+    bool tinted = false;  // with a.color
 };
+// A run is cut where characters need different treatment.
+enum class Kind { other, digit, emoji };
+struct Span { size_t start, end; Kind kind; };
+// Apple's emoji are drawn larger than the text around them. This is how much
+// larger Noto's must be to take the same width.
+constexpr double kEmojiScale = 1.077;
+std::vector<Span> spans(const std::u16string &t, bool digits) {
+    std::vector<Span> out;
+    auto add = [&](size_t a, size_t b, Kind k) {
+        if (!out.empty() && out.back().kind == k) out.back().end = b;
+        else out.push_back({a, b, k});
+    };
+    bool plain = std::all_of(t.begin(), t.end(), [](char16_t c) { return c < 0x200D; });
+    UErrorCode e = U_ZERO_ERROR;
+    UBreakIterator *it = plain ? nullptr : ubrk_open(UBRK_CHARACTER, "en", t.data(), (int32_t)t.size(), &e);
+    for (size_t at = 0, end; at < t.size(); at = end) {
+        end = at + 1;
+        if (it && U_SUCCESS(e)) { int32_t n = ubrk_following(it, (int32_t)at); end = n == UBRK_DONE ? t.size() : (size_t)n; }
+        UChar32 c;
+        size_t i = at;
+        U16_NEXT(t.data(), i, end, c);
+        bool emoji = u_hasBinaryProperty(c, UCHAR_EMOJI_PRESENTATION);
+        // Text symbols become emoji with a variation selector or skin tone.
+        if (!emoji && end > i && u_hasBinaryProperty(c, UCHAR_EMOJI))
+            for (size_t k = i; k < end; k++) emoji |= t[k] == 0xFE0F || t[k] == 0x200D || t[k] == 0xD83C;
+        if (i < end && t[i] == 0xFE0E) emoji = false;
+        add(at, end, emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit : Kind::other);
+    }
+    ubrk_close(it);
+    return out;
+}
 std::u16string utf16(const char *s, size_t n) {
     std::u16string r;
     r.reserve(n);
@@ -76,7 +114,7 @@ struct SrTextLayout : SrObject {
     std::vector<Line> lines;
     double width = 0, height = 0, min_width = 0, ideal_width = 0;
     bool truncated = false, rtl = false;
-    // Head and middle truncation replace [cut, cut + cut_len) of the original
+    // Truncation replaces [cut, cut + cut_len) of the original
     // by one ellipsis.
     int64_t cut = 0, cut_len = 0, original_length = 0;
 
@@ -91,7 +129,7 @@ struct SrTextLayout : SrObject {
         text.clear();
         for (auto &x : runs) text += x.text;
     }
-    void build(int max_lines, bool ellipsis);
+    void build(int max_lines);
     void place(double max_width);
     const Line *line_at_y(double y) const {
         for (auto &l : lines) if (y < l.top + l.height) return &l;
@@ -107,7 +145,7 @@ struct SrTextLayout : SrObject {
     }
 };
 
-void SrTextLayout::build(int max_lines, bool ellipsis) {
+void SrTextLayout::build(int max_lines) {
     tl::ParagraphStyle ps;
     ps.setApplyRoundingHack(false);
     ps.turnHintingOff();
@@ -116,7 +154,6 @@ void SrTextLayout::build(int max_lines, bool ellipsis) {
     ps.setTextAlign((unsigned)style.align <= SR_ALIGN_NATURAL ? aligns[style.align] : tl::TextAlign::kStart);
     ps.setTextDirection(rtl ? tl::TextDirection::kRtl : tl::TextDirection::kLtr);
     if (max_lines > 0) ps.setMaxLines(max_lines);
-    if (ellipsis && max_lines > 0) ps.setEllipsis(std::u16string(u"\u2026"));
 
     std::vector<tl::TextStyle> styles;
     for (auto &r : runs) {
@@ -148,23 +185,29 @@ void SrTextLayout::build(int max_lines, bool ellipsis) {
         styles.push_back(std::move(s));
     }
     if (!styles.empty()) ps.setTextStyle(styles[0]);
+    const int emoji = fonts::emoji_face();
     auto b = tl::ParagraphBuilder::make(ps, fonts::collection(), unicode());
     for (size_t i = 0; i < runs.size(); i++) {
         b->pushStyle(styles[i]);
         if (runs[i].attachment)
             b->addPlaceholder({(float)runs[i].box.size.width, (float)runs[i].box.size.height, tl::PlaceholderAlignment::kBaseline, tl::TextBaseline::kAlphabetic, 0});
-        else if (runs[i].font->tracking == runs[i].font->digit_tracking) b->addText(runs[i].text);
         else {
             // Digits have their own spacing. Styles that differ only in spacing
             // are still shaped together, so kerning is not affected.
             auto &t = runs[i].text;
-            auto digit = [&](size_t k) { return t[k] >= u'0' && t[k] <= u'9'; };
-            for (size_t at = 0, end; at < t.size(); at = end) {
-                for (end = at + 1; end < t.size() && digit(end) == digit(at);) end++;
+            const SrFont &f = *runs[i].font.get();
+            for (auto &x : spans(t, f.equal_digits || f.tracking != f.digit_tracking)) {
                 tl::TextStyle s = styles[i];
-                if (digit(at)) s.setLetterSpacing((float)(runs[i].a.kern + runs[i].font->digit_tracking));
+                if (x.kind == Kind::digit) {
+                    s.setLetterSpacing((float)(runs[i].a.kern + f.digit_tracking));
+                    if (f.equal_digits) s.addFontFeature(SkString("tnum"), 1);
+                } else if (x.kind == Kind::emoji && emoji >= 0) {
+                    s.setFontFamilies({fonts::exact_family(emoji), fonts::exact_family(f.face)});
+                    s.setFontSize((float)(f.size * kEmojiScale));
+                    s.setLetterSpacing((float)runs[i].a.kern);
+                }
                 b->pushStyle(s);
-                b->addText(t.substr(at, end - at));
+                b->addText(t.substr(x.start, x.end - x.start));
                 b->pop();
             }
         }
@@ -277,6 +320,14 @@ void sr_text_append_attachment(SrText *t, SrRect box, const SrImage *image) {
     r.image = Ref<SrImage>(image);
     t->runs.push_back(std::move(r));
 }
+void sr_text_append_picture(SrText *t, SrRect box, const SrPicture *p, SrSize size, const SrColor *tint) {
+    if (!t) return;
+    sr_text_append_attachment(t, box, nullptr);
+    Run &r = t->runs.back();
+    if (p && p->picture && size.width > 0 && size.height > 0) r.picture = Ref<SrPicture>(p);
+    r.picture_size = size;
+    if (tint) { r.tinted = true; r.a.color = *tint; }
+}
 int64_t sr_text_length(const SrText *t) { return t ? t->length() : 0; }
 SrParagraphStyle sr_paragraph_style_default(void) {
     SrParagraphStyle s{};
@@ -294,7 +345,7 @@ static std::vector<Run> cut_runs(const std::vector<Run> &runs, int64_t cut, int6
         if (a == b) { out.push_back(r); at += n; continue; }
         auto piece = [&](std::u16string s) { if (!s.empty()) { Run x = r; x.text = std::move(s); out.push_back(std::move(x)); } };
         if (a > 0) piece(r.text.substr(0, a));
-        if (!placed) { Run e = r; e.attachment = false; e.image = {}; e.text = u"\u2026"; out.push_back(std::move(e)); placed = true; }
+        if (!placed) { Run e = r; e.attachment = false; e.image = {}; e.picture = {}; e.text = u"\u2026"; out.push_back(std::move(e)); placed = true; }
         if (b < n) piece(r.text.substr(b));
         at += n;
     }
@@ -327,14 +378,14 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
         r.font = default_font();
         r.a = sr_text_attributes_default();
         l->runs.push_back(std::move(r));
-        l->build(0, false);
+        l->build(0);
         l->place(w);
         l->width = 0;
         return l;
     }
     if (s.line_break == SR_BREAK_CLIP && max_lines == 1) w = inf;
 
-    l->build(max_lines, tail);
+    l->build(max_lines);
     l->place(w);
     if (std::isfinite(h) && l->height > h + 0.01) {
         int fit = 0;
@@ -342,11 +393,38 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
         fit = std::max(1, fit);
         if (fit < (int)l->lines.size()) {
             max_lines = fit;
-            l->build(max_lines, tail);
+            l->build(max_lines);
             l->place(w);
         }
     }
     l->truncated = max_lines > 0 && l->para->didExceedMaxLines();
+    const double min_width = l->min_width, ideal_width = l->ideal_width;
+    if (l->truncated && tail) {
+        // Keep as many characters of the last line as fit with an ellipsis.
+        const std::vector<Run> full = l->runs;
+        auto breaks = grapheme_breaks(l->text);
+        const Line last = l->lines.back();
+        auto index = [&](int64_t at) { return (int)(std::lower_bound(breaks.begin(), breaks.end(), at) - breaks.begin()); };
+        // SkParagraph wrapped the line by word, so part of the next word may
+        // fit too. A line that ends in a newline keeps nothing after it.
+        int lo = index(last.start), hi = last.newline ? index(last.end - 1) : index(last.end);
+        auto attempt = [&](int keep) {
+            l->cut = breaks[keep];
+            l->cut_len = l->original_length - l->cut;
+            l->set_runs(cut_runs(full, l->cut, l->cut_len));
+            l->build(max_lines);
+            l->place(w);
+            return !l->para->didExceedMaxLines();
+        };
+        const int end = (int)breaks.size() - 2;  // at least one character goes
+        hi = std::min(hi, end);
+        for (int step = 4; !last.newline && hi < end && attempt(hi); step *= 2) { lo = hi; hi = std::min(end, hi + step); }
+        while (lo < hi) {
+            int m = (lo + hi + 1) / 2;
+            if (attempt(m)) lo = m; else hi = m - 1;
+        }
+        attempt(lo);
+    }
     if (l->truncated && mid) {
         // Remove as little as possible: from the start, or around the middle
         // of the last line.
@@ -360,7 +438,7 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
             l->cut = breaks[from];
             l->cut_len = breaks[from + removed] - breaks[from];
             l->set_runs(cut_runs(full, l->cut, l->cut_len));
-            l->build(max_lines, false);
+            l->build(max_lines);
             l->place(w);
             return !l->para->didExceedMaxLines();
         };
@@ -370,6 +448,8 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
         }
         if (span > 0) attempt(lo);
     }
+    l->min_width = min_width;
+    l->ideal_width = ideal_width;
     return l;
 }
 
@@ -382,7 +462,7 @@ int32_t sr_text_layout_line_count(const SrTextLayout *l) { return l && l->origin
 bool sr_text_layout_line(const SrTextLayout *l, int32_t i, SrTextLine *out) {
     if (!l || !out || i < 0 || i >= (int)l->lines.size()) return false;
     auto &x = l->lines[i];
-    int64_t a = l->to_original(x.start), b = i + 1 < (int)l->lines.size() ? l->to_original(x.end) : l->truncated && !l->cut_len ? x.end : l->original_length;
+    int64_t a = l->to_original(x.start), b = i + 1 < (int)l->lines.size() ? l->to_original(x.end) : l->truncated && !l->cut_len ? x.end : l->style.line_break == SR_BREAK_TRUNCATE_TAIL && l->cut_len ? l->cut : l->original_length;
     *out = {{{x.left, x.top}, {x.width, x.height}}, x.baseline, x.ascent, x.descent, {a, b - a}};
     return true;
 }
@@ -527,14 +607,23 @@ void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) 
     l->para->paint(&painter, 0, 0);
     int64_t at = 0;
     for (auto &r : l->runs) {
-        if (r.attachment && r.image) {
+        if (r.attachment && (r.image || r.picture)) {
             auto boxes = l->para->getRectsForRange((unsigned)at, (unsigned)at + 1, tl::RectHeightStyle::kTight, tl::RectWidthStyle::kTight);
             if (!boxes.empty()) {
                 const Line *line = l->line_of(at);
                 SkRect d = SkRect::MakeXYWH(boxes[0].rect.fLeft, (float)(line->baseline + r.box.origin.y), (float)r.box.size.width, (float)r.box.size.height);
                 SkPaint p;
                 p.setAlphaf(alpha);
-                c->drawImageRect(r.image->image, d, sampling(SR_FILTER_LINEAR), &p);
+                if (r.image) c->drawImageRect(r.image->image, d, sampling(SR_FILTER_LINEAR), &p);
+                else {
+                    if (r.tinted) p.setColorFilter(SkColorFilters::Blend(sk(r.a.color), nullptr, SkBlendMode::kSrcIn));
+                    c->save();
+                    c->clipRect(d, true);
+                    c->translate(d.x(), d.y());
+                    c->scale((float)(r.box.size.width / r.picture_size.width), (float)(r.box.size.height / r.picture_size.height));
+                    c->drawPicture(r.picture->picture, nullptr, &p);
+                    c->restore();
+                }
             }
         }
         at += (int64_t)r.text.size();

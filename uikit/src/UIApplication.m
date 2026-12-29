@@ -477,6 +477,20 @@ NSDictionary *SIMHostFindElement(NSString *s) {
   return Find(t, @"identifier", s) ?: Find(t, @"label", s);
 }
 
+// Schemes and tests choose the language with AppleLanguages; Foundation reads NSLanguages.
+__attribute__((constructor)) static void CopyLanguages(void) {
+  @autoreleasepool {
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    id wanted = [[d volatileDomainForName:NSArgumentDomain] objectForKey:@"AppleLanguages"];
+    if ([wanted isKindOfClass:[NSString class]]) wanted = [wanted propertyList];  // -AppleLanguages "(fr)"
+    if (![wanted isKindOfClass:[NSArray class]]) return;
+    NSMutableDictionary *a = [[d volatileDomainForName:NSArgumentDomain] mutableCopy];
+    a[@"NSLanguages"] = wanted;
+    [d removeVolatileDomainForName:NSArgumentDomain];
+    [d setVolatileDomain:a forName:NSArgumentDomain];
+    [NSUserDefaults setUserLanguages:wanted];  // already read by now, so replace them too
+  }
+}
 int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *delegate) {
   if (getenv("SIMLINK_SOCKET")) return SIMRunWithViewer(principal, delegate);
   @autoreleasepool { SIMStartApp(principal, delegate); }

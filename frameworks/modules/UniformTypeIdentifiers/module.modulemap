@@ -1,0 +1,8 @@
+// Only so that "import UniformTypeIdentifiers.UTType" compiles. Any part brings the whole Swift module.
+module UniformTypeIdentifiers [system] {
+  module UTType {}
+  module UTCoreTypes {}
+  module UTTagClass {}
+  module UTAdditions {}
+  module NSItemProvider_UTType {}
+}

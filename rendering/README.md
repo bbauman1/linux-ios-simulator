@@ -23,7 +23,8 @@ ctest --test-dir build/cmake --output-on-failure
 `simrender_canvas` draws the pages of `test-apps/02-canvas-uikit`, and `scripts/compare-canvas.py` compares them with
 Apple's screenshots. Fills, gradients, images, shadows and opacity match to within 2 levels of 255. Curved edges are at
 most about a quarter of a pixel off. Text sits on the same baselines but uses a different font.
-`simrender_material` draws a picture as seen through a bar or another system material.
+`simrender_material` draws a picture as seen through a bar or another system material, and `scripts/fit-materials.py`
+compares it with `test-apps/material-probe`: every material is within 1 level of 255 on average, light and dark.
 
 ## How a frame is made
 
@@ -49,8 +50,45 @@ sr_surface_write_png(screen, "frame.png");                 // or sr_surface_pixe
   `sr_material_system(kind, dark)`. They need the scene below on the same canvas, so fade them with their own opacity rather
   than inside a group.
 - **Corner shape.** In Apple's screenshots (iOS 18.0 and 27.2), a view with only `layer.cornerRadius` set does not have
-  circular corners. Use `SR_CORNER_UIKIT` for it. SwiftUI's `.circular` is a true circle (`SR_CORNER_CIRCULAR`),
+  circular corners. Use `SR_CORNER_UIKIT` for it. SwiftUI's `.circular`, and a layer whose `cornerCurve` is
+  set to `.circular` explicitly, draw true circles (`SR_CORNER_CIRCULAR`),
   and `UIBezierPath(roundedRect:cornerRadius:)` is a third shape (`SR_CORNER_BEZIER_PATH`).
+
+## Liquid Glass
+
+Set `SR_GLASS` on a layer to draw iOS 26 and later's glass over whatever is behind it, with its lens, rim light, outline and
+shadow. Nothing else is needed on that layer; contents and sublayers go on top.
+
+| iOS | Here |
+|---|---|
+| `UIGlassEffect(style: .regular)`, `.glassEffect(.regular)`, bars, buttons, search fields | `SR_GLASS_REGULAR` |
+| `.clear` | `SR_GLASS_CLEAR` |
+| Alerts | `SR_GLASS_FROSTED` |
+| `tintColor`, `.tint()` | `SR_GLASS_TINT` |
+| Dark appearance | `SR_GLASS_DARK` |
+| `UIGlassContainerEffect`, `GlassEffectContainer(spacing:)` | `SR_GLASS_SPACING` on the layer around the pieces |
+
+iOS switches small glass between light and dark to suit what is behind it. `sr_layer_glass_luminance` gives that
+brightness as of the last frame; UIKit and SwiftUI decide when to switch, and animate it.
+
+`simrender_glass` draws glass over a PNG, and `scripts/compare-glass.py` compares it with the iOS 27.2 captures in
+`test-apps/glass-probe`: colours inside the glass are off by 2.5 levels of 255 on average, and by 6.8 for the worst piece.
+
+`simrender_glass --time` gives the speed. For a full iPhone 17 screen with the content behind the glass scrolling, on a
+4-core 2.8 GHz cloud machine without a GPU (the frame itself takes 1.7 ms;
+everything can take a quarter longer from run to run):
+
+| | Added per frame |
+|---|---|
+| Tab bar, plain `SR_BACKDROP_BLUR_RADIUS` for comparison | 5.5 ms |
+| Tab bar, glass | 1.2 ms |
+| Alert, 300 x 170 points | 2.7 ms |
+| Six pieces: tab bar, search field, buttons | 4.4 ms |
+| Tab bar, changing size every frame | 3.1 ms |
+| Tab bar, nothing behind it moves | 0.2 ms |
+
+Not there yet: the colour fringes and the lifted lens while a tab is dragged, the stronger shadow over text, and glass on
+rotated layers (a plain translucent fill). The neck between merging shapes is slightly thicker than Apple's.
 
 ## Fonts
 
