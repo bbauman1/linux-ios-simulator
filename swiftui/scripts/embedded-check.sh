@@ -7,3 +7,5 @@ folders=("$lib" "$SIMRENDER_DIR/lib"); [ -z "${SIMFRAMEWORKS_DIR:-}" ] || folder
 search=(); for folder in "${folders[@]}"; do search+=(-I "$folder" -L "$folder" -Xlinker -rpath -Xlinker "$folder"); done
 swiftc -swift-version 5 -parse-as-library "${search[@]}" -I "$SIMRENDER_DIR/include" -lsimrender "$(dirname "$0")/embedded-check.swift" -o "$work/check"
 "$work/check" "$2"
+swiftc -swift-version 5 -parse-as-library "${search[@]}" -plugin-path "$lib/plugins" "$(dirname "$0")/macro-check.swift" -o "$work/macros"
+"$work/macros"

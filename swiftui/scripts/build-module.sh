@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds SwiftUI and Combine as shared libraries with modules, for tools that call swiftc directly.
 # usage: scripts/build-module.sh <output folder>
-# `import SwiftUI` then links by itself, given -I <output> -L <output>. With SIMRENDER_DIR and
+# `import SwiftUI` then links by itself, given -I <output> -L <output>. `@Entry` and `#Preview` need -plugin-path <output>/plugins. With SIMRENDER_DIR and
 # SIMSYMBOLS_DIR set it also builds libSimRenderHost.so: run an app with SWIFTUI_HOST=<that file> to
 # draw. The settings are listed in Sources/SimRenderHost/FlowRunner.swift.
 # With SIMFRAMEWORKS_DIR set to the output of frameworks/scripts/build.sh, SwiftUI uses the Core Graphics types from
@@ -14,6 +14,11 @@ module() {  # name, extra flags
     -emit-module-path "$out/$name.swiftmodule" -o "$out/lib$name.so" -I "$out" -L "$out" -Xlinker -rpath -Xlinker '$ORIGIN' "$@" \
     $(find "$name" -name '*.swift') -suppress-warnings
 }
+# The macros run inside the compiler, which has swift-syntax loaded already.
+host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
+swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-name SwiftUIMacros -emit-library -o "$out/plugins/libSwiftUIMacros.so" \
+  -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
+  -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import SwiftUIMacros/*.swift
 frameworks=(); [ -z "${SIMFRAMEWORKS_DIR:-}" ] || frameworks=(-I "$SIMFRAMEWORKS_DIR" -L "$SIMFRAMEWORKS_DIR" -Xlinker -rpath -Xlinker "$SIMFRAMEWORKS_DIR")
 module Combine
 module SwiftUI "${frameworks[@]}"
