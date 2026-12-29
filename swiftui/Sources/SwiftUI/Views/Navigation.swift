@@ -92,12 +92,12 @@ extension ToolbarContent { var entries: [ToolbarEntry] { _entries.list } }
 public struct ToolbarItem<Content: View>: ToolbarContent {
     let placement: ToolbarItemPlacement, content: Content
     public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
-    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content))]) }
+    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content.environment(\.isInBar, true)))]) }
 }
 public struct ToolbarItemGroup<Content: View>: ToolbarContent {
     let placement: ToolbarItemPlacement, content: Content
     public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
-    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content))]) }
+    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content.environment(\.isInBar, true)))]) }
 }
 public struct _ToolbarList: ToolbarContent { public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
@@ -403,7 +403,9 @@ struct PresentationKey: PreferenceKey {
 struct PresentationRoot<Content: View>: View {
     let content: Content
     @State private var presented: [Presentation] = []
+    @State private var motion = Animation.present
     var body: some View {
+        let holdsPreview = presented.contains { $0.anchor?.style == .preview }
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content)
@@ -413,12 +415,25 @@ struct PresentationRoot<Content: View>: View {
                     $0.resetsAnimation = true
                     if isBehindMenu { $0.accessibility = AccessibilityProperties(isHidden: true) }
                 }
+                .effect {
+                    // The screen behind a held view sinks back.
+                    let scale: CGFloat = holdsPreview ? 0.955 : 1
+                    $0.transforms = [.scale(x: scale, y: scale, anchor: .center)]
+                    $0.blurRadius = holdsPreview ? 10 : 0
+                }
                 .modifyItems { [isCard = presented.contains { $0.kind == .sheet }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
-                .observePreference(PresentationKey.self) { presented = $0 }
+                .observePreference(PresentationKey.self) { new in
+                    let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
+                    if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? .menuOpen : .present }
+                    else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
+                    presented = new
+                }
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
+            // Behind a held view.
+            if holdsPreview { Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             ForEach(presented) { PresentationView(item: $0) }
         }
-        .animation(.present, value: presented.map(\.id))
+        .animation(motion, value: presented.map(\.id))
     }
 }
 private struct PresentationView: View {
@@ -524,6 +539,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.tabBarEdge = nil
                     if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, .automatic, false) } else { $0.isInSheet = kind == .sheet }
                     $0.isInMenu = false
+                    $0.isInBar = false
                     $0.isTintDimmed = false
                     $0.isInList = false
                 }
@@ -542,12 +558,12 @@ struct AlertBody<Message: View, Actions: View>: View {
             VStack(alignment: .leading, spacing: 8) { title.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 15)).lineSpacing(1.6).foregroundStyle(Color.adaptive(0x3C3C43, 0xFFFFFF, 0.6, 0.36)) }.environment(\.avoidsOrphans, true).padding(EdgeInsets(top: 22, leading: 30, bottom: 0, trailing: 30))
             ChildrenReader(actions.environment(\.isInAlert, true).tint(Color.primary)) { children in
                 let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
-                let choice = { (child: AnyView) in child.frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
+                let choice = { (child: AnyView, role: ButtonRole?) in child.glassBlend(isEnabled: role == .destructive).frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
                 Group {
-                    if children.isEmpty { choice(AnyView(Button("OK") { dismiss() })) } else if children.count == 2 {
-                        HStack(spacing: 8) { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) })) } }
+                    if children.isEmpty { choice(AnyView(Button("OK") { dismiss() }), nil) } else if children.count == 2 {
+                        HStack(spacing: 8) { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     } else {
-                        VStack(spacing: 8) { ForEach(others + cancel) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) })) } }
+                        VStack(spacing: 8) { ForEach(others + cancel) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
                     }
                 }
                 .padding(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))

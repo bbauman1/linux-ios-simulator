@@ -1,6 +1,7 @@
 // Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
 // With iphone16 it only takes the test apps' screenshots, on iOS 18.
 #import <SIMHost.h>
+#import "../src/CALayerPrivate.h"
 #include <sys/stat.h>
 
 static int gFailures, gChecks;
@@ -609,6 +610,7 @@ static void TestContacts(NSString *dir) {
   CHECK(t.numberOfSections == 14 && !SIMHostFindElement(@"contact-abbott"));
   WriteOutput(dir, @"contacts-after-delete");
 
+  NSString *stop = UIScreen.mainScreen.bounds.size.width == 402 ? @"close" : @"Cancel";  // glass from iOS 26
   // Searching from further down: the four results must be in view.
   SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 200), 0.15);
   SIMHostAdvance(3);
@@ -622,7 +624,7 @@ static void TestContacts(NSString *dir) {
     SIMHostType(@"an");
     SIMHostAdvance(0.5);
     CHECK(t.numberOfSections == 4 && t.visibleCells.count >= 4, "%d cells at %g", (int)t.visibleCells.count, t.contentOffset.y);
-    SIMHostTap(Center(@"Cancel"));
+    SIMHostTap(Center(stop));
     SIMHostAdvance(0.5);
   } else CHECK(NO, "no search field");
   t.contentOffset = CGPointMake(0, -inset);
@@ -631,7 +633,7 @@ static void TestContacts(NSString *dir) {
   // Search: the bar takes the place of the titles, typing filters, Cancel brings everything back.
   SIMHostTap(Center(@"Search"));
   SIMHostAdvance(0.5);
-  CHECK(!SIMHostFindElement(@"toggleCities") && SIMHostFindElement(@"Cancel"));
+  CHECK(!SIMHostFindElement(@"toggleCities") && SIMHostFindElement(stop));
   SIMHostType(@"an");
   SIMHostAdvance(0.1);
   WriteOutput(dir, @"contacts-search");
@@ -639,9 +641,9 @@ static void TestContacts(NSString *dir) {
   CHECK(t.numberOfSections == 4 && t.contentOffset.y == -t.adjustedContentInset.top);
   SIMHostTap(Center(@"Clear text"));
   CHECK(t.numberOfSections == 14);
-  SIMHostTap(Center(@"Cancel"));
+  SIMHostTap(Center(stop));
   SIMHostAdvance(0.5);
-  CHECK(SIMHostFindElement(@"toggleCities") && !SIMHostFindElement(@"Cancel"));
+  CHECK(SIMHostFindElement(@"toggleCities") && !SIMHostFindElement(stop));
   NEAR(n.navigationBar.frame.size.height, bar, 1e-6);
   NEAR(t.contentOffset.y, -inset, 1e-6);
 }
@@ -768,11 +770,14 @@ static void TestTextSizes(NSString *root) {
   SIMHostSetContentSizeCategory(UIContentSizeCategoryAccessibilityLarge);
   CHECK(told == 1 && UIContentSizeCategoryIsAccessibilityCategory(nav.traitCollection.preferredContentSizeCategory));
   CHECK(follows.font.pointSize == 33 && stays.font.pointSize == 17, "%g %g", follows.font.pointSize, stays.font.pointSize);
-  NEAR([own simFontIn:nav.traitCollection].pointSize, 30, 1e-6);
+  extern UIFont *SIMFontIn(UIFont *, UITraitCollection *);
+  own = SIMFontIn(own, nav.traitCollection);
+  NEAR(own.pointSize, 30, 1e-6);
   [follows removeFromSuperview]; [stays removeFromSuperview];
   gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:[SettingsList new]];
   SIMHostAdvance(0.1);
   Both(dir, @"accessibility-text-size");
+  CHECK(Center(@"Home").y > Center(@"Network").y + 30);
   SIMHostSetContentSizeCategory(UIContentSizeCategoryLarge);
   [NSNotificationCenter.defaultCenter removeObserver:token];
 }
@@ -909,6 +914,40 @@ static void TestStore(NSString *root) {
 - (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_log addObject:@"willDisappear"]; }
 - (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_log addObject:@"didDisappear"]; }
 @end
+static double Read(UIView *v, SrLayerProperty p) { return [v.layer simNumber:p]; }
+static void TestEffects(void) {
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  UIGlassEffect *glass = [UIGlassEffect effectWithStyle:UIGlassEffectStyleClear];
+  glass.tintColor = UIColor.redColor;
+  UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:glass];
+  glass.tintColor = nil;  // the view has its own copy
+  CHECK(((UIGlassEffect *)v.effect).tintColor != nil && v.contentView.superview == v);
+  UIGlassContainerEffect *group = [UIGlassContainerEffect new];
+  group.spacing = 12;
+  UIVisualEffectView *all = [[UIVisualEffectView alloc] initWithEffect:group];
+  all.frame = CGRectMake(20, 100, 300, 100);
+  v.frame = CGRectMake(10, 10, 120, 40);
+  [all.contentView addSubview:v];
+  [c.view addSubview:all];
+  SIMHostAdvance(0.05);
+  UIView *back = v.subviews.firstObject;
+  CHECK(back != v.contentView && CGSizeEqualToSize(v.contentView.bounds.size, CGSizeMake(120, 40)));
+  NEAR(Read(back, SR_GLASS), SR_GLASS_CLEAR, 0);
+  NEAR(Read(all.contentView, SR_GLASS_SPACING), 12, 0);
+  NEAR(back.layer.cornerRadius, 20, 0);  // a capsule, unless the view says otherwise
+  v.layer.cornerRadius = 8;
+  v.effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+  gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  SIMHostAdvance(0.05);
+  NEAR(back.layer.cornerRadius, 8, 0);
+  CHECK(Read(back, SR_GLASS) == SR_GLASS_REGULAR && Read(back, SR_GLASS_DARK) == 1 && Read(back, SR_MATERIAL) == 0);
+  gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  v.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial];
+  CHECK(Read(back, SR_GLASS) == SR_GLASS_NONE && Read(back, SR_MATERIAL) > 0);
+  v.effect = nil;
+  CHECK(Read(back, SR_MATERIAL) == 0);
+}
 static void TestButtons(void) {
   UIView *root = FreshRoot();
   UIImage *plus = [UIImage systemImageNamed:@"plus"];
@@ -1715,6 +1754,7 @@ int main(int argc, char **argv) {
     TestControls();
     TestFlow();
     TestButtons();
+    TestEffects();
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

@@ -80,18 +80,15 @@ static Size SizeFor(NSString *style, NSInteger category) {
 }
 static NSInteger IndexIn(UITraitCollection *t) { NSInteger i = t ? Index(t.preferredContentSizeCategory) : -1; return i < 0 ? SIMSystemSizeIndex() : i; }
 
-@implementation UIFont (UIContentSizeCategory)
-+ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s { return [self preferredFontForTextStyle:s compatibleWithTraitCollection:nil]; }
-+ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)style compatibleWithTraitCollection:(UITraitCollection *)t {
+UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *t) {
   NSInteger now = IndexIn(t);
   Size z = SizeFor(style, now);
-  UIFont *f = [self systemFontOfSize:z.size weight:[style isEqualToString:UIFontTextStyleHeadline] ? UIFontWeightSemibold : UIFontWeightRegular];
+  UIFont *f = [UIFont systemFontOfSize:z.size weight:[style isEqualToString:UIFontTextStyleHeadline] ? UIFontWeightSemibold : UIFontWeightRegular];
   f.simLineGap = MAX(0, z.line - f.lineHeight);
-  f.simForSize = ^(NSInteger i) { return i == now ? (UIFont *)nil : [UIFont preferredFontForTextStyle:style compatibleWithTraitCollection:[UITraitCollection simStyle:0 elevated:NO size:i]]; };
+  f.simForSize = ^(NSInteger i) { return i == now ? (UIFont *)nil : SIMPreferredFont(style, [UITraitCollection simStyle:0 elevated:NO size:i]); };
   return f;
 }
-- (UIFont *)simFontIn:(UITraitCollection *)t { return self.simForSize ? self.simForSize(IndexIn(t)) ?: self : self; }
-@end
+UIFont *SIMFontIn(UIFont *f, UITraitCollection *t) { return f.simForSize ? f.simForSize(IndexIn(t)) ?: f : f; }
 
 @implementation UIFontMetrics { NSString *_style; }
 + (UIFontMetrics *)defaultMetrics { return [self metricsForTextStyle:UIFontTextStyleBody]; }

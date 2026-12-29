@@ -214,14 +214,18 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
 @interface _UIAlertButton : UIControl
 @property(nonatomic) UILabel *label;
 @property(nonatomic) UIAlertAction *action;
+@property(nonatomic) BOOL simGlass;  // the look of iOS 26 and later
 @end
 @implementation _UIAlertButton
 - (void)simStateChanged {
   [super simStateChanged];
-  self.backgroundColor = self.highlighted ? UIColor.systemFillColor : nil;
+  // Measured on iOS 27.2, except for the look while pressed.
+  SIMBlendOnGlass(_label, self.simGlass && _action.style == UIAlertActionStyleDestructive, NO);
+  if (self.simGlass) self.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:self.highlighted ? 0.2 : 0.12];
+  else self.backgroundColor = self.highlighted ? UIColor.systemFillColor : nil;
   [self tintColorDidChange];
 }
-- (void)tintColorDidChange { _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : _action.style == UIAlertActionStyleDestructive ? UIColor.systemRedColor : self.tintColor; }
+- (void)tintColorDidChange { _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : _action.style == UIAlertActionStyleDestructive ? UIColor.systemRedColor : self.simGlass ? UIColor.labelColor : self.tintColor; }
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize s = _label.intrinsicContentSize, b = self.bounds.size;
@@ -241,6 +245,13 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
 @end
 
 static UIView *Panel(UIView *into, CGFloat radius) {
+  if (SIMSystemVersion() >= 26) {
+    SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_FROSTED];
+    g.userInteractionEnabled = YES;
+    g.layer.cornerRadius = 34;
+    [into addSubview:g];
+    return g;
+  }
   UIView *v = [UIView new];
   v.backgroundColor = Pair([UIColor colorWithRed:0.945 green:0.945 blue:0.94 alpha:0.94], [UIColor colorWithWhite:0.155 alpha:0.94]);
   sr_layer_set_number(v.layer.srLayer, SR_BACKDROP_BLUR_RADIUS, 20);
@@ -277,10 +288,12 @@ static UIView *Panel(UIView *into, CGFloat radius) {
   [_fields addObject:f];
   if (h) h(f);
 }
+// The look of action sheets on iOS 27 has not been measured; they keep the older layout, on glass.
+- (BOOL)simGlass { return SIMSystemVersion() >= 26 && _preferredStyle == UIAlertControllerStyleAlert; }
 - (UILabel *)simLabel:(NSString *)t size:(CGFloat)z weight:(UIFontWeight)w {
   UILabel *l = [UILabel new];
   l.numberOfLines = 0;
-  l.textAlignment = NSTextAlignmentCenter;
+  l.textAlignment = self.simGlass ? NSTextAlignmentNatural : NSTextAlignmentCenter;
   l.font = [UIFont systemFontOfSize:z weight:w];
   if (_preferredStyle == UIAlertControllerStyleActionSheet) l.textColor = UIColor.secondaryLabelColor;
   l.text = t;
@@ -294,7 +307,17 @@ static UIView *Panel(UIView *into, CGFloat radius) {
   BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet;
   _panel = Panel(v, sheet ? 13 : 14);
   _titleLabel = [self simLabel:self.title size:sheet ? 13 : 17 weight:UIFontWeightSemibold];
-  _messageLabel = [self simLabel:_message size:13 weight:UIFontWeightRegular];
+  _messageLabel = [self simLabel:_message size:self.simGlass ? 15 : 13 weight:UIFontWeightRegular];
+  if (self.simGlass && _message) {
+    NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+    p.lineSpacing = 1.6;
+    // A last line never holds a single word: the two last words stay together.
+    NSRange r = [_message rangeOfString:@" " options:NSBackwardsSearch];
+    NSString *t = r.length ? [_message stringByReplacingCharactersInRange:r withString:@"\u00a0"] : _message;
+    UIColor *c = Pair([UIColor colorWithRed:60 / 255.0 green:60 / 255.0 blue:67 / 255.0 alpha:0.6], [UIColor colorWithWhite:1 alpha:0.36]);
+    _messageLabel.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{ NSFontAttributeName : _messageLabel.font, NSForegroundColorAttributeName : c, NSParagraphStyleAttributeName : p }];
+    _messageLabel.accessibilityLabel = _message;
+  }
   for (UITextField *f in _fields) [_panel addSubview:f];
   _buttons = [NSMutableArray new]; _lines = [NSMutableArray new];
   // Cancel goes last in a list and first in a pair.
@@ -307,7 +330,8 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     b.action = a;
     b.label = [UILabel new];
     b.label.text = a.title;
-    b.label.font = [UIFont systemFontOfSize:sheet ? 20 : 17 weight:a == cancel || a == _preferredAction ? UIFontWeightSemibold : UIFontWeightRegular];
+    b.label.font = [UIFont systemFontOfSize:sheet ? 20 : 17 weight:self.simGlass ? UIFontWeightMedium : a == cancel || a == _preferredAction ? UIFontWeightSemibold : UIFontWeightRegular];
+    b.simGlass = self.simGlass;
     [b addSubview:b.label];
     a->_button = b;
     b.enabled = a.enabled;
@@ -333,6 +357,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
 }
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews];
+  if (self.simGlass) { [self simLayoutGlass]; return; }
   BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet;
   CGRect b = self.view.bounds;
   UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
@@ -373,6 +398,32 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     CGFloat mid = (safe.top + b.size.height - safe.bottom) / 2;
     _panel.frame = CGRectMake(ceil((b.size.width - w) / 2 / px) * px, floor((mid - y / 2) / px) * px, w, y);
   }
+}
+// Measured on iOS 27.2 with test-apps/04-settings-uikit. Text fields are a guess.
+- (void)simLayoutGlass {
+  CGFloat px = 1 / UIScreen.mainScreen.scale, w = 320, m = 30, y = 22;
+  CGSize t = _titleLabel.text.length ? [_titleLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero, s = _messageLabel.text.length ? [_messageLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero;
+  _titleLabel.frame = CGRectMake(m, y, w - 2 * m, t.height);
+  y += t.height + (t.height && s.height ? 22 * px : 0);
+  _messageLabel.frame = CGRectMake(m, y, w - 2 * m, s.height);
+  y += s.height;
+  for (UITextField *f in _fields) { y += f == _fields.firstObject ? 16 : 8; f.frame = CGRectMake(16, y, w - 32, 36); y += 36; }
+  y = t.height || s.height || _fields.count ? round((y + 61 * px) / px) * px : 16;
+  BOOL pair = _buttons.count == 2;
+  for (_UIAlertButton *q in _buttons) pair = pair && q.label.intrinsicContentSize.width <= 140 - 24;
+  for (UIView *l in _lines) l.hidden = YES;
+  for (NSUInteger i = 0; i < _buttons.count; i++) {
+    _UIAlertButton *q = _buttons[i];
+    q.layer.cornerRadius = 24;
+    q.layer.cornerCurve = kCACornerCurveContinuous;
+    q.frame = pair ? CGRectMake(16 + 148 * i, y, 140, 48) : CGRectMake(16, y, w - 32, 48);
+    if (!pair || i) y += 48 + (i + 1 < _buttons.count ? 8 : 0);
+  }
+  y += 16;
+  CGRect b = self.view.bounds;
+  UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
+  CGFloat mid = (safe.top + b.size.height - safe.bottom) / 2;
+  _panel.frame = CGRectMake((b.size.width - w) / 2, floor((mid - y / 2) / px + 0.5) * px, w, y);
 }
 - (NSArray<UIView *> *)simParts { NSMutableArray *a = [NSMutableArray arrayWithObject:_panel]; if (_bottom) [a addObject:_bottom]; return a; }
 @end

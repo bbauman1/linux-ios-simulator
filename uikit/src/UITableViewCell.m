@@ -20,7 +20,9 @@ CGFloat SIMFitHeight(UIView *v, CGFloat w) {
 
 static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 static CGFloat Margin(void) { return Now() ? 16 : 20; }  // of the text; separators and accessories always use 20
-static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.scale; }
+// Extra space above and below a grouped header's text at the accessibility sizes: measured at the second one, scaled for the rest.
+static UIEdgeInsets HeaderExtra(UIFont *f) { CGFloat k = SIMAccessibilitySizes() && !Now() ? (f.pointSize - 13) / 14 : 0; return UIEdgeInsetsMake(24.75 * k, 0, 4.35 * k, 0); }
+static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1 : 1 / UIScreen.mainScreen.scale; }
 
 // What a cell draws behind its content.
 @interface UISystemBackgroundView : UIView
@@ -232,7 +234,7 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
   UIView *sel = _selectedBackgroundView ?: _defaultSelected;
   sel.frame = CGRectOffset(b, dx, 0);
   _system.frame = CGRectOffset(b, dx, 0);
-  _contentView.frame = CGRectMake(dx, 0, cw, Now() || _separator.hidden ? h : h - 1 / k);
+  _contentView.frame = CGRectMake(dx, 0, cw, Now() || _separator.hidden ? h : h - SeparatorRoom());
   CGSize a = _accessory.bounds.size;
   _accessory.frame = CGRectMake(PX(w - 20 - a.width + dx), PX((h - a.height) / 2), a.width, a.height);
   CGFloat left = _simTextMargin, m = left;
@@ -262,9 +264,9 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
   if (left == m) left = 20;
   CGFloat l = _hasInset ? _separatorInset.left : left, r = _hasInset ? _separatorInset.right : Now() ? _simTextMargin : 0;
   _separator.backgroundColor = self.simTable.separatorColor ?: UIColor.separatorColor;
-  _separator.frame = CGRectMake(l + dx, h - (Now() ? 1 : 1 / k), MAX(0, w - l - r), Now() ? 1 : 1 / k);
+  _separator.frame = CGRectMake(l + dx, h - SeparatorRoom(), MAX(0, w - l - r), SeparatorRoom());
   _topSeparator.backgroundColor = _separator.backgroundColor;
-  _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20), 1 / k);
+  _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20), SeparatorRoom());
   [_pull simPlaceIn:b swipe:_simSwipe];
 #undef PX
 }
@@ -352,6 +354,7 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
 }
 - (UIListContentConfiguration *)defaultContentConfiguration {
   UIListContentConfiguration *c = _simGrouped ? [UIListContentConfiguration groupedHeaderConfiguration] : [UIListContentConfiguration plainHeaderConfiguration];
+  if (_simGrouped) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; UIEdgeInsets e = HeaderExtra(c.textProperties.font); m.top += e.top; m.bottom += e.bottom; c.directionalLayoutMargins = m; }
   if (_simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = _simTextMargin; c.directionalLayoutMargins = m; }
   return c;
 }

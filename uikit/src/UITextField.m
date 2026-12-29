@@ -150,6 +150,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   return a;
 }
 - (UIColor *)simPlaceholderColor { return UIColor.placeholderTextColor; }
+- (UIColor *)simClearColor { return UIColor.secondaryLabelColor; }
 - (SrTextLayout *)simLayoutText { return SIMCreateTextLayout([self simVisible], CGSizeZero, 1, NSTextAlignmentLeft, NSLineBreakByClipping); }
 
 #pragma mark Layout
@@ -178,8 +179,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   SrTextLayout *l = [self simLayoutText];
   CGFloat w = ceil(sr_text_layout_size(l).width), i = self.simInset;
   sr_release(l);
-  // One more point than the line, as measured on iOS 18.
-  CGFloat h = ceil(self.font.lineHeight) + 1;
+  // Measured on iOS 18.0 with 17 and 33 points: 22 and 41.33.
+  CGFloat h = SIMCeilToPixel(self.font.lineHeight) + 5.0 / 3;
   if (_borderStyle == UITextBorderStyleRoundedRect) h = MAX(34, h + 12);
   return CGSizeMake(w + 2 * i + (_leftView && [self simShows:_leftViewMode] ? _leftView.bounds.size.width : 0), h);
 }
@@ -198,12 +199,12 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
     _clear = [_UITextFieldClearButton buttonWithType:UIButtonTypeCustom];
     UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"xmark.circle.fill"]];
     i.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17];
-    i.tintColor = UIColor.secondaryLabelColor;
     i.contentMode = UIViewContentModeCenter;
     [_clear addSubview:i];
     _clear.accessibilityLabel = @"Clear text";
     [_clear addTarget:self action:@selector(simClear) forControlEvents:UIControlEventTouchUpInside];
   }
+  _clear.subviews.firstObject.tintColor = self.simClearColor;
   [self simPlace:_clear on:clear at:[self clearButtonRectForBounds:b]];
   [self simPlace:_rightView on:!clear && [self simShows:_rightViewMode] at:[self rightViewRectForBounds:b]];
   CGRect r = _editing ? [self editingRectForBounds:b] : _shown.length ? [self textRectForBounds:b] : [self placeholderRectForBounds:b];

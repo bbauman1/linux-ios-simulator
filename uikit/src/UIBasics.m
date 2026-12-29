@@ -103,6 +103,9 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   if (!f && sr_font_family_exists(name.UTF8String)) f = sr_font_create(name.UTF8String, s, 400, false);
   return f ? [[self alloc] initWithRenderer:f] : nil;
 }
++ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s { return SIMPreferredFont(s, nil); }
++ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s compatibleWithTraitCollection:(UITraitCollection *)t { return SIMPreferredFont(s, t); }
+- (UIFont *)simFontIn:(UITraitCollection *)t { return SIMFontIn(self, t); }
 static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char *, size_t)) {
   char buf[256];
   size_t n = get(f, buf, sizeof buf);
