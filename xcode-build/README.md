@@ -67,6 +67,7 @@ simbuild run App.xcworkspace
 Pods can be static libraries or frameworks (`use_frameworks!`). CocoaPods copies frameworks and resources into the app with
 scripts that need a Mac, so simbuild does that itself from the lists that belong to those scripts. Pods that come as
 `.xcframework` files cannot run on Linux. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
+Masonry works once our UIKit has the few names that it lacks.
 Swift that uses Objective-C pods, or the other way round, also needs a compiler with interop, and has not been tried.
 
 If the CocoaPods CDN cannot be reached, name the pod's repository in the Podfile with `:git` and `:tag`.
@@ -96,6 +97,8 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 - `implicitImports`: modules that every Swift file sees without importing them. Apple's Foundation includes `URLSession`,
   Core Foundation and the unfair locks, and app code relies on it. On Linux these are in `FoundationNetworking`,
   `CoreFoundation` and `os_lock`. Targets that import neither Foundation nor one of Apple's frameworks do not get them.
+- `foundationSources`: Swift files to compile into every module that uses Foundation. What a module declares itself wins over
+  what it imports, so these can replace functions that do not work on Linux.
 - `modulePathsWhenImported`: more module folders, by module name, as in `{ "Darwin": ["sdk/darwin"] }`. Only targets that
   import the module get them, along with the targets that depend on those. Packages that support Linux ask
   `canImport(Darwin)`, and would take their Apple branch if every target could find it.

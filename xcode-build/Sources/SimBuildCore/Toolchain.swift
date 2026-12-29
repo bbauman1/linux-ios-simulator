@@ -22,6 +22,9 @@ public struct Toolchain: Codable, Sendable {
 
     /// Where the simulator's UIKit, SwiftUI and other modules are.
     public var moduleSearchPaths: [String] = []
+    /// Swift files that are compiled into every module that uses Foundation. What a module declares itself is used instead of what
+    /// it imports, so these can replace functions that do not work on Linux.
+    public var foundationSources: [String] = []
     /// More module folders, by module name, for targets that import that module and for those that depend on them. Others
     /// must not find the module, because `canImport` would send code that supports Linux down its Apple branch.
     public var modulePathsWhenImported: [String: [String]] = [:]
@@ -60,6 +63,7 @@ public struct Toolchain: Codable, Sendable {
         try read(.swiftFlags, \.swiftFlags); try read(.clangFlags, \.clangFlags)
         try read(.objcFlags, \.objcFlags); try read(.linkFlags, \.linkFlags)
         try read(.implicitImports, \.implicitImports); try read(.pluralStrings, \.pluralStrings)
+        try read(.foundationSources, \.foundationSources)
         try read(.modulePathsWhenImported, \.modulePathsWhenImported)
         try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
@@ -92,6 +96,7 @@ public struct Toolchain: Codable, Sendable {
         toolchain.hostSwift = tool(toolchain.hostSwift)
         toolchain.hostSwiftc = tool(toolchain.hostSwiftc)
         toolchain.moduleSearchPaths = toolchain.moduleSearchPaths.map { absolute($0, relativeTo: base) }
+        toolchain.foundationSources = toolchain.foundationSources.map { absolute($0, relativeTo: base) }
         toolchain.modulePathsWhenImported = toolchain.modulePathsWhenImported.mapValues { $0.map { absolute($0, relativeTo: base) } }
         toolchain.frameworkSearchPaths = toolchain.frameworkSearchPaths.map { absolute($0, relativeTo: base) }
         toolchain.headerSearchPaths = toolchain.headerSearchPaths.map { absolute($0, relativeTo: base) }
