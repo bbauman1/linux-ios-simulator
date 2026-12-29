@@ -13,6 +13,7 @@ Apple's iOS Simulator.
 | 5 | `05-tasks-uikit`, `05-tasks-swiftui` | Modal editor, delegate, diffable data source, filter, empty state, JSON saved to Documents and read back after relaunch |
 | 6 | `06-store-uikit`, `06-store-swiftui` | Tabs with badge, carousel and grid, async loading, bundled JSON, image assets, currency formatting, Combine or Observation |
 | 7 | `07-mixed-uikit`, `07-mixed-swiftui` | SwiftUI inside UIKit (`UIHostingController`) and UIKit inside SwiftUI (`UIViewRepresentable`), sharing state |
+| 8 | `08-motion-uikit`, `08-motion-swiftui` | `-page curves`: linear, ease and spring timing. `-page transitions`: views fading, scaling, sliding, turning; a card that grows; a changing number |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -26,8 +27,9 @@ shared format (contract 6 in `docs/plan.md`): `role`, `label`, `identifier`, `va
 `reference-data/build-settings/<app>.json` is what `xcodebuild -showBuildSettings -json` reports for each app (Debug, iOS
 Simulator, arm64), from `scripts/dump_build_settings.py`. Personal paths and names are replaced by `$REPO`, `$HOME`, `$TMP`,
 `$PATH` and `user`.
-`reference-data/symbol-measurements.json` holds sizes and baseline offsets of Apple's symbol images on iOS 27.2, from
-`symbols/scripts/measure.swift` on branch `symbols/open-icons`. It contains no artwork.
+`reference-data/symbol-measurements.json` holds measurements of Apple's symbol images on iOS 27.2, from
+`symbols/scripts/measure.swift`. It contains no artwork. `symbols` lists width, height, baseline from the bottom and the four
+alignment insets of the `UIImage`; `swiftUI` lists width, height and baseline from the top of `Image(systemName:)`.
 
 Two devices, because iOS 26 and later draw system controls in a different style:
 
@@ -58,9 +60,29 @@ Comparing against Linux output:
 `06-store-uikit/reference/iphone17-ios27.2/tab-drag-light.mp4` shows the tab bar selection being held for 0.4 seconds and then
 dragged from Shop to Cart over 1.5 seconds. The first 6 seconds or so are still. The frame rate varies, so use the frame times.
 
+## Materials
+
+`material-probe` does the same for the blurred materials of iOS 18.0. `scripts/capture_materials.sh` writes
+`material-probe/reference/iphone16-ios18.0/<page>-<material>-<light|dark>.png`, and `corners-light.png` for corner shapes.
+The home indicator stays faintly visible near the bottom edge, at pixels x 380-800, y 2517-2531; leave it out of any fit.
+In dark mode `thick` and `ultraThick` are the same on every page.
+
+## Motion
+
+Clips (`<name>-light.mp4`) are recorded with `simctl io recordVideo`. Their frame rate varies, so use the frame times.
+`08-motion-*` also has exact numbers:
+
+- `curves-0.25s`, `-0.50s` and `-0.75s` show the animation standing still that long after its start (launch argument `-progress`).
+  UIKit stops the layer's clock; SwiftUI computes the same positions with `UnitCurve` and `Spring`. The images agree.
+- `curves.trace.json` lists `[seconds since the tap, fraction of the distance]` for every frame of the real animation.
+- Measured from the UIKit traces, within 0.002: the ease curves are the cubic Beziers (0.42, 0, 1, 1), (0, 0, 0.58, 1) and
+  (0.42, 0, 0.58, 1). A spring with `duration` d and `bounce` b is a damped spring with angular frequency 2π/d and damping ratio 1 − b,
+  so it is still moving when d has passed. SwiftUI follows the same curves, with coarser frame times.
+
 ## flow.json
 
-`scenarios` each start from a fresh install, with optional launch `args`. Steps run in order:
+`scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,
+limits an app to those simulators. Steps run in order:
 
 | Step | Value |
 | --- | --- |
@@ -70,6 +92,10 @@ dragged from Shop to Cart over 1.5 seconds. The first 6 seconds or so are still.
 | `swipeLeft` | Identifier of a list row; a full swipe that triggers its delete action |
 | `type` | Text for the focused field; `\n` presses Return |
 | `wait` | Seconds |
+| `longPress` | Identifier, held for 1 second |
+| `drag` | [x0, y0, x1, y1] in points, with a short rest before moving |
+| `record`, `stopRecord` | Name of a clip of the steps in between, light appearance only |
+| `copyFile` | File in the app's Documents folder to save with the reference output, light appearance only |
 | `relaunch` | Quit and start again, keeping saved data |
 | `shot` | Name of the screenshot and tree to save |
 

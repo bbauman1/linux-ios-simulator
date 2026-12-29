@@ -163,7 +163,7 @@ public struct NavigationStack<Data, Root: View>: View {
     private func screen(_ content: some View, id: Int, previous: Int?) -> some View {
         let bar = store.bar(for: id), title = store.title(for: id)
         return VStack(spacing: 0) {
-            NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)), back: pop)
+            NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)), back: pop).zIndex(1)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title)
@@ -173,6 +173,7 @@ public struct NavigationStack<Data, Root: View>: View {
                 }
         }
         .background(Color.systemBackground)
+        .interactive { if previous != nil { $0.goBack = pop } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
         .environment(\.isPresented, previous != nil)
     }
@@ -229,6 +230,10 @@ private final class ContentTopItem: UnaryItem {
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, title: TitleCollapse) { self.title = title; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         title.contentTop = context.origin.y + rect.minY
+        // The bar counts as unsafe area, so that scroll views and backgrounds continue under it.
+        var context = context
+        let top = max(context.safeArea.minY, title.contentTop)
+        context.safeArea = CGRect(x: context.safeArea.minX, y: top, width: context.safeArea.width, height: max(context.safeArea.maxY - top, 0))
         return super.render(in: rect, p, context)
     }
 }
@@ -244,7 +249,7 @@ private struct NavigationBarHost: View {
         if !content.isHidden {
             let isOverContent = offset > (isLarge ? TitleCollapse.height - 1 : 0)
             NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset, 0), TitleCollapse.height) : 0, backTitle: previous?.get().title, back: back)
-                .background(isOverContent ? AnyShapeStyle(Material.bar) : AnyShapeStyle(content.isGrouped ? Color.groupedBackground : Color.systemBackground))
+                .background(isOverContent ? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { Divider() } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet ? 0 : -5 - 1 / 3)
@@ -288,6 +293,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
 
 struct NavigationBar: View {
     @Environment(\.isInSheet) private var isInSheet
+    @Environment(\.dynamicTypeSize) private var typeSize
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side }.enumerated()) }
     var body: some View {
@@ -311,7 +317,7 @@ struct NavigationBar: View {
             }
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
                 title.font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
-                    .padding(EdgeInsets(top: 3 + 2 / 3, leading: 16, bottom: 7 + 2 / 3, trailing: 16)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
+                    .padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 0 : 3 + 2 / 3, leading: 16, bottom: typeSize.isAccessibilitySize ? 4 + 1 / 3 : 7 + 2 / 3, trailing: 16)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
                     .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : nil, alignment: .bottom).clipped()
             }
             if let content = bar.search {
@@ -407,7 +413,7 @@ private struct PresentationView: View {
                 // The first sheet turns the screen behind it into a card that is dimmed already.
                 Color.black.opacity(isInSheet ? 0.12 : 0).ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss)
                 item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground)
-                    .clipShape(SheetShape()).padding(.top, 10).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
+                    .clipShape(SheetShape()).padding(.top, 10).modifier(SheetPull(dismiss: item.dismiss)).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
             }
         case .alert, .dialog:
             ZStack(alignment: item.kind == .alert ? .center : .bottom) {
@@ -423,6 +429,29 @@ private struct PresentationView: View {
         }
     }
 }
+/// Lets a finger pull the sheet down, and closes it when it lets go far enough or fast enough.
+private struct SheetPull: ViewModifier {
+    let dismiss: @MainActor () -> Void
+    @State private var distance: CGFloat = 0
+    @State private var isLocked = false
+    func body(content: Content) -> some View {
+        content.offset(y: distance).onPreferenceChange(DismissDisabledKey.self) { isLocked = $0 }
+            .interactive { [isLocked] in
+                $0.pull = DragHandler(minimumDistance: 10, changed: { drag, _ in
+                    let moved = max(drag.location.y - drag.start.y, 0)
+                    distance = isLocked ? TouchTracker.rubberBand(moved, 300) : moved
+                }, ended: { drag, _ in
+                    let moved = drag.location.y - drag.start.y
+                    if !isLocked, moved + Deceleration.distance(drag.velocity.height) > 300 { dismiss() } else { withAnimation(.present) { distance = 0 } }
+                }, cancelled: { withAnimation(.present) { distance = 0 } })
+            }
+    }
+}
+private struct DismissDisabledKey: PreferenceKey {
+    static var defaultValue: Bool { false }
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+extension View { public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { preference(key: DismissDisabledKey.self, value: isDisabled) } }
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
     let isCard: Bool, isDark: Bool, isRoot: Bool
@@ -620,7 +649,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     }
                 }
                 .frame(height: 49)
-                .modifier(TabBarBackground(edge: edge)) }
+                .modifier(TabBarBackground(edge: edge)).zIndex(1) }
             }
         }
         .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
@@ -646,6 +675,8 @@ private final class ContentBottomItem: UnaryItem {
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edge: TabBarEdge) { self.edge = edge; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         edge.contentBottom = context.origin.y + rect.maxY
+        var context = context
+        context.safeArea.size.height = max(min(context.safeArea.maxY, edge.contentBottom) - context.safeArea.minY, 0)
         edge.found = false
         let nodes = super.render(in: rect, p, context), isOver = edge.found
         if edge.isOverContent.current != isOver { context.host.scheduleAfterLayout { [edge] in edge.isOverContent.set(isOver, transaction: .current) } }

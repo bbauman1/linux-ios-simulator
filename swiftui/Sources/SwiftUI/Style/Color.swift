@@ -136,10 +136,11 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     case linear([Stop], UnitPoint, UnitPoint)
     case radial([Stop], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat)
     case angular([Stop], center: UnitPoint, start: Double, end: Double)
-    /// Blurred backdrop under a tint. The payload is the thickness, 0 ultra thin to 4 ultra thick.
+    /// The blurred backdrop. The first value is the thickness, 0 ultra thin to 4 ultra thick, or 5 for bars. The color is
+    /// what it looks like without a backdrop, dark or light, and its opacity fades the material.
     case material(Int, Color.Resolved)
 
-    func opacity(_ value: Double) -> Paint {
+    public func opacity(_ value: Double) -> Paint {
         func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); return c }
         func fade(_ s: [Stop]) -> [Stop] { s.map { Stop(color: fade($0.color), location: $0.location) } }
         switch self {
@@ -216,10 +217,9 @@ public struct _OpacityShapeStyle<S: ShapeStyle>: PaintableStyle {
 public struct Material: PaintableStyle {
     let level: Int
     public static let ultraThin = Self(level: 0), thin = Self(level: 1), regular = Self(level: 2), thick = Self(level: 3), ultraThick = Self(level: 4)
-    public static let bar = Self(level: 3)
+    public static let bar = Self(level: 5)
     func paint(in env: EnvironmentValues) -> Paint {
-        let opacity = [0.44, 0.6, 0.73, 0.84, 0.92][level]
-        return .material(level, Color(white: env.colorScheme == .dark ? 0.15 : 0.97, opacity: opacity).resolve(in: env))
+        .material(level, Color(white: env.colorScheme == .dark ? 0.15 : 0.97).resolve(in: env))
     }
 }
 
