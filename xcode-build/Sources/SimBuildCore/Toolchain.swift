@@ -1,0 +1,112 @@
+import Foundation
+
+/// Which compilers to use and what they can do. Read from JSON so that a custom Swift compiler and
+/// the simulator's own frameworks can be dropped in without changing this tool.
+public struct Toolchain: Codable, Sendable {
+    /// Compiler for app code.
+    public var swiftc = "swiftc"
+    public var clang = "clang"
+    public var clangxx = "clang++"
+    public var archiver = "llvm-ar"
+    /// `swift` and `swiftc` for reading package manifests and building macros, which run on this machine.
+    public var hostSwift = "swift"
+    public var hostSwiftc = "swiftc"
+
+    /// Leave empty to use the compiler's own default.
+    public var targetTriple = ""
+
+    public var swiftFlags: [String] = []
+    public var clangFlags: [String] = []
+    public var objcFlags: [String] = ["-fobjc-runtime=gnustep-2.2", "-fblocks"]
+    public var linkFlags: [String] = ["-use-ld=lld"]
+
+    /// Where the simulator's UIKit, SwiftUI and other modules are.
+    public var moduleSearchPaths: [String] = []
+    public var frameworkSearchPaths: [String] = []
+    public var headerSearchPaths: [String] = []
+    public var librarySearchPaths: [String] = []
+
+    /// Folders with libraries that the simulator's own libraries load when an app runs.
+    public var runtimeLibraryPaths: [String] = []
+    /// Set when an app runs. `$(TOOLCHAIN_FILE_DIR)` stands for the folder this file is in.
+    public var environment: [String: String] = [:]
+
+    /// The Swift compiler accepts `@objc` and can write Objective-C headers.
+    public var objcInterop = false
+    /// The Swift compiler itself treats `os(iOS)` and `targetEnvironment(simulator)` as true. When
+    /// false, a rewritten copy of the affected files is given to the compiler instead.
+    public var nativePlatformConditions = false
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        self.init()
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ path: WritableKeyPath<Toolchain, T>) throws {
+            if let value = try container.decodeIfPresent(T.self, forKey: key) { self[keyPath: path] = value }
+        }
+        try read(.swiftc, \.swiftc); try read(.clang, \.clang); try read(.clangxx, \.clangxx)
+        try read(.archiver, \.archiver); try read(.hostSwift, \.hostSwift); try read(.hostSwiftc, \.hostSwiftc)
+        try read(.targetTriple, \.targetTriple)
+        try read(.swiftFlags, \.swiftFlags); try read(.clangFlags, \.clangFlags)
+        try read(.objcFlags, \.objcFlags); try read(.linkFlags, \.linkFlags)
+        try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
+        try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
+        try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
+        try read(.objcInterop, \.objcInterop); try read(.nativePlatformConditions, \.nativePlatformConditions)
+    }
+
+    /// Relative paths in the file are relative to the file.
+    public static func load(_ path: String) throws -> Toolchain {
+        guard let data = FileManager.default.contents(atPath: path) else { throw SimBuildError("cannot read \(path)") }
+        var toolchain = try JSONDecoder().decode(Toolchain.self, from: data)
+        let base = absolute(path, relativeTo: FileManager.default.currentDirectoryPath).deletingLastPathComponent
+        func tool(_ value: String) -> String { value.contains("/") ? absolute(value, relativeTo: base) : value }
+        toolchain.swiftc = tool(toolchain.swiftc)
+        toolchain.clang = tool(toolchain.clang)
+        toolchain.clangxx = tool(toolchain.clangxx)
+        toolchain.archiver = tool(toolchain.archiver)
+        toolchain.hostSwift = tool(toolchain.hostSwift)
+        toolchain.hostSwiftc = tool(toolchain.hostSwiftc)
+        toolchain.moduleSearchPaths = toolchain.moduleSearchPaths.map { absolute($0, relativeTo: base) }
+        toolchain.frameworkSearchPaths = toolchain.frameworkSearchPaths.map { absolute($0, relativeTo: base) }
+        toolchain.headerSearchPaths = toolchain.headerSearchPaths.map { absolute($0, relativeTo: base) }
+        toolchain.librarySearchPaths = toolchain.librarySearchPaths.map { absolute($0, relativeTo: base) }
+        toolchain.runtimeLibraryPaths = toolchain.runtimeLibraryPaths.map { absolute($0, relativeTo: base) }
+        toolchain.environment = toolchain.environment.mapValues { $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base) }
+        return toolchain
+    }
+}
+
+public struct ProcessResult {
+    public var status: Int32
+    public var output: String
+    public var errors: String
+}
+
+@discardableResult
+public func runProcess(_ arguments: [String], directory: String? = nil) throws -> ProcessResult {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    process.arguments = arguments
+    if let directory { process.currentDirectoryURL = URL(fileURLWithPath: directory) }
+    let output = Pipe(), errors = Pipe()
+    process.standardInput = FileHandle.nullDevice
+    process.standardOutput = output
+    process.standardError = errors
+    try process.run()
+    // Both pipes are drained together so that neither can fill up and stall the child.
+    nonisolated(unsafe) var errorData = Data()
+    let group = DispatchGroup()
+    let queue = DispatchQueue(label: "simbuild.stderr")
+    group.enter()
+    queue.async {
+        errorData = errors.fileHandleForReading.readDataToEndOfFile()
+        group.leave()
+    }
+    let outputData = output.fileHandleForReading.readDataToEndOfFile()
+    group.wait()
+    process.waitUntilExit()
+    return ProcessResult(status: process.terminationStatus, output: String(decoding: outputData, as: UTF8.self),
+                         errors: String(decoding: errorData, as: UTF8.self))
+}

@@ -1,0 +1,930 @@
+// Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
+// With iphone16 it only takes the test apps' screenshots, on iOS 18.
+#import <SIMHost.h>
+#include <sys/stat.h>
+
+static int gFailures, gChecks;
+#define CHECK(cond, ...) do { gChecks++; if (!(cond)) { gFailures++; \
+  fprintf(stderr, "FAIL %s:%d %s  %s\n", __func__, __LINE__, #cond, [NSString stringWithFormat:@"" __VA_ARGS__].UTF8String); } } while (0)
+#define NEAR(a, b, tol) CHECK(fabs((double)(a) - (double)(b)) <= (tol), "got %g, want %g", (double)(a), (double)(b))
+
+
+#include "../examples/HelloApp.h"
+#include "../examples/CanvasApp.h"
+#include "../examples/ContactsApp.h"
+#include "../examples/SettingsApp.h"
+
+static UIView *FreshRoot(void) {
+  UIViewController *vc = [UIViewController new];
+  vc.view.backgroundColor = UIColor.whiteColor;
+  gWindow.rootViewController = vc;
+  SIMHostAdvance(0);
+  return vc.view;
+}
+static CGPoint Center(NSString *ident) {
+  NSArray *f = SIMHostFindElement(ident)[@"frame"];
+  return CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2);
+}
+static void WriteOutput(NSString *dir, NSString *name) {
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:[name stringByAppendingString:@".png"]]));
+  NSData *j = [NSJSONSerialization dataWithJSONObject:SIMHostAccessibilityTree() options:NSJSONWritingPrettyPrinted error:NULL];
+  [j writeToFile:[dir stringByAppendingPathComponent:[name stringByAppendingString:@".json"]] atomically:YES];
+}
+
+static void TestHello(NSString *dir) {
+  CHECK(([gLog isEqualToArray:@[ @"willConnect", @"viewDidLoad", @"viewWillAppear", @"viewDidAppear" ]]), "%@", gLog);
+  SIMHostSetDarkMode(YES);
+  SIMHostAdvance(0);
+  WriteOutput(dir, @"initial-dark");
+  SIMHostSetDarkMode(NO);
+  SIMHostAdvance(0);
+  WriteOutput(dir, @"initial-light");
+  CHECK([SIMHostFindElement(@"count")[@"label"] isEqual:@"Tapped 0 times"]);
+  SIMHostTap(Center(@"tapButton"));
+  CHECK([SIMHostFindElement(@"count")[@"label"] isEqual:@"Tapped 1 time"]);
+  WriteOutput(dir, @"tapped-once-light");
+  SIMHostTap(Center(@"tapButton"));
+  SIMHostTap(Center(@"tapButton"));
+  CHECK([SIMHostFindElement(@"count")[@"label"] isEqual:@"Tapped 3 times"]);
+  WriteOutput(dir, @"tapped-three-times-light");
+}
+
+static void TestGeometry(void) {
+  UIView *root = FreshRoot();
+  UIView *a = [[UIView alloc] initWithFrame:CGRectMake(10, 20, 100, 50)];
+  UIView *b = [[UIView alloc] initWithFrame:CGRectMake(5, 5, 20, 20)];
+  [root addSubview:a];
+  [a addSubview:b];
+  CGPoint p = [b convertPoint:CGPointMake(1, 2) toView:root];
+  NEAR(p.x, 16, 1e-9); NEAR(p.y, 27, 1e-9);
+  a.bounds = CGRectMake(0, 10, 100, 50);  // scrolled
+  p = [b convertPoint:CGPointZero toView:nil];
+  NEAR(p.y, 15, 1e-9);
+  a.bounds = CGRectMake(0, 0, 100, 50);
+  a.transform = CGAffineTransformMakeRotation(M_PI_2);
+  NEAR(a.frame.size.width, 50, 1e-6); NEAR(a.frame.size.height, 100, 1e-6);
+  NEAR(a.center.x, 60, 1e-9);
+  a.transform = CGAffineTransformIdentity;
+  b.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+  a.frame = CGRectMake(10, 20, 150, 80);
+  CHECK(CGRectEqualToRect(b.frame, CGRectMake(5, 35, 70, 20)), "%@", NSStringFromCGRect(b.frame));
+  NEAR(root.safeAreaInsets.top, 62, 0); NEAR(root.safeAreaInsets.bottom, 34, 0);
+  CHECK([root hitTest:CGPointMake(20, 60) withEvent:nil] == b);
+  a.userInteractionEnabled = NO;
+  CHECK([root hitTest:CGPointMake(20, 60) withEvent:nil] == root);
+}
+
+static void TestOrder(void) {
+  UIView *root = FreshRoot(), *a = [UIView new], *b = [UIView new], *c = [UIView new];
+  [root addSubview:a]; [root addSubview:b]; [root insertSubview:c atIndex:1];
+  CHECK([root.subviews isEqual:(@[ a, c, b ])]);
+  [root bringSubviewToFront:a];
+  CHECK([root.subviews isEqual:(@[ c, b, a ])]);
+  [root exchangeSubviewAtIndex:0 withSubviewAtIndex:2];
+  CHECK([root.subviews isEqual:(@[ a, b, c ])]);
+  [root insertSubview:c belowSubview:a];
+  CHECK([root.subviews isEqual:(@[ c, a, b ])]);
+  CHECK([root.layer.sublayers isEqual:(@[ c.layer, a.layer, b.layer ])]);
+  __weak UIView *weak;
+  @autoreleasepool { UIView *t = [UIView new]; weak = t; [root addSubview:t]; [t removeFromSuperview]; t = nil; }
+  CHECK(weak == nil);
+}
+
+static void TestLabel(void) {
+  UIView *root = FreshRoot();
+  UILabel *l = [UILabel new];
+  l.text = @"The quick brown fox jumps over the lazy dog and keeps on running";
+  CGSize one = l.intrinsicContentSize;
+  NEAR(one.height, 20.33, 0.4);
+  l.numberOfLines = 0;
+  CGSize many = [l sizeThatFits:CGSizeMake(200, 0)];
+  CHECK(many.width <= 200 && many.height > one.height * 2, "%@", NSStringFromCGSize(many));
+  l.numberOfLines = 2;
+  NEAR([l sizeThatFits:CGSizeMake(200, 0)].height, one.height * 2, 1);
+  l.text = nil;
+  CHECK(CGSizeEqualToSize(l.intrinsicContentSize, CGSizeZero));
+  [root addSubview:l];
+}
+
+@interface Probe : UIControl
+@property(nonatomic) int downs, ups, outs, cancels, taps, doubles, longs;
+@end
+@implementation Probe
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    [self addTarget:self action:@selector(down) forControlEvents:UIControlEventTouchDown];
+    [self addTarget:self action:@selector(up:) forControlEvents:UIControlEventTouchUpInside];
+    [self addTarget:self action:@selector(out:event:) forControlEvents:UIControlEventTouchUpOutside];
+    [self addTarget:self action:@selector(cancel) forControlEvents:UIControlEventTouchCancel];
+  }
+  return self;
+}
+- (void)down { _downs++; }
+- (void)up:(id)s { CHECK(s == self); _ups++; }
+- (void)out:(id)s event:(UIEvent *)e { CHECK([e isKindOfClass:[UIEvent class]]); _outs++; }
+- (void)cancel { _cancels++; }
+- (void)tap { _taps++; }
+- (void)twice { _doubles++; }
+- (void)longPress:(UIGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) _longs++; }
+@end
+
+static void TestControlsAndGestures(void) {
+  UIView *root = FreshRoot();
+  Probe *p = [[Probe alloc] initWithFrame:CGRectMake(100, 300, 100, 50)];
+  [root addSubview:p];
+  // A tap recognizer behind a control doesn't take the control's taps.
+  Probe *other = [Probe new];
+  [root addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:other action:@selector(tap)]];
+  SIMHostTap(CGPointMake(150, 320));
+  CHECK(p.downs == 1 && p.ups == 1 && other.taps == 0, "%d %d %d", p.downs, p.ups, other.taps);
+  SIMHostTap(CGPointMake(50, 700));
+  CHECK(other.taps == 1);
+  SIMHostSwipe(CGPointMake(150, 320), CGPointMake(150, 600), 0.2);
+  CHECK(p.outs == 1 && p.ups == 1);
+  p.enabled = NO;
+  SIMHostTap(CGPointMake(150, 320));
+  CHECK(p.downs == 2);
+
+  root = FreshRoot();
+  Probe *q = [Probe new];
+  UITapGestureRecognizer *one = [[UITapGestureRecognizer alloc] initWithTarget:q action:@selector(tap)];
+  UITapGestureRecognizer *two = [[UITapGestureRecognizer alloc] initWithTarget:q action:@selector(twice)];
+  two.numberOfTapsRequired = 2;
+  [one requireGestureRecognizerToFail:two];
+  UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:q action:@selector(longPress:)];
+  for (UIGestureRecognizer *g in @[ one, two, lp ]) [root addGestureRecognizer:g];
+  SIMHostTap(CGPointMake(100, 400));
+  CHECK(q.taps == 0);  // still waiting for a second tap
+  SIMHostAdvance(0.5);
+  CHECK(q.taps == 1 && q.doubles == 0, "%d %d", q.taps, q.doubles);
+  SIMHostTap(CGPointMake(100, 400));
+  SIMHostTap(CGPointMake(100, 400));
+  SIMHostAdvance(0.5);
+  CHECK(q.taps == 1 && q.doubles == 1, "%d %d", q.taps, q.doubles);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(100, 400));
+  SIMHostAdvance(0.6);
+  CHECK(q.longs == 1);
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(100, 400));
+  SIMHostAdvance(0.5);
+  CHECK(q.taps == 1 && q.longs == 1);
+}
+
+@interface ScrollLog : NSObject <UIScrollViewDelegate>
+@property(nonatomic) int scrolls, began, ended, decelerated;
+@property(nonatomic) CGFloat minY, maxY;
+@end
+@implementation ScrollLog
+- (void)scrollViewDidScroll:(UIScrollView *)s { _scrolls++; _minY = MIN(_minY, s.contentOffset.y); _maxY = MAX(_maxY, s.contentOffset.y); }
+- (void)scrollViewWillBeginDragging:(UIScrollView *)s { _began++; }
+- (void)scrollViewDidEndDragging:(UIScrollView *)s willDecelerate:(BOOL)d { _ended++; }
+- (void)scrollViewDidEndDecelerating:(UIScrollView *)s { _decelerated++; }
+@end
+
+static void TestScroll(NSString *dir) {
+  UIView *root = FreshRoot();
+  UIScrollView *s = [[UIScrollView alloc] initWithFrame:root.bounds];
+  s.contentSize = CGSizeMake(402, 3000);
+  s.accessibilityIdentifier = @"scroll";
+  ScrollLog *log = [ScrollLog new];
+  Probe *button = [[Probe alloc] initWithFrame:CGRectMake(20, 340, 362, 50)];
+  for (int i = 0; i < 50; i++) {
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(20, i * 60, 362, 59)];
+    l.text = [NSString stringWithFormat:@"Row %d", i];
+    [s addSubview:l];
+  }
+  [s addSubview:button];
+  [root addSubview:s];
+  NEAR(s.contentOffset.y, -62, 0);  // rests below the status bar
+  s.delegate = log;
+  // Slow drag with a pause: content follows the finger less the 10 point slop.
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(200, 430));
+  for (int i = 1; i <= 20; i++) { SIMHostAdvance(0); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(200, 430 - i * 10)); }
+  NEAR(s.contentOffset.y, -62 + 190, 0.01);
+  CHECK(s.dragging && button.downs == 1 && button.cancels == 1, "%d %d", button.downs, button.cancels);
+  SIMHostAdvance(0.3);
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(200, 230));
+  SIMHostAdvance(1);
+  NEAR(s.contentOffset.y, 128, 0.01);
+  CHECK(log.began == 1 && log.ended == 1 && log.decelerated == 0 && button.ups == 0);
+  // Flick: keeps going after the finger lifts, then stops.
+  SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 500), 0.1);
+  CGFloat lifted = s.contentOffset.y;
+  CHECK(s.decelerating);
+  SIMHostAdvance(0.2);
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"scrolling.png"]));
+  SIMHostAdvance(5);
+  CHECK(!s.decelerating && log.decelerated == 1);
+  NEAR(s.contentOffset.y - lifted, 2000 / 2.002, 40);
+  // Pull past the top: resists, then springs back exactly.
+  [s setContentOffset:CGPointMake(0, -62)];
+  log.minY = 0;
+  SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 600), 0.4);
+  CHECK(log.minY < -62 - 60 && log.minY > -62 - 290, "%g", log.minY);
+  SIMHostAdvance(2);
+  NEAR(s.contentOffset.y, -62, 0.001);
+  // Flick into the bottom edge: overshoots and returns.
+  [s setContentOffset:CGPointMake(0, 3000 + 34 - 874 - 100)];
+  log.maxY = 0;
+  SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 500), 0.1);
+  SIMHostAdvance(3);
+  CHECK(log.maxY > 2160 + 5);
+  NEAR(s.contentOffset.y, 2160, 0.001);
+  [s setContentOffset:CGPointMake(0, 500) animated:YES];
+  SIMHostAdvance(0.15);
+  CHECK(s.contentOffset.y > 500 && s.contentOffset.y < 2160);
+  SIMHostAdvance(0.3);
+  NEAR(s.contentOffset.y, 500, 0);
+  // Paging.
+  UIView *root2 = FreshRoot();
+  UIScrollView *pager = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 100, 402, 300)];
+  pager.contentSize = CGSizeMake(402 * 3, 300);
+  pager.pagingEnabled = YES;
+  [root2 addSubview:pager];
+  SIMHostSwipe(CGPointMake(300, 200), CGPointMake(200, 200), 0.1);
+  SIMHostAdvance(2);
+  NEAR(pager.contentOffset.x, 402, 0.001);
+}
+
+static void TestAnimation(void) {
+  UIView *root = FreshRoot();
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 50, 50)];
+  v.backgroundColor = UIColor.redColor;
+  [root addSubview:v];
+  SIMHostAdvance(0);
+  __block int done = 0;
+  [UIView animateWithDuration:0.5 delay:0 options:UIViewAnimationOptionCurveLinear
+                   animations:^{ v.center = CGPointMake(225, 125); v.alpha = 0; }
+                   completion:^(BOOL f) { done = f ? 1 : -1; }];
+  NEAR(v.center.x, 225, 0);  // the model value changes at once
+  SIMHostAdvance(0.25);
+  NEAR(((CALayer *)v.layer.presentationLayer).position.x, 125, 8);
+  CHECK(done == 0);
+  SIMHostAdvance(0.4);
+  CHECK(done == 1, "%d", done);
+  __block BOOL empty = NO;
+  [UIView animateWithDuration:0.2 animations:^{} completion:^(BOOL f) { empty = YES; }];
+  CHECK(!empty);
+  SIMHostAdvance(0.3);
+  CHECK(empty);
+  done = 0;
+  [UIView animateWithDuration:1 delay:0 usingSpringWithDamping:0.5 initialSpringVelocity:0 options:0
+                   animations:^{ v.center = CGPointMake(100, 125); } completion:^(BOOL f) { done = f ? 1 : -1; }];
+  SIMHostAdvance(0.3);
+  [v removeFromSuperview];  // still tells the app that it ended
+  SIMHostAdvance(0);
+  CHECK(done == -1, "%d", done);
+}
+
+#define FRAME(v, x, y, w, h) CHECK(CGRectEqualToRect((v).frame, CGRectMake(x, y, w, h)), "got %@", NSStringFromCGRect((v).frame))
+static UIView *Auto(UIView *parent, UIView *v) {
+  v.translatesAutoresizingMaskIntoConstraints = NO;
+  [parent addSubview:v];
+  return v;
+}
+static void TestAutoLayout(NSString *dir) {
+  UIView *root = FreshRoot();
+  UIView *a = Auto(root, [UIView new]), *b = Auto(a, [UIView new]);
+  NSLayoutConstraint *h = [a.heightAnchor constraintEqualToConstant:100];
+  [NSLayoutConstraint activateConstraints:@[
+    [a.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:8],
+    [a.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:16],
+    [a.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-16], h,
+    [b.centerXAnchor constraintEqualToAnchor:a.centerXAnchor], [b.centerYAnchor constraintEqualToAnchor:a.centerYAnchor],
+    [b.widthAnchor constraintEqualToAnchor:a.widthAnchor multiplier:0.5], [b.heightAnchor constraintEqualToAnchor:b.widthAnchor multiplier:0.2],
+  ]];
+  SIMHostAdvance(0);
+  FRAME(a, 16, 70, 370, 100);
+  NEAR(b.frame.origin.x, 92.667, 0.001); NEAR(b.frame.origin.y, 31.667, 0.001);  // half points land on whole pixels
+  // Animating a constraint: the frame moves inside layoutIfNeeded.
+  [UIView animateWithDuration:0.4 animations:^{ h.constant = 200; [root layoutIfNeeded]; }];
+  NEAR(a.frame.size.height, 200, 0);
+  SIMHostAdvance(0.2);
+  CGFloat mid = ((CALayer *)a.layer.presentationLayer).bounds.size.height;
+  CHECK(mid > 110 && mid < 190, "%g", mid);
+
+  // Priorities: the strongest wins outright; two weak ones never outvote it.
+  UIView *c = Auto(root, [UIView new]);
+  NSLayoutConstraint *w1 = [c.widthAnchor constraintEqualToConstant:100], *w2 = [c.widthAnchor constraintEqualToConstant:300], *w3 = [c.widthAnchor constraintEqualToConstant:400];
+  w1.priority = 501; w2.priority = 500; w3.priority = 500;
+  [NSLayoutConstraint activateConstraints:@[ w1, w2, w3, [c.widthAnchor constraintLessThanOrEqualToConstant:90], [c.heightAnchor constraintEqualToConstant:10] ]];
+  [root layoutIfNeeded];
+  NEAR(c.frame.size.width, 90, 0);
+
+  // Labels: hugging, compression and wrapping.
+  UILabel *l = (UILabel *)Auto(root, [UILabel new]), *r = (UILabel *)Auto(root, [UILabel new]);
+  l.text = @"Name"; r.text = @"A long value that has to wrap over several lines to fit beside its name";
+  r.numberOfLines = 0;
+  [l setContentHuggingPriority:252 forAxis:UILayoutConstraintAxisHorizontal];
+  [l setContentCompressionResistancePriority:751 forAxis:UILayoutConstraintAxisHorizontal];
+  UIView *below = Auto(root, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [l.leadingAnchor constraintEqualToAnchor:root.layoutMarginsGuide.leadingAnchor], [l.topAnchor constraintEqualToAnchor:a.bottomAnchor constant:10],
+    [r.leadingAnchor constraintEqualToAnchor:l.trailingAnchor constant:8], [r.firstBaselineAnchor constraintEqualToAnchor:l.firstBaselineAnchor],
+    [r.trailingAnchor constraintEqualToAnchor:root.layoutMarginsGuide.trailingAnchor],
+    [below.topAnchor constraintEqualToAnchor:r.bottomAnchor], [below.heightAnchor constraintEqualToConstant:5],
+  ]];
+  [root layoutIfNeeded];
+  NEAR(l.frame.size.width, l.intrinsicContentSize.width, 0.34);
+  NEAR(l.frame.origin.x, 16, 0);
+  NEAR(CGRectGetMaxX(r.frame), 386, 0.01);
+  CHECK(r.frame.size.height > 39, "%@", NSStringFromCGRect(r.frame));
+  NEAR(r.frame.size.height, [r sizeThatFits:CGSizeMake(r.frame.size.width, 0)].height, 0.34);
+  NEAR(below.frame.origin.y, CGRectGetMaxY(r.frame), 0.01);
+
+  // A required conflict is reported and skipped, not fatal.
+  [c.widthAnchor constraintEqualToConstant:500].active = YES;
+  [root layoutIfNeeded];
+  NEAR(c.frame.size.width, 90, 0);
+
+  // Removing a view drops the constraints that reached it.
+  NSUInteger before = root.constraints.count;
+  [below removeFromSuperview];
+  CHECK(root.constraints.count == before - 1);
+  SIMHostAdvance(0);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"autolayout.png"]);
+}
+
+static void TestStacksAndScroll(NSString *dir) {
+  UIView *root = FreshRoot();
+  NSMutableArray<UIView *> *vs = [NSMutableArray new];
+  UIColor *colors[] = {UIColor.systemRedColor, UIColor.systemGreenColor, UIColor.systemBlueColor};
+  for (int i = 0; i < 3; i++) {
+    UIView *v = [UIView new];
+    v.backgroundColor = colors[i];
+    [v.heightAnchor constraintEqualToConstant:20 + i * 10].active = YES;
+    [vs addObject:v];
+  }
+  UIStackView *s = [[UIStackView alloc] initWithArrangedSubviews:vs];
+  s.axis = UILayoutConstraintAxisVertical; s.spacing = 5;
+  Auto(root, s);
+  [NSLayoutConstraint activateConstraints:@[ [s.topAnchor constraintEqualToAnchor:root.topAnchor constant:100],
+    [s.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:20], [s.widthAnchor constraintEqualToConstant:200] ]];
+  SIMHostAdvance(0);
+  FRAME(s, 20, 100, 200, 100);
+  FRAME(vs[2], 0, 60, 200, 40);
+  vs[1].hidden = YES;
+  SIMHostAdvance(0);
+  FRAME(s, 20, 100, 200, 65);
+  FRAME(vs[2], 0, 25, 200, 40);
+  vs[1].hidden = NO;
+  s.axis = UILayoutConstraintAxisHorizontal; s.distribution = UIStackViewDistributionFillEqually; s.alignment = UIStackViewAlignmentCenter; s.spacing = 10;
+  SIMHostAdvance(0);
+  FRAME(s, 20, 100, 200, 40);
+  FRAME(vs[0], 0, 10, 60, 20);
+  FRAME(vs[2], 140, 0, 60, 40);
+  [vs[1] removeFromSuperview];
+  CHECK(s.arrangedSubviews.count == 2);
+
+  // Content size from constraints, and a size measured without a window.
+  UIScrollView *sv = (UIScrollView *)Auto(root, [UIScrollView new]);
+  UIView *content = Auto(sv, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [sv.topAnchor constraintEqualToAnchor:root.topAnchor constant:200], [sv.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
+    [sv.leadingAnchor constraintEqualToAnchor:root.leadingAnchor], [sv.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+    [content.topAnchor constraintEqualToAnchor:sv.topAnchor], [content.bottomAnchor constraintEqualToAnchor:sv.bottomAnchor constant:-10],
+    [content.leadingAnchor constraintEqualToAnchor:sv.contentLayoutGuide.leadingAnchor], [content.trailingAnchor constraintEqualToAnchor:sv.contentLayoutGuide.trailingAnchor],
+    [content.widthAnchor constraintEqualToAnchor:sv.frameLayoutGuide.widthAnchor], [content.heightAnchor constraintEqualToConstant:1500] ]];
+  SIMHostAdvance(0);
+  FRAME(sv, 0, 200, 402, 674);
+  CHECK(CGSizeEqualToSize(sv.contentSize, CGSizeMake(402, 1510)), "%@", NSStringFromCGSize(sv.contentSize));
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 400), 0.1);
+  SIMHostAdvance(3);
+  CHECK(sv.contentOffset.y > 200);
+  FRAME(content, 0, 0, 402, 1500);
+
+  UIView *card = [UIView new];
+  UILabel *t = (UILabel *)Auto(card, [UILabel new]);
+  t.numberOfLines = 0;
+  t.text = @"Some text long enough that it takes more than one line when it is narrow";
+  [NSLayoutConstraint activateConstraints:@[ [t.topAnchor constraintEqualToAnchor:card.topAnchor constant:10], [t.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
+    [t.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:10], [t.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-10] ]];
+  CGSize fit = [card systemLayoutSizeFittingSize:CGSizeMake(200, 0) withHorizontalFittingPriority:1000 verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+  NEAR(fit.width, 200, 0);
+  NEAR(fit.height, 20 + [t sizeThatFits:CGSizeMake(180, 0)].height, 0.34);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"stack.png"]);
+}
+
+static void TestCanvas(NSString *dir) {
+  for (NSString *name in CanvasPageNames())
+    for (NSString *mode in @[ @"light", @"dark" ]) {
+      SIMHostSetDarkMode([mode isEqual:@"dark"]);
+      gWindow.rootViewController = CanvasPage(name);
+      SIMHostAdvance(0);
+      WriteOutput(dir, [NSString stringWithFormat:@"%@-%@", name, mode]);
+    }
+  SIMHostSetDarkMode(NO);
+}
+
+@interface TraitView : UIView
+@property(nonatomic) int changes, draws;
+@property(nonatomic) CGFloat drawnWhite;
+@end
+@implementation TraitView
+- (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; self.changes++; }
+- (void)drawRect:(CGRect)r { CGFloat w; [UIColor.labelColor getRed:&w green:NULL blue:NULL alpha:NULL]; self.drawnWhite = w; self.draws++; }
+@end
+static CGFloat Red(CGColorRef c) { return CGColorGetComponents(c)[0]; }
+static void TestDarkMode(void) {
+  UIView *root = FreshRoot();
+  TraitView *v = [[TraitView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
+  TraitView *pinned = [[TraitView alloc] initWithFrame:CGRectMake(0, 60, 50, 50)];
+  v.backgroundColor = pinned.backgroundColor = UIColor.systemBackgroundColor;
+  pinned.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  [root addSubview:v];
+  [root addSubview:pinned];
+  SIMHostAdvance(0);
+  CHECK(v.changes == 0); NEAR(Red(v.layer.backgroundColor), 1, 1e-9); NEAR(v.drawnWhite, 0, 1e-9);
+  SIMHostSetDarkMode(YES);
+  SIMHostAdvance(0);
+  CHECK(v.changes == 1 && v.draws == 2); NEAR(Red(v.layer.backgroundColor), 0, 1e-9); NEAR(v.drawnWhite, 1, 1e-9);
+  CHECK(pinned.changes == 0 && pinned.draws == 1); NEAR(Red(pinned.layer.backgroundColor), 1, 1e-9);
+  CHECK(v.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  UIColor *faded = [UIColor.labelColor colorWithAlphaComponent:0.5];
+  NEAR(Red([faded resolvedColorWithTraitCollection:v.traitCollection].CGColor), 1, 1e-9);
+  NEAR(Red([faded resolvedColorWithTraitCollection:pinned.traitCollection].CGColor), 0, 1e-9);
+  UIColor *accent = [UIColor colorNamed:@"Accent"];
+  NEAR(Red([accent resolvedColorWithTraitCollection:pinned.traitCollection].CGColor), 0.5, 1e-9);
+  NEAR(Red([accent resolvedColorWithTraitCollection:v.traitCollection].CGColor), 48 / 255.0, 1e-9);
+  CHECK([UIColor colorNamed:@"Nothing"] == nil);
+  UIImage *i = [UIImage imageNamed:@"DarkPair"];
+  CHECK(i.scale == 1 && i.renderingMode == UIImageRenderingModeAlwaysTemplate);
+  UIImageView *iv = [[UIImageView alloc] initWithImage:i];
+  [root addSubview:iv];
+  size_t dark = CGImageGetWidth((__bridge CGImageRef)iv.layer.contents);
+  SIMHostSetDarkMode(NO);
+  SIMHostAdvance(0);
+  CHECK(CGImageGetWidth((__bridge CGImageRef)iv.layer.contents) == dark * 3);
+  CHECK(v.changes == 2);
+}
+static void TestImages(void) {
+  UIImage *i = [UIImage imageNamed:@"Pattern"];
+  CHECK(i.scale == 3); CHECK([UIImage imageNamed:@"Nothing"] == nil);
+  CHECK([UIImage imageWithData:[@"junk" dataUsingEncoding:NSUTF8StringEncoding]] == nil);
+  UIImage *made = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 5)] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.redColor setFill];
+    [c fillRect:CGRectMake(0, 0, 10, 5)];
+    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(1, 1, 3, 3)] fill];
+  }];
+  CHECK(made.size.width == 10 && made.size.height == 5 && made.scale == 3);
+  UIImage *back = [UIImage imageWithData:UIImagePNGRepresentation(made) scale:3];
+  CHECK(back.size.width == 10 && CGImageGetHeight(back.CGImage) == 15);
+  UIImageView *v = [[UIImageView alloc] initWithImage:made];
+  CHECK(CGSizeEqualToSize(v.bounds.size, made.size) && CGSizeEqualToSize(v.intrinsicContentSize, made.size));
+  UIImage *star = [UIImage systemImageNamed:@"star.fill"];
+  if (star) {
+    UIImage *big = [UIImage systemImageNamed:@"star.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:34]];
+    CHECK(star.symbolImage && star.scale == 3 && star.size.width > 15 && star.size.width < 25, "%g", star.size.width);
+    NEAR(big.size.width, star.size.width * 2, 2);
+    UIImageView *sv = [[UIImageView alloc] initWithImage:star];
+    sv.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:34];
+    NEAR(sv.intrinsicContentSize.width, big.size.width, 1e-9);
+    sv.tintColor = UIColor.redColor;
+    CHECK(star.baselineOffsetFromBottom > 0);
+  }
+  UIBezierPath *p = [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, 10, 10)];
+  [p appendPath:[UIBezierPath bezierPathWithRect:CGRectMake(2, 2, 6, 6)]];
+  CHECK([p containsPoint:CGPointMake(5, 5)]);
+  p.usesEvenOddFillRule = YES;
+  CHECK(![p containsPoint:CGPointMake(5, 5)]);
+  [p applyTransform:CGAffineTransformMakeTranslation(5, 0)];
+  NEAR(p.bounds.origin.x, 5, 1e-9);
+}
+
+@interface LogVC : UIViewController
+@property(nonatomic, copy) NSString *name;
+@end
+@implementation LogVC
+- (void)viewDidLoad { [super viewDidLoad]; self.view.backgroundColor = UIColor.whiteColor; }
+- (void)viewWillAppear:(BOOL)a { Log([NSString stringWithFormat:@"%@ willAppear %d", _name, a]); }
+- (void)viewDidAppear:(BOOL)a { Log([NSString stringWithFormat:@"%@ didAppear %d", _name, a]); }
+- (void)viewWillDisappear:(BOOL)a { Log([NSString stringWithFormat:@"%@ willDisappear %d", _name, a]); }
+- (void)viewDidDisappear:(BOOL)a { Log([NSString stringWithFormat:@"%@ didDisappear %d", _name, a]); }
+@end
+static LogVC *Named(NSString *n) { LogVC *v = [LogVC new]; v.name = n; v.title = n; return v; }
+static void TestNavigation(void) {
+  [gLog removeAllObjects];
+  LogVC *a = Named(@"A"), *b = Named(@"B");
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
+  gWindow.rootViewController = n;
+  SIMHostAdvance(0.1);
+  CHECK(([gLog isEqualToArray:@[ @"A willAppear 0", @"A didAppear 0" ]]), "%@", gLog);
+  CGFloat bar = n.navigationBar.frame.size.height;
+  NEAR(a.view.safeAreaInsets.top, 62 + bar, 1e-9);
+  [gLog removeAllObjects];
+  [n pushViewController:b animated:YES];
+  SIMHostAdvance(0.1);
+  CHECK(([gLog isEqualToArray:@[ @"A willDisappear 1", @"B willAppear 1" ]]), "%@", gLog);
+  CHECK(a.view.window && b.view.window && b.navigationController == n && n.topViewController == b);
+  SIMHostAdvance(0.5);
+  CHECK(([[gLog subarrayWithRange:NSMakeRange(2, gLog.count - 2)] isEqualToArray:@[ @"A didDisappear 1", @"B didAppear 1" ]]), "%@", gLog);
+  CHECK(!a.view.window);
+  [gLog removeAllObjects];
+  SIMHostTap(Center(@"BackButton"));
+  SIMHostAdvance(0.6);
+  CHECK(([gLog isEqualToArray:@[ @"B willDisappear 1", @"A willAppear 1", @"B didDisappear 1", @"A didAppear 1" ]]), "%@", gLog);
+  CHECK(!b.parentViewController && n.viewControllers.count == 1);
+  // Swipe from the edge: a short one springs back, a long one pops.
+  [n pushViewController:b animated:NO];
+  SIMHostAdvance(0.1);
+  SIMHostSwipe(CGPointMake(5, 400), CGPointMake(60, 400), 1);
+  SIMHostAdvance(0.5);
+  CHECK(n.topViewController == b && b.view.window && !a.view.window);
+  [gLog removeAllObjects];
+  SIMHostSwipe(CGPointMake(5, 400), CGPointMake(300, 400), 0.3);
+  SIMHostAdvance(0.6);
+  CHECK(n.topViewController == a && a.view.window && !b.view.window);
+  CHECK([gLog.lastObject isEqual:@"A didAppear 1"], "%@", gLog);
+  [n setNavigationBarHidden:YES animated:NO];
+  SIMHostAdvance(0);
+  NEAR(a.view.safeAreaInsets.top, 62, 1e-9);
+}
+
+static void TestContacts(NSString *dir) {
+  ContactList *list = [ContactList new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:list];
+  gWindow.rootViewController = n;
+  SIMHostAdvance(0.1);
+  WriteOutput(dir, @"contacts-list");
+  UITableView *t = list.tableView;
+  CGFloat inset = t.adjustedContentInset.top, bar = n.navigationBar.frame.size.height;
+  NEAR(inset, CGRectGetMaxY(n.navigationBar.frame), 1e-9);
+  NEAR(t.contentOffset.y, -inset, 1e-9);
+  CHECK(t.numberOfSections == 15 && t.visibleCells.count >= 5);
+  CHECK(SIMHostFindElement(@"Austin"));
+  SIMHostTap(Center(@"toggleCities"));
+  CHECK(!SIMHostFindElement(@"Austin"));
+  SIMHostTap(Center(@"toggleCities"));
+  // Scrolling folds the large title away; pulling down brings it back.
+  SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 300), 0.25);
+  SIMHostAdvance(2);
+  WriteOutput(dir, @"contacts-scrolled");
+  NEAR(n.navigationBar.frame.size.height, bar - 52, 1e-9);
+  CHECK(t.contentOffset.y > 50);
+  SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 800), 0.1);
+  SIMHostAdvance(3);
+  NEAR(n.navigationBar.frame.size.height, bar, 1e-6);
+  NEAR(t.contentOffset.y, -inset, 1e-6);
+  // A small drag must not leave it half open.
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 565), 1);
+  SIMHostAdvance(2);
+  CGFloat h = n.navigationBar.frame.size.height;
+  CHECK(fabs(h - bar) < 1e-6 || fabs(h - bar + 52) < 1e-6, "%g", h);
+  t.contentOffset = CGPointMake(0, -inset);
+  SIMHostAdvance(0);
+
+  SIMHostTap(Center(@"contact-barnes"));
+  SIMHostAdvance(0.15);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"contacts-pushing.png"]);
+  SIMHostAdvance(0.6);
+  WriteOutput(dir, @"contacts-detail");
+  CHECK([SIMHostFindElement(@"name")[@"label"] isEqual:@"Bea Barnes"] && [SIMHostFindElement(@"city-value")[@"label"] isEqual:@"Boston"]);
+  SIMHostTap(CGPointMake(30, 80));
+  SIMHostAdvance(0.8);
+  CHECK(n.topViewController == list && !t.indexPathForSelectedRow);
+  NEAR(t.contentOffset.y, -inset, 1e-6);
+
+  // Partial swipe opens Delete, a tap elsewhere closes it, a full swipe deletes.
+  CGPoint p = Center(@"contact-aziz");
+  SIMHostSwipe(CGPointMake(380, p.y), CGPointMake(290, p.y), 0.4);
+  SIMHostAdvance(0.5);
+  WriteOutput(dir, @"contacts-swiped");
+  CHECK(SIMHostFindElement(@"Delete"));
+  SIMHostTap(Center(@"contact-abbott"));
+  SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"Delete") && n.topViewController == list);
+  SIMHostSwipe(CGPointMake(380, p.y), CGPointMake(30, p.y), 0.3);
+  SIMHostAdvance(0.1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"contacts-deleting.png"]);
+  SIMHostAdvance(0.8);
+  CHECK(!SIMHostFindElement(@"contact-aziz") && [t numberOfRowsInSection:0] == 1);
+  p = Center(@"contact-abbott");
+  SIMHostSwipe(CGPointMake(380, p.y), CGPointMake(290, p.y), 0.4);
+  SIMHostAdvance(0.5);
+  SIMHostTap(Center(@"Delete"));
+  SIMHostAdvance(0.8);
+  CHECK(t.numberOfSections == 14 && !SIMHostFindElement(@"contact-abbott"));
+  WriteOutput(dir, @"contacts-after-delete");
+
+  // Search: the bar takes the place of the titles, typing filters, Cancel brings everything back.
+  SIMHostTap(Center(@"Search"));
+  SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"toggleCities") && SIMHostFindElement(@"Cancel"));
+  SIMHostType(@"an");
+  SIMHostAdvance(0.1);
+  WriteOutput(dir, @"contacts-search");
+  CHECK([list.navigationItem.searchController.searchBar.text isEqual:@"An"]);  // sentences start with a capital
+  CHECK(t.numberOfSections == 4 && t.contentOffset.y == -t.adjustedContentInset.top);
+  SIMHostTap(Center(@"Clear text"));
+  CHECK(t.numberOfSections == 14);
+  SIMHostTap(Center(@"Cancel"));
+  SIMHostAdvance(0.5);
+  CHECK(SIMHostFindElement(@"toggleCities") && !SIMHostFindElement(@"Cancel"));
+  NEAR(n.navigationBar.frame.size.height, bar, 1e-6);
+  NEAR(t.contentOffset.y, -inset, 1e-6);
+}
+
+@interface FieldDelegate : NSObject <UITextFieldDelegate>
+@end
+@implementation FieldDelegate
+- (void)textFieldDidBeginEditing:(UITextField *)f { Log(@"begin"); }
+- (void)textFieldDidEndEditing:(UITextField *)f { Log(@"end"); }
+- (BOOL)textField:(UITextField *)f shouldChangeCharactersInRange:(NSRange)r replacementString:(NSString *)s {
+  return [s rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].length == 0;
+}
+- (BOOL)textFieldShouldReturn:(UITextField *)f { [f resignFirstResponder]; return YES; }
+@end
+static void TestTextField(void) {
+  UIViewController *vc = [UIViewController new];
+  gWindow.rootViewController = vc;
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(50, 200, 120, 34)];
+  f.borderStyle = UITextBorderStyleRoundedRect;
+  f.placeholder = @"Name";
+  f.accessibilityIdentifier = @"field";
+  FieldDelegate *d = [FieldDelegate new];
+  f.delegate = d;
+  [vc.view addSubview:f];
+  SIMHostAdvance(0);
+  [gLog removeAllObjects];
+  __block int changes = 0;
+  [f addAction:[UIAction actionWithHandler:^(UIAction *a) { changes++; }] forControlEvents:UIControlEventEditingChanged];
+  SIMHostType(@"lost");
+  CHECK(!f.hasText && [SIMHostFindElement(@"field")[@"value"] isEqual:@"Name"]);
+  SIMHostTap(Center(@"field"));
+  CHECK(f.isFirstResponder && f.editing && [gLog isEqualToArray:@[ @"begin" ]]);
+  SIMHostType(@"zoë 7is. ok 😀");
+  CHECK([f.text isEqual:@"Zoë is. Ok 😀"], "%@", f.text);
+  CHECK(changes == 12, "%d", changes);
+  SIMHostKey(@"delete"); SIMHostKey(@"delete");
+  CHECK([f.text isEqual:@"Zoë is. Ok"], "%@", f.text);
+  SIMHostKey(@"left"); SIMHostKey(@"left"); SIMHostType(@"x");
+  CHECK([f.text isEqual:@"Zoë is. XOk"], "%@", f.text);
+  // A tap puts the caret between letters, two taps pick a word.
+  SIMHostAdvance(1);
+  SIMHostTap(CGPointMake(58, 217));
+  CHECK([f offsetFromPosition:f.beginningOfDocument toPosition:f.selectedTextRange.start] == 0);
+  SIMHostTap(CGPointMake(62, 217));
+  CHECK([[f textInRange:f.selectedTextRange] isEqual:@"Zoë"], "%@", [f textInRange:f.selectedTextRange]);
+  SIMHostKey(@"delete");
+  CHECK([f.text isEqual:@" is. XOk"], "%@", f.text);
+  SIMHostType(@"\n");
+  CHECK(!f.isFirstResponder && [gLog.lastObject isEqual:@"end"]);
+  f.secureTextEntry = YES;
+  CHECK([SIMHostFindElement(@"field")[@"value"] isEqual:@"••••••••"]);
+}
+
+// 1,000 rows whose text wraps, changed in batches.
+@interface BigTable : UITableViewController
+@property(nonatomic, strong) NSMutableArray<NSString *> *rows;
+@property(nonatomic) int made;
+@end
+@implementation BigTable
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)_rows.count; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"x"];
+  if (!c) { c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"x"]; _made++; }
+  c.textLabel.numberOfLines = 0;
+  c.textLabel.text = _rows[p.row];
+  return c;
+}
+@end
+static void TestTable(void) {
+  BigTable *b = [[BigTable alloc] initWithStyle:UITableViewStyleInsetGrouped];
+  b.rows = [NSMutableArray new];
+  for (int i = 0; i < 1000; i++) [b.rows addObject:[NSString stringWithFormat:@"Row %d%@", i, i % 3 ? @"" : @" with enough words in it that the text has to go on to a second line of the cell"]];
+  gWindow.rootViewController = b;
+  SIMHostAdvance(0);
+  UITableView *t = b.tableView;
+  CGRect r0 = [t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]], r1 = [t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
+  CHECK(r0.size.height > r1.size.height && r0.origin.x == 16 && r0.size.width == 370, "%@", NSStringFromCGRect(r0));
+  for (int i = 0; i < 5; i++) { SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 100), 0.08); SIMHostAdvance(0.3); }
+  SIMHostAdvance(3);
+  CHECK(b.made < 30, "%d cells made", b.made);
+  [t scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:999 inSection:0] atScrollPosition:UITableViewScrollPositionBottom animated:NO];
+  SIMHostAdvance(0);
+  t.contentOffset = CGPointMake(0, -t.adjustedContentInset.top);
+  SIMHostAdvance(0);
+  [t performBatchUpdates:^{
+    [b.rows removeObjectAtIndex:1];
+    [b.rows insertObject:@"New" atIndex:0];
+    [t deleteRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:1 inSection:0] ] withRowAnimation:UITableViewRowAnimationFade];
+    [t insertRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationFade];
+  } completion:nil];
+  SIMHostAdvance(0.5);
+  for (int i = 0; i < 4; i++) {
+    UITableViewCell *c = [t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:0]];
+    CHECK([c.textLabel.text isEqual:b.rows[i]], "%@", c.textLabel.text);
+    CHECK(CGRectEqualToRect(c.frame, [t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:0]]));
+  }
+  BOOL threw = NO;
+  @try { [t deleteRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationNone]; }
+  @catch (NSException *e) { threw = [e.name isEqual:NSInternalInconsistencyException]; }
+  CHECK(threw);
+}
+
+static void Both(NSString *dir, NSString *name) {
+  SIMHostSetDarkMode(YES);
+  SIMHostAdvance(0);
+  WriteOutput(dir, [name stringByAppendingString:@"-dark"]);
+  SIMHostSetDarkMode(NO);
+  SIMHostAdvance(0);
+  WriteOutput(dir, [name stringByAppendingString:@"-light"]);
+}
+// The steps of test-apps/04-settings-uikit/flow.json, then what it doesn't touch.
+static void TestSettings(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"settings"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  SettingsList *list = [SettingsList new];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:list];
+  SIMHostAdvance(0.1);
+  Both(dir, @"initial");
+  SIMHostTap(Center(@"wifi")); SIMHostTap(Center(@"Dark")); SIMHostTap(Center(@"Increment")); SIMHostTap(Center(@"Increment"));
+  SIMHostAdvance(0.5);
+  Both(dir, @"changed");
+  CHECK([SIMHostFindElement(@"wifi")[@"value"] isEqual:@"0"] && SIMHostFindElement(@"Off"));
+  CHECK([SIMHostFindElement(@"copiesLabel")[@"label"] isEqual:@"Copies: 3"]);
+  CHECK([SIMHostFindElement(@"Dark")[@"value"] isEqual:@"1"] && [SIMHostFindElement(@"Auto")[@"value"] isEqual:@"0"]);
+
+  SIMHostSwipe(CGPointMake(30, 700), CGPointMake(30, 300), 0.3);
+  SIMHostAdvance(1.5);
+  SIMHostTap(Center(@"reset"));
+  SIMHostAdvance(0.5);
+  Both(dir, @"reset-alert");
+  CHECK(list.presentedViewController && list.presentedViewController.presentingViewController == list.navigationController);
+  SIMHostTap(CGPointMake(20, 200));  // outside: an alert stays
+  SIMHostAdvance(0.5);
+  CHECK(list.presentedViewController);
+  SIMHostTap(Center(@"Reset"));
+  SIMHostAdvance(1);
+  Both(dir, @"after-reset");
+  CHECK(!list.presentedViewController && [SIMHostFindElement(@"copiesLabel")[@"label"] isEqual:@"Copies: 1"]);
+
+  // Drag the thumb to the end; the table must stay where it is.
+  CGFloat y = list.tableView.contentOffset.y;
+  CGPoint p = Center(@"volume");
+  SIMHostSwipe(p, CGPointMake(p.x + 120, p.y - 40), 0.3);
+  CHECK([SIMHostFindElement(@"volumeLabel")[@"label"] isEqual:@"Volume 100%"], "%@", SIMHostFindElement(@"volumeLabel")[@"label"]);
+  NEAR(list.tableView.contentOffset.y, y, 1e-9);
+
+  SIMHostTap(Center(@"language"));
+  SIMHostAdvance(0.5);
+  Both(dir, @"menu");
+  SIMHostTap(Center(@"Français"));
+  SIMHostAdvance(0.5);
+  CHECK([SIMHostFindElement(@"language")[@"label"] isEqual:@"Français"] && !SIMHostFindElement(@"日本語"));
+
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:[SettingsList new]];
+  SIMHostAdvance(0.1);
+  SIMHostTap(Center(@"name"));
+  SIMHostType(@"Sam Rivera\n");
+  SIMHostAdvance(1);
+  Both(dir, @"name-entered");
+}
+
+@interface Recorder : UIViewController
+@property(nonatomic) NSMutableArray *log;
+@end
+@implementation Recorder
+- (instancetype)init { if ((self = [super init])) _log = [NSMutableArray new]; return self; }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [_log addObject:@"willAppear"]; }
+- (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [_log addObject:@"didAppear"]; }
+- (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_log addObject:@"willDisappear"]; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_log addObject:@"didDisappear"]; }
+@end
+static void TestPresenting(NSString *dir) {
+  Recorder *a = [Recorder new], *b = [Recorder new];
+  a.view.backgroundColor = UIColor.systemTealColor;
+  b.view.backgroundColor = UIColor.systemBackgroundColor;
+  gWindow.rootViewController = a;
+  SIMHostAdvance(0);
+  __block int done = 0;
+  // A sheet leaves the screen below in place; full screen takes it away.
+  [a presentViewController:b animated:YES completion:^{ done++; }];
+  SIMHostAdvance(1);
+  Both(dir, @"sheet");
+  CHECK(done == 1 && a.presentedViewController == b && b.presentingViewController == a);
+  CHECK(a.log.count == 2 && [b.log isEqual:(@[ @"willAppear", @"didAppear" ])], "%@ %@", a.log, b.log);
+  CHECK(b.view.safeAreaInsets.top == 0);
+  SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 340), 0.6);  // springs back
+  SIMHostAdvance(1);
+  CHECK(a.presentedViewController == b);
+  SIMHostSwipe(CGPointMake(200, 200), CGPointMake(200, 750), 0.3);
+  SIMHostAdvance(1);
+  CHECK(!a.presentedViewController && !b.view.window && b.log.count == 4, "%@", b.log);
+  CHECK(CGAffineTransformIsIdentity(a.view.superview.transform));
+
+  [a.log removeAllObjects];
+  b.modalPresentationStyle = UIModalPresentationFullScreen;
+  [a presentViewController:b animated:YES completion:nil];
+  // Dismissing before it has arrived waits for it.
+  SIMHostAdvance(0.1);
+  [b dismissViewControllerAnimated:YES completion:^{ done++; }];
+  SIMHostAdvance(1.5);
+  CHECK(done == 2 && !a.presentedViewController);
+  CHECK([a.log isEqual:(@[ @"willDisappear", @"didDisappear", @"willAppear", @"didAppear" ])], "%@", a.log);
+  [a presentViewController:b animated:NO completion:^{ done++; }];
+  CHECK(done == 3 && b.view.window);
+  [a dismissViewControllerAnimated:NO completion:nil];
+  CHECK(!b.view.window);
+
+  __block NSString *typed = nil;
+  UIAlertController *q = [UIAlertController alertControllerWithTitle:@"Rename" message:nil preferredStyle:UIAlertControllerStyleAlert];
+  [q addTextFieldWithConfigurationHandler:^(UITextField *f) { f.placeholder = @"Name"; f.accessibilityIdentifier = @"rename"; }];
+  __weak UIAlertController *weak = q;
+  for (NSString *t in @[ @"Save", @"Save a Copy", @"Cancel" ])
+    [q addAction:[UIAlertAction actionWithTitle:t style:[t isEqual:@"Cancel"] ? UIAlertActionStyleCancel : UIAlertActionStyleDefault handler:^(UIAlertAction *x) { typed = weak.textFields[0].text; }]];
+  [a presentViewController:q animated:YES completion:nil];
+  SIMHostAdvance(0.5);
+  SIMHostType(@"Bob");
+  SIMHostAdvance(0.1);
+  Both(dir, @"alert-field");
+  CHECK([SIMHostFindElement(@"Cancel")[@"frame"][1] doubleValue] > [SIMHostFindElement(@"Save a Copy")[@"frame"][1] doubleValue]);
+  SIMHostTap(Center(@"Save"));
+  SIMHostAdvance(0.5);
+  CHECK([typed isEqual:@"Bob"], "%@", typed);
+
+  UIAlertController *s = [UIAlertController alertControllerWithTitle:nil message:@"Pick one" preferredStyle:UIAlertControllerStyleActionSheet];
+  [s addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:nil]];
+  __block BOOL cancelled = NO;
+  [s addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { cancelled = YES; }]];
+  [a presentViewController:s animated:YES completion:nil];
+  SIMHostAdvance(0.5);
+  Both(dir, @"action-sheet");
+  SIMHostTap(CGPointMake(200, 200));
+  SIMHostAdvance(0.5);
+  CHECK(cancelled && !a.presentedViewController);
+}
+static void TestControls(void) {
+  UIView *root = FreshRoot();
+  UIStepper *s = [UIStepper new];
+  s.frame = CGRectMake(20, 100, 0, 0);
+  s.maximumValue = 2; s.wraps = YES;
+  s.accessibilityIdentifier = @"s";
+  [root addSubview:s];
+  SIMHostAdvance(0);
+  for (int i = 0; i < 3; i++) SIMHostTap(Center(@"s-Increment"));
+  NEAR(s.value, 0, 0);
+  UISegmentedControl *g = [[UISegmentedControl alloc] initWithItems:@[ @"A", @"B", @"C" ]];
+  g.frame = CGRectMake(20, 200, 300, 32);
+  [root addSubview:g];
+  g.selectedSegmentIndex = 1;
+  [g insertSegmentWithTitle:@"Z" atIndex:0 animated:NO];
+  CHECK(g.selectedSegmentIndex == 2 && g.numberOfSegments == 4);
+  [g removeSegmentAtIndex:2 animated:NO];
+  CHECK(g.selectedSegmentIndex == UISegmentedControlNoSegment);
+  [g setEnabled:NO forSegmentAtIndex:0];
+  SIMHostAdvance(0);
+  SIMHostTap(Center(@"Z"));
+  CHECK(g.selectedSegmentIndex == -1);
+  UISlider *l = [[UISlider alloc] initWithFrame:CGRectMake(20, 300, 200, 33)];
+  l.minimumValue = 10; l.maximumValue = 20; l.value = 50;
+  NEAR(l.value, 20, 0);
+  // A switch keeps to its size, and Auto Layout sees it 2 points narrower.
+  UISwitch *w = [[UISwitch alloc] initWithFrame:CGRectMake(5, 5, 300, 300)];
+  w.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:w];
+  [NSLayoutConstraint activateConstraints:@[ [w.trailingAnchor constraintEqualToAnchor:root.leadingAnchor constant:200], [w.topAnchor constraintEqualToAnchor:root.topAnchor constant:400] ]];
+  SIMHostAdvance(0);
+  NEAR(CGRectGetMaxX(w.frame), 202, 1e-6); NEAR(w.frame.origin.y, 400, 1e-6);
+  NEAR(w.bounds.size.width, w.intrinsicContentSize.width + 2, 1e-6);
+}
+
+int main(int argc, char **argv) {
+  @autoreleasepool {
+    NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+    gLog = [NSMutableArray new];
+    if (argc > 2 && !strcmp(argv[2], "iphone16")) {
+      SIMHostSetDevice(SIMDeviceIPhone16);
+      SIMHostLaunch(@"AppDelegate");
+      TestHello(dir);
+      TestCanvas(dir);
+      TestContacts(dir);
+      TestSettings(dir);
+      TestPresenting(dir);
+      printf("%d checks, %d failed\n", gChecks, gFailures);
+      return gFailures != 0;
+    }
+    SIMHostLaunch(@"AppDelegate");
+    TestHello(dir);
+    TestGeometry();
+    TestOrder();
+    TestLabel();
+    TestControlsAndGestures();
+    TestScroll(dir);
+    TestAnimation();
+    TestAutoLayout(dir);
+    TestStacksAndScroll(dir);
+    TestCanvas(dir);
+    TestDarkMode();
+    TestImages();
+    TestNavigation();
+    TestContacts(dir);
+    TestTable();
+    TestTextField();
+    TestSettings(dir);
+    TestPresenting(dir);
+    TestControls();
+    printf("%d checks, %d failed\n", gChecks, gFailures);
+  }
+  return gFailures != 0;
+}

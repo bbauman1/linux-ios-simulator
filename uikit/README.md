@@ -1,0 +1,73 @@
+# UIKit
+
+A clean-room UIKit in Objective-C, for Swift and Objective-C apps. Names and signatures come from Apple's public
+documentation; no SDK header was read or copied.
+
+- `include/UIKit`, `include/QuartzCore`, `include/CoreGraphics`: public headers, with a module map for Swift
+- `include/SIMHost.h`: the simulator's side. Launch an app headlessly, send touches, step time, take a screenshot, read
+  the accessibility tree
+- `src/`: `CALayer` sits on the renderer's layer tree (`simrender.h`, owned by the rendering track); everything else sits on `CALayer`
+- `examples/hello.m`: `test-apps/01-hello-uikit` in Objective-C, as an ordinary app
+- `tests/main.m`: runs headlessly with a simulated clock, so results are repeatable
+
+## Build and test (Ubuntu 24.04)
+
+```sh
+sudo scripts/setup-runtime.sh   # once: libobjc2, libdispatch and GNUstep Foundation in /opt/openswift/gnustep
+cmake -G Ninja -S . -B build -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_OBJC_COMPILER=/usr/bin/clang \
+  -DSIMRENDER_INCLUDE=<folder with simrender.h> -DSIMRENDER_LIBRARY=<built renderer library>
+ninja -C build && ctest --test-dir build --output-on-failure
+```
+
+The renderer comes from `rendering/`. Add `-DSIMLINK_DIR=<viewer/link>` to connect apps to the viewer, then run one with
+`simview run -- build/hello_uikit`.
+
+`-DSIMSYMBOLS_DIR=<folder with SimSymbols' include and lib>` adds `UIImage(systemName:)`.
+
+Swift and `@import UIKit` need the module maps for Foundation in `compiler/overlay/include`.
+
+## What works
+
+Each of these has a test in `tests/main.m`:
+
+- Views, layers, windows, scenes, view controllers and appearance callbacks, hit testing, safe area, autoresizing masks
+- Auto Layout: anchors, priorities, intrinsic sizes, wrapping labels, baselines, layout guides, scroll view content,
+  `systemLayoutSizeFitting`, and `UIStackView` (fill and fill equally are tested; the other distributions are not)
+- `UIView` animations with curves and springs, and animated constraint changes
+- Tap, double tap, long press and pan recognizers, and `UIControl` target-action and `UIAction`
+- Light and dark mode: trait collections, overrides, dynamic and system colours, changes while running
+- `CGPath`, `CGContext`, `UIBezierPath`, `CAGradientLayer`, `CAShapeLayer` (the shape layer has no test yet)
+- `UIImage` from files, data, compiled asset catalogs and system symbols, resizable and template images, `UIImageView`,
+  `UIGraphicsImageRenderer`; colours by name
+- Attributed text: fonts, designs, colours, kerning, underlines, paragraph style (one per text)
+- `UINavigationController` with large titles, bar buttons, edge swipe and search; `UITableView` with sections, self-sizing
+  cells, content configurations, reuse, batch updates and swipe actions
+- `UITextField` with delegate, caret, selection, clear button and secure entry, typed into from the viewer
+- `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact look only; a tap does
+  not open the calendar), `UIActivityIndicatorView` (does not turn, no test)
+- Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
+  with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
+- `UILabel`, `UIButton` (title only) and `UIScrollView` (drag, momentum, bounce, paging, indicators)
+
+`01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
+element of the accessibility trees agrees, except that the title of the "Tap me" button is 58.33 points wide and not 58,
+because the open font is not Apple's. Outside text, at most 0.11% of a page's pixels differ visibly.
+Scroll physics follow published constants and have not been measured against Apple's simulator.
+
+`03-contacts-uikit` runs whole: navigation, large titles, table, search, detail page, swipe to delete. Its layout follows
+Apple's iOS 18.0 reference. On iOS 27 the glass bars are only approximated and the search field sits under the title, not
+at the bottom of the screen. Swipe buttons and push timing are not measured yet.
+
+`04-settings-uikit` runs whole, except for its very large text setting. On iOS 18.0 its layout agrees with Apple's to within a
+pixel, apart from text widths, and 1.2 to 1.7% of a page's pixels differ visibly, mostly in text. iOS 27 is close but its
+materials are approximated.
+
+## Not yet
+
+`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection views, table editing mode, diffable data sources, storyboards, `UIButton.Configuration`, visual format constraints, right-to-left
+layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
+it yet.
+
+## Licences of what it links
+
+libobjc2 is MIT, libdispatch is Apache 2.0, GNUstep Base (Foundation) is LGPL 2.1 and is linked as a separate shared library.

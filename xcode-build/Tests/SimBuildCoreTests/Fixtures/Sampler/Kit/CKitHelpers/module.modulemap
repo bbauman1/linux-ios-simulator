@@ -1,0 +1,4 @@
+module CKitHelpers {
+  header "helpers.h"
+  export *
+}

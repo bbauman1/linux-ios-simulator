@@ -1,0 +1,10 @@
+[
+  { "id": 1, "name": "Stoneware Mug", "image": "mug", "price": 18.5, "featured": true, "summary": "A heavy mug with a wide handle. Keeps coffee warm for longer than it should." },
+  { "id": 2, "name": "Reading Lamp", "image": "lamp", "price": 64, "featured": true, "summary": "Warm light, a fabric shade and a switch you can find in the dark." },
+  { "id": 3, "name": "Potted Fern", "image": "plant", "price": 27.25, "featured": false, "summary": "Happy in low light. Water it once a week." },
+  { "id": 4, "name": "Lounge Chair", "image": "chair", "price": 349, "featured": true, "summary": "A deep seat with solid oak legs, made for long afternoons." },
+  { "id": 5, "name": "Wall Clock", "image": "clock", "price": 42, "featured": false, "summary": "Silent movement. Takes one AA battery." },
+  { "id": 6, "name": "Bud Vase", "image": "vase", "price": 22, "featured": false, "summary": "Room for a single stem." },
+  { "id": 7, "name": "Field Notebook", "image": "book", "price": 12.75, "featured": false, "summary": "Ninety-six dotted pages, bound so that it lies flat." },
+  { "id": 8, "name": "Serving Bowl", "image": "bowl", "price": 38, "featured": false, "summary": "Large enough for a salad for six." }
+]

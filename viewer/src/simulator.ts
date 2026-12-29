@@ -1,0 +1,275 @@
+// Runs one app process and gives it input. Everything else is built on this.
+import { type ChildProcess, spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import type { Device } from "./devices.ts";
+import { Framebuffer, type Rect } from "./framebuffer.ts";
+import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
+import { type Element, parseTree } from "./tree.ts";
+
+const PROTOCOL_VERSION = 1;
+const MAX_LOG_LINES = 5000;
+const REQUEST_TIMEOUT = 10_000;
+
+export type Phase = "began" | "moved" | "ended" | "cancelled";
+export interface Touch { phase: Phase; touchId: number; x: number; y: number; time: number }
+export interface LogLine { n: number; stream: "stdout" | "stderr" | "simulator"; text: string }
+
+export interface State {
+  status: "stopped" | "starting" | "running" | "exited";
+  app: { name: string; bundleId: string } | null;
+  device: Device;
+  dark: boolean;
+  /** Why the app is not running, when it exited. */
+  exit: string | null;
+}
+
+interface Pending { resolve: (reply: LinkMessage) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
+
+interface Events {
+  state: [State];
+  frame: [Rect];
+  log: [LogLine];
+  /** Touches made through the agent API, so a viewer can show them. */
+  agentTouch: [Touch];
+}
+
+export class Simulator extends EventEmitter<Events> {
+  readonly framebuffer = new Framebuffer();
+  readonly logs: LogLine[] = [];
+  readonly socketPath: string;
+  state: State;
+
+  readonly #command: string[];
+  readonly #directory: string;
+  #server: Server | null = null;
+  #child: ChildProcess | null = null;
+  #socket: Socket | null = null;
+  #pending = new Map<number, Pending>();
+  #nextId = 1;
+  #nextLog = 1;
+
+  /** With an empty command the app is started by someone else, such as a debugger. */
+  constructor(command: string[], device: Device, dark = false) {
+    super();
+    this.#command = command;
+    this.#directory = mkdtempSync(join(tmpdir(), "simview-"));
+    this.socketPath = join(this.#directory, "app.sock");
+    this.state = { status: "stopped", app: null, device, dark, exit: null };
+  }
+
+  /** Resolves when the app has drawn its first frame. */
+  async start(): Promise<void> {
+    if (!this.#server) {
+      this.#server = createServer((socket) => this.#accept(socket));
+      await new Promise<void>((resolve, reject) => {
+        this.#server!.once("error", reject).listen(this.socketPath, resolve);
+      });
+    }
+    this.#update({ status: "starting", app: null, exit: null });
+    if (this.#command.length) this.#spawn();
+  }
+
+  async waitUntilRunning(timeout = 30_000): Promise<void> {
+    const check = (state: State) => {
+      if (state.status === "exited" || state.status === "stopped") throw new Error(this.#notRunning());
+      return state.status === "running";
+    };
+    if (check(this.state)) return;
+    await new Promise<void>((resolve, reject) => {
+      const finish = (error?: Error) => {
+        clearTimeout(timer);
+        this.off("state", listener);
+        if (error) reject(error);
+        else resolve();
+      };
+      const listener = (state: State) => {
+        try { if (check(state)) finish(); } catch (error) { finish(error as Error); }
+      };
+      const timer = setTimeout(() => finish(new Error("The app did not draw a frame in time")), timeout);
+      this.on("state", listener);
+    });
+  }
+
+  async restart(): Promise<void> {
+    if (!this.#command.length) throw new Error("This app was not started by simview, so it cannot restart it");
+    await this.#stopApp();
+    await this.start();
+    await this.waitUntilRunning();
+  }
+
+  async close(): Promise<void> {
+    await this.#stopApp();
+    this.#server?.close();
+    this.#server = null;
+    rmSync(this.#directory, { recursive: true, force: true });
+  }
+
+  touch(touch: Touch): void {
+    this.#requireRunning().write(encodeMessage({ type: "touch", ...touch }));
+  }
+
+  async request(type: string, fields: Record<string, unknown> = {}, timeout = REQUEST_TIMEOUT): Promise<LinkMessage> {
+    const socket = this.#requireRunning();
+    const id = this.#nextId++;
+    const reply = await new Promise<LinkMessage>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#pending.delete(id);
+        reject(new TimeoutError(`The app did not answer "${type}" within ${timeout} ms`));
+      }, timeout);
+      this.#pending.set(id, { resolve, reject, timer });
+      socket.write(encodeMessage({ ...fields, type, id }));
+    });
+    if (reply.error !== undefined) throw new Error(`The app refused "${type}": ${reply.error}`);
+    return reply;
+  }
+
+  async tree(): Promise<Element> {
+    return parseTree((await this.request("tree")).tree);
+  }
+
+  /** False when the app was still busy at the timeout, for example showing a spinner. */
+  async settle(timeout = 5000): Promise<boolean> {
+    try {
+      await this.request("idle", {}, timeout);
+      return true;
+    } catch (error) {
+      if (error instanceof TimeoutError) return false;
+      throw error;
+    }
+  }
+
+  async setDark(dark: boolean): Promise<void> {
+    await this.request("appearance", { dark });
+    this.#update({ dark });
+  }
+
+  #update(change: Partial<State>): void {
+    this.state = { ...this.state, ...change };
+    this.emit("state", this.state);
+  }
+
+  #log(stream: LogLine["stream"], text: string): void {
+    const line = { n: this.#nextLog++, stream, text };
+    this.logs.push(line);
+    if (this.logs.length > MAX_LOG_LINES) this.logs.shift();
+    this.emit("log", line);
+  }
+
+  #notRunning(): string {
+    const { status, exit } = this.state;
+    if (status === "starting") return "The app is still starting";
+    const errors = this.logs.filter((l) => l.stream === "stderr").slice(-5).map((l) => l.text);
+    return [`The app is not running${exit ? `: it ${exit}` : ""}`, ...errors].join("\n");
+  }
+
+  #requireRunning(): Socket {
+    if (!this.#socket || this.state.status !== "running") throw new Error(this.#notRunning());
+    return this.#socket;
+  }
+
+  #spawn(): void {
+    const [file, ...args] = this.#command as [string, ...string[]];
+    const child = spawn(file, args, {
+      env: { ...process.env, SIMLINK_SOCKET: this.socketPath },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    this.#child = child;
+    createInterface({ input: child.stdout! }).on("line", (line) => this.#log("stdout", line));
+    createInterface({ input: child.stderr! }).on("line", (line) => this.#log("stderr", line));
+    child.once("error", (error) => {
+      if (this.#child === child) this.#exited(`could not start: ${error.message}`);
+    });
+    // "close" comes after all output, so the last error lines are in the log by then.
+    child.once("close", (code, signal) => {
+      if (this.#child === child) this.#exited(signal ? `was ended by ${signal}` : `exited with code ${code}`);
+    });
+  }
+
+  #exited(reason: string): void {
+    this.#child = null;
+    this.#socket?.destroy();
+    this.#socket = null;
+    if (this.state.status === "exited") return;
+    this.#log("simulator", `The app ${reason}`);
+    this.#update({ status: "exited", exit: reason });
+    for (const { reject, timer } of this.#pending.values()) {
+      clearTimeout(timer);
+      reject(new Error(this.#notRunning()));
+    }
+    this.#pending.clear();
+  }
+
+  async #stopApp(): Promise<void> {
+    const child = this.#child;
+    if (!child) {
+      if (this.#socket) this.#exited("was stopped");
+      return;
+    }
+    const closed = new Promise((resolve) => child.once("close", resolve));
+    child.kill("SIGTERM");
+    const force = setTimeout(() => child.kill("SIGKILL"), 2000);
+    await closed;
+    clearTimeout(force);
+  }
+
+  #accept(socket: Socket): void {
+    if (this.#socket || (this.#command.length && !this.#child)) {
+      socket.destroy();
+      return;
+    }
+    this.#socket = socket;
+    if (!this.#command.length) this.#update({ status: "starting", app: null, exit: null });
+    socket.on("error", (error: NodeJS.ErrnoException) => {
+      // A crash also resets the connection. The exit reason says it better.
+      if (error.code !== "ECONNRESET" && error.code !== "EPIPE") this.#log("simulator", error.message);
+    });
+    socket.on("close", () => {
+      if (this.#socket !== socket) return;
+      this.#socket = null;
+      // A crashing process closes its socket just before it exits. Prefer that reason.
+      if (this.#child) {
+        const child = this.#child;
+        setTimeout(() => {
+          if (this.#child === child) child.kill("SIGKILL");
+        }, 1000).unref();
+      } else this.#exited("disconnected");
+    });
+    readMessages(socket, (message, payload) => {
+      if (this.#socket === socket) this.#receive(socket, message, payload);
+    });
+  }
+
+  #receive(socket: Socket, message: LinkMessage, payload: Buffer): void {
+    if (message.type === "hello") {
+      if (message.protocol !== PROTOCOL_VERSION) {
+        throw new Error(`the app uses link protocol ${message.protocol}, this server uses ${PROTOCOL_VERSION}`);
+      }
+      this.#update({ app: { name: String(message.name), bundleId: String(message.bundleId) } });
+      const { width, height, scale, safeTop, safeBottom } = this.state.device;
+      socket.write(encodeMessage({
+        type: "configure", width, height, scale, safeTop, safeBottom, dark: this.state.dark,
+      }));
+      return;
+    }
+    if (!this.state.app) throw new Error("the first message must be hello");
+    if (message.type === "frame") {
+      const rect = message.rect as Rect;
+      this.framebuffer.apply(message.width as number, message.height as number, rect, payload);
+      if (this.state.status === "starting") this.#update({ status: "running" });
+      this.emit("frame", rect);
+    } else if (message.type === "reply") {
+      const pending = this.#pending.get(message.id as number);
+      if (!pending) return; // answered after its timeout
+      this.#pending.delete(message.id as number);
+      clearTimeout(pending.timer);
+      pending.resolve(message);
+    }
+  }
+}
+
+export class TimeoutError extends Error {}

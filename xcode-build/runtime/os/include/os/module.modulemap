@@ -1,0 +1,7 @@
+module os [system] {
+  module lock { header "lock.h" export * }
+  module log { header "log.h" export * }
+  module signpost { header "signpost.h" export * }
+  link "os"
+  export *
+}

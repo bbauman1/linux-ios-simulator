@@ -1,0 +1,16 @@
+{
+  "scenarios": [
+    { "steps": [
+      { "shot": "shop" },
+      { "swipe": [330, 280, 60, 280] }, { "wait": 1 }, { "shot": "carousel-scrolled" },
+      { "swipe": [200, 700, 200, 250] }, { "wait": 1 }, { "shot": "grid-scrolled" }
+    ] },
+    { "steps": [
+      { "tap": "featured-1" }, { "wait": 1 }, { "tapLabel": "Increment" }, { "shot": "product" },
+      { "tap": "addToCart" }, { "wait": 1 }, { "shot": "cart-badge" },
+      { "tapLabel": "Cart" }, { "wait": 1 }, { "shot": "cart" },
+      { "tap": "checkout" }, { "wait": 1 }, { "shot": "order-placed" },
+      { "tapLabel": "OK" }, { "wait": 1 }, { "shot": "cart-empty" }
+    ] }
+  ]
+}

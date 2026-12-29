@@ -1,0 +1,55 @@
+// The part of CoreFoundation that Swift app code touches, on top of the Foundation that ships with Swift for
+// Linux. That Foundation does not expose its CF types, so here each CF type is the NS class it is bridged to on
+// Apple's systems. `value as CFDictionary` and `ref as? Data` then work as app code expects.
+@_exported import Foundation
+import Dispatch
+
+public typealias CFTypeRef = AnyObject
+public typealias CFString = NSString
+public typealias CFMutableString = NSMutableString
+public typealias CFData = NSData
+public typealias CFMutableData = NSMutableData
+public typealias CFDictionary = NSDictionary
+public typealias CFMutableDictionary = NSMutableDictionary
+public typealias CFArray = NSArray
+public typealias CFMutableArray = NSMutableArray
+public typealias CFNumber = NSNumber
+public typealias CFBoolean = NSNumber
+public typealias CFDate = NSDate
+public typealias CFURL = NSURL
+public typealias CFError = NSError
+public typealias CFUUID = NSUUID
+public typealias CFAttributedString = NSAttributedString
+public typealias CFLocale = NSLocale
+public typealias CFIndex = Int
+public typealias CFOptionFlags = UInt
+public typealias CFHashCode = UInt
+public typealias CFTypeID = UInt
+public typealias CFTimeInterval = Double
+public typealias CFAbsoluteTime = Double
+
+public final class CFAllocator: Sendable {}
+// Swift code only ever passes these on, so nil (the default allocator) is enough.
+public let kCFAllocatorDefault: CFAllocator? = nil
+
+public let kCFBooleanTrue: CFBoolean! = NSNumber(value: true)
+public let kCFBooleanFalse: CFBoolean! = NSNumber(value: false)
+
+nonisolated(unsafe) public let kCFBundleVersionKey: CFString! = "CFBundleVersion"
+nonisolated(unsafe) public let kCFBundleIdentifierKey: CFString! = "CFBundleIdentifier"
+nonisolated(unsafe) public let kCFBundleNameKey: CFString! = "CFBundleName"
+nonisolated(unsafe) public let kCFBundleExecutableKey: CFString! = "CFBundleExecutable"
+
+public func CFAbsoluteTimeGetCurrent() -> CFAbsoluteTime { Date.timeIntervalSinceReferenceDate }
+
+public func CFDataCreateMutable(_ allocator: CFAllocator?, _ capacity: CFIndex) -> CFMutableData! {
+    NSMutableData(capacity: capacity)
+}
+public func CFDataGetLength(_ data: CFData!) -> CFIndex { data.length }
+/// The pointer is valid as long as `data` is alive and not changed.
+public func CFDataGetBytePtr(_ data: CFData!) -> UnsafePointer<UInt8>! {
+    data.bytes.assumingMemoryBound(to: UInt8.self)
+}
+
+public typealias OSStatus = Int32
+public let noErr: OSStatus = 0

@@ -1,0 +1,488 @@
+#import "CALayerPrivate.h"
+#include <time.h>
+
+#pragma mark Clock
+
+static double gClock = NAN;
+void SIMSetClockOverride(double t) { gClock = t; }
+double SIMNow(void) {
+  if (!isnan(gClock)) return gClock;
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return ts.tv_sec + ts.tv_nsec / 1e9;
+}
+CFTimeInterval CACurrentMediaTime(void) { return SIMNow(); }
+
+#pragma mark Animation state
+
+// NSNull marks a stretch where animation is disabled. Main thread only.
+static NSMutableArray *gStates;
+
+@implementation SIMAnimationState
++ (SIMAnimationState *)current {
+  id top = gStates.lastObject;
+  return top == (id)[NSNull null] ? nil : top;
+}
++ (void)push:(SIMAnimationState *)state {
+  if (!gStates) gStates = [NSMutableArray new];
+  [gStates addObject:state ?: (id)[NSNull null]];
+}
++ (void)pop { [gStates removeLastObject]; }
+- (instancetype)init {
+  if ((self = [super init])) { _allFinished = YES; _c1x = 0.42; _c2x = 0.58; _c2y = 1; }
+  return self;
+}
+- (void)retainPending { _pending++; }
+- (void)releasePendingFinished:(BOOL)finished {
+  if (!finished) _allFinished = NO;
+  if (--_pending > 0 || !_completion) return;
+  void (^done)(BOOL) = _completion;
+  _completion = nil;
+  done(_allFinished);
+}
+@end
+
+#pragma mark Transforms
+
+const CATransform3D CATransform3DIdentity = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+CATransform3D CATransform3DMakeTranslation(CGFloat x, CGFloat y, CGFloat z) {
+  CATransform3D t = CATransform3DIdentity; t.m41 = x; t.m42 = y; t.m43 = z; return t;
+}
+CATransform3D CATransform3DMakeScale(CGFloat x, CGFloat y, CGFloat z) {
+  CATransform3D t = CATransform3DIdentity; t.m11 = x; t.m22 = y; t.m33 = z; return t;
+}
+CATransform3D CATransform3DMakeRotation(CGFloat a, CGFloat x, CGFloat y, CGFloat z) {
+  CGFloat len = sqrt(x * x + y * y + z * z);
+  CATransform3D t = CATransform3DIdentity;
+  if (len == 0) return t;
+  x /= len; y /= len; z /= len;
+  CGFloat c = cos(a), s = sin(a), k = 1 - c;
+  t.m11 = c + x * x * k;     t.m12 = x * y * k + z * s; t.m13 = x * z * k - y * s;
+  t.m21 = x * y * k - z * s; t.m22 = c + y * y * k;     t.m23 = y * z * k + x * s;
+  t.m31 = x * z * k + y * s; t.m32 = y * z * k - x * s; t.m33 = c + z * z * k;
+  return t;
+}
+CATransform3D CATransform3DConcat(CATransform3D a, CATransform3D b) {
+  const CGFloat *p = &a.m11, *q = &b.m11;
+  CATransform3D out; CGFloat *o = &out.m11;
+  for (int r = 0; r < 4; r++)
+    for (int c = 0; c < 4; c++) {
+      o[r * 4 + c] = 0;
+      for (int k = 0; k < 4; k++) o[r * 4 + c] += p[r * 4 + k] * q[k * 4 + c];
+    }
+  return out;
+}
+CATransform3D CATransform3DTranslate(CATransform3D t, CGFloat x, CGFloat y, CGFloat z) { return CATransform3DConcat(CATransform3DMakeTranslation(x, y, z), t); }
+CATransform3D CATransform3DScale(CATransform3D t, CGFloat x, CGFloat y, CGFloat z) { return CATransform3DConcat(CATransform3DMakeScale(x, y, z), t); }
+CATransform3D CATransform3DRotate(CATransform3D t, CGFloat a, CGFloat x, CGFloat y, CGFloat z) { return CATransform3DConcat(CATransform3DMakeRotation(a, x, y, z), t); }
+CATransform3D CATransform3DMakeAffineTransform(CGAffineTransform m) {
+  CATransform3D t = CATransform3DIdentity;
+  t.m11 = m.a; t.m12 = m.b; t.m21 = m.c; t.m22 = m.d; t.m41 = m.tx; t.m42 = m.ty;
+  return t;
+}
+bool CATransform3DIsAffine(CATransform3D t) {
+  return t.m13 == 0 && t.m14 == 0 && t.m23 == 0 && t.m24 == 0 && t.m31 == 0 && t.m32 == 0 &&
+         t.m33 == 1 && t.m34 == 0 && t.m43 == 0 && t.m44 == 1;
+}
+CGAffineTransform CATransform3DGetAffineTransform(CATransform3D t) {
+  return CGAffineTransformMake(t.m11, t.m12, t.m21, t.m22, t.m41, t.m42);
+}
+
+CALayerCornerCurve const kCACornerCurveCircular = @"circular";
+CALayerCornerCurve const kCACornerCurveContinuous = @"continuous";
+
+#define G(n) CALayerContentsGravity const kCAGravity##n
+G(Resize) = @"resize"; G(ResizeAspect) = @"resizeAspect"; G(ResizeAspectFill) = @"resizeAspectFill"; G(Center) = @"center";
+G(Top) = @"top"; G(Bottom) = @"bottom"; G(Left) = @"left"; G(Right) = @"right"; G(TopLeft) = @"topLeft"; G(TopRight) = @"topRight";
+G(BottomLeft) = @"bottomLeft"; G(BottomRight) = @"bottomRight";
+#undef G
+
+#pragma mark Layer
+
+NSInteger SIMFiniteAnimations;
+static void AnimationDone(void *user, bool finished) {
+  SIMAnimationState *state = (__bridge_transfer SIMAnimationState *)user;
+  if (!state.repeats) SIMFiniteAnimations--;
+  [state releasePendingFinished:finished];
+}
+
+@implementation CALayer {
+  SrLayer *_sr;
+  NSMutableArray<CALayer *> *_subs;
+  CGColorRef _background, _border, _shadow;
+  CGPathRef _shadowPath;
+  CALayerContentsGravity _gravity;
+  BOOL _needsLayout, _needsDisplay;
+}
+@synthesize simIsScreenRoot = _simIsScreenRoot;
++ (instancetype)layer { return [self new]; }
++ (SrLayerKind)simLayerKind { return SR_LAYER_PLAIN; }
+
+- (instancetype)init {
+  if ((self = [super init])) {
+    _sr = sr_layer_create([[self class] simLayerKind]);
+    _subs = [NSMutableArray new];
+    _contentsScale = 1;
+    // What Apple's simulator draws for a plain cornerRadius isn't quite a circle.
+    sr_layer_set_number(_sr, SR_CORNER_CURVE, SR_CORNER_UIKIT);
+    sr_layer_set_number(_sr, SR_EDGE_ANTIALIASING, 0);
+    _border = CGColorCreateSRGB(0, 0, 0, 1);
+    _shadow = CGColorCreateSRGB(0, 0, 0, 1);
+    _needsLayout = YES;
+  }
+  return self;
+}
+- (void)dealloc {
+  for (CALayer *l in _subs) l->_superlayer = nil;
+  sr_layer_remove_from_parent(_sr);
+  sr_release(_sr);
+  CGColorRelease(_background); CGColorRelease(_border); CGColorRelease(_shadow); CGPathRelease(_shadowPath);
+}
+- (SrLayer *)srLayer { return _sr; }
+- (BOOL)simOnScreen {
+  CALayer *l = self;
+  while (l->_superlayer) l = l->_superlayer;
+  return l.simIsScreenRoot;
+}
+- (void)simCancelTree {
+  sr_layer_remove_all_animations(_sr);
+  for (CALayer *l in [_subs copy]) [l simCancelTree];
+}
+
+// Every animatable property goes through here, so UIView animation blocks work
+// for all of them. Several properties can change in one block; each gets its
+// own animation, keyed by property so that a later change replaces it.
+- (void)simSet:(SrLayerProperty)prop values:(const double *)v count:(int32_t)n {
+  enum { kMax = 64 };  // enough for 16 gradient stops; longer lists aren't animated
+  double old[kMax], shown[kMax];
+  int32_t had = sr_layer_get(_sr, prop, old, kMax);
+  if (had == n && n <= kMax && memcmp(old, v, sizeof(double) * n) == 0) return;
+  if (had != n || n > kMax) { sr_layer_set(_sr, prop, v, n); return; }
+  SIMAnimationState *state = [SIMAnimationState current];
+  char key[16];
+  snprintf(key, sizeof key, "p%d", (int)prop);
+  // Off screen, nothing ticks the animation, so it would never complete.
+  if (!state || state.duration + state.delay <= 0 || !self.simOnScreen) {
+    sr_layer_set(_sr, prop, v, n);
+    return;
+  }
+  double now = SIMNow();
+  bool live = sr_layer_has_animation(_sr, key);
+  // Start from what is on screen, so an interrupted animation doesn't jump.
+  if (!live || sr_layer_get_presentation(_sr, prop, now, shown, kMax) != n) memcpy(shown, old, sizeof shown);
+  sr_layer_set(_sr, prop, v, n);
+  SrAnimation *a = sr_animation_create(prop, state.duration);
+  sr_animation_add_keyframe(a, 0, shown, n);
+  sr_animation_add_keyframe(a, 1, v, n);
+  if (state.spring) sr_animation_set_spring(a, 1, state.stiffness, state.damping, state.initialVelocity);
+  else sr_animation_set_timing(a, -1, state.c1x, state.c1y, state.c2x, state.c2y);
+  if (state.repeats) sr_animation_set_repeat(a, INFINITY, state.autoreverses);
+  else if (state.autoreverses) sr_animation_set_repeat(a, 1, true);
+  sr_animation_set_fill_mode(a, SR_FILL_BACKWARDS, true);  // hold the start value during the delay
+  [state retainPending];
+  if (!state.repeats) SIMFiniteAnimations++;
+  sr_animation_set_completion(a, AnimationDone, (__bridge_retained void *)state);
+  sr_layer_add_animation(_sr, a, key, now + state.delay);
+  sr_release(a);
+}
+- (void)simSet:(SrLayerProperty)p number:(double)v { [self simSet:p values:&v count:1]; }
+- (double)simNumber:(SrLayerProperty)p { double v = 0; sr_layer_get(_sr, p, &v, 1); return v; }
+- (void)simSet:(SrLayerProperty)p color:(CGColorRef)c {
+  SrColor k = SIMColor(c);
+  [self simSet:p values:&k.r count:4];
+}
+
+- (CGRect)bounds { double v[4] = {0}; sr_layer_get(_sr, SR_BOUNDS, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
+- (void)setBounds:(CGRect)b {
+  CGRect old = self.bounds;
+  if (CGRectEqualToRect(old, b)) return;
+  double v[4] = {b.origin.x, b.origin.y, b.size.width, b.size.height};
+  [self simSet:SR_BOUNDS values:v count:4];
+  if (!CGSizeEqualToSize(old.size, b.size)) [self setNeedsLayout];
+}
+- (CGPoint)position { double v[2] = {0}; sr_layer_get(_sr, SR_POSITION, v, 2); return CGPointMake(v[0], v[1]); }
+- (void)setPosition:(CGPoint)p { double v[2] = {p.x, p.y}; [self simSet:SR_POSITION values:v count:2]; }
+- (CGPoint)anchorPoint { double v[2] = {0}; sr_layer_get(_sr, SR_ANCHOR_POINT, v, 2); return CGPointMake(v[0], v[1]); }
+- (void)setAnchorPoint:(CGPoint)p { double v[2] = {p.x, p.y}; [self simSet:SR_ANCHOR_POINT values:v count:2]; }
+- (CATransform3D)transform { CATransform3D t; sr_layer_get(_sr, SR_TRANSFORM, &t.m11, 16); return t; }
+- (void)setTransform:(CATransform3D)t { [self simSet:SR_TRANSFORM values:&t.m11 count:16]; }
+- (CGAffineTransform)affineTransform { return CATransform3DGetAffineTransform(self.transform); }
+- (void)setAffineTransform:(CGAffineTransform)m { self.transform = CATransform3DMakeAffineTransform(m); }
+
+- (CGRect)frame {
+  CGRect b = self.bounds; CGPoint p = self.position, a = self.anchorPoint;
+  CGRect local = CGRectMake(-a.x * b.size.width, -a.y * b.size.height, b.size.width, b.size.height);
+  return CGRectOffset(CGRectApplyAffineTransform(local, self.affineTransform), p.x, p.y);
+}
+- (void)setFrame:(CGRect)f {
+  f = CGRectStandardize(f);
+  CGAffineTransform t = self.affineTransform;
+  CGPoint a = self.anchorPoint;
+  CGRect b = self.bounds;
+  if (CGAffineTransformIsIdentity(t)) {
+    b.size = f.size;
+    self.bounds = b;
+    self.position = CGPointMake(f.origin.x + a.x * f.size.width, f.origin.y + a.y * f.size.height);
+    return;
+  }
+  // With a transform the documentation leaves frame undefined; do the sensible thing.
+  CGRect s = CGRectApplyAffineTransform(CGRectMake(0, 0, f.size.width, f.size.height), CGAffineTransformInvert(t));
+  b.size = s.size;
+  self.bounds = b;
+  CGRect now = self.frame;
+  CGPoint p = self.position;
+  self.position = CGPointMake(p.x + f.origin.x - now.origin.x, p.y + f.origin.y - now.origin.y);
+}
+
+#define NUMBER(type, get, set, prop) \
+  - (type)get { return (type)[self simNumber:prop]; } \
+  - (void)set:(type)v { [self simSet:prop number:v]; }
+NUMBER(CGFloat, zPosition, setZPosition, SR_Z_POSITION)
+NUMBER(float, opacity, setOpacity, SR_OPACITY)
+NUMBER(CGFloat, cornerRadius, setCornerRadius, SR_CORNER_RADIUS)
+NUMBER(CGFloat, borderWidth, setBorderWidth, SR_BORDER_WIDTH)
+NUMBER(float, shadowOpacity, setShadowOpacity, SR_SHADOW_OPACITY)
+NUMBER(CGFloat, shadowRadius, setShadowRadius, SR_SHADOW_RADIUS)
+#undef NUMBER
+
+// Not interpolated: always set at once.
+- (BOOL)isHidden { return [self simNumber:SR_HIDDEN] != 0; }
+- (void)setHidden:(BOOL)h { sr_layer_set_number(_sr, SR_HIDDEN, h ? 1 : 0); }
+- (BOOL)masksToBounds { return [self simNumber:SR_MASKS_TO_BOUNDS] != 0; }
+- (void)setMasksToBounds:(BOOL)m { sr_layer_set_number(_sr, SR_MASKS_TO_BOUNDS, m ? 1 : 0); }
+- (CACornerMask)maskedCorners { return (CACornerMask)[self simNumber:SR_CORNER_MASK]; }
+- (void)setMaskedCorners:(CACornerMask)m { sr_layer_set_number(_sr, SR_CORNER_MASK, m); }
+- (CALayerCornerCurve)cornerCurve {
+  return [self simNumber:SR_CORNER_CURVE] == SR_CORNER_CONTINUOUS ? kCACornerCurveContinuous : kCACornerCurveCircular;
+}
+- (void)setCornerCurve:(CALayerCornerCurve)c {
+  sr_layer_set_number(_sr, SR_CORNER_CURVE, [c isEqualToString:kCACornerCurveContinuous] ? SR_CORNER_CONTINUOUS : SR_CORNER_UIKIT);
+}
+
+#define COLOR(get, set, ivar, prop) \
+  - (CGColorRef)get { return ivar; } \
+  - (void)set:(CGColorRef)c { \
+    CGColorRetain(c); CGColorRelease(ivar); ivar = c; \
+    [self simSet:prop color:c]; \
+  }
+COLOR(backgroundColor, setBackgroundColor, _background, SR_BACKGROUND_COLOR)
+COLOR(borderColor, setBorderColor, _border, SR_BORDER_COLOR)
+COLOR(shadowColor, setShadowColor, _shadow, SR_SHADOW_COLOR)
+#undef COLOR
+- (BOOL)allowsEdgeAntialiasing { return [self simNumber:SR_EDGE_ANTIALIASING] != 0; }
+- (void)setAllowsEdgeAntialiasing:(BOOL)a { sr_layer_set_number(_sr, SR_EDGE_ANTIALIASING, a); }
+- (CATransform3D)sublayerTransform { CATransform3D t; sr_layer_get(_sr, SR_SUBLAYER_TRANSFORM, &t.m11, 16); return t; }
+- (void)setSublayerTransform:(CATransform3D)t { [self simSet:SR_SUBLAYER_TRANSFORM values:&t.m11 count:16]; }
+- (CGPathRef)shadowPath { return _shadowPath; }
+- (void)setShadowPath:(CGPathRef)p {
+  CGPathRef copy = p ? CGPathCreateCopy(p) : NULL;
+  CGPathRelease(_shadowPath);
+  _shadowPath = copy;
+  sr_layer_set_shadow_path(_sr, SIMPath(copy));
+}
+- (void)setContents:(id)c {
+  _contents = c;
+  sr_layer_set_image(_sr, [c isKindOfClass:[SIMCGImage class]] ? ((SIMCGImage *)c)->_i : NULL);
+}
+static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
+  static NSArray *a; static dispatch_once_t once;
+  // Core Animation names edges in a y-up world, so on iOS its "top" is the bottom of the screen.
+  dispatch_once(&once, ^{ a = @[ kCAGravityResize, kCAGravityResizeAspect, kCAGravityResizeAspectFill, kCAGravityCenter, kCAGravityBottom, kCAGravityTop,
+                                 kCAGravityLeft, kCAGravityRight, kCAGravityBottomLeft, kCAGravityBottomRight, kCAGravityTopLeft, kCAGravityTopRight ]; });
+  return a;
+}
+- (CALayerContentsGravity)contentsGravity { return _gravity ?: kCAGravityResize; }
+- (void)setContentsGravity:(CALayerContentsGravity)g {
+  _gravity = [g copy];
+  NSUInteger i = [Gravities() indexOfObject:g];
+  sr_layer_set_number(_sr, SR_CONTENTS_GRAVITY, i == NSNotFound ? 0 : i);
+}
+- (CGSize)shadowOffset { double v[2] = {0}; sr_layer_get(_sr, SR_SHADOW_OFFSET, v, 2); return CGSizeMake(v[0], v[1]); }
+- (void)setShadowOffset:(CGSize)s { double v[2] = {s.width, s.height}; [self simSet:SR_SHADOW_OFFSET values:v count:2]; }
+- (void)setMask:(CALayer *)m { _mask = m; sr_layer_set_mask(_sr, m ? m->_sr : NULL); }
+- (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
+
+#pragma mark Tree
+- (NSArray *)sublayers { return _subs.count ? [_subs copy] : nil; }
+- (void)setSublayers:(NSArray *)layers {
+  for (CALayer *l in [_subs copy]) [l removeFromSuperlayer];
+  for (CALayer *l in layers) [self addSublayer:l];
+}
+- (void)simInsert:(CALayer *)l at:(NSUInteger)i {
+  NSParameterAssert(l && l != self);
+  if (l->_superlayer == self && [_subs indexOfObjectIdenticalTo:l] < i) i--;
+  CALayer *keep = l;
+  [l removeFromSuperlayer];
+  i = MIN(i, _subs.count);
+  [_subs insertObject:keep atIndex:i];
+  keep->_superlayer = self;
+  sr_layer_insert(_sr, keep->_sr, (int32_t)i);
+  [self setNeedsLayout];
+}
+- (void)addSublayer:(CALayer *)l { [self simInsert:l at:_subs.count]; }
+- (void)insertSublayer:(CALayer *)l atIndex:(unsigned)i { [self simInsert:l at:i]; }
+- (void)insertSublayer:(CALayer *)l below:(CALayer *)s {
+  NSUInteger i = s ? [_subs indexOfObjectIdenticalTo:s] : 0;
+  [self simInsert:l at:i == NSNotFound ? 0 : i];
+}
+- (void)insertSublayer:(CALayer *)l above:(CALayer *)s {
+  NSUInteger i = s ? [_subs indexOfObjectIdenticalTo:s] : NSNotFound;
+  [self simInsert:l at:i == NSNotFound ? _subs.count : i + 1];
+}
+- (void)removeFromSuperlayer {
+  CALayer *parent = _superlayer;
+  if (!parent) return;
+  if (self.simOnScreen) [self simCancelTree];
+  _superlayer = nil;
+  sr_layer_remove_from_parent(_sr);
+  [parent->_subs removeObjectIdenticalTo:self];
+}
+
+#pragma mark Geometry
+- (CGPoint)convertPoint:(CGPoint)p fromLayer:(CALayer *)l {
+  SrPoint out = {p.x, p.y};
+  sr_layer_convert_point(l ? l->_sr : NULL, _sr, SIMPoint(p), NAN, &out);
+  return CGPointMake(out.x, out.y);
+}
+- (CGPoint)convertPoint:(CGPoint)p toLayer:(CALayer *)l {
+  SrPoint out = {p.x, p.y};
+  sr_layer_convert_point(_sr, l ? l->_sr : NULL, SIMPoint(p), NAN, &out);
+  return CGPointMake(out.x, out.y);
+}
+static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
+  CGFloat x0 = CGRectGetMinX(r), y0 = CGRectGetMinY(r), x1 = CGRectGetMaxX(r), y1 = CGRectGetMaxY(r);
+  CGPoint q[4] = {f(CGPointMake(x0, y0)), f(CGPointMake(x1, y0)), f(CGPointMake(x0, y1)), f(CGPointMake(x1, y1))};
+  CGFloat l = q[0].x, rt = l, t = q[0].y, b = t;
+  for (int i = 1; i < 4; i++) { l = MIN(l, q[i].x); rt = MAX(rt, q[i].x); t = MIN(t, q[i].y); b = MAX(b, q[i].y); }
+  return CGRectMake(l, t, rt - l, b - t);
+}
+- (CGRect)convertRect:(CGRect)r fromLayer:(CALayer *)l { return ConvertRect(r, ^(CGPoint p) { return [self convertPoint:p fromLayer:l]; }); }
+- (CGRect)convertRect:(CGRect)r toLayer:(CALayer *)l { return ConvertRect(r, ^(CGPoint p) { return [self convertPoint:p toLayer:l]; }); }
+- (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
+
+- (instancetype)presentationLayer {
+  static const SrLayerProperty props[] = {SR_BOUNDS, SR_POSITION, SR_ANCHOR_POINT, SR_TRANSFORM, SR_OPACITY,
+                                          SR_BACKGROUND_COLOR, SR_CORNER_RADIUS, SR_BORDER_WIDTH};
+  CALayer *copy = [[self class] new];
+  double v[20], now = SIMNow();
+  for (size_t i = 0; i < sizeof props / sizeof *props; i++) {
+    int32_t n = sr_layer_get_presentation(_sr, props[i], now, v, 20);
+    if (n > 0 && n <= 20) sr_layer_set(copy->_sr, props[i], v, n);
+  }
+  SrColor c;
+  if (sr_layer_get(copy->_sr, SR_BACKGROUND_COLOR, &c.r, 4) == 4) copy->_background = CGColorCreateSRGB(c.r, c.g, c.b, c.a);
+  return copy;
+}
+
+#pragma mark Layout and display
+NSUInteger SIMLayoutStamp;
+- (void)setNeedsLayout { if (!_needsLayout) SIMLayoutStamp++; _needsLayout = YES; }
+- (BOOL)needsLayout { return _needsLayout; }
+- (void)layoutSublayers {
+  id<CALayerDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(layoutSublayersOfLayer:)]) [d layoutSublayersOfLayer:self];
+}
+// Lays out the subtree, starting at the topmost ancestor that needs it.
+- (void)layoutIfNeeded {
+  CALayer *top = self;
+  for (CALayer *p = _superlayer; p; p = p->_superlayer) if (p->_needsLayout) top = p;
+  [top simLayoutTree];
+}
+- (void)simLayoutTree {
+  // A layout pass may dirty its own layer again; bound that so a bug can't hang.
+  for (int i = 0; _needsLayout && i < 100; i++) { _needsLayout = NO; [self layoutSublayers]; }
+  for (CALayer *l in [_subs copy]) [l simLayoutTree];
+}
+- (void)setNeedsDisplay { _needsDisplay = YES; }
+- (BOOL)needsDisplay { return _needsDisplay; }
+- (void)displayIfNeeded { if (_needsDisplay) { _needsDisplay = NO; [self display]; } }
+- (void)simDisplayTree {
+  [self displayIfNeeded];
+  for (CALayer *l in [_subs copy]) [l simDisplayTree];
+}
+- (void)display {
+  id<CALayerDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(displayLayer:)]) { [d displayLayer:self]; return; }
+  CGRect b = self.bounds;
+  if (CGRectIsEmpty(b)) { sr_layer_set_picture(_sr, NULL); return; }
+  SIMCGContext *c = [[SIMCGContext alloc] initTaking:sr_context_create_recording_rect(SIMRect(b))];
+  [self drawInContext:c.ref];
+  SrPicture *p = sr_context_finish_recording(c->_c);
+  sr_layer_set_picture(_sr, p);
+  sr_release(p);
+}
+- (void)drawInContext:(CGContextRef)c {
+  id<CALayerDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(drawLayer:inContext:)]) [d drawLayer:self inContext:c];
+}
+- (void)removeAllAnimations { sr_layer_remove_all_animations(_sr); }
+@end
+
+#pragma mark Gradient
+
+CAGradientLayerType const kCAGradientLayerAxial = @"axial", kCAGradientLayerRadial = @"radial", kCAGradientLayerConic = @"conic";
+@implementation CAGradientLayer
++ (SrLayerKind)simLayerKind { return SR_LAYER_GRADIENT; }
+- (void)setColors:(NSArray *)cs {
+  _colors = [cs copy];
+  double v[4 * MAX(cs.count, 1)];
+  for (NSUInteger i = 0; i < cs.count; i++) {
+    SrColor c = SIMColor((__bridge CGColorRef)cs[i]);
+    memcpy(v + 4 * i, &c, sizeof c);
+  }
+  [self simSet:SR_GRADIENT_COLORS values:v count:(int32_t)(4 * cs.count)];
+}
+- (void)setLocations:(NSArray *)ls {
+  _locations = [ls copy];
+  double v[MAX(ls.count, 1)];
+  for (NSUInteger i = 0; i < ls.count; i++) v[i] = [ls[i] doubleValue];
+  [self simSet:SR_GRADIENT_LOCATIONS values:v count:(int32_t)ls.count];
+}
+- (CGPoint)startPoint { double v[2] = {0}; sr_layer_get(self.srLayer, SR_GRADIENT_START, v, 2); return CGPointMake(v[0], v[1]); }
+- (void)setStartPoint:(CGPoint)p { double v[2] = {p.x, p.y}; [self simSet:SR_GRADIENT_START values:v count:2]; }
+- (CGPoint)endPoint { double v[2] = {0}; sr_layer_get(self.srLayer, SR_GRADIENT_END, v, 2); return CGPointMake(v[0], v[1]); }
+- (void)setEndPoint:(CGPoint)p { double v[2] = {p.x, p.y}; [self simSet:SR_GRADIENT_END values:v count:2]; }
+- (CAGradientLayerType)type {
+  int t = (int)[self simNumber:SR_GRADIENT_TYPE];
+  return t == SR_GRADIENT_RADIAL ? kCAGradientLayerRadial : t == SR_GRADIENT_CONIC ? kCAGradientLayerConic : kCAGradientLayerAxial;
+}
+- (void)setType:(CAGradientLayerType)t {
+  sr_layer_set_number(self.srLayer, SR_GRADIENT_TYPE, [t isEqual:kCAGradientLayerRadial] ? SR_GRADIENT_RADIAL : [t isEqual:kCAGradientLayerConic] ? SR_GRADIENT_CONIC : SR_GRADIENT_LINEAR);
+}
+@end
+
+#pragma mark Shape
+
+CAShapeLayerFillRule const kCAFillRuleNonZero = @"non-zero", kCAFillRuleEvenOdd = @"even-odd";
+CAShapeLayerLineCap const kCALineCapButt = @"butt", kCALineCapRound = @"round", kCALineCapSquare = @"square";
+CAShapeLayerLineJoin const kCALineJoinMiter = @"miter", kCALineJoinRound = @"round", kCALineJoinBevel = @"bevel";
+@implementation CAShapeLayer
++ (SrLayerKind)simLayerKind { return SR_LAYER_SHAPE; }
+- (instancetype)init {
+  if ((self = [super init])) {
+    _fillColor = CGColorCreateSRGB(0, 0, 0, 1);
+    _fillRule = kCAFillRuleNonZero; _lineCap = kCALineCapButt; _lineJoin = kCALineJoinMiter;
+  }
+  return self;
+}
+- (void)dealloc { CGPathRelease(_path); CGColorRelease(_fillColor); CGColorRelease(_strokeColor); }
+- (void)setPath:(CGPathRef)p { CGPathRef c = p ? CGPathCreateCopy(p) : NULL; CGPathRelease(_path); _path = c; sr_layer_set_path(self.srLayer, SIMPath(c)); }
+- (void)setFillColor:(CGColorRef)c { CGColorRetain(c); CGColorRelease(_fillColor); _fillColor = c; [self simSet:SR_FILL_COLOR color:c]; }
+- (void)setStrokeColor:(CGColorRef)c { CGColorRetain(c); CGColorRelease(_strokeColor); _strokeColor = c; [self simSet:SR_STROKE_COLOR color:c]; }
+- (void)setFillRule:(CAShapeLayerFillRule)r { _fillRule = [r copy]; sr_layer_set_number(self.srLayer, SR_FILL_EVEN_ODD, [r isEqual:kCAFillRuleEvenOdd]); }
+#define NUMBER(get, set, prop) - (CGFloat)get { return [self simNumber:prop]; } - (void)set:(CGFloat)v { [self simSet:prop number:v]; }
+NUMBER(strokeStart, setStrokeStart, SR_STROKE_START)
+NUMBER(strokeEnd, setStrokeEnd, SR_STROKE_END)
+NUMBER(lineWidth, setLineWidth, SR_LINE_WIDTH)
+NUMBER(miterLimit, setMiterLimit, SR_MITER_LIMIT)
+NUMBER(lineDashPhase, setLineDashPhase, SR_LINE_DASH_PHASE)
+#undef NUMBER
+- (void)setLineCap:(CAShapeLayerLineCap)c { _lineCap = [c copy]; sr_layer_set_number(self.srLayer, SR_LINE_CAP, [c isEqual:kCALineCapRound] ? SR_CAP_ROUND : [c isEqual:kCALineCapSquare] ? SR_CAP_SQUARE : SR_CAP_BUTT); }
+- (void)setLineJoin:(CAShapeLayerLineJoin)j { _lineJoin = [j copy]; sr_layer_set_number(self.srLayer, SR_LINE_JOIN, [j isEqual:kCALineJoinRound] ? SR_JOIN_ROUND : [j isEqual:kCALineJoinBevel] ? SR_JOIN_BEVEL : SR_JOIN_MITER); }
+- (void)setLineDashPattern:(NSArray *)d {
+  _lineDashPattern = [d copy];
+  double v[MAX(d.count, 1)];
+  for (NSUInteger i = 0; i < d.count; i++) v[i] = [d[i] doubleValue];
+  sr_layer_set(self.srLayer, SR_LINE_DASH_PATTERN, v, (int32_t)d.count);
+}
+@end

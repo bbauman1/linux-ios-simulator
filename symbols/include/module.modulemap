@@ -1,0 +1,4 @@
+module SimSymbols {
+    header "simsymbols.h"
+    export *
+}

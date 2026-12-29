@@ -1,0 +1,83 @@
+/*
+ * simlink: the connection between a simulated iOS app process and the viewer
+ * server. Plain C11 with no dependencies, so UIKit, SwiftUI or a test program
+ * can use it from its main loop. The wire format is in ../PROTOCOL.md.
+ *
+ * All coordinates are screen points with the origin at the top left.
+ * Functions returning int give 0 on success and -1 once the link is closed.
+ * A link must only be used from one thread at a time.
+ */
+#ifndef SIMLINK_H
+#define SIMLINK_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct simlink simlink;
+
+typedef enum {
+    SIMLINK_CONFIGURE = 1, /* width, height, scale, safe_top, safe_bottom, dark */
+    SIMLINK_TOUCH,         /* phase, touch_id, x, y, time_ms */
+    SIMLINK_TEXT,          /* text: insert at the focused text input */
+    SIMLINK_KEY,           /* text: "return", "delete", "tab", "escape", "up", ... */
+    SIMLINK_TREE,          /* answer with simlink_reply_tree */
+    SIMLINK_IDLE,          /* answer with simlink_reply_ok once settled */
+    SIMLINK_APPEARANCE,    /* dark */
+    SIMLINK_LOCATION,      /* latitude, longitude */
+    SIMLINK_PUSH,          /* text: the APNs payload as JSON */
+    SIMLINK_OPEN_URL,      /* text: the URL */
+    SIMLINK_UNKNOWN        /* a newer request: answer with simlink_reply_error */
+} simlink_event_type;
+
+typedef enum {
+    SIMLINK_BEGAN, SIMLINK_MOVED, SIMLINK_ENDED, SIMLINK_CANCELLED
+} simlink_touch_phase;
+
+typedef struct {
+    simlink_event_type type;
+    int64_t request_id; /* 0 when no reply is expected */
+    double width, height, scale, safe_top, safe_bottom;
+    int dark;
+    simlink_touch_phase phase;
+    int64_t touch_id;
+    double x, y;
+    double time_ms; /* use this, not arrival time, to work out velocity */
+    double latitude, longitude;
+    const char *text; /* UTF-8, valid until the next simlink_next call */
+} simlink_event;
+
+typedef enum { SIMLINK_BGRA8, SIMLINK_RGBA8 } simlink_pixel_format;
+
+/* Connects to `path`, or to $SIMLINK_SOCKET when it is NULL. NULL on failure. */
+simlink *simlink_connect(const char *path);
+void simlink_close(simlink *link);
+
+/* For poll() or a run loop source: readable when an event may be waiting. */
+int simlink_fd(const simlink *link);
+
+/* Must be the first message. The server answers with SIMLINK_CONFIGURE. */
+int simlink_hello(simlink *link, const char *name, const char *bundle_id);
+
+/* Never blocks. 1: *event was filled. 0: nothing waiting. -1: closed.
+ * Call it until it returns 0, because one read can bring several events. */
+int simlink_next(simlink *link, simlink_event *event);
+
+int simlink_reply_ok(simlink *link, int64_t request_id);
+int simlink_reply_error(simlink *link, int64_t request_id, const char *message);
+/* `tree_json` is one root element in the accessibility tree format. */
+int simlink_reply_tree(simlink *link, int64_t request_id, const char *tree_json);
+
+/* Presents a whole opaque frame. Only the rows and columns that differ from the
+ * last frame are sent, and an identical frame sends nothing. Blocks while the
+ * server is behind, which paces the app. `stride` is in bytes. */
+int simlink_send_frame(simlink *link, const void *pixels, int width, int height,
+                       size_t stride, simlink_pixel_format format);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
