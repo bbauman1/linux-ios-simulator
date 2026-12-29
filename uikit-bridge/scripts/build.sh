@@ -1,0 +1,61 @@
+#!/bin/bash
+# Builds the Swift UIKit module and everything under it.
+# usage: scripts/build.sh <build folder>     Result: <build folder>/lib
+# Needs: Swift 6.3.3 (SWIFT_USR, default /opt/swift/usr), clang, cmake, ninja, the GNUstep runtime (GNUSTEP, made by
+# uikit/scripts/setup-runtime.sh), frameworks/ built (FRAMEWORKS), and the built renderer and symbols (RENDERING, SYMBOLS: folders with include/ and lib/).
+set -euo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd); root=$(dirname "$here")
+mkdir -p "$1"; build=$(realpath "$1"); gen=$build/generated; stage=$build/headers; lib=$build/objc/lib
+swift=${SWIFT_USR:-/opt/swift/usr}; gnustep=${GNUSTEP:-/opt/openswift/gnustep}
+rendering=${RENDERING:-/mnt/project-files/rendering}; symbols=${SYMBOLS:-/mnt/project-files/symbols}
+mkdir -p "$gen" "$lib"
+
+# The headers again, with Swift's names for them
+rm -rf "$stage"; mkdir -p "$stage"
+cp -r "$root"/uikit/include/{UIKit,QuartzCore,CoreGraphics} "$here"/include/* "$stage/"
+python3 "$here/scripts/make-apinotes.py" "$stage" "$stage"
+if [ ! -f "$gen/stamp" ] || [ -n "$(find "$root/uikit/include" "$here/include" "$here/scripts" -newer "$gen/stamp" -type f)" ]; then
+  python3 "$here/scripts/generate.py" "$swift" "$stage" "$gnustep/include" "$gen" 2> >(grep -v GSConfig >&2)
+  touch "$gen/stamp"
+fi
+
+# The other modules of frameworks/ are used as they are (ImageIO needs the CoreGraphics it was built with)
+frameworks=${FRAMEWORKS:-/mnt/project-files/frameworks/lib}
+(cd "$frameworks" && cp -ru $(ls | grep -v -E "CoreGraphics|ImageIO") "$lib/")
+
+# CoreGraphics comes from frameworks/, with a way in for the contexts that UIKit draws with
+cg=$build/CoreGraphics; mkdir -p "$cg"; cgpid=
+export PATH=$swift/bin:$PATH
+if [ ! -f "$lib/libCoreGraphics.so" ] || [ -n "$(find "$root/frameworks/Sources/CoreGraphics" "$here/Sources/CoreGraphics" "$0" -newer "$lib/libCoreGraphics.so")" ]; then
+cp "$root"/frameworks/Sources/CoreGraphics/*.swift "$here"/Sources/CoreGraphics/*.swift "$cg/"
+python3 - "$cg/Context.swift" <<'PY'
+import sys
+path = sys.argv[1]; text = open(path).read()
+marker = "    public let width, height, bytesPerRow: Int\n"
+assert marker in text
+text = text.replace(marker, marker + """    public private(set) var _simOwner: UnsafeMutableRawPointer?
+    init(live ref: OpaquePointer, owner: UnsafeMutableRawPointer) {
+        sr_retain(UnsafeMutableRawPointer(ref))
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        self.ref = ref; _simOwner = owner; colorSpace = space; width = 0; height = 0; bytesPerRow = 0; flip = .identity
+        format = PixelFormat(space: space, info: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), bitsPerPixel: nil)!
+        pixels = .allocate(byteCount: 1, alignment: 1); ownsPixels = true; isShared = false; lastSeen = Data()
+    }
+""", 1)
+open(path, "w").write(text)
+PY
+swiftc -O -wmo -parse-as-library -swift-version 5 -emit-library -emit-module -module-name CoreGraphics -module-link-name CoreGraphics -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker '$ORIGIN' \
+  -emit-module-path "$lib/CoreGraphics.swiftmodule" -o "$lib/libCoreGraphics.so" -Xcc -fmodule-map-file="$rendering/include/module.modulemap" \
+  -L "$rendering/lib" -Xlinker -rpath -Xlinker "$rendering/lib" "$cg"/*.swift &
+cgpid=$!
+fi
+
+cmake -S "$here" -B "$build/objc" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
+  -DCMAKE_OBJC_COMPILER=/usr/bin/clang -DGNUSTEP_PREFIX="$gnustep" -DGENERATED="$gen" -DSIMRENDER_INCLUDE="$rendering/include" \
+  -DSIMRENDER_LIBRARY="$rendering/lib/libsimrender.so" -DSIMSYMBOLS_DIR="$symbols" ${SIMLINK_DIR:+-DSIMLINK_DIR="$SIMLINK_DIR"} >/dev/null
+ninja -C "$build/objc" SimObjC | grep -v GSConfig | grep -E "error|FAILED|undefined" && exit 1
+[ -z "$cgpid" ] || wait $cgpid
+
+flags=(-parse-as-library -swift-version 5 -I "$here/Sources/SimObjC/include" -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker '$ORIGIN' -suppress-warnings)
+swiftc ${UIKIT_OPT:--O} -wmo -num-threads 4 -emit-library -emit-module -module-name UIKit -module-link-name UIKit -emit-module-path "$lib/UIKit.swiftmodule" \
+  -o "$lib/libUIKit.so" "${flags[@]}" -lSimObjC -Xlinker -rpath-link -Xlinker "$gnustep/lib" "$here"/Sources/UIKit/*.swift "$gen/Generated.swift"

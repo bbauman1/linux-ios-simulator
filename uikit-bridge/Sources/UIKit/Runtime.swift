@@ -1,0 +1,350 @@
+@_exported import Foundation
+@_exported import CoreGraphics
+import SimObjC
+// How a Swift object and its Objective-C half belong together. README.md explains the design.
+
+public typealias _P = UnsafeMutableRawPointer
+
+/// Root of every class that comes from our Objective-C UIKit.
+open class _SIMObject: NSObject, @unchecked Sendable {
+    public final var _p: _P?
+    /// The framework class whose methods `super` means; nil for a plain framework object, which uses its own class.
+    final var _super: _P?
+    @usableFromInline final var _o: _P { _p.unsafelyUnwrapped }
+
+    public override init() {
+        super.init()
+        if _thread.c.depth == 0 { _construct(self, _sel_init) { o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P) -> _P?).self)(o, _S[_sel_init]!) } }
+    }
+    deinit {
+        guard let p = _p else { return }
+        if _super != nil { so_set_swift(p, nil) } else { _wrappers.remove(p) }
+        so_release(p)
+    }
+    open override func isEqual(_ object: Any?) -> Bool {
+        guard let other = object as? _SIMObject else { return false }
+        return self === other || (_p != nil && other._p != nil && so_equal(_o, other._o))
+    }
+    open override var hash: Int { _p == nil ? 0 : Int(bitPattern: UInt(so_hash(_o))) }
+    open override var description: String { _p.flatMap { so_description($0) }.map(_string) ?? "" }
+}
+
+// MARK: Calls
+
+let _S = so_selectors()
+/// The method for a call from Swift. On an object of an app's class this is the framework's own method, because Swift has
+/// already chosen between the app's override and `super`.
+@inline(__always) func _imp(_ o: _SIMObject, _ s: Int) -> _P { so_lookup(o._o, o._super, _S[s]!) }
+@inline(__always) func _imp(any p: _P, _ s: Int) -> _P { so_lookup(p, nil, _S[s]!) }
+func _classImp(_ c: _P, _ s: Int) -> _P { _metaFramework(c, _S[s]!) }
+
+// MARK: Wrappers of framework objects
+
+final class _Wrappers: @unchecked Sendable {
+    private struct Entry { weak var object: _SIMObject? }
+    private var table: [_P: Entry] = [:]
+    private let lock = NSRecursiveLock()
+    func add(_ p: _P, _ o: _SIMObject) { lock.lock(); table[p] = Entry(object: o); lock.unlock() }
+    func find(_ p: _P) -> _SIMObject? { lock.lock(); defer { lock.unlock() }; return table[p]?.object }
+    func remove(_ p: _P) { lock.lock(); if table[p]?.object == nil { table[p] = nil }; lock.unlock() }
+}
+let _wrappers = _Wrappers()
+
+/// The Swift object for an Objective-C one.
+func _wrap(_ p: _P?) -> AnyObject? {
+    guard let p else { return nil }
+    if so_is_peer(p) {
+        if let s = so_swift(p) { return Unmanaged<AnyObject>.fromOpaque(s).takeUnretainedValue() }
+        return nil  // still inside an initializer
+    }
+    if let w = _wrappers.find(p) { return w }
+    var cls: _P? = so_object_class(p)
+    while let c = cls {
+        if let known = _classes.byClass[c] {
+            so_retain(p)
+            return _adopting(_Pending(type: known.type, object: p, isInitialized: true)) { known.make() }
+        }
+        cls = so_superclass(c)
+    }
+    return _Opaque(p)
+}
+func _w<T>(_ type: T.Type, _ p: _P?) -> T? {
+    guard let o = _wrap(p) else { return nil }
+    guard let t = o as? T else { fatalError("\(o) is not a \(type)") }
+    return t
+}
+/// An object of a protocol type. `proxy` makes a stand-in for private framework objects that have no Swift class of their own.
+func _w<T>(protocol type: T.Type, _ p: _P?, _ proxy: (_P) -> T) -> T? {
+    guard let p else { return nil }
+    if let o = _wrap(p) as? T { return o }
+    return so_is_peer(p) ? nil : proxy(p)
+}
+/// An Objective-C object whose class Swift doesn't know.
+class _Opaque: _SIMObject {
+    init(_ p: _P) { _begin(); super.init(); _ = _end(); so_retain(p); _p = p }
+}
+
+// MARK: Making objects
+
+struct _Pending { var type: AnyClass; var object: _P; var isInitialized: Bool }
+struct _Construction { var pending: _Pending?; var depth = 0; var building: _P?; var next: Int = 0; var arguments: [Any?] = [] }
+private let _threadKey = "SIMConstruction"
+final class _ThreadState { var c = _Construction() }
+var _thread: _ThreadState {
+    if Thread.isMainThread { return _mainState }
+    if let s = Thread.current.threadDictionary[_threadKey] as? _ThreadState { return s }
+    let s = _ThreadState()
+    Thread.current.threadDictionary[_threadKey] = s
+    return s
+}
+nonisolated(unsafe) private let _mainState = _ThreadState()
+
+func _adopting<T>(_ p: _Pending, _ make: () -> T) -> T {
+    let t = _thread, old = t.c
+    t.c = _Construction(pending: p)
+    defer { t.c = old }
+    return make()
+}
+func _begin() { _thread.c.depth += 1 }
+func _end() -> Bool { let t = _thread; t.c.depth -= 1; return t.c.depth == 0 }
+
+/// Gives a new Swift object its Objective-C half. False when the Objective-C initializer returned nil.
+@discardableResult
+func _construct(_ o: _SIMObject, _ sel: Int, _ body: (_P, _P) -> _P?) -> Bool {
+    let t = _thread, type = Swift.type(of: o) as AnyClass
+    var p: _P
+    if let pending = t.c.pending, pending.type == type {
+        t.c.pending = nil
+        p = pending.object
+        _attach(o, p)
+        if pending.isInitialized { return true }
+    } else {
+        p = so_alloc(_classes.objc(for: type))
+        _attach(o, p)
+    }
+    let depth = t.c.depth
+    t.c.depth = 0
+    let result = body(p, so_lookup(p, o._super, _S[sel]!))
+    t.c.depth = depth
+    guard let result else {
+        // The Objective-C initializer has released the object already.
+        if o._super == nil { _wrappers.remove(p) }
+        o._p = nil
+        return false
+    }
+    if result != p {  // for example a class cluster
+        if o._super == nil { _wrappers.remove(p) }
+        o._p = nil
+        _attach(o, result)
+    }
+    return true
+}
+private func _attach(_ o: _SIMObject, _ p: _P) {
+    o._p = p
+    if so_is_peer(p) {
+        o._super = so_framework_class(p)
+        so_set_swift(p, Unmanaged.passUnretained(o).toOpaque())
+    } else {
+        _wrappers.add(p, o)
+    }
+}
+/// For convenience initializers: runs an Objective-C initializer or factory method on the class of the Swift object that is being
+/// made, and leaves the result for the designated initializer that follows.
+func _prepare(_ type: AnyClass, alloc: Bool, _ sel: Int, _ body: (_P, _P) -> _P?) -> Bool {
+    let cls = _classes.objc(for: type), t = _thread, old = t.c
+    t.c = _Construction(building: cls)
+    var p: _P?
+    if alloc {
+        let new = so_alloc(cls)
+        p = body(new, so_lookup(new, so_framework_class(new), _S[sel]!))
+    } else {
+        p = body(cls, so_class_lookup(cls, _S[sel]!))
+        if let p { so_retain(p) }
+    }
+    t.c = old
+    guard let p else { return false }
+    t.c.pending = _Pending(type: type, object: p, isInitialized: true)
+    return true
+}
+
+/// Objective-C code is initializing an object of an app's class. Returns nil when the framework's initializer should simply run.
+func _create(_ p: _P, _ base: AnyClass, _ which: Int, _ arguments: [Any?]) -> _P?? {
+    if so_swift(p) != nil { return .none }
+    let cls = so_object_class(p), t = _thread
+    if t.c.building == cls { return .none }
+    guard let type = _classes.swift(for: cls) else { return .none }
+    let old = t.c
+    t.c = _Construction(pending: _Pending(type: type, object: p, isInitialized: false), next: which, arguments: arguments)
+    defer { t.c = old }
+    guard let maker = _classes.maker(for: base) else { return .none }
+    let new = so_make(maker, unsafeBitCast(type, to: _P.self))  // +1, which goes to the caller
+    return .some(Unmanaged<_SIMObject>.fromOpaque(new).takeUnretainedValue()._p)
+}
+
+extension NSObject {
+    /// `init()` of the class it is called with, found by name in the library and called with any NSObject class.
+    public convenience init(y: ()) { self.init() }
+}
+/// Makes an object of any NSObject class, as `[cls new]` would.
+public func _new(_ type: AnyClass) -> AnyObject {
+    if type is _SIMObject.Type {
+        let p = so_alloc(_classes.objc(for: type))
+        let r = unsafeBitCast(so_lookup(p, nil, so_sel("init")), to: (@convention(c) (_P, _P) -> _P?).self)(p, so_sel("init"))!
+        let o = _wrap(r)!
+        so_release(r)
+        return o
+    }
+    return Unmanaged<AnyObject>.fromOpaque(so_make(_symbol("$s10Foundation8NSObjectC5UIKitE1yACyt_tcfC")!, unsafeBitCast(type, to: _P.self))).takeRetainedValue()
+}
+func _symbol(_ name: String) -> _P? { dlsym(nil, name) }
+
+// MARK: Classes
+
+struct _Known { var type: AnyClass; var make: () -> AnyObject }
+/// A method that Objective-C calls and an app's class may implement.
+struct _Entry {
+    var name: String      // the Swift name of the method, property or initializer
+    var selector: Int
+    var types: String
+    var imp: _P
+    var isClass = false
+    var isOptional = false
+}
+/// What the build tool found out about a class of the app.
+public struct _SIMMembers {
+    var names: Set<String>
+    var actions: [String: (AnyObject, [Any?]) -> Any?]
+}
+
+final class _Classes: @unchecked Sendable {
+    let lock = NSRecursiveLock()
+    var byClass: [_P: _Known] = [:]
+    private var bySwift: [ObjectIdentifier: _P] = [:]
+    private var types: [_P: AnyClass] = [:]
+    private var makers: [ObjectIdentifier: _P] = [:]
+    private var entries: [ObjectIdentifier: [_Entry]] = [:]
+    var members: [ObjectIdentifier: _SIMMembers] = [:]
+    private var boxes: [ObjectIdentifier: _P] = [:]  // classes of Swift objects that aren't UIKit's
+    private var loaded = 0
+
+    init() {
+        for k in _generatedClasses() {
+            guard let c = so_class(k.name) else { continue }
+            byClass[c] = _Known(type: k.type, make: k.make)
+            bySwift[ObjectIdentifier(k.type)] = c
+            entries[ObjectIdentifier(k.type)] = k.entries
+            types[c] = k.type
+            if let m = k.maker, let f = _symbol(m) { makers[ObjectIdentifier(k.type)] = f }
+        }
+    }
+    func maker(for t: AnyClass) -> _P? { makers[ObjectIdentifier(t)] }
+    func swift(for c: _P) -> AnyClass? { lock.lock(); defer { lock.unlock() }; return types[c] }
+
+    /// Classes that the app's own code registered while it was loaded.
+    func loadMembers() {
+        while loaded < so_registration_count() { let f = so_registration(loaded); loaded += 1; f() }
+    }
+    func objc(for t: AnyClass) -> _P {
+        lock.lock(); defer { lock.unlock() }
+        if let c = bySwift[ObjectIdentifier(t)] { return c }
+        guard let parent = _getSuperclass(t) else { return so_class("NSObject")! }
+        let above = objc(for: parent)
+        loadMembers()
+        let c = so_peer_class(String(reflecting: t), above)
+        bySwift[ObjectIdentifier(t)] = c
+        types[c] = t
+        add(to: c, t)
+        so_peer_ready(c)
+        return c
+    }
+    /// The Objective-C class for any Swift class, also one that isn't UIKit's.
+    func anyClass(_ t: AnyClass) -> _P { t is _SIMObject.Type ? objc(for: t) : boxClass(t) }
+    private func add(to c: _P, _ t: AnyClass) {
+        let own = members[ObjectIdentifier(t)]
+        var seen: Set<String> = []
+        func take(_ list: [_Entry]) {
+            for e in list where seen.insert((e.isClass ? "+" : "-") + String(e.selector)).inserted {
+                if let own { guard own.names.contains(e.name) || e.name.hasPrefix("init(") else { continue } } else if e.isOptional { continue }
+                if e.isClass { so_add_class_method(c, _S[e.selector]!, e.imp, e.types) } else { so_add_method(c, _S[e.selector]!, e.imp, e.types) }
+            }
+        }
+        var s: AnyClass? = _getSuperclass(t)
+        while let k = s { if let list = entries[ObjectIdentifier(k)] { take(list) }; s = _getSuperclass(k) }
+        for p in _generatedProtocols where p.matches(t) {
+            take(p.entries)
+            so_add_protocol(c, p.name)
+        }
+        for name in (own?.actions ?? [:]).keys { so_add_method(c, so_sel(name), _actionImp, "@@:@@@") }
+    }
+
+    // MARK: Swift objects that aren't UIKit's, such as a data source
+
+    private var live: [ObjectIdentifier: _P] = [:]
+    func box(_ o: AnyObject) -> _P {
+        lock.lock(); defer { lock.unlock() }
+        let id = ObjectIdentifier(o), t = Swift.type(of: o) as AnyClass
+        if let p = live[id] { return p }
+        let cls = boxClass(t)
+        let p = so_alloc(cls), s = Unmanaged.passUnretained(o).toOpaque()
+        so_swift_unowned_retain(s)  // keeps the memory, not the object, so that `alive` can be asked
+        so_set_swift(p, s)
+        live[id] = p
+        return p
+    }
+    private func boxClass(_ t: AnyClass) -> _P {
+        if let c = boxes[ObjectIdentifier(t)] { return c }
+        var parent = so_class("NSObject")!
+        if let s = _getSuperclass(t), s != NSObject.self { parent = boxClass(s) }
+        loadMembers()
+        let c = so_peer_class(String(reflecting: t), parent)
+        boxes[ObjectIdentifier(t)] = c
+        types[c] = t
+        add(to: c, t)
+        so_add_method(c, so_sel("init"), unsafeBitCast(_boxInit, to: _P.self), "@@:")
+        so_peer_ready(c)
+        return c
+    }
+    /// Takes `p`, made by Objective-C, as the other half of a new Swift object.
+    func adopt(_ p: _P, _ o: AnyObject) {
+        lock.lock(); defer { lock.unlock() }
+        let s = Unmanaged.passUnretained(o).toOpaque()
+        so_swift_unowned_retain(s)
+        so_set_swift(p, s)
+        live[ObjectIdentifier(o)] = p
+    }
+    /// Frees the Objective-C halves of Swift objects that are gone. Runs once a frame.
+    func purge() {
+        lock.lock(); defer { lock.unlock() }
+        for (id, p) in live {
+            guard let s = so_swift(p), so_swift_is_dead(s) else { continue }
+            live[id] = nil
+            so_set_swift(p, nil)
+            so_release(p)
+            so_swift_unowned_release(s)
+        }
+    }
+}
+let _classes = _Classes()
+
+/// `init` of an app's NSObject class that Objective-C makes, such as the app delegate.
+private let _boxInit: @convention(c) (_P, _P) -> _P? = { p, _ in
+    guard so_swift(p) == nil, let type = _classes.swift(for: so_object_class(p)) else { return p }
+    let o = _new(type)
+    _classes.adopt(p, o)
+    return Unmanaged.passRetained(o).toOpaque() == so_swift(p) ? p : nil
+}
+
+/// The Objective-C object for any Swift object.
+func _object(_ o: AnyObject) -> _P { (o as? _SIMObject)?._p ?? _classes.box(o) }
+func _objectOrNil(_ o: AnyObject?) -> _P? { guard let o else { return nil }; return (o as? _SIMObject)?._p ?? _classes.box(o) }
+/// The same for a value that a Swift method returns to Objective-C.
+func _returned(_ o: _SIMObject?) -> _P? { o?._p.map { so_autorelease(so_retain($0)) } }
+func _returned_object(_ o: AnyObject) -> _P? { so_autorelease(so_retain(_object(o))) }
+func _returned_objectOrNil(_ o: AnyObject?) -> _P? { _objectOrNil(o).map { so_autorelease(so_retain($0)) } }
+func _returned_any(_ o: Any?) -> _P? { _any(o).map { so_autorelease(so_retain($0)) } }
+/// The live Swift object behind an Objective-C one, for calls from Objective-C.
+@inline(__always) func _live(_ p: _P) -> AnyObject? {
+    so_swift(p).map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }
+}
+func _framework(_ p: _P, _ s: _P) -> _P { so_lookup(p, so_framework_class(p), s) }
+
