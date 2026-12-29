@@ -1,8 +1,8 @@
 // The effects for SF Symbols, as values. SwiftUI and UIKit animate them: `configuration` says what was chosen.
 
 public struct SymbolEffectConfiguration: Hashable, Sendable {
-    public enum Kind: Hashable, Sendable { case appear, disappear, bounce, breathe, pulse, rotate, scale, wiggle, variableColor, replace, automatic }
-    public enum Layers: Hashable, Sendable { case byLayer, wholeSymbol }
+    public enum Kind: Hashable, Sendable { case appear, disappear, bounce, breathe, pulse, rotate, scale, wiggle, variableColor, replace, automatic, drawOn, drawOff }
+    public enum Layers: Hashable, Sendable { case byLayer, wholeSymbol, individually }
     public enum Direction: Hashable, Sendable { case up, down, left, right, forward, backward, clockwise, counterClockwise, angle(Double) }
     public enum Style: Hashable, Sendable { case plain, pulse, iterative, cumulative, downUp, upUp, offUp }
     public var kind: Kind
@@ -127,6 +127,24 @@ public struct AutomaticSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect
     public private(set) var configuration = SymbolEffectConfiguration(.automatic)
 }
 extension SymbolEffect where Self == AutomaticSymbolEffect { public static var automatic: AutomaticSymbolEffect { AutomaticSymbolEffect() } }
+
+public struct DrawOnSymbolEffect: SymbolEffect, TransitionSymbolEffect, IndefiniteSymbolEffect, Hashable, Sendable {
+    public private(set) var configuration = SymbolEffectConfiguration(.drawOn)
+    public var byLayer: Self { Self(configuration: configuration.with(\.layers, .byLayer)) }
+    public var wholeSymbol: Self { Self(configuration: configuration.with(\.layers, .wholeSymbol)) }
+    public var individually: Self { Self(configuration: configuration.with(\.layers, .individually)) }
+}
+extension SymbolEffect where Self == DrawOnSymbolEffect { public static var drawOn: DrawOnSymbolEffect { DrawOnSymbolEffect() } }
+
+public struct DrawOffSymbolEffect: SymbolEffect, TransitionSymbolEffect, IndefiniteSymbolEffect, Hashable, Sendable {
+    public private(set) var configuration = SymbolEffectConfiguration(.drawOff)
+    public var byLayer: Self { Self(configuration: configuration.with(\.layers, .byLayer)) }
+    public var wholeSymbol: Self { Self(configuration: configuration.with(\.layers, .wholeSymbol)) }
+    public var individually: Self { Self(configuration: configuration.with(\.layers, .individually)) }
+    public var reversed: Self { Self(configuration: configuration.with(\.reverses, true)) }
+    public var nonReversed: Self { Self(configuration: configuration.with(\.reverses, false)) }
+}
+extension SymbolEffect where Self == DrawOffSymbolEffect { public static var drawOff: DrawOffSymbolEffect { DrawOffSymbolEffect() } }
 
 public struct SymbolEffectOptions: Hashable, Sendable {
     public struct RepeatBehavior: Hashable, Sendable {
