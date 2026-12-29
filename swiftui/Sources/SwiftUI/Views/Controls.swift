@@ -411,7 +411,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                 }
             case .wheel:
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
-                    .frame(maxWidth: .infinity).background { WheelBand() }
+                    .frame(maxWidth: .infinity).background { WheelBand() }.wheelPicker()
             case .automatic, .menu:
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
