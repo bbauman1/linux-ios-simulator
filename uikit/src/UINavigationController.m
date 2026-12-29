@@ -30,8 +30,12 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 @interface UINavigationItem ()
 @property(nonatomic, weak) UINavigationBar *simBar;
 @end
+@interface UIToolbar ()
+- (void)simReload;
+@end
 @interface UIBarButtonItem ()
 @property(nonatomic, weak) UINavigationItem *simItem;
+@property(nonatomic, weak) UIToolbar *simToolbar;
 @property(nonatomic) int simSpace;  // 1 flexible, 2 fixed
 @end
 
@@ -113,7 +117,7 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n menu:(UIMenu *)m { if ((self = [self initWithBarButtonSystemItem:n target:nil action:NULL])) _menu = [m copy]; return self; }
 + (instancetype)flexibleSpaceItem { return [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:NULL]; }
 + (instancetype)fixedSpaceItemOfWidth:(CGFloat)w { UIBarButtonItem *i = [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFixedSpace target:nil action:NULL]; i.width = w; return i; }
-- (void)simChanged { [_simItem.simBar simReload]; }
+- (void)simChanged { [_simItem.simBar simReload]; [_simToolbar simReload]; }
 #define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
 SETTER(UIBarButtonItemStyle, setStyle, _style, v)
 SETTER(UIView *, setCustomView, _customView, v)
@@ -755,5 +759,80 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 - (UINavigationController *)navigationController {
   for (UIViewController *p = self.parentViewController; p; p = p.parentViewController) if ([p isKindOfClass:[UINavigationController class]]) return (id)p;
   return nil;
+}
+@end
+
+#pragma mark UIToolbar
+
+@implementation UIToolbar { _UIBarBackground *_back; UIView *_line; NSArray<UIView *> *_views; }
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    _translucent = YES;
+    _back = [_UIBarBackground new];
+    _back.userInteractionEnabled = NO;
+    [self addSubview:_back];
+    _line = [UIView new];
+    _line.backgroundColor = UIColor.separatorColor;
+    _line.hidden = Glass();
+    [_back addSubview:_line];
+    [self simBackground];
+  }
+  return self;
+}
+- (NSString *)accessibilityLabel { return super.accessibilityLabel ?: @"Toolbar"; }
+- (NSString *)accessibilityIdentifier { return super.accessibilityIdentifier ?: @"Toolbar"; }
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44); }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44); }
+- (void)setBarTintColor:(UIColor *)c { _barTintColor = c; [self simBackground]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBackground]; }
+- (void)simBackground {
+  _back.backgroundColor = _barTintColor;
+  SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, self.traitCollection, !Glass() && !_barTintColor);
+}
+- (void)setItems:(NSArray *)i { [self setItems:i animated:NO]; }
+- (void)setItems:(NSArray *)items animated:(BOOL)a {
+  for (UIBarButtonItem *b in _items) if (b.simToolbar == self) b.simToolbar = nil;
+  _items = [items copy];
+  for (UIBarButtonItem *b in _items) b.simToolbar = self;
+  [self simReload];
+}
+- (void)simReload {
+  for (UIView *v in _views) [v removeFromSuperview];
+  NSMutableArray *all = [NSMutableArray new];
+  for (UIBarButtonItem *b in _items) {
+    if (b.hidden) continue;
+    UIView *v = b.simSpace ? [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.simSpace == 2 ? b.width : -1, 1)]
+              : b.customView ?: [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:b.image back:NO];
+    if (b.customView && CGSizeEqualToSize(v.bounds.size, CGSizeZero)) [v sizeToFit];
+    v.tag = b.simSpace == 1 ? -4711 : v.tag;
+    [all addObject:v];
+    if (!b.simSpace) [self addSubview:v];
+  }
+  _views = all;
+  [self setNeedsLayout];
+}
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGFloat w = self.bounds.size.width, h = self.bounds.size.height, px = 1 / UIScreen.mainScreen.scale, m = Glass() ? SIMSideMargin(w) : 8, gap = Glass() ? 12 : 0, used = 0;
+  // At the bottom of the screen the bar's background goes on below it.
+  CGFloat under = self.window ? MAX(0, self.window.bounds.size.height - CGRectGetMaxY([self convertRect:self.bounds toView:nil])) : 0;
+  _back.frame = CGRectMake(0, 0, w, h + (under <= SIMScreenSafeArea().bottom ? under : 0));
+  _line.frame = CGRectMake(0, -px, w, px);
+  int loose = 0;
+  CGSize sizes[_views.count + 1];
+  for (NSUInteger i = 0; i < _views.count; i++) {
+    UIView *v = _views[i];
+    BOOL flexible = v.tag == -4711 && !v.superview;
+    sizes[i] = flexible ? CGSizeZero : [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
+    loose += flexible;
+    used += sizes[i].width + (i && !flexible ? gap : 0);
+  }
+  CGFloat each = loose ? MAX(0, w - 2 * m - used) / loose : 0, x = m;
+  for (NSUInteger i = 0; i < _views.count; i++) {
+    UIView *v = _views[i];
+    if (v.tag == -4711 && !v.superview) { x += each; continue; }
+    if (v.superview) v.frame = CGRectMake(x, (h - sizes[i].height) / 2, sizes[i].width, sizes[i].height);
+    x += sizes[i].width + gap;
+  }
 }
 @end

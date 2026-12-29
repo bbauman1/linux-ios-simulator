@@ -188,6 +188,8 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic, weak) UIViewController<SIMBarOwner> *simBarOwner;
 /// How much further the bar above can grow when the content is pulled down.
 @property(nonatomic) CGFloat simTopSlack;
+/// What the keyboard covers, in a table controller's table.
+@property(nonatomic) CGFloat simKeyboardInset;
 @end
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
@@ -285,6 +287,17 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @protocol SIMKeyboardClient
 - (void)simType:(NSString *)text;
 - (void)simKey:(NSString *)name;
+@property(nonatomic, readonly) BOOL simWantsKeyboard;
+/// Up to 60 characters.
+@property(nonatomic, readonly) NSString *simBeforeCaret;
+@end
+/// How much of the screen the keyboard and the view above it take, and how much of a view they cover.
+extern CGFloat SIMKeyboardHeight(void), SIMKeyboardOverlap(UIView *view);
+/// The view is laid out again, animated, when the keyboard comes or goes. An object with simKeyboardChanged gets that instead.
+extern void SIMFollowKeyboard(id view);
+extern UIWindow *SIMKeyboardWindow(void);
+@protocol SIMKeyboardFollower
+- (void)simKeyboardChanged;
 @end
 @interface UITextField () <SIMKeyboardClient>
 @property(nonatomic, readonly) UIColor *simPlaceholderColor, *simClearColor;
@@ -346,6 +359,7 @@ extern CGFloat SIMSideMargin(CGFloat width);
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
 @property(nonatomic, weak) UIResponder *simFirstResponder;
+@property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
 @property(nonatomic, readonly) CALayer *simScreenLayer;
 @end

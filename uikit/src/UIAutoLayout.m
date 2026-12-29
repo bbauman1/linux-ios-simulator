@@ -20,7 +20,7 @@ static Expr Plus(Expr a, Expr b, double k) {
 }
 typedef struct { Expr x, y, w, h; } Box;  // in the layout root's coordinates
 
-typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideSafeArea, GuideMargins, GuideScrollContent, GuideScrollFrame, GuideTop, GuideBottom };
+typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideSafeArea, GuideMargins, GuideScrollContent, GuideScrollFrame, GuideTop, GuideBottom, GuideKeyboard };
 @interface UILayoutGuide ()
 @property(nonatomic) GuideKind simKind;
 @property(nonatomic, weak) UIView *owningView;
@@ -102,6 +102,11 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
       case GuidePlain: b = [self freeBox]; break;
       case GuideSafeArea: b = Inset([self box:v], v.safeAreaInsets); break;
       case GuideMargins: b = Inset([self box:v], v.simEffectiveMargins); break;
+      case GuideKeyboard: {
+        CGFloat up = SIMKeyboardOverlap(v), h = MAX(up, ((UIKeyboardLayoutGuide *)g).usesBottomSafeArea ? v.safeAreaInsets.bottom : 0);
+        b = [self box:v]; b.y = Plus(Plus(b.y, b.h, 1), Constant(h), -1); b.h = Constant(h);
+        break;
+      }
       case GuideTop: b = [self box:v]; b.h = Constant(v.safeAreaInsets.top); break;
       case GuideBottom: b = [self box:v]; b.y = Plus(Plus(b.y, b.h, 1), Constant(v.safeAreaInsets.bottom), -1); b.h = Constant(v.safeAreaInsets.bottom); break;
       case GuideScrollFrame: b = [self box:v]; break;
@@ -382,6 +387,11 @@ static id Anchor(Class c, id item, NSLayoutAttribute a) { NSLayoutAnchor *x = [c
 ANCHORS
 @end
 
+@implementation UIKeyboardLayoutGuide
+- (instancetype)init { if ((self = [super init])) _usesBottomSafeArea = YES; return self; }
+- (void)setUsesBottomSafeArea:(BOOL)u { _usesBottomSafeArea = u; [self.owningView setNeedsLayout]; }
+@end
+
 #pragma mark UIView
 
 const CGSize UILayoutFittingCompressedSize = {0, 0}, UILayoutFittingExpandedSize = {10000, 10000};
@@ -429,12 +439,13 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (UILayoutGuide *)simGuide:(GuideKind)k name:(NSString *)name {
   SIMLayoutState *s = self.simLayout;
   for (UILayoutGuide *g in s->_guides) if (g.simKind == k) return g;
-  UILayoutGuide *g = [UILayoutGuide new];
+  UILayoutGuide *g = k == GuideKeyboard ? [UIKeyboardLayoutGuide new] : [UILayoutGuide new];
   g.simKind = k; g.identifier = name; g.owningView = self;
   [s->_guides addObject:g];
   return g;
 }
 - (UILayoutGuide *)safeAreaLayoutGuide { return [self simGuide:GuideSafeArea name:@"UIViewSafeAreaLayoutGuide"]; }
+- (UIKeyboardLayoutGuide *)keyboardLayoutGuide { SIMFollowKeyboard(self); return (UIKeyboardLayoutGuide *)[self simGuide:GuideKeyboard name:@"UIKeyboardLayoutGuide"]; }
 - (UILayoutGuide *)layoutMarginsGuide { return [self simGuide:GuideMargins name:@"UIViewLayoutMarginsGuide"]; }
 @end
 @implementation UILayoutGuide (UILayoutSupport)

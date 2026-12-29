@@ -108,6 +108,12 @@ iOS 27 the calendar still has its iOS 18 look.
 Apple's iOS 18.0 simulator, after allowing for the same 3 ms start in each. Stills differ in at most 0.35% of a page's pixels.
 What a view looks like halfway through a transition has not been compared.
 
+On-screen keyboard: letters, numbers and symbols, email, URL, web search and number pads, shift and caps lock, held delete,
+accessory and input views, `UIToolbar`, the keyboard notifications and `keyboardLayoutGuide`. In the Objective-C copy of
+`12-text-uikit` about 1% of a page's pixels differ visibly from iOS 18.0. The emoji and dictation keys do nothing, the suggestion
+bar suggests nothing, letters don't pop up under the finger, and iOS 27 gets the same keyboard. Typing on a hardware keyboard
+hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches.
+
 `06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
 visibly, mostly in text and in the tab icons, which are not Apple's drawings.
 
@@ -118,7 +124,7 @@ compared with Apple; spacing at the other four is scaled from it, and iOS 27 is 
 
 ## Not yet
 
-the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
+the text caret's blinking, the edit menu over selected text, hyphenation, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
 layout, pinch and rotation, PDF and SVG images. The custom Swift compiler runs
 only `01-hello-uikit` against it so far.
 
