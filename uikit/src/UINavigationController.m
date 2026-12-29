@@ -260,7 +260,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     _line = [UIView new];
     _line.backgroundColor = UIColor.separatorColor;
     [self addSubview:_back];
-    if (Glass()) { _fade = [CAGradientLayer new]; [_back.layer addSublayer:_fade]; }
+    if (Glass()) { _fade = [CAGradientLayer new]; _fade.simFollowsViews = YES; [_back.layer addSublayer:_fade]; }
     else [_back addSubview:_line];
     [self simBackground];
   }

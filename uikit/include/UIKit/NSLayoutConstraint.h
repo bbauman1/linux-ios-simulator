@@ -9,11 +9,24 @@ typedef NS_ENUM(NSInteger, NSLayoutRelation) { NSLayoutRelationLessThanOrEqual =
 typedef NS_ENUM(NSInteger, NSLayoutAttribute) {
   NSLayoutAttributeNotAnAttribute = 0, NSLayoutAttributeLeft = 1, NSLayoutAttributeRight, NSLayoutAttributeTop, NSLayoutAttributeBottom,
   NSLayoutAttributeLeading, NSLayoutAttributeTrailing, NSLayoutAttributeWidth, NSLayoutAttributeHeight,
-  NSLayoutAttributeCenterX, NSLayoutAttributeCenterY, NSLayoutAttributeLastBaseline, NSLayoutAttributeFirstBaseline,
+  NSLayoutAttributeCenterX, NSLayoutAttributeCenterY, NSLayoutAttributeLastBaseline, NSLayoutAttributeBaseline = NSLayoutAttributeLastBaseline, NSLayoutAttributeFirstBaseline,
   NSLayoutAttributeLeftMargin, NSLayoutAttributeRightMargin, NSLayoutAttributeTopMargin, NSLayoutAttributeBottomMargin,
   NSLayoutAttributeLeadingMargin, NSLayoutAttributeTrailingMargin, NSLayoutAttributeCenterXWithinMargins, NSLayoutAttributeCenterYWithinMargins,
 };
 typedef NS_ENUM(NSInteger, UILayoutConstraintAxis) { UILayoutConstraintAxisHorizontal = 0, UILayoutConstraintAxisVertical = 1 };
+
+typedef NS_OPTIONS(NSUInteger, NSLayoutFormatOptions) {
+  NSLayoutFormatAlignAllLeft = 1 << NSLayoutAttributeLeft, NSLayoutFormatAlignAllRight = 1 << NSLayoutAttributeRight,
+  NSLayoutFormatAlignAllTop = 1 << NSLayoutAttributeTop, NSLayoutFormatAlignAllBottom = 1 << NSLayoutAttributeBottom,
+  NSLayoutFormatAlignAllLeading = 1 << NSLayoutAttributeLeading, NSLayoutFormatAlignAllTrailing = 1 << NSLayoutAttributeTrailing,
+  NSLayoutFormatAlignAllCenterX = 1 << NSLayoutAttributeCenterX, NSLayoutFormatAlignAllCenterY = 1 << NSLayoutAttributeCenterY,
+  NSLayoutFormatAlignAllLastBaseline = 1 << NSLayoutAttributeLastBaseline, NSLayoutFormatAlignAllBaseline = NSLayoutFormatAlignAllLastBaseline,
+  NSLayoutFormatAlignAllFirstBaseline = 1 << NSLayoutAttributeFirstBaseline, NSLayoutFormatAlignmentMask = 0xFFFF,
+  NSLayoutFormatDirectionLeadingToTrailing = 0 << 16, NSLayoutFormatDirectionLeftToRight = 1 << 16, NSLayoutFormatDirectionRightToLeft = 2 << 16,
+  NSLayoutFormatDirectionMask = 0x3 << 16,
+};
+#define NSDictionaryOfVariableBindings(...) _NSDictionaryOfVariableBindings(@"" #__VA_ARGS__, __VA_ARGS__, nil)
+UIKIT_EXTERN NSDictionary<NSString *, id> *_NSDictionaryOfVariableBindings(NSString *commaSeparatedKeysString, id _Nullable firstValue, ...);
 
 @interface NSLayoutConstraint : NSObject
 + (instancetype)constraintWithItem:(id)view1 attribute:(NSLayoutAttribute)attr1 relatedBy:(NSLayoutRelation)relation toItem:(nullable id)view2 attribute:(NSLayoutAttribute)attr2 multiplier:(CGFloat)multiplier constant:(CGFloat)c;
@@ -28,6 +41,10 @@ typedef NS_ENUM(NSInteger, UILayoutConstraintAxis) { UILayoutConstraintAxisHoriz
 @property(nonatomic, readonly) NSLayoutRelation relation;
 @property(nonatomic, getter=isActive) BOOL active;
 @property(nullable, nonatomic, copy) NSString *identifier;
+@end
+
+@interface NSLayoutConstraint (SIMVisualFormat)
++ (NSArray<NSLayoutConstraint *> *)constraintsWithVisualFormat:(NSString *)format options:(NSLayoutFormatOptions)opts metrics:(nullable NSDictionary<NSString *, id> *)metrics views:(NSDictionary<NSString *, id> *)views;
 @end
 
 @interface NSLayoutAnchor<AnchorType> : NSObject
@@ -62,6 +79,14 @@ typedef NS_ENUM(NSInteger, UILayoutConstraintAxis) { UILayoutConstraintAxisHoriz
 @property(nullable, nonatomic, readonly, weak) UIView *owningView;
 @property(nonatomic, copy) NSString *identifier;
 SIM_ANCHORS
+@end
+/// What UIViewController's old layout guides are.
+@protocol UILayoutSupport <NSObject>
+@property(nonatomic, readonly) CGFloat length;
+@property(nonatomic, readonly, strong) NSLayoutYAxisAnchor *topAnchor, *bottomAnchor;
+@property(nonatomic, readonly, strong) NSLayoutDimension *heightAnchor;
+@end
+@interface UILayoutGuide (UILayoutSupport) <UILayoutSupport>
 @end
 
 @interface UIView (UIViewAutoLayout)

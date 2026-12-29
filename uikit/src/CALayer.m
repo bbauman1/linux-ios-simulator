@@ -97,13 +97,23 @@ G(Top) = @"top"; G(Bottom) = @"bottom"; G(Left) = @"left"; G(Right) = @"right"; 
 G(BottomLeft) = @"bottomLeft"; G(BottomRight) = @"bottomRight";
 #undef G
 
+@implementation NSValue (CATransform3DAdditions)
++ (NSValue *)valueWithCATransform3D:(CATransform3D)t { return [NSValue valueWithBytes:&t objCType:@encode(CATransform3D)]; }
+- (CATransform3D)CATransform3DValue { CATransform3D t; [self getValue:&t]; return t; }
+@end
+
 #pragma mark Layer
 
 NSInteger SIMFiniteAnimations;
+@interface SIMRunning : NSObject { @public NSArray<SIMAnimationState *> *_states; BOOL _finite; void (^_done)(BOOL); }
+@end
+@implementation SIMRunning
+@end
 static void AnimationDone(void *user, bool finished) {
-  SIMAnimationState *state = (__bridge_transfer SIMAnimationState *)user;
-  if (!state.repeats) SIMFiniteAnimations--;
-  [state releasePendingFinished:finished];
+  SIMRunning *r = (__bridge_transfer SIMRunning *)user;
+  if (r->_finite) SIMFiniteAnimations--;
+  if (r->_done) r->_done(finished);
+  for (SIMAnimationState *s in r->_states) [s releasePendingFinished:finished];
 }
 
 @implementation CALayer {
@@ -112,9 +122,12 @@ static void AnimationDone(void *user, bool finished) {
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _needsDisplay;
+  BOOL _needsLayout, _needsDisplay, _shown;
+  NSMutableDictionary *_extra;
+  CALayer *_model;  // of a presentation copy
 }
-@synthesize simIsScreenRoot = _simIsScreenRoot;
+@synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords;
+@synthesize duration = _duration, repeatCount = _repeatCount, repeatDuration = _repeatDuration, autoreverses = _autoreverses, fillMode = _fillMode;
 + (instancetype)layer { return [self new]; }
 + (SrLayerKind)simLayerKind { return SR_LAYER_PLAIN; }
 
@@ -123,6 +136,7 @@ static void AnimationDone(void *user, bool finished) {
     _sr = sr_layer_create([[self class] simLayerKind]);
     _subs = [NSMutableArray new];
     _contentsScale = 1;
+    _allowsGroupOpacity = YES;
     // What Apple's simulator draws for a plain cornerRadius isn't quite a circle.
     sr_layer_set_number(_sr, SR_CORNER_CURVE, SR_CORNER_UIKIT);
     sr_layer_set_number(_sr, SR_EDGE_ANTIALIASING, 0);
@@ -145,7 +159,7 @@ static void AnimationDone(void *user, bool finished) {
   return l.simIsScreenRoot;
 }
 - (void)simCancelTree {
-  sr_layer_remove_all_animations(_sr);
+  [self removeAllAnimations];
   for (CALayer *l in [_subs copy]) [l simCancelTree];
 }
 
@@ -158,14 +172,20 @@ static void AnimationDone(void *user, bool finished) {
   int32_t had = sr_layer_get(_sr, prop, old, kMax);
   if (had == n && n <= kMax && memcmp(old, v, sizeof(double) * n) == 0) return;
   if (had != n || n > kMax) { sr_layer_set(_sr, prop, v, n); return; }
+  if (!_simFollowsViews) { [self simSetAlone:prop from:old to:v count:n]; return; }
   SIMAnimationState *state = [SIMAnimationState current];
-  char key[16];
-  snprintf(key, sizeof key, "p%d", (int)prop);
+  if (state.recorder) {
+    sr_layer_set(_sr, prop, v, n);
+    state.recorder(self, prop, old, v, n);
+    return;
+  }
   // Off screen, nothing ticks the animation, so it would never complete.
   if (!state || state.duration + state.delay <= 0 || !self.simOnScreen) {
     sr_layer_set(_sr, prop, v, n);
     return;
   }
+  char key[16];
+  snprintf(key, sizeof key, "p%d", (int)prop);
   double now = SIMNow();
   bool live = sr_layer_has_animation(_sr, key);
   // Start from what is on screen, so an interrupted animation doesn't jump.
@@ -179,11 +199,39 @@ static void AnimationDone(void *user, bool finished) {
   if (state.repeats) sr_animation_set_repeat(a, INFINITY, state.autoreverses);
   else if (state.autoreverses) sr_animation_set_repeat(a, 1, true);
   sr_animation_set_fill_mode(a, SR_FILL_BACKWARDS, true);  // hold the start value during the delay
-  [state retainPending];
-  if (!state.repeats) SIMFiniteAnimations++;
-  sr_animation_set_completion(a, AnimationDone, (__bridge_retained void *)state);
-  sr_layer_add_animation(_sr, a, key, now + state.delay);
+  NSArray *states = [@[ state ] arrayByAddingObjectsFromArray:SIMTransactionStates() ?: @[]];
+  [self simRun:a key:key begin:sr_layer_convert_time(_sr, now) + state.delay finite:!state.repeats states:states done:nil];
   sr_release(a);
+}
+- (void)simRun:(SrAnimation *)a key:(const char *)key begin:(double)begin finite:(BOOL)finite states:(NSArray *)states done:(void (^)(BOOL))done {
+  SIMRunning *r = [SIMRunning new];
+  r->_states = states;
+  // On a stopped clock it never ends by itself, so there is nothing to wait for.
+  r->_finite = finite && sr_layer_convert_time(_sr, 1) != sr_layer_convert_time(_sr, 0);
+  r->_done = [done copy];
+  for (SIMAnimationState *s in states) [s retainPending];
+  if (r->_finite) SIMFiniteAnimations++;
+  sr_animation_set_completion(a, AnimationDone, (__bridge_retained void *)r);
+  sr_layer_add_animation(_sr, a, key, begin);
+}
+// A layer without a view animates every change by itself once it has been on screen, unless told not to.
+- (void)simSetAlone:(SrLayerProperty)prop from:(const double *)old to:(const double *)v count:(int32_t)n {
+  NSString *name = _shown ? SIMNameOfProperty(prop) : nil;
+  id<CAAction> action = name && !CATransaction.disableActions && self.simOnScreen ? [self actionForKey:name] : nil;
+  // The animation reads where to start from the screen and where to end from the model.
+  double shown[64];
+  if (action) sr_layer_get_presentation(_sr, prop, SIMNow(), shown, 64);
+  if (![(id)action isKindOfClass:[CABasicAnimation class]] || ((CABasicAnimation *)action).fromValue || ((CABasicAnimation *)action).toValue || ((CABasicAnimation *)action).byValue) {
+    sr_layer_set(_sr, prop, v, n);
+    [action runActionForKey:name object:self arguments:nil];
+    return;
+  }
+  CABasicAnimation *b = [(CABasicAnimation *)action copy];
+  NSMutableArray *from = [NSMutableArray new];
+  for (int i = 0; i < n; i++) [from addObject:@(shown[i])];
+  b.fromValue = from;
+  sr_layer_set(_sr, prop, v, n);
+  [b runActionForKey:name object:self arguments:nil];
 }
 - (void)simSet:(SrLayerProperty)p number:(double)v { [self simSet:p values:&v count:1]; }
 - (double)simNumber:(SrLayerProperty)p { double v = 0; sr_layer_get(_sr, p, &v, 1); return v; }
@@ -360,19 +408,45 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (CGRect)convertRect:(CGRect)r toLayer:(CALayer *)l { return ConvertRect(r, ^(CGPoint p) { return [self convertPoint:p toLayer:l]; }); }
 - (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
 
+- (instancetype)initWithLayer:(id)other { return [self init]; }
 - (instancetype)presentationLayer {
-  static const SrLayerProperty props[] = {SR_BOUNDS, SR_POSITION, SR_ANCHOR_POINT, SR_TRANSFORM, SR_OPACITY,
-                                          SR_BACKGROUND_COLOR, SR_CORNER_RADIUS, SR_BORDER_WIDTH};
-  CALayer *copy = [[self class] new];
-  double v[20], now = SIMNow();
-  for (size_t i = 0; i < sizeof props / sizeof *props; i++) {
-    int32_t n = sr_layer_get_presentation(_sr, props[i], now, v, 20);
-    if (n > 0 && n <= 20) sr_layer_set(copy->_sr, props[i], v, n);
+  CALayer *copy = [[[self class] alloc] initWithLayer:self];
+  double v[64], now = SIMNow();
+  for (int p = 0; p < SR_LAYER_PROPERTY_COUNT; p++) {
+    if (p == SR_SPEED || p == SR_TIME_OFFSET || p == SR_BEGIN_TIME) continue;
+    int32_t n = sr_layer_get_presentation(_sr, (SrLayerProperty)p, now, v, 64);
+    if (n > 0 && n <= 64) sr_layer_set(copy->_sr, (SrLayerProperty)p, v, n);
   }
   SrColor c;
-  if (sr_layer_get(copy->_sr, SR_BACKGROUND_COLOR, &c.r, 4) == 4) copy->_background = CGColorCreateSRGB(c.r, c.g, c.b, c.a);
+  if (_background && sr_layer_get(copy->_sr, SR_BACKGROUND_COLOR, &c.r, 4) == 4) copy->_background = CGColorCreateSRGB(c.r, c.g, c.b, c.a);
+  CGColorRelease(copy->_border); CGColorRelease(copy->_shadow);
+  sr_layer_get(copy->_sr, SR_BORDER_COLOR, &c.r, 4); copy->_border = CGColorCreateSRGB(c.r, c.g, c.b, c.a);
+  sr_layer_get(copy->_sr, SR_SHADOW_COLOR, &c.r, 4); copy->_shadow = CGColorCreateSRGB(c.r, c.g, c.b, c.a);
+  copy->_model = self;
   return copy;
 }
+- (instancetype)modelLayer { return _model ?: self; }
+
+#pragma mark Clock
+- (float)speed { return [self simNumber:SR_SPEED]; }
+- (void)setSpeed:(float)s { sr_layer_set_number(_sr, SR_SPEED, s); }
+- (CFTimeInterval)timeOffset { return [self simNumber:SR_TIME_OFFSET]; }
+- (void)setTimeOffset:(CFTimeInterval)t { sr_layer_set_number(_sr, SR_TIME_OFFSET, t); }
+- (CFTimeInterval)beginTime { return [self simNumber:SR_BEGIN_TIME]; }
+- (void)setBeginTime:(CFTimeInterval)t { sr_layer_set_number(_sr, SR_BEGIN_TIME, t); }
+// A layer's clock is a straight line over the root's.
+static double Unconvert(CALayer *l, double t) {
+  if (!l) return t;
+  double now = SIMNow(), at = sr_layer_convert_time(l->_sr, now), rate = sr_layer_convert_time(l->_sr, now + 1) - at;
+  return rate != 0 ? now + (t - at) / rate : now;
+}
+- (CFTimeInterval)convertTime:(CFTimeInterval)t fromLayer:(CALayer *)l { return sr_layer_convert_time(_sr, Unconvert(l, t)); }
+- (CFTimeInterval)convertTime:(CFTimeInterval)t toLayer:(CALayer *)l { t = Unconvert(self, t); return l ? sr_layer_convert_time(l->_sr, t) : t; }
+
+#pragma mark Other values
+// Layers hold any value under any key.
+- (id)valueForUndefinedKey:(NSString *)k { return _extra[k]; }
+- (void)setValue:(id)v forUndefinedKey:(NSString *)k { if (!_extra) _extra = [NSMutableDictionary new]; [_extra setValue:v forKey:k]; }
 
 #pragma mark Layout and display
 NSUInteger SIMLayoutStamp;
@@ -397,6 +471,7 @@ NSUInteger SIMLayoutStamp;
 - (BOOL)needsDisplay { return _needsDisplay; }
 - (void)displayIfNeeded { if (_needsDisplay) { _needsDisplay = NO; [self display]; } }
 - (void)simDisplayTree {
+  _shown = YES;
   [self displayIfNeeded];
   for (CALayer *l in [_subs copy]) [l simDisplayTree];
 }
@@ -415,7 +490,12 @@ NSUInteger SIMLayoutStamp;
   id<CALayerDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(drawLayer:inContext:)]) [d drawLayer:self inContext:c];
 }
-- (void)removeAllAnimations { sr_layer_remove_all_animations(_sr); }
+- (void)renderInContext:(CGContextRef)c {
+  SrImage *i = SIMCopyLayerImage(self);
+  if (!i) return;
+  sr_context_draw_image(SIMContext(c), i, SIMRect(self.bounds));
+  sr_release(i);
+}
 @end
 
 #pragma mark Gradient
