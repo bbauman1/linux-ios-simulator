@@ -1,0 +1,5 @@
+module Compression [extern_c] {
+  header "compression.h"
+  export *
+  link "Compression"
+}
