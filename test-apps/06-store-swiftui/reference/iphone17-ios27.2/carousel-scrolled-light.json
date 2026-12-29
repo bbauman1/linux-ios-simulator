@@ -1,0 +1,1515 @@
+{
+ "role": "application",
+ "label": "StoreSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": []
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  402,
+                  874
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    402,
+                    874
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      402,
+                      874
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        0,
+                        402,
+                        874
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          0,
+                          402,
+                          874
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": "Shop",
+                           "value": null,
+                           "frame": [
+                            0,
+                            62,
+                            402,
+                            106
+                           ],
+                           "children": [
+                            {
+                             "role": "heading",
+                             "label": "Shop",
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              16.0,
+                              119.667,
+                              82.667,
+                              40.667
+                             ],
+                             "children": []
+                            }
+                           ]
+                          },
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            0,
+                            402,
+                            874
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              0,
+                              0,
+                              402,
+                              874
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                0,
+                                0,
+                                402,
+                                874
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  0,
+                                  0,
+                                  402,
+                                  874
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "scrollView",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    0,
+                                    0,
+                                    402,
+                                    874
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "group",
+                                     "label": null,
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      0,
+                                      0,
+                                      402,
+                                      874
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        0,
+                                        402,
+                                        102
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        741,
+                                        402,
+                                        133
+                                       ],
+                                       "children": []
+                                      }
+                                     ]
+                                    },
+                                    {
+                                     "role": "group",
+                                     "label": null,
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      0,
+                                      0,
+                                      402,
+                                      874
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        741,
+                                        402,
+                                        133
+                                       ],
+                                       "children": []
+                                      }
+                                     ]
+                                    },
+                                    {
+                                     "role": "group",
+                                     "label": null,
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      0,
+                                      168,
+                                      402,
+                                      1280.667
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "staticText",
+                                       "label": "Featured",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        16,
+                                        168,
+                                        71.333,
+                                        20.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "scrollView",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        196.333,
+                                        402,
+                                        200.0
+                                       ],
+                                       "children": [
+                                        {
+                                         "role": "group",
+                                         "label": null,
+                                         "identifier": null,
+                                         "value": null,
+                                         "frame": [
+                                          -260,
+                                          196.333,
+                                          812,
+                                          200.0
+                                         ],
+                                         "children": [
+                                          {
+                                           "role": "group",
+                                           "label": null,
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            -260,
+                                            145.667,
+                                            812,
+                                            260
+                                           ],
+                                           "children": [
+                                            {
+                                             "role": "button",
+                                             "label": "Stoneware Mug, $18.50",
+                                             "identifier": "featured-1",
+                                             "value": null,
+                                             "frame": [
+                                              -260,
+                                              145.667,
+                                              260,
+                                              260
+                                             ],
+                                             "children": [
+                                              {
+                                               "role": "image",
+                                               "label": "mug",
+                                               "identifier": null,
+                                               "value": null,
+                                               "frame": [
+                                                -260,
+                                                145.667,
+                                                260,
+                                                260
+                                               ],
+                                               "children": []
+                                              },
+                                              {
+                                               "role": "staticText",
+                                               "label": "Stoneware Mug",
+                                               "identifier": null,
+                                               "value": null,
+                                               "frame": [
+                                                -260,
+                                                358.667,
+                                                107,
+                                                18
+                                               ],
+                                               "children": []
+                                              },
+                                              {
+                                               "role": "staticText",
+                                               "label": "$18.50",
+                                               "identifier": null,
+                                               "value": null,
+                                               "frame": [
+                                                -260,
+                                                380.667,
+                                                41.333,
+                                                15.667
+                                               ],
+                                               "children": []
+                                              }
+                                             ]
+                                            },
+                                            {
+                                             "role": "button",
+                                             "label": "Reading Lamp, $64.00",
+                                             "identifier": "featured-2",
+                                             "value": null,
+                                             "frame": [
+                                              16,
+                                              145.667,
+                                              260,
+                                              260
+                                             ],
+                                             "children": [
+                                              {
+                                               "role": "image",
+                                               "label": "lamp",
+                                               "identifier": null,
+                                               "value": null,
+                                               "frame": [
+                                                16,
+                                                145.667,
+                                                260,
+                                                260
+                                               ],
+                                               "children": []
+                                              },
+                                              {
+                                               "role": "staticText",
+                                               "label": "Reading Lamp",
+                                               "identifier": null,
+                                               "value": null,
+                                               "frame": [
+                                                16,
+                                                358.667,
+                                                97.667,
+                                                18
+                                               ],
+                                               "children": []
+                                              },
+                                              {
+                                               "role": "staticText",
+                                               "label": "$64.00",
+                                               "identifier": null,
+                                               "value": null,
+                                               "frame": [
+                                                16,
+                                                380.667,
+                                                43.667,
+                                                15.667
+                                               ],
+                                               "children": []
+                                              }
+                                             ]
+                                            },
+                                            {
+                                             "role": "button",
+                                             "label": "Lounge Chair, $349.00",
+                                             "identifier": "featured-4",
+                                             "value": null,
+                                             "frame": [
+                                              292,
+                                              145.667,
+                                              260,
+                                              260
+                                             ],
+                                             "children": [
+                                              {
+                                               "role": "image",
+                                               "label": "chair",
+                                               "identifier": null,
+                                               "value": null,
+                                               "frame": [
+                                                292,
+                                                145.667,
+                                                260,
+                                                260
+                                               ],
+                                               "children": []
+                                              },
+                                              {
+                                               "role": "staticText",
+                                               "label": "Lounge Chair",
+                                               "identifier": null,
+                                               "value": null,
+                                               "frame": [
+                                                292,
+                                                358.667,
+                                                91,
+                                                18
+                                               ],
+                                               "children": []
+                                              },
+                                              {
+                                               "role": "staticText",
+                                               "label": "$349.00",
+                                               "identifier": null,
+                                               "value": null,
+                                               "frame": [
+                                                292,
+                                                380.667,
+                                                52,
+                                                15.667
+                                               ],
+                                               "children": []
+                                              }
+                                             ]
+                                            }
+                                           ]
+                                          }
+                                         ]
+                                        }
+                                       ]
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "Everything",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        16,
+                                        428.333,
+                                        85.667,
+                                        20.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        10.333,
+                                        456.667,
+                                        381.333,
+                                        968
+                                       ],
+                                       "children": [
+                                        {
+                                         "role": "button",
+                                         "label": "Stoneware Mug, $18.50",
+                                         "identifier": "all-1",
+                                         "value": null,
+                                         "frame": [
+                                          10.333,
+                                          456.667,
+                                          188.333,
+                                          230.0
+                                         ],
+                                         "children": [
+                                          {
+                                           "role": "image",
+                                           "label": "mug",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            10.333,
+                                            456.667,
+                                            188.333,
+                                            188.333
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "Stoneware Mug",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            16,
+                                            649,
+                                            107,
+                                            18
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "$18.50",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            16,
+                                            671,
+                                            41.333,
+                                            15.667
+                                           ],
+                                           "children": []
+                                          }
+                                         ]
+                                        },
+                                        {
+                                         "role": "button",
+                                         "label": "Reading Lamp, $64.00",
+                                         "identifier": "all-2",
+                                         "value": null,
+                                         "frame": [
+                                          203.333,
+                                          456.667,
+                                          188.333,
+                                          230.0
+                                         ],
+                                         "children": [
+                                          {
+                                           "role": "image",
+                                           "label": "lamp",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            203.333,
+                                            456.667,
+                                            188.333,
+                                            188.333
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "Reading Lamp",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            209,
+                                            649,
+                                            97.667,
+                                            18
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "$64.00",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            209,
+                                            671,
+                                            43.667,
+                                            15.667
+                                           ],
+                                           "children": []
+                                          }
+                                         ]
+                                        },
+                                        {
+                                         "role": "button",
+                                         "label": "Potted Fern, $27.25",
+                                         "identifier": "all-3",
+                                         "value": null,
+                                         "frame": [
+                                          10.333,
+                                          702.667,
+                                          188.333,
+                                          230
+                                         ],
+                                         "children": [
+                                          {
+                                           "role": "image",
+                                           "label": "plant",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            10.333,
+                                            702.667,
+                                            188.333,
+                                            188.333
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "Potted Fern",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            16,
+                                            895.0,
+                                            80.333,
+                                            18
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "$27.25",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            16,
+                                            917.0,
+                                            41.333,
+                                            15.667
+                                           ],
+                                           "children": []
+                                          }
+                                         ]
+                                        },
+                                        {
+                                         "role": "button",
+                                         "label": "Lounge Chair, $349.00",
+                                         "identifier": "all-4",
+                                         "value": null,
+                                         "frame": [
+                                          203.333,
+                                          702.667,
+                                          188.333,
+                                          230
+                                         ],
+                                         "children": [
+                                          {
+                                           "role": "image",
+                                           "label": "chair",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            203.333,
+                                            702.667,
+                                            188.333,
+                                            188.333
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "Lounge Chair",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            209,
+                                            895.0,
+                                            91,
+                                            18
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "$349.00",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            209,
+                                            917.0,
+                                            52,
+                                            15.667
+                                           ],
+                                           "children": []
+                                          }
+                                         ]
+                                        },
+                                        {
+                                         "role": "button",
+                                         "label": "Wall Clock, $42.00",
+                                         "identifier": "all-5",
+                                         "value": null,
+                                         "frame": [
+                                          10.333,
+                                          948.667,
+                                          188.333,
+                                          230.0
+                                         ],
+                                         "children": [
+                                          {
+                                           "role": "image",
+                                           "label": "clock",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            10.333,
+                                            948.667,
+                                            188.333,
+                                            188.333
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "Wall Clock",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            16,
+                                            1141,
+                                            71.667,
+                                            18
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "$42.00",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            16,
+                                            1163,
+                                            43.667,
+                                            15.667
+                                           ],
+                                           "children": []
+                                          }
+                                         ]
+                                        },
+                                        {
+                                         "role": "button",
+                                         "label": "Bud Vase, $22.00",
+                                         "identifier": "all-6",
+                                         "value": null,
+                                         "frame": [
+                                          203.333,
+                                          948.667,
+                                          188.333,
+                                          230.0
+                                         ],
+                                         "children": [
+                                          {
+                                           "role": "image",
+                                           "label": "vase",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            203.333,
+                                            948.667,
+                                            188.333,
+                                            188.333
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "Bud Vase",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            209,
+                                            1141,
+                                            64.333,
+                                            18
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "$22.00",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            209,
+                                            1163,
+                                            43,
+                                            15.667
+                                           ],
+                                           "children": []
+                                          }
+                                         ]
+                                        },
+                                        {
+                                         "role": "button",
+                                         "label": "Field Notebook, $12.75",
+                                         "identifier": "all-7",
+                                         "value": null,
+                                         "frame": [
+                                          10.333,
+                                          1194.667,
+                                          188.333,
+                                          230
+                                         ],
+                                         "children": [
+                                          {
+                                           "role": "image",
+                                           "label": "book",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            10.333,
+                                            1194.667,
+                                            188.333,
+                                            188.333
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "Field Notebook",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            16,
+                                            1387,
+                                            104,
+                                            18
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "$12.75",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            16,
+                                            1409,
+                                            40.333,
+                                            15.667
+                                           ],
+                                           "children": []
+                                          }
+                                         ]
+                                        },
+                                        {
+                                         "role": "button",
+                                         "label": "Serving Bowl, $38.00",
+                                         "identifier": "all-8",
+                                         "value": null,
+                                         "frame": [
+                                          203.333,
+                                          1194.667,
+                                          188.333,
+                                          230
+                                         ],
+                                         "children": [
+                                          {
+                                           "role": "image",
+                                           "label": "bowl",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            203.333,
+                                            1194.667,
+                                            188.333,
+                                            188.333
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "Serving Bowl",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            209,
+                                            1387,
+                                            89,
+                                            18
+                                           ],
+                                           "children": []
+                                          },
+                                          {
+                                           "role": "staticText",
+                                           "label": "$38.00",
+                                           "identifier": null,
+                                           "value": null,
+                                           "frame": [
+                                            209,
+                                            1409,
+                                            43.667,
+                                            15.667
+                                           ],
+                                           "children": []
+                                          }
+                                         ]
+                                        }
+                                       ]
+                                      }
+                                     ]
+                                    },
+                                    {
+                                     "role": "scrollIndicator",
+                                     "label": "Vertical scroll bar, 3 pages",
+                                     "identifier": null,
+                                     "value": "0%",
+                                     "frame": [
+                                      369,
+                                      116,
+                                      30,
+                                      675
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        396,
+                                        119,
+                                        3,
+                                        381.667
+                                       ],
+                                       "children": []
+                                      }
+                                     ]
+                                    },
+                                    {
+                                     "role": "scrollIndicator",
+                                     "label": "Vertical scroll bar, 3 pages",
+                                     "identifier": null,
+                                     "value": "0%",
+                                     "frame": [
+                                      369,
+                                      116,
+                                      30,
+                                      675
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        396,
+                                        119,
+                                        3,
+                                        381.667
+                                       ],
+                                       "children": []
+                                      }
+                                     ]
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          },
+                          {
+                           "role": "group",
+                           "label": "Toolbar",
+                           "identifier": "Toolbar",
+                           "value": null,
+                           "frame": [
+                            0,
+                            0,
+                            402,
+                            874
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              0,
+                              0,
+                              402,
+                              874
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  791,
+                  402,
+                  83
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    402,
+                    874
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": "Tab Bar",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      791,
+                      402,
+                      83
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        107,
+                        791,
+                        188,
+                        62
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          107,
+                          791,
+                          94,
+                          54
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          107,
+                          791,
+                          188,
+                          62
+                         ],
+                         "children": [
+                          {
+                           "role": "radioButton",
+                           "label": "Shop",
+                           "identifier": "bag",
+                           "value": 1,
+                           "frame": [
+                            111,
+                            795,
+                            94,
+                            54
+                           ],
+                           "children": [
+                            {
+                             "role": "image",
+                             "label": "shopping bag",
+                             "identifier": "bag.fill",
+                             "value": null,
+                             "frame": [
+                              145,
+                              801.333,
+                              26.333,
+                              27
+                             ],
+                             "children": []
+                            }
+                           ]
+                          },
+                          {
+                           "role": "radioButton",
+                           "label": "Cart",
+                           "identifier": "cart",
+                           "value": 0,
+                           "frame": [
+                            197,
+                            795,
+                            94,
+                            54
+                           ],
+                           "children": [
+                            {
+                             "role": "image",
+                             "label": "shopping cart",
+                             "identifier": "cart.fill",
+                             "value": null,
+                             "frame": [
+                              228.333,
+                              802.333,
+                              31.667,
+                              26.667
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          107,
+                          791,
+                          188,
+                          62
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          111,
+                          795,
+                          94,
+                          54
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            111,
+                            795,
+                            94,
+                            54
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              111,
+                              795,
+                              94,
+                              54
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              111,
+                              795,
+                              94,
+                              54
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                111,
+                                795,
+                                94,
+                                54
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  111,
+                                  795,
+                                  94,
+                                  54
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    111,
+                                    795,
+                                    94,
+                                    54
+                                   ],
+                                   "children": []
+                                  }
+                                 ]
+                                },
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  111,
+                                  795,
+                                  94,
+                                  54
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                111,
+                                795,
+                                94,
+                                54
+                               ],
+                               "children": []
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    791,
+                    402,
+                    83
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      791,
+                      402,
+                      83
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        791,
+                        402,
+                        83
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          791,
+                          402,
+                          83
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            791,
+                            402,
+                            83
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              0,
+                              791,
+                              402,
+                              83
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          791,
+                          402,
+                          83
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            791,
+                            402,
+                            83
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

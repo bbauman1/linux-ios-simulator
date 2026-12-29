@@ -1,0 +1,86 @@
+# Test apps
+
+Small iOS apps in UIKit and SwiftUI pairs. Each pair shows the same content, so the two can be compared.
+Every app folder holds the source, a real `.xcodeproj`, a `flow.json` interaction script, and `reference/` output from
+Apple's iOS Simulator.
+
+| Level | Apps | What they exercise |
+| --- | --- | --- |
+| 1 | `01-hello-uikit`, `01-hello-swiftui` | One screen: shape, text, button, state. Closures and frames only; no `@objc`, `#selector`, Auto Layout or SF Symbols |
+| 2 | `02-canvas-uikit`, `02-canvas-swiftui` | One page per launch argument `-page`: `shapes`, `paths`, `gradients`, `transforms`, `images`, `text`. Same cell positions in both apps |
+| 3 | `03-contacts-uikit`, `03-contacts-swiftui` | Sectioned list, search, push navigation, swipe to delete, Auto Layout detail screen, first use of `#selector` |
+| 4 | `04-settings-uikit`, `04-settings-swiftui` | Grouped form with text field, switch, slider, stepper, segments, menu, date picker, progress, alert, large text |
+| 5 | `05-tasks-uikit`, `05-tasks-swiftui` | Modal editor, delegate, diffable data source, filter, empty state, JSON saved to Documents and read back after relaunch |
+| 6 | `06-store-uikit`, `06-store-swiftui` | Tabs with badge, carousel and grid, async loading, bundled JSON, image assets, currency formatting, Combine or Observation |
+| 7 | `07-mixed-uikit`, `07-mixed-swiftui` | SwiftUI inside UIKit (`UIHostingController`) and UIKit inside SwiftUI (`UIViewRepresentable`), sharing state |
+
+Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
+
+## Reference output
+
+`<app>/reference/<device>/<shot>-<light|dark>.png` is the screenshot. The `.json` beside it is the accessibility tree in the
+shared format (contract 6 in `docs/plan.md`): `role`, `label`, `identifier`, `value`, `frame` [x, y, w, h] in screen points,
+`children`, plus `enabled: false` when disabled. `device.json` records the device, iOS build, Xcode build and fixed settings.
+
+`reference-data/system-font-widths.json` holds measured text widths for Apple's system font, from `scripts/measure_fonts.sh`.
+`reference-data/build-settings/<app>.json` is what `xcodebuild -showBuildSettings -json` reports for each app (Debug, iOS
+Simulator, arm64), from `scripts/dump_build_settings.py`. Personal paths and names are replaced by `$REPO`, `$HOME`, `$TMP`,
+`$PATH` and `user`.
+`reference-data/symbol-measurements.json` holds sizes and baseline offsets of Apple's symbol images on iOS 27.2, from
+`symbols/scripts/measure.swift` on branch `symbols/open-icons`. It contains no artwork.
+
+Two devices, because iOS 26 and later draw system controls in a different style:
+
+- `iphone17-ios27.2`: 402 x 874 points at 3x
+- `iphone16-ios18.0`: 393 x 852 points at 3x
+
+Comparing against Linux output:
+
+- Ignore the status bar and the home indicator. The system draws them, not the app.
+- Text uses Apple's system font, which cannot be shipped on Linux, so compare frames strictly and glyphs loosely.
+- Mask the text caret in the `search` shots. It blinks.
+- Roles are AXe's names in lower camel case, such as `staticText`, `button` and `genericElement`. The root is `application`.
+  AXe reports scroll views as plain groups, so the capture script calls any group with a scroll bar `scrollView`;
+  a container whose bars are not exposed stays `group`. The bars themselves are `scrollIndicator`.
+- The same design does not give the same pixels in both frameworks. SwiftUI blends gradient colors differently from
+  `CAGradientLayer`, and `layer.cornerRadius` corners differ in shape from a SwiftUI `.circular` rounded rectangle.
+
+## Liquid Glass
+
+`glass-probe` is not a test app but a measuring tool: known backdrops with glass shapes on top, on iOS 27.2 only (it needs iOS 26).
+`scripts/capture_glass.sh` writes `glass-probe/reference/iphone17-ios27.2/<page>-<glass>-<light|dark>.png` for the pages
+`ramp`, `edge`, `lines`, `tiles`, `scene` and `merge` with glass `none`, `regular`, `clear` and `tint`. `none` is the bare backdrop.
+
+- The backdrops do not change between light and dark, and neither does `clear` glass: those pairs are identical files, except
+  `tiles-clear`, whose two shots differ by at most 6 of 255 gray levels. The cause is unknown.
+- `merge-none` is the same image as `lines-none`, because both pages use the same backdrop.
+
+`06-store-uikit/reference/iphone17-ios27.2/tab-drag-light.mp4` shows the tab bar selection being held for 0.4 seconds and then
+dragged from Shop to Cart over 1.5 seconds. The first 6 seconds or so are still. The frame rate varies, so use the frame times.
+
+## flow.json
+
+`scenarios` each start from a fresh install, with optional launch `args`. Steps run in order:
+
+| Step | Value |
+| --- | --- |
+| `tap`, `tapLabel` | Accessibility identifier or label. If several match, prefer the control over plain text. A label also matches after a comma, as in `Copies: 1, Increment` |
+| `tapAt` | [x, y] in points |
+| `swipe` | [x0, y0, x1, y1] in points |
+| `swipeLeft` | Identifier of a list row; a full swipe that triggers its delete action |
+| `type` | Text for the focused field; `\n` presses Return |
+| `wait` | Seconds |
+| `relaunch` | Quit and start again, keeping saved data |
+| `shot` | Name of the screenshot and tree to save |
+
+## Building and capturing on a Mac
+
+Needs Xcode 27.2, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and [AXe](https://github.com/cameroncooke/AXe).
+
+```sh
+xcrun simctl create "SimRef iPhone 17 iOS 27.2" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-2
+xcrun simctl create "SimRef iPhone 16 iOS 18.0" com.apple.CoreSimulator.SimDeviceType.iPhone-16 com.apple.CoreSimulator.SimRuntime.iOS-18-0
+scripts/capture.py --app 01-hello
+```
+
+`project.yml` is the XcodeGen source for each `.xcodeproj`; `scripts/new_app.sh` writes it. Linux only needs the `.xcodeproj`.
