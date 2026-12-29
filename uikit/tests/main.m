@@ -16,6 +16,7 @@ static int gFailures, gChecks;
 #include "../examples/TasksApp.h"
 #include "../examples/StoreApp.h"
 #include "../examples/MotionApp.h"
+#include "../examples/CalendarApp.h"
 
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
@@ -1131,6 +1132,71 @@ static void TestControls(void) {
 }
 
 // The steps of test-apps/08-motion-uikit/flow.json, and its curves against the recording from Apple's simulator.
+// Moves, then rests before it lifts, so that nothing keeps rolling.
+static void DragAndRest(CGPoint a, CGPoint b) {
+  SIMHostTouch(UITouchPhaseBegan, 0, a);
+  for (int i = 1; i <= 20; i++) { SIMHostAdvance(1.0 / 60); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(a.x + (b.x - a.x) * i / 20, a.y + (b.y - a.y) * i / 20)); }
+  SIMHostAdvance(0.3);
+  SIMHostTouch(UITouchPhaseEnded, 0, b);
+}
+// The steps of test-apps/10-calendar-uikit/flow.json.
+static void TestCalendar(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"calendar"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  CalendarPage *page;
+#define OPEN(name) gWindow.rootViewController = page = [[CalendarPage alloc] initWithPage:name]; SIMHostAdvance(0.5)
+  OPEN(@"inline");
+  Both(dir, @"inline");
+  CHECK([page.status.text isEqual:@"Mar 18, 2025"], "%@", page.status.text);
+  SIMHostTap(Center(@"25")); SIMHostAdvance(1);
+  CHECK([page.status.text isEqual:@"Mar 25, 2025"], "%@", page.status.text);
+  SIMHostTap(Center(@"4")); SIMHostAdvance(0.5);
+  CHECK([page.status.text isEqual:@"Mar 25, 2025"]);  // before the minimum
+  SIMHostTap(CGPointMake(361, 160)); SIMHostAdvance(1.5);
+  CHECK(SIMHostFindElement(@"April 2025"));
+  SIMHostTap(Center(@"DatePicker.NextMonth")); SIMHostAdvance(1.5);
+  SIMHostTap(Center(@"DatePicker.PreviousMonth")); SIMHostAdvance(1.5);
+  Both(dir, @"inline-april");
+  SIMHostTap(CGPointMake(70, 160)); SIMHostAdvance(1);
+  Both(dir, @"inline-year-picker");
+  CHECK(SIMHostFindElement(@"DatePicker.Hide"));
+  OPEN(@"compact");
+  Both(dir, @"compact");
+  SIMHostTap(Center(@"Mar 18, 2025")); SIMHostAdvance(1);
+  Both(dir, @"compact-date");
+  SIMHostTap(Center(@"26")); SIMHostAdvance(1);
+  Both(dir, @"compact-date-picked");
+  CHECK([page.status.text isEqual:@"Mar 26, 2025 at 2:30\u202fPM"], "%@", page.status.text);
+  SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"DatePicker.Show"));
+  OPEN(@"compact");
+  SIMHostTap(Center(@"2:30\u202fPM")); SIMHostAdvance(1);
+  Both(dir, @"compact-time");
+  OPEN(@"wheels");
+  Both(dir, @"wheels");
+  DragAndRest(CGPointMake(90, 240), CGPointMake(90, 176)); SIMHostAdvance(1.5);
+  Both(dir, @"wheels-moved");
+  CHECK([page.status.text hasPrefix:@"Mar 20, 2025"], "%@", page.status.text);
+  SIMHostSwipe(CGPointMake(90, 176), CGPointMake(90, 290), 0.05); SIMHostAdvance(4);
+  SIMHostSwipe(CGPointMake(90, 176), CGPointMake(90, 290), 0.05); SIMHostAdvance(4);
+  SIMHostSwipe(CGPointMake(90, 176), CGPointMake(90, 290), 0.05); SIMHostAdvance(4);
+  CHECK([page.status.text hasPrefix:@"Mar 5, 2025"], "%@", page.status.text);  // springs back to the minimum
+  page.picker.datePickerMode = UIDatePickerModeCountDownTimer;
+  page.picker.countDownDuration = 3720;
+  SIMHostAdvance(0.5);
+  CHECK(page.picker.countDownDuration == 3720);
+  page.picker.datePickerMode = UIDatePickerModeTime;
+  page.picker.preferredDatePickerStyle = UIDatePickerStyleCompact;
+  SIMHostAdvance(0.5);
+  CHECK([SIMHostFindElement(@"Time Picker")[@"value"] length] > 0);
+  OPEN(@"multiple");
+  Both(dir, @"multiple");
+  SIMHostTap(Center(@"13")); SIMHostTap(Center(@"20")); SIMHostAdvance(1);
+  Both(dir, @"multiple-changed");
+  CHECK([page.status.text isEqual:@"4 dates"], "%@", page.status.text);
+#undef OPEN
+}
+
 static void TestMotion(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"motion"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -1414,7 +1480,7 @@ int main(int argc, char **argv) {
       TestSettings(dir);
       TestTasks(dir);
       TestStore(dir);
-      TestMotion(dir);
+      TestMotion(dir); TestCalendar(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
@@ -1439,7 +1505,7 @@ int main(int argc, char **argv) {
     TestSettings(dir);
     TestTasks(dir);
     TestStore(dir);
-    TestMotion(dir);
+    TestMotion(dir); TestCalendar(dir);
     TestCoreAnimation();
     TestAnimator();
     TestPods();
