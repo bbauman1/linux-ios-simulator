@@ -1,6 +1,6 @@
 import Foundation
-import SimLink
-import SimRender
+@_implementationOnly import SimLink
+@_implementationOnly import SimRender
 @_spi(Host) import SwiftUI
 
 /// Runs an app live in the viewer: input comes from its socket, and frames, the accessibility
@@ -58,7 +58,7 @@ import SimRender
         if needsRender || host.needsUpdate || animator.isAnimating {
             if needsRender || host.needsUpdate {
                 needsRender = false
-                let tree = host.render()
+                let tree = host.render(at: time)
                 animator.update(tree, animation: host.animation, at: time)
             }
             present(animator.frame(at: time))
@@ -125,6 +125,7 @@ import SimRender
         let insets = EdgeInsets(top: event.safe_top, leading: 0, bottom: event.safe_bottom, trailing: 0)
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: launchValues(isDark: isDark), imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
+        host.playsAnimatedValues = true
         needsRender = true
     }
     private func loadAssets(_ text: RenderTextEngine) {

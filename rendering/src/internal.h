@@ -23,6 +23,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -69,8 +70,9 @@ struct SrPath : SrObject {
     SkPath path(bool even_odd = false) const {
         SkPathBuilder copy = b;
         copy.setFillType(even_odd ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
-        return for_filling(copy.detach());
+        return copy.detach();
     }
+    SkPath drawn(bool even_odd = false) const { return for_filling(path(even_odd)); }  // for canvases only
 };
 struct SrImage : SrObject {
     sk_sp<SkImage> image;
@@ -88,6 +90,7 @@ struct SrFont : SrObject {
     bool italic = false;
     double draw_scale = 1;  // glyph size relative to `size`
     double tracking = 0, digit_tracking = 0;  // points added per character to match iOS widths
+    double equal_digits = 0;  // width of every digit, or 0 for the font's own widths
     SrFontMetrics metrics{};
     SkFont skfont() const;
 };
@@ -105,8 +108,12 @@ inline SkMatrix sk(SrAffine t) {
 }
 inline SrRect sr(const SkRect &r) { return {{r.x(), r.y()}, {r.width(), r.height()}}; }
 
-SkBlendMode blend_mode(int mode);
+void set_blend(SkPaint &, int mode);
+bool is_glass_blend(int mode);
 SkSamplingOptions sampling(int filter);
+// Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's
+// matrix leads to real pixels even though it is recording.
+void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false);
 sk_sp<SkColorFilter> tint_filter(SkColor4f);
 sk_sp<SkColorFilter> matrix_filter(const double *matrix20);
 sk_sp<SkSurface> make_surface(int w, int h);
@@ -126,3 +133,5 @@ void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps
 void draw_material(SkCanvas *, const SrMaterial &, const SkRect &area, float opacity);
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);
+// Inside a group: runs `draw` once the group's own pixels exist. Else false.
+bool context_draw_live(SrContext *, std::function<void(SkCanvas *)> draw);

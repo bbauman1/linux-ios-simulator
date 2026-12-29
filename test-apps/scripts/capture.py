@@ -136,6 +136,8 @@ class Runner:
                 (out / value).write_bytes((data / "Documents" / value).read_bytes())
         elif kind == "tapAt": self.axe("tap", "-x", value[0], "-y", value[1])
         elif kind == "type": self.axe("type", value)
+        elif kind == "keys":  # taps the on-screen keyboard, which "type" would hide
+            for key in value: self.tap("AXLabel", {" ": "space", "\n": "return"}.get(key, key))
         elif kind == "swipe":
             x0, y0, x1, y1 = value
             self.axe("swipe", "--start-x", x0, "--start-y", y0, "--end-x", x1, "--end-y", y1, "--duration", "0.6")
@@ -175,6 +177,9 @@ def main():
         r = Runner(dev["udid"])
         if dev["state"] != "Booted": r.sim("boot", r.udid)
         r.sim("bootstatus", r.udid, "-b")
+        for line in r.sim("spawn", r.udid, "launchctl", "list").splitlines():
+            if "UIKitApplication:dev.simref." in line:  # a running app would add a back link to the next app's status bar
+                r.sim("terminate", r.udid, line.split("UIKitApplication:")[1].split("[")[0], check=False)
         r.sim("status_bar", r.udid, "override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiBars", "3",
               "--cellularBars", "4", "--batteryState", "charged", "--batteryLevel", "100")
         r.sim("ui", r.udid, "content_size", "large")

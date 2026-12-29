@@ -12,8 +12,9 @@ The interface is [`include/simrender.h`](include/simrender.h); its comments are 
 ```sh
 sudo apt-get install clang cmake ninja-build generate-ninja pkg-config git python3 \
   libharfbuzz-dev libicu-dev libfreetype-dev libpng-dev libjpeg-turbo8-dev libwebp-dev libexpat1-dev zlib1g-dev \
-  fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
-scripts/build-skia.sh           # once; fetches a pinned Skia from GitHub and builds the parts needed
+  fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
+  fonts-noto-core fonts-noto-cjk
+scripts/build-skia.sh           # once, and when it changes; fetches a pinned Skia from GitHub and builds the parts needed
 cmake -G Ninja -B build/cmake -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
 ninja -C build/cmake
 ctest --test-dir build/cmake --output-on-failure
@@ -54,23 +55,80 @@ sr_surface_write_png(screen, "frame.png");                 // or sr_surface_pixe
   set to `.circular` explicitly, draw true circles (`SR_CORNER_CIRCULAR`),
   and `UIBezierPath(roundedRect:cornerRadius:)` is a third shape (`SR_CORNER_BEZIER_PATH`).
 
+## Liquid Glass
+
+Set `SR_GLASS` on a layer to draw iOS 26 and later's glass over whatever is behind it, with its lens, rim light, outline and
+shadow. Nothing else is needed on that layer; contents and sublayers go on top.
+
+| iOS | Here |
+|---|---|
+| `UIGlassEffect(style: .regular)`, `.glassEffect(.regular)`, bars, buttons, search fields | `SR_GLASS_REGULAR` |
+| `.clear` | `SR_GLASS_CLEAR` |
+| Alerts | `SR_GLASS_FROSTED` |
+| `tintColor`, `.tint()` | `SR_GLASS_TINT` |
+| Dark appearance | `SR_GLASS_DARK` |
+| `UIGlassContainerEffect`, `GlassEffectContainer(spacing:)` | `SR_GLASS_SPACING` on the layer around the pieces |
+
+Code that draws into an `SrContext` instead of layers calls `sr_context_fill_glass`, with a cache object it keeps for each
+piece of glass.
+
+Coloured labels on glass, and the capsule that marks the selected tab, let the light behind through. Draw them with
+`SR_BLEND_GLASS_TINT_LIGHT`, `SR_BLEND_GLASS_FILL_LIGHT` or their dark counterparts, as a layer's `SR_BLEND_MODE` or in a context.
+
+iOS switches small glass between light and dark to suit what is behind it. `sr_layer_glass_luminance` gives that
+brightness as of the last frame; UIKit and SwiftUI decide when to switch, and animate it.
+
+`simrender_glass` draws glass over a PNG, and `scripts/compare-glass.py` compares it with the iOS 27.2 captures in
+`test-apps/glass-probe`: colours inside the glass are off by 2.5 levels of 255 on average, and by 6.8 for the worst piece.
+
+`simrender_glass --time` gives the speed. For a full iPhone 17 screen with the content behind the glass scrolling, on a
+4-core 2.8 GHz cloud machine without a GPU (the frame itself takes 1.7 ms;
+everything can take a quarter longer from run to run):
+
+| | Added per frame |
+|---|---|
+| Tab bar, plain `SR_BACKDROP_BLUR_RADIUS` for comparison | 5.5 ms |
+| Tab bar, glass | 1.2 ms |
+| Alert, 300 x 170 points | 2.7 ms |
+| Six pieces: tab bar, search field, buttons | 4.4 ms |
+| Tab bar, changing size every frame | 3.1 ms |
+| Tab bar, nothing behind it moves | 0.2 ms |
+
+A whole frame of a real app, `test-apps/06-store-swiftui`, takes 17 ms while its photos scroll behind a glass tab bar and a
+blurred navigation bar, or 15 ms with the iOS 18 bars: 4 ms for views and layout, 10 to 12 for drawing and 1.6 to read the
+pixels. To repeat it, run `swiftui/scripts/run-app.sh` with `CONFIGURATION=release SIM_FRAME_TIMES=200`. An image that is
+drawn at the same size again comes from a scaled copy; the copies take at most 64 MB.
+
+Not there yet: the colour fringes and the lifted lens while a tab is dragged, the stronger shadow over text, and glass on
+rotated layers (a plain translucent fill). The neck between merging shapes is slightly thicker than Apple's.
+
 ## Fonts
 
 Apple's fonts are not included and must not be added. `"system"` is Inter, scaled to San Francisco's capital height, with
-San Francisco's line height, and letter spacing per size and weight fitted to `test-apps/reference-data/system-font-widths.json`
-(12 sizes from 11 to 48 pt, 4 weights, 7 strings). Over that set widths are off by 0.6% on average and 2.1% at most, so a
-line can still wrap differently from iOS when it only just fits. `scripts/fit-font-widths.py` redoes the fit.
+San Francisco's line height, and widths fitted as described under "Text widths".
+
+Letters Inter lacks come from the Noto fonts, sized, spaced and placed to match UIKit's in `test-apps/text-probe`.
+`scripts/compare-text.py` compares lines, sizes and pictures; `scripts/fit-scripts.py` works out the table.
 
 Fonts are looked up in `/usr/share/fonts`, or in the directories in `SIMRENDER_FONT_PATH` (separated by colons).
 Apps add their own with `sr_fonts_register_*`.
 
+## Text widths
+
+The system font is Inter, with its letter widths and spacing adjusted so that whole strings come out as wide as iOS makes
+them. `scripts/fit-font-widths.py` works the adjustments out from string widths in `test-apps/reference-data`. No Apple font
+or glyph data is used. The average error is 0.3%, or about 0.4 to 0.5% on strings that were not part of the fit, and 2.3% at most, so a line that
+only just fits can still wrap differently.
+The adjusted copy of Inter exists only in memory; asking for "Inter" gives the original.
+
 ## Known gaps
 
-- One paragraph style per layout: no indents or tab stops, and no breaking by character.
+- No hyphenation. Chinese text can break a character earlier than Apple's before a quotation mark. The last line of justified
+  Arabic or Hebrew sits at the right, where UIKit's sits at the left in an English app.
 - An underline and a strikethrough on the same run share one style and colour.
 - `plusDarker` blending is approximated.
 - Colour is sRGB only; Display P3 has to be converted first.
-- No SF Symbols replacement, no emitter, replicator or 3D transform layers.
+- No emitter, replicator or 3D transform layers.
 - CPU rendering only.
 
 ## Third-party code

@@ -344,8 +344,9 @@ struct Tool: ParsableCommand {
     struct Strings: ParsableCommand {
         @Option var stamp: String
         @Option var output: String
+        @Flag var noPlurals = false
         @Argument var path: String
-        func run() throws { try ToolSteps.strings(path, output: output, stamp: stamp) }
+        func run() throws { try ToolSteps.strings(path, output: output, stamp: stamp, plurals: !noPlurals) }
     }
 
     struct Nib: ParsableCommand {
@@ -367,8 +368,9 @@ struct Tool: ParsableCommand {
     struct DataModelClasses: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "data-model-classes")
         @Option var output: String
+        @Flag var macros = false
         @Argument var path: String
-        func run() throws { try ToolSteps.dataModelClasses(path, output: output) }
+        func run() throws { try ToolSteps.dataModelClasses(path, output: output, macros: macros) }
     }
 
     struct CompileManifest: ParsableCommand {
@@ -389,7 +391,13 @@ struct Tool: ParsableCommand {
         @Option var sources: String
         @Option var folder: String
         @Option var overlay: String
-        func run() throws { try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay) }
+        @Flag var keepConditions = false
+        @Option var module = ""
+        @Argument(parsing: .postTerminator) var rewriter: [String] = []
+        func run() throws {
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, keepConditions: keepConditions,
+                                         module: module, rewriter: rewriter)
+        }
     }
 
     struct RunScript: ParsableCommand {

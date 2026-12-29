@@ -1,6 +1,7 @@
 // Layers, animations and presentation values.
 #pragma once
 #include "internal.h"
+#include "glass.h"
 
 #include <array>
 #include <map>
@@ -45,9 +46,11 @@ struct SrLayer : SrObject {
     Ref<SrLayer> mask;
     std::vector<Ref<SrLayer>> children;
     SrLayer *parent = nullptr;
+    SrLayer *masked = nullptr;  // the layer this one is the mask of
     std::vector<Ref<SrAnimation>> animations;
     void *user = nullptr;
     std::string name;
+    mutable std::map<int, GlassCache> glass;  // by index of the style within a container
 
     SrLayer();
     ~SrLayer() override;
@@ -71,5 +74,5 @@ struct Presentation {
 
 // Bumped by every change to any layer, so a surface can skip idle frames.
 extern std::atomic<uint64_t> g_tree_version;
-bool tree_animating(const SrLayer *);
+bool tree_animating(const SrLayer *, bool moving_only = false);  // moving: leaves out stopped clocks
 int property_count(int p);  // 0: any number of values

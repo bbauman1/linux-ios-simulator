@@ -1,0 +1,202 @@
+@_spi(Host) import SwiftUI
+import UIKit
+// A SwiftUI view tree inside a UIView: it draws the tree's nodes, passes touches and text in, and shows its accessibility elements.
+
+/// Learns the content's sizes while it is laid out.
+final class SizeProbe { var ideal = CGSize.zero, fitted = CGSize.zero }
+struct ProbeLayout: Layout {
+    let probe: SizeProbe
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        probe.ideal = content.sizeThatFits(.unspecified)
+        probe.fitted = content.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return content.sizeThatFits(proposal)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for s in subviews { s.place(at: bounds.origin, proposal: proposal) }
+    }
+}
+final class HostReference: @unchecked Sendable { weak var view: HostView? }
+private struct HostKey: EnvironmentKey { static let defaultValue = HostReference() }
+extension EnvironmentValues { var _uiHost: HostReference { get { self[HostKey.self] } set { self[HostKey.self] = newValue } } }
+
+private func now() -> Double { UIKit.CACurrentMediaTime() }
+
+@MainActor private enum Shared {
+    static let text = RenderTextEngine(scale: UIScreen.main.scale)
+    static var drawings: [Bool: Drawing] = [:]
+    static func drawing(isDark: Bool) -> Drawing {
+        if let d = drawings[isDark] { return d }
+        let d = Drawing(text: text, assets: AssetCatalog(folder: nil, scale: UIScreen.main.scale, isDark: isDark))
+        drawings[isDark] = d
+        SwiftUI.Color.lookUp = { name, isDark in MainActor.assumeIsolated { drawing(isDark: isDark).assets.color(name, isDark: isDark) } }
+        return d
+    }
+}
+
+@MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput {
+    private(set) var host: ViewHost!
+    let probe = SizeProbe()
+    private let animator = Animator(), reference = HostReference()
+    private var shown: RenderNode?
+    private var isDark = false, needsRender = true, isRendering = false
+    private var elements: [ElementView] = []
+    var sizesContent = false
+    /// UIKit views inside the SwiftUI tree, by the identifier that marks their place.
+    var embedded: [String: UIView] = [:]
+    var onIdealSize: ((CGSize) -> Void)?
+
+    init(root: AnyView) {
+        super.init(frame: .zero)
+        isOpaque = false
+        contentMode = .redraw
+        reference.view = self
+        isDark = traitCollection.userInterfaceStyle == .dark
+        var values = EnvironmentValues()
+        values._uiHost = reference
+        fill(&values)
+        _ = Shared.drawing(isDark: isDark)
+        host = ViewHost(size: .zero, textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
+                        symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
+        host.playsAnimatedValues = true
+        _SIMFrames.add(self)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    isolated deinit { host.close() }
+    private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root } }
+    func setRoot(_ root: AnyView) { host.setRootView(wrapped(root)); needsRender = true; setNeedsLayout() }
+
+    // MARK: What the platform provides
+
+    private func fill(_ values: inout EnvironmentValues) {
+        values.colorScheme = isDark ? .dark : .light
+        let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
+        let category = (UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") ?? "").dropFirst("UICTContentSizeCategory".count)
+        if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
+    }
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        readTraits()
+    }
+    private func readTraits() {
+        let dark = traitCollection.userInterfaceStyle == .dark
+        if dark != isDark { isDark = dark; needsRender = true }
+        host.updateEnvironment(fill)
+    }
+    override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { readTraits(); setNeedsLayout() } }
+    override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let i = safeAreaInsets
+        host.size = bounds.size
+        host.safeAreaInsets = EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
+        _frame(at: now())
+    }
+
+    // MARK: Frames
+
+    func _frame(at time: Double) {
+        guard !isRendering, bounds.width > 0 || sizesContent else { return }
+        isRendering = true
+        defer { isRendering = false }
+        host.advance(to: time)
+        guard needsRender || host.needsUpdate || animator.isAnimating else { return }
+        if needsRender || host.needsUpdate {
+            needsRender = false
+            let before = intrinsicContentSize, tree = host.render(at: time)
+            animator.update(tree, animation: host.animation, at: time)
+            showElements()
+            if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
+            onIdealSize?(probe.ideal)
+        }
+        let tree = animator.frame(at: time)
+        shown = tree
+        placeEmbedded(tree)
+        setNeedsDisplay()
+    }
+    override func draw(_ rect: CGRect) {
+        guard let tree = shown, let context = UIGraphicsGetCurrentContext() else { return }
+        Shared.drawing(isDark: isDark).draw(tree, OpaquePointer(context._simLive))
+    }
+
+    // MARK: Size
+
+    override var intrinsicContentSize: CGSize {
+        guard sizesContent else { return super.intrinsicContentSize }
+        settle()
+        let width = bounds.width
+        return width > 0 && probe.ideal.width > width ? CGSize(width: probe.ideal.width, height: probe.fitted.height) : probe.ideal
+    }
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let old = host.size, insets = host.safeAreaInsets
+        host.safeAreaInsets = EdgeInsets()
+        host.size = CGSize(width: size.width > 0 ? min(size.width, 100_000) : 100_000, height: 100_000)
+        settle()
+        let fits = probe.fitted, ideal = probe.ideal
+        host.size = old; host.safeAreaInsets = insets
+        settle()
+        return size.width > 0 && ideal.width > size.width ? fits : ideal
+    }
+    private func settle() { _ = host.accessibilityElements() }
+
+    // MARK: Input
+
+    private func point(_ touches: Set<UITouch>) -> CGPoint { touches.first!.location(in: self) }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { host.touchBegan(at: point(touches), time: now()) }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { host.touchMoved(at: point(touches), time: now()) }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        host.touchEnded(at: point(touches), time: now())
+        if !isFirstResponder { _ = becomeFirstResponder() }
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { host.touchCancelled() }
+    override var canBecomeFirstResponder: Bool { true }
+    var hasText: Bool { true }
+    func insertText(_ text: String) { _ = host.type(text) }
+    func deleteBackward() { _ = host.type("\u{8}") }
+
+    // MARK: Accessibility
+
+    private func showElements() {
+        let tree = host.accessibilityElements().filter { !($0.identifier.map { embedded[$0] != nil } ?? false) }
+        while elements.count > tree.count { elements.removeLast().removeFromSuperview() }
+        while elements.count < tree.count { let e = ElementView(frame: .zero); _simUseRole(e); elements.append(e); addSubview(e) }
+        for (view, element) in zip(elements, tree) { view.show(element, origin: .zero) }
+    }
+
+    // MARK: UIKit views inside
+
+    private func placeEmbedded(_ tree: RenderNode) {
+        guard !embedded.isEmpty else { return }
+        var found: Set<String> = []
+        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double) {
+            let frame = node.frame.offsetBy(dx: origin.x, dy: origin.y), opacity = opacity * node.opacity
+            if let id = node.accessibility?.identifier, let view = embedded[id] {
+                found.insert(id)
+                if view.superview !== self { addSubview(view) }
+                if view.frame != frame { view.frame = frame }
+                view.alpha = opacity
+            }
+            for child in node.children { visit(child, frame.origin, opacity) }
+        }
+        visit(tree, .zero, 1)
+        for (id, view) in embedded where !found.contains(id) && view.superview === self { view.removeFromSuperview() }
+    }
+}
+
+/// Stands for a SwiftUI element in UIKit's accessibility tree. It draws nothing and takes no touches.
+@MainActor final class ElementView: UIView, _SIMAccessibilityRole {
+    private(set) var _role = "genericElement"
+    private var parts: [ElementView] = []
+    override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; isOpaque = false }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    func show(_ e: AccessibilityElement, origin: CGPoint) {
+        _role = e.role
+        isAccessibilityElement = e.children.isEmpty
+        accessibilityLabel = e.label; accessibilityIdentifier = e.identifier; accessibilityValue = e.value
+        let new = CGRect(x: e.frame[0] - origin.x, y: e.frame[1] - origin.y, width: e.frame[2], height: e.frame[3])
+        if frame != new { frame = new }
+        while parts.count > e.children.count { parts.removeLast().removeFromSuperview() }
+        while parts.count < e.children.count { let p = ElementView(frame: .zero); parts.append(p); addSubview(p) }
+        for (view, child) in zip(parts, e.children) { view.show(child, origin: CGPoint(x: e.frame[0], y: e.frame[1])) }
+    }
+}

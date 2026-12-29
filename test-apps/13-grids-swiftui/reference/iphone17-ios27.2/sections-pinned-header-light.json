@@ -1,0 +1,909 @@
+{
+ "role": "application",
+ "label": "GridsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Sections",
+               "value": null,
+               "frame": [
+                0,
+                62,
+                402,
+                54
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "Sections",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  166.333,
+                  73.667,
+                  69.333,
+                  20.667
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  402,
+                  874
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    402,
+                    874
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      402,
+                      874
+                     ],
+                     "children": [
+                      {
+                       "role": "scrollView",
+                       "label": null,
+                       "identifier": "sections",
+                       "value": null,
+                       "frame": [
+                        0,
+                        0,
+                        402,
+                        874
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          -425,
+                          402,
+                          1964
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            -373,
+                            434,
+                            1853
+                           ],
+                           "children": [
+                            {
+                             "role": "scrollView",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              0,
+                              -373,
+                              402,
+                              140
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                -276,
+                                -373,
+                                1740,
+                                140
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  -142.5,
+                                  -315,
+                                  888.833,
+                                  24
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "staticText",
+                                   "label": "0",
+                                   "identifier": "card-0",
+                                   "value": null,
+                                   "frame": [
+                                    -142.5,
+                                    -315,
+                                    13,
+                                    24
+                                   ],
+                                   "children": []
+                                  },
+                                  {
+                                   "role": "staticText",
+                                   "label": "1",
+                                   "identifier": "card-1",
+                                   "value": null,
+                                   "frame": [
+                                    151.333,
+                                    -315,
+                                    9.333,
+                                    24
+                                   ],
+                                   "children": []
+                                  },
+                                  {
+                                   "role": "staticText",
+                                   "label": "2",
+                                   "identifier": "card-2",
+                                   "value": null,
+                                   "frame": [
+                                    442,
+                                    -315,
+                                    12,
+                                    24
+                                   ],
+                                   "children": []
+                                  },
+                                  {
+                                   "role": "staticText",
+                                   "label": "3",
+                                   "identifier": "card-3",
+                                   "value": null,
+                                   "frame": [
+                                    733.667,
+                                    -315,
+                                    12.667,
+                                    24
+                                   ],
+                                   "children": []
+                                  }
+                                 ]
+                                }
+                               ]
+                              }
+                             ]
+                            },
+                            {
+                             "role": "heading",
+                             "label": "Cards",
+                             "identifier": "header-0",
+                             "value": null,
+                             "frame": [
+                              16,
+                              -243,
+                              56,
+                              24
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              63,
+                              -47.833,
+                              320.333,
+                              400.833
+                             ],
+                             "children": [
+                              {
+                               "role": "staticText",
+                               "label": "!",
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                251.333,
+                                -47.833,
+                                4.667,
+                                15.667
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "3",
+                               "identifier": "tile-3",
+                               "value": null,
+                               "frame": [
+                                67.333,
+                                -7,
+                                12.667,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "4",
+                               "identifier": "tile-4",
+                               "value": null,
+                               "frame": [
+                                194.5,
+                                -7,
+                                13,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "5",
+                               "identifier": "tile-5",
+                               "value": null,
+                               "frame": [
+                                322.167,
+                                -7,
+                                12.333,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "!",
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                378.667,
+                                64.167,
+                                4.667,
+                                15.667
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "6",
+                               "identifier": "tile-6",
+                               "value": null,
+                               "frame": [
+                                67.167,
+                                105,
+                                13,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "7",
+                               "identifier": "tile-7",
+                               "value": null,
+                               "frame": [
+                                195.333,
+                                105,
+                                11.333,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "8",
+                               "identifier": "tile-8",
+                               "value": null,
+                               "frame": [
+                                321.833,
+                                105,
+                                13,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "9",
+                               "identifier": "tile-9",
+                               "value": null,
+                               "frame": [
+                                67.167,
+                                217,
+                                13,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "10",
+                               "identifier": "tile-10",
+                               "value": null,
+                               "frame": [
+                                189.833,
+                                217,
+                                22.333,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "11",
+                               "identifier": "tile-11",
+                               "value": null,
+                               "frame": [
+                                319.0,
+                                217,
+                                18.667,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "!",
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                124.0,
+                                288.167,
+                                4.667,
+                                15.667
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "12",
+                               "identifier": "tile-12",
+                               "value": null,
+                               "frame": [
+                                63.0,
+                                329,
+                                21.333,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "13",
+                               "identifier": "tile-13",
+                               "value": null,
+                               "frame": [
+                                190,
+                                329,
+                                22,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "14",
+                               "identifier": "tile-14",
+                               "value": null,
+                               "frame": [
+                                317.167,
+                                329,
+                                22.333,
+                                24
+                               ],
+                               "children": []
+                              }
+                             ]
+                            },
+                            {
+                             "role": "heading",
+                             "label": "Three Columns",
+                             "identifier": "header-1",
+                             "value": null,
+                             "frame": [
+                              16,
+                              126,
+                              142.667,
+                              24
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "heading",
+                             "label": "Mixed Sizes",
+                             "identifier": "header-2",
+                             "value": null,
+                             "frame": [
+                              16,
+                              425,
+                              111.333,
+                              24
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              110.333,
+                              502,
+                              212.833,
+                              978
+                             ],
+                             "children": [
+                              {
+                               "role": "staticText",
+                               "label": "1",
+                               "identifier": "mixed-1",
+                               "value": null,
+                               "frame": [
+                                307.333,
+                                502,
+                                9.333,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "0",
+                               "identifier": "mixed-0",
+                               "value": null,
+                               "frame": [
+                                114.5,
+                                555,
+                                13,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "2",
+                               "identifier": "mixed-2",
+                               "value": null,
+                               "frame": [
+                                306,
+                                608,
+                                12,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "4",
+                               "identifier": "mixed-4",
+                               "value": null,
+                               "frame": [
+                                305.5,
+                                714,
+                                13,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "3",
+                               "identifier": "mixed-3",
+                               "value": null,
+                               "frame": [
+                                114.667,
+                                767,
+                                12.667,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "5",
+                               "identifier": "mixed-5",
+                               "value": null,
+                               "frame": [
+                                305.833,
+                                820,
+                                12.333,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "7",
+                               "identifier": "mixed-7",
+                               "value": null,
+                               "frame": [
+                                306.333,
+                                926,
+                                11.333,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "6",
+                               "identifier": "mixed-6",
+                               "value": null,
+                               "frame": [
+                                114.5,
+                                979,
+                                13,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "8",
+                               "identifier": "mixed-8",
+                               "value": null,
+                               "frame": [
+                                305.5,
+                                1032,
+                                13,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "10",
+                               "identifier": "mixed-10",
+                               "value": null,
+                               "frame": [
+                                300.833,
+                                1138,
+                                22.333,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "9",
+                               "identifier": "mixed-9",
+                               "value": null,
+                               "frame": [
+                                114.5,
+                                1191,
+                                13,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "11",
+                               "identifier": "mixed-11",
+                               "value": null,
+                               "frame": [
+                                302.667,
+                                1244,
+                                18.667,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "13",
+                               "identifier": "mixed-13",
+                               "value": null,
+                               "frame": [
+                                301,
+                                1350,
+                                22,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "12",
+                               "identifier": "mixed-12",
+                               "value": null,
+                               "frame": [
+                                110.333,
+                                1403,
+                                21.333,
+                                24
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "14",
+                               "identifier": "mixed-14",
+                               "value": null,
+                               "frame": [
+                                300.833,
+                                1456,
+                                22.333,
+                                24
+                               ],
+                               "children": []
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          0,
+                          402,
+                          874
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            0,
+                            402,
+                            156
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          0,
+                          402,
+                          874
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            0,
+                            402,
+                            156
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Vertical scroll bar, 3 pages",
+                         "identifier": null,
+                         "value": "44%",
+                         "frame": [
+                          369,
+                          116,
+                          30,
+                          696
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            396,
+                            295.667,
+                            3,
+                            285.333
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Vertical scroll bar, 3 pages",
+                         "identifier": null,
+                         "value": "44%",
+                         "frame": [
+                          369,
+                          116,
+                          30,
+                          696
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            396,
+                            295.667,
+                            3,
+                            285.333
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": "Toolbar",
+               "identifier": "Toolbar",
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  402,
+                  874
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

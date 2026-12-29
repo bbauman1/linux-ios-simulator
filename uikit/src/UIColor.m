@@ -4,11 +4,15 @@
 
 @implementation UITraitCollection
 static UITraitCollection *gCurrent;
-+ (UITraitCollection *)traitCollectionWithUserInterfaceStyle:(UIUserInterfaceStyle)s {
-  static UITraitCollection *all[3];
++ (UITraitCollection *)traitCollectionWithUserInterfaceStyle:(UIUserInterfaceStyle)s { return [self simStyle:s elevated:NO]; }
++ (UITraitCollection *)traitCollectionWithPreferredContentSizeCategory:(UIContentSizeCategory)c { return [self simStyle:0 elevated:NO size:SIMSizeIndex(c)]; }
++ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up { return [self simStyle:s elevated:up size:SIMSystemSizeIndex()]; }
++ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up size:(NSInteger)size {
+  static UITraitCollection *all[6 * 13];
   if (s < 0 || s > 2) s = 0;
-  if (!all[s]) { all[s] = [UITraitCollection new]; all[s]->_userInterfaceStyle = s; }
-  return all[s];
+  NSInteger i = s + (up ? 3 : 0) + 6 * (size + 1);
+  if (!all[i]) { all[i] = [UITraitCollection new]; all[i]->_userInterfaceStyle = s; all[i]->_userInterfaceLevel = up ? UIUserInterfaceLevelElevated : UIUserInterfaceLevelBase; all[i]->_preferredContentSizeCategory = SIMSizeCategoryAt(size); }
+  return all[i];
 }
 + (UITraitCollection *)currentTraitCollection { return gCurrent ?: [self traitCollectionWithUserInterfaceStyle:SIMSystemStyle()]; }
 + (void)setCurrentTraitCollection:(UITraitCollection *)t { gCurrent = t; }
@@ -22,7 +26,7 @@ static UITraitCollection *gCurrent;
 - (UIUserInterfaceSizeClass)horizontalSizeClass { return UIUserInterfaceSizeClassCompact; }
 - (UIUserInterfaceSizeClass)verticalSizeClass { return UIUserInterfaceSizeClassRegular; }
 - (CGFloat)displayScale { return UIScreen.mainScreen.scale; }
-- (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(UITraitCollection *)o { return o.userInterfaceStyle != _userInterfaceStyle; }
+- (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(UITraitCollection *)o { return o.userInterfaceStyle != _userInterfaceStyle || o.userInterfaceLevel != _userInterfaceLevel; }
 @end
 
 #pragma mark UIColor
@@ -39,7 +43,7 @@ static void P3ToSRGB(double *p) {
 @implementation UIColor {
   CGColorRef _c;
   UIColor * (^_provider)(UITraitCollection *);
-  UIColor *_resolved[3];  // last result for each style, which also keeps its CGColor alive
+  UIColor *_resolved[6];  // last result for each style and level, which also keeps its CGColor alive
 }
 - (instancetype)initWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a {
   if ((self = [super init])) _c = CGColorCreateSRGB(r, g, b, a);
@@ -52,7 +56,7 @@ static void P3ToSRGB(double *p) {
 - (UIColor *)resolvedColorWithTraitCollection:(UITraitCollection *)t {
   if (!_provider) return self;
   UIColor *c = [_provider(t) resolvedColorWithTraitCollection:t] ?: UIColor.clearColor;
-  UIColor *__strong *slot = &_resolved[t.userInterfaceStyle];
+  UIColor *__strong *slot = &_resolved[t.userInterfaceStyle + (t.userInterfaceLevel == UIUserInterfaceLevelElevated ? 3 : 0)];
   if (![*slot isEqual:c]) *slot = c;
   return *slot;
 }
@@ -177,11 +181,18 @@ SYSTEM(systemFill, {120, 120, 128, .2}, {120, 120, 128, .36}, {120, 120, 128, .2
 SYSTEM(secondarySystemFill, {120, 120, 128, .16}, {120, 120, 128, .32}, {120, 120, 128, .16}, {120, 120, 128, .32})
 SYSTEM(tertiarySystemFill, {118, 118, 128, .12}, {118, 118, 128, .24}, {118, 118, 128, .12}, {118, 118, 128, .24})
 SYSTEM(quaternarySystemFill, {116, 116, 128, .08}, {118, 118, 128, .18}, {116, 116, 128, .08}, {118, 118, 128, .18})
-SYSTEM(systemBackground, {255, 255, 255, 1}, {0, 0, 0, 1}, {255, 255, 255, 1}, {0, 0, 0, 1})
-SYSTEM(secondarySystemBackground, {242, 242, 247, 1}, {28, 28, 30, 1}, {242, 242, 247, 1}, {28, 28, 30, 1})
-SYSTEM(tertiarySystemBackground, {255, 255, 255, 1}, {44, 44, 46, 1}, {255, 255, 255, 1}, {44, 44, 46, 1})
-SYSTEM(systemGroupedBackground, {242, 242, 247, 1}, {0, 0, 0, 1}, {242, 242, 247, 1}, {0, 0, 0, 1})
-SYSTEM(secondarySystemGroupedBackground, {255, 255, 255, 1}, {28, 28, 30, 1}, {255, 255, 255, 1}, {28, 28, 30, 1})
-SYSTEM(tertiarySystemGroupedBackground, {242, 242, 247, 1}, {44, 44, 46, 1}, {242, 242, 247, 1}, {44, 44, 46, 1})
 #undef SYSTEM
+// Backgrounds, which go a step lighter in a dark sheet.
+#define BACKGROUND(name, light, dark, raised) + (UIColor *)name##Color { \
+  static UIColor *c; static dispatch_once_t once; \
+  dispatch_once(&once, ^{ c = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { \
+    int g = t.userInterfaceStyle != UIUserInterfaceStyleDark ? light : t.userInterfaceLevel == UIUserInterfaceLevelElevated ? raised : dark; \
+    return [UIColor colorWithRed:g / 255.0 green:g / 255.0 blue:(g == 242 ? 247 : g == 0 || g == 255 ? g : g + 2) / 255.0 alpha:1]; }]; }); return c; }
+BACKGROUND(systemBackground, 255, 0, 28)
+BACKGROUND(secondarySystemBackground, 242, 28, 44)
+BACKGROUND(tertiarySystemBackground, 255, 44, 58)
+BACKGROUND(systemGroupedBackground, 242, 0, 28)
+BACKGROUND(secondarySystemGroupedBackground, 255, 28, 44)
+BACKGROUND(tertiarySystemGroupedBackground, 242, 44, 58)
+#undef BACKGROUND
 @end

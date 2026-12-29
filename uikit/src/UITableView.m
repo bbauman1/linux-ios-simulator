@@ -1,5 +1,6 @@
 #import "UIKitPrivate.h"
 #import "SIMNib.h"
+#import "SIMSwipe.h"
 
 const CGFloat UITableViewAutomaticDimension = -1;
 
@@ -36,9 +37,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
   int _nesting;
   NSMutableSet *_del, *_ins, *_reload; NSMutableIndexSet *_delS, *_insS, *_reloadS; NSMutableArray<NSArray<NSIndexPath *> *> *_moves;
   BOOL _updating, _instant, _placing;
-  UIPanGestureRecognizer *_swipe;
-  UITableViewCell *_open;          // showing swipe actions
-  CGFloat _openWidth; BOOL _fullSwipe;
+  SIMSwipeController *_swipe;
 }
 @dynamic delegate;
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f style:UITableViewStylePlain]; }
@@ -52,8 +51,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
     _allowsSelection = YES;
     self.alwaysBounceVertical = YES;
     self.backgroundColor = s == UITableViewStylePlain ? UIColor.systemBackgroundColor : UIColor.systemGroupedBackgroundColor;
-    _swipe = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(simSwipe:)];
-    [self addGestureRecognizer:_swipe];
+    _swipe = [[SIMSwipeController alloc] initWithOwner:(id)self];
   }
   return self;
 }
@@ -96,7 +94,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
 }
 - (void)simRecycle:(UITableViewCell *)c at:(NSIndexPath *)p {
   [c removeFromSuperview];
-  if (c == _open) _open = nil;
+  [_swipe forget:c];
   if (c.reuseIdentifier) {
     if (!_spare[c.reuseIdentifier]) _spare[c.reuseIdentifier] = [NSMutableArray new];
     [_spare[c.reuseIdentifier] addObject:c];
@@ -125,6 +123,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
   _pressed = nil;
   [self setNeedsLayout];
 }
+- (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
 - (NSInteger)simAskSections {
   id<UITableViewDataSource> d = _dataSource;
   return !d ? 0 : [d respondsToSelector:@selector(numberOfSectionsInTableView:)] ? [d numberOfSectionsInTableView:self] : 1;
@@ -183,7 +182,14 @@ const CGFloat UITableViewAutomaticDimension = -1;
     CGFloat w = MAX(0, self.bounds.size.width - 2 * self.simTitleSide);
     if ([v isKindOfClass:[UITableViewHeaderFooterView class]]) h = [(UITableViewHeaderFooterView *)v simHeightForWidth:w];
     else if (v) h = v.bounds.size.height > 0 ? v.bounds.size.height : [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:1000 verticalFittingPriority:50].height;
-    else h = !self.simGrouped ? 0 : foot ? 17.5 : i == 0 ? 35 : 17.5;
+    else if (!foot && i == 0 && self.simGrouped) {
+      // Measured on iOS 18.0: right under a large title, a table that never has headers starts at once.
+      UIViewController *c = self.simViewController;
+      SEL title = @selector(tableView:titleForHeaderInSection:);
+      BOOL own = [ds isKindOfClass:[UITableViewController class]] && !_simStaticSections && [(NSObject *)ds methodForSelector:title] == [UITableViewController instanceMethodForSelector:title];
+      BOOL asks = ([ds respondsToSelector:title] && !own) || [d respondsToSelector:@selector(tableView:viewForHeaderInSection:)];
+      h = !asks && c.navigationController.simLargeHeight > 0 ? 0 : 35;
+    } else h = self.simGrouped ? 17.5 : 0;
     if (v) h = SIMCeilToPixel(h);
   }
   *out = h;
@@ -332,8 +338,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
 
 // A header held at the top takes the bar's material.
 - (void)simBackHeader:(UIView *)h stuck:(BOOL)on {
-  h.backgroundColor = on ? SIMBarColor(self.traitCollection) : nil;
-  sr_layer_set_number(h.layer.srLayer, SR_BACKDROP_BLUR_RADIUS, on ? 20 : 0);
+  SIMSetMaterial(h.layer, SR_MATERIAL_BAR, self.traitCollection, on);
 }
 - (NSString *)simAccessibilityRole { return @"scrollView"; }
 #pragma mark Queries
@@ -386,7 +391,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
   id<UITableViewDelegate> d = self.delegate;
   if (phase == UITouchPhaseBegan) {
     _pressed = nil;
-    if (_open) { [self simCloseSwipe]; return; }
+    if (_swipe.open) { [_swipe close]; return; }
     if (!p || !_allowsSelection) return;
     if ([d respondsToSelector:@selector(tableView:shouldHighlightRowAtIndexPath:)] && ![d tableView:self shouldHighlightRowAtIndexPath:p]) return;
     _pressed = p;
@@ -435,56 +440,17 @@ const CGFloat UITableViewAutomaticDimension = -1;
   return [UISwipeActionsConfiguration configurationWithActions:@[ [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:t ?: @"Delete"
       handler:^(UIContextualAction *a, UIView *v, void (^done)(BOOL)) {
         UITableView *t = me;
-        UITableViewCell *c = t ? t->_open : nil;
+        UITableViewCell *c = t ? (UITableViewCell *)t->_swipe.open : nil;
         NSIndexPath *now = c ? [t indexPathForCell:c] : nil;
         if (now) [t.dataSource tableView:t commitEditingStyle:UITableViewCellEditingStyleDelete forRowAtIndexPath:now];
         done(now != nil);
       }] ]];
 }
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
-  if (g != _swipe) return [super gestureRecognizerShouldBegin:g];
-  CGPoint v = [_swipe velocityInView:nil];
-  if (fabs(v.x) <= fabs(v.y)) return NO;
-  if (_open) return YES;
-  if (v.x > 0) return NO;
-  NSIndexPath *p = [self indexPathForRowAtPoint:[_swipe locationInView:self]];
-  UITableViewCell *c = p ? _cells[p] : nil;
-  UISwipeActionsConfiguration *k = c ? [self simActionsAt:p] : nil;
-  if (!k.actions.count) return NO;
-  c.simActions = k.actions;
-  _open = c;
-  _fullSwipe = k.performsFirstActionWithFullSwipe;
-  _openWidth = 82 * k.actions.count;
-  return YES;
-}
-- (void)simSwipe:(UIPanGestureRecognizer *)g {
-  if (!_open) return;
-  static CGFloat start;
-  if (g.state == UIGestureRecognizerStateBegan) start = _open.simSwipe;
-  CGFloat x = MAX(0, start - [g translationInView:nil].x), w = _open.bounds.size.width;
-  if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) { _open.simSwipe = x; return; }
-  if (g.state != UIGestureRecognizerStateEnded) { [self simCloseSwipe]; return; }
-  CGFloat v = [g velocityInView:nil].x;
-  if (_fullSwipe && x > w * 0.55) { [self simPerform:_open.simActions.firstObject from:_open]; return; }
-  if (v > 200 || (x < _openWidth / 2 && v > -200)) { [self simCloseSwipe]; return; }
-  UITableViewCell *c = _open;
-  [UIView animateWithDuration:0.25 animations:^{ c.simSwipe = self->_openWidth; }];
-}
-- (void)simCloseSwipe {
-  UITableViewCell *c = _open;
-  _open = nil;
-  [UIView animateWithDuration:0.25 animations:^{ c.simSwipe = 0; } completion:^(BOOL f) { if (c.simSwipe == 0) c.simActions = nil; }];
-}
-- (void)simPerform:(UIContextualAction *)a from:(UIView *)source {
-  UITableViewCell *c = _open;
-  if (a.style == UIContextualActionStyleDestructive) [UIView animateWithDuration:0.2 animations:^{ c.simSwipe = c.bounds.size.width; }];
-  __weak UITableView *me = self;
-  a.simHandler(a, source, ^(BOOL ok) {
-    UITableView *t = me;
-    // Still in the table: the row was not deleted.
-    if (t && t->_open == c && c && [t indexPathForCell:c]) [t simCloseSwipe];
-  });
-}
+- (UIView *)simSwipeCellAt:(CGPoint)q { NSIndexPath *p = [self indexPathForRowAtPoint:q]; return p ? _cells[p] : nil; }
+- (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)c { return [self simActionsAt:[self indexPathForCell:(UITableViewCell *)c]]; }
+- (BOOL)simShowsCell:(UIView *)c { return [self indexPathForCell:(UITableViewCell *)c] != nil; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
+- (void)simPerform:(UIContextualAction *)a from:(UIView *)source { [_swipe perform:a from:source]; }
 
 #pragma mark Updates
 - (void)beginUpdates {
@@ -563,7 +529,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
   for (NSIndexPath *p in _selected) if (map[p]) [selected addObject:map[p]];
   _selected = selected; _cells = cells; _sections = fresh;
   _pressed = nil;
-  if (_open && [leaving containsObject:_open]) _open = nil;
+  if (_swipe.open && [leaving containsObject:_swipe.open]) [_swipe forget:_swipe.open];
   [self simLoadTitles];
   BOOL animate = !_instant && self.window && UIView.areAnimationsEnabled;
   for (UIView *v in leaving) [self sendSubviewToBack:v];

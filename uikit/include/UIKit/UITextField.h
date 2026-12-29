@@ -19,7 +19,7 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 - (BOOL)textFieldShouldClear:(UITextField *)textField;
 - (BOOL)textFieldShouldReturn:(UITextField *)textField;
 @end
-@interface UITextField : UIControl <UIKeyInput>
+@interface UITextField : UIControl <UITextInput, UIContentSizeCategoryAdjusting>
 @property(nullable, nonatomic, copy) NSString *text;
 @property(nullable, nonatomic, copy) NSAttributedString *attributedText;
 @property(nullable, nonatomic, strong) UIColor *textColor;
@@ -52,14 +52,6 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 @property(nonatomic) BOOL enablesReturnKeyAutomatically;
 @property(nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
 @property(null_unspecified, nonatomic, copy) UITextContentType textContentType;
-@property(nullable, nonatomic, copy) UITextRange *selectedTextRange;
-@property(nonatomic, readonly) UITextPosition *beginningOfDocument, *endOfDocument;
-- (nullable UITextPosition *)positionFromPosition:(UITextPosition *)position offset:(NSInteger)offset;
-- (nullable UITextRange *)textRangeFromPosition:(UITextPosition *)from toPosition:(UITextPosition *)to;
-- (NSInteger)offsetFromPosition:(UITextPosition *)from toPosition:(UITextPosition *)to;
-- (nullable NSString *)textInRange:(UITextRange *)range;
-- (void)replaceRange:(UITextRange *)range withText:(NSString *)text;
-- (void)selectAll:(nullable id)sender;
 @end
 UIKIT_EXTERN NSNotificationName const UITextFieldTextDidBeginEditingNotification;
 UIKIT_EXTERN NSNotificationName const UITextFieldTextDidEndEditingNotification;

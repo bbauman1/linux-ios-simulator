@@ -31,6 +31,8 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)viewDidLayoutSubviews;
 - (void)viewSafeAreaInsetsDidChange;
 @property(nonatomic) UIEdgeInsets additionalSafeAreaInsets;
+/// The tab bar slides away while this controller, or one pushed after it, is on top.
+@property(nonatomic) BOOL hidesBottomBarWhenPushed;
 @property(nullable, nonatomic, weak, readonly) UIViewController *parentViewController;
 @property(nonatomic, readonly) NSArray<__kindof UIViewController *> *childViewControllers;
 /// Full screen, sheets (full height only) and alerts. Popovers are shown as sheets, as on an iPhone.
@@ -48,5 +50,9 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 @property(nullable, nonatomic, readonly) UIViewController *presentingViewController;
 - (void)presentViewController:(UIViewController *)controller animated:(BOOL)animated completion:(void (^_Nullable)(void))completion;
 - (void)dismissViewControllerAnimated:(BOOL)animated completion:(void (^_Nullable)(void))completion;
+@end
+@protocol UILayoutSupport;
+@interface UIViewController (UILayoutSupport)
+@property(nonatomic, readonly, strong) id<UILayoutSupport> topLayoutGuide, bottomLayoutGuide;
 @end
 NS_ASSUME_NONNULL_END

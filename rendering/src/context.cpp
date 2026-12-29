@@ -1,17 +1,29 @@
 // Images and drawing contexts.
 #include "internal.h"
+#include "glass.h"
 
+#include "include/core/SkBBHFactory.h"
 #include "include/core/SkBitmap.h"
+#include "include/core/SkDrawable.h"
+#include "include/core/SkGraphics.h"
 #include "include/codec/SkCodec.h"
 #include "include/codec/SkJpegDecoder.h"
 #include "include/codec/SkPngDecoder.h"
 #include "include/codec/SkWebpDecoder.h"
 #include "include/effects/SkGradient.h"
 #include "include/effects/SkImageFilters.h"
+#include "include/effects/SkRuntimeEffect.h"
 #include "include/encode/SkJpegEncoder.h"
 #include "include/encode/SkPngEncoder.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <list>
+#include <mutex>
+
+// Without this Skia draws with its slowest code, whatever the CPU can do.
+[[maybe_unused]] static const bool ready = (SkGraphics::Init(), true);
 
 static float deg(double r) { return (float)(r * 180 / 3.14159265358979323846); }
 
@@ -101,7 +113,24 @@ bool encode_image(SkImage *image, double q, SrDataWriter write, void *user) {
 bool sr_image_encode(const SrImage *i, double q, SrDataWriter write, void *user) { return i && encode_image(i->image.get(), q, write, user); }
 
 // ---------------------------------------------------------------- helpers
-SkBlendMode blend_mode(int m) {
+bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_FILL_DARK; }
+// out = color + behind * (1 - scale) - drop, by the coverage of what is drawn
+static sk_sp<SkBlender> glass_blender(int m) {
+    static const auto all = [] {
+        auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
+            "uniform half color, scale, drop;"
+            "half4 main(half4 s, half4 d) {"
+            "  half a = s.a + d.a * (1 - s.a);"
+            "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) - drop * s.a, 0, a), a);"
+            "}"));
+        std::array<sk_sp<SkBlender>, 4> out;
+        static const float k[4][3] = {{1, 0.7f, 0.3f}, {1, 0.4f, 0}, {0, 0, 0.078f}, {0, 0.07f, 0.08f}};
+        for (int i = 0; effect && i < 4; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
+        return out;
+    }();
+    return all[m - SR_BLEND_GLASS_TINT_LIGHT];
+}
+static SkBlendMode blend_mode(int m) {
     using B = SkBlendMode;
     static const B t[] = {B::kSrcOver, B::kMultiply, B::kScreen, B::kOverlay, B::kDarken, B::kLighten, B::kColorDodge,
         B::kColorBurn, B::kSoftLight, B::kHardLight, B::kDifference, B::kExclusion, B::kHue, B::kSaturation, B::kColor,
@@ -109,9 +138,99 @@ SkBlendMode blend_mode(int m) {
         B::kDstATop, B::kXor, B::kDarken /* plus darker: closest */, B::kPlus};
     return (unsigned)m < std::size(t) ? t[m] : B::kSrcOver;
 }
+void set_blend(SkPaint &p, int m) {
+    if (is_glass_blend(m)) p.setBlender(glass_blender(m)); else p.setBlendMode(blend_mode(m));
+}
 SkSamplingOptions sampling(int f) {
     if (f == SR_FILTER_NONE) return SkSamplingOptions(SkFilterMode::kNearest);
     return SkSamplingOptions(SkFilterMode::kLinear, SkMipmapMode::kLinear);
+}
+
+// Images already scaled to the pixels they cover, most recently used first. Scaling a photo takes far longer than copying it,
+// and most images are drawn again at the same size in the next frame.
+namespace {
+class ScaledImages {
+public:
+    struct Key {
+        uint32_t image;
+        float x, y, w, h;  // the part of a pixel it is moved by, and its size in pixels
+        bool smooth;
+        bool operator==(const Key &o) const { return image == o.image && x == o.x && y == o.y && w == o.w && h == o.h && smooth == o.smooth; }
+    };
+    // The scaled image, or null the first time, so that images which change size in every frame leave no copies.
+    sk_sp<SkImage> find(const Key &key, const SkImage *full, const SkSamplingOptions &smp) {
+        {
+            std::lock_guard<std::mutex> hold(lock);
+            auto e = std::find_if(entries.begin(), entries.end(), [&](const Entry &e) { return e.key == key; });
+            if (e == entries.end()) {
+                entries.push_front({key, nullptr});
+                trim();
+                return nullptr;
+            }
+            entries.splice(entries.begin(), entries, e);
+            if (e->scaled) return e->scaled;
+        }
+        const int w = (int)std::ceil(key.x + key.w), h = (int)std::ceil(key.y + key.h);
+        const bool solid = full->isOpaque() && key.x + key.w == w && key.y + key.h == h && key.x == 0 && key.y == 0;
+        auto surface = SkSurfaces::Raster(solid ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h));
+        if (!surface) return nullptr;
+        SkPaint paint;
+        paint.setAntiAlias(key.smooth);
+        surface->getCanvas()->drawImageRect(full, SkRect::MakeXYWH(key.x, key.y, key.w, key.h), smp, &paint);
+        auto scaled = surface->makeImageSnapshot();
+        std::lock_guard<std::mutex> hold(lock);
+        for (auto &e : entries) if (e.key == key && !e.scaled) { e.scaled = scaled; bytes += size(e); break; }
+        trim();
+        return scaled;
+    }
+
+private:
+    struct Entry { Key key; sk_sp<SkImage> scaled; };
+    static size_t size(const Entry &e) { return e.scaled ? (size_t)4 * e.scaled->width() * e.scaled->height() : 0; }
+    void trim() {
+        while (entries.size() > 500 || (bytes > ((size_t)64 << 20) && entries.size() > 1)) {
+            bytes -= size(entries.back());
+            entries.pop_back();
+        }
+    }
+    std::mutex lock;
+    std::list<Entry> entries;
+    size_t bytes = 0;
+};
+}  // namespace
+
+void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels) {
+    static ScaledImages &cache = *new ScaledImages;
+    const SkMatrix m = canvas->getTotalMatrix();
+    const bool upright = m.isScaleTranslate() && m.getScaleX() > 0 && m.getScaleY() > 0;
+    // A recording can be drawn at any size later, so its own matrix says nothing about pixels.
+    in_pixels = in_pixels || canvas->imageInfo().colorType() != kUnknown_SkColorType;
+    if (in_pixels && upright && smp.filter == SkFilterMode::kLinear && paint.asBlendMode() == SkBlendMode::kSrcOver && !paint.getMaskFilter() && !paint.getImageFilter()) {
+        // To 1/256 of a pixel, since the same place comes out slightly different at another scroll position.
+        auto near = [](float v) { return std::round(v * 256) / 256; };
+        const SkRect d = m.mapRect(r);
+        const float x = near(d.fLeft), y = near(d.fTop), w = near(d.width()), h = near(d.height());
+        const bool resized = w != image->width() || h != image->height();
+        if (resized && w >= 1 && h >= 1 && w * h < 4e6f && !canvas->quickReject(r)) {
+            const float left = std::floor(x), top = std::floor(y);
+            if (auto scaled = cache.find({image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias()}, image, smp)) {
+                canvas->save();
+                canvas->setMatrix(SkMatrix::Translate(left, top));
+                SkPixmap all, part;
+                SkIRect seen = canvas->getDeviceClipBounds().makeOffset(-(int)left, -(int)top);
+                if (canvas->isClipRect() || !scaled->peekPixels(&all)) canvas->drawImage(scaled.get(), 0, 0, SkSamplingOptions(), &paint);
+                // Skia copies pixels much faster where no curved edge of the clip is near, which it finds out for each image.
+                else if (seen.intersect(all.bounds())) for (int at = seen.top(); at < seen.bottom(); at += 32) {
+                    if (!all.extractSubset(&part, SkIRect::MakeLTRB(seen.left(), at, seen.right(), std::min(seen.bottom(), at + 32)))) break;
+                    auto strip = SkImages::RasterFromPixmap(part, [](const void *, void *owner) { ((SkImage *)owner)->unref(); }, SkRef(scaled.get()));
+                    canvas->drawImage(strip, (float)seen.left(), (float)at, SkSamplingOptions(), &paint);
+                }
+                canvas->restore();
+                return;
+            }
+        }
+    }
+    canvas->drawImageRect(image, r, smp, &paint);
 }
 sk_sp<SkColorFilter> tint_filter(SkColor4f c) { return SkColorFilters::Blend(c, SkColorSpace::MakeSRGB(), SkBlendMode::kSrcIn); }
 sk_sp<SkColorFilter> matrix_filter(const double *m) {
@@ -217,7 +336,7 @@ struct SrContext : SrObject {
         c.fA *= (float)st.alpha;
         p.setColor4f(c);
         p.setAntiAlias(st.aa);
-        p.setBlendMode(blend_mode(st.blend));
+        set_blend(p, st.blend);
         p.setImageFilter(shadow());
         if (stroke) {
             configure_stroke(p, st.width, st.cap, st.join, st.miter);
@@ -231,14 +350,89 @@ struct SrContext : SrObject {
         return p;
     }
     bool plain() { return s().blend == SR_BLEND_NORMAL && s().shadow.fA <= 0; }
+    // What is drawn in a group is recorded first. Its bounds are then known, so
+    // the layer, and any blur or shadow, covers that much and not the screen.
+    struct Group {
+        size_t depth;  // of `stack` inside the group
+        SkCanvas *outer;
+        SkPaint paint;
+        std::unique_ptr<SkPictureRecorder> recorder;
+        bool live = false;  // holds drawing that has to see the real pixels
+    };
+    std::vector<Group> groups;
+    static bool needs_everything(const SkPaint &p) {  // changes pixels outside what is drawn
+        // The only blenders without a mode are the ones for glass.
+        switch (p.getBlendMode_or(SkBlendMode::kSrcOver)) {
+        case SkBlendMode::kClear: case SkBlendMode::kSrc: case SkBlendMode::kSrcIn: case SkBlendMode::kSrcOut:
+        case SkBlendMode::kDstIn: case SkBlendMode::kDstATop: case SkBlendMode::kModulate: return true;
+        default: return p.getImageFilter() && !p.getImageFilter()->canComputeFastBounds();
+        }
+    }
     void begin_group(const SkPaint &p) {
-        canvas->saveLayer(nullptr, &p);
+        const SkM44 m = canvas->getLocalToDevice();
+        SkRect local = canvas->getLocalClipBounds();
+        if (needs_everything(p) || m.asM33().hasPerspective() || !m.asM33().invert() || local.isEmpty()) {
+            canvas->saveLayer(nullptr, &p);
+        } else {
+            // Things outside the clip can still throw a shadow or blur into it.
+            if (auto *f = p.getImageFilter()) {
+                SkRect out = f->computeFastBounds(local);
+                float x = std::max(local.fLeft - out.fLeft, out.fRight - local.fRight), y = std::max(local.fTop - out.fTop, out.fBottom - local.fBottom);
+                local.outset(std::max(x, 0.f), std::max(y, 0.f));
+            }
+            Group g{stack.size() + 1, canvas, p, std::make_unique<SkPictureRecorder>()};
+            SkRTreeFactory bounds;
+            canvas = g.recorder->beginRecording(SkRect::Make(m.asM33().mapRect(local).roundOut()), &bounds);
+            canvas->setMatrix(m);
+            groups.push_back(std::move(g));
+        }
         stack.push_back(s());
         s().alpha = 1;
         s().blend = SR_BLEND_NORMAL;
         s().shadow = SkColors::kTransparent;
     }
+    void end_group() {
+        Group g = std::move(groups.back());
+        groups.pop_back();
+        canvas = g.outer;
+        sk_sp<SkPicture> picture;
+        sk_sp<SkDrawable> drawable;
+        SkRect box;
+        if (g.live) {
+            drawable = g.recorder->finishRecordingAsDrawable();
+            box = drawable->getBounds();
+            if (!groups.empty()) groups.back().live = true;
+        } else {
+            picture = g.recorder->finishRecordingAsPicture();
+            box = picture->cullRect();
+        }
+        if (box.isEmpty()) return;
+        auto inverse = canvas->getLocalToDeviceAs3x3().invert();
+        SkRect local = inverse->mapRect(SkRect::Make(box.roundOut()).makeOutset(1, 1));
+        canvas->saveLayer(&local, &g.paint);
+        canvas->setMatrix(SkM44());
+        if (drawable) canvas->drawDrawable(drawable.get());
+        else canvas->drawPicture(picture);
+        canvas->restore();
+    }
+    // Drawing that reads the pixels under it waits until the group is drawn.
+    bool draw_live(std::function<void(SkCanvas *)> draw) {
+        if (groups.empty()) return false;
+        struct Live : SkDrawable {
+            std::function<void(SkCanvas *)> draw;
+            SkRect box;
+            SkRect onGetBounds() override { return box; }
+            void onDraw(SkCanvas *c) override { draw(c); }
+        };
+        auto d = sk_make_sp<Live>();
+        d->draw = std::move(draw);
+        d->box = canvas->getLocalClipBounds();
+        canvas->drawDrawable(d.get());
+        groups.back().live = true;
+        return true;
+    }
 };
+bool context_draw_live(SrContext *c, std::function<void(SkCanvas *)> draw) { return c && c->draw_live(std::move(draw)); }
 SkCanvas *context_canvas(SrContext *c) { return c ? c->canvas : nullptr; }
 #define NEED_CANVAS(...) if (!c || !c->canvas) return __VA_ARGS__
 
@@ -252,6 +446,7 @@ SrContext *sr_context_create_recording_rect(SrRect rect) {
 SrPicture *sr_context_finish_recording(SrContext *c) {
     NEED_CANVAS(nullptr);
     if (!c->recorder) return nullptr;
+    while (!c->groups.empty()) c->end_group();
     c->canvas->restoreToCount(1);
     auto *p = new SrPicture;
     p->picture = c->recorder->finishRecordingAsPicture();
@@ -274,7 +469,10 @@ SrImage *sr_context_copy_image(SrContext *c) { return c && c->surface ? wrap_ima
 void sr_context_save(SrContext *c) { NEED_CANVAS(); c->canvas->save(); c->stack.push_back(SrContext::State(c->s())); }
 void sr_context_restore(SrContext *c) {
     NEED_CANVAS();
-    if (c->stack.size() > 1) { c->canvas->restore(); c->stack.pop_back(); }
+    if (c->stack.size() <= 1) return;
+    if (!c->groups.empty() && c->groups.back().depth == c->stack.size()) c->end_group();
+    else c->canvas->restore();
+    c->stack.pop_back();
 }
 void sr_context_translate(SrContext *c, double x, double y) { NEED_CANVAS(); c->canvas->translate((float)x, (float)y); }
 void sr_context_scale(SrContext *c, double x, double y) { NEED_CANVAS(); c->canvas->scale((float)x, (float)y); }
@@ -287,7 +485,7 @@ SrAffine sr_context_get_ctm(const SrContext *c) {
     return {m.getScaleX(), m.getSkewY(), m.getSkewX(), m.getScaleY(), m.getTranslateX(), m.getTranslateY()};
 }
 void sr_context_clip_rect(SrContext *c, SrRect r) { NEED_CANVAS(); c->canvas->clipRect(sk(r), c->s().aa); }
-void sr_context_clip_path(SrContext *c, const SrPath *p, bool eo) { NEED_CANVAS(); c->canvas->clipPath(p ? p->path(eo) : SkPath(), c->s().aa); }
+void sr_context_clip_path(SrContext *c, const SrPath *p, bool eo) { NEED_CANVAS(); c->canvas->clipPath(p ? p->drawn(eo) : SkPath(), c->s().aa); }
 SrRect sr_context_get_clip_bounds(const SrContext *c) { NEED_CANVAS(SrRect{}); return sr(c->canvas->getLocalClipBounds()); }
 
 #define SETTER(name, type, stmt) void sr_context_set_##name(SrContext *c, type v) { if (c) { auto &s = c->s(); stmt; } }
@@ -334,21 +532,21 @@ void sr_context_clear_rect(SrContext *c, SrRect r) {
 void sr_context_draw_path(SrContext *c, const SrPath *p, uint32_t mode) {
     NEED_CANVAS();
     if (!p) return;
-    if (mode & (SR_DRAW_FILL | SR_DRAW_EVEN_ODD)) c->canvas->drawPath(p->path(mode & SR_DRAW_EVEN_ODD), c->paint());
-    if ((mode & SR_DRAW_STROKE) && c->s().width > 0) c->canvas->drawPath(p->path(), c->paint(true));
+    if (mode & (SR_DRAW_FILL | SR_DRAW_EVEN_ODD)) c->canvas->drawPath(p->drawn(mode & SR_DRAW_EVEN_ODD), c->paint());
+    if ((mode & SR_DRAW_STROKE) && c->s().width > 0) c->canvas->drawPath(p->drawn(), c->paint(true));
 }
 void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
     SkPaint p = c->image_paint();
-    c->canvas->drawImageRect(i->image, sk(r), sampling(c->s().filter), &p);
+    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, !c->recorder);
 }
 void sr_context_draw_image_tinted(SrContext *c, const SrImage *i, SrRect r, SrColor tint) {
     NEED_CANVAS();
     if (!i) return;
     SkPaint p = c->image_paint();
     p.setColorFilter(tint_filter(sk(tint)));
-    c->canvas->drawImageRect(i->image, sk(r), sampling(c->s().filter), &p);
+    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, !c->recorder);
 }
 void sr_context_draw_image_nine(SrContext *c, const SrImage *i, double top, double left, double bottom, double right, SrRect r) {
     NEED_CANVAS();
@@ -394,10 +592,53 @@ void sr_context_draw_glyphs(SrContext *c, const SrFont *f, const uint16_t *g, co
     for (int i = 0; i < n; i++) p[i] = sk(pos[i]);
     c->canvas->drawGlyphs({g, (size_t)n}, p, {0, 0}, f->skfont(), c->paint());
 }
+struct SrGlassCache : SrObject { GlassCache cache; };
+SrGlassCache *sr_glass_cache_create(void) { return new SrGlassCache; }
+double sr_glass_cache_luminance(const SrGlassCache *k) { return k ? k->cache.luminance : -1; }
+void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t count, const SrGlassStyle *style, double opacity, SrGlassCache *kept) {
+    NEED_CANVAS();
+    const float alpha = (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha);
+    if (!shapes || !style || style->kind == SR_GLASS_NONE || !(alpha > 0)) return;
+    const SkMatrix m = c->canvas->getLocalToDeviceAs3x3();
+    const float scale = std::sqrt(std::fabs(m.getScaleX() * m.getScaleY()));
+    const GlassStyle s{style->kind, style->dark, sk(style->tint), scale, (float)style->spacing};
+    std::vector<GlassShape> list;
+    for (int32_t i = 0; i < count; i++) {
+        SkRect r = m.mapRect(sk(shapes[i].rect));
+        if (!r.isEmpty()) list.push_back({r, (float)shapes[i].corner_radius * scale});
+    }
+    if (m.isScaleTranslate()) {
+        std::shared_ptr<SrGlassCache> cache(kept ? retained(kept) : new SrGlassCache, sr_release);
+        auto draw = [=](SkCanvas *canvas) { return draw_glass(canvas, list, s, alpha, cache->cache); };
+        auto fallback = [=](SkCanvas *canvas) {
+            SkPaint paint;
+            paint.setAntiAlias(true);
+            paint.setColor4f(plain_glass(s, alpha));
+            for (auto &g : list) canvas->drawRoundRect(g.rect, g.radius, g.radius, paint);
+        };
+        // The shapes are in pixels already.
+        auto either = [=](SkCanvas *canvas) {
+            if (draw(canvas)) return;
+            canvas->save();
+            canvas->resetMatrix();
+            fallback(canvas);
+            canvas->restore();
+        };
+        if (!c->draw_live(either)) either(c->canvas);
+        return;
+    }
+    SkPaint paint;
+    paint.setAntiAlias(true);
+    paint.setColor4f(plain_glass(s, alpha));
+    for (int32_t i = 0; i < count; i++) {
+        const float r = (float)shapes[i].corner_radius;
+        c->canvas->drawRoundRect(sk(shapes[i].rect), r, r, paint);
+    }
+}
 void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, const SrMaterial *m, double opacity) {
     NEED_CANVAS();
     if (!p || !m) return;
-    SkPath path = p->path(even_odd);
+    SkPath path = p->drawn(even_odd);
     c->canvas->save();
     c->canvas->clipPath(path, c->s().aa);
     draw_material(c->canvas, *m, path.getBounds(), (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha));

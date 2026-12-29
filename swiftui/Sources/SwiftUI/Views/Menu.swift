@@ -3,65 +3,152 @@ import Foundation
 // MARK: - Floating content
 
 /// Where the control that opens a menu or popover is, in the window.
-final class FloatingAnchor { nonisolated(unsafe) var frame = CGRect.zero; nonisolated init() {} }
-private final class FloatingAnchorItem: UnaryItem {
+final class FloatingAnchor {
+    enum Style { case popover, menu, preview }
+    nonisolated(unsafe) var frame = CGRect.zero, gap: CGFloat = 6, style = Style.popover
+    /// Trailing edge of the title in a button that shows the current choice. The menu lines up with it.
+    nonisolated(unsafe) var titleEnd: CGFloat?
+    /// Bar buttons take touches in the bar's whole height.
+    nonisolated(unsafe) var minHeight: CGFloat = 0
+    /// What a held view looks like, drawn above the blurred screen while its menu is open.
+    nonisolated(unsafe) var preview: [RenderNode] = [], previewShape: Path?
+    nonisolated init() {}
+}
+final class FloatingAnchorItem: UnaryItem {
+    let anchor: FloatingAnchor, isLifted: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted) = (anchor, isLifted); super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
+        guard anchor.style == .preview else { return super.render(in: rect, p, context) }
+        var node = RenderNode(id: id, frame: rect)
+        node.children = super.render(in: node.bounds, p, context.moved(by: rect.origin))
+        anchor.preview = node.children
+        node.opacity = isLifted ? 0 : 1
+        return [node]
+    }
+}
+/// Notes where the title of a pop-up button ends.
+final class FloatingTitleItem: UnaryItem {
     let anchor: FloatingAnchor
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) { self.anchor = anchor; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
+        anchor.titleEnd = context.origin.x + rect.maxX
         return super.render(in: rect, p, context)
+    }
+}
+extension RenderNode {
+    /// The same picture as a second part of the screen, which animates by itself.
+    fileprivate var copyWithOwnIDs: RenderNode {
+        var copy = self
+        copy.id = -id - (1 << 44)
+        copy.children = children.map(\.copyWithOwnIDs)
+        copy.mask = mask?.map(\.copyWithOwnIDs)
+        return copy
+    }
+    /// The wide, soft shadow of floating panels. It leaves the panel's own area free, because the panel's material would
+    /// show it.
+    @MainActor static func panelShadow(id: Int, frame: CGRect, cornerRadius: CGFloat, opacity: Double = 0.21) -> RenderNode {
+        let reach: CGFloat = 170
+        var node = RenderNode(id: id, frame: frame)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius).path(in: node.bounds)
+        var panel = RenderNode(id: id - (1 << 42), frame: node.bounds)
+        panel.content = .shape(shape, .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
+        panel.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: Float(opacity)), radius: 70, offset: .zero)
+        var around = Path(node.bounds.insetBy(dx: -reach, dy: -reach))
+        around.addPath(shape)
+        var hole = RenderNode(id: id - (1 << 43), frame: node.bounds)
+        hole.content = .shape(around, .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing(evenOdd: true))
+        node.children = [panel]
+        node.mask = [hole]
+        node.allowsHitTesting = false
+        return node
     }
 }
 /// Places its content next to the anchor, inside the safe area, and grows it out of the anchor.
 final class FloatingItem: UnaryItem {
-    let anchor: FloatingAnchor, shadow: ShadowEffect
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) {
-        self.anchor = anchor
-        shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.22), radius: 30, offset: CGSize(width: 0, height: 8))
-        super.init(base, id: id, env: env)
-    }
+    let anchor: FloatingAnchor
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) { self.anchor = anchor; super.init(base, id: id, env: env) }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let area = context.safeArea.insetBy(dx: 16, dy: 8), gap: CGFloat = 6, from = anchor.frame
+        let isMenu = anchor.style != .popover, isPreview = anchor.style == .preview
+        let area = context.safeArea.insetBy(dx: isMenu ? 8 : 16, dy: 8)
+        // A held view grows, as far as the screen has room for it.
+        let lift = isPreview && anchor.frame.width > 0 ? max(1, min(1.13, area.width / anchor.frame.width)) : 1
+        let from = isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: 0, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2)), gap = isPreview ? 16 : anchor.gap
         let proposal = ProposedViewSize(width: area.width, height: area.height), size = base.size(proposal)
-        let isTrailing = from.midX > area.midX
-        let x = min(max(isTrailing ? from.maxX - size.width : from.minX, area.minX), max(area.minX, area.maxX - size.width))
-        let isBelow = from.maxY + gap + size.height <= area.maxY || area.maxY - from.maxY >= from.minY - area.minY
+        var x: CGFloat
+        if isMenu {
+            x = from.midX - size.width / 2
+            if let end = anchor.titleEnd, from.midX > area.midX { x = end + 16 - size.width }
+        } else { x = from.midX > area.midX ? from.maxX - size.width : from.minX }
+        x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
+        let fitsBelow = from.maxY + gap + size.height <= area.maxY, fitsAbove = from.minY - gap - size.height >= area.minY
+        let isBelow = isPreview && fitsBelow && fitsAbove ? from.midY < area.midY : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
         let y = min(max(isBelow ? from.maxY + gap : from.minY - gap - size.height, area.minY), max(area.minY, area.maxY - size.height))
         let frame = CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size)
         var node = RenderNode(id: id, frame: frame)
         node.children = base.render(in: node.bounds, proposal, context.moved(by: frame.origin))
-        node.shadow = shadow
         // Keeps taps between the rows from closing it.
         node.contentShape = Path(node.bounds)
         let start = UnitPoint(x: size.width > 0 ? min(max((from.midX - x) / size.width, 0), 1) : 0.5, y: isBelow ? 0 : 1)
         let parts = [TransitionPart.opacity, .scale(x: 0.2, y: 0.2, anchor: start)]
         node.transition = NodeTransition(insertion: parts, removal: parts)
-        return [node]
+        guard isPreview else { return [node] }
+        var held = RenderNode(id: -id - (1 << 41), frame: anchor.frame.offsetBy(dx: -context.origin.x, dy: -context.origin.y))
+        held.children = anchor.preview.map(\.copyWithOwnIDs)
+        held.clip = anchor.previewShape
+        held.transforms = [.scale(x: lift, y: lift, anchor: .center)]
+        held.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.36), radius: 13, offset: .zero)
+        held.allowsHitTesting = false
+        held.accessibility = AccessibilityProperties(isHidden: true)
+        let settle = [TransitionPart.scale(x: 1 / lift, y: 1 / lift, anchor: .center)]
+        held.transition = NodeTransition(insertion: settle, removal: settle)
+        return [held, node]
+    }
+}
+enum FloatingMetrics {
+    static let cornerRadius: CGFloat = 13, menuWidth: CGFloat = 250, rowHeight: CGFloat = 43.67, menuGap: CGFloat = 5.33
+}
+private final class PanelShadowItem: UnaryItem {
+    private let isBare: Bool
+    override init(_ base: LayoutItem, id: Int, env: EnvironmentValues) { isBare = env.lacksPanelShadow; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        // Over the dimmed screen of a held view there is none.
+        (isBare ? [] : [.panelShadow(id: -id, frame: rect, cornerRadius: FloatingMetrics.cornerRadius)]) + super.render(in: rect, p, context)
     }
 }
 /// The panel that menus and date pickers appear on.
 struct FloatingPanel<Content: View>: View {
     let width: CGFloat?, content: Content
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        // Nearly opaque until there is a real blur behind it.
-        content.frame(width: width).background(scheme == .dark ? Color(white: 0.145, opacity: 0.98) : Color(white: 0.965, opacity: 0.98)).clipShape(RoundedRectangle(cornerRadius: 13))
+        content.frame(width: width).background(.regularMaterial).clipShape(RoundedRectangle(cornerRadius: FloatingMetrics.cornerRadius))
+            .modifyItems { PanelShadowItem($0, id: $1, env: $2) }
     }
 }
 extension View {
     /// Shows `content` floating next to this view.
-    func floating<V: View>(isPresented: Binding<Bool>, width: CGFloat?, @ViewBuilder content: @escaping () -> V) -> some View { FloatingSource(content: self, isPresented: isPresented, width: width, presented: content) }
+    func floating<V: View>(isPresented: Binding<Bool>, width: CGFloat?, gap: CGFloat = 6, @ViewBuilder content: @escaping () -> V) -> some View {
+        FloatingSource(content: self, isPresented: isPresented, width: width, gap: gap, style: .popover, given: nil, previewShape: nil, presented: { FloatingPanel(width: width, content: content()) })
+    }
+    /// Shows a menu next to this view, or next to an enlarged copy of it.
+    func menu<V: View>(isPresented: Binding<Bool>, anchor: FloatingAnchor? = nil, isPreview: Bool = false, previewShape: ((CGRect) -> Path)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
+        FloatingSource(content: self, isPresented: isPresented, width: FloatingMetrics.menuWidth, gap: FloatingMetrics.menuGap, style: isPreview ? .preview : .menu, given: anchor, previewShape: previewShape, presented: { MenuPanel(content: content()).environment(\.lacksPanelShadow, isPreview) })
+    }
 }
 private struct FloatingSource<Content: View, Presented: View>: View {
     let content: Content
     @Binding var isPresented: Bool
-    let width: CGFloat?, presented: () -> Presented
-    @State private var anchor = FloatingAnchor()
+    let width: CGFloat?, gap: CGFloat, style: FloatingAnchor.Style, given: FloatingAnchor?, previewShape: ((CGRect) -> Path)?, presented: () -> Presented
+    @State private var own = FloatingAnchor()
+    @Environment(\.isInBar) private var isInBar
     var body: some View {
-        let binding = $isPresented
-        PresentationSource(content: content.modifyItems { [anchor] in FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor) }, isPresented: isPresented, kind: .floating, anchor: anchor,
-                           dismiss: { binding.wrappedValue = false }, presented: { [width, presented] in FloatingPanel(width: width, content: presented()) })
+        let binding = $isPresented, anchor = given ?? own, isLifted = isPresented && style == .preview, previewShape = previewShape
+        let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : gap, style, isInBar ? 44 : 0)
+        PresentationSource(content: content.modifyItems { FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor, isLifted: isLifted) }, isPresented: isPresented, kind: .floating, anchor: anchor,
+                           dismiss: { binding.wrappedValue = false }, presented: { [presented] in
+            anchor.previewShape = previewShape?(CGRect(origin: .zero, size: anchor.frame.size))
+            return presented()
+        })
     }
 }
 
@@ -75,11 +162,69 @@ struct MenuTraits {
     var isChecked: Bool?
     var isDivider = false
     var staysOpen = false
+    var opensSubmenu = false
+}
+/// A submenu that is open above the menu it belongs to.
+struct OpenSubmenu {
+    let label: AnyView, content: AnyView, row: FloatingAnchor
+}
+private struct SubmenuKey: EnvironmentKey { static var defaultValue: ((OpenSubmenu?) -> Void)? { nil } }
+extension EnvironmentValues { var showSubmenu: ((OpenSubmenu?) -> Void)? { get { self[SubmenuKey.self] } set { self[SubmenuKey.self] = newValue } } }
+/// Lies over the menu, a little above the row that opened it.
+private final class SubmenuItem: UnaryItem {
+    let row: FloatingAnchor
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, row: FloatingAnchor) { self.row = row; super.init(base, id: id, env: env) }
+    override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let area = context.safeArea.insetBy(dx: 8, dy: 8), proposal = ProposedViewSize(width: rect.width, height: area.height), size = base.size(proposal)
+        let y = max(min(row.frame.minY - 16.2, area.maxY - size.height), area.minY) - context.origin.y
+        var node = RenderNode(id: id, frame: CGRect(x: rect.minX, y: y, width: size.width, height: size.height))
+        var panel = RenderNode(id: -id - (1 << 45), frame: node.bounds)
+        panel.children = base.render(in: node.bounds, proposal, context.moved(by: node.frame.origin))
+        node.children = [.panelShadow(id: -id, frame: node.bounds, cornerRadius: FloatingMetrics.cornerRadius), panel]
+        node.contentShape = Path(node.bounds)
+        // Unrolls from the row that opened it.
+        let parts = [TransitionPart.offset(CGSize(width: 0, height: row.frame.minY - context.origin.y - y)), .unroll(height: FloatingMetrics.rowHeight, cornerRadius: FloatingMetrics.cornerRadius)]
+        node.transition = NodeTransition(insertion: parts, removal: parts)
+        return [node]
+    }
+}
+/// A menu, with the submenu that is open in it.
+struct MenuPanel<Content: View>: View {
+    let content: Content
+    var header: AnyView?
+    var close: (() -> Void)?
+    @State private var submenu: OpenSubmenu?
+    var body: some View {
+        let show = $submenu, isBehind = submenu != nil
+        FloatingPanel(width: FloatingMetrics.menuWidth, content: MenuRows(content: content, header: header, close: close).environment(\.showSubmenu) { value in withAnimation(.control) { show.wrappedValue = value } }
+            .opacity(isBehind ? 0.5 : 1).allowsHitTesting(!isBehind).accessibilityHidden(isBehind))
+            .overlay { if isBehind { Color.clear.contentShape(Rectangle()).onTapGesture { withAnimation(.control) { show.wrappedValue = nil } }.accessibilityHidden(true) } }
+            .scaleEffect(isBehind ? 0.967 : 1, anchor: .topLeading)
+            .overlay(alignment: .topLeading) {
+                if let submenu {
+                    MenuPanelBox(submenu: submenu) { withAnimation(.control) { show.wrappedValue = nil } }.modifyItems { SubmenuItem($0, id: $1, env: $2, row: submenu.row) }
+                }
+            }
+    }
+}
+/// Ends the recursion of a menu's type in its submenus.
+private struct MenuPanelBox: View {
+    let submenu: OpenSubmenu, close: () -> Void
+    var body: AnyView { AnyView(MenuPanel(content: submenu.content, header: submenu.label, close: close).environment(\.lacksPanelShadow, true)) }
 }
 /// Lays the views in a menu out as its rows.
 struct MenuRows<Content: View>: View {
     let content: Content
+    /// The row that a submenu came from, which closes it.
+    var header: AnyView?
+    var close: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    private var line: Color { scheme == .dark ? .white.opacity(0.29) : .black.opacity(0.26) }
+    private func mark(_ name: String, _ isShown: Bool = true) -> some View {
+        Image(systemName: name).font(.system(size: 14, weight: .semibold)).opacity(isShown ? 1 : 0).accessibilityHidden(true).frame(width: 34).padding(.trailing, -18)
+    }
     private static func startsGroup(_ children: [ChildView], _ index: Int) -> Bool {
         let before = children[index - 1].traits, this = children[index].traits
         return before.menu.isDivider || before.section?.id != this.section?.id
@@ -87,17 +232,22 @@ struct MenuRows<Content: View>: View {
     var body: some View {
         ChildrenReader(content.environment(\.isInMenu, true).environment(\.isInList, false).buttonStyle(MenuRowStyle())) { all in
             let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
-            let hasChecks = children.contains { $0.traits.menu.isChecked != nil }
+            let hasMarks = header != nil || children.contains { $0.traits.menu.isChecked != nil || $0.traits.menu.opensSubmenu }
             let rows = VStack(spacing: 0) {
+                if let header, let close {
+                    Button(action: close) { header.fontWeight(.semibold).padding(.leading, 16) }.buttonStyle(MenuRowStyle()).environment(\.isInMenu, true)
+                        .overlay(alignment: .leading) { mark("chevron.down") }
+                    Rectangle().fill(line).frame(height: 1 / 3)
+                }
                 ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                     if index > 0 {
-                        if dividers.contains(child.id) || Self.startsGroup(children, index) { Rectangle().fill(Color.black.opacity(0.08)).frame(height: 8) } else { Divider() }
+                        if dividers.contains(child.id) || Self.startsGroup(children, index) { Rectangle().fill(Color.black.opacity(scheme == .dark ? 0.16 : 0.08)).frame(height: 8) } else { Rectangle().fill(line).frame(height: 1 / 3) }
                     }
                     if child.traits.section?.role == .header {
                         child.font(.system(size: 12)).foregroundStyle(Color.secondary).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                     } else {
                         HStack(spacing: 0) {
-                            if hasChecks { Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold)).opacity(child.traits.menu.isChecked == true ? 1 : 0).accessibilityHidden(true).frame(width: 34).padding(.trailing, -16) }
+                            if hasMarks { mark(child.traits.menu.opensSubmenu ? "chevron.forward" : "checkmark", child.traits.menu.opensSubmenu || child.traits.menu.isChecked == true) }
                             child
                         }
                         .modifyItems { [dismiss] in MenuActionItem($0, id: $1, env: $2, dismiss: child.traits.menu.staysOpen ? nil : dismiss) }
@@ -132,9 +282,9 @@ private struct MenuRowStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.body).lineLimit(2)
-            .foregroundStyle(!isEnabled ? Color.tertiary : configuration.role == .destructive ? .red : .primary)
+            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red : .primary)
             .padding(EdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16))
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: FloatingMetrics.rowHeight, alignment: .leading)
             .background(configuration.isPressed ? Color.fill : Color.clear)
     }
 }
@@ -142,22 +292,22 @@ private struct MenuRowStyle: ButtonStyle {
 public struct Menu<Label: View, Content: View>: View {
     let label: Label, content: Content, primaryAction: (() -> Void)?
     @State private var isOpen = false
+    @State private var row = FloatingAnchor()
     @Environment(\.isInMenu) private var isInMenu
+    @Environment(\.showSubmenu) private var showSubmenu
     public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (self.content, self.label, primaryAction) = (content(), label(), nil) }
     /// A tap runs the action and a long press opens the menu.
     public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label, primaryAction: @escaping () -> Void) { (self.content, self.label, self.primaryAction) = (content(), label(), primaryAction) }
     public var body: some View {
         if isInMenu {
-            // A submenu unfolds in place.
-            Button { isOpen.toggle() } label: {
-                HStack { label; Spacer(minLength: 0); Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).rotationEffect(.degrees(isOpen ? 90 : 0)).accessibilityHidden(true) }
-            }
-            .trait { $0.menu.staysOpen = true }
-            if isOpen { content }
+            Button { showSubmenu?(OpenSubmenu(label: AnyView(label), content: AnyView(content), row: row)) } label: { label }
+                .modifyItems { [row] in FloatingAnchorItem($0, id: $1, env: $2, anchor: row) }
+                .trait { ($0.menu.staysOpen, $0.menu.opensSubmenu) = (true, true) }
         } else {
             Button { if let primaryAction { primaryAction() } else { isOpen = true } } label: { label }
                 .interactive { if primaryAction != nil { $0.onLongPress = { isOpen = true } } }
-                .floating(isPresented: $isOpen, width: 250) { MenuRows(content: content) }
+                .environment(\.showsMenu, isOpen)
+                .menu(isPresented: $isOpen) { content }
         }
     }
 }
@@ -168,14 +318,42 @@ extension Menu where Label == Text {
 extension Menu where Label == SwiftUI.Label<Text, Image> {
     public init(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> Content) { self.init(content: content) { SwiftUI.Label(title, systemImage: systemImage) } }
 }
+private struct PreviewShapeKey: PreferenceKey {
+    static var defaultValue: PreviewShape? { nil }
+    static func reduce(value: inout PreviewShape?, nextValue: () -> PreviewShape?) { value = value ?? nextValue() }
+}
+struct PreviewShape: Equatable {
+    let path: (CGRect) -> Path
+    /// Compared by the outline it gives a sample rectangle.
+    static func == (a: Self, b: Self) -> Bool { let sample = CGRect(x: 0, y: 0, width: 200, height: 100); return a.path(sample) == b.path(sample) }
+}
 private struct ContextMenu<Items: View>: ViewModifier {
     let items: Items
     @State private var isOpen = false
+    @State private var shape: PreviewShape?
     func body(content: Content) -> some View {
-        content.interactive { $0.onLongPress = { isOpen = true } }.floating(isPresented: $isOpen, width: 250) { MenuRows(content: items) }
+        content.onPreferenceChange(PreviewShapeKey.self) { shape = $0 }.interactive { $0.onLongPress = { isOpen = true } }.accessible { $0.givesFrameToContent = true }.menu(isPresented: $isOpen, isPreview: true, previewShape: shape?.path) { items }
     }
 }
 extension View {
-    /// Opens on a long press. The view is not lifted out of the screen as on iOS.
+    /// Opens on a long press, next to an enlarged copy of the view.
     public func contextMenu<Items: View>(@ViewBuilder menuItems: () -> Items) -> some View { modifier(ContextMenu(items: menuItems())) }
 }
+public struct ContentShapeKinds: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let interaction = Self(rawValue: 1), dragPreview = Self(rawValue: 2), contextMenuPreview = Self(rawValue: 4), hoverEffect = Self(rawValue: 8), accessibility = Self(rawValue: 16)
+}
+extension View {
+    @ViewBuilder public func contentShape<S: Shape>(_ kinds: ContentShapeKinds, _ shape: S, eoFill: Bool = false) -> some View {
+        let preview = kinds.contains(.contextMenuPreview) ? PreviewShape { shape.path(in: $0) } : nil, takesTouches = kinds.contains(.interaction)
+        effect { if takesTouches { $0.contentShape = shape.path(in: $0.bounds) } }.preference(key: PreviewShapeKey.self, value: preview)
+    }
+}
+private struct NoShadowKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var lacksPanelShadow: Bool { get { self[NoShadowKey.self] } set { self[NoShadowKey.self] = newValue } } }
+private struct InBarKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isInBar: Bool { get { self[InBarKey.self] } set { self[InBarKey.self] = newValue } } }
+private struct ShowsMenuKey: EnvironmentKey { static var defaultValue: Bool { false } }
+/// Whether a button's own menu is open, which keeps it looking pressed.
+extension EnvironmentValues { var showsMenu: Bool { get { self[ShowsMenuKey.self] } set { self[ShowsMenuKey.self] = newValue } } }

@@ -11,9 +11,9 @@ import Foundation
     }
     final class Recording { var nodes: [RenderNode] = [] }
     /// The transform as a, b, c, d, tx, ty, in Core Graphics' order.
-    private var matrix: (a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat) = (1, 0, 0, 1, 0, 0)
+    var matrix: (a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat) = (1, 0, 0, 1, 0, 0)
     private var clipPath: Path?
-    private let bounds: CGRect, recording: Recording, host: ViewHost
+    let bounds: CGRect, recording: Recording, host: ViewHost
     public let environment: EnvironmentValues
     public var opacity = 1.0
 
@@ -22,7 +22,7 @@ import Foundation
     }
     private func map(_ p: CGPoint) -> CGPoint { CGPoint(x: matrix.a * p.x + matrix.c * p.y + matrix.tx, y: matrix.b * p.x + matrix.d * p.y + matrix.ty) }
     private var scale: CGFloat { abs(matrix.a * matrix.d - matrix.b * matrix.c).squareRoot() }
-    private func add(_ content: RenderContent, frame: CGRect) {
+    func add(_ content: RenderContent, frame: CGRect) {
         var node = RenderNode(id: 0, frame: frame, content: content)
         node.opacity = opacity
         if let clipPath {

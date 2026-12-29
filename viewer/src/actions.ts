@@ -6,8 +6,8 @@ import {
   describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame, walk,
 } from "./tree.ts";
 
-/** `image` is a PNG. `settled` is false if the app was still busy when we stopped waiting. */
-export interface Result { text?: string; image?: Buffer; data?: unknown; settled?: boolean }
+/** `image` is a PNG and `video` an MP4. `settled` is false if the app was still busy when we stopped waiting. */
+export interface Result { text?: string; image?: Buffer; video?: Buffer; data?: unknown; settled?: boolean }
 
 export interface Action<S extends z.ZodRawShape = z.ZodRawShape> {
   description: string;
@@ -48,7 +48,10 @@ function resolve(root: Element, wanted: Query): { element: Element; frame: Frame
   // A button's title is an element of its own. Naming the title means the button.
   const isPart = (e: Element) => (e.role === "staticText" || e.role === "image") &&
     all.some((other) => other !== e && [...walk(other)].includes(e));
-  const visible = all.filter((e) => isVisible(root, e) && !isPart(e));
+  let visible = all.filter((e) => isVisible(root, e) && !isPart(e));
+  // A form row's caption can share the identifier of its control. The control is meant.
+  const controls = visible.filter((e) => e.role !== "staticText" && e.role !== "image");
+  if (controls.length === 1 && wanted.index === undefined) visible = controls;
   if (!visible.length) {
     throw new Error(`${describe(all[0]!)} is off screen. Use scroll_to first`);
   }
@@ -285,6 +288,26 @@ export const actions: Record<string, Action> = {
         }
         await sleep(100);
       }
+    },
+  }),
+
+  start_recording: action({
+    description: "Start recording a video of the screen. Touches show as dots, and still periods are cut to one second",
+    input: {},
+    run: async (sim) => {
+      await sim.settle();
+      await sim.startRecording();
+      return { text: "Recording. Use the app, then stop_recording" };
+    },
+  }),
+
+  stop_recording: action({
+    description: "Stop recording and save the video as an MP4 file. Only the first 10 minutes are kept",
+    input: { settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      const settled = sim.state.status !== "running" || await sim.settle(input.settle_timeout);
+      const { video, seconds } = await sim.stopRecording();
+      return { video, text: `${seconds.toFixed(1)} seconds`, settled };
     },
   }),
 

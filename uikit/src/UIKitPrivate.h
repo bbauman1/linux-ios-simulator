@@ -9,6 +9,9 @@
 @protocol SIMFrameClient <NSObject>
 /// Return NO to be unregistered.
 - (BOOL)simFrameAtTime:(NSTimeInterval)now;
+@optional
+/// Runs for as long as the app wants, so nothing waits for it to end.
+- (BOOL)simNeverSettles;
 @end
 extern void SIMAddFrameClient(id<SIMFrameClient> client);
 /// Runs after the current frame's layout, on the main thread.
@@ -28,11 +31,24 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 
 /// The appearance set for the whole device.
 extern UIUserInterfaceStyle SIMSystemStyle(void);
-/// The iOS version being imitated: 18 on the iPhone 16, else 27.
+/// The iOS version being imitated: what SIM_IOS says, or else 18 on the iPhone 16 and 27 on others.
 extern int SIMSystemVersion(void);
 /// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
 extern NSDictionary *SIMAssets(NSBundle *bundle);
 extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *traits, CGFloat scale);
+
+extern void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *traits, BOOL on);
+/// Turns the view's own rounded rectangle into Liquid Glass. Call again when its traits change.
+extern void SIMSetGlass(UIView *view, SrGlass kind, UIColor *tint);
+/// Lets the light of the glass below through: for coloured labels, or (fill) the capsule that marks a selection.
+/// Call again when the traits change.
+extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
+/// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
+@interface SIMGlassView : UIView
+- (instancetype)initWithKind:(SrGlass)kind;
+@property(nonatomic, readonly) SrGlass kind;
+@property(nonatomic, strong) UIColor *glassTint;
+@end
 
 @interface UIImage ()
 - (UIImage *)simImageForTraits:(UITraitCollection *)traits;
@@ -40,8 +56,26 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 @property(nonatomic, readonly) BOOL simResizable;
 @end
 
+@interface NSTextAttachment ()
+/// The image, coloured as the text around it if it is a template, and its box above the baseline.
+- (UIImage *)simImageWithFont:(UIFont *)font color:(UIColor *)color box:(CGRect *)box;
+@end
+NSInteger SIMSystemSizeIndex(void), SIMSizeIndex(UIContentSizeCategory category);
+UIContentSizeCategory SIMSizeCategoryAt(NSInteger index);
+/// Whether the person chose one of the five accessibility text sizes, where lists stack what is side by side.
+BOOL SIMAccessibilitySizes(void);
+UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIMFontIn(UIFont *font, UITraitCollection *traits);
+@interface UIView (SIMTextSize)
+/// The text size setting changed while the app runs.
+- (void)simTextSizeChanged;
+@end
 @interface UIFont ()
 @property(nonatomic, readonly) SrFont *srFont;
+/// Text styles put more space between lines than the font itself does.
+@property(nonatomic) CGFloat simLineGap;
+/// Set on fonts that follow the text size setting; nil from it means no change.
+@property(nonatomic, copy) UIFont * (^simForSize)(NSInteger size);
+- (UIFont *)simFontIn:(UITraitCollection *)traits;
 @end
 
 @interface UITouch ()
@@ -85,7 +119,14 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 }
 @end
 
+@interface UITraitCollection ()
++ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)style elevated:(BOOL)elevated;
+/// `size` counts the categories from extra small, 0, to the largest, 11; -1 leaves it unspecified.
++ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)style elevated:(BOOL)elevated size:(NSInteger)size;
+@end
 @interface UIView ()
+/// The contents of a sheet.
+@property(nonatomic) BOOL simElevated;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
@@ -124,17 +165,39 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 /// A container is animating this controller and sends the End calls itself.
 @property(nonatomic) BOOL simInTransition;
 @end
+/// A navigation or tab bar controller whose bars follow a scroll view.
+@protocol SIMBarOwner <NSObject>
+- (void)simContentScrolled:(UIScrollView *)s;
+@property(nonatomic, readonly) CGFloat simLargeHeight;
+@end
+/// The scroll view that fills a controller's view, if any.
+UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView ()
 /// Moves back at once when the content has become too short for the offset.
 - (void)simStayInside;
 /// A navigation bar follows this scroll view.
-@property(nonatomic, weak) UINavigationController *simBarOwner;
+@property(nonatomic, weak) UIViewController<SIMBarOwner> *simBarOwner;
 /// How much further the bar above can grow when the content is pulled down.
 @property(nonatomic) CGFloat simTopSlack;
 @end
-@interface UINavigationController ()
-- (void)simContentScrolled:(UIScrollView *)s;
-@property(nonatomic, readonly) CGFloat simLargeHeight;
+@interface UINavigationController () <SIMBarOwner>
+@property(nonatomic, readonly) UIViewController *simShown;
+- (BOOL)simHidesTabs:(UIViewController *)c;
+- (CGFloat)simBottomFor:(UIViewController *)c;
+@end
+@interface UIBarItem ()
+- (void)simChanged;
+@end
+@interface UITabBarController () <SIMBarOwner>
+@property(nonatomic, readonly) CGFloat simBarHeight;  // without the home indicator's space
+@property(nonatomic, readonly) BOOL simBarAway;
+/// Puts the bar into a page that is about to move, and back again.
+- (void)simCarryBar:(UIView *)page;
+- (void)simSettleBar;
+- (void)simUpdateBackground;
+@end
+@interface UIViewController ()
+@property(nonatomic, readonly) UITabBarItem *simTabItem;  // nil until someone asks for it
 @end
 /// Shows `menu` next to `from` and calls back with what was picked.
 void SIMShowMenu(UIMenu *menu, UIControl *from, void (^chosen)(UIAction *action));
@@ -167,6 +230,12 @@ void SIMShowMenu(UIMenu *menu, UIControl *from, void (^chosen)(UIAction *action)
 @property(nonatomic) CGFloat simTextMargin;
 - (CGFloat)simHeightForWidth:(CGFloat)w;
 @end
+/// Fills `into` with whatever the configuration makes, reusing `old` when it can.
+UIView<UIContentView> *SIMInstallContent(UIView<UIContentView> *old, id<UIContentConfiguration> configuration, UIView *into);
+CGFloat SIMFitHeight(UIView *content, CGFloat width);
+@interface UIListContentView ()
+@property(nonatomic, readonly) CGFloat simTextLeading;
+@end
 @interface UIContextualAction ()
 @property(nonatomic, copy) void (^simHandler)(UIContextualAction *, UIView *, void (^)(BOOL));
 @end
@@ -190,10 +259,33 @@ void SIMShowMenu(UIMenu *menu, UIControl *from, void (^chosen)(UIAction *action)
 - (void)simKey:(NSString *)name;
 @end
 @interface UITextField () <SIMKeyboardClient>
-@property(nonatomic, readonly) UIColor *simPlaceholderColor;
+@property(nonatomic, readonly) UIColor *simPlaceholderColor, *simClearColor;
 @end
-int64_t SIMByteIndex(NSString *s, NSUInteger i);
-NSUInteger SIMCharacterIndex(NSString *s, int64_t bytes);
+@interface UISearchBar ()
+/// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.
+@property(nonatomic) BOOL simFloats;
+@end
+@interface UITextPosition () { @public NSInteger _at; }
+@end
+@interface UITextRange () <NSCopying>
+@property(nonatomic) NSRange simRange;
+@end
+UITextPosition *SIMPosition(NSInteger i);
+UITextRange *SIMTextRange(NSRange r);
+@interface NSTextContainer ()
+@property(nonatomic, weak) NSLayoutManager *layoutManager;
+@property(nonatomic, weak) UITextView *simView;
+@end
+@interface NSLayoutManager ()
+- (void)simStorageChanged;
+@property(nonatomic, weak) NSTextStorage *simStorage;
+/// Valid until the text or the container changes.
+- (SrTextLayout *)simLayoutFor:(NSTextContainer *)c;
+@end
+@interface UITextView () <SIMKeyboardClient>
+- (void)simTextChanged;
+- (NSAttributedString *)simShown:(NSAttributedString *)text;
+@end
 NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapitalizationType t);
 @interface UINavigationItem (SIMChange)
 - (void)simChanged;
@@ -206,7 +298,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 @end
 
 /// The system's side margin: 16 points, or 20 on the wider phones.
-UIColor *_Nonnull SIMBarColor(UITraitCollection *_Nonnull t);
+/// One of the system materials as the layer's backdrop, or none. Clear the background colour too.
+void SIMSetMaterial(CALayer *_Nonnull layer, SrMaterialKind kind, UITraitCollection *_Nonnull t, BOOL on);
 extern CGFloat SIMSideMargin(CGFloat width);
 
 @interface UIStackView ()
@@ -227,3 +320,10 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @end
 
 extern UIEdgeInsets SIMScreenSafeArea(void);
+
+@interface UIView (SIMAnimate)
++ (void)simAnimate:(SIMAnimationState *)state duration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)options
+        animations:(void (^)(void))animations completion:(void (^)(BOOL finished))completion;
+@end
+/// Sends what was set on the class's appearance proxies, once per view.
+extern void SIMApplyAppearance(UIView *view);

@@ -33,7 +33,14 @@ Each of these has a test in `tests/main.m`:
 - Views, layers, windows, scenes, view controllers and appearance callbacks, hit testing, safe area, autoresizing masks
 - Auto Layout: anchors, priorities, intrinsic sizes, wrapping labels, baselines, layout guides, scroll view content,
   `systemLayoutSizeFitting`, and `UIStackView` (fill and fill equally are tested; the other distributions are not)
-- `UIView` animations with curves and springs, and animated constraint changes
+- `UIView` animations with curves and springs (by damping, or by duration and bounce), keyframes, transitions, animated
+  constraint changes, and `UIViewPropertyAnimator` with pausing, scrubbing and reversing. Cross-dissolve, push, move in, reveal
+  and flip are drawn; page curls fall back to a cross-dissolve. The depth of flips is a guess
+- Core Animation: basic, keyframe, path, spring and group animations, `CATransition`, delegates, fill modes, layer clocks
+  (`speed`, `timeOffset`, `beginTime`), `CATransaction`, implicit animations on layers without a view, `CADisplayLink`.
+  Cumulative repeats, value functions and custom animatable properties are missing
+- The visual format language, `topLayoutGuide`, and appearance proxies. A proxy's value replaces one set on a view before it
+  joined a window, where Apple's keeps the view's own
 - Tap, double tap, long press and pan recognizers, and `UIControl` target-action and `UIAction`
 - Light and dark mode: trait collections, overrides, dynamic and system colours, changes while running
 - `CGPath`, `CGContext`, `UIBezierPath`, `CAGradientLayer`, `CAShapeLayer` (the shape layer has no test yet)
@@ -43,14 +50,27 @@ Each of these has a test in `tests/main.m`:
 - `UINavigationController` with large titles, bar buttons, edge swipe and search; `UITableView` with sections, self-sizing
   cells, content configurations, reuse, batch updates and swipe actions
 - `UITextField` with delegate, caret, selection, clear button and secure entry, typed into from the viewer
-- `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact look only; a tap does
-  not open the calendar), `UIActivityIndicatorView` (does not turn, no test)
+- `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact with
+  its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
+  `UIActivityIndicatorView` (does not turn, no test)
 - Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
   with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
+- `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
+  updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Grouped lists and
+  `UITableViewDiffableDataSource` are written but have no test yet
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
   relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.
   `tests/Board.app` is written by hand; embed segues and `UIMainStoryboardFile` have no test here
-- `UILabel`, `UIButton` (title only) and `UIScrollView` (drag, momentum, bounce, paging, indicators)
+- `UITabBarController` with badges, `hidesBottomBarWhenPushed` and a second tap that goes back to the first page. There is no
+  "More" tab, and storyboards with tabs have no test
+- `UIButton` with titles and images per state, or a `UIButtonConfiguration`. The looks of regular and large bordered buttons
+  are measured, those of small, tinted, pressed and disabled ones are not
+- `UIVisualEffectView` with `UIGlassEffect`, `UIGlassContainerEffect` and `UIBlurEffect`. `UIVibrancyEffect` leaves content as
+  it is, and `interactive` glass does not react to touches yet
+- The iOS 27 look: glass tab bar, bar buttons, alerts and search field, measured on 27.2. It is the default on the iPhone 17.
+  `SIM_IOS=18` or `SIM_IOS=27` chooses for any device. Missing: the lens that lifts while dragging between tabs, glass sheets,
+  action sheets and menus, and a floating search field above a tab bar
+- `UILabel` and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
 element of the accessibility trees agrees, except that the title of the "Tap me" button is 58.33 points wide and not 58,
@@ -58,17 +78,40 @@ because the open font is not Apple's. Outside text, at most 0.11% of a page's pi
 Scroll physics follow published constants and have not been measured against Apple's simulator.
 
 `03-contacts-uikit` runs whole: navigation, large titles, table, search, detail page, swipe to delete. Its layout follows
-Apple's iOS 18.0 reference. On iOS 27 the glass bars are only approximated and the search field sits under the title, not
-at the bottom of the screen. Swipe buttons and push timing are not measured yet.
+Apple's iOS 18.0 reference, and in the iOS 27 look its layout matches the 27.2 one by eye, with the search field in glass at the bottom.
+Swipe buttons and push timing are not measured yet.
 
 `04-settings-uikit` runs whole, except for its very large text setting. On iOS 18.0 its layout agrees with Apple's to within a
-pixel, apart from text widths, and 1.2 to 1.7% of a page's pixels differ visibly, mostly in text. iOS 27 is close but its
-materials are approximated.
+pixel, apart from text widths, and 1.2 to 1.7% of a page's pixels differ visibly, mostly in text. iOS 27 is close.
+
+`05-tasks-uikit` runs whole: list, filter, add sheet, swipe to delete, tasks kept across launches. On iOS 18.0 at most 0.8%
+of a page's pixels differ visibly, in light and dark, mostly in text.
+
+Text: `UITextView` with editing, selection, links, attachments and `UITextInput` positions; TextKit 1 (`NSTextStorage`,
+`NSLayoutManager`, one `NSTextContainer`, a glyph for each UTF-16 unit); paragraph styles with indents, tab stops and
+spacing; `NSShadow`; `NSString` drawing and measuring; `UIPasteboard`. All 15 paragraph samples of `test-apps/text-probe` except the
+hyphenated one break at the same characters as on iOS 18. Editing itself has no Apple recording to compare with.
+
+`10-calendar-uikit` runs whole. On iOS 18 its element tree matches Apple's to within half a point and 0.3% to 1.5% of pixels
+differ visibly, mostly in digits. The month's slide and the pop-up's opening are not compared with Apple's recordings, and on
+iOS 27 the calendar still has its iOS 18 look.
+
+`08-motion-uikit` runs whole. In `tests/main.m` all six curves stay within 0.1% of the distance from the positions recorded in
+Apple's iOS 18.0 simulator, after allowing for the same 3 ms start in each. Stills differ in at most 0.35% of a page's pixels.
+What a view looks like halfway through a transition has not been compared.
+
+`06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
+visibly, mostly in text and in the tab icons, which are not Apple's drawings.
+
+Text sizes (Dynamic Type): fonts for text styles, `UIFontMetrics`, `adjustsFontForContentSizeCategory` and the traits follow the
+setting, before launch (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL`) or while running
+(`SIMHostSetContentSizeCategory`). Lists stack side-by-side text at the accessibility sizes. Only the second accessibility size is
+compared with Apple; spacing at the other four is scaled from it, and iOS 27 is unmeasured.
 
 ## Not yet
 
-`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection views, table editing mode, diffable data sources, `UIButton.Configuration`, visual format constraints, right-to-left
-layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
+the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
+layout, pinch and rotation, PDF and SVG images. No Swift app has been compiled against
 it yet.
 
 ## Licences of what it links

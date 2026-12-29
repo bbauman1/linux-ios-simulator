@@ -54,6 +54,24 @@ Objective-C, are not run.
 SwiftPM fetches packages and reads their manifests. Manifests are compiled as if on macOS, where Xcode runs them, because some
 refuse to work on Linux or describe other targets there. One that only compiles as Linux is read that way.
 
+## CocoaPods
+
+Run `pod install`, then build the `.xcworkspace` as usual. CocoaPods works on Linux; it needs Ruby, git and rsync.
+
+```sh
+gem install cocoapods
+LANG=C.UTF-8 pod install      # add --allow-root when running as root
+simbuild run App.xcworkspace
+```
+
+Pods can be static libraries or frameworks (`use_frameworks!`). CocoaPods copies frameworks and resources into the app with
+scripts that need a Mac, so simbuild does that itself from the lists that belong to those scripts. Pods that come as
+`.xcframework` files cannot run on Linux. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
+Masonry works once our UIKit has the few names that it lacks.
+Swift that uses Objective-C pods, or the other way round, also needs a compiler with interop, and has not been tried.
+
+If the CocoaPods CDN cannot be reached, name the pod's repository in the Podfile with `:git` and `:tag`.
+
 ## Compilers
 
 `--toolchain file.json` says which compilers to use and where the simulator's frameworks are. Every key is optional,
@@ -76,9 +94,22 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
   Swift and Objective-C modules.
 - `nativePlatformConditions`: the compiler itself treats `#if os(iOS)` as true. The stock Linux compiler does not, so by
   default it reads copies of those files with the conditions already answered. Line and column numbers are unchanged.
+  In the same copies, `import UIKit.UIImage` becomes `import UIKit`, because only C modules can be imported in parts.
 - `implicitImports`: modules that every Swift file sees without importing them. Apple's Foundation includes `URLSession`,
   Core Foundation and the unfair locks, and app code relies on it. On Linux these are in `FoundationNetworking`,
   `CoreFoundation` and `os_lock`. Targets that import neither Foundation nor one of Apple's frameworks do not get them.
+- `foundationSources`: Swift files to compile into every module that uses Foundation. What a module declares itself wins over
+  what it imports, so these can replace functions that do not work on Linux.
+- `modulePathsWhenImported`: more module folders, by module name, as in `{ "Darwin": ["sdk/darwin"] }`. Only targets that
+  import the module get them, along with the targets that depend on those. Packages that support Linux ask
+  `canImport(Darwin)`, and would take their Apple branch if every target could find it.
+- `linuxPackages`: packages to build the way they are built for Linux, by name in lowercase. They get Linux's answers to `#if`
+  and none of the simulator's modules. Use it for packages that support Linux and rely on parts of Apple's systems that the
+  simulator lacks, such as `swift-numerics`.
+- `pluralStrings`: set to false when Foundation cannot read `.stringsdict` files. String catalogs are then built with only
+  the "other" form of each plural. The rules, and a project's own `.stringsdict` files, go into files that end in `.plurals`
+  instead. They have the same contents, and `String(localized:)` from `frameworks/` can read them.
+  A key that is only in a project's `.stringsdict` is not found by `NSLocalizedString`, which then returns the key.
 - `hostSwift`, `hostSwiftc`: stock compilers for package manifests and macros, which run on the build machine.
 
 `examples/uikit-objc-toolchain.json` builds Objective-C apps against `uikit/` from this repo and GNUstep:
@@ -89,8 +120,17 @@ simbuild build Tests/SimBuildCoreTests/Fixtures/HelloObjC --toolchain examples/u
 
 `examples/swiftui-toolchain.json` builds SwiftUI apps with the stock compiler and the modules from `swiftui/`.
 
-The first one expects UIKit in `uikit/build` and the runtime that `uikit/scripts/setup-runtime.sh` installs. Swift apps
-that use UIKit need the Swift compiler from `compiler/` and a Swift module for UIKit.
+The first one expects UIKit in `uikit/build` and the runtime that `uikit/scripts/setup-runtime.sh` installs.
+
+Swift apps that use UIKit build with the stock compiler too. `uikit-bridge/scripts/build.sh out` makes the UIKit module, the
+program that rewrites `@objc` and `#selector`, and a toolchain file for simbuild:
+
+```sh
+simbuild run ../test-apps/03-contacts-uikit --toolchain out/toolchain.json -o build
+```
+
+In the SwiftUI example, `headerSearchPaths` holds stand-ins for the Foundation and UIKit headers, in `runtime/umbrella-headers`. Xcode's template
+for a framework includes one of them, and there is no Objective-C Foundation with this compiler.
 
 What the frameworks need to provide: a Swift module or clang module for each framework an app imports, built with
 `-module-link-name` so that the library is linked by importing it, and a `Darwin` module, because code that falls through
@@ -105,7 +145,24 @@ swift build && swift test
 ```
 
 `Tests/SimBuildCoreTests/Fixtures/Sampler` is an app with a framework, C code, a local package with resources, a script
-phase, xcconfig files and an Xcode 16 synchronized folder. The tests build it in Debug and Release and check what it prints.
+phase, xcconfig files and an Xcode 16 synchronized folder. `Fixtures/Pods` has two apps that use a pod. The tests build it in Debug and Release and check what it prints.
+
+## Source rewriter
+
+`sourceRewriter` in the toolchain file names a program that changes Swift code before it is compiled, as in
+`"sourceRewriter": ["../tools/rewrite", "--names", "$(TOOLCHAIN_FILE_DIR)/names.json"]`. It exists for code that stock Swift cannot compile on Linux, such as `@objc`
+and `#selector`. simbuild runs it once for each Swift module that mentions UIKit, `@objc`, `#selector`, `#keyPath`, `@IB…` or
+`@NSManaged`, and adds these arguments:
+
+| Argument | Meaning |
+| --- | --- |
+| `--module <name>` | The module's name |
+| `--sources <file>` | A text file with one source path on each line. Their platform conditions are already answered |
+| `--output <folder>` | Where to write changed files |
+| `--map <file>` | JSON to write: an object from each changed source path to its new copy |
+
+The compiler reads the copies under the original names, so a rewriter should keep the line numbers. A status other than 0 stops
+the build. These modules are compiled whole after a change, because one file's rewriting can depend on another file.
 
 ## Resources
 
@@ -119,13 +176,13 @@ phase, xcconfig files and an Xcode 16 synchronized folder. The tests build it in
   generated and compiled too. They use `@objc` and `@NSManaged`, so they need a `CoreData` module and a Swift compiler with
   Objective-C interop. All 32 model versions in the test apps compile.
 - String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux
-  crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those.
+  crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those. Until then, use `pluralStrings`.
 
 ## Not done yet
 
 These are reported as warnings when a project uses them: Core Data mapping
 models, generated Objective-C classes for Core Data, Metal,
-custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks. CocoaPods has not been tried.
+custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.

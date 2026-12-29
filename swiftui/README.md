@@ -30,8 +30,16 @@ to it prints its accessibility tree, or draws when `SWIFTUI_HOST` names the `lib
 ## Status
 
 Test apps 01 to 06 build from unmodified sources and play their scripts to the end. They have been compared
-with Apple's iOS 18.0 screenshots (iPhone 16) in light and dark and match closely, apart from the gaps below. The look of
-iOS 26 and later is not attempted yet. App 07 needs UIKit.
+with Apple's iOS 18.0 screenshots (iPhone 16) in light and dark and match closely, apart from the gaps below. App 07 needs UIKit.
+
+## Liquid Glass and the iOS 27 look
+
+Set `SIM_IOS=27` when running an app to get glass tab bars, bar buttons and alerts, and the iOS 26 system colors. Without it
+apps look like iOS 18. `glassEffect(_:in:)`, `GlassEffectContainer` and the `.glass` and `.glassProminent` button styles work
+in either look. The glass itself is drawn by SimRender, described in `rendering/README.md`.
+
+Measured on test app 06 against iOS 27.2 in light and dark. Not done yet: the lens that lifts while dragging between tabs,
+glass search fields, sheets and menus, and the new shapes of lists, steppers and buttons.
 
 ## How it is put together
 
@@ -61,8 +69,16 @@ Raw touches go in through `touchBegan`, `touchMoved`, `touchEnded` and `advance(
 long presses, drags and scrolling that slows down. Call `advance` before each frame while `isAdvancing` is true.
 
 Changes are animated by passing each tree to `Animator.update(_:animation:at:)` and drawing `Animator.frame(at:)` while
-`isAnimating` is true. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
+`isAnimating` is true. Views and modifiers with their own `animatableData` run their body for every frame instead: set
+`playsAnimatedValues`, call `advance(to:)` before each frame and `render(at:)` with the same clock. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
 without playing animations; with `SIM_RECORD=60` it also saves every frame at 60 frames per second.
+
+## Core Graphics types
+
+With `SIMFRAMEWORKS_DIR` set to the output of `frameworks/scripts/build.sh`, SwiftUI uses and re-exports the `CoreGraphics`
+module from there. That adds `Path.cgPath`, path operations, images from a `CGImage` and `GraphicsContext.withCGContext`
+(`Style/CoreGraphics.swift`). Without it the core still builds and tests, with only `CGLineCap` and `CGLineJoin` of its own.
+Tests with it need the renderer's `lib` folder in `LD_LIBRARY_PATH`.
 
 ## Clean-room rule
 
@@ -73,10 +89,11 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 ## Known gaps
 
 - How far a flick carries is one factor fitted to test app 03, not a model of deceleration.
-- Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`, `Animatable`
-  views (animatable shapes work), custom `Transition` types, blending text into other text, and bar titles that move
+- Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`,
+  `PhaseAnimator`, `KeyframeAnimator`, `TimelineView`, and bar titles that move
   separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
-- Menus, date pickers and wheels follow published descriptions of iOS 18. There is no reference capture of them yet.
+- While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
+- Foundation on Linux always uses the `en_001` region, so an app's own `Date.formatted()` gives "18 Mar 2025" where Apple's simulator gives "Mar 18, 2025".
 - Lazy stacks build all their children.
 - Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` waits for UIKit.
@@ -86,3 +103,8 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 - Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.
+
+## Inside other interfaces
+
+`EmbeddedHost` in `SimRenderHost` (`@_spi(Host)`) draws SwiftUI views into a renderer context that someone else owns, at any
+place, and `ViewHost.sizeThatFits` gives their size. `scripts/embedded-check.sh` tries both.

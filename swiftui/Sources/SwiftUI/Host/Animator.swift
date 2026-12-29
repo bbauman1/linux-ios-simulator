@@ -46,7 +46,8 @@ import Foundation
             return
         }
         var ids = Set<Int>()
-        func collect(_ node: RenderNode) { ids.insert(node.id); node.children.forEach(collect); node.mask?.forEach(collect) }
+        var removals: [Int: [TransitionPart]] = [:]
+        func collect(_ node: RenderNode) { ids.insert(node.id); if let removal = node.childRemoval { removals[node.id] = removal }; node.children.forEach(collect); node.mask?.forEach(collect) }
         collect(new)
         let known = Set(records.keys)
         var childAnimations: [Int: Animation?] = [:]
@@ -99,7 +100,9 @@ import Foundation
                 if contains(child, anyOf: ids) { findRemoved(child); continue }
                 let presence = records[child.id]?.presence ?? Presence()
                 let look = present(child, time, applyingPresence: false)
-                leaving.append((node.id, Ghost(node: look, after: previous, presence: presence), Self.transition(of: child)!))
+                var transition = Self.transition(of: child)!
+                if let removal = removals[node.id] { transition.removal = removal }
+                leaving.append((node.id, Ghost(node: look, after: previous, presence: presence), transition))
             }
         }
         findRemoved(old)
@@ -232,13 +235,38 @@ import Foundation
             case .offset(let offset): node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
             case .move(let edge): shift(edge, size)
             case .window(let edge, let part): shift(edge, CGSize(width: window.width * part, height: window.height * part))
+            case .unroll(let height, let radius):
+                let shown = min(max(size.height + (height - size.height) * away, 1), size.height)
+                for i in node.children.indices {
+                    if i == 0 { node.children[i].transforms.append(.scale(x: 1, y: shown / max(size.height, 1), anchor: .top)) } else {
+                        let area = CGRect(x: -node.children[i].frame.minX, y: -node.children[i].frame.minY, width: size.width, height: shown)
+                        node.children[i].clip = RoundedRectangle(cornerRadius: min(radius, shown / 2)).path(in: area)
+                    }
+                }
             case .dim(let opacity):
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())
                 node.children.append(dim)
+            case .blend(let blend): Self.blend(&node, from: blend.identity, to: blend.active, away)
+            case .custom: break
             }
         }
         return node
+    }
+}
+
+extension Animator {
+    /// Adds a part of what makes `active` different from `identity`, two versions of the same view.
+    private static func blend(_ node: inout RenderNode, from identity: RenderNode, to active: RenderNode, _ part: Double) {
+        var (numbers, shape) = NodeNumbers.read(node)
+        let (a, aShape) = NodeNumbers.read(identity), (b, bShape) = NodeNumbers.read(active)
+        if shape == aShape, shape == bShape, numbers.count == a.count, a.count == b.count {
+            var changed = false
+            for i in numbers.indices where a[i] != b[i] { numbers[i] += (b[i] - a[i]) * part; changed = true }
+            if changed { NodeNumbers.write(numbers, to: &node); node.opacity = min(max(node.opacity, 0), 1) }
+        }
+        guard node.children.count == identity.children.count, node.children.count == active.children.count else { return }
+        for i in node.children.indices { blend(&node.children[i], from: identity.children[i], to: active.children[i], part) }
     }
 }
 
@@ -330,6 +358,17 @@ import Foundation
             mark(2)
             mark(source.hashValue)
             if var tint = drawing.tint { code(&tint); drawing.tint = tint; node.content = .image(source, drawing) }
+        case .glass(var glass):
+            mark(4); mark(glass.kind.rawValue); mark(glass.isDark ? 1 : 0); mark(glass.tint == nil ? 0 : 1); mark(glass.shapes.count)
+            if var tint = glass.tint { code(&tint); glass.tint = tint }
+            code(&glass.spacing); code(&glass.opacity)
+            for i in glass.shapes.indices {
+                var rect = glass.shapes[i].rect, w = rect.width, h = rect.height
+                code(&rect.origin.x); code(&rect.origin.y); code(&w); code(&h); code(&glass.shapes[i].cornerRadius)
+                rect.size = CGSize(width: max(w, 0), height: max(h, 0))
+                glass.shapes[i].rect = rect
+            }
+            node.content = .glass(glass)
         case .shape(var path, var paint, var drawing):
             mark(3)
             code(&paint)

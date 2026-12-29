@@ -1,0 +1,161 @@
+#pragma once
+#import <UIKit/UICollectionView.h>
+NS_ASSUME_NONNULL_BEGIN
+typedef NS_ENUM(NSInteger, UICollectionLayoutSectionOrthogonalScrollingBehavior) {
+  UICollectionLayoutSectionOrthogonalScrollingBehaviorNone, UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous,
+  UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuousGroupLeadingBoundary, UICollectionLayoutSectionOrthogonalScrollingBehaviorPaging,
+  UICollectionLayoutSectionOrthogonalScrollingBehaviorGroupPaging, UICollectionLayoutSectionOrthogonalScrollingBehaviorGroupPagingCentered,
+};
+typedef NS_ENUM(NSInteger, NSRectAlignment) {
+  NSRectAlignmentNone, NSRectAlignmentTop, NSRectAlignmentTopLeading, NSRectAlignmentLeading, NSRectAlignmentBottomLeading,
+  NSRectAlignmentBottom, NSRectAlignmentBottomTrailing, NSRectAlignmentTrailing, NSRectAlignmentTopTrailing,
+};
+@protocol NSCollectionLayoutContainer <NSObject>
+@property(nonatomic, readonly) CGSize contentSize, effectiveContentSize;
+@property(nonatomic, readonly) NSDirectionalEdgeInsets contentInsets, effectiveContentInsets;
+@end
+@protocol NSCollectionLayoutEnvironment <NSObject>
+@property(nonatomic, readonly) id<NSCollectionLayoutContainer> container;
+@property(nonatomic, readonly) UITraitCollection *traitCollection;
+@end
+
+@interface NSCollectionLayoutDimension : NSObject <NSCopying>
++ (instancetype)fractionalWidthDimension:(CGFloat)fraction;
++ (instancetype)fractionalHeightDimension:(CGFloat)fraction;
++ (instancetype)absoluteDimension:(CGFloat)points;
++ (instancetype)estimatedDimension:(CGFloat)points;
+@property(nonatomic, readonly) BOOL isFractionalWidth, isFractionalHeight, isAbsolute, isEstimated;
+@property(nonatomic, readonly) CGFloat dimension;
+@end
+@interface NSCollectionLayoutSize : NSObject <NSCopying>
++ (instancetype)sizeWithWidthDimension:(NSCollectionLayoutDimension *)width heightDimension:(NSCollectionLayoutDimension *)height;
+@property(nonatomic, readonly) NSCollectionLayoutDimension *widthDimension, *heightDimension;
+@end
+@interface NSCollectionLayoutSpacing : NSObject <NSCopying>
++ (instancetype)fixedSpacing:(CGFloat)points;
+/// At least this much; the rest of the group's free space is shared out.
++ (instancetype)flexibleSpacing:(CGFloat)points;
+@property(nonatomic, readonly) CGFloat spacing;
+@property(nonatomic, readonly) BOOL isFixedSpacing, isFlexibleSpacing;
+@end
+@interface NSCollectionLayoutAnchor : NSObject <NSCopying>
++ (instancetype)layoutAnchorWithEdges:(NSDirectionalRectEdge)edges;
++ (instancetype)layoutAnchorWithEdges:(NSDirectionalRectEdge)edges absoluteOffset:(CGPoint)offset;
++ (instancetype)layoutAnchorWithEdges:(NSDirectionalRectEdge)edges fractionalOffset:(CGPoint)offset;
+@property(nonatomic, readonly) NSDirectionalRectEdge edges;
+@property(nonatomic, readonly) CGPoint offset;
+@property(nonatomic, readonly) BOOL isFractionalOffset;
+@end
+
+@class NSCollectionLayoutSupplementaryItem;
+@interface NSCollectionLayoutItem : NSObject <NSCopying>
++ (instancetype)itemWithLayoutSize:(NSCollectionLayoutSize *)size;
++ (instancetype)itemWithLayoutSize:(NSCollectionLayoutSize *)size supplementaryItems:(NSArray<NSCollectionLayoutSupplementaryItem *> *)items;
+@property(nonatomic) NSDirectionalEdgeInsets contentInsets;
+@property(nonatomic, readonly) NSCollectionLayoutSize *layoutSize;
+@property(nonatomic, readonly) NSArray<NSCollectionLayoutSupplementaryItem *> *supplementaryItems;
+@end
+@interface NSCollectionLayoutGroupCustomItem : NSObject
++ (instancetype)customItemWithFrame:(CGRect)frame;
++ (instancetype)customItemWithFrame:(CGRect)frame zIndex:(NSInteger)zIndex;
+@property(nonatomic, readonly) CGRect frame;
+@property(nonatomic, readonly) NSInteger zIndex;
+@end
+@interface NSCollectionLayoutGroup : NSCollectionLayoutItem
++ (instancetype)horizontalGroupWithLayoutSize:(NSCollectionLayoutSize *)size repeatingSubitem:(NSCollectionLayoutItem *)subitem count:(NSInteger)count;
++ (instancetype)horizontalGroupWithLayoutSize:(NSCollectionLayoutSize *)size subitem:(NSCollectionLayoutItem *)subitem count:(NSInteger)count;
++ (instancetype)horizontalGroupWithLayoutSize:(NSCollectionLayoutSize *)size subitems:(NSArray<NSCollectionLayoutItem *> *)subitems;
++ (instancetype)verticalGroupWithLayoutSize:(NSCollectionLayoutSize *)size repeatingSubitem:(NSCollectionLayoutItem *)subitem count:(NSInteger)count;
++ (instancetype)verticalGroupWithLayoutSize:(NSCollectionLayoutSize *)size subitem:(NSCollectionLayoutItem *)subitem count:(NSInteger)count;
++ (instancetype)verticalGroupWithLayoutSize:(NSCollectionLayoutSize *)size subitems:(NSArray<NSCollectionLayoutItem *> *)subitems;
++ (instancetype)customGroupWithLayoutSize:(NSCollectionLayoutSize *)size itemProvider:(NSArray<NSCollectionLayoutGroupCustomItem *> * (^)(id<NSCollectionLayoutEnvironment> environment))provider;
+@property(nullable, nonatomic, copy) NSCollectionLayoutSpacing *interItemSpacing;
+@property(nonatomic, readonly) NSArray<NSCollectionLayoutItem *> *subitems;
+@end
+@interface NSCollectionLayoutSupplementaryItem : NSCollectionLayoutItem
++ (instancetype)supplementaryItemWithLayoutSize:(NSCollectionLayoutSize *)size elementKind:(NSString *)kind containerAnchor:(NSCollectionLayoutAnchor *)anchor;
+@property(nonatomic) NSInteger zIndex;
+@property(nonatomic, readonly) NSString *elementKind;
+@property(nonatomic, readonly) NSCollectionLayoutAnchor *containerAnchor;
+@end
+@interface NSCollectionLayoutBoundarySupplementaryItem : NSCollectionLayoutSupplementaryItem
++ (instancetype)boundarySupplementaryItemWithLayoutSize:(NSCollectionLayoutSize *)size elementKind:(NSString *)kind alignment:(NSRectAlignment)alignment;
++ (instancetype)boundarySupplementaryItemWithLayoutSize:(NSCollectionLayoutSize *)size elementKind:(NSString *)kind alignment:(NSRectAlignment)alignment absoluteOffset:(CGPoint)offset;
+@property(nonatomic) BOOL extendsBoundary, pinToVisibleBounds;
+@property(nonatomic, readonly) NSRectAlignment alignment;
+@property(nonatomic, readonly) CGPoint offset;
+@end
+@interface NSCollectionLayoutDecorationItem : NSCollectionLayoutItem
++ (instancetype)backgroundDecorationItemWithElementKind:(NSString *)kind;
+@property(nonatomic) NSInteger zIndex;
+@property(nonatomic, readonly) NSString *elementKind;
+@end
+
+typedef NS_ENUM(NSInteger, UICollectionLayoutListAppearance) {
+  UICollectionLayoutListAppearancePlain, UICollectionLayoutListAppearanceGrouped, UICollectionLayoutListAppearanceInsetGrouped,
+  UICollectionLayoutListAppearanceSidebar, UICollectionLayoutListAppearanceSidebarPlain,
+};
+typedef NS_ENUM(NSInteger, UICollectionLayoutListHeaderMode) { UICollectionLayoutListHeaderModeNone, UICollectionLayoutListHeaderModeSupplementary, UICollectionLayoutListHeaderModeFirstItemInSection };
+typedef NS_ENUM(NSInteger, UICollectionLayoutListFooterMode) { UICollectionLayoutListFooterModeNone, UICollectionLayoutListFooterModeSupplementary };
+typedef UISwipeActionsConfiguration *_Nullable (^UICollectionLayoutListSwipeActionsConfigurationProvider)(NSIndexPath *indexPath);
+@interface UICollectionLayoutListConfiguration : NSObject <NSCopying>
+- (instancetype)initWithAppearance:(UICollectionLayoutListAppearance)appearance;
+@property(nonatomic, readonly) UICollectionLayoutListAppearance appearance;
+@property(nonatomic) BOOL showsSeparators;
+@property(nullable, nonatomic, strong) UIColor *backgroundColor;
+@property(nonatomic) UICollectionLayoutListHeaderMode headerMode;
+@property(nonatomic) UICollectionLayoutListFooterMode footerMode;
+@property(nonatomic) CGFloat headerTopPadding;
+@property(nullable, nonatomic, copy) UICollectionLayoutListSwipeActionsConfigurationProvider trailingSwipeActionsConfigurationProvider;
+@end
+
+@interface NSCollectionLayoutSection : NSObject <NSCopying>
++ (instancetype)sectionWithGroup:(NSCollectionLayoutGroup *)group;
++ (instancetype)sectionWithListConfiguration:(UICollectionLayoutListConfiguration *)configuration layoutEnvironment:(id<NSCollectionLayoutEnvironment>)environment;
+@property(nonatomic) NSDirectionalEdgeInsets contentInsets;
+@property(nonatomic) CGFloat interGroupSpacing;
+@property(nonatomic) UICollectionLayoutSectionOrthogonalScrollingBehavior orthogonalScrollingBehavior;
+@property(nonatomic, copy) NSArray<NSCollectionLayoutBoundarySupplementaryItem *> *boundarySupplementaryItems;
+@property(nonatomic, copy) NSArray<NSCollectionLayoutDecorationItem *> *decorationItems;
+@property(nonatomic) BOOL supplementariesFollowContentInsets;
+@end
+@interface UICollectionViewCompositionalLayoutConfiguration : NSObject <NSCopying>
+@property(nonatomic) CGFloat interSectionSpacing;
+@end
+typedef NSCollectionLayoutSection *_Nullable (^UICollectionViewCompositionalLayoutSectionProvider)(NSInteger section, id<NSCollectionLayoutEnvironment> environment);
+/// Scrolls vertically; sections may scroll sideways on their own.
+@interface UICollectionViewCompositionalLayout : UICollectionViewLayout
+- (instancetype)initWithSection:(NSCollectionLayoutSection *)section;
+- (instancetype)initWithSection:(NSCollectionLayoutSection *)section configuration:(UICollectionViewCompositionalLayoutConfiguration *)configuration;
+- (instancetype)initWithSectionProvider:(UICollectionViewCompositionalLayoutSectionProvider)provider;
+- (instancetype)initWithSectionProvider:(UICollectionViewCompositionalLayoutSectionProvider)provider configuration:(UICollectionViewCompositionalLayoutConfiguration *)configuration;
++ (instancetype)layoutWithListConfiguration:(UICollectionLayoutListConfiguration *)configuration;
+@property(nonatomic, copy) UICollectionViewCompositionalLayoutConfiguration *configuration;
+@end
+
+#pragma mark List cells
+/// Swift apps see these as the cases of one UICellAccessory struct.
+@interface UICellAccessory : NSObject
+@property(nullable, nonatomic, strong) UIColor *tintColor;
+@end
+@interface UICellAccessoryDisclosureIndicator : UICellAccessory
+@end
+@interface UICellAccessoryCheckmark : UICellAccessory
+@end
+@interface UICellAccessoryLabel : UICellAccessory
+- (instancetype)initWithText:(NSString *)text;
+@property(nonatomic, readonly, copy) NSString *text;
+@property(nonatomic, strong) UIFont *font;
+@end
+@interface UICellAccessoryCustomView : UICellAccessory
+- (instancetype)initWithCustomView:(UIView *)view;
+@property(nonatomic, readonly, strong) UIView *customView;
+@end
+@interface UICollectionViewListCell : UICollectionViewCell
+- (UIListContentConfiguration *)defaultContentConfiguration;
+@property(nonatomic) NSInteger indentationLevel;
+@property(nonatomic) CGFloat indentationWidth;
+@property(nonatomic, copy) NSArray<UICellAccessory *> *accessories;
+- (void)setAccessories:(NSArray<UICellAccessory *> *)accessories animated:(BOOL)animated;
+@end
+NS_ASSUME_NONNULL_END

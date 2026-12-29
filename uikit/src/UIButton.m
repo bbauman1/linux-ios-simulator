@@ -1,38 +1,187 @@
 #import "UIKitPrivate.h"
 #import "SIMNib.h"
 
+#pragma mark Configuration
+
+// Regular and large bordered buttons are measured on iOS 18.0; other sizes and
+// the pressed and disabled looks follow published descriptions.
+typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
+@interface UIButtonConfiguration ()
+@property(nonatomic) Look simLook;
+@property(nonatomic) BOOL simOwnInsets;
+@end
+@implementation UIButtonConfiguration
+@synthesize contentInsets = _contentInsets;
+- (instancetype)init {
+  if ((self = [super init])) { _background = [UIBackgroundConfiguration clearConfiguration]; _background.cornerRadius = 5.95; _imagePlacement = NSDirectionalRectEdgeLeading; _titlePadding = 1; _automaticallyUpdateForSelection = YES; }
+  return self;
+}
++ (instancetype)simLook:(Look)l { UIButtonConfiguration *c = [self new]; c.simLook = l; return c; }
++ (instancetype)plainButtonConfiguration { return [self simLook:Plain]; }
++ (instancetype)tintedButtonConfiguration { return [self simLook:Tinted]; }
++ (instancetype)grayButtonConfiguration { return [self simLook:Gray]; }
++ (instancetype)filledButtonConfiguration { return [self simLook:Filled]; }
++ (instancetype)borderlessButtonConfiguration { return [self simLook:Plain]; }
++ (instancetype)borderedButtonConfiguration { return [self simLook:Gray]; }
++ (instancetype)borderedTintedButtonConfiguration { return [self simLook:Tinted]; }
++ (instancetype)borderedProminentButtonConfiguration { return [self simLook:Filled]; }
+- (id)copyWithZone:(NSZone *)z {
+  UIButtonConfiguration *c = [UIButtonConfiguration new];
+  c->_simLook = _simLook; c->_background = [_background copy]; c->_cornerStyle = _cornerStyle; c->_buttonSize = _buttonSize;
+  c->_baseForegroundColor = _baseForegroundColor; c->_baseBackgroundColor = _baseBackgroundColor;
+  c->_image = _image; c->_imageColorTransformer = _imageColorTransformer; c->_preferredSymbolConfigurationForImage = _preferredSymbolConfigurationForImage;
+  c->_showsActivityIndicator = _showsActivityIndicator;
+  c->_title = _title; c->_subtitle = _subtitle; c->_attributedTitle = _attributedTitle; c->_attributedSubtitle = _attributedSubtitle;
+  c->_titleTextAttributesTransformer = _titleTextAttributesTransformer; c->_subtitleTextAttributesTransformer = _subtitleTextAttributesTransformer;
+  c->_contentInsets = _contentInsets; c->_simOwnInsets = _simOwnInsets;
+  c->_imagePlacement = _imagePlacement; c->_imagePadding = _imagePadding; c->_titlePadding = _titlePadding; c->_titleAlignment = _titleAlignment;
+  c->_automaticallyUpdateForSelection = _automaticallyUpdateForSelection;
+  return c;
+}
+- (void)setTitle:(NSString *)t { _title = [t copy]; _attributedTitle = nil; }
+- (void)setAttributedTitle:(NSAttributedString *)t { _attributedTitle = [t copy]; _title = t.string; }
+- (void)setSubtitle:(NSString *)t { _subtitle = [t copy]; _attributedSubtitle = nil; }
+- (void)setAttributedSubtitle:(NSAttributedString *)t { _attributedSubtitle = [t copy]; _subtitle = t.string; }
+- (void)setContentInsets:(NSDirectionalEdgeInsets)i { _contentInsets = i; _simOwnInsets = YES; }
+- (void)setDefaultContentInsets { _simOwnInsets = NO; }
+- (NSDirectionalEdgeInsets)contentInsets {
+  if (_simOwnInsets) return _contentInsets;
+  switch (_buttonSize) {
+    case UIButtonConfigurationSizeLarge: return NSDirectionalEdgeInsetsMake(15, 20, 15, 20);
+    case UIButtonConfigurationSizeSmall: case UIButtonConfigurationSizeMini: return NSDirectionalEdgeInsetsMake(5, 10, 5, 10);
+    default: return NSDirectionalEdgeInsetsMake(7, 12, 7, 12);
+  }
+}
+- (CGFloat)simRadiusFor:(CGFloat)h {
+  switch (_cornerStyle) {
+    case UIButtonConfigurationCornerStyleFixed: return _background.cornerRadius;
+    case UIButtonConfigurationCornerStyleSmall: return 4;
+    case UIButtonConfigurationCornerStyleMedium: return 6;
+    case UIButtonConfigurationCornerStyleLarge: return 9;
+    case UIButtonConfigurationCornerStyleCapsule: return h / 2;
+    case UIButtonConfigurationCornerStyleDynamic: break;
+  }
+  return SIMSystemVersion() >= 26 ? h / 2 : MIN(h, 60) * 0.1735;
+}
+@end
+
+#pragma mark Button
+
 @implementation UIButton {
   NSMutableDictionary<NSNumber *, NSString *> *_titles;
+  NSMutableDictionary<NSNumber *, NSAttributedString *> *_rich;
   NSMutableDictionary<NSNumber *, UIColor *> *_colors;
-  UILabel *_label;
+  NSMutableDictionary<NSNumber *, UIImage *> *_images, *_backs;
+  NSMutableDictionary<NSNumber *, UIImageSymbolConfiguration *> *_symbols;
+  UILabel *_label, *_sub;
+  UIImageView *_icon, *_backImage;
+  UIView *_plate, *_custom;
+  UIActivityIndicatorView *_spinner;
+  BOOL _updating;
 }
-+ (instancetype)buttonWithType:(UIButtonType)t { UIButton *b = [[self alloc] initWithFrame:CGRectZero]; b->_buttonType = t; [b simUpdate]; return b; }
++ (instancetype)buttonWithType:(UIButtonType)t {
+  UIButton *b = [[self alloc] initWithFrame:CGRectZero];
+  NSString *symbol = t == UIButtonTypeContactAdd ? @"plus.circle" : t == UIButtonTypeClose ? @"xmark.circle.fill" : t >= UIButtonTypeDetailDisclosure && t <= UIButtonTypeInfoDark ? @"info.circle" : nil;
+  b->_buttonType = t;
+  if (symbol) {
+    [b setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
+    b.accessibilityLabel = t == UIButtonTypeContactAdd ? @"Add" : t == UIButtonTypeClose ? @"Close" : @"More Info";
+  }
+  [b simUpdate];
+  return b;
+}
++ (instancetype)buttonWithType:(UIButtonType)t primaryAction:(UIAction *)a { UIButton *b = [self buttonWithType:t]; [b simPrimary:a]; return b; }
++ (instancetype)systemButtonWithPrimaryAction:(UIAction *)a { return [self buttonWithType:UIButtonTypeSystem primaryAction:a]; }
++ (instancetype)systemButtonWithImage:(UIImage *)i target:(id)t action:(SEL)a {
+  UIButton *b = [self buttonWithType:UIButtonTypeSystem];
+  [b setImage:i forState:UIControlStateNormal];
+  if (a) [b addTarget:t action:a forControlEvents:UIControlEventTouchUpInside];
+  return b;
+}
++ (instancetype)buttonWithConfiguration:(UIButtonConfiguration *)c primaryAction:(UIAction *)a {
+  UIButton *b = [self buttonWithType:UIButtonTypeSystem];
+  b.configuration = c;
+  [b simPrimary:a];
+  return b;
+}
 - (instancetype)initWithCoder:(NSCoder *)coder {
   if ((self = [super initWithCoder:coder])) { _buttonType = [SIMNibCreationValue(coder, @"buttonType") integerValue]; [self simUpdate]; }
   return self;
 }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
-    _titles = [NSMutableDictionary new];
-    _colors = [NSMutableDictionary new];
+    _titles = [NSMutableDictionary new]; _rich = [NSMutableDictionary new]; _colors = [NSMutableDictionary new];
+    _images = [NSMutableDictionary new]; _backs = [NSMutableDictionary new]; _symbols = [NSMutableDictionary new];
+    _automaticallyUpdatesConfiguration = YES;
     _label = [UILabel new];
     _label.lineBreakMode = NSLineBreakByTruncatingMiddle;
     _label.font = [UIFont systemFontOfSize:15];
   }
   return self;
 }
+- (instancetype)initWithFrame:(CGRect)f primaryAction:(UIAction *)a { if ((self = [self initWithFrame:f])) [self simPrimary:a]; return self; }
+// The action also gives the title and the image, where none is set.
+- (void)simPrimary:(UIAction *)a {
+  if (!a) return;
+  if (_configuration) {
+    UIButtonConfiguration *c = [_configuration copy];
+    if (!c.title.length && a.title.length) c.title = a.title;
+    if (!c.image) c.image = a.image;
+    self.configuration = c;
+  } else {
+    if (a.title.length) [self setTitle:a.title forState:UIControlStateNormal];
+    if (a.image) [self setImage:a.image forState:UIControlStateNormal];
+  }
+  [self addAction:a forControlEvents:UIControlEventPrimaryActionTriggered];
+}
 - (UILabel *)titleLabel { return _label; }
-- (void)setTitle:(NSString *)t forState:(UIControlState)s { _titles[@(s)] = t; [self simUpdate]; [self invalidateIntrinsicContentSize]; }
+- (UIImageView *)imageView {
+  if (!_icon) { _icon = [UIImageView new]; _icon.isAccessibilityElement = NO; }
+  return _icon;
+}
+- (void)simNew { [self simUpdate]; [self invalidateIntrinsicContentSize]; }
+- (void)setTitle:(NSString *)t forState:(UIControlState)s { _titles[@(s)] = t; [self simNew]; }
+- (void)setAttributedTitle:(NSAttributedString *)t forState:(UIControlState)s { _rich[@(s)] = t; [self simNew]; }
 - (void)setTitleColor:(UIColor *)c forState:(UIControlState)s { _colors[@(s)] = c; [self simUpdate]; }
+- (void)setImage:(UIImage *)i forState:(UIControlState)s { _images[@(s)] = i; [self simNew]; }
+- (void)setBackgroundImage:(UIImage *)i forState:(UIControlState)s { _backs[@(s)] = i; [self simNew]; }
+- (void)setPreferredSymbolConfiguration:(UIImageSymbolConfiguration *)c forImageInState:(UIControlState)s { _symbols[@(s)] = c; [self simNew]; }
 - (NSString *)titleForState:(UIControlState)s { return _titles[@(s)]; }
+- (NSAttributedString *)attributedTitleForState:(UIControlState)s { return _rich[@(s)]; }
 - (UIColor *)titleColorForState:(UIControlState)s { return _colors[@(s)]; }
-- (NSString *)currentTitle { return _titles[@(self.state)] ?: _titles[@0]; }
+- (UIImage *)imageForState:(UIControlState)s { return _images[@(s)]; }
+- (UIImage *)backgroundImageForState:(UIControlState)s { return _backs[@(s)]; }
+- (NSString *)currentTitle { return _configuration.title ?: _titles[@(self.state)] ?: _titles[@0]; }
+- (NSAttributedString *)currentAttributedTitle { return _configuration ? _configuration.attributedTitle : _rich[@(self.state)] ?: _rich[@0]; }
+- (UIImage *)currentImage { return _configuration.image ?: _images[@(self.state)] ?: _images[@0]; }
+- (UIImage *)currentBackgroundImage { return _backs[@(self.state)] ?: _backs[@0]; }
 - (UIColor *)currentTitleColor {
+  if (_configuration) return [self simForeground];
   UIColor *c = _colors[@(self.state)] ?: _colors[@0];
   if (c) return c;
   if (_buttonType == UIButtonTypeCustom) return UIColor.whiteColor;
   return self.enabled ? self.tintColor : UIColor.tertiaryLabelColor;
 }
+- (void)setConfiguration:(UIButtonConfiguration *)c {
+  _configuration = [c copy];
+  if (!c) { [_plate removeFromSuperview]; [_sub removeFromSuperview]; [_spinner removeFromSuperview]; _plate = nil; _sub = nil; _spinner = nil; }
+  if (_updating) return;  // the update that is running shows it
+  [self setNeedsUpdateConfiguration];
+}
+- (void)setConfigurationUpdateHandler:(void (^)(__kindof UIButton *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
+- (void)updateConfiguration {}
+- (void)setNeedsUpdateConfiguration {
+  if (_updating) return;
+  if (_configuration || _configurationUpdateHandler) {
+    _updating = YES;
+    [self updateConfiguration];
+    if (_configurationUpdateHandler) _configurationUpdateHandler(self);
+    _updating = NO;
+  }
+  [self simNew];
+}
+
+#pragma mark Menu
 - (void)setMenu:(UIMenu *)m { _menu = m; [self simPick:nil]; }
 - (void)setChangesSelectionAsPrimaryAction:(BOOL)c { _changesSelectionAsPrimaryAction = c; [self simPick:nil]; }
 // One item is always on: the picked one, else the one that was, else the first.
@@ -43,7 +192,8 @@
   if (!a) a = as.firstObject;
   if (!a) return;
   for (UIAction *b in as) b.state = b == a ? UIMenuElementStateOn : UIMenuElementStateOff;
-  [self setTitle:a.title forState:UIControlStateNormal];
+  if (_configuration) { UIButtonConfiguration *c = [_configuration copy]; c.title = a.title; self.configuration = c; }
+  else [self setTitle:a.title forState:UIControlStateNormal];
 }
 - (BOOL)beginTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
   if (_menu && self.showsMenuAsPrimaryAction) {
@@ -52,49 +202,207 @@
   }
   return YES;
 }
+- (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
+  [super endTrackingWithTouch:t withEvent:e];
+  if (_changesSelectionAsPrimaryAction && !_menu && self.touchInside) self.selected = !self.selected;
+}
+
+#pragma mark Looks
 - (void)setContentEdgeInsets:(UIEdgeInsets)i { _contentEdgeInsets = i; [self invalidateIntrinsicContentSize]; [self setNeedsLayout]; }
-- (void)tintColorDidChange { [self simUpdate]; }
-- (void)simStateChanged { [super simStateChanged]; [self simUpdate]; }
+- (void)setTitleEdgeInsets:(UIEdgeInsets)i { _titleEdgeInsets = i; [self setNeedsLayout]; }
+- (void)setImageEdgeInsets:(UIEdgeInsets)i { _imageEdgeInsets = i; [self setNeedsLayout]; }
+- (void)tintColorDidChange { [super tintColorDidChange]; [self simUpdate]; }
+- (void)simStateChanged {
+  [super simStateChanged];
+  if (_automaticallyUpdatesConfiguration && (_configuration || _configurationUpdateHandler)) [self setNeedsUpdateConfiguration]; else [self simUpdate];
+}
+- (UIColor *)simForeground {
+  UIButtonConfiguration *c = _configuration;
+  if (!self.enabled) return UIColor.tertiaryLabelColor;
+  if (c.baseForegroundColor) return c.baseForegroundColor;
+  return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : self.tintColor;
+}
+- (UIColor *)simFill {
+  UIButtonConfiguration *c = _configuration;
+  if (c.background.backgroundColor) return c.background.backgroundColor;
+  BOOL on = self.selected && c.automaticallyUpdateForSelection;
+  if (c.simLook == Plain) return on ? [(c.baseBackgroundColor ?: self.tintColor) colorWithAlphaComponent:0.18] : UIColor.clearColor;
+  if (!self.enabled) return UIColor.tertiarySystemFillColor;
+  UIColor *base = c.baseBackgroundColor ?: self.tintColor;
+  if (c.simLook == Filled || on) return base;
+  if (c.simLook == Tinted) return [base colorWithAlphaComponent:0.18];
+  return c.baseBackgroundColor ?: UIColor.secondarySystemFillColor;
+}
+- (void)simTextSizeChanged { if (_configuration) { [self simUpdate]; [self invalidateIntrinsicContentSize]; } }
+// What a configuration leaves out comes from the older setters.
+- (NSString *)simTitle { return _configuration.title.length ? _configuration.title : self.currentAttributedTitle.string ?: self.currentTitle; }
+- (NSAttributedString *)simRich { return _configuration.title.length ? _configuration.attributedTitle : self.currentAttributedTitle; }
+- (UIImage *)simImage { return _configuration.image ?: self.currentImage; }
+- (void)simPut:(UIView *)v { if (v.superview != self) [self addSubview:v]; }
+- (NSAttributedString *)simText:(NSString *)t rich:(NSAttributedString *)rich font:(UIFont *)f color:(UIColor *)color transformer:(UIConfigurationTextAttributesTransformer)change {
+  if (!t.length) return nil;
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithAttributedString:rich ?: [[NSAttributedString alloc] initWithString:t]];
+  NSAttributedString *was = [s copy];
+  for (NSRange r = {0, 0}; NSMaxRange(r) < was.length;) {
+    NSDictionary *a = [was attributesAtIndex:NSMaxRange(r) effectiveRange:&r];
+    NSMutableDictionary *m = [@{NSFontAttributeName : f, NSForegroundColorAttributeName : color} mutableCopy];
+    [m addEntriesFromDictionary:a];
+    [s setAttributes:change ? change(m) : m range:r];
+  }
+  return s;
+}
+- (void)simUpdateConfigured {
+  UIButtonConfiguration *c = _configuration;
+  if (!_plate) { _plate = [UIView new]; _plate.userInteractionEnabled = NO; _plate.layer.cornerCurve = kCACornerCurveContinuous; [self insertSubview:_plate atIndex:0]; }
+  UIBackgroundConfiguration *b = c.background;
+  UIView *custom = b.customView;
+  if (custom != _custom) { [_custom removeFromSuperview]; _custom = custom; if (custom) [_plate addSubview:custom]; }
+  _plate.clipsToBounds = custom != nil;
+  _plate.backgroundColor = [self simFill];
+  _plate.layer.borderWidth = b.strokeWidth;
+  _plate.layer.borderColor = [b.strokeColor ?: self.tintColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+  BOOL small = c.buttonSize == UIButtonConfigurationSizeSmall || c.buttonSize == UIButtonConfigurationSizeMini;
+  UIFont *f = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleSubheadline : UIFontTextStyleBody], *g = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleCaption2 : UIFontTextStyleCaption1];
+  UIColor *color = [self simForeground];
+  _label.numberOfLines = 0;
+  _label.lineBreakMode = NSLineBreakByWordWrapping;
+  _label.attributedText = [self simText:self.simTitle rich:self.simRich font:f color:color transformer:c.titleTextAttributesTransformer];
+  if (self.simTitle.length) [self simPut:_label]; else [_label removeFromSuperview];
+  if (c.subtitle.length) {
+    if (!_sub) { _sub = [UILabel new]; _sub.isAccessibilityElement = NO; _sub.numberOfLines = 0; }
+    _sub.attributedText = [self simText:c.subtitle rich:c.attributedSubtitle font:g color:color transformer:c.subtitleTextAttributesTransformer];
+    [self simPut:_sub];
+  } else { [_sub removeFromSuperview]; _sub = nil; }
+  NSTextAlignment side = c.titleAlignment == UIButtonConfigurationTitleAlignmentCenter || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && (!self.simImage || c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom))) ? NSTextAlignmentCenter
+      : c.titleAlignment == UIButtonConfigurationTitleAlignmentTrailing || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && c.imagePlacement & NSDirectionalRectEdgeTrailing) ? NSTextAlignmentRight : NSTextAlignmentLeft;
+  _label.textAlignment = _sub.textAlignment = side;
+  if (c.showsActivityIndicator) {
+    if (!_spinner) { _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium]; [_spinner startAnimating]; }
+    _spinner.color = color;
+    [self simPut:_spinner];
+  } else { [_spinner removeFromSuperview]; _spinner = nil; }
+  if (self.simImage && !c.showsActivityIndicator) {
+    self.imageView.preferredSymbolConfiguration = c.preferredSymbolConfigurationForImage ?: [UIImageSymbolConfiguration configurationWithFont:f];
+    _icon.image = self.simImage;
+    _icon.tintColor = c.imageColorTransformer ? c.imageColorTransformer(color) : color;
+    [self simPut:_icon];
+  } else [_icon removeFromSuperview];
+  // Pressed: the whole button fades a little.
+  CGFloat a = self.highlighted ? (c.simLook == Plain ? 0.3 : 0.75) : 1;
+  _plate.alpha = _label.alpha = _sub.alpha = _icon.alpha = a;
+}
 - (void)simUpdate {
-  NSString *t = self.currentTitle;
-  if (t != _label.text && ![t isEqualToString:_label.text]) _label.text = t;
-  _label.textColor = self.currentTitleColor;
-  // A system button dims its title while pressed, unless it has a colour for that state.
-  BOOL dim = _buttonType == UIButtonTypeSystem && self.highlighted && !_colors[@(UIControlStateHighlighted)];
-  _label.alpha = dim ? 0.2 : 1;
-  if (t.length && !_label.superview) [self addSubview:_label];
   [self setNeedsLayout];
+  if (_configuration) { [self simUpdateConfigured]; return; }
+  NSAttributedString *rich = self.currentAttributedTitle;
+  NSString *t = self.currentTitle;
+  UIColor *color = self.currentTitleColor;
+  if (rich) _label.attributedText = [self simText:rich.string rich:rich font:_label.font color:color transformer:nil];
+  else {
+    if (t != _label.text && ![t isEqualToString:_label.text]) _label.text = t;
+    _label.textColor = color;
+  }
+  // A system button dims its title while pressed, unless it has a colour for that state.
+  BOOL dim = _buttonType != UIButtonTypeCustom && self.highlighted && !_colors[@(UIControlStateHighlighted)];
+  _label.alpha = dim ? 0.2 : 1;
+  if ((t.length || rich.length) && !_label.superview) [self addSubview:_label];
+  UIImage *i = self.currentImage, *back = self.currentBackgroundImage;
+  if (i) {
+    // A system button draws any image in its tint colour.
+    if (_buttonType != UIButtonTypeCustom && i.renderingMode == UIImageRenderingModeAutomatic && !i.symbolImage) i = [i imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    self.imageView.preferredSymbolConfiguration = _symbols[@(self.state)] ?: _symbols[@0] ?: [UIImageSymbolConfiguration configurationWithFont:_label.font];
+    _icon.image = i;
+    _icon.tintColor = self.enabled ? nil : UIColor.tertiaryLabelColor;
+    _icon.alpha = self.highlighted ? (_buttonType == UIButtonTypeCustom ? 0.5 : 0.2) : !self.enabled && _buttonType == UIButtonTypeCustom ? 0.5 : 1;
+    [self simPut:_icon];
+  } else [_icon removeFromSuperview];
+  if (back) {
+    if (!_backImage) { _backImage = [UIImageView new]; _backImage.isAccessibilityElement = NO; }
+    _backImage.image = back;
+    if (_backImage.superview != self) [self insertSubview:_backImage atIndex:0];
+  } else { [_backImage removeFromSuperview]; _backImage = nil; }
 }
-- (CGSize)intrinsicContentSize {
-  CGSize s = self.currentTitle.length ? _label.intrinsicContentSize : CGSizeZero;
-  UIEdgeInsets i = _contentEdgeInsets;
-  // With no insets of its own, a titled button keeps 6 points above and below.
-  if (UIEdgeInsetsEqualToEdgeInsets(i, UIEdgeInsetsZero)) i.top = i.bottom = 6;
-  return CGSizeMake(MAX(30, s.width) + i.left + i.right, s.height + i.top + i.bottom);
-}
-- (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
-- (void)layoutSubviews {
-  [super layoutSubviews];
-  CGRect r = UIEdgeInsetsInsetRect(self.bounds, _contentEdgeInsets);
-  CGSize s = _label.intrinsicContentSize;
-  s.width = MIN(s.width, MAX(0, r.size.width));
-  s.height = ceil(s.height);  // whole points, as measured on iOS 18 and 27
-  CGFloat x = r.origin.x, slack = r.size.width - s.width;
+
+#pragma mark Layout
+// Places image and text in `r`; with `apply` off, only measures.
+- (CGSize)simArrange:(CGRect)r apply:(BOOL)apply {
+  UIButtonConfiguration *c = _configuration;
+  UIView *icon = _spinner ?: _icon.superview == self ? _icon : nil;
+  CGSize i = icon ? icon.intrinsicContentSize : CGSizeZero;
+  NSDirectionalRectEdge side = c ? c.imagePlacement : NSDirectionalRectEdgeLeading;
+  BOOL above = side & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom), after = side & (NSDirectionalRectEdgeTrailing | NSDirectionalRectEdgeBottom);
+  BOOL text = _label.superview == self && (_label.text.length || _label.attributedText.length);
+  CGFloat gap = icon && text ? c.imagePadding : 0, room = MAX(0, r.size.width - (above ? 0 : i.width + gap));
+  CGSize t = text ? _label.intrinsicContentSize : CGSizeZero, u = _sub ? _sub.intrinsicContentSize : CGSizeZero;
+  if (c && t.width > room) t = [_label sizeThatFits:CGSizeMake(room, CGFLOAT_MAX)];
+  if (c && u.width > room) u = [_sub sizeThatFits:CGSizeMake(room, CGFLOAT_MAX)];
+  t.width = MIN(t.width, room); u.width = MIN(u.width, room);
+  if (!c) t.height = ceil(t.height);  // whole points, as measured on iOS 18 and 27
+  CGSize block = CGSizeMake(MAX(t.width, u.width), t.height + u.height + (_sub ? c.titlePadding : 0));
+  CGSize all = above ? CGSizeMake(MAX(block.width, i.width), block.height + gap + i.height) : CGSizeMake(block.width + gap + i.width, MAX(block.height, i.height));
+  if (!apply) return all;
+
+  CGFloat x = r.origin.x, slack = r.size.width - all.width, y = r.origin.y + (r.size.height - all.height) / 2;
   switch (self.contentHorizontalAlignment) {
     case UIControlContentHorizontalAlignmentLeft: case UIControlContentHorizontalAlignmentLeading: break;
     case UIControlContentHorizontalAlignmentRight: case UIControlContentHorizontalAlignmentTrailing: x += slack; break;
-    case UIControlContentHorizontalAlignmentFill: s.width = r.size.width; break;
+    case UIControlContentHorizontalAlignmentFill: block.width += slack; all.width += slack; break;
     case UIControlContentHorizontalAlignmentCenter: x += slack / 2; break;
   }
-  CGFloat scale = UIScreen.mainScreen.scale;
-  CGFloat y = r.origin.y + (r.size.height - s.height) / 2;
   if (self.contentVerticalAlignment == UIControlContentVerticalAlignmentTop) y = r.origin.y;
-  if (self.contentVerticalAlignment == UIControlContentVerticalAlignmentBottom) y = CGRectGetMaxY(r) - s.height;
-  if (self.contentVerticalAlignment == UIControlContentVerticalAlignmentFill) { y = r.origin.y; s.height = r.size.height; }
-  _label.frame = CGRectMake(round(x * scale) / scale, round(y * scale) / scale, s.width, s.height);
+  if (self.contentVerticalAlignment == UIControlContentVerticalAlignmentBottom) y = CGRectGetMaxY(r) - all.height;
+  if (self.contentVerticalAlignment == UIControlContentVerticalAlignmentFill && !c && !icon) { y = r.origin.y; all.height = block.height = t.height = r.size.height; }
+  CGFloat k = UIScreen.mainScreen.scale;
+  CGPoint ip, tp;
+  if (above) {
+    ip = CGPointMake(x + (all.width - i.width) / 2, after ? y + block.height + gap : y);
+    tp = CGPointMake(x + (all.width - block.width) / 2, after ? y : y + i.height + gap);
+  } else {
+    ip = CGPointMake(after ? x + all.width - i.width : x, y + (all.height - i.height) / 2);
+    tp = CGPointMake(after ? x : x + all.width - block.width, y + (all.height - block.height) / 2);
+  }
+  UIEdgeInsets ie = c ? UIEdgeInsetsZero : _imageEdgeInsets, te = c ? UIEdgeInsetsZero : _titleEdgeInsets;
+  ip.x += (ie.left - ie.right) / 2; ip.y += (ie.top - ie.bottom) / 2;
+  tp.x += (te.left - te.right) / 2; tp.y += (te.top - te.bottom) / 2;
+  icon.frame = CGRectMake(round(ip.x * k) / k, round(ip.y * k) / k, i.width, i.height);
+  // Texts of one block share its width, so that their alignment works.
+  _label.frame = CGRectMake(round(tp.x * k) / k, round(tp.y * k) / k, block.width, t.height);
+  _sub.frame = CGRectMake(round(tp.x * k) / k, round((tp.y + t.height + c.titlePadding) * k) / k, block.width, u.height);
+  return all;
+}
+- (CGSize)simSizeFor:(CGFloat)w {
+  if (_configuration) {
+    NSDirectionalEdgeInsets e = _configuration.contentInsets;
+    CGSize s = [self simArrange:CGRectMake(0, 0, MAX(0, w - e.leading - e.trailing), 0) apply:NO];
+    return CGSizeMake(SIMCeilToPixel(s.width + e.leading + e.trailing), SIMCeilToPixel(s.height + e.top + e.bottom));
+  }
+  BOOL text = _label.superview == self;
+  CGSize s = [self simArrange:CGRectMake(0, 0, CGFLOAT_MAX, 0) apply:NO], b = self.currentBackgroundImage.size;
+  UIEdgeInsets i = _contentEdgeInsets;
+  // With no insets of its own, a titled button keeps 6 points above and below.
+  if (text || !_icon.superview) { if (UIEdgeInsetsEqualToEdgeInsets(i, UIEdgeInsetsZero)) i.top = i.bottom = 6; s.width = MAX(30, s.width); }
+  return CGSizeMake(MAX(b.width, s.width + i.left + i.right), MAX(b.height, s.height + i.top + i.bottom));
+}
+- (CGSize)intrinsicContentSize { return [self simSizeFor:CGFLOAT_MAX]; }
+- (CGSize)sizeThatFits:(CGSize)s { return [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGRect b = self.bounds;
+  _backImage.frame = b;
+  if (_configuration) {
+    NSDirectionalEdgeInsets i = _configuration.background.backgroundInsets, e = _configuration.contentInsets;
+    _plate.frame = UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
+    _plate.layer.cornerRadius = [_configuration simRadiusFor:_plate.bounds.size.height];
+    _custom.frame = _plate.bounds;
+    [self simArrange:UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(e.top, e.leading, e.bottom, e.trailing)) apply:YES];
+  } else [self simArrange:UIEdgeInsetsInsetRect(b, _contentEdgeInsets) apply:YES];
 }
 - (BOOL)simPrimaryOnTap { return YES; }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (BOOL)isAccessibilityElement { return YES; }
-- (NSString *)accessibilityLabel { return super.accessibilityLabel ?: self.currentTitle; }
+- (NSString *)accessibilityLabel {
+  if (super.accessibilityLabel) return super.accessibilityLabel;
+  NSString *t = _configuration ? self.simTitle : self.currentAttributedTitle.string ?: self.currentTitle;
+  return _configuration.subtitle.length ? [NSString stringWithFormat:@"%@, %@", t ?: @"", _configuration.subtitle] : t;
+}
 @end

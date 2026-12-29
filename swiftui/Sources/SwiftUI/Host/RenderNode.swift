@@ -14,6 +14,7 @@ import Foundation
     case shape(Path, Paint, ShapeDrawing)
     case text(ResolvedText)
     case image(ImageSource, ImageDrawing)
+    case glass(GlassDrawing)
 }
 @_spi(Host) public struct ImageDrawing: Hashable, Sendable {
     /// Draws the image's alpha in this paint.
@@ -36,6 +37,8 @@ import Foundation
 @_spi(Host) public enum ImageSource: Hashable, Sendable {
     case system(SymbolRequest)
     case named(String)
+    /// Decorative images have no label.
+    case pixels(PixelImage, label: String?)
 }
 @_spi(Host) public enum RenderTransform: Hashable, Sendable {
     case scale(x: CGFloat, y: CGFloat, anchor: UnitPoint)
@@ -47,9 +50,13 @@ import Foundation
 }
 
 /// One element of the drawing, positioned in its parent's coordinates.
+@_spi(Host) public struct GlassBlend: Hashable, Sendable {
+    /// Whether it is the capsule that marks a selection, and not a coloured label.
+    public var isFill: Bool, isDark: Bool
+}
 @_spi(Host) public struct RenderNode {
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
-    public let id: Int
+    public internal(set) var id: Int
     public var frame: CGRect
     public var content: RenderContent = .group
     public var opacity = 1.0
@@ -60,6 +67,8 @@ import Foundation
     public var transforms: [RenderTransform] = []
     public var shadow: ShadowEffect?
     public var blurRadius: CGFloat = 0
+    /// How it mixes with the glass it sits on.
+    public var glassBlend: GlassBlend?
     /// Area that takes touches in addition to visible content.
     public var contentShape: Path?
     public var allowsHitTesting = true
@@ -71,6 +80,8 @@ import Foundation
     public var resetsAnimation = false
     /// How the node comes and goes. Nil looks for one further inside.
     public var transition: NodeTransition?
+    /// How nodes directly under this one leave, instead of what they said themselves.
+    var childRemoval: [TransitionPart]?
     /// Set on a node that something else has fully covered, and which therefore has no children.
     /// Says how it moved out of the way.
     public var covered: [TransitionPart]?
@@ -162,7 +173,8 @@ extension RenderNode {
         case .text(let text): result.insert(element("staticText", label: text.string), at: 0)
         case .image(.system(let symbol), _): result.insert(element("image", label: symbol.name), at: 0)
         case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
-        case .group, .shape: break
+        case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)
+        case .group, .shape, .glass, .image(.pixels, _): break
         }
         // `ignoreChildren` and `combineChildren` work out their own transformed area.
         if properties?.element != .ignoreChildren, properties?.element != .combineChildren {
@@ -280,6 +292,7 @@ extension RenderNode {
         case .group: isInside = false
         case .shape(let path, _, let drawing): isInside = drawing.stroke == nil && path.contains(local, eoFill: drawing.evenOdd)
         case .text, .image: isInside = bounds.contains(local)
+        case .glass(let glass): isInside = glass.shapes.contains { $0.rect.contains(local) }
         }
         return isInside || contentShape?.contains(local) == true ? mine() : nil
     }

@@ -22,6 +22,18 @@
 - (void)setAttributedText:(NSAttributedString *)a { _attributed = [a copy]; _text = nil; [self simChanged]; }
 - (UIFont *)font { return _font ?: (_font = [UIFont systemFontOfSize:UIFont.labelFontSize]); }
 - (void)setFont:(UIFont *)f { _font = f; [self simChanged]; }
+- (void)simTextSizeChanged {
+  if (!_adjustsFontForContentSizeCategory) return;
+  if (_font) self.font = [_font simFontIn:self.traitCollection];
+  if (_attributed) {
+    NSMutableAttributedString *s = [_attributed mutableCopy];
+    for (NSRange r = {0, 0}; NSMaxRange(r) < _attributed.length;) {
+      UIFont *f = [_attributed attributesAtIndex:NSMaxRange(r) effectiveRange:&r][NSFontAttributeName];
+      if (f) [s addAttribute:NSFontAttributeName value:[f simFontIn:self.traitCollection] range:r];
+    }
+    self.attributedText = s;
+  }
+}
 - (UIColor *)textColor { return _textColor ?: UIColor.labelColor; }
 - (void)setTextColor:(UIColor *)c { _textColor = c; [self setNeedsDisplay]; }
 - (void)setHighlighted:(BOOL)h { _highlighted = h; [self setNeedsDisplay]; }
@@ -54,6 +66,8 @@
   if (!self.text.length) return CGSizeZero;
   SrTextLayout *l = [self simLayout:limit lines:n];
   SrSize s = sr_text_layout_size(l);
+  // Wrapped attributed text also counts the space at which a line breaks, as measured on iOS 18.
+  if (_attributed && n != 1 && limit.width > 0) s.width = MIN(limit.width, sr_text_layout_width_with_spaces(l));
   sr_release(l);
   return CGSizeMake(SIMCeilToPixel(s.width), SIMCeilToPixel(s.height));
 }

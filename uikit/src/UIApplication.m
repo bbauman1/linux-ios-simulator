@@ -8,7 +8,11 @@ const SIMDevice SIMDeviceIPhone16 = {393, 852, 3, {59, 0, 34, 0}};
 static SIMDevice gDevice = {402, 874, 3, {62, 0, 34, 0}};
 static BOOL gDark;
 UIUserInterfaceStyle SIMSystemStyle(void) { return gDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight; }
-int SIMSystemVersion(void) { return gDevice.width == 393 && gDevice.height == 852 ? 18 : 27; }
+int SIMSystemVersion(void) {
+  static int chosen; static dispatch_once_t once;
+  dispatch_once(&once, ^{ const char *v = getenv("SIM_IOS"); chosen = v ? atoi(v) : 0; });
+  return chosen ?: gDevice.width == 393 && gDevice.height == 852 ? 18 : 27;
+}
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
 
 @implementation UIScreen
@@ -211,6 +215,7 @@ static UIApplication *gApp;
     _visible = [NSMutableArray new];
     _applicationState = UIApplicationStateInactive;
     _simScreenLayer = [CALayer layer];
+    _simScreenLayer.simFollowsViews = YES;
     _simScreenLayer.anchorPoint = CGPointZero;
     _simScreenLayer.bounds = UIScreen.mainScreen.bounds;
     _simScreenLayer.simIsScreenRoot = YES;
@@ -320,12 +325,16 @@ void SIMHostSetDarkMode(BOOL dark) {
 }
 
 static void Layout(void) { for (UIWindow *w in gApp.windows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+// GNUstep's run loop doesn't serve libdispatch's main queue; libdispatch offers this to run loops that do.
+extern void _dispatch_main_queue_callback_4CF(void *message);
 void SIMFrame(void) {
+  @autoreleasepool { _dispatch_main_queue_callback_4CF(NULL); }
   @autoreleasepool {
     double now = SIMNow();
     CALayer *root = gApp.simScreenLayer;
     SIMRunFrameClients(now);
     Layout();
+    SIMEndImplicitTransaction();
     SIMRunAfterLayout();
     Layout();
     [root simDisplayTree];
@@ -477,6 +486,20 @@ NSDictionary *SIMHostFindElement(NSString *s) {
   return Find(t, @"identifier", s) ?: Find(t, @"label", s);
 }
 
+// Schemes and tests choose the language with AppleLanguages; Foundation reads NSLanguages.
+__attribute__((constructor)) static void CopyLanguages(void) {
+  @autoreleasepool {
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    id wanted = [[d volatileDomainForName:NSArgumentDomain] objectForKey:@"AppleLanguages"];
+    if ([wanted isKindOfClass:[NSString class]]) wanted = [wanted propertyList];  // -AppleLanguages "(fr)"
+    if (![wanted isKindOfClass:[NSArray class]]) return;
+    NSMutableDictionary *a = [[d volatileDomainForName:NSArgumentDomain] mutableCopy];
+    a[@"NSLanguages"] = wanted;
+    [d removeVolatileDomainForName:NSArgumentDomain];
+    [d setVolatileDomain:a forName:NSArgumentDomain];
+    [NSUserDefaults setUserLanguages:wanted];  // already read by now, so replace them too
+  }
+}
 int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *delegate) {
   if (getenv("SIMLINK_SOCKET")) return SIMRunWithViewer(principal, delegate);
   @autoreleasepool { SIMStartApp(principal, delegate); }

@@ -266,10 +266,11 @@ final class PackageLoader {
         return enabled
     }
 
-    private func applies(_ condition: Any?, traits: Set<String>) -> Bool {
+    private func applies(_ condition: Any?, to package: String, traits: Set<String>) -> Bool {
         guard let condition = condition as? [String: Any] else { return true }
         let platforms = condition["platformNames"] as? [String] ?? []
-        if !platforms.isEmpty, !platforms.contains("ios") { return false }
+        let platform = options.toolchain.linuxPackages.contains(package.lowercased()) ? "linux" : "ios"
+        if !platforms.isEmpty, !platforms.contains(platform) { return false }
         if let configuration = condition["config"] as? String, configuration != buildConfiguration { return false }
         if let needed = condition["traits"] as? [String], traits.isDisjoint(with: needed) { return false }
         return true
@@ -316,7 +317,7 @@ final class PackageLoader {
         var frameworks: [String] = []
         var languageOverride: String?
         for setting in json["settings"] as? [[String: Any]] ?? [] {
-            guard applies(setting["condition"], traits: traits), let kind = setting["kind"] as? [String: Any],
+            guard applies(setting["condition"], to: identity, traits: traits), let kind = setting["kind"] as? [String: Any],
                   let (key, payload) = kind.first else { continue }
             let tool = setting["tool"] as? String
             let argument = (payload as? [String: Any])?["_0"]
@@ -378,7 +379,7 @@ final class PackageLoader {
             graph.diagnostics.warn("package target '\(name)' uses a build tool plugin, which is not run", path: directory)
         }
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] {
-            guard let list = dependency.values.first as? [Any], applies(list.last, traits: traits) else { continue }
+            guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }
             pending.append((target, identity, dependency))
         }
     }

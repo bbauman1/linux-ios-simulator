@@ -92,12 +92,12 @@ extension ToolbarContent { var entries: [ToolbarEntry] { _entries.list } }
 public struct ToolbarItem<Content: View>: ToolbarContent {
     let placement: ToolbarItemPlacement, content: Content
     public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
-    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content))]) }
+    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content.environment(\.isInBar, true)))]) }
 }
 public struct ToolbarItemGroup<Content: View>: ToolbarContent {
     let placement: ToolbarItemPlacement, content: Content
     public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
-    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content))]) }
+    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content.environment(\.isInBar, true)))]) }
 }
 public struct _ToolbarList: ToolbarContent { public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
@@ -244,15 +244,16 @@ private struct DestinationView: View {
 private struct NavigationBarHost: View {
     let bar: StateLocation<BarContent>, title: TitleCollapse, previous: StateLocation<BarContent>?, back: @MainActor () -> Void
     @Environment(\.isInSheet) private var isInSheet
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil, isLarge = title.isLarge.get() && !isSearching
         if !content.isHidden {
             let isOverContent = offset > (isLarge ? TitleCollapse.height - 1 : 0)
             NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset, 0), TitleCollapse.height) : 0, backTitle: previous?.get().title, back: back)
-                .background(isOverContent ? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear))
-                .overlay(alignment: .bottom) { if isOverContent { Divider() } }
+                .background(isOverContent ? AnyShapeStyle(usesGlass ? Material.scrollEdge : Material.bar) : AnyShapeStyle(Color.clear))
+                .overlay(alignment: .bottom) { if isOverContent { if usesGlass { Color.primary.opacity(0.1).frame(height: 1 / 3) } else { Divider() } } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
-                .padding(.top, isInSheet ? 0 : -5 - 1 / 3)
+                .padding(.top, isInSheet || usesGlass ? 0 : -5 - 1 / 3)
         }
     }
 }
@@ -294,11 +295,28 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
 struct NavigationBar: View {
     @Environment(\.isInSheet) private var isInSheet
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesGlass) private var usesGlass
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side }.enumerated()) }
+    /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
+    private var glassButtons: some View {
+        HStack(spacing: 12) {
+            if !isRoot {
+                Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
+            }
+            glassGroup(items(.leading))
+            Spacer(minLength: 0)
+            glassGroup(items(.trailing).filter { !$0.element.placement.isEmphasized })
+            ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).tint(Color.white).padding(.horizontal, 10).barButtonGlass(tint: .accentColor) }
+        }
+        .tint(Color.primary)
+    }
+    @ViewBuilder private func glassGroup(_ items: [(offset: Int, element: ToolbarEntry)]) -> some View {
+        if !items.isEmpty { HStack(spacing: 16) { ForEach(items, id: \.offset) { $0.element.content } }.padding(.horizontal, 10).barButtonGlass() }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !isSearching { HStack(spacing: 16) {
+            if !isSearching { Group { if usesGlass { glassButtons } else { HStack(spacing: 16) {
                 if !isRoot {
                     Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
                         .padding(.leading, -8)
@@ -307,6 +325,7 @@ struct NavigationBar: View {
                 Spacer(minLength: 0)
                 ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }
             }
+            } }
             .environment(\.labelStyle, .iconOnly)
             .imageScale(.large)
             .padding(.horizontal, 16)
@@ -314,6 +333,7 @@ struct NavigationBar: View {
             .overlay {
                 if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
             }
+            .padding(.bottom, usesGlass ? 10 : 0)
             }
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
                 title.font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
@@ -383,7 +403,9 @@ struct PresentationKey: PreferenceKey {
 struct PresentationRoot<Content: View>: View {
     let content: Content
     @State private var presented: [Presentation] = []
+    @State private var motion = Animation.present
     var body: some View {
+        let holdsPreview = presented.contains { $0.anchor?.style == .preview }
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content)
@@ -393,12 +415,25 @@ struct PresentationRoot<Content: View>: View {
                     $0.resetsAnimation = true
                     if isBehindMenu { $0.accessibility = AccessibilityProperties(isHidden: true) }
                 }
+                .effect {
+                    // The screen behind a held view sinks back.
+                    let scale: CGFloat = holdsPreview ? 0.955 : 1
+                    $0.transforms = [.scale(x: scale, y: scale, anchor: .center)]
+                    $0.blurRadius = holdsPreview ? 10 : 0
+                }
                 .modifyItems { [isCard = presented.contains { $0.kind == .sheet }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
-                .observePreference(PresentationKey.self) { presented = $0 }
+                .observePreference(PresentationKey.self) { new in
+                    let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
+                    if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? .menuOpen : .present }
+                    else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
+                    presented = new
+                }
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
+            // Behind a held view.
+            if holdsPreview { Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             ForEach(presented) { PresentationView(item: $0) }
         }
-        .animation(.present, value: presented.map(\.id))
+        .animation(motion, value: presented.map(\.id))
     }
 }
 private struct PresentationView: View {
@@ -504,6 +539,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.tabBarEdge = nil
                     if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, .automatic, false) } else { $0.isInSheet = kind == .sheet }
                     $0.isInMenu = false
+                    $0.isInBar = false
                     $0.isTintDimmed = false
                     $0.isInList = false
                 }
@@ -515,7 +551,29 @@ struct AlertBody<Message: View, Actions: View>: View {
     let title: Text, message: Message, actions: Actions, isDialog: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
-    var body: some View {
+    @Environment(\.usesGlass) private var usesGlass
+    @ViewBuilder var body: some View { if usesGlass, !isDialog { glass } else { opaque } }
+    private var glass: some View {
+        VStack(alignment: .leading, spacing: 21) {
+            VStack(alignment: .leading, spacing: 8) { title.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 15)).lineSpacing(1.6).foregroundStyle(Color.adaptive(0x3C3C43, 0xFFFFFF, 0.6, 0.36)) }.environment(\.avoidsOrphans, true).padding(EdgeInsets(top: 22, leading: 30, bottom: 0, trailing: 30))
+            ChildrenReader(actions.environment(\.isInAlert, true).tint(Color.primary)) { children in
+                let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
+                let choice = { (child: AnyView, role: ButtonRole?) in child.glassBlend(isEnabled: role == .destructive).frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
+                Group {
+                    if children.isEmpty { choice(AnyView(Button("OK") { dismiss() }), nil) } else if children.count == 2 {
+                        HStack(spacing: 8) { ForEach(cancel + others) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
+                    } else {
+                        VStack(spacing: 8) { ForEach(others + cancel) { choice(AnyView($0.modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }), $0.traits.buttonRole) } }
+                    }
+                }
+                .padding(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
+            }
+        }
+        .frame(width: 320)
+        .fixedSize(horizontal: false, vertical: true)
+        .glassEffect(.frosted, in: RoundedRectangle(cornerRadius: 34))
+    }
+    private var opaque: some View {
         VStack(spacing: 0) {
             VStack(spacing: 3 + 2 / 3) { title.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 13)) }.environment(\.avoidsOrphans, true).multilineTextAlignment(.center).padding(EdgeInsets(top: 19 + 2 / 3, leading: 16, bottom: 20, trailing: 16))
             ChildrenReader(actions.environment(\.isInAlert, true)) { children in
@@ -621,6 +679,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var labels: [TabItemKey.Item] = []
     @State private var isBarHidden = false
     @State private var edge = TabBarEdge()
+    @Environment(\.usesGlass) private var usesGlass
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
         let selected = selection?.wrappedValue
@@ -629,20 +688,16 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
                 ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(maxWidth: .infinity, maxHeight: .infinity).culled($0 != current) } }
                     .modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) }
-                if !isBarHidden { HStack(spacing: 0) {
+                let select: @MainActor (Int) -> Void = { offset in
+                    index = offset
+                    if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
+                }
+                if isBarHidden {} else if usesGlass { GlassTabBar(labels: labels, current: current, select: select).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
-                        Button {
-                            index = offset
-                            if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
-                        } label: {
+                        Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).contentShape(Rectangle())
-                                .overlay(alignment: .top) {
-                                    if let badge = item.badge {
-                                        badge.font(.system(size: 13)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                                            .background(Color.red, in: Capsule()).offset(x: 20, y: 3).accessibilityHidden(true)
-                                    }
-                                }
+                                .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 3) } }
                         }
                         .buttonStyle(.plain)
                         .accessibilityValue(item.badge ?? Text(verbatim: ""))
@@ -685,7 +740,7 @@ private final class ContentBottomItem: UnaryItem {
 }
 private struct TabBarEdgeKey: EnvironmentKey { static var defaultValue: TabBarEdge? { nil } }
 extension EnvironmentValues { var tabBarEdge: TabBarEdge? { get { self[TabBarEdgeKey.self] } set { self[TabBarEdgeKey.self] = newValue } } }
-private struct TabLabel: View {
+struct TabLabel: View {
     let content: AnyView
     var body: some View { ZStack(alignment: .top) { content }.environment(\.isTabLabel, true).font(.system(size: 10, weight: .medium)) }
 }

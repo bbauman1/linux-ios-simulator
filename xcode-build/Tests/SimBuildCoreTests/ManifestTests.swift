@@ -12,7 +12,7 @@ import Testing
             try "\(name == "Atoms" ? "import Builtin\n" : "import Foundation\n")let x = 1\n".write(toFile: "\(folder)/Sources/\(name)/File.swift", atomically: true, encoding: .utf8)
         }
         try manifest.write(toFile: folder + "/Package.swift", atomically: true, encoding: .utf8)
-        try #"{ "implicitImports": ["FoundationNetworking"] }"#.write(toFile: folder + "/toolchain.json", atomically: true, encoding: .utf8)
+        try #"{ "implicitImports": ["FoundationNetworking"], "foundationSources": ["Shadow.swift"] }"#.write(toFile: folder + "/toolchain.json", atomically: true, encoding: .utf8)
         let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", folder, "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
         #expect(result.status == 0, "\(result.output)\(result.errors)")
         // Compiler arguments are in files beside the plan.
@@ -35,7 +35,8 @@ import Testing
         let package = Package(name: "P", targets: [.target(name: name), .target(name: "Atoms")])
         """)
         #expect(plan.contains("Swift module Mac") && !plan.contains("Swift module Other"))
-        // Only the target that uses Foundation gets the modules that complete it.
+        // Only the target that uses Foundation gets the modules and files that complete it.
+        #expect(plan.components(separatedBy: "/Shadow.swift\"\n").count == 2)
         #expect(plan.components(separatedBy: "FoundationNetworking").count == 2)
     }
 
@@ -53,5 +54,33 @@ import Testing
         let package = Package(name: "P", targets: [.target(name: name)])
         """)
         #expect(plan.contains("Swift module Other"))
+    }
+
+    @Test func extraModulesGoToTheirUsers() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("extra-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("""
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "P", targets: [
+            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"])])
+        """, to: folder + "/Package.swift")
+        try Files.writeIfChanged("#if canImport(Darwin)\nimport Darwin\n#endif\n", to: folder + "/Sources/Low/File.swift")
+        try Files.writeIfChanged("import Darwin\n", to: folder + "/Sources/Middle/File.swift")
+        try Files.writeIfChanged("let x = 1\n", to: folder + "/Sources/High/File.swift")
+        try Files.writeIfChanged(#"{ "modulePathsWhenImported": { "Darwin": ["only-darwin"] } }"#, to: folder + "/toolchain.json")
+        let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", folder, "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+        #expect(result.status == 0, "\(result.output)\(result.errors)")
+        let users = Files.allFiles(folder + "/out/Intermediates").filter { $0.hasSuffix("arguments.rsp") && readText($0)?.contains("only-darwin") == true }
+        #expect(users.count == 2 && !users.contains { $0.contains("/Low") }, "\(users)")
+    }
+}
+
+@Suite struct SubmoduleImportTests {
+    @Test func importsTheWholeModule() {
+        let text = "import UIKit.UIImage // image\n@preconcurrency import Foundation.NSURL\nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()"
+        #expect(ToolSteps.rewriteSubmoduleImports(text)
+            == "import UIKit         // image\n@preconcurrency import Foundation      \nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()")
+        #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
     }
 }

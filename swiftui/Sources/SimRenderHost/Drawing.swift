@@ -1,20 +1,37 @@
 import Foundation
-import SimRender
-import SimSymbols
+@_implementationOnly import SimRender
+@_implementationOnly import SimSymbols
 @_spi(Host) import SwiftUI
 
 /// Draws the core's render nodes with the rendering engine.
 @MainActor final class Drawing {
     let text: RenderTextEngine, assets: AssetCatalog
+    /// What each piece of glass keeps between frames, by node, and whether this frame drew it.
+    private var glass: [Int: (cache: OpaquePointer, isUsed: Bool)] = [:]
     init(text: RenderTextEngine, assets: AssetCatalog) { (self.text, self.assets) = (text, assets) }
+    private var canvas: (context: OpaquePointer, size: CGSize, scale: CGFloat)?
+    deinit {
+        if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
+        for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
+    }
 
     func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor) -> OpaquePointer {
-        let context = sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!
-        defer { sr_release(UnsafeMutableRawPointer(context)) }
+        // Kept between frames, since getting this much memory from the system takes a while.
+        if canvas?.size != size || canvas?.scale != scale {
+            if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
+            canvas = (sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!, size, scale)
+        }
+        let context = canvas!.context
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
-        draw(root, context)
+        draw(root, in: context)
         return sr_context_copy_image(context)!
+    }
+    /// Draws one whole frame.
+    func draw(_ root: RenderNode, in context: OpaquePointer) {
+        draw(root, context)
+        for (id, entry) in glass where !entry.isUsed { sr_release(UnsafeMutableRawPointer(entry.cache)); glass[id] = nil }
+        for id in glass.keys { glass[id]?.isUsed = false }
     }
 
     private func draw(_ node: RenderNode, _ context: OpaquePointer) {
@@ -33,11 +50,12 @@ import SimSymbols
     }
     private func drawContent(_ node: RenderNode, _ context: OpaquePointer) {
         var node = node
-        // A material sees only its own layer, so it fades by itself instead of with one.
+        // Materials and glass see only their own layer, so they fade by themselves instead of with one.
         if node.opacity < 1, node.shadow == nil, node.mask == nil, hasMaterial(node) {
             let opacity = node.opacity
             node.opacity = 1
             if case .shape(let path, let paint, let drawing) = node.content { node.content = .shape(path, paint.opacity(opacity), drawing) }
+            if case .glass(var glass) = node.content { glass.opacity *= opacity; node.content = .glass(glass) }
             node.children = node.children.map { var child = $0; child.opacity *= opacity; return child }
         }
         var layers = 0
@@ -46,6 +64,11 @@ import SimSymbols
             if let shadow = node.shadow {
                 sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
             }
+            sr_context_begin_layer(context)
+            layers += 1
+        }
+        if let blend = node.glassBlend {
+            sr_context_set_blend_mode(context, blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
             sr_context_begin_layer(context)
             layers += 1
         }
@@ -61,6 +84,7 @@ import SimSymbols
         switch node.content {
         case .group: break
         case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
+        case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string): text.draw(string, size: node.frame.size, in: context)
         case .image(let source, let drawing): draw(source, drawing, CGRect(origin: .zero, size: node.frame.size), context)
         }
@@ -75,8 +99,16 @@ import SimSymbols
         }
         for _ in 0..<layers { sr_context_end_layer(context) }
     }
+    private func draw(_ drawing: GlassDrawing, id: Int, _ context: OpaquePointer) {
+        let shapes = drawing.shapes.map { SrGlassShape(rect: SrRect($0.rect), corner_radius: Double($0.cornerRadius)) }
+        var style = SrGlassStyle(kind: SrGlass(UInt32(drawing.kind.rawValue)), dark: drawing.isDark, tint: drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0), spacing: Double(drawing.spacing))
+        let cache = glass[id]?.cache ?? sr_glass_cache_create()!
+        glass[id] = (cache, true)
+        sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, drawing.opacity, cache)
+    }
     private func hasMaterial(_ node: RenderNode) -> Bool {
         if case .shape(_, .material, _) = node.content { return true }
+        if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
     }
     private func apply(_ transform: RenderTransform, _ node: RenderNode, _ context: OpaquePointer) {
@@ -201,9 +233,7 @@ import SimSymbols
     }
 
     private func draw(_ source: ImageSource, _ drawing: ImageDrawing, _ rect: CGRect, _ context: OpaquePointer) {
-        switch source {
-        case .named(let name):
-            guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
+        func show(_ image: OpaquePointer) {
             if let tint = drawing.tint {
                 sr_context_draw_image_tinted(context, image, SrRect(rect), tint.averageColor)
             } else if drawing.capInsets != nil || drawing.isTiled {
@@ -212,6 +242,15 @@ import SimSymbols
             } else {
                 sr_context_draw_image(context, image, SrRect(rect))
             }
+        }
+        switch source {
+        case .pixels(let pixels, _):
+            // Shown at the screen's scale. Cap insets of such images count in pixels.
+            let image = pixels.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(pixels.width), Int32(pixels.height), Int64(pixels.width * 4), true, 1) }
+            if let image { show(image); sr_release(UnsafeMutableRawPointer(image)) }
+        case .named(let name):
+            guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
+            show(image)
         case .system(let request):
             var symbol = Symbols.lookup(request)
             let path = sr_path_create()!

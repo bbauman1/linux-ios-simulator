@@ -1,0 +1,245 @@
+import Foundation
+
+public struct InlinePresentationIntent: OptionSet, Hashable, Codable, Sendable {
+  public let rawValue: UInt
+  public init(rawValue: UInt) { self.rawValue = rawValue }
+  public static let emphasized = Self(rawValue: 1), stronglyEmphasized = Self(rawValue: 2), code = Self(rawValue: 4), strikethrough = Self(rawValue: 32)
+  public static let softBreak = Self(rawValue: 64), lineBreak = Self(rawValue: 128), inlineHTML = Self(rawValue: 256), blockHTML = Self(rawValue: 512)
+}
+
+/// The blocks that a piece of Markdown text is in, the innermost first.
+public struct PresentationIntent: Hashable, Codable, Sendable, CustomDebugStringConvertible {
+  public struct TableColumn: Hashable, Codable, Sendable { public enum Alignment: Int, Codable, Sendable { case left, center, right }; public var alignment: Alignment }
+  public enum Kind: Hashable, Codable, Sendable, CustomDebugStringConvertible {
+    case paragraph, header(level: Int), orderedList, unorderedList, listItem(ordinal: Int), codeBlock(languageHint: String?), blockQuote, thematicBreak
+    case table(columns: [TableColumn]), tableHeaderRow, tableRow(rowIndex: Int), tableCell(columnIndex: Int)
+    public var debugDescription: String {
+      switch self {
+      case .paragraph: "paragraph"; case .header(let level): "header \(level)"; case .orderedList: "orderedList"; case .unorderedList: "unorderedList"
+      case .listItem(let ordinal): "listItem \(ordinal)"; case .codeBlock(let hint): "codeBlock '\(hint ?? "")'"; case .blockQuote: "blockQuote"; case .thematicBreak: "thematicBreak"
+      case .table(let columns): "table \(columns.count)"; case .tableHeaderRow: "tableHeaderRow"; case .tableRow(let index): "tableRow \(index)"; case .tableCell(let index): "tableCell \(index)"
+      }
+    }
+  }
+  public struct IntentType: Hashable, Codable, Sendable, CustomDebugStringConvertible {
+    public var kind: Kind, identity: Int
+    public init(kind: Kind, identity: Int) { self.kind = kind; self.identity = identity }
+    public var debugDescription: String { "\(kind.debugDescription) (id \(identity))" }
+  }
+  public var components: [IntentType]
+  public init(types: [IntentType]) { components = types }
+  public init(_ kind: Kind, identity: Int, parent: PresentationIntent? = nil) { components = [IntentType(kind: kind, identity: identity)] + (parent?.components ?? []) }
+  public var indentationLevel: Int { components.count { switch $0.kind { case .orderedList, .unorderedList, .blockQuote: true; default: false } } }
+  public var debugDescription: String { "[" + components.map(\.debugDescription).joined(separator: ", ") + "]" }
+}
+
+extension AttributeScopes.FoundationAttributes {
+  public enum PresentationIntentAttribute: CodableAttributedStringKey {
+    public typealias Value = PresentationIntent
+    public static let name = "NSPresentationIntent"
+  }
+  public enum InlinePresentationIntentAttribute: CodableAttributedStringKey {
+    public typealias Value = InlinePresentationIntent
+    public static let name = "NSInlinePresentationIntent"
+  }
+}
+extension AttributeScopes {
+  /// The part of Apple's Foundation attributes that Linux Foundation leaves out.
+  public struct FoundationAdditionsAttributes: AttributeScope {
+    public let inlinePresentationIntent: FoundationAttributes.InlinePresentationIntentAttribute
+    public let presentationIntent: FoundationAttributes.PresentationIntentAttribute
+  }
+}
+extension AttributeDynamicLookup {
+  public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.FoundationAdditionsAttributes, T>) -> T { self[T.self] }
+}
+
+extension AttributedString {
+  public struct MarkdownParsingOptions: Sendable {
+    public enum InterpretedSyntax: Sendable { case full, inlineOnly, inlineOnlyPreservingWhitespace }
+    public enum FailurePolicy: Sendable { case throwError, returnPartiallyParsedIfPossible }
+    public var allowsExtendedAttributes: Bool, interpretedSyntax: InterpretedSyntax, failurePolicy: FailurePolicy, languageCode: String?, appliesSourcePositionAttributes: Bool
+    public init(allowsExtendedAttributes: Bool = false, interpretedSyntax: InterpretedSyntax = .full, failurePolicy: FailurePolicy = .throwError, languageCode: String? = nil,
+                appliesSourcePositionAttributes: Bool = false) {
+      self.allowsExtendedAttributes = allowsExtendedAttributes; self.interpretedSyntax = interpretedSyntax; self.failurePolicy = failurePolicy
+      self.languageCode = languageCode; self.appliesSourcePositionAttributes = appliesSourcePositionAttributes
+    }
+  }
+  /// Reads emphasis, code, links and strikethrough, and in full Markdown also paragraphs, headings, lists, quotes and code blocks.
+  /// Lists inside lists and tables are not told apart.
+  public init(markdown: String, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    guard case .full = options.interpretedSyntax else { self = InlineMarkdown.parse(markdown, keepsWhitespace: true, baseURL); return }
+    self.init()
+    for block in InlineMarkdown.blocks(markdown) {
+      var text = block.isCode ? AttributedString(block.text) : InlineMarkdown.parse(block.text, keepsWhitespace: false, baseURL)
+      text[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self] = block.intent
+      append(text)
+    }
+  }
+  public init(markdown: Data, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+    try self.init(markdown: String(decoding: markdown, as: UTF8.self), options: options, baseURL: baseURL)
+  }
+}
+
+/// The inline half of CommonMark, plus ~~strikethrough~~.
+enum InlineMarkdown {
+  private struct Style { var intent: InlinePresentationIntent = [], link: URL? }
+  private final class Node {
+    var text: String, style: Style
+    /// For a run of * or _ or ~ that may open or close emphasis.
+    var marker: Character?, opens = false, closes = false
+    init(_ text: String, _ intent: InlinePresentationIntent = []) { self.text = text; style = Style(intent: intent) }
+  }
+
+  struct Block { var text: String, intent: PresentationIntent; var isCode = false }
+  static func blocks(_ text: String) -> [Block] {
+    var result: [Block] = [], paragraph: [String] = [], id = 0, fence: (mark: String, hint: String, lines: [String])?
+    var outer: PresentationIntent?, item = 0   // the list or quote that lines belong to
+    func made(_ kind: PresentationIntent.Kind, _ parent: PresentationIntent? = nil) -> PresentationIntent { id += 1; return PresentationIntent(kind, identity: id, parent: parent) }
+    var inside: PresentationIntent?
+    func close() { if !paragraph.isEmpty { result.append(Block(text: paragraph.joined(separator: "\n"), intent: made(.paragraph, inside))); paragraph = [] } }
+    func leave() { close(); outer = nil; inside = nil }
+    for line in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
+      let trimmed = line.drop { $0 == " " }
+      if let open = fence {
+        if trimmed.hasPrefix(open.mark) { result.append(Block(text: open.lines.map { $0 + "\n" }.joined(), intent: made(.codeBlock(languageHint: open.hint.isEmpty ? nil : open.hint), inside), isCode: true)); fence = nil }
+        else { fence!.lines.append(line) }
+        continue
+      }
+      if trimmed.isEmpty { close(); if case .blockQuote? = outer?.components.first?.kind { leave() }; continue }
+      if let start = trimmed.firstMatch(of: /^(```|~~~) *(\S*)/) { close(); fence = (String(start.1), String(start.2), []); continue }
+      if trimmed.wholeMatch(of: /(?:\* *){3,}|(?:- *){3,}|(?:_ *){3,}/) != nil { leave(); result.append(Block(text: "\u{2E3B}", intent: made(.thematicBreak), isCode: true)); continue }
+      if let heading = trimmed.firstMatch(of: /^(#{1,6})(?: +(.*?))?(?: +#+)? *$/) {
+        leave(); if let text = heading.2 { result.append(Block(text: String(text), intent: made(.header(level: heading.1.count)))) }; continue
+      }
+      if let entry = trimmed.firstMatch(of: /^(?:[-*+]|(\d{1,9})[.)]) +(.*)$/) {
+        close()
+        let kind: PresentationIntent.Kind = entry.1 == nil ? .unorderedList : .orderedList
+        if outer?.components.first?.kind != kind { outer = made(kind); item = entry.1.flatMap { Int($0) }.map { $0 - 1 } ?? 0 }
+        item += 1; inside = made(.listItem(ordinal: item), outer); paragraph = [String(entry.2)]; continue
+      }
+      if let quote = trimmed.firstMatch(of: /^> ?(.*)$/) {
+        if outer?.components.first?.kind != .blockQuote { leave(); outer = made(.blockQuote); inside = outer }
+        paragraph.append(String(quote.1)); continue
+      }
+      // A line after an empty one that is not indented ends the list.
+      if paragraph.isEmpty, !line.hasPrefix(" ") { leave() }
+      paragraph.append(String(trimmed))
+    }
+    if let open = fence { result.append(Block(text: open.lines.map { $0 + "\n" }.joined(), intent: made(.codeBlock(languageHint: open.hint.isEmpty ? nil : open.hint)), isCode: true)) }
+    close()
+    return result
+  }
+
+  static func parse(_ text: String, keepsWhitespace: Bool, _ base: URL? = nil) -> AttributedString {
+    let nodes = nodes(Array(text), keepsWhitespace, base)
+    var result = AttributedString()
+    for node in nodes where !node.text.isEmpty {
+      var piece = AttributedString(node.text)
+      if !node.style.intent.isEmpty { piece[AttributeScopes.FoundationAttributes.InlinePresentationIntentAttribute.self] = node.style.intent }
+      if let link = node.style.link { piece[AttributeScopes.FoundationAttributes.LinkAttribute.self] = link }
+      result.append(piece)
+    }
+    return result
+  }
+
+  private static func nodes(_ text: [Character], _ keepsWhitespace: Bool, _ base: URL?) -> [Node] {
+    var nodes: [Node] = [], plain = "", i = 0
+    func flush() { if !plain.isEmpty { nodes.append(Node(plain)); plain = "" } }
+    func isPunctuation(_ c: Character) -> Bool { c.isPunctuation || c.isSymbol }
+    while i < text.count {
+      let c = text[i]
+      switch c {
+      case "\\" where i + 1 < text.count && text[i + 1].isASCII && isPunctuation(text[i + 1]): plain.append(text[i + 1]); i += 2
+      case "`":
+        var length = 0; while i + length < text.count, text[i + length] == "`" { length += 1 }
+        var j = i + length, close: Int?
+        while j < text.count {
+          var run = 0; while j + run < text.count, text[j + run] == "`" { run += 1 }
+          if run == length { close = j; break }
+          j += max(run, 1)
+        }
+        guard let close else { plain += String(repeating: "`", count: length); i += length; continue }
+        var code = String(text[(i + length)..<close]).replacingOccurrences(of: "\n", with: " ")
+        if code.count > 1, code.hasPrefix(" "), code.hasSuffix(" "), code.contains(where: { $0 != " " }) { code = String(code.dropFirst().dropLast()) }
+        flush(); nodes.append(Node(code, .code)); i = close + length
+      case "[":
+        guard let (inside, target, end) = link(text, i) else { plain.append(c); i += 1; continue }
+        flush()
+        for node in Self.nodes(inside, keepsWhitespace, base) { if node.style.link == nil { node.style.link = URL(string: target, relativeTo: base) }; nodes.append(node) }
+        i = end
+      case "<":
+        // <https://...> and <name@host>, or a tag, which stays as it is.
+        guard let close = text[i...].firstIndex(of: ">"), !text[i..<close].contains(where: \.isWhitespace) || text[i + 1].isLetter || text[i + 1] == "/" else { plain.append(c); i += 1; continue }
+        let inside = String(text[(i + 1)..<close])
+        if inside.wholeMatch(of: /[A-Za-z][A-Za-z0-9+.-]{1,31}:\S*/) != nil || inside.wholeMatch(of: /[\w.+-]+@[\w-]+(\.[\w-]+)*/) != nil {
+          flush()
+          let node = Node(inside); node.style.link = URL(string: inside.contains(":") ? inside : "mailto:" + inside); nodes.append(node)
+        } else if inside.wholeMatch(of: /\/?[A-Za-z][^<]*/) != nil { flush(); nodes.append(Node("<\(inside)>", .inlineHTML)) } else { plain += "<\(inside)>" }
+        i = close + 1
+      case "*", "_", "~":
+        var length = 0; while i + length < text.count, text[i + length] == c { length += 1 }
+        let before: Character = i > 0 ? text[i - 1] : " ", after: Character = i + length < text.count ? text[i + length] : " "
+        let left = !after.isWhitespace && (!isPunctuation(after) || before.isWhitespace || isPunctuation(before))
+        let right = !before.isWhitespace && (!isPunctuation(before) || after.isWhitespace || isPunctuation(after))
+        flush()
+        let node = Node(String(repeating: c, count: length)); node.marker = c == "~" && length != 2 ? nil : c
+        node.opens = c == "_" ? left && (!right || isPunctuation(before)) : left
+        node.closes = c == "_" ? right && (!left || isPunctuation(after)) : right
+        nodes.append(node); i += length
+      case "\n" where !keepsWhitespace:
+        let hard = plain.hasSuffix("  ")
+        while plain.last == " " { plain.removeLast() }
+        flush(); nodes.append(hard ? Node("\n", .lineBreak) : Node(" ", .softBreak)); i += 1
+        while i < text.count, text[i] == " " { i += 1 }
+      case "h" where i == 0 || !(text[i - 1].isLetter || text[i - 1].isNumber):
+        // A bare web address is a link too, without the punctuation at its end.
+        let rest = String(text[i...])
+        guard let match = rest.prefixMatch(of: /https?:\/\/[^\s<]+/) else { plain.append(c); i += 1; continue }
+        var address = String(match.0)
+        while let last = address.last, "?!.,:*_~'\"".contains(last) || (last == ")" && address.count(where: { $0 == ")" }) > address.count(where: { $0 == "(" })) { address.removeLast() }
+        flush(); let node = Node(address); node.style.link = URL(string: address); nodes.append(node); i += address.count
+      default: plain.append(c); i += 1
+      }
+    }
+    flush()
+    pair(&nodes)
+    return nodes
+  }
+
+  /// `[text](target "title")` starting at `start`: the text, the target and where it ends.
+  private static func link(_ text: [Character], _ start: Int) -> ([Character], String, Int)? {
+    func close(_ from: Int, _ open: Character, _ shut: Character) -> Int? {
+      var depth = 0, i = from
+      while i < text.count {
+        if text[i] == "\\" { i += 2; continue }
+        if text[i] == open { depth += 1 } else if text[i] == shut { depth -= 1; if depth == 0 { return i } }
+        i += 1
+      }
+      return nil
+    }
+    guard let end = close(start, "[", "]"), end + 1 < text.count, text[end + 1] == "(", let last = close(end + 1, "(", ")") else { return nil }
+    let inside = String(text[(end + 2)..<last]).trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let match = inside.wholeMatch(of: /(?:<([^>]*)>|(\S*))(?:\s+(?:"[^"]*"|'[^']*'))?/) else { return nil }
+    return (Array(text[(start + 1)..<end]), String(match.1 ?? match.2 ?? ""), last + 1)
+  }
+
+  /// Matches the runs of markers from the inside out, as CommonMark describes.
+  private static func pair(_ nodes: inout [Node]) {
+    var close = 0
+    while close < nodes.count {
+      let closer = nodes[close]
+      guard let marker = closer.marker, closer.closes, !closer.text.isEmpty,
+            let open = nodes[..<close].lastIndex(where: { node in
+              guard node.marker == marker, node.opens, !node.text.isEmpty else { return false }
+              // The rule of three: a run that can do both only pairs up if the lengths don't add up to a multiple of 3.
+              return !((node.closes || closer.opens) && (node.text.count + closer.text.count) % 3 == 0 && !(node.text.count % 3 == 0 && closer.text.count % 3 == 0))
+            }) else { close += 1; continue }
+      let opener = nodes[open], strong = opener.text.count >= 2 && closer.text.count >= 2
+      let intent: InlinePresentationIntent = marker == "~" ? .strikethrough : strong ? .stronglyEmphasized : .emphasized
+      for node in nodes[(open + 1)..<close] { node.style.intent.formUnion(intent); node.marker = nil }
+      opener.text.removeLast(strong ? 2 : 1); closer.text.removeLast(strong ? 2 : 1)
+      if closer.text.isEmpty { close += 1 }
+    }
+  }
+}

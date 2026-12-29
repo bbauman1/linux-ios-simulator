@@ -1,12 +1,13 @@
 import Foundation
-import SimRender
+@_implementationOnly import SimRender
 @_spi(Host) import SwiftUI
 
 /// Plays one scenario of a test app's flow.json and saves its screenshots and accessibility
 /// trees. Settings come from the environment, because the arguments belong to the app:
 ///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_SCHEME (light or dark), SIM_ASSETS (an .xcassets
 ///   folder, for apps whose bundle has no compiled Assets.simassets),
-///   SIM_DEVICE (iphone17 or iphone16), SIM_LABEL (app name)
+///   SIM_DEVICE (iphone17 or iphone16), SIM_IOS (18 or 27: the look of bars and alerts), SIM_LABEL (app name)
+/// With SIM_FRAME_TIMES set to a number, it times that many frames of scrolling instead.
 /// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
 @_cdecl("swiftui_sim_host_install")
 public func installHost() {
@@ -16,7 +17,7 @@ public func installHost() {
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, swipe: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
@@ -36,6 +37,7 @@ private struct Flow: Decodable {
 @MainActor func launchValues(isDark: Bool) -> EnvironmentValues {
     var values = EnvironmentValues()
     values.colorScheme = isDark ? .dark : .light
+    if let version = ProcessInfo.processInfo.environment["SIM_IOS"].flatMap({ Int($0) }) { values.systemVersion = version }
     if let category = UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") {
         let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
         if let index = names.firstIndex(of: String(category.dropFirst("UICTContentSizeCategory".count))) { values.dynamicTypeSize = DynamicTypeSize.allCases[index] }
@@ -50,7 +52,9 @@ private struct Flow: Decodable {
     let text: RenderTextEngine, assets: AssetCatalog, drawing: Drawing
     var host: ViewHost!
     var failures = 0
-    var animator = Animator(), clock = 0.0, frames = 0
+    var animator = Animator(), frames = 0
+    static var recordingClock = 0.0
+    var clock: Double { get { Self.recordingClock } set { Self.recordingClock = newValue } }
 
     init(makeRootView: @escaping () -> AnyView) {
         self.makeRootView = makeRootView
@@ -66,9 +70,12 @@ private struct Flow: Decodable {
         drawing = Drawing(text: text, assets: assets)
     }
 
+    private var isRecording: Bool { environment["SIM_RECORD"] != nil }
     func run() {
         prepareProcess()
+        if isRecording { MediaClock.now = { MainActor.assumeIsolated { FlowRunner.recordingClock } } }
         launch()
+        if let count = environment["SIM_FRAME_TIMES"].flatMap({ Int($0) }) { timeFrames(count) }
         let steps: [Flow.Step]
         if let path = environment["SIM_FLOW"], let data = FileManager.default.contents(atPath: path) {
             do {
@@ -86,7 +93,37 @@ private struct Flow: Decodable {
         animator = Animator()
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: launchValues(isDark: isDark), imageSize: { [assets] in assets.size($0) }, 
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
+        host.playsAnimatedValues = isRecording
         settle(0.2)
+    }
+    /// Scrolls the middle of the screen up and down and prints how long each part of a frame takes, as the live host does them.
+    private func timeFrames(_ count: Int) -> Never {
+        var times: [(String, [Double])] = [("views and layout", []), ("drawing", []), ("reading pixels", [])], total: [Double] = []
+        var pixels = [UInt8](repeating: 0, count: Int(size.width * scale) * Int(size.height * scale) * 4)
+        host.playsAnimatedValues = true
+        for frame in 0..<count + 10 {
+            var marks = [ProcessInfo.processInfo.systemUptime]
+            func mark() { marks.append(ProcessInfo.processInfo.systemUptime) }
+            let time = marks[0]
+            check(host.scroll(at: CGPoint(x: size.width / 2, y: size.height * 0.6), by: CGSize(width: 0, height: frame / 40 % 2 == 0 ? -7 : 7)), "scroll")
+            host.advance(to: time)
+            animator.update(host.render(at: time), animation: host.animation, at: time)
+            let tree = animator.frame(at: time)
+            mark()
+            let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1))
+            mark()
+            pixels.withUnsafeMutableBytes { _ = sr_image_read_rgba(image, $0.baseAddress, Int64(sr_image_pixel_width(image)) * 4, true) }
+            sr_release(UnsafeMutableRawPointer(image))
+            mark()
+            if frame < 10 { continue }
+            for part in 0..<3 { times[part].1.append((marks[part + 1] - marks[part]) * 1000) }
+            total.append((marks[3] - marks[0]) * 1000)
+        }
+        for (name, values) in times + [("whole frame", total)] {
+            let sorted = values.sorted()
+            print(name.padding(toLength: 18, withPad: " ", startingAt: 0), String(format: "median %6.2f ms, 95%% within %6.2f ms", sorted[count / 2], sorted[count * 95 / 100]))
+        }
+        exit(failures == 0 ? 0 : 1)
     }
     private func check(_ done: Bool, _ what: String) {
         if !done { print("FAILED \(what)"); failures += 1 }
@@ -95,36 +132,54 @@ private struct Flow: Decodable {
         if let name = step.shot { save(name) }
         if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }
         if let label = step.tapLabel { check(host.tap(host.control(label: label)), "tapLabel \(label)") }
+        if let id = step.longPress { check(host.longPress(host.element(identifier: id)), "longPress \(id)") }
         if let p = step.tapAt { check(host.tap(at: CGPoint(x: p[0], y: p[1])), "tapAt \(p)") }
         if let s = step.swipe { check(host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1]), isFlick: true), "swipe \(s)") }
+        if let d = step.drag {
+            // A slow drag that rests before it lets go, so nothing coasts.
+            let now = ProcessInfo.processInfo.systemUptime, a = CGPoint(x: d[0], y: d[1]), b = CGPoint(x: d[2], y: d[3])
+            host.touchBegan(at: a, time: now)
+            for i in 1...20 { let f = Double(i) / 20; host.touchMoved(at: CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f), time: now + f / 2) }
+            host.touchMoved(at: b, time: now + 0.8)
+            host.touchEnded(at: b, time: now + 0.8)
+        }
         if let id = step.swipeLeft {
             let frame = host.element(identifier: id)?.frame
             check(frame.map { host.swipeToDelete(at: CGPoint(x: $0[0] + $0[2] / 2, y: $0[1] + $0[3] / 2)) } ?? false, "swipeLeft \(id)")
         }
         if let string = step.type { check(host.type(string), "type \(string)") }
         if step.relaunch == true { launch() }
+        // Files that an app wrote about itself. Screenshot runs cut waits short, so they may have none.
+        if let name = step.copyFile, let home = environment["CFFIXED_USER_HOME"], isRecording {
+            let target = (environment["SIM_OUT"] ?? ".") + "/" + name
+            try? FileManager.default.removeItem(atPath: target)
+            check((try? FileManager.default.copyItem(atPath: home + "/Documents/" + name, toPath: target)) != nil, "copyFile \(name)")
+        }
         // Lets tasks and timers run. Screenshots show the final state without playing animations,
         // so scripted waits can be shorter.
-        settle(min(step.wait ?? 0, 0.3))
+        settle(isRecording ? step.wait ?? 0 : min(step.wait ?? 0, 0.3))
     }
     private func settle(_ seconds: TimeInterval) {
-        host.render()
+        if !isRecording { host.render() }
         record()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
-        host.render()
+        if !isRecording { host.render() }
         record()
     }
     /// With `SIM_RECORD` set to a number of frames per second, plays what just changed on a clock of
     /// its own and saves every frame, so that recordings do not depend on the machine's speed.
     private func record() {
         guard let rate = environment["SIM_RECORD"].flatMap(Double.init), rate > 0 else { return }
-        animator.update(host.render(), animation: host.animation, at: clock)
+        func update() { animator.update(host.render(at: clock), animation: host.animation, at: clock) }
+        update()
         // Endless animations are cut off after one second.
-        let end = max(animator.end, animator.isAnimating ? clock + 1 : clock)
-        while animator.isAnimating, clock < end {
+        let start = clock
+        while animator.isAnimating || host.isAdvancing, clock < max(animator.end, start + (animator.isAnimating ? 1 : 0), host.isAdvancing ? start + 5 : 0) {
             clock += 1 / rate
+            host.advance(to: clock)
+            if host.needsUpdate { update() }
             frames += 1
-            write(animator.frame(at: clock), to: String(format: "frame-%05d", frames))
+            write(animator.frame(at: clock), to: String(format: "frame-%@-%05d", environment["SIM_SCENARIO"] ?? "0", frames))
         }
     }
     private func save(_ name: String) {

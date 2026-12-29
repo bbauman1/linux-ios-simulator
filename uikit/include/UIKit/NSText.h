@@ -13,6 +13,10 @@ typedef NS_OPTIONS(NSInteger, NSUnderlineStyle) {
   NSUnderlineStyleNone = 0, NSUnderlineStyleSingle = 1, NSUnderlineStyleThick = 2, NSUnderlineStyleDouble = 9,
   NSUnderlineStylePatternDot = 0x100, NSUnderlineStylePatternDash = 0x200,
 };
+typedef NS_ENUM(NSInteger, NSWritingDirection) { NSWritingDirectionNatural = -1, NSWritingDirectionLeftToRight = 0, NSWritingDirectionRightToLeft = 1 };
+typedef NS_OPTIONS(NSUInteger, NSLineBreakStrategy) {
+  NSLineBreakStrategyNone = 0, NSLineBreakStrategyPushOut = 1, NSLineBreakStrategyHangulWordPriority = 2, NSLineBreakStrategyStandard = 0xFFFF,
+};
 UIKIT_EXTERN NSAttributedStringKey const NSFontAttributeName;             // UIFont
 UIKIT_EXTERN NSAttributedStringKey const NSParagraphStyleAttributeName;   // NSParagraphStyle
 UIKIT_EXTERN NSAttributedStringKey const NSForegroundColorAttributeName;  // UIColor
@@ -23,20 +27,86 @@ UIKIT_EXTERN NSAttributedStringKey const NSStrikethroughStyleAttributeName;
 UIKIT_EXTERN NSAttributedStringKey const NSUnderlineColorAttributeName;   // UIColor
 UIKIT_EXTERN NSAttributedStringKey const NSStrikethroughColorAttributeName;
 UIKIT_EXTERN NSAttributedStringKey const NSBaselineOffsetAttributeName;
-/// The first style in a text applies to all of it.
+UIKIT_EXTERN NSAttributedStringKey const NSShadowAttributeName;           // NSShadow
+UIKIT_EXTERN NSAttributedStringKey const NSAttachmentAttributeName;       // NSTextAttachment
+UIKIT_EXTERN NSAttributedStringKey const NSLinkAttributeName;             // NSURL or NSString
+/// These are kept but not drawn.
+UIKIT_EXTERN NSAttributedStringKey const NSLigatureAttributeName;
+UIKIT_EXTERN NSAttributedStringKey const NSTrackingAttributeName;
+UIKIT_EXTERN NSAttributedStringKey const NSStrokeColorAttributeName;
+UIKIT_EXTERN NSAttributedStringKey const NSStrokeWidthAttributeName;
+UIKIT_EXTERN NSAttributedStringKey const NSObliquenessAttributeName;
+UIKIT_EXTERN NSAttributedStringKey const NSExpansionAttributeName;
+UIKIT_EXTERN NSAttributedStringKey const NSTextEffectAttributeName;
+UIKIT_EXTERN NSAttributedStringKey const NSWritingDirectionAttributeName;
+@class UIColor;
+@interface NSShadow : NSObject <NSCopying>
+@property(nonatomic) CGSize shadowOffset;
+@property(nonatomic) CGFloat shadowBlurRadius;
+@property(nullable, nonatomic, strong) id shadowColor;  // UIColor
+@end
+typedef NSString *NSTextTabOptionKey NS_TYPED_ENUM;
+@interface NSTextTab : NSObject <NSCopying>
+- (instancetype)initWithTextAlignment:(NSTextAlignment)alignment location:(CGFloat)location options:(NSDictionary<NSTextTabOptionKey, id> *)options;
+@property(nonatomic, readonly) NSTextAlignment alignment;
+@property(nonatomic, readonly) CGFloat location;
+@property(nonatomic, readonly) NSDictionary<NSTextTabOptionKey, id> *options;
+@end
 @interface NSParagraphStyle : NSObject <NSCopying, NSMutableCopying> {
  @protected
   NSTextAlignment _alignment; NSLineBreakMode _lineBreakMode;
   CGFloat _lineSpacing, _paragraphSpacing, _lineHeightMultiple, _minimumLineHeight, _maximumLineHeight;
+  CGFloat _paragraphSpacingBefore, _firstLineHeadIndent, _headIndent, _tailIndent, _defaultTabInterval;
+  float _hyphenationFactor; BOOL _allowsDefaultTighteningForTruncation, _usesDefaultHyphenation;
+  NSWritingDirection _baseWritingDirection; NSLineBreakStrategy _lineBreakStrategy; NSArray *_tabStops;
 }
 @property(class, nonatomic, readonly) NSParagraphStyle *defaultParagraphStyle;
 @property(nonatomic, readonly) NSTextAlignment alignment;
 @property(nonatomic, readonly) NSLineBreakMode lineBreakMode;
 @property(nonatomic, readonly) CGFloat lineSpacing, paragraphSpacing, lineHeightMultiple, minimumLineHeight, maximumLineHeight;
+@property(nonatomic, readonly) CGFloat paragraphSpacingBefore, firstLineHeadIndent, headIndent, tailIndent, defaultTabInterval;
+@property(nonatomic, readonly) NSWritingDirection baseWritingDirection;
+@property(nonatomic, readonly, copy) NSArray<NSTextTab *> *tabStops;
+/// Kept, but words are not hyphenated.
+@property(nonatomic, readonly) float hyphenationFactor;
+@property(nonatomic, readonly) BOOL usesDefaultHyphenation, allowsDefaultTighteningForTruncation;
+@property(nonatomic, readonly) NSLineBreakStrategy lineBreakStrategy;
 @end
 @interface NSMutableParagraphStyle : NSParagraphStyle
 @property(nonatomic) NSTextAlignment alignment;
 @property(nonatomic) NSLineBreakMode lineBreakMode;
 @property(nonatomic) CGFloat lineSpacing, paragraphSpacing, lineHeightMultiple, minimumLineHeight, maximumLineHeight;
+@property(nonatomic) CGFloat paragraphSpacingBefore, firstLineHeadIndent, headIndent, tailIndent, defaultTabInterval;
+@property(nonatomic) NSWritingDirection baseWritingDirection;
+@property(null_resettable, nonatomic, copy) NSArray<NSTextTab *> *tabStops;
+@property(nonatomic) float hyphenationFactor;
+@property(nonatomic) BOOL usesDefaultHyphenation, allowsDefaultTighteningForTruncation;
+@property(nonatomic) NSLineBreakStrategy lineBreakStrategy;
+- (void)addTabStop:(NSTextTab *)tabStop;
+- (void)setParagraphStyle:(NSParagraphStyle *)style;
+@end
+
+typedef NS_OPTIONS(NSInteger, NSStringDrawingOptions) {
+  NSStringDrawingUsesLineFragmentOrigin = 1 << 0, NSStringDrawingUsesFontLeading = 1 << 1, NSStringDrawingUsesDeviceMetrics = 1 << 3,
+  NSStringDrawingTruncatesLastVisibleLine = 1 << 5,
+};
+@interface NSStringDrawingContext : NSObject
+@property(nonatomic) CGFloat minimumScaleFactor;
+@property(nonatomic, readonly) CGFloat actualScaleFactor;
+@property(nonatomic, readonly) CGRect totalBounds;
+@end
+@interface NSString (NSStringDrawing)
+- (CGSize)sizeWithAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes;
+- (void)drawAtPoint:(CGPoint)point withAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes;
+- (void)drawInRect:(CGRect)rect withAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes;
+- (void)drawWithRect:(CGRect)rect options:(NSStringDrawingOptions)options attributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes context:(nullable NSStringDrawingContext *)context;
+- (CGRect)boundingRectWithSize:(CGSize)size options:(NSStringDrawingOptions)options attributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes context:(nullable NSStringDrawingContext *)context;
+@end
+@interface NSAttributedString (NSStringDrawing)
+- (CGSize)size;
+- (void)drawAtPoint:(CGPoint)point;
+- (void)drawInRect:(CGRect)rect;
+- (void)drawWithRect:(CGRect)rect options:(NSStringDrawingOptions)options context:(nullable NSStringDrawingContext *)context;
+- (CGRect)boundingRectWithSize:(CGSize)size options:(NSStringDrawingOptions)options context:(nullable NSStringDrawingContext *)context;
 @end
 NS_ASSUME_NONNULL_END

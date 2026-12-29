@@ -1,0 +1,1521 @@
+{
+ "role": "application",
+ "label": "GlassSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": []
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  402,
+                  874
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    402,
+                    874
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      402,
+                      874
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        0,
+                        402,
+                        874
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          0,
+                          402,
+                          874
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": "Home",
+                           "value": null,
+                           "frame": [
+                            0,
+                            62,
+                            402,
+                            54
+                           ],
+                           "children": [
+                            {
+                             "role": "heading",
+                             "label": "Home",
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              16.0,
+                              73.667,
+                              47.333,
+                              20.667
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "button",
+                             "label": "Like",
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              200.667,
+                              66,
+                              41,
+                              36
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "button",
+                             "label": "Share",
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              257.667,
+                              66,
+                              38.667,
+                              36
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              316.333,
+                              66,
+                              65.667,
+                              36
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                316.333,
+                                66,
+                                65.667,
+                                36
+                               ],
+                               "children": [
+                                {
+                                 "role": "button",
+                                 "label": "Done",
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  316.333,
+                                  66,
+                                  65.667,
+                                  36
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          },
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            0,
+                            402,
+                            874
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              0,
+                              0,
+                              402,
+                              874
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                0,
+                                0,
+                                402,
+                                874
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  0,
+                                  0,
+                                  402,
+                                  874
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "scrollView",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    0,
+                                    0,
+                                    402,
+                                    874
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "group",
+                                     "label": null,
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      0,
+                                      -506.667,
+                                      402,
+                                      2400
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 0",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        -489.833,
+                                        90.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 1",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        -429.833,
+                                        87,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 2",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        -369.833,
+                                        89.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 3",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        -309.833,
+                                        90.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 4",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        -249.833,
+                                        90.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 5",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        -189.833,
+                                        90.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 6",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        -129.833,
+                                        90.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 7",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        -69.833,
+                                        89,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 8",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        -9.833,
+                                        90.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 9",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        50.167,
+                                        90.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 10",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        110.167,
+                                        101.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 11",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        170.167,
+                                        97.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 12",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        230.167,
+                                        100.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 13",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        290.167,
+                                        101,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 14",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        350.167,
+                                        101.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 15",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        410.167,
+                                        101,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 16",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        470.167,
+                                        101.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 17",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        530.167,
+                                        99.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 18",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        590.167,
+                                        101.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 19",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        650.167,
+                                        101.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 20",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        710.167,
+                                        104.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 21",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        770.167,
+                                        100.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 22",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        830.167,
+                                        103.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 23",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        890.167,
+                                        103.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 24",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        950.167,
+                                        104,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 25",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1010.167,
+                                        103.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 26",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1070.167,
+                                        104,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 27",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1130.167,
+                                        102.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 28",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1190.167,
+                                        104.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 29",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1250.167,
+                                        104.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 30",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1310.167,
+                                        104.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 31",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1370.167,
+                                        101,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 32",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1430.167,
+                                        103.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 33",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1490.167,
+                                        104.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 34",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1550.167,
+                                        104.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 35",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1610.167,
+                                        104.333,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 36",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1670.167,
+                                        104.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 37",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1730.167,
+                                        103,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 38",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1790.167,
+                                        104.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "staticText",
+                                       "label": "  Stripe 39",
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        1850.167,
+                                        104.667,
+                                        26.333
+                                       ],
+                                       "children": []
+                                      }
+                                     ]
+                                    },
+                                    {
+                                     "role": "group",
+                                     "label": null,
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      0,
+                                      0.0,
+                                      402,
+                                      874
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        0,
+                                        402,
+                                        156.0
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        748,
+                                        402,
+                                        126
+                                       ],
+                                       "children": []
+                                      }
+                                     ]
+                                    },
+                                    {
+                                     "role": "group",
+                                     "label": null,
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      0,
+                                      0.0,
+                                      402,
+                                      874
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        0,
+                                        402,
+                                        156.0
+                                       ],
+                                       "children": []
+                                      },
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        0,
+                                        748,
+                                        402,
+                                        126
+                                       ],
+                                       "children": []
+                                      }
+                                     ]
+                                    },
+                                    {
+                                     "role": "scrollIndicator",
+                                     "label": "Vertical scroll bar, 4 pages",
+                                     "identifier": null,
+                                     "value": "36%",
+                                     "frame": [
+                                      369,
+                                      116.0,
+                                      30,
+                                      675
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        396,
+                                        279.333,
+                                        3,
+                                        225
+                                       ],
+                                       "children": []
+                                      }
+                                     ]
+                                    },
+                                    {
+                                     "role": "scrollIndicator",
+                                     "label": "Vertical scroll bar, 4 pages",
+                                     "identifier": null,
+                                     "value": "36%",
+                                     "frame": [
+                                      369,
+                                      116.0,
+                                      30,
+                                      675
+                                     ],
+                                     "children": [
+                                      {
+                                       "role": "group",
+                                       "label": null,
+                                       "identifier": null,
+                                       "value": null,
+                                       "frame": [
+                                        396,
+                                        279.333,
+                                        3,
+                                        225
+                                       ],
+                                       "children": []
+                                      }
+                                     ]
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          },
+                          {
+                           "role": "group",
+                           "label": "Toolbar",
+                           "identifier": "Toolbar",
+                           "value": null,
+                           "frame": [
+                            0,
+                            0,
+                            402,
+                            874
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              0,
+                              0,
+                              402,
+                              874
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  742,
+                  402,
+                  132
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    402,
+                    874
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": "Tab Bar",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      791,
+                      402,
+                      83
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        28,
+                        798,
+                        48,
+                        48
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          28,
+                          798,
+                          48,
+                          48
+                         ],
+                         "children": [
+                          {
+                           "role": "radioButton",
+                           "label": "Home",
+                           "identifier": null,
+                           "value": 1,
+                           "frame": [
+                            28,
+                            798,
+                            48,
+                            48
+                           ],
+                           "children": [
+                            {
+                             "role": "image",
+                             "label": "home",
+                             "identifier": "house.fill",
+                             "value": null,
+                             "frame": [
+                              35.333,
+                              808,
+                              33.333,
+                              28
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          28,
+                          798,
+                          48,
+                          48
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        326,
+                        798,
+                        48,
+                        48
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          326,
+                          798,
+                          48,
+                          48
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            326,
+                            798,
+                            48,
+                            48
+                           ],
+                           "children": [
+                            {
+                             "role": "radioButton",
+                             "label": "Search",
+                             "identifier": null,
+                             "value": 0,
+                             "frame": [
+                              326,
+                              798,
+                              48,
+                              48
+                             ],
+                             "children": [
+                              {
+                               "role": "image",
+                               "label": "Search",
+                               "identifier": "magnifyingglass",
+                               "value": null,
+                               "frame": [
+                                336.333,
+                                808.667,
+                                27.667,
+                                26.667
+                               ],
+                               "children": []
+                              }
+                             ]
+                            }
+                           ]
+                          },
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            326,
+                            798,
+                            48,
+                            48
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      90,
+                      798,
+                      222,
+                      48
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        90,
+                        798,
+                        222,
+                        48
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          90,
+                          798,
+                          222,
+                          48
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Now playing",
+                           "identifier": "accessory",
+                           "value": null,
+                           "frame": [
+                            154.5,
+                            811.833,
+                            93,
+                            20.333
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    742,
+                    402,
+                    132
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      742,
+                      402,
+                      132
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        742,
+                        402,
+                        132
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          742,
+                          402,
+                          132
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            742,
+                            402,
+                            132
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              0,
+                              742,
+                              402,
+                              139
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          742,
+                          402,
+                          132
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            742,
+                            402,
+                            139
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      742,
+                      402,
+                      132
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        742,
+                        402,
+                        132
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          742,
+                          402,
+                          132
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            742,
+                            402,
+                            132
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              0,
+                              742,
+                              402,
+                              139
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          742,
+                          402,
+                          132
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            742,
+                            402,
+                            139
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

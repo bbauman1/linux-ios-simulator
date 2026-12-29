@@ -1,0 +1,83 @@
+import Dispatch
+import Foundation
+
+open class BGTaskRequest: NSObject, NSCopying, @unchecked Sendable {
+  public let identifier: String
+  open var earliestBeginDate: Date?
+  init(_ identifier: String) { self.identifier = identifier }
+  open func copy(with zone: NSZone? = nil) -> Any { self }
+}
+open class BGAppRefreshTaskRequest: BGTaskRequest, @unchecked Sendable { public init(identifier: String) { super.init(identifier) } }
+open class BGProcessingTaskRequest: BGTaskRequest, @unchecked Sendable {
+  open var requiresNetworkConnectivity = false, requiresExternalPower = false
+  public init(identifier: String) { super.init(identifier) }
+}
+open class BGTask: NSObject, @unchecked Sendable {
+  public let identifier: String
+  open var expirationHandler: (() -> Void)?
+  private let lock = NSLock(); private var done = false
+  init(_ identifier: String) { self.identifier = identifier }
+  open func setTaskCompleted(success: Bool) {
+    guard lock.withLock({ let first = !done; done = true; return first }) else { return }
+    NotificationCenter.default.post(name: .init("SimulatorBackgroundTaskCompleted"), object: nil, userInfo: ["identifier": identifier, "success": success])
+  }
+}
+open class BGAppRefreshTask: BGTask, @unchecked Sendable {}
+open class BGProcessingTask: BGTask, @unchecked Sendable {}
+
+/// Tasks only run when somebody asks: post `SimulatorBackgroundTaskLaunch` to the default notification center with "identifier".
+/// `SimulatorBackgroundTaskExpire` calls the expiration handler of a running one.
+open class BGTaskScheduler: NSObject, @unchecked Sendable {
+  public static let shared = BGTaskScheduler()
+  public static let errorDomain = "BGTaskSchedulerErrorDomain"
+  public struct Error: CustomNSError, Swift.Error, Sendable {
+    public enum Code: Int, Sendable { case unavailable = 1, tooManyPendingTaskRequests, notPermitted }
+    public let code: Code
+    public init(_ code: Code) { self.code = code }
+    public static var errorDomain: String { BGTaskScheduler.errorDomain }
+    public var errorCode: Int { code.rawValue }
+  }
+  private let lock = NSLock()
+  private var handlers: [String: (DispatchQueue?, (BGTask) -> Void)] = [:], requests: [BGTaskRequest] = [], running: [String: BGTask] = [:]
+  private override init() {
+    super.init()
+    NotificationCenter.default.addObserver(forName: .init("SimulatorBackgroundTaskLaunch"), object: nil, queue: nil) { [weak self] in ($0.userInfo?["identifier"] as? String).map { self?.launch($0) } }
+    NotificationCenter.default.addObserver(forName: .init("SimulatorBackgroundTaskExpire"), object: nil, queue: nil) { [weak self] note in
+      guard let self, let id = note.userInfo?["identifier"] as? String else { return }
+      self.lock.withLock { self.running.removeValue(forKey: id) }?.expirationHandler?()
+    }
+  }
+  private var permitted: [String] { Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? [] }
+  private func isPermitted(_ id: String) -> Bool { permitted.contains { $0 == id || ($0.hasSuffix("*") && id.hasPrefix($0.dropLast())) } }
+
+  @discardableResult
+  open func register(forTaskWithIdentifier identifier: String, using queue: DispatchQueue?, launchHandler: @escaping (BGTask) -> Void) -> Bool {
+    guard isPermitted(identifier) else { return false }
+    return lock.withLock { if handlers[identifier] != nil { return false }; handlers[identifier] = (queue, launchHandler); return true }
+  }
+  open func submit(_ request: BGTaskRequest) throws {
+    guard isPermitted(request.identifier) else { throw Error(.notPermitted) }
+    try lock.withLock {
+      requests.removeAll { $0.identifier == request.identifier }
+      if requests.count(where: { type(of: $0) == type(of: request) }) >= (request is BGAppRefreshTaskRequest ? 1 : 10) { throw Error(.tooManyPendingTaskRequests) }
+      requests.append(request)
+    }
+  }
+  open func cancel(taskRequestWithIdentifier identifier: String) { lock.withLock { requests.removeAll { $0.identifier == identifier } } }
+  open func cancelAllTaskRequests() { lock.withLock { requests = [] } }
+  open func getPendingTaskRequests(completionHandler: @escaping @Sendable ([BGTaskRequest]) -> Void) { let all = lock.withLock { requests }; DispatchQueue.global().async { completionHandler(all) } }
+  open func pendingTaskRequests() async -> [BGTaskRequest] { lock.withLock { requests } }
+
+  private func launch(_ identifier: String) {
+    let ready = lock.withLock { () -> (DispatchQueue?, (BGTask) -> Void, BGTask)? in
+      guard let (queue, handler) = handlers[identifier] else { return nil }
+      let request = requests.firstIndex { $0.identifier == identifier }.map { requests.remove(at: $0) }
+      let task = request is BGProcessingTaskRequest ? BGProcessingTask(identifier) : BGAppRefreshTask(identifier)
+      running[identifier] = task
+      return (queue, handler, task)
+    }
+    guard let (queue, handler, task) = ready else { return }
+    nonisolated(unsafe) let run = handler
+    (queue ?? .global()).async { run(task) }
+  }
+}

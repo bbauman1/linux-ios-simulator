@@ -112,7 +112,7 @@ struct SIMSolver {
       if (!r.cells.empty()) {
         int32_t in = -1;
         for (auto &c : r.cells) if (pivotable(c.first)) { in = c.first; break; }
-        if (in < 0) return false;
+        if (in < 0) return ok;  // only dummies are left: it repeats what is known, or can't hold
         r.add(art, -1);
         r.solveFor(in);
         substitute(in, r);

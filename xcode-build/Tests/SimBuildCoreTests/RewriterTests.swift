@@ -1,0 +1,93 @@
+import Foundation
+import Testing
+@testable import SimBuildCore
+
+@Suite struct RewriterTests {
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("rewriter-\(UUID().uuidString)").path
+
+    private func simbuild(_ command: String) throws -> ProcessResult {
+        try runProcess([Bundle.main.bundlePath + "/simbuild", command, folder + "/Package", "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+    }
+
+    @Test func rewritesModulesThatNeedIt() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        // Takes out @objc, and turns the word GREETING into what another file says.
+        try Files.writeIfChanged("""
+        import json, os, sys
+        a = dict(zip(sys.argv[2::2], sys.argv[3::2])); assert sys.argv[1] == "extra"
+        paths = open(a["--sources"]).read().split("\\n")[:-1]
+        texts = {p: open(p).read() for p in paths}
+        assert not any("os(iOS)" in t for t in texts.values())
+        if "STOP" in "".join(texts.values()): sys.exit("cannot rewrite " + a["--module"])
+        word = next(t for t in texts.values() if "// word: " in t).split("// word: ")[1].split()[0]
+        done = {}
+        for p, t in texts.items():
+            new = t.replace("@objc", "     ").replace("GREETING", word)
+            if new != t:
+                done[p] = os.path.join(a["--output"], os.path.basename(p)); open(done[p], "w").write(new)
+        json.dump(done, open(a["--map"], "w"))
+        """, to: folder + "/rewrite.py")
+        try Files.writeIfChanged(#"{ "sourceRewriter": ["python3", "$(TOOLCHAIN_FILE_DIR)/rewrite.py", "extra"] }"#, to: folder + "/toolchain.json")
+        try Files.writeIfChanged("""
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "Package", targets: [.executableTarget(name: "Tool", dependencies: ["Plain"]), .target(name: "Plain")])
+        """, to: folder + "/Package/Package.swift")
+        try Files.writeIfChanged("public let plain = \"GREETING\"\n", to: folder + "/Package/Sources/Plain/Plain.swift")
+        try Files.writeIfChanged("// word: hello\n", to: folder + "/Package/Sources/Tool/Word.swift")
+        try Files.writeIfChanged("""
+        import Plain
+        #if os(iOS)
+        final class Button { @objc func tap() -> String { "GREETING" } }
+        #endif
+        print(Button().tap(), plain, #line)
+        """, to: folder + "/Package/Sources/Tool/main.swift")
+
+        func run() throws -> String {
+            let build = try simbuild("build")
+            #expect(build.status == 0, "\(build.output)\(build.errors)")
+            let plan = try JSONDecoder().decode(BuildPlan.self, from: Data(contentsOf: URL(fileURLWithPath: folder + "/out/plan.json")))
+            let link = try #require(plan.tasks.first { $0.description == "Link Tool" })
+            return try runProcess([link.outputs[0]]).output
+        }
+        #expect(try run() == "hello GREETING 5\n")
+        // Only the other file changes, but this one has to be compiled again.
+        try Files.writeIfChanged("// word: goodbye\n", to: folder + "/Package/Sources/Tool/Word.swift")
+        #expect(try run() == "goodbye GREETING 5\n")
+
+        try Files.writeIfChanged("// word: a STOP\n", to: folder + "/Package/Sources/Tool/Word.swift")
+        let failed = try simbuild("build")
+        #expect(failed.status != 0 && (failed.output + failed.errors).contains("cannot rewrite Tool"))
+    }
+}
+
+@Suite struct LinuxPackageTests {
+    /// The simulator answers `#if os(iOS)` with yes, except in packages that the toolchain file lists.
+    @Test(arguments: [("", "ios with-ios"), (#""linuxPackages": ["plain"]"#, "linux with-linux")])
+    func platform(keys: String, expected: String) throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("linux-\(UUID().uuidString)/Plain").path
+        defer { try? FileManager.default.removeItem(atPath: folder.deletingLastPathComponent) }
+        try Files.writeIfChanged("{ \(keys) }", to: folder + "/toolchain.json")
+        try Files.writeIfChanged("""
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "Plain", targets: [.executableTarget(name: "Tool", swiftSettings: [
+            .define("WITH_IOS", .when(platforms: [.iOS])), .define("WITH_LINUX", .when(platforms: [.linux]))])])
+        """, to: folder + "/Package.swift")
+        try Files.writeIfChanged("""
+        #if os(iOS)
+        let system = "ios"
+        #elseif os(Linux)
+        let system = "linux"
+        #endif
+        #if WITH_IOS
+        print(system, "with-ios")
+        #elseif WITH_LINUX
+        print(system, "with-linux")
+        #endif
+        """, to: folder + "/Sources/Tool/main.swift")
+        let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder, "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+        #expect(result.status == 0, "\(result.output)\(result.errors)")
+        #expect(try runProcess([folder + "/out/Products/Debug-iphonesimulator/Tool"]).output.trimmed == expected)
+    }
+}

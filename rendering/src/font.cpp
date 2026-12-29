@@ -6,6 +6,8 @@
 #include "include/core/SkStream.h"
 #include "include/ports/SkFontMgr_empty.h"
 
+#include <unicode/unorm2.h>
+
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -26,6 +28,7 @@ struct Face {
     std::string display;
     int weight;
     bool italic, regular_width;
+    bool tuned = false;  // our copy with other letter widths, for "system" only
 };
 
 std::string lower(const char *s) {
@@ -55,14 +58,76 @@ const std::map<std::string, std::vector<const char *>> &aliases() {
     return t;
 }
 // Tried in this order for characters the chosen font lacks, then the rest.
-const char *const kFallback[] = {"inter", "noto sans", "dejavu sans", "noto sans cjk jp", "noto sans cjk sc", "wenquanyi zen hei",
-                                 "ipagothic", "noto sans arabic", "noto sans hebrew", "noto sans thai", "noto sans devanagari", "freesans"};
+// Chinese shapes come before Japanese ones, as on an iPhone set to English.
+const char *const kFallback[] = {"inter", "noto sans", "noto sans cjk sc", "noto sans cjk jp", "noto looped thai", "noto sans arabic", "noto sans hebrew",
+                                 "noto sans thai", "noto sans devanagari", "noto sans bengali", "noto sans tamil", "noto sans georgian", "noto sans armenian",
+                                 "dejavu sans", "wenquanyi zen hei", "ipagothic"};
 const char kEmoji[] = "noto color emoji";
 
 class Manager;
+// Changes to single letters' widths, in thousandths of an em, that bring Inter
+// closer to the widths iOS gives whole strings. By cut (text, display).
+struct LetterWidth { char16_t letter; short em[2]; };
+const LetterWidth kLetters[] = {
+#include "system_letter_widths.inc"
+};
+// The font with those widths. Only the horizontal metrics table changes.
+sk_sp<SkTypeface> with_letter_widths(const sk_sp<SkTypeface> &face, bool display, SkFontMgr &loader) {
+    int index = 0;
+    auto stream = face->openStream(&index);
+    if (!stream || index) return nullptr;
+    auto data = SkData::MakeUninitialized(stream->getLength());
+    auto *d = (uint8_t *)data->writable_data();
+    const size_t size = data->size();
+    if (stream->read(d, size) != size || size < 12) return nullptr;
+    auto u16 = [&](size_t at) { return at + 2 <= size ? d[at] << 8 | d[at + 1] : 0; };
+    auto u32 = [&](size_t at) { return (size_t)u16(at) << 16 | (size_t)u16(at + 2); };
+    size_t hmtx = 0, hhea = 0;
+    for (int i = 0, n = u16(4); i < n; i++) {
+        const size_t at = 12 + 16 * (size_t)i;
+        if (u32(at) == SkSetFourByteTag('h', 'm', 't', 'x')) hmtx = u32(at + 8);
+        if (u32(at) == SkSetFourByteTag('h', 'h', 'e', 'a')) hhea = u32(at + 8);
+    }
+    const int count = hhea ? u16(hhea + 34) : 0;
+    if (!hmtx || !count || hmtx + (size_t)count * 4 > size) return nullptr;
+    const double em = face->getUnitsPerEm() / 1000.0;
+    std::set<int> done;
+    UErrorCode e = U_ZERO_ERROR;
+    const UNormalizer2 *nfd = unorm2_getNFDInstance(&e);
+    for (char16_t c = 0x20; c < 0x250; c++) {
+        char16_t base = c, parts[8];
+        UErrorCode bad = U_ZERO_ERROR;
+        // An accented letter follows the plain one.
+        if (c >= 0xC0 && U_SUCCESS(e) && unorm2_getRawDecomposition(nfd, c, parts, 8, &bad) > 0 && U_SUCCESS(bad)) base = parts[0];
+        const int glyph = face->unicharToGlyph(c);
+        if (!glyph || glyph >= count || !done.insert(glyph).second) continue;
+        for (auto &l : kLetters) if (l.letter == base) {
+            const size_t at = hmtx + 4 * (size_t)glyph;
+            const int w = std::max(0, u16(at) + (int)std::lround(l.em[display] * em));
+            d[at] = (uint8_t)(w >> 8); d[at + 1] = (uint8_t)w;
+        }
+    }
+    return loader.makeFromData(data);
+}
+
 struct Registry {
+    std::map<int, int> tuned;
+    // The face to use for "system" in place of an Inter face.
+    int tuned_face(int face) {
+        static const bool off = std::getenv("SIMRENDER_NO_SPACING") != nullptr;  // for fitting
+        if (off) return face;
+        auto known = tuned.find(face);
+        if (known != tuned.end()) return known->second;
+        Face f = faces[face];
+        f.typeface = with_letter_widths(f.typeface, f.family == "inter display", *loader);
+        f.tuned = true;
+        if (!f.typeface) return tuned[face] = face;
+        faces.push_back(f);
+        return tuned[face] = (int)faces.size() - 1;
+    }
     std::vector<Face> faces;
     std::vector<int> fallback;
+    std::string chinese = "noto sans cjk sc";  // for characters that several languages share
     sk_sp<SkFontMgr> loader = SkFontMgr_New_Custom_Empty();
     sk_sp<skia::textlayout::FontCollection> collection;
     bool scanned = false;
@@ -124,7 +189,7 @@ struct Registry {
         double best_score = 1e9;
         for (int i = 0; i < (int)faces.size(); i++) {
             auto &f = faces[i];
-            if (f.family != family) continue;
+            if (f.family != family || f.tuned) continue;
             double d = f.weight - weight;
             double score = std::fabs(d) + ((weight > 500) == (d < 0) ? 0.5 : 0) + (f.italic != italic ? 2000 : 0) + (f.regular_width ? 0 : 1000);
             if (score < best_score) { best_score = score; best = i; }
@@ -145,9 +210,14 @@ struct Registry {
             int i = match(n, 400, false);
             if (i >= 0) fallback.push_back(i);
         };
-        for (auto *n : kFallback) add_family(n);
+        for (auto *n : kFallback) {
+            if (!std::strncmp(n, "noto sans cjk", 13)) add_family(chinese);
+            add_family(n);
+        }
         std::set<std::string> rest;
-        for (auto &f : faces) rest.insert(f.family);
+        for (auto &f : faces) if (!f.tuned) rest.insert(f.family);
+        for (auto &n : rest) if (n.rfind("noto sans", 0) == 0) add_family(n);
+        for (auto &n : rest) if (n.rfind("noto serif", 0) && n.rfind("unifont", 0)) add_family(n);
         for (auto &n : rest) add_family(n);
         int emoji = match(kEmoji, 400, false);  // last: it also has digits
         if (emoji >= 0) fallback.push_back(emoji);
@@ -235,8 +305,24 @@ void system_spacing(double size, double weight, double *other, double *digit) {
     *digit = out[1] * size;
 }
 
+// Equal-width digits.
+struct EqualDigits { double size; double em[4]; };
+const EqualDigits kEqualDigits[] = {
+#include "system_equal_digits.inc"
+};
+double equal_digit_width(double size, double weight) {
+    const EqualDigits *a = kEqualDigits, *end = std::end(kEqualDigits) - 1;
+    while (a < end && a[1].size <= size) a++;
+    const EqualDigits *b = a < end && !(a->size < 20 && a[1].size >= 20) ? a + 1 : a;
+    const double u = b == a ? 0 : std::clamp((size - a->size) / (b->size - a->size), 0.0, 1.0), w = std::clamp((weight - 400) / 100, 0.0, 3.0);
+    const int i = std::min(2, (int)w);
+    auto at = [&](const EqualDigits *s) { return s->em[i] + (s->em[i + 1] - s->em[i]) * (w - i); };
+    return (at(a) + (at(b) - at(a)) * u) * size;
+}
+
 SrFont *make(int face, const std::string &family, double size, double weight, bool italic) {
     auto &r = registry();
+    if (family == "system" && face >= 0 && r.faces[face].family.rfind("inter", 0) == 0) face = r.tuned_face(face);
     auto *f = new SrFont;
     f->face = face;
     f->typeface = face >= 0 ? r.faces[face].typeface : SkTypeface::MakeEmpty();
@@ -289,6 +375,18 @@ sk_sp<skia::textlayout::FontCollection> fonts::collection() {
     }
     return r.collection;
 }
+uint32_t fonts::face_id(int face) { return registry().faces[face].typeface->uniqueID(); }
+int fonts::text_face(int32_t c, double weight, bool italic) {
+    auto &r = registry();
+    const int emoji = emoji_face();
+    for (int i : r.fallback_faces()) {
+        if (i == emoji || !r.faces[i].typeface->unicharToGlyph(c)) continue;
+        int m = r.match(r.faces[i].family, weight, italic);
+        return r.faces[m].typeface->unicharToGlyph(c) ? m : i;
+    }
+    return -1;
+}
+int fonts::emoji_face() { return registry().match(kEmoji, 400, false); }
 SkString fonts::exact_family(int face) { return SkStringPrintf("face#%d", face); }
 
 SkFont SrFont::skfont() const {
@@ -302,13 +400,25 @@ SkFont SrFont::skfont() const {
 
 int32_t sr_fonts_register_file(const char *path) { Lock l(text_mutex()); return path ? registry().add_file(path) : 0; }
 int32_t sr_fonts_register_directory(const char *path) { Lock l(text_mutex()); return path ? registry().add_directory(path) : 0; }
+void sr_fonts_set_language(const char *tag) {
+    Lock l(text_mutex());
+    const std::string t = lower(tag ? tag : "");
+    auto starts = [&](const char *s) { return t.rfind(s, 0) == 0; };
+    std::string f = starts("ja") ? "noto sans cjk jp" : starts("ko") ? "noto sans cjk kr" : starts("zh-hk") || starts("zh-hant-hk") ? "noto sans cjk hk"
+                  : starts("zh-hant") || starts("zh-tw") ? "noto sans cjk tc" : "noto sans cjk sc";
+    auto &r = registry();
+    if (r.chinese == f) return;
+    r.chinese = f;
+    r.fallback.clear();
+    r.collection = nullptr;
+}
 int32_t sr_fonts_register_data(const void *d, size_t n) { Lock l(text_mutex()); return d && n ? registry().add(SkData::MakeWithCopy(d, n)) : 0; }
 bool sr_font_family_exists(const char *family) { Lock l(text_mutex()); return !registry().resolve(lower(family)).empty(); }
 void sr_fonts_visit_families(void (*visit)(void *, const char *), void *user) {
     std::set<std::string> names;
     {
         Lock l(text_mutex());
-        for (auto &f : registry().faces) names.insert(f.display);
+        for (auto &f : registry().faces) if (!f.tuned) names.insert(f.display);
     }
     if (visit) for (auto &n : names) visit(user, n.c_str());
 }
@@ -332,6 +442,29 @@ SrFont *sr_font_create_postscript(const char *ps, double size) {
         if (f.postscript == ps) return make(i, f.family, size > 0 ? size : 17, f.weight, f.italic);
     }
     return nullptr;
+}
+SrFont *sr_font_copy_monospaced_digits(const SrFont *f) {
+    if (!f) return nullptr;
+    Lock l(text_mutex());
+    auto *r = new SrFont;
+    r->face = f->face; r->typeface = f->typeface; r->family = f->family;
+    r->size = f->size; r->weight = f->weight; r->italic = f->italic;
+    r->draw_scale = f->draw_scale; r->tracking = f->tracking; r->digit_tracking = f->digit_tracking;
+    r->metrics = f->metrics;
+    r->equal_digits = -1;  // asks the layout for the font's own equal-width digits
+    SrTextAttributes a = sr_text_attributes_default();
+    a.font = r;
+    SrText *t = sr_text_create();
+    sr_text_append(t, "0", 1, &a);
+    SrTextLayout *one = sr_text_layout_create(t, nullptr);
+    r->equal_digits = sr_text_layout_size(one).width;
+    if (f->digit_tracking) {  // the stand-in for San Francisco
+        const double want = equal_digit_width(f->size, f->weight);
+        r->digit_tracking += want - r->equal_digits;
+        r->equal_digits = want;
+    }
+    sr_release(one); sr_release(t);
+    return r;
 }
 SrFontMetrics sr_font_metrics(const SrFont *f) { return f ? f->metrics : SrFontMetrics{}; }
 double sr_font_weight(const SrFont *f) { return f ? f->weight : 0; }
@@ -365,7 +498,10 @@ void sr_font_advances(const SrFont *f, const uint16_t *g, double *out, int32_t n
     f->skfont().getWidths({g, (size_t)n}, w);
     uint16_t digits[10];
     for (int i = 0; i < 10; i++) digits[i] = f->typeface->unicharToGlyph('0' + i);
-    for (int i = 0; i < n; i++) out[i] = w[i] + (w[i] <= 0 ? 0 : std::find(digits, digits + 10, g[i]) != digits + 10 ? f->digit_tracking : f->tracking);
+    for (int i = 0; i < n; i++) {
+        bool digit = std::find(digits, digits + 10, g[i]) != digits + 10;
+        out[i] = digit && f->equal_digits > 0 ? f->equal_digits : w[i] + (w[i] <= 0 ? 0 : digit ? f->digit_tracking : f->tracking);
+    }
 }
 SrPath *sr_font_copy_glyph_path(const SrFont *f, uint16_t glyph) {
     auto *r = new SrPath;

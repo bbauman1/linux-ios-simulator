@@ -2,6 +2,8 @@
 #include "internal.h"
 
 #include "include/core/SkBitmap.h"
+#include "include/core/SkCanvas.h"
+#include "include/core/SkImage.h"
 #include "include/core/SkImageFilter.h"
 #include "src/core/SkImageFilterTypes.h"
 #include "src/core/SkImageFilter_Base.h"
@@ -13,6 +15,157 @@
 #include <cmath>
 
 namespace {
+// The loops below are compiled for several generations of CPUs, and work on one color at a time, so that they handle 8 or 16 pixels at once.
+#if defined(__x86_64__)
+#define SR_CLONES __attribute__((target_clones("arch=x86-64-v4", "arch=x86-64-v3", "default")))
+#else
+#define SR_CLONES
+#endif
+constexpr int kSteps = 256 * 4;
+
+// Adds the remapped colors of n pixels to three rows of sums.
+SR_CLONES void add_remapped(const uint32_t *__restrict row, int n, const float *__restrict curve, float chroma, int red, int blue,
+                            float *__restrict sr, float *__restrict sg, float *__restrict sb) {
+    constexpr int kRun = 64;
+    int index[kRun];
+    float r[kRun], g[kRun], b[kRun], t[kRun];
+    for (int from = 0; from < n; from += kRun) {
+        const int m = std::min(kRun, n - from);
+        for (int i = 0; i < m; i++) {
+            uint32_t p = row[from + i];
+            r[i] = (float)(int)(p >> red & 255), g[i] = (float)(int)(p >> 8 & 255), b[i] = (float)(int)(p >> blue & 255);
+            float l = 0.2126f * r[i] + 0.7152f * g[i] + 0.0722f * b[i];
+            index[i] = (int)(l * (kSteps / 255.0f) + 0.5f);
+            t[i] = -chroma * l;
+        }
+        for (int i = 0; i < m; i++) t[i] += curve[index[i]];
+        auto limit = [](float v) { v = v < 0 ? 0 : v; return v > 255 ? 255 : v; };
+        for (int i = 0; i < m; i++) {
+            sr[from + i] += limit(t[i] + chroma * r[i]);
+            sg[from + i] += limit(t[i] + chroma * g[i]);
+            sb[from + i] += limit(t[i] + chroma * b[i]);
+        }
+    }
+}
+SR_CLONES void add_scaled(float *__restrict to, const float *__restrict from, float weight, int n) {
+    for (int i = 0; i < n; i++) to[i] += weight * from[i];
+}
+SR_CLONES void widen_row(float *__restrict to, int n, const float *__restrict from, const int *__restrict at, const int *__restrict next, const float *__restrict t) {
+    for (int x = 0; x < n; x++) to[x] = from[at[x]] + t[x] * (from[next[x]] - from[at[x]]);
+}
+// Blends two rows, each with the three colors one after the other.
+SR_CLONES void write_row(uint32_t *__restrict to, int n, const float *__restrict a, const float *__restrict b, float t, int red, int blue) {
+    for (int x = 0; x < n; x++) {
+        auto mix = [&](int k) { float p = a[k * n + x]; return (uint32_t)(int)(p + t * (b[k * n + x] - p) + 0.5f); };
+        to[x] = 0xff000000u | mix(0) << red | mix(1) << 8 | mix(2) << blue;
+    }
+}
+
+// Three planes of floats, one for each color.
+struct Planes {
+    int w, h;
+    std::vector<float> data;
+    Planes(int w, int h) : w(w), h(h), data((size_t)3 * w * h) {}
+    float *row(int k, int y) { return &data[((size_t)k * h + y) * w]; }
+};
+// Gaussian over the rows, with the weights that fall outside left out.
+void blur_rows(Planes &from, Planes &to, const std::vector<float> &g) {
+    const int reach = (int)g.size() - 1;
+    for (int y = 0; y < from.h; y++) {
+        const int a = std::max(0, y - reach), b = std::min(from.h - 1, y + reach);
+        float total = 0;
+        for (int j = a; j <= b; j++) total += g[std::abs(y - j)];
+        for (int k = 0; k < 3; k++) {
+            std::fill_n(to.row(k, y), to.w, 0.0f);
+            for (int j = a; j <= b; j++) add_scaled(to.row(k, y), from.row(k, j), g[std::abs(y - j)] / total, from.w);
+        }
+    }
+}
+Planes turned(Planes &p) {
+    Planes out(p.h, p.w);
+    for (int k = 0; k < 3; k++) for (int y = 0; y < p.h; y++) {
+        const float *from = p.row(k, y);
+        for (int x = 0; x < p.w; x++) out.row(k, x)[y] = from[x];
+    }
+    return out;
+}
+
+void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint origin, SkBitmap &out, float sigma) {
+    const int red = out.colorType() == kRGBA_8888_SkColorType ? 0 : 16, blue = 16 - red;
+    const int w = out.width(), h = out.height();
+    const int cell = std::clamp((int)(sigma / 3), 1, 16), cw = (w + cell - 1) / cell, ch = (h + cell - 1) / cell;
+    float curve[kSteps + 2];
+    for (int i = 0; i <= kSteps + 1; i++) {
+        float x = std::min((float)i / kSteps, 1.0f) * 8;
+        int n = std::min((int)x, 7);
+        curve[i] = 255 * (float)(material.curve[n] + (x - n) * (material.curve[n + 1] - material.curve[n]));
+    }
+    // Remapped colors, averaged over cells. The backdrop may not cover everything; the rest counts as black.
+    Planes small(cw, ch), sums(w, 1);
+    std::vector<uint32_t> padded(w);
+    const int left = std::clamp(origin.x(), 0, w), right = std::clamp(origin.x() + in.width(), left, w);
+    for (int cy = 0; cy < ch; cy++) {
+        std::fill(sums.data.begin(), sums.data.end(), 0.0f);
+        const int y0 = cy * cell, y1 = std::min(h, y0 + cell);
+        for (int y = y0; y < y1; y++) {
+            const bool covered = y >= origin.y() && y < origin.y() + in.height() && left < right;
+            const uint32_t *row = covered ? in.getAddr32(left - origin.x(), y - origin.y()) : nullptr;
+            if (!covered || left > 0 || right < w) {
+                std::fill(padded.begin(), padded.end(), 0u);
+                if (covered) std::copy_n(row, right - left, padded.begin() + left);
+                row = padded.data();
+            }
+            add_remapped(row, w, curve, (float)material.chroma, red, blue, sums.row(0, 0), sums.row(1, 0), sums.row(2, 0));
+        }
+        for (int k = 0; k < 3; k++) {
+            const float *from = sums.row(k, 0);
+            float *to = small.row(k, cy);
+            for (int cx = 0; cx < cw; cx++) {
+                const int x0 = cx * cell, x1 = std::min(w, x0 + cell);
+                float sum = 0;
+                for (int x = x0; x < x1; x++) sum += from[x];
+                to[cx] = sum / (float)((y1 - y0) * (x1 - x0));
+            }
+        }
+    }
+    if (sigma > 0.3f) {
+        // Averaging over cells and blending between them already blurs a little.
+        const float s = std::sqrt(sigma * sigma - (cell * cell - 1) / 4.0f) / cell;
+        std::vector<float> g((size_t)std::ceil(3 * s) + 1);
+        for (size_t i = 0; i < g.size(); i++) g[i] = std::exp(-0.5f * i * i / (s * s));
+        Planes side = turned(small), done(ch, cw);
+        blur_rows(side, done, g);
+        side = turned(done);
+        blur_rows(side, small, g);
+    }
+    // Back to full size.
+    auto place = [cell](int i, int cells, int &at, int &next, float &t) {
+        float p = std::clamp((i + 0.5f) / cell - 0.5f, 0.0f, (float)(cells - 1));
+        at = std::min((int)p, cells - 1), next = std::min(at + 1, cells - 1), t = p - at;
+    };
+    std::vector<int> at(w), next(w);
+    std::vector<float> t(w);
+    for (int x = 0; x < w; x++) place(x, cw, at[x], next[x], t[x]);
+    // The two rows of cells around a row of pixels, at full width.
+    Planes above(w, 1), below(w, 1);
+    int have_above = -1, have_below = -1;
+    auto widen = [&](Planes &to, int row) {
+        for (int k = 0; k < 3; k++) widen_row(to.row(k, 0), w, small.row(k, row), at.data(), next.data(), t.data());
+    };
+    for (int y = 0; y < h; y++) {
+        int a, b;
+        float ty;
+        place(y, ch, a, b, ty);
+        if (have_above != a) {
+            if (have_below == a) std::swap(above.data, below.data), std::swap(have_above, have_below);
+            else widen(above, a);
+            have_above = a;
+        }
+        if (have_below != b) widen(below, b), have_below = b;
+        write_row(out.getAddr32(0, y), w, above.data.data(), below.data.data(), ty, red, blue);
+    }
+}
+
 // Skia's own filters could be chained to do this, but take several times as
 // long: a blur this wide needs only a small copy of the picture.
 class MaterialFilter final : public SkImageFilter_Base {
@@ -47,103 +200,9 @@ private:
         }
         if (!out.tryAllocPixels(SkImageInfo::Make(r.size(), image ? in.colorType() : kRGBA_8888_SkColorType, kOpaque_SkAlphaType, SkColorSpace::MakeSRGB()))) return {};
         float sigma = SkSize(ctx.mapping().paramToLayer(skif::ParameterSpace<SkSize>({(float)m_.blur_radius, 0}))).width();
-        render(in, origin, out, sigma);
+        render_material(m_, in, origin, out, sigma);
         out.setImmutable();
         return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(out.dimensions()), out, {}), b.topLeft());
-    }
-
-    void render(const SkBitmap &in, SkIPoint origin, SkBitmap &out, float sigma) const {
-        const int red = out.colorType() == kRGBA_8888_SkColorType ? 0 : 16, blue = 16 - red;
-        const int w = out.width(), h = out.height();
-        const int cell = std::clamp((int)(sigma / 6), 1, 8), cw = (w + cell - 1) / cell, ch = (h + cell - 1) / cell;
-        float curve[256 * 4 + 2];
-        const int steps = 256 * 4;
-        for (int i = 0; i <= steps + 1; i++) {
-            float x = std::min((float)i / steps, 1.0f) * 8;
-            int n = std::min((int)x, 7);
-            curve[i] = 255 * (float)(m_.curve[n] + (x - n) * (m_.curve[n + 1] - m_.curve[n]));
-        }
-        // Remapped colours, averaged over cells. The backdrop may not cover everything; the rest counts as black.
-        std::vector<float> small(3 * cw * ch), tmp(small.size()), line(3 * cw);
-        const float chroma = (float)m_.chroma;
-        const int left = std::max(0, origin.x()), right = std::min(w, origin.x() + in.width());
-        for (int cy = 0; cy < ch; cy++) {
-            std::fill(line.begin(), line.end(), 0.0f);
-            const int y1 = std::min(h, (cy + 1) * cell);
-            for (int y = cy * cell; y < y1; y++) {
-                bool any = y >= origin.y() && y < origin.y() + in.height();
-                const uint32_t *row = any && left < right ? in.getAddr32(0, y - origin.y()) - origin.x() : nullptr;
-                for (int cx = 0, x = 0; cx < cw; cx++) {
-                    float s[3] = {0, 0, 0};
-                    for (const int end = std::min(w, x + cell); x < end; x++) {
-                        uint32_t p = row && x >= left && x < right ? row[x] : 0;
-                        float cr = (float)(p >> red & 255), cg = (float)(p >> 8 & 255), cb = (float)(p >> blue & 255);
-                        float l = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb, t = curve[(int)(l * (steps / 255.0f) + 0.5f)] - chroma * l;
-                        s[0] += std::clamp(t + chroma * cr, 0.0f, 255.0f);
-                        s[1] += std::clamp(t + chroma * cg, 0.0f, 255.0f);
-                        s[2] += std::clamp(t + chroma * cb, 0.0f, 255.0f);
-                    }
-                    for (int k = 0; k < 3; k++) line[3 * cx + k] += s[k];
-                }
-            }
-            for (int cx = 0; cx < cw; cx++) {
-                float n = (float)((y1 - cy * cell) * (std::min(w, (cx + 1) * cell) - cx * cell));
-                for (int k = 0; k < 3; k++) small[3 * (cy * cw + cx) + k] = line[3 * cx + k] / n;
-            }
-        }
-        // Gaussian with the weights that fall outside left out.
-        if (sigma > 0.3f) {
-            const float s = sigma / cell;
-            const int reach = (int)std::ceil(3 * s);
-            std::vector<float> g(reach + 1);
-            for (int i = 0; i <= reach; i++) g[i] = std::exp(-0.5f * i * i / (s * s));
-            auto pass = [&](const std::vector<float> &from, std::vector<float> &to, int count, int lines, int step, int across) {
-                for (int i = 0; i < count; i++) {
-                    int a = std::max(0, i - reach), b = std::min(count - 1, i + reach);
-                    float total = 0;
-                    for (int j = a; j <= b; j++) total += g[std::abs(i - j)];
-                    if (step == 3 * cw) {  // vertical: whole rows at once
-                        float *d = &to[(size_t)i * step];
-                        std::fill(d, d + step, 0.0f);
-                        for (int j = a; j <= b; j++) {
-                            const float *f = &from[(size_t)j * step], q = g[std::abs(i - j)] / total;
-                            for (int x = 0; x < step; x++) d[x] += q * f[x];
-                        }
-                    } else {
-                        for (int l = 0; l < lines; l++) {
-                            float sum[3] = {0, 0, 0};
-                            const float *f = &from[(size_t)l * across];
-                            for (int j = a; j <= b; j++) for (int k = 0; k < 3; k++) sum[k] += g[std::abs(i - j)] * f[3 * j + k];
-                            for (int k = 0; k < 3; k++) to[(size_t)l * across + 3 * i + k] = sum[k] / total;
-                        }
-                    }
-                }
-            };
-            pass(small, tmp, cw, ch, 3, 3 * cw);
-            pass(tmp, small, ch, 0, 3 * cw, 0);
-        }
-        // Back to full size.
-        struct Step { int at, next; float t; };
-        auto steps_for = [cell](int n, int cells) {
-            std::vector<Step> v(n);
-            for (int i = 0; i < n; i++) {
-                float p = std::clamp((i + 0.5f) / cell - 0.5f, 0.0f, (float)(cells - 1));
-                int a = std::min((int)p, cells - 1);
-                v[i] = {a, std::min(a + 1, cells - 1), p - a};
-            }
-            return v;
-        };
-        auto xs = steps_for(w, cw), ys = steps_for(h, ch);
-        for (int y = 0; y < h; y++) {
-            const float *a = &small[3 * (size_t)ys[y].at * cw], *b = &small[3 * (size_t)ys[y].next * cw], t = ys[y].t;
-            for (int i = 0; i < 3 * cw; i++) line[i] = a[i] + t * (b[i] - a[i]) + 0.5f;
-            uint32_t *d = out.getAddr32(0, y);
-            for (int x = 0; x < w; x++) {
-                const float *p = &line[3 * xs[x].at], *q = &line[3 * xs[x].next], u = xs[x].t;
-                auto mix = [&](int k) { return (uint32_t)(p[k] + u * (q[k] - p[k])); };
-                d[x] = 0xff000000u | mix(0) << red | mix(1) << 8 | mix(2) << blue;
-            }
-        }
     }
 
     SrMaterial m_;
@@ -151,8 +210,44 @@ private:
 };
 }  // namespace
 
+// Works on the canvas's own pixels, without the copies that a layer takes. Recordings and turned canvases have to use the filter.
+static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &area, float opacity) {
+    const SkMatrix matrix = canvas->getTotalMatrix();
+    if (!matrix.isScaleTranslate() || matrix.getScaleX() <= 0) return false;
+    SkImageInfo info;
+    size_t stride = 0;
+    SkIPoint origin{};
+    void *pixels = canvas->accessTopLayerPixels(&info, &stride, &origin);
+    if (!pixels || info.colorType() != kRGBA_8888_SkColorType) return false;
+    const SkRect exact = matrix.mapRect(area);
+    if (!(exact.width() < 16384 && exact.height() < 16384 && std::fabs(exact.fLeft) < 1e6f && std::fabs(exact.fTop) < 1e6f)) return false;
+    const SkIRect box = exact.round(), clip = canvas->getDeviceClipBounds();
+    const SkIRect layer = SkIRect::MakeXYWH(origin.x(), origin.y(), info.width(), info.height());
+    if (box.isEmpty() || !SkIRect::Intersects(box, clip) || !SkIRect::Intersects(box, layer)) return true;
+    SkBitmap in, out;
+    in.installPixels(info, pixels, stride);
+    const float sigma = (float)m.blur_radius * matrix.getScaleX();
+    if (opacity >= 1 && canvas->isClipRect() && clip.contains(box) && layer.contains(box)) {
+        // It is done reading by the time it writes.
+        out.installPixels(info.makeDimensions(box.size()), (uint8_t *)pixels + (box.top() - origin.y()) * stride + 4 * (size_t)(box.left() - origin.x()), stride);
+        render_material(m, in, origin - box.topLeft(), out, sigma);
+        return true;
+    }
+    if (!out.tryAllocPixels(SkImageInfo::Make(box.size(), info.colorType(), kOpaque_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
+    render_material(m, in, origin - box.topLeft(), out, sigma);
+    out.setImmutable();
+    SkPaint paint;
+    paint.setAlphaf(opacity);
+    canvas->save();
+    canvas->resetMatrix();
+    canvas->drawImage(out.asImage(), (float)box.left(), (float)box.top(), SkSamplingOptions(), &paint);
+    canvas->restore();
+    return true;
+}
+
 void draw_material(SkCanvas *canvas, const SrMaterial &m, const SkRect &area, float opacity) {
     if (area.isEmpty() || opacity <= 0) return;
+    if (draw_directly(canvas, m, area, opacity)) return;
     auto f = sk_make_sp<MaterialFilter>(m, area);
     SkPaint paint;
     paint.setAlphaf(opacity);
@@ -181,7 +276,10 @@ SrMaterial sr_material_system(SrMaterialKind kind, bool dark) {
         // bar and systemChromeMaterial
         {{22.5, 0.275, {0.6984, 0.7628, 0.8267, 0.8879, 0.9417, 0.9816, 1.0018, 1.0008, 0.9724}},
          {22.5, 0.500, {0.0762, 0.1713, 0.2339, 0.2727, 0.2939, 0.3042, 0.3111, 0.3203, 0.3425}}},
+        // scroll edge: fitted by eye to a few colors of test-apps/06-store-swiftui on iOS 27.2
+        {{4, 0.42, {0.58, 0.66, 0.74, 0.81, 0.875, 0.925, 0.955, 0.975, 1}},
+         {4, 0.42, {0.115, 0.14, 0.17, 0.21, 0.26, 0.29, 0.32, 0.34, 0.36}}},
     };
     int k = (int)kind;
-    return table[k < SR_MATERIAL_ULTRA_THIN || k > SR_MATERIAL_BAR ? SR_MATERIAL_REGULAR : k][dark ? 1 : 0];
+    return table[k < SR_MATERIAL_ULTRA_THIN || k > SR_MATERIAL_SCROLL_EDGE ? SR_MATERIAL_REGULAR : k][dark ? 1 : 0];
 }

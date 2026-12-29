@@ -1,0 +1,8 @@
+// The Objective-C UIKit as clang modules, for scripts/generate.py. Never seen by apps.
+// The generator copies uikit/include's headers beside this file. The .apinotes files give
+// declarations the Swift names that Apple documents.
+// Not named Foundation: Swift would then try to turn NSArray<T> into an array, fail, and lose T.
+module GNUstepFoundation [system] { header "Foundation/Foundation.h" export * }
+module CoreGraphics [system] { header "CoreGraphics/CoreGraphics.h" export * }
+module QuartzCore [system] { header "QuartzCore/QuartzCore.h" export * }
+module UIKit [system] { umbrella header "UIKit/UIKit.h" export * }

@@ -42,7 +42,8 @@ import Testing
         toolchain.environment = ["HOST": "a", "OTHER": "b"]
         let result = try launcher(folder, toolchain: toolchain).environment(["HOST": "mine", "HOME": "/root", "LD_LIBRARY_PATH": "/first"])
         #expect(result["HOST"] == "mine" && result["OTHER"] == "b")
-        #expect(result["LD_LIBRARY_PATH"] == "/first:/sdk/lib:/renderer")
+        #expect(result["LD_LIBRARY_PATH"] == (["/first", "/sdk/lib", "/renderer"] + toolchain.swiftLibraryPaths).joined(separator: ":"))
+        #expect(toolchain.swiftLibraryPaths.contains { Files.exists($0 + "/libFoundation.so") })
         #expect(result["HOME"] == folder && result["TMPDIR"] == folder + "/tmp")
     }
 }

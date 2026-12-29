@@ -55,8 +55,8 @@ public enum ToolSteps {
         try Files.writeIfChanged(AssetSymbols.swiftSource(compiler.assets, extensions: extensions, isPackage: isPackage), to: output)
     }
 
-    public static func strings(_ path: String, output: String, stamp: String) throws {
-        let files = try StringCatalog.compile(path)
+    public static func strings(_ path: String, output: String, stamp: String, plurals: Bool = true) throws {
+        let files = try StringCatalog.compile(path, plurals: plurals)
         // Languages that have been taken out of the catalog since the last build.
         let earlier = (readText(stamp) ?? "").split(separator: "\n").map(String.init)
         for name in earlier where files[name] == nil { try? FileManager.default.removeItem(atPath: output.appending(path: name)) }
@@ -110,17 +110,41 @@ public enum ToolSteps {
 
     // MARK: Platform conditions
 
-    /// Writes copies of the files that ask about the platform, and an overlay that makes the
-    /// compiler read each copy under the original name.
-    public static func prepareSources(list: String, folder: String, overlay: String) throws {
-        var entries: [String] = []
-        for path in splitWords(readText(list) ?? "") {
-            guard let text = readText(path), let rewritten = rewritePlatformConditions(text) else { continue }
+    /// Writes copies of the files that ask about the platform, lets a rewriter change them further, and writes an overlay that
+    /// makes the compiler read each copy under the original name.
+    public static func prepareSources(list: String, folder: String, overlay: String, keepConditions: Bool = false,
+                                      module: String = "", rewriter: [String] = []) throws {
+        let paths = splitWords(readText(list) ?? "")
+        var copies: [String: String] = [:]
+        for path in paths where !keepConditions {
+            guard let text = readText(path) else { continue }
+            let conditions = rewritePlatformConditions(text)
+            guard let rewritten = rewriteSubmoduleImports(conditions ?? text) ?? conditions else { continue }
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
             try Files.writeIfChanged(rewritten, to: copy)
-            entries.append("""
-                {"type": "file", "name": \(jsonString(path)), "external-contents": \(jsonString(copy))}
-            """)
+            copies[path] = copy
+        }
+        if !rewriter.isEmpty {
+            let output = folder.appending(path: "rewritten")
+            let sources = output + ".txt", map = output + ".json"
+            try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(atPath: map)
+            try Files.writeIfChanged(paths.map { (copies[$0] ?? $0) + "\n" }.joined(), to: sources)
+            let result = try runProcess(rewriter + ["--module", module, "--sources", sources, "--output", output, "--map", map])
+            print(result.output + result.errors, terminator: "")
+            guard result.status == 0 else { throw SimBuildError("the source rewriter failed for \(module)") }
+            guard let data = FileManager.default.contents(atPath: map), let changed = try? JSONDecoder().decode([String: String].self, from: data)
+            else { throw SimBuildError("the source rewriter did not write \(map)") }
+            for path in paths {
+                guard let copy = changed[copies[path] ?? path] else { continue }
+                guard Files.exists(copy) else { throw SimBuildError("the source rewriter did not write \(copy)") }
+                copies[path] = copy
+            }
+        }
+        let entries = paths.compactMap { path in
+            copies[path].map { """
+                {"type": "file", "name": \(jsonString(path)), "external-contents": \(jsonString($0))}
+            """ }
         }
         try Files.writeIfChanged("""
         {"version": 0, "case-sensitive": "true", "use-external-names": "false", "roots": [
@@ -160,6 +184,23 @@ public enum ToolSteps {
                 }
             }
             return result
+        }
+        return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// Turns `import UIKit.UIImage` into `import UIKit`. Apple's modules are C modules with a part for each header. Ours are
+    /// Swift modules, which have no parts.
+    static func rewriteSubmoduleImports(_ text: String) -> String? {
+        guard text.contains("import ") else { return nil }
+        let pattern = #/^((?:\s*@\w+(?:\([^)]*\))?)*\s*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+(\w+))((?:\.\w+)+)/#
+        let modules: Set = ["Accelerate", "AVFoundation", "Combine", "CoreGraphics", "CoreImage", "CoreLocationUI", "CoreText", "Foundation",
+                            "ImageIO", "ObjectiveC", "QuartzCore", "Security", "SwiftUI", "UIKit", "UniformTypeIdentifiers", "WebKit"]
+        var changed = false
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            guard line.contains("import "), line.contains("."), let match = line.firstMatch(of: pattern),
+                  modules.contains(String(match.2)) else { return String(line) }
+            changed = true
+            return match.1 + String(repeating: " ", count: match.3.count) + line[match.range.upperBound...]
         }
         return changed ? lines.joined(separator: "\n") : nil
     }

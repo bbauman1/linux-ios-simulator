@@ -206,9 +206,6 @@ extension Path: Shape { nonisolated public func path(in rect: CGRect) -> Path { 
 
 public enum RoundedCornerStyle: Hashable, Sendable { case circular, continuous }
 public enum ContentMode: Hashable, CaseIterable, Sendable { case fit, fill }
-// Core Graphics' names. They move to its module once there is one.
-public enum CGLineCap: Int32, Sendable { case butt, round, square }
-public enum CGLineJoin: Int32, Sendable { case miter, round, bevel }
 public struct StrokeStyle: Hashable, Sendable {
     public var lineWidth: CGFloat, lineCap: CGLineCap, lineJoin: CGLineJoin, miterLimit: CGFloat, dash: [CGFloat], dashPhase: CGFloat
     public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, lineJoin: CGLineJoin = .miter, miterLimit: CGFloat = 10, dash: [CGFloat] = [], dashPhase: CGFloat = 0) {

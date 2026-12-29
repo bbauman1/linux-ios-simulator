@@ -1,7 +1,7 @@
 // Plays the flow.json scripts described in test-apps/README.md with real touches.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { drag, press, tapPoint } from "./actions.ts";
@@ -12,28 +12,39 @@ import { type Element, findAll, type Query, visibleFrame } from "./tree.ts";
 const step = z.strictObject({
   tap: z.string(),
   tapLabel: z.string(),
+  longPress: z.string(),
   tapAt: z.tuple([z.number(), z.number()]),
   swipe: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  drag: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   swipeLeft: z.string(),
   type: z.string(),
   wait: z.number(),
   relaunch: z.boolean(),
-  shot: z.string().regex(/^[\w-]+$/),
+  record: z.string().regex(/^[\w-]+$/),
+  stopRecord: z.boolean(),
+  copyFile: z.string().refine((name) => name === basename(name)),
+  shot: z.string().regex(/^\w[\w.-]*$/),
 }).partial();
 
 const flow = z.object({
   scenarios: z.array(z.object({ args: z.array(z.string()).default([]), steps: z.array(step) })),
 });
 
-/** Returns what went wrong, one line for each failed step. A failed step ends its scenario. */
-export async function play(file: string, out: string, app: string[], device: Device, dark: boolean): Promise<string[]> {
-  const { scenarios } = flow.parse(JSON.parse(readFileSync(file, "utf8")));
+/**
+ * "{home}" in the app's command becomes the scenario's own empty folder.
+ * Returns what went wrong, one line for each failed step. A failed step ends its scenario.
+ */
+export async function play(file: string, out: string, app: string[], device: Device, dark: boolean, environment: Record<string, string> = {}): Promise<string[]> {
+  const parsed = flow.safeParse(JSON.parse(readFileSync(file, "utf8")));
+  if (!parsed.success) return [`Cannot read the script: ${z.prettifyError(parsed.error).replaceAll("\n", " ")}`];
+  const { scenarios } = parsed.data;
   mkdirSync(out, { recursive: true });
   const failures: string[] = [];
   for (const [index, { args, steps }] of scenarios.entries()) {
     const home = mkdtempSync(join(tmpdir(), "simview-home-"));
-    const sim = new Simulator([...app, ...args], device, dark, { HOME: home, CFFIXED_USER_HOME: home });
+    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { ...environment, HOME: home, CFFIXED_USER_HOME: home });
     let current = "start";
+    let clip = "";
     try {
       await sim.start();
       await sim.waitUntilRunning();
@@ -41,6 +52,13 @@ export async function play(file: string, out: string, app: string[], device: Dev
         current = JSON.stringify(s);
         await sim.settle();
         await perform(sim, s, join(out, `${s.shot}-${dark ? "dark" : "light"}`));
+        if (dark) continue; // the rest is only for light mode
+        if (s.record) {
+          clip = s.record;
+          await sim.startRecording();
+        }
+        if (s.stopRecord) writeFileSync(join(out, `${clip}.mp4`), (await sim.stopRecording()).video);
+        if (s.copyFile) copyFileSync(join(home, "data", "Documents", s.copyFile), join(out, s.copyFile));
       }
     } catch (error) {
       failures.push(`Scenario ${index + 1}, ${current}: ${(error as Error).message}`);
@@ -75,8 +93,16 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string): P
     const { element, frame } = await find(sim, { identifier: s.tap, label: s.tapLabel });
     await press(sim, tapPoint(element, frame), 50);
   }
+  if (s.longPress !== undefined) {
+    const { element, frame } = await find(sim, { identifier: s.longPress });
+    await press(sim, tapPoint(element, frame), 1000);
+  }
   if (s.tapAt) await press(sim, s.tapAt, 50);
   if (s.swipe) await drag(sim, line([s.swipe[0], s.swipe[1]], [s.swipe[2], s.swipe[3]], 16));
+  if (s.drag) {
+    const from: [number, number] = [s.drag[0], s.drag[1]];
+    await drag(sim, [...Array.from({ length: 12 }, () => from), ...line(from, [s.drag[2], s.drag[3]], 48)]);
+  }
   if (s.swipeLeft !== undefined) {
     const { frame: [x, y, w, h] } = await find(sim, { identifier: s.swipeLeft });
     await drag(sim, line([x + w * 0.95, y + h / 2], [x + w * 0.05, y + h / 2], 16));

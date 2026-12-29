@@ -1,12 +1,16 @@
 import Foundation
-import SimRender
+@_implementationOnly import SimRender
 @_spi(Host) import SwiftUI
 
 /// Text measured and laid out by the rendering engine.
 final class RenderTextEngine: TextEngine {
     let scale: CGFloat
     private var fonts: [ResolvedFont: OpaquePointer] = [:]
-    init(scale: CGFloat) { self.scale = scale }
+    init(scale: CGFloat) {
+        self.scale = scale
+        // Chinese characters that languages share look different in each.
+        if let language = UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first { sr_fonts_set_language(language) }
+    }
 
     private func font(_ font: ResolvedFont) -> OpaquePointer {
         if let known = fonts[font] { return known }
@@ -18,7 +22,11 @@ final class RenderTextEngine: TextEngine {
         case (nil, .monospaced): family = "system-mono"
         case (nil, .default): family = "system"
         }
-        let new = sr_font_create(family, Double(font.size), font.weight, font.isItalic)!
+        var new = sr_font_create(family, Double(font.size), font.weight, font.isItalic)!
+        if font.monospacedDigits, let digits = sr_font_copy_monospaced_digits(new) {
+            sr_release(UnsafeMutableRawPointer(new))
+            new = digits
+        }
         fonts[font] = new
         return new
     }
@@ -88,7 +96,9 @@ final class RenderTextEngine: TextEngine {
     func measure(_ text: ResolvedText, in proposal: ProposedViewSize) -> TextMetrics {
         let layout = layout(text, width: proposal.width, lines: lineLimit(text, height: proposal.height))
         defer { sr_release(UnsafeMutableRawPointer(layout)) }
-        let size = sr_text_layout_size(layout)
+        // As on iOS, the width includes the spaces that wrapped lines end with.
+        var size = sr_text_layout_size(layout)
+        size.width = sr_text_layout_width_with_spaces(layout)
         var first = SrTextLine(), last = SrTextLine()
         _ = sr_text_layout_line(layout, 0, &first)
         _ = sr_text_layout_line(layout, max(0, sr_text_layout_line_count(layout) - 1), &last)

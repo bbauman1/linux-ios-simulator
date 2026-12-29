@@ -35,7 +35,7 @@ import Testing
         func open() { host.tap(host.element(label: "Options")) }
         open()
         let copy = host.frame(label: "Copy")!, old = host.frame(label: "Old")!, loud = host.frame(label: "Loud")!
-        #expect(copy[3] == 44 && old[1] - copy[1] < 45 && abs(loud[1] - old[1] - 52) < 1e-6)
+        #expect(abs(copy[3] - 43.67) < 0.01 && old[1] - copy[1] < 45 && abs(loud[1] - old[1] - 51.67) < 0.01)
         host.tap(host.element(label: "Copy"))
         #expect(host.labels.first == "copied" && !host.labels.contains("Loud"))
         open()
@@ -78,6 +78,10 @@ import Testing
     }
 }
 
+extension ViewHost {
+    /// The month that an open calendar shows.
+    fileprivate var month: String? { element(label: "Month")?.value }
+}
 @MainActor @Suite struct DatePickerTests {
     private static var calendar: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }
     private static func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 9, _ min: Int = 41) -> Date { calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))! }
@@ -95,17 +99,18 @@ import Testing
     @Test func calendarChoosesADayAndKeepsTheTime() {
         let box = Box(Self.date(2026, 1, 31)), host = phone(Content(box))
         #expect(host.tap(host.element(label: "Jan 31, 2026")))
-        #expect(host.labels.contains("January 2026"))
+        #expect(host.month == "January 2026")
         // January 1, 2026 is a Thursday, the fifth column.
         let first = host.frame(label: "Thursday, January 1")!, fourth = host.frame(label: "Sunday, January 4")!
-        #expect(first[0] > fourth[0] && fourth[1] - first[1] == 44)
+        // Five weeks share the height that Apple gives the pop-up's days.
+        #expect(first[0] > fourth[0] && abs(fourth[1] - first[1] - 45.67) < 0.34)
         host.tap(host.element(label: "Next Month"))
         host.tap(host.element(label: "Saturday, February 14"))
         #expect(box.date == Self.date(2026, 2, 14))
         // The calendar stays open until a tap outside.
-        #expect(host.labels.contains("February 2026"))
+        #expect(host.month == "February 2026")
         host.tap(at: CGPoint(x: 200, y: 850))
-        #expect(!host.labels.contains("February 2026") && host.labels.contains("Feb 14, 2026"))
+        #expect(host.month == nil && host.labels.contains("Feb 14, 2026"))
     }
 
     @Test func calendarStaysInItsRange() {
