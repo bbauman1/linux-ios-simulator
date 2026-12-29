@@ -11,7 +11,7 @@ cp "$here"/include/*.h "$here"/include/module.modulemap "$out/include/"
 mapfile -t F < "$out/flags"
 build() { # module sources...
   local m=$1; shift
-  "$SWIFTC" "${F[@]}" -O -parse-as-library -emit-library -emit-module -module-name "$m" \
+  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} -O -parse-as-library -emit-library -emit-module -module-name "$m" \
     -module-link-name "swift$m" -emit-module-path "$out/include/$m.swiftmodule" \
     -o "$out/lib/libswift$m.so" "$@"
 }

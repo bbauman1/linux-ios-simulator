@@ -74,7 +74,7 @@ extension Array: @retroactive _ObjectiveCBridgeable {
     var out: [Element] = []
     out.reserveCapacity(count)
     for i in 0..<count {
-      guard let element = _conditionallyBridgeFromObjectiveC(source.object(at: .init(i)) as AnyObject, Element.self)
+      guard let element = Swift._conditionallyBridgeFromObjectiveC(source.object(at: .init(i)) as AnyObject, Element.self)
       else { return nil }
       out.append(element)
     }
@@ -107,8 +107,8 @@ extension Dictionary: @retroactive _ObjectiveCBridgeable {
     guard let keys = source.keyEnumerator() as NSEnumerator? else { return nil }
     while let key = keys.nextObject() {
       guard let object = source.object(forKey: key),
-            let k = _conditionallyBridgeFromObjectiveC(key as AnyObject, Key.self),
-            let v = _conditionallyBridgeFromObjectiveC(object as AnyObject, Value.self)
+            let k = Swift._conditionallyBridgeFromObjectiveC(key as AnyObject, Key.self),
+            let v = Swift._conditionallyBridgeFromObjectiveC(object as AnyObject, Value.self)
       else { return nil }
       self[k] = v
     }
@@ -139,7 +139,7 @@ extension Set: @retroactive _ObjectiveCBridgeable {
     self.init(minimumCapacity: Int(source.count))
     guard let objects = source.objectEnumerator() as NSEnumerator? else { return nil }
     while let object = objects.nextObject() {
-      guard let element = _conditionallyBridgeFromObjectiveC(object as AnyObject, Element.self) else { return nil }
+      guard let element = Swift._conditionallyBridgeFromObjectiveC(object as AnyObject, Element.self) else { return nil }
       insert(element)
     }
   }
@@ -156,5 +156,27 @@ extension Set: @retroactive _ObjectiveCBridgeable {
     guard let source else { return [] }
     guard let value = Self(converting: source) else { bridgeFailure(source, Self.self) }
     return value
+  }
+}
+
+// Dictionaries and sets with mixed keys arrive as [AnyHashable: Any].
+extension AnyHashable: @retroactive _ObjectiveCBridgeable {
+  public typealias _ObjectiveCType = NSObject
+
+  public func _bridgeToObjectiveC() -> NSObject {
+    unsafeBitCast(Swift._bridgeAnythingToObjectiveC(base), to: NSObject.self)
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: NSObject, result: inout AnyHashable?) {
+    result = _unconditionallyBridgeFromObjectiveC(source)
+  }
+  public static func _conditionallyBridgeFromObjectiveC(_ source: NSObject, result: inout AnyHashable?) -> Bool {
+    result = _unconditionallyBridgeFromObjectiveC(source)
+    return true
+  }
+  @_effects(readonly)
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: NSObject?) -> AnyHashable {
+    guard let source else { fatalError("nil can't become an AnyHashable") }
+    // A boxed Swift value compares equal to the original value.
+    return (source as Any as? any Hashable).map { AnyHashable($0) } ?? AnyHashable(source)
   }
 }

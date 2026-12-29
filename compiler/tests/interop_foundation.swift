@@ -74,5 +74,5 @@ mixed.removeAllObjects()
 check(deinits == 1, "native object is released by NSArray")
 // Generic subclass of NSObject
 check(Box("s").value == "s" && Box(5).value == 5, "generic NSObject subclass")
-check(NSStringFromClass(Model.self).contains("Model"), "class name")
+check(NSStringFromClass(Model.self).hasSuffix("Model"), "class name")
 print(failures, "failures")

@@ -144,6 +144,57 @@ def convert(text):
         i = j
     return '\n'.join(out)
 
+# Classes that Swift imports as its own value types.
+BRIDGED = {'NSString': 'String', 'NSArray': 'Array', 'NSDictionary': 'Dictionary', 'NSSet': 'Set',
+           'NSError': 'Error'}
+
+def bridge(text):
+    for objc, swift in BRIDGED.items():
+        # A definition names its superclass; a category doesn't.
+        text = re.sub(r'^@interface(?=\s+(?:' + objc + r'\s*:|GS_GENERIC_CLASS\(\s*' + objc + r'\b[^()]*\)\s*:))',
+                      f'__attribute__((swift_bridge("Swift.{swift}")))\n@interface', text, flags=re.M)
+    # Apple leaves the key type unbounded in the class's own parameter list.
+    return re.sub(r'\bKeyT\s*:\s*id<NSCopying>', 'KeyT', text)
+
+NUMBER = {  # selector suffix: (Swift getter, Objective-C getter)
+    'Bool': ('boolValue', 'boolValue'), 'Char': ('int8Value', 'charValue'), 'Double': ('doubleValue', 'doubleValue'),
+    'Float': ('floatValue', 'floatValue'), 'Int': ('int32Value', 'intValue'), 'LongLong': ('int64Value', 'longLongValue'),
+    'Short': ('int16Value', 'shortValue'), 'UnsignedChar': ('uint8Value', 'unsignedCharValue'),
+    'UnsignedInt': ('uint32Value', 'unsignedIntValue'), 'UnsignedLongLong': ('uint64Value', 'unsignedLongLongValue'),
+    'UnsignedShort': ('uint16Value', 'unsignedShortValue'), 'Integer': ('intValue', 'integerValue'),
+    'UnsignedInteger': ('uintValue', 'unsignedIntegerValue'), 'Long': (None, 'longValue'), 'UnsignedLong': (None, 'unsignedLongValue')}
+UNAVAILABLE = '__attribute__((availability(swift, unavailable)))'
+
+def numbers(text):
+    """NSNumber(value:) and the Swift getter names."""
+    for suffix, (swift, getter) in NUMBER.items():
+        init = '__attribute__((swift_name("init(value:)")))' if swift else UNAVAILABLE
+        text = re.sub(r'^(\+ \(NSNumber\*\)\s*numberWith' + suffix + r':[^;]*);', r'\1 ' + init + ';', text, flags=re.M)
+        name = f'__attribute__((swift_name("{swift}")))' if swift else UNAVAILABLE
+        if swift != getter:
+            text = re.sub(r'^(@property [^;]*\b' + getter + r');', r'\1 ' + name + ';', text, flags=re.M)
+    return text
+
+def enums(text):
+    """`enum {...}; typedef NSUInteger Name;` becomes a real enum or option set."""
+    def one(m):
+        body, ty, name = m[1], m[2], m[3]
+        flags = '<<' in body or re.search(r'(Options|Mask|Flags)$', name)
+        if name in ('NSStringEncoding',): return m[0]
+        return f'typedef {"NS_OPTIONS" if flags else "NS_ENUM"}({ty}, {name}) {{{body}}};'
+    text = re.sub(r'^(?:typedef\s+)?enum\s*(?:_?\w+\s*)?\{([^{}]*)\}\s*;\s*typedef\s+(NSU?Integer)\s+(\w+)\s*;', one, text, flags=re.M)
+    return re.sub(r'^typedef\s+enum\s*(?:\w+\s*)?\{([^{}]*)\}\s*(\w+)\s*;',
+                  lambda m: one([m[0], m[1], 'NSUInteger', m[2]]), text, flags=re.M)
+
+ENUM_MACROS = """
+#undef NS_ENUM
+#undef NS_OPTIONS
+#undef _GS_NAMED_ENUM
+#define _GS_NAMED_ENUM(ty, name) enum __attribute__((enum_extensibility(open))) name : ty name; enum name : ty
+#define NS_ENUM(...) _GS_GET_ENUM_MACRO(__VA_ARGS__,_GS_NAMED_ENUM,_GS_ANON_ENUM)(__VA_ARGS__)
+#define NS_OPTIONS(ty, name) enum __attribute__((flag_enum,enum_extensibility(open))) name : ty name; enum name : ty
+"""
+
 def nonnull(m):
     # An #include may not appear inside a region.
     if re.search(r'^#\s*(import|include)', m[0], re.M): return m[0]
@@ -158,11 +209,14 @@ def main(src, dst):
         p = os.path.join(f, name)
         if not name.endswith('.h') or name == 'Foundation.h': continue
         s = open(p, encoding='utf-8', errors='replace').read()
-        t = convert(s)
+        t = enums(convert(s))
+        if name == 'NSValue.h': t = numbers(t)
+        if name == 'NSObjCRuntime.h':
+            t = re.sub(r'(^#define NS_ENUM\(\.\.\.\).*$)', lambda m: m[1] + ENUM_MACROS, t, count=1, flags=re.M)
         n += t.count('@property') - s.count('@property')
         # Regions may not span #if, so open one per declaration block instead.
-        t = re.sub(r'^@(?:interface|protocol)\b(?!.*;\s*$).*?^@end\b[^\n]*$', nonnull, t, flags=re.M | re.S)
-        open(p, 'w', encoding='utf-8').write(t)
+        t = re.sub(r'^@(?:interface|protocol)\b(?![^\n]*;[^\S\n]*$).*?^@end\b[^\n]*$', nonnull, t, flags=re.M | re.S)
+        open(p, 'w', encoding='utf-8').write(bridge(t))
     print(n, 'getters became properties')
 
 if __name__ == '__main__': main(*sys.argv[1:3])
