@@ -1,0 +1,314 @@
+{
+ "role": "application",
+ "label": "TextSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Text",
+               "value": null,
+               "frame": [
+                0,
+                62,
+                402,
+                54
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "Text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  184,
+                  73.667,
+                  33.667,
+                  20.667
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  402,
+                  874
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    402,
+                    874
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      402,
+                      874
+                     ],
+                     "children": [
+                      {
+                       "role": "textField",
+                       "label": null,
+                       "identifier": "name",
+                       "value": "Name",
+                       "frame": [
+                        16,
+                        132,
+                        370,
+                        34
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "textField",
+                       "label": null,
+                       "identifier": "email",
+                       "value": "Email",
+                       "frame": [
+                        16,
+                        178,
+                        370,
+                        34
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "textField",
+                       "label": null,
+                       "identifier": "password",
+                       "value": "Password",
+                       "frame": [
+                        16,
+                        224,
+                        370,
+                        34
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "textField",
+                       "label": null,
+                       "identifier": "amount",
+                       "value": "Amount",
+                       "frame": [
+                        16,
+                        270,
+                        370,
+                        34
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "scrollView",
+                       "label": null,
+                       "identifier": "editor",
+                       "value": "Edit this text.",
+                       "frame": [
+                        24,
+                        324,
+                        354,
+                        22
+                       ],
+                       "children": [
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Horizontal scroll bar, 1 page",
+                         "identifier": null,
+                         "value": "0%",
+                         "frame": [
+                          24,
+                          332,
+                          354,
+                          11
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            27,
+                            340,
+                            348,
+                            3
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "15 characters",
+                       "identifier": "count",
+                       "value": null,
+                       "frame": [
+                        16,
+                        366,
+                        82.333,
+                        15.667
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": "Toolbar",
+               "identifier": "Toolbar",
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  402,
+                  874
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
