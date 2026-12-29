@@ -1,0 +1,30 @@
+#pragma once
+#import <UIKit/UIViewController.h>
+NS_ASSUME_NONNULL_BEGIN
+typedef __kindof UIViewController *_Nullable (^UIStoryboardViewControllerCreator)(NSCoder *coder);
+
+@interface UIStoryboard : NSObject
++ (UIStoryboard *)storyboardWithName:(NSString *)name bundle:(nullable NSBundle *)bundle;
+- (nullable __kindof UIViewController *)instantiateInitialViewController;
+- (nullable __kindof UIViewController *)instantiateInitialViewControllerWithCreator:(nullable NS_NOESCAPE UIStoryboardViewControllerCreator)creator;
+- (__kindof UIViewController *)instantiateViewControllerWithIdentifier:(NSString *)identifier;
+- (__kindof UIViewController *)instantiateViewControllerWithIdentifier:(NSString *)identifier creator:(nullable NS_NOESCAPE UIStoryboardViewControllerCreator)creator;
+@end
+
+@interface UIStoryboardSegue : NSObject
++ (instancetype)segueWithIdentifier:(nullable NSString *)identifier source:(UIViewController *)source destination:(UIViewController *)destination performHandler:(void (^)(void))performHandler;
+- (instancetype)initWithIdentifier:(nullable NSString *)identifier source:(UIViewController *)source destination:(UIViewController *)destination NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property(nullable, nonatomic, copy, readonly) NSString *identifier;
+@property(nonatomic, readonly) __kindof UIViewController *sourceViewController;
+@property(nonatomic, readonly) __kindof UIViewController *destinationViewController;
+- (void)perform;
+@end
+
+@interface UIViewController (UIStoryboard)
+@property(nullable, nonatomic, readonly, strong) UIStoryboard *storyboard;
+- (void)performSegueWithIdentifier:(NSString *)identifier sender:(nullable id)sender;
+- (BOOL)shouldPerformSegueWithIdentifier:(NSString *)identifier sender:(nullable id)sender;
+- (void)prepareForSegue:(UIStoryboardSegue *)segue sender:(nullable id)sender;
+@end
+NS_ASSUME_NONNULL_END

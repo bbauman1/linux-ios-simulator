@@ -28,10 +28,11 @@ typedef NS_OPTIONS(NSUInteger, UIViewAnimationOptions) {
 UIKIT_EXTERN const CGFloat UIViewNoIntrinsicMetric;
 
 typedef NS_ENUM(NSInteger, UIViewTintAdjustmentMode) { UIViewTintAdjustmentModeAutomatic, UIViewTintAdjustmentModeNormal, UIViewTintAdjustmentModeDimmed };
-@interface UIView : UIResponder <CALayerDelegate, UITraitEnvironment>
+@interface UIView : UIResponder <NSCoding, CALayerDelegate, UITraitEnvironment>
 @property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 @property(class, nonatomic, readonly) Class layerClass;
 - (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder;
 - (instancetype)init;
 @property(nonatomic, readonly, strong) CALayer *layer;
 @property(nonatomic) NSInteger tag;

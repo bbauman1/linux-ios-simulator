@@ -1,0 +1,96 @@
+// Plays the flow.json scripts described in test-apps/README.md with real touches.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
+import { drag, press, tapPoint } from "./actions.ts";
+import type { Device } from "./devices.ts";
+import { Simulator } from "./simulator.ts";
+import { type Element, findAll, type Query, visibleFrame } from "./tree.ts";
+
+const step = z.strictObject({
+  tap: z.string(),
+  tapLabel: z.string(),
+  tapAt: z.tuple([z.number(), z.number()]),
+  swipe: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  swipeLeft: z.string(),
+  type: z.string(),
+  wait: z.number(),
+  relaunch: z.boolean(),
+  shot: z.string().regex(/^[\w-]+$/),
+}).partial();
+
+const flow = z.object({
+  scenarios: z.array(z.object({ args: z.array(z.string()).default([]), steps: z.array(step) })),
+});
+
+/** Returns what went wrong, one line for each failed step. A failed step ends its scenario. */
+export async function play(file: string, out: string, app: string[], device: Device, dark: boolean): Promise<string[]> {
+  const { scenarios } = flow.parse(JSON.parse(readFileSync(file, "utf8")));
+  mkdirSync(out, { recursive: true });
+  const failures: string[] = [];
+  for (const [index, { args, steps }] of scenarios.entries()) {
+    const home = mkdtempSync(join(tmpdir(), "simview-home-"));
+    const sim = new Simulator([...app, ...args], device, dark, { HOME: home, CFFIXED_USER_HOME: home });
+    let current = "start";
+    try {
+      await sim.start();
+      await sim.waitUntilRunning();
+      for (const s of steps) {
+        current = JSON.stringify(s);
+        await sim.settle();
+        await perform(sim, s, join(out, `${s.shot}-${dark ? "dark" : "light"}`));
+      }
+    } catch (error) {
+      failures.push(`Scenario ${index + 1}, ${current}: ${(error as Error).message}`);
+    } finally {
+      await sim.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }
+  return failures;
+}
+
+async function find(sim: Simulator, query: Query): Promise<{ element: Element; frame: [number, number, number, number] }> {
+  const root = await sim.tree();
+  const seen = findAll(root, query).flatMap((element) => {
+    const frame = visibleFrame(root, element);
+    return frame ? [{ element, frame }] : [];
+  });
+  const best = seen.find(({ element }) => element.role !== "staticText") ?? seen[0];
+  if (!best) throw new Error("not on screen");
+  return best;
+}
+
+function line(from: [number, number], to: [number, number], steps: number): [number, number][] {
+  return Array.from({ length: steps + 1 }, (_, i) => [
+    from[0] + (to[0] - from[0]) * i / steps,
+    from[1] + (to[1] - from[1]) * i / steps,
+  ]);
+}
+
+async function perform(sim: Simulator, s: z.infer<typeof step>, base: string): Promise<void> {
+  if (s.tap !== undefined || s.tapLabel !== undefined) {
+    const { element, frame } = await find(sim, { identifier: s.tap, label: s.tapLabel });
+    await press(sim, tapPoint(element, frame), 50);
+  }
+  if (s.tapAt) await press(sim, s.tapAt, 50);
+  if (s.swipe) await drag(sim, line([s.swipe[0], s.swipe[1]], [s.swipe[2], s.swipe[3]], 16));
+  if (s.swipeLeft !== undefined) {
+    const { frame: [x, y, w, h] } = await find(sim, { identifier: s.swipeLeft });
+    await drag(sim, line([x + w * 0.95, y + h / 2], [x + w * 0.05, y + h / 2], 16));
+  }
+  if (s.type !== undefined) {
+    for (const [i, text] of s.type.split("\n").entries()) {
+      if (i) await sim.request("key", { key: "return" });
+      if (text) await sim.request("text", { text });
+    }
+  }
+  if (s.wait) await sleep(s.wait * 1000);
+  if (s.relaunch) await sim.restart();
+  if (s.shot !== undefined) {
+    writeFileSync(`${base}.json`, JSON.stringify(await sim.tree(), null, 2));
+    writeFileSync(`${base}.png`, await sim.framebuffer.png());
+  }
+}

@@ -1,0 +1,143 @@
+@testable @_spi(Host) import SwiftUI
+import Foundation
+import Testing
+
+@MainActor @Suite struct MenuTests {
+    @Test func pickerMenu() {
+        struct Content: View {
+            @State var color = "Red"
+            var body: some View { VStack { Text("Now \(color)"); Picker("Color", selection: $color) { ForEach(["Red", "Green", "Blue"], id: \.self) { Text($0) } } } }
+        }
+        let host = phone(Content())
+        #expect(!host.labels.contains("Blue"))
+        host.tap(host.control(label: "Red"))
+        #expect(host.labels.contains("Blue"))
+        #expect(host.tap(host.element(label: "Blue")))
+        #expect(host.labels.contains("Now Blue") && !host.labels.contains("Green"))
+    }
+
+    @Test func menuRows() {
+        struct Content: View {
+            @State var log = "none"
+            @State var isOn = false
+            var body: some View {
+                Text(log + (isOn ? " on" : ""))
+                Menu("Options") {
+                    Button("Copy") { log = "copied" }
+                    Button("Old", role: .destructive) { log = "deleted" }.disabled(true)
+                    Divider()
+                    Toggle("Loud", isOn: $isOn)
+                    Menu("More") { Button("Deep") { log = "deep" } }
+                }
+            }
+        }
+        let host = phone(Content())
+        func open() { host.tap(host.element(label: "Options")) }
+        open()
+        let copy = host.frame(label: "Copy")!, old = host.frame(label: "Old")!, loud = host.frame(label: "Loud")!
+        #expect(copy[3] == 44 && old[1] - copy[1] < 45 && abs(loud[1] - old[1] - 52) < 1e-6)
+        host.tap(host.element(label: "Copy"))
+        #expect(host.labels.first == "copied" && !host.labels.contains("Loud"))
+        open()
+        host.tap(host.element(label: "Loud"))
+        #expect(host.labels.first == "copied on")
+        // A submenu opens without closing the menu.
+        open()
+        host.tap(host.element(label: "More"))
+        host.tap(host.element(label: "Deep"))
+        #expect(host.labels.first == "deep on" && !host.labels.contains("More"))
+        // A tap outside only closes the menu.
+        open()
+        host.tap(at: CGPoint(x: 200, y: 850))
+        #expect(host.labels == ["deep on", "Options"])
+    }
+
+    @Test func menusStayInTheSafeArea() {
+        struct Content: View {
+            var body: some View { VStack { Spacer(); HStack { Spacer(); Menu("Long") { ForEach(0..<40) { i in Button("Row \(i)") {} } } } } }
+        }
+        let host = phone(Content())
+        host.tap(host.element(label: "Long"))
+        let first = host.frame(label: "Row 0")!
+        #expect(first[0] >= 0 && first[0] + first[2] <= 402 && first[1] >= 62)
+        #expect(host.labels.filter { $0 == "Row 0" }.count == 1)
+        #expect(host.scroll(at: CGPoint(x: first[0] + 50, y: 400), by: CGSize(width: 0, height: -2000)))
+        #expect(host.frame(label: "Row 39")![1] < 840)
+    }
+
+    @Test func contextMenuOpensOnLongPress() {
+        struct Content: View {
+            @State var text = "Hold"
+            var body: some View { Text(text).contextMenu { Button("Rename") { text = "Renamed" } } }
+        }
+        let host = phone(Content())
+        let frame = host.frame(label: "Hold")!
+        #expect(host.longPress(at: CGPoint(x: frame[0] + 5, y: frame[1] + 5)))
+        host.tap(host.element(label: "Rename"))
+        #expect(host.labels == ["Renamed"])
+    }
+}
+
+@MainActor @Suite struct DatePickerTests {
+    private static var calendar: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }
+    private static func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 9, _ min: Int = 41) -> Date { calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))! }
+    private final class Box { var date: Date; init(_ date: Date) { self.date = date } }
+    private struct Content: View {
+        let box: Box, range: ClosedRange<Date>
+        @State var date: Date
+        init(_ box: Box, _ range: ClosedRange<Date> = .distantPast ... .distantFuture) { (self.box, self.range) = (box, range); _date = State(initialValue: box.date) }
+        var body: some View {
+            DatePicker("When", selection: $date, in: range).onChange(of: date) { box.date = $1 }
+                .environment(\.timeZone, TimeZone(identifier: "UTC")!).environment(\.locale, Locale(identifier: "en_US")).environment(\.calendar, DatePickerTests.calendar)
+        }
+    }
+
+    @Test func calendarChoosesADayAndKeepsTheTime() {
+        let box = Box(Self.date(2026, 1, 31)), host = phone(Content(box))
+        #expect(host.tap(host.element(label: "Jan 31, 2026")))
+        #expect(host.labels.contains("January 2026"))
+        // January 1, 2026 is a Thursday, the fifth column.
+        let first = host.frame(label: "Thursday, January 1")!, fourth = host.frame(label: "Sunday, January 4")!
+        #expect(first[0] > fourth[0] && fourth[1] - first[1] == 44)
+        host.tap(host.element(label: "Next Month"))
+        host.tap(host.element(label: "Saturday, February 14"))
+        #expect(box.date == Self.date(2026, 2, 14))
+        // The calendar stays open until a tap outside.
+        #expect(host.labels.contains("February 2026"))
+        host.tap(at: CGPoint(x: 200, y: 850))
+        #expect(!host.labels.contains("February 2026") && host.labels.contains("Feb 14, 2026"))
+    }
+
+    @Test func calendarStaysInItsRange() {
+        let box = Box(Self.date(2026, 1, 15)), host = phone(Content(box, Self.date(2026, 1, 10)...Self.date(2026, 1, 20)))
+        host.tap(host.element(label: "Jan 15, 2026"))
+        #expect(host.element(label: "Next Month")?.enabled == false)
+        host.tap(host.element(label: "Friday, January 9"))
+        #expect(box.date == Self.date(2026, 1, 15))
+        host.tap(host.element(label: "Tuesday, January 20"))
+        #expect(box.date == Self.date(2026, 1, 20))
+    }
+
+    @Test func timeWheels() {
+        let box = Box(Self.date(2026, 1, 31)), host = phone(Content(box))
+        let label = host.labels.first { $0.contains("AM") }!
+        host.tap(host.element(label: label))
+        func turn(_ name: String, _ rows: CGFloat) {
+            let f = host.frame(label: name)!
+            #expect(host.scroll(at: CGPoint(x: f[0] + f[2] / 2, y: f[1] + f[3] / 2), by: CGSize(width: 0, height: -32 * rows)))
+        }
+        turn("Hour", 1)
+        turn("Minute", 20)
+        #expect(box.date == Self.date(2026, 1, 31, 10, 1))
+        turn("AM/PM", 5)
+        #expect(box.date == Self.date(2026, 1, 31, 22, 1))
+    }
+
+    @Test func shorterMonthsKeepTheDayValid() {
+        let dates = DateFormats(calendar: Self.calendar, locale: Locale(identifier: "en_US"), timeZone: TimeZone(identifier: "UTC")!)
+        #expect(dates.changing(Self.date(2026, 1, 31), month: 2) == Self.date(2026, 2, 28))
+        #expect(dates.dateOrder == ["M", "d", "y"] && dates.uses12Hours)
+        #expect(DateFormats(calendar: Self.calendar, locale: Locale(identifier: "de_DE"), timeZone: .gmt).dateOrder == ["d", "M", "y"])
+    }
+}
+extension ViewHost { func frame(label: String) -> [Double]? { element(label: label)?.frame } }

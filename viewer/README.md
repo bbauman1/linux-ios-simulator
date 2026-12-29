@@ -7,7 +7,7 @@ Runs one app process and lets coding agents and people use it:
 - **People** get a live, touchable screen in the browser, with an element inspector
   and the app's output.
 
-Real apps don't run yet. `fake-app/` stands in for one: a small grocery list in C,
+`fake-app/` is a stand-in app for tests: a small grocery list in C,
 drawn with Cairo. An app joins in by speaking the protocol in [PROTOCOL.md](PROTOCOL.md),
 most easily through `link/simlink.h`.
 
@@ -33,6 +33,8 @@ bin/simview --help                # every action and option
 
 `simview run` without an app waits for one started elsewhere, such as in a debugger.
 
+UIKit apps join by themselves when `uikit/` is built with `-DSIMLINK_DIR=<this folder>/link`.
+
 `render-app/` shows the real renderer in the viewer. Put `simrender.h` and `libsimrender.so`
 from the `rendering/` track in `build/simrender/`, run `make build/render-app`, and start it the
 same way. Its main loop is the pattern for UIKit to follow.
@@ -50,6 +52,12 @@ person can watch in the browser while the agent works. Its touches show up as a 
 Every action first resolves its target in the accessibility tree, sends real touches,
 waits until the app is idle and returns the new tree. If an app stays busy, the result
 says it had not settled.
+
+## Playing test scripts
+
+`simview play <flow.json> --out <folder> -- <app>` plays a script from `test-apps/` with real touches. It saves every
+`shot` as `<name>-<light|dark>.png` and `.json`, named like the references there. Each scenario starts with an empty home
+folder. It exits with 1 if a step failed.
 
 ## HTTP
 
@@ -74,6 +82,7 @@ npm test        # needs Chromium for the viewer tests, which are skipped without
 | `link/simlink.[ch]` | App side of the link, plain C with no dependencies |
 | `src/link.ts`, `src/simulator.ts` | Server side of the link, and the app process |
 | `src/actions.ts` | The table of actions that HTTP, MCP and the command line share |
+| `src/play.ts` | Plays the `flow.json` scripts of `test-apps/` |
 | `src/tree.ts`, `src/framebuffer.ts` | Finding elements; PNG and stream encoding |
 | `src/server.ts`, `src/mcp.ts`, `src/cli.ts` | The three ways in |
 | `web/` | The viewer page, with no build step |

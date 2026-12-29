@@ -1,6 +1,4 @@
 #import "CounterViewController.h"
-#import "UINib.h"
-#import "UIStoryboard.h"
 
 @implementation MeterView {
     UIView *_bar;

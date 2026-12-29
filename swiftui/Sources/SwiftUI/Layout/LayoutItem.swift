@@ -1,0 +1,135 @@
+import Foundation
+
+public protocol LayoutValueKey {
+    associatedtype Value
+    static var defaultValue: Value { get }
+}
+
+struct ItemTraits {
+    var layoutPriority = 0.0
+    var zIndex = 0.0
+    var isSpacer = false
+    /// Set for text: its extra space between lines, which also separates stacked texts.
+    var textLeading: CGFloat?
+    var tag: AnyHashable?
+    var buttonRole: ButtonRole?
+    var layoutValues: [ObjectIdentifier: Any] = [:]
+    var section: SectionTrait?
+    /// Removes the row, from `ForEach.onDelete`.
+    var delete: (@MainActor () -> Void)?
+    var list = ListTraits()
+    var menu = MenuTraits()
+}
+struct SectionTrait {
+    enum Role { case header, row, footer }
+    let id: Int
+    let role: Role
+}
+
+/// What an item knows while it is being placed.
+@MainActor
+struct RenderContext {
+    unowned let host: ViewHost
+    /// Position of the current coordinate space in the window.
+    var origin = CGPoint.zero
+    /// The window, and the part of it that bars and cutouts leave free, in window coordinates.
+    var container: CGRect
+    var safeArea: CGRect
+    var spaces: [AnyHashable: CGPoint] = [:]
+    /// Top of the visible part of the vertical scroll view around this, in window coordinates.
+    var scrollTop: CGFloat?
+    /// Receives the frames of the next layout container's children, in window coordinates.
+    var reportChild: ((CGRect) -> Void)?
+    func moved(by offset: CGPoint) -> RenderContext {
+        var copy = self
+        copy.origin = origin + offset
+        return copy
+    }
+}
+
+/// One child of a layout container. Items are rebuilt when views change, so caches need no
+/// invalidation.
+@MainActor
+class LayoutItem {
+    let id: Int
+    var traits = ItemTraits()
+    private var sizes: [ProposedViewSize: CGSize] = [:]
+    init(id: Int) { self.id = id }
+
+    final func size(_ proposal: ProposedViewSize) -> CGSize {
+        if let known = sizes[proposal] { return known }
+        let size = computeSize(proposal)
+        sizes[proposal] = size
+        return size
+    }
+    func computeSize(_ proposal: ProposedViewSize) -> CGSize { .zero }
+    /// A guide set by the content, as opposed to the guide's default value.
+    func explicitGuide(_ key: AlignmentKey, _ proposal: ProposedViewSize) -> CGFloat? { nil }
+    /// Produces the drawing for this item at `rect`, whose size is `size(proposal)`.
+    func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] { [] }
+
+    final func dimensions(_ proposal: ProposedViewSize) -> ViewDimensions {
+        let size = size(proposal)
+        return ViewDimensions(width: size.width, height: size.height) { key in
+            MainActor.assumeIsolated { self.explicitGuide(key, proposal) }
+        }
+    }
+}
+
+/// Wraps one item. The default behaviour passes everything through.
+@MainActor
+class UnaryItem: LayoutItem {
+    let base: LayoutItem
+    let isRightToLeft: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues) {
+        self.base = base
+        isRightToLeft = env.layoutDirection == .rightToLeft
+        super.init(id: id)
+        traits = base.traits
+    }
+    func childProposal(_ proposal: ProposedViewSize) -> ProposedViewSize { proposal }
+    /// Child origin in a left-to-right layout.
+    func childOrigin(_ proposal: ProposedViewSize) -> CGPoint { .zero }
+
+    override func computeSize(_ proposal: ProposedViewSize) -> CGSize { base.size(childProposal(proposal)) }
+    override func explicitGuide(_ key: AlignmentKey, _ proposal: ProposedViewSize) -> CGFloat? {
+        guard let value = base.explicitGuide(key, childProposal(proposal)) else { return nil }
+        let origin = childOrigin(proposal)
+        return value + (key.axis == .horizontal ? origin.x : origin.y)
+    }
+    final func childRect(_ rect: CGRect, _ proposal: ProposedViewSize) -> CGRect {
+        let size = base.size(childProposal(proposal))
+        var origin = childOrigin(proposal)
+        if isRightToLeft { origin.x = rect.width - origin.x - size.width }
+        return CGRect(origin: rect.origin + origin, size: size)
+    }
+    override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        base.render(in: childRect(rect, proposal), childProposal(proposal), context)
+    }
+}
+
+/// Adapts each layout item of its content, so that modifying a `Group` modifies its members.
+struct ItemModifierView<Content: View>: View, PrimitiveView {
+    typealias Body = Never
+    typealias Transform = @MainActor (_ base: LayoutItem, _ id: Int, _ env: EnvironmentValues) -> LayoutItem
+    let content: Content
+    let transform: Transform
+    func makeNode(_ context: NodeContext) -> Node { ItemModifierNode<Content>(context) }
+}
+final class ItemModifierNode<Content: View>: Node {
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        child = reconcile(child, (view as! ItemModifierView<Content>).content, env)
+    }
+    override func makeItems() -> [LayoutItem] {
+        let transform = (view as! ItemModifierView<Content>).transform
+        return super.makeItems().map { transform($0, host.itemID(id, $0.id), env) }
+    }
+}
+extension View {
+    func modifyItems(_ transform: @escaping ItemModifierView<Self>.Transform) -> ItemModifierView<Self> {
+        ItemModifierView(content: self, transform: transform)
+    }
+}

@@ -1,7 +1,7 @@
 #pragma once
 #import <UIKit/UIResponder.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIWindow, UIScreen, UIScene, UISceneConfiguration;
+@class UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
 UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication;
 typedef NS_ENUM(NSInteger, UISceneActivationState) {
@@ -21,6 +21,7 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 @property(nonatomic, readonly) UISceneSessionRole role;
 @property(nullable, nonatomic) Class sceneClass;
 @property(nullable, nonatomic) Class delegateClass;
+@property(nullable, nonatomic, strong) UIStoryboard *storyboard;
 @end
 @interface UISceneConnectionOptions : NSObject
 @end

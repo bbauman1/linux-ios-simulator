@@ -1,0 +1,188 @@
+{
+ "role": "application",
+ "label": "MotionSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "fade",
+             "identifier": "tile-fade",
+             "value": null,
+             "frame": [
+              36.833,
+              171,
+              30.333,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "scale",
+             "identifier": "tile-scale",
+             "value": null,
+             "frame": [
+              122,
+              171,
+              36,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "slide",
+             "identifier": "tile-slide",
+             "value": null,
+             "frame": [
+              212,
+              171,
+              32,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "turn",
+             "identifier": "tile-turn",
+             "value": null,
+             "frame": [
+              302,
+              171,
+              28,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Toggle",
+             "identifier": "toggle",
+             "value": null,
+             "frame": [
+              16,
+              210,
+              110,
+              44
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Expand",
+             "identifier": "expand",
+             "value": null,
+             "frame": [
+              16,
+              270,
+              110,
+              44
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "2",
+             "identifier": "number",
+             "value": null,
+             "frame": [
+              16,
+              661.333,
+              31.667,
+              57.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Count",
+             "identifier": "count",
+             "value": null,
+             "frame": [
+              16,
+              730,
+              110,
+              44
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

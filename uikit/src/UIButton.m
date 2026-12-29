@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 
 @implementation UIButton {
   NSMutableDictionary<NSNumber *, NSString *> *_titles;
@@ -6,6 +7,10 @@
   UILabel *_label;
 }
 + (instancetype)buttonWithType:(UIButtonType)t { UIButton *b = [[self alloc] initWithFrame:CGRectZero]; b->_buttonType = t; [b simUpdate]; return b; }
+- (instancetype)initWithCoder:(NSCoder *)coder {
+  if ((self = [super initWithCoder:coder])) { _buttonType = [SIMNibCreationValue(coder, @"buttonType") integerValue]; [self simUpdate]; }
+  return self;
+}
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _titles = [NSMutableDictionary new];
@@ -82,7 +87,11 @@
     case UIControlContentHorizontalAlignmentCenter: x += slack / 2; break;
   }
   CGFloat scale = UIScreen.mainScreen.scale;
-  _label.frame = CGRectMake(round(x * scale) / scale, round((r.origin.y + (r.size.height - s.height) / 2) * scale) / scale, s.width, s.height);
+  CGFloat y = r.origin.y + (r.size.height - s.height) / 2;
+  if (self.contentVerticalAlignment == UIControlContentVerticalAlignmentTop) y = r.origin.y;
+  if (self.contentVerticalAlignment == UIControlContentVerticalAlignmentBottom) y = CGRectGetMaxY(r) - s.height;
+  if (self.contentVerticalAlignment == UIControlContentVerticalAlignmentFill) { y = r.origin.y; s.height = r.size.height; }
+  _label.frame = CGRectMake(round(x * scale) / scale, round(y * scale) / scale, s.width, s.height);
 }
 - (BOOL)simPrimaryOnTap { return YES; }
 - (NSString *)simAccessibilityRole { return @"button"; }

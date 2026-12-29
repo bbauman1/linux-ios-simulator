@@ -1,0 +1,663 @@
+import Foundation
+
+public struct NavigationPath: Equatable {
+    var values: [AnyHashable] = []
+    public init() {}
+    public init<S: Sequence>(_ elements: S) where S.Element: Hashable { values = elements.map { AnyHashable($0) } }
+    public var count: Int { values.count }
+    public var isEmpty: Bool { values.isEmpty }
+    public mutating func append<V: Hashable>(_ value: V) { values.append(AnyHashable(value)) }
+    public mutating func removeLast(_ count: Int = 1) { values.removeLast(count) }
+}
+
+/// One pushed screen: a value to look up in the registered destinations, or a view.
+struct NavigationEntry: Identifiable {
+    enum Target { case value(AnyHashable), view(AnyView) }
+    let id: Int
+    let target: Target
+}
+struct Navigator {
+    let push: @MainActor (NavigationEntry.Target) -> Void
+}
+private struct NavigatorKey: EnvironmentKey { static var defaultValue: Navigator? { nil } }
+extension EnvironmentValues { var navigator: Navigator? { get { self[NavigatorKey.self] } set { self[NavigatorKey.self] = newValue } } }
+
+/// Builds the screen for a pushed value. The revision changes when the declaring view ran again.
+struct NavigationDestination { let revision: Int, make: (AnyHashable) -> AnyView }
+struct DestinationKey: PreferenceKey {
+    static var defaultValue: [ObjectIdentifier: NavigationDestination] { [:] }
+    static func reduce(value: inout [ObjectIdentifier: NavigationDestination], nextValue: () -> [ObjectIdentifier: NavigationDestination]) { value.merge(nextValue()) { a, _ in a } }
+}
+public enum NavigationBarItemTitleDisplayMode: Hashable, Sendable { case automatic, inline, large }
+public struct NavigationBarItem { public typealias TitleDisplayMode = NavigationBarItemTitleDisplayMode }
+struct BarContent {
+    var title: Text?
+    var mode = NavigationBarItemTitleDisplayMode.automatic
+    var items: [ToolbarEntry] = []
+    var isHidden = false
+    var search: SearchContent?
+    /// The content is a grouped list, whose background continues under the bar.
+    var isGrouped = false
+    func showsLargeTitle(isRoot: Bool) -> Bool { title != nil && (mode == .large || (mode == .automatic && isRoot)) }
+}
+struct BarKey: PreferenceKey {
+    static var defaultValue: BarContent { BarContent() }
+    static func reduce(value: inout BarContent, nextValue: () -> BarContent) {
+        let next = nextValue()
+        value.title = value.title ?? next.title
+        if value.mode == .automatic { value.mode = next.mode }
+        value.items += next.items
+        value.isHidden = value.isHidden || next.isHidden
+        value.search = value.search ?? next.search
+        value.isGrouped = value.isGrouped || next.isGrouped
+    }
+}
+extension View {
+    public func navigationTitle(_ title: Text) -> some View { transformPreference(BarKey.self) { $0.title = title } }
+    public func navigationTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(Text(title)) }
+    @_disfavoredOverload public func navigationTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(Text(title)) }
+    public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode } }
+    public func navigationBarHidden(_ hidden: Bool) -> some View { transformPreference(BarKey.self) { $0.isHidden = hidden } }
+    public func navigationDestination<D: Hashable, C: View>(for data: D.Type, @ViewBuilder destination: @escaping (D) -> C) -> some View {
+        PreferenceView<Self, DestinationKey>(content: self) { value, revision in
+            var value = value ?? [:]
+            value[ObjectIdentifier(D.self)] = NavigationDestination(revision: revision) { AnyView(destination($0.base as! D)) }
+            return value
+        }
+    }
+    public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
+        let entries = content().entries
+        return transformPreference(BarKey.self) { $0.items += entries }
+    }
+    public func toolbar<C: View>(@ViewBuilder content: () -> C) -> some View {
+        let entry = ToolbarEntry(placement: .automatic, content: AnyView(content()))
+        return transformPreference(BarKey.self) { $0.items.append(entry) }
+    }
+}
+
+// MARK: - Toolbar
+
+public struct ToolbarItemPlacement: Equatable, Sendable {
+    enum Side { case leading, trailing, center, bottom }
+    let side: Side
+    var isEmphasized = false
+    public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing)
+    public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
+    public static let principal = Self(side: .center), bottomBar = Self(side: .bottom)
+}
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView }
+@MainActor @preconcurrency public protocol ToolbarContent { var _entries: _ToolbarEntries { get } }
+public struct _ToolbarEntries { let list: [ToolbarEntry] }
+extension ToolbarContent { var entries: [ToolbarEntry] { _entries.list } }
+public struct ToolbarItem<Content: View>: ToolbarContent {
+    let placement: ToolbarItemPlacement, content: Content
+    public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
+    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content))]) }
+}
+public struct ToolbarItemGroup<Content: View>: ToolbarContent {
+    let placement: ToolbarItemPlacement, content: Content
+    public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
+    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content))]) }
+}
+public struct _ToolbarList: ToolbarContent { public let _entries: _ToolbarEntries }
+@MainActor @resultBuilder public struct ToolbarContentBuilder {
+    public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList { .init(_entries: content._entries) }
+    public static func buildBlock(_ parts: _ToolbarList...) -> _ToolbarList { join(parts) }
+    public static func buildOptional(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
+    public static func buildEither(first: _ToolbarList) -> _ToolbarList { first }
+    public static func buildEither(second: _ToolbarList) -> _ToolbarList { second }
+    private static func join(_ parts: [_ToolbarList]) -> _ToolbarList { .init(_entries: .init(list: parts.flatMap(\._entries.list))) }
+}
+
+// MARK: - Stack
+
+public struct NavigationStack<Data, Root: View>: View {
+    let root: Root
+    let path: Binding<[AnyHashable]>?
+    @State private var entries: [NavigationEntry] = []
+    @State private var nextID = 1
+    @State private var store = NavigationStore()
+
+    public init(@ViewBuilder root: () -> Root) where Data == NavigationPath { (self.root, path) = (root(), nil) }
+    public init(path: Binding<NavigationPath>, @ViewBuilder root: () -> Root) where Data == NavigationPath {
+        (self.root, self.path) = (root(), path.derived("values", get: { $0.values }, set: { $0.values = $1 }))
+    }
+    public init(path: Binding<Data>, @ViewBuilder root: () -> Root) where Data: MutableCollection & RandomAccessCollection & RangeReplaceableCollection, Data.Element: Hashable {
+        (self.root, self.path) = (root(), path.derived("values", get: { $0.map { AnyHashable($0) } }, set: { $0 = Data($1.compactMap { $0.base as? Data.Element }) }))
+    }
+
+    /// Screens above the root. With a path binding, its values come first, then pushed views.
+    private var screens: [NavigationEntry] {
+        guard let path else { return entries }
+        return path.wrappedValue.enumerated().map { NavigationEntry(id: -$0 - 1, target: .value($1)) } + entries
+    }
+    private func push(_ target: NavigationEntry.Target) {
+        if case .value(let value) = target, let path { path.wrappedValue.append(value); return }
+        entries.append(NavigationEntry(id: nextID, target: target))
+        nextID += 1
+    }
+    private func pop() {
+        if !entries.isEmpty { entries.removeLast() } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
+    }
+    private func content(_ entry: NavigationEntry) -> AnyView {
+        switch entry.target {
+        case .view(let view): return view
+        case .value(let value): return AnyView(DestinationView(value: value, destination: store.destination(for: type(of: value.base))))
+        }
+    }
+    public var body: some View {
+        let screens = screens
+        ZStack {
+            screen(root, id: 0, previous: nil).screen(isCovered: !screens.isEmpty, by: Self.behind)
+            ForEach(Array(screens.enumerated()), id: \.element.id) { index, entry in
+                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).screen(isCovered: index != screens.count - 1, by: Self.behind)
+                    .transition(.parts(insertion: [.window(.trailing, 1)], removal: [.window(.trailing, 1)]))
+            }
+        }
+        .animation(.push, value: screens.map(\.id))
+        .environment(\.navigator, Navigator(push: push))
+        .observePreference(DestinationKey.self) { [store] in store.update($0) }
+    }
+    /// A screen moves aside a little and gets darker under the next one.
+    private static var behind: [TransitionPart] { [.window(.leading, 0.3), .dim(0.1)] }
+    private func screen(_ content: some View, id: Int, previous: Int?) -> some View {
+        let bar = store.bar(for: id), title = store.title(for: id)
+        return VStack(spacing: 0) {
+            NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)), back: pop)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
+                .environment(\.titleCollapse, title)
+                .observePreference(BarKey.self) {
+                    bar.set($0, transaction: .current)
+                    title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
+                }
+        }
+        .background(Color.systemBackground)
+        .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
+        .environment(\.isPresented, previous != nil)
+    }
+}
+/// What the screens of a stack report. Each part is stored separately and read by its own small
+/// view, so that a report never re-runs the screen it came from.
+@MainActor final class NavigationStore {
+    private var bars: [Int: StateLocation<BarContent>] = [:]
+    private var titles: [Int: TitleCollapse] = [:]
+    private var destinations: [ObjectIdentifier: StateLocation<NavigationDestination?>] = [:]
+    nonisolated init() {}
+    func bar(for screen: Int) -> StateLocation<BarContent> {
+        if let known = bars[screen] { return known }
+        let new = StateLocation(BarContent())
+        bars[screen] = new
+        return new
+    }
+    func title(for screen: Int) -> TitleCollapse {
+        if let known = titles[screen] { return known }
+        let new = TitleCollapse()
+        titles[screen] = new
+        return new
+    }
+    func destination(for type: Any.Type) -> StateLocation<NavigationDestination?> {
+        if let known = destinations[ObjectIdentifier(type)] { return known }
+        let new = StateLocation<NavigationDestination?>(nil)
+        destinations[ObjectIdentifier(type)] = new
+        return new
+    }
+    func update(_ reported: [ObjectIdentifier: NavigationDestination]) {
+        for (type, destination) in reported {
+            let location = destinations[type] ?? StateLocation(nil)
+            destinations[type] = location
+            if location.current?.revision != destination.revision { location.set(destination, transaction: .current) }
+        }
+    }
+}
+/// Connects a screen's bar with the scroll view under it, whose movement hides a large title.
+@MainActor final class TitleCollapse {
+    static let height: CGFloat = 52
+    let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false)
+    /// Where the content starts in the window. Set while placing the screen.
+    var contentTop: CGFloat = 0
+    var collapsed: CGFloat { isLarge.current && !isSearching.current ? min(max(offset.current, 0), Self.height) : 0 }
+}
+private struct TitleCollapseKey: EnvironmentKey { static var defaultValue: TitleCollapse? { nil } }
+private struct SheetKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    var titleCollapse: TitleCollapse? { get { self[TitleCollapseKey.self] } set { self[TitleCollapseKey.self] = newValue } }
+    var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
+}
+private final class ContentTopItem: UnaryItem {
+    let title: TitleCollapse
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, title: TitleCollapse) { self.title = title; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        title.contentTop = context.origin.y + rect.minY
+        return super.render(in: rect, p, context)
+    }
+}
+private struct DestinationView: View {
+    let value: AnyHashable, destination: StateLocation<NavigationDestination?>
+    var body: some View { destination.get()?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
+}
+private struct NavigationBarHost: View {
+    let bar: StateLocation<BarContent>, title: TitleCollapse, previous: StateLocation<BarContent>?, back: @MainActor () -> Void
+    @Environment(\.isInSheet) private var isInSheet
+    var body: some View {
+        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil, isLarge = title.isLarge.get() && !isSearching
+        if !content.isHidden {
+            let isOverContent = offset > (isLarge ? TitleCollapse.height - 1 : 0)
+            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset, 0), TitleCollapse.height) : 0, backTitle: previous?.get().title, back: back)
+                .background(isOverContent ? AnyShapeStyle(Material.bar) : AnyShapeStyle(content.isGrouped ? Color.groupedBackground : Color.systemBackground))
+                .overlay(alignment: .bottom) { if isOverContent { Divider() } }
+                // On iPhones with a Dynamic Island the bar starts a little above the safe area.
+                .padding(.top, isInSheet ? 0 : -5 - 1 / 3)
+        }
+    }
+}
+public typealias NavigationView = NavigationStack
+
+extension View {
+    /// Reports a preference on each update of this view, for values that cannot be compared.
+    func observePreference<K: PreferenceKey>(_ key: K.Type, _ action: @escaping @MainActor (K.Value) -> Void) -> some View { PreferenceReporter<Self, K>(content: self, action: action) }
+}
+struct PreferenceReporter<Content: View, K: PreferenceKey>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, action: @MainActor (K.Value) -> Void
+    func makeNode(_ context: NodeContext) -> Node { PreferenceReporterNode<Content, K>(context) }
+}
+/// Reports when a view that sets the preference ran again, came or went. Merely laying the
+/// content out again, or updating it with the same values, is not a change.
+final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
+    private var child: Node?
+    private var checked: [LayoutItem]?
+    private var reported: [Int]?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        child = reconcile(child, (view as! PreferenceReporter<Content, K>).content, env)
+        host.observePreferences(self) { [unowned self] in
+            // Items are rebuilt whenever something below changed, so equal ones settle it cheaply.
+            let new = child?.items ?? []
+            if let checked, checked.elementsEqual(new, by: ===) { return }
+            checked = new
+            let revisions = child?.preferenceRevisions(K.self) ?? []
+            guard revisions != reported else { return }
+            reported = revisions
+            (self.view as! PreferenceReporter<Content, K>).action(child?.preference(K.self) ?? K.defaultValue)
+        }
+    }
+    override func willUnmount() { host.stopObservingPreferences(self) }
+}
+
+struct NavigationBar: View {
+    @Environment(\.isInSheet) private var isInSheet
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
+    private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side }.enumerated()) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !isSearching { HStack(spacing: 16) {
+                if !isRoot {
+                    Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
+                        .padding(.leading, -8)
+                }
+                ForEach(items(.leading), id: \.offset) { $0.element.content }
+                Spacer(minLength: 0)
+                ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }
+            }
+            .environment(\.labelStyle, .iconOnly)
+            .imageScale(.large)
+            .padding(.horizontal, 16)
+            .frame(height: isInSheet ? 56 : 44)
+            .overlay {
+                if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
+            }
+            }
+            if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
+                title.font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+                    .padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 0 : 3 + 2 / 3, leading: 16, bottom: typeSize.isAccessibilitySize ? 4 + 1 / 3 : 7 + 2 / 3, trailing: 16)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
+                    .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : nil, alignment: .bottom).clipped()
+            }
+            if let content = bar.search {
+                // Searching replaces the title and buttons until Cancel.
+                HStack(spacing: 11) {
+                    SearchField(search: content).environment(\.focusBinding, Binding(get: { search.isSearching.get() }, set: { if $0 { search.isSearching.set(true, transaction: .current) } }))
+                    if isSearching {
+                        Button { content.text.wrappedValue = ""; search.isSearching.set(false, transaction: .current) } label: { Text(verbatim: "Cancel") }
+                    }
+                }
+                .padding(EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
+            }
+        }
+    }
+}
+
+public struct NavigationLink<Label: View, Destination: View>: View {
+    let label: Label, target: NavigationEntry.Target?
+    @Environment(\.navigator) private var navigator
+    @Environment(\.isInList) private var isInList
+    public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination()))) }
+    public init(destination: Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination))) }
+    public var body: some View {
+        let button = Button { if let target { navigator?.push(target) } } label: {
+            if isInList {
+                HStack {
+                    label
+                    Spacer()
+                    Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            } else { label }
+        }
+        .disabled(target == nil || navigator == nil)
+        if isInList { button.buttonStyle(.plain) } else { button }
+    }
+}
+extension NavigationLink where Label == Text {
+    public init(_ title: LocalizedStringKey, @ViewBuilder destination: () -> Destination) { self.init(destination: destination) { Text(title) } }
+    public init(_ title: LocalizedStringKey, destination: Destination) { self.init(destination: destination) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, @ViewBuilder destination: () -> Destination) { self.init(destination: destination) { Text(title) } }
+}
+extension NavigationLink where Destination == Never {
+    public init<P: Hashable>(value: P?, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), value.map { .value(AnyHashable($0)) }) }
+}
+extension NavigationLink where Label == Text, Destination == Never {
+    public init<P: Hashable>(_ title: LocalizedStringKey, value: P?) { self.init(value: value) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol, P: Hashable>(_ title: S, value: P?) { self.init(value: value) { Text(title) } }
+}
+
+// MARK: - Presentations
+
+struct Presentation: Identifiable {
+    enum Kind { case sheet, cover, alert, dialog, floating }
+    let id: Int, kind: Kind, anchor: FloatingAnchor?, content: AnyView
+    let dismiss: @MainActor () -> Void
+}
+struct PresentationKey: PreferenceKey {
+    static var defaultValue: [Presentation] { [] }
+    static func reduce(value: inout [Presentation], nextValue: () -> [Presentation]) { value += nextValue() }
+}
+/// Shows what the content presents, above it and with the presenter's environment.
+struct PresentationRoot<Content: View>: View {
+    let content: Content
+    @State private var presented: [Presentation] = []
+    var body: some View {
+        ZStack {
+            // A cover takes the whole window, so what is under it stays alive without drawing.
+            Single(content: content)
+                .environment(\.isTintDimmed, presented.contains { $0.kind != .floating })
+                .effect { [isBehindMenu = presented.contains { $0.kind == .floating }] in
+                    // Changes of the content have their own animations.
+                    $0.resetsAnimation = true
+                    if isBehindMenu { $0.accessibility = AccessibilityProperties(isHidden: true) }
+                }
+                .modifyItems { [isCard = presented.contains { $0.kind == .sheet }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
+                .observePreference(PresentationKey.self) { presented = $0 }
+                .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
+            ForEach(presented) { PresentationView(item: $0) }
+        }
+        .animation(.present, value: presented.map(\.id))
+    }
+}
+private struct PresentationView: View {
+    let item: Presentation
+    @Environment(\.isInSheet) private var isInSheet
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        switch item.kind {
+        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
+        case .sheet:
+            ZStack {
+                // The first sheet turns the screen behind it into a card that is dimmed already.
+                Color.black.opacity(isInSheet ? 0.12 : 0).ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss)
+                item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground)
+                    .clipShape(SheetShape()).padding(.top, 10).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
+            }
+        case .alert, .dialog:
+            ZStack(alignment: item.kind == .alert ? .center : .bottom) {
+                Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea()
+                item.content.padding(item.kind == .alert ? 0 : 8)
+                    .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.window(.bottom, 0.6)], removal: [.window(.bottom, 0.6)]))
+            }
+        case .floating:
+            ZStack {
+                Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityHidden(true)
+                if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) } }
+            }
+        }
+    }
+}
+/// Shrinks the screen behind a sheet into a card on black.
+private final class SheetBackdropItem: UnaryItem {
+    let isCard: Bool, isDark: Bool, isRoot: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool) { isDark = env.colorScheme == .dark; isRoot = !env.isInSheet; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard isRoot else { return super.render(in: rect, p, context) }
+        let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y), scale = isCard ? (window.width - 32) / window.width : 1
+        var black = RenderNode(id: -id, frame: window)
+        black.opacity = isCard ? 1 : 0
+        black.content = .shape(Path(black.bounds), .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
+        var card = RenderNode(id: id, frame: window.offsetBy(dx: 0, dy: isCard ? context.safeArea.minY - context.container.minY : 0))
+        // Never quite square, so that both forms have the same corners to blend.
+        card.clip = RoundedRectangle(cornerRadius: isCard ? 10 / scale : 0.001).path(in: card.bounds)
+        card.transforms = [.scale(x: scale, y: scale, anchor: .top)]
+        // The content keeps its place in the window as far as its own layout can tell.
+        card.children = super.render(in: rect.offsetBy(dx: -window.minX, dy: -window.minY), p, context.moved(by: window.origin))
+        var dim = RenderNode(id: -id - (1 << 40), frame: card.bounds)
+        dim.content = .shape(Path(dim.bounds), .color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: 0.08) : .init(red: 0, green: 0, blue: 0, opacity: 0.12)), ShapeDrawing())
+        dim.opacity = isCard ? 1 : 0
+        card.children.append(dim)
+        return [black, card]
+    }
+}
+/// Rounded at the top, and open at the bottom so that the sheet covers the home indicator area.
+private struct SheetShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10).path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 200))
+    }
+}
+/// Adds a presentation while `isPresented`.
+struct PresentationSource<Content: View, Presented: View>: View {
+    let content: Content, isPresented: Bool, kind: Presentation.Kind
+    var anchor: FloatingAnchor?
+    let dismiss: @MainActor () -> Void
+    let presented: () -> Presented
+    @Environment(\.self) private var environment
+    @State private var id = PresentationSource.makeID()
+    private static func makeID() -> Int { Int.random(in: 1...Int.max) }
+    var body: some View {
+        let environment = environment, dismiss = dismiss, kind = kind, anchor = anchor
+        content.transformPreference(PresentationKey.self) { list in
+            guard isPresented else { return }
+            let view = PresentationRoot(content: presented())
+                .transformEnvironment(\.self) {
+                    $0 = environment
+                    $0.dismiss = DismissAction(action: dismiss)
+                    $0.isPresented = true
+                    $0.navigator = nil
+                    $0.titleCollapse = nil
+                    $0.tabBarEdge = nil
+                    if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, .automatic, false) } else { $0.isInSheet = kind == .sheet }
+                    $0.isInMenu = false
+                    $0.isTintDimmed = false
+                    $0.isInList = false
+                }
+            list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))
+        }
+    }
+}
+struct AlertBody<Message: View, Actions: View>: View {
+    let title: Text, message: Message, actions: Actions, isDialog: Bool
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 3 + 2 / 3) { title.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 13)) }.environment(\.avoidsOrphans, true).multilineTextAlignment(.center).padding(EdgeInsets(top: 19 + 2 / 3, leading: 16, bottom: 20, trailing: 16))
+            ChildrenReader(actions.environment(\.isInAlert, true)) { children in
+                // Two choices sit side by side with Cancel first. In a longer list Cancel is last.
+                let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
+                if !isDialog, children.count == 2 {
+                    Divider()
+                    HStack(spacing: 0) {
+                        ForEach(Array((cancel + others).enumerated()), id: \.element.id) { index, child in
+                            child.frame(maxWidth: .infinity, minHeight: 44).modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }
+                                .overlay(alignment: .leading) { if index > 0 { Rectangle().fill(Color.separator).frame(width: 1 / 3) } }
+                        }
+                    }
+                } else { VStack(spacing: 0) {
+                    if children.isEmpty { Divider(); Button("OK") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44) }
+                    ForEach(others + cancel) { child in
+                        Divider()
+                        // Every choice also closes the alert.
+                        child.frame(maxWidth: .infinity, minHeight: 44).modifyItems { AlertActionItem($0, id: $1, env: $2, dismiss: dismiss) }
+                    }
+                } }
+            }
+        }
+        .frame(maxWidth: isDialog ? .infinity : 270)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(scheme == .dark ? Color(white: 0.123) : Color(red: 0.937, green: 0.937, blue: 0.945), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+private final class AlertActionItem: UnaryItem {
+    let dismiss: DismissAction
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, dismiss: DismissAction) { self.dismiss = dismiss; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var node = RenderNode(id: id, frame: rect)
+        node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        node.contentShape = Path(node.bounds)
+        func wrap(_ nodes: [RenderNode]) -> Interaction? {
+            for node in nodes { if let found = node.interaction ?? wrap(node.children) { return found } }
+            return nil
+        }
+        if let action = wrap(node.children), let tap = action.onTap, action.isEnabled {
+            action.onTap = { [dismiss] in dismiss(); tap() }
+            node.interaction = action
+        }
+        return [node]
+    }
+}
+extension View {
+    private func present<V: View>(_ isPresented: Bool, _ kind: Presentation.Kind, dismiss: @escaping @MainActor () -> Void, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> AnyView {
+        AnyView(PresentationSource(content: self, isPresented: isPresented, kind: kind, dismiss: dismiss, presented: content)
+            .onChange(of: isPresented) { _, new in if !new { onDismiss?() } })
+    }
+    public func sheet<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
+        modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .sheet, dismiss: { isPresented.wrappedValue = false }, onDismiss: onDismiss, content: content) })
+    }
+    /// On iPhones a popover is a sheet.
+    public func popover<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View { sheet(isPresented: isPresented, content: content) }
+    public func fullScreenCover<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
+        modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .cover, dismiss: { isPresented.wrappedValue = false }, onDismiss: onDismiss, content: content) })
+    }
+    public func sheet<Item: Identifiable, V: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
+        modifier(ItemPresentation(item: item) { view, value in
+            view.present(value != nil, .sheet, dismiss: { item.wrappedValue = nil }, onDismiss: onDismiss) { if let value { content(value).id(value.id) } }
+        })
+    }
+    public func alert<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
+        modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .alert, dismiss: { isPresented.wrappedValue = false }) { AlertBody(title: Text(title), message: message(), actions: actions(), isDialog: false) } })
+    }
+    public func alert<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(title, isPresented: isPresented, actions: actions) { EmptyView() } }
+    public func confirmationDialog<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View {
+        modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .dialog, dismiss: { isPresented.wrappedValue = false }) { AlertBody(title: Text(title), message: EmptyView(), actions: actions(), isDialog: true) } })
+    }
+}
+/// These read the binding in a body, so that the presenter updates when it changes.
+private struct BoolPresentation: ViewModifier {
+    @Binding var isPresented: Bool
+    let build: (Content, Bool) -> AnyView
+    init(isPresented: Binding<Bool>, build: @escaping (Content, Bool) -> AnyView) { (_isPresented, self.build) = (isPresented, build) }
+    func body(content: Content) -> some View { build(content, isPresented) }
+}
+private struct ItemPresentation<Item>: ViewModifier {
+    @Binding var item: Item?
+    let build: (Content, Item?) -> AnyView
+    init(item: Binding<Item?>, build: @escaping (Content, Item?) -> AnyView) { (_item, self.build) = (item, build) }
+    func body(content: Content) -> some View { build(content, item) }
+}
+
+// MARK: - Tabs
+
+struct TabItemKey: PreferenceKey {
+    struct Item { let label: AnyView; var badge: Text? }
+    static var defaultValue: [Item] { [] }
+    static func reduce(value: inout [Item], nextValue: () -> [Item]) { value += nextValue() }
+}
+extension View {
+    public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
+        let label = AnyView(label())
+        return Single(content: self).preference(key: TabItemKey.self, value: [.init(label: label)])
+    }
+}
+public struct TabView<SelectionValue: Hashable, Content: View>: View {
+    let selection: Binding<SelectionValue>?, content: Content
+    @State private var index = 0
+    @State private var labels: [TabItemKey.Item] = []
+    @State private var isBarHidden = false
+    @State private var edge = TabBarEdge()
+    public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { (self.selection, self.content) = (selection, content()) }
+    public var body: some View {
+        let selected = selection?.wrappedValue
+        VStack(spacing: 0) {
+            ChildrenReader(content.environment(\.tabBarEdge, edge)) { children in
+                let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
+                ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(maxWidth: .infinity, maxHeight: .infinity).culled($0 != current) } }
+                    .modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) }
+                if !isBarHidden { HStack(spacing: 0) {
+                    ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
+                        Button {
+                            index = offset
+                            if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
+                        } label: {
+                            TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).contentShape(Rectangle())
+                                .overlay(alignment: .top) {
+                                    if let badge = item.badge {
+                                        badge.font(.system(size: 13)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                                            .background(Color.red, in: Capsule()).offset(x: 20, y: 3).accessibilityHidden(true)
+                                    }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityValue(item.badge ?? Text(verbatim: ""))
+                    }
+                }
+                .frame(height: 49)
+                .modifier(TabBarBackground(edge: edge)) }
+            }
+        }
+        .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
+        .observePreference(TabItemKey.self) { labels = $0 }
+    }
+}
+extension TabView where SelectionValue == Int { public init(@ViewBuilder content: () -> Content) { (selection, self.content) = (nil, content()) } }
+/// Whether the scroll view above the tab bar has more content under it. Without any, the bar is clear.
+final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(unsafe) var contentBottom: CGFloat = 0
+    /// What the scroll views say while the content is being placed.
+    nonisolated(unsafe) var found = false
+    nonisolated init() {}
+}
+private struct TabBarBackground: ViewModifier {
+    let edge: TabBarEdge
+    func body(content: Content) -> some View {
+        let isOver = edge.isOverContent.get()
+        content.background(isOver ? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear)).overlay(alignment: .top) { if isOver { Divider() } }
+    }
+}
+private final class ContentBottomItem: UnaryItem {
+    let edge: TabBarEdge
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edge: TabBarEdge) { self.edge = edge; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        edge.contentBottom = context.origin.y + rect.maxY
+        edge.found = false
+        let nodes = super.render(in: rect, p, context), isOver = edge.found
+        if edge.isOverContent.current != isOver { context.host.scheduleAfterLayout { [edge] in edge.isOverContent.set(isOver, transaction: .current) } }
+        return nodes
+    }
+}
+private struct TabBarEdgeKey: EnvironmentKey { static var defaultValue: TabBarEdge? { nil } }
+extension EnvironmentValues { var tabBarEdge: TabBarEdge? { get { self[TabBarEdgeKey.self] } set { self[TabBarEdgeKey.self] = newValue } } }
+private struct TabLabel: View {
+    let content: AnyView
+    var body: some View { ZStack(alignment: .top) { content }.environment(\.isTabLabel, true).font(.system(size: 10, weight: .medium)) }
+}
+private struct TabLabelKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self] } set { self[TabLabelKey.self] = newValue } } }

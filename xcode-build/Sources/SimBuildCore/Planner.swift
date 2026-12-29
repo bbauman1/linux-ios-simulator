@@ -506,6 +506,9 @@ public final class Planner {
             arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] }
             arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
             if target.package == nil { arguments += ["-F", layout.products] }
+            if !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
+                arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+            }
             if !toolchain.nativePlatformConditions {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
@@ -548,6 +551,21 @@ public final class Planner {
             [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list],
             inputs: sources + [argumentFile, list, outputMap] + prepared + bridgingInputs + inputs, outputs: outputs)
         return (objects, module, header)
+    }
+
+    /// Whether a target imports Foundation, itself or through one of Apple's frameworks. The modules that stand in for parts
+    /// of Foundation are not shown to other code, because they can clash with it.
+    private func usesFoundation(_ sources: [String]) -> Bool {
+        let independent: Set = ["Swift", "Builtin", "SwiftShims", "Synchronization", "Darwin", "Glibc", "Dispatch", "RegexBuilder", "Observation", "Distributed", "simd", "Testing"]
+        let provided = Set(graph.allTargets.map(\.moduleName))
+        return sources.contains { path in
+            // Generated files do not exist yet.
+            guard let text = readText(path) else { return false }
+            return text.split(separator: "\n").contains { line in
+                guard line.contains("import"), let name = ImportReport.swiftImport(line) else { return false }
+                return !name.hasPrefix("_") && !independent.contains(name) && !provided.contains(name)
+            }
+        }
     }
 
     private func conditions(_ settings: SettingsScope) -> [String] {
