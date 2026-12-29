@@ -8,6 +8,9 @@ sk_sp<skia::textlayout::FontCollection> collection();
 // The family name that makes SkParagraph pick exactly this face.
 SkString exact_family(int face);
 int emoji_face();  // -1 if there is none
+// The font of glyphs that a layout drew with this typeface at `drawn` points, for text whose font has `size` points.
+// The same arguments give the same object.
+const SrFont *drawn_font(const SkTypeface *t, float drawn, const SrFont &wanted);
 uint32_t face_id(int face);  // of its typeface
 int text_face(int32_t character, double weight, bool italic);  // that draws it, but not as an emoji; -1 if there is none
 }

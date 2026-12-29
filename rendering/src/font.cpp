@@ -400,6 +400,21 @@ sk_sp<skia::textlayout::FontCollection> fonts::collection() {
     }
     return r.collection;
 }
+const SrFont *fonts::drawn_font(const SkTypeface *t, float drawn, const SrFont &wanted) {
+    if (t->uniqueID() == wanted.typeface->uniqueID() && drawn == (float)(wanted.size * wanted.draw_scale)) return &wanted;
+    static auto *made = new std::map<std::tuple<uint32_t, float, double>, Ref<SrFont>>;
+    auto &f = (*made)[{t->uniqueID(), drawn, wanted.size}];
+    if (!f) {
+        auto &faces = registry().faces;
+        int i = 0;
+        while (i < (int)faces.size() && faces[i].typeface->uniqueID() != t->uniqueID()) i++;
+        if (i == (int)faces.size()) return &wanted;
+        SrFont *n = make(i, faces[i].family, wanted.size, faces[i].weight, faces[i].italic);
+        n->draw_scale = drawn / wanted.size;
+        f = Ref<SrFont>::adopt(n);
+    }
+    return f.get();
+}
 uint32_t fonts::face_id(int face) { return registry().faces[face].typeface->uniqueID(); }
 int fonts::text_face(int32_t c, double weight, bool italic) {
     auto &r = registry();
