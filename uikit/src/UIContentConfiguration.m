@@ -128,6 +128,11 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
   [self invalidateIntrinsicContentSize];
   [self setNeedsLayout];
 }
+- (void)simTextSizeChanged {
+  _config.textProperties.font = [_config.textProperties.font simFontIn:self.traitCollection];
+  _config.secondaryTextProperties.font = [_config.secondaryTextProperties.font simFontIn:self.traitCollection];
+  self.configuration = _config;
+}
 - (CGSize)simImageSize {
   if (!_config.image) return CGSizeZero;
   CGSize s = _image.intrinsicContentSize, m = _config.imageProperties.maximumSize;
@@ -147,7 +152,7 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
   CGSize t = [_text sizeThatFits:CGSizeMake(room, 0)], s = [_second sizeThatFits:CGSizeMake(room, 0)];
   BOOL both = _text.text.length && _second.text.length;
   CGFloat gap = _config.textToSecondaryTextHorizontalPadding;
-  BOOL side = both && _config.prefersSideBySideTextAndSecondaryText && t.width + gap + s.width <= room;
+  BOOL side = both && !SIMAccessibilitySizes() && _config.prefersSideBySideTextAndSecondaryText && t.width + gap + s.width <= room;
   t.width = MIN(t.width, room); s.width = MIN(s.width, room);
   // Labels are whole pixels tall, but rows add up the exact line heights.
   CGFloat th = t.height, sh = s.height;

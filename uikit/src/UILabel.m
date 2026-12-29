@@ -22,6 +22,18 @@
 - (void)setAttributedText:(NSAttributedString *)a { _attributed = [a copy]; _text = nil; [self simChanged]; }
 - (UIFont *)font { return _font ?: (_font = [UIFont systemFontOfSize:UIFont.labelFontSize]); }
 - (void)setFont:(UIFont *)f { _font = f; [self simChanged]; }
+- (void)simTextSizeChanged {
+  if (!_adjustsFontForContentSizeCategory) return;
+  if (_font) self.font = [_font simFontIn:self.traitCollection];
+  if (_attributed) {
+    NSMutableAttributedString *s = [_attributed mutableCopy];
+    for (NSRange r = {0, 0}; NSMaxRange(r) < _attributed.length;) {
+      UIFont *f = [_attributed attributesAtIndex:NSMaxRange(r) effectiveRange:&r][NSFontAttributeName];
+      if (f) [s addAttribute:NSFontAttributeName value:[f simFontIn:self.traitCollection] range:r];
+    }
+    self.attributedText = s;
+  }
+}
 - (UIColor *)textColor { return _textColor ?: UIColor.labelColor; }
 - (void)setTextColor:(UIColor *)c { _textColor = c; [self setNeedsDisplay]; }
 - (void)setHighlighted:(BOOL)h { _highlighted = h; [self setNeedsDisplay]; }

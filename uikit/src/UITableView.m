@@ -123,6 +123,7 @@ const CGFloat UITableViewAutomaticDimension = -1;
   _pressed = nil;
   [self setNeedsLayout];
 }
+- (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
 - (NSInteger)simAskSections {
   id<UITableViewDataSource> d = _dataSource;
   return !d ? 0 : [d respondsToSelector:@selector(numberOfSectionsInTableView:)] ? [d numberOfSectionsInTableView:self] : 1;
