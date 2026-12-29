@@ -29,7 +29,7 @@ int main(int argc, char **argv) {
     sr_context_fill_rect(c, sr_rect(0, 0, 393, 852));
     while (fgets(line, sizeof line, stdin)) {
         line[strcspn(line, "\n")] = 0;
-        double size = 17, weight = 400;
+        double size = 17, weight = 400, hyphens = 0;
         const char *text = "", *name = "";
         SrParagraphStyle p = sr_paragraph_style_default();
         SrParagraphFormat f = sr_paragraph_format_default();
@@ -61,6 +61,7 @@ int main(int argc, char **argv) {
             else if KEY("max") f.max_line_height = n;
             else if KEY("after") f.paragraph_spacing = n;
             else if KEY("before") f.paragraph_spacing_before = n;
+            else if KEY("hyphens") hyphens = n;
             else if KEY("tab") { if (f.tab_count < 16) tabs[f.tab_count++] = (SrTabStop){n, strchr(v, 'r') ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT}; }
             else if KEY("at") sscanf(v, "%lf,%lf,%lf,%lf", &at.origin.x, &at.origin.y, &at.size.width, &at.size.height);
             else return 1;
@@ -72,6 +73,7 @@ int main(int argc, char **argv) {
         SrText *t = sr_text_create();
         sr_text_append(t, text, strlen(text), &a);
         sr_text_set_paragraph_format(t, (SrRange){0, sr_text_length(t)}, &f);
+        if (hyphens > 0) sr_text_set_hyphenation(t, (SrRange){0, sr_text_length(t)}, hyphens);
         SrTextLayout *l = sr_text_layout_create(t, &p);
         SrSize z = sr_text_layout_size(l);
         // Like a label, count the space at which a line wraps.

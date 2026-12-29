@@ -1,5 +1,5 @@
 // First end-to-end test: Swift classes that Objective-C can use.
-import ObjectiveC
+import Foundation
 
 class Button: NSObject {
   @objc dynamic var taps = 0
