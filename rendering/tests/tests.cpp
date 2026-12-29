@@ -178,6 +178,45 @@ static void texts() {
         if (mode == SR_BREAK_TRUNCATE_HEAD) CHECK(sr_text_layout_index_at(l, sr_point(149.9, 5)) >= (int64_t)std::strlen(lorem) - 1);
         sr_release(l);
     }
+    // The cut comes at the last character that fits, not the last word.
+    st = sr_paragraph_style_default();
+    st.max_lines = 1; st.line_break = SR_BREAK_TRUNCATE_TAIL;
+    for (int i = 0; i < 40; i++) {
+        st.max_width = 80 + i * 7.3;
+        l = text(lorem, st);
+        CHECK(sr_text_layout_line(l, 0, &a));
+        std::string next(lorem, (size_t)a.range.length + 1);
+        next += "\xE2\x80\xA6";
+        SrTextLayout *more = text(next.c_str(), sr_paragraph_style_default());
+        CHECK(sr_text_layout_size(l).width <= st.max_width + 0.02 && sr_text_layout_size(more).width > st.max_width);
+        sr_release(more); sr_release(l);
+    }
+    st.max_width = 300;
+    l = text("first\nsecond", st);
+    CHECK(sr_text_layout_line(l, 0, &a) && a.range.length == 5 && sr_text_layout_is_truncated(l));
+    sr_release(l);
+    // Equal-width digits.
+    {
+        SrFont *f1 = sr_font_create("system", 48, 700, false), *f2 = sr_font_copy_monospaced_digits(f1);
+        uint16_t u[3] = {'1', '8', 'a'}, g[3];
+        double w1[3], w2[3];
+        sr_font_glyphs(f2, u, g, 3);
+        sr_font_advances(f1, g, w1, 3); sr_font_advances(f2, g, w2, 3);
+        CHECK(w1[0] < w1[1] - 2 && w2[0] == w2[1] && w1[2] == w2[2]);
+        SrTextAttributes at = sr_text_attributes_default();
+        at.font = f2;
+        double seen = 0;
+        for (const char *s : {"1118", "0000", "2345"}) {
+            SrText *t = sr_text_create();
+            sr_text_append(t, s, 4, &at);
+            l = sr_text_layout_create(t, nullptr);
+            if (seen) NEAR(sr_text_layout_size(l).width, seen, 0.01);
+            seen = sr_text_layout_size(l).width;
+            NEAR(seen, w2[0] * 4, 0.05);
+            sr_release(l); sr_release(t);
+        }
+        sr_release(f1); sr_release(f2);
+    }
     // Height limits drop lines.
     st = sr_paragraph_style_default();
     st.max_width = 150; st.max_height = 45; st.line_break = SR_BREAK_TRUNCATE_TAIL;
@@ -218,6 +257,25 @@ static void texts() {
     NEAR(rects[0].size.width, 40, 0.01); NEAR(rects[0].origin.y, 0, 0.01); NEAR(rects[0].size.height, 30, 0.01);
     NEAR(sr_text_layout_size(l).height, 30 + 17 * 494.0 / 2048, 0.01);
     sr_release(l); sr_release(t);
+
+    // A picture in text takes the tint and is sharp at the scale it is drawn.
+    SrContext *rec = sr_context_create_recording({4, 4});
+    sr_context_set_fill_color(rec, sr_rgba(0, 1, 0, 1));
+    sr_context_fill_rect(rec, sr_rect(0, 0, 2, 4));
+    SrPicture *pic = sr_context_finish_recording(rec);
+    sr_release(rec);
+    SrColor red = sr_rgba(1, 0, 0, 1);
+    t = sr_text_create();
+    sr_text_append_picture(t, sr_rect(0, -20, 20, 20), pic, {4, 4}, &red);
+    l = sr_text_layout_create(t, nullptr);
+    SrContext *bc = sr_context_create_bitmap(20, 20, 1);
+    sr_context_draw_text(bc, l, {0, 0});
+    uint8_t px[20 * 20 * 4];
+    SrImage *shot = sr_context_copy_image(bc);
+    CHECK(sr_image_read_rgba(shot, px, 80, true));
+    sr_release(shot);
+    CHECK(px[10 * 80 + 9 * 4] == 255 && px[10 * 80 + 9 * 4 + 1] == 0 && px[10 * 80 + 9 * 4 + 3] == 255 && px[10 * 80 + 10 * 4 + 3] == 0);
+    sr_release(bc); sr_release(l); sr_release(t); sr_release(pic);
 }
 
 static void contexts() {

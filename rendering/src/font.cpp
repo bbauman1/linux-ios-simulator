@@ -289,6 +289,7 @@ sk_sp<skia::textlayout::FontCollection> fonts::collection() {
     }
     return r.collection;
 }
+int fonts::emoji_face() { return registry().match(kEmoji, 400, false); }
 SkString fonts::exact_family(int face) { return SkStringPrintf("face#%d", face); }
 
 SkFont SrFont::skfont() const {
@@ -333,6 +334,24 @@ SrFont *sr_font_create_postscript(const char *ps, double size) {
     }
     return nullptr;
 }
+SrFont *sr_font_copy_monospaced_digits(const SrFont *f) {
+    if (!f) return nullptr;
+    Lock l(text_mutex());
+    auto *r = new SrFont;
+    r->face = f->face; r->typeface = f->typeface; r->family = f->family;
+    r->size = f->size; r->weight = f->weight; r->italic = f->italic;
+    r->draw_scale = f->draw_scale; r->tracking = f->tracking; r->digit_tracking = f->digit_tracking;
+    r->metrics = f->metrics;
+    r->equal_digits = -1;  // asks the layout for the font's own equal-width digits
+    SrTextAttributes a = sr_text_attributes_default();
+    a.font = r;
+    SrText *t = sr_text_create();
+    sr_text_append(t, "0", 1, &a);
+    SrTextLayout *one = sr_text_layout_create(t, nullptr);
+    r->equal_digits = sr_text_layout_size(one).width;
+    sr_release(one); sr_release(t);
+    return r;
+}
 SrFontMetrics sr_font_metrics(const SrFont *f) { return f ? f->metrics : SrFontMetrics{}; }
 double sr_font_weight(const SrFont *f) { return f ? f->weight : 0; }
 bool sr_font_is_italic(const SrFont *f) { return f && f->italic; }
@@ -365,7 +384,10 @@ void sr_font_advances(const SrFont *f, const uint16_t *g, double *out, int32_t n
     f->skfont().getWidths({g, (size_t)n}, w);
     uint16_t digits[10];
     for (int i = 0; i < 10; i++) digits[i] = f->typeface->unicharToGlyph('0' + i);
-    for (int i = 0; i < n; i++) out[i] = w[i] + (w[i] <= 0 ? 0 : std::find(digits, digits + 10, g[i]) != digits + 10 ? f->digit_tracking : f->tracking);
+    for (int i = 0; i < n; i++) {
+        bool digit = std::find(digits, digits + 10, g[i]) != digits + 10;
+        out[i] = digit && f->equal_digits > 0 ? f->equal_digits : w[i] + (w[i] <= 0 ? 0 : digit ? f->digit_tracking : f->tracking);
+    }
 }
 SrPath *sr_font_copy_glyph_path(const SrFont *f, uint16_t glyph) {
     auto *r = new SrPath;
