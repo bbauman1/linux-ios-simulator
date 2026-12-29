@@ -326,7 +326,7 @@ struct NavigationBar: View {
                 ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }
             }
             } }
-            .environment(\.labelStyle, .iconOnly)
+            .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
             .imageScale(.large)
             .padding(.horizontal, 16)
             .frame(height: isInSheet ? 56 : 44)
@@ -537,7 +537,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.navigator = nil
                     $0.titleCollapse = nil
                     $0.tabBarEdge = nil
-                    if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, .automatic, false) } else { $0.isInSheet = kind == .sheet }
+                    if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false) } else { $0.isInSheet = kind == .sheet }
                     $0.isInMenu = false
                     $0.isInBar = false
                     $0.isTintDimmed = false
@@ -680,8 +680,22 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var isBarHidden = false
     @State private var edge = TabBarEdge()
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.tabPages) private var pages
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
+        if let pages { paged(pages) } else { tabs }
+    }
+    private func paged(_ dots: PageTabViewStyle.IndexDisplayMode) -> some View {
+        let selected = selection?.wrappedValue
+        return ChildrenReader(content) { children in
+            let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
+            PagedTabs(children: Array(children), index: Binding(get: { current }, set: {
+                index = $0
+                if $0 < children.count, let tag = children[$0].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
+            }), dots: dots)
+        }
+    }
+    @ViewBuilder private var tabs: some View {
         let selected = selection?.wrappedValue
         VStack(spacing: 0) {
             ChildrenReader(content.environment(\.tabBarEdge, edge)) { children in
