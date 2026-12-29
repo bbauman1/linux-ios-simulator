@@ -36,9 +36,19 @@ struct Run {
 // A run is cut where characters need different treatment.
 enum class Kind { other, digit, emoji, tab };
 struct Span { size_t start, end; Kind kind; };
-// Apple's emoji are drawn larger than the text around them. This is how much
-// larger Noto's must be to take the same width.
-constexpr double kEmojiScale = 1.077;
+// Apple's emoji are wider than the text size, by an amount that depends on it.
+// These are iOS's widths, in points. Noto's are 1.245 em wide.
+double emoji_font_size(double size) {
+    static const double t[][2] = {{12, 17}, {15, 21}, {17, 23}, {20, 25}, {28, 32}, {34, 38}};
+    const int n = (int)std::size(t);
+    double w = size + 4;
+    if (size <= t[0][0]) w = size * t[0][1] / t[0][0];
+    else for (int i = 1; i < n; i++) if (size <= t[i][0]) {
+        w = t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (size - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+        break;
+    }
+    return w / 1.245;
+}
 std::vector<Span> spans(const std::u16string &t, bool digits) {
     std::vector<Span> out;
     auto add = [&](size_t a, size_t b, Kind k) {
@@ -265,7 +275,7 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
                     if (f.equal_digits) s.addFontFeature(SkString("tnum"), 1);
                 } else if (x.kind == Kind::emoji && emoji >= 0) {
                     s.setFontFamilies({fonts::exact_family(emoji), fonts::exact_family(f.face)});
-                    s.setFontSize((float)(f.size * kEmojiScale));
+                    s.setFontSize((float)(emoji_font_size(f.size)));
                     s.setLetterSpacing((float)runs[i].a.kern);
                 }
                 b->pushStyle(s);
@@ -625,6 +635,20 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
 
 // ---------------------------------------------------------------- queries
 SrSize sr_text_layout_size(const SrTextLayout *l) { return l ? SrSize{l->width, l->height} : SrSize{}; }
+double sr_text_layout_width_with_spaces(const SrTextLayout *l) {
+    if (!l) return 0;
+    Lock lock(text_mutex());
+    double widest = l->width;
+    for (auto &line : l->lines) {
+        if (line.newline || line.end >= (int64_t)l->text.size()) continue;
+        int64_t at = line.end;
+        while (at > line.start && l->text[at - 1] == u' ') at--;
+        double spaces = 0;
+        for (auto &b : l->boxes(l->piece(line), at, line.end)) spaces += b.rect.width();
+        widest = std::max(widest, line.width + spaces);
+    }
+    return widest;
+}
 double sr_text_layout_min_width(const SrTextLayout *l) { return l ? l->min_width : 0; }
 double sr_text_layout_ideal_width(const SrTextLayout *l) { return l ? l->ideal_width : 0; }
 bool sr_text_layout_is_truncated(const SrTextLayout *l) { return l && l->truncated; }
