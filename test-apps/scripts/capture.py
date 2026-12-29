@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Build the test apps, run each flow.json in Apple's iOS Simulator, and save reference output.
+
+Usage: scripts/capture.py [--device ios27|ios18] [--app SUBSTRING] [--no-build]
+
+Each "shot" writes <app>/reference/<device>/<shot>-<light|dark>.png and a matching .json with the
+accessibility tree: role, label, identifier, value, frame [x, y, w, h] in points, children.
+<app>/reference/<device>/device.json records the device, iOS build, Xcode build and fixed settings.
+"""
+import argparse, hashlib, json, pathlib, subprocess, sys, time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DEVICES = {
+    "ios27": ("SimRef iPhone 17 iOS 27.2", "iphone17-ios27.2"),
+    "ios18": ("SimRef iPhone 16 iOS 18.0", "iphone16-ios18.0"),
+}
+
+def run(*cmd, check=True):
+    p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
+    if check and p.returncode:
+        sys.exit(f"FAILED: {' '.join(map(str, cmd))}\n{p.stdout[-3000:]}\n{p.stderr[-3000:]}")
+    return p.stdout
+
+def find_device(name):
+    data = json.loads(run("xcrun", "simctl", "list", "-j"))
+    for runtime_id, devices in data["devices"].items():
+        for d in devices:
+            if d["name"] == name:
+                rt = next(r for r in data["runtimes"] if r["identifier"] == runtime_id)
+                return d, rt
+    sys.exit(f"No simulator named {name!r}; see README.md for the create commands")
+
+def tree(node):
+    f = node["frame"]
+    out = {"role": node["type"], "label": node["AXLabel"], "identifier": node["AXUniqueId"], "value": node["AXValue"],
+           "frame": [round(f[k], 3) for k in ("x", "y", "width", "height")]}
+    if not node["enabled"]: out["enabled"] = False
+    out["children"] = [tree(c) for c in node["children"]]
+    return out
+
+class Runner:
+    def __init__(self, udid): self.udid = udid
+    def sim(self, *a, check=True): return run("xcrun", "simctl", *a, check=check)
+    def axe(self, *a): return run("axe", *a, "--udid", self.udid)
+
+    def shot(self, path):
+        tmp, last = path.with_suffix(".tmp.png"), None
+        for _ in range(12):  # wait until two frames in a row are identical
+            self.sim("io", self.udid, "screenshot", "--type=png", "--mask=ignored", tmp)
+            digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
+            if digest == last: break
+            last = digest
+            time.sleep(0.6)
+        else:
+            print(f"  WARNING: {path.name} never settled")
+        tmp.rename(path)
+        roots = [tree(n) for n in json.loads(self.axe("describe-ui"))]
+        path.with_suffix(".json").write_text(json.dumps(roots[0], indent=1, ensure_ascii=False) + "\n")
+        self.size = roots[0]["frame"][2:]
+
+    def step(self, step, out, mode):
+        kind, value = next(iter(step.items()))
+        if kind == "tap": self.axe("tap", "--id", value, "--wait-timeout", "8")
+        elif kind == "tapLabel": self.axe("tap", "--label", value, "--wait-timeout", "8")
+        elif kind == "tapAt": self.axe("tap", "-x", value[0], "-y", value[1])
+        elif kind == "type": self.axe("type", value)
+        elif kind == "swipe":
+            x0, y0, x1, y1 = value
+            self.axe("swipe", "--start-x", x0, "--start-y", y0, "--end-x", x1, "--end-y", y1, "--duration", "0.6")
+        elif kind == "wait": time.sleep(value)
+        elif kind == "shot":
+            self.shot(out / f"{value}-{mode}.png"); print(f"  {value}-{mode}", flush=True)
+            return
+        else: sys.exit(f"Unknown step {step}")
+        time.sleep(0.5)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--device", choices=DEVICES, action="append")
+    ap.add_argument("--app", default="")
+    ap.add_argument("--no-build", action="store_true")
+    args = ap.parse_args()
+    apps = [p.parent for p in sorted(ROOT.glob("*/flow.json")) if args.app in p.parent.name]
+    for app in apps:
+        proj = next(app.glob("*.xcodeproj"))
+        if not args.no_build:
+            print("build", app.name, flush=True)
+            run("xcodebuild", "-project", proj, "-scheme", proj.stem, "-configuration", "Debug",
+                "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", ROOT / "build" / app.name,
+                "ARCHS=arm64", "build", "-quiet")
+    for key in args.device or DEVICES:
+        name, folder = DEVICES[key]
+        dev, rt = find_device(name)
+        r = Runner(dev["udid"])
+        if dev["state"] != "Booted": r.sim("boot", r.udid)
+        r.sim("bootstatus", r.udid, "-b")
+        r.sim("status_bar", r.udid, "override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiBars", "3",
+              "--cellularBars", "4", "--batteryState", "charged", "--batteryLevel", "100")
+        r.sim("ui", r.udid, "content_size", "large")
+        for app in apps:
+            proj = next(app.glob("*.xcodeproj")).stem
+            bundle = f"dev.simref.{proj}"
+            product = ROOT / "build" / app.name / "Build/Products/Debug-iphonesimulator" / f"{proj}.app"
+            flow, out = json.loads((app / "flow.json").read_text()), app / "reference" / folder
+            out.mkdir(parents=True, exist_ok=True)
+            for old in out.iterdir(): old.unlink()
+            print(key, app.name, flush=True)
+            for mode in ("light", "dark"):
+                r.sim("ui", r.udid, "appearance", mode)
+                for scenario in flow["scenarios"]:
+                    r.sim("uninstall", r.udid, bundle, check=False)  # fresh state every time
+                    r.sim("install", r.udid, product)
+                    r.sim("launch", r.udid, bundle, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                          *scenario.get("args", []))
+                    time.sleep(1.5)
+                    for s in scenario["steps"]: r.step(s, out, mode)
+                    r.sim("terminate", r.udid, bundle, check=False)
+            xcode = run("xcodebuild", "-version").split("\n")
+            (out / "device.json").write_text(json.dumps({
+                "device": dev["deviceTypeIdentifier"].split(".")[-1], "iOS": rt["version"], "iOSBuild": rt["buildversion"],
+                "xcode": xcode[0], "xcodeBuild": xcode[1].split()[-1], "sizePoints": r.size, "scale": 3,
+                "locale": "en_US", "contentSize": "large",
+                "statusBar": "9:41, wifi 3 bars, cellular 4 bars, battery 100% charged",
+                "screenshotMask": "ignored (square corners)"}, indent=2) + "\n")
+
+main()
