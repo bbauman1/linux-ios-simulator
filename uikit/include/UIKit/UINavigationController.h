@@ -26,6 +26,8 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item menu:(nullable UIMenu *)menu;
 + (instancetype)flexibleSpaceItem;
 + (instancetype)fixedSpaceItemOfWidth:(CGFloat)width;
+/// Splits the glass of the buttons around it.
++ (instancetype)fixedSpaceItem;
 /// Opens on a tap, or when held if the item also has an action.
 @property(nullable, nonatomic, copy) UIMenu *menu;
 @property(nonatomic) UIBarButtonItemStyle style;

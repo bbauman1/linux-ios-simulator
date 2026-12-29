@@ -53,11 +53,13 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
 - (void)simMoveTo:(CGPoint)o {
   CGRect b = self.bounds;
   if (CGPointEqualToPoint(b.origin, o)) return;
+  CGFloat by = o.y - b.origin.y;
   b.origin = o;
   self.bounds = b;
   [self setNeedsLayout];
   [self simPlaceBars];
   [_simBarOwner simContentScrolled:self];
+  if (_simBarOwner && (self.dragging || self.decelerating)) [self.simTabs simScrolled:self by:by];
   id<UIScrollViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(scrollViewDidScroll:)]) [d scrollViewDidScroll:self];
 }
@@ -65,8 +67,9 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   _contentSize = s;
   [self simInsetsMayHaveChanged];
   [self simPlaceBars];
-  if (_simBarOwner && self.window) [([_simBarOwner isKindOfClass:[UITabBarController class]] ? (UITabBarController *)_simBarOwner : _simBarOwner.tabBarController) simUpdateBackground];
+  if (_simBarOwner && self.window) [self.simTabs simUpdateBackground];
 }
+- (UITabBarController *)simTabs { return [_simBarOwner isKindOfClass:[UITabBarController class]] ? (UITabBarController *)_simBarOwner : _simBarOwner.tabBarController; }
 - (void)setContentInset:(UIEdgeInsets)i {
   _contentInset = i;
   [self simInsetsMayHaveChanged];

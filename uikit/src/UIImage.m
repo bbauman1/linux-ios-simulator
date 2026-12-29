@@ -175,6 +175,18 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   return i;
 }
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)c { return [c isKindOfClass:[UIImageSymbolConfiguration class]] ? [self imageByApplyingSymbolConfiguration:(id)c] : self; }
+- (UIImage *)simFilled {
+#if SIM_HAS_SYMBOLS
+  NSString *n = _symbol ? [_symbol stringByAppendingString:@".fill"] : nil;
+  SimSymbol s;
+  if (!n || sim_symbol_lookup(n.UTF8String, 17, 0, SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MISSING) return self;
+  UIImage *i = [UIImage systemImageNamed:n withConfiguration:_config];
+  i->_renderingMode = _renderingMode; i->_tint = _tint;
+  return i;
+#else
+  return self;
+#endif
+}
 // The same named image as it should look with other traits.
 - (UIImage *)simImageForTraits:(UITraitCollection *)t {
   if (!_name) return self;

@@ -5,7 +5,7 @@
 
 // Regular and large bordered buttons are measured on iOS 18.0; other sizes and
 // the pressed and disabled looks follow published descriptions.
-typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
+typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled, GlassLook, GlassProminent, GlassClear, GlassClearProminent };
 @interface UIButtonConfiguration ()
 @property(nonatomic) Look simLook;
 @property(nonatomic) BOOL simOwnInsets;
@@ -25,6 +25,10 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
 + (instancetype)borderedButtonConfiguration { return [self simLook:Gray]; }
 + (instancetype)borderedTintedButtonConfiguration { return [self simLook:Tinted]; }
 + (instancetype)borderedProminentButtonConfiguration { return [self simLook:Filled]; }
++ (instancetype)glassButtonConfiguration { return [self simLook:GlassLook]; }
++ (instancetype)prominentGlassButtonConfiguration { return [self simLook:GlassProminent]; }
++ (instancetype)clearGlassButtonConfiguration { return [self simLook:GlassClear]; }
++ (instancetype)prominentClearGlassButtonConfiguration { return [self simLook:GlassClearProminent]; }
 - (id)copyWithZone:(NSZone *)z {
   UIButtonConfiguration *c = [UIButtonConfiguration new];
   c->_simLook = _simLook; c->_background = [_background copy]; c->_cornerStyle = _cornerStyle; c->_buttonSize = _buttonSize;
@@ -61,7 +65,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
     case UIButtonConfigurationCornerStyleCapsule: return h / 2;
     case UIButtonConfigurationCornerStyleDynamic: break;
   }
-  return SIMSystemVersion() >= 26 ? h / 2 : MIN(h, 60) * 0.1735;
+  return SIMSystemVersion() >= 26 || _simLook >= GlassLook ? h / 2 : MIN(h, 60) * 0.1735;
 }
 @end
 
@@ -77,6 +81,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   UILabel *_label, *_sub;
   UIImageView *_icon, *_backImage;
   UIView *_plate, *_custom;
+  SIMGlassView *_glass;
   UIActivityIndicatorView *_spinner;
   BOOL _updating;
 }
@@ -165,6 +170,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 }
 - (void)setConfiguration:(UIButtonConfiguration *)c {
   _configuration = [c copy];
+  if (c.simLook < GlassLook) { [_glass removeFromSuperview]; _glass = nil; }
   if (!c) { [_plate removeFromSuperview]; [_sub removeFromSuperview]; [_spinner removeFromSuperview]; _plate = nil; _sub = nil; _spinner = nil; }
   if (_updating) return;  // the update that is running shows it
   [self setNeedsUpdateConfiguration];
@@ -261,11 +267,14 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   UIButtonConfiguration *c = _configuration;
   if (self.simFaint && (!self.enabled || !c.baseForegroundColor)) return UIColor.tertiaryLabelColor;
   if (c.baseForegroundColor) return c.baseForegroundColor;
+  if (c.simLook == GlassLook || c.simLook == GlassClear) return UIColor.labelColor;
+  if (c.simLook > GlassLook) return UIColor.whiteColor;
   return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : self.tintColor;
 }
 - (UIColor *)simFill {
   UIButtonConfiguration *c = _configuration;
   if (c.background.backgroundColor) return c.background.backgroundColor;
+  if (c.simLook >= GlassLook) return UIColor.clearColor;
   BOOL on = self.selected && c.automaticallyUpdateForSelection;
   if (c.simLook == Plain) return on ? [(c.baseBackgroundColor ?: self.tintColor) colorWithAlphaComponent:0.18] : UIColor.clearColor;
   if (self.simFaint) return UIColor.tertiarySystemFillColor;
@@ -295,6 +304,13 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 - (void)simUpdateConfigured {
   UIButtonConfiguration *c = _configuration;
   if (!_plate) { _plate = [UIView new]; _plate.userInteractionEnabled = NO; _plate.layer.cornerCurve = kCACornerCurveContinuous; [self insertSubview:_plate atIndex:0]; }
+  if (c.simLook >= GlassLook) {
+    SrGlass kind = c.simLook == GlassClear || c.simLook == GlassClearProminent ? SR_GLASS_CLEAR : SR_GLASS_REGULAR;
+    if (_glass.kind != kind) { [_glass removeFromSuperview]; _glass = nil; }
+    if (!_glass) { _glass = [[SIMGlassView alloc] initWithKind:kind]; [self insertSubview:_glass atIndex:0]; }
+    BOOL prominent = c.simLook == GlassProminent || c.simLook == GlassClearProminent;
+    _glass.glassTint = !self.enabled ? nil : c.baseBackgroundColor ?: prominent ? self.tintColor : nil;
+  }
   UIBackgroundConfiguration *b = c.background;
   UIView *custom = b.customView;
   if (custom != _custom) { [_custom removeFromSuperview]; _custom = custom; if (custom) [_plate addSubview:custom]; }
@@ -326,7 +342,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     [self simPut:_spinner];
   } else { [_spinner removeFromSuperview]; _spinner = nil; }
   if (self.simImage && !c.showsActivityIndicator) {
-    self.imageView.preferredSymbolConfiguration = c.preferredSymbolConfigurationForImage ?: [UIImageSymbolConfiguration configurationWithFont:f];
+    self.imageView.preferredSymbolConfiguration = c.preferredSymbolConfigurationForImage ?: c.simLook >= GlassLook ? [UIImageSymbolConfiguration configurationWithFont:f scale:UIImageSymbolScaleLarge] : [UIImageSymbolConfiguration configurationWithFont:f];
     _icon.image = self.simImage;
     _icon.tintColor = c.imageColorTransformer ? c.imageColorTransformer(color) : color;
     [self simPut:_icon];
@@ -341,7 +357,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     [self simPut:_mark];
   } else { [_mark removeFromSuperview]; _mark = nil; }
   // Pressed: the whole button fades a little.
-  CGFloat a = self.highlighted && !_shownMenu ? (c.simLook == Plain ? 0.3 : 0.75) : 1;
+  CGFloat a = self.highlighted && !_shownMenu ? (c.simLook == Plain ? 0.3 : c.simLook >= GlassLook ? 0.8 : 0.75) : 1;
   _plate.alpha = _label.alpha = _sub.alpha = _icon.alpha = _mark.alpha = a;
   if (_marked != (_mark != nil)) { _marked = _mark != nil; [self invalidateIntrinsicContentSize]; }
 }
@@ -364,7 +380,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if (i) {
     // A system button draws any image in its tint colour.
     if (_buttonType != UIButtonTypeCustom && i.renderingMode == UIImageRenderingModeAutomatic && !i.symbolImage) i = [i imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-    self.imageView.preferredSymbolConfiguration = _symbols[@(self.state)] ?: _symbols[@0] ?: [UIImageSymbolConfiguration configurationWithFont:_label.font];
+    self.imageView.preferredSymbolConfiguration = _symbols[@(self.state)] ?: _symbols[@0] ?: [UIImageSymbolConfiguration configurationWithFont:_label.font scale:UIImageSymbolScaleLarge];
     _icon.image = i;
     _icon.tintColor = self.enabled ? nil : UIColor.tertiaryLabelColor;
     _icon.alpha = self.highlighted ? (_buttonType == UIButtonTypeCustom ? 0.5 : 0.2) : !self.enabled && _buttonType == UIButtonTypeCustom ? 0.5 : 1;
@@ -449,6 +465,8 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     _plate.frame = UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
     _plate.layer.cornerRadius = [_configuration simRadiusFor:_plate.bounds.size.height];
     _custom.frame = _plate.bounds;
+    _glass.radius = _plate.layer.cornerRadius;
+    _glass.frame = _plate.frame;
     if (_mark) {
       _mark.frame = CGRectMake(b.size.width - e.trailing - 11, 0, 11, b.size.height);
       e.trailing += kMarkRoom;

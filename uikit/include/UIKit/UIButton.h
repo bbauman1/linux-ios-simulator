@@ -28,6 +28,10 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 + (instancetype)borderedButtonConfiguration;
 + (instancetype)borderedTintedButtonConfiguration;
 + (instancetype)borderedProminentButtonConfiguration;
++ (instancetype)glassButtonConfiguration;
++ (instancetype)prominentGlassButtonConfiguration;
++ (instancetype)clearGlassButtonConfiguration;
++ (instancetype)prominentClearGlassButtonConfiguration;
 @property(nonatomic, strong) UIBackgroundConfiguration *background;
 @property(nonatomic) UIButtonConfigurationCornerStyle cornerStyle;
 @property(nonatomic) UIButtonConfigurationSize buttonSize;
