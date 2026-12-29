@@ -47,10 +47,21 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 /// The image, coloured as the text around it if it is a template, and its box above the baseline.
 - (UIImage *)simImageWithFont:(UIFont *)font color:(UIColor *)color box:(CGRect *)box;
 @end
+NSInteger SIMSystemSizeIndex(void), SIMSizeIndex(UIContentSizeCategory category);
+UIContentSizeCategory SIMSizeCategoryAt(NSInteger index);
+/// Whether the person chose one of the five accessibility text sizes, where lists stack what is side by side.
+BOOL SIMAccessibilitySizes(void);
+@interface UIView (SIMTextSize)
+/// The text size setting changed while the app runs.
+- (void)simTextSizeChanged;
+@end
 @interface UIFont ()
 @property(nonatomic, readonly) SrFont *srFont;
 /// Text styles put more space between lines than the font itself does.
 @property(nonatomic) CGFloat simLineGap;
+/// Set on fonts that follow the text size setting; nil from it means no change.
+@property(nonatomic, copy) UIFont * (^simForSize)(NSInteger size);
+- (UIFont *)simFontIn:(UITraitCollection *)traits;
 @end
 
 @interface UITouch ()
@@ -96,6 +107,8 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 
 @interface UITraitCollection ()
 + (UITraitCollection *)simStyle:(UIUserInterfaceStyle)style elevated:(BOOL)elevated;
+/// `size` counts the categories from extra small, 0, to the largest, 11; -1 leaves it unspecified.
++ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)style elevated:(BOOL)elevated size:(NSInteger)size;
 @end
 @interface UIView ()
 /// The contents of a sheet.

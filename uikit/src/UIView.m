@@ -352,15 +352,18 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   UITraitCollection *now = self.traitCollection, *old = _traits;
   if (now == old) return;
   _traits = now;
+  BOOL resized = old && old.preferredContentSizeCategory != now.preferredContentSizeCategory;
   [now performAsCurrentTraitCollection:^{
     self->_layer.backgroundColor = self->_backgroundColor.CGColor;
     [self setNeedsDisplay];
+    if (resized) [self simTextSizeChanged];
     [self.simViewController traitCollectionDidChange:old];
     [self traitCollectionDidChange:old];
     for (UIView *v in [self->_subviews copy]) [v simUpdateTraits];
   }];
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
+- (void)simTextSizeChanged {}
 
 #pragma mark Gestures
 - (NSArray *)gestureRecognizers { return _recognizers.count ? [_recognizers copy] : nil; }

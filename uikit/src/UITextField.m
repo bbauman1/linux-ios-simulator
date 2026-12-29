@@ -99,6 +99,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   [self simChanged];
 }
 - (UIFont *)font { return _attributes[NSFontAttributeName]; }
+- (void)simTextSizeChanged { [super simTextSizeChanged]; if (_adjustsFontForContentSizeCategory && self.font.simForSize) self.font = [self.font simFontIn:self.traitCollection]; }
 - (void)setFont:(UIFont *)f { [self simAttribute:NSFontAttributeName value:f ?: [UIFont systemFontOfSize:17]]; }
 - (UIColor *)textColor { return _attributes[NSForegroundColorAttributeName] ?: UIColor.labelColor; }
 - (void)setTextColor:(UIColor *)c { [self simAttribute:NSForegroundColorAttributeName value:c]; }

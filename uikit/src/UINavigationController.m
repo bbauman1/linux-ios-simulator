@@ -6,14 +6,18 @@
 // have not been measured against Apple's simulator yet.
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static CGFloat BarHeight(void) { return Glass() ? 54 : 44; }
-static const CGFloat kLargeHeight = 52, kSearchHeight = 52, kPushTime = 0.35;
+static const CGFloat kSearchHeight = 52, kPushTime = 0.35;
+// Measured at 34 and 48 points on iOS 18.0: the baseline stays 15.9 points above the bar's end, and the bar grows once the title needs it.
+static UIFont *LargeFont(void) { return [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleLargeTitle].pointSize weight:UIFontWeightBold]; }
+static CGFloat LargeBottom(void) { UIFont *f = LargeFont(); return f.pointSize == 34 ? 23.0 / 3 : MAX(0, round((15.9 + f.descender) * 3) / 3); }
+static CGFloat LargeHeight(void) { UIFont *f = LargeFont(); return f.pointSize == 34 ? 52 : MAX(52, SIMCeilToPixel(f.lineHeight) + LargeBottom()); }
 CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 
 #pragma mark Items
 
 @interface UINavigationBar ()
 - (void)simReload;
-@property(nonatomic) CGFloat simLarge;         // points of large title showing, more than kLargeHeight when pulled
+@property(nonatomic) CGFloat simLarge;         // points of large title showing, more than its usual height when pulled
 @property(nonatomic) CGFloat simPad;           // space above and below the items, in a sheet
 @property(nonatomic) BOOL simShowsBackground;  // content is under the bar
 @property(nonatomic, weak) UINavigationController *simOwner;
@@ -243,7 +247,7 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
   CGFloat shown = self.bounds.size.height - h;
   _largeClip.frame = CGRectMake(0, h, w, MAX(0, shown));
   CGSize g = _large.intrinsicContentSize;
-  _large.frame = CGRectMake(m, shown - 23.0 / 3 - g.height, MIN(g.width, w - 2 * m), g.height);
+  _large.frame = CGRectMake(m, shown - LargeBottom() - g.height, MIN(g.width, w - 2 * m), g.height);
 }
 @end
 
@@ -348,7 +352,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     c->_largeClip = [UIView new];
     c->_largeClip.clipsToBounds = YES;
     c->_large = [_UINavigationBarTitle new];
-    c->_large.font = _largeTitleTextAttributes[NSFontAttributeName] ?: [UIFont systemFontOfSize:34 weight:UIFontWeightBold];
+    c->_large.font = _largeTitleTextAttributes[NSFontAttributeName] ?: LargeFont();
     c->_large.textColor = _largeTitleTextAttributes[NSForegroundColorAttributeName] ?: UIColor.labelColor;
     c->_large.text = top.title;
     [c->_largeClip addSubview:c->_large];
@@ -587,7 +591,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 }
 
 #pragma mark Bar layout
-- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && _navigationBar.simFixedHeight != kSearchHeight ? kLargeHeight : 0; }
+- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && _navigationBar.simFixedHeight != kSearchHeight ? LargeHeight() : 0; }
 - (void)simLayoutBarFor:(UIScrollView *)s fresh:(BOOL)fresh {
   if (!_wrapper) return;
   CGFloat top = self.view.safeAreaInsets.top, w = self.view.bounds.size.width;

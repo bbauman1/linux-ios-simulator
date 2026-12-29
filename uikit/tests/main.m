@@ -753,6 +753,30 @@ static void Both(NSString *dir, NSString *name) {
   WriteOutput(dir, [name stringByAppendingString:@"-light"]);
 }
 // The steps of test-apps/04-settings-uikit/flow.json, then what it doesn't touch.
+// The last step of test-apps/04-settings-uikit/flow.json.
+static void TestTextSizes(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"settings"];
+  UILabel *follows = [UILabel new], *stays = [UILabel new];
+  follows.font = stays.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+  follows.adjustsFontForContentSizeCategory = YES;
+  UIFont *own = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody] scaledFontForFont:[UIFont boldSystemFontOfSize:17] maximumPointSize:30];
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[SettingsList new]];
+  gWindow.rootViewController = nav;
+  [nav.view addSubview:follows]; [nav.view addSubview:stays];
+  __block int told = 0;
+  id token = [NSNotificationCenter.defaultCenter addObserverForName:UIContentSizeCategoryDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) { told++; }];
+  SIMHostSetContentSizeCategory(UIContentSizeCategoryAccessibilityLarge);
+  CHECK(told == 1 && UIContentSizeCategoryIsAccessibilityCategory(nav.traitCollection.preferredContentSizeCategory));
+  CHECK(follows.font.pointSize == 33 && stays.font.pointSize == 17, "%g %g", follows.font.pointSize, stays.font.pointSize);
+  NEAR([own simFontIn:nav.traitCollection].pointSize, 30, 1e-6);
+  [follows removeFromSuperview]; [stays removeFromSuperview];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:[SettingsList new]];
+  SIMHostAdvance(0.1);
+  Both(dir, @"accessibility-text-size");
+  SIMHostSetContentSizeCategory(UIContentSizeCategoryLarge);
+  [NSNotificationCenter.defaultCenter removeObserver:token];
+}
+
 static void TestSettings(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"settings"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -1654,6 +1678,7 @@ int main(int argc, char **argv) {
       TestCanvas(dir);
       TestContacts(dir);
       TestSettings(dir);
+      TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir);
       TestMotion(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
@@ -1679,6 +1704,7 @@ int main(int argc, char **argv) {
     TestTable();
     TestTextField();
     TestSettings(dir);
+    TestTextSizes(dir);
     TestTasks(dir);
     TestStore(dir);
     TestMotion(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
