@@ -1,22 +1,88 @@
 #pragma once
 #import <UIKit/UIControl.h>
 #import <UIKit/UILabel.h>
+#import <UIKit/UIImageView.h>
+#import <UIKit/UICollectionView.h>
 NS_ASSUME_NONNULL_BEGIN
-typedef NS_ENUM(NSInteger, UIButtonType) { UIButtonTypeCustom = 0, UIButtonTypeSystem = 1 };
+typedef NS_ENUM(NSInteger, UIButtonType) {
+  UIButtonTypeCustom = 0, UIButtonTypeSystem = 1, UIButtonTypeDetailDisclosure, UIButtonTypeInfoLight, UIButtonTypeInfoDark, UIButtonTypeContactAdd, UIButtonTypeClose = 7,
+};
+typedef NS_ENUM(NSInteger, UIButtonConfigurationSize) { UIButtonConfigurationSizeMedium, UIButtonConfigurationSizeSmall, UIButtonConfigurationSizeMini, UIButtonConfigurationSizeLarge };
+typedef NS_ENUM(NSInteger, UIButtonConfigurationTitleAlignment) {
+  UIButtonConfigurationTitleAlignmentAutomatic, UIButtonConfigurationTitleAlignmentLeading, UIButtonConfigurationTitleAlignmentCenter, UIButtonConfigurationTitleAlignmentTrailing,
+};
+typedef NS_ENUM(NSInteger, UIButtonConfigurationCornerStyle) {
+  UIButtonConfigurationCornerStyleFixed = -1, UIButtonConfigurationCornerStyleDynamic, UIButtonConfigurationCornerStyleSmall, UIButtonConfigurationCornerStyleMedium,
+  UIButtonConfigurationCornerStyleLarge, UIButtonConfigurationCornerStyleCapsule,
+};
+typedef NSDictionary<NSAttributedStringKey, id> *_Nonnull (^UIConfigurationTextAttributesTransformer)(NSDictionary<NSAttributedStringKey, id> *textAttributes);
+typedef UIColor *_Nonnull (^UIConfigurationColorTransformer)(UIColor *color);
+
+@interface UIButtonConfiguration : NSObject <NSCopying>
++ (instancetype)plainButtonConfiguration;
++ (instancetype)tintedButtonConfiguration;
++ (instancetype)grayButtonConfiguration;
++ (instancetype)filledButtonConfiguration;
++ (instancetype)borderlessButtonConfiguration;
++ (instancetype)borderedButtonConfiguration;
++ (instancetype)borderedTintedButtonConfiguration;
++ (instancetype)borderedProminentButtonConfiguration;
+@property(nonatomic, strong) UIBackgroundConfiguration *background;
+@property(nonatomic) UIButtonConfigurationCornerStyle cornerStyle;
+@property(nonatomic) UIButtonConfigurationSize buttonSize;
+@property(nullable, nonatomic, strong) UIColor *baseForegroundColor, *baseBackgroundColor;
+@property(nullable, nonatomic, strong) UIImage *image;
+@property(nullable, nonatomic, copy) UIConfigurationColorTransformer imageColorTransformer;
+@property(nullable, nonatomic, copy) UIImageSymbolConfiguration *preferredSymbolConfigurationForImage;
+/// Shows a spinner in place of the image.
+@property(nonatomic) BOOL showsActivityIndicator;
+@property(nullable, nonatomic, copy) NSString *title, *subtitle;
+@property(nullable, nonatomic, copy) NSAttributedString *attributedTitle, *attributedSubtitle;
+@property(nullable, nonatomic, copy) UIConfigurationTextAttributesTransformer titleTextAttributesTransformer, subtitleTextAttributesTransformer;
+@property(nonatomic) NSDirectionalEdgeInsets contentInsets;
+- (void)setDefaultContentInsets;
+@property(nonatomic) NSDirectionalRectEdge imagePlacement;
+@property(nonatomic) CGFloat imagePadding, titlePadding;
+@property(nonatomic) UIButtonConfigurationTitleAlignment titleAlignment;
+@property(nonatomic) BOOL automaticallyUpdateForSelection;
+@end
+
 @interface UIButton : UIControl
 + (instancetype)buttonWithType:(UIButtonType)type;
++ (instancetype)buttonWithType:(UIButtonType)type primaryAction:(nullable UIAction *)action;
++ (instancetype)systemButtonWithImage:(UIImage *)image target:(nullable id)target action:(nullable SEL)action;
++ (instancetype)systemButtonWithPrimaryAction:(nullable UIAction *)action;
++ (instancetype)buttonWithConfiguration:(UIButtonConfiguration *)configuration primaryAction:(nullable UIAction *)action;
+- (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(CGRect)frame primaryAction:(nullable UIAction *)action;
 @property(nonatomic, readonly) UIButtonType buttonType;
-@property(nonatomic) UIEdgeInsets contentEdgeInsets;
+/// With one set, it decides the whole look; without, the titles and images below do.
+@property(nullable, nonatomic, copy) UIButtonConfiguration *configuration;
+@property(nullable, nonatomic, copy) void (^configurationUpdateHandler)(__kindof UIButton *button);
+@property(nonatomic) BOOL automaticallyUpdatesConfiguration;
+- (void)setNeedsUpdateConfiguration;
+- (void)updateConfiguration;
+@property(nonatomic) UIEdgeInsets contentEdgeInsets, titleEdgeInsets, imageEdgeInsets;
 - (void)setTitle:(nullable NSString *)title forState:(UIControlState)state;
+- (void)setAttributedTitle:(nullable NSAttributedString *)title forState:(UIControlState)state;
 - (void)setTitleColor:(nullable UIColor *)color forState:(UIControlState)state;
+- (void)setImage:(nullable UIImage *)image forState:(UIControlState)state;
+- (void)setBackgroundImage:(nullable UIImage *)image forState:(UIControlState)state;
+- (void)setPreferredSymbolConfiguration:(nullable UIImageSymbolConfiguration *)configuration forImageInState:(UIControlState)state;
 - (nullable NSString *)titleForState:(UIControlState)state;
+- (nullable NSAttributedString *)attributedTitleForState:(UIControlState)state;
 - (nullable UIColor *)titleColorForState:(UIControlState)state;
+- (nullable UIImage *)imageForState:(UIControlState)state;
+- (nullable UIImage *)backgroundImageForState:(UIControlState)state;
 /// Opens on a tap with `showsMenuAsPrimaryAction`.
 @property(nullable, nonatomic, copy) UIMenu *menu;
-/// The title follows the menu item that is on.
+/// The title follows the menu item that is on; without a menu, a tap turns `selected` on and off.
 @property(nonatomic) BOOL changesSelectionAsPrimaryAction;
 @property(nullable, nonatomic, readonly) NSString *currentTitle;
+@property(nullable, nonatomic, readonly) NSAttributedString *currentAttributedTitle;
 @property(nonatomic, readonly) UIColor *currentTitleColor;
+@property(nullable, nonatomic, readonly) UIImage *currentImage, *currentBackgroundImage;
 @property(nullable, nonatomic, readonly, strong) UILabel *titleLabel;
+@property(nullable, nonatomic, readonly, strong) UIImageView *imageView;
 @end
 NS_ASSUME_NONNULL_END
