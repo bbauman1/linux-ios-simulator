@@ -19,11 +19,11 @@ import Testing
     }
     @Test func actionSheetRunsItsButtonsAndCloses() {
         let host = phone(Sheets())
-        host.tap("Open")
-        #expect(host.shows("Sort by") && host.shows("Cancel"))
-        host.tap("Score")
-        #expect(host.shows("score"))
-        #expect(!host.shows("Sort by"))
+        host.tap(host.element(label: "Open"))
+        #expect(host.labels.contains("Sort by") && host.labels.contains("Cancel"))
+        host.tap(host.element(label: "Score"))
+        #expect(host.labels.contains("score"))
+        #expect(!host.labels.contains("Sort by"))
     }
     struct Links: View {
         @State var chosen: String?
@@ -39,12 +39,12 @@ import Testing
     }
     @Test func linksFollowTheirSelection() {
         let host = phone(Links())
-        host.tap("Row a")
-        #expect(host.shows("Close"))
-        host.tap("Close")
-        #expect(host.shows("chosen: nothing"))
-        host.tap("Row b")
-        #expect(host.shows("Screen b"))
+        host.tap(host.element(label: "Row a"))
+        #expect(host.labels.contains("Close"))
+        host.tap(host.element(label: "Close"))
+        #expect(host.labels.contains("chosen: nothing"))
+        host.tap(host.element(label: "Row b"))
+        #expect(host.labels.contains("Screen b"))
     }
     struct Picks: View {
         @State var chosen: Set<Int> = []
@@ -58,10 +58,10 @@ import Testing
     }
     @Test func editModePicksSeveralRows() {
         let host = phone(Picks())
-        host.tap("row 1"); host.tap("row 4")
-        #expect(host.shows("sum 5"))
-        host.tap("row 1")
-        #expect(host.shows("sum 4"))
+        host.tap(host.element(label: "row 1")); host.tap(host.element(label: "row 4"))
+        #expect(host.labels.contains("sum 5"))
+        host.tap(host.element(label: "row 1"))
+        #expect(host.labels.contains("sum 4"))
     }
     @Test func explicitCenterStaysInsideTheStack() {
         // As measured on iOS: the red box is in the plain center.
@@ -69,8 +69,8 @@ import Testing
             HStack(spacing: 0) { Box("a", 20, 20); Box("b", 20, 20).alignmentGuide(VerticalAlignment.center) { $0[.bottom] } }
             Color.clear
         }.overlay { Box("mark", 20, 20) })
-        #expect(host.frame("mark") == CGRect(x: 140, y: 90, width: 20, height: 20))
-        #expect(host.frame("a")!.minY != host.frame("b")!.minY)
+        #expect(host.frame("mark") == [140, 90, 20, 20])
+        #expect(host.frame("a")![1] != host.frame("b")![1])
     }
     struct Held: View {
         @GestureState var state = "idle"
@@ -91,29 +91,33 @@ import Testing
     @Test func dragFollowsALongPress() {
         let host = host(300, 200, Held())
         host.touchBegan(at: CGPoint(x: 50, y: 50), time: 0)
-        #expect(host.shows("pressing no"))
+        #expect(host.labels.contains("pressing no"))
         host.advance(to: 0.4)
-        #expect(host.shows("held no"))
+        #expect(host.labels.contains("held no"))
         host.touchMoved(at: CGPoint(x: 90, y: 50), time: 0.5)
-        #expect(host.shows("moved 40 no"))
+        #expect(host.labels.contains("moved 40 no"))
         host.touchEnded(at: CGPoint(x: 90, y: 50), time: 0.6)
-        #expect(host.shows("idle by 40"))
+        #expect(host.labels.contains("idle by 40"))
         // Moving too soon does nothing.
         host.touchBegan(at: CGPoint(x: 50, y: 50), time: 2)
         host.touchMoved(at: CGPoint(x: 90, y: 50), time: 2.1)
         host.touchEnded(at: CGPoint(x: 90, y: 50), time: 2.2)
         host.advance(to: 3)
-        #expect(host.shows("idle by 40"))
+        #expect(host.labels.contains("idle by 40"))
         // Lifting without a drag goes back too.
         host.touchBegan(at: CGPoint(x: 50, y: 50), time: 4)
         host.advance(to: 4.5)
         host.touchEnded(at: CGPoint(x: 50, y: 50), time: 4.6)
         host.advance(to: 5)
-        #expect(host.shows("idle by 40"))
+        #expect(host.labels.contains("idle by 40"))
     }
     @Test func placeholdersHideTheText() {
         let host = host(300, 200, VStack { Text("secret").redacted(reason: .placeholder); Text("open") })
-        func texts(_ node: RenderNode) -> [String] { (if case .text(let text) = node.content { [text.string] } else { [] }) + node.children.flatMap(texts) }
-        #expect(texts(host.update()) == ["open"])
+        func texts(_ node: RenderNode) -> [String] {
+            var own: [String] = []
+            if case .text(let text) = node.content { own = [text.string] }
+            return own + node.children.flatMap(texts)
+        }
+        #expect(texts(host.render()) == ["open"])
     }
 }
