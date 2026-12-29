@@ -1,0 +1,19 @@
+PODS:
+  - LocalPod/Core (1.0.0)
+  - LocalPod/Extra (1.0.0):
+    - LocalPod/Core
+
+DEPENDENCIES:
+  - LocalPod/Core (from `LocalPod`)
+  - LocalPod/Extra (from `LocalPod`)
+
+EXTERNAL SOURCES:
+  LocalPod:
+    :path: LocalPod
+
+SPEC CHECKSUMS:
+  LocalPod: d16666daa63da692fdf1602020c2ce2654237028
+
+PODFILE CHECKSUM: 7272bea1036f9004b61d1a8484e50a45afc8f23f
+
+COCOAPODS: 1.17.0

@@ -1,0 +1,6 @@
+module Pods_Static {
+  umbrella header "Pods-Static-umbrella.h"
+
+  export *
+  module * { export * }
+}

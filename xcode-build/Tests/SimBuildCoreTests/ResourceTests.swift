@@ -83,7 +83,8 @@ import Testing
 
         let flat = try StringCatalog.compile(path, plurals: false)
         let strings = try PropertyListSerialization.propertyList(from: #require(flat[String(name.dropLast(4))]), format: nil) as? [String: String]
-        #expect(flat.count == 1 && strings == ["k": "%1$lld birds by %2$@"])
+        #expect(flat[String(name.dropLast(11)) + "plurals"] == data)
+        #expect(flat.count == 2 && strings == ["k": "%1$lld birds by %2$@"])
     }
 
     @Test func requiredModules() {
