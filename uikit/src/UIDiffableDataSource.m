@@ -137,22 +137,78 @@
   __weak UICollectionView *_view;
   UICollectionViewCell * (^_provider)(UICollectionView *, NSIndexPath *, id);
   NSDiffableDataSourceSnapshot *_now;
+  NSMapTable<id, NSDiffableDataSourceSectionSnapshot *> *_trees;  // of the sections that have one
 }
 - (instancetype)initWithCollectionView:(UICollectionView *)v cellProvider:(UICollectionViewCell * (^)(UICollectionView *, NSIndexPath *, id))p {
-  if ((self = [super init])) { _view = v; _provider = [p copy]; _now = [NSDiffableDataSourceSnapshot new]; v.dataSource = self; }
+  if ((self = [super init])) { _view = v; _provider = [p copy]; _now = [NSDiffableDataSourceSnapshot new]; _trees = [NSMapTable strongToStrongObjectsMapTable]; _sectionSnapshotHandlers = [UICollectionViewDiffableDataSourceSectionSnapshotHandlers new]; v.dataSource = self; }
   return self;
 }
 COMMON
 - (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)c { return _now.numberOfSections; }
 - (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return [_now countAt:s]; }
-- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p { return _provider(c, p, [_now itemAt:p]); }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *cell = _provider(c, p, [_now itemAt:p]);
+  [self show:cell at:p];
+  return cell;
+}
+
+#pragma mark Trees
+- (NSDiffableDataSourceSectionSnapshot *)treeAt:(NSIndexPath *)p { id s = p ? [self sectionIdentifierForIndex:p.section] : nil; return s ? [_trees objectForKey:s] : nil; }
+- (void)show:(UICollectionViewCell *)c at:(NSIndexPath *)p {
+  if (![c isKindOfClass:[UICollectionViewListCell class]]) return;
+  NSDiffableDataSourceSectionSnapshot *t = [self treeAt:p];
+  id i = [_now itemAt:p];
+  BOOL has = t && [t containsItem:i];
+  [(UICollectionViewListCell *)c simShowLevel:has ? [t levelOfItem:i] : 0 open:has && [t isExpanded:i]];
+}
+- (NSDiffableDataSourceSectionSnapshot *)snapshotForSection:(id)s {
+  NSDiffableDataSourceSectionSnapshot *t = [_trees objectForKey:s];
+  if (t) return [t copy];
+  t = [NSDiffableDataSourceSectionSnapshot new];
+  if ([_now indexOfSectionIdentifier:s] != NSNotFound) [t appendItems:[_now itemIdentifiersInSectionWithIdentifier:s]];
+  return t;
+}
+- (void)applySnapshot:(NSDiffableDataSourceSectionSnapshot *)t toSection:(id)s animatingDifferences:(BOOL)a { [self applySnapshot:t toSection:s animatingDifferences:a completion:nil]; }
+- (void)applySnapshot:(NSDiffableDataSourceSectionSnapshot *)t toSection:(id)s animatingDifferences:(BOOL)a completion:(void (^)(void))done {
+  NSDiffableDataSourceSnapshot *n = [_now copy];
+  if ([n indexOfSectionIdentifier:s] == NSNotFound) [n appendSectionsWithIdentifiers:@[ s ]];
+  [n deleteItemsWithIdentifiers:[n itemIdentifiersInSectionWithIdentifier:s]];
+  [n appendItemsWithIdentifiers:t.visibleItems intoSectionWithIdentifier:s];
+  [_trees setObject:[t copy] forKey:s];
+  [self applySnapshot:n animatingDifferences:a completion:done];
+  void (^turn)(void) = ^{ for (UICollectionViewCell *c in self->_view.visibleCells) [self show:c at:[self->_view indexPathForCell:c]]; };
+  if (a) [UIView animateWithDuration:0.3 animations:turn]; else turn();
+}
+- (void)simToggleAt:(NSIndexPath *)p {
+  id i = [_now itemAt:p], s = [self sectionIdentifierForIndex:p.section];
+  NSDiffableDataSourceSectionSnapshot *t = [[self treeAt:p] copy];
+  if (!i || ![t containsItem:i]) return;
+  UICollectionViewDiffableDataSourceSectionSnapshotHandlers *h = _sectionSnapshotHandlers;
+  if ([t isExpanded:i]) {
+    if (h.shouldCollapseItemHandler && !h.shouldCollapseItemHandler(i)) return;
+    if (h.willCollapseItemHandler) h.willCollapseItemHandler(i);
+    [t collapseItems:@[ i ]];
+  } else {
+    if (h.shouldExpandItemHandler && !h.shouldExpandItemHandler(i)) return;
+    if (h.willExpandItemHandler) h.willExpandItemHandler(i);
+    if (h.snapshotForExpandingParentItemHandler) [t replaceChildrenOfParentItem:i withSnapshot:h.snapshotForExpandingParentItemHandler(i, [t snapshotOfParentItem:i])];
+    [t expandItems:@[ i ]];
+  }
+  [self applySnapshot:t toSection:s animatingDifferences:YES];
+}
+// A tree is forgotten once a plain snapshot gives its section other items.
+- (void)pruneTrees {
+  for (id s in _trees.keyEnumerator.allObjects)
+    if ([_now indexOfSectionIdentifier:s] == NSNotFound || ![[_trees objectForKey:s].visibleItems isEqual:[_now itemIdentifiersInSectionWithIdentifier:s]]) [_trees removeObjectForKey:s];
+}
 - (UICollectionReusableView *)collectionView:(UICollectionView *)c viewForSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return _supplementaryViewProvider ? _supplementaryViewProvider(c, k, p) : nil; }
-- (void)applySnapshotUsingReloadData:(NSDiffableDataSourceSnapshot *)s { _now = [s copy]; [_now clearRequests]; [_view reloadData]; }
+- (void)applySnapshotUsingReloadData:(NSDiffableDataSourceSnapshot *)s { _now = [s copy]; [_now clearRequests]; [self pruneTrees]; [_view reloadData]; }
 - (void)applySnapshot:(NSDiffableDataSourceSnapshot *)s animatingDifferences:(BOOL)a completion:(void (^)(void))done {
   NSDiffableDataSourceSnapshot *old = _now;
   UICollectionView *v = _view;
   _now = [s copy];
   [_now clearRequests];
+  [self pruneTrees];
   NSMapTable *paths = [_now paths];
   NSHashTable *again = [NSHashTable hashTableWithOptions:NSPointerFunctionsStrongMemory];
   for (id x in s.reloadedItemIdentifiers) [again addObject:x];

@@ -20,7 +20,8 @@ STRUCT_CLASSES = """UIButton.Configuration UIListContentConfiguration UIListCont
 UIBackgroundConfiguration UICollectionLayoutListConfiguration UICellConfigurationState""".split()
 # Types whose Swift form is written by hand in Sources/UIKit, on top of a generated class or protocol with an underscore
 HAND = """UICellAccessory UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView UICellAccessoryDelete
-UICellAccessoryReorder UICellAccessoryOutlineDisclosure NSDiffableDataSourceSnapshot UICollectionViewDiffableDataSource UITableViewDiffableDataSource
+UICellAccessoryReorder UICellAccessoryOutlineDisclosure NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot
+UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource
 UIContentConfiguration CAFrameRateRange""".split()
 INNER = {n: "_" + n.replace(".", "") for n in STRUCT_CLASSES + HAND}
 OUTSIDE = {v: k for k, v in INNER.items()}
