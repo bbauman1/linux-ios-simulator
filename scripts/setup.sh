@@ -75,6 +75,8 @@ frameworks() {
   SIMRENDER_DIR=$sim/render frameworks/scripts/build.sh "$sim/modules/.new-frameworks"
   replace frameworks
 }
+# One library of Swift's Foundation, changed so that apps start in US English and follow -AppleLocale and -AppleLanguages.
+foundation() { frameworks/scripts/build-foundation.sh "$sim/foundation"; }
 # The Objective-C runtime and Foundation under UIKit.
 objc_runtime() {
   apt-get() { :; }; export -f apt-get  # the packages it wants are in the list above
@@ -102,7 +104,8 @@ export PATH=$sim/swift/usr/bin:$PATH
 part os xcode-build/runtime/os os_modules & a=$!
 part frameworks "frameworks rendering/include" frameworks & b=$!
 part simbuild "xcode-build/Sources xcode-build/Package.swift xcode-build/Package.resolved" simbuild & c=$!
-finish $a $b $c
+part foundation "frameworks/patches frameworks/scripts/build-foundation.sh" foundation & d=$!
+finish $a $b $c $d
 under_swiftui="frameworks rendering/include symbols/include viewer/link swiftui"
 part swiftui "$under_swiftui" swiftui & a=$!
 finish $a

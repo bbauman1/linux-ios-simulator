@@ -38,6 +38,10 @@ for another compiler.
 | AppIntents | Declaring intents, entities, queries, shortcuts and summaries, running an intent with `perform()`, `Button(intent:)` | Siri, Shortcuts and Spotlight. Questions to the person throw `needsValue`; confirmations are always given |
 | DeviceCheck | Reports that it is not supported, as Apple's simulator does | |
 | AudioToolbox | System sounds, which are silent | Everything else |
+| Contacts | The contact store, fetching, saving, vCards, name and address formatters | Groups, change history, `CNContactViewController` and the picker |
+| GameplayKit | Random sources and distributions, state machines | Everything else. A seed gives the same numbers in every run, but not Apple's |
+| PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
+| WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
 | MachO | The list of loaded images | Everything about the Mach-O file format |
 | SQLite3, zlib, libxml2 | The system's libraries under Apple's module names. libxml2 needs `libxml2-dev` when these are built | |
 
@@ -74,6 +78,11 @@ for another compiler.
 - **Settings for the services.** `SIMULATOR_STOREKIT_CONFIG` names the `.storekit` file, and `SIM_STOREKIT_PURCHASE=cancel|pending|fail`
   changes how a purchase ends. `SIM_NOTIFICATIONS=deny` refuses permission. `SIM_BIOMETRY=face|touch|none|unenrolled` and
   `SIM_AUTHENTICATION=succeed|fail|cancel|fallback` answer `LAContext`.
+- **Contacts** live in a vCard file in the app's home folder. `SIMULATOR_CONTACTS` names a `.vcf` file to start with; otherwise there
+  are none. `SIM_CONTACTS=deny|limited` changes the answer to the question for access.
+- **Locale.** Linux Foundation always says `en_001`, which gives "18 Mar 2025". `scripts/build-foundation.sh out` builds one of its
+  libraries again from the same source with `patches/swift-foundation-locale.patch`. Apps that find that copy first start in `en_US`, or in what
+  `-AppleLocale` and `-AppleLanguages` or `SIM_LOCALE` and `SIM_LANGUAGES` (separated by commas) say. `./sim setup` does this.
 - **Services and the host.** These use the default notification center. The modules post `SimulatorNotificationPresented`,
   `SimulatorReviewRequested` and `SimulatorBackgroundTaskCompleted`. A host posts `SimulatorNotificationTapped` with "identifier", and maybe
   "action" and "text", and `SimulatorBackgroundTaskLaunch` or `SimulatorBackgroundTaskExpire`.

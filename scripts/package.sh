@@ -33,6 +33,7 @@ mkdir -p "$to"/.sim/{gnustep/lib,render/lib,symbols/lib}
 cp -P "$sim"/gnustep/lib/*.so* "$to/.sim/gnustep/lib/"
 cp -r "$sim/gnustep/lib/GNUstep" "$to/.sim/gnustep/lib/"
 cp "$sim"/render/lib/*.so "$to/.sim/render/lib/"; cp "$sim"/symbols/lib/*.so "$to/.sim/symbols/lib/"
+cp -r "$sim/foundation" "$to/.sim/"
 cp -r "$sim/build/rendering/fonts" "$to/.sim/fonts"
 cp "$sim/build/simbuild/release/simbuild" "$to/.sim/build/simbuild/release/"
 
