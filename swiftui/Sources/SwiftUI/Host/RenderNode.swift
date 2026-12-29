@@ -86,9 +86,13 @@ import Foundation
     public var tapCount = 1
     public var onPress: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
+    public var longPressDuration = 0.5
+    var drag: DragHandler?
     /// Moves the content by a finger movement in points. The flag says that the finger let go, so
     /// that scrolling can settle on a target.
     public var onScroll: ((CGSize, _ isEnd: Bool) -> Void)?
+    /// The directions `onScroll` moves in, and whether it stops only at certain places.
+    public var scrollAxes = Axis.Set.vertical, settlesOnTargets = false
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
     public var text: TextInput?
