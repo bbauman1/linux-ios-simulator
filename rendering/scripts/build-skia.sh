@@ -1,0 +1,25 @@
+#!/bin/sh
+# Fetches Skia at a pinned commit and builds the parts SimRender needs.
+# Usage: scripts/build-skia.sh [skia-directory]
+set -eu
+COMMIT=6a0ecb79bd4a09d2c4e115e50e3bcd182fd06d0b  # chrome/m160
+here=$(cd "$(dirname "$0")/.." && pwd)
+dir=${1:-$here/build/skia}
+if [ ! -d "$dir/.git" ]; then
+    mkdir -p "$dir"
+    git -C "$dir" init -q
+    git -C "$dir" remote add origin https://github.com/google/skia
+fi
+if [ "$(git -C "$dir" rev-parse -q --verify HEAD || true)" != "$COMMIT" ]; then
+    git -C "$dir" fetch -q --depth 1 origin "$COMMIT"
+    git -C "$dir" checkout -q FETCH_HEAD
+fi
+out=$dir/out/simrender
+mkdir -p "$out"
+cp "$here/scripts/skia-args.gn" "$out/args.gn"
+cd "$dir"
+gn gen out/simrender --script-executable=python3
+ninja -C out/simrender skia modules/skparagraph modules/skshaper modules/skunicode pathops
+# Skia has path operations only as loose objects.
+rm -f out/simrender/libsrpathops.a
+ar rcs out/simrender/libsrpathops.a out/simrender/obj/src/pathops/*.o

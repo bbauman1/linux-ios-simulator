@@ -1,0 +1,156 @@
+#pragma once
+#import <UIKit/UIScrollView.h>
+#import <UIKit/UILabel.h>
+#import <UIKit/UIImageView.h>
+#import <UIKit/UIViewController.h>
+#import <UIKit/UIContentConfiguration.h>
+NS_ASSUME_NONNULL_BEGIN
+@interface NSIndexPath (UIKitAdditions)
++ (instancetype)indexPathForRow:(NSInteger)row inSection:(NSInteger)section;
++ (instancetype)indexPathForItem:(NSInteger)item inSection:(NSInteger)section;
+@property(nonatomic, readonly) NSInteger section, row, item;
+@end
+
+typedef NS_ENUM(NSInteger, UITableViewStyle) { UITableViewStylePlain, UITableViewStyleGrouped, UITableViewStyleInsetGrouped };
+typedef NS_ENUM(NSInteger, UITableViewCellStyle) { UITableViewCellStyleDefault, UITableViewCellStyleValue1, UITableViewCellStyleValue2, UITableViewCellStyleSubtitle };
+typedef NS_ENUM(NSInteger, UITableViewCellSelectionStyle) {
+  UITableViewCellSelectionStyleNone, UITableViewCellSelectionStyleBlue, UITableViewCellSelectionStyleGray, UITableViewCellSelectionStyleDefault,
+};
+typedef NS_ENUM(NSInteger, UITableViewCellAccessoryType) {
+  UITableViewCellAccessoryNone, UITableViewCellAccessoryDisclosureIndicator, UITableViewCellAccessoryDetailDisclosureButton,
+  UITableViewCellAccessoryCheckmark, UITableViewCellAccessoryDetailButton,
+};
+typedef NS_ENUM(NSInteger, UITableViewCellEditingStyle) { UITableViewCellEditingStyleNone, UITableViewCellEditingStyleDelete, UITableViewCellEditingStyleInsert };
+typedef NS_ENUM(NSInteger, UITableViewCellSeparatorStyle) { UITableViewCellSeparatorStyleNone, UITableViewCellSeparatorStyleSingleLine };
+typedef NS_ENUM(NSInteger, UITableViewScrollPosition) {
+  UITableViewScrollPositionNone, UITableViewScrollPositionTop, UITableViewScrollPositionMiddle, UITableViewScrollPositionBottom,
+};
+/// Rows fade in and out whichever animation is asked for; None changes at once.
+typedef NS_ENUM(NSInteger, UITableViewRowAnimation) {
+  UITableViewRowAnimationFade, UITableViewRowAnimationRight, UITableViewRowAnimationLeft, UITableViewRowAnimationTop,
+  UITableViewRowAnimationBottom, UITableViewRowAnimationNone, UITableViewRowAnimationMiddle, UITableViewRowAnimationAutomatic = 100,
+};
+UIKIT_EXTERN const CGFloat UITableViewAutomaticDimension;
+
+@interface UITableViewCell : UIView
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(nullable NSString *)identifier NS_DESIGNATED_INITIALIZER;
+@property(nonatomic, readonly, strong) UIView *contentView;
+@property(nullable, nonatomic, readonly, strong) UILabel *textLabel, *detailTextLabel;
+@property(nullable, nonatomic, readonly, strong) UIImageView *imageView;
+@property(nullable, nonatomic, copy) id<UIContentConfiguration> contentConfiguration;
+- (UIListContentConfiguration *)defaultContentConfiguration;
+@property(nullable, nonatomic, strong) UIView *backgroundView, *selectedBackgroundView, *accessoryView;
+@property(nullable, nonatomic, readonly, copy) NSString *reuseIdentifier;
+- (void)prepareForReuse;
+@property(nonatomic) UITableViewCellSelectionStyle selectionStyle;
+@property(nonatomic) UITableViewCellAccessoryType accessoryType;
+@property(nonatomic) UIEdgeInsets separatorInset;
+@property(nonatomic, getter=isSelected) BOOL selected;
+@property(nonatomic, getter=isHighlighted) BOOL highlighted;
+- (void)setSelected:(BOOL)selected animated:(BOOL)animated;
+- (void)setHighlighted:(BOOL)highlighted animated:(BOOL)animated;
+@end
+@interface UITableViewHeaderFooterView : UIView
+- (instancetype)initWithReuseIdentifier:(nullable NSString *)identifier;
+@property(nonatomic, readonly, strong) UIView *contentView;
+@property(nullable, nonatomic, readonly, strong) UILabel *textLabel;
+@property(nullable, nonatomic, copy) id<UIContentConfiguration> contentConfiguration;
+- (UIListContentConfiguration *)defaultContentConfiguration;
+@property(nullable, nonatomic, readonly, copy) NSString *reuseIdentifier;
+- (void)prepareForReuse;
+@end
+
+typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNormal, UIContextualActionStyleDestructive };
+@interface UIContextualAction : NSObject
++ (instancetype)contextualActionWithStyle:(UIContextualActionStyle)style title:(nullable NSString *)title handler:(void (^)(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL performed)))handler;
+@property(nonatomic, readonly) UIContextualActionStyle style;
+@property(nullable, nonatomic, copy) NSString *title;
+@property(null_resettable, nonatomic, copy) UIColor *backgroundColor;
+@property(nullable, nonatomic, copy) UIImage *image;
+@end
+@interface UISwipeActionsConfiguration : NSObject
++ (instancetype)configurationWithActions:(NSArray<UIContextualAction *> *)actions;
+@property(nonatomic, readonly, copy) NSArray<UIContextualAction *> *actions;
+@property(nonatomic) BOOL performsFirstActionWithFullSwipe;
+@end
+
+@class UITableView;
+@protocol UITableViewDataSource <NSObject>
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section;
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath;
+@optional
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView;
+- (nullable NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section;
+- (nullable NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section;
+- (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)indexPath;
+@end
+@protocol UITableViewDelegate <UIScrollViewDelegate>
+@optional
+- (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath;
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath;
+- (CGFloat)tableView:(UITableView *)tableView estimatedHeightForRowAtIndexPath:(NSIndexPath *)indexPath;
+- (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section;
+- (CGFloat)tableView:(UITableView *)tableView heightForFooterInSection:(NSInteger)section;
+- (nullable UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section;
+- (nullable UIView *)tableView:(UITableView *)tableView viewForFooterInSection:(NSInteger)section;
+- (BOOL)tableView:(UITableView *)tableView shouldHighlightRowAtIndexPath:(NSIndexPath *)indexPath;
+- (nullable NSIndexPath *)tableView:(UITableView *)tableView willSelectRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView accessoryButtonTappedForRowWithIndexPath:(NSIndexPath *)indexPath;
+- (nullable NSString *)tableView:(UITableView *)tableView titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)indexPath;
+- (nullable UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath;
+@end
+
+@interface UITableView : UIScrollView
+- (instancetype)initWithFrame:(CGRect)frame style:(UITableViewStyle)style NS_DESIGNATED_INITIALIZER;
+@property(nonatomic, readonly) UITableViewStyle style;
+@property(nullable, nonatomic, weak) id<UITableViewDataSource> dataSource;
+@property(nullable, nonatomic, weak) id<UITableViewDelegate> delegate;
+@property(nonatomic) CGFloat rowHeight, sectionHeaderHeight, sectionFooterHeight, estimatedRowHeight, sectionHeaderTopPadding;
+@property(nullable, nonatomic, strong) UIView *tableHeaderView, *tableFooterView, *backgroundView;
+@property(nonatomic) UITableViewCellSeparatorStyle separatorStyle;
+@property(null_resettable, nonatomic, strong) UIColor *separatorColor;
+@property(nonatomic) UIEdgeInsets separatorInset;
+@property(nonatomic) BOOL allowsSelection, allowsMultipleSelection;
+- (void)registerClass:(nullable Class)cellClass forCellReuseIdentifier:(NSString *)identifier;
+- (void)registerClass:(nullable Class)viewClass forHeaderFooterViewReuseIdentifier:(NSString *)identifier;
+- (nullable __kindof UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)identifier;
+- (__kindof UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)identifier forIndexPath:(NSIndexPath *)indexPath;
+- (nullable __kindof UITableViewHeaderFooterView *)dequeueReusableHeaderFooterViewWithIdentifier:(NSString *)identifier;
+- (void)reloadData;
+@property(nonatomic, readonly) NSInteger numberOfSections;
+- (NSInteger)numberOfRowsInSection:(NSInteger)section;
+- (CGRect)rectForRowAtIndexPath:(NSIndexPath *)indexPath;
+- (CGRect)rectForSection:(NSInteger)section;
+- (nullable NSIndexPath *)indexPathForRowAtPoint:(CGPoint)point;
+- (nullable NSIndexPath *)indexPathForCell:(UITableViewCell *)cell;
+- (nullable __kindof UITableViewCell *)cellForRowAtIndexPath:(NSIndexPath *)indexPath;
+- (nullable UIView *)headerViewForSection:(NSInteger)section;
+@property(nonatomic, readonly) NSArray<__kindof UITableViewCell *> *visibleCells;
+@property(nullable, nonatomic, readonly) NSArray<NSIndexPath *> *indexPathsForVisibleRows;
+- (void)scrollToRowAtIndexPath:(NSIndexPath *)indexPath atScrollPosition:(UITableViewScrollPosition)position animated:(BOOL)animated;
+@property(nullable, nonatomic, readonly) NSIndexPath *indexPathForSelectedRow;
+@property(nullable, nonatomic, readonly) NSArray<NSIndexPath *> *indexPathsForSelectedRows;
+- (void)selectRowAtIndexPath:(nullable NSIndexPath *)indexPath animated:(BOOL)animated scrollPosition:(UITableViewScrollPosition)position;
+- (void)deselectRowAtIndexPath:(NSIndexPath *)indexPath animated:(BOOL)animated;
+- (void)beginUpdates;
+- (void)endUpdates;
+- (void)performBatchUpdates:(void (NS_NOESCAPE ^_Nullable)(void))updates completion:(void (^_Nullable)(BOOL finished))completion;
+- (void)insertSections:(NSIndexSet *)sections withRowAnimation:(UITableViewRowAnimation)animation;
+- (void)deleteSections:(NSIndexSet *)sections withRowAnimation:(UITableViewRowAnimation)animation;
+- (void)reloadSections:(NSIndexSet *)sections withRowAnimation:(UITableViewRowAnimation)animation;
+- (void)insertRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths withRowAnimation:(UITableViewRowAnimation)animation;
+- (void)deleteRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths withRowAnimation:(UITableViewRowAnimation)animation;
+- (void)reloadRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths withRowAnimation:(UITableViewRowAnimation)animation;
+- (void)moveRowAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to;
+@end
+
+@interface UITableViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
+- (instancetype)initWithStyle:(UITableViewStyle)style;
+@property(null_resettable, nonatomic, strong) UITableView *tableView;
+@property(nonatomic) BOOL clearsSelectionOnViewWillAppear;
+@end
+NS_ASSUME_NONNULL_END

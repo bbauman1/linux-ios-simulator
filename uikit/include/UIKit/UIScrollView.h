@@ -1,0 +1,44 @@
+#pragma once
+#import <UIKit/UIView.h>
+#import <UIKit/UIGestureRecognizer.h>
+#import <UIKit/NSLayoutConstraint.h>
+NS_ASSUME_NONNULL_BEGIN
+typedef CGFloat UIScrollViewDecelerationRate NS_TYPED_ENUM;
+UIKIT_EXTERN const UIScrollViewDecelerationRate UIScrollViewDecelerationRateNormal, UIScrollViewDecelerationRateFast;
+typedef NS_ENUM(NSInteger, UIScrollViewContentInsetAdjustmentBehavior) {
+  UIScrollViewContentInsetAdjustmentAutomatic, UIScrollViewContentInsetAdjustmentScrollableAxes,
+  UIScrollViewContentInsetAdjustmentNever, UIScrollViewContentInsetAdjustmentAlways,
+};
+@class UIScrollView;
+@protocol UIScrollViewDelegate <NSObject>
+@optional
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView;
+- (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView;
+- (void)scrollViewWillEndDragging:(UIScrollView *)scrollView withVelocity:(CGPoint)velocity targetContentOffset:(inout CGPoint *)targetContentOffset;
+- (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate;
+- (void)scrollViewWillBeginDecelerating:(UIScrollView *)scrollView;
+- (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView;
+- (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)scrollView;
+@end
+@interface UIScrollView : UIView <UIGestureRecognizerDelegate>
+@property(nonatomic) CGPoint contentOffset;
+@property(nonatomic) CGSize contentSize;
+@property(nonatomic) UIEdgeInsets contentInset;
+@property(nonatomic, readonly) UIEdgeInsets adjustedContentInset;
+@property(nonatomic) UIScrollViewContentInsetAdjustmentBehavior contentInsetAdjustmentBehavior;
+@property(nullable, nonatomic, weak) id<UIScrollViewDelegate> delegate;
+@property(nonatomic, getter=isScrollEnabled) BOOL scrollEnabled;
+@property(nonatomic, getter=isPagingEnabled) BOOL pagingEnabled;
+@property(nonatomic, getter=isDirectionalLockEnabled) BOOL directionalLockEnabled;
+@property(nonatomic) BOOL bounces, alwaysBounceVertical, alwaysBounceHorizontal;
+@property(nonatomic) BOOL showsVerticalScrollIndicator, showsHorizontalScrollIndicator;
+@property(nonatomic) UIScrollViewDecelerationRate decelerationRate;
+@property(nonatomic, readonly, getter=isTracking) BOOL tracking;
+@property(nonatomic, readonly, getter=isDragging) BOOL dragging;
+@property(nonatomic, readonly, getter=isDecelerating) BOOL decelerating;
+@property(nonatomic, readonly) UIPanGestureRecognizer *panGestureRecognizer;
+@property(nonatomic, readonly, strong) UILayoutGuide *contentLayoutGuide, *frameLayoutGuide;
+- (void)setContentOffset:(CGPoint)offset animated:(BOOL)animated;
+- (void)scrollRectToVisible:(CGRect)rect animated:(BOOL)animated;
+@end
+NS_ASSUME_NONNULL_END

@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Builds data/symbols.bin and data/icons.tsv from data/symbols.txt.
+
+  python3 -m venv build/venv && build/venv/bin/pip install -r scripts/requirements.txt
+  scripts/fetch-phosphor.sh && build/venv/bin/python scripts/generate.py
+"""
+import json
+import math
+import re
+import struct
+import sys
+from pathlib import Path as File
+
+import pathops
+from pathops import Path, PathOp, PathVerb
+
+import own_icons as own
+
+ROOT = File(__file__).resolve().parent.parent
+PHOSPHOR = ROOT / "build/phosphor/assets"
+WEIGHTS = {"thin": 8, "light": 12, "regular": 16, "bold": 24}  # stroke widths, in 256-unit boxes
+UNITS = 64  # stored coordinates are 1/64 unit
+
+BADGES = {  # name: (icon, on a disc?)
+    "plus": ("plus", True), "minus": ("minus", True), "checkmark": ("check", True), "xmark": ("x", True),
+    "questionmark": ("question-mark", True), "exclamationmark": ("exclamation-mark", True),
+    "ellipsis": ("dots-three", True), "clock": ("clock", False), "key": ("key", False), "moon": ("moon", False),
+    "gearshape": ("gear", False), "shield.checkmark": ("shield-check", False), "mic": ("microphone", False),
+    "person.crop": ("user", False), ".": (None, True),
+}
+
+
+def parse_svg_path(d):
+    path, pos, start, last_control, previous = Path(), (0.0, 0.0), (0.0, 0.0), None, ""
+    # Arc flags may be written without separators, so arcs are read character by character below.
+    for command, body in re.findall(r"([A-Za-z])([^A-Za-z]*)", d):
+        numbers, i = [], 0
+        while i < len(body):
+            if command in "aA" and len(numbers) % 7 in (3, 4):
+                match = re.compile(r"[\s,]*([01])").match(body, i)
+            else:
+                match = re.compile(r"[\s,]*([-+]?(?:\d+\.?\d*|\.\d+))").match(body, i)
+            if not match:
+                assert not body[i:].strip(" ,"), (command, body)
+                break
+            numbers.append(float(match.group(1)))
+            i = match.end()
+        upper, relative = command.upper(), command.islower()
+        size = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7, "Z": 0}[upper]
+        assert (not numbers) if size == 0 else (numbers and len(numbers) % size == 0), (command, body)
+        for n in range(1 if size == 0 else len(numbers) // size):
+            a = numbers[n * size:(n + 1) * size]
+            ox, oy = pos if relative else (0.0, 0.0)
+            if upper == "Z":
+                path.close()
+                pos = start
+            elif upper == "M":
+                pos = (a[0] + ox, a[1] + oy)
+                (path.lineTo if n else path.moveTo)(*pos)
+                start = start if n else pos
+            elif upper in "LHV":
+                pos = {"L": lambda: (a[0] + ox, a[1] + oy), "H": lambda: (a[0] + ox, pos[1]),
+                       "V": lambda: (pos[0], a[0] + oy)}[upper]()
+                path.lineTo(*pos)
+            elif upper in "CS":
+                if upper == "S":
+                    first = (2 * pos[0] - last_control[0], 2 * pos[1] - last_control[1]) if previous in "CS" else pos
+                    a = [first[0] - ox, first[1] - oy] + a
+                p = [(a[k] + ox, a[k + 1] + oy) for k in (0, 2, 4)]
+                path.cubicTo(*p[0], *p[1], *p[2])
+                last_control, pos = p[1], p[2]
+            elif upper in "QT":
+                if upper == "T":
+                    first = (2 * pos[0] - last_control[0], 2 * pos[1] - last_control[1]) if previous in "QT" else pos
+                    a = [first[0] - ox, first[1] - oy] + a
+                p = [(a[k] + ox, a[k + 1] + oy) for k in (0, 2)]
+                path.quadTo(*p[0], *p[1])
+                last_control, pos = p[0], p[1]
+            else:
+                end = (a[5] + ox, a[6] + oy)
+                svg_arc(path, pos, a[0], a[1], a[2], a[3], a[4], end)
+                pos = end
+            previous = upper
+    return path
+
+
+def svg_arc(path, p0, rx, ry, rotation, large, sweep, p1):
+    """SVG 1.1 appendix F.6: endpoint to centre form, then cubics."""
+    if p0 == p1:
+        return
+    if not rx or not ry:
+        path.lineTo(*p1)
+        return
+    phi = math.radians(rotation)
+    c, s = math.cos(phi), math.sin(phi)
+    dx, dy = (p0[0] - p1[0]) / 2, (p0[1] - p1[1]) / 2
+    x, y = c * dx + s * dy, c * dy - s * dx
+    grow = (x / rx) ** 2 + (y / ry) ** 2
+    if grow > 1:
+        rx, ry = rx * math.sqrt(grow), ry * math.sqrt(grow)
+    q = max(0.0, (rx * ry) ** 2 / ((rx * y) ** 2 + (ry * x) ** 2) - 1)
+    q = math.sqrt(q) * (-1 if large == sweep else 1)
+    cx, cy = q * rx * y / ry, -q * ry * x / rx
+    mx, my = c * cx - s * cy + (p0[0] + p1[0]) / 2, s * cx + c * cy + (p0[1] + p1[1]) / 2
+    start = math.atan2((y - cy) / ry, (x - cx) / rx)
+    delta = math.atan2((-y - cy) / ry, (-x - cx) / rx) - start
+    if sweep and delta < 0:
+        delta += math.tau
+    elif not sweep and delta > 0:
+        delta -= math.tau
+    steps = max(1, math.ceil(abs(delta) / (math.pi / 2) - 1e-9))
+    d = delta / steps
+    k = 4 / 3 * math.tan(d / 4)
+    at = lambda u, v: (mx + c * rx * u - s * ry * v, my + s * rx * u + c * ry * v)
+    for n in range(steps):
+        a, b = start + n * d, start + (n + 1) * d
+        path.cubicTo(*at(math.cos(a) - k * math.sin(a), math.sin(a) + k * math.cos(a)),
+                     *at(math.cos(b) + k * math.sin(b), math.sin(b) - k * math.cos(b)),
+                     *(p1 if n == steps - 1 else at(math.cos(b), math.sin(b))))
+
+
+phosphor_cache = {}
+
+
+def phosphor(name, weight, solid):
+    folder = "fill" if solid else weight
+    key = (name, folder)
+    if key not in phosphor_cache:
+        file = name if folder == "regular" else f"{name}-{folder}"
+        svg = (PHOSPHOR / folder / f"{file}.svg").read_text()
+        path = Path()
+        for d in re.findall(r'<path d="([^"]+)"', svg):
+            path.addPath(parse_svg_path(d))
+        path.simplify()  # no overlaps, so even-odd and non-zero filling agree
+        phosphor_cache[key] = path
+    return phosphor_cache[key]
+
+
+def recipe(text, weight):
+    """An icon with its changes applied."""
+    base, *changes = text.split("|")
+    solid = base.endswith("!")
+    base = base.rstrip("!")
+    if base.startswith("own:"):
+        path = getattr(own, base[4:])(WEIGHTS[weight], solid)
+    else:
+        path = phosphor(base, weight, solid)
+    for change in changes:
+        key, _, value = change.partition("=")
+        if key == "with":
+            icon, _, place = value.partition("@")
+            x, y, size = map(float, place.split(",")) if place else (128, 128, 80)
+            heavier = {"thin": "light", "light": "regular"}.get(weight, "bold")
+            if icon.isdigit():
+                mark = own.number(int(icon), WEIGHTS[heavier])
+            elif icon.startswith("own:"):
+                mark = recipe(icon, heavier)
+            else:
+                mark = phosphor(icon.rstrip("!"), heavier, icon.endswith("!"))
+            path = (own.subtract if solid else own.union)(path, fitted(mark, x, y, size))
+            continue
+        if key == "half":
+            x, y, w, h = {"left": (0, 0, 128, 256), "right": (128, 0, 128, 256),
+                          "top": (0, 0, 256, 128), "bottom": (0, 128, 256, 128)}[value]
+            half = pathops.op(recipe(base + "!", weight), own.round_rect(x, y, w, h, 0.01), PathOp.INTERSECTION)
+            path = own.union(path, half)
+            continue
+        if key == "badge":
+            path = badged(path, value, weight)
+            continue
+        if key == "flipx":
+            m = (-1, 0, 0, 1, 256, 0)
+        elif key == "flipy":
+            m = (1, 0, 0, -1, 0, 256)
+        elif key == "scale":
+            v = float(value)
+            m = (v, 0, 0, v, 128 - 128 * v, 128 - 128 * v)
+        elif key == "rot":
+            a = math.radians(float(value))
+            c, s = math.cos(a), math.sin(a)
+            m = (c, s, -s, c, 128 - 128 * c + 128 * s, 128 - 128 * s - 128 * c)
+        else:
+            sys.exit(f"unknown change {change}")
+        path = path.transform(*m)
+    return path
+
+
+def slashed(path, weight):
+    w = WEIGHTS[weight]
+    line = own.polyline((48, 40), (208, 216))
+    gap = own.polyline((48 + 1.4 * w, 40 - 1.27 * w), (208 + 1.4 * w, 216 - 1.27 * w))
+    return own.union(own.subtract(own.subtract(path, own.stroke(line, w)), own.stroke(gap, w * 1.1)), own.stroke(line, w))
+
+
+def fitted(path, cx, cy, size):
+    l, t, r, b = path.bounds
+    k = size / max(r - l, b - t)
+    return path.transform(k, 0, 0, k, cx - k * (l + r) / 2, cy - k * (t + b) / 2)
+
+
+def badged(path, badge, weight):
+    icon, on_disc = BADGES[badge]
+    if badge == ".":
+        l, t, r, b = path.bounds
+        x, y = min(r - 20, 208), max(t + 20, 48)
+        return own.union(own.subtract(path, own.disc(x, y, 50)), own.disc(x, y, 34))
+    x, y, radius, gap = 200, 196, 46, 14
+    if on_disc:
+        mark = fitted(phosphor(icon, "bold", False), x, y, 46)
+        mark = own.union(mark, own.stroke(mark, 3))
+        return own.union(own.subtract(path, own.disc(x, y, radius + gap)), own.subtract(own.disc(x, y, radius), mark))
+    mark = fitted(phosphor(icon, weight, True), x, y, 88)
+    return own.union(own.subtract(own.subtract(path, mark), own.stroke(mark, 2 * gap)), mark)
+
+
+def source_of(text):
+    base = text.split("|")[0].rstrip("!")
+    return ("this project", base[4:]) if base.startswith("own:") else ("Phosphor Icons 2.1.1 (MIT)", base)
+
+
+def read_table():
+    """name -> (key, draw(weight), inner key, stand-in?, sources). Keys identify equal drawings."""
+    icons = {}
+
+    def add(name, key, draw, inner, stand_in, sources, listed=False):
+        if name in icons and not listed:
+            return  # a line of its own wins over a made name
+        icons[name] = [key, draw, inner, stand_in, sources]
+
+    rows = []
+    for number, line in enumerate((ROOT / "data/symbols.txt").read_text().splitlines(), 1):
+        line = line.split(" #")[0].strip()
+        if not line or line.startswith("#"):
+            continue
+        name, text, *flags = line.split()
+        row = {"name": name, "text": text, "f": None, "s": False, "b": [], "in": None, "~": False}
+        for flag in flags:
+            key, _, value = flag.partition("=")
+            if key == "f":
+                base, *changes = text.split("|")
+                row["f"] = value or "|".join([base + "!"] + changes)
+            elif key == "b":
+                row["b"] = value.split(",")
+            elif key == "in":
+                row["in"] = value
+            elif flag in ("s", "~"):
+                row[flag] = True
+            else:
+                sys.exit(f"symbols.txt:{number}: unknown flag {flag}")
+        if any(r["name"] == name for r in rows):
+            sys.exit(f"symbols.txt:{number}: {name} is listed twice")
+        rows.append(row)
+
+    simple = lambda text: (lambda weight: recipe(text, weight))
+    for row in rows:
+        inner = row["in"] or row["f"] or row["text"]
+        add(row["name"], row["text"], simple(row["text"]), inner, row["~"], [row["text"]], listed=True)
+    for row in rows:
+        name, text, solid, stand_in = row["name"], row["text"], row["f"], row["~"]
+        if solid:
+            add(name + ".fill", solid, simple(solid), solid, stand_in, [solid])
+        for variant, art in ((name, text), (name + ".fill", solid)):
+            if not art:
+                continue
+            if row["s"]:
+                slash_name = name + (".slash.fill" if variant != name else ".slash")
+                key = f"slash({art})"
+                add(slash_name, key, lambda w, art=art: slashed(recipe(art, w), w),
+                    f"slash({solid})" if solid else key, stand_in, [art, "own:slash"])
+            for badge in row["b"]:
+                if badge == ".":
+                    badge_name = name + (".badge.fill" if variant != name else ".badge")
+                else:
+                    badge_name = f"{variant}.badge.{badge}"
+                key = f"badge({art},{badge})"
+                extra = [BADGES[badge][0]] if BADGES[badge][0] else []
+                add(badge_name, key, lambda w, art=art, badge=badge: badged(recipe(art, w), badge, w), key, stand_in,
+                    [art, "own:badge", *extra])
+    # Names starting with "=" are only used inside .circle and .square, and for the missing-icon picture.
+    for letter in own.LETTERS:
+        add("=" + letter, "=" + letter, lambda w, x=letter: own.letter(x, w), "=" + letter, False, ["own:letters"])
+    for value in range(51):
+        add(f"={value}", f"={value}", lambda w, x=value: own.number(x, w), f"={value}", False, ["own:digits"])
+    add("=fallback", "=fallback", lambda w: own.fallback(WEIGHTS[w], False), "=fallback", False, ["own:fallback"])
+    # letter() and number() take a stroke width
+    for name, icon in icons.items():
+        if name.startswith("=") and name != "=fallback":
+            draw = icon[1]
+            icon[1] = lambda w, draw=draw: draw(WEIGHTS[w])
+    return icons
+
+
+def encode(path):
+    verbs, points = bytearray(), []
+    for verb, args in path:
+        code = {PathVerb.MOVE: 0, PathVerb.LINE: 1, PathVerb.QUAD: 2, PathVerb.CUBIC: 3, PathVerb.CLOSE: 4}[verb]
+        verbs.append(code)
+        for x, y in args:
+            points += [round(x * UNITS), round(y * UNITS)]
+    assert points, "empty path"
+    assert all(-32768 <= v <= 32767 for v in points)
+    bounds = [round(v * UNITS) for v in path.bounds]
+    raw = struct.pack("<4hHH", *bounds, len(verbs), len(points)) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
+    return raw + b"\0" * (-len(raw) % 2)
+
+
+def main():
+    icons = read_table()
+    glyphs, glyph_ids, blob, offsets = [], {}, bytearray(), {}
+    draws = {}
+    for key, draw, *_ in icons.values():
+        draws.setdefault(key, draw)
+
+    def glyph(key):
+        if key not in glyph_ids:
+            draw = draws.get(key) or (lambda weight: recipe(key, weight))
+            entry = []
+            for weight in WEIGHTS:
+                raw = encode(draw(weight))
+                if raw not in offsets:
+                    offsets[raw] = len(blob)
+                    blob.extend(raw)
+                entry.append(offsets[raw])
+            glyph_ids[key] = len(glyphs)
+            glyphs.append(entry)
+        return glyph_ids[key]
+
+    metrics_file = ROOT / "data/measurements.json"
+    measured = json.loads(metrics_file.read_text())["symbols"] if metrics_file.exists() else {}
+    names, table = bytearray(), bytearray()
+    # Leave out names that iOS does not have, so that an app's typing mistakes still show.
+    missing = set(json.loads(metrics_file.read_text())["missing"]) if metrics_file.exists() else set()
+    for name in missing & icons.keys():
+        icon = icons.pop(name)
+        if ".fill.badge." in name:  # some names put .fill last instead
+            icons.setdefault(name.replace(".fill.badge.", ".badge.") + ".fill", icon)
+    ordered = sorted(icons.items(), key=lambda item: item[0].encode())
+    for name, (key, _, inner, stand_in, _) in ordered:
+        # At 100 pt, medium scale, regular weight. Solid and outlined versions have nearly the same size.
+        size = measured.get(name) or measured.get(name.removesuffix(".fill"))
+        width, height, baseline = size or (0, 0, -327.68)
+        table += struct.pack("<IHHHHHH", len(names), glyph(key), glyph(inner), stand_in,
+                             round(width * 100), round(height * 100), round(baseline * 100) + 32768)
+        names += name.encode() + b"\0"
+    names += b"\0" * (-len(names) % 4)
+    glyph_table = b"".join(struct.pack("<4I", *entry) for entry in glyphs)
+    header = struct.pack("<4sIII", b"SYM1", len(ordered), len(glyphs), len(names))
+    (ROOT / "data/symbols.bin").write_bytes(header + table + glyph_table + names + blob)
+
+    with open(ROOT / "data/icons.tsv", "w") as out:
+        out.write("name\tmatch\tartwork\tlicense\n")
+        for name, (_, _, _, stand_in, sources) in ordered:
+            extra = [i for s in sources for i in re.findall(r"\|with=([^|@]+)", s) if not i.isdigit()]
+            extra += ["own:digits" for s in sources if re.search(r"\|with=\d", s)]
+            extra += [BADGES[b][0] for s in sources for b in re.findall(r"\|badge=([^|]+)", s)]
+            seen = list(dict.fromkeys(source_of(s) for s in sources + extra))
+            out.write(f"{name}\t{'stand-in' if stand_in else 'match'}\t{', '.join(s[1] for s in seen)}\t"
+                      f"{'; '.join(dict.fromkeys(s[0] for s in seen))}\n")
+    public = [n for n, _ in ordered if not n.startswith("=")]
+    print(f"{len(public)} names ({sum(icons[n][3] for n in public)} stand-ins), {len(glyphs)} drawings, "
+          f"{(len(header) + len(table) + len(glyph_table) + len(names) + len(blob)) / 1e6:.2f} MB")
+
+
+main()
