@@ -227,6 +227,10 @@ def loose(text, name, start):
 
 # Corrections to what the general rules above give, by header.
 FIXES = {
+    # Attributes are keyed by NSAttributedString.Key. The type has to come before the class.
+    'NSAttributedString.h': [(r'^typedef\s+NSString\s*\*\s*NSAttributedStringKey;', ''), (r'\A([\s\S]*?)^(?=GS_EXPORT_CLASS)', r'\1typedef NSString *NSAttributedStringKey;\n'),
+                             (r'NSDictionary\s*\*', 'NSDictionary<NSAttributedStringKey, id> *'), (r'(attribute|addAttribute|removeAttribute): \(NSString\s*\*\)', r'\1: (NSAttributedStringKey)'),
+                             (r'\(NSRange\s*\*\)', '(nullable NSRangePointer)'), (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
     'NSURL.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
                 (r'nullable\) NSString \* name;', 'nonnull) NSString * name;'), (r'nonnull\) NSString \* value;', 'nullable) NSString * value;'),
                 (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;')],

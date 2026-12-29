@@ -20,6 +20,9 @@ extension UIAction {
     if state != .off { self.state = state }
   }
 }
+extension CAFrameRateRange: @retroactive Equatable {
+  public static func == (a: Self, b: Self) -> Bool { (a.minimum, a.maximum, a.preferred) == (b.minimum, b.maximum, b.preferred) }
+}
 extension UIControl.State {
   /// C's zero flag is hidden from Swift, so UIKit adds it back.
   public static var normal: UIControl.State { [] }
