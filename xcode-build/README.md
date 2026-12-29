@@ -132,6 +132,10 @@ simbuild run ../test-apps/03-contacts-uikit --toolchain out/toolchain.json -o bu
 In the SwiftUI example, `headerSearchPaths` holds stand-ins for the Foundation and UIKit headers, in `runtime/umbrella-headers`. Xcode's template
 for a framework includes one of them, and there is no Objective-C Foundation with this compiler.
 
+`examples/interop-toolchain.json` uses the Swift compiler from `compiler/`, which has Objective-C interop, for targets that mix
+Swift and Objective-C. It expects the packaged compiler in `/opt/sim-swift`. `Fixtures/Mixed` is an example. That compiler does not
+have Swift's `Data`, `URL` and `Date` yet, so few apps build with it.
+
 What the frameworks need to provide: a Swift module or clang module for each framework an app imports, built with
 `-module-link-name` so that the library is linked by importing it, and a `Darwin` module, because code that falls through
 `#if os(Linux)` imports it.

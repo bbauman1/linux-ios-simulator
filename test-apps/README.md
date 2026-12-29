@@ -78,6 +78,10 @@ dragged from Shop to Cart over 1.5 seconds. The first 6 seconds or so are still.
 The home indicator stays faintly visible near the bottom edge, at pixels x 380-800, y 2517-2531; leave it out of any fit.
 In dark mode `thick` and `ultraThick` are the same on every page.
 
+`shadow-probe` opens a menu over one flat color, to measure what the menu's shadow and panel do to it on iOS 18.0.
+`scripts/capture_shadow.sh` writes `shadow-probe/reference/iphone16-ios18.0/<color>-<light|dark>.png` for each color in
+`shadow-probe/colors.txt`. The home indicator is visible here too.
+
 ## Text
 
 `text-probe` shows right-to-left text, Chinese, Japanese, Korean, emoji, other scripts and paragraph styles on iOS 18.0.
@@ -103,6 +107,20 @@ Clips (`<name>-light.mp4`) are recorded with `simctl io recordVideo`. Their fram
 - Measured from the UIKit traces, within 0.002: the ease curves are the cubic Beziers (0.42, 0, 1, 1), (0, 0, 0.58, 1) and
   (0.42, 0, 0.58, 1). A spring with `duration` d and `bounce` b is a damped spring with angular frequency 2π/d and damping ratio 1 − b,
   so it is still moving when d has passed. SwiftUI follows the same curves, with coarser frame times.
+
+## Scrolling
+
+`scroll-probe` logs a plain `UIScrollView` on iOS 18.0: every touch, the pan's velocity, the values at release, and
+`contentOffset` on every display frame until it stops. `scripts/capture_scroll.sh` makes AXe swipes of 400 points and writes
+`scroll-probe/reference/iphone16-ios18.0/<case>-<run>.json`, three runs per case. The `-warm` cases tap once
+before the swipe, which makes no clear difference. What the logs show:
+
+- Touches from the first 0.15 seconds or so reach the app together. The pan starts from where the finger is by then, so
+  the 0.2, 0.6 and 1.5 second swipes scroll only 100 to 150, 300 and 350 points before release. We don't know the cause.
+- The finger rests at the end of an AXe swipe, for about 0.13 seconds in the 0.6 second case. The speed at release is
+  still that of the last moves.
+- With release speed v in points per second and k = -1000 ln(decelerationRate), the scroll goes on for about (v - 10) / k
+  points, as if it stopped at 10 points per second.
 
 ## flow.json
 
