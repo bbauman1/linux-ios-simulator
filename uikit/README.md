@@ -48,12 +48,16 @@ Each of these has a test in `tests/main.m`:
 - Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
   with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
 - `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
-  updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Sideways sections, grouped lists and
+  updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
   relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.
   `tests/Board.app` is written by hand; embed segues and `UIMainStoryboardFile` have no test here
-- `UILabel`, `UIButton` (title only) and `UIScrollView` (drag, momentum, bounce, paging, indicators)
+- `UITabBarController` with badges, `hidesBottomBarWhenPushed` and a second tap that goes back to the first page. There is no
+  "More" tab, and storyboards with tabs have no test
+- `UIButton` with titles and images per state, or a `UIButtonConfiguration`. The looks of regular and large bordered buttons
+  are measured, those of small, tinted, pressed and disabled ones are not
+- `UILabel` and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
 element of the accessibility trees agrees, except that the title of the "Tap me" button is 58.33 points wide and not 58,
@@ -71,9 +75,12 @@ materials are approximated.
 `05-tasks-uikit` runs whole: list, filter, add sheet, swipe to delete, tasks kept across launches. On iOS 18.0 at most 0.8%
 of a page's pixels differ visibly, in light and dark, mostly in text.
 
+`06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
+visibly, mostly in text and in the tab icons, which are not Apple's drawings.
+
 ## Not yet
 
-`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, `UIButton.Configuration`, visual format constraints, right-to-left
+`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, visual format constraints, right-to-left
 layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
 it yet.
 

@@ -29,14 +29,21 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 @property(nonatomic) int simSpace;  // 1 flexible, 2 fixed
 @end
 
-@implementation UIBarButtonItem
+@implementation UIBarItem
 - (instancetype)init { if ((self = [super init])) _enabled = YES; return self; }
+- (void)simChanged {}
+- (void)setTitle:(NSString *)t { _title = [t copy]; [self simChanged]; }
+- (void)setImage:(UIImage *)i { _image = i; [self simChanged]; }
+- (void)setEnabled:(BOOL)e { _enabled = e; [self simChanged]; }
+@end
+
+@implementation UIBarButtonItem
 - (instancetype)initWithTitle:(NSString *)t style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
-  if ((self = [self init])) { _title = [t copy]; _style = s; _target = g; _action = a; }
+  if ((self = [self init])) { self.title = t; _style = s; _target = g; _action = a; }
   return self;
 }
 - (instancetype)initWithImage:(UIImage *)i style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
-  if ((self = [self initWithTitle:nil style:s target:g action:a])) _image = i;
+  if ((self = [self initWithTitle:nil style:s target:g action:a])) self.image = i;
   return self;
 }
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n target:(id)g action:(SEL)a {
@@ -56,10 +63,10 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
   });
   NSArray<NSString *> *d = all[@(n)];
   if ((self = [self initWithTitle:d.count == 1 ? d[0] : nil style:n == UIBarButtonSystemItemDone || n == UIBarButtonSystemItemSave ? UIBarButtonItemStyleDone : UIBarButtonItemStylePlain target:g action:a])) {
-    if (d.count == 2) { _image = [UIImage systemImageNamed:d[1]]; self.accessibilityLabel = d[0]; }
+    if (d.count == 2) { self.image = [UIImage systemImageNamed:d[1]]; self.accessibilityLabel = d[0]; }
     // iOS 26 shows these two as symbols.
-    if (Glass() && n == UIBarButtonSystemItemDone) { _image = [UIImage systemImageNamed:@"checkmark"]; self.accessibilityLabel = d[0]; }
-    if (Glass() && n == UIBarButtonSystemItemCancel) { _image = [UIImage systemImageNamed:@"xmark"]; self.accessibilityLabel = d[0]; }
+    if (Glass() && n == UIBarButtonSystemItemDone) { self.image = [UIImage systemImageNamed:@"checkmark"]; self.accessibilityLabel = d[0]; }
+    if (Glass() && n == UIBarButtonSystemItemCancel) { self.image = [UIImage systemImageNamed:@"xmark"]; self.accessibilityLabel = d[0]; }
     _simSpace = n == UIBarButtonSystemItemFlexibleSpace ? 1 : n == UIBarButtonSystemItemFixedSpace ? 2 : 0;
   }
   return self;
@@ -69,7 +76,7 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
   return self;
 }
 - (instancetype)initWithPrimaryAction:(UIAction *)a {
-  if ((self = [self initWithTitle:a.title style:UIBarButtonItemStylePlain target:nil action:NULL])) { _image = a.image; _primaryAction = [a copy]; }
+  if ((self = [self initWithTitle:a.title style:UIBarButtonItemStylePlain target:nil action:NULL])) { self.image = a.image; _primaryAction = [a copy]; }
   return self;
 }
 - (instancetype)initWithCoder:(NSCoder *)coder {
@@ -81,11 +88,8 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 - (instancetype)initWithCustomView:(UIView *)v { if ((self = [self init])) _customView = v; return self; }
 - (void)simChanged { [_simItem.simBar simReload]; }
 #define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
-SETTER(NSString *, setTitle, _title, [v copy])
-SETTER(UIImage *, setImage, _image, v)
 SETTER(UIBarButtonItemStyle, setStyle, _style, v)
 SETTER(UIView *, setCustomView, _customView, v)
-SETTER(BOOL, setEnabled, _enabled, v)
 SETTER(BOOL, setHidden, _hidden, v)
 SETTER(CGFloat, setWidth, _width, v)
 SETTER(UIColor *, setTintColor, _tintColor, v)
@@ -410,6 +414,13 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 
 #pragma mark Controller
 
+UIScrollView *SIMScrollOf(UIViewController *c) {
+  UIView *v = c.viewIfLoaded;
+  if ([v isKindOfClass:[UIScrollView class]]) return (UIScrollView *)v;
+  UIView *first = v.subviews.firstObject;
+  return [first isKindOfClass:[UIScrollView class]] ? (UIScrollView *)first : nil;
+}
+
 @interface UILayoutContainerView : UIView
 @end
 @implementation UILayoutContainerView
@@ -425,7 +436,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 @implementation UIViewControllerWrapperView
 @end
 
-@interface UINavigationController () <UIGestureRecognizerDelegate>
+@interface UINavigationController (SIMGestures) <UIGestureRecognizerDelegate>
 @end
 @implementation UINavigationController {
   NSMutableArray<UIViewController *> *_stack;
@@ -489,20 +500,24 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   [self simShowTop:-1 animated:a gone:gone];
   return gone;
 }
-- (UIScrollView *)simScrollOf:(UIViewController *)c {
-  UIView *v = c.viewIfLoaded;
-  if ([v isKindOfClass:[UIScrollView class]]) return (UIScrollView *)v;
-  UIView *first = v.subviews.firstObject;
-  return [first isKindOfClass:[UIScrollView class]] ? (UIScrollView *)first : nil;
-}
+- (UIScrollView *)simScrollOf:(UIViewController *)c { return SIMScrollOf(c); }
 - (void)simShowTop:(int)d animated:(BOOL)a { [self simShowTop:d animated:a gone:nil]; }
+// The tab bar's height, unless this page hides it.
+- (BOOL)simHidesTabs:(UIViewController *)c {
+  NSUInteger n = [_stack indexOfObjectIdenticalTo:c];
+  if (n == NSNotFound) return NO;
+  for (NSUInteger i = 1; i <= n; i++) if (_stack[i].hidesBottomBarWhenPushed) return YES;
+  return NO;
+}
+- (CGFloat)simBottomFor:(UIViewController *)c { return !c || [self simHidesTabs:c] ? 0 : self.tabBarController.simBarHeight; }
+- (UIViewController *)simShown { return _shown; }
 - (UIViewControllerWrapperView *)simWrap:(UIViewController *)c {
   UIViewControllerWrapperView *w = [[UIViewControllerWrapperView alloc] initWithFrame:_container.bounds];
   w.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   UIView *v = c.view;
   // Back under the bar as it was, so that a scroll view keeps its place.
   NSValue *last = objc_getAssociatedObject(c, @selector(simWrap:));
-  if (last) w.simBarInsets = last.UIEdgeInsetsValue;
+  w.simBarInsets = last ? last.UIEdgeInsetsValue : UIEdgeInsetsMake(0, 0, [self simBottomFor:c], 0);
   v.frame = w.bounds;
   v.autoresizingMask = w.autoresizingMask;
   [w addSubview:v];
@@ -534,6 +549,10 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     if (d < 0 && old) [_container insertSubview:now belowSubview:old]; else [_container addSubview:now];
   }
   _wrapper = now; _shown = to;
+  UITabBarController *tabs = self.tabBarController;
+  // The tab bar moves with the page that shows it.
+  BOOL hides = [self simHidesTabs:to];
+  if (a && !uncovered && tabs && hides != tabs.simBarAway) [tabs simCarryBar:hides ? old : now];
   [_navigationBar simShow:items direction:d animated:a];
   UIScrollView *s = [self simScrollOf:to];
   [self simScrollOf:from].simBarOwner = nil;
@@ -550,6 +569,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     n->_container.userInteractionEnabled = YES;
     to.simInTransition = from.simInTransition = NO;
     if (a) { [from simEndDisappear]; [to simEndAppear]; }
+    [tabs simSettleBar];
     for (UIViewController *g in gone) if (![n->_stack containsObject:g]) [g removeFromParentViewController];
     if (d > 0) [to didMoveToParentViewController:n];
     if (to && [del respondsToSelector:@selector(navigationController:didShowViewController:animated:)]) [del navigationController:n didShowViewController:to animated:a];
@@ -584,11 +604,12 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   if (!large) shown = 0;
   CGFloat extra = MIN(shown, large);
   s.simTopSlack = large - extra;
-  _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, 0, 0);
+  _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, [self simBottomFor:_shown], 0);
   if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -fixed : top, w, fixed + shown);
   _navigationBar.simLarge = shown;
   _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5;
+  [self.tabBarController simUpdateBackground];
 }
 - (void)simSearchChanged:(UISearchController *)search {
   UIScrollView *s = [self simScrollOf:_shown];
@@ -633,6 +654,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     [below simBeginAppear:YES];
     _under = [self simWrap:below];
     [_container insertSubview:_under belowSubview:_wrapper];
+    if (self.tabBarController.simBarAway && ![self simHidesTabs:below]) [self.tabBarController simCarryBar:_under];
   }
   if (!_under) return;
   if (g.state == UIGestureRecognizerStateEnded && (x > w / 2 || [g velocityInView:self.view].x > 300)) { [self popViewControllerAnimated:YES]; return; }
@@ -647,7 +669,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   [UIView animateWithDuration:0.25 animations:^{
     self->_wrapper.transform = CGAffineTransformIdentity;
     u.transform = CGAffineTransformMakeTranslation(-0.3 * w, 0);
-  } completion:^(BOOL f) { [u removeFromSuperview]; below.simInTransition = NO; [below simEndDisappear]; }];
+  } completion:^(BOOL f) { [self.tabBarController simSettleBar]; [u removeFromSuperview]; below.simInTransition = NO; [below simEndDisappear]; }];
 }
 @end
 

@@ -16,6 +16,7 @@
 #include <unicode/utf16.h>
 
 #include <algorithm>
+#include <map>
 
 namespace tl = skia::textlayout;
 using Lock = std::lock_guard<std::recursive_mutex>;
@@ -33,15 +34,25 @@ struct Run {
     bool tinted = false;  // with a.color
 };
 // A run is cut where characters need different treatment.
-enum class Kind { other, digit, emoji };
+enum class Kind { other, digit, emoji, tab };
 struct Span { size_t start, end; Kind kind; };
-// Apple's emoji are drawn larger than the text around them. This is how much
-// larger Noto's must be to take the same width.
-constexpr double kEmojiScale = 1.077;
+// Apple's emoji are wider than the text size, by an amount that depends on it.
+// These are iOS's widths, in points. Noto's are 1.245 em wide.
+double emoji_font_size(double size) {
+    static const double t[][2] = {{12, 17}, {15, 21}, {17, 23}, {20, 25}, {28, 32}, {34, 38}};
+    const int n = (int)std::size(t);
+    double w = size + 4;
+    if (size <= t[0][0]) w = size * t[0][1] / t[0][0];
+    else for (int i = 1; i < n; i++) if (size <= t[i][0]) {
+        w = t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (size - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+        break;
+    }
+    return w / 1.245;
+}
 std::vector<Span> spans(const std::u16string &t, bool digits) {
     std::vector<Span> out;
     auto add = [&](size_t a, size_t b, Kind k) {
-        if (!out.empty() && out.back().kind == k) out.back().end = b;
+        if (!out.empty() && out.back().kind == k && k != Kind::tab) out.back().end = b;
         else out.push_back({a, b, k});
     };
     bool plain = std::all_of(t.begin(), t.end(), [](char16_t c) { return c < 0x200D; });
@@ -58,7 +69,7 @@ std::vector<Span> spans(const std::u16string &t, bool digits) {
         if (!emoji && end > i && u_hasBinaryProperty(c, UCHAR_EMOJI))
             for (size_t k = i; k < end; k++) emoji |= t[k] == 0xFE0F || t[k] == 0x200D || t[k] == 0xD83C;
         if (i < end && t[i] == 0xFE0E) emoji = false;
-        add(at, end, emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit : Kind::other);
+        add(at, end, c == '\t' ? Kind::tab : emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit : Kind::other);
     }
     ubrk_close(it);
     return out;
@@ -90,6 +101,22 @@ struct Line {
     double left, width;
     double top, height, baseline, ascent, descent;
     bool newline;
+    int piece;
+};
+// Paragraph settings with their own copy of the tab stops.
+struct Format {
+    int64_t start, end;
+    SrParagraphFormat f;
+    std::vector<SrTabStop> tabs;
+};
+// Text laid out by one SkParagraph. Usually that is all of it. With paragraph
+// formats or tabs each paragraph has its own, and its first line another when
+// it is indented differently.
+struct Piece {
+    std::unique_ptr<tl::Paragraph> para;
+    int64_t start = 0, end = 0;  // UTF-16, without a final newline
+    double x = 0;
+    bool rtl = false;
 };
 sk_sp<SkUnicode> unicode() {
     static auto *u = new sk_sp<SkUnicode>(SkUnicodes::ICU::Make());
@@ -99,6 +126,7 @@ sk_sp<SkUnicode> unicode() {
 
 struct SrText : SrObject {
     std::vector<Run> runs;
+    std::vector<Format> formats;
     int64_t length() const {
         int64_t n = 0;
         for (auto &r : runs) n += r.text.size();
@@ -110,10 +138,11 @@ struct SrTextLayout : SrObject {
     std::vector<Run> runs;  // as laid out, possibly with a middle cut out
     std::u16string text;
     SrParagraphStyle style{};
-    std::unique_ptr<tl::Paragraph> para;
+    std::vector<Format> formats;  // indices in the original text
+    std::vector<Piece> pieces;
     std::vector<Line> lines;
     double width = 0, height = 0, min_width = 0, ideal_width = 0;
-    bool truncated = false, rtl = false;
+    bool truncated = false, exceeded = false;
     // Truncation replaces [cut, cut + cut_len) of the original
     // by one ellipsis.
     int64_t cut = 0, cut_len = 0, original_length = 0;
@@ -129,8 +158,17 @@ struct SrTextLayout : SrObject {
         text.clear();
         for (auto &x : runs) text += x.text;
     }
-    void build(int max_lines);
-    void place(double max_width);
+    // Breaks lines for the width, then stacks them by iOS rules. Sets `exceeded`
+    // when there is more text than `max_lines` lines hold.
+    void arrange(int max_lines, double max_width);
+    const Piece &piece(const Line &l) const { return pieces[l.piece]; }
+    std::vector<tl::TextBox> boxes(const Piece &p, int64_t a, int64_t b) const {
+        a = std::max(a, p.start); b = std::min(b, p.end);
+        if (a >= b) return {};
+        auto r = p.para->getRectsForRange((unsigned)(a - p.start), (unsigned)(b - p.start), tl::RectHeightStyle::kTight, tl::RectWidthStyle::kTight);
+        for (auto &x : r) x.rect.offset((float)p.x, 0);
+        return r;
+    }
     const Line *line_at_y(double y) const {
         for (auto &l : lines) if (y < l.top + l.height) return &l;
         return lines.empty() ? nullptr : &lines.back();
@@ -139,19 +177,45 @@ struct SrTextLayout : SrObject {
         for (auto &l : lines) if (i < l.end) return &l;
         return lines.empty() ? nullptr : &lines.back();
     }
-    const Line *line_by_sk_y(double y) const {  // of a rect's centre
-        for (auto &l : lines) if (y < l.sk_bottom) return &l;
-        return lines.empty() ? nullptr : &lines.back();
+    const Line *line_by_sk_y(const Piece &p, double y) const {  // of a rect's centre
+        const Line *last = nullptr;
+        for (auto &l : lines) if (&pieces[l.piece] == &p) { last = &l; if (y < l.sk_bottom) break; }
+        return last;
     }
+private:
+    const Format *format_at(int64_t i) const {
+        i = to_original(i);
+        const Format *found = nullptr;
+        for (auto &f : formats) if (i >= f.start && i < f.end) found = &f;  // the latest wins
+        return found;
+    }
+    SrParagraphFormat defaults() const {
+        SrParagraphFormat f{};
+        f.align = style.align; f.direction = style.direction;
+        f.line_spacing = style.line_spacing; f.line_height_multiple = style.line_height_multiple;
+        f.min_line_height = style.min_line_height; f.max_line_height = style.max_line_height;
+        f.paragraph_spacing = style.paragraph_spacing;
+        return f;
+    }
+    Piece build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs) const;
+    std::map<int64_t, double> tab_widths(int64_t from, int64_t to, const SrParagraphFormat &f, bool rtl, double indent, double room) const;
+    void stack(int piece, const SrParagraphFormat &f, int64_t end, double &y);
+    void arrange_paragraphs(int max_lines, double max_width, bool natural);
 };
 
-void SrTextLayout::build(int max_lines) {
+static bool is_rtl(const std::u16string &text, int64_t from, int64_t to, SrTextDirection d) {
+    return d == SR_DIRECTION_RTL || (d == SR_DIRECTION_NATURAL && ubidi_getBaseDirection(text.data() + from, (int32_t)(to - from)) == UBIDI_RTL);
+}
+
+Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs) const {
+    Piece piece;
+    piece.start = from; piece.end = to; piece.rtl = rtl;
     tl::ParagraphStyle ps;
     ps.setApplyRoundingHack(false);
     ps.turnHintingOff();
     ps.setFakeMissingFontStyles(false);
     static const tl::TextAlign aligns[] = {tl::TextAlign::kLeft, tl::TextAlign::kCenter, tl::TextAlign::kRight, tl::TextAlign::kJustify, tl::TextAlign::kStart};
-    ps.setTextAlign((unsigned)style.align <= SR_ALIGN_NATURAL ? aligns[style.align] : tl::TextAlign::kStart);
+    ps.setTextAlign((unsigned)align <= SR_ALIGN_NATURAL ? aligns[align] : tl::TextAlign::kStart);
     ps.setTextDirection(rtl ? tl::TextDirection::kRtl : tl::TextDirection::kLtr);
     if (max_lines > 0) ps.setMaxLines(max_lines);
 
@@ -187,23 +251,31 @@ void SrTextLayout::build(int max_lines) {
     if (!styles.empty()) ps.setTextStyle(styles[0]);
     const int emoji = fonts::emoji_face();
     auto b = tl::ParagraphBuilder::make(ps, fonts::collection(), unicode());
-    for (size_t i = 0; i < runs.size(); i++) {
+    int64_t at = 0;
+    for (size_t i = 0; i < runs.size(); at += (int64_t)runs[i].text.size(), i++) {
+        const int64_t size = (int64_t)runs[i].text.size(), a = std::clamp(from - at, (int64_t)0, size), z = std::clamp(to - at, (int64_t)0, size);
+        if (a >= z) continue;
         b->pushStyle(styles[i]);
         if (runs[i].attachment)
             b->addPlaceholder({(float)runs[i].box.size.width, (float)runs[i].box.size.height, tl::PlaceholderAlignment::kBaseline, tl::TextBaseline::kAlphabetic, 0});
         else {
             // Digits have their own spacing. Styles that differ only in spacing
             // are still shaped together, so kerning is not affected.
-            auto &t = runs[i].text;
+            const std::u16string t = runs[i].text.substr((size_t)a, (size_t)(z - a));
             const SrFont &f = *runs[i].font.get();
             for (auto &x : spans(t, f.equal_digits || f.tracking != f.digit_tracking)) {
+                if (x.kind == Kind::tab) {
+                    auto w = tabs.find(at + a + (int64_t)x.start);
+                    b->addPlaceholder({w == tabs.end() ? 0.f : (float)w->second, 1, tl::PlaceholderAlignment::kBaseline, tl::TextBaseline::kAlphabetic, 0});
+                    continue;
+                }
                 tl::TextStyle s = styles[i];
                 if (x.kind == Kind::digit) {
                     s.setLetterSpacing((float)(runs[i].a.kern + f.digit_tracking));
                     if (f.equal_digits) s.addFontFeature(SkString("tnum"), 1);
                 } else if (x.kind == Kind::emoji && emoji >= 0) {
                     s.setFontFamilies({fonts::exact_family(emoji), fonts::exact_family(f.face)});
-                    s.setFontSize((float)(f.size * kEmojiScale));
+                    s.setFontSize((float)(emoji_font_size(f.size)));
                     s.setLetterSpacing((float)runs[i].a.kern);
                 }
                 b->pushStyle(s);
@@ -213,41 +285,57 @@ void SrTextLayout::build(int max_lines) {
         }
         b->pop();
     }
-    para = b->Build();
+    piece.para = b->Build();
+    return piece;
 }
 
-// Breaks lines for the width, then stacks them by iOS rules.
-void SrTextLayout::place(double max_width) {
-    if (std::isfinite(max_width)) {
-        para->layout((float)(max_width + 0.01));  // so a measured width fits itself
-    } else {
-        para->layout(SK_ScalarInfinity);
-        // Alignment needs a real width.
-        para->layout(std::ceil(para->getMaxIntrinsicWidth()) + 1);
-        double longest = 0;
-        std::vector<tl::LineMetrics> ms;
-        para->getLineMetrics(ms);
-        for (auto &m : ms) longest = std::max(longest, m.fWidth);
-        if (style.align != SR_ALIGN_LEFT || rtl) para->layout((float)(longest + 0.01));
+// How wide each tab in the range must be to reach its stop.
+std::map<int64_t, double> SrTextLayout::tab_widths(int64_t from, int64_t to, const SrParagraphFormat &f, bool rtl, double indent, double room) const {
+    std::map<int64_t, double> widths;
+    for (int64_t i = text.find(u'\t', (size_t)from); i >= 0 && i < to && widths.size() < 256; i = (int64_t)text.find(u'\t', (size_t)i + 1)) widths[i] = 0;
+    for (auto it = widths.begin(); it != widths.end(); ++it) {
+        Piece p = build(from, to, rtl ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT, rtl, 0, widths);
+        p.para->layout((float)room);
+        auto b = boxes(p, it->first, it->first + 1);
+        if (b.empty()) continue;
+        const double x = indent + (rtl ? room - b[0].rect.fRight : b[0].rect.fLeft);
+        const SrTabStop *stop = nullptr;
+        for (int i = 0; i < f.tab_count; i++) if (f.tabs[i].location > x + 0.01 && (!stop || f.tabs[i].location < stop->location)) stop = &f.tabs[i];
+        const double every = f.default_tab_interval > 0 ? f.default_tab_interval : 28;
+        double w = (stop ? stop->location : (std::floor((x + 0.01) / every) + 1) * every) - x;
+        if (stop && (stop->align == SR_ALIGN_CENTER || stop->align == SR_ALIGN_RIGHT)) {
+            // Text up to the next tab is centred on the stop, or ends there.
+            auto next = std::next(it);
+            Piece after = build(it->first + 1, next == widths.end() ? to : next->first, SR_ALIGN_LEFT, rtl, 0, {});
+            after.para->layout(SK_ScalarInfinity);
+            w = std::max(0.0, w - after.para->getMaxIntrinsicWidth() / (stop->align == SR_ALIGN_CENTER ? 2 : 1));
+        }
+        it->second = w;
     }
-    lines.clear();
+    return widths;
+}
+
+// Adds the lines of a piece below those already there. `end` is where the
+// piece's last line ends, after any newline.
+void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, double &y) {
+    const Piece &p = pieces[index];
     std::vector<tl::LineMetrics> ms;
-    para->getLineMetrics(ms);
+    p.para->getLineMetrics(ms);
     if (ms.empty()) ms.emplace_back();  // empty text still has a line, for the caret
-    double y = 0;
-    width = 0;
     for (size_t i = 0; i < ms.size(); i++) {
         auto &m = ms[i];
         Line l{};
-        l.start = (int64_t)m.fStartIndex;
-        l.end = i + 1 < ms.size() ? (int64_t)ms[i + 1].fStartIndex : std::max((int64_t)m.fEndIncludingNewline, (int64_t)m.fEndIndex);
-        l.newline = m.fHardBreak && l.end > l.start && l.end <= (int64_t)text.size() && text[l.end - 1] == u'\n';
+        l.piece = index;
+        l.start = p.start + (int64_t)m.fStartIndex;
+        l.end = i + 1 < ms.size() ? p.start + (int64_t)ms[i + 1].fStartIndex
+              : end > p.end ? end : p.start + std::max((int64_t)m.fEndIncludingNewline, (int64_t)m.fEndIndex);
+        l.newline = l.end > l.start && l.end <= (int64_t)text.size() && text[l.end - 1] == u'\n';
         l.sk_baseline = m.fBaseline;
-        if (!text.empty()) {
+        if (p.end > p.start) {
             l.sk_top = m.fBaseline - m.fAscent;
             l.sk_bottom = m.fBaseline + m.fDescent;
         }
-        l.left = m.fLeft;
+        l.left = p.x + m.fLeft;
         l.width = m.fWidth;
         double asc = 0, desc = 0, lead = 0;
         int64_t at = 0;
@@ -257,36 +345,120 @@ void SrTextLayout::place(double max_width) {
                 asc = std::max(asc, -r.box.origin.y);
                 desc = std::max(desc, r.box.origin.y + r.box.size.height);
             } else {
-                auto &f = r.font->metrics;
-                asc = std::max(asc, f.ascent + r.a.baseline_offset);
-                desc = std::max(desc, f.descent - r.a.baseline_offset);
-                lead = std::max(lead, f.leading);
+                auto &o = r.font->metrics;
+                asc = std::max(asc, o.ascent + r.a.baseline_offset);
+                desc = std::max(desc, o.descent - r.a.baseline_offset);
+                lead = std::max(lead, o.leading);
             }
             any = true;
         };
         for (auto &r : runs) {
-            int64_t end = at + (int64_t)r.text.size();
-            if (at < l.end && end > l.start) use(r);
-            at = end;
+            int64_t to = at + (int64_t)r.text.size();
+            if (at < l.end && to > l.start) use(r);
+            at = to;
         }
         if (!any && !runs.empty()) use(runs.back());  // the empty line after a final newline
         double h = asc + desc + lead;
-        if (style.line_height_multiple > 0) h *= style.line_height_multiple;
-        if (style.min_line_height > 0) h = std::max(h, style.min_line_height);
-        if (style.max_line_height > 0) h = std::min(h, style.max_line_height);
+        if (f.line_height_multiple > 0) h *= f.line_height_multiple;
+        if (f.min_line_height > 0) h = std::max(h, f.min_line_height);
+        if (f.max_line_height > 0) h = std::min(h, f.max_line_height);
         l.ascent = asc;
         l.descent = desc;
         l.top = y;
         l.height = h;
         l.baseline = y + h - desc - lead;  // extra height goes above the text
-        y += h;
-        if (i + 1 < ms.size()) y += style.line_spacing + (l.newline ? style.paragraph_spacing : 0);
-        width = std::max(width, l.width);
+        height = y + h;
+        y = height + f.line_spacing + (l.newline ? f.paragraph_spacing : 0);
         lines.push_back(l);
     }
-    height = text.empty() ? 0 : y;
+}
+
+void SrTextLayout::arrange(int max_lines, double max_width) {
+    if (!formats.empty() || text.find(u'\t') != text.npos) {
+        if (std::isfinite(max_width)) return arrange_paragraphs(max_lines, max_width + 0.01, false);
+        // Alignment needs a real width.
+        arrange_paragraphs(max_lines, 1e5, true);
+        return arrange_paragraphs(max_lines, width + 0.01, false);
+    }
+    pieces.clear();
+    lines.clear();
+    pieces.push_back(build(0, (int64_t)text.size(), style.align, is_rtl(text, 0, (int64_t)text.size(), style.direction), max_lines, {}));
+    auto &para = pieces[0].para;
+    if (std::isfinite(max_width)) {
+        para->layout((float)(max_width + 0.01));  // so a measured width fits itself
+    } else {
+        para->layout(SK_ScalarInfinity);
+        para->layout(std::ceil(para->getMaxIntrinsicWidth()) + 1);
+        double longest = 0;
+        std::vector<tl::LineMetrics> ms;
+        para->getLineMetrics(ms);
+        for (auto &m : ms) longest = std::max(longest, m.fWidth);
+        if (style.align != SR_ALIGN_LEFT || pieces[0].rtl) para->layout((float)(longest + 0.01));
+    }
+    double y = 0;
+    stack(0, defaults(), (int64_t)text.size(), y);
+    width = 0;
+    for (auto &l : lines) width = std::max(width, l.width);
+    if (text.empty()) height = 0;
     min_width = para->getMinIntrinsicWidth();
     ideal_width = para->getMaxIntrinsicWidth();
+    exceeded = max_lines > 0 && para->didExceedMaxLines();
+}
+
+// `natural` puts every line at the leading edge, to find how wide the text is.
+void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natural) {
+    pieces.clear();
+    lines.clear();
+    exceeded = false;
+    width = height = min_width = ideal_width = 0;
+    double y = 0;
+    const int64_t n = (int64_t)text.size();
+    for (int64_t start = 0, end; start <= n; start = end) {
+        const size_t newline = text.find(u'\n', (size_t)start);
+        const int64_t stop = newline == text.npos ? n : (int64_t)newline;
+        end = newline == text.npos ? n + 1 : stop + 1;
+        int left = max_lines > 0 ? max_lines - (int)lines.size() : 0;
+        if (max_lines > 0 && left <= 0) { exceeded = true; return; }
+        // The empty paragraph after a final newline looks like the one before it.
+        const Format *own = format_at(start < n ? start : std::max((int64_t)0, n - 1));
+        const SrParagraphFormat f = own ? own->f : defaults();
+        const bool rtl = is_rtl(text, start, stop, f.direction);
+        const SrTextAlign align = natural ? rtl ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT : f.align;
+        const double trailing = f.tail_indent > 0 ? std::min(f.tail_indent, max_width) : max_width + f.tail_indent;
+        if (start > 0) y += f.paragraph_spacing_before;
+        auto put = [&](int64_t a, int64_t b, double indent, int limit) -> Piece & {
+            const double room = std::max(0.01, trailing - indent);
+            Piece p = build(a, b, align, rtl, limit, tab_widths(a, b, f, rtl, indent, room));
+            p.para->layout((float)room);
+            p.x = rtl ? max_width - trailing : indent;
+            pieces.push_back(std::move(p));
+            return pieces.back();
+        };
+        auto measure = [&](double indent, size_t first_line) {
+            const double after = f.tail_indent < 0 ? -f.tail_indent : 0;
+            for (size_t i = first_line; i < lines.size(); i++) width = std::max(width, indent + lines[i].width + after);
+        };
+        size_t first_line = lines.size();
+        const bool split = f.first_line_indent != f.head_indent;
+        Piece &p = put(start, stop, f.first_line_indent, split ? 0 : left);
+        min_width = std::max(min_width, std::max(f.first_line_indent, f.head_indent) + p.para->getMinIntrinsicWidth());
+        ideal_width = std::max(ideal_width, f.first_line_indent + p.para->getMaxIntrinsicWidth());
+        std::vector<tl::LineMetrics> ms;
+        if (split) p.para->getLineMetrics(ms);
+        const int64_t rest = ms.size() > 1 ? start + (int64_t)ms[1].fStartIndex : stop;
+        if (rest < stop) {
+            pieces.pop_back();
+            put(start, rest, f.first_line_indent, 1);
+            stack((int)pieces.size() - 1, f, rest, y);
+            measure(f.first_line_indent, first_line);
+            if (left == 1) { exceeded = true; return; }
+            first_line = lines.size();
+            put(rest, stop, f.head_indent, left ? left - 1 : 0);
+        }
+        stack((int)pieces.size() - 1, f, std::min(end, n), y);
+        measure(rest < stop ? f.head_indent : f.first_line_indent, first_line);
+        if (max_lines > 0 && pieces.back().para->didExceedMaxLines()) { exceeded = true; return; }
+    }
 }
 
 // ------------------------------------------------------------------ build
@@ -329,6 +501,17 @@ void sr_text_append_picture(SrText *t, SrRect box, const SrPicture *p, SrSize si
     if (tint) { r.tinted = true; r.a.color = *tint; }
 }
 int64_t sr_text_length(const SrText *t) { return t ? t->length() : 0; }
+SrParagraphFormat sr_paragraph_format_default(void) {
+    SrParagraphFormat f{};
+    f.align = SR_ALIGN_NATURAL;
+    return f;
+}
+void sr_text_set_paragraph_format(SrText *t, SrRange r, const SrParagraphFormat *f) {
+    if (!t || !f || r.length <= 0) return;
+    Format x{r.location, r.location + r.length, *f, {}};
+    if (f->tabs && f->tab_count > 0) x.tabs.assign(f->tabs, f->tabs + f->tab_count);
+    t->formats.push_back(std::move(x));
+}
 SrParagraphStyle sr_paragraph_style_default(void) {
     SrParagraphStyle s{};
     s.align = SR_ALIGN_NATURAL;
@@ -365,10 +548,12 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
     auto *l = new SrTextLayout;
     l->style = style ? *style : sr_paragraph_style_default();
     auto &s = l->style;
-    if (t) l->set_runs(t->runs);
+    if (t) {
+        l->set_runs(t->runs);
+        l->formats = t->formats;
+        for (auto &f : l->formats) { f.f.tabs = f.tabs.data(); f.f.tab_count = (int32_t)f.tabs.size(); }
+    }
     l->original_length = (int64_t)l->text.size();
-    l->rtl = s.direction == SR_DIRECTION_RTL ||
-             (s.direction == SR_DIRECTION_NATURAL && ubidi_getBaseDirection(l->text.data(), (int32_t)l->text.size()) == UBIDI_RTL);
     const double inf = INFINITY;
     double w = s.max_width > 0 ? s.max_width : inf, h = s.max_height > 0 ? s.max_height : inf;
     int max_lines = std::max(0, s.max_lines);
@@ -378,26 +563,23 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
         r.font = default_font();
         r.a = sr_text_attributes_default();
         l->runs.push_back(std::move(r));
-        l->build(0);
-        l->place(w);
+        l->arrange(0, w);
         l->width = 0;
         return l;
     }
     if (s.line_break == SR_BREAK_CLIP && max_lines == 1) w = inf;
 
-    l->build(max_lines);
-    l->place(w);
+    l->arrange(max_lines, w);
     if (std::isfinite(h) && l->height > h + 0.01) {
         int fit = 0;
         for (auto &line : l->lines) if (line.top + line.height <= h + 0.01) fit++;
         fit = std::max(1, fit);
         if (fit < (int)l->lines.size()) {
             max_lines = fit;
-            l->build(max_lines);
-            l->place(w);
+            l->arrange(max_lines, w);
         }
     }
-    l->truncated = max_lines > 0 && l->para->didExceedMaxLines();
+    l->truncated = l->exceeded;
     const double min_width = l->min_width, ideal_width = l->ideal_width;
     if (l->truncated && tail) {
         // Keep as many characters of the last line as fit with an ellipsis.
@@ -412,9 +594,8 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
             l->cut = breaks[keep];
             l->cut_len = l->original_length - l->cut;
             l->set_runs(cut_runs(full, l->cut, l->cut_len));
-            l->build(max_lines);
-            l->place(w);
-            return !l->para->didExceedMaxLines();
+            l->arrange(max_lines, w);
+            return !l->exceeded;
         };
         const int end = (int)breaks.size() - 2;  // at least one character goes
         hi = std::min(hi, end);
@@ -438,9 +619,8 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
             l->cut = breaks[from];
             l->cut_len = breaks[from + removed] - breaks[from];
             l->set_runs(cut_runs(full, l->cut, l->cut_len));
-            l->build(max_lines);
-            l->place(w);
-            return !l->para->didExceedMaxLines();
+            l->arrange(max_lines, w);
+            return !l->exceeded;
         };
         while (lo < hi) {
             int m = (lo + hi) / 2;
@@ -455,6 +635,20 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
 
 // ---------------------------------------------------------------- queries
 SrSize sr_text_layout_size(const SrTextLayout *l) { return l ? SrSize{l->width, l->height} : SrSize{}; }
+double sr_text_layout_width_with_spaces(const SrTextLayout *l) {
+    if (!l) return 0;
+    Lock lock(text_mutex());
+    double widest = l->width;
+    for (auto &line : l->lines) {
+        if (line.newline || line.end >= (int64_t)l->text.size()) continue;
+        int64_t at = line.end;
+        while (at > line.start && l->text[at - 1] == u' ') at--;
+        double spaces = 0;
+        for (auto &b : l->boxes(l->piece(line), at, line.end)) spaces += b.rect.width();
+        widest = std::max(widest, line.width + spaces);
+    }
+    return widest;
+}
 double sr_text_layout_min_width(const SrTextLayout *l) { return l ? l->min_width : 0; }
 double sr_text_layout_ideal_width(const SrTextLayout *l) { return l ? l->ideal_width : 0; }
 bool sr_text_layout_is_truncated(const SrTextLayout *l) { return l && l->truncated; }
@@ -471,7 +665,8 @@ int64_t sr_text_layout_index_at(const SrTextLayout *l, SrPoint p) {
     Lock lock(text_mutex());
     const Line *line = l->line_at_y(p.y);
     if (!line) return 0;
-    int64_t i = l->para->getGlyphPositionAtCoordinate((float)p.x, (float)((line->sk_top + line->sk_bottom) / 2)).position;
+    const Piece &q = l->piece(*line);
+    int64_t i = q.start + q.para->getGlyphPositionAtCoordinate((float)(p.x - q.x), (float)((line->sk_top + line->sk_bottom) / 2)).position;
     // Stay on the tapped line, before its newline.
     i = std::clamp(i, line->start, std::max(line->start, line->end - (line->newline ? 1 : 0)));
     return std::min(l->to_original(i), l->original_length);
@@ -482,9 +677,9 @@ SrRect sr_text_layout_caret(const SrTextLayout *l, int64_t index) {
     int64_t i = l->to_laid_out(index), n = (int64_t)l->text.size();
     const Line *line = l->line_of(i);
     if (!line) return {};
-    double x = l->rtl ? line->left + line->width : line->left;
+    double x = l->piece(*line).rtl ? line->left + line->width : line->left;
     auto edge = [&](int64_t a, bool leading) {
-        auto boxes = l->para->getRectsForRange((unsigned)a, (unsigned)a + 1, tl::RectHeightStyle::kTight, tl::RectWidthStyle::kTight);
+        auto boxes = l->boxes(l->piece(*line), a, a + 1);
         if (boxes.empty()) return false;
         auto &b = leading ? boxes.front() : boxes.back();
         bool ltr = b.direction == tl::TextDirection::kLtr;
@@ -504,10 +699,9 @@ int32_t sr_text_layout_rects(const SrTextLayout *l, SrRange r, SrRect *out, int3
     Lock lock(text_mutex());
     int64_t a = l->to_laid_out(r.location), b = l->to_laid_out(r.location + r.length);
     if (b <= a) return 0;
-    auto boxes = l->para->getRectsForRange((unsigned)a, (unsigned)b, tl::RectHeightStyle::kTight, tl::RectWidthStyle::kTight);
     int32_t n = 0;
-    for (auto &box : boxes) {
-        const Line *line = l->line_by_sk_y(box.rect.centerY());
+    for (auto &piece : l->pieces) for (auto &box : l->boxes(piece, a, b)) {
+        const Line *line = l->line_by_sk_y(piece, box.rect.centerY());
         SrRect q = {{box.rect.fLeft, line->top}, {box.rect.width(), line->height}};
         // One attachment reports its own box.
         if (r.length == 1) {
@@ -526,8 +720,10 @@ SrRange sr_text_layout_word_at(const SrTextLayout *l, int64_t index) {
     if (!l || !l->original_length) return {};
     Lock lock(text_mutex());
     int64_t i = std::min(l->to_laid_out(index), (int64_t)l->text.size() - 1);
-    auto w = l->para->getWordBoundary((unsigned)i);
-    int64_t a = l->to_original((int64_t)w.start), b = l->to_original((int64_t)w.end);
+    const Piece &p = l->piece(*l->line_of(i));
+    if (i >= p.end) return {l->to_original(i), 1};  // a newline
+    auto w = p.para->getWordBoundary((unsigned)(i - p.start));
+    int64_t a = l->to_original(p.start + (int64_t)w.start), b = l->to_original(p.start + (int64_t)w.end);
     return {a, b - a};
 }
 
@@ -536,7 +732,7 @@ namespace {
 // Moves what SkParagraph paints from its own line positions to ours.
 class Painter : public tl::ParagraphPainter {
 public:
-    Painter(SkCanvas *c, const SrTextLayout *l, float alpha) : c_(c), l_(l), alpha_(alpha) {}
+    Painter(SkCanvas *c, const SrTextLayout *l, const Piece &p, float alpha) : c_(c), l_(l), p_(p), alpha_(alpha) {}
     void drawTextBlob(const sk_sp<SkTextBlob> &b, float x, float y, const SkPaintOrID &p) override {
         c_->drawTextBlob(b, x, baseline(y), faded(std::get<SkPaint>(p)));
     }
@@ -548,7 +744,7 @@ public:
         c_->drawTextBlob(b, x, baseline(y), faded(p));
     }
     void drawRect(const SkRect &r, const SkPaintOrID &p) override {  // run backgrounds
-        const Line *l = l_->line_by_sk_y(r.centerY());
+        const Line *l = l_->line_by_sk_y(p_, r.centerY());
         c_->drawRect({r.fLeft, (float)l->top, r.fRight, (float)(l->top + l->height)}, faded(std::get<SkPaint>(p)));
     }
     void drawFilledRect(const SkRect &r, const DecorationStyle &d) override {
@@ -576,7 +772,7 @@ private:
     // a whole point. Finds which line and offset gave `y`, and undoes that.
     float baseline(float y) const {
         double best = 1e18, to = y;
-        for (auto &l : l_->lines) for (auto &r : l_->runs) {
+        for (auto &l : l_->lines) if (&l_->piece(l) == &p_) for (auto &r : l_->runs) {
             double dist = std::fabs(std::floor(l.sk_baseline - r.a.baseline_offset) - y);
             if (dist < best) { best = dist; to = l.baseline - r.a.baseline_offset; }
         }
@@ -585,7 +781,7 @@ private:
     // Offset of the line whose baseline is nearest.
     float shift(float y) const {
         double best = 1e18, d = 0;
-        for (auto &l : l_->lines) {
+        for (auto &l : l_->lines) if (&l_->piece(l) == &p_) {
             double dist = std::fabs(l.sk_baseline - y);
             if (dist < best) { best = dist; d = l.baseline - l.sk_baseline; }
         }
@@ -594,6 +790,7 @@ private:
     SkPaint faded(SkPaint p) const { p.setAlphaf(p.getAlphaf() * alpha_); return p; }
     SkCanvas *c_;
     const SrTextLayout *l_;
+    const Piece &p_;
     float alpha_;
 };
 }  // namespace
@@ -603,14 +800,20 @@ void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) 
     Lock lock(text_mutex());
     c->save();
     c->translate(origin.x(), origin.y());
-    Painter painter(c, l, alpha);
-    l->para->paint(&painter, 0, 0);
+    for (auto &p : l->pieces) {
+        if (p.start == p.end) continue;
+        Painter painter(c, l, p, alpha);
+        c->save();
+        c->translate((float)p.x, 0);
+        p.para->paint(&painter, 0, 0);
+        c->restore();
+    }
     int64_t at = 0;
     for (auto &r : l->runs) {
         if (r.attachment && (r.image || r.picture)) {
-            auto boxes = l->para->getRectsForRange((unsigned)at, (unsigned)at + 1, tl::RectHeightStyle::kTight, tl::RectWidthStyle::kTight);
+            const Line *line = l->line_of(at);
+            auto boxes = l->boxes(l->piece(*line), at, at + 1);
             if (!boxes.empty()) {
-                const Line *line = l->line_of(at);
                 SkRect d = SkRect::MakeXYWH(boxes[0].rect.fLeft, (float)(line->baseline + r.box.origin.y), (float)r.box.size.width, (float)r.box.size.height);
                 SkPaint p;
                 p.setAlphaf(alpha);
