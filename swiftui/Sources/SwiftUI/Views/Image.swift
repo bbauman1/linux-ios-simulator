@@ -24,6 +24,34 @@ private struct ImageScaleKey: EnvironmentKey { static var defaultValue: Image.Sc
 extension EnvironmentValues { public var imageScale: Image.Scale { get { self[ImageScaleKey.self] } set { self[ImageScaleKey.self] = newValue } } }
 extension View { public func imageScale(_ scale: Image.Scale) -> some View { environment(\.imageScale, scale) } }
 
+public struct SymbolRenderingMode: Hashable, Sendable { let name: String; public static let monochrome = Self(name: "monochrome"), multicolor = Self(name: "multicolor"), hierarchical = Self(name: "hierarchical"), palette = Self(name: "palette") }
+public struct SymbolVariants: Hashable, Sendable {
+    var suffixes: [String] = []
+    public static let none = Self(), fill = Self(suffixes: ["fill"]), circle = Self(suffixes: ["circle"]), square = Self(suffixes: ["square"]), rectangle = Self(suffixes: ["rectangle"]), slash = Self(suffixes: ["slash"])
+    private func adding(_ suffix: String) -> Self { suffixes.contains(suffix) ? self : Self(suffixes: suffixes + [suffix]) }
+    public var fill: Self { adding("fill") }
+    public var circle: Self { adding("circle") }
+    public var square: Self { adding("square") }
+    public var rectangle: Self { adding("rectangle") }
+    public var slash: Self { adding("slash") }
+}
+private struct SymbolVariantsKey: EnvironmentKey { static var defaultValue: SymbolVariants { .none } }
+private struct SymbolModeKey: EnvironmentKey { static var defaultValue: SymbolRenderingMode? { nil } }
+extension EnvironmentValues {
+    public var symbolVariants: SymbolVariants { get { self[SymbolVariantsKey.self] } set { self[SymbolVariantsKey.self] = newValue } }
+    public var symbolRenderingMode: SymbolRenderingMode? { get { self[SymbolModeKey.self] } set { self[SymbolModeKey.self] = newValue } }
+}
+extension View {
+    /// Kept for the app to read. Symbols are drawn in one color for now.
+    public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> some View { environment(\.symbolRenderingMode, mode) }
+    public func symbolVariant(_ variant: SymbolVariants) -> some View { environment(\.symbolVariants, variant) }
+}
+extension Image {
+    /// Symbols are drawn in one color for now.
+    nonisolated public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> Image { self }
+    nonisolated public func antialiased(_ isAntialiased: Bool) -> Image { self }
+}
+
 extension Image: PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {
         LeafNode(context) { node, view in
@@ -31,7 +59,9 @@ extension Image: PrimitiveView {
             let natural: CGSize, content: RenderContent
             var baseline: CGFloat?
             switch image.source {
-            case .system(let name):
+            case .system(let plain):
+                // The variants that the environment asks for, where the symbol has them.
+                let name = env.symbolVariants.suffixes.reduce(plain) { let next = $0 + "." + $1; return !$0.hasSuffix("." + $1) && node.host.hasSymbol(next) ? next : $0 }
                 var font = env.font ?? .body
                 if let weight = env.fontWeight { font.weight = weight }
                 let resolved = font.resolve(in: env)
@@ -69,6 +99,9 @@ public struct Label<Title: View, Icon: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
     public var body: some View {
+        if let make = style.make { make(LabelStyleConfiguration(title: StyleContent(view: AnyView(title)), icon: StyleContent(view: AnyView(icon)))) } else { builtIn }
+    }
+    @ViewBuilder private var builtIn: some View {
         switch style.kind {
         case .iconOnly: if let title = title as? Text { icon.accessibilityLabel(title) } else { icon }
         case .titleOnly: title
@@ -89,15 +122,6 @@ public struct Label<Title: View, Icon: View>: View {
 extension Label where Title == Text, Icon == Image {
     public init(_ title: LocalizedStringKey, systemImage name: String) { self.init(title: { Text(title) }, icon: { Image(systemName: name) }) }
     public init(_ title: LocalizedStringKey, image name: String) { self.init(title: { Text(title) }, icon: { Image(name) }) }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image name: String) { self.init(title: { Text(title) }, icon: { Image(name) }) }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage name: String) { self.init(title: { Text(title) }, icon: { Image(systemName: name) }) }
-}
-public struct BuiltInLabelStyle: Equatable, Sendable { enum Kind { case both, iconOnly, titleOnly }; let kind: Kind }
-extension BuiltInLabelStyle {
-    public static let automatic = Self(kind: .both), titleAndIcon = Self(kind: .both), iconOnly = Self(kind: .iconOnly), titleOnly = Self(kind: .titleOnly)
-}
-private struct LabelStyleKey: EnvironmentKey { static var defaultValue: BuiltInLabelStyle { .automatic } }
-extension EnvironmentValues { var labelStyle: BuiltInLabelStyle { get { self[LabelStyleKey.self] } set { self[LabelStyleKey.self] = newValue } } }
-extension View {
-    /// Only the built-in styles so far.
-    public func labelStyle(_ style: BuiltInLabelStyle) -> some View { environment(\.labelStyle, style) }
 }

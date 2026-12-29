@@ -1,0 +1,28 @@
+import Foundation
+
+// Previews only have to compile: nothing asks for them outside Xcode.
+
+@MainActor @preconcurrency public protocol PreviewProvider {
+    associatedtype Previews: View
+    @ViewBuilder static var previews: Previews { get }
+    static var platform: PreviewPlatform? { get }
+}
+extension PreviewProvider { public static var platform: PreviewPlatform? { nil } }
+public enum PreviewPlatform: Sendable { case iOS, macOS, tvOS, watchOS }
+public enum PreviewLayout: Sendable { case device, sizeThatFits, fixed(width: CGFloat, height: CGFloat) }
+public struct PreviewDevice: RawRepresentable, ExpressibleByStringLiteral, Sendable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public init(stringLiteral value: String) { rawValue = value }
+}
+public struct InterfaceOrientation: Hashable, CaseIterable, Sendable {
+    let name: String
+    public static let portrait = Self(name: "portrait"), portraitUpsideDown = Self(name: "portraitUpsideDown"), landscapeLeft = Self(name: "landscapeLeft"), landscapeRight = Self(name: "landscapeRight")
+    public static let allCases = [portrait, portraitUpsideDown, landscapeLeft, landscapeRight]
+}
+extension View {
+    public func previewLayout(_ value: PreviewLayout) -> some View { self }
+    public func previewDevice(_ value: PreviewDevice?) -> some View { self }
+    public func previewDisplayName(_ value: String?) -> some View { self }
+    public func previewInterfaceOrientation(_ value: InterfaceOrientation) -> some View { self }
+}
