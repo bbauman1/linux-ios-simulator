@@ -211,6 +211,7 @@ static UIApplication *gApp;
     _visible = [NSMutableArray new];
     _applicationState = UIApplicationStateInactive;
     _simScreenLayer = [CALayer layer];
+    _simScreenLayer.simFollowsViews = YES;
     _simScreenLayer.anchorPoint = CGPointZero;
     _simScreenLayer.bounds = UIScreen.mainScreen.bounds;
     _simScreenLayer.simIsScreenRoot = YES;
@@ -329,6 +330,7 @@ void SIMFrame(void) {
     CALayer *root = gApp.simScreenLayer;
     SIMRunFrameClients(now);
     Layout();
+    SIMEndImplicitTransaction();
     SIMRunAfterLayout();
     Layout();
     [root simDisplayTree];
