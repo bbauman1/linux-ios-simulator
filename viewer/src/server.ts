@@ -8,11 +8,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { type WebSocket, WebSocketServer } from "ws";
 import { InputError, perform } from "./actions.ts";
-import { encodeForViewer, type Rect, union } from "./framebuffer.ts";
+import { encodeForViewer, packFrame, type Rect, union } from "./framebuffer.ts";
+import { LiveVideo } from "./live-video.ts";
 import type { LogLine, Simulator, State, Touch } from "./simulator.ts";
 
 const MAX_BODY = 1 << 20;
 const FRAMES_IN_FLIGHT = 3;
+/** A connection that needs this long, in ms, to take a frame gets video while the screen moves. */
+const SLOW = 150;
+/** Without changes for this long, in ms, the exact screen replaces the video. */
+const STILL = 200;
 
 const files: Record<string, [file: string, type: string]> = {
   "/": ["index.html", "text/html; charset=utf-8"],
@@ -129,6 +134,8 @@ async function handle(
 
 type FromViewer =
   | { type: "ack" }
+  /** Sent once by a browser that can decode VP8. */
+  | { type: "canPlayVideo" }
   | ({ type: "touch" } & Omit<Touch, "time">)
   | { type: "text"; text: string }
   | { type: "key"; key: string };
@@ -139,25 +146,95 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
   const viewer = nextViewer++;
   const touches = new Map<number, Touch>();
   let changed: Rect | null = null;
-  let inFlight = 0;
   let encoding = false;
+  const sent: { at: number; bytes: number }[] = []; // frames that the viewer has not drawn yet
+
+  let canPlayVideo = false;
+  let slow = false;
+  /** Average time from sending a frame to its being drawn. */
+  let delay = 0;
+  /** Bytes per second, from the last large frame. */
+  let speed = 0;
+  let video: LiveVideo | null = null;
+  /** What has only been sent as video, and still has to follow exactly. */
+  let inexact: Rect | null = null;
+  let still: NodeJS.Timeout | undefined;
 
   const send = (message: object) => client.send(JSON.stringify(message));
+  const sendFrame = (data: Buffer) => {
+    sent.push({ at: performance.now(), bytes: data.length });
+    client.send(data);
+  };
 
   // Changes add up while the viewer is behind, so a slow link skips frames
   // instead of falling further and further back.
   const pump = async () => {
-    if (encoding || !changed || inFlight >= FRAMES_IN_FLIGHT || client.readyState !== client.OPEN) return;
+    if (encoding || !changed || client.readyState !== client.OPEN) return;
+    if (slow && canPlayVideo) return pumpVideo();
+    if (sent.length >= FRAMES_IN_FLIGHT) return;
     encoding = true;
     const rect = changed;
     changed = null;
-    inFlight++;
     try {
-      client.send(await encodeForViewer(sim.framebuffer, rect));
+      sendFrame(await encodeForViewer(sim.framebuffer, rect));
     } finally {
       encoding = false;
     }
     void pump();
+  };
+
+  const pumpVideo = () => {
+    // The last exact frame may be large, so video waits until it has arrived.
+    if (sent.length >= 2 || !changed) return;
+    if (!video?.image.fits) {
+      video?.close();
+      const bitsPerSecond = Math.round(Math.min(Math.max(speed * 8 * 0.6, 500_000), 6_000_000));
+      video = new LiveVideo(sim.framebuffer, bitsPerSecond, (data, key) => {
+        encoding = false;
+        const { width, height } = sim.framebuffer;
+        sendFrame(packFrame({ kind: "video", key, width, height }, [data]));
+        void pump();
+      }, () => {
+        canPlayVideo = false; // no ffmpeg here
+        encoding = false;
+        void sendExact();
+      });
+    }
+    encoding = true;
+    video.encode();
+    inexact = union(inexact, changed);
+    changed = null;
+  };
+
+  const sendExact = () => {
+    clearTimeout(still);
+    if (!inexact) return pump();
+    if (encoding || sent.length) {
+      still = setTimeout(() => void sendExact(), 50);
+      return;
+    }
+    // Scaling blurs the whole screen, not just what changed.
+    changed = [0, 0, sim.framebuffer.width, sim.framebuffer.height];
+    inexact = null;
+    const wasSlow = slow;
+    slow = false;
+    const done = pump();
+    slow = wasSlow;
+    return done;
+  };
+
+  const drawn = () => {
+    const frame = sent.shift();
+    if (!frame) return;
+    const time = performance.now() - frame.at;
+    if (frame.bytes > 50_000) speed = frame.bytes / (time / 1000);
+    if (!slow) {
+      delay = delay * 0.7 + time * 0.3;
+      if (delay > SLOW) slow = true;
+    } else if (frame.bytes > 50_000 && time < SLOW / 3) {
+      slow = false;
+      delay = 0;
+    }
   };
 
   const fb = sim.framebuffer;
@@ -166,6 +243,10 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
     const resized = size[0] !== fb.width || size[1] !== fb.height;
     size = [fb.width, fb.height];
     changed = resized ? [0, 0, fb.width, fb.height] : union(changed, rect);
+    if (resized) inexact = null;
+    video?.update(rect);
+    clearTimeout(still);
+    still = setTimeout(() => void sendExact(), STILL);
     void pump();
   };
   const onState = (state: State) => send({ type: "state", state });
@@ -193,8 +274,12 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
       return;
     }
     if (message?.type === "ack") {
-      inFlight = Math.max(0, inFlight - 1);
+      drawn();
       void pump();
+      return;
+    }
+    if (message?.type === "canPlayVideo") {
+      canPlayVideo = true;
       return;
     }
     if (sim.state.status !== "running") {
@@ -207,6 +292,8 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
   });
   client.on("error", () => client.terminate());
   client.on("close", () => {
+    clearTimeout(still);
+    video?.close();
     sim.off("frame", onFrame).off("state", onState).off("log", onLog).off("agentTouch", onAgentTouch);
     // Don't leave a finger down when the tab closes mid-drag.
     if (sim.state.status === "running") {

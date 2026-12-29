@@ -12,7 +12,7 @@ import { serve } from "./server.ts";
 import { alive, call, findSession, logFile, saveSession, type Session } from "./session.ts";
 import { Simulator } from "./simulator.ts";
 
-// ./sim at the top of the repository wraps this command and sets the name.
+// ./tapsim at the top of the repository wraps this command and sets the name.
 const me = process.env.SIMVIEW_NAME ?? "simview";
 
 const actionList = `Actions, for the running app (${me} help <action> lists its inputs):
