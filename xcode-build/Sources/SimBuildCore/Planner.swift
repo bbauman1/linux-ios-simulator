@@ -251,6 +251,8 @@ public final class Planner {
             }
         }
 
+        if !key.host, !toolchain.foundationSources.isEmpty, usesFoundation(swift) { swift += toolchain.foundationSources }
+
         let isTestProgram = options.runsTests && target.kind == .unitTestBundle && !swift.isEmpty
         if isTestProgram {
             let runner = layout.derived.appending(path: "TestRunner.swift")
@@ -615,6 +617,15 @@ public final class Planner {
 
     // MARK: C, C++ and Objective-C
 
+    /// Apple's compiler defines these for the iOS simulator, whether or not a file includes `TargetConditionals.h`. Plain C does
+    /// not get them here, because packages that support Linux use them to find Apple's systems. `TARGET_OS_MAC` is left out: Linux's
+    /// own dispatch headers would look for Apple's.
+    private static let platformMacros = ["IPHONE", "IOS", "SIMULATOR"].map { "-DTARGET_OS_\($0)=1" }
+        + ["OSX", "TV", "WATCH", "VISION", "MACCATALYST", "UIKITFORMAC", "DRIVERKIT", "EMBEDDED"].map { "-DTARGET_OS_\($0)=0" }
+        + ["-DTARGET_IPHONE_SIMULATOR=1"]
+        // Older spellings that it also defines. `__nonnull` means something else in glibc.
+        + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
+
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
                            flags: [String], inputs: [String]) -> String {
         let settings = target.settings
@@ -631,6 +642,7 @@ public final class Planner {
         let standard = settings.string(isCxx ? "CLANG_CXX_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
         if !standard.isEmpty, standard != "compiler-default" { arguments.append("-std=" + standard) }
         if isObjC {
+            if !host { arguments += Self.platformMacros }
             arguments += toolchain.objcFlags
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
