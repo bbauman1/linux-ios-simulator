@@ -91,6 +91,12 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
     default: return _halves[r];
   }
 }
+// Hours and minutes have digits of one width, days don't.
+- (UIView *)simViewForRow:(NSInteger)r component:(NSInteger)c old:(UIView *)old {
+  UILabel *l = (UILabel *)[super simViewForRow:r component:c old:old];
+  if (_what[c].intValue == WHour || _what[c].intValue == WMinute) l.font = [UIFont monospacedDigitSystemFontOfSize:23.5 weight:UIFontWeightRegular];
+  return l;
+}
 // Rows outside the limits are fainter.
 - (CGFloat)simFaintnessOfRow:(NSInteger)r component:(NSInteger)c {
   int w = _what[c].intValue;

@@ -298,11 +298,13 @@ struct WheelColumn<Row: View>: View {
     @ViewBuilder let row: (Int) -> Row
     /// How far the wheel is turned past the selected row, in rows.
     @State private var turn: CGFloat = 0
-    // Measured from iOS 18.0: the drum's radius, and how far apart its rows are, in points and as an angle.
-    private static var radius: CGFloat { 93 }
+    /// How far text outside the band moves to the leading side. The hours shrink that way on iOS.
+    var shift: CGFloat = 0
     private static var step: CGFloat { 32 }
-    private static var angle: Double { 0.34 }
-    init(range: Range<Int>, isLooping: Bool = false, selection: Binding<Int>, alignment: Alignment = .center, isAllowed: @escaping (Int) -> Bool = { _ in true }, @ViewBuilder row: @escaping (Int) -> Row) { (self.range, self.isLooping, _selection, self.alignment, self.isAllowed, self.row) = (range, isLooping, selection, alignment, isAllowed, row) }
+    init(range: Range<Int>, isLooping: Bool = false, selection: Binding<Int>, alignment: Alignment = .center, shift: CGFloat = 0, isAllowed: @escaping (Int) -> Bool = { _ in true }, @ViewBuilder row: @escaping (Int) -> Row) {
+        self.shift = shift
+        (self.range, self.isLooping, _selection, self.alignment, self.isAllowed, self.row) = (range, isLooping, selection, alignment, isAllowed, row)
+    }
     private func value(_ position: Int) -> Int? {
         if range.contains(position) { return position }
         guard isLooping, !range.isEmpty else { return nil }
@@ -322,16 +324,13 @@ struct WheelColumn<Row: View>: View {
     var body: some View {
         let center = selection, turn = turn
         ZStack {
-            ForEach(Array(center - 4...center + 4), id: \.self) { position in
-                let offset = position - center
-                // The rows sit on a drum that is seen from the front.
-                let angle = Double(CGFloat(offset) - turn) * Self.angle, isChosen = abs(angle) < Self.angle / 2
-                if let value = value(position), abs(angle) < 1.45 {
-                    row(value).font(.system(size: isChosen ? 23.5 : 21.5)).lineLimit(1).fixedSize().frame(maxWidth: .infinity, minHeight: Self.step, alignment: alignment).contentShape(Rectangle())
+            ForEach(Array(center - 5...center + 5), id: \.self) { position in
+                let offset = position - center, distance = CGFloat(offset) - turn, isChosen = abs(distance) < 0.5
+                if let value = value(position) {
+                    row(value).font(.system(size: isChosen ? 23.5 : 21.15)).lineLimit(1).fixedSize().padding(.trailing, isChosen ? 0 : shift)
+                        .frame(maxWidth: .infinity, minHeight: Self.step, alignment: alignment).contentShape(Rectangle())
                         .onTapGesture { move(CGFloat(offset), isEnd: true) }
-                        .scaleEffect(x: 1, y: cos(angle))
-                        .opacity(isChosen ? 0.79 : (isAllowed(value) ? 0.36 : 0.12) * min(cos(angle) * cos(angle) * 2.2, 1))
-                        .offset(y: Self.radius * sin(angle))
+                        .modifyItems { WheelRowItem($0, id: $1, env: $2, rows: distance, rowHeight: Self.step, opacity: isChosen ? 0.79 : isAllowed(value) ? 0.36 : 0.12) }
                 }
             }
         }
@@ -353,8 +352,8 @@ struct DateWheels: View {
         return start <= limits.upperBound && (calendar.date(byAdding: .month, value: 1, to: start) ?? start) > limits.lowerBound
     }
     private func part(_ component: Calendar.Component) -> Int { dates.calendar.component(component, from: selection) }
-    private func column(_ name: String, _ range: Range<Int>, isLooping: Bool = true, width: CGFloat, alignment: Alignment = .center, inset: CGFloat = 0, isAllowed: @escaping (Int) -> Bool = { _ in true }, _ current: Int, _ set: @escaping (Int) -> Void, _ text: @escaping (Int) -> String) -> some View {
-        WheelColumn(range: range, isLooping: isLooping, selection: Binding(get: { current }, set: set), alignment: alignment, isAllowed: isAllowed) { Text(verbatim: text($0)).padding(.trailing, inset) }
+    private func column(_ name: String, _ range: Range<Int>, isLooping: Bool = true, width: CGFloat, alignment: Alignment = .center, inset: CGFloat = 0, shift: CGFloat = 0, isAllowed: @escaping (Int) -> Bool = { _ in true }, _ current: Int, _ set: @escaping (Int) -> Void, _ text: @escaping (Int) -> String) -> some View {
+        WheelColumn(range: range, isLooping: isLooping, selection: Binding(get: { current }, set: set), alignment: alignment, shift: shift, isAllowed: isAllowed) { Text(verbatim: text($0)).padding(.trailing, inset) }
             .accessible { $0.element = .ignoreChildren; $0.role = "slider"; $0.label = name; $0.value = text(current) }
             .frame(width: width)
     }
@@ -379,8 +378,8 @@ struct DateWheels: View {
             if components.contains(.hourAndMinute) {
                 let hour = part(.hour), isAlone = !components.contains(.date), hourWidth: CGFloat = isAlone ? 55 : 45
                 if dates.uses12Hours {
-                    column("Hour", 1..<13, width: hourWidth, alignment: .trailing, inset: hourWidth - 28, (hour + 11) % 12 + 1, { selection = dates.changing(selection, hour: $0 % 12 + (hour >= 12 ? 12 : 0)) }) { "\($0)" }
-                } else { column("Hour", 0..<24, width: hourWidth, alignment: .trailing, inset: hourWidth - 28, hour, { selection = dates.changing(selection, hour: $0) }) { String(format: "%02d", $0) } }
+                    column("Hour", 1..<13, width: hourWidth, alignment: .trailing, inset: hourWidth - 28, shift: 2.8, (hour + 11) % 12 + 1, { selection = dates.changing(selection, hour: $0 % 12 + (hour >= 12 ? 12 : 0)) }) { "\($0)" }
+                } else { column("Hour", 0..<24, width: hourWidth, alignment: .trailing, inset: hourWidth - 28, shift: 2.8, hour, { selection = dates.changing(selection, hour: $0) }) { String(format: "%02d", $0) } }
                 column("Minute", 0..<60, width: 50, part(.minute), { selection = dates.changing(selection, minute: $0) }) { String(format: "%02d", $0) }
                 if dates.uses12Hours {
                     let halves = dates.halves
@@ -388,6 +387,6 @@ struct DateWheels: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity).frame(height: height).background { WheelBand().padding(.horizontal, 9) }
+        .frame(maxWidth: .infinity).frame(height: height).background { WheelBand().padding(.horizontal, 9) }.wheelPicker()
     }
 }

@@ -40,9 +40,10 @@ public struct Toggle<Label: View>: View {
 extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label } } }
 struct SwitchToggle: View {
     let configuration: ToggleStyleConfiguration
+    @State private var isPressed = false
     var body: some View {
         let isOn = configuration.isOn, binding = configuration.$isOn
-        LabeledRow(title: configuration.label, control: Switch(isOn: isOn).interactive { $0.onTap = { binding.wrappedValue.toggle() } })
+        LabeledRow(title: configuration.label, control: Switch(isOn: isOn, isPressed: isPressed).interactive { $0.onTap = { binding.wrappedValue.toggle() }; $0.onPress = { isPressed = $0 } })
             .accessible {
                 $0.element = .combineChildren
                 $0.role = "switch"
@@ -51,11 +52,19 @@ struct SwitchToggle: View {
     }
 }
 private struct Switch: View {
-    let isOn: Bool
+    let isOn: Bool, isPressed: Bool
+    @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
     @Environment(\.tint) private var tint
     @Environment(\.isEnabled) private var isEnabled
-    var body: some View {
+    @ViewBuilder var body: some View { if usesGlass { glass } else { plain } }
+    private var glass: some View {
+        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.tertiary)).frame(width: 63, height: 28)
+            .overlay(alignment: isOn ? .trailing : .leading) { GlassKnob(isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: 37, height: 24).padding(2) }
+            .animation(.control, value: isOn)
+            .opacity(isEnabled ? 1 : 0.5)
+    }
+    private var plain: some View {
         Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
             .frame(width: 51, height: 31)
             .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 2, y: 1) }
@@ -72,6 +81,8 @@ extension Toggle where Label == Text {
 public struct Slider<Label: View>: View {
     let fraction: Binding<Double>, label: Label
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.usesGlass) private var usesGlass
+    @State private var isPressed = false
     public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
         self.label = label()
         let low = Double(bounds.lowerBound), span = max(Double(bounds.upperBound) - low, .leastNonzeroMagnitude)
@@ -86,18 +97,25 @@ public struct Slider<Label: View>: View {
     public var body: some View {
         let fraction = fraction, current = min(max(fraction.wrappedValue, 0), 1)
         GeometryReader { proxy in
-            let x = current * (proxy.size.width - 27)
-            ZStack(alignment: .leading) {
+            let knob: CGFloat = usesGlass ? 37 : 27, x = current * (proxy.size.width - knob)
+            if usesGlass {
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.1)).frame(height: 6)
+                    Capsule().fill(.tint).frame(width: x + knob / 2, height: 6)
+                    GlassKnob(hasShadow: true, isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: knob, height: 24).offset(x: x)
+                }
+                .frame(height: proxy.size.height)
+            } else { ZStack(alignment: .leading) {
                 Capsule().fill(Color.fill).frame(height: 4)
                 Capsule().fill(.tint).frame(width: x + 13.5, height: 4)
                 Circle().fill(.white).frame(width: 27, height: 27).shadow(radius: 3, y: 1).offset(x: x)
             }
-            .frame(height: proxy.size.height)
+            .frame(height: proxy.size.height) }
         }
         .frame(height: 31)
         .opacity(isEnabled ? 1 : 0.5)
         .contentShape(Rectangle())
-        .interactive { $0.onSlide = { fraction.wrappedValue = $0 } }
+        .interactive { $0.onSlide = { fraction.wrappedValue = $0 }; $0.onPress = { isPressed = $0 } }
         .accessible {
             $0.element = .ignoreChildren
             $0.role = "slider"
@@ -114,6 +132,7 @@ extension Slider where Label == EmptyView {
 
 public struct Stepper<Label: View>: View {
     let label: Label, increment: (() -> Void)?, decrement: (() -> Void)?
+    @Environment(\.usesGlass) private var usesGlass
     public init(@ViewBuilder label: () -> Label, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?) { (self.label, increment, decrement) = (label(), onIncrement, onDecrement) }
     public init<V: Strideable>(value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, @ViewBuilder label: () -> Label) {
         let up = value.wrappedValue.advanced(by: step), down = value.wrappedValue.advanced(by: -step)
@@ -123,16 +142,16 @@ public struct Stepper<Label: View>: View {
     public var body: some View {
         LabeledRow(title: label, control: HStack(spacing: 0) {
             half("minus", "Decrement", decrement)
-            Rectangle().fill(Color.controlDivider).frame(width: 1, height: 18)
+            Rectangle().fill(usesGlass ? Color.adaptive(0x3C3C43, 0xEBEBF5, 0.29, 0.3) : Color.controlDivider).frame(width: 1, height: usesGlass ? 24 : 18)
             half("plus", "Increment", increment)
         }
         .frame(width: 94, height: 32)
-        .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 8)))
+        .background(usesGlass ? Color.adaptive(0x3C3C43, 0xEBEBF5, 0.08, 0.08) : Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 8)))
         .accessible { $0.element = .containChildren; $0.role = "stepper" }
     }
     private func half(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
         Button(action: action ?? {}) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(action == nil ? Color.primary.opacity(0.5) : .primary).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            Image(systemName: symbol).font(usesGlass ? .system(size: 15, weight: .bold) : .system(size: 17, weight: .medium)).foregroundStyle(action == nil ? Color.primary.opacity(0.5) : .primary).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(action == nil)
@@ -331,12 +350,14 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @Environment(\.pickerStyle) private var style
     @Environment(\.colorScheme) private var scheme
     private var isDark: Bool { scheme == .dark }
+    @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isOpen = false
     @State private var anchor = FloatingAnchor()
     public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
+    public init(selection: Binding<Selection>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
     private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
     private func choose(_ child: ChildView) {
         if let value = child.traits.tag?.base as? Selection { selection = value }
@@ -354,9 +375,13 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
-        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = .system(size: 13) } }
+        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
             .foregroundStyle(style == .automatic || style == .menu ? (isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(Color.primary))) { children in
             switch style {
+            case .segmented where usesGlass:
+                GlassSegments(children: Array(children), current: children.firstIndex(where: matches)) { choose(children[$0]) }
+                    .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
+                    .compactInList()
             case .segmented:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
                 let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
@@ -387,7 +412,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                 }
             case .wheel:
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
-                    .frame(maxWidth: .infinity).background { WheelBand() }
+                    .frame(maxWidth: .infinity).background { WheelBand() }.wheelPicker()
             case .automatic, .menu:
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {

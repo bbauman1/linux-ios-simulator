@@ -70,6 +70,7 @@ public struct Color: Hashable, Sendable {
     public static let gray = adaptive(0x8E8E93, 0x8E8E93)
     public static let white = Color(white: 1), black = Color(white: 0), clear = Color(white: 0, opacity: 0)
     public static let primary = adaptive(0x000000, 0xFFFFFF)
+    static let selectedRow = adaptive(0xD1D1D6, 0x3A3A3C)
     public static let secondary = adaptive(0x3C3C43, 0xEBEBF5, 0.6, 0.6)
     public static let accentColor = Color(.accent)
     static let tertiary = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3), quaternary = adaptive(0x3C3C43, 0xEBEBF5, 0.18, 0.16)

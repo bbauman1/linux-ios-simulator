@@ -36,10 +36,11 @@ import Foundation
 
     private func draw(_ node: RenderNode, _ context: OpaquePointer) {
         guard node.opacity > 0 else { return }
+        let node = node.collectingGlass()
         sr_context_save(context)
         defer { sr_context_restore(context) }
         sr_context_translate(context, Double(node.frame.minX), Double(node.frame.minY))
-        if let index = node.transforms.lastIndex(where: { if case .rotation3D = $0 { return true } else { return false } }) {
+        if let index = node.transforms.lastIndex(where: { switch $0 { case .rotation3D, .wheel: true; default: false } }) {
             node.transforms[(index + 1)...].reversed().forEach { apply($0, node, context) }
             drawProjected(node, node.transforms[index], rest: Array(node.transforms[..<index]), context)
             return
@@ -108,6 +109,7 @@ import Foundation
     }
     private func hasMaterial(_ node: RenderNode) -> Bool {
         if case .shape(_, .material, _) = node.content { return true }
+        if node.glassBlend != nil { return true }
         if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
     }
@@ -121,12 +123,19 @@ import Foundation
         switch transform {
         case .scale(let x, let y, let anchor): around(anchor) { sr_context_scale(context, Double(x), Double(y)) }
         case .rotation(let radians, let anchor): around(anchor) { sr_context_rotate(context, radians) }
-        case .rotation3D: break
+        case .rotation3D, .wheel: break
         }
     }
     /// The context has no perspective, so the content becomes the picture of a layer that has.
     private func drawProjected(_ node: RenderNode, _ transform: RenderTransform, rest: [RenderTransform], _ context: OpaquePointer) {
-        guard case .rotation3D(let radians, let axis, let anchor, let anchorZ, let perspective) = transform else { return }
+        let matrix: [Double], anchor: UnitPoint
+        switch transform {
+        case .rotation3D(let radians, let axis, let center, let anchorZ, let perspective):
+            matrix = Self.rotation(radians, axis, z: Double(anchorZ), distance: Double(max(node.frame.width, node.frame.height)) / max(Double(perspective), 1e-6))
+            anchor = center
+        case .wheel(let place): (matrix, anchor) = (place.matrix, .center)
+        default: return
+        }
         let bounds = SrRect(CGRect(origin: .zero, size: node.frame.size))
         let recorder = sr_context_create_recording_rect(bounds)!
         var plain = node
@@ -143,7 +152,7 @@ import Foundation
         set(layer, SR_BOUNDS, box)
         set(layer, SR_ANCHOR_POINT, [Double(anchor.x), Double(anchor.y)])
         set(layer, SR_POSITION, [Double(node.frame.width * anchor.x), Double(node.frame.height * anchor.y)])
-        set(layer, SR_TRANSFORM, Self.rotation(radians, axis, z: Double(anchorZ), distance: Double(max(node.frame.width, node.frame.height)) / max(Double(perspective), 1e-6)))
+        set(layer, SR_TRANSFORM, matrix)
         sr_layer_set_picture(layer, picture)
         sr_layer_insert(container, layer, -1)
         sr_layer_render(container, context, 0)

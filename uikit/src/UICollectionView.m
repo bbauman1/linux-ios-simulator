@@ -249,7 +249,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   if (!CGRectEqualToRect(b, v.bounds)) v.bounds = b;
   if (!CGPointEqualToPoint(c, v.center)) v.center = c;
   if (v.alpha != a.alpha) v.alpha = a.alpha;
-  v.hidden = a.hidden;
+  if (a.hidden || v.simHiddenByLayout) v.hidden = v.simHiddenByLayout = a.hidden;  // apps hide views themselves too
   v.layer.zPosition = a.zIndex;
   SIMListRow r = a.simRow;
   if (r.on) v.simRow = r;
@@ -416,6 +416,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   _pressed = nil;
   if (!pressed) return;
   if (phase != UITouchPhaseEnded || ![pressed isEqual:p]) { [self simUnhighlight:pressed]; return; }
+  if ([c isKindOfClass:[UICollectionViewListCell class]] && ((UICollectionViewListCell *)c).simTapToggles) { [self simUnhighlight:p]; [(UICollectionViewListCell *)c simToggle]; return; }
   if (_allowsMultipleSelection && [_selected containsObject:p]) {
     [self simUnhighlight:p];
     if ([d respondsToSelector:@selector(collectionView:shouldDeselectItemAtIndexPath:)] && ![d collectionView:self shouldDeselectItemAtIndexPath:p]) return;

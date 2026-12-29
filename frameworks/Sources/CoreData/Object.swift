@@ -108,7 +108,8 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
     case let id as NSManagedObjectID where entity.propertiesByName[key] is NSRelationshipDescription: return managedObjectContext?.object(with: id)
     case let list as IDList:
       let objects = list.list.compactMap { managedObjectContext?.object(with: $0) }
-      return entity.relationshipsByName[key]?.isOrdered == true ? NSOrderedSet(array: objects) : NSSet(array: objects)
+      // Apple's are mutable underneath, and apps cast them.
+      return entity.relationshipsByName[key]?.isOrdered == true ? NSMutableOrderedSet(array: objects) : NSMutableSet(array: objects)
     default: return raw
     }
   }
@@ -300,7 +301,8 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
       } else if let relationship = property as? NSRelationshipDescription {
         // A side that nobody looked at is as it was when it was saved.
         let count = (value as? IDList)?.list.count ?? (value == nil ? 0 : 1)
-        if count == 0 { if !relationship.isOptional { problems.append(problem(NSValidationMissingMandatoryPropertyError, name, "\(name) is a required value.")) } }
+        // A required to-many relationship may be empty unless it has a minimum count. Wikipedia's tests rely on that.
+        if count == 0 { if !relationship.isOptional, !relationship.isToMany || relationship.minCount > 0 { problems.append(problem(NSValidationMissingMandatoryPropertyError, name, "\(name) is a required value.")) } }
         else if count < relationship.minCount { problems.append(problem(NSValidationRelationshipLacksMinimumCountError, name, "Too few items in \(name).")) }
         else if relationship.maxCount > 1, count > relationship.maxCount { problems.append(problem(NSValidationRelationshipExceedsMaximumCountError, name, "Too many items in \(name).")) }
       }

@@ -5,22 +5,26 @@ here=$(dirname "$(realpath "$0")"); sim=$here/.sim
 simview=$here/viewer/bin/simview
 # Each checkout keeps its own running apps, so several can be used side by side.
 export SIMVIEW_NAME=./tapsim SIMVIEW_HOME=${SIMVIEW_HOME:-$sim/sessions}
+# A package from install.sh has a VERSION file and no sources to build. There, the command is on the PATH.
+packaged=; if [ -f "$here/VERSION" ]; then packaged=1 SIMVIEW_NAME=tapsim; fi
 
 usage() {
-  cat <<'TEXT'
-usage: ./tapsim <command>
-
-  setup                      Install and build everything. Run again after pulling changes
-  run <app folder> [options] [-- args]
+  echo "usage: $SIMVIEW_NAME <command>"; echo
+  if [ ! "$packaged" ]; then
+    echo "  setup                      Install and build everything. Run again after pulling changes"
+    echo "  test [app ...]             Play the test apps' scripts and compare them with Apple's simulator"
+  fi
+  cat <<TEXT
+  run [app folder] [options] [-- args]
                              Build an app from its Xcode project and open it in the viewer
   stop                       Stop the running app
-  build <app folder>         Only build it
-  test [app ...]             Play the test apps' scripts and compare them with Apple's simulator
+  build [app folder]         Only build it, or list what the app needs that is missing here
   mcp                        MCP server for coding agents, for the running app
-  <action> [name=value ...]  Use the running app. ./tapsim help lists the actions
+  <action> [name=value ...]  Use the running app. $SIMVIEW_NAME help lists the actions
 
 Options of run:
-  --background               Return once the app is on screen, and keep it running until ./tapsim stop
+  --scheme <name>            Which app to build if the project has several. --target, --configuration and --set NAME=VALUE work too
+  --background               Return once the app is on screen, and keep it running until $SIMVIEW_NAME stop
   --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-se, ipad-11
   --dark                     Start in dark mode
   --ios <18 | 27>            Whose look to use. 18 is the default, and 27 has Liquid Glass
@@ -29,27 +33,40 @@ Options of run:
 TEXT
 }
 need_setup() { [ -f "$sim/toolchain.json" ] || { echo "Run ./tapsim setup first"; exit 1; }; export PATH=$sim/swift/usr/bin:$PATH; }
-app_folder() { [ -d "${1:-}" ] || { echo "Name an app's folder, such as test-apps/03-contacts-swiftui"; exit 1; }; realpath "$1"; }
-simbuild() {  # command, app folder
-  local id; id=$(basename "$2")-$(printf %s "$2" | sha256sum | cut -c1-8)
-  command=("$sim/build/simbuild/release/simbuild" "$1" "$2" --toolchain "$sim/toolchain.json" -o "$sim/apps/$id")
+# The app to use: a folder with a project, workspace or package, or one of those itself. Without a name, the current folder.
+app_folder() { [ -e "$1" ] || { echo "There is no $1. Name your app's folder, the one with its Xcode project"; exit 1; }; realpath "$1"; }
+simbuild() {  # command, app folder, options of simbuild
+  local action=$1 app=$2 id; shift 2; id=$(basename "$app")-$(printf %s "$app $*" | sha256sum | cut -c1-8); mkdir -p "$sim/apps/$id"
+  command=("$sim/build/simbuild/release/simbuild" "$action" "$app" --toolchain "$sim/toolchain.json" -o "$sim/apps/$id" "$@")
+  [ "$action" = run ] || command=(node "$here/viewer/src/build.ts" "$sim/apps/$id/build.log" -- "${command[@]}" --keep-going)
+}
+# Splits the arguments of build and run into: app, building (for simbuild), options (for the viewer), arguments (for the app).
+read_arguments() {
+  app=. building=() options=() arguments=()
+  case ${1:-} in ''|-*) ;; *) app=$1; shift ;; esac
+  app=$(app_folder "$app") || { echo "$app"; exit 1; }
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --) shift; arguments=("$@"); return ;;
+      --scheme|--target|--configuration|--set) building+=("$1" "${2:?$1 needs a value}"); shift 2 ;;
+      *) options+=("$1"); shift ;;
+    esac
+  done
 }
 
 case ${1:-} in
   '') usage; exit 1 ;;
   -h|--help) usage ;;
   help) if [ $# = 1 ]; then usage; echo; set -- help actions; fi; need_setup; exec "$simview" "$@" ;;
+  setup|test) if [ "$packaged" ]; then echo "'$1' needs a checkout of the repo. To update tapsim, run its installer again"; exit 1; fi ;;&
   setup) exec "$here/scripts/setup.sh" ;;
-  build) need_setup; app=$(app_folder "${2:-}"); simbuild build "$app"; exec "${command[@]}" ;;
+  build) need_setup; shift; read_arguments "$@"; simbuild build "$app" "${building[@]}"; exec "${command[@]}" ;;
   run)
-    need_setup; app=$(app_folder "${2:-}"); shift 2
-    options=()
-    while [ $# -gt 0 ] && [ "$1" != -- ]; do options+=("$1"); shift; done
-    [ $# = 0 ] || shift
+    need_setup; shift; read_arguments "$@"
     # Build first, so that compiler errors show up as such and not as an app that stopped.
-    simbuild build "$app"; "${command[@]}"
-    simbuild run "$app"
-    if [ $# -gt 0 ]; then command+=(-- "$@"); fi
+    simbuild build "$app" "${building[@]}"; "${command[@]}"
+    simbuild run "$app" "${building[@]}"
+    [ ${#arguments[@]} = 0 ] || command+=(-- "${arguments[@]}")
     exec "$simview" run "${options[@]}" -- "${command[@]}" ;;
   test) need_setup; shift; exec python3 "$here/scripts/test-apps.py" "$@" ;;
   *) need_setup; exec "$simview" "$@" ;;
