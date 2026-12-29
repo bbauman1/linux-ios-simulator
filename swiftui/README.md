@@ -89,6 +89,13 @@ module from there. That adds `Path.cgPath`, path operations, images from a `CGIm
 (`Style/CoreGraphics.swift`). Without it the core still builds and tests, with only `CGLineCap` and `CGLineJoin` of its own.
 Tests with it need the renderer's `lib` folder in `LD_LIBRARY_PATH`.
 
+## Text editing and the keyboard
+
+`TextEditing` (`Host/TextEditing.swift`) holds the cursor, the selection and the clipboard. A tap places the cursor, a double tap
+selects a word, and the edit menu cuts, copies and pastes. Keys come from a hardware keyboard through `ViewHost.type`, or from the
+keyboard drawn by `Views/Keyboard.swift` when `ViewHost.showsKeyboard` is on: in live runs with `SIM_KEYBOARD=1`, and in a
+`flow.json` scenario that has a `keys` step. The page makes room for `ViewHost.keyboardFrame`.
+
 ## Clean-room rule
 
 Written from Apple's public documentation, published measurements and the reference captures in `test-apps/`. No Apple SDK
@@ -109,7 +116,9 @@ portable tests pass here; the other one checks how a key path is printed.
 - Lazy stacks build all their children. Footers do not stay at the bottom, and grids do not pin headers.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses. Rows cannot be moved.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
-- Swipe buttons and the keyboard are not drawn.
+- Swipe buttons are not drawn.
+- The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation. A field that it would cover inside
+  a scroll view is not scrolled into sight.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.

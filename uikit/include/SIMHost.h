@@ -21,6 +21,8 @@ UIKIT_EXTERN void SIMHostTouch(UITouchPhase phase, NSInteger identifier, CGPoint
 UIKIT_EXTERN void SIMHostTap(CGPoint point);
 /// Moves in a straight line for `duration`, then lifts. For a flick, keep it short.
 UIKIT_EXTERN void SIMHostSwipe(CGPoint from, CGPoint to, NSTimeInterval duration);
+/// The app starts with `delegate` instead of making one from its class, and calls `launched` when its scene is there, before it becomes active.
+extern void SIMHostLaunchWith(id delegate, void (^launched)(void));
 /// Types into the first responder, as a hardware keyboard would. "\n" is the return key.
 UIKIT_EXTERN void SIMHostType(NSString *text);
 /// "return", "delete", "left", "right", "up", "down".
