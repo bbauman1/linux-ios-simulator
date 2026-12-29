@@ -1184,11 +1184,42 @@ static void TestPresenting(NSString *dir) {
   SIMHostAdvance(0.5);
   CHECK(cancelled && !a.presentedViewController);
 }
+// The swipe that recorded Apple's screens: iOS sees none of the first 0.14 s, then a finger that has come a quarter of the way.
+static void CaptureSwipe(CGPoint a, CGPoint b) {
+  SIMHostTouch(UITouchPhaseBegan, 0, a);
+  for (int i = 1; i <= 35; i++) {
+    SIMHostAdvance(0);
+    double f = i < 9 ? 0 : 0.25 + 0.75 * (i - 9) / 26;
+    SIMHostTouch(i == 35 ? UITouchPhaseEnded : UITouchPhaseMoved, 0, CGPointMake(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f));
+  }
+  SIMHostAdvance(0);
+}
+// Measures from test-apps/scroll-probe.
+static void TestScrollDistance(void) {
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  UIScrollView *v = [[UIScrollView alloc] initWithFrame:c.view.bounds];
+  v.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  v.contentSize = CGSizeMake(v.bounds.size.width, 10000);
+  [c.view addSubview:v];
+  SIMHostAdvance(0.1);
+  CaptureSwipe(CGPointMake(200, 700), CGPointMake(200, 300));
+  CHECK(fabs(v.contentOffset.y - 305) < 8, "%g", v.contentOffset.y);
+  double t = 0;
+  while (v.decelerating && t < 4) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
+  CHECK(v.contentOffset.y > 640 && v.contentOffset.y < 700, "%g", v.contentOffset.y);
+  CHECK(t > 2.05 && t < 2.25, "%g", t);
+  double end = 10000 - v.bounds.size.height, most = 0;
+  v.contentOffset = CGPointMake(0, end - 548);
+  CaptureSwipe(CGPointMake(200, 700), CGPointMake(200, 300));
+  for (t = 0; v.decelerating && t < 4; t += 1 / 60.0) { SIMHostAdvance(1 / 60.0); most = MAX(most, v.contentOffset.y - end); }
+  CHECK(most > 5 && most < 13 && v.contentOffset.y == end, "%g %g", most, t);
+}
 static void TestGrids(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"grids"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
 #define OPEN_GRID(c) gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:c]; SIMHostAdvance(0.5)
-#define UP SIMHostSwipe(CGPointMake(200, 750), CGPointMake(200, 150), 0.25)
+#define UP CaptureSwipe(CGPointMake(200, 750), CGPointMake(200, 150))
   OPEN_GRID([GridSectionsController new]);
   Both(dir, @"sections");
   SIMHostSwipe(CGPointMake(320, 250), CGPointMake(120, 250), 1); SIMHostAdvance(1.5);
@@ -1987,7 +2018,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
@@ -2013,7 +2044,7 @@ int main(int argc, char **argv) {
     TestTextSizes(dir);
     TestTasks(dir);
     TestStore(dir);
-    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();
     TestPods();

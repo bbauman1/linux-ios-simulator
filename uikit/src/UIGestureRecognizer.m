@@ -244,9 +244,9 @@ static const CGFloat kTapSlop = 45, kPanSlop = 10;
   CGPoint p = [self locationInView:nil];
   CGFloat dx = p.x - _origin.x, dy = p.y - _origin.y, d = hypot(dx, dy);
   if (d < kPanSlop || self.numberOfTouches < _minimumNumberOfTouches) return;
-  // Translation starts where the slop ends, so content doesn't jump. The
+  // Translation starts from where the finger is now, however far it came in one step. The
   // direction stays readable through velocityInView: for shouldBegin checks.
-  _origin.x += dx * kPanSlop / d; _origin.y += dy * kPanSlop / d;
+  _origin = p;
   self.state = UIGestureRecognizerStateBegan;
 }
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {
