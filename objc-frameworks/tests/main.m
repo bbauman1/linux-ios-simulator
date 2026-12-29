@@ -2,6 +2,16 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <GLKit/GLKit.h>
 #import <SIMHost.h>
+#import <AssertMacros.h>
+#import <CFNetwork/CFNetwork.h>
+#import <CommonCrypto/CommonCrypto.h>
+#import <CommonCrypto/CommonHMac.h>
+#import <Security/Security.h>
+#import <SystemConfiguration/SystemConfiguration.h>
+#import <libkern/OSByteOrder.h>
+#import <netinet/in.h>
+#import <sys/sysctl.h>
+__Check_Compile_Time(sizeof(int) == 4);
 static int failed, passed;
 #define CHECK(x) do { if (x) passed++; else { failed++; printf("FAILED %s:%d %s\n", __FILE__, __LINE__, #x); } } while (0)
 
@@ -247,8 +257,74 @@ static void RuntimeMethods(void) {
   CHECK(!class_addMethod(AddedChild.class, @selector(other), two, "v:@"));
 }
 
+static int arrivals, resolutions; static char arrived[8]; static NSThread *arrivedOn;
+static void Arrived(CFSocketRef s, CFSocketCallBackType type, CFDataRef address, const void *data, void *info) {
+  char b[8];
+  ssize_t n = read(CFSocketGetNative(s), b, 1);  // a byte at a time, so the callback has to come back
+  if (n == 1 && arrivals < 7) arrived[arrivals++] = b[0];
+  arrivedOn = NSThread.currentThread;
+}
+static void Resolved(CFHostRef h, CFHostInfoType type, const CFStreamError *e, void *info) {
+  Boolean done = false;
+  NSArray *a = (__bridge NSArray *)CFHostGetAddressing(h, &done);
+  resolutions += done && !e->error && a.count > 0 && ((const struct sockaddr *)[a[0] bytes])->sa_family == AF_INET;
+}
+static void Network(void) {
+  __block bool closed = false, other = false;
+  NSThread *t = [[NSThread alloc] initWithBlock:^{  // away from the main run loop, where libdispatch works too
+    int fd[2];
+    socketpair(AF_UNIX, SOCK_STREAM, 0, fd);
+    int peer = fd[1];
+    CFSocketRef s = CFSocketCreateWithNative(NULL, fd[0], kCFSocketReadCallBack, Arrived, NULL);
+    CFRunLoopSourceRef source = CFSocketCreateRunLoopSource(NULL, s, 0);
+    CFRunLoopAddSource(CFRunLoopGetCurrent(), source, kCFRunLoopDefaultMode);
+    CFHostRef h = CFHostCreateWithName(NULL, CFSTR("127.0.0.1"));
+    CFHostSetClient(h, Resolved, NULL);
+    CFHostScheduleWithRunLoop(h, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
+    CFHostStartInfoResolution(h, kCFHostAddresses, NULL);
+    NSTimer *keeps = [NSTimer scheduledTimerWithTimeInterval:60 target:[Counter new] selector:@selector(hit) userInfo:nil repeats:YES];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC), dispatch_get_global_queue(0, 0), ^{ write(peer, "abc", 3); });
+    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:3];
+    while ((arrivals < 3 || !resolutions) && end.timeIntervalSinceNow > 0) [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:end];
+    [keeps invalidate];
+    other = arrivedOn == NSThread.currentThread;
+    CFSocketInvalidate(s);
+    char b;
+    closed = !CFSocketIsValid(s) && read(fd[1], &b, 1) == 0;  // the other end sees the close
+    close(fd[1]);
+    CFRelease(source); CFRelease(s); CFRelease(h);
+  }];
+  NSDate *start = NSDate.date;
+  [t start];
+  while (!t.isFinished) usleep(1000);
+  CHECK(arrivals == 3 && !strcmp(arrived, "abc") && other && closed && resolutions == 1);
+  CHECK(-start.timeIntervalSinceNow < 1);  // the callbacks woke the run loop
+  SCNetworkReachabilityFlags flags;
+  SCNetworkReachabilityRef r = SCNetworkReachabilityCreateWithName(NULL, "example.com");
+  CHECK(SCNetworkReachabilityGetFlags(r, &flags));
+  CFRelease(r);
+}
+static void Crypto(void) {
+  uint8_t d[CC_SHA1_DIGEST_LENGTH], a[32] = {0}, b[32] = {0}, key[32] = {1}, out[32], back[32];
+  CC_SHA1("abc", 3, d);
+  CHECK(d[0] == 0xa9 && d[1] == 0x99 && d[19] == 0x9d);
+  size_t n = 0;
+  CHECK(CCCrypt(kCCEncrypt, kCCAlgorithmAES, 0, key, 32, b, a, 32, out, 32, &n) == kCCSuccess && n == 32 && memcmp(out, a, 32));
+  CHECK(CCCrypt(kCCDecrypt, kCCAlgorithmAES, 0, key, 32, b, out, 32, back, 32, &n) == kCCSuccess && !memcmp(back, a, 32));
+  CHECK(SecRandomCopyBytes(kSecRandomDefault, 32, b) == errSecSuccess && memcmp(a, b, 32));
+  CHECK(OSSwapHostToBigInt16(0x1234) == 0x3412 && OSSwapInt32(0x11223344) == 0x44332211 && OSSwapHostToLittleInt32(5) == 5);
+  char model[4]; size_t size = 0;
+  CHECK(sysctlbyname("hw.machine", NULL, &size, NULL, 0) == 0 && size > 4);
+  size = 4;
+  CHECK(sysctlbyname("hw.machine", model, &size, NULL, 0) == -1 && sysctlbyname("no.such", NULL, &size, NULL, 0) == -1);
+  NSDictionary<NSObject *, NSString *> *plain = @{@1 : @"one"};  // the key type isn't NSCopying
+  __block NSString *seen;
+  [plain enumerateKeysAndObjectsUsingBlock:^(NSObject *k, NSString *v, BOOL *stop) { seen = v; }];
+  CHECK([seen isEqual:@"one"]);
+}
+
 int main(void) {
-  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); }
+  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); Network(); Crypto(); }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }

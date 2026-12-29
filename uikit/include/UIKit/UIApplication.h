@@ -3,8 +3,12 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UIWindow, UIApplication, UIScene, UISceneSession, UISceneConfiguration, UISceneConnectionOptions;
 typedef NS_ENUM(NSInteger, UIApplicationState) { UIApplicationStateActive, UIApplicationStateInactive, UIApplicationStateBackground };
+typedef NS_ENUM(NSUInteger, UIBackgroundFetchResult) { UIBackgroundFetchResultNewData, UIBackgroundFetchResultNoData, UIBackgroundFetchResultFailed };
+typedef NSString *UIApplicationOpenURLOptionsKey NS_TYPED_ENUM;
+UIKIT_EXTERN UIApplicationOpenURLOptionsKey const UIApplicationOpenURLOptionsSourceApplicationKey, UIApplicationOpenURLOptionsAnnotationKey, UIApplicationOpenURLOptionsOpenInPlaceKey;
 @protocol UIApplicationDelegate <NSObject>
 @optional
+- (BOOL)application:(UIApplication *)application willFinishLaunchingWithOptions:(nullable NSDictionary *)launchOptions;
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(nullable NSDictionary *)launchOptions;
 - (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options;
 - (void)applicationDidBecomeActive:(UIApplication *)application;
@@ -12,6 +16,14 @@ typedef NS_ENUM(NSInteger, UIApplicationState) { UIApplicationStateActive, UIApp
 - (void)applicationDidEnterBackground:(UIApplication *)application;
 - (void)applicationWillEnterForeground:(UIApplication *)application;
 - (void)applicationWillTerminate:(UIApplication *)application;
+// Not called: nothing opens URLs in the app, sends it pushes or starts it in the background. Registering for pushes fails.
+- (void)applicationDidReceiveMemoryWarning:(UIApplication *)application;
+- (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options;
+- (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken;
+- (void)application:(UIApplication *)application didFailToRegisterForRemoteNotificationsWithError:(NSError *)error;
+- (void)application:(UIApplication *)application didReceiveRemoteNotification:(NSDictionary *)userInfo fetchCompletionHandler:(void (^)(UIBackgroundFetchResult result))completionHandler;
+- (void)application:(UIApplication *)application performFetchWithCompletionHandler:(void (^)(UIBackgroundFetchResult result))completionHandler;
+- (void)application:(UIApplication *)application handleEventsForBackgroundURLSession:(NSString *)identifier completionHandler:(void (^)(void))completionHandler;
 @property(nullable, nonatomic, strong) UIWindow *window;
 @end
 /// Never entered: the run loop stays in the default mode while a finger is down. Timers may still be added to it, and then don't fire.
@@ -42,6 +54,12 @@ typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatu
 @property(nonatomic, readonly) NSTimeInterval backgroundTimeRemaining;
 - (void)sendEvent:(UIEvent *)event;
 - (BOOL)sendAction:(SEL)action to:(nullable id)target from:(nullable id)sender forEvent:(nullable UIEvent *)event;
+@end
+@interface UIApplication (UIRemoteNotifications)
+@property(nonatomic, readonly, getter=isRegisteredForRemoteNotifications) BOOL registeredForRemoteNotifications;
+/// Fails: application:didFailToRegisterForRemoteNotificationsWithError: is called.
+- (void)registerForRemoteNotifications;
+- (void)unregisterForRemoteNotifications;
 @end
 /// The app starts and becomes active. It doesn't go to the background or run out of memory, so only those two are posted.
 UIKIT_EXTERN NSNotificationName const UIApplicationDidFinishLaunchingNotification, UIApplicationDidBecomeActiveNotification,

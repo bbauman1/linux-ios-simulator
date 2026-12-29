@@ -34,6 +34,25 @@ typedef NS_ENUM(NSInteger, UIGlassEffectStyle) { UIGlassEffectStyleRegular, UIGl
 @property(nonatomic) CGFloat spacing;
 @end
 
+@interface UICornerRadius : NSObject
++ (instancetype)fixedRadius:(CGFloat)radius;
+/// The radius of the shape around the view is not looked up yet: this is the minimum.
++ (instancetype)containerConcentricRadius;
++ (instancetype)containerConcentricRadiusWithMinimum:(CGFloat)minimum;
+@property(nonatomic, readonly) CGFloat simRadius;
+@end
+/// How a glass view rounds its corners. Follows the size of the view.
+@interface UICornerConfiguration : NSObject <NSCopying>
++ (instancetype)capsuleConfiguration;
++ (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)radius;
++ (instancetype)configurationWithUniformRadius:(UICornerRadius *)radius;
+- (CGFloat)simRadiusFor:(CGSize)size;
+@end
+@interface UIView (UICornerConfiguration)
+/// Changes the look of UIVisualEffectView only, so far.
+@property(nonatomic, copy, null_resettable) UICornerConfiguration *cornerConfiguration;
+@end
+
 @interface UIVisualEffectView : UIView
 - (instancetype)initWithEffect:(nullable UIVisualEffect *)effect;
 @property(nonatomic, readonly) UIView *contentView;

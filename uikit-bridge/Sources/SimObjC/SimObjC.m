@@ -292,6 +292,7 @@ so_ref so_cgcontext_sr(void *c) { return SIMContext(c); }
 @end
 void so_each_frame(void (*f)(void)) { SOFrameClient *c = [SOFrameClient new]; c->frame = f; SIMAddFrameClient(c); }
 void so_host_device(double w, double h, double s, double top, double bottom) { SIMHostSetDevice((SIMDevice){w, h, s, {top, 0, bottom, 0}}); }
+void so_launch_with(void *d, void (*f)(void)) { SIMHostLaunchWith((__bridge id)d, ^{ f(); }); }
 extern int SOPlayFlow(NSString *delegate);
 int so_application_main(int argc, char **argv, const char *principal, const char *delegate) {
   if (getenv("SIM_FLOW")) return SOPlayFlow([NSString stringWithUTF8String:delegate]);

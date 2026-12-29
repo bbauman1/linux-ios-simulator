@@ -22,7 +22,13 @@ nonisolated(unsafe) private var _withRole: Set<_P> = []
     let role: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMAccessibilityRole).map { v in _ns(MainActor.assumeIsolated { v._role }) } }
     so_add_method(c, so_sel("simAccessibilityRole"), unsafeBitCast(role, to: _P.self), "@@:", nil)
 }
-@MainActor public func _simStart(delegate: AnyClass) -> Int32 { _start(principal: nil, delegate: delegate) }
+@MainActor private var _launched: (() -> Void)?
+/// Starts UIKit with a delegate that exists already. `launched` runs once the app and its scene are ready, before they become active.
+@MainActor public func _simStart(delegate: AnyObject, launched: @escaping () -> Void) -> Int32 {
+    _launched = launched
+    so_launch_with(_any(delegate)!) { MainActor.assumeIsolated { _launched?(); _launched = nil } }
+    return _start(principal: nil, delegate: type(of: delegate))
+}
 extension UIFont {
     /// The renderer's font.
     public var _simRef: UnsafeMutableRawPointer { let s = so_sel("srFont"); return unsafeBitCast(so_lookup(_o, nil, s), to: (@convention(c) (_P, _P) -> _P?).self)(_o, s)! }

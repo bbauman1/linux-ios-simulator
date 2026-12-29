@@ -271,7 +271,7 @@ public final class Planner {
         let dependencyKeys = closure(of: key)
         if !key.host {
             output.extraModules = dependencyKeys.reduce(into: []) { $0.formUnion(outputs[$1]?.extraModules ?? []) }
-            for name in toolchain.modulePathsWhenImported.keys where swift.contains(where: { readText($0).map { ImportReport.requires(name, $0) } ?? false }) {
+            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { readText($0).map { ImportReport.requires(name, $0) } ?? false }) {
                 output.extraModules.insert(name)
             }
         }

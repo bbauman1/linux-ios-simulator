@@ -38,7 +38,8 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 
 HarfBuzz, FreeType, ICU, libpng, libjpeg-turbo, libwebp, zlib, Expat, libxml2, SQLite, curl and FFmpeg, and the fonts Inter,
 JetBrains Mono, Liberation, DejaVu, Noto and Noto Color Emoji. Each package has its license in `/usr/share/doc/<package>/copyright`.
-`objc-frameworks/` draws OpenGL ES with [Mesa](https://www.mesa3d.org) (MIT), which `setup` does not install yet.
+`objc-frameworks/` draws OpenGL ES with [Mesa](https://www.mesa3d.org) (MIT) and links [OpenSSL](https://www.openssl.org) 3 (Apache 2.0) for
+its CommonCrypto. `setup` does not install Mesa yet.
 The English hyphenation patterns (`hyphen-en-us`) are read from their own file while an app runs.
 
 ## In a ready-made package

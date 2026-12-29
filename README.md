@@ -18,33 +18,34 @@ Start a session on your app's repository and paste this:
 ```text
 Build my iOS app and show me what it looks like, using tapsim, an iOS simulator for Linux.
 
-1. Install it: git clone --depth 1 https://github.com/bbauman1/tapsim ~/tapsim && ~/tapsim/tapsim setup
-   This takes 7 to 15 minutes, so run it in the background and wait until it prints "Ready".
-2. Find the folder with my app's .xcodeproj or .xcworkspace and run ~/tapsim/tapsim run <that folder> --background
-3. Run ~/tapsim/tapsim start_recording, then use the app like a person would: tapsim tree shows what is on screen,
+1. Install it: curl -fsSL https://github.com/bbauman1/tapsim/releases/latest/download/install.sh | bash
+2. In the folder with my app's .xcodeproj or .xcworkspace, run: tapsim run --background
+   If the project has several apps, choose one with --scheme or --target.
+3. If the build lists things that tapsim doesn't have, leave them out with #if !TAPSIM, as it explains, and run it again.
+   Don't change anything else in my code, and don't commit. Tell me what you left out.
+4. Run tapsim start_recording, then use the app like a person would: tapsim tree shows what is on screen,
    tapsim tap label="..." taps something, and tapsim help lists the rest.
-4. Run ~/tapsim/tapsim screenshot out=screen.png full_resolution=true and ~/tapsim/tapsim stop_recording out=demo.mp4,
-   then ~/tapsim/tapsim stop
-5. Send me the screenshot and the video.
-
-tapsim supports only part of iOS. If my app doesn't build, don't change my code. Tell me which APIs or frameworks are missing.
+5. Run tapsim screenshot out=/tmp/screen.png full_resolution=true and tapsim stop_recording out=/tmp/demo.mp4,
+   then tapsim stop
+6. Send me the screenshot and the video.
 ```
 
 ### On your own machine
 
-You need Ubuntu 24.04 (x86_64), Node.js 22.18 or later, and about 4 GB of disk space.
+You need Ubuntu 24.04 (x86_64), Node.js 22.18 or later, and about 1 GB of disk space.
 
 ```sh
-git clone --depth 1 https://github.com/bbauman1/tapsim ~/tapsim
-export PATH="$HOME/tapsim:$PATH"
-tapsim setup              # once, about 7 minutes on 4 cores
-tapsim run ~/my-app       # the folder with your .xcodeproj. Prints a link to open in your browser
+curl -fsSL https://github.com/bbauman1/tapsim/releases/latest/download/install.sh | bash
+cd ~/my-app       # the folder with your .xcodeproj
+tapsim run        # prints a link to open in your browser
 ```
+
+The install downloads about 230 MB and usually takes about a minute. Run the same line again to update.
 
 ### Will my app run?
 
 A small app that uses common parts of SwiftUI or UIKit has the best chance. Many real apps will not build yet, because they use
-something that is still missing, and no third-party app has run so far. Apps that mix Swift with Objective-C, or that use
+something that is still missing. The build then lists what is missing, and you can leave that code out for tapsim only. Apps that mix Swift with Objective-C, or that use
 WebKit, maps, the camera, widgets or prebuilt binary frameworks, don't work. [What works](#what-works) has more.
 
 ## Use
@@ -73,8 +74,8 @@ Apps look like iOS 18. Add `--ios 27` to `tapsim run` for Liquid Glass. Coding a
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
 | System frameworks | 🟡 SwiftData, Core Data, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
-| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, bar buttons, alerts and glass views, in SwiftUI and UIKit. Not in sheets or menus yet |
-| Third-party apps | ❌ None has run yet |
+| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, buttons, controls, alerts and shapes that merge, in SwiftUI and UIKit. Not in sheets or menus yet |
+| Third-party apps | ❌ Not with the ready-made package yet. Two small open source games we tried did not build |
 
 [STATUS.md](STATUS.md) has the result for each test app. Text uses the open font Inter in place of Apple's San Francisco.
 Widths are within 0.3% of Apple's on average.
@@ -99,7 +100,6 @@ Widths are within 0.3% of Apple's on average.
 
 ## To do
 
-- [ ] A one-line install that downloads a ready-made package
 - [ ] Sheet sizes, popovers and UIKit context menus
 - [ ] Liquid Glass sheets and menus
 - [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, string catalogs, swipe buttons
@@ -110,8 +110,12 @@ Widths are within 0.3% of Apple's on average.
 
 ## Build from source and contribute
 
-`tapsim setup` builds everything from this repository. Run it again after pulling, and it rebuilds only what changed.
-Our own test apps are in [`test-apps/`](test-apps):
+```sh
+git clone https://github.com/bbauman1/tapsim && cd linux-ios-simulator
+./tapsim setup      # 7 to 15 minutes the first time, and about 4 GB
+```
+
+Run `./tapsim setup` again after pulling, and it rebuilds only what changed. Our own test apps are in [`test-apps/`](test-apps):
 
 ```sh
 ./tapsim run test-apps/06-store-swiftui

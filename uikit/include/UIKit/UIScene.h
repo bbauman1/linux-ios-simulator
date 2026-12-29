@@ -23,7 +23,18 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 @property(nullable, nonatomic) Class delegateClass;
 @property(nullable, nonatomic, strong) UIStoryboard *storyboard;
 @end
+/// Nothing opens a URL in the app yet, so apps don't get one of these.
+@interface UISceneOpenURLOptions : NSObject
+@property(nullable, nonatomic, readonly) NSString *sourceApplication;
+@property(nullable, nonatomic, readonly) id annotation;
+@property(nonatomic, readonly) BOOL openInPlace;
+@end
+@interface UIOpenURLContext : NSObject
+@property(nonatomic, readonly, copy) NSURL *URL;
+@property(nonatomic, readonly, strong) UISceneOpenURLOptions *options;
+@end
 @interface UISceneConnectionOptions : NSObject
+@property(nonatomic, readonly, copy) NSSet<UIOpenURLContext *> *URLContexts;
 @end
 @protocol UISceneDelegate <NSObject>
 @optional
@@ -33,6 +44,7 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 - (void)sceneWillResignActive:(UIScene *)scene;
 - (void)sceneWillEnterForeground:(UIScene *)scene;
 - (void)sceneDidEnterBackground:(UIScene *)scene;
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts;
 @end
 @interface UIScene : UIResponder
 @property(nonatomic, readonly) UISceneSession *session;

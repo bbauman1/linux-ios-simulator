@@ -177,13 +177,21 @@ static void Notify(NSRunLoop *r, CFRunLoopActivity activity) {
     if (o->_invalid) @synchronized(all) { [all removeObjectIdenticalTo:o]; }
   }
 }
+static char LoopThread;  // the thread of a run loop, for CFRunLoopWakeUp
+static void NoteThread(NSRunLoop *r) {
+  if (!objc_getAssociatedObject(r, &LoopThread)) objc_setAssociatedObject(r, &LoopThread, NSThread.currentThread, OBJC_ASSOCIATION_RETAIN);
+}
+static _Thread_local bool handledSource;
 static BOOL (*runMode)(id, SEL, NSString *, NSDate *);
 static BOOL RunMode(NSRunLoop *self, SEL _cmd, NSString *mode, NSDate *date) {
+  NoteThread(self);
   Notify(self, kCFRunLoopEntry);
   Notify(self, kCFRunLoopBeforeTimers);
+  handledSource = false;
   Notify(self, kCFRunLoopBeforeSources);
+  bool handled = handledSource;  // then this turn is over, so it only looks at what else is ready
   Notify(self, kCFRunLoopBeforeWaiting);
-  BOOL ran = runMode(self, _cmd, mode, date);
+  BOOL ran = runMode(self, _cmd, mode, handled ? nil : date) || handled;
   Notify(self, kCFRunLoopAfterWaiting);
   Notify(self, kCFRunLoopExit);
   return ran;
@@ -198,7 +206,7 @@ __attribute__((constructor)) static void Setup(void) {
   }
 }
 CFRunLoopRef CFRunLoopGetMain(void) { return (CFRunLoopRef)NSRunLoop.mainRunLoop; }
-CFRunLoopRef CFRunLoopGetCurrent(void) { return (CFRunLoopRef)NSRunLoop.currentRunLoop; }
+CFRunLoopRef CFRunLoopGetCurrent(void) { NSRunLoop *r = NSRunLoop.currentRunLoop; NoteThread(r); return (CFRunLoopRef)r; }
 CFRunLoopObserverRef CFRunLoopObserverCreateWithHandler(CFAllocatorRef a, CFOptionFlags activities, Boolean repeats, CFIndex order, void (^block)(CFRunLoopObserverRef, CFRunLoopActivity)) {
   SIMRunLoopObserver *o = [SIMRunLoopObserver new];
   o->_activities = activities; o->_repeats = repeats; o->_order = order; o->_block = [block copy];
@@ -239,7 +247,7 @@ CFRunLoopSourceRef CFRunLoopSourceCreate(CFAllocatorRef a, CFIndex order, CFRunL
   __block SIMRunLoopSource *weak = s;  // the run loop keeps the source, see CFRunLoopAddSource
   s->_observer = (SIMRunLoopObserver *)CFRunLoopObserverCreateWithHandler(a, kCFRunLoopBeforeSources, true, order, ^(CFRunLoopObserverRef o, CFRunLoopActivity activity) {
     SIMRunLoopSource *me = [weak retain];
-    if (atomic_exchange(&me->_signalled, false) && me->_c.perform) me->_c.perform(me->_c.info);
+    if (atomic_exchange(&me->_signalled, false) && me->_c.perform) { me->_c.perform(me->_c.info); handledSource = true; }
     [me release];
   });
   return (CFRunLoopSourceRef)s;
@@ -269,7 +277,8 @@ Boolean CFRunLoopSourceIsValid(CFRunLoopSourceRef s) { return !((SIMRunLoopSourc
 @interface NSObject (SIMRunLoopWake) - (void)simNothing; @end
 @implementation NSObject (SIMRunLoopWake) - (void)simNothing {} @end
 void CFRunLoopWakeUp(CFRunLoopRef r) {
-  if (r == CFRunLoopGetMain()) [(id)NSNull.null performSelectorOnMainThread:@selector(simNothing) withObject:nil waitUntilDone:NO];
+  NSThread *t = r == CFRunLoopGetMain() ? NSThread.mainThread : objc_getAssociatedObject((id)r, &LoopThread);
+  if (t && !t.isFinished) [(id)NSNull.null performSelector:@selector(simNothing) onThread:t withObject:nil waitUntilDone:NO];
 }
 void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void)) {
   // Runs on the next turn, whatever the mode.
@@ -280,6 +289,10 @@ void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void)) 
 
 #pragma mark What Foundation has on Apple's systems and GNUstep's lacks
 
+@implementation NSData (SIMFoundation)
+- (id)initWithBase64Encoding:(NSString *)s { return [self initWithBase64EncodedString:s options:NSDataBase64DecodingIgnoreUnknownCharacters]; }
+- (NSString *)base64Encoding { return [self base64EncodedStringWithOptions:0]; }
+@end
 @implementation NSThread (SIMFoundation)
 // Every thread runs at the same priority here.
 - (void)setThreadPriority:(double)p {}
