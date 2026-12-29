@@ -72,7 +72,6 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 
 ## Known gaps
 
-- Rows and control sizes at accessibility text sizes are still off.
 - How far a flick carries is one factor fitted to test app 03, not a model of deceleration.
 - Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`, `Animatable`
   views (animatable shapes work), custom `Transition` types, blending text into other text, and bar titles that move

@@ -1,0 +1,188 @@
+{
+ "role": "application",
+ "label": "MotionSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "linear",
+             "identifier": "lane-linear",
+             "value": null,
+             "frame": [
+              16,
+              81,
+              37.667,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "easeIn",
+             "identifier": "lane-easeIn",
+             "value": null,
+             "frame": [
+              16,
+              153,
+              44.667,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "easeOut",
+             "identifier": "lane-easeOut",
+             "value": null,
+             "frame": [
+              16,
+              225,
+              57.667,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "easeInOut",
+             "identifier": "lane-easeInOut",
+             "value": null,
+             "frame": [
+              16,
+              297,
+              70,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "smooth",
+             "identifier": "lane-smooth",
+             "value": null,
+             "frame": [
+              16,
+              369,
+              51.667,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "bouncy",
+             "identifier": "lane-bouncy",
+             "value": null,
+             "frame": [
+              16,
+              441,
+              51,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Play",
+             "identifier": "play",
+             "value": null,
+             "frame": [
+              16,
+              540,
+              100,
+              44
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "At end",
+             "identifier": "state",
+             "value": null,
+             "frame": [
+              132,
+              551.833,
+              49.667,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
