@@ -73,6 +73,27 @@ static void paths() {
     int counts[5] = {};
     sr_path_visit(a, [](void *u, SrPathElement e, const SrPoint *) { ((int *)u)[e]++; }, counts);
     CHECK(counts[SR_PATH_MOVE] == 1 && counts[SR_PATH_LINE] >= 3 && counts[SR_PATH_CLOSE] == 1);
+    // Elements come back as they went in, also through a copy or an addition.
+    SrPath *k = sr_path_create(), *k2 = sr_path_create();
+    sr_path_move(k, 0, 0); sr_path_cubic(k, 1, 5, 9, 5, 10, 0); sr_path_close(k);
+    sr_path_add_path(k2, k, sr_affine_identity());
+    for (const SrPath *each : {k, k2}) {
+        std::vector<double> seen;
+        sr_path_visit(each, [](void *u, SrPathElement e, const SrPoint *at) {
+            auto &v = *(std::vector<double> *)u;
+            v.push_back(-1 - (double)e);
+            for (int i = 0; i < (e == SR_PATH_CUBIC ? 3 : e == SR_PATH_MOVE ? 1 : 0); i++) { v.push_back(at[i].x); v.push_back(at[i].y); }
+        }, &seen);
+        CHECK((seen == std::vector<double>{-1 - (double)SR_PATH_MOVE, 0, 0, -1 - (double)SR_PATH_CUBIC, 1, 5, 9, 5, 10, 0, -1 - (double)SR_PATH_CLOSE}));
+    }
+    NEAR(sr_path_control_bounds(k).size.height, 5, 1e-6);
+    NEAR(sr_path_bounds(k).size.height, 3.75, 1e-4);
+    SrPath *oval = sr_path_create();
+    sr_path_add_ellipse(oval, sr_rect(0, 0, 10, 10));
+    int parts[5] = {};
+    sr_path_visit(oval, [](void *u, SrPathElement e, const SrPoint *) { ((int *)u)[e]++; }, parts);
+    CHECK(parts[SR_PATH_MOVE] == 1 && parts[SR_PATH_CUBIC] == 4 && parts[SR_PATH_LINE] == 0 && parts[SR_PATH_CLOSE] == 1);
+    sr_release(k); sr_release(k2); sr_release(oval);
     for (void *o : {(void *)p, (void *)q, (void *)r, (void *)line, (void *)trim, (void *)stroke, (void *)a, (void *)c, (void *)cut}) sr_release(o);
 }
 

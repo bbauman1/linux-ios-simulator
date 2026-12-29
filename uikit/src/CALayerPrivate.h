@@ -9,6 +9,13 @@ extern NSUInteger SIMLayoutStamp;
 extern NSInteger SIMFiniteAnimations;
 
 @interface CALayer ()
+/// Set on layers that belong to views: they animate only as part of a UIView animation, never by themselves.
+@property(nonatomic) BOOL simFollowsViews;
+/// Animations added with addAnimation:forKey:, by key.
+@property(nonatomic, strong) NSMutableDictionary *simRecords;
+/// Adds to the renderer's layer. `begin` is on the layer's clock.
+- (void)simRun:(SrAnimation *_Nonnull)a key:(const char *_Nonnull)key begin:(double)begin finite:(BOOL)finite
+        states:(NSArray<SIMAnimationState *> *_Nullable)states done:(void (^_Nullable)(BOOL finished))done;
 /// Set on a window's layer while the window is showing.
 @property(nonatomic) BOOL simIsScreenRoot;
 @property(nonatomic, readonly) BOOL simOnScreen;
@@ -22,3 +29,28 @@ extern NSInteger SIMFiniteAnimations;
 - (void)simLayoutTree;
 - (void)simDisplayTree;
 @end
+
+@interface CABasicAnimation ()
+@property(nonatomic, strong, nullable) id simModelPath;
+@end
+@interface CASpringAnimation ()
+- (double)simDamping;
+@end
+extern void SIMSpringFor(double duration, double bounce, double *_Nonnull stiffness, double *_Nonnull damping);
+extern NSString *_Nullable SIMNameOfProperty(SrLayerProperty p);
+/// The counters of open CATransactions that have a completion block.
+extern NSArray *_Nullable SIMTransactionStates(void);
+extern void SIMEndImplicitTransaction(void);
+
+/// What a layer shows, without its own transform and opacity. +1.
+extern SrImage *_Nullable SIMCopyLayerImage(CALayer *_Nonnull layer);
+typedef NS_ENUM(int, SIMTransitionKind) {
+  SIMTransitionFade,
+  SIMTransitionPushFromRight, SIMTransitionPushFromLeft, SIMTransitionPushFromTop, SIMTransitionPushFromBottom,
+  SIMTransitionMoveInFromRight, SIMTransitionMoveInFromLeft, SIMTransitionMoveInFromTop, SIMTransitionMoveInFromBottom,
+  SIMTransitionRevealFromRight, SIMTransitionRevealFromLeft, SIMTransitionRevealFromTop, SIMTransitionRevealFromBottom,
+  SIMTransitionFlipFromLeft, SIMTransitionFlipFromRight, SIMTransitionFlipFromTop, SIMTransitionFlipFromBottom,
+};
+/// Goes from a picture of the layer before `changes` to one after it.
+extern void SIMTransitionLayer(CALayer *_Nonnull layer, SIMTransitionKind kind, SIMAnimationState *_Nonnull state, void (^_Nonnull changes)(void));
+extern void SIMRunTransition(CALayer *_Nonnull layer, CATransition *_Nonnull t);

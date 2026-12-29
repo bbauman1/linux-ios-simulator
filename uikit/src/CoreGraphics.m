@@ -105,8 +105,6 @@ CGRect CGRectApplyAffineTransform(CGRect r, CGAffineTransform t) {
   return CGRectMake(l, tp, rt - l, bt - tp);
 }
 
-@interface SIMCGColor : NSObject { @public CGFloat c[4]; }
-@end
 @implementation SIMCGColor
 @end
 static SIMCGColor *Obj(CGColorRef c) { return (__bridge SIMCGColor *)(void *)c; }
@@ -250,6 +248,7 @@ void CGContextAddLines(CGContextRef c, const CGPoint *p, size_t n) {
 }
 void CGContextAddCurveToPoint(CGContextRef c, CGFloat a, CGFloat b, CGFloat d, CGFloat e, CGFloat x, CGFloat y) { T; CGPathAddCurveToPoint(PATH(c), &t, a, b, d, e, x, y); }
 void CGContextAddQuadCurveToPoint(CGContextRef c, CGFloat a, CGFloat b, CGFloat x, CGFloat y) { T; CGPathAddQuadCurveToPoint(PATH(c), &t, a, b, x, y); }
+void CGContextAddArcToPoint(CGContextRef c, CGFloat a, CGFloat b, CGFloat x, CGFloat y, CGFloat r) { T; CGPathAddArcToPoint(PATH(c), &t, a, b, x, y, r); }
 void CGContextAddArc(CGContextRef c, CGFloat x, CGFloat y, CGFloat r, CGFloat a, CGFloat b, int cw) { T; CGPathAddArc(PATH(c), &t, x, y, r, a, b, cw != 0); }
 void CGContextAddRect(CGContextRef c, CGRect r) { T; CGPathAddRect(PATH(c), &t, r); }
 void CGContextAddEllipseInRect(CGContextRef c, CGRect r) { T; CGPathAddEllipseInRect(PATH(c), &t, r); }

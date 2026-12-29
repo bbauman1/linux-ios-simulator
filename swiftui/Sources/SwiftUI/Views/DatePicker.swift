@@ -21,6 +21,7 @@ public struct DatePicker<Label: View>: View {
     @Environment(\.datePickerStyle) private var style
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isInList) private var isInList
     private init(_ selection: Binding<Date>, _ range: ClosedRange<Date>, _ components: DatePickerComponents, _ label: Label) { (_selection, self.range, self.components, self.label) = (selection, range, components, label) }
     public init(selection: Binding<Date>, displayedComponents: DatePickerComponents = [.hourAndMinute, .date], @ViewBuilder label: () -> Label) {
         self.init(selection, .distantPast ... .distantFuture, displayedComponents, label())
@@ -37,26 +38,27 @@ public struct DatePicker<Label: View>: View {
     private var dates: DateFormats { DateFormats(calendar: calendar, locale: locale, timeZone: timeZone) }
     private func field(_ string: String, _ isOpen: Binding<Bool>) -> some View {
         Text(verbatim: string).foregroundStyle(!isEnabled ? AnyShapeStyle(Color.tertiary) : isOpen.wrappedValue ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(ForegroundStyle()))
-            .lineLimit(1).fixedSize().padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 7 : 0, leading: 11, bottom: typeSize.isAccessibilitySize ? 7 : 0, trailing: 11)).frame(minHeight: 34).background(Color.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+            .lineLimit(1).fixedSize().padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 7 : 0, leading: 12, bottom: typeSize.isAccessibilitySize ? 7 : 0, trailing: 12)).frame(minHeight: isInList ? 34.67 : 36).background(Color.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
             // Not a button, because only the field itself opens it, not the whole list row.
             .onTapGesture { isOpen.wrappedValue = true }
             .accessible { $0.element = .combineChildren; $0.role = "button" }
     }
-    public var body: some View {
+    @ViewBuilder private var content: some View {
         let dates = dates, limited = Binding(get: { selection }, set: { selection = min(max($0, range.lowerBound), range.upperBound) })
         switch style {
         case .automatic, .compact:
-            LabeledRow(title: label, control: HStack(spacing: 6) {
+            LabeledRow(title: label, control: HStack(spacing: 4) {
                 if components.contains(.date) {
                     field(dates.string(selection, date: .medium), $showsDate)
-                        .floating(isPresented: $showsDate, width: 320) { CalendarPicker(selection: limited, range: range, dates: dates) }
                 }
                 if components.contains(.hourAndMinute) {
                     field(dates.string(selection, time: .short), $showsTime)
-                        .floating(isPresented: $showsTime, width: 216) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates) }
                 }
-            })
+            }
+            // Both hang from the whole control.
+            .floating(isPresented: $showsDate, width: 320, gap: -12) { CalendarPicker(selection: limited, range: range, dates: dates, isPopup: true) }
+            .floating(isPresented: $showsTime, width: 232, gap: -12) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) })
         case .graphical:
             VStack(spacing: 0) {
                 if components.contains(.date) { CalendarPicker(selection: limited, range: range, dates: dates) }
@@ -66,13 +68,16 @@ public struct DatePicker<Label: View>: View {
                         Text(verbatim: "Time")
                         Spacer()
                         field(dates.string(selection, time: .short), $showsTime)
-                            .floating(isPresented: $showsTime, width: 216) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates) }
+                            .floating(isPresented: $showsTime, width: 232, gap: -12) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }
                     }
                     .padding(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
             }
-        case .wheel: LabeledRow(title: label, control: DateWheels(selection: limited, components: components, dates: dates))
+        case .wheel: LabeledRow(title: label, control: DateWheels(selection: limited, components: components, dates: dates, limits: range).frame(width: 320))
         }
+    }
+    public var body: some View {
+        if isInList { content } else { content.accessibilityElement(children: .contain).accessibilityLabel(label as? Text ?? Text(verbatim: "Date Picker")) }
     }
 }
 extension DatePicker where Label == Text {
@@ -140,78 +145,144 @@ struct DateFormats {
 
 // MARK: - Calendar
 
+/// A month at a time. All sizes are measured from iOS 18.0.
 struct CalendarPicker: View {
-    @Binding var selection: Date
     let range: ClosedRange<Date>, dates: DateFormats
-    /// The month on show, until the first change that of the selection.
+    /// A date in the month to start with.
+    let start: Date
+    /// In a pop-up the content keeps a distance from the sides.
+    var isPopup = false
+    /// Nil fills the space there is.
+    var height: CGFloat? = 353.33
+    let isSelected: (Date) -> Bool, choose: (Date) -> Void
+    /// The month on show, until the first change that of `start`.
     @State private var shown: Date?
     @State private var choosesMonth = false
-    private var month: Date { dates.startOfMonth(shown ?? selection) }
+    @State private var movesForward = true
+    private var month: Date { dates.startOfMonth(shown ?? start) }
     private func moved(_ months: Int) -> Date? {
         guard let new = dates.calendar.date(byAdding: .month, value: months, to: month), let end = dates.calendar.date(byAdding: .month, value: 1, to: new) else { return nil }
         return new <= range.upperBound && end > range.lowerBound ? new : nil
     }
     private func arrow(_ symbol: String, _ name: String, _ months: Int) -> some View {
         let target = moved(months)
-        return Button { withAnimation(.control) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+        return Button { movesForward = months > 0; withAnimation(.push) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).frame(width: 43.33, height: 37.67).contentShape(Rectangle()) }
             .disabled(target == nil).accessibilityLabel(Text(verbatim: name))
     }
-    private func day(_ number: Int) -> some View {
+    private func day(_ number: Int, height: CGFloat) -> some View {
         let calendar = dates.calendar, date = dates.changing(month, day: number)
-        let isSelected = calendar.isDate(date, inSameDayAs: selection), isToday = calendar.isDateInToday(date)
+        let isSelected = isSelected(date), isToday = calendar.isDateInToday(date)
         let next = calendar.date(byAdding: .day, value: 1, to: date) ?? date, isAllowed = date <= range.upperBound && next > range.lowerBound
         let color = !isAllowed ? AnyShapeStyle(Color.tertiary) : isSelected && isToday ? AnyShapeStyle(Color.white) : isSelected || isToday ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary)
-        return Button {
-            let time = calendar.dateComponents([.hour, .minute], from: selection)
-            selection = dates.changing(date, hour: time.hour, minute: time.minute)
-        } label: {
-            Text(verbatim: dates.string(date, template: "d")).font(.system(size: 20, weight: isSelected ? .semibold : .regular)).foregroundStyle(color)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background { if isSelected { Circle().fill(.tint).opacity(isToday ? 1 : 0.15).frame(width: 44, height: 44) } }
-                .contentShape(Rectangle())
+        let side = min(height, 44)
+        return Text(verbatim: dates.string(date, template: "d")).font(.system(size: 20, weight: isSelected ? .semibold : .regular)).foregroundStyle(color)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { if isSelected { Circle().fill(.tint).opacity(isToday ? 1 : 0.12).frame(width: side, height: side) } }
+            .contentShape(Rectangle())
+            .interactive { $0.isEnabled = isAllowed; $0.onTap = { choose(date) } }
+            .accessible {
+                ($0.element, $0.role, $0.label) = (.containChildren, "button", dates.string(date, template: "EEEEMMMMd"))
+                $0.value = isSelected ? "1" : nil
+                $0.isDisabled = !isAllowed
+            }
+    }
+    private var header: some View {
+        HStack(spacing: 0) {
+            Button { withAnimation(.control) { choosesMonth.toggle() } } label: {
+                HStack(spacing: 5) {
+                    Text(verbatim: dates.string(month, template: "yMMMM")).font(.system(size: 17, weight: .semibold)).foregroundStyle(choosesMonth ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+                    Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).rotationEffect(.degrees(choosesMonth ? 90 : 0)).accessibilityHidden(true)
+                }
+                .padding(.horizontal, 4).frame(height: 37.67).contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text(verbatim: choosesMonth ? "Hide year picker" : "Show year picker"))
+            Spacer(minLength: 0)
+            if !choosesMonth { arrow("chevron.backward", "Previous Month", -1); arrow("chevron.forward", "Next Month", 1) }
         }
-        .buttonStyle(.plain).disabled(!isAllowed)
-        .accessibilityLabel(Text(verbatim: dates.string(date, template: "EEEEMMMMd")))
-        .accessible { $0.value = isSelected ? "1" : nil }
+        .padding(EdgeInsets(top: 0, leading: isPopup ? 16 : 8, bottom: 0, trailing: isPopup ? 2 : -6))
+        .accessible { $0.element = .containChildren; $0.label = "Month"; $0.value = dates.string(month, template: "yMMMM") }
+    }
+    private var weekdays: some View {
+        ForEach(Array(dates.weekdays.enumerated()), id: \.offset) { Text(verbatim: $1).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.tertiary).lineLimit(1) }
     }
     var body: some View {
         let month = month, first = (dates.calendar.component(.weekday, from: month) - dates.calendar.firstWeekday + 7) % 7, count = dates.days(inMonth: month)
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Button { withAnimation(.control) { choosesMonth.toggle() } } label: {
-                    HStack(spacing: 4) {
-                        Text(verbatim: dates.string(month, template: "yMMMM")).font(.system(size: 17, weight: .semibold)).foregroundStyle(choosesMonth ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
-                        Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).rotationEffect(.degrees(choosesMonth ? 90 : 0)).accessibilityHidden(true)
-                    }
-                    .frame(height: 44).contentShape(Rectangle())
-                }
-                Spacer(minLength: 0)
-                if !choosesMonth { arrow("chevron.backward", "Previous Month", -1); arrow("chevron.forward", "Next Month", 1) }
-            }
-            .padding(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: -4))
+            header.padding(.top, 16)
             if choosesMonth {
-                DateWheels(selection: Binding(get: { month }, set: { shown = min(max($0, dates.startOfMonth(range.lowerBound)), range.upperBound) }), components: .date, dates: dates, hidesDay: true)
-                    .frame(maxWidth: .infinity, minHeight: 286)
+                DateWheels(selection: Binding(get: { month }, set: { shown = min(max($0, dates.startOfMonth(range.lowerBound)), range.upperBound) }), components: .date, dates: dates, hidesDay: true, limits: range)
+                    .padding(EdgeInsets(top: 37.83, leading: 8, bottom: 0, trailing: 8))
+                Spacer(minLength: 0)
             } else {
-                HStack(spacing: 0) { ForEach(Array(dates.weekdays.enumerated()), id: \.offset) { Text(verbatim: $1).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.tertiary).lineLimit(1).frame(maxWidth: .infinity) } }
-                    .frame(height: 22).accessibilityHidden(true)
-                // Always six weeks, so that the panel keeps its size.
-                VStack(spacing: 0) {
-                    ForEach(0..<6, id: \.self) { week in
-                        HStack(spacing: 0) {
-                            ForEach(0..<7, id: \.self) { column in
-                                let number = week * 7 + column - first + 1
-                                if number >= 1, number <= count { day(number) } else { Color.clear.frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44) }
+                GeometryReader { area in
+                    // The weeks share the height, so a month with fewer of them has taller rows.
+                    let weeks = (first + count + 6) / 7, inset: CGFloat = isPopup ? 10.33 : 0
+                    let column = ((area.size.width - 2 * inset) / 7 * 3).rounded(.down) / 3, below = height == nil ? area.windowBottomInset + (area.windowBottomInset > 0 ? 14 : 0) : 0, row = ((area.size.height - below - 15.67 - 2.33) / CGFloat(weeks) * 3 + 0.01).rounded(.down) / 3
+                    HStack(spacing: 0) { weekdays.frame(width: column) }.frame(height: 15.67).padding(.leading, inset).accessibilityHidden(true)
+                    ZStack(alignment: .topLeading) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(0..<weeks, id: \.self) { week in
+                                HStack(spacing: 0) {
+                                    ForEach(0..<7, id: \.self) { place in
+                                        let number = week * 7 + place - first + 1
+                                        Group { if number >= 1, number <= count { day(number, height: row) } else { Color.clear } }.frame(width: column, height: row)
+                                    }
+                                }
                             }
                         }
+                        .id(month)
+                        .transition(.asymmetric(insertion: .move(edge: movesForward ? .trailing : .leading), removal: .move(edge: movesForward ? .leading : .trailing)))
                     }
+                    .frame(width: area.size.width, height: max(area.size.height - 15.67, 0), alignment: .topLeading).clipped()
+                    .padding(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)).offset(x: inset, y: 16.67)
                 }
-                .id(month)
+                .padding(EdgeInsets(top: 16, leading: 0, bottom: isPopup ? 16 : 8, trailing: 0))
             }
         }
-        .padding(EdgeInsets(top: 4, leading: 8, bottom: 8, trailing: 8))
-        .animation(nil, value: selection)
+        .frame(height: height)
     }
+}
+extension CalendarPicker {
+    /// For one date, which keeps its time of day.
+    init(selection: Binding<Date>, range: ClosedRange<Date>, dates: DateFormats, isPopup: Bool = false) {
+        let current = selection.wrappedValue
+        self.init(range: range, dates: dates, start: current, isPopup: isPopup, height: isPopup ? 332 : 353.33, isSelected: { dates.calendar.isDate($0, inSameDayAs: current) }, choose: {
+            let time = dates.calendar.dateComponents([.hour, .minute], from: current)
+            selection.wrappedValue = dates.changing($0, hour: time.hour, minute: time.minute)
+        })
+    }
+}
+
+/// Chooses any number of days.
+public struct MultiDatePicker<Label: View>: View {
+    @Binding var selection: Set<DateComponents>
+    let range: ClosedRange<Date>, label: Label
+    @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
+    @Environment(\.calendar) private var calendar
+    private init(_ selection: Binding<Set<DateComponents>>, _ range: ClosedRange<Date>, _ label: Label) { (_selection, self.range, self.label) = (selection, range, label) }
+    public init(selection: Binding<Set<DateComponents>>, @ViewBuilder label: () -> Label) { self.init(selection, .distantPast ... .distantFuture, label()) }
+    public init(selection: Binding<Set<DateComponents>>, in bounds: Range<Date>, @ViewBuilder label: () -> Label) { self.init(selection, bounds.lowerBound ... max(bounds.upperBound.addingTimeInterval(-1), bounds.lowerBound), label()) }
+    public init(selection: Binding<Set<DateComponents>>, in bounds: PartialRangeFrom<Date>, @ViewBuilder label: () -> Label) { self.init(selection, bounds.lowerBound ... max(bounds.lowerBound, .distantFuture), label()) }
+    public init(selection: Binding<Set<DateComponents>>, in bounds: PartialRangeUpTo<Date>, @ViewBuilder label: () -> Label) { self.init(selection, min(bounds.upperBound, .distantPast) ... bounds.upperBound.addingTimeInterval(-1), label()) }
+    public var body: some View {
+        let dates = DateFormats(calendar: calendar, locale: locale, timeZone: timeZone)
+        func same(_ date: Date) -> Set<DateComponents> {
+            let day = dates.calendar.dateComponents([.year, .month, .day], from: date)
+            return selection.filter { $0.year == day.year && $0.month == day.month && $0.day == day.day }
+        }
+        // It opens at today, not at the selection.
+        return CalendarPicker(range: range, dates: dates, start: min(max(Date(), range.lowerBound), range.upperBound), height: nil, isSelected: { !same($0).isEmpty }, choose: { date in
+            let known = same(date)
+            if known.isEmpty { selection.insert(dates.calendar.dateComponents([.calendar, .era, .year, .month, .day], from: date)) } else { selection.subtract(known) }
+        }).accessibilityElement(children: .contain)
+    }
+}
+extension MultiDatePicker where Label == Text {
+    public init(_ title: LocalizedStringKey, selection: Binding<Set<DateComponents>>) { self.init(selection: selection) { Text(title) } }
+    public init(_ title: LocalizedStringKey, selection: Binding<Set<DateComponents>>, in bounds: Range<Date>) { self.init(selection: selection, in: bounds) { Text(title) } }
+    public init(_ title: LocalizedStringKey, selection: Binding<Set<DateComponents>>, in bounds: PartialRangeFrom<Date>) { self.init(selection: selection, in: bounds) { Text(title) } }
+    public init(_ title: LocalizedStringKey, selection: Binding<Set<DateComponents>>, in bounds: PartialRangeUpTo<Date>) { self.init(selection: selection, in: bounds) { Text(title) } }
 }
 
 // MARK: - Wheels
@@ -222,12 +293,17 @@ struct WheelColumn<Row: View>: View {
     /// Whether the last row is followed by the first one.
     var isLooping = false
     @Binding var selection: Int
+    let alignment: Alignment
+    /// Rows outside a picker's limits are fainter.
+    var isAllowed: (Int) -> Bool = { _ in true }
     @ViewBuilder let row: (Int) -> Row
     /// How far the wheel is turned past the selected row, in rows.
     @State private var turn: CGFloat = 0
-    static var height: CGFloat { 213 }
+    // Measured from iOS 18.0: the drum's radius, and how far apart its rows are, in points and as an angle.
+    private static var radius: CGFloat { 93 }
     private static var step: CGFloat { 32 }
-    init(range: Range<Int>, isLooping: Bool = false, selection: Binding<Int>, @ViewBuilder row: @escaping (Int) -> Row) { (self.range, self.isLooping, _selection, self.row) = (range, isLooping, selection, row) }
+    private static var angle: Double { 0.34 }
+    init(range: Range<Int>, isLooping: Bool = false, selection: Binding<Int>, alignment: Alignment = .center, isAllowed: @escaping (Int) -> Bool = { _ in true }, @ViewBuilder row: @escaping (Int) -> Row) { (self.range, self.isLooping, _selection, self.alignment, self.isAllowed, self.row) = (range, isLooping, selection, alignment, isAllowed, row) }
     private func value(_ position: Int) -> Int? {
         if range.contains(position) { return position }
         guard isLooping, !range.isEmpty else { return nil }
@@ -250,63 +326,69 @@ struct WheelColumn<Row: View>: View {
             ForEach(Array(center - 4...center + 4), id: \.self) { position in
                 let offset = position - center
                 // The rows sit on a drum that is seen from the front.
-                let angle = Double(CGFloat(offset) - turn) * 0.33
+                let angle = Double(CGFloat(offset) - turn) * Self.angle, isChosen = abs(angle) < Self.angle / 2
                 if let value = value(position), abs(angle) < 1.45 {
-                    row(value).font(.system(size: 21)).lineLimit(1).frame(maxWidth: .infinity, minHeight: Self.step).contentShape(Rectangle())
+                    row(value).font(.system(size: isChosen ? 23.5 : 21.5)).lineLimit(1).fixedSize().frame(maxWidth: .infinity, minHeight: Self.step, alignment: alignment).contentShape(Rectangle())
                         .onTapGesture { move(CGFloat(offset), isEnd: true) }
                         .scaleEffect(x: 1, y: cos(angle))
-                        .opacity(abs(angle) < 0.17 ? 1 : 0.45 * cos(angle))
-                        .offset(y: Self.height / 2 * sin(angle))
+                        .opacity(isChosen ? 0.79 : (isAllowed(value) ? 0.36 : 0.12) * min(cos(angle) * cos(angle) * 2.2, 1))
+                        .offset(y: Self.radius * sin(angle))
                 }
             }
         }
-        .frame(height: Self.height).clipped().contentShape(Rectangle())
+        .frame(maxHeight: .infinity).clipped().contentShape(Rectangle())
         .interactive { $0.settlesOnTargets = true; $0.onScroll = { move(-$0.height / Self.step, isEnd: $1) } }
     }
 }
 /// The gray bar behind the selected rows.
-struct WheelBand: View { var body: some View { RoundedRectangle(cornerRadius: 8).fill(Color.tertiaryFill).frame(height: 34) } }
+struct WheelBand: View { var body: some View { RoundedRectangle(cornerRadius: 8).fill(Color.tertiaryFill.opacity(0.8)).frame(height: 34) } }
 
 struct DateWheels: View {
     @Binding var selection: Date
     let components: DatePickerComponents, dates: DateFormats
     var hidesDay = false
+    var height: CGFloat = 216
+    var limits: ClosedRange<Date> = .distantPast ... .distantFuture
+    private func isAllowed(_ year: Int, _ month: Int) -> Bool {
+        let calendar = dates.calendar, start = dates.startOfMonth(dates.changing(selection, year: year, month: month, day: 1))
+        return start <= limits.upperBound && (calendar.date(byAdding: .month, value: 1, to: start) ?? start) > limits.lowerBound
+    }
     private func part(_ component: Calendar.Component) -> Int { dates.calendar.component(component, from: selection) }
-    private func column(_ name: String, _ range: Range<Int>, isLooping: Bool = true, _ current: Int, _ set: @escaping (Int) -> Void, _ text: @escaping (Int) -> String) -> some View {
-        WheelColumn(range: range, isLooping: isLooping, selection: Binding(get: { current }, set: set)) { Text(verbatim: text($0)) }
+    private func column(_ name: String, _ range: Range<Int>, isLooping: Bool = true, width: CGFloat, alignment: Alignment = .center, inset: CGFloat = 0, isAllowed: @escaping (Int) -> Bool = { _ in true }, _ current: Int, _ set: @escaping (Int) -> Void, _ text: @escaping (Int) -> String) -> some View {
+        WheelColumn(range: range, isLooping: isLooping, selection: Binding(get: { current }, set: set), alignment: alignment, isAllowed: isAllowed) { Text(verbatim: text($0)).padding(.trailing, inset) }
             .accessible { $0.element = .ignoreChildren; $0.role = "slider"; $0.label = name; $0.value = text(current) }
+            .frame(width: width)
     }
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 5) {
             if components.contains(.date) {
                 if components.contains(.hourAndMinute) {
                     // With a time next to it, the date is a single column of days.
                     let calendar = dates.calendar, base = calendar.startOfDay(for: Date(timeIntervalSinceReferenceDate: 0)), today = calendar.dateComponents([.day], from: base, to: calendar.startOfDay(for: selection)).day ?? 0
                     let date = { calendar.date(byAdding: .day, value: $0, to: base) ?? base }
-                    column("Date", (today - 5000)..<(today + 5000), isLooping: false, today, { let p = calendar.dateComponents([.year, .month, .day], from: date($0)); selection = dates.changing(selection, year: p.year, month: p.month, day: p.day) }) { dates.string(date($0), template: "EEEMMMd") }
-                        .frame(minWidth: 120).layoutPriority(1)
+                    column("Date", (today - 5000)..<(today + 5000), isLooping: false, width: 135, alignment: .trailing, inset: 12, isAllowed: { limits.contains(date($0)) || calendar.isDate(date($0), inSameDayAs: limits.lowerBound) }, today, { let p = calendar.dateComponents([.year, .month, .day], from: date($0)); selection = dates.changing(selection, year: p.year, month: p.month, day: p.day) }) { dates.string(date($0), template: "EEEMMMd").replacingOccurrences(of: ",", with: "") }
                 } else {
                     ForEach(dates.dateOrder.filter { !hidesDay || $0 != "d" }, id: \.self) { letter in
                         switch letter {
-                        case "M": column("Month", 1..<(dates.months.count + 1), part(.month), { selection = dates.changing(selection, month: $0) }) { dates.months.indices.contains($0 - 1) ? dates.months[$0 - 1] : "\($0)" }.frame(minWidth: 116)
-                        case "d": column("Day", 1..<(dates.days(inMonth: selection) + 1), part(.day), { selection = dates.changing(selection, day: $0) }) { "\($0)" }.frame(minWidth: 44)
-                        default: column("Year", 1..<10000, isLooping: false, part(.year), { selection = dates.changing(selection, year: $0) }) { "\($0)" }.frame(minWidth: 70)
+                        case "M": column("Month", 1..<(dates.months.count + 1), width: 133, alignment: .leading, isAllowed: { isAllowed(part(.year), $0) }, part(.month), { selection = dates.changing(selection, month: $0) }) { dates.months.indices.contains($0 - 1) ? dates.months[$0 - 1] : "\($0)" }
+                        case "d": column("Day", 1..<(dates.days(inMonth: selection) + 1), width: 45, alignment: .trailing, part(.day), { selection = dates.changing(selection, day: $0) }) { "\($0)" }
+                        default: column("Year", 1..<10000, isLooping: false, width: 75, isAllowed: { isAllowed($0, part(.month)) }, part(.year), { selection = dates.changing(selection, year: $0) }) { "\($0)" }
                         }
                     }
                 }
             }
             if components.contains(.hourAndMinute) {
-                let hour = part(.hour)
+                let hour = part(.hour), isAlone = !components.contains(.date), hourWidth: CGFloat = isAlone ? 55 : 45
                 if dates.uses12Hours {
-                    column("Hour", 1..<13, (hour + 11) % 12 + 1, { selection = dates.changing(selection, hour: $0 % 12 + (hour >= 12 ? 12 : 0)) }) { "\($0)" }
-                } else { column("Hour", 0..<24, hour, { selection = dates.changing(selection, hour: $0) }) { String(format: "%02d", $0) } }
-                column("Minute", 0..<60, part(.minute), { selection = dates.changing(selection, minute: $0) }) { String(format: "%02d", $0) }
+                    column("Hour", 1..<13, width: hourWidth, alignment: .trailing, inset: hourWidth - 28, (hour + 11) % 12 + 1, { selection = dates.changing(selection, hour: $0 % 12 + (hour >= 12 ? 12 : 0)) }) { "\($0)" }
+                } else { column("Hour", 0..<24, width: hourWidth, alignment: .trailing, inset: hourWidth - 28, hour, { selection = dates.changing(selection, hour: $0) }) { String(format: "%02d", $0) } }
+                column("Minute", 0..<60, width: 50, part(.minute), { selection = dates.changing(selection, minute: $0) }) { String(format: "%02d", $0) }
                 if dates.uses12Hours {
                     let halves = dates.halves
-                    column("AM/PM", 0..<2, isLooping: false, hour >= 12 ? 1 : 0, { selection = dates.changing(selection, hour: hour % 12 + $0 * 12) }) { halves[$0] }
+                    column("AM/PM", 0..<2, isLooping: false, width: isAlone ? 65 : 51, hour >= 12 ? 1 : 0, { selection = dates.changing(selection, hour: hour % 12 + $0 * 12) }) { halves[$0] }
                 }
             }
         }
-        .padding(.horizontal, 8).background { WheelBand().padding(.horizontal, 8) }
+        .frame(maxWidth: .infinity).frame(height: height).background { WheelBand().padding(.horizontal, 9) }
     }
 }
