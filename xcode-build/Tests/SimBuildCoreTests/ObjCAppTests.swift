@@ -20,6 +20,10 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(compile.contains("-fobjc-runtime=gnustep-2.0"))
         #expect(compile.contains("-DBUTTON_TITLE=\"Tap\""))
         #expect(compile.contains { $0.contains("/uikit/include") })
-        #expect(plan.tasks.contains { $0.command.contains("-lUIKit") })
+
+        // The linker's arguments are in a response file.
+        let link = try #require(plan.tasks.first { $0.description == "Link HelloObjC" }).command
+        let arguments = try #require(link.first { $0.hasSuffix("link-arguments.rsp") }).dropFirst()
+        #expect(try String(contentsOfFile: String(arguments), encoding: .utf8).contains("-lUIKit"))
     }
 }
