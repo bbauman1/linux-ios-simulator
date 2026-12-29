@@ -59,6 +59,8 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 - (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithFrame:(CGRect)frame primaryAction:(nullable UIAction *)action;
 @property(nonatomic, readonly) UIButtonType buttonType;
+/// YES by default. Whether the image fades while pressed or disabled.
+@property(nonatomic) BOOL adjustsImageWhenHighlighted, adjustsImageWhenDisabled;
 /// With one set, it decides the whole look; without, the titles and images below do.
 @property(nullable, nonatomic, copy) UIButtonConfiguration *configuration;
 @property(nullable, nonatomic, copy) void (^configurationUpdateHandler)(__kindof UIButton *button);

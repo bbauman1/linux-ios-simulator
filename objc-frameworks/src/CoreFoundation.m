@@ -1,6 +1,7 @@
 // Built without ARC: these functions are the retain counting.
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/runtime.h>
+#include <stdatomic.h>
 
 const CFAllocatorRef kCFAllocatorDefault = NULL, kCFAllocatorSystemDefault = NULL, kCFAllocatorMalloc = NULL, kCFAllocatorNull = NULL;
 // Constants to apps, but filled in at load. As `const` they would be in read-only memory.
@@ -94,6 +95,15 @@ CFMutableArrayRef CFArrayCreateMutable(CFAllocatorRef a, CFIndex n, const CFArra
 CFIndex CFArrayGetCount(CFArrayRef x) { return [(NSArray *)x count]; }
 const void *CFArrayGetValueAtIndex(CFArrayRef x, CFIndex i) { return [(NSArray *)x objectAtIndex:i]; }
 void CFArrayAppendValue(CFMutableArrayRef x, const void *v) { [(NSMutableArray *)x addObject:(id)v]; }
+// The two kinds of set answer to the same names.
+CFMutableSetRef CFSetCreateMutable(CFAllocatorRef a, CFIndex n, const CFSetCallBacks *c) {
+  return (CFMutableSetRef)(c && c->retain ? (id)[[NSMutableSet alloc] init] : (id)[[NSHashTable alloc] initWithOptions:NSPointerFunctionsOpaqueMemory | NSPointerFunctionsOpaquePersonality capacity:0]);
+}
+CFIndex CFSetGetCount(CFSetRef s) { return [(NSSet *)s count]; }
+Boolean CFSetContainsValue(CFSetRef s, const void *v) { return [(NSSet *)s containsObject:(id)v]; }
+void CFSetAddValue(CFMutableSetRef s, const void *v) { [(NSMutableSet *)s addObject:(id)v]; }
+void CFSetRemoveValue(CFMutableSetRef s, const void *v) { [(NSMutableSet *)s removeObject:(id)v]; }
+void CFSetRemoveAllValues(CFMutableSetRef s) { [(NSMutableSet *)s removeAllObjects]; }
 CFDictionaryRef CFDictionaryCreate(CFAllocatorRef a, const void **k, const void **v, CFIndex n, const CFDictionaryKeyCallBacks *kc, const CFDictionaryValueCallBacks *vc) {
   return (CFDictionaryRef)[[NSDictionary alloc] initWithObjects:(const id *)v forKeys:(const id *)k count:n];
 }
@@ -212,6 +222,47 @@ void CFRunLoopRemoveObserver(CFRunLoopRef r, CFRunLoopObserverRef o, CFRunLoopMo
 }
 void CFRunLoopObserverInvalidate(CFRunLoopObserverRef o) { ((SIMRunLoopObserver *)o)->_invalid = true; }
 Boolean CFRunLoopObserverIsValid(CFRunLoopObserverRef o) { return !((SIMRunLoopObserver *)o)->_invalid; }
+const double kCFCoreFoundationVersionNumber = 3208;
+// A source is an observer that acts only when it has been signalled.
+@interface SIMRunLoopSource : NSObject { @public SIMRunLoopObserver *_observer; CFRunLoopSourceContext _c; _Atomic(bool) _signalled; }
+@end
+@implementation SIMRunLoopSource
+- (void)dealloc { [_observer release]; if (_c.release) _c.release(_c.info); [super dealloc]; }
+@end
+CFRunLoopSourceRef CFRunLoopSourceCreate(CFAllocatorRef a, CFIndex order, CFRunLoopSourceContext *context) {
+  SIMRunLoopSource *s = [SIMRunLoopSource new];
+  s->_c = *context;
+  if (s->_c.retain) s->_c.info = (void *)s->_c.retain(s->_c.info);
+  __block SIMRunLoopSource *weak = s;  // the run loop keeps the source, see CFRunLoopAddSource
+  s->_observer = (SIMRunLoopObserver *)CFRunLoopObserverCreateWithHandler(a, kCFRunLoopBeforeSources, true, order, ^(CFRunLoopObserverRef o, CFRunLoopActivity activity) {
+    SIMRunLoopSource *me = [weak retain];
+    if (atomic_exchange(&me->_signalled, false) && me->_c.perform) me->_c.perform(me->_c.info);
+    [me release];
+  });
+  return (CFRunLoopSourceRef)s;
+}
+void CFRunLoopAddSource(CFRunLoopRef r, CFRunLoopSourceRef ref, CFRunLoopMode mode) {
+  SIMRunLoopSource *s = (SIMRunLoopSource *)ref;
+  if (s->_observer->_invalid || CFRunLoopContainsSource(r, ref, mode)) return;
+  objc_setAssociatedObject((id)r, s, s, OBJC_ASSOCIATION_RETAIN);
+  CFRunLoopAddObserver(r, (CFRunLoopObserverRef)s->_observer, mode);
+  if (s->_c.schedule) s->_c.schedule(s->_c.info, r, mode);
+}
+void CFRunLoopRemoveSource(CFRunLoopRef r, CFRunLoopSourceRef ref, CFRunLoopMode mode) {
+  SIMRunLoopSource *s = (SIMRunLoopSource *)ref;
+  if (!CFRunLoopContainsSource(r, ref, mode)) return;
+  CFRunLoopRemoveObserver(r, (CFRunLoopObserverRef)s->_observer, mode);
+  if (s->_c.cancel) s->_c.cancel(s->_c.info, r, mode);
+  objc_setAssociatedObject((id)r, s, nil, OBJC_ASSOCIATION_RETAIN);
+}
+Boolean CFRunLoopContainsSource(CFRunLoopRef r, CFRunLoopSourceRef s, CFRunLoopMode mode) {
+  NSMutableArray *all = Observers((NSRunLoop *)r, false);
+  if (!all) return false;
+  @synchronized(all) { return [all indexOfObjectIdenticalTo:((SIMRunLoopSource *)s)->_observer] != NSNotFound; }
+}
+void CFRunLoopSourceSignal(CFRunLoopSourceRef s) { atomic_store(&((SIMRunLoopSource *)s)->_signalled, true); }
+void CFRunLoopSourceInvalidate(CFRunLoopSourceRef s) { ((SIMRunLoopSource *)s)->_observer->_invalid = true; }
+Boolean CFRunLoopSourceIsValid(CFRunLoopSourceRef s) { return !((SIMRunLoopSource *)s)->_observer->_invalid; }
 @interface NSObject (SIMRunLoopWake) - (void)simNothing; @end
 @implementation NSObject (SIMRunLoopWake) - (void)simNothing {} @end
 void CFRunLoopWakeUp(CFRunLoopRef r) {

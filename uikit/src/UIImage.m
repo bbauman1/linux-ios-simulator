@@ -297,6 +297,11 @@ NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(
 - (instancetype)initWithSize:(CGSize)s { return [self initWithSize:s format:[UIGraphicsImageRendererFormat new]]; }
 - (instancetype)initWithSize:(CGSize)s format:(UIGraphicsImageRendererFormat *)f { return [self initWithBounds:(CGRect){CGPointZero, s} format:f]; }
 - (instancetype)initWithBounds:(CGRect)b format:(UIGraphicsImageRendererFormat *)f { if ((self = [super init])) { _bounds = b; _format = f; } return self; }
+- (UIGraphicsImageRendererFormat *)format { return _format; }
+- (BOOL)runDrawingActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions completionActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))after error:(NSError **)e {
+  [self imageWithActions:^(UIGraphicsImageRendererContext *c) { actions(c); if (after) after(c); }];
+  return YES;
+}
 - (UIImage *)imageWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions {
   UIGraphicsImageRendererContext *c = [[UIGraphicsImageRendererContext alloc] initWithSize:_bounds.size format:_format];
   CGContextTranslateCTM(c.CGContext, -_bounds.origin.x, -_bounds.origin.y);
@@ -373,4 +378,12 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 - (CGSize)intrinsicContentSize { return _image ? [self simConfigured:_image].size : CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric); }
 - (CGSize)sizeThatFits:(CGSize)s { return _image ? [self simConfigured:_image].size : s; }
 - (NSString *)simAccessibilityRole { return @"image"; }
+@end
+
+@implementation UIGraphicsImageRendererFormat (UIImageRange)
+- (UIGraphicsImageRendererFormatRange)preferredRange { return UIGraphicsImageRendererFormatRangeStandard; }
+- (void)setPreferredRange:(UIGraphicsImageRendererFormatRange)r {}
+@end
+@implementation UIImage (UIImageRendererFormat)
+- (UIGraphicsImageRendererFormat *)imageRendererFormat { UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = self.scale; return f; }
 @end

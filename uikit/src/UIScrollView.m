@@ -25,9 +25,11 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   BOOL _seenWindow;
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
+- (BOOL)touchesShouldBegin:(NSSet *)t withEvent:(UIEvent *)e inContentView:(UIView *)v { return YES; }
+- (BOOL)touchesShouldCancelInContentView:(UIView *)v { return ![v isKindOfClass:UIControl.class]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
-    _scrollEnabled = _bounces = YES;
+    _scrollEnabled = _bounces = _scrollsToTop = _delaysContentTouches = _canCancelContentTouches = YES;
     _showsVerticalScrollIndicator = _showsHorizontalScrollIndicator = YES;
     _decelerationRate = UIScrollViewDecelerationRateNormal;
     self.clipsToBounds = YES;

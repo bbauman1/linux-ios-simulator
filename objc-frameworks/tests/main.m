@@ -1,3 +1,4 @@
+#import <SIMFoundation.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <GLKit/GLKit.h>
 #import <SIMHost.h>
@@ -53,6 +54,13 @@ static void Core(void) {
   CHECK(CFNumberGetValue(n, kCFNumberCGFloatType, &out) && out == 2.5);
   CHECK(kCFNull == (__bridge CFNullRef)NSNull.null);
   CFRelease(s); CFRelease(d); CFRelease(n);
+  int one;
+  CFMutableSetRef set = CFSetCreateMutable(NULL, 0, NULL);
+  CFSetAddValue(set, &one); CFSetAddValue(set, &one);
+  CHECK(CFSetGetCount(set) == 1 && CFSetContainsValue(set, &one));
+  CFSetRemoveAllValues(set);
+  CHECK(!CFSetContainsValue(set, &one));
+  CFRelease(set);
   NSMutableArray *order = [NSMutableArray new];
   CFRunLoopObserverRef o[2];
   for (int i = 0; i < 2; i++) {
@@ -109,6 +117,7 @@ static void OpenGL(void) {
 @implementation Counter
 - (void)hit { n++; }
 @end
+static void Hit(void *info) { [(__bridge Counter *)info hit]; }
 static void RunLoop(void) {
   Counter *c = [Counter new];
   NSTimer *t = [NSTimer timerWithTimeInterval:0.01 target:c selector:@selector(hit) userInfo:nil repeats:YES];
@@ -118,6 +127,19 @@ static void RunLoop(void) {
   [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
   [t invalidate];
   CHECK(c->n > 2 && once->n == 1);
+  Counter *s = [Counter new];
+  CFRunLoopSourceContext context = {.info = (__bridge void *)s, .perform = Hit};
+  CFRunLoopSourceRef source = CFRunLoopSourceCreate(NULL, 0, &context);
+  CFRunLoopAddSource(CFRunLoopGetMain(), source, kCFRunLoopCommonModes);
+  [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  CHECK(s->n == 0 && CFRunLoopContainsSource(CFRunLoopGetMain(), source, kCFRunLoopCommonModes));
+  CFRunLoopSourceSignal(source);
+  CFRunLoopSourceSignal(source);
+  CFRunLoopWakeUp(CFRunLoopGetMain());
+  [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  CHECK(s->n == 1);
+  CFRunLoopRemoveSource(CFRunLoopGetMain(), source, kCFRunLoopCommonModes);
+  CFRelease(source);
 }
 
 static UIPinchGestureRecognizer *pinch;
@@ -161,8 +183,68 @@ static void Gestures(void) {
   CHECK(CGRectEqualToRect(pages.accessibilityFrame, CGRectMake(100, 500, 200, 26)) && pages.accessibilityActivationPoint.x == 200);
 }
 
+@interface Added : NSObject
+- (int)number;
+- (int)other;
+@end
+@implementation Added
+- (int)number { return 1; }
+- (int)other { return 1; }
+@end
+@interface AddedChild : Added
+@end
+@implementation AddedChild
+@end
+@interface DialLayer : CALayer
+@property(nonatomic) CGFloat turn;
+@property(nonatomic) BOOL lit;
+@property(nonatomic, copy) NSString *label;
+@property(nonatomic, strong, setter=putCard:) NSObject *card;  // can not be copied, and the setter has a C
+@property(nonatomic) CGRect face;
+@end
+@implementation DialLayer
+@dynamic turn, lit, label, face, card;
++ (id)defaultValueForKey:(NSString *)k { return [k isEqual:@"turn"] ? @0.25 : [super defaultValueForKey:k]; }
++ (BOOL)needsDisplayForKey:(NSString *)k { return [k isEqual:@"turn"] || [super needsDisplayForKey:k]; }
+@end
+static void WeakTables(void) {
+  NSHashTable *t = [NSHashTable weakObjectsHashTable];
+  CHECK(t.anyObject == nil);
+  @autoreleasepool {
+    NSObject *o = [NSObject new];
+    [t addObject:o];
+    NSObject *any = t.anyObject;  // kept, or libobjc2 holds on to it until the next returned object
+    CHECK(any == o);
+  }
+  CHECK(t.anyObject == nil);
+  NSMapTable *m = [NSMapTable weakToStrongObjectsMapTable];
+  @autoreleasepool { [m setObject:@1 forKey:[NSObject new]]; }
+  int found = 0;
+  for (id key in m) found += key != nil;
+  CHECK(found == 0);
+}
+static void DynamicLayerProperties(void) {
+  DialLayer *l = [DialLayer layer];
+  CHECK(l.turn == 0.25 && !l.lit && !l.label && CGRectIsEmpty(l.face) && !l.needsDisplay);
+  l.lit = YES;
+  CHECK(l.lit && !l.needsDisplay);
+  l.turn = 0.5; l.label = @"dial"; l.face = CGRectMake(1, 2, 3, 4);
+  CHECK(l.turn == 0.5 && l.needsDisplay && [l.label isEqual:@"dial"] && CGRectEqualToRect(l.face, CGRectMake(1, 2, 3, 4)));
+  NSObject *card = [NSObject new];
+  l.card = card;
+  CHECK(l.card == card);
+  CHECK([[l valueForKey:@"turn"] doubleValue] == 0.5 && ((DialLayer *)l.presentationLayer).turn == 0.5);
+}
+static void RuntimeMethods(void) {
+  IMP two = imp_implementationWithBlock(^int(id self) { return 2; });
+  class_replaceMethod(AddedChild.class, @selector(number), two, "i:@");  // written the wrong way round
+  CHECK([AddedChild new].number == 2 && [Added new].number == 1);
+  CHECK(class_addMethod(AddedChild.class, @selector(other), two, "v:@") && [AddedChild new].other == 2);
+  CHECK(!class_addMethod(AddedChild.class, @selector(other), two, "v:@"));
+}
+
 int main(void) {
-  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); }
+  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }

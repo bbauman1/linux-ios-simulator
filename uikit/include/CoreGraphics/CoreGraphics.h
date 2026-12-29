@@ -39,6 +39,7 @@ CG_EXTERN const CGPoint CGPointZero;
 CG_EXTERN const CGSize CGSizeZero;
 CG_EXTERN const CGRect CGRectZero;
 CG_EXTERN const CGRect CGRectNull;
+CG_EXTERN const CGRect CGRectInfinite;
 
 CG_INLINE CGPoint CGPointMake(CGFloat x, CGFloat y) { CGPoint p; p.x = x; p.y = y; return p; }
 CG_INLINE CGSize CGSizeMake(CGFloat w, CGFloat h) { CGSize s; s.width = w; s.height = h; return s; }

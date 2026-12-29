@@ -97,7 +97,17 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 - (instancetype)initWithSize:(CGSize)size;
 - (instancetype)initWithSize:(CGSize)size format:(UIGraphicsImageRendererFormat *)format;
 - (instancetype)initWithBounds:(CGRect)bounds format:(UIGraphicsImageRendererFormat *)format;
+- (BOOL)runDrawingActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))drawingActions completionActions:(nullable void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))completionActions error:(NSError *_Nullable *_Nullable)error;
+@property(nonatomic, readonly) UIGraphicsImageRendererFormat *format;
 - (UIImage *)imageWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
 - (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
+@end
+typedef NS_ENUM(NSInteger, UIGraphicsImageRendererFormatRange) { UIGraphicsImageRendererFormatRangeUnspecified = -1, UIGraphicsImageRendererFormatRangeAutomatic, UIGraphicsImageRendererFormatRangeExtended, UIGraphicsImageRendererFormatRangeStandard };
+@interface UIGraphicsImageRendererFormat (UIImageRange)
+/// Kept, but not followed: images are always 8 bits of sRGB.
+@property(nonatomic) UIGraphicsImageRendererFormatRange preferredRange;
+@end
+@interface UIImage (UIImageRendererFormat)
+@property(nonatomic, readonly) UIGraphicsImageRendererFormat *imageRendererFormat;
 @end
 NS_ASSUME_NONNULL_END

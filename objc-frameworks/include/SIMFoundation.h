@@ -16,15 +16,58 @@
 #ifndef __deprecated
 #define __deprecated __attribute__((__deprecated__))
 #endif
+#ifndef __unavailable
+#define __unavailable __attribute__((__unavailable__))
+#endif
+#ifndef __used
+#define __used __attribute__((__used__))
+#endif
 #ifdef __OBJC__
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
 #include <os/lock.h>
+// Apple's runtime finds methods by name alone. libobjc2 also compares the type encoding, so a method
+// added at run time with a loosely written encoding ("v:@") would never be called. These use the
+// encoding of the method the class already has or inherits.
+#include <objc/runtime.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+IMP SIMClassReplaceMethod(Class cls, SEL name, IMP imp, const char *types);
+BOOL SIMClassAddMethod(Class cls, SEL name, IMP imp, const char *types);
+#ifdef __cplusplus
+}
+#endif
+#define class_replaceMethod SIMClassReplaceMethod
+#define class_addMethod SIMClassAddMethod
 enum { kNilOptions = 0 };
+enum { noErr = 0 };
+#define NSMachErrorDomain NSMACHErrorDomain
 @interface NSThread (SIMFoundation)
 /// Kept for source compatibility: every thread runs at the same priority.
 @property double threadPriority;
 @end
+// Dispatch takes these numbers, but only Apple's headers name them.
+#ifndef QOS_CLASS_DEFAULT
+#define QOS_CLASS_USER_INTERACTIVE 0x21
+#define QOS_CLASS_USER_INITIATED 0x19
+#define QOS_CLASS_DEFAULT 0x15
+#define QOS_CLASS_UTILITY 0x11
+#define QOS_CLASS_BACKGROUND 0x09
+#define QOS_CLASS_UNSPECIFIED 0x00
+#endif
+// Which iOS versions have a name. Everything here is new enough.
+#define NS_AVAILABLE_IOS(...)
+#define NS_CLASS_AVAILABLE_IOS(...)
+#define NS_ENUM_AVAILABLE_IOS(...)
+#define NS_DEPRECATED_IOS(...)
+#define NS_EXTENSION_UNAVAILABLE_IOS(...)
+#ifndef NS_INLINE
+#define NS_INLINE static inline
+#endif
+#ifndef NS_VALID_UNTIL_END_OF_SCOPE
+#define NS_VALID_UNTIL_END_OF_SCOPE __attribute__((objc_precise_lifetime))
+#endif
 #ifndef OS_UNFAIR_LOCK_AVAILABILITY
 #define OS_UNFAIR_LOCK_AVAILABILITY
 #endif
@@ -33,4 +76,12 @@ enum { kNilOptions = 0 };
 #include <unistd.h>
 /// Whether this is the main thread. Apple's <pthread.h> has it.
 static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid(); }
+#endif
+#ifdef __cplusplus
+// Apple's C++ library brings these along with others; Linux's doesn't.
+#include <atomic>
+#include <condition_variable>
+#include <functional>
+#include <mutex>
+#include <string>
 #endif

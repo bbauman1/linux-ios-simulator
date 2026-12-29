@@ -14,6 +14,8 @@ typedef NS_ENUM(NSInteger, UIApplicationState) { UIApplicationStateActive, UIApp
 - (void)applicationWillTerminate:(UIApplication *)application;
 @property(nullable, nonatomic, strong) UIWindow *window;
 @end
+/// Never entered: the run loop stays in the default mode while a finger is down. Timers may still be added to it, and then don't fire.
+UIKIT_EXTERN NSRunLoopMode const UITrackingRunLoopMode;
 typedef NSUInteger UIBackgroundTaskIdentifier NS_TYPED_ENUM;
 UIKIT_EXTERN const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid;
 typedef NS_ENUM(NSInteger, UIUserInterfaceLayoutDirection) { UIUserInterfaceLayoutDirectionLeftToRight, UIUserInterfaceLayoutDirectionRightToLeft };

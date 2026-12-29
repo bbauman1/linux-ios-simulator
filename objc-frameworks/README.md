@@ -7,7 +7,7 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | Core Foundation | Strings, arrays, dictionaries, data, numbers, allocators, run loops and their observers. Every CF object is the Foundation object itself, so casting between them is free |
 | OpenGL ES 2 and 3, EAGL, GLKit's `GLKView` | Work, drawn on the CPU by Mesa |
 | Core Media | Times and time ranges work. The rest is type names |
-| AVFoundation, Core Video, Photos | Type names only, so that code which mentions them compiles. Code that uses them doesn't link |
+| AVFoundation, Core Video, Photos, WebKit | Type names only, so that code which mentions them compiles. Code that uses them doesn't link |
 
 Build and test, after `./tapsim setup` and `apt-get install libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri libgbm1`:
 
