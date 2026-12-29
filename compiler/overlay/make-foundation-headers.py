@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Write a Swift-facing copy of GNUstep's Foundation headers.
+
+usage: make-foundation-headers.py GNUSTEP_INCLUDE_DIR OUTPUT_DIR
+
+GNUstep declares most getters as plain methods and says nothing about nil.
+Apple's documented Swift interface has them as properties, and non-optional
+unless stated. This script turns zero-argument getters into @property (a
+getter method satisfies one, so binaries are unaffected), marks each header
+assume-nonnull, and marks the documented exceptions nullable.
+"""
+import os, re, shutil, sys
+
+# Zero-argument methods that are actions or factories, not properties.
+METHODS = set('''
+self class superclass_ copy mutableCopy init retain release autorelease dealloc finalize zone load
+abortParsing acceptConnectionInBackgroundAndNotify autoContentAccessingProxy beginContentAccess
+beginEditing beginLoadInBackground beginUndoGrouping breakLock broadcast cancel cancelAllOperations
+cancelLoadInBackground cleanPathCache close closeFile collectExhaustively collectIfNeeded compact
+configureAsServer connectionForProxy decodeDataObject decodeObject decodePoint decodePortObject
+decodePropertyList decodeRect decodeSize detach disable disableSuddenTermination
+disableUndoRegistration disableUpdates discardContentIfPossible dispatch drain emptyPool enable
+enableMultipleThreads enableSuddenTermination enableUndoRegistration enableUpdates endContentAccess
+endEditing endLoadInBackground endUndoGrouping fileAttributes fileCreationDate fileExtensionHidden
+fileGroupOwnerAccountID fileGroupOwnerAccountName fileHFSCreatorCode fileHFSTypeCode
+fileIsAppendOnly fileIsImmutable fileModificationDate fileOwnerAccountID fileOwnerAccountName
+filePosixPermissions fileReferenceURL fileSize fileSystemFileNumber fileSystemNumber fileType
+finishDecoding finishEncoding finishTasksAndInvalidate fire flushCachedData indexPathByRemovingLastIndex
+initToMemory interrupt invalidate invalidateAndCancel invert invoke isContentDiscarded isFileReferenceURL
+isProxy keyEnumerator_ launch loadInBackground loadInForeground lock lossyCString cString main
+nextNode nextObject open parse pause persistentDomainNames port_ presentedItemDidChange previousNode
+publish readDataToEndOfFile readInBackgroundAndNotify readToEndOfFileInBackgroundAndNotify redo
+removeAllActions removeAllCachedResponses removeAllDeliveredNotifications removeAllIndexes
+removeAllObjects removeLastObject resignCurrent resolve resume retainArguments run runInNewThread
+scheduleInRunLoop searchForAllDomains searchForBrowsableDomains searchForRegistrationDomains
+seekToEndOfFile serializedRepresentation_ signal skipDescendents skipDescendants sslAccept sslConnect
+sslDisconnect start startLoading startMonitoring startQuery stop stopLoading stopMonitoring stopQuery
+suspend synchronize synchronizeFile terminate tryLock undo undoNestedGroup unload unlock unpublish
+wait waitForDataInBackgroundAndNotify waitUntilAllOperationsAreFinished waitUntilExit waitUntilFinished
+retainCount attributeKeys toManyRelationshipKeys toOneRelationshipKeys
+objectEnumerator reverseObjectEnumerator
+'''.split())
+CLASS_METHODS = METHODS | set('''
+alloc new allocWithZone array data date dictionary set string orderedSet indexSet pipe port document
+UUID null exit initialize description anonymousListener serviceListener distantObject
+currentConversation defaultCStringEncoding_ flushHostCache freeCache invalidateClassDescriptionCache
+outputStreamToMemory resetStandardUserDefaults resetSystemTimeZone sharedInstance transform
+allowsReverseTransformation transformedValueClass useStoredAccessor valueTransformerNames version
+strongObjectsPointerArray weakObjectsPointerArray strongToStrongObjectsMapTable
+strongToWeakObjectsMapTable weakToStrongObjectsMapTable weakToWeakObjectsMapTable weakObjectsHashTable
+isMultiThreaded threadPriority expressionForEvaluatedObject baseUnit classForKeyedUnarchiver
+currentHost localHost defaultFormatterBehavior mainRunLoop_ tracedCondition tracedLock
+tracedRecursiveLock
+'''.split())
+# Getters documented as optional.
+NULLABLE = set('''
+firstObject lastObject anyObject infoDictionary localizedInfoDictionary bundleIdentifier executablePath
+executableURL resourcePath resourceURL privateFrameworksPath privateFrameworksURL builtInPlugInsPath
+builtInPlugInsURL principalClass developmentLocalization localizedFailureReason
+localizedRecoverySuggestion localizedRecoveryOptions recoveryAttempter object userInfo_ delegate
+target undoActionName_ fireDate_ scheme host port user password path_ query fragment baseURL
+pathExtension lastPathComponent pathComponents parameterString resourceSpecifier relativePath
+URLByDeletingLastPathComponent URLByDeletingPathExtension URLByResolvingSymlinksInPath
+URLByStandardizingPath filePathURL standardizedURL URL string_ percentEncodedFragment percentEncodedHost
+percentEncodedPassword percentEncodedPath_ percentEncodedQuery percentEncodedQueryItems
+percentEncodedUser queryItems HTTPBody HTTPBodyStream HTTPMethod allHTTPHeaderFields mainDocumentURL
+MIMEType suggestedFilename textEncodingName completionBlock name streamError currentQueue
+currentHandler regularExpression replacementString components date duration_ superclass
+stringByRemovingPercentEncoding UTF8String reason_ currentRequest originalRequest response error
+taskDescription cachedResponse locale calendar timeZone languageCode countryCode scriptCode
+variantCode currencyCode currencySymbol nextDaylightSavingTimeTransition propertyList
+observationInfo minimum maximum multiplier nilSymbol zeroSymbol undoRegistrationToken
+twoDigitStartDate defaultDate gregorianStartDate comment commentURL expiresDate portList properties
+charactersToBeSkipped expression pattern_ customSelector_ currentMode givenName familyName middleName
+namePrefix nameSuffix nickname phoneticRepresentation estimatedTimeRemaining cancellationHandler
+currentProgress standardInput standardOutput standardError launchPath arguments environment
+'''.split())
+# Whole declarations documented as returning an optional.
+NULLABLE_SELECTORS = [r'objectForKey:', r'nextObject;', r'valueForKey(Path)?:', r'member:', r'keyEnumerator_',
+  r'(string|array|dictionary|data|URL)ForKey:', r'objectForInfoDictionaryKey:', r'(path|URL)ForResource:',
+  r'dataUsingEncoding:', r'initWithData:.*encoding:', r'init(With)?ContentsOf(File|URL):',
+  r'(string|data|array|dictionary)WithContentsOf(File|URL):', r'initWithString:.*URL', r'URLWithString:',
+  r'dateFromString:', r'numberFromString:', r'cStringUsingEncoding:', r'bundleWith(Path|Identifier|URL):',
+  r'initWithPath:', r'contentsAtPath:', r'contentsOfDirectory', r'attributesOfItem', r'propertyListWithData:',
+  r'dataWithPropertyList:', r'JSONObjectWith', r'dataWithJSONObject:', r'performSelector:', r'initWithCString:',
+  r'initWithBytes:.*encoding:', r'decodeObjectForKey:', r'decodeObjectOfClass', r'stringForObjectValue:',
+  r'URLForDirectory:', r'timeZoneWith(Name|Abbreviation):', r'initWithName:']
+# Arguments documented as accepting nil, by keyword.
+NULL_ARGS = r'(object|userInfo|forKey_|options_|ofType|inDirectory|locale|defaultValue|value|table|with|withObject|argument|target|context|queue|usingBlock_|attributes|relativeToURL|delegate|delegateQueue)'
+
+GETTER = re.compile(r'^([-+])\s*\(((?:[^()]|\([^()]*\))*)\)\s*(\w+)\s*;(.*)$')
+SETTER = re.compile(r'^([-+])\s*\(void\)\s*set(\w+)\s*:\s*\(((?:[^()]|\([^()]*\))*)\)\s*\w+\s*;')
+OPEN = re.compile(r'^@(interface|protocol)\b(?!.*;\s*$)')
+
+def is_object(t): return bool(re.search(r'\*\s*$|^\s*(id|Class|instancetype)\b|\^', t)) and '**' not in t
+
+def convert(text):
+    lines, out, i = text.split('\n'), [], 0
+    while i < len(lines):
+        if not OPEN.match(lines[i]): out.append(lines[i]); i += 1; continue
+        j = i
+        while j < len(lines) and not lines[j].startswith('@end'): j += 1
+        block = lines[i:j]
+        setters = {}
+        for l in block:
+            m = SETTER.match(l)
+            if m: setters[(m[1], m[2][0].lower() + m[2][1:])] = m[3].strip()
+            if m: setters[(m[1], m[2])] = m[3].strip()
+        done, seen = set(), set()
+        for l in block:
+            m = GETTER.match(l)
+            if m:
+                sign, t, name, rest = m[1], m[2].strip(), m[3], m[4]
+                skip = CLASS_METHODS if sign == '+' else METHODS
+                if t not in ('void', 'oneway void', 'instancetype', 'IBAction') and name not in skip and '^' not in t \
+                        and '(' not in t and (sign, name) not in seen:
+                    seen.add((sign, name))
+                    attrs = ['class'] if sign == '+' else []
+                    pname = name
+                    if re.match(r'is[A-Z]', name) and t == 'BOOL':
+                        short = name[2:] if name[2:4].isupper() else name[2].lower() + name[3:]
+                        if setters.get((sign, short)) == t:
+                            pname = short
+                            attrs.append('getter=' + name)
+                    st = setters.get((sign, pname)) or setters.get((sign, name))
+                    attrs.append('readwrite' if st == t else 'readonly')
+                    attrs.append('nonatomic')
+                    if st == t and re.match(r'(id\b|NS(?!Zone)\w+(<.*>)?\s*\*$)', t):
+                        attrs.append('copy' if 'NSString' in t else 'strong')
+                    if is_object(t) or t in ('const char*', 'const char *'):
+                        attrs.append('nullable' if name in NULLABLE else 'nonnull')
+                    if st == t: done.add((sign, pname))
+                    out.append(f"@property ({', '.join(a for a in attrs if a)}) {t} {pname};{rest}")
+                    continue
+            m = SETTER.match(l)
+            if m and (m[1], m[2][0].lower() + m[2][1:]) in done: continue
+            if re.match(r'^[-+]\s*\(', l):
+                body = l
+                if any(re.search(p, l) for p in NULLABLE_SELECTORS):
+                    body = re.sub(r'^([-+]\s*)\((?!void|BOOL|nullable|NS\w*Integer|double|float|int)', r'\1(nullable ', body, count=1)
+                l = body
+            l = re.sub(r'\b' + NULL_ARGS + r':\s*\((?=[^()]*(\*\s*|\bid\b[^()]*)\))(?!nullable|out|inout|const)', r'\1: (nullable ', l)
+            out.append(l)
+        i = j
+    return '\n'.join(out)
+
+# Classes that Swift imports as its own value types.
+BRIDGED = {'NSString': 'String', 'NSArray': 'Array', 'NSDictionary': 'Dictionary', 'NSSet': 'Set',
+           'NSError': 'Error'}
+
+def bridge(text):
+    for objc, swift in BRIDGED.items():
+        # A definition names its superclass; a category doesn't.
+        text = re.sub(r'^@interface(?=\s+(?:' + objc + r'\s*:|GS_GENERIC_CLASS\(\s*' + objc + r'\b[^()]*\)\s*:))',
+                      f'__attribute__((swift_bridge("Swift.{swift}")))\n@interface', text, flags=re.M)
+    # Apple leaves the key type unbounded in the class's own parameter list.
+    return re.sub(r'\bKeyT\s*:\s*id<NSCopying>', 'KeyT', text)
+
+NUMBER = {  # selector suffix: (Swift getter, Objective-C getter)
+    'Bool': ('boolValue', 'boolValue'), 'Char': ('int8Value', 'charValue'), 'Double': ('doubleValue', 'doubleValue'),
+    'Float': ('floatValue', 'floatValue'), 'Int': ('int32Value', 'intValue'), 'LongLong': ('int64Value', 'longLongValue'),
+    'Short': ('int16Value', 'shortValue'), 'UnsignedChar': ('uint8Value', 'unsignedCharValue'),
+    'UnsignedInt': ('uint32Value', 'unsignedIntValue'), 'UnsignedLongLong': ('uint64Value', 'unsignedLongLongValue'),
+    'UnsignedShort': ('uint16Value', 'unsignedShortValue'), 'Integer': ('intValue', 'integerValue'),
+    'UnsignedInteger': ('uintValue', 'unsignedIntegerValue'), 'Long': (None, 'longValue'), 'UnsignedLong': (None, 'unsignedLongValue')}
+UNAVAILABLE = '__attribute__((availability(swift, unavailable)))'
+
+def numbers(text):
+    """NSNumber(value:) and the Swift getter names."""
+    for suffix, (swift, getter) in NUMBER.items():
+        init = '__attribute__((swift_name("init(value:)")))' if swift else UNAVAILABLE
+        text = re.sub(r'^(\+ \(NSNumber\*\)\s*numberWith' + suffix + r':[^;]*);', r'\1 ' + init + ';', text, flags=re.M)
+        name = f'__attribute__((swift_name("{swift}")))' if swift else UNAVAILABLE
+        if swift != getter:
+            text = re.sub(r'^(@property [^;]*\b' + getter + r');', r'\1 ' + name + ';', text, flags=re.M)
+    return text
+
+def enums(text):
+    """`enum {...}; typedef NSUInteger Name;` becomes a real enum or option set."""
+    def one(m):
+        body, ty, name = m[1], m[2], m[3]
+        flags = '<<' in body or re.search(r'(Options|Mask|Flags)$', name)
+        if name in ('NSStringEncoding',): return m[0]
+        return f'typedef {"NS_OPTIONS" if flags else "NS_ENUM"}({ty}, {name}) {{{body}}};'
+    text = re.sub(r'^(?:typedef\s+)?enum\s*(?:_?\w+\s*)?\{([^{}]*)\}\s*;\s*typedef\s+(NSU?Integer)\s+(\w+)\s*;', one, text, flags=re.M)
+    return re.sub(r'^typedef\s+enum\s*(?:\w+\s*)?\{([^{}]*)\}\s*(\w+)\s*;',
+                  lambda m: one([m[0], m[1], 'NSUInteger', m[2]]), text, flags=re.M)
+
+ENUM_MACROS = """
+#undef NS_ENUM
+#undef NS_OPTIONS
+#undef _GS_NAMED_ENUM
+#define _GS_NAMED_ENUM(ty, name) enum __attribute__((enum_extensibility(open))) name : ty name; enum name : ty
+#define NS_ENUM(...) _GS_GET_ENUM_MACRO(__VA_ARGS__,_GS_NAMED_ENUM,_GS_ANON_ENUM)(__VA_ARGS__)
+#define NS_OPTIONS(ty, name) enum __attribute__((flag_enum,enum_extensibility(open))) name : ty name; enum name : ty
+"""
+
+def nonnull(m):
+    # An #include may not appear inside a region.
+    if re.search(r'^#\s*(import|include)', m[0], re.M): return m[0]
+    return ('_Pragma("clang assume_nonnull begin")\n' + m[0] + '\n_Pragma("clang assume_nonnull end")')
+
+def main(src, dst):
+    if os.path.exists(dst): shutil.rmtree(dst)
+    shutil.copytree(src, dst, symlinks=False)
+    f = os.path.join(dst, 'Foundation')
+    n = 0
+    for name in sorted(os.listdir(f)):
+        p = os.path.join(f, name)
+        if not name.endswith('.h') or name == 'Foundation.h': continue
+        s = open(p, encoding='utf-8', errors='replace').read()
+        t = enums(convert(s))
+        # C functions that return a string or array never return nil.
+        t = re.sub(r'^(GS_EXPORT\s+NS(?:String|Array)\s*\*)\s*(?=\w+\s*\()', r'\1 _Nonnull ', t, flags=re.M)
+        if name == 'NSValue.h': t = numbers(t)
+        if name == 'NSObjCRuntime.h':
+            t = re.sub(r'(^#define NS_ENUM\(\.\.\.\).*$)', lambda m: m[1] + ENUM_MACROS, t, count=1, flags=re.M)
+        n += t.count('@property') - s.count('@property')
+        # Regions may not span #if, so open one per declaration block instead.
+        t = re.sub(r'^@(?:interface|protocol)\b(?![^\n]*;[^\S\n]*$).*?^@end\b[^\n]*$', nonnull, t, flags=re.M | re.S)
+        open(p, 'w', encoding='utf-8').write(bridge(t))
+    print(n, 'getters became properties')
+
+if __name__ == '__main__': main(*sys.argv[1:3])

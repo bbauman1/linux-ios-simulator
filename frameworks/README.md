@@ -33,9 +33,11 @@ for another compiler.
 | BackgroundTasks | Registering, submitting, launching and expiring a task on request | Launching by itself |
 | LocalAuthentication | `LAContext` with an answer that you choose | `LARight` and keys behind biometrics |
 | CoreServices, MobileCoreServices | The older `UTType…` functions and `kUTType…` names | Everything else |
+| CoreData | Compiled models, objects, relationships and delete rules, fetches with predicates and grouping, batch requests, merge policies, unique constraints, `NSFetchedResultsController`, adding what a new model version adds | History, iCloud, undo, mapping models, merge policies of your own. No comparison with Apple's yet |
 | SwiftData | `@Model`, relationships, `#Predicate`, `@Query`, `@ModelActor`, unique values, migration plans, saving by itself | History, iCloud, undo, models that inherit from models, `willSet` in models, custom data stores |
 | AppIntents | Declaring intents, entities, queries, shortcuts and summaries, running an intent with `perform()`, `Button(intent:)` | Siri, Shortcuts and Spotlight. Questions to the person throw `needsValue`; confirmations are always given |
 | DeviceCheck | Reports that it is not supported, as Apple's simulator does | |
+| AudioToolbox | System sounds, which are silent | Everything else |
 | MachO | The list of loaded images | Everything about the Mach-O file format |
 | SQLite3, zlib, libxml2 | The system's libraries under Apple's module names. libxml2 needs `libxml2-dev` when these are built | |
 
@@ -80,6 +82,13 @@ for another compiler.
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
 - **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch
   reads the whole table and applies the predicate in memory. A model's identifier is final when it is inserted, not when it is saved.
+- **CoreData** reads the models that `simbuild` compiles (`contracts/compiled-data-models.md`). Its store is an SQLite file in a format
+  of its own, not Apple's. Without Objective-C, properties and methods are written `@_NSManaged` and `@_NSManagedFunction`, which
+  `simbuild` and `simrewrite` do by themselves, and a subclass that overrides `init(entity:insertInto:)` marks it `required`. Swift
+  code needs `-plugin-path out/plugins`.
+- **Limits of CoreData in Swift.** A computed property can't be read by name, so not in a predicate either. The controller that a
+  fetched results delegate gets is equal to yours but not identical (`===`), and `as! NSFetchRequest<NSFetchRequestResult>` fails.
+  A fetch may show newer values than Apple's for objects that the context already holds.
 - **Darwin** is not in `out/` itself but in `out/darwin/include`. Packages that also support Linux ask `canImport(Darwin)` and would
   take the code meant for Apple. Add `-I out/darwin/include` only for a target that imports Darwin or MachO. It also needs the `os` module of
   `xcode-build/runtime/os`; if you have no copy, use the one in `out/darwin/os`.

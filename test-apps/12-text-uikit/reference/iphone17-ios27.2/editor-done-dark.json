@@ -1,0 +1,448 @@
+{
+ "role": "application",
+ "label": "TextUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Text",
+           "value": null,
+           "frame": [
+            0,
+            62,
+            402,
+            54
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Text",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              184,
+              73.667,
+              33.667,
+              20.667
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  132.0,
+                  370,
+                  293.667
+                 ],
+                 "children": [
+                  {
+                   "role": "textField",
+                   "label": null,
+                   "identifier": "name",
+                   "value": "Name",
+                   "frame": [
+                    16,
+                    132.0,
+                    370,
+                    34
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "textField",
+                   "label": null,
+                   "identifier": "email",
+                   "value": "Email",
+                   "frame": [
+                    16,
+                    178.0,
+                    370,
+                    34
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "textField",
+                   "label": null,
+                   "identifier": "password",
+                   "value": "Password",
+                   "frame": [
+                    16,
+                    224.0,
+                    370,
+                    34.0
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "textField",
+                   "label": null,
+                   "identifier": "amount",
+                   "value": "12.5",
+                   "frame": [
+                    16,
+                    270,
+                    370,
+                    34
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "scrollView",
+                   "label": null,
+                   "identifier": "editor",
+                   "value": "Ok\nTwo\nThree",
+                   "frame": [
+                    16,
+                    316,
+                    370,
+                    82
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": "_UITextSelectionRangeAdjustmentContainerView",
+                     "value": null,
+                     "frame": [
+                      16,
+                      316,
+                      370,
+                      38
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": "com.apple.text.grabber.leading",
+                       "value": null,
+                       "frame": [
+                        21,
+                        323,
+                        16.5,
+                        23.667
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          13.75,
+                          309.5,
+                          16.5,
+                          16.5
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          21,
+                          323,
+                          2,
+                          23.667
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": "com.apple.text.grabber.trailing",
+                       "value": null,
+                       "frame": [
+                        119,
+                        323,
+                        16.5,
+                        23.667
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          119,
+                          323,
+                          2,
+                          23.667
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          111.75,
+                          343.667,
+                          16.5,
+                          16.5
+                         ],
+                         "children": []
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "role": "scrollIndicator",
+                     "label": "Vertical scroll bar, 1 page",
+                     "identifier": null,
+                     "value": "0%",
+                     "frame": [
+                      353,
+                      316,
+                      30,
+                      82
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        380,
+                        277,
+                        3,
+                        36
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "scrollIndicator",
+                     "label": "Horizontal scroll bar, 1 page",
+                     "identifier": null,
+                     "value": "0%",
+                     "frame": [
+                      16,
+                      365,
+                      370,
+                      30
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        -23,
+                        392,
+                        36,
+                        3
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "12 characters",
+                   "identifier": "count",
+                   "value": null,
+                   "frame": [
+                    16,
+                    410,
+                    370,
+                    15.667
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": "Toolbar",
+           "identifier": "Toolbar",
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

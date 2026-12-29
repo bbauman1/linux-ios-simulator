@@ -20,6 +20,14 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item primaryAction:(nullable UIAction *)action;
 - (instancetype)initWithPrimaryAction:(nullable UIAction *)action;
 - (instancetype)initWithCustomView:(UIView *)view;
+- (instancetype)initWithTitle:(nullable NSString *)title menu:(nullable UIMenu *)menu;
+- (instancetype)initWithImage:(nullable UIImage *)image menu:(nullable UIMenu *)menu;
+- (instancetype)initWithPrimaryAction:(nullable UIAction *)action menu:(nullable UIMenu *)menu;
+- (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item menu:(nullable UIMenu *)menu;
++ (instancetype)flexibleSpaceItem;
++ (instancetype)fixedSpaceItemOfWidth:(CGFloat)width;
+/// Opens on a tap, or when held if the item also has an action.
+@property(nullable, nonatomic, copy) UIMenu *menu;
 @property(nonatomic) UIBarButtonItemStyle style;
 @property(nullable, nonatomic, weak) id target;
 @property(nullable, nonatomic) SEL action;

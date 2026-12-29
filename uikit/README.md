@@ -53,8 +53,12 @@ Each of these has a test in `tests/main.m`:
 - `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact with
   its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
   `UIActivityIndicatorView` (does not turn, no test)
-- Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
-  with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
+- Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet.
+- Menus, measured against test app 09 on iOS 18.0: `UIMenu` on buttons and bar buttons with sections, inline groups, states,
+  destructive and disabled rows, submenus that open over their parent, deferred elements and pop-up buttons that keep the choice;
+  `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
+  Palettes show as plain rows, subtitles and the order of a menu above its button are guesses, and iOS 27 glass menus are not done.
+  The looks of sheets and action sheets are not measured yet
 - `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
   updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet

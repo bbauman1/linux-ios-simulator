@@ -14,6 +14,7 @@ static int gFailures, gChecks;
 #include "../examples/CanvasApp.h"
 #include "../examples/ContactsApp.h"
 #include "../examples/SettingsApp.h"
+#include "../examples/MenusApp.h"
 #include "../examples/TasksApp.h"
 #include "../examples/StoreApp.h"
 #include "../examples/MotionApp.h"
@@ -1401,6 +1402,76 @@ static void DragAndRest(CGPoint a, CGPoint b) {
   SIMHostTouch(UITouchPhaseEnded, 0, b);
 }
 // The steps of test-apps/10-calendar-uikit/flow.json.
+// The steps of test-apps/09-menus-uikit/flow.json.
+static void Hold(CGPoint p) {
+  SIMHostTouch(UITouchPhaseBegan, 1, p);
+  SIMHostAdvance(1);
+  SIMHostTouch(UITouchPhaseEnded, 1, p);
+}
+static void TestMenus(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"menus"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  MenusPage *page;
+#define OPEN_MENUS SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(0.5); SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1); gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:page = [MenusPage new]]; SIMHostAdvance(0.5)
+#define STATUS(t) CHECK([page.status.text isEqual:@"Last action: " t], "%@", page.status.text)
+  OPEN_MENUS;
+  Both(dir, @"start");
+  SIMHostTap(Center(@"options")); SIMHostAdvance(1);
+  Both(dir, @"pull-down");
+  SIMHostTap(Center(@"Move")); SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Rename"));  // disabled
+  SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"Rename"));
+  STATUS("None");
+  SIMHostTap(Center(@"options")); SIMHostAdvance(1);
+  SIMHostTap(Center(@"Duplicate")); SIMHostAdvance(1);
+  Both(dir, @"after-duplicate");
+  STATUS("Duplicate");
+  // A finger can slide from the button to a row.
+  CGPoint p = Center(@"options");
+  SIMHostSwipe(p, CGPointMake(p.x + 40, p.y + 45), 0.5); SIMHostAdvance(1);
+  STATUS("Rename");
+
+  OPEN_MENUS;
+  SIMHostTap(Center(@"options")); SIMHostAdvance(1);
+  SIMHostTap(Center(@"Sort By")); SIMHostAdvance(1);
+  SIMHostTap(CGPointMake(100, 220)); SIMHostAdvance(1);  // the menu behind closes only the submenu
+  CHECK(!SIMHostFindElement(@"Date") && SIMHostFindElement(@"Rename"));
+  SIMHostTap(Center(@"Sort By")); SIMHostAdvance(1);
+  SIMHostTap(Center(@"Date")); SIMHostAdvance(1);
+  Both(dir, @"after-sort");
+  STATUS("Sort by Date");
+  SIMHostTap(Center(@"options")); SIMHostAdvance(1);
+  SIMHostTap(Center(@"Sort By")); SIMHostAdvance(1);
+  Both(dir, @"submenu");
+
+  OPEN_MENUS;
+  SIMHostTap(Center(@"size")); SIMHostAdvance(1);
+  SIMHostTap(Center(@"Large")); SIMHostAdvance(1);
+  Both(dir, @"after-pop-up");
+  STATUS("Large");
+  SIMHostTap(Center(@"size")); SIMHostAdvance(1);
+  Both(dir, @"pop-up");
+
+  OPEN_MENUS;
+  Hold(Center(@"card")); SIMHostAdvance(1.5);
+  CHECK(SIMHostFindElement(@"Remove"));
+  SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"Remove"));
+  Hold(Center(@"card")); SIMHostAdvance(1);
+  Both(dir, @"context-menu");
+  SIMHostTap(Center(@"Copy")); SIMHostAdvance(1);
+  Both(dir, @"after-context-menu");
+  STATUS("Copy");
+  SIMHostTap(Center(@"card")); SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"Remove"));  // a tap is not a press
+
+  OPEN_MENUS;
+  SIMHostTap(Center(@"more")); SIMHostAdvance(1);
+  Both(dir, @"bar-menu");
+  SIMHostTap(Center(@"Scan")); SIMHostAdvance(1);
+  STATUS("Scan");
+}
 static void TestCalendar(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"calendar"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -1742,7 +1813,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir);
-      TestMotion(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+      TestMotion(dir); TestMenus(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
@@ -1768,7 +1839,7 @@ int main(int argc, char **argv) {
     TestTextSizes(dir);
     TestTasks(dir);
     TestStore(dir);
-    TestMotion(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMotion(dir); TestMenus(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();
     TestPods();

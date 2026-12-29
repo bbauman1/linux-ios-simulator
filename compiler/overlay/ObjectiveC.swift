@@ -21,13 +21,13 @@ public func _convertObjCBoolToBool(_ x: ObjCBool) -> Bool { x.boolValue }
   public init(stringLiteral value: String) { self.init(value) }
   public var description: String { String(cString: sel_getName(self)) }
   // libobjc2 may hold several records for one selector, so compare by name.
-  public static func == (a: Selector, b: Selector) -> Bool { sel_isEqual(a, b).boolValue }
+  public static func == (a: Selector, b: Selector) -> Bool { sel_isEqual(a, b) }
   public func hash(into hasher: inout Hasher) { hasher.combine(description) }
 }
 
 @frozen public struct NSZone { @usableFromInline var pointer: OpaquePointer }
 
-extension NSObject: @retroactive Equatable, @retroactive Hashable {
+extension NSObject: Equatable, Hashable {
   public static func == (a: NSObject, b: NSObject) -> Bool { a.isEqual(b) }
-  public func hash(into hasher: inout Hasher) { hasher.combine(self.hash()) }
+  public func hash(into hasher: inout Hasher) { hasher.combine(self.hash) }
 }

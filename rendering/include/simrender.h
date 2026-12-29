@@ -257,7 +257,7 @@ SR_API void sr_context_fill_glass(SrContext *, const SrGlassShape *, int32_t cou
 SR_API int32_t sr_fonts_register_file(const char *path);  // returns the number of faces added
 SR_API int32_t sr_fonts_register_directory(const char *path);  // recursive
 // The app's language, such as "ja" or "zh-Hant". It decides whether Chinese characters, which Japanese, Korean and Chinese
-// draw differently, get Japanese, Korean, traditional or simplified shapes (the default).
+// draw differently, get Japanese, Korean, traditional or simplified shapes (the default). It also decides how words are hyphenated.
 SR_API void sr_fonts_set_language(const char *bcp47);
 SR_API int32_t sr_fonts_register_data(const void *data, size_t length);
 SR_API bool sr_font_family_exists(const char *family);
@@ -353,6 +353,13 @@ typedef struct {
 } SrParagraphFormat;
 SR_API SrParagraphFormat sr_paragraph_format_default(void);
 SR_API void sr_text_set_paragraph_format(SrText *, SrRange, const SrParagraphFormat *);  // UTF-16; a later call wins
+
+// Lets lines end inside a word, with a hyphen, as NSParagraphStyle's hyphenationFactor does: when a line broken between words
+// would fill less than this share of its width (0: never, the default; 1: whenever a part of the next word fits). Uses the
+// language given to sr_fonts_set_language, if /usr/share/hyphen (or SIMRENDER_HYPHEN_PATH) has patterns for it; Ubuntu's
+// hyphen-en-us package has the English ones. A soft hyphen (U+00AD) in the text works without this call. The hyphens
+// drawn are not part of any range.
+SR_API void sr_text_set_hyphenation(SrText *, SrRange, double factor);  // UTF-16; a later call wins
 
 SR_API SrTextLayout *sr_text_layout_create(const SrText *, const SrParagraphStyle *);
 // Tight size: longest line and total height, not rounded. UILabel rounds this
