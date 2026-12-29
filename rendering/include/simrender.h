@@ -54,6 +54,7 @@ typedef struct SrTextLayout SrTextLayout;  // CTFrame / laid-out UILabel or Text
 typedef struct SrLayer SrLayer;        // CALayer
 typedef struct SrAnimation SrAnimation;    // CAAnimation
 typedef struct SrSurface SrSurface;    // the simulated screen
+typedef struct SrGlassCache SrGlassCache;  // what glass keeps between frames
 
 SR_API void *sr_retain(void *object);
 SR_API void sr_release(void *object);
@@ -223,6 +224,25 @@ SR_API SrMaterial sr_material_system(SrMaterialKind, bool dark);
 // layer's own drawing is visible to it, not what is below the layer.
 SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd, const SrMaterial *, double opacity);
 
+// Liquid Glass (UIGlassEffect, glassEffect(_:in:)): the shapes, over what is already drawn, with rim light, outline and
+// shadow. Draw contents on top. As with materials, pass `opacity` for fades instead of using a layer. Under rotation or in
+// a recorded context it falls back to a plain translucent fill. The layer tree has the same as SR_GLASS.
+typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
+               SR_GLASS_FROSTED = 3 /* alerts: like regular glass, but nothing behind it stays sharp */ } SrGlass;
+typedef struct { SrRect rect; double corner_radius; } SrGlassShape;
+typedef struct {
+    SrGlass kind;
+    bool dark;       // dark appearance (regular and frosted glass)
+    SrColor tint;    // clear for none
+    double spacing;  // shapes closer than about half of this flow together
+} SrGlassStyle;
+// Keep one cache for each piece of glass (or group that flows together) from frame to frame, or pass NULL: the picture is
+// the same, but slower to make.
+SR_API SrGlassCache *sr_glass_cache_create(void);
+// Average brightness behind the glass in its last frame, 0...1, or -1 before that. See sr_layer_glass_luminance.
+SR_API double sr_glass_cache_luminance(const SrGlassCache *);
+SR_API void sr_context_fill_glass(SrContext *, const SrGlassShape *, int32_t count, const SrGlassStyle *, double opacity, SrGlassCache *);
+
 // ------------------------------------------------------------------ fonts
 // Family names understood besides the registered ones:
 //   "system", "system-rounded", "system-serif", "system-mono"
@@ -327,8 +347,6 @@ SR_API int32_t sr_text_layout_rects(const SrTextLayout *, SrRange, SrRect *out, 
 SR_API SrRange sr_text_layout_word_at(const SrTextLayout *, int64_t index);
 
 // ----------------------------------------------------------------- layers
-typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
-               SR_GLASS_FROSTED = 3 /* alerts: like regular glass, but nothing behind it stays sharp */ } SrGlass;
 typedef enum { SR_LAYER_PLAIN = 0, SR_LAYER_GRADIENT = 1, SR_LAYER_SHAPE = 2 } SrLayerKind;
 
 // Numeric properties. All are set, read and animated the same way, as an array
