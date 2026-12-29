@@ -1,0 +1,35 @@
+#pragma once
+// UIMenuElement, UIAction, UIMenu
+#import <Foundation/Foundation.h>
+NS_ASSUME_NONNULL_BEGIN
+@class UIImage, UIAction;
+typedef NS_ENUM(NSInteger, UIMenuElementState) { UIMenuElementStateOff, UIMenuElementStateOn, UIMenuElementStateMixed };
+typedef NS_OPTIONS(NSUInteger, UIMenuElementAttributes) { UIMenuElementAttributesDisabled = 1 << 0, UIMenuElementAttributesDestructive = 1 << 1, UIMenuElementAttributesHidden = 1 << 2, UIMenuElementAttributesKeepsMenuPresented = 1 << 3 };
+@interface UIMenuElement : NSObject <NSCopying>
+@property(nonatomic, readonly) NSString *title;
+@property(nullable, nonatomic, copy) NSString *subtitle;
+@property(nullable, nonatomic, readonly) UIImage *image;
+@end
+typedef void (^UIActionHandler)(__kindof UIAction *action);
+@interface UIAction : UIMenuElement
++ (instancetype)actionWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable NSString *)identifier handler:(UIActionHandler)handler;
++ (instancetype)actionWithHandler:(UIActionHandler)handler;
+@property(nonatomic, copy) NSString *title;
+@property(nullable, nonatomic, strong) UIImage *image;
+@property(nonatomic, readonly) NSString *identifier;
+@property(nonatomic) UIMenuElementAttributes attributes;
+@property(nonatomic) UIMenuElementState state;
+@property(nonatomic, readonly, nullable) id sender;
+@end
+typedef NS_OPTIONS(NSUInteger, UIMenuOptions) { UIMenuOptionsDisplayInline = 1 << 0, UIMenuOptionsDestructive = 1 << 1, UIMenuOptionsSingleSelection = 1 << 5, UIMenuOptionsDisplayAsPalette = 1 << 7 };
+/// Submenus are shown inline for now.
+@interface UIMenu : UIMenuElement
++ (instancetype)menuWithChildren:(NSArray<UIMenuElement *> *)children;
++ (instancetype)menuWithTitle:(NSString *)title children:(NSArray<UIMenuElement *> *)children;
++ (instancetype)menuWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable NSString *)identifier options:(UIMenuOptions)options children:(NSArray<UIMenuElement *> *)children;
+@property(nonatomic, readonly) NSString *identifier;
+@property(nonatomic, readonly) UIMenuOptions options;
+@property(nonatomic, readonly) NSArray<UIMenuElement *> *children;
+- (UIMenu *)menuByReplacingChildren:(NSArray<UIMenuElement *> *)children;
+@end
+NS_ASSUME_NONNULL_END

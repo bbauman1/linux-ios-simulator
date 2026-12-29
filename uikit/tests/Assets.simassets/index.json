@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "images": {
+    "Pattern": { "renditions": [
+      { "file": "files/Pattern.png", "scale": 1, "traits": {} },
+      { "file": "files/Pattern@2x.png", "scale": 2, "traits": {} },
+      { "file": "files/Pattern@3x.png", "scale": 3, "traits": {} } ] },
+    "DarkPair": { "rendering": "template", "renditions": [
+      { "file": "files/Pattern@3x.png", "scale": 3, "traits": {} },
+      { "file": "files/Pattern.png", "scale": 1, "traits": { "luminosity": "dark" } },
+      { "file": "files/missing.png", "scale": 3, "traits": { "idiom": "ipad", "luminosity": "dark" } } ] }
+  },
+  "colors": {
+    "Accent": [
+      { "space": "srgb", "components": [0.5, 0.25, 1, 1], "traits": {} },
+      { "system": "systemGreenColor", "traits": { "luminosity": "dark" } } ]
+  }
+}

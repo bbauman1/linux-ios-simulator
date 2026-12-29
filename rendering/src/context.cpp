@@ -1,0 +1,396 @@
+// Images and drawing contexts.
+#include "internal.h"
+
+#include "include/codec/SkCodec.h"
+#include "include/codec/SkJpegDecoder.h"
+#include "include/codec/SkPngDecoder.h"
+#include "include/codec/SkWebpDecoder.h"
+#include "include/effects/SkGradient.h"
+#include "include/effects/SkImageFilters.h"
+#include "include/encode/SkJpegEncoder.h"
+#include "include/encode/SkPngEncoder.h"
+
+#include <algorithm>
+
+static float deg(double r) { return (float)(r * 180 / 3.14159265358979323846); }
+
+// ----------------------------------------------------------------- images
+static SkImageInfo rgba_info(int w, int h, bool premul = true) {
+    return SkImageInfo::Make(w, h, kRGBA_8888_SkColorType, premul ? kPremul_SkAlphaType : kUnpremul_SkAlphaType, SkColorSpace::MakeSRGB());
+}
+sk_sp<SkSurface> make_surface(int w, int h) {
+    if (w <= 0 || h <= 0 || w > 32767 || h > 32767) return nullptr;
+    // Greyscale antialiasing without Skia's contrast boost, like iOS text.
+    SkSurfaceProps props(0, kUnknown_SkPixelGeometry, 0.0f, 1.0f);
+    return SkSurfaces::Raster(rgba_info(w, h), &props);
+}
+SrImage *wrap_image(sk_sp<SkImage> i, double scale) {
+    if (!i) return nullptr;
+    auto *r = new SrImage;
+    r->image = std::move(i);
+    r->scale = scale > 0 ? scale : 1;
+    return r;
+}
+
+SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stride, bool premul, double scale) {
+    if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * 4) return nullptr;
+    return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(rgba_info(w, h, premul), px, (size_t)stride)), scale);
+}
+SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) {
+    if (!data || !length) return nullptr;
+    static const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(), SkJpegDecoder::Decoder(), SkWebpDecoder::Decoder()};
+    auto codec = SkCodec::MakeFromData(SkData::MakeWithCopy(data, length), decoders);
+    if (!codec) return nullptr;
+    // Decode now, so that errors show here and drawing is cheap.
+    auto [img, result] = codec->getImage(rgba_info(codec->dimensions().width(), codec->dimensions().height()));
+    return result == SkCodec::kSuccess || result == SkCodec::kIncompleteInput ? wrap_image(std::move(img), scale) : nullptr;
+}
+SrImage *sr_image_create_subimage(const SrImage *i, SrRect r) {
+    if (!i) return nullptr;
+    SkIRect ir = sk(r).roundOut();
+    if (!ir.intersect(i->image->bounds())) return nullptr;
+    return wrap_image(i->image->makeSubset(nullptr, ir, {}), i->scale);
+}
+SrImage *sr_image_create_from_picture(const SrPicture *p, SrSize size, double scale, bool opaque) {
+    if (!p || !(scale > 0)) return nullptr;
+    auto s = make_surface((int)std::ceil(size.width * scale - 1e-6), (int)std::ceil(size.height * scale - 1e-6));
+    if (!s) return nullptr;
+    s->getCanvas()->clear(opaque ? SK_ColorBLACK : SK_ColorTRANSPARENT);
+    s->getCanvas()->scale((float)scale, (float)scale);
+    if (p->picture) s->getCanvas()->drawPicture(p->picture);
+    return wrap_image(s->makeImageSnapshot(), scale);
+}
+int32_t sr_image_pixel_width(const SrImage *i) { return i ? i->image->width() : 0; }
+int32_t sr_image_pixel_height(const SrImage *i) { return i ? i->image->height() : 0; }
+double sr_image_scale(const SrImage *i) { return i ? i->scale : 0; }
+SrSize sr_image_size(const SrImage *i) { return i ? SrSize{i->image->width() / i->scale, i->image->height() / i->scale} : SrSize{}; }
+bool sr_image_read_rgba(const SrImage *i, void *out, int64_t stride, bool premul) {
+    if (!i || !out || stride < (int64_t)i->image->width() * 4) return false;
+    return i->image->readPixels(nullptr, rgba_info(i->image->width(), i->image->height(), premul), out, (size_t)stride, 0, 0);
+}
+bool encode_image(SkImage *image, double q, SrDataWriter write, void *user) {
+    if (!image || !write) return false;
+    sk_sp<SkData> d;
+    if (q < 0) {
+        SkPngEncoder::Options o;
+        o.fZLibLevel = 3;
+        o.fFilterFlags = SkPngEncoder::FilterFlag::kSub;
+        d = SkPngEncoder::Encode(nullptr, image, o);
+    } else {
+        SkJpegEncoder::Options o;
+        o.fQuality = (int)std::lround(std::clamp(q, 0.0, 1.0) * 100);
+        d = SkJpegEncoder::Encode(nullptr, image, o);
+    }
+    if (!d) return false;
+    write(user, d->data(), d->size());
+    return true;
+}
+bool sr_image_encode(const SrImage *i, double q, SrDataWriter write, void *user) { return i && encode_image(i->image.get(), q, write, user); }
+
+// ---------------------------------------------------------------- helpers
+SkBlendMode blend_mode(int m) {
+    using B = SkBlendMode;
+    static const B t[] = {B::kSrcOver, B::kMultiply, B::kScreen, B::kOverlay, B::kDarken, B::kLighten, B::kColorDodge,
+        B::kColorBurn, B::kSoftLight, B::kHardLight, B::kDifference, B::kExclusion, B::kHue, B::kSaturation, B::kColor,
+        B::kLuminosity, B::kClear, B::kSrc, B::kSrcIn, B::kSrcOut, B::kSrcATop, B::kDstOver, B::kDstIn, B::kDstOut,
+        B::kDstATop, B::kXor, B::kDarken /* plus darker: closest */, B::kPlus};
+    return (unsigned)m < std::size(t) ? t[m] : B::kSrcOver;
+}
+SkSamplingOptions sampling(int f) {
+    if (f == SR_FILTER_NONE) return SkSamplingOptions(SkFilterMode::kNearest);
+    return SkSamplingOptions(SkFilterMode::kLinear, SkMipmapMode::kLinear);
+}
+sk_sp<SkColorFilter> tint_filter(SkColor4f c) { return SkColorFilters::Blend(c, SkColorSpace::MakeSRGB(), SkBlendMode::kSrcIn); }
+sk_sp<SkColorFilter> matrix_filter(const double *m) {
+    float f[20];
+    for (int i = 0; i < 20; i++) f[i] = (float)m[i];
+    return SkColorFilters::Matrix(f);
+}
+
+sk_sp<SkShader> gradient_shader(int type, const SrColor *colors, const double *loc, int n, SkPoint p0, double r0, SkPoint p1,
+                                double r1, uint32_t options, const SkMatrix *local) {
+    if (!colors || n <= 0) return nullptr;
+    std::vector<SkColor4f> c;
+    std::vector<float> pos;
+    auto clear = [](SkColor4f x) { x.fA = 0; return x; };
+    bool open = type != SR_GRADIENT_CONIC;
+    // Not extending past an end is a jump to transparent at that end.
+    if (open && !(options & SR_GRADIENT_DRAW_BEFORE)) {
+        c.push_back(clear(sk(colors[0])));
+        pos.push_back(loc ? std::clamp((float)loc[0], 0.f, 1.f) : 0);
+    }
+    for (int i = 0; i < n; i++) {
+        float at = loc ? (float)loc[i] : n > 1 ? (float)i / (n - 1) : 0;
+        c.push_back(sk(colors[i]));
+        pos.push_back(std::clamp(at, pos.empty() ? 0.f : pos.back(), 1.f));
+    }
+    if (open && !(options & SR_GRADIENT_DRAW_AFTER)) { c.push_back(clear(c.back())); pos.push_back(pos.back()); }
+    if (c.size() == 1) { c.push_back(c[0]); pos.push_back(1); }
+    // Colours blend without premultiplying, as CGGradient does.
+    SkGradient g({c, pos, SkTileMode::kClamp, SkColorSpace::MakeSRGB()}, {});
+    if (type == SR_GRADIENT_LINEAR) {
+        SkPoint pts[2] = {p0, p1};
+        return SkShaders::LinearGradient(pts, g, local);
+    }
+    if (type == SR_GRADIENT_RADIAL) return SkShaders::TwoPointConicalGradient(p0, (float)r0, p1, (float)r1, g, local);
+    SkMatrix m = local ? *local : SkMatrix::I();
+    m.preRotate(deg(r0), p0.x(), p0.y());
+    return SkShaders::SweepGradient(p0, g, &m);
+}
+
+void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
+               const SkSamplingOptions &smp, const SkPaint &paint, bool tiled) {
+    double l = std::max(0.0, caps[0]), t = std::max(0.0, caps[1]), r = std::max(0.0, caps[2]), b = std::max(0.0, caps[3]);
+    double fx = l + r > dst.width() && l + r > 0 ? dst.width() / (l + r) : 1;
+    double fy = t + b > dst.height() && t + b > 0 ? dst.height() / (t + b) : 1;
+    float sx[4] = {src.fLeft, (float)(src.fLeft + l * scale), (float)(src.fRight - r * scale), src.fRight};
+    float sy[4] = {src.fTop, (float)(src.fTop + t * scale), (float)(src.fBottom - b * scale), src.fBottom};
+    float dx[4] = {dst.fLeft, (float)(dst.fLeft + l * fx), (float)(dst.fRight - r * fx), dst.fRight};
+    float dy[4] = {dst.fTop, (float)(dst.fTop + t * fy), (float)(dst.fBottom - b * fy), dst.fBottom};
+    SkPaint p = paint;
+    p.setAntiAlias(false);  // antialiased inner edges would leave seams
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
+        SkRect s = {sx[x], sy[y], sx[x + 1], sy[y + 1]}, d = {dx[x], dy[y], dx[x + 1], dy[y + 1]};
+        if (s.isEmpty() || d.isEmpty()) continue;
+        // A repeated piece keeps its size along the axis that would stretch.
+        float w = tiled && x == 1 ? s.width() / (float)scale : d.width(), h = tiled && y == 1 ? s.height() / (float)scale : d.height();
+        if (w == d.width() && h == d.height()) { canvas->drawImageRect(img, s, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+        canvas->save();
+        canvas->clipRect(d, false);
+        for (int j = 0; j * h < d.height(); j++) for (int i = 0; i * w < d.width(); i++)
+            canvas->drawImageRect(img, s, SkRect::MakeXYWH(d.fLeft + i * w, d.fTop + j * h, w, h), smp, &p, SkCanvas::kStrict_SrcRectConstraint);
+        canvas->restore();
+    }
+}
+
+// ---------------------------------------------------------------- context
+struct SrContext : SrObject {
+    struct State {
+        SkColor4f fill = SkColors::kBlack, stroke = SkColors::kBlack;
+        double width = 1, miter = 10, alpha = 1, dash_phase = 0;
+        int cap = 0, join = 0, blend = 0, filter = SR_FILTER_LINEAR;
+        std::vector<double> dash;
+        bool aa = true;
+        SrSize shadow_offset{};
+        double shadow_blur = 0;
+        SkColor4f shadow = SkColors::kTransparent;
+    };
+    std::unique_ptr<SkPictureRecorder> recorder;
+    sk_sp<SkSurface> surface;
+    SkCanvas *canvas = nullptr;
+    double scale = 1;
+    std::vector<State> stack{State{}};
+    State &s() { return stack.back(); }
+
+    sk_sp<SkImageFilter> shadow() {
+        State &st = s();
+        if (st.shadow.fA <= 0) return nullptr;
+        // Core Graphics keeps shadows in base space, whatever the transform.
+        SkMatrix m = canvas->getLocalToDeviceAs3x3();
+        m.postScale((float)(1 / scale), (float)(1 / scale));
+        SkVector off = {(float)st.shadow_offset.width, (float)st.shadow_offset.height};
+        float k = 1;
+        if (auto i = m.invert()) {
+            off = i->mapVector(off.x(), off.y());
+            k = std::sqrt(std::fabs(i->getScaleX() * i->getScaleY() - i->getSkewX() * i->getSkewY()));
+        }
+        float sigma = (float)st.shadow_blur / 2 * k;
+        return SkImageFilters::DropShadow(off.x(), off.y(), sigma, sigma, st.shadow, SkColorSpace::MakeSRGB(), nullptr);
+    }
+    SkPaint paint(bool stroke = false) {
+        State &st = s();
+        SkPaint p;
+        SkColor4f c = stroke ? st.stroke : st.fill;
+        c.fA *= (float)st.alpha;
+        p.setColor4f(c);
+        p.setAntiAlias(st.aa);
+        p.setBlendMode(blend_mode(st.blend));
+        p.setImageFilter(shadow());
+        if (stroke) {
+            configure_stroke(p, st.width, st.cap, st.join, st.miter);
+            p.setPathEffect(dash_effect(st.dash.data(), (int)st.dash.size(), st.dash_phase));
+        }
+        return p;
+    }
+    SkPaint image_paint() {
+        SkPaint p = paint();
+        p.setColor4f({0, 0, 0, (float)s().alpha});
+        return p;
+    }
+    bool plain() { return s().blend == SR_BLEND_NORMAL && s().shadow.fA <= 0; }
+    void begin_group(const SkPaint &p) {
+        canvas->saveLayer(nullptr, &p);
+        stack.push_back(s());
+        s().alpha = 1;
+        s().blend = SR_BLEND_NORMAL;
+        s().shadow = SkColors::kTransparent;
+    }
+};
+SkCanvas *context_canvas(SrContext *c) { return c ? c->canvas : nullptr; }
+#define NEED_CANVAS(...) if (!c || !c->canvas) return __VA_ARGS__
+
+SrContext *sr_context_create_recording(SrSize size) { return sr_context_create_recording_rect({{0, 0}, size}); }
+SrContext *sr_context_create_recording_rect(SrRect rect) {
+    auto *c = new SrContext;
+    c->recorder = std::make_unique<SkPictureRecorder>();
+    c->canvas = c->recorder->beginRecording(sk(rect));
+    return c;
+}
+SrPicture *sr_context_finish_recording(SrContext *c) {
+    NEED_CANVAS(nullptr);
+    if (!c->recorder) return nullptr;
+    c->canvas->restoreToCount(1);
+    auto *p = new SrPicture;
+    p->picture = c->recorder->finishRecordingAsPicture();
+    c->canvas = nullptr;
+    c->recorder.reset();
+    return p;
+}
+SrContext *sr_context_create_bitmap(int32_t w, int32_t h, double scale) {
+    auto s = make_surface(w, h);
+    if (!s || !(scale > 0)) return nullptr;
+    auto *c = new SrContext;
+    c->surface = s;
+    c->canvas = s->getCanvas();
+    c->scale = scale;
+    c->canvas->scale((float)scale, (float)scale);
+    return c;
+}
+SrImage *sr_context_copy_image(SrContext *c) { return c && c->surface ? wrap_image(c->surface->makeImageSnapshot(), c->scale) : nullptr; }
+
+void sr_context_save(SrContext *c) { NEED_CANVAS(); c->canvas->save(); c->stack.push_back(SrContext::State(c->s())); }
+void sr_context_restore(SrContext *c) {
+    NEED_CANVAS();
+    if (c->stack.size() > 1) { c->canvas->restore(); c->stack.pop_back(); }
+}
+void sr_context_translate(SrContext *c, double x, double y) { NEED_CANVAS(); c->canvas->translate((float)x, (float)y); }
+void sr_context_scale(SrContext *c, double x, double y) { NEED_CANVAS(); c->canvas->scale((float)x, (float)y); }
+void sr_context_rotate(SrContext *c, double r) { NEED_CANVAS(); c->canvas->rotate(deg(r)); }
+void sr_context_concat(SrContext *c, SrAffine t) { NEED_CANVAS(); c->canvas->concat(sk(t)); }
+SrAffine sr_context_get_ctm(const SrContext *c) {
+    NEED_CANVAS(sr_affine_identity());
+    SkMatrix m = c->canvas->getLocalToDeviceAs3x3();
+    m.postScale((float)(1 / c->scale), (float)(1 / c->scale));
+    return {m.getScaleX(), m.getSkewY(), m.getSkewX(), m.getScaleY(), m.getTranslateX(), m.getTranslateY()};
+}
+void sr_context_clip_rect(SrContext *c, SrRect r) { NEED_CANVAS(); c->canvas->clipRect(sk(r), c->s().aa); }
+void sr_context_clip_path(SrContext *c, const SrPath *p, bool eo) { NEED_CANVAS(); c->canvas->clipPath(p ? p->path(eo) : SkPath(), c->s().aa); }
+SrRect sr_context_get_clip_bounds(const SrContext *c) { NEED_CANVAS(SrRect{}); return sr(c->canvas->getLocalClipBounds()); }
+
+#define SETTER(name, type, stmt) void sr_context_set_##name(SrContext *c, type v) { if (c) { auto &s = c->s(); stmt; } }
+SETTER(fill_color, SrColor, s.fill = sk(v))
+SETTER(stroke_color, SrColor, s.stroke = sk(v))
+SETTER(line_width, double, s.width = std::max(0.0, v))
+SETTER(line_cap, SrLineCap, s.cap = v)
+SETTER(line_join, SrLineJoin, s.join = v)
+SETTER(miter_limit, double, s.miter = v)
+SETTER(alpha, double, s.alpha = std::clamp(v, 0.0, 1.0))
+SETTER(blend_mode, SrBlendMode, s.blend = v)
+SETTER(antialias, bool, s.aa = v)
+SETTER(image_filter, SrImageFilter, s.filter = v)
+void sr_context_set_line_dash(SrContext *c, double phase, const double *l, int32_t n) {
+    if (!c) return;
+    c->s().dash_phase = phase;
+    if (l && n > 0) c->s().dash.assign(l, l + n); else c->s().dash.clear();
+}
+void sr_context_set_shadow(SrContext *c, SrSize off, double blur, SrColor color) {
+    if (!c) return;
+    c->s().shadow_offset = off;
+    c->s().shadow_blur = std::max(0.0, blur);
+    c->s().shadow = sk(color);
+}
+
+void sr_context_fill_rect(SrContext *c, SrRect r) { NEED_CANVAS(); c->canvas->drawRect(sk(r), c->paint()); }
+void sr_context_stroke_rect(SrContext *c, SrRect r) {
+    SrPath *p = sr_path_create();
+    double x = r.origin.x, y = r.origin.y, w = r.size.width, h = r.size.height;
+    sr_path_move(p, x + w, y);
+    sr_path_line(p, x, y);
+    sr_path_line(p, x, y + h);
+    sr_path_line(p, x + w, y + h);
+    sr_path_close(p);
+    sr_context_draw_path(c, p, SR_DRAW_STROKE);
+    sr_release(p);
+}
+void sr_context_clear_rect(SrContext *c, SrRect r) {
+    NEED_CANVAS();
+    SkPaint p;
+    p.setBlendMode(SkBlendMode::kClear);
+    c->canvas->drawRect(sk(r), p);
+}
+void sr_context_draw_path(SrContext *c, const SrPath *p, uint32_t mode) {
+    NEED_CANVAS();
+    if (!p) return;
+    if (mode & (SR_DRAW_FILL | SR_DRAW_EVEN_ODD)) c->canvas->drawPath(p->path(mode & SR_DRAW_EVEN_ODD), c->paint());
+    if ((mode & SR_DRAW_STROKE) && c->s().width > 0) c->canvas->drawPath(p->path(), c->paint(true));
+}
+void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
+    NEED_CANVAS();
+    if (!i) return;
+    SkPaint p = c->image_paint();
+    c->canvas->drawImageRect(i->image, sk(r), sampling(c->s().filter), &p);
+}
+void sr_context_draw_image_tinted(SrContext *c, const SrImage *i, SrRect r, SrColor tint) {
+    NEED_CANVAS();
+    if (!i) return;
+    SkPaint p = c->image_paint();
+    p.setColorFilter(tint_filter(sk(tint)));
+    c->canvas->drawImageRect(i->image, sk(r), sampling(c->s().filter), &p);
+}
+void sr_context_draw_image_nine(SrContext *c, const SrImage *i, double top, double left, double bottom, double right, SrRect r) {
+    NEED_CANVAS();
+    if (!i) return;
+    double caps[4] = {left, top, right, bottom};
+    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint());
+}
+void sr_context_draw_image_nine_tiled(SrContext *c, const SrImage *i, double top, double left, double bottom, double right, SrRect r) {
+    NEED_CANVAS();
+    if (!i) return;
+    double caps[4] = {left, top, right, bottom};
+    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), true);
+}
+void sr_context_draw_picture(SrContext *c, const SrPicture *p) {
+    NEED_CANVAS();
+    if (!p || !p->picture) return;
+    if (c->plain() && c->s().alpha >= 1) { c->canvas->drawPicture(p->picture); return; }
+    SkPaint paint = c->image_paint();
+    c->canvas->drawPicture(p->picture, nullptr, &paint);
+}
+void sr_context_draw_gradient(SrContext *c, SrGradientType type, const SrColor *colors, const double *loc, int32_t n,
+                              SrPoint p0, double r0, SrPoint p1, double r1, uint32_t options) {
+    NEED_CANVAS();
+    auto shader = gradient_shader(type, colors, loc, n, sk(p0), r0, sk(p1), r1, options);
+    if (!shader) return;
+    SkPaint p = c->image_paint();
+    p.setShader(std::move(shader));
+    c->canvas->drawPaint(p);
+}
+void sr_context_draw_text(SrContext *c, const SrTextLayout *t, SrPoint origin) {
+    NEED_CANVAS();
+    if (!t) return;
+    if (c->plain()) { draw_text(c->canvas, t, sk(origin), (float)c->s().alpha); return; }
+    SkPaint p = c->image_paint();
+    c->canvas->saveLayer(nullptr, &p);
+    draw_text(c->canvas, t, sk(origin), 1);
+    c->canvas->restore();
+}
+void sr_context_draw_glyphs(SrContext *c, const SrFont *f, const uint16_t *g, const SrPoint *pos, int32_t n) {
+    NEED_CANVAS();
+    if (!f || !g || !pos || n <= 0) return;
+    std::vector<SkPoint> p(n);
+    for (int i = 0; i < n; i++) p[i] = sk(pos[i]);
+    c->canvas->drawGlyphs({g, (size_t)n}, p, {0, 0}, f->skfont(), c->paint());
+}
+void sr_context_begin_layer(SrContext *c) { NEED_CANVAS(); c->begin_group(c->image_paint()); }
+void sr_context_end_layer(SrContext *c) { sr_context_restore(c); }
+void sr_context_begin_filter_layer(SrContext *c, double blur, const double *matrix) {
+    NEED_CANVAS();
+    SkPaint p = c->image_paint();
+    // Colour first, then blur, then the shadow of the result.
+    sk_sp<SkImageFilter> f;
+    if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(matrix), nullptr);
+    if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, f);
+    if (auto shadow = p.refImageFilter()) f = f ? SkImageFilters::Compose(shadow, f) : shadow;
+    p.setImageFilter(std::move(f));
+    c->begin_group(p);
+}

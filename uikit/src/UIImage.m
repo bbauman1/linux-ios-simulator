@@ -1,0 +1,347 @@
+#import "UIKitPrivate.h"
+#if SIM_HAS_SYMBOLS
+#include "simsymbols_simrender.h"
+#endif
+
+#pragma mark Asset catalogs (contracts/compiled-assets.md)
+
+// Where a bundle's resources may be. A plain executable's are next to it.
+static NSArray<NSString *> *ResourceFolders(NSBundle *b) {
+  NSMutableOrderedSet *s = [NSMutableOrderedSet new];
+  if (b.resourcePath) [s addObject:b.resourcePath];
+  if (b.bundlePath) [s addObject:b.bundlePath];
+  if (b == NSBundle.mainBundle && b.executablePath) [s addObject:b.executablePath.stringByDeletingLastPathComponent];
+  return s.array;
+}
+NSDictionary *SIMAssets(NSBundle *b) {
+  static NSMutableDictionary<NSString *, NSDictionary *> *cache;
+  if (!cache) cache = [NSMutableDictionary new];
+  b = b ?: NSBundle.mainBundle;
+  NSString *key = b.bundlePath ?: @"";
+  NSDictionary *hit = cache[key];
+  if (hit) return hit;
+  NSDictionary *found = @{};
+  for (NSString *f in ResourceFolders(b)) {
+    NSString *root = [f stringByAppendingPathComponent:@"Assets.simassets"];
+    NSData *d = [NSData dataWithContentsOfFile:[root stringByAppendingPathComponent:@"index.json"]];
+    id j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:NULL] : nil;
+    if (![j isKindOfClass:[NSDictionary class]]) continue;
+    NSMutableDictionary *m = [j mutableCopy];
+    m[@"root"] = root;
+    found = m;
+    break;
+  }
+  return cache[key] = found;
+}
+NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *t, CGFloat scale) {
+  NSDictionary *env = @{@"idiom" : @"iphone", @"luminosity" : t.userInterfaceStyle == UIUserInterfaceStyleDark ? @"dark" : @"light",
+                        @"widthClass" : @"compact", @"heightClass" : @"regular"};
+  NSDictionary *best = nil;
+  NSUInteger bestTraits = 0;
+  double bestCost = 0;
+  for (NSDictionary *v in variants) {
+    NSDictionary *traits = v[@"traits"];
+    BOOL fits = YES;
+    for (NSString *k in traits) if (![env[k] isEqual:traits[k]]) fits = NO;
+    if (!fits) continue;
+    double s = [v[@"scale"] doubleValue] ?: 1;
+    double cost = s >= scale ? s - scale : 100 + scale - s;  // nearest from above, else the largest
+    if (!best || traits.count > bestTraits || (traits.count == bestTraits && cost < bestCost)) { best = v; bestTraits = traits.count; bestCost = cost; }
+  }
+  return best;
+}
+
+#pragma mark Symbols
+
+@implementation UIImageConfiguration
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+@implementation UIImageSymbolConfiguration { @package CGFloat _size; UIImageSymbolWeight _weight; UIImageSymbolScale _scale; }
++ (instancetype)configurationWithPointSize:(CGFloat)p { return [self configurationWithPointSize:p weight:0]; }
++ (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w { return [self configurationWithPointSize:p weight:w scale:0]; }
++ (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w scale:(UIImageSymbolScale)s {
+  UIImageSymbolConfiguration *c = [self new];
+  c->_size = p; c->_weight = w; c->_scale = s;
+  return c;
+}
++ (instancetype)configurationWithWeight:(UIImageSymbolWeight)w { return [self configurationWithPointSize:0 weight:w scale:0]; }
++ (instancetype)configurationWithScale:(UIImageSymbolScale)s { return [self configurationWithPointSize:0 weight:0 scale:s]; }
++ (instancetype)configurationWithTextStyle:(UIFontTextStyle)t { return [self configurationWithTextStyle:t scale:0]; }
++ (instancetype)configurationWithTextStyle:(UIFontTextStyle)t scale:(UIImageSymbolScale)s { return [self configurationWithFont:[UIFont preferredFontForTextStyle:t] scale:s]; }
++ (instancetype)configurationWithFont:(UIFont *)f { return [self configurationWithFont:f scale:0]; }
++ (instancetype)configurationWithFont:(UIFont *)f scale:(UIImageSymbolScale)s {
+  double w = sr_font_weight(f.srFont);
+  return [self configurationWithPointSize:f.pointSize weight:MAX(1, MIN(9, (int)round(w / 100))) scale:s];
+}
+- (instancetype)configurationByApplyingConfiguration:(UIImageConfiguration *)other {
+  if (![other isKindOfClass:[UIImageSymbolConfiguration class]]) return self;
+  UIImageSymbolConfiguration *o = (id)other;
+  return [UIImageSymbolConfiguration configurationWithPointSize:o->_size ?: _size weight:o->_weight ?: _weight scale:o->_scale ?: _scale];
+}
+@end
+
+#pragma mark UIImage
+
+@implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; }
+// Takes over the caller's reference.
+- (instancetype)initTaking:(SrImage *)i {
+  if (!i) return nil;
+  if ((self = [super init])) { _i = i; _cg = (CGImageRef)(__bridge_retained void *)[[SIMCGImage alloc] initTaking:sr_retain(i)]; }
+  return self;
+}
+- (void)dealloc { sr_release(_i); CGImageRelease(_cg); }
+- (id)copyWithZone:(NSZone *)z { return self; }
+- (UIImage *)simVariant {
+  UIImage *v = [[UIImage alloc] initTaking:sr_retain(_i)];
+  v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode;
+  v->_simResizable = _simResizable; v->_tint = _tint; v->_bundle = _bundle; v->_name = _name;
+  v->_symbol = _symbol; v->_config = _config; v->_baselineOffsetFromBottom = _baselineOffsetFromBottom;
+  return v;
+}
++ (UIImage *)imageNamed:(NSString *)n { return [self imageNamed:n inBundle:nil compatibleWithTraitCollection:nil]; }
++ (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b compatibleWithTraitCollection:(UITraitCollection *)t {
+  if (!n.length) return nil;
+  b = b ?: NSBundle.mainBundle;
+  t = t ?: UITraitCollection.currentTraitCollection;
+  CGFloat scale = UIScreen.mainScreen.scale;
+  NSDictionary *assets = SIMAssets(b), *entry = assets[@"images"][n];
+  NSDictionary *r = SIMPickAsset(entry[@"renditions"], t, scale);
+  if (r) {
+    static NSCache *cache;
+    if (!cache) cache = [NSCache new];
+    NSString *path = [assets[@"root"] stringByAppendingPathComponent:r[@"file"]];
+    UIImage *i = [cache objectForKey:path];
+    if (i) return i;
+    NSData *d = [NSData dataWithContentsOfFile:path];
+    double s = [r[@"scale"] doubleValue] ?: 1;
+    i = d ? [[UIImage alloc] initWithData:d scale:s] : nil;
+    if (!i) { NSLog(@"[UIKit] Can't read the image \"%@\" (%@)", n, r[@"file"]); return nil; }
+    i->_bundle = b; i->_name = [n copy];
+    if ([entry[@"rendering"] isEqual:@"template"]) i->_renderingMode = UIImageRenderingModeAlwaysTemplate;
+    if ([entry[@"rendering"] isEqual:@"original"]) i->_renderingMode = UIImageRenderingModeAlwaysOriginal;
+    NSDictionary *c = r[@"capInsets"];
+    if (c) {
+      i->_capInsets = UIEdgeInsetsMake([c[@"top"] doubleValue] / s, [c[@"left"] doubleValue] / s, [c[@"bottom"] doubleValue] / s, [c[@"right"] doubleValue] / s);
+      i->_resizingMode = [r[@"centerMode"] isEqual:@"tile"] ? UIImageResizingModeTile : UIImageResizingModeStretch;
+    }
+    [cache setObject:i forKey:path];
+    return i;
+  }
+  NSString *ext = n.pathExtension.length ? n.pathExtension : @"png", *base = n.pathExtension.length ? n.stringByDeletingPathExtension : n;
+  for (NSString *folder in ResourceFolders(b))
+    for (NSString *suffix in @[ @"@3x", @"@2x", @"" ]) {
+      UIImage *i = [self imageWithContentsOfFile:[folder stringByAppendingPathComponent:[NSString stringWithFormat:@"%@%@.%@", base, suffix, ext]]];
+      if (i) return i;
+    }
+  return nil;
+}
++ (UIImage *)systemImageNamed:(NSString *)n { return [self systemImageNamed:n withConfiguration:nil]; }
+// Drawn at the screen's scale at its final size.
++ (UIImage *)systemImageNamed:(NSString *)n withConfiguration:(UIImageConfiguration *)c {
+#if SIM_HAS_SYMBOLS
+  if (!n.length) return nil;
+  UIImageSymbolConfiguration *k = [c isKindOfClass:[UIImageSymbolConfiguration class]] ? (id)c : nil;
+  SimSymbol s;
+  if (sim_symbol_lookup(n.UTF8String, k && k->_size > 0 ? k->_size : 17, k ? (int)k->_weight : 0, k && k->_scale > 0 ? (SimSymbolScale)k->_scale : SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MISSING) {
+    static NSMutableSet *logged;
+    if (!logged) logged = [NSMutableSet new];
+    if (![logged containsObject:n]) { [logged addObject:n]; NSLog(@"[UIKit] No symbol named \"%@\"", n); }
+  }
+  double scale = UIScreen.mainScreen.scale;
+  int32_t w = MAX(1, (int32_t)round(s.width * scale)), h = MAX(1, (int32_t)round(s.height * scale));
+  SrContext *ctx = sr_context_create_bitmap(w, h, scale);
+  SrColor black = sr_rgba(0, 0, 0, 1);
+  sim_symbol_draw(ctx, &s, &black, 1);
+  UIImage *i = [[self alloc] initTaking:sr_context_copy_image(ctx)];
+  sr_release(ctx);
+  i->_symbol = [n copy]; i->_config = k;
+  i->_baselineOffsetFromBottom = round(s.baseline * scale) / scale;
+  return i;
+#else
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ NSLog(@"[UIKit] Built without system symbols (SIMSYMBOLS_DIR)"); });
+  return nil;
+#endif
+}
+- (BOOL)isSymbolImage { return _symbol != nil; }
+- (UIImageConfiguration *)configuration { return _config; }
+- (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
+  if (!_symbol) return self;
+  UIImage *i = [UIImage systemImageNamed:_symbol withConfiguration:_config ? [_config configurationByApplyingConfiguration:c] : c];
+  i->_renderingMode = _renderingMode; i->_tint = _tint;
+  return i;
+}
+- (UIImage *)imageWithConfiguration:(UIImageConfiguration *)c { return [c isKindOfClass:[UIImageSymbolConfiguration class]] ? [self imageByApplyingSymbolConfiguration:(id)c] : self; }
+// The same named image as it should look with other traits.
+- (UIImage *)simImageForTraits:(UITraitCollection *)t {
+  if (!_name) return self;
+  UIImage *i = [UIImage imageNamed:_name inBundle:_bundle compatibleWithTraitCollection:t];
+  if (!i || i->_i == _i) return self;
+  UIImage *v = [i simVariant];
+  v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode; v->_simResizable = _simResizable; v->_tint = _tint;
+  return v;
+}
++ (UIImage *)imageWithContentsOfFile:(NSString *)p { return [[self alloc] initWithContentsOfFile:p]; }
++ (UIImage *)imageWithData:(NSData *)d { return [[self alloc] initWithData:d]; }
++ (UIImage *)imageWithData:(NSData *)d scale:(CGFloat)s { return [[self alloc] initWithData:d scale:s]; }
++ (UIImage *)imageWithCGImage:(CGImageRef)i { return [[self alloc] initWithCGImage:i]; }
+- (instancetype)initWithContentsOfFile:(NSString *)p {
+  NSData *d = [NSData dataWithContentsOfFile:p];
+  NSString *base = p.lastPathComponent.stringByDeletingPathExtension;
+  return d ? [self initWithData:d scale:[base hasSuffix:@"@3x"] ? 3 : [base hasSuffix:@"@2x"] ? 2 : 1] : nil;
+}
+- (instancetype)initWithData:(NSData *)d { return [self initWithData:d scale:1]; }
+- (instancetype)initWithData:(NSData *)d scale:(CGFloat)s { return [self initTaking:sr_image_create_encoded(d.bytes, d.length, s)]; }
+- (instancetype)initWithCGImage:(CGImageRef)i { return [self initTaking:sr_retain(SIMImage(i))]; }
+- (CGSize)size { SrSize s = sr_image_size(_i); return CGSizeMake(s.width, s.height); }
+- (CGFloat)scale { return sr_image_scale(_i); }
+- (CGImageRef)CGImage { return _cg; }
+- (UIColor *)simTint { return _tint; }
+- (UIImage *)imageWithRenderingMode:(UIImageRenderingMode)m { UIImage *v = [self simVariant]; v->_renderingMode = m; return v; }
+- (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)i { return [self resizableImageWithCapInsets:i resizingMode:UIImageResizingModeTile]; }
+- (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)i resizingMode:(UIImageResizingMode)m {
+  UIImage *v = [self simVariant];
+  v->_capInsets = i; v->_resizingMode = m; v->_simResizable = YES;
+  return v;
+}
+- (UIImage *)imageWithTintColor:(UIColor *)c { return [self imageWithTintColor:c renderingMode:_renderingMode]; }
+- (UIImage *)imageWithTintColor:(UIColor *)c renderingMode:(UIImageRenderingMode)m { UIImage *v = [self simVariant]; v->_tint = c; v->_renderingMode = m; return v; }
+- (void)drawAtPoint:(CGPoint)p { CGSize s = self.size; [self drawInRect:CGRectMake(p.x, p.y, s.width, s.height)]; }
+- (void)drawInRect:(CGRect)r { [self drawInRect:r blendMode:kCGBlendModeNormal alpha:1]; }
+- (void)drawInRect:(CGRect)r blendMode:(CGBlendMode)m alpha:(CGFloat)a {
+  CGContextRef ref = UIGraphicsGetCurrentContext();
+  SrContext *c = SIMContext(ref);
+  if (!c) return;
+  BOOL state = m != kCGBlendModeNormal || a != 1;
+  if (state) { CGContextSaveGState(ref); CGContextSetBlendMode(ref, m); CGContextSetAlpha(ref, a); }
+  UIEdgeInsets i = _capInsets;
+  if (_tint) sr_context_draw_image_tinted(c, _i, SIMRect(r), SIMColor(_tint.CGColor));
+  else if (UIEdgeInsetsEqualToEdgeInsets(i, UIEdgeInsetsZero) && !_simResizable) sr_context_draw_image(c, _i, SIMRect(r));
+  else if (_resizingMode == UIImageResizingModeTile) sr_context_draw_image_nine_tiled(c, _i, i.top, i.left, i.bottom, i.right, SIMRect(r));
+  else sr_context_draw_image_nine(c, _i, i.top, i.left, i.bottom, i.right, SIMRect(r));
+  if (state) CGContextRestoreGState(ref);
+}
+@end
+
+static void Append(void *user, const void *bytes, size_t n) { [(__bridge NSMutableData *)user appendBytes:bytes length:n]; }
+static NSData *Encode(UIImage *i, double q) {
+  NSMutableData *d = [NSMutableData new];
+  return i && sr_image_encode(SIMImage(i.CGImage), q, Append, (__bridge void *)d) ? d : nil;
+}
+NSData *UIImagePNGRepresentation(UIImage *i) { return Encode(i, -1); }
+NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(0, MIN(1, q))); }
+
+#pragma mark Drawing into images
+
+@implementation UIGraphicsImageRendererFormat
+- (instancetype)init { if ((self = [super init])) _scale = UIScreen.mainScreen.scale; return self; }
++ (instancetype)defaultFormat { return [self new]; }
++ (instancetype)preferredFormat { return [self new]; }
+@end
+
+@interface UIGraphicsImageRendererContext () { @public SIMCGContext *_c; CGSize _size; }
+@property(nonatomic) UIGraphicsImageRendererFormat *format;
+@end
+@implementation UIGraphicsImageRendererContext
+- (instancetype)initWithSize:(CGSize)s format:(UIGraphicsImageRendererFormat *)f {
+  if ((self = [super init])) {
+    CGFloat k = f.scale > 0 ? f.scale : UIScreen.mainScreen.scale;
+    _size = s; _format = f;
+    _c = [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)ceil(s.width * k), (int32_t)ceil(s.height * k), k)];
+    if (f.opaque) {
+      sr_context_save(_c->_c);
+      sr_context_set_fill_color(_c->_c, sr_rgba(0, 0, 0, 1));
+      sr_context_fill_rect(_c->_c, sr_rect(0, 0, s.width, s.height));
+      sr_context_restore(_c->_c);
+    }
+  }
+  return self;
+}
+- (CGContextRef)CGContext { return _c.ref; }
+- (UIImage *)currentImage { return [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; }
+- (void)fillRect:(CGRect)r { CGContextFillRect(self.CGContext, r); }
+- (void)strokeRect:(CGRect)r { CGContextStrokeRect(self.CGContext, r); }
+- (void)clipToRect:(CGRect)r { CGContextClipToRect(self.CGContext, r); }
+@end
+
+@implementation UIGraphicsImageRenderer { CGRect _bounds; UIGraphicsImageRendererFormat *_format; }
+- (instancetype)initWithSize:(CGSize)s { return [self initWithSize:s format:[UIGraphicsImageRendererFormat new]]; }
+- (instancetype)initWithSize:(CGSize)s format:(UIGraphicsImageRendererFormat *)f { return [self initWithBounds:(CGRect){CGPointZero, s} format:f]; }
+- (instancetype)initWithBounds:(CGRect)b format:(UIGraphicsImageRendererFormat *)f { if ((self = [super init])) { _bounds = b; _format = f; } return self; }
+- (UIImage *)imageWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions {
+  UIGraphicsImageRendererContext *c = [[UIGraphicsImageRendererContext alloc] initWithSize:_bounds.size format:_format];
+  CGContextTranslateCTM(c.CGContext, -_bounds.origin.x, -_bounds.origin.y);
+  UIGraphicsPushContext(c.CGContext);
+  @try { actions(c); } @finally { UIGraphicsPopContext(); }
+  return c.currentImage;
+}
+- (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions { return UIImagePNGRepresentation([self imageWithActions:actions]); }
+@end
+
+static NSMutableArray<UIGraphicsImageRendererContext *> *gImageContexts;
+void UIGraphicsBeginImageContextWithOptions(CGSize size, BOOL opaque, CGFloat scale) {
+  if (!gImageContexts) gImageContexts = [NSMutableArray new];
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new];
+  f.opaque = opaque;
+  if (scale > 0) f.scale = scale;
+  UIGraphicsImageRendererContext *c = [[UIGraphicsImageRendererContext alloc] initWithSize:size format:f];
+  [gImageContexts addObject:c];
+  UIGraphicsPushContext(c.CGContext);
+}
+UIImage *UIGraphicsGetImageFromCurrentImageContext(void) { return gImageContexts.lastObject.currentImage; }
+void UIGraphicsEndImageContext(void) { if (gImageContexts.count) { [gImageContexts removeLastObject]; UIGraphicsPopContext(); } }
+void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (c) CGContextFillRect(c, r); }
+
+#pragma mark UIImageView
+
+@implementation UIImageView
+- (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) self.userInteractionEnabled = NO; return self; }
+- (instancetype)initWithImage:(UIImage *)i { return [self initWithImage:i highlightedImage:nil]; }
+- (instancetype)initWithImage:(UIImage *)i highlightedImage:(UIImage *)h {
+  CGSize s = i ? i.size : CGSizeZero;
+  if ((self = [self initWithFrame:CGRectMake(0, 0, s.width, s.height)])) { _highlightedImage = h; self.image = i; }
+  return self;
+}
+- (void)setImage:(UIImage *)i {
+  BOOL resized = !CGSizeEqualToSize(i ? i.size : CGSizeZero, _image ? _image.size : CGSizeZero);
+  _image = i;
+  [self simShowImage];
+  if (resized) [self invalidateIntrinsicContentSize];
+}
+- (void)setPreferredSymbolConfiguration:(UIImageSymbolConfiguration *)c { _preferredSymbolConfiguration = c; self.image = _image; [self invalidateIntrinsicContentSize]; }
+// Settings made on the image itself win over the view's.
+- (UIImage *)simConfigured:(UIImage *)i {
+  UIImageSymbolConfiguration *mine = _preferredSymbolConfiguration;
+  if (!mine || !i.symbolImage) return i;
+  return [i imageByApplyingSymbolConfiguration:i.configuration ? [mine configurationByApplyingConfiguration:i.configuration] : mine];
+}
+- (void)setHighlightedImage:(UIImage *)i { _highlightedImage = i; [self simShowImage]; }
+- (void)setHighlighted:(BOOL)h { _highlighted = h; [self simShowImage]; }
+- (void)setContentMode:(UIViewContentMode)m { [super setContentMode:m]; [self simShowImage]; }
+- (void)tintColorDidChange { [self simShowImage]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; [self simShowImage]; }
+- (void)simShowImage {
+  UITraitCollection *t = self.traitCollection;
+  UIImage *i = [[self simConfigured:_highlighted && _highlightedImage ? _highlightedImage : _image] simImageForTraits:t];
+  CALayer *l = self.layer;
+  SrLayer *s = l.srLayer;
+  l.contents = (__bridge id)i.CGImage;
+  UIViewContentMode m = self.contentMode;  // SrGravity is the same list without Redraw
+  sr_layer_set_number(s, SR_CONTENTS_GRAVITY, m < UIViewContentModeRedraw ? (int)m : m == UIViewContentModeRedraw ? 0 : (int)m - 1);
+  BOOL template = i.renderingMode == UIImageRenderingModeAlwaysTemplate || (i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic);
+  UIColor *tint = template ? (i.simTint ?: self.tintColor) : i.simTint;
+  [l simSet:SR_CONTENTS_TINT color:[tint resolvedColorWithTraitCollection:t].CGColor];
+  double center[4] = {0, 0, 1, 1};
+  UIEdgeInsets c = i.capInsets;
+  CGSize z = i ? i.size : CGSizeZero;
+  if (z.width > 0 && z.height > 0) {
+    center[0] = c.left / z.width; center[1] = c.top / z.height;
+    center[2] = MAX(0, 1 - (c.left + c.right) / z.width); center[3] = MAX(0, 1 - (c.top + c.bottom) / z.height);
+  }
+  sr_layer_set(s, SR_CONTENTS_CENTER, center, 4);
+  sr_layer_set_number(s, SR_CONTENTS_TILED, i.simResizable && i.resizingMode == UIImageResizingModeTile);
+}
+- (CGSize)intrinsicContentSize { return _image ? [self simConfigured:_image].size : CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric); }
+- (CGSize)sizeThatFits:(CGSize)s { return _image ? [self simConfigured:_image].size : s; }
+- (NSString *)simAccessibilityRole { return @"image"; }
+@end
