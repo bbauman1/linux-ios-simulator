@@ -47,8 +47,10 @@ public struct Song: _MusicResource, MusicPropertyContainer, PlayableMusicItem {
   public var composers: MusicItemCollection<Artist>? { related("composers") }
   public var genres: MusicItemCollection<Genre>? { related("genres") }
   public var musicVideos: MusicItemCollection<MusicVideo>? { related("music-videos") }
+  public var station: Station? { (related("station") as MusicItemCollection<Station>?)?.first }
 }
 extension PartialMusicAsyncProperty where Root == Song {
+  public static var station: MusicRelationshipProperty<Song, Station> { .init("station", .relationship) }
   public static var albums: MusicRelationshipProperty<Song, Album> { .init("albums", .relationship) }
   public static var artists: MusicRelationshipProperty<Song, Artist> { .init("artists", .relationship) }
   public static var composers: MusicRelationshipProperty<Song, Artist> { .init("composers", .relationship) }
@@ -132,8 +134,10 @@ public struct Artist: _MusicResource, MusicPropertyContainer {
   public var singles: MusicItemCollection<Album>? { related("singles", view: true) }
   public var topMusicVideos: MusicItemCollection<MusicVideo>? { related("top-music-videos", view: true) }
   public var topSongs: MusicItemCollection<Song>? { related("top-songs", view: true) }
+  public var station: Station? { (related("station") as MusicItemCollection<Station>?)?.first }
 }
 extension PartialMusicAsyncProperty where Root == Artist {
+  public static var station: MusicRelationshipProperty<Artist, Station> { .init("station", .relationship) }
   public static var albums: MusicRelationshipProperty<Artist, Album> { .init("albums", .relationship) }
   public static var genres: MusicRelationshipProperty<Artist, Genre> { .init("genres", .relationship) }
   public static var musicVideos: MusicRelationshipProperty<Artist, MusicVideo> { .init("music-videos", .relationship) }
