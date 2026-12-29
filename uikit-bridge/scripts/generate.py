@@ -711,7 +711,9 @@ class Generator:
             s = self.sel(d.selector)
             call = f"unsafeBitCast(f, to: ({self.cfunc([t for t, _ in args], '_P?')}).self)({', '.join(['c', f'_S[{s}]!'] + [t.to(e) for t, e in args])})"
             a = ", ".join((f"{p.label}: " if p.label != '_' else '') + self.default(p) for p in primary.params)
-            if d.name == "init()" and any(signature(p) == "init()" for p in parent): continue
+            if d.name == "init()" and any(signature(p) == "init()" for p in parent):
+                if designated and primary.name != "init()": self.line(f"  public override convenience init() {{ self.init({a}) }}")
+                continue
             over = "override " if any(signature(p) == signature(d) for p in parent) else ""
             fail = "return nil" if d.failable else 'fatalError("%s returned nil")' % d.selector
             self.line(f"  public {over}convenience init{'?' if d.failable else ''}({', '.join(p.declare() for p in d.params)}) {{ guard _prepare(type(of: self), alloc: {'false' if d.cls else 'true'}, {s}, {{ c, f in {call} }}) else {{ {fail} }}; self.init({a}) }}")
