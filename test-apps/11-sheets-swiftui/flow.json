@@ -1,0 +1,30 @@
+{
+  "scenarios": [
+    { "steps": [
+      { "shot": "start" },
+      { "record": "sheet" }, { "tap": "sheet" }, { "wait": 1.5 }, { "tap": "done" }, { "wait": 1 }, { "stopRecord": true },
+      { "shot": "after-sheet" }, { "tap": "sheet" }, { "wait": 1 }, { "shot": "sheet" },
+      { "drag": [200, 100, 200, 700] }, { "wait": 1 }, { "shot": "sheet-dragged-away" }
+    ] },
+    { "steps": [
+      { "record": "detents" }, { "tap": "detents" }, { "wait": 1.5 },
+      { "drag": [200, 445, 200, 100] }, { "wait": 1.5 }, { "stopRecord": true },
+      { "shot": "detent-large" }
+    ] },
+    { "steps": [{ "tap": "detents" }, { "wait": 1 }, { "shot": "detent-medium" }, { "drag": [200, 445, 200, 660] }, { "wait": 1 }, { "shot": "detent-small" }] },
+    { "steps": [
+      { "record": "cover" }, { "tap": "cover" }, { "wait": 1.5 }, { "tap": "done" }, { "wait": 1 }, { "stopRecord": true },
+      { "tap": "cover" }, { "wait": 1 }, { "shot": "cover" }
+    ] },
+    { "steps": [
+      { "record": "alert" }, { "tap": "alert" }, { "wait": 1.5 }, { "tapLabel": "Cancel" }, { "wait": 1 }, { "stopRecord": true },
+      { "tap": "alert" }, { "wait": 1 }, { "shot": "alert" }, { "tapLabel": "Delete" }, { "wait": 1 }, { "shot": "after-alert" }
+    ] },
+    { "steps": [{ "tap": "prompt" }, { "wait": 1 }, { "shot": "prompt" }, { "type": "Trips" }, { "tapLabel": "Save" }, { "wait": 1 }, { "shot": "after-prompt" }] },
+    { "steps": [
+      { "record": "choices" }, { "tap": "choices" }, { "wait": 1.5 }, { "tapLabel": "Share" }, { "wait": 1 }, { "stopRecord": true },
+      { "tap": "choices" }, { "wait": 1 }, { "shot": "choices" }
+    ] },
+    { "steps": [{ "tap": "popover" }, { "wait": 1 }, { "shot": "popover" }] }
+  ]
+}
