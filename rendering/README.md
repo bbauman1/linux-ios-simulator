@@ -90,6 +90,11 @@ everything can take a quarter longer from run to run):
 | Tab bar, changing size every frame | 3.1 ms |
 | Tab bar, nothing behind it moves | 0.2 ms |
 
+A whole frame of a real app, `test-apps/06-store-swiftui`, takes 17 ms while its photos scroll behind a glass tab bar and a
+blurred navigation bar, or 15 ms with the iOS 18 bars: 4 ms for views and layout, 10 to 12 for drawing and 1.6 to read the
+pixels. To repeat it, run `swiftui/scripts/run-app.sh` with `CONFIGURATION=release SIM_FRAME_TIMES=200`. An image that is
+drawn at the same size again comes from a scaled copy; the copies take at most 64 MB.
+
 Not there yet: the colour fringes and the lifted lens while a tab is dragged, the stronger shadow over text, and glass on
 rotated layers (a plain translucent fill). The neck between merging shapes is slightly thicker than Apple's.
 
