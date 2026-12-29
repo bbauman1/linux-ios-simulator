@@ -11,9 +11,10 @@ typedef struct { char magic[4]; uint32_t name_count, glyph_count, name_bytes; } 
 typedef struct {
     uint32_t name;
     uint16_t glyph, inner;            // inner: the drawing used inside a circle or square
-    uint16_t stand_in;
-    uint16_t width, height, baseline; // hundredths of a point at 100 pt, regular, medium; 0 if not measured.
-                                      // baseline has 32768 added, since it can be negative
+    uint16_t flags;                   // 1: stand-in; then for each enclosure, 2 bits: iOS has it, and has its .fill
+    // Hundredths of a point at 100 pt, regular, medium. Width is 0 if not measured.
+    uint16_t width, height;
+    int16_t baseline, inset_left, inset_right;
 } Entry;
 typedef struct { uint32_t outline[4]; } Glyph;  // thin, light, regular, bold; byte offsets
 typedef struct { int16_t left, top, right, bottom; uint16_t verb_count, value_count; } Outline;
@@ -25,7 +26,10 @@ typedef struct { double half_width, half_height, radius; } Enclosure;
 static const Enclosure kEnclosures[6] = {{0, 0, 0}, {104, 104, 104}, {96, 96, 40}, {116, 88, 32}, {88, 116, 32}, {96, 96, 50}};
 
 #define UNIT (1.0 / 64)      // stored coordinates to the 256-unit box
-#define CAP_HEIGHT 0.7045    // San Francisco's, in ems: icons are centred on it
+// San Francisco's, in ems. Icons are centred on the capitals; alignment rectangles are the height of a line.
+#define CAP_HEIGHT 0.7045
+#define ASCENT 0.952148
+#define DESCENT 0.241211
 static const double kStroke[4] = {8, 12, 16, 24};
 
 // Sizes, in ems, fitted to the image sizes in data/measurements.json (UIKit, iOS 27.2).
@@ -81,13 +85,14 @@ static const Entry *resolve(const char *name, size_t length, int32_t *enclosure,
                   : strip(name, &rest, ".rectangle") ? ENCLOSE_RECTANGLE
                   : strip(name, &rest, ".app") ? ENCLOSE_APP : ENCLOSE_NONE;
     if (shape) {
-        char hidden[4] = "=";
-        if (rest <= 2) {  // a letter or a number
+        char hidden[80] = "=";  // a letter, a number, or a name that exists only inside a shape
+        if (rest < sizeof hidden - 1) {
             memcpy(hidden + 1, name, rest);
             entry = find(hidden, rest + 1);
         }
         if (!entry) entry = find(name, rest);
-        if (entry) { *enclosure = shape | filled; return entry; }
+        // Leave out combinations that iOS does not have.
+        if (entry && entry->flags >> (2 * shape - 1 + (filled ? 1 : 0)) & 1) { *enclosure = shape | filled; return entry; }
     }
     for (size_t i = 0; i < sizeof languages / sizeof *languages; i++) {
         size_t base = length;
@@ -106,7 +111,7 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
     int w = outline_for_weight[weight < 0 || weight > 9 ? 0 : weight];
     SimSymbol symbol = {0};
     const Entry *entry = resolve(name ? name : "", name ? strlen(name) : 0, &symbol.impl.enclosure, &symbol.match);
-    if (entry->stand_in && symbol.match == SIM_SYMBOL_MATCH) symbol.match = SIM_SYMBOL_STAND_IN;
+    if ((entry->flags & 1) && symbol.match == SIM_SYMBOL_MATCH) symbol.match = SIM_SYMBOL_STAND_IN;
 
     double left, top, right, bottom;  // of the ink, in box units
     double stroke = kStroke[w];
@@ -144,7 +149,7 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
     if (sized->width) {
         width = sized->width / 1e4 * factor + extra;
         height = sized->height / 1e4 * factor + extra;
-        off_center = (sized->baseline - 32768 - sized->height / 2.0) / 1e4 + CAP_HEIGHT / 2;
+        off_center = (sized->baseline - sized->height / 2.0) / 1e4 + CAP_HEIGHT / 2;
         double fit_x = (width - 2 * margin) / ink_width, fit_y = (height - 2 * margin) / ink_height;
         double fit = fit_x < fit_y ? fit_x : fit_y;
         // Where our picture has other proportions than Apple's, let it use the margins before it gets too small.
@@ -163,10 +168,33 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
     symbol.baseline = (height / 2 - CAP_HEIGHT / 2 + off_center * factor) * point_size;
     k *= point_size;
     symbol.impl.scale = k;
+    symbol.impl.enclosure |= (int32_t)(sized - entries()) << 8;
     symbol.impl.x = symbol.width / 2 - k * (left + right) / 2;
     symbol.impl.y = symbol.height / 2 - k * (top + bottom) / 2;
     *out = symbol;
     return symbol.match;
+}
+
+SimSymbolLayout sim_symbol_layout(const SimSymbol *symbol, double point_size) {
+    const Entry *sized = &entries()[symbol->impl.enclosure >> 8];
+    SimSymbolLayout layout = {0};
+    if (sized->width) {
+        layout.left = symbol->width * sized->inset_left / sized->width;
+        layout.right = symbol->width * sized->inset_right / sized->width;
+    }
+    layout.top = symbol->height - symbol->baseline - ASCENT * point_size;
+    layout.bottom = symbol->baseline - DESCENT * point_size;
+
+    double k = symbol->impl.scale;
+    const Enclosure e = kEnclosures[symbol->impl.enclosure & 7];
+    const Outline *g = symbol->impl.glyph;
+    double left = e.radius ? 128 - e.half_width : g->left * UNIT, right = e.radius ? 128 + e.half_width : g->right * UNIT;
+    double top = e.radius ? 128 - e.half_height : g->top * UNIT, bottom = e.radius ? 128 + e.half_height : g->bottom * UNIT;
+    layout.ink_x = symbol->impl.x + k * left;
+    layout.ink_y = symbol->impl.y + k * top;
+    layout.ink_width = k * (right - left);
+    layout.ink_height = k * (bottom - top);
+    return layout;
 }
 
 typedef struct { const SimSymbol *symbol; SimSymbolVisitor visit; void *user; } Pen;
@@ -224,8 +252,7 @@ const char *sim_symbol_name_at(int32_t index) {
     // Names starting with '=' are internal and sort together.
     const uint32_t count = header()->name_count;
     if (index < 0) return NULL;
-    const Entry *first = find("=0", 2);
-    uint32_t hidden_start = (uint32_t)(first - entries()), hidden_end = hidden_start;
+    uint32_t hidden_start = (uint32_t)(find("=0", 2) - entries()), hidden_end = hidden_start;
     while (hidden_end < count && names()[entries()[hidden_end].name] == '=') hidden_end++;
     uint32_t i = (uint32_t)index < hidden_start ? (uint32_t)index : (uint32_t)index + (hidden_end - hidden_start);
     return i < count ? names() + entries()[i].name : NULL;
