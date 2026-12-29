@@ -251,6 +251,9 @@ SR_API void sr_context_fill_glass(SrContext *, const SrGlassShape *, int32_t cou
 // "system"; use sr_font_family_exists to tell.
 SR_API int32_t sr_fonts_register_file(const char *path);  // returns the number of faces added
 SR_API int32_t sr_fonts_register_directory(const char *path);  // recursive
+// The app's language, such as "ja" or "zh-Hant". It decides whether Chinese characters, which Japanese, Korean and Chinese
+// draw differently, get Japanese, Korean, traditional or simplified shapes (the default).
+SR_API void sr_fonts_set_language(const char *bcp47);
 SR_API int32_t sr_fonts_register_data(const void *data, size_t length);
 SR_API bool sr_font_family_exists(const char *family);
 SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family), void *user);
@@ -275,6 +278,8 @@ SR_API SrPath *sr_font_copy_glyph_path(const SrFont *, uint16_t glyph);
 
 // ------------------------------------------------------------------- text
 typedef enum { SR_ALIGN_LEFT = 0, SR_ALIGN_CENTER = 1, SR_ALIGN_RIGHT = 2, SR_ALIGN_JUSTIFIED = 3, SR_ALIGN_NATURAL = 4 } SrTextAlign;  // = NSTextAlignment on iOS
+// NATURAL is left, unless the direction is set to RTL. As in UIKit, Arabic or Hebrew letters alone do not move text to the
+// right: in an app that runs in such a language, ask for the right.
 typedef enum {  // = NSLineBreakMode
     SR_BREAK_WORD_WRAP = 0, SR_BREAK_CHAR_WRAP = 1, SR_BREAK_CLIP = 2,
     SR_BREAK_TRUNCATE_HEAD = 3, SR_BREAK_TRUNCATE_TAIL = 4, SR_BREAK_TRUNCATE_MIDDLE = 5

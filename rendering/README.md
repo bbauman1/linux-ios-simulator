@@ -104,8 +104,8 @@ rotated layers (a plain translucent fill). The neck between merging shapes is sl
 Apple's fonts are not included and must not be added. `"system"` is Inter, scaled to San Francisco's capital height, with
 San Francisco's line height, and widths fitted as described under "Text widths".
 
-Letters Inter lacks come from the Noto fonts, at their own size and spacing. `scripts/compare-text.py` compares text in many
-scripts with UIKit's, once `test-apps/text-probe` has Apple's captures.
+Letters Inter lacks come from the Noto fonts, sized, spaced and placed to match UIKit's in `test-apps/text-probe`.
+`scripts/compare-text.py` compares lines, sizes and pictures; `scripts/fit-scripts.py` works out the table.
 
 Fonts are looked up in `/usr/share/fonts`, or in the directories in `SIMRENDER_FONT_PATH` (separated by colons).
 Apps add their own with `sr_fonts_register_*`.
@@ -120,7 +120,8 @@ The adjusted copy of Inter exists only in memory; asking for "Inter" gives the o
 
 ## Known gaps
 
-- No breaking by character. Paragraph formats (indents, tab stops, alignment, spacing) are not compared with Apple's yet.
+- No hyphenation. Chinese text can break a character earlier than Apple's before a quotation mark. The last line of justified
+  Arabic or Hebrew sits at the right, where UIKit's sits at the left in an English app.
 - An underline and a strikethrough on the same run share one style and colour.
 - `plusDarker` blending is approximated.
 - Colour is sRGB only; Display P3 has to be converted first.
