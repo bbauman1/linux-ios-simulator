@@ -89,7 +89,7 @@ final class RenderTextEngine: TextEngine {
         if let height, height.isFinite {
             let size = text.runs.map(\.font.size).max() ?? text.emptyFont.size
             let line = size * 1.193359375 + text.lineSpacing
-            limit = min(limit ?? .max, max(1, Int((height + text.lineSpacing + 0.5) / line)))
+            limit = min(limit ?? .max, max(1, Int(min((height + text.lineSpacing + 0.5) / max(line, 0.01), 1e6))))
         }
         return limit
     }

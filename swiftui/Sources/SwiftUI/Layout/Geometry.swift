@@ -103,6 +103,7 @@ struct AlignmentKey: Hashable {
     let axis: Axis
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.axis == b.axis }
     func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(id)); hasher.combine(axis) }
+    var isEdgeOrCenter: Bool { [Guides.Leading.self, Guides.HCenter.self, Guides.Trailing.self, Guides.Top.self, Guides.VCenter.self, Guides.Bottom.self].contains { $0 == id } }
 }
 
 public struct ViewDimensions: Equatable {

@@ -357,6 +357,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @State private var isOpen = false
     @State private var anchor = FloatingAnchor()
     public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
+    public init(selection: Binding<Selection>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
     private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
     private func choose(_ child: ChildView) {
         if let value = child.traits.tag?.base as? Selection { selection = value }
@@ -411,7 +412,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                 }
             case .wheel:
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
-                    .frame(maxWidth: .infinity).background { WheelBand() }
+                    .frame(maxWidth: .infinity).background { WheelBand() }.wheelPicker()
             case .automatic, .menu:
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
