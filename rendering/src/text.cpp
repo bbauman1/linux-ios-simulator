@@ -34,7 +34,7 @@ struct Run {
     bool tinted = false;  // with a.color
 };
 // A run is cut where characters need different treatment.
-enum class Kind { other, digit, emoji, tab };
+enum class Kind { other, digit, emoji, tab, foreign };
 struct Span { size_t start, end; Kind kind; };
 // Apple's emoji are wider than the text size, by an amount that depends on it.
 // These are iOS's widths, in points. Noto's are 1.245 em wide.
@@ -49,7 +49,8 @@ double emoji_font_size(double size) {
     }
     return w / 1.245;
 }
-std::vector<Span> spans(const std::u16string &t, bool digits) {
+// With `face`, letters it doesn't have are set apart, as `foreign`.
+std::vector<Span> spans(const std::u16string &t, bool digits, const SkTypeface *face) {
     std::vector<Span> out;
     auto add = [&](size_t a, size_t b, Kind k) {
         if (!out.empty() && out.back().kind == k && k != Kind::tab) out.back().end = b;
@@ -69,7 +70,8 @@ std::vector<Span> spans(const std::u16string &t, bool digits) {
         if (!emoji && end > i && u_hasBinaryProperty(c, UCHAR_EMOJI))
             for (size_t k = i; k < end; k++) emoji |= t[k] == 0xFE0F || t[k] == 0x200D || t[k] == 0xD83C;
         if (i < end && t[i] == 0xFE0E) emoji = false;
-        add(at, end, c == '\t' ? Kind::tab : emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit : Kind::other);
+        add(at, end, c == '\t' ? Kind::tab : emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit :
+                     face && c >= 0x250 && !u_isUWhiteSpace(c) && !u_iscntrl(c) && !face->unicharToGlyph(c) ? Kind::foreign : Kind::other);
     }
     ubrk_close(it);
     return out;
@@ -263,7 +265,7 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
             // are still shaped together, so kerning is not affected.
             const std::u16string t = runs[i].text.substr((size_t)a, (size_t)(z - a));
             const SrFont &f = *runs[i].font.get();
-            for (auto &x : spans(t, f.equal_digits || f.tracking != f.digit_tracking)) {
+            for (auto &x : spans(t, f.equal_digits || f.tracking != f.digit_tracking, f.tracking || f.draw_scale != 1 ? f.typeface.get() : nullptr)) {
                 if (x.kind == Kind::tab) {
                     auto w = tabs.find(at + a + (int64_t)x.start);
                     b->addPlaceholder({w == tabs.end() ? 0.f : (float)w->second, 1, tl::PlaceholderAlignment::kBaseline, tl::TextBaseline::kAlphabetic, 0});
@@ -276,6 +278,10 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
                 } else if (x.kind == Kind::emoji && emoji >= 0) {
                     s.setFontFamilies({fonts::exact_family(emoji), fonts::exact_family(f.face)});
                     s.setFontSize((float)(emoji_font_size(f.size)));
+                    s.setLetterSpacing((float)runs[i].a.kern);
+                } else if (x.kind == Kind::foreign) {
+                    // Another font draws these. The spacing and scale that make ours look like Apple's are not for it.
+                    s.setFontSize((float)f.size);
                     s.setLetterSpacing((float)runs[i].a.kern);
                 }
                 b->pushStyle(s);
