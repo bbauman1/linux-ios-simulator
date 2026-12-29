@@ -83,7 +83,7 @@ SkPath for_filling(const SkPath &p) {
         }
         b.cubicTo(p1, p2, p3);
     };
-    SkPath::Iter it(p, false);
+    SkPath::RawIter it(p);  // the plain one adds a line back to the start before each close
     while (auto r = it.next()) {
         auto q = r->fPoints;
         switch (r->fVerb) {
@@ -222,7 +222,7 @@ SrPath *sr_path_copy_stroked(const SrPath *p, double width, SrLineCap cap, SrLin
     if (!p) return new SrPath;
     SkPaint paint;
     configure_stroke(paint, width, cap, join, miter);
-    return wrap(skpathutils::FillPathWithPaint(p->path(), paint));
+    return wrap(skpathutils::FillPathWithPaint(p->drawn(), paint));
 }
 static SrPath *with_effect(const SrPath *p, sk_sp<SkPathEffect> effect) {
     if (!p || !effect) return sr_path_copy(p);
@@ -263,10 +263,10 @@ void sr_path_visit(const SrPath *p, SrPathVisitor visit, void *user) {
             case SkPathVerb::kLine: put(0, s[1]); visit(user, SR_PATH_LINE, pts); break;
             case SkPathVerb::kQuad: put(0, s[1]); put(1, s[2]); visit(user, SR_PATH_QUAD, pts); break;
             case SkPathVerb::kConic: {
-                // Core Graphics has no conics (circular arcs), so split into quads.
-                SkPoint q[1 + 2 * 4];
-                int n = SkPath::ConvertConicToQuads(s[0], s[1], s[2], rec->conicWeight(), q, 2);
-                for (int i = 0; i < n; i++) { put(0, q[2 * i + 1]); put(1, q[2 * i + 2]); visit(user, SR_PATH_QUAD, pts); }
+                // Core Graphics has no conics (circular arcs) and uses cubics, one for up to a quarter turn.
+                const float w = rec->conicWeight(), k = 4 * w / (3 * (1 + w));
+                put(0, s[0] + (s[1] - s[0]) * k); put(1, s[2] + (s[1] - s[2]) * k); put(2, s[2]);
+                visit(user, SR_PATH_CUBIC, pts);
                 break;
             }
             case SkPathVerb::kCubic:

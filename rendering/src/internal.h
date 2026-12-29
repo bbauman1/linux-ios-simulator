@@ -69,8 +69,9 @@ struct SrPath : SrObject {
     SkPath path(bool even_odd = false) const {
         SkPathBuilder copy = b;
         copy.setFillType(even_odd ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
-        return for_filling(copy.detach());
+        return copy.detach();
     }
+    SkPath drawn(bool even_odd = false) const { return for_filling(path(even_odd)); }  // for canvases only
 };
 struct SrImage : SrObject {
     sk_sp<SkImage> image;
