@@ -43,7 +43,7 @@ finish() { local failed=0 job; for job in "$@"; do wait "$job" || failed=1; done
 
 renderer() {
   rendering/scripts/build-skia.sh "$sim/skia"
-  cmake -G Ninja -S rendering -B "$sim/build/rendering" -DSKIA_DIR="$sim/skia" -DCMAKE_BUILD_TYPE=Release \
+  cmake --fresh -G Ninja -S rendering -B "$sim/build/rendering" -DSKIA_DIR="$sim/skia" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++
   ninja -C "$sim/build/rendering"
   mkdir -p "$sim/render/lib"; rm -rf "$sim/render/include"
@@ -51,7 +51,7 @@ renderer() {
   install -m 755 "$sim/build/rendering/libsimrender.so" "$sim/render/lib/"
 }
 icons() {
-  cmake -G Ninja -S symbols -B "$sim/build/symbols" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang
+  cmake --fresh -G Ninja -S symbols -B "$sim/build/symbols" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang
   ninja -C "$sim/build/symbols"
   mkdir -p "$sim/symbols/lib"; rm -rf "$sim/symbols/include"
   cp -r symbols/include "$sim/symbols/include"
@@ -66,7 +66,7 @@ simbuild() {
 replace() { rm -rf "$sim/modules/$1"; mkdir -p "$sim/modules"; mv "$sim/modules/.new-$1" "$sim/modules/$1"; }
 swiftui() {
   rm -rf "$sim/modules/.new-swiftui"
-  SIMRENDER_DIR=$sim/render SIMSYMBOLS_DIR=$sim/symbols swiftui/scripts/build-module.sh "$sim/modules/.new-swiftui"
+  SIMRENDER_DIR=$sim/render SIMSYMBOLS_DIR=$sim/symbols SIMFRAMEWORKS_DIR=$sim/modules/uikit swiftui/scripts/build-module.sh "$sim/modules/.new-swiftui"
   replace swiftui
 }
 os_modules() { rm -rf "$sim/modules/.new-os"; xcode-build/runtime/os/build.sh "$sim/modules/.new-os"; replace os; }
@@ -81,14 +81,15 @@ objc_runtime() {
   PREFIX=$sim/gnustep SRC=$sim/build/gnustep/src BUILD=$sim/build/gnustep/build bash uikit/scripts/setup-runtime.sh
 }
 uikit() {
+  rm -rf "$sim/build/uikit"  # leftovers of an older layout can break the build
   SWIFT_USR=$sim/swift/usr GNUSTEP=$sim/gnustep FRAMEWORKS=$sim/modules/frameworks RENDERING=$sim/render SYMBOLS=$sim/symbols \
     SIMLINK_DIR=$root/viewer/link uikit-bridge/scripts/build.sh "$sim/build/uikit"
   rm -rf "$sim/modules/.new-uikit"; mkdir -p "$sim/modules"
-  cp -r "$sim/build/uikit/objc/lib" "$sim/modules/.new-uikit"
-  cp "$sim/build/uikit/generated/selectors.json" "$sim/modules/.new-uikit/"
-  local host=$sim/swift/usr/lib/swift/host
-  swiftc -O -I "$host" -L "$host" -lSwiftParser -lSwiftSyntax -Xlinker -rpath -Xlinker "$host" \
-    uikit-bridge/Sources/simrewrite/main.swift -o "$sim/modules/.new-uikit/simrewrite"
+  cp -r "$sim/build/uikit/lib" "$sim/modules/.new-uikit"
+  # The bridge leaves ImageIO out. With it, this folder has all of frameworks and replaces it.
+  cp -r "$sim"/modules/frameworks/*ImageIO* "$sim/modules/.new-uikit/"
+  install -m 755 "$sim/build/uikit/simrewrite" "$sim/modules/.new-uikit/"
+  cp "$sim/build/uikit/selectors.json" "$sim/modules/.new-uikit/"
   replace uikit
 }
 
@@ -100,25 +101,28 @@ part viewer "viewer/package.json viewer/package-lock.json" viewer & c=$!
 part objc-runtime uikit/scripts/setup-runtime.sh objc_runtime & d=$!
 finish $a $b $c $d
 export PATH=$sim/swift/usr/bin:$PATH
-part swiftui "swiftui viewer/link rendering/include symbols/include" swiftui & a=$!
-part os xcode-build/runtime/os os_modules & b=$!
-finish $a $b
-part frameworks "frameworks rendering/include" frameworks & a=$!
-part simbuild "xcode-build/Sources xcode-build/Package.swift xcode-build/Package.resolved" simbuild & b=$!
-finish $a $b
-part uikit "uikit/include uikit/src uikit/CMakeLists.txt uikit-bridge frameworks rendering/include symbols/include viewer/link" uikit
+part os xcode-build/runtime/os os_modules & a=$!
+part frameworks "frameworks rendering/include" frameworks & b=$!
+part simbuild "xcode-build/Sources xcode-build/Package.swift xcode-build/Package.resolved" simbuild & c=$!
+finish $a $b $c
+under_uikit="uikit/include uikit/src uikit/CMakeLists.txt uikit-bridge frameworks rendering/include symbols/include viewer/link"
+part uikit "$under_uikit" uikit & a=$!
+finish $a
+part swiftui "swiftui $under_uikit" swiftui & a=$!
+finish $a
 
-python3 -I - "$root" <<'PY'
+python3 -I - "$sim" <<'PY'
 import json, sys
-root = sys.argv[1]; sim = f"{root}/.sim"
-# UIKit's folder comes before frameworks, because its CoreGraphics can also draw into UIKit's contexts.
-modules = [f"{sim}/modules/{name}" for name in ("swiftui", "os", "uikit", "frameworks")]
+sim = sys.argv[1]
+modules = [f"{sim}/modules/{name}" for name in ("swiftui", "os", "uikit")]
 json.dump({
     "swiftc": f"{sim}/swift/usr/bin/swiftc", "hostSwift": f"{sim}/swift/usr/bin/swift", "hostSwiftc": f"{sim}/swift/usr/bin/swiftc",
     "moduleSearchPaths": modules, "librarySearchPaths": modules,
     "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock"],
     "runtimeLibraryPaths": [f"{sim}/render/lib", f"{sim}/symbols/lib", f"{sim}/swift/usr/lib/swift/linux", f"{sim}/gnustep/lib"],
-    "sourceRewriter": [f"{root}/scripts/rewrite-swift.py", f"{sim}/modules/uikit/simrewrite", f"{sim}/modules/uikit/selectors.json"],
+    "modulePathsWhenImported": {"Darwin": [f"{sim}/modules/uikit/darwin/include"]},
+    "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers"],
+    "sourceRewriter": [f"{sim}/modules/uikit/simrewrite", "--selectors", f"{sim}/modules/uikit/selectors.json"],
     "environment": {"SWIFTUI_HOST": f"{sim}/modules/swiftui/libSimRenderHost.so"},
 }, open(f"{sim}/toolchain.json", "w"), indent=2)
 PY

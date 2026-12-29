@@ -1,7 +1,7 @@
 // Plays the flow.json scripts described in test-apps/README.md with real touches.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { drag, press, tapPoint } from "./actions.ts";
@@ -18,6 +18,9 @@ const step = z.strictObject({
   type: z.string(),
   wait: z.number(),
   relaunch: z.boolean(),
+  record: z.string().regex(/^[\w-]+$/),
+  stopRecord: z.boolean(),
+  copyFile: z.string().refine((name) => name === basename(name)),
   shot: z.string().regex(/^[\w-]+$/),
 }).partial();
 
@@ -30,13 +33,16 @@ const flow = z.object({
  * Returns what went wrong, one line for each failed step. A failed step ends its scenario.
  */
 export async function play(file: string, out: string, app: string[], device: Device, dark: boolean): Promise<string[]> {
-  const { scenarios } = flow.parse(JSON.parse(readFileSync(file, "utf8")));
+  const parsed = flow.safeParse(JSON.parse(readFileSync(file, "utf8")));
+  if (!parsed.success) return [`Cannot read the script: ${z.prettifyError(parsed.error).replaceAll("\n", " ")}`];
+  const { scenarios } = parsed.data;
   mkdirSync(out, { recursive: true });
   const failures: string[] = [];
   for (const [index, { args, steps }] of scenarios.entries()) {
     const home = mkdtempSync(join(tmpdir(), "simview-home-"));
     const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { HOME: home, CFFIXED_USER_HOME: home });
     let current = "start";
+    let clip = "";
     try {
       await sim.start();
       await sim.waitUntilRunning();
@@ -44,6 +50,13 @@ export async function play(file: string, out: string, app: string[], device: Dev
         current = JSON.stringify(s);
         await sim.settle();
         await perform(sim, s, join(out, `${s.shot}-${dark ? "dark" : "light"}`));
+        if (dark) continue; // the rest is only for light mode
+        if (s.record) {
+          clip = s.record;
+          await sim.startRecording();
+        }
+        if (s.stopRecord) writeFileSync(join(out, `${clip}.mp4`), (await sim.stopRecording()).video);
+        if (s.copyFile) copyFileSync(join(home, "data", "Documents", s.copyFile), join(out, s.copyFile));
       }
     } catch (error) {
       failures.push(`Scenario ${index + 1}, ${current}: ${(error as Error).message}`);
