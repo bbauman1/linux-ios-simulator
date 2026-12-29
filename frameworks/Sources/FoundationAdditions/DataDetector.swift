@@ -33,7 +33,7 @@ open class NSDataDetector: NSObject, @unchecked Sendable {
 
   private static let host = #"(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+"#
   // Without a scheme, only a common ending makes a name a link, so that "file.txt" is not one.
-  private static let endings = "com|org|net|edu|gov|mil|int|info|biz|io|co|me|tv|app|dev|ai|xyz|news|blog|shop|online|site|store|tech|cloud|social|page|link|live|world|photography|design|art|museum|travel|jobs|mobi|name|pro|[a-z]{2}(?<!\\.(?:md|sh|py|rs|js|ts|cs|vb|pl|gz|cc|hs|ps))"
+  private static let endings = "com|org|net|edu|gov|mil|int|info|biz|io|co|me|tv|app|dev|ai|xyz|news|blog|shop|online|site|store|tech|cloud|social|page|link|live|world|design|art|museum|travel|jobs|mobi|name|pro|[a-z]{2}(?<!\\.(?:md|sh|py|rs|js|ts|cs|vb|pl|gz|cc|hs|ps))"
   private static let rest = #"(?::\d{1,5})?(?:[/?#][^\s<>"“”«»]*)?"#
   private static let links = try! NSRegularExpression(pattern:
     #"(?<![\p{L}\p{N}@._%+-])(?:"# + #"((?:https?|ftp|file|rtsp|feed|webcal|ssh|sftp)://[^\s<>"“”«»]+|(?:mailto|tel|sms|facetime):[^\s<>"“”«»]+|[a-z][a-z0-9+.-]*://[^\s<>"“”«»]+)"#
@@ -49,7 +49,7 @@ open class NSDataDetector: NSObject, @unchecked Sendable {
       var place = match.range
       place.length = Self.trimmed(source.substring(with: place) as NSString)
       let text = source.substring(with: place)
-      let address = match.range(at: 1).location != NSNotFound ? text : match.range(at: 2).location != NSNotFound ? "mailto:" + text : "http://" + text
+      let address = match.range(at: 1).location != NSNotFound ? text : match.range(at: 2).location != NSNotFound ? "mailto:" + text : "https://" + text
       guard place.length > 0, let url = URL(string: address), !address.hasSuffix("://") else { continue }
       found.append(Found(place, .link, link: url))
     }

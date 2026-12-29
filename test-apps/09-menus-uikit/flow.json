@@ -1,0 +1,32 @@
+{
+  "scenarios": [
+    { "steps": [
+      { "shot": "start" },
+      { "record": "pull-down" },
+      { "tap": "options" }, { "wait": 1.5 }, { "tapAt": [200, 760] }, { "wait": 1 },
+      { "stopRecord": true },
+      { "tap": "options" }, { "wait": 1 }, { "shot": "pull-down" },
+      { "tapLabel": "Duplicate" }, { "wait": 1 }, { "shot": "after-duplicate" }
+    ] },
+    { "steps": [
+      { "record": "submenu" },
+      { "tap": "options" }, { "wait": 1 }, { "tapLabel": "Sort By" }, { "wait": 1.5 }, { "tapLabel": "Date" }, { "wait": 1 },
+      { "stopRecord": true }, { "shot": "after-sort" },
+      { "tap": "options" }, { "wait": 1 }, { "tapLabel": "Sort By" }, { "wait": 1 }, { "shot": "submenu" }
+    ] },
+    { "steps": [
+      { "record": "pop-up" },
+      { "tap": "size" }, { "wait": 1.5 }, { "tapLabel": "Large" }, { "wait": 1 },
+      { "stopRecord": true }, { "shot": "after-pop-up" },
+      { "tap": "size" }, { "wait": 1 }, { "shot": "pop-up" }
+    ] },
+    { "steps": [
+      { "record": "context-menu" },
+      { "longPress": "card" }, { "wait": 1.5 }, { "tapAt": [200, 760] }, { "wait": 1 },
+      { "stopRecord": true },
+      { "longPress": "card" }, { "wait": 1 }, { "shot": "context-menu" },
+      { "tapLabel": "Copy" }, { "wait": 1 }, { "shot": "after-context-menu" }
+    ] },
+    { "steps": [{ "tap": "more" }, { "wait": 1 }, { "shot": "bar-menu" }] }
+  ]
+}

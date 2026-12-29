@@ -24,7 +24,9 @@ node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 ||
 # part <name> "<source folders>" <function>: runs the function unless these sources were built before.
 part() {
   local name=$1 sources=$2 build=$3 now start=$SECONDS
-  now=$( { git ls-files -co --exclude-standard -- $sources scripts/setup.sh | sort | while read -r f; do [ ! -f "$f" ] || sha256sum "$f"; done; cat "$stamps"/swift 2> /dev/null || true; } | sha256sum)
+  now=$( { git ls-files -co --exclude-standard -- $sources scripts/setup.sh | sort | while read -r f; do [ ! -f "$f" ] || sha256sum "$f"; done
+    # Everything else depends on the compiler, which must not depend on itself.
+    [ "$name" = swift ] || cat "$stamps/swift"; } | sha256sum)
   if [ "$(cat "$stamps/$name" 2> /dev/null)" = "$now" ]; then return; fi
   if ( set -e; "$build" ) > "$logs/$name.log" 2>&1; then
     echo "$now" > "$stamps/$name"

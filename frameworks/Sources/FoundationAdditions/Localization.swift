@@ -93,6 +93,34 @@ enum Translations {
     }
     return fill(bundle.localizedString(forKey: key, value: value.format, table: table), value.arguments, locale)
   }
+  // MARK: For FoundationShadow.swift
+  private final class Plurals: @unchecked Sendable { let lock = NSLock(); var byText: [String: [String: Any]] = [:] }
+  private static let plurals = Plurals()
+  /// The text for a key. For a plural it is the "other" form, which is remembered so that `format` can choose another one later.
+  static func plain(_ key: String, _ table: String?, _ bundle: Bundle, _ value: String) -> String {
+    switch pluralTable(table, bundle)?[key] {
+    case let entry as [String: Any]:
+      let text = PluralFormat(entry, [], .current).otherForm
+      plurals.lock.withLock { plurals.byText[text] = entry }
+      return text
+    case let text as String: return text
+    default: return bundle.localizedString(forKey: key, value: value, table: table)
+    }
+  }
+  static func format(_ format: String, _ locale: Locale?, _ arguments: [any CVarArg]) -> String {
+    guard !arguments.isEmpty, let entry = plurals.lock.withLock({ plurals.byText[format] }) else { return String(format: format, locale: locale, arguments: arguments) }
+    return PluralFormat(entry, arguments.map { argument in
+      switch argument {
+      case let value as any BinaryInteger: value is any SignedInteger ? .int(Int64(truncatingIfNeeded: value)) : .unsigned(UInt64(truncatingIfNeeded: value))
+      case let value as Double: .double(value)
+      case let value as Float: .double(Double(value))
+      case let value as CGFloat: .double(Double(value))
+      case let value as NSNumber: .double(value.doubleValue)
+      default: .text("\(argument)")
+      }
+    }, locale ?? Locale(identifier: "en_US_POSIX")).text
+  }
+
   static func fill(_ format: String, _ arguments: [String.LocalizationValue.Argument], _ locale: Locale) -> String {
     if arguments.isEmpty { return format }
     return String(format: format, locale: locale, arguments: arguments.map { argument -> any CVarArg in
@@ -103,7 +131,9 @@ enum Translations {
   private final class Cache: @unchecked Sendable { let lock = NSLock(); var tables: [URL: [String: Any]] = [:] }
   private static let cache = Cache()
   private static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? {
-    guard let url = bundle.url(forResource: table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable", withExtension: "stringsdict") else { return nil }
+    // simbuild names these files .plurals, because Linux Foundation crashes on keys that it finds in a .stringsdict.
+    let name = table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable"
+    guard let url = bundle.url(forResource: name, withExtension: "plurals") ?? bundle.url(forResource: name, withExtension: "stringsdict") else { return nil }
     return cache.lock.withLock {
       if let known = cache.tables[url] { return known }
       let read = (try? Data(contentsOf: url)).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
@@ -121,6 +151,14 @@ struct PluralFormat {
   var text: String {
     var next = 0
     return expand(entry["NSStringLocalizedFormatKey"] as? String ?? "", current: nil, &next, depth: 0)
+  }
+  /// The format with every variable replaced by its "other" text, and the placeholders left in.
+  var otherForm: String {
+    var text = entry["NSStringLocalizedFormatKey"] as? String ?? ""
+    for (name, rule) in entry { if let other = (rule as? [String: Any])?["other"] as? String {
+      text = text.replacing(try! Regex("%(?:([0-9]+)\\$)?#@" + NSRegularExpression.escapedPattern(for: name) + "@"), with: { _ in other })
+    } }
+    return text
   }
   // A placeholder: %, an optional position such as 2$, then a variable in #@...@, or flags and a type.
   private static let placeholder = try! NSRegularExpression(pattern: #"%(?:%|(?:(\d+)\$)?(?:#@([^@]+)@|([-+ 0#']*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z|t|j|L)?[@a-zA-Z])))"#)
@@ -170,3 +208,7 @@ extension AttributedString {
   public init(localized resource: LocalizedStringResource) { self.init(marked: String(localized: resource)) }
   private init(marked text: String) { self = InlineMarkdown.parse(text, keepsWhitespace: true) }
 }
+
+/// For FoundationShadow.swift.
+public func simulatorLocalizedString(_ key: String, _ table: String?, _ bundle: Bundle, _ value: String) -> String { Translations.plain(key, table, bundle, value) }
+public func simulatorFormat(_ format: String, _ locale: Locale?, _ arguments: [any CVarArg]) -> String { Translations.format(format, locale, arguments) }
