@@ -56,6 +56,9 @@ measures text, and functions that give image and symbol sizes. It then calls `re
 the `RenderNode` tree, and passes in taps, scrolling and typing. `UIHostingController` can use the same interface.
 `accessibilityTree()` gives the project's shared accessibility JSON.
 
+Raw touches go in through `touchBegan`, `touchMoved`, `touchEnded` and `advance(to:)` (`Host/Touches.swift`). They become taps,
+long presses, drags and scrolling that slows down. Call `advance` before each frame while `isAdvancing` is true.
+
 Changes are animated by passing each tree to `Animator.update(_:animation:at:)` and drawing `Animator.frame(at:)` while
 `isAnimating` is true. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
 without playing animations; with `SIM_RECORD=60` it also saves every frame at 60 frames per second.
@@ -77,7 +80,9 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 - Lazy stacks build all their children.
 - Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` waits for UIKit.
-- Gestures beyond tap and long press, string catalogs, Markdown in text, `@Entry` and `onMove` are missing.
+- Tap, long press and drag gestures work, with one finger. Pinching, rotating and combining gestures are missing, and so are
+  bouncing at the ends of a scroll view, swiping back and pulling a sheet down.
+- String catalogs, Markdown in text, `@Entry` and `onMove` are missing.
 - Materials are drawn as flat colors, without the blur of what is behind bars. Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.

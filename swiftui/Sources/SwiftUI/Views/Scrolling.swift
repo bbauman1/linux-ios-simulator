@@ -74,6 +74,8 @@ final class ScrollItem: UnaryItem {
         // Where the targets start, as scroll positions. Read when a flick ends.
         targets?.frames = []
         let origin = context.origin + rect.origin, behavior = behavior, targets = targets, margins = margins, page = rect.size, isRTL = isRightToLeft
+        interaction.scrollAxes = axes
+        interaction.settlesOnTargets = behavior != nil
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
             if isEnd, let behavior {
