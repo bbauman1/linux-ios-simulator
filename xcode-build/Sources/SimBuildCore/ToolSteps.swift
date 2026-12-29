@@ -133,14 +133,14 @@ public enum ToolSteps {
     /// Answers `os(...)` and `targetEnvironment(...)` as an iOS simulator would. The replacements
     /// keep each line's length, so error messages still point at the right place. Returns nil when
     /// there is nothing to change.
-    static func rewritePlatformConditions(_ text: String) -> String? {
+    static func rewritePlatformConditions(_ text: String, answers: [(String, String)] = [("os", "iOS"), ("targetEnvironment", "simulator")]) -> String? {
         guard text.contains("os(") || text.contains("targetEnvironment(") else { return nil }
         var changed = false
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
             let start = line.drop { $0 == " " || $0 == "\t" }
             guard start.hasPrefix("#if") || start.hasPrefix("#elseif") else { return String(line) }
             var result = String(line)
-            for (name, truth) in [("os", "iOS"), ("targetEnvironment", "simulator")] {
+            for (name, truth) in answers {
                 var from = result.startIndex
                 while let range = result.range(of: name + "(", range: from..<result.endIndex) {
                     let previous = range.lowerBound > result.startIndex ? result[result.index(before: range.lowerBound)] : " "
@@ -162,6 +162,48 @@ public enum ToolSteps {
             return result
         }
         return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// Compiles a package manifest as macOS would see it, because that is where Xcode runs manifests. Some of them refuse
+    /// to work on Linux, or describe other targets there. SwiftPM calls this instead of the compiler.
+    public static func compileManifest(compiler: String, arguments: [String]) throws -> Int32 {
+        func run(_ arguments: [String]) throws -> Int32 {
+            let result = try runProcess([compiler] + arguments)
+            FileHandle.standardOutput.write(Data(result.output.utf8))
+            FileHandle.standardError.write(Data(result.errors.utf8))
+            return result.status
+        }
+        // The manifest is either named directly or through an overlay.
+        var copies: [String: String] = [:]
+        if let index = arguments.firstIndex(of: "-vfsoverlay"), index + 1 < arguments.count,
+           let data = FileManager.default.contents(atPath: arguments[index + 1]),
+           let overlay = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            func visit(_ entry: [String: Any], _ folder: String) {
+                let name = entry["name"] as? String ?? ""
+                let path = name.hasPrefix("/") || folder.isEmpty ? name : folder + (folder.hasSuffix("/") ? "" : "/") + name
+                if let contents = entry["external-contents"] as? String { copies[path] = contents }
+                for child in entry["contents"] as? [[String: Any]] ?? [] { visit(child, path) }
+            }
+            for root in overlay["roots"] as? [[String: Any]] ?? [] { visit(root, "") }
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("simbuild-manifest-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        var entries: [String] = []
+        for path in arguments where path.pathExtension == "swift" {
+            guard let text = readText(copies[path] ?? path),
+                  let rewritten = rewritePlatformConditions(text, answers: [("os", "macOS")]) else { continue }
+            let copy = folder.appending(path: path.lastPathComponent)
+            try Files.writeIfChanged(rewritten, to: copy)
+            entries.append("{\"type\": \"file\", \"name\": \(jsonString(path)), \"external-contents\": \(jsonString(copy))}")
+        }
+        guard !entries.isEmpty else { return try run(arguments) }
+        let overlay = folder.appending(path: "overlay.yaml")
+        try Files.writeIfChanged("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entries.joined(separator: ", "))]}\n", to: overlay)
+        var changed = arguments
+        if let index = changed.firstIndex(of: "-vfsoverlay") { changed[index + 1] = overlay } else { changed += ["-vfsoverlay", overlay] }
+        // A manifest that uses something only a Mac has is better read the ordinary way.
+        let first = try runProcess([compiler] + changed)
+        return first.status == 0 ? 0 : try run(arguments)
     }
 
     // MARK: Files

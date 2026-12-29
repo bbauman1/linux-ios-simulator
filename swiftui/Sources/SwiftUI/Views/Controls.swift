@@ -207,6 +207,8 @@ struct TextFieldBody: View {
     let prompt: Text, isSecure: Bool
     @Binding var text: String
     @Environment(\.textFieldStyle) private var style
+    @Environment(\.isInList) private var isInList
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         // Reading the text here subscribes this view to it.
         let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure)
@@ -214,6 +216,9 @@ struct TextFieldBody: View {
             field.padding(EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
                 .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
                 .background(Color.adaptive(0xFFFFFF, 0x000000), in: RoundedRectangle(cornerRadius: 5))
+        } else if isInList, typeSize.isAccessibilitySize {
+            // A text field is a little taller than its line, which shows once the text sets the row's height.
+            field.padding(.vertical, 1)
         } else { field }
     }
 }
@@ -294,6 +299,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     private var isDark: Bool { scheme == .dark }
     @Environment(\.isInList) private var isInList
     @Environment(\.isInMenu) private var isInMenu
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isOpen = false
     public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
@@ -353,6 +359,8 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                             ForEach(children.filter(matches)) { $0 }.foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle()))
                             Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle())).accessibilityHidden(true)
                         }
+                        // With very large text the control sets the height of its row.
+                        .padding(.vertical, isInList && typeSize.isAccessibilitySize ? 14 : 0)
                     }
                     .floating(isPresented: $isOpen, width: 250) { MenuRows(content: options) })
             }
