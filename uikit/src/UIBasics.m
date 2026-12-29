@@ -80,7 +80,12 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   font->_family = @(f);
   return font;
 }
-+ (UIFont *)monospacedDigitSystemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self systemFontOfSize:s weight:w]; }
++ (UIFont *)monospacedDigitSystemFontOfSize:(CGFloat)s weight:(UIFontWeight)w {
+  UIFont *plain = [self systemFontOfSize:s weight:w];
+  UIFont *font = [[self alloc] initWithRenderer:sr_font_copy_monospaced_digits(plain.srFont)];
+  font->_family = plain->_family;
+  return font;
+}
 - (UIFontDescriptor *)fontDescriptor { return Descriptor(_family ?: self.familyName, _m.size, sr_font_weight(_font), sr_font_is_italic(_font)); }
 + (UIFont *)fontWithDescriptor:(UIFontDescriptor *)d size:(CGFloat)s {
   UIFont *f = [[self alloc] initWithRenderer:sr_font_create(d->_family.UTF8String, s > 0 ? s : d.pointSize, d->_weight, d->_italic)];
@@ -259,7 +264,10 @@ void SIMAfterLayout(dispatch_block_t b) {
   if (!gAfterLayout) gAfterLayout = [NSMutableArray new];
   [gAfterLayout addObject:[b copy]];
 }
-BOOL SIMFrameWorkIsIdle(void) { return !gClients.count && !gAfterLayout.count; }
+BOOL SIMFrameWorkIsIdle(void) {
+  for (id<SIMFrameClient> c in gClients) if (![c respondsToSelector:@selector(simNeverSettles)] || !c.simNeverSettles) return NO;
+  return !gAfterLayout.count;
+}
 void SIMRunAfterLayout(void) {
   NSArray *blocks = [gAfterLayout copy];
   [gAfterLayout removeAllObjects];

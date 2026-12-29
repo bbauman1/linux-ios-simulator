@@ -20,6 +20,7 @@ static BOOL gAnimationsEnabled = YES;
   if ((self = [super init])) {
     _layer = [[[self class] layerClass] new];
     _layer.delegate = self;
+    _layer.simFollowsViews = YES;
     _layer.contentsScale = UIScreen.mainScreen.scale;
     _subviews = [NSMutableArray new];
     _traits = [UITraitCollection traitCollectionWithUserInterfaceStyle:SIMSystemStyle()];
@@ -225,6 +226,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (void)simSetWindow:(UIWindow *)w {
   _window = w;
+  if (w) SIMApplyAppearance(self);
   if (!w && self.isFirstResponder) [self resignFirstResponder];
   [self didMoveToWindow];
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
@@ -437,6 +439,8 @@ const UIAccessibilityTraits UIAccessibilityTraitNone = 0, UIAccessibilityTraitBu
 #define ASSOCIATED(type, get, set) \
   - (type)get { return objc_getAssociatedObject(self, @selector(get)); } \
   - (void)set:(type)v { objc_setAssociatedObject(self, @selector(get), v, OBJC_ASSOCIATION_COPY_NONATOMIC); }
+- (BOOL)accessibilityViewIsModal { return [objc_getAssociatedObject(self, @selector(accessibilityViewIsModal)) boolValue]; }
+- (void)setAccessibilityViewIsModal:(BOOL)m { objc_setAssociatedObject(self, @selector(accessibilityViewIsModal), @(m), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 ASSOCIATED(NSString *, accessibilityLabel, setAccessibilityLabel)
 ASSOCIATED(NSString *, accessibilityValue, setAccessibilityValue)
 ASSOCIATED(NSString *, accessibilityHint, setAccessibilityHint)
