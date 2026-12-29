@@ -45,7 +45,7 @@ extension View {
     }
     /// Effects already apply to a view as a whole here, so this only adds a group.
     public func compositingGroup() -> some View { effect { _ in } }
-    public func drawingGroup(opaque: Bool = false) -> some View { effect { _ in } }
+    public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { effect { _ in } }
     public func mask<Mask: View>(alignment: Alignment = .center, @ViewBuilder _ mask: () -> Mask) -> some View {
         MaskView(content: self, mask: mask().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment))
     }
