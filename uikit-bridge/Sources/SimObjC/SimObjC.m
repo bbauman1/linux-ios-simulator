@@ -28,6 +28,24 @@ void *so_alloc(void *c) { return [(Class)c alloc]; }
 void *so_retain(void *o) { return objc_retain((id)o); }
 void so_release(void *o) { objc_release((id)o); }
 void *so_autorelease(void *o) { return objc_autorelease((id)o); }
+void *so_date_components(const long *v, void *calendar, void *zone) {
+  NSDateComponents *c = [[NSDateComponents new] autorelease];
+  if (calendar) c.calendar = calendar;
+  if (zone) c.timeZone = zone;
+  c.era = v[0]; c.year = v[1]; c.month = v[2]; c.day = v[3]; c.hour = v[4]; c.minute = v[5]; c.second = v[6]; c.nanosecond = v[7]; c.weekday = v[8]; c.weekdayOrdinal = v[9]; c.quarter = v[10]; c.weekOfMonth = v[11]; c.weekOfYear = v[12]; c.yearForWeekOfYear = v[13];
+  return c;
+}
+void so_date_components_get(void *o, long *v, void **calendar, void **zone) {
+  NSDateComponents *c = o;
+  *calendar = c.calendar; *zone = c.timeZone;
+  v[0] = c.era; v[1] = c.year; v[2] = c.month; v[3] = c.day; v[4] = c.hour; v[5] = c.minute; v[6] = c.second; v[7] = c.nanosecond; v[8] = c.weekday; v[9] = c.weekdayOrdinal; v[10] = c.quarter; v[11] = c.weekOfMonth; v[12] = c.weekOfYear; v[13] = c.yearForWeekOfYear;
+}
+long so_undefined_component(void) { return NSDateComponentUndefined; }
+void *so_date_interval(double start, double duration) {
+  return [[[NSDateInterval alloc] initWithStartDate:[NSDate dateWithTimeIntervalSinceReferenceDate:start] duration:duration] autorelease];
+}
+double so_date_interval_start(void *i) { return [(NSDateInterval *)i startDate].timeIntervalSinceReferenceDate; }
+double so_date_interval_duration(void *i) { return [(NSDateInterval *)i duration]; }
 void *so_main_run_loop(void) { return [NSRunLoop mainRunLoop]; }
 so_ref so_copy(void *o) { return [(id)o copy]; }
 bool so_equal(void *a, void *b) { return [(id)a isEqual:(id)b]; }
@@ -166,7 +184,7 @@ SOKind so_kind(void *p) {
 #define IS(c, k) if ([o isKindOfClass:[c class]]) return k
   IS(NSString, SO_STRING); IS(NSNumber, SO_NUMBER); IS(NSArray, SO_ARRAY); IS(NSDictionary, SO_DICTIONARY); IS(NSSet, SO_SET);
   IS(NSDate, SO_DATE); IS(NSURL, SO_URL); IS(NSData, SO_DATA); IS(NSIndexPath, SO_INDEX_PATH); IS(NSIndexSet, SO_INDEX_SET);
-  IS(NSAttributedString, SO_ATTRIBUTED); IS(SOBox, SO_BOX); IS(NSNull, SO_NULL); IS(NSValue, SO_VALUE); IS(NSError, SO_NSERROR);
+  IS(NSAttributedString, SO_ATTRIBUTED); IS(SOBox, SO_BOX); IS(NSNull, SO_NULL); IS(NSValue, SO_VALUE); IS(NSError, SO_NSERROR); IS(NSDateComponents, SO_DATE_COMPONENTS); IS(NSDateInterval, SO_DATE_INTERVAL);
   IS(NSTimeZone, SO_TIME_ZONE); IS(NSLocale, SO_LOCALE); IS(NSCalendar, SO_CALENDAR); IS(NSBundle, SO_BUNDLE);
   static Class color; if (!color) color = objc_getClass("SIMCGColor");
   if ([o isKindOfClass:color]) return SO_CGCOLOR;

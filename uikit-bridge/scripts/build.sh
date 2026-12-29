@@ -16,6 +16,7 @@ rm -rf "$stage"; mkdir -p "$stage"
 cp -r "$root"/uikit/include/{UIKit,QuartzCore,CoreGraphics} "$here"/include/* "$stage/"
 # Apple's header has a type for these keys, and apps spell it out
 sed -i 's/didFinishLaunchingWithOptions:(nullable NSDictionary \*)/didFinishLaunchingWithOptions:(nullable NSDictionary<UIApplicationLaunchOptionsKey, id> *)/; 0,/^NS_ASSUME_NONNULL_BEGIN/s//NS_ASSUME_NONNULL_BEGIN\ntypedef NSString *UIApplicationLaunchOptionsKey NS_TYPED_ENUM;/' "$stage/UIKit/UIApplication.h"
+sed -i 's/) id availableDateRange/) NSDateInterval *availableDateRange/' "$stage/UIKit/UICalendarView.h"
 python3 "$here/scripts/make-apinotes.py" "$stage" "$stage"
 if [ ! -f "$gen/stamp" ] || [ -n "$(find "$root/uikit/include" "$here/include" "$here/scripts" -newer "$gen/stamp" -type f)" ]; then
   python3 "$here/scripts/generate.py" "$swift" "$stage" "$gnustep/include" "$gen" 2> >(grep -v GSConfig >&2)
