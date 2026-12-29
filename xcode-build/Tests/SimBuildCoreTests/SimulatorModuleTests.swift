@@ -29,6 +29,8 @@ import Testing
         }
         try module("Kit", "public struct Kit { public var a = 1 }\n")
         #expect(try app() == "8")
+        // Swift compares the times of modules in whole seconds.
+        Thread.sleep(forTimeInterval: 1.1)
         try module("Kit", "public struct Kit { public var a = 1, b = 2 }\n")
         #expect(try app() == "16")
     }
