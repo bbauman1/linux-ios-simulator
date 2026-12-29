@@ -106,12 +106,17 @@ phase, xcconfig files and an Xcode 16 synchronized folder. The tests build it in
 - Storyboards and XIBs become JSON, described in [`contracts/compiled-nibs.md`](../contracts/compiled-nibs.md).
   `runtime/nib` loads them. All 148 iOS files in the seven open source apps used for testing compile. What they use that is
   not supported: bar appearances, title text attributes of navigation bars, and web view configurations.
+- Core Data models become `.momd` folders with JSON in them, described in
+  [`contracts/compiled-data-models.md`](../contracts/compiled-data-models.md). The Swift classes that Xcode would generate are
+  generated and compiled too. They use `@objc` and `@NSManaged`, so they need a `CoreData` module and a Swift compiler with
+  Objective-C interop. All 32 model versions in the test apps compile.
 - String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux
   crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those.
 
 ## Not done yet
 
-These are reported as warnings when a project uses them: Core Data models, Metal,
+These are reported as warnings when a project uses them: Core Data mapping
+models, generated Objective-C classes for Core Data, Metal,
 custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks. CocoaPods has not been tried.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every

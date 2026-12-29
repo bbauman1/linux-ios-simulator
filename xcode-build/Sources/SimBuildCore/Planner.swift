@@ -210,11 +210,12 @@ public final class Planner {
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
         let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
-        for source in sources where [.metal, .model].contains(fileRole(source.path)) {
+        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel"].contains($0.pathExtension) }
+        for source in sources where [.metal, .model].contains(fileRole(source.path)) && !models.contains(source.path) {
             diagnostics.warn("\(source.path.pathExtension) files are not compiled yet", path: source.path)
         }
 
-        let resourceBundle = key.host || target.resources.isEmpty ? nil
+        let resourceBundle = key.host || (target.resources.isEmpty && models.isEmpty) ? nil
             : target.package.map { "\($0.name)_\(target.name)" }
         if let resourceBundle, !swift.isEmpty {
             swift.append(try write(Templates.bundleAccessor(resourceBundle),
@@ -229,6 +230,21 @@ public final class Planner {
             add("Generate asset names for \(target.name)", tool("asset-symbols", arguments + catalogs),
                 inputs: catalogs.flatMap(Files.allFiles), outputs: [output])
             swift.append(output)
+        }
+
+        for path in models {
+            let model: DataModel
+            do { model = try DataModel(DataModel.versions(path).current) } catch {
+                diagnostics.error("\(target.id): \(error)", path: path)
+                continue
+            }
+            if model.generatesObjectiveC { diagnostics.warn("\(target.id): Objective-C classes are not generated from models yet", path: path) }
+            if model.generatesSwift, target.sources.contains(where: { fileRole($0.path) == .swift }) {
+                let output = layout.derived.appending(path: path.lastPathComponent.deletingPathExtension + "+CoreDataClasses.swift")
+                add("Generate classes for \(path.lastPathComponent)", tool("data-model-classes", ["--output", output, path]),
+                    inputs: Files.allFiles(path), outputs: [output])
+                swift.append(output)
+            }
         }
 
         let isTestProgram = options.runsTests && target.kind == .unitTestBundle && !swift.isEmpty
@@ -283,10 +299,10 @@ public final class Planner {
         var completion = scriptStamps
         if let resourceBundle {
             let bundle = layout.products.appending(path: resourceBundle + ".bundle")
-            completion += try planResources(target, layout, into: bundle, infoPlist: false)
+            completion += try planResources(target, layout, models: models, into: bundle, infoPlist: false)
             output.bundles = [bundle]
         } else if let wrapper = layout.wrapper {
-            completion += try planResources(target, layout, into: wrapper, infoPlist: true)
+            completion += try planResources(target, layout, models: models, into: wrapper, infoPlist: true)
         }
 
         switch target.kind {
@@ -716,13 +732,21 @@ public final class Planner {
         return stamps
     }
 
-    private func planResources(_ target: BuildTarget, _ layout: Layout, into folder: String, infoPlist: Bool) throws -> [String] {
+    private func planResources(_ target: BuildTarget, _ layout: Layout, models: [String], into folder: String, infoPlist: Bool) throws -> [String] {
         var stamps: [String] = []
         let settings = target.settings
         var copies: [ResourceCopy] = []
         var inputs: [String] = []
         var used: [String: String] = [:]
         var catalogs: [String] = []
+        for path in models {
+            let name = DataModel.resourceName(path)
+            let stamp = layout.intermediates.appending(path: "Models/\(name).stamp")
+            add("Compile \(path.lastPathComponent)",
+                tool("data-model", ["--module", target.moduleName, "--output", folder.appending(path: name), "--stamp", stamp, path]),
+                inputs: Files.allFiles(path), outputs: [stamp])
+            stamps.append(stamp)
+        }
         for resource in target.resources {
             let path = settings.expand(resource.path)
             guard Files.exists(path) else {

@@ -175,7 +175,7 @@ public enum ToolSteps {
         return data
     }
 
-    private static func touch(_ path: String) throws {
+    static func touch(_ path: String) throws {
         try FileManager.default.createDirectory(atPath: path.deletingLastPathComponent, withIntermediateDirectories: true)
         try Data().write(to: URL(fileURLWithPath: path))
     }

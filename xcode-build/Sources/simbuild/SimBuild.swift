@@ -307,7 +307,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self, FindTests.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, FindTests.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -356,6 +356,22 @@ struct Tool: ParsableCommand {
         @Option var module: String
         @Argument var path: String
         func run() throws { try ToolSteps.nib(path, moduleName: module, output: output) }
+    }
+
+    struct DataModel: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "data-model")
+        @Option var module: String
+        @Option var output: String
+        @Option var stamp: String
+        @Argument var path: String
+        func run() throws { try ToolSteps.dataModel(path, moduleName: module, output: output, stamp: stamp) }
+    }
+
+    struct DataModelClasses: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "data-model-classes")
+        @Option var output: String
+        @Argument var path: String
+        func run() throws { try ToolSteps.dataModelClasses(path, output: output) }
     }
 
     struct FindTests: ParsableCommand {
