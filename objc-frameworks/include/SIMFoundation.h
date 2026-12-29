@@ -87,6 +87,8 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 @end
 @interface NSURL (SIMFoundationResources)
 /// Leaves out the keys that aren't known.
+/// Accepts the value of a file that exists, and forgets it.
+- (BOOL)setResourceValue:(nullable id)value forKey:(nonnull NSString *)key error:(NSError *_Nullable *_Nullable)error;
 - (nullable NSDictionary<NSString *, id> *)resourceValuesForKeys:(nonnull NSArray<NSString *> *)keys error:(NSError *_Nullable *_Nullable)error;
 @end
 #define sel_isMapped(selector) ((selector) != NULL)  // every selector that exists is registered
