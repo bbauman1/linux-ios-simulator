@@ -22,6 +22,7 @@ UIKIT_EXTERN const CGSize UICollectionViewFlowLayoutAutomaticSize;
 @property(nonatomic) CGPoint center;
 @property(nonatomic) CGSize size;
 @property(nonatomic) CGAffineTransform transform;
+@property(nonatomic) CATransform3D transform3D;
 @property(nonatomic) CGFloat alpha;
 @property(nonatomic) NSInteger zIndex;
 @property(nonatomic, getter=isHidden) BOOL hidden;
@@ -36,6 +37,7 @@ UIKIT_EXTERN const CGSize UICollectionViewFlowLayoutAutomaticSize;
 /// Subclass this for a custom layout.
 @interface UICollectionViewLayout : NSObject
 @property(nullable, nonatomic, readonly, weak) UICollectionView *collectionView;
+@property(class, nonatomic, readonly) Class layoutAttributesClass;
 @property(nonatomic, readonly) CGSize collectionViewContentSize;
 - (void)invalidateLayout;
 - (void)prepareLayout;

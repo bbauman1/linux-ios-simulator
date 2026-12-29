@@ -98,6 +98,7 @@ typedef NS_ENUM(NSInteger, UINavigationControllerOperation) { UINavigationContro
 @end
 @interface UINavigationController : UIViewController
 - (instancetype)initWithRootViewController:(UIViewController *)root;
+- (instancetype)initWithNavigationBarClass:(nullable Class)navigationBarClass toolbarClass:(nullable Class)toolbarClass;
 - (void)pushViewController:(UIViewController *)vc animated:(BOOL)animated;
 - (nullable UIViewController *)popViewControllerAnimated:(BOOL)animated;
 - (nullable NSArray<__kindof UIViewController *> *)popToViewController:(UIViewController *)vc animated:(BOOL)animated;

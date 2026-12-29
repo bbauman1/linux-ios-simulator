@@ -268,7 +268,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   if (a.simScroller >= 0) { CGPoint o = _scrollers[@(a.simScroller)].simInfo->_frame.origin; c.x -= o.x; c.y -= o.y; }
   CGRect b = v.bounds;
   b.size = a.size;
-  if (!CGAffineTransformEqualToTransform(v.transform, a.transform)) v.transform = a.transform;
+  if (!CATransform3DEqualToTransform(v.transform3D, a.transform3D)) v.transform3D = a.transform3D;
   if (!CGRectEqualToRect(b, v.bounds)) v.bounds = b;
   if (!CGPointEqualToPoint(c, v.center)) v.center = c;
   if (v.alpha != a.alpha) v.alpha = a.alpha;

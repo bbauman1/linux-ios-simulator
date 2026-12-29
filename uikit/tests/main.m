@@ -2557,6 +2557,42 @@ static void TestTransitions(void) {
   CHECK(!b.view.window && !a.presentedViewController && a.view.window);
   w.rootViewController = before; SIMHostAdvance(0.1);
 }
+static void TestTextInput(void) {
+  UIView *root = FreshRoot();
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 200, 200)];
+  v.font = [UIFont systemFontOfSize:17];
+  v.text = @"Hello there. It's one\nand a second line";
+  [root addSubview:v]; SIMHostAdvance(0.1);
+  id<UITextInputTokenizer> k = v.tokenizer;
+  UITextPosition *p = [v positionFromPosition:v.beginningOfDocument offset:7];
+  CHECK([[v textInRange:[k rangeEnclosingPosition:p withGranularity:UITextGranularityWord inDirection:UITextStorageDirectionForward]] isEqual:@"there"]);
+  CHECK([[v textInRange:[k rangeEnclosingPosition:p withGranularity:UITextGranularitySentence inDirection:UITextStorageDirectionForward]] isEqual:@"Hello there. "]);
+  CHECK([[v textInRange:[k rangeEnclosingPosition:[v positionFromPosition:p offset:7] withGranularity:UITextGranularityWord inDirection:UITextStorageDirectionForward]] isEqual:@"It's"]);
+  CHECK([v offsetFromPosition:v.beginningOfDocument toPosition:[k positionFromPosition:p toBoundary:UITextGranularityWord inDirection:UITextStorageDirectionForward]] == 11);
+  CHECK([k isPosition:v.beginningOfDocument atBoundary:UITextGranularityWord inDirection:UITextStorageDirectionBackward]);
+  NSArray<UITextSelectionRect *> *r = [v selectionRectsForRange:[v textRangeFromPosition:v.beginningOfDocument toPosition:v.endOfDocument]];
+  CHECK(r.count >= 2 && r.firstObject.containsStart && !r.firstObject.containsEnd && r.lastObject.containsEnd);
+  CHECK([v positionFromPosition:p inDirection:UITextLayoutDirectionUp offset:1] == nil);
+  CHECK([v comparePosition:[v positionFromPosition:p inDirection:UITextLayoutDirectionDown offset:1] toPosition:p] == NSOrderedDescending);
+
+  // Hyphens: a narrow label with long words needs fewer lines.
+  NSString *s = @"Characteristically extraordinary representations demonstrate internationalization responsibilities";
+  CGFloat h[2];
+  for (int i = 0; i < 2; i++) {
+    NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.hyphenationFactor = i;
+    NSAttributedString *a = [[NSAttributedString alloc] initWithString:s attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:17], NSParagraphStyleAttributeName : ps}];
+    h[i] = [a boundingRectWithSize:CGSizeMake(210, 1000) options:NSStringDrawingUsesLineFragmentOrigin context:nil].size.height;
+  }
+  CHECK(h[1] < h[0]);
+
+  UICollectionViewLayoutAttributes *at = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  at.transform3D = CATransform3DMakeRotation(1, 0, 1, 0);
+  CHECK(CATransform3DEqualToTransform(((UICollectionViewLayoutAttributes *)[at copy]).transform3D, at.transform3D));
+  at.transform = CGAffineTransformMakeScale(2, 2); at.size = CGSizeMake(10, 10);
+  NEAR(at.frame.size.width, 20, 0.01);
+  UINavigationController *n = [[UINavigationController alloc] initWithNavigationBarClass:nil toolbarClass:[UIToolbar class]];
+  CHECK(n.navigationBar != nil && n.toolbar != nil);
+}
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
   UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
@@ -2853,7 +2889,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestMoreNames(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }

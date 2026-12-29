@@ -353,6 +353,11 @@ extern UIWindow *SIMKeyboardWindow(void);
 @property(nonatomic) NSRange simRange;
 @end
 UITextPosition *SIMPosition(NSInteger i);
+@interface SIMSelectionRect : UITextSelectionRect
+@property(nonatomic) CGRect rect;
+@property(nonatomic) BOOL containsStart, containsEnd;
+@end
+NSArray *SIMSelectionRects(NSArray<NSValue *> *rects);
 UITextRange *SIMTextRange(NSRange r);
 @interface NSTextContainer ()
 @property(nonatomic, weak) NSLayoutManager *layoutManager;

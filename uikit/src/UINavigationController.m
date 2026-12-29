@@ -602,6 +602,14 @@ static const CGFloat kToolbar = 44;
   return self;
 }
 - (void)simSetUp { _stack = [NSMutableArray new]; _navigationBar = [UINavigationBar new]; _navigationBar.simOwner = self; _toolbarHidden = YES; _toolbar = [UIToolbar new]; }
+- (instancetype)initWithNavigationBarClass:(Class)n toolbarClass:(Class)t {
+  if ((self = [super initWithNibName:nil bundle:nil])) {
+    [self simSetUp];
+    if (n) { _navigationBar = [n new]; _navigationBar.simOwner = self; }
+    if (t) _toolbar = [t new];
+  }
+  return self;
+}
 - (instancetype)initWithRootViewController:(UIViewController *)r { if ((self = [super initWithNibName:nil bundle:nil])) { [self simSetUp]; [self pushViewController:r animated:NO]; } return self; }
 - (void)showViewController:(UIViewController *)vc sender:(id)sender { [self pushViewController:vc animated:YES]; }
 - (void)loadView {

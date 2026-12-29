@@ -17,20 +17,22 @@ const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 
 + (instancetype)layoutAttributesForSupplementaryViewOfKind:(NSString *)k withIndexPath:(NSIndexPath *)p { return [self make:UICollectionElementCategorySupplementaryView kind:k path:p]; }
 + (instancetype)layoutAttributesForDecorationViewOfKind:(NSString *)k withIndexPath:(NSIndexPath *)p { return [self make:UICollectionElementCategoryDecorationView kind:k path:p]; }
 - (instancetype)init {
-  if ((self = [super init])) { _alpha = 1; _transform = CGAffineTransformIdentity; _simScroller = -1; }
+  if ((self = [super init])) { _alpha = 1; _transform3D = CATransform3DIdentity; _simScroller = -1; }
   return self;
 }
 - (id)copyWithZone:(NSZone *)z {
   UICollectionViewLayoutAttributes *a = [[self class] new];
   a->_representedElementCategory = _representedElementCategory; a->_representedElementKind = _representedElementKind; a->_indexPath = _indexPath;
-  a->_center = _center; a->_size = _size; a->_transform = _transform; a->_alpha = _alpha; a->_zIndex = _zIndex; a->_hidden = _hidden;
+  a->_center = _center; a->_size = _size; a->_transform3D = _transform3D; a->_alpha = _alpha; a->_zIndex = _zIndex; a->_hidden = _hidden;
   a->_simSelfWidth = _simSelfWidth; a->_simSelfHeight = _simSelfHeight; a->_simScroller = _simScroller; a->_simRow = _simRow;
   return a;
 }
+- (CGAffineTransform)transform { return CATransform3DGetAffineTransform(_transform3D); }
+- (void)setTransform:(CGAffineTransform)t { _transform3D = CATransform3DMakeAffineTransform(t); }
 - (CGRect)bounds { return CGRectMake(0, 0, _size.width, _size.height); }
 - (void)setBounds:(CGRect)b { _size = b.size; }
 - (CGRect)frame {
-  CGRect r = CGRectApplyAffineTransform(CGRectMake(-_size.width / 2, -_size.height / 2, _size.width, _size.height), _transform);
+  CGRect r = CGRectApplyAffineTransform(CGRectMake(-_size.width / 2, -_size.height / 2, _size.width, _size.height), self.transform);
   return CGRectOffset(r, _center.x, _center.y);
 }
 - (void)setFrame:(CGRect)f { _size = f.size; _center = CGPointMake(CGRectGetMidX(f), CGRectGetMidY(f)); }
@@ -39,6 +41,7 @@ const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 
 @end
 
 @implementation UICollectionViewLayout { BOOL _ready; }
++ (Class)layoutAttributesClass { return [UICollectionViewLayoutAttributes class]; }
 - (instancetype)init { if ((self = [super init])) _simDecorations = [NSMutableDictionary new]; return self; }
 - (void)simAttach:(UICollectionView *)v { _collectionView = v; _ready = NO; }
 - (void)invalidateLayout { _ready = NO; [_collectionView setNeedsLayout]; }
@@ -107,7 +110,7 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
     NSIndexPath *zero = [NSIndexPath indexPathForItem:0 inSection:s];
     CGFloat h = side ? head.width : head.height;
     if (h > 0) {
-      UICollectionViewLayoutAttributes *e = [UICollectionViewLayoutAttributes layoutAttributesForSupplementaryViewOfKind:UICollectionElementKindSectionHeader withIndexPath:zero];
+      UICollectionViewLayoutAttributes *e = [[self class].layoutAttributesClass layoutAttributesForSupplementaryViewOfKind:UICollectionElementKindSectionHeader withIndexPath:zero];
       e.frame = R(0, y, breadth, h); e.zIndex = 10;
       [_edges addObject:e];
       y += h;
@@ -119,7 +122,7 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
     CGFloat w0 = 0, room = breadth - lead - trail;
     for (NSInteger r = 0; r < n; r++) {
       NSIndexPath *p = [NSIndexPath indexPathForItem:r inSection:s];
-      UICollectionViewLayoutAttributes *e = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:p];
+      UICollectionViewLayoutAttributes *e = [[self class].layoutAttributesClass layoutAttributesForCellWithIndexPath:p];
       CGSize z = [d respondsToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)] ? [d collectionView:v layout:self sizeForItemAtIndexPath:p] : _itemSize;
       if (own) {
         e.simSelfWidth = e.simSelfHeight = YES;
@@ -159,7 +162,7 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
     [_items addObject:items];
     h = side ? foot.width : foot.height;
     if (h > 0) {
-      UICollectionViewLayoutAttributes *e = [UICollectionViewLayoutAttributes layoutAttributesForSupplementaryViewOfKind:UICollectionElementKindSectionFooter withIndexPath:zero];
+      UICollectionViewLayoutAttributes *e = [[self class].layoutAttributesClass layoutAttributesForSupplementaryViewOfKind:UICollectionElementKindSectionFooter withIndexPath:zero];
       e.frame = R(0, y, breadth, h); e.zIndex = 10;
       [_edges addObject:e];
       y += h;
@@ -234,11 +237,11 @@ static CGFloat Mix(CGFloat a, CGFloat b, CGFloat t) { return a + (b - a) * t; }
   if (!a || !b) return a ?: b;
   UICollectionViewLayoutAttributes *m = [a copy];
   CGFloat t = _transitionProgress;
-  CGAffineTransform p = a.transform, q = b.transform;
-  m.transform = CGAffineTransformIdentity;
+  CATransform3D p = a.transform3D, q = b.transform3D;
   m.size = CGSizeMake(Mix(a.size.width, b.size.width, t), Mix(a.size.height, b.size.height, t));
   m.center = CGPointMake(Mix(a.center.x, b.center.x, t), Mix(a.center.y, b.center.y, t));
-  m.transform = CGAffineTransformMake(Mix(p.a, q.a, t), Mix(p.b, q.b, t), Mix(p.c, q.c, t), Mix(p.d, q.d, t), Mix(p.tx, q.tx, t), Mix(p.ty, q.ty, t));
+  for (int i = 0; i < 16; i++) ((CGFloat *)&p)[i] = Mix(((CGFloat *)&p)[i], ((CGFloat *)&q)[i], t);
+  m.transform3D = p;
   m.alpha = Mix(a.alpha, b.alpha, t);
   m.zIndex = t < 0.5 ? a.zIndex : b.zIndex;
   return m;
