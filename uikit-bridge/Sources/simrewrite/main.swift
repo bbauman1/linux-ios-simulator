@@ -73,7 +73,7 @@ final class Collector: SyntaxVisitor {
         guard !path.isEmpty else { return .skipChildren }
         let key = path.joined(separator: "."), l = labels(n.signature.parameterClause), base = n.name.text.trimmingCharacters(in: ["`"])
         types[key, default: TypeInfo()].names.insert(swiftName(base, l))
-        if isObjC(n.attributes), argument(of: n.attributes, "nonobjc") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
+        if isObjC(n.attributes), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
            !n.signature.parameterClause.parameters.contains(where: { $0.type.trimmedDescription.hasPrefix("inout") || $0.type.trimmedDescription.contains("->") }) {
             let given = argument(of: n.attributes, "objc") ?? ""
             let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
@@ -112,11 +112,15 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: AttributeSyntax) -> SyntaxVisitorContinueKind {
         let name = n.attributeName.trimmedDescription
         if removed.contains(name) { blank(n); return .skipChildren }
+        // Macros of the CoreData module in frameworks/. One macro can't serve both properties and functions.
+        if name == "NSManaged" { edits.append((range(n), n.parent?.parent?.is(FunctionDeclSyntax.self) == true ? "@_NSManagedFunction" : "@_NSManaged")) }
         if name == "UIApplicationMain" { edits.append((range(n), "@main")) }
         return .visitChildren
     }
     override func visit(_ n: DeclModifierSyntax) -> SyntaxVisitorContinueKind {
         if n.name.text == "dynamic" { blank(n) }
+        // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
+        if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), labels(i.signature.parameterClause) == ["entity", "insertInto"] { edits.append((range(n), "required")) }
         // The table at the end of the file has to name the class
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), path.last != c.name.text || path.count > 1 { edits.append((range(n), "fileprivate")) }
         return .visitChildren

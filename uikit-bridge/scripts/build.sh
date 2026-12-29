@@ -3,7 +3,7 @@
 # usage: scripts/build.sh <build folder>     Result: <build folder>/lib, simrewrite and selectors.json
 # Needs: Swift 6.3.3 (SWIFT_USR, default /opt/swift/usr), clang, cmake, ninja, the GNUstep runtime (GNUSTEP, made by
 # uikit/scripts/setup-runtime.sh), frameworks/ built (FRAMEWORKS), and the built renderer and symbols (RENDERING, SYMBOLS: folders with include/ and lib/).
-# Optional: a SwiftUI build (SWIFTUI), for Combine.
+# Optional: a SwiftUI build (SWIFTUI), for Combine and UIHostingController.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd); root=$(dirname "$here")
 mkdir -p "$1"; build=$(realpath "$1"); gen=$build/generated; stage=$build/headers; lib=$build/lib
@@ -39,9 +39,10 @@ cp "$root"/frameworks/Sources/CoreGraphics/*.swift "$here"/Sources/CoreGraphics/
 python3 - "$cg/Context.swift" <<'PY'
 import sys
 path = sys.argv[1]; text = open(path).read()
-marker = "    public let width, height, bytesPerRow: Int\n"
-assert marker in text
-text = text.replace(marker, marker + """    public private(set) var _simOwner: UnsafeMutableRawPointer?
+# Other modules read this class's fields by their place, so the new one goes behind them.
+assert "    private let ref: OpaquePointer\n" in text and "    deinit {\n        release(ref)" in text
+text = text.replace("    private let ref: OpaquePointer\n", "    let ref: OpaquePointer\n", 1)
+text = text.replace("    deinit {\n        release(ref)", """    public private(set) var _simOwner: UnsafeMutableRawPointer?
     init(live ref: OpaquePointer, owner: UnsafeMutableRawPointer) {
         sr_retain(UnsafeMutableRawPointer(ref))
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -49,7 +50,8 @@ text = text.replace(marker, marker + """    public private(set) var _simOwner: U
         format = PixelFormat(space: space, info: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), bitsPerPixel: nil)!
         pixels = .allocate(byteCount: 1, alignment: 1); ownsPixels = true; isShared = false; lastSeen = Data()
     }
-""", 1)
+    deinit {
+        release(ref)""", 1)
 open(path, "w").write(text)
 PY
 swiftc -O -wmo -parse-as-library -swift-version 5 -emit-library -emit-module -module-name CoreGraphics -module-link-name CoreGraphics -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker '$ORIGIN' \
@@ -78,6 +80,24 @@ swiftc ${UIKIT_OPT:--O} -wmo -num-threads 4 -emit-library -emit-module -module-n
   -o "$lib/libUIKit.so" "${flags[@]}" -lSimObjC -Xlinker -rpath-link -Xlinker "$gnustep/lib" "$here"/Sources/UIKit/*.swift "$gen/Generated.swift"
 [ -z "${rewriter:-}" ] || wait $rewriter
 
+# SwiftUI, when there is a build of it, and the module that joins the two. `import SwiftUI` next to `import UIKit` brings it in.
+if [ -f "$swiftui/libSwiftUI.so" ]; then
+  cp -u "$swiftui"/SwiftUI.swiftmodule "$swiftui"/libSwiftUI.so "$lib/"
+  host=$build/hosting; mkdir -p "$host" "$lib/SwiftUI.swiftcrossimport"
+  printf 'version: 1\nmodules:\n- name: _SwiftUI_UIKit\n' > "$lib/SwiftUI.swiftcrossimport/UIKit.swiftoverlay"
+  cp "$here"/Sources/SwiftUIHosting/*.swift "$host/"
+  for f in Drawing TextEngine; do
+    sed 's/^import Sim/@_implementationOnly import Sim/; s/private func draw(_ node: RenderNode, _ context/func draw(_ node: RenderNode, _ context/' "$root/swiftui/Sources/SimRenderHost/$f.swift" > "$host/$f.swift"
+  done
+  rm -rf "$host/rewritten"
+  "$build/simrewrite" --selectors "$gen/selectors.json" --module _SwiftUI_UIKit --output "$host/rewritten" "$host"/{Host,Representable}*.swift
+  mapfile -t sources < <(find "$host/rewritten" -name '*.swift'; for f in "$host"/*.swift; do [ -f "$host/rewritten$f" ] || echo "$f"; done)
+  swiftc ${UIKIT_OPT:--O} -wmo -emit-library -emit-module -module-name _SwiftUI_UIKit -module-link-name _SwiftUI_UIKit -emit-module-path "$lib/_SwiftUI_UIKit.swiftmodule" \
+    -o "$lib/lib_SwiftUI_UIKit.so" "${flags[@]}" -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
+    -Xcc -fmodule-map-file="$rendering/include/module.modulemap" -Xcc -fmodule-map-file="$symbols/include/module.modulemap" \
+    -L "$rendering/lib" -L "$symbols/lib" -lsimrender -lsimsymbols -Xlinker -rpath-link -Xlinker "$gnustep/lib" "${sources[@]}"
+fi
+
 # For simbuild (xcode-build/). Paths are relative to this file.
 cat > "$build/toolchain.json" <<JSON
 {
@@ -87,7 +107,7 @@ cat > "$build/toolchain.json" <<JSON
   "runtimeLibraryPaths": ["$gnustep/lib", "$rendering/lib", "$symbols/lib"],
   "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation"],
   "pluralStrings": false,
-  "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers"],
+  "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays"],
   "sourceRewriter": ["\$(TOOLCHAIN_FILE_DIR)/simrewrite", "--selectors", "\$(TOOLCHAIN_FILE_DIR)/selectors.json"]
 }
 JSON

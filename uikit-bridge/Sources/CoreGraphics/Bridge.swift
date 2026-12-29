@@ -21,4 +21,6 @@ extension CGColor {
 extension CGContext {
     /// The context that UIKit is drawing in, with UIKit's origin at the top left. `owner` is the Objective-C context.
     public static func _sim(live ref: UnsafeMutableRawPointer, owner: UnsafeMutableRawPointer) -> CGContext { CGContext(live: OpaquePointer(ref), owner: owner) }
+    /// The renderer's context, for code that draws with it directly.
+    public var _simLive: UnsafeMutableRawPointer { UnsafeMutableRawPointer(ref) }
 }
