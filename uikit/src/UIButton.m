@@ -113,7 +113,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if ((self = [super initWithFrame:f])) {
     _titles = [NSMutableDictionary new]; _rich = [NSMutableDictionary new]; _colors = [NSMutableDictionary new];
     _images = [NSMutableDictionary new]; _backs = [NSMutableDictionary new]; _symbols = [NSMutableDictionary new];
-    _automaticallyUpdatesConfiguration = YES;
+    _automaticallyUpdatesConfiguration = _adjustsImageWhenHighlighted = _adjustsImageWhenDisabled = YES;
     _label = [UILabel new];
     _label.lineBreakMode = NSLineBreakByTruncatingMiddle;
     _label.font = [UIFont systemFontOfSize:15];
@@ -367,7 +367,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     self.imageView.preferredSymbolConfiguration = _symbols[@(self.state)] ?: _symbols[@0] ?: [UIImageSymbolConfiguration configurationWithFont:_label.font];
     _icon.image = i;
     _icon.tintColor = self.enabled ? nil : UIColor.tertiaryLabelColor;
-    _icon.alpha = self.highlighted ? (_buttonType == UIButtonTypeCustom ? 0.5 : 0.2) : !self.enabled && _buttonType == UIButtonTypeCustom ? 0.5 : 1;
+    _icon.alpha = self.highlighted && _adjustsImageWhenHighlighted ? (_buttonType == UIButtonTypeCustom ? 0.5 : 0.2) : !self.enabled && _adjustsImageWhenDisabled && _buttonType == UIButtonTypeCustom ? 0.5 : 1;
     [self simPut:_icon];
   } else [_icon removeFromSuperview];
   if (back) {
