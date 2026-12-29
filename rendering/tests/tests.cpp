@@ -357,8 +357,13 @@ static void texts() {
     NEAR(sr_text_layout_caret(l, 0).size.height, 20.287, 0.01);
     sr_release(l);
 
-    // Right to left by content, aligned to the right in a wide frame.
+    // Right to left by content. Only an explicit direction moves it to the right.
     st.max_width = 300;
+    l = text("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", st);
+    CHECK(sr_text_layout_line(l, 0, &a) && a.rect.origin.x < 1);
+    CHECK(sr_text_layout_caret(l, 0).origin.x > sr_text_layout_caret(l, 4).origin.x);
+    sr_release(l);
+    st.direction = SR_DIRECTION_RTL;
     l = text("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", st);
     CHECK(sr_text_layout_line(l, 0, &a) && a.rect.origin.x > 200);
     CHECK(sr_text_layout_caret(l, 0).origin.x > sr_text_layout_caret(l, 4).origin.x);
@@ -968,9 +973,48 @@ static void other_scripts() {
         return w;
     };
     for (double size : {13., 17., 28.}) {
-        NEAR(width("日本語", size), 3 * size, 0.01);
-        NEAR(width("A日本語", size), width("A", size) + 3 * size, 0.5);
+        NEAR(width("日本語", size), 3 * size, size < 20 ? 0.5 : 4.5);
+        NEAR(width("A日本語", size), width("A", size) + width("日本語", size), 0.5);
     }
+    // Marks stay with the letters they sit on, which stay joined.
+    if (sr_font_family_exists("noto sans arabic")) NEAR(width("بِسْمِ", 22), width("بسم", 22), 0.01);
+    // A text sign asked for as text is not an emoji, and is without being asked.
+    CHECK(std::fabs(width("✈\uFE0E", 28) - width("✈\uFE0F", 28)) > 1);
+    NEAR(width("🌶", 28), 32, 0.1);
+    // Chinese characters take the shapes of the app's language.
+    auto ink = [&] {
+        SrText *x = sr_text_create();
+        SrTextAttributes at = sr_text_attributes_default();
+        sr_text_append(x, "直", strlen("直"), &at);
+        SrTextLayout *l = sr_text_layout_create(x, nullptr);
+        SrContext *c = sr_context_create_bitmap(80, 80, 3);
+        sr_context_draw_text(c, l, {0, 0});
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i); sr_release(c); sr_release(l); sr_release(x);
+        return p.v;
+    };
+    auto simplified = ink();
+    sr_fonts_set_language("ja-JP");
+    CHECK(ink() != simplified);
+    sr_fonts_set_language("en");
+    CHECK(ink() == simplified);
+    // Breaking between any two characters.
+    SrText *x = sr_text_create();
+    SrTextAttributes at = sr_text_attributes_default();
+    sr_text_append(x, "The quick brown fox jumps", 25, &at);
+    SrParagraphStyle p = sr_paragraph_style_default();
+    p.max_width = 60; p.line_break = SR_BREAK_CHAR_WRAP;
+    SrTextLayout *l = sr_text_layout_create(x, &p);
+    SrTextLine a, b;
+    CHECK(sr_text_layout_line_count(l) >= 3 && sr_text_layout_line(l, 0, &a) && sr_text_layout_line(l, 1, &b));
+    CHECK(a.range.length < 9 && b.range.location == a.range.length && a.rect.size.width <= 60.01);
+    CHECK(sr_text_layout_size(l).width <= 60.01);
+    sr_release(l);
+    p.max_lines = 2;
+    l = sr_text_layout_create(x, &p);
+    CHECK(sr_text_layout_line_count(l) == 2 && sr_text_layout_is_truncated(l));
+    sr_release(l); sr_release(x);
 }
 
 // Groups are recorded, then drawn into a layer as large as their contents.

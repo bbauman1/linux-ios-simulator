@@ -12,3 +12,9 @@ char *sim_relative(const char *locale, int width, bool named, double offset, int
 char *sim_now(const char *locale, int width);
 // The plural category of a number: "one", "few", "other" and so on.
 char *sim_plural(const char *locale, double value);
+// Atomic counters, for the old OSAtomic functions.
+#include <stdint.h>
+int32_t sim_add32(int32_t amount, volatile int32_t *value);
+int64_t sim_add64(int64_t amount, volatile int64_t *value);
+bool sim_swap32(int32_t old, int32_t new_value, volatile int32_t *value);
+bool sim_swap64(int64_t old, int64_t new_value, volatile int64_t *value);

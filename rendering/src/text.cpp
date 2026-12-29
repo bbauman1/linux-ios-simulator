@@ -13,6 +13,7 @@
 #include <unicode/ubidi.h>
 #include <unicode/ubrk.h>
 #include <unicode/uchar.h>
+#include <unicode/uscript.h>
 #include <unicode/utf16.h>
 
 #include <algorithm>
@@ -35,11 +36,40 @@ struct Run {
 };
 // A run is cut where characters need different treatment.
 enum class Kind { other, digit, emoji, tab, foreign, symbol };
-struct Span { size_t start, end; Kind kind; };
+struct Span { size_t start, end; Kind kind; UScriptCode script; };
+// The fonts that stand in for Apple's in other scripts differ in size, spacing
+// and height above the line. These bring them close, at the four sizes that
+// test-apps/text-probe measures. Fitted by scripts/fit-scripts.py.
+struct ScriptFit { UScriptCode script; int weight; double scale[2], shift[2], spacing[4]; };  // text and display cut; ems, positive is down
+const double kScriptSizes[] = {13, 17, 22, 34};
+const ScriptFit kScripts[] = {
+#include "system_scripts.inc"
+};
+UScriptCode script_of(UChar32 c) {
+    UErrorCode e = U_ZERO_ERROR;
+    UScriptCode s = uscript_getScript(c, &e);
+    if (U_FAILURE(e)) return USCRIPT_COMMON;
+    if (s == USCRIPT_KATAKANA) return USCRIPT_HIRAGANA;
+    if (s == USCRIPT_BOPOMOFO || (s <= USCRIPT_INHERITED && c >= 0x3000 && c < 0xFFF0)) return USCRIPT_HAN;
+    return s;
+}
+bool script_fit(UScriptCode script, double size, double weight, double *scale, double *shift, double *spacing) {
+    const ScriptFit *a = nullptr, *b = nullptr;
+    for (auto &f : kScripts) if (f.script == script) { if (!a) a = &f; b = &f; }
+    if (!a) return false;
+    const double w = a == b ? 0 : std::clamp((weight - a->weight) / (b->weight - a->weight), 0.0, 1.0);
+    const int cut = size >= 20, i = cut ? 2 : 0;
+    const double u = std::clamp((size - kScriptSizes[i]) / (kScriptSizes[i + 1] - kScriptSizes[i]), 0.0, 1.0);
+    auto mix = [&](double x, double y) { return x + (y - x) * w; };
+    *scale = mix(a->scale[cut], b->scale[cut]);
+    *shift = mix(a->shift[cut], b->shift[cut]) * size;
+    *spacing = (mix(a->spacing[i], b->spacing[i]) * (1 - u) + mix(a->spacing[i + 1], b->spacing[i + 1]) * u) * size;
+    return true;
+}
 // Apple's emoji are wider than the text size, by an amount that depends on it.
 // These are iOS's widths, in points. Noto's are 1.245 em wide.
 double emoji_font_size(double size) {
-    static const double t[][2] = {{12, 17}, {15, 21}, {17, 23}, {20, 25}, {28, 32}, {34, 38}};
+    static const double t[][2] = {{12, 17}, {13, 19}, {15, 21}, {17, 23}, {20, 25}, {22, 26}, {28, 32}, {34, 38}};
     const int n = (int)std::size(t);
     double w = size + 4;
     if (size <= t[0][0]) w = size * t[0][1] / t[0][0];
@@ -52,11 +82,11 @@ double emoji_font_size(double size) {
 // With `face`, letters it doesn't have are set apart, as `foreign`.
 std::vector<Span> spans(const std::u16string &t, bool digits, const SkTypeface *face) {
     std::vector<Span> out;
-    auto add = [&](size_t a, size_t b, Kind k) {
-        if (!out.empty() && out.back().kind == k && k != Kind::tab && k != Kind::symbol) out.back().end = b;
-        else out.push_back({a, b, k});
+    auto add = [&](size_t a, size_t b, Kind k, UScriptCode script) {
+        if (!out.empty() && out.back().kind == k && out.back().script == script && k != Kind::tab && k != Kind::symbol) out.back().end = b;
+        else out.push_back({a, b, k, script});
     };
-    bool plain = std::all_of(t.begin(), t.end(), [](char16_t c) { return c < 0x200D; });
+    bool plain = std::all_of(t.begin(), t.end(), [](char16_t c) { return c < 0x300; });
     UErrorCode e = U_ZERO_ERROR;
     UBreakIterator *it = plain ? nullptr : ubrk_open(UBRK_CHARACTER, "en", t.data(), (int32_t)t.size(), &e);
     for (size_t at = 0, end; at < t.size(); at = end) {
@@ -69,9 +99,14 @@ std::vector<Span> spans(const std::u16string &t, bool digits, const SkTypeface *
         // Text symbols become emoji with a variation selector or skin tone.
         if (!emoji && end > i && u_hasBinaryProperty(c, UCHAR_EMOJI))
             for (size_t k = i; k < end; k++) emoji |= t[k] == 0xFE0F || t[k] == 0x200D || t[k] == 0xD83C;
-        if (i < end && t[i] == 0xFE0E) emoji = false;
+        const bool lacking = face && c >= 0x250 && !u_isUWhiteSpace(c) && !u_iscntrl(c) && !face->unicharToGlyph(c);
+        // iOS prefers the emoji for signs its text font lacks.
+        const bool as_text = i < end && t[i] == 0xFE0E;
+        emoji = !as_text && (emoji || (lacking && u_hasBinaryProperty(c, UCHAR_EMOJI)));
+        const bool greek = face && c >= 0x370 && c < 0x400;
         add(at, end, c == '\t' ? Kind::tab : emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit :
-                     face && c >= 0x250 && !u_isUWhiteSpace(c) && !u_iscntrl(c) && !face->unicharToGlyph(c) ? u_hasBinaryProperty(c, UCHAR_EMOJI) ? Kind::symbol : Kind::foreign : Kind::other);
+                     lacking ? as_text ? Kind::symbol : Kind::foreign : Kind::other,
+            !emoji && (lacking || greek) ? script_of(c) : USCRIPT_COMMON);
     }
     ubrk_close(it);
     return out;
@@ -144,6 +179,8 @@ struct SrTextLayout : SrObject {
     std::vector<Piece> pieces;
     std::vector<Line> lines;
     double width = 0, height = 0, min_width = 0, ideal_width = 0;
+    // How far below the baseline a font sits, by typeface and size.
+    mutable std::map<std::pair<uint32_t, float>, double> lowered;
     bool truncated = false, exceeded = false;
     // Truncation replaces [cut, cut + cut_len) of the original
     // by one ellipsis.
@@ -201,6 +238,7 @@ private:
     }
     Piece build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs) const;
     std::map<int64_t, double> tab_widths(int64_t from, int64_t to, const SrParagraphFormat &f, bool rtl, double indent, double room) const;
+    int64_t fitting(int64_t from, int64_t to, double room, bool rtl) const;
     void stack(int piece, const SrParagraphFormat &f, int64_t end, double &y);
     void arrange_paragraphs(int max_lines, double max_width, bool natural);
 };
@@ -208,6 +246,10 @@ private:
 static bool is_rtl(const std::u16string &text, int64_t from, int64_t to, SrTextDirection d) {
     return d == SR_DIRECTION_RTL || (d == SR_DIRECTION_NATURAL && ubidi_getBaseDirection(text.data() + from, (int32_t)(to - from)) == UBIDI_RTL);
 }
+
+// As in UIKit, text only starts at the right by itself when its paragraph asks
+// for that direction, not because its letters are Arabic or Hebrew.
+static SrTextAlign aligned(SrTextAlign a, SrTextDirection d) { return a == SR_ALIGN_NATURAL && d == SR_DIRECTION_NATURAL ? SR_ALIGN_LEFT : a; }
 
 Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs) const {
     Piece piece;
@@ -283,13 +325,21 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
                     // Another font draws these. The spacing and scale that make ours look like Apple's are not for it.
                     s.setFontSize((float)f.size);
                     s.setLetterSpacing((float)runs[i].a.kern);
-                    if (x.kind == Kind::symbol) {
-                        // SkParagraph would take the emoji for a sign that has one, such as ✈.
-                        UChar32 c;
-                        U16_GET(t.data(), 0, x.start, x.end, c);
-                        int face = fonts::text_face(c, f.weight, f.italic);
-                        if (face >= 0) s.setFontFamilies({fonts::exact_family(face), fonts::exact_family(f.face)});
+                    // Left to itself, SkParagraph takes the emoji for a sign that has one, such as ✈, and can split joined
+                    // letters from their marks.
+                    UChar32 c;
+                    U16_GET(t.data(), 0, x.start, x.end, c);
+                    const int face = fonts::text_face(c, f.weight, f.italic);
+                    if (face >= 0) s.setFontFamilies({fonts::exact_family(face), fonts::exact_family(f.face)});
+                    double scale, shift, spacing;
+                    if (script_fit(x.script, f.size, f.weight, &scale, &shift, &spacing)) {
+                        s.setFontSize((float)(f.size * scale));
+                        s.setLetterSpacing((float)(runs[i].a.kern + spacing));
+                        if (face >= 0) lowered[{fonts::face_id(face), s.getFontSize()}] = shift;
                     }
+                } else if (x.script == USCRIPT_GREEK) {  // in our font, but wider than Apple's
+                    double scale, shift, spacing;
+                    if (script_fit(x.script, f.size, f.weight, &scale, &shift, &spacing)) s.setLetterSpacing((float)(runs[i].a.kern + f.tracking + spacing));
                 }
                 b->pushStyle(s);
                 b->addText(t.substr(x.start, x.end - x.start));
@@ -326,6 +376,31 @@ std::map<int64_t, double> SrTextLayout::tab_widths(int64_t from, int64_t to, con
         it->second = w;
     }
     return widths;
+}
+
+// Where a line has to end that breaks between any two characters.
+int64_t SrTextLayout::fitting(int64_t from, int64_t to, double room, bool rtl) const {
+    std::vector<int64_t> ends;
+    UErrorCode e = U_ZERO_ERROR;
+    UBreakIterator *it = ubrk_open(UBRK_CHARACTER, "en", text.data() + from, (int32_t)(to - from), &e);
+    if (U_FAILURE(e)) return to;
+    auto fits = [&](size_t count) {
+        while (ends.size() < count) {
+            int32_t n = ubrk_next(it);
+            if (n == UBRK_DONE) break;
+            ends.push_back(from + n);
+        }
+        if (ends.size() < count) return false;
+        Piece p = build(from, ends[count - 1], SR_ALIGN_LEFT, rtl, 0, {});
+        p.para->layout(SK_ScalarInfinity);
+        return p.para->getMaxIntrinsicWidth() <= room + 0.01;
+    };
+    size_t low = 1, high = 16;
+    while (fits(high)) { low = high; high *= 2; }
+    high = std::min(high, ends.size() + 1);
+    while (low + 1 < high) { size_t mid = (low + high) / 2; (fits(mid) ? low : high) = mid; }
+    ubrk_close(it);
+    return ends.empty() ? to : ends[std::min(low, ends.size()) - 1];
 }
 
 // Adds the lines of a piece below those already there. `end` is where the
@@ -387,7 +462,7 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
 }
 
 void SrTextLayout::arrange(int max_lines, double max_width) {
-    if (!formats.empty() || text.find(u'\t') != text.npos) {
+    if (!formats.empty() || style.line_break == SR_BREAK_CHAR_WRAP || text.find(u'\t') != text.npos) {
         if (std::isfinite(max_width)) return arrange_paragraphs(max_lines, max_width + 0.01, false);
         // Alignment needs a real width.
         arrange_paragraphs(max_lines, 1e5, true);
@@ -395,7 +470,7 @@ void SrTextLayout::arrange(int max_lines, double max_width) {
     }
     pieces.clear();
     lines.clear();
-    pieces.push_back(build(0, (int64_t)text.size(), style.align, is_rtl(text, 0, (int64_t)text.size(), style.direction), max_lines, {}));
+    pieces.push_back(build(0, (int64_t)text.size(), aligned(style.align, style.direction), is_rtl(text, 0, (int64_t)text.size(), style.direction), max_lines, {}));
     auto &para = pieces[0].para;
     if (std::isfinite(max_width)) {
         para->layout((float)(max_width + 0.01));  // so a measured width fits itself
@@ -436,7 +511,7 @@ void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natu
         const Format *own = format_at(start < n ? start : std::max((int64_t)0, n - 1));
         const SrParagraphFormat f = own ? own->f : defaults();
         const bool rtl = is_rtl(text, start, stop, f.direction);
-        const SrTextAlign align = natural ? rtl ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT : f.align;
+        const SrTextAlign align = natural ? rtl ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT : aligned(f.align, f.direction);
         const double trailing = f.tail_indent > 0 ? std::min(f.tail_indent, max_width) : max_width + f.tail_indent;
         if (start > 0) y += f.paragraph_spacing_before;
         auto put = [&](int64_t a, int64_t b, double indent, int limit) -> Piece & {
@@ -448,10 +523,25 @@ void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natu
             return pieces.back();
         };
         auto measure = [&](double indent, size_t first_line) {
-            const double after = f.tail_indent < 0 ? -f.tail_indent : 0;
+            const double after = natural && f.tail_indent < 0 ? -f.tail_indent : 0;
             for (size_t i = first_line; i < lines.size(); i++) width = std::max(width, indent + lines[i].width + after);
         };
         size_t first_line = lines.size();
+        if (style.line_break == SR_BREAK_CHAR_WRAP && stop > start) {
+            double indent = f.first_line_indent;
+            for (int64_t a = start; a < stop; indent = f.head_indent) {
+                if (max_lines > 0 && (int)lines.size() >= max_lines) { exceeded = true; return; }
+                const int64_t b = fitting(a, stop, std::max(0.01, trailing - indent), rtl);
+                Piece &p = put(a, b, indent, 1);
+                min_width = std::max(min_width, indent + p.para->getMinIntrinsicWidth());
+                ideal_width = std::max(ideal_width, indent + p.para->getMaxIntrinsicWidth());
+                const size_t line = lines.size();
+                stack((int)pieces.size() - 1, f, b < stop ? b : std::min(end, n), y);
+                measure(indent, line);
+                a = b;
+            }
+            continue;
+        }
         const bool split = f.first_line_indent != f.head_indent;
         Piece &p = put(start, stop, f.first_line_indent, split ? 0 : left);
         min_width = std::max(min_width, std::max(f.first_line_indent, f.head_indent) + p.para->getMinIntrinsicWidth());
@@ -747,14 +837,14 @@ class Painter : public tl::ParagraphPainter {
 public:
     Painter(SkCanvas *c, const SrTextLayout *l, const Piece &p, float alpha) : c_(c), l_(l), p_(p), alpha_(alpha) {}
     void drawTextBlob(const sk_sp<SkTextBlob> &b, float x, float y, const SkPaintOrID &p) override {
-        c_->drawTextBlob(b, x, baseline(y), faded(std::get<SkPaint>(p)));
+        c_->drawTextBlob(b, x, baseline(y) + lowered(*b), faded(std::get<SkPaint>(p)));
     }
     void drawTextShadow(const sk_sp<SkTextBlob> &b, float x, float y, SkColor color, float sigma) override {
         SkPaint p;
         p.setAntiAlias(true);
         p.setColor(color);
         if (sigma > 0) p.setMaskFilter(SkMaskFilter::MakeBlur(kNormal_SkBlurStyle, sigma, false));
-        c_->drawTextBlob(b, x, baseline(y), faded(p));
+        c_->drawTextBlob(b, x, baseline(y) + lowered(*b), faded(p));
     }
     void drawRect(const SkRect &r, const SkPaintOrID &p) override {  // run backgrounds
         const Line *l = l_->line_by_sk_y(p_, r.centerY());
@@ -790,6 +880,13 @@ private:
             if (dist < best) { best = dist; to = l.baseline - r.a.baseline_offset; }
         }
         return (float)to;
+    }
+    float lowered(const SkTextBlob &b) const {
+        SkTextBlob::Iter it(b);
+        SkTextBlob::Iter::ExperimentalRun r;
+        if (l_->lowered.empty() || !it.experimentalNext(&r)) return 0;
+        auto f = l_->lowered.find({r.font.getTypeface()->uniqueID(), r.font.getSize()});
+        return f == l_->lowered.end() ? 0 : (float)f->second;
     }
     // Offset of the line whose baseline is nearest.
     float shift(float y) const {
