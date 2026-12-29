@@ -817,7 +817,7 @@ void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) 
                 SkRect d = SkRect::MakeXYWH(boxes[0].rect.fLeft, (float)(line->baseline + r.box.origin.y), (float)r.box.size.width, (float)r.box.size.height);
                 SkPaint p;
                 p.setAlphaf(alpha);
-                if (r.image) c->drawImageRect(r.image->image, d, sampling(SR_FILTER_LINEAR), &p);
+                if (r.image) draw_image(c, r.image->image.get(), d, sampling(SR_FILTER_LINEAR), p);
                 else {
                     if (r.tinted) p.setColorFilter(SkColorFilters::Blend(sk(r.a.color), nullptr, SkBlendMode::kSrcIn));
                     c->save();
