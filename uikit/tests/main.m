@@ -2354,6 +2354,43 @@ static void TestOldNames(void) {
   [c layoutIfNeeded];
   CHECK([c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width == 75, "%f", [c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width);
 }
+@interface Bubble : UIView <UIEditMenuInteractionDelegate>
+@end
+@implementation Bubble
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (void)copy:(id)s { UIPasteboard.generalPasteboard.string = @"bubble"; }
+- (void)translate:(id)s { UIPasteboard.generalPasteboard.string = @"translated"; }
+- (UIMenu *)editMenuInteraction:(UIEditMenuInteraction *)i menuForConfiguration:(UIEditMenuConfiguration *)c suggestedActions:(NSArray *)a {
+  NSMutableArray *all = [a mutableCopy];
+  for (int n = 0; n < 6; n++) [all addObject:[UIAction actionWithTitle:[NSString stringWithFormat:@"Action %d", n] image:nil identifier:nil handler:^(UIAction *x) { UIPasteboard.generalPasteboard.string = x.title; }]];
+  return [UIMenu menuWithChildren:all];
+}
+@end
+static void TestEditMenu(void) {
+  UIView *root = FreshRoot();
+  Bubble *b = [[Bubble alloc] initWithFrame:CGRectMake(50, 300, 200, 40)];
+  [root addSubview:b];
+  [b becomeFirstResponder];
+  UIEditMenuInteraction *i = [[UIEditMenuInteraction alloc] initWithDelegate:b];
+  [b addInteraction:i];
+  [i presentEditMenuWithConfiguration:[UIEditMenuConfiguration configurationWithIdentifier:nil sourcePoint:CGPointMake(100, 0)]]; SIMHostAdvance(0.5);
+  CHECK(SIMHostFindElement(@"Copy") && !SIMHostFindElement(@"Paste") && SIMHostFindElement(@"Action 0") && !SIMHostFindElement(@"Action 5"));
+  for (int n = 0; n < 4 && !SIMHostFindElement(@"Action 5"); n++) { SIMHostTap(Center(@"Forward")); SIMHostAdvance(0.2); }
+  CHECK(SIMHostFindElement(@"Action 5") && SIMHostFindElement(@"Back") && !SIMHostFindElement(@"Forward"));
+  SIMHostTap(Center(@"Action 5")); SIMHostAdvance(0.5);
+  CHECK([UIPasteboard.generalPasteboard.string isEqual:@"Action 5"] && !SIMHostFindElement(@"Back"));
+  UIMenuController *m = UIMenuController.sharedMenuController;
+  m.menuItems = @[ [[UIMenuItem alloc] initWithTitle:@"Translate" action:@selector(translate:)] ];
+  [m showMenuFromView:b rect:b.bounds]; SIMHostAdvance(0.5);
+  CHECK(m.menuVisible && m.menuFrame.size.height == 48 && CGRectGetMaxY(m.menuFrame) < 300);
+  SIMHostTap(Center(@"Translate")); SIMHostAdvance(0.5);
+  CHECK(!m.menuVisible && [UIPasteboard.generalPasteboard.string isEqual:@"translated"]);
+  [m showMenuFromView:b rect:b.bounds]; SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(200, 700)); SIMHostAdvance(0.5);
+  CHECK(!m.menuVisible && !SIMHostFindElement(@"Translate"));
+  m.menuItems = nil;
+  [b resignFirstResponder];
+}
 static void TestKeyboard(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"text"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -2407,8 +2444,22 @@ static void TestKeyboard(NSString *root) {
   CHECK(!SIMHostFindElement(@"keyboard-done"));
   SIMHostTap(Center(@"editor")); SIMHostAdvance(1);
   UITextView *editor = (UITextView *)[page valueForKey:@"_editor"];
-  [editor selectAll:nil]; SIMHostAdvance(0.5);
+  UIPasteboard.generalPasteboard.string = @"pasted";
+  CGPoint mid = Center(@"editor");
+  SIMHostTouch(UITouchPhaseBegan, 0, mid); SIMHostAdvance(1); SIMHostTouch(UITouchPhaseEnded, 0, mid); SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Select All") && SIMHostFindElement(@"Paste") && !SIMHostFindElement(@"Copy"));
+  Both(dir, @"edit-menu");
+  SIMHostTap(Center(@"Select All")); SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Copy") && !SIMHostFindElement(@"Select All") && editor.selectedRange.length == 15);
   Both(dir, @"selected");
+  // The lower handle, dragged left over "text."
+  CGRect last = [editor convertRect:[editor caretRectForPosition:editor.endOfDocument] toView:nil];
+  CGFloat to = [editor convertRect:[editor caretRectForPosition:[editor positionFromPosition:editor.beginningOfDocument offset:10]] toView:nil].origin.x;
+  SIMHostSwipe(CGPointMake(last.origin.x + 1, CGRectGetMaxY(last) + 6), CGPointMake(to + 1, CGRectGetMaxY(last) + 6), 0.5); SIMHostAdvance(0.5);
+  CHECK(NSEqualRanges(editor.selectedRange, NSMakeRange(0, 10)), "%@", NSStringFromRange(editor.selectedRange));
+  SIMHostTap(Center(@"Copy")); SIMHostAdvance(0.5);
+  CHECK([UIPasteboard.generalPasteboard.string isEqual:@"Edit this "] && !SIMHostFindElement(@"Copy"), "%@", UIPasteboard.generalPasteboard.string);
+  [editor selectAll:nil]; SIMHostAdvance(0.5);
   TapKeys(@"Ok\nTwo\nThree"); SIMHostAdvance(1);
   CHECK([editor.text isEqual:@"Ok\nTwo\nThree"], "%@", editor.text);
   Both(dir, @"editor-lines");
@@ -2551,7 +2602,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames();
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu();
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }

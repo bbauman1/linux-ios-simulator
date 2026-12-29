@@ -59,6 +59,7 @@
 #import <UIKit/UIFeedbackGenerator.h>
 #import <UIKit/UIKeyCommand.h>
 #import <UIKit/UIStringDrawing.h>
+#import <UIKit/UIEditMenuInteraction.h>
 #import <UIKit/UIKeyboard.h>
 #import <UIKit/UIToolbar.h>
 #import <UIKit/UIPointerInteraction.h>
