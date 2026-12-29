@@ -72,7 +72,7 @@ import Testing
         let all = try run()
         #expect(all.status == 0, "\(all.output)\(all.errors)")
         #expect(all.output.contains("Executed 9 tests, with 0 failures"))
-        #expect(all.errors.contains("Test run with 1 test in 1 suite passed"))
+        #expect(all.errors.contains("Test run with 2 tests in 1 suite passed"))
         #expect(try run("--filter", "RowTests").status == 0)
         #expect(try run("--filter", "NoSuchTest").status != 0)
         #expect(try runProcess(["env", "SAMPLER_FAIL=1", tool, "test", fixture, "-o", output]).status == 1)

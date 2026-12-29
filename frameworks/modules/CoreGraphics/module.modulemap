@@ -1,0 +1,23 @@
+// Only so that "import CoreGraphics.CGAffineTransform" compiles. Any part brings the whole Swift module.
+module CoreGraphics [system] {
+  module CGAffineTransform {}
+  module CGBase {}
+  module CGBitmapContext {}
+  module CGColor {}
+  module CGColorSpace {}
+  module CGContext {}
+  module CGDataConsumer {}
+  module CGDataProvider {}
+  module CGError {}
+  module CGFont {}
+  module CGGeometry {}
+  module CGGradient {}
+  module CGImage {}
+  module CGLayer {}
+  module CGPath {}
+  module CGPattern {}
+  module CGPDFContext {}
+  module CGPDFDocument {}
+  module CGPDFPage {}
+  module CGShading {}
+}

@@ -1,6 +1,6 @@
 @_exported import CoreFoundation
 import Foundation
-import Synchronization
+internal import Synchronization
 
 /// What is known about one type. App types come from the exported and imported declarations in Info.plist.
 struct Declaration: Sendable {

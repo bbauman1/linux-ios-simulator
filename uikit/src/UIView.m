@@ -12,7 +12,7 @@ static BOOL gAnimationsEnabled = YES;
   NSMutableArray<UIGestureRecognizer *> *_recognizers;
   UIColor *_tint;
   UIViewTintAdjustmentMode _tintAdjustmentMode;
-  UIUserInterfaceStyle _style;  // in effect when last checked
+  UITraitCollection *_traits;  // in effect when last checked
 }
 + (Class)layerClass { return [CALayer class]; }
 - (instancetype)init { return [self initWithFrame:CGRectZero]; }
@@ -22,7 +22,7 @@ static BOOL gAnimationsEnabled = YES;
     _layer.delegate = self;
     _layer.contentsScale = UIScreen.mainScreen.scale;
     _subviews = [NSMutableArray new];
-    _style = SIMSystemStyle();
+    _traits = [UITraitCollection traitCollectionWithUserInterfaceStyle:SIMSystemStyle()];
     _userInteractionEnabled = YES;
     _autoresizesSubviews = YES;
     _opaque = YES;
@@ -329,21 +329,27 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   for (UIView *v in _subviews) if (!v->_tint) [v simTintChanged];
 }
 - (void)tintColorDidChange {}
-- (NSString *)simAccessibilityRole { return @"view"; }
+- (NSString *)simAccessibilityRole {
+  UIAccessibilityTraits t = self.accessibilityTraits;
+  return t & UIAccessibilityTraitHeader ? @"heading" : t & UIAccessibilityTraitButton ? @"button" : t & UIAccessibilityTraitLink ? @"link" : t & UIAccessibilityTraitImage ? @"image" : @"view";
+}
 
 #pragma mark Traits
 - (UITraitCollection *)traitCollection {
+  UIUserInterfaceStyle s = UIUserInterfaceStyleUnspecified;
+  BOOL up = NO;
   for (UIView *v = self; v; v = v->_superview) {
-    UIUserInterfaceStyle s = v->_overrideUserInterfaceStyle ?: v.simViewController.overrideUserInterfaceStyle;
-    if (s) return [UITraitCollection traitCollectionWithUserInterfaceStyle:s];
+    if (!s) s = v->_overrideUserInterfaceStyle ?: v.simViewController.overrideUserInterfaceStyle;
+    up |= v->_simElevated;
   }
-  return [UITraitCollection traitCollectionWithUserInterfaceStyle:SIMSystemStyle()];
+  return [UITraitCollection simStyle:s ?: SIMSystemStyle() elevated:up];
 }
 - (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [self simUpdateTraits]; }
+- (void)setSimElevated:(BOOL)e { if (e != _simElevated) { _simElevated = e; [self simUpdateTraits]; } }
 - (void)simUpdateTraits {
-  UITraitCollection *now = self.traitCollection, *old = [UITraitCollection traitCollectionWithUserInterfaceStyle:_style];
+  UITraitCollection *now = self.traitCollection, *old = _traits;
   if (now == old) return;
-  _style = now.userInterfaceStyle;
+  _traits = now;
   [now performAsCurrentTraitCollection:^{
     self->_layer.backgroundColor = self->_backgroundColor.CGColor;
     [self setNeedsDisplay];
@@ -420,7 +426,14 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 
 #pragma mark Accessibility
 
+const UIAccessibilityTraits UIAccessibilityTraitNone = 0, UIAccessibilityTraitButton = 1 << 0, UIAccessibilityTraitLink = 1 << 1, UIAccessibilityTraitImage = 1 << 2,
+    UIAccessibilityTraitSelected = 1 << 3, UIAccessibilityTraitPlaysSound = 1 << 4, UIAccessibilityTraitKeyboardKey = 1 << 5, UIAccessibilityTraitStaticText = 1 << 6,
+    UIAccessibilityTraitSummaryElement = 1 << 7, UIAccessibilityTraitNotEnabled = 1 << 8, UIAccessibilityTraitUpdatesFrequently = 1 << 9, UIAccessibilityTraitSearchField = 1 << 10,
+    UIAccessibilityTraitStartsMediaSession = 1 << 11, UIAccessibilityTraitAdjustable = 1 << 12, UIAccessibilityTraitAllowsDirectInteraction = 1 << 13,
+    UIAccessibilityTraitCausesPageTurn = 1 << 14, UIAccessibilityTraitTabBar = 1 << 15, UIAccessibilityTraitHeader = 1 << 16;
 @implementation NSObject (UIAccessibility)
+- (UIAccessibilityTraits)accessibilityTraits { return [objc_getAssociatedObject(self, @selector(accessibilityTraits)) unsignedLongLongValue]; }
+- (void)setAccessibilityTraits:(UIAccessibilityTraits)t { objc_setAssociatedObject(self, @selector(accessibilityTraits), @(t), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 #define ASSOCIATED(type, get, set) \
   - (type)get { return objc_getAssociatedObject(self, @selector(get)); } \
   - (void)set:(type)v { objc_setAssociatedObject(self, @selector(get), v, OBJC_ASSOCIATION_COPY_NONATOMIC); }

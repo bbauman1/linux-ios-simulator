@@ -117,13 +117,14 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
   p.stage.autoresizingMask = fill;
   if (alert || p.sheet) {
     p.dim = [UIDimmingView new];
-    p.dim.backgroundColor = Pair([UIColor colorWithWhite:0 alpha:0.2], [UIColor colorWithWhite:0 alpha:0.48]);
+    p.dim.backgroundColor = Pair([UIColor colorWithWhite:0 alpha:alert ? 0.2 : 0.12], [UIColor colorWithWhite:0 alpha:alert ? 0.48 : 0.28]);
     [p.stage addSubview:p.dim];
     __weak UIViewController *weak = vc;
     if (alert) p.dim.tapped = ^{ [(UIAlertController *)weak simTappedOutside]; };
     else p.dim.tapped = ^{ if (!weak.modalInPresentation) [weak dismissViewControllerAnimated:YES completion:nil]; };
   }
   p.card = alert ? [SIMPassThrough new] : [UIDropShadowView new];
+  p.card.simElevated = p.sheet;
   if (p.sheet) {
     p.card.layer.cornerRadius = 10;
     p.card.layer.cornerCurve = kCACornerCurveContinuous;
@@ -150,7 +151,7 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
     [p place:NO];
   }];
   p.busy = YES;
-  void (^show)(void) = ^{ [p place:YES]; if (alert || p.sheet) p.behind.tintAdjustmentMode = UIViewTintAdjustmentModeDimmed; };
+  void (^show)(void) = ^{ [p place:YES]; if (p.sheet && ![p stacked]) p.behind.simElevated = YES; if (alert || p.sheet) p.behind.tintAdjustmentMode = UIViewTintAdjustmentModeDimmed; };
   void (^end)(BOOL) = ^(BOOL f) {
     if (!p.busy) return;
     p.busy = NO;
@@ -183,7 +184,7 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
   if (covers) { p.behind.hidden = NO; root.simInTransition = YES; }
   [vc simBeginDisappear:a];
   if (covers) [root simBeginAppear:a];
-  void (^hide)(void) = ^{ [p place:NO]; p.behind.tintAdjustmentMode = UIViewTintAdjustmentModeAutomatic; };
+  void (^hide)(void) = ^{ [p place:NO]; if (p.sheet && ![p stacked]) p.behind.simElevated = NO; p.behind.tintAdjustmentMode = UIViewTintAdjustmentModeAutomatic; };
   void (^end)(BOOL) = ^(BOOL f) {
     [p.stage removeFromSuperview];
     [vc.view removeFromSuperview];

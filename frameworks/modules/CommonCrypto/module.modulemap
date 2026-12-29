@@ -1,5 +1,12 @@
 module CommonCrypto [extern_c] {
-  umbrella header "CommonCrypto.h"
+  header "CommonCrypto.h"
   export *
   link "CommonCrypto"
+  module CommonCryptor {}
+  module CommonCryptoError {}
+  module CommonDigest {}
+  module CommonHMAC {}
+  module CommonHmac {}
+  module CommonKeyDerivation {}
+  module CommonRandom {}
 }

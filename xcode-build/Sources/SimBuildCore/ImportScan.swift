@@ -53,6 +53,25 @@ public struct ImportReport: Codable {
         return name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" } && !name.isEmpty ? String(name) : nil
     }
 
+    /// Whether a file imports a module on iOS, without first asking if it exists or if this is another system.
+    static func requires(_ module: String, _ text: String) -> Bool {
+        guard text.contains(module) else { return false }
+        // One entry for each `#if` around the line: whether its current branch is sure to be used.
+        var branches: [Bool] = []
+        func certain(_ condition: Substring) -> Bool {
+            condition.contains("os(iOS)") && !condition.contains("!") && !condition.contains("&&")
+        }
+        for line in text.split(separator: "\n") {
+            let start = line.drop { $0 == " " || $0 == "\t" }
+            if start.hasPrefix("#if") { branches.append(certain(start)) }
+            else if start.hasPrefix("#elseif") { if !branches.isEmpty { branches[branches.count - 1] = certain(start) } }
+            else if start.hasPrefix("#else") { if !branches.isEmpty { branches[branches.count - 1] = false } }
+            else if start.hasPrefix("#endif") { _ = branches.popLast() }
+            else if branches.allSatisfy({ $0 }), start.contains("import"), swiftImport(start) == module { return true }
+        }
+        return false
+    }
+
     static func clangImport(_ line: Substring) -> String? {
         let text = String(line).trimmed
         if text.hasPrefix("@import ") { return String(text.dropFirst(8).prefix { $0.isLetter || $0.isNumber || $0 == "_" }) }
