@@ -34,7 +34,7 @@ const flow = z.object({
  * "{home}" in the app's command becomes the scenario's own empty folder.
  * Returns what went wrong, one line for each failed step. A failed step ends its scenario.
  */
-export async function play(file: string, out: string, app: string[], device: Device, dark: boolean): Promise<string[]> {
+export async function play(file: string, out: string, app: string[], device: Device, dark: boolean, environment: Record<string, string> = {}): Promise<string[]> {
   const parsed = flow.safeParse(JSON.parse(readFileSync(file, "utf8")));
   if (!parsed.success) return [`Cannot read the script: ${z.prettifyError(parsed.error).replaceAll("\n", " ")}`];
   const { scenarios } = parsed.data;
@@ -42,7 +42,7 @@ export async function play(file: string, out: string, app: string[], device: Dev
   const failures: string[] = [];
   for (const [index, { args, steps }] of scenarios.entries()) {
     const home = mkdtempSync(join(tmpdir(), "simview-home-"));
-    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { HOME: home, CFFIXED_USER_HOME: home });
+    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { ...environment, HOME: home, CFFIXED_USER_HOME: home });
     let current = "start";
     let clip = "";
     try {
