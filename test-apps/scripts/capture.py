@@ -7,6 +7,7 @@ Each "shot" writes <app>/reference/<device>/<shot>-<light|dark>.png and a matchi
 accessibility tree: role, label, identifier, value, frame [x, y, w, h] in points, children.
 <app>/reference/<device>/device.json records the device, iOS build, Xcode build and fixed settings.
 """
+from concurrent.futures import ThreadPoolExecutor
 import argparse, hashlib, json, pathlib, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -44,13 +45,14 @@ class Runner:
     def axe(self, *a): return run("axe", *a, "--udid", self.udid)
 
     def shot(self, path):
-        tmp, last = path.with_suffix(".tmp.png"), None
-        for _ in range(12):  # wait until two frames in a row are identical
+        tmp, last, same = path.with_suffix(".tmp.png"), None, 0
+        for _ in range(20):  # wait until three frames in a row are identical
             self.sim("io", self.udid, "screenshot", "--type=png", "--mask=ignored", tmp)
             digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
-            if digest == last: break
+            same = same + 1 if digest == last else 0
+            if same == 2: break
             last = digest
-            time.sleep(0.6)
+            time.sleep(0.4)
         else:
             print(f"  WARNING: {path.name} never settled")
         tmp.rename(path)
@@ -69,7 +71,7 @@ class Runner:
             self.axe("swipe", "--start-x", x0, "--start-y", y0, "--end-x", x1, "--end-y", y1, "--duration", "0.6")
         elif kind == "wait": time.sleep(value)
         elif kind == "shot":
-            self.shot(out / f"{value}-{mode}.png"); print(f"  {value}-{mode}", flush=True)
+            self.shot(out / f"{value}-{mode}.png"); print(f"  {out.name} {out.parent.parent.name} {value}-{mode}", flush=True)
             return
         else: sys.exit(f"Unknown step {step}")
         time.sleep(0.5)
@@ -81,14 +83,19 @@ def main():
     ap.add_argument("--no-build", action="store_true")
     args = ap.parse_args()
     apps = [p.parent for p in sorted(ROOT.glob("*/flow.json")) if args.app in p.parent.name]
-    for app in apps:
-        proj = next(app.glob("*.xcodeproj"))
-        if not args.no_build:
-            print("build", app.name, flush=True)
+    if not args.no_build:
+        def build(app):
+            proj = next(app.glob("*.xcodeproj"))
             run("xcodebuild", "-project", proj, "-scheme", proj.stem, "-configuration", "Debug",
                 "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", ROOT / "build" / app.name,
                 "ARCHS=arm64", "build", "-quiet")
-    for key in args.device or DEVICES:
+            print("built", app.name, flush=True)
+        with ThreadPoolExecutor(3) as pool: list(pool.map(build, apps))
+    keys = args.device or list(DEVICES)
+    if len(keys) > 1:  # one process per simulator
+        procs = [subprocess.Popen([sys.executable, __file__, "--no-build", "--app", args.app, "--device", k]) for k in keys]
+        sys.exit(max(p.wait() for p in procs))
+    for key in keys:
         name, folder = DEVICES[key]
         dev, rt = find_device(name)
         r = Runner(dev["udid"])
@@ -113,6 +120,9 @@ def main():
                     r.sim("launch", r.udid, bundle, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                           *scenario.get("args", []))
                     time.sleep(1.5)
+                    for _ in range(20):  # the first screen is ready once an element with an identifier exists
+                        if '"AXUniqueId" : "' in r.axe("describe-ui") : break
+                        time.sleep(0.3)
                     for s in scenario["steps"]: r.step(s, out, mode)
                     r.sim("terminate", r.udid, bundle, check=False)
             xcode = run("xcodebuild", "-version").split("\n")

@@ -1,0 +1,240 @@
+{
+ "role": "Application",
+ "label": "CanvasSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "Group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "Group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "Group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "Group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "Group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "GenericElement",
+             "label": "Cell 0",
+             "identifier": "cell0",
+             "value": null,
+             "frame": [
+              20,
+              90,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 1",
+             "identifier": "cell1",
+             "value": null,
+             "frame": [
+              140,
+              90,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 2",
+             "identifier": "cell2",
+             "value": null,
+             "frame": [
+              260,
+              90,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 3",
+             "identifier": "cell3",
+             "value": null,
+             "frame": [
+              20,
+              210,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 4",
+             "identifier": "cell4",
+             "value": null,
+             "frame": [
+              140,
+              210,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 5",
+             "identifier": "cell5",
+             "value": null,
+             "frame": [
+              260,
+              210,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 6",
+             "identifier": "cell6",
+             "value": null,
+             "frame": [
+              20,
+              330,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 7",
+             "identifier": "cell7",
+             "value": null,
+             "frame": [
+              140,
+              330,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 8",
+             "identifier": "cell8",
+             "value": null,
+             "frame": [
+              260,
+              330,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 9",
+             "identifier": "cell9",
+             "value": null,
+             "frame": [
+              20,
+              450,
+              100,
+              100
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 10",
+             "identifier": "cell10",
+             "value": null,
+             "frame": [
+              140,
+              450,
+              150,
+              150
+             ],
+             "children": []
+            },
+            {
+             "role": "GenericElement",
+             "label": "Cell 11",
+             "identifier": "cell11",
+             "value": null,
+             "frame": [
+              260,
+              450,
+              110,
+              110
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
