@@ -1051,6 +1051,65 @@ static void other_scripts() {
     sr_release(l); sr_release(x);
 }
 
+// Placing a layout's glyphs one by one gives the same picture as drawing the layout.
+static void glyph_runs() {
+    SrFont *font = sr_font_create("system", 17, 400, false);
+    struct Case { const char *text; double width; SrTextAlign align; } cases[] = {
+        {"Hello, World 2048 fi better", 0, SR_ALIGN_LEFT}, {"Wrapping over a few lines, centred in the box", 120, SR_ALIGN_CENTER},
+        {"Mixed \u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 text", 0, SR_ALIGN_LEFT}, {"Tab\there \U0001F600 and \u65e5\u672c\u8a9e", 0, SR_ALIGN_LEFT},
+        {"\u0bae\u0bc7\u0bae\u0bcd e\u0301 \U0001F468\u200D\U0001F469\u200D\U0001F467 x", 0, SR_ALIGN_LEFT}, {"soft\u00ADware hyphen\u00ADated text here", 90, SR_ALIGN_LEFT},
+    };
+    for (auto &c : cases) {
+        SrText *t = sr_text_create();
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = font;
+        sr_text_append(t, c.text, strlen(c.text), &a);
+        sr_text_append_attachment(t, sr_rect(0, -10, 0, 0), nullptr);
+        SrParagraphStyle p = sr_paragraph_style_default();
+        p.max_width = c.width; p.align = c.align;
+        SrTextLayout *l = sr_text_layout_create(t, &p);
+        Pixels shot[2];
+        for (int k = 0; k < 2; k++) {
+            SrContext *g = sr_context_create_bitmap(780, 300, 3);
+            sr_context_set_fill_color(g, a.color);
+            if (!k) sr_context_draw_text(g, l, sr_point(10, 5));
+            else {
+                struct U { SrContext *g; SrTextLayout *l; int64_t seen; double x; int line; } u{g, l, 0, 0, -1};
+                sr_text_layout_visit_glyphs(l, [](void *v, const SrGlyphRun *r) {
+                    U &u = *(U *)v;
+                    SrTextLine line;
+                    CHECK(sr_text_layout_line(u.l, r->line, &line));
+                    if (r->line != u.line) { u.line = r->line; u.x = r->positions[0].x; }
+                    std::vector<SrPoint> at(r->positions, r->positions + r->count);
+                    for (int i = 0; i < r->count; i++) {
+                        NEAR(at[i].x, u.x, 0.01);
+                        u.x += r->advances[i];
+                        CHECK(r->indices[i] >= line.range.location && r->indices[i] < line.range.location + line.range.length);
+                        if (i) CHECK(r->right_to_left ? r->indices[i] <= r->indices[i - 1] : r->indices[i] >= r->indices[i - 1]);
+                        at[i].x += 10; at[i].y += 5 + line.baseline;
+                    }
+                    if (r->glyphs[0] != SR_NO_GLYPH) sr_context_draw_glyphs(u.g, r->font, r->glyphs, at.data(), r->count);
+                    u.seen += r->count;
+                }, &u);
+                CHECK(u.seen > 5);
+            }
+            SrImage *i = sr_context_copy_image(g);
+            shot[k] = read(i);
+            sr_release(i); sr_release(g);
+        }
+        int off = 0, ink = 0;
+        for (size_t i = 3; i < shot[0].v.size(); i += 4) { off += std::abs(shot[0].v[i] - shot[1].v[i]) > 40; ink += shot[0].v[i] > 128; }
+        CHECK(ink > 500); CHECK(off < ink / 200);
+        if (off >= ink / 200) std::printf("  %d of %d differ in \"%s\"\n", off, ink, c.text);
+        sr_release(l); sr_release(t);
+    }
+    sr_release(font);
+    const uint16_t s[] = {'a', ' ', 'b', 'c', '\n', 'd', 'e', 0x301};
+    uint8_t f[8];
+    sr_text_break_flags(s, 8, f);
+    const uint8_t want[] = {4, 4, 5, 4, 4, 7, 4, 0};
+    CHECK(!memcmp(f, want, 8));
+}
 static void hyphenation() {
     auto lay = [](const char *s, double width, double factor, SrTextAlign align = SR_ALIGN_LEFT, int lines = 0, double weight = 400) {
         SrText *x = sr_text_create();
@@ -1236,7 +1295,7 @@ static void groups() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
