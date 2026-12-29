@@ -32,9 +32,12 @@ typedef struct swift_gs_class {
   uintptr_t data;
 } swift_gs_class;
 
-// Fills in the libobjc2 part of each class and its metaclass, then loads them.
-// Superclasses must be earlier in the array or already loaded.
+// Fills in the libobjc2 part of a class and its metaclass, then loads it.
+// Bit 30 of libobjc2's `info` word (objc2[2]) must be set on Swift classes.
+void swift_gnustep_registerClass(swift_gs_class *cls);
 void swift_gnustep_registerClasses(swift_gs_class **classes, size_t count);
+// Called for each image at load. objcInit is its `.objc_init` record, or null.
+void swift_gnustep_registerImage(void *objcInit, swift_gs_class **begin, swift_gs_class **end);
 #ifdef __cplusplus
 }
 #endif

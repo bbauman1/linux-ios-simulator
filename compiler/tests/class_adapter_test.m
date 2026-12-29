@@ -38,7 +38,8 @@ int main(void) { @autoreleasepool {
   B.c.isa = &BM; B.c.superclass = (__bridge void *)[NSObject class]; B.c.data = (uintptr_t)&bRO | 2;
   S.c.isa = &SM; S.c.superclass = &B.c; S.c.data = (uintptr_t)&sRO | 2;
   B.swiftFields[0] = S.swiftFields[0] = (void *)0x5157;
-  swift_gs_class *list[] = {&B.c, &S.c};
+  B.c.objc2[2] = S.c.objc2[2] = (void *)(1ul << 30);
+  swift_gs_class *list[] = {&S.c, &B.c}; // subclass first, on purpose
   swift_gnustep_registerClasses(list, 2);
   Class b = NSClassFromString(@"_TtC4Demo6Button"), s = NSClassFromString(@"_TtC4Demo3Sub");
   CHECK((__bridge void *)b == &B); CHECK((__bridge void *)s == &S);

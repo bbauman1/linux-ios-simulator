@@ -54,7 +54,7 @@ static void convert(swift_gs_class *c, int meta) {
   struct gs_class *g = (void *)c;
   const apple_class_ro *ro = ro_of(c);
   g->name = ro->name;
-  g->info = meta ? 1 : 0;
+  g->info |= meta ? 1 : 0; // keeps the compiler's Swift bit
   g->methods = convert_methods(ro->methods, g);
   if (meta) { g->instance_size = sizeof(struct gs_class); return; }
   // Slide fields if the Objective-C superclass is bigger than Swift assumed.
@@ -70,13 +70,30 @@ static void convert(swift_gs_class *c, int meta) {
   g->instance_size = ro->instanceSize + slide; // positive: offsets are final
 }
 
+enum { gs_flag_resolved = 1 << 9, gs_flag_swift = 1 << 30 };
+
+static int is_swift(swift_gs_class *c) { return (((struct gs_class *)c)->info & gs_flag_swift) != 0; }
+static int is_loaded(swift_gs_class *c) { return (((struct gs_class *)c)->info & gs_flag_resolved) != 0; }
+
+void swift_gnustep_registerClass(swift_gs_class *cls) {
+  if (is_loaded(cls)) return;
+  // Swift superclasses may be later in the same image's list.
+  if (cls->superclass && is_swift(cls->superclass)) swift_gnustep_registerClass(cls->superclass);
+  convert(cls->isa, 1);
+  convert(cls, 0);
+  void *list[1] = {cls};
+  struct gs_init init = {.cls_begin = list, .cls_end = list + 1};
+  __objc_load(&init);
+}
+
 void swift_gnustep_registerClasses(swift_gs_class **classes, size_t count) {
-  for (size_t i = 0; i < count; i++) {
-    convert(classes[i]->isa, 1);
-    convert(classes[i], 0);
-    struct gs_init *init = calloc(1, sizeof *init);
-    init->cls_begin = (void **)&classes[i];
-    init->cls_end = (void **)&classes[i + 1];
-    __objc_load(init);
-  }
+  for (size_t i = 0; i < count; i++)
+    if (classes[i]) swift_gnustep_registerClass(classes[i]);
+}
+
+void swift_gnustep_registerImage(void *objcInit, swift_gs_class **begin, swift_gs_class **end) {
+  // Load the image's Clang classes first: Swift classes may inherit from them.
+  // libobjc2 ignores the image's own later call for the same record.
+  if (objcInit) __objc_load(objcInit);
+  swift_gnustep_registerClasses(begin, end - begin);
 }

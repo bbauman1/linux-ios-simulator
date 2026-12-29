@@ -11,6 +11,7 @@ Base (fetched, not vendored):
 `build-swift-x86_64.sh` builds the compiler, standard library and libdispatch for x86_64. Its paths are for the current cloud machine.
 
 ## Status
+- `patches/` holds the Swift fork changes from DESIGN.md. Written but not yet compiled.
 - libobjc2 v2.3: 190 of 190 tests pass on Ubuntu 24.04 x86_64 with clang 18.
 - `tests/objc_runtime_smoke.m` (target-action, KVO, blocks, ARC): passes.
 - x86_64 Swift build: in progress, not yet verified.
