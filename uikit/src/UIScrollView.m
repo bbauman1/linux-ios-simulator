@@ -125,6 +125,7 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   if (!_scrollEnabled) return NO;
   // Leave a drag along the other axis to an enclosing scroll view.
   CGPoint v = [_panGestureRecognizer velocityInView:nil];
+  for (UIView *p = self.superview; p; p = p.superview) if ([p isKindOfClass:[UIDropShadowView class]] && ((UIDropShadowView *)p).simWants && ((UIDropShadowView *)p).simWants(self, v)) return NO;
   return [self simCanScroll:fabs(v.x) > fabs(v.y) ? 0 : 1];
 }
 // Called by the window for a touch anywhere inside: a finger down stops the motion.

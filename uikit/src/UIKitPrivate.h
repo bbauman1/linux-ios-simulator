@@ -251,12 +251,30 @@ CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @interface UITransitionView : UIView
 @end
 @interface UIDropShadowView : UIView
+/// A sheet that takes this drag instead of the scroll view inside it.
+@property(nonatomic, copy) BOOL (^simWants)(UIScrollView *, CGPoint velocity);
 @end
+/// What transitionCoordinator returns while a screen comes or goes.
+@interface SIMTransitionCoordinator : NSObject <UIViewControllerTransitionCoordinator>
+@property(class, nonatomic, readonly) SIMTransitionCoordinator *current;
++ (instancetype)beginIn:(UIView *)container from:(UIViewController *)from to:(UIViewController *)to animated:(BOOL)a duration:(NSTimeInterval)d;
+- (BOOL)concerns:(UIViewController *)vc;
+- (void)run;  // inside the animation
+- (void)end;
+@property(nonatomic, readonly, getter=isAnimated) BOOL animated;
+@property(nonatomic, readonly) NSTimeInterval transitionDuration;
+@property(nonatomic) UIModalPresentationStyle presentationStyle;
+@end
+/// The view that shows a bar button item, or nil.
+UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 /// Lets touches through where it has no subview.
 @interface SIMPassThrough : UIView
 @end
 @interface UIWindow ()
 - (void)endEditingForPresentation;
+@end
+@interface UITextField ()
+@property(nonatomic) BOOL simInAlert;
 @end
 @interface UIAlertController ()
 - (void)simTappedOutside;

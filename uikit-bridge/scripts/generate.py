@@ -31,7 +31,7 @@ NAMED = {"init": "_sel_init", "initWithCollectionView:cellProvider:": "_sel_init
 STRUCT_SKIP = {"attributedTitle", "attributedSubtitle", "titleTextAttributesTransformer", "subtitleTextAttributesTransformer", "imageColorTransformer"}
 MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIBarButtonItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
-UISearchDisplayController UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource""".split())
+UISearchDisplayController UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource""".split())
 # Default arguments that Apple's Swift interface has and Swift's importer doesn't add
 DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"identifier": "nil", "previewProvider": "nil", "actionProvider": "nil"},
             "menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
@@ -44,7 +44,7 @@ NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer"
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
-NARROWED = {"UIScrollView": "delegate"}
+NARROWED = {"UIScrollView": "delegate", "UIPresentationController": "delegate"}
 CODER = {"UIView", "UIViewController"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
 

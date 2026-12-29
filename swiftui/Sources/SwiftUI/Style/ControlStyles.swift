@@ -1,0 +1,387 @@
+import Foundation
+
+// The style protocols of the controls. The built-in styles only name a look that the control draws
+// itself. Toggles, labels, progress views, group boxes and text fields also take custom styles.
+
+// MARK: - Lists, pickers and date pickers
+
+@MainActor @preconcurrency public protocol ListStyle { var _kind: _ListStyleKind { get } }
+public struct DefaultListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .automatic } }
+public struct PlainListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .plain } }
+public struct GroupedListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .grouped } }
+public struct InsetGroupedListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .insetGrouped } }
+public struct InsetListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .plain } }
+public struct SidebarListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .insetGrouped } }
+extension ListStyle where Self == DefaultListStyle { public static var automatic: Self { .init() } }
+extension ListStyle where Self == PlainListStyle { public static var plain: Self { .init() } }
+extension ListStyle where Self == GroupedListStyle { public static var grouped: Self { .init() } }
+extension ListStyle where Self == InsetGroupedListStyle { public static var insetGrouped: Self { .init() } }
+extension ListStyle where Self == InsetListStyle { public static var inset: Self { .init() } }
+extension ListStyle where Self == SidebarListStyle { public static var sidebar: Self { .init() } }
+
+@MainActor @preconcurrency public protocol PickerStyle { var _kind: _PickerStyleKind { get } }
+public struct DefaultPickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .automatic } }
+public struct MenuPickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .menu } }
+public struct SegmentedPickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .segmented } }
+public struct InlinePickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .inline } }
+public struct WheelPickerStyle: PickerStyle { public init() {}; public var _kind: _PickerStyleKind { .wheel } }
+extension PickerStyle where Self == DefaultPickerStyle { public static var automatic: Self { .init() } }
+extension PickerStyle where Self == MenuPickerStyle { public static var menu: Self { .init() } }
+extension PickerStyle where Self == SegmentedPickerStyle { public static var segmented: Self { .init() } }
+extension PickerStyle where Self == InlinePickerStyle { public static var inline: Self { .init() } }
+extension PickerStyle where Self == WheelPickerStyle { public static var wheel: Self { .init() } }
+
+@MainActor @preconcurrency public protocol DatePickerStyle { var _kind: _DatePickerStyleKind { get } }
+public struct DefaultDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .automatic } }
+public struct CompactDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .compact } }
+public struct GraphicalDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .graphical } }
+public struct WheelDatePickerStyle: DatePickerStyle { public init() {}; public var _kind: _DatePickerStyleKind { .wheel } }
+extension DatePickerStyle where Self == DefaultDatePickerStyle { public static var automatic: Self { .init() } }
+extension DatePickerStyle where Self == CompactDatePickerStyle { public static var compact: Self { .init() } }
+extension DatePickerStyle where Self == GraphicalDatePickerStyle { public static var graphical: Self { .init() } }
+extension DatePickerStyle where Self == WheelDatePickerStyle { public static var wheel: Self { .init() } }
+
+extension View {
+    public func listStyle<S: ListStyle>(_ style: S) -> some View { environment(\.listStyle, style._kind) }
+    public func pickerStyle<S: PickerStyle>(_ style: S) -> some View { environment(\.pickerStyle, style._kind) }
+    public func datePickerStyle<S: DatePickerStyle>(_ style: S) -> some View { environment(\.datePickerStyle, style._kind) }
+}
+
+@MainActor @preconcurrency public protocol ScrollTargetBehavior { var _kind: _ScrollTargetBehaviorKind { get } }
+public struct PagingScrollTargetBehavior: ScrollTargetBehavior { public init() {}; public var _kind: _ScrollTargetBehaviorKind { .paging } }
+public struct ViewAlignedScrollTargetBehavior: ScrollTargetBehavior {
+    public struct LimitBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), always = Self(name: "always"), never = Self(name: "never") }
+    let limit: LimitBehavior
+    public init(limitBehavior: LimitBehavior = .automatic) { limit = limitBehavior }
+    public var _kind: _ScrollTargetBehaviorKind { limit == .never ? .viewAlignedUnlimited : .viewAligned }
+}
+extension ScrollTargetBehavior where Self == PagingScrollTargetBehavior { public static var paging: Self { .init() } }
+extension ScrollTargetBehavior where Self == ViewAlignedScrollTargetBehavior {
+    public static var viewAligned: Self { .init() }
+    public static func viewAligned(limitBehavior: ViewAlignedScrollTargetBehavior.LimitBehavior) -> Self { .init(limitBehavior: limitBehavior) }
+}
+extension View { public func scrollTargetBehavior<B: ScrollTargetBehavior>(_ behavior: B) -> some View { environment(\.scrollBehavior, behavior._kind) } }
+
+// MARK: - Toggles
+
+public struct ToggleStyleConfiguration {
+    public typealias Label = StyleContent
+    public let label: Label
+    @Binding public var isOn: Bool
+    public var isMixed: Bool { false }
+}
+@MainActor @preconcurrency public protocol ToggleStyle {
+    associatedtype Body: View
+    typealias Configuration = ToggleStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+public struct SwitchToggleStyle: ToggleStyle {
+    let tint: Color?
+    public init() { tint = nil }
+    public init(tint: Color) { self.tint = tint }
+    @ViewBuilder public func makeBody(configuration: Configuration) -> some View {
+        if let tint { SwitchToggle(configuration: configuration).tint(tint) } else { SwitchToggle(configuration: configuration) }
+    }
+}
+public struct ButtonToggleStyle: ToggleStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View { ToggleButton(configuration: configuration) }
+}
+private struct ToggleButton: View {
+    let configuration: ToggleStyleConfiguration
+    var body: some View {
+        let isOn = configuration.isOn
+        Button { configuration.isOn.toggle() } label: {
+            configuration.label.foregroundStyle(.tint)
+                .padding(EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12))
+                .background(isOn ? AnyShapeStyle(_OpacityShapeStyle(base: TintShapeStyle(), value: 0.15)) : AnyShapeStyle(Color.clear), in: RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Text(verbatim: isOn ? "1" : "0"))
+    }
+}
+public struct DefaultToggleStyle: ToggleStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View { SwitchToggle(configuration: configuration) }
+}
+extension ToggleStyle where Self == DefaultToggleStyle { public static var automatic: Self { .init() } }
+extension ToggleStyle where Self == SwitchToggleStyle { public static var `switch`: Self { .init() } }
+extension ToggleStyle where Self == ButtonToggleStyle { public static var button: Self { .init() } }
+private struct ToggleStyleBody<S: ToggleStyle>: View {
+    var box: StyleBox<S>
+    let configuration: ToggleStyleConfiguration
+    var body: some View { box.style.makeBody(configuration: configuration) }
+}
+struct AnyToggleStyle { let make: @MainActor (ToggleStyleConfiguration) -> AnyView }
+private struct ToggleStyleKey: EnvironmentKey { static var defaultValue: AnyToggleStyle? { nil } }
+extension EnvironmentValues { var toggleStyle: AnyToggleStyle? { get { self[ToggleStyleKey.self] } set { self[ToggleStyleKey.self] = newValue } } }
+extension View {
+    public func toggleStyle<S: ToggleStyle>(_ style: S) -> some View { environment(\.toggleStyle, AnyToggleStyle { AnyView(ToggleStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+}
+
+// MARK: - Labels
+
+public struct LabelStyleConfiguration {
+    public typealias Title = StyleContent
+    public typealias Icon = StyleContent
+    public let title: Title, icon: Icon
+}
+@MainActor @preconcurrency public protocol LabelStyle {
+    associatedtype Body: View
+    typealias Configuration = LabelStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+/// A built-in style. The label itself draws it, because its look depends on where the label is.
+protocol BuiltInLabelStyle { var kind: LabelLayout { get } }
+enum LabelLayout { case both, iconOnly, titleOnly }
+public struct DefaultLabelStyle: LabelStyle, BuiltInLabelStyle {
+    public init() {}
+    var kind: LabelLayout { .both }
+    public func makeBody(configuration: Configuration) -> some View { Label { configuration.title } icon: { configuration.icon }.builtIn(kind) }
+}
+public struct TitleAndIconLabelStyle: LabelStyle, BuiltInLabelStyle {
+    public init() {}
+    var kind: LabelLayout { .both }
+    public func makeBody(configuration: Configuration) -> some View { Label { configuration.title } icon: { configuration.icon }.builtIn(kind) }
+}
+public struct IconOnlyLabelStyle: LabelStyle, BuiltInLabelStyle {
+    public init() {}
+    var kind: LabelLayout { .iconOnly }
+    public func makeBody(configuration: Configuration) -> some View { configuration.icon }
+}
+public struct TitleOnlyLabelStyle: LabelStyle, BuiltInLabelStyle {
+    public init() {}
+    var kind: LabelLayout { .titleOnly }
+    public func makeBody(configuration: Configuration) -> some View { configuration.title }
+}
+extension LabelStyle where Self == DefaultLabelStyle { public static var automatic: Self { .init() } }
+extension LabelStyle where Self == TitleAndIconLabelStyle { public static var titleAndIcon: Self { .init() } }
+extension LabelStyle where Self == IconOnlyLabelStyle { public static var iconOnly: Self { .init() } }
+extension LabelStyle where Self == TitleOnlyLabelStyle { public static var titleOnly: Self { .init() } }
+private struct LabelStyleBody<S: LabelStyle>: View {
+    var box: StyleBox<S>
+    let configuration: LabelStyleConfiguration
+    // A style may wrap the label it was given, so the inside starts again from the default look.
+    var body: some View { box.style.makeBody(configuration: configuration).builtIn(.both) }
+}
+struct AnyLabelStyle {
+    var kind = LabelLayout.both
+    var make: (@MainActor (LabelStyleConfiguration) -> AnyView)?
+}
+private struct LabelStyleKey: EnvironmentKey { static var defaultValue: AnyLabelStyle { AnyLabelStyle() } }
+extension EnvironmentValues { var labelStyle: AnyLabelStyle { get { self[LabelStyleKey.self] } set { self[LabelStyleKey.self] = newValue } } }
+extension View {
+    func builtIn(_ kind: LabelLayout) -> some View { environment(\.labelStyle, AnyLabelStyle(kind: kind)) }
+    public func labelStyle<S: LabelStyle>(_ style: S) -> some View {
+        environment(\.labelStyle, (style as? any BuiltInLabelStyle).map { AnyLabelStyle(kind: $0.kind) } ?? AnyLabelStyle { AnyView(LabelStyleBody(box: StyleBox(style: style), configuration: $0)) })
+    }
+}
+extension Label where Title == LabelStyleConfiguration.Title, Icon == LabelStyleConfiguration.Icon {
+    public init(_ configuration: LabelStyleConfiguration) { self.init { configuration.title } icon: { configuration.icon } }
+}
+
+// MARK: - Progress views
+
+public struct ProgressViewStyleConfiguration {
+    public typealias Label = StyleContent
+    public typealias CurrentValueLabel = StyleContent
+    public let fractionCompleted: Double?
+    public var label: Label?, currentValueLabel: CurrentValueLabel?
+}
+@MainActor @preconcurrency public protocol ProgressViewStyle {
+    associatedtype Body: View
+    typealias Configuration = ProgressViewStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+public struct DefaultProgressViewStyle: ProgressViewStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View { ProgressBody(configuration: configuration, isCircular: configuration.fractionCompleted == nil) }
+}
+public struct LinearProgressViewStyle: ProgressViewStyle {
+    let tint: Color?
+    public init() { tint = nil }
+    public init(tint: Color) { self.tint = tint }
+    @ViewBuilder public func makeBody(configuration: Configuration) -> some View {
+        if let tint { ProgressBody(configuration: configuration, isCircular: false).tint(tint) } else { ProgressBody(configuration: configuration, isCircular: false) }
+    }
+}
+public struct CircularProgressViewStyle: ProgressViewStyle {
+    let tint: Color?
+    public init() { tint = nil }
+    public init(tint: Color) { self.tint = tint }
+    @ViewBuilder public func makeBody(configuration: Configuration) -> some View {
+        if let tint { ProgressBody(configuration: configuration, isCircular: true).tint(tint) } else { ProgressBody(configuration: configuration, isCircular: true) }
+    }
+}
+extension ProgressViewStyle where Self == DefaultProgressViewStyle { public static var automatic: Self { .init() } }
+extension ProgressViewStyle where Self == LinearProgressViewStyle { public static var linear: Self { .init() } }
+extension ProgressViewStyle where Self == CircularProgressViewStyle { public static var circular: Self { .init() } }
+private struct ProgressStyleBody<S: ProgressViewStyle>: View {
+    var box: StyleBox<S>
+    let configuration: ProgressViewStyleConfiguration
+    var body: some View { box.style.makeBody(configuration: configuration) }
+}
+struct AnyProgressViewStyle { let make: @MainActor (ProgressViewStyleConfiguration) -> AnyView }
+private struct ProgressStyleKey: EnvironmentKey { static var defaultValue: AnyProgressViewStyle? { nil } }
+extension EnvironmentValues { var progressViewStyle: AnyProgressViewStyle? { get { self[ProgressStyleKey.self] } set { self[ProgressStyleKey.self] = newValue } } }
+extension View {
+    public func progressViewStyle<S: ProgressViewStyle>(_ style: S) -> some View { environment(\.progressViewStyle, AnyProgressViewStyle { AnyView(ProgressStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+}
+
+// MARK: - Text fields
+
+@MainActor @preconcurrency public protocol TextFieldStyle {
+    associatedtype _Body: View
+    typealias _Label = StyleContent
+    @ViewBuilder func _body(configuration: TextField<Self._Label>) -> _Body
+}
+protocol BuiltInTextFieldStyle { var kind: _TextFieldStyleKind { get } }
+public struct DefaultTextFieldStyle: TextFieldStyle, BuiltInTextFieldStyle {
+    public init() {}
+    var kind: _TextFieldStyleKind { .automatic }
+    public func _body(configuration: TextField<_Label>) -> some View { configuration.environment(\.textFieldStyle, .init(kind: kind)) }
+}
+public struct PlainTextFieldStyle: TextFieldStyle, BuiltInTextFieldStyle {
+    public init() {}
+    var kind: _TextFieldStyleKind { .plain }
+    public func _body(configuration: TextField<_Label>) -> some View { configuration.environment(\.textFieldStyle, .init(kind: kind)) }
+}
+public struct RoundedBorderTextFieldStyle: TextFieldStyle, BuiltInTextFieldStyle {
+    public init() {}
+    var kind: _TextFieldStyleKind { .roundedBorder }
+    public func _body(configuration: TextField<_Label>) -> some View { configuration.environment(\.textFieldStyle, .init(kind: kind)) }
+}
+extension TextFieldStyle where Self == DefaultTextFieldStyle { public static var automatic: Self { .init() } }
+extension TextFieldStyle where Self == PlainTextFieldStyle { public static var plain: Self { .init() } }
+extension TextFieldStyle where Self == RoundedBorderTextFieldStyle { public static var roundedBorder: Self { .init() } }
+private struct TextFieldStyleBody<S: TextFieldStyle>: View {
+    var box: StyleBox<S>
+    let field: TextField<StyleContent>
+    var body: some View { box.style._body(configuration: field).environment(\.textFieldStyle, AnyTextFieldStyle()) }
+}
+struct AnyTextFieldStyle {
+    var kind = _TextFieldStyleKind.automatic
+    var make: (@MainActor (TextField<StyleContent>) -> AnyView)?
+}
+private struct FieldStyleKey: EnvironmentKey { static var defaultValue: AnyTextFieldStyle { AnyTextFieldStyle() } }
+extension EnvironmentValues { var textFieldStyle: AnyTextFieldStyle { get { self[FieldStyleKey.self] } set { self[FieldStyleKey.self] = newValue } } }
+extension View {
+    public func textFieldStyle<S: TextFieldStyle>(_ style: S) -> some View {
+        environment(\.textFieldStyle, (style as? any BuiltInTextFieldStyle).map { AnyTextFieldStyle(kind: $0.kind) } ?? AnyTextFieldStyle { AnyView(TextFieldStyleBody(box: StyleBox(style: style), field: $0)) })
+    }
+}
+
+// MARK: - Group boxes
+
+public struct GroupBoxStyleConfiguration {
+    public typealias Label = StyleContent
+    public typealias Content = StyleContent
+    public let label: Label, content: Content
+}
+@MainActor @preconcurrency public protocol GroupBoxStyle {
+    associatedtype Body: View
+    typealias Configuration = GroupBoxStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+public struct DefaultGroupBoxStyle: GroupBoxStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            configuration.label.font(.headline)
+            configuration.content.frame(maxWidth: .infinity)
+        }
+        .padding(16)
+        .background(Color.adaptive(0xF2F2F7, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+extension GroupBoxStyle where Self == DefaultGroupBoxStyle { public static var automatic: Self { .init() } }
+private struct GroupBoxStyleBody<S: GroupBoxStyle>: View {
+    var box: StyleBox<S>
+    let configuration: GroupBoxStyleConfiguration
+    var body: some View { box.style.makeBody(configuration: configuration) }
+}
+struct AnyGroupBoxStyle { let make: @MainActor (GroupBoxStyleConfiguration) -> AnyView }
+private struct GroupBoxStyleKey: EnvironmentKey { static var defaultValue: AnyGroupBoxStyle? { nil } }
+extension EnvironmentValues { var groupBoxStyle: AnyGroupBoxStyle? { get { self[GroupBoxStyleKey.self] } set { self[GroupBoxStyleKey.self] = newValue } } }
+extension View {
+    public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View { environment(\.groupBoxStyle, AnyGroupBoxStyle { AnyView(GroupBoxStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+}
+public struct GroupBox<Label: View, Content: View>: View {
+    let label: Label, content: Content
+    @Environment(\.groupBoxStyle) private var style
+    public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (self.content, self.label) = (content(), label()) }
+    public init(label: Label, @ViewBuilder content: () -> Content) { (self.content, self.label) = (content(), label) }
+    public var body: some View {
+        let configuration = GroupBoxStyleConfiguration(label: StyleContent(view: AnyView(label)), content: StyleContent(view: AnyView(content)))
+        style?.make(configuration) ?? AnyView(DefaultGroupBoxStyle().makeBody(configuration: configuration))
+    }
+}
+extension GroupBox where Label == EmptyView { public init(@ViewBuilder content: () -> Content) { self.init(content: content) { EmptyView() } } }
+extension GroupBox where Label == Text {
+    public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) { self.init(content: content) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) { self.init(content: content) { Text(title) } }
+}
+
+// MARK: - Tab views
+
+@MainActor @preconcurrency public protocol TabViewStyle { var _page: PageTabViewStyle.IndexDisplayMode? { get } }
+public struct DefaultTabViewStyle: TabViewStyle { public init() {}; public var _page: PageTabViewStyle.IndexDisplayMode? { nil } }
+public struct TabBarOnlyTabViewStyle: TabViewStyle { public init() {}; public var _page: PageTabViewStyle.IndexDisplayMode? { nil } }
+public struct SidebarAdaptableTabViewStyle: TabViewStyle { public init() {}; public var _page: PageTabViewStyle.IndexDisplayMode? { nil } }
+/// Pages that a swipe moves between, with dots below.
+public struct PageTabViewStyle: TabViewStyle {
+    public struct IndexDisplayMode: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), always = Self(name: "always"), never = Self(name: "never") }
+    let mode: IndexDisplayMode
+    public init(indexDisplayMode: IndexDisplayMode = .automatic) { mode = indexDisplayMode }
+    public var _page: IndexDisplayMode? { mode }
+}
+extension TabViewStyle where Self == DefaultTabViewStyle { public static var automatic: Self { .init() } }
+extension TabViewStyle where Self == TabBarOnlyTabViewStyle { public static var tabBarOnly: Self { .init() } }
+extension TabViewStyle where Self == SidebarAdaptableTabViewStyle { public static var sidebarAdaptable: Self { .init() } }
+extension TabViewStyle where Self == PageTabViewStyle {
+    public static var page: Self { .init() }
+    public static func page(indexDisplayMode: PageTabViewStyle.IndexDisplayMode) -> Self { .init(indexDisplayMode: indexDisplayMode) }
+}
+@MainActor @preconcurrency public protocol IndexViewStyle { var _background: PageIndexViewStyle.BackgroundDisplayMode { get } }
+public struct PageIndexViewStyle: IndexViewStyle {
+    public struct BackgroundDisplayMode: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), interactive = Self(name: "interactive"), always = Self(name: "always"), never = Self(name: "never") }
+    let mode: BackgroundDisplayMode
+    public init(backgroundDisplayMode: BackgroundDisplayMode = .automatic) { mode = backgroundDisplayMode }
+    public var _background: BackgroundDisplayMode { mode }
+}
+extension IndexViewStyle where Self == PageIndexViewStyle {
+    public static var page: Self { .init() }
+    public static func page(backgroundDisplayMode: PageIndexViewStyle.BackgroundDisplayMode) -> Self { .init(backgroundDisplayMode: backgroundDisplayMode) }
+}
+private struct TabPageKey: EnvironmentKey { static var defaultValue: PageTabViewStyle.IndexDisplayMode? { nil } }
+private struct IndexBackgroundKey: EnvironmentKey { static var defaultValue: PageIndexViewStyle.BackgroundDisplayMode { .automatic } }
+extension EnvironmentValues {
+    var tabPages: PageTabViewStyle.IndexDisplayMode? { get { self[TabPageKey.self] } set { self[TabPageKey.self] = newValue } }
+    var indexBackground: PageIndexViewStyle.BackgroundDisplayMode { get { self[IndexBackgroundKey.self] } set { self[IndexBackgroundKey.self] = newValue } }
+}
+extension View {
+    public func tabViewStyle<S: TabViewStyle>(_ style: S) -> some View { environment(\.tabPages, style._page) }
+    public func indexViewStyle<S: IndexViewStyle>(_ style: S) -> some View { environment(\.indexBackground, style._background) }
+}
+/// The pages of a paged tab view, side by side.
+struct PagedTabs: View {
+    let children: [ChildView], index: Binding<Int>, dots: PageTabViewStyle.IndexDisplayMode
+    @Environment(\.indexBackground) private var background
+    var body: some View {
+        let current = index.wrappedValue
+        GeometryReader { proxy in
+            ScrollContainer(behavior: .paging, page: index, axes: .horizontal, content: HStack(spacing: 0) {
+                ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(width: proxy.size.width, height: proxy.size.height) }
+            }.environment(\.tabPages, nil))
+        }
+        .overlay(alignment: .bottom) {
+            if dots == .always || dots == .automatic && children.count > 1 {
+                HStack(spacing: 9) { ForEach(0..<children.count, id: \.self) { Circle().fill(Color.white.opacity($0 == current ? 1 : 0.3)).frame(width: 8, height: 8) } }
+                    .padding(.horizontal, 12).frame(height: 26)
+                    .background(background == .always ? AnyShapeStyle(Material.regular) : AnyShapeStyle(Color.clear), in: Capsule())
+                    .padding(.bottom, 12)
+                    .accessible { $0.element = .ignoreChildren; $0.role = "pageIndicator"; $0.value = "page \(current + 1) of \(children.count)" }
+            }
+        }
+    }
+}

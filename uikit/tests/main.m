@@ -15,6 +15,7 @@ static int gFailures, gChecks;
 #include "../examples/ContactsApp.h"
 #include "../examples/SettingsApp.h"
 #include "../examples/MenusApp.h"
+#include "../examples/SheetsApp.h"
 #include "../examples/TasksApp.h"
 #include "../examples/StoreApp.h"
 #include "../examples/MotionApp.h"
@@ -1185,6 +1186,142 @@ static void TestPresenting(NSString *dir) {
   SIMHostAdvance(0.5);
   CHECK(cancelled && !a.presentedViewController);
 }
+static void TestSheets(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"sheets"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  SheetsPage *page;
+#define OPEN_SHEETS gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:page = [SheetsPage new]]; SIMHostAdvance(0.5)
+#define RESULT(t) CHECK([page.status.text isEqual:@"Result: " t], "%@", page.status.text)
+#define TAP(n) SIMHostTap(Center(n)); SIMHostAdvance(1)
+  OPEN_SHEETS;
+  Both(dir, @"start");
+  TAP(@"sheet"); TAP(@"done");
+  RESULT("Sheet closed");
+  Both(dir, @"after-sheet");
+  TAP(@"sheet");
+  Both(dir, @"sheet");
+  SIMHostSwipe(CGPointMake(200, 100), CGPointMake(200, 700), 0.5); SIMHostAdvance(1);
+  CHECK(!page.presentedViewController);
+  Both(dir, @"sheet-dragged-away");
+
+  OPEN_SHEETS;
+  TAP(@"detents");
+  Both(dir, @"detent-medium");
+  SIMHostSwipe(CGPointMake(200, 445), CGPointMake(200, 100), 0.6); SIMHostAdvance(1);
+  Both(dir, @"detent-large");
+  UISheetPresentationController *s = page.presentedViewController.sheetPresentationController;
+  CHECK([s.selectedDetentIdentifier isEqual:UISheetPresentationControllerDetentIdentifierLarge], "%@", s.selectedDetentIdentifier);
+  [s animateChanges:^{ s.selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierMedium; }];
+  SIMHostAdvance(1);
+  SIMHostSwipe(CGPointMake(200, 445), CGPointMake(200, 660), 0.6); SIMHostAdvance(1);
+  Both(dir, @"detent-small");
+  // Up to its largest undimmed height, the screen behind keeps working.
+  s.largestUndimmedDetentIdentifier = s.selectedDetentIdentifier;
+  SIMHostAdvance(0.1);
+  Both(dir, @"undimmed");
+  UIView *behind = page.view;
+  CHECK([[gWindow hitTest:CGPointMake(200, 300) withEvent:nil] isDescendantOfView:behind]);
+  TAP(@"done");
+  RESULT("Resizable closed");
+
+  TAP(@"cover");
+  Both(dir, @"cover");
+  TAP(@"done");
+  TAP(@"alert");
+  TAP(@"Cancel");
+  TAP(@"alert");
+  Both(dir, @"alert");
+  TAP(@"Delete");
+  RESULT("Delete");
+  Both(dir, @"after-alert");
+  OPEN_SHEETS;
+  TAP(@"prompt");
+  Both(dir, @"prompt");
+  SIMHostType(@"Trips");
+  TAP(@"Save");
+  RESULT("Trips");
+  Both(dir, @"after-prompt");
+  TAP(@"choices"); TAP(@"Share");
+  RESULT("Share");
+  TAP(@"choices");
+  Both(dir, @"choices");
+  TAP(@"Cancel");
+  OPEN_SHEETS;
+  TAP(@"popover");
+  Both(dir, @"popover");
+  SIMHostTap(CGPointMake(200, 700)); SIMHostAdvance(1);
+  CHECK(!page.presentedViewController);
+}
+// A presentation of the app's own: half the screen, with its own animation.
+@interface HalfController : UIPresentationController
+@property(nonatomic) NSMutableArray *log;
+@end
+@implementation HalfController
+- (CGRect)frameOfPresentedViewInContainerView { CGRect b = self.containerView.bounds; return CGRectMake(0, b.size.height / 2, b.size.width, b.size.height / 2); }
+- (void)presentationTransitionWillBegin {
+  [_log addObject:@"will"];
+  UIView *dim = [[UIView alloc] initWithFrame:self.containerView.bounds];
+  dim.tag = 7; dim.alpha = 0;
+  [self.containerView insertSubview:dim atIndex:0];
+  [self.presentingViewController.transitionCoordinator animateAlongsideTransition:^(id c) { dim.alpha = 0.5; } completion:^(id c) { [self.log addObject:@"alongside"]; }];
+}
+- (void)presentationTransitionDidEnd:(BOOL)f { [_log addObject:@"did"]; }
+- (void)dismissalTransitionDidEnd:(BOOL)f { [_log addObject:@"gone"]; }
+@end
+@interface HalfDelegate : NSObject <UIViewControllerTransitioningDelegate, UIViewControllerAnimatedTransitioning, UIAdaptivePresentationControllerDelegate>
+@property(nonatomic) NSMutableArray *log;
+@property(nonatomic) BOOL refuse;
+@end
+@implementation HalfDelegate
+- (UIPresentationController *)presentationControllerForPresentedViewController:(UIViewController *)p presentingViewController:(UIViewController *)b sourceViewController:(UIViewController *)s {
+  HalfController *c = [[HalfController alloc] initWithPresentedViewController:p presentingViewController:b];
+  c.log = _log;
+  return c;
+}
+- (id<UIViewControllerAnimatedTransitioning>)animationControllerForPresentedController:(UIViewController *)p presentingController:(UIViewController *)b sourceController:(UIViewController *)s { return self; }
+- (NSTimeInterval)transitionDuration:(id)c { return 0.3; }
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
+  UIView *v = [c viewForKey:UITransitionContextToViewKey];
+  CHECK(v && ![c viewForKey:UITransitionContextFromViewKey]);
+  [c.containerView addSubview:v];
+  v.frame = [c finalFrameForViewController:[c viewControllerForKey:UITransitionContextToViewControllerKey]];
+  v.alpha = 0;
+  [UIView animateWithDuration:0.3 animations:^{ v.alpha = 1; } completion:^(BOOL f) { [c completeTransition:YES]; }];
+}
+- (BOOL)presentationControllerShouldDismiss:(UIPresentationController *)c { return !_refuse; }
+- (void)presentationControllerDidAttemptToDismiss:(UIPresentationController *)c { [_log addObject:@"attempt"]; }
+- (void)presentationControllerDidDismiss:(UIPresentationController *)c { [_log addObject:@"dismissed"]; }
+@end
+static void TestCustomPresentation(void) {
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  gWindow.rootViewController = a;
+  SIMHostAdvance(0);
+  HalfDelegate *d = [HalfDelegate new];
+  d.log = [NSMutableArray new];
+  b.modalPresentationStyle = UIModalPresentationCustom;
+  b.transitioningDelegate = d;
+  [a presentViewController:b animated:YES completion:^{ [d.log addObject:@"completion"]; }];
+  SIMHostAdvance(1);
+  CHECK([d.log isEqual:(@[ @"will", @"did", @"alongside", @"completion" ])], "%@", d.log);
+  CGRect r = [b.view convertRect:b.view.bounds toView:nil];
+  NEAR(r.origin.y, gWindow.bounds.size.height / 2, 0.5);
+  NEAR([gWindow viewWithTag:7].alpha, 0.5, 0.001);
+  [b dismissViewControllerAnimated:YES completion:nil];
+  SIMHostAdvance(1);
+  CHECK([d.log.lastObject isEqual:@"gone"] && !b.view.window && !a.presentedViewController);
+
+  [d.log removeAllObjects];
+  UIViewController *c = [UIViewController new];
+  c.presentationController.delegate = d;
+  d.refuse = YES;
+  [a presentViewController:c animated:YES completion:nil];
+  SIMHostAdvance(1);
+  SIMHostSwipe(CGPointMake(200, 200), CGPointMake(200, 750), 0.3); SIMHostAdvance(1);
+  CHECK([d.log isEqual:@[ @"attempt" ]] && a.presentedViewController == c, "%@", d.log);
+  d.refuse = NO;
+  SIMHostSwipe(CGPointMake(200, 200), CGPointMake(200, 750), 0.3); SIMHostAdvance(1);
+  CHECK([d.log.lastObject isEqual:@"dismissed"] && !a.presentedViewController, "%@", d.log);
+}
 static void TestControls(void) {
   UIView *root = FreshRoot();
   UIStepper *s = [UIStepper new];
@@ -1870,7 +2007,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir);
-      TestMotion(dir); TestMenus(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
@@ -1896,7 +2033,7 @@ int main(int argc, char **argv) {
     TestTextSizes(dir);
     TestTasks(dir);
     TestStore(dir);
-    TestMotion(dir); TestMenus(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMotion(dir); TestMenus(dir); TestSheets(dir); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();
     TestPods();

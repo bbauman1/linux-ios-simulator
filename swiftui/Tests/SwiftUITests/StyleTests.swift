@@ -1,0 +1,93 @@
+@testable @_spi(Host) import SwiftUI
+import Combine
+import Foundation
+import Testing
+
+@MainActor @Suite struct StyleTests {
+    @Test func customToggleStyle() {
+        struct Check: ToggleStyle {
+            @Environment(\.isEnabled) private var isEnabled
+            func makeBody(configuration: Configuration) -> some View {
+                HStack { configuration.label; Text(configuration.isOn ? "on" : isEnabled ? "off" : "?").onTapGesture { configuration.isOn.toggle() } }
+            }
+        }
+        struct Page: View { @State var isOn = false; var body: some View { Toggle("Sound", isOn: $isOn).toggleStyle(Check()) } }
+        let host = host(300, 200, Page())
+        #expect(host.labels == ["Sound", "off"])
+        host.tap(host.element(label: "off")!)
+        #expect(host.labels == ["Sound", "on"])
+    }
+    @Test func customLabelFieldAndBoxStyles() {
+        struct Reversed: LabelStyle { func makeBody(configuration: Configuration) -> some View { HStack { Text("before"); configuration.title } } }
+        // A style may hand the label back, which then has the default look instead of looping.
+        struct Wrapped: LabelStyle { func makeBody(configuration: Configuration) -> some View { Label(configuration).padding(1) } }
+        struct Named: TextFieldStyle { func _body(configuration: TextField<Self._Label>) -> some View { VStack { Text("name"); configuration } } }
+        #expect(host(300, 200, Label("a", systemImage: "star").labelStyle(Reversed())).labels == ["before", "a"])
+        #expect(host(300, 200, Label("a", systemImage: "star").labelStyle(Wrapped())).labels == ["a"])
+        #expect(host(300, 200, TextField("type", text: .constant("")).textFieldStyle(Named())).labels.contains("name"))
+        #expect(host(300, 200, GroupBox("Box") { Text("inside") }).labels == ["Box", "inside"])
+    }
+    private struct Pages: View {
+        @State var page = "a"
+        var body: some View {
+            VStack(spacing: 0) {
+                TabView(selection: $page) { ForEach(["a", "b", "c"], id: \.self) { Box($0).tag($0) } }.tabViewStyle(.page(indexDisplayMode: .never))
+                Button(page) { page = "c" }.frame(height: 20)
+            }
+        }
+    }
+    @Test func pagesFollowSwipesAndTheSelection() {
+        let host = host(100, 200, Pages())
+        func swipe(_ from: CGFloat, _ to: CGFloat, at time: Double) {
+            host.touchBegan(at: CGPoint(x: from, y: 50), time: time)
+            for i in 1...6 { host.touchMoved(at: CGPoint(x: from + (to - from) * CGFloat(i) / 6, y: 50), time: time + Double(i) / 60) }
+            host.touchEnded(at: CGPoint(x: to, y: 50), time: time + 0.1)
+            host.advance(to: time + 5)
+        }
+        #expect(host.frame("a") == [0, 0, 100, 180])
+        // Even a long, fast swipe moves one page.
+        swipe(95, 5, at: 0)
+        #expect(host.frame("b") == [0, 0, 100, 180] && host.labels.contains("b"))
+        host.tap(host.element(label: "b")!)
+        #expect(host.frame("c") == [0, 0, 100, 180])
+        swipe(5, 95, at: 10)
+        #expect(host.frame("b") == [0, 0, 100, 180] && host.labels.contains("b"))
+    }
+    @Test func dismissThroughPresentationMode() {
+        struct Sheet: View { @Environment(\.presentationMode) var mode; var body: some View { Button("close") { mode.wrappedValue.dismiss() } } }
+        struct Page: View { @State var shows = true; var body: some View { Text(shows ? "open" : "closed").sheet(isPresented: $shows) { Sheet() } } }
+        let host = phone(Page())
+        host.tap(host.element(label: "close")!)
+        #expect(host.labels.contains("closed"))
+    }
+}
+
+@Suite struct CombineTests {
+    @Test func publishedAndNotifications() {
+        final class Model: ObservableObject { @Published var name = "a" }
+        let model = Model(), center = NotificationCenter()
+        var names: [String] = [], posts = 0
+        var bag = Set<AnyCancellable>()
+        model.$name.removeDuplicates().sink { names.append($0) }.store(in: &bag)
+        center.publisher(for: .init("post")).sink { _ in posts += 1 }.store(in: &bag)
+        (model.name, model.name) = ("b", "b")
+        center.post(name: .init("post"), object: nil)
+        #expect(names == ["a", "b"] && posts == 1)
+        bag = []
+        model.name = "c"
+        #expect(names == ["a", "b"])
+    }
+    @Test func schedulersFuturesAndValues() async throws {
+        let subject = PassthroughSubject<Int, Never>()
+        async let last = subject.debounce(for: .milliseconds(30), scheduler: DispatchQueue.global()).first().values.first { _ in true }
+        try await Task.sleep(for: .milliseconds(50))
+        for i in 1...3 { subject.send(i) }
+        #expect(await last == 3)
+        let future = Future<Int, any Error> { $0(.success(7)) }
+        #expect(try await future.value == 7)
+        #expect(Subscribers.Demand.max(1) < .unlimited)
+        struct Point: Codable, Equatable { var x = 1 }
+        let decoded = try await Just(try JSONEncoder().encode(Point())).decode(type: Point.self, decoder: JSONDecoder()).values.first { _ in true }
+        #expect(decoded == Point())
+    }
+}
