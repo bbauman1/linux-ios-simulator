@@ -18,7 +18,7 @@ Start a session on your app's repository and paste this:
 ```text
 Build my iOS app and show me what it looks like, using tapsim, an iOS simulator for Linux.
 
-1. Install it: curl -fsSL https://github.com/bbauman1/linux-ios-simulator/releases/latest/download/install.sh | bash
+1. Install it: curl -fsSL https://github.com/bbauman1/tapsim/releases/latest/download/install.sh | bash
 2. In the folder with my app's .xcodeproj or .xcworkspace, run: tapsim run --background
    If the project has several apps, choose one with --scheme or --target.
 3. If the build lists things that tapsim doesn't have, leave them out with #if !TAPSIM, as it explains, and run it again.
@@ -35,7 +35,7 @@ Build my iOS app and show me what it looks like, using tapsim, an iOS simulator 
 You need Ubuntu 24.04 (x86_64), Node.js 22.18 or later, and about 1 GB of disk space.
 
 ```sh
-curl -fsSL https://github.com/bbauman1/linux-ios-simulator/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/bbauman1/tapsim/releases/latest/download/install.sh | bash
 cd ~/my-app       # the folder with your .xcodeproj
 tapsim run        # prints a link to open in your browser
 ```
@@ -111,7 +111,7 @@ Widths are within 0.3% of Apple's on average.
 ## Build from source and contribute
 
 ```sh
-git clone https://github.com/bbauman1/linux-ios-simulator && cd linux-ios-simulator
+git clone https://github.com/bbauman1/tapsim && cd tapsim
 ./tapsim setup      # 7 to 15 minutes the first time, and about 4 GB
 ```
 
