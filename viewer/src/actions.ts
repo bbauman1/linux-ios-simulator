@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { Simulator } from "./simulator.ts";
 import {
-  describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame,
+  describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame, walk,
 } from "./tree.ts";
 
 /** `image` is a PNG. `settled` is false if the app was still busy when we stopped waiting. */
@@ -45,7 +45,10 @@ function isVisible(root: Element, element: Element): boolean {
 function resolve(root: Element, wanted: Query): { element: Element; frame: Frame } {
   const all = findAll(root, wanted);
   if (!all.length) throw new Error(`No element matches ${describeQuery(wanted)}. The screen has:\n${outline(root)}`);
-  const visible = all.filter((e) => isVisible(root, e));
+  // A button's title is an element of its own. Naming the title means the button.
+  const isPart = (e: Element) => (e.role === "staticText" || e.role === "image") &&
+    all.some((other) => other !== e && [...walk(other)].includes(e));
+  const visible = all.filter((e) => isVisible(root, e) && !isPart(e));
   if (!visible.length) {
     throw new Error(`${describe(all[0]!)} is off screen. Use scroll_to first`);
   }
@@ -82,9 +85,12 @@ const AGENT_TOUCH = 0;
 const STEP = 16;
 let clock = 0;
 
-/** Touch times are evenly spaced whatever the real timing, so gestures repeat exactly. */
+/**
+ * Touch times are evenly spaced whatever the real timing, so gestures repeat exactly.
+ * Each gesture starts from the clock that the viewer's touches use.
+ */
 async function drag(sim: Simulator, points: [number, number][]): Promise<void> {
-  clock += 1000;
+  clock = Math.max(clock + STEP, performance.now());
   for (const [i, [x, y]] of points.entries()) {
     const phase = i === 0 ? "began" : i === points.length - 1 ? "ended" : "moved";
     const touch = { phase, touchId: AGENT_TOUCH, x, y, time: clock } as const;

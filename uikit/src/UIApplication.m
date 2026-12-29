@@ -149,12 +149,33 @@ UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSe
 @end
 @implementation UISceneConnectionOptions
 @end
+static NSArray<NSDictionary *> *SceneEntries(UISceneSessionRole role) {
+  NSDictionary *m = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
+  return m[@"UISceneConfigurations"][role ?: UIWindowSceneSessionRoleApplication];
+}
 @implementation UISceneConfiguration
 + (instancetype)configurationWithName:(NSString *)n sessionRole:(UISceneSessionRole)r { return [[self alloc] initWithName:n sessionRole:r]; }
-- (instancetype)initWithName:(NSString *)n sessionRole:(UISceneSessionRole)r { if ((self = [super init])) { _name = [n copy]; _role = r; } return self; }
+- (instancetype)initWithName:(NSString *)n sessionRole:(UISceneSessionRole)r { 
+  if ((self = [super init])) {
+    _name = [n copy]; _role = r;
+    // The rest comes from the entry of that name in Info.plist, if there is one.
+    for (NSDictionary *d in SceneEntries(r)) {
+      if (n && ![d[@"UISceneConfigurationName"] isEqual:n]) continue;
+      if (!n) break;
+      [self simRead:d];
+      break;
+    }
+  }
+  return self;
+}
+- (void)simRead:(NSDictionary *)d {
+  if (d[@"UISceneClassName"]) _sceneClass = NSClassFromString(d[@"UISceneClassName"]);
+  if (d[@"UISceneDelegateClassName"]) _delegateClass = NSClassFromString(d[@"UISceneDelegateClassName"]);
+  if ([d[@"UISceneStoryboardFile"] length]) _storyboard = [UIStoryboard storyboardWithName:d[@"UISceneStoryboardFile"] bundle:nil];
+}
 - (id)copyWithZone:(NSZone *)z {
   UISceneConfiguration *c = [[UISceneConfiguration alloc] initWithName:_name sessionRole:_role];
-  c.sceneClass = _sceneClass; c.delegateClass = _delegateClass;
+  c.sceneClass = _sceneClass; c.delegateClass = _delegateClass; c.storyboard = _storyboard;
   return c;
 }
 @end
@@ -240,8 +261,14 @@ static UIApplication *gApp;
 - (void)simLaunch:(id<UIApplicationDelegate>)d {
   _delegateOwner = d;
   self.delegate = d;
+  NSBundle *b = NSBundle.mainBundle;
+  BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
+  BOOL scenes = asks || [b objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
+  NSString *main = scenes ? nil : [b objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
+  UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
-  if ([d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)]) [self simConnectScene:d];
+  [w makeKeyAndVisible];
+  if (scenes) [self simConnectScene:d];
   self.applicationState = UIApplicationStateActive;
   if (_session) {
     UIScene *s = _session.scene;
@@ -251,18 +278,30 @@ static UIApplication *gApp;
     [d applicationDidBecomeActive:self];
   }
 }
+// A window with the storyboard's first screen, given to the delegate before it hears of the launch.
+- (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate {
+  UIWindow *w = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [board instantiateInitialViewController];
+  if ([delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
+  return w;
+}
 - (void)simConnectScene:(id<UIApplicationDelegate>)d {
   UISceneConnectionOptions *o = [UISceneConnectionOptions new];
   UISceneSession *session = [UISceneSession new];
   session.role = UIWindowSceneSessionRoleApplication;
-  session.configuration = [d application:self configurationForConnectingSceneSession:session options:o];
+  if ([d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)])
+    session.configuration = [d application:self configurationForConnectingSceneSession:session options:o];
+  else session.configuration = [UISceneConfiguration configurationWithName:[SceneEntries(session.role).firstObject objectForKey:@"UISceneConfigurationName"] sessionRole:session.role];
   UIScene *scene = [session.configuration.sceneClass ?: [UIWindowScene class] new];
   scene.simSession = session;
   scene.activationState = UISceneActivationStateForegroundInactive;
   session.scene = scene;
   _session = session;
   scene.delegate = [session.configuration.delegateClass new];
+  UIStoryboard *board = session.configuration.storyboard;
+  UIWindow *w = board ? [self simOpen:board scene:(UIWindowScene *)scene for:scene.delegate] : nil;
   if ([scene.delegate respondsToSelector:@selector(scene:willConnectToSession:options:)]) [scene.delegate scene:scene willConnectToSession:session options:o];
+  if (w && w.hidden) [w makeKeyAndVisible];
   if ([scene.delegate respondsToSelector:@selector(sceneWillEnterForeground:)]) [scene.delegate sceneWillEnterForeground:scene];
 }
 @end

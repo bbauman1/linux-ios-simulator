@@ -12,6 +12,9 @@
   }
   return self;
 }
+- (void)setAdjustsFontSizeToFitWidth:(BOOL)a { _adjustsFontSizeToFitWidth = a; [self setNeedsDisplay]; }
+- (void)setMinimumScaleFactor:(CGFloat)f { _minimumScaleFactor = f; [self setNeedsDisplay]; }
+- (void)setBaselineAdjustment:(UIBaselineAdjustment)b { _baselineAdjustment = b; [self setNeedsDisplay]; }
 - (void)simChanged { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
 - (NSString *)text { return _attributed ? _attributed.string : _text; }
 - (void)setText:(NSString *)t { _text = [t copy]; _attributed = nil; [self simChanged]; }
@@ -88,9 +91,26 @@
 - (void)drawRect:(CGRect)r { [self drawTextInRect:self.bounds]; }
 - (void)drawTextInRect:(CGRect)r {
   if (!self.text.length || CGRectIsEmpty(r)) return;
-  SrTextLayout *l = [self simLayout:r.size lines:_numberOfLines];
-  CGFloat scale = UIScreen.mainScreen.scale, h = sr_text_layout_size(l).height;
+  SrTextLayout *l = nil;
+  CGFloat scale = UIScreen.mainScreen.scale, k = 1, full = 0;
+  if (_adjustsFontSizeToFitWidth && _numberOfLines == 1) {
+    CGSize s = [self simSize:CGSizeZero lines:1];
+    if (s.width > r.size.width) { k = MAX(_minimumScaleFactor > 0 ? _minimumScaleFactor : 0.05, r.size.width / s.width * 0.998); full = s.height; }
+  }
+  if (k < 1) {
+    NSMutableAttributedString *t = [[self simStyled] mutableCopy];
+    for (NSUInteger i = 0; i < t.length;) {
+      NSRange run;
+      UIFont *f = [t attributesAtIndex:i effectiveRange:&run][NSFontAttributeName];
+      [t addAttribute:NSFontAttributeName value:[f fontWithSize:f.pointSize * k] range:run];
+      i = NSMaxRange(run);
+    }
+    l = SIMCreateTextLayout(t, r.size, 1, _textAlignment, _lineBreakMode);
+  } else l = [self simLayout:r.size lines:_numberOfLines];
+  CGFloat h = sr_text_layout_size(l).height;
   CGFloat y = r.origin.y + round(MAX(0, r.size.height - h) / 2 * scale + 1e-6) / scale;  // halves go down
+  if (k < 1 && _baselineAdjustment == UIBaselineAdjustmentAlignBaselines) y = r.origin.y + (r.size.height - full) / 2 + self.font.ascender * (1 - k);
+  if (k < 1 && _baselineAdjustment == UIBaselineAdjustmentNone) y = r.origin.y + (r.size.height - full) / 2;
   CGContextRef c = UIGraphicsGetCurrentContext();
   CGContextSaveGState(c);
   CGContextClipToRect(c, r);
