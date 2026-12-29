@@ -238,6 +238,9 @@ SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family
 // `weight` is 100...900 (regular 400, medium 500, semibold 600, bold 700).
 SR_API SrFont *sr_font_create(const char *family, double size, double weight, bool italic);
 SR_API SrFont *sr_font_create_postscript(const char *name, double size);  // NULL if not registered
+// The same font with digits of equal width (monospacedDigitSystemFont,
+// Font.monospacedDigit()). Layouts and sr_font_advances follow it.
+SR_API SrFont *sr_font_copy_monospaced_digits(const SrFont *);
 typedef struct {
     double size, ascent, descent, leading, cap_height, x_height, underline_position, underline_thickness;
 } SrFontMetrics;  // all positive points; UIFont.lineHeight = ascent + descent
@@ -280,6 +283,10 @@ SR_API void sr_text_append(SrText *, const char *utf8, size_t length, const SrTe
 // unit, U+FFFC. bounds.origin.y is the offset below the baseline, so
 // -height sits on the baseline. `image` may be NULL.
 SR_API void sr_text_append_attachment(SrText *, SrRect bounds, const SrImage *image);
+// The same, drawn from a recording at any size without blurring. The recording
+// covers `size` points and is stretched to the box. With `tint` (NULL: none) it
+// is drawn in that one colour, as template images and symbols are.
+SR_API void sr_text_append_picture(SrText *, SrRect bounds, const SrPicture *, SrSize size, const SrColor *tint);
 SR_API int64_t sr_text_length(const SrText *);  // UTF-16
 
 typedef struct {
