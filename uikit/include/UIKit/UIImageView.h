@@ -8,5 +8,13 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, strong) UIImage *image, *highlightedImage;
 @property(nullable, nonatomic, strong) UIImageSymbolConfiguration *preferredSymbolConfiguration;
 @property(nonatomic, getter=isHighlighted) BOOL highlighted;
+@property(nullable, nonatomic, copy) NSArray<UIImage *> *animationImages, *highlightedAnimationImages;
+/// 0 for 30 pictures a second.
+@property(nonatomic) NSTimeInterval animationDuration;
+/// 0 for no end.
+@property(nonatomic) NSInteger animationRepeatCount;
+- (void)startAnimating;
+- (void)stopAnimating;
+@property(nonatomic, readonly, getter=isAnimating) BOOL animating;
 @end
 NS_ASSUME_NONNULL_END

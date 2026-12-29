@@ -49,6 +49,8 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 @property(nonatomic) NSDirectionalRectEdge imagePlacement;
 @property(nonatomic) CGFloat imagePadding, titlePadding;
 @property(nonatomic) UIButtonConfigurationTitleAlignment titleAlignment;
+/// Text only takes several lines with ByWordWrapping, the default.
+@property(nonatomic) NSLineBreakMode titleLineBreakMode, subtitleLineBreakMode;
 @property(nonatomic) BOOL automaticallyUpdateForSelection;
 /// Automatic shows two chevrons after the title of a button that keeps the choice made in its menu.
 @property(nonatomic) UIButtonConfigurationIndicator indicator;
