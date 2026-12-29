@@ -22,6 +22,12 @@ public struct Toolchain: Codable, Sendable {
 
     /// Where the simulator's UIKit, SwiftUI and other modules are.
     public var moduleSearchPaths: [String] = []
+    /// Swift files that are compiled into every module that uses Foundation. What a module declares itself is used instead of what
+    /// it imports, so these can replace functions that do not work on Linux.
+    public var foundationSources: [String] = []
+    /// A program, and arguments for it, that changes Swift code which the compiler cannot read, such as `@objc` without interop.
+    /// It runs once for each module that needs it. README.md says how it is called.
+    public var sourceRewriter: [String] = []
     /// More module folders, by module name, for targets that import that module and for those that depend on them. Others
     /// must not find the module, because `canImport` would send code that supports Linux down its Apple branch.
     public var modulePathsWhenImported: [String: [String]] = [:]
@@ -42,7 +48,8 @@ public struct Toolchain: Codable, Sendable {
     /// false, a rewritten copy of the affected files is given to the compiler instead.
     public var nativePlatformConditions = false
 
-    /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form.
+    /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form, and
+    /// the rules go into `.plurals` files instead.
     public var pluralStrings = true
 
     public init() {}
@@ -59,11 +66,24 @@ public struct Toolchain: Codable, Sendable {
         try read(.swiftFlags, \.swiftFlags); try read(.clangFlags, \.clangFlags)
         try read(.objcFlags, \.objcFlags); try read(.linkFlags, \.linkFlags)
         try read(.implicitImports, \.implicitImports); try read(.pluralStrings, \.pluralStrings)
+        try read(.foundationSources, \.foundationSources); try read(.sourceRewriter, \.sourceRewriter)
         try read(.modulePathsWhenImported, \.modulePathsWhenImported)
         try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
         try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
         try read(.objcInterop, \.objcInterop); try read(.nativePlatformConditions, \.nativePlatformConditions)
+    }
+
+    /// Where the compiler keeps Swift's own libraries. Prebuilt modules may have been built where Swift is in another folder,
+    /// so they cannot always find these themselves.
+    var swiftLibraryPaths: [String] {
+        struct Info: Decodable {
+            struct Paths: Decodable { var runtimeLibraryPaths: [String] }
+            var paths: Paths
+        }
+        let target = targetTriple.isEmpty ? [] : ["-target", targetTriple]
+        guard let result = try? runProcess([swiftc, "-print-target-info"] + target), result.status == 0 else { return [] }
+        return (try? JSONDecoder().decode(Info.self, from: Data(result.output.utf8)))?.paths.runtimeLibraryPaths ?? []
     }
 
     /// Relative paths in the file are relative to the file.
@@ -79,6 +99,11 @@ public struct Toolchain: Codable, Sendable {
         toolchain.hostSwift = tool(toolchain.hostSwift)
         toolchain.hostSwiftc = tool(toolchain.hostSwiftc)
         toolchain.moduleSearchPaths = toolchain.moduleSearchPaths.map { absolute($0, relativeTo: base) }
+        toolchain.sourceRewriter = toolchain.sourceRewriter.map {
+            $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base)
+        }
+        if let program = toolchain.sourceRewriter.first { toolchain.sourceRewriter[0] = tool(program) }
+        toolchain.foundationSources = toolchain.foundationSources.map { absolute($0, relativeTo: base) }
         toolchain.modulePathsWhenImported = toolchain.modulePathsWhenImported.mapValues { $0.map { absolute($0, relativeTo: base) } }
         toolchain.frameworkSearchPaths = toolchain.frameworkSearchPaths.map { absolute($0, relativeTo: base) }
         toolchain.headerSearchPaths = toolchain.headerSearchPaths.map { absolute($0, relativeTo: base) }

@@ -1,0 +1,163 @@
+{
+ "role": "application",
+ "label": "CalendarUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "staticText",
+           "label": "Mar 20, 2025 at 2:30 PM",
+           "identifier": "status",
+           "value": null,
+           "frame": [
+            16,
+            80,
+            187.333,
+            20.333
+           ],
+           "children": []
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "picker",
+           "value": null,
+           "frame": [
+            16,
+            124.333,
+            370,
+            216
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              124.333,
+              370,
+              216
+             ],
+             "children": [
+              {
+               "role": "slider",
+               "label": null,
+               "identifier": null,
+               "value": 4351,
+               "frame": [
+                53,
+                86.833,
+                135,
+                291
+               ],
+               "children": []
+              },
+              {
+               "role": "slider",
+               "label": null,
+               "identifier": null,
+               "value": 4993,
+               "frame": [
+                193,
+                86.833,
+                45,
+                291
+               ],
+               "children": []
+              },
+              {
+               "role": "slider",
+               "label": null,
+               "identifier": null,
+               "value": 5010,
+               "frame": [
+                243,
+                86.833,
+                50,
+                291
+               ],
+               "children": []
+              },
+              {
+               "role": "slider",
+               "label": null,
+               "identifier": null,
+               "value": 1,
+               "frame": [
+                298,
+                86.833,
+                51,
+                291
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

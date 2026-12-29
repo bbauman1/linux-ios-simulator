@@ -211,6 +211,7 @@ static UIApplication *gApp;
     _visible = [NSMutableArray new];
     _applicationState = UIApplicationStateInactive;
     _simScreenLayer = [CALayer layer];
+    _simScreenLayer.simFollowsViews = YES;
     _simScreenLayer.anchorPoint = CGPointZero;
     _simScreenLayer.bounds = UIScreen.mainScreen.bounds;
     _simScreenLayer.simIsScreenRoot = YES;
@@ -320,12 +321,16 @@ void SIMHostSetDarkMode(BOOL dark) {
 }
 
 static void Layout(void) { for (UIWindow *w in gApp.windows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+// GNUstep's run loop doesn't serve libdispatch's main queue; libdispatch offers this to run loops that do.
+extern void _dispatch_main_queue_callback_4CF(void *message);
 void SIMFrame(void) {
+  @autoreleasepool { _dispatch_main_queue_callback_4CF(NULL); }
   @autoreleasepool {
     double now = SIMNow();
     CALayer *root = gApp.simScreenLayer;
     SIMRunFrameClients(now);
     Layout();
+    SIMEndImplicitTransaction();
     SIMRunAfterLayout();
     Layout();
     [root simDisplayTree];

@@ -127,6 +127,9 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
     /// The animation of the last change of the value, and the drawing it belongs to.
     private var active: (animation: Animation?, drawing: Int)?
     override var children: [Node] { child.map { [$0] } ?? [] }
+    override var scopedAnimation: AnimationScope {
+        if let active, active.drawing == host.drawingCount { .use(active.animation) } else { .inherited }
+    }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let old = self.view as! AnimatedView<Content, V>?
         super.update(view, env)
@@ -138,7 +141,7 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
         super.makeItems().map {
             EffectItem($0, id: host.itemID(id, $0.id), env: env) { [unowned self] node in
                 // Layout can run again later for other reasons, which this animation must not touch.
-                if let active, active.drawing == host.drawingCount { node.animation = .use(active.animation) }
+                node.animation = scopedAnimation
             }
         }
     }
@@ -163,6 +166,8 @@ public struct GeometryProxy: Equatable {
     public let safeAreaInsets: EdgeInsets
     let origin: CGPoint
     let spaces: [AnyHashable: CGPoint]
+    /// The window's own bottom inset where the view reaches it, even inside `ignoresSafeArea`.
+    var windowBottomInset: CGFloat = 0
     @_disfavoredOverload
     public func frame(in space: CoordinateSpace) -> CGRect {
         switch space {
@@ -216,7 +221,8 @@ final class GeometryItem: LayoutItem {
         let insets = EdgeInsets(top: origin.y <= safe.minY ? safe.minY - context.container.minY : 0, leading: origin.x <= safe.minX ? safe.minX - context.container.minX : 0,
                                 bottom: origin.y + rect.height >= safe.maxY ? context.container.maxY - safe.maxY : 0,
                                 trailing: origin.x + rect.width >= safe.maxX ? context.container.maxX - safe.maxX : 0)
-        let items = content(GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: context.spaces))
+        let items = content(GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: context.spaces,
+                                          windowBottomInset: max(0, origin.y + rect.height - (context.container.maxY - context.host.safeAreaInsets.bottom))))
         // Children go to the top leading corner, one over the other.
         return items.flatMap { item -> [RenderNode] in
             let offer = ProposedViewSize(rect.size), size = item.size(offer)

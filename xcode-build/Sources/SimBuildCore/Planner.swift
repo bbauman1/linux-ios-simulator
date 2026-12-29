@@ -182,7 +182,9 @@ public final class Planner {
             intermediates = locations.intermediates.appending(
                 path: "\(package.identity).build/\(configuration)-iphonesimulator/\(target.name).build")
         }
-        return Layout(products: products, modules: products.appending(path: "Modules"), intermediates: intermediates,
+        // One folder for all modules, even when a target has a product folder of its own, as pods do.
+        let modules = (host ? products : locations.products(configuration)).appending(path: "Modules")
+        return Layout(products: products, modules: modules, intermediates: intermediates,
                       derived: intermediates.appending(path: "DerivedSources"),
                       wrapper: target.kind.isWrapper ? products.appending(path: settings.string("WRAPPER_NAME")) : nil,
                       binary: products.appending(path: settings.string("EXECUTABLE_PATH")))
@@ -249,6 +251,8 @@ public final class Planner {
             }
         }
 
+        if !key.host, !toolchain.foundationSources.isEmpty, usesFoundation(swift) { swift += toolchain.foundationSources }
+
         let isTestProgram = options.runsTests && target.kind == .unitTestBundle && !swift.isEmpty
         if isTestProgram {
             let runner = layout.derived.appending(path: "TestRunner.swift")
@@ -291,7 +295,7 @@ public final class Planner {
         var swiftHeader: String?
         if !swift.isEmpty {
             let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, sources: swift, inputs: interface,
-                                       clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty)
+                                       clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty, hasModule: headers.hasModule)
             output.objects += result.objects
             output.interface.append(result.module)
             swiftHeader = result.header
@@ -408,6 +412,17 @@ public final class Planner {
             try Files.writeIfChanged(HeaderMap.data(entries), to: path)
             result.internal.append("-I" + path)
         }
+        if let map = target.podModuleMap {
+            var text = readText(map.source) ?? ""
+            if hasSwift, toolchain.objcInterop {
+                let header = layout.derived.appending(path: settings.string("SWIFT_OBJC_INTERFACE_HEADER_NAME"))
+                text += "\nmodule \(target.moduleName).Swift {\n  header \"\(header)\"\n  requires objc\n}\n"
+            }
+            let copy = try write(text, layout.intermediates.appending(path: "pod.modulemap"))
+            result.outputs = [planCopy(copy, to: map.destination, layout, inputs: []),
+                              planCopy(map.umbrella, to: map.destination.deletingLastPathComponent
+                                .appending(path: map.umbrella.lastPathComponent), layout, inputs: [])]
+        }
         guard target.kind.isFramework, let wrapper = layout.wrapper else { return result }
 
         let shared = target.headers.filter { $0.visibility != .project }
@@ -463,7 +478,7 @@ public final class Planner {
 
     private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
-                           hasClang: Bool) throws -> (objects: [String], module: String, header: String?) {
+                           hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String, header: String?) {
         let settings = target.settings
         let folder = layout.intermediates.appending(path: "Swift")
         let module = layout.modules.appending(path: target.moduleName + ".swiftmodule")
@@ -495,7 +510,13 @@ public final class Planner {
             "-output-file-map", outputMap, "-swift-version", swiftLanguageMode(settings.string("SWIFT_VERSION")),
             optimization, "-g", "-j", "4",
         ]
-        arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
+        let rewrites = !host && !toolchain.sourceRewriter.isEmpty && sources.contains { path in
+            let text = readText(path) ?? ""
+            return ["UIKit", "@objc", "#selector", "#keyPath", "@IB", "@NSManaged"].contains { text.contains($0) }
+        }
+        // Rewriting one file can depend on another, which the compiler would not notice when it only looks for changed files.
+        arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"]
+            : (rewrites ? [] : ["-incremental"]) + ["-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
@@ -518,12 +539,15 @@ public final class Planner {
             if !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
             }
-            if !toolchain.nativePlatformConditions {
+            if !toolchain.nativePlatformConditions || rewrites {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
-                                             "--overlay", overlay]),
-                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, options.tool], outputs: [overlay])
+                                             "--overlay", overlay]
+                                            + (toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
+                                            + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter : [])),
+                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, options.tool]
+                        + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
                 arguments += ["-vfsoverlay", overlay]
                 prepared.append(overlay)
             }
@@ -539,8 +563,10 @@ public final class Planner {
                 diagnostics.warn("\(target.id) has a bridging header; Objective-C declarations in it need a Swift compiler with interop")
             }
         }
+        // Without interop, Swift can still use the target's own C functions.
+        let onlyC = hasClang && !target.sources.contains { ["m", "mm"].contains($0.path.pathExtension) }
         if target.kind.isFramework, hasClang || target.headers.contains(where: { $0.visibility == .public }),
-           settings.bool("DEFINES_MODULE"), toolchain.objcInterop {
+           settings.bool("DEFINES_MODULE"), toolchain.objcInterop || (onlyC && hasModule) {
             arguments.append("-import-underlying-module")
         }
         var header: String?
@@ -600,6 +626,15 @@ public final class Planner {
 
     // MARK: C, C++ and Objective-C
 
+    /// Apple's compiler defines these for the iOS simulator, whether or not a file includes `TargetConditionals.h`. Plain C does
+    /// not get them here, because packages that support Linux use them to find Apple's systems. `TARGET_OS_MAC` is left out: Linux's
+    /// own dispatch headers would look for Apple's.
+    private static let platformMacros = ["IPHONE", "IOS", "SIMULATOR"].map { "-DTARGET_OS_\($0)=1" }
+        + ["OSX", "TV", "WATCH", "VISION", "MACCATALYST", "UIKITFORMAC", "DRIVERKIT", "EMBEDDED"].map { "-DTARGET_OS_\($0)=0" }
+        + ["-DTARGET_IPHONE_SIMULATOR=1"]
+        // Older spellings that it also defines. `__nonnull` means something else in glibc.
+        + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
+
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
                            flags: [String], inputs: [String]) -> String {
         let settings = target.settings
@@ -616,6 +651,7 @@ public final class Planner {
         let standard = settings.string(isCxx ? "CLANG_CXX_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
         if !standard.isEmpty, standard != "compiler-default" { arguments.append("-std=" + standard) }
         if isObjC {
+            if !host { arguments += Self.platformMacros }
             arguments += toolchain.objcFlags
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
@@ -650,7 +686,11 @@ public final class Planner {
         }
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
         let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-lstdc++"]
-        return result.filter { !builtIn.contains($0) }
+        // These are linked as dependencies.
+        let built = Set(target.dependencies.compactMap { graph.targets[$0.id]?.settings.string("FULL_PRODUCT_NAME") })
+        return result.filter { flag in
+            !builtIn.contains(flag) && !built.contains("lib\(flag.dropFirst(2)).a") && !built.contains("lib\(flag.dropFirst(2)).dylib")
+        }
     }
 
     private func hostApps(of target: BuildTarget) -> [Key] {
@@ -785,10 +825,6 @@ public final class Planner {
                 catalogs.append(path)
                 continue
             }
-            if type == "stringsdict", !toolchain.pluralStrings {
-                diagnostics.warn("\(target.id): left out, because this Foundation cannot read plural strings", path: path)
-                continue
-            }
             if type == "xcstrings", !resource.verbatim {
                 let stamp = layout.intermediates.appending(path: "Strings/\(path.lastPathComponent).stamp")
                 add("Compile \(path.lastPathComponent)", tool("strings", ["--stamp", stamp, "--output", folder] + (toolchain.pluralStrings ? [] : ["--no-plurals"]) + [path]),
@@ -797,6 +833,7 @@ public final class Planner {
                 continue
             }
             var destination = path.lastPathComponent
+            if type == "stringsdict", !toolchain.pluralStrings { destination = destination.deletingPathExtension + ".plurals" }
             if type == "storyboard" || type == "xib", !resource.verbatim {
                 let name = path.lastPathComponent.deletingPathExtension
                 destination = type == "xib" ? name + ".nib" : name + ".storyboardc/storyboard.json"
@@ -861,16 +898,7 @@ public final class Planner {
         let settings = target.settings
         for (index, phase) in target.scripts.enumerated() where phase.beforeSources == beforeSources {
             let root = settings.string("SRCROOT")
-            func paths(_ items: [String], _ lists: [String]) -> [String] {
-                let listed = lists.flatMap { list in
-                    (readText(absolute(settings.expand(list), relativeTo: root)) ?? "").split(separator: "\n")
-                        .map { String($0).trimmed }.filter { !$0.isEmpty && !$0.hasPrefix("#") }
-                }
-                return (items + listed).map { settings.expand($0) }.filter { !$0.isEmpty }
-                    .map { absolute($0, relativeTo: root) }
-            }
-            let inputs = paths(phase.inputs, phase.inputFileLists)
-            let outputs = paths(phase.outputs, phase.outputFileLists)
+            let inputs = phase.inputPaths(settings), outputs = phase.outputPaths(settings)
             let macTools = MacTools.used(in: phase.script)
             switch options.scripts {
             case .none:
@@ -890,8 +918,8 @@ public final class Planner {
             for name in settings.names where !name.contains("[") { environment[name] = settings.string(name) }
             environment["SCRIPT_INPUT_FILE_COUNT"] = String(phase.inputs.count)
             environment["SCRIPT_OUTPUT_FILE_COUNT"] = String(phase.outputs.count)
-            for (number, path) in paths(phase.inputs, []).enumerated() { environment["SCRIPT_INPUT_FILE_\(number)"] = path }
-            for (number, path) in paths(phase.outputs, []).enumerated() { environment["SCRIPT_OUTPUT_FILE_\(number)"] = path }
+            for (number, path) in ScriptPhase.paths(phase.inputs, [], settings).enumerated() { environment["SCRIPT_INPUT_FILE_\(number)"] = path }
+            for (number, path) in ScriptPhase.paths(phase.outputs, [], settings).enumerated() { environment["SCRIPT_OUTPUT_FILE_\(number)"] = path }
             let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
                                                      environment: environment, outputs: outputs)) + "\n", base + ".json")
             let stamp = base + ".stamp"

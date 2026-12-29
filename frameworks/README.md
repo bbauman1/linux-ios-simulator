@@ -26,7 +26,13 @@ for another compiler.
 | CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB | PDF, patterns, clipping to a mask, fonts, 16-bit and float pixels |
 | ImageIO | Reading PNG, JPEG, WebP and icon files with PNG frames, thumbnails, orientation; writing PNG and JPEG | GIF, HEIC, animation, metadata other than size and orientation |
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
+| FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
+| StoreKit | Products from a `.storekit` file, purchases, entitlements, subscriptions, refunds; the older `SKPaymentQueue` too | Receipts, offers for returning customers, StoreKit's own views. Purchases are kept in the app's home folder and nothing is signed by Apple |
+| UserNotifications | Permission, triggers by time and date, delivered and pending lists, answers, badges | Push, location triggers, showing a banner (a host can, see below) |
+| BackgroundTasks | Registering, submitting, launching and expiring a task on request | Launching by itself |
+| LocalAuthentication | `LAContext` with an answer that you choose | `LARight` and keys behind biometrics |
+| CoreServices, MobileCoreServices | The older `UTType…` functions and `kUTType…` names | Everything else |
 | SQLite3, zlib | The system's libraries under Apple's module names | |
 
 ## Worth knowing
@@ -40,6 +46,26 @@ for another compiler.
 - **Network state.** `SIM_NETWORK=none`, `wifi`, `cellular` or `ethernet` makes an app see that kind of connection. It does not
   block traffic.
 - **Dynamic types.** The identifier of a type for an unknown extension looks different from the one an iPhone makes.
+- **FoundationAdditions** is not a module of Apple's. It holds what Apple's Foundation has and Linux Foundation lacks: formatters for
+  durations, relative dates, lists, units and names; `UndoManager`; `String(localized:)` with plurals; Markdown in `AttributedString`;
+  `NSDataDetector`; `NSItemProvider`; `NSUserActivity`; `NSFileCoordinator`; shared app folders; weak collections; associated objects;
+  memory pressure and more. Import it in every file with `-Xfrontend -import-module -Xfrontend FoundationAdditions`, so that code that only
+  says `import Foundation` compiles. It uses public Foundation API and ICU only.
+- **Plurals.** `out/shadow/FoundationShadow.swift` has to be compiled into every module of an app that imports Foundation. A name in
+  the module itself wins over Foundation's, which is how `NSLocalizedString`, `String.localizedStringWithFormat` and `String(format:)`
+  reach the versions here. Linux Foundation's own crash on a key in a `.stringsdict`. The rules are read from `<table>.plurals`, as
+  `simbuild` writes them, or from the `.stringsdict`.
+- **Compared with Apple.** `Tests/compare-foundation.py out` runs `test-apps/scripts/foundation-probe.swift` here and compares the text
+  with what Apple's Foundation gave on a Mac. All but a handful of about 4,600 cases are the same; the rest are listed in the script.
+- **Settings for FoundationAdditions.** `SIM_THERMAL_STATE=fair|serious|critical`, `SIM_LOW_POWER_MODE=1`, and
+  `SIMULATOR_SHARED_CONTAINERS`, a folder for app groups that several apps share. Posting `SimulatorMemoryPressure` to the default
+  notification center, with 1, 2 or 4 under "event", sets off memory pressure sources.
+- **Settings for the services.** `SIMULATOR_STOREKIT_CONFIG` names the `.storekit` file, and `SIM_STOREKIT_PURCHASE=cancel|pending|fail`
+  changes how a purchase ends. `SIM_NOTIFICATIONS=deny` refuses permission. `SIM_BIOMETRY=face|touch|none|unenrolled` and
+  `SIM_AUTHENTICATION=succeed|fail|cancel|fallback` answer `LAContext`.
+- **Services and the host.** These use the default notification center. The modules post `SimulatorNotificationPresented`,
+  `SimulatorReviewRequested` and `SimulatorBackgroundTaskCompleted`. A host posts `SimulatorNotificationTapped` with "identifier", and maybe
+  "action" and "text", and `SimulatorBackgroundTaskLaunch` or `SimulatorBackgroundTaskExpire`.
 - **Darwin** is not in `out/` itself but in `out/darwin/include`. Packages that also support Linux ask `canImport(Darwin)` and would
   take the code meant for Apple. Add `-I out/darwin/include` only for a target that imports Darwin. It also needs the `os` module of
   `xcode-build/runtime/os`; if you have no copy, use the one in `out/darwin/os`.

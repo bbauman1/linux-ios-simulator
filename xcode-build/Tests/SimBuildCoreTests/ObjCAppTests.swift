@@ -17,6 +17,7 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
         let compile = try #require(plan.tasks.first { $0.command.contains { $0.hasSuffix("/CounterViewController.m") } }).command
         #expect(compile.contains("-fobjc-arc"))
+        #expect(compile.contains("-DTARGET_OS_IPHONE=1"))
         #expect(compile.contains("-fobjc-runtime=gnustep-2.0"))
         #expect(compile.contains("-DBUTTON_TITLE=\"Tap\""))
         #expect(compile.contains { $0.contains("/uikit/include") })

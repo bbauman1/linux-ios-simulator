@@ -40,7 +40,12 @@ if(SIMRENDER_LIBRARY)
   enable_testing()
   add_executable(uikit_tests tests/main.m)
   target_link_libraries(uikit_tests UIKit)
-  file(COPY tests/Assets.simassets DESTINATION ${CMAKE_BINARY_DIR})
+  target_compile_definitions(uikit_tests PRIVATE
+    MOTION_TRACE="${CMAKE_CURRENT_SOURCE_DIR}/../test-apps/08-motion-uikit/reference/iphone16-ios18.0/curves.trace.json")
+  # The store app's pictures come from test-apps/, in the compiled form of contracts/compiled-assets.md.
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/assets.py ${CMAKE_CURRENT_SOURCE_DIR}/tests/Assets.simassets
+    ${CMAKE_CURRENT_SOURCE_DIR}/../test-apps/06-store-uikit/Sources ${CMAKE_BINARY_DIR} COMMAND_ERROR_IS_FATAL ANY)
   add_executable(hello_uikit examples/hello.m)
   target_link_libraries(hello_uikit UIKit)
   add_executable(board tests/board.m)

@@ -1,0 +1,171 @@
+import Dispatch
+import Foundation
+import FoundationAdditions
+import UniformTypeIdentifiers
+
+final class Thing: NSObject { static nonisolated(unsafe) var gone = 0; deinit { Thing.gone += 1 } }
+final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
+  let presentedItemURL: URL?, presentedItemOperationQueue = OperationQueue(); let changed = DispatchSemaphore(value: 0)
+  init(_ url: URL) { presentedItemURL = url }
+  func presentedItemDidChange() { changed.signal() }
+}
+
+@main struct Main {
+  static func wait<T: Sendable>(_ start: (@escaping @Sendable (T) -> Void) -> Void) -> T? {
+    let done = DispatchSemaphore(value: 0); nonisolated(unsafe) var result: T?
+    start { result = $0; done.signal() }
+    return done.wait(timeout: .now() + 5) == .success ? result : nil
+  }
+
+  @MainActor static func formatters() {
+    let us = Locale(identifier: "en_US")
+    var calendar = Calendar(identifier: .gregorian); calendar.locale = us; calendar.timeZone = TimeZone(identifier: "UTC")!
+    func duration(_ seconds: TimeInterval, _ style: DateComponentsFormatter.UnitsStyle, _ units: NSCalendar.Unit = [.hour, .minute, .second], _ change: (DateComponentsFormatter) -> Void = { _ in }) -> String? {
+      let formatter = DateComponentsFormatter(); formatter.calendar = calendar; formatter.unitsStyle = style; formatter.allowedUnits = units; change(formatter)
+      return formatter.string(from: seconds)
+    }
+    same(duration(3725, .positional), "1:02:05", "positional"); same(duration(65, .positional), "1:05", "positional without hours")
+    same(duration(3725, .full), "1 hour, 2 minutes, 5 seconds", "full"); same(duration(3725, .abbreviated), "1h 2m 5s", "abbreviated")
+    same(duration(3725, .short), "1 hr, 2 min, 5 sec", "short"); same(duration(3725, .spellOut), "one hour, two minutes, five seconds", "spelled out")
+    same(duration(3725, .full) { $0.maximumUnitCount = 1 }, "1 hour", "one unit"); same(duration(0, .full), "0 seconds", "nothing")
+    same(duration(300, .full) { $0.includesApproximationPhrase = true; $0.includesTimeRemainingPhrase = true }, "About 5 minutes remaining", "Apple's documented example")
+
+    let relative = RelativeDateTimeFormatter(); relative.locale = us; relative.calendar = calendar
+    same(relative.localizedString(fromTimeInterval: -7200), "2 hours ago", "2 hours ago"); same(relative.localizedString(from: DateComponents(day: -1)), "1 day ago", "1 day ago")
+    relative.dateTimeStyle = .named; same(relative.localizedString(from: DateComponents(day: -1)), "yesterday", "yesterday")
+    relative.locale = Locale(identifier: "de_DE"); same(relative.localizedString(from: DateComponents(day: 2)), "übermorgen", "German")
+    let list = ListFormatter(); list.locale = us
+    same(list.string(from: ["a", "b", "c"]), "a, b, and c", "list"); same(list.string(from: ["a"]), "a", "list of one"); same(list.string(from: []), "", "empty list")
+
+    let measure = MeasurementFormatter(); measure.locale = us; measure.unitOptions = .providedUnit
+    same(measure.string(from: Measurement(value: 1.5, unit: UnitLength.kilometers)), "1.5 km", "km")
+    measure.unitStyle = .long; same(measure.string(from: Measurement(value: 2, unit: UnitSpeed.kilometersPerHour)), "2 kilometers per hour", "long")
+    measure.numberFormatter.maximumFractionDigits = 0; measure.unitStyle = .medium
+    same(measure.string(from: Measurement(value: 1.6, unit: UnitMass.kilograms)), "2 kg", "digits")
+    var name = PersonNameComponents(); name.givenName = "Anna"; name.familyName = "Smith"
+    same(name.formatted(), "Anna Smith", "name"); same(name.formatted(.name(style: .abbreviated)), "AS", "initials")
+  }
+
+  static func localization() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l10n-\(getpid()).bundle"), en = folder.appendingPathComponent("en.lproj")
+    try FileManager.default.createDirectory(at: en, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: folder) }
+    try Data(#""Hi %@" = "Hello, %@!"; "swap %@ %@" = "%2$@ before %1$@"; "bold" = "**Bold** move";"#.utf8).write(to: en.appendingPathComponent("Localizable.strings"))
+    let one: [String: Any] = ["NSStringFormatSpecTypeKey": "NSStringPluralRuleType", "NSStringFormatValueTypeKey": "lld", "zero": "nothing", "one": "%lld item", "other": "%lld items"]
+    try PropertyListSerialization.data(fromPropertyList: [
+      "%lld items": ["NSStringLocalizedFormatKey": "%#@n@", "n": one],
+      "%lld in %lld": ["NSStringLocalizedFormatKey": "%#@n@ in %#@boxes@", "n": one, "boxes": ["one": "%lld box", "other": "%lld boxes"]],
+      "%@ has %lld": ["NSStringLocalizedFormatKey": "%1$@ has %2$#@n@, 100%%", "n": one],
+    ] as [String: Any], format: .xml, options: 0).write(to: en.appendingPathComponent("Localizable.stringsdict"))
+    let bundle = Bundle(url: folder)!
+    func text(_ value: String.LocalizationValue) -> String { String(localized: value, bundle: bundle, locale: Locale(identifier: "en_US")) }
+    same(text("Hi \("Ann")"), "Hello, Ann!", "one value"); same(text("swap \("a") \("b")"), "b before a", "positions"); same(text("not there \(3)"), "not there 3", "no translation")
+    same(text("\(1) items"), "1 item", "one"); same(text("\(5) items"), "5 items", "other"); same(text("\(0) items"), "nothing", "zero")
+    same(text("\(1) in \(2)"), "1 item in 2 boxes", "two plurals"); same(text("\("Ann") has \(1)"), "Ann has 1 item, 100%", "positions in a plural")
+    same(text("100% sure"), "100% sure", "percent alone"); same(text("100% of \(4)"), "100% of 4", "percent with a value")
+    same(LocalizedStringResource("Hi \("Ann")").key, "Hi %@", "key of a resource")
+    let bold = AttributedString(localized: "bold", bundle: bundle)
+    same(String(bold.characters), "Bold move", "Markdown in a translation"); same(bold.runs.first?.inlinePresentationIntent, .stronglyEmphasized, "bold")
+  }
+
+  static func markdown() throws {
+    func runs(_ text: String, _ syntax: AttributedString.MarkdownParsingOptions.InterpretedSyntax = .inlineOnly) throws -> String {
+      let result = try AttributedString(markdown: text, options: .init(interpretedSyntax: syntax))
+      return result.runs.map { "\(String(result[$0.range].characters)):\($0.inlinePresentationIntent?.rawValue ?? 0)\($0.link.map { "→\($0.absoluteString)" } ?? "")" }.joined(separator: "|")
+    }
+    same(try runs("**b** *i* `c*` ~~s~~"), "b:2| :0|i:1| :0|c*:4| :0|s:32", "kinds"); same(try runs("***x***"), "x:3", "both"); same(try runs("a_b_c 2 * 3 **open"), "a_b_c 2 * 3 **open:0", "not marks")
+    same(try runs("see [the **site**](https://a.co/x_(y) \"T\")!"), "see :0|the :0→https://a.co/x_(y)|site:2→https://a.co/x_(y)|!:0", "link"); same(try runs("1 \\* 2"), "1 * 2:0", "escape")
+    same(try runs("<https://a.co> [x"), "https://a.co:0→https://a.co| [x:0", "autolink"); same(try runs("# Head\n\n- one\n- two", .full), "Head:0|one:0|two:0", "blocks")
+    same(try runs("*a **b** c*"), "a :1|b:3| c:1", "nested"); same(try runs("a\n b", .full), "a:0| :64|b:0", "soft break"); same(try runs("a\n b", .inlineOnlyPreservingWhitespace), "a\n b:0", "white space kept")
+  }
+
+  static func detector() throws {
+    let detector = try NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue | NSTextCheckingResult.CheckingType.phoneNumber.rawValue)
+    func found(_ text: String) -> String {
+      detector.matches(in: text, options: [], range: NSRange(text.startIndex..., in: text)).map { "\((text as NSString).substring(with: $0.range))=\($0.url?.absoluteString ?? $0.phoneNumber ?? "")" }.joined(separator: " ")
+    }
+    same(found("See https://example.com/a?b=c."), "https://example.com/a?b=c=https://example.com/a?b=c", "address"); same(found("(www.example.com/x_(y))"), "www.example.com/x_(y)=https://www.example.com/x_(y)", "brackets")
+    same(found("mail bob@example.com now"), "bob@example.com=mailto:bob@example.com", "mail"); same(found("👍 example.org"), "example.org=https://example.org", "after an emoji")
+    same(found("file.txt a.b 1.2.3 x@y https://"), "", "not links"); same(found("call (555) 123-4567 on 2024-01-02"), "(555) 123-4567=(555) 123-4567", "phone")
+    check((try? NSDataDetector(types: 0)) == nil, "no types")
+  }
+
+  @MainActor static func undo() {
+    final class Box { var value = 0; let undo: UndoManager; init(_ undo: UndoManager) { self.undo = undo }
+      @MainActor func set(_ new: Int) { let old = value; undo.registerUndo(withTarget: self) { $0.set(old) }; value = new } }
+    let undo = UndoManager(), box = Box(undo)
+    box.set(1); undo.setActionName("Change"); check(undo.canUndo && undo.groupingLevel == 1, "a group opens by itself"); same(undo.undoMenuItemTitle, "Undo Change", "title")
+    undo.undo(); same(box.value, 0, "undone"); check(!undo.canUndo && undo.canRedo, "can redo"); same(undo.redoActionName, "Change", "redo name")
+    undo.redo(); same(box.value, 1, "redone"); undo.undo(); box.set(7); check(!undo.canRedo, "a new change ends redo")
+    RunLoop.main.run(until: Date().addingTimeInterval(0.02)); same(undo.groupingLevel, 0, "closed at the end of the event")
+    box.set(8); RunLoop.main.run(until: Date().addingTimeInterval(0.02)); undo.undo(); same(box.value, 7, "one event at a time"); undo.undo(); same(box.value, 0, "then the one before")
+    undo.groupsByEvent = false; undo.removeAllActions()
+    undo.beginUndoGrouping(); box.set(1); undo.beginUndoGrouping(); box.set(2); undo.endUndoGrouping(); undo.endUndoGrouping(); undo.undo(); same(box.value, 0, "nested groups go together")
+    undo.levelsOfUndo = 2; for i in 1...4 { undo.beginUndoGrouping(); box.set(i); undo.endUndoGrouping() }
+    undo.undo(); undo.undo(); check(box.value == 2 && !undo.canUndo, "two levels")
+    undo.disableUndoRegistration(); box.set(9); undo.enableUndoRegistration(); check(!undo.canUndo, "registration off")
+    undo.beginUndoGrouping(); box.set(3); undo.endUndoGrouping(); undo.removeAllActions(withTarget: box); check(!undo.canUndo, "target removed")
+  }
+
+  static func collections() {
+    let weak = NSHashTable<Thing>.weakObjects(), kept = Thing()
+    do { let short = Thing(); weak.add(short); weak.add(kept); weak.add(kept); same(weak.count, 2, "two objects"); withExtendedLifetime(short) {} }
+    same(weak.count, 1, "the weak one is gone"); check(weak.contains(kept), "the other is not")
+    let map = NSMapTable<Thing, NSString>.weakToStrongObjects(); map.setObject("a", forKey: kept); do { let key = Thing(); map.setObject("b", forKey: key); withExtendedLifetime(key) {} }
+    same(map.object(forKey: kept), "a", "map"); same(map.count, 1, "key gone")
+    nonisolated(unsafe) var key: UInt8 = 0
+    objc_setAssociatedObject(kept, &key, "hello", .OBJC_ASSOCIATION_RETAIN); same(objc_getAssociatedObject(kept, &key) as? String, "hello", "associated")
+    let before = Thing.gone; for _ in 0..<300 { objc_setAssociatedObject(Thing(), &key, Thing(), .OBJC_ASSOCIATION_RETAIN) }
+    check(Thing.gone - before > 400, "values of gone owners are let go: \(Thing.gone - before) of 600"); check(objc_getAssociatedObject(Thing(), &key) == nil, "a new object has none")
+    objc_setAssociatedObject(kept, &key, nil, .OBJC_ASSOCIATION_RETAIN); check(objc_getAssociatedObject(kept, &key) == nil, "removed"); same(autoreleasepool { 5 }, 5, "autoreleasepool")
+  }
+
+  static func files() throws {
+    check(URL.documentsDirectory.path.hasPrefix(NSHomeDirectory()) && URL.documentsDirectory.lastPathComponent == "Documents", "Documents: \(URL.documentsDirectory.path)")
+    let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.a")!
+    check(FileManager.default.fileExists(atPath: group.path) && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "../x") == nil, "shared folder")
+    let file = group.appendingPathComponent("f"), other = Presenter(file), own = Presenter(file)
+    NSFileCoordinator.addFilePresenter(other); NSFileCoordinator.addFilePresenter(own)
+    var error: NSError?; NSFileCoordinator(filePresenter: own).coordinate(writingItemAt: file, options: .forReplacing, error: &error) { try? Data("x".utf8).write(to: $0) }
+    check(error == nil && other.changed.wait(timeout: .now() + 2) == .success, "the other presenter is told"); check(own.changed.wait(timeout: .now() + 0.05) == .timedOut, "the writer is not")
+    let stopped = NSFileCoordinator(); stopped.cancel(); stopped.coordinate(readingItemAt: file, error: &error) { _ in check(false, "cancelled") }; same(error?.code, CocoaError.userCancelled.rawValue, "cancelled")
+    NSFileCoordinator.removeFilePresenter(other); NSFileCoordinator.removeFilePresenter(own)
+  }
+
+  static func sharing() async throws {
+    let provider = NSItemProvider(object: "hello"); check(provider.hasItemConformingToTypeIdentifier("public.text") && !provider.hasItemConformingToTypeIdentifier("public.image"), "types")
+    same(wait { done in provider.loadObject(ofClass: String.self) { text, _ in done(text) } } ?? nil, "hello", "text"); check(!provider.canLoadObject(ofClass: URL.self), "not a URL")
+    let picture = NSItemProvider(); picture.suggestedName = "cat"
+    picture.registerDataRepresentation(forTypeIdentifier: "public.png", visibility: .all) { $0(Data([1, 2]), nil); return nil }
+    same(wait { done in picture.loadDataRepresentation(forTypeIdentifier: "public.image") { data, _ in done(data) } } ?? nil, Data([1, 2]), "data by a wider type")
+    same(wait { done in picture.loadFileRepresentation(forTypeIdentifier: "public.png") { url, _ in done("\(url!.lastPathComponent) \((try? Data(contentsOf: url!))?.count ?? 0)") } }, "cat.png 2", "file")
+    let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
+    same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
+    check(wait { done in link.loadDataRepresentation(forTypeIdentifier: "public.png") { data, error in done(data == nil && error != nil) } } == true, "missing form")
+    let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb); activity.webpageURL = URL(string: "https://a.co"); activity.addUserInfoEntries(from: ["a": 1]); same(activity.userInfo?["a"] as? Int, 1, "activity")
+  }
+
+  static func threads() {
+    var attributes = pthread_mutexattr_t(), mutex = pthread_mutex_t(); pthread_mutexattr_init(&attributes)
+    same(pthread_mutexattr_settype(&attributes, PTHREAD_MUTEX_RECURSIVE), 0, "as on Apple's systems"); same(pthread_mutexattr_settype(&attributes, Int32(PTHREAD_MUTEX_RECURSIVE)), 0, "as on Linux")
+    same(pthread_mutexattr_setpolicy_np(&attributes, PTHREAD_MUTEX_POLICY_FIRSTFIT_NP), 0, "policy"); pthread_mutex_init(&mutex, &attributes)
+    check(pthread_mutex_lock(&mutex) == 0 && pthread_mutex_trylock(&mutex) == 0, "recursive")
+  }
+
+  static func process() async {
+    same(ProcessInfo.processInfo.thermalState, .nominal, "thermal state"); check(!ProcessInfo.processInfo.isLowPowerModeEnabled, "low power")
+    same(wait { ProcessInfo.processInfo.performExpiringActivity(withReason: "test", using: $0) }, false, "expiring activity")
+    let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .global())
+    let event = wait { (done: @escaping @Sendable (UInt) -> Void) in
+      source.setEventHandler { done((source.data as DispatchSource.MemoryPressureEvent).rawValue) }; source.resume()
+      NotificationCenter.default.post(name: .init("SimulatorMemoryPressure"), object: nil, userInfo: ["event": 1]); NotificationCenter.default.post(name: .init("SimulatorMemoryPressure"), object: nil, userInfo: ["event": 4])
+    }
+    same(event, 4, "memory pressure"); source.cancel()
+    var notes = NotificationCenter.default.notifications(named: .init("n")).makeAsyncIterator()
+    NotificationCenter.default.post(name: .init("n"), object: nil, userInfo: ["i": 1]); let note = await notes.next(); same(note?.userInfo?["i"] as? Int, 1, "notifications as a sequence")
+  }
+
+  @MainActor static func main() async throws {
+    formatters(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process()
+    finish("FoundationAdditions")
+  }
+}

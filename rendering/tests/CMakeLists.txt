@@ -19,3 +19,8 @@ target_link_libraries(simrender_canvas PRIVATE simrender m)
 target_compile_options(simrender_canvas PRIVATE -Wall)
 add_executable(simrender_material material.c)
 target_link_libraries(simrender_material PRIVATE simrender)
+
+# Draws glass over a PNG, for comparison with Apple's screenshots and for timing; see scripts/compare-glass.py.
+add_executable(simrender_glass glass.c)
+target_link_libraries(simrender_glass PRIVATE simrender m)
+target_compile_options(simrender_glass PRIVATE -Wall -Wextra)

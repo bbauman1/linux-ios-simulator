@@ -33,7 +33,14 @@ Each of these has a test in `tests/main.m`:
 - Views, layers, windows, scenes, view controllers and appearance callbacks, hit testing, safe area, autoresizing masks
 - Auto Layout: anchors, priorities, intrinsic sizes, wrapping labels, baselines, layout guides, scroll view content,
   `systemLayoutSizeFitting`, and `UIStackView` (fill and fill equally are tested; the other distributions are not)
-- `UIView` animations with curves and springs, and animated constraint changes
+- `UIView` animations with curves and springs (by damping, or by duration and bounce), keyframes, transitions, animated
+  constraint changes, and `UIViewPropertyAnimator` with pausing, scrubbing and reversing. Cross-dissolve, push, move in, reveal
+  and flip are drawn; page curls fall back to a cross-dissolve. The depth of flips is a guess
+- Core Animation: basic, keyframe, path, spring and group animations, `CATransition`, delegates, fill modes, layer clocks
+  (`speed`, `timeOffset`, `beginTime`), `CATransaction`, implicit animations on layers without a view, `CADisplayLink`.
+  Cumulative repeats, value functions and custom animatable properties are missing
+- The visual format language, `topLayoutGuide`, and appearance proxies. A proxy's value replaces one set on a view before it
+  joined a window, where Apple's keeps the view's own
 - Tap, double tap, long press and pan recognizers, and `UIControl` target-action and `UIAction`
 - Light and dark mode: trait collections, overrides, dynamic and system colours, changes while running
 - `CGPath`, `CGContext`, `UIBezierPath`, `CAGradientLayer`, `CAShapeLayer` (the shape layer has no test yet)
@@ -48,12 +55,16 @@ Each of these has a test in `tests/main.m`:
 - Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
   with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
 - `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
-  updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Sideways sections, grouped lists and
+  updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
   relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.
   `tests/Board.app` is written by hand; embed segues and `UIMainStoryboardFile` have no test here
-- `UILabel`, `UIButton` (title only) and `UIScrollView` (drag, momentum, bounce, paging, indicators)
+- `UITabBarController` with badges, `hidesBottomBarWhenPushed` and a second tap that goes back to the first page. There is no
+  "More" tab, and storyboards with tabs have no test
+- `UIButton` with titles and images per state, or a `UIButtonConfiguration`. The looks of regular and large bordered buttons
+  are measured, those of small, tinted, pressed and disabled ones are not
+- `UILabel` and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
 element of the accessibility trees agrees, except that the title of the "Tap me" button is 58.33 points wide and not 58,
@@ -71,10 +82,17 @@ materials are approximated.
 `05-tasks-uikit` runs whole: list, filter, add sheet, swipe to delete, tasks kept across launches. On iOS 18.0 at most 0.8%
 of a page's pixels differ visibly, in light and dark, mostly in text.
 
+`08-motion-uikit` runs whole. In `tests/main.m` all six curves stay within 0.1% of the distance from the positions recorded in
+Apple's iOS 18.0 simulator, after allowing for the same 3 ms start in each. Stills differ in at most 0.35% of a page's pixels.
+What a view looks like halfway through a transition has not been compared.
+
+`06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
+visibly, mostly in text and in the tab icons, which are not Apple's drawings.
+
 ## Not yet
 
-`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, `UIButton.Configuration`, visual format constraints, right-to-left
-layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
+`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
+layout, pinch and rotation, PDF and SVG images. No Swift app has been compiled against
 it yet.
 
 ## Licences of what it links

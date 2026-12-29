@@ -1,6 +1,7 @@
 // Clean-room subset of CoreGraphics, written from public documentation.
 // CGFloat, CGPoint, CGSize and CGRect come from Foundation.
 #pragma once
+#import <CoreGraphics/SIMAppleMacros.h>
 #import <Foundation/Foundation.h>
 #include <dispatch/dispatch.h>
 #include <math.h>
@@ -70,6 +71,7 @@ CG_EXTERN CGRect CGRectIntegral(CGRect r);
 
 // CGAffineTransform comes from Foundation too.
 CG_EXTERN const CGAffineTransform CGAffineTransformIdentity;
+static inline CGVector CGVectorMake(CGFloat dx, CGFloat dy) { CGVector v = {dx, dy}; return v; }
 CG_EXTERN CGAffineTransform CGAffineTransformMake(CGFloat a, CGFloat b, CGFloat c, CGFloat d, CGFloat tx, CGFloat ty);
 CG_EXTERN CGAffineTransform CGAffineTransformMakeTranslation(CGFloat tx, CGFloat ty);
 CG_EXTERN CGAffineTransform CGAffineTransformMakeScale(CGFloat sx, CGFloat sy);
@@ -171,6 +173,7 @@ CG_EXTERN void CGContextAddLineToPoint(CGContextRef c, CGFloat x, CGFloat y);
 CG_EXTERN void CGContextAddLines(CGContextRef c, const CGPoint *_Nullable points, size_t count);
 CG_EXTERN void CGContextAddCurveToPoint(CGContextRef c, CGFloat c1x, CGFloat c1y, CGFloat c2x, CGFloat c2y, CGFloat x, CGFloat y);
 CG_EXTERN void CGContextAddQuadCurveToPoint(CGContextRef c, CGFloat cx, CGFloat cy, CGFloat x, CGFloat y);
+CG_EXTERN void CGContextAddArcToPoint(CGContextRef c, CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2, CGFloat radius);
 CG_EXTERN void CGContextAddArc(CGContextRef c, CGFloat x, CGFloat y, CGFloat radius, CGFloat start, CGFloat end, int clockwise);
 CG_EXTERN void CGContextAddRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextAddEllipseInRect(CGContextRef c, CGRect r);

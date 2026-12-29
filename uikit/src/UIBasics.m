@@ -80,7 +80,12 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   font->_family = @(f);
   return font;
 }
-+ (UIFont *)monospacedDigitSystemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self systemFontOfSize:s weight:w]; }
++ (UIFont *)monospacedDigitSystemFontOfSize:(CGFloat)s weight:(UIFontWeight)w {
+  UIFont *plain = [self systemFontOfSize:s weight:w];
+  UIFont *font = [[self alloc] initWithRenderer:sr_font_copy_monospaced_digits(plain.srFont)];
+  font->_family = plain->_family;
+  return font;
+}
 - (UIFontDescriptor *)fontDescriptor { return Descriptor(_family ?: self.familyName, _m.size, sr_font_weight(_font), sr_font_is_italic(_font)); }
 + (UIFont *)fontWithDescriptor:(UIFontDescriptor *)d size:(CGFloat)s {
   UIFont *f = [[self alloc] initWithRenderer:sr_font_create(d->_family.UTF8String, s > 0 ? s : d.pointSize, d->_weight, d->_italic)];
@@ -97,18 +102,24 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   if (!f && sr_font_family_exists(name.UTF8String)) f = sr_font_create(name.UTF8String, s, 400, false);
   return f ? [[self alloc] initWithRenderer:f] : nil;
 }
-// Sizes at the default ("Large") content size category, from the Human Interface Guidelines.
+// Sizes and leading at the default ("Large") content size category, from the Human Interface Guidelines.
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)style {
-  static NSDictionary<NSString *, NSNumber *> *sizes; static dispatch_once_t once;
+  static NSDictionary<NSString *, NSNumber *> *sizes, *lines; static dispatch_once_t once;
   dispatch_once(&once, ^{
     sizes = @{UIFontTextStyleLargeTitle : @34, UIFontTextStyleTitle1 : @28, UIFontTextStyleTitle2 : @22,
               UIFontTextStyleTitle3 : @20, UIFontTextStyleHeadline : @17, UIFontTextStyleBody : @17,
               UIFontTextStyleCallout : @16, UIFontTextStyleSubheadline : @15, UIFontTextStyleFootnote : @13,
               UIFontTextStyleCaption1 : @12, UIFontTextStyleCaption2 : @11};
+    lines = @{UIFontTextStyleLargeTitle : @41, UIFontTextStyleTitle1 : @34, UIFontTextStyleTitle2 : @28,
+              UIFontTextStyleTitle3 : @25, UIFontTextStyleHeadline : @22, UIFontTextStyleBody : @22,
+              UIFontTextStyleCallout : @21, UIFontTextStyleSubheadline : @20, UIFontTextStyleFootnote : @18,
+              UIFontTextStyleCaption1 : @16, UIFontTextStyleCaption2 : @13};
   });
   NSNumber *n = sizes[style];
   BOOL heavy = [style isEqualToString:UIFontTextStyleHeadline];
-  return [self systemFontOfSize:n ? n.doubleValue : 17 weight:heavy ? UIFontWeightSemibold : UIFontWeightRegular];
+  UIFont *f = [self systemFontOfSize:n ? n.doubleValue : 17 weight:heavy ? UIFontWeightSemibold : UIFontWeightRegular];
+  f.simLineGap = MAX(0, (n ? lines[style].doubleValue : 22) - f.lineHeight);
+  return f;
 }
 static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char *, size_t)) {
   char buf[256];
@@ -187,6 +198,7 @@ static int32_t LineStyle(NSNumber *n) {
 SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger lines, NSTextAlignment align, NSLineBreakMode lineBreak) {
   SrText *t = sr_text_create();
   NSParagraphStyle *para = nil;
+  CGFloat gap = 0;
   for (NSUInteger i = 0; i < s.length;) {
     NSRange run;
     NSDictionary *d = [s attributesAtIndex:i effectiveRange:&run];
@@ -194,6 +206,7 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
     SrTextAttributes a = sr_text_attributes_default();
     UIFont *font = d[NSFontAttributeName];
     if (font) a.font = font.srFont;
+    if (!i) gap = font.simLineGap;
     UIColor *fg = d[NSForegroundColorAttributeName], *bg = d[NSBackgroundColorAttributeName];
     if (fg) a.color = SIMColor(fg.CGColor);
     if (bg) a.background = SIMColor(bg.CGColor);
@@ -214,9 +227,10 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
   p.max_lines = (int32_t)lines;
   p.align = (SrTextAlign)align;
   p.line_break = (SrLineBreak)lineBreak;
+  p.line_spacing = gap;  // measured on a body label: lines are 22 points apart
   if (para) {
     if (para.alignment != NSTextAlignmentNatural) p.align = (SrTextAlign)para.alignment;
-    p.line_spacing = para.lineSpacing; p.paragraph_spacing = para.paragraphSpacing; p.line_height_multiple = para.lineHeightMultiple;
+    p.line_spacing += para.lineSpacing; p.paragraph_spacing = para.paragraphSpacing; p.line_height_multiple = para.lineHeightMultiple;
     p.min_line_height = para.minimumLineHeight; p.max_line_height = para.maximumLineHeight;
   }
   SrTextLayout *l = sr_text_layout_create(t, &p);
@@ -250,7 +264,10 @@ void SIMAfterLayout(dispatch_block_t b) {
   if (!gAfterLayout) gAfterLayout = [NSMutableArray new];
   [gAfterLayout addObject:[b copy]];
 }
-BOOL SIMFrameWorkIsIdle(void) { return !gClients.count && !gAfterLayout.count; }
+BOOL SIMFrameWorkIsIdle(void) {
+  for (id<SIMFrameClient> c in gClients) if (![c respondsToSelector:@selector(simNeverSettles)] || !c.simNeverSettles) return NO;
+  return !gAfterLayout.count;
+}
 void SIMRunAfterLayout(void) {
   NSArray *blocks = [gAfterLayout copy];
   [gAfterLayout removeAllObjects];

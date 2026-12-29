@@ -14,6 +14,8 @@ static int gFailures, gChecks;
 #include "../examples/ContactsApp.h"
 #include "../examples/SettingsApp.h"
 #include "../examples/TasksApp.h"
+#include "../examples/StoreApp.h"
+#include "../examples/MotionApp.h"
 
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
@@ -836,6 +838,42 @@ static void TestTasks(NSString *root) {
   CHECK(!SIMHostFindElement(@"task-1") && SIMHostFindElement(@"task-2") && list.collectionView.visibleCells.count == 1);
 }
 
+// The steps of test-apps/06-store-uikit/flow.json.
+static void TestStore(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"store"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  NSString *file = [NSBundle.mainBundle.executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"products.json"];
+  gWindow.rootViewController = [[StoreTabs alloc] initWithFile:file];
+  SIMHostAdvance(0.5);  // the products arrive through the main dispatch queue
+  Both(dir, @"shop");
+  CHECK([SIMHostFindElement(@"Shop")[@"role"] length] && SIMHostFindElement(@"featured-1"));
+  SIMHostSwipe(CGPointMake(330, 280), CGPointMake(60, 280), 0.3); SIMHostAdvance(1);
+  Both(dir, @"carousel-scrolled");
+  NEAR([SIMHostFindElement(@"featured-2")[@"frame"][0] doubleValue], 16, 0.4);
+  SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 250), 0.3); SIMHostAdvance(2);
+  Both(dir, @"grid-scrolled");
+
+  StoreTabs *tabs = [[StoreTabs alloc] initWithFile:file];
+  gWindow.rootViewController = tabs;
+  SIMHostAdvance(0.5);
+  SIMHostTap(Center(@"featured-1")); SIMHostAdvance(1);
+  CHECK(tabs.tabBar.hidden);
+  SIMHostTap(Center(@"Increment")); SIMHostAdvance(0.5);
+  Both(dir, @"product");
+  SIMHostTap(Center(@"addToCart")); SIMHostAdvance(1);
+  CHECK(!tabs.tabBar.hidden && tabs.tabBar.superview == tabs.view);
+  CHECK([tabs.tabBar.items[1].badgeValue isEqual:@"2"], "%@", tabs.tabBar.items[1].badgeValue);
+  Both(dir, @"cart-badge");
+  SIMHostTap(Center(@"Cart")); SIMHostAdvance(1);
+  CHECK(tabs.selectedIndex == 1);
+  Both(dir, @"cart");
+  SIMHostTap(Center(@"checkout")); SIMHostAdvance(1);
+  Both(dir, @"order-placed");
+  SIMHostTap(Center(@"OK")); SIMHostAdvance(1);
+  Both(dir, @"cart-empty");
+  CHECK(SIMHostFindElement(@"emptyCart") && !tabs.tabBar.items[1].badgeValue);
+}
+
 @interface Recorder : UIViewController
 @property(nonatomic) NSMutableArray *log;
 @end
@@ -846,6 +884,62 @@ static void TestTasks(NSString *root) {
 - (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_log addObject:@"willDisappear"]; }
 - (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_log addObject:@"didDisappear"]; }
 @end
+static void TestButtons(void) {
+  UIView *root = FreshRoot();
+  UIImage *plus = [UIImage systemImageNamed:@"plus"];
+  UIButtonConfiguration *c = [UIButtonConfiguration borderedButtonConfiguration];
+  c.title = @"Add"; c.image = plus; c.imagePadding = 6;
+  __block int taps = 0;
+  UIButton *b = [UIButton buttonWithConfiguration:c primaryAction:[UIAction actionWithHandler:^(UIAction *a) { taps++; }]];
+  b.accessibilityIdentifier = @"b";
+  [root addSubview:b];
+  b.frame = CGRectMake(50, 200, 200, 60);
+  SIMHostAdvance(0);
+  CGSize z = b.intrinsicContentSize;
+  NEAR(z.height, 34.33, 0.01);
+  NEAR(z.width, 24 + b.imageView.bounds.size.width + 6 + b.titleLabel.bounds.size.width, 0.4);
+  NEAR(CGRectGetMaxX(b.imageView.frame) + 6, b.titleLabel.frame.origin.x, 0.4);
+  SIMHostTap(Center(@"b"));
+  CHECK(taps == 1);
+  c.imagePlacement = NSDirectionalRectEdgeTop;
+  c.subtitle = @"To the list";
+  b.configuration = c;
+  SIMHostAdvance(0);
+  CHECK(CGRectGetMaxY(b.imageView.frame) + 5.5 < b.titleLabel.frame.origin.y);
+  CHECK([SIMHostFindElement(@"b")[@"label"] isEqual:@"Add, To the list"]);
+  c.title = @"Changed after";  // a button keeps its own copy
+  CHECK([b.configuration.title isEqual:@"Add"]);
+  b.configurationUpdateHandler = ^(UIButton *u) { UIButtonConfiguration *n = u.configuration; n.title = u.enabled ? @"On" : @"Off"; u.configuration = n; };
+  CHECK([b.currentTitle isEqual:@"On"]);
+  b.enabled = NO;
+  CHECK([b.currentTitle isEqual:@"Off"]);
+
+  UIButton *old = [UIButton buttonWithType:UIButtonTypeCustom];
+  [old setImage:plus forState:UIControlStateNormal];
+  NEAR(old.intrinsicContentSize.height, old.imageView.intrinsicContentSize.height, 0.01);
+  [old setImage:[UIImage systemImageNamed:@"minus"] forState:UIControlStateSelected];
+  old.selected = YES;
+  CHECK(old.currentImage != plus && [old imageForState:UIControlStateNormal] == plus);
+
+  // Tabs: a controller without a navigation bar, the delegate and a second tap.
+  UITabBarController *tabs = [UITabBarController new];
+  UIViewController *one = [UIViewController new], *two = [UIViewController new];
+  one.title = @"One"; two.title = @"Two";
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:one];
+  tabs.viewControllers = @[ nav, two ];
+  gWindow.rootViewController = tabs;
+  SIMHostAdvance(0);
+  CHECK([nav.tabBarItem.title isEqual:@"One"] && one.tabBarController == tabs);
+  [nav pushViewController:[UIViewController new] animated:NO];
+  SIMHostTap(Center(@"Two")); SIMHostAdvance(0.1);
+  CHECK(tabs.selectedViewController == two && two.view.window && !nav.view.window);
+  NEAR(two.view.safeAreaInsets.bottom, 83, 0.01);
+  SIMHostTap(Center(@"One")); SIMHostAdvance(0.1);
+  CHECK(nav.viewControllers.count == 2);
+  SIMHostTap(CGPointMake(Center(@"Two").x - 86, Center(@"Two").y)); SIMHostAdvance(1);
+  CHECK(nav.viewControllers.count == 1);
+}
+
 // Flow layout and batch updates.
 @interface GridSource : NSObject <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
 @property(nonatomic) NSMutableArray<NSMutableArray<NSString *> *> *rows;
@@ -1036,6 +1130,273 @@ static void TestControls(void) {
   NEAR(w.bounds.size.width, w.intrinsicContentSize.width + 2, 1e-6);
 }
 
+// The steps of test-apps/08-motion-uikit/flow.json, and its curves against the recording from Apple's simulator.
+static void TestMotion(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"motion"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  CurvesPage *curves = [[CurvesPage alloc] initWithProgress:-1];
+  curves.trace = YES;
+  gWindow.rootViewController = curves;
+  SIMHostAdvance(0.5);
+  Both(dir, @"curves-start");
+  SIMHostTap(Center(@"play")); SIMHostAdvance(3);
+  Both(dir, @"curves-end");
+  NSData *data = [NSData dataWithContentsOfFile:@MOTION_TRACE];
+  NSDictionary *apple = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+  CHECK(apple.count == 6 && curves.samples.count == 6);
+  for (NSString *lane in apple) {
+    // Apple's animations begin a little after its clock starts, by the same time in every lane.
+    double best = 1, shift = 0;
+    for (double s = 0; s < 0.05; s += 0.0005) {
+      double worst = 0;
+      for (NSArray *p in apple[lane]) {
+        double t = [p[0] doubleValue] - s;
+        NSArray *a = nil, *b = nil;
+        for (NSArray *q in curves.samples[lane]) { a = b; b = q; if ([q[0] doubleValue] >= t) break; }
+        if (!a || t < 0.05) continue;
+        double f = ([a[1] doubleValue] + ([b[1] doubleValue] - [a[1] doubleValue]) * MIN(1, (t - [a[0] doubleValue]) / ([b[0] doubleValue] - [a[0] doubleValue])));
+        worst = MAX(worst, fabs(f - [p[1] doubleValue]));
+      }
+      if (worst < best) { best = worst; shift = s; }
+    }
+    printf("  %s: at most %.4f of the way from Apple's, begun %.1f ms later\n", lane.UTF8String, best, shift * 1000);
+    CHECK(best < 0.01, "%@ %g", lane, best);
+  }
+  for (NSString *at in @[ @"0.25", @"0.50", @"0.75" ]) {
+    gWindow.rootViewController = [[CurvesPage alloc] initWithProgress:at.doubleValue];
+    SIMHostAdvance(1);
+    Both(dir, [NSString stringWithFormat:@"curves-%@s", at]);
+  }
+  gWindow.rootViewController = [TransitionsPage new];
+  SIMHostAdvance(0.5);
+  Both(dir, @"transitions-start");
+  SIMHostTap(Center(@"toggle")); SIMHostAdvance(0.3); SIMHostWritePNG([dir stringByAppendingPathComponent:@"mid-toggle.png"]); SIMHostAdvance(1);
+  SIMHostTap(Center(@"expand")); SIMHostAdvance(1);
+  SIMHostTap(Center(@"count")); SIMHostAdvance(0.2); SIMHostWritePNG([dir stringByAppendingPathComponent:@"mid-count.png"]); SIMHostAdvance(1);
+  Both(dir, @"transitions-end");
+  SIMHostTap(Center(@"toggle")); SIMHostTap(Center(@"expand")); SIMHostAdvance(1.5);
+  Both(dir, @"transitions-back");
+}
+
+@interface Stops : NSObject <CAAnimationDelegate>
+@property(nonatomic) int started, stopped, finished;
+@end
+@implementation Stops
+- (void)animationDidStart:(CAAnimation *)a { _started++; }
+- (void)animationDidStop:(CAAnimation *)a finished:(BOOL)f { _stopped++; _finished += f; }
+@end
+static double ShownAt(CALayer *l, NSString *path) { return [[l.presentationLayer valueForKeyPath:path] doubleValue]; }
+static void TestCoreAnimation(void) {
+  UIView *root = FreshRoot();
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 50, 50)];
+  v.backgroundColor = UIColor.redColor;
+  [root addSubview:v];
+  SIMHostAdvance(0);
+  CAMediaTimingFunction *linear = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+  // A basic animation leaves the model alone and tells its delegate.
+  Stops *d = [Stops new];
+  CABasicAnimation *b = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+  b.toValue = @(M_PI / 2); b.duration = 1; b.timingFunction = linear; b.delegate = d;
+  [b setValue:@"turn" forKey:@"name"];
+  [v.layer addAnimation:b forKey:@"turn"];
+  CHECK([[v.layer animationForKey:@"turn"] valueForKey:@"name"] && [v.layer.animationKeys isEqual:@[ @"turn" ]]);
+  SIMHostAdvance(0.5);
+  NEAR(ShownAt(v.layer, @"transform.rotation.z"), M_PI / 4, 0.05);
+  CHECK(CGAffineTransformIsIdentity(v.transform) && d.started == 1 && d.stopped == 0);
+  SIMHostAdvance(0.6);
+  CHECK(d.stopped == 1 && d.finished == 1 && !v.layer.animationKeys);
+  NEAR(ShownAt(v.layer, @"transform.rotation.z"), 0, 0.001);
+  // Stays when told to, until removed.
+  b.fillMode = kCAFillModeForwards; b.removedOnCompletion = NO; b.duration = 0.2;
+  [v.layer addAnimation:b forKey:@"turn"];
+  SIMHostAdvance(0.5);
+  NEAR(ShownAt(v.layer, @"transform.rotation.z"), M_PI / 2, 0.001);
+  CHECK(d.stopped == 2 && [v.layer animationForKey:@"turn"]);
+  [v.layer removeAnimationForKey:@"turn"];
+  NEAR(ShownAt(v.layer, @"transform.rotation.z"), 0, 0.001);
+  CHECK(d.stopped == 2 && !v.layer.animationKeys);
+  // Keyframes, by value and along a path.
+  CAKeyframeAnimation *k = [CAKeyframeAnimation animationWithKeyPath:@"position.x"];
+  k.values = @[ @0, @100, @50 ]; k.keyTimes = @[ @0, @0.5, @1 ]; k.duration = 1; k.additive = YES;
+  [v.layer addAnimation:k forKey:nil];
+  SIMHostAdvance(0.25); NEAR(ShownAt(v.layer, @"position.x"), 75, 4);
+  SIMHostAdvance(0.5); NEAR(ShownAt(v.layer, @"position.x"), 100, 4);
+  SIMHostAdvance(0.5); NEAR(ShownAt(v.layer, @"position.x"), 25, 0.01);
+  CAKeyframeAnimation *p = [CAKeyframeAnimation animationWithKeyPath:@"position"];
+  p.path = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(100, 200, 100, 100)].CGPath;
+  p.calculationMode = kCAAnimationPaced; p.duration = 1;
+  [v.layer addAnimation:p forKey:@"round"];
+  for (int i = 0; i < 4; i++) {
+    SIMHostAdvance(0.2);
+    CGPoint at = ((CALayer *)v.layer.presentationLayer).position;
+    NEAR(hypot(at.x - 150, at.y - 250), 50, 0.3);
+  }
+  SIMHostAdvance(0.3);
+  // A group whose members come one after the other.
+  CABasicAnimation *g1 = [CABasicAnimation animationWithKeyPath:@"opacity"], *g2 = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+  g1.toValue = @0; g1.duration = 0.5; g1.fillMode = kCAFillModeForwards; g1.timingFunction = linear;
+  g2.toValue = @3; g2.beginTime = 0.5; g2.duration = 0.5; g2.timingFunction = linear;
+  CAAnimationGroup *g = [CAAnimationGroup animation];
+  g.animations = @[ g1, g2 ]; g.duration = 1; g.delegate = d;
+  [v.layer addAnimation:g forKey:@"g"];
+  SIMHostAdvance(0.25); NEAR(ShownAt(v.layer, @"opacity"), 0.5, 0.05); NEAR(ShownAt(v.layer, @"transform.scale"), 1, 0.01);
+  SIMHostAdvance(0.5); NEAR(ShownAt(v.layer, @"opacity"), 0, 0.01); NEAR(ShownAt(v.layer, @"transform.scale"), 2, 0.1);
+  SIMHostAdvance(0.5); CHECK(d.stopped == 3);
+  [v.layer setValue:@(M_PI / 6) forKeyPath:@"transform.rotation.z"]; [v.layer setValue:@2 forKeyPath:@"transform.scale"];
+  NEAR(v.transform.a, 2 * cos(M_PI / 6), 1e-6); NEAR(v.transform.b, 2 * sin(M_PI / 6), 1e-6);
+  v.transform = CGAffineTransformIdentity;
+  [v.layer setValue:@60 forKeyPath:@"bounds.size.width"];
+  NEAR(v.bounds.size.width, 60, 0); NEAR(v.bounds.size.height, 50, 0);
+  v.frame = CGRectMake(0, 100, 50, 50);
+  // A spring's length follows from its numbers.
+  CASpringAnimation *s = [[CASpringAnimation alloc] initWithPerceptualDuration:0.5 bounce:0.25];
+  NEAR(s.perceptualDuration, 0.5, 0.001); NEAR(s.bounce, 0.25, 0.001);
+  CHECK(s.settlingDuration > 0.5 && s.settlingDuration < 2);
+  // A layer of its own animates by itself, a view's doesn't.
+  CALayer *own = [CALayer layer];
+  own.frame = CGRectMake(0, 300, 20, 20);
+  [root.layer addSublayer:own];
+  SIMHostAdvance(0.1);
+  __block int done = 0;
+  own.position = CGPointMake(110, 310);
+  v.layer.position = CGPointMake(200, 125);
+  NEAR(ShownAt(v.layer, @"position.x"), 200, 0);
+  SIMHostAdvance(0.12);
+  CHECK(ShownAt(own, @"position.x") > 15 && ShownAt(own, @"position.x") < 105, "%g", ShownAt(own, @"position.x"));
+  SIMHostAdvance(0.3);
+  NEAR(ShownAt(own, @"position.x"), 110, 0);
+  [CATransaction begin];
+  CATransaction.disableActions = YES;
+  own.position = CGPointMake(10, 310);
+  [CATransaction commit];
+  NEAR(ShownAt(own, @"position.x"), 10, 0);
+  [CATransaction begin];
+  CATransaction.animationDuration = 1;
+  CATransaction.completionBlock = ^{ done++; };
+  own.position = CGPointMake(110, 310);
+  [CATransaction commit];
+  SIMHostAdvance(0.6); CHECK(done == 0);
+  SIMHostAdvance(0.6); CHECK(done == 1);
+  // Pausing and going on, as Apple's sample code does it.
+  [UIView animateWithDuration:1 delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ v.center = CGPointMake(300, 125); } completion:nil];
+  SIMHostAdvance(0.5);
+  v.layer.timeOffset = [v.layer convertTime:CACurrentMediaTime() fromLayer:nil];
+  v.layer.speed = 0;
+  double x = ShownAt(v.layer, @"position.x");
+  NEAR(x, 250, 3);
+  SIMHostAdvance(2);
+  NEAR(ShownAt(v.layer, @"position.x"), x, 0.01);
+  double paused = v.layer.timeOffset;
+  v.layer.speed = 1; v.layer.timeOffset = 0; v.layer.beginTime = 0;
+  v.layer.beginTime = [v.layer convertTime:CACurrentMediaTime() fromLayer:nil] - paused;
+  NEAR(ShownAt(v.layer, @"position.x"), x, 0.01);
+  SIMHostAdvance(0.25);
+  NEAR(ShownAt(v.layer, @"position.x"), x + 25, 2);
+  SIMHostAdvance(1);
+}
+static void TestAnimator(void) {
+  UIView *root = FreshRoot();
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 50, 50)];
+  v.backgroundColor = UIColor.redColor;
+  [root addSubview:v];
+  SIMHostAdvance(0);
+  __block NSInteger ended = -1;
+  UIViewPropertyAnimator *(^make)(void) = ^{
+    v.center = CGPointMake(25, 125);
+    ended = -1;
+    UIViewPropertyAnimator *a = [[UIViewPropertyAnimator alloc] initWithDuration:1 curve:UIViewAnimationCurveLinear animations:^{ v.center = CGPointMake(125, 125); }];
+    [a addCompletion:^(UIViewAnimatingPosition p) { ended = p; }];
+    return a;
+  };
+  UIViewPropertyAnimator *a = make();
+  CHECK(a.state == UIViewAnimatingStateInactive);
+  [a startAnimation];
+  SIMHostAdvance(0.5);
+  NEAR(a.fractionComplete, 0.5, 0.03); NEAR(ShownAt(v.layer, @"position.x"), 75, 3);
+  [a pauseAnimation];
+  SIMHostAdvance(1);
+  NEAR(ShownAt(v.layer, @"position.x"), 75, 3); CHECK(!a.running && a.state == UIViewAnimatingStateActive && ended == -1);
+  a.fractionComplete = 0.2;
+  SIMHostAdvance(0); NEAR(ShownAt(v.layer, @"position.x"), 45, 0.01);
+  [a startAnimation];
+  SIMHostAdvance(0.4); NEAR(ShownAt(v.layer, @"position.x"), 85, 3);
+  a.reversed = YES;
+  SIMHostAdvance(0.3); NEAR(ShownAt(v.layer, @"position.x"), 55, 4);
+  SIMHostAdvance(1);
+  CHECK(ended == UIViewAnimatingPositionStart, "%ld", (long)ended); NEAR(v.center.x, 25, 0);
+  a = make();
+  [a startAnimation]; SIMHostAdvance(0.5);
+  [a stopAnimation:NO];
+  CHECK(a.state == UIViewAnimatingStateStopped);
+  [a finishAnimationAtPosition:UIViewAnimatingPositionCurrent];
+  NEAR(v.center.x, 75, 3); CHECK(ended == UIViewAnimatingPositionCurrent && a.state == UIViewAnimatingStateInactive);
+  a = make();
+  [a startAnimation]; SIMHostAdvance(1.2);
+  CHECK(ended == UIViewAnimatingPositionEnd && !a.running); NEAR(v.center.x, 125, 0);
+  // Keyframes: across in the first half, down in the second.
+  v.center = CGPointMake(25, 125);
+  __block int done = 0;
+  [UIView animateKeyframesWithDuration:1 delay:0 options:(UIViewKeyframeAnimationOptions)UIViewAnimationOptionCurveLinear animations:^{
+    [UIView addKeyframeWithRelativeStartTime:0 relativeDuration:0.5 animations:^{ v.center = CGPointMake(125, 125); }];
+    [UIView addKeyframeWithRelativeStartTime:0.5 relativeDuration:0.5 animations:^{ v.center = CGPointMake(125, 325); }];
+  } completion:^(BOOL f) { done = f; }];
+  SIMHostAdvance(0.25); NEAR(ShownAt(v.layer, @"position.x"), 75, 4); NEAR(ShownAt(v.layer, @"position.y"), 125, 0.01);
+  SIMHostAdvance(0.5); NEAR(ShownAt(v.layer, @"position.x"), 125, 0.01); NEAR(ShownAt(v.layer, @"position.y"), 225, 8);
+  SIMHostAdvance(0.5); CHECK(done == 1);
+  // Changing one view for another.
+  UIView *w = [[UIView alloc] initWithFrame:v.frame];
+  done = 0;
+  [UIView transitionFromView:v toView:w duration:0.4 options:UIViewAnimationOptionTransitionFlipFromLeft completion:^(BOOL f) { done = f; }];
+  CHECK(!v.superview && w.superview == root && !done);
+  SIMHostAdvance(0.6); CHECK(done == 1);
+  CHECK([w snapshotViewAfterScreenUpdates:YES].bounds.size.width == 50);
+}
+
+@interface Tag : UIView
+@property(nonatomic) CGFloat size UI_APPEARANCE_SELECTOR;
+@end
+@implementation Tag
+@end
+// What Objective-C pods lean on.
+typedef NS_ERROR_ENUM(NSCocoaErrorDomain, SampleError) { SampleErrorOne = 1 };
+static void TestPods(void) {
+  UIView *root = FreshRoot();
+  UIView *a = Auto(root, [UIView new]), *b = Auto(root, [UIView new]);
+  NSMutableArray *all = [NSMutableArray new];
+  NSDictionary *views = NSDictionaryOfVariableBindings(a, b);
+  CHECK(views[@"a"] == a && views[@"b"] == b);
+  [all addObjectsFromArray:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|-20-[a(>=50,==b)]-gap-[b]-(20)-|" options:NSLayoutFormatAlignAllTop metrics:@{ @"gap" : @12 } views:views]];
+  [all addObjectsFromArray:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|-100-[a(40@900)]" options:0 metrics:nil views:views]];
+  [all addObjectsFromArray:[NSLayoutConstraint constraintsWithVisualFormat:@"V:[b(==a)]" options:0 metrics:nil views:views]];
+  CHECK(all.count == 9, "%d", (int)all.count);
+  [NSLayoutConstraint activateConstraints:all];
+  SIMHostAdvance(0);
+  CGFloat w = (root.bounds.size.width - 52) / 2;
+  FRAME(a, 20, 100, w, 40); FRAME(b, 32 + w, 100, w, 40);
+  BOOL threw = NO;
+  @try { [NSLayoutConstraint constraintsWithVisualFormat:@"H:|-[c]" options:0 metrics:nil views:views]; } @catch (NSException *e) { threw = YES; }
+  CHECK(threw);
+  UIViewController *vc = gWindow.rootViewController;
+  UIView *c = Auto(vc.view, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [NSLayoutConstraint constraintWithItem:c attribute:NSLayoutAttributeTop relatedBy:NSLayoutRelationEqual toItem:vc.topLayoutGuide attribute:NSLayoutAttributeBottom multiplier:1 constant:0],
+    [c.bottomAnchor constraintEqualToAnchor:vc.bottomLayoutGuide.topAnchor],
+  ]];
+  SIMHostAdvance(0);
+  UIEdgeInsets safe = vc.view.safeAreaInsets;
+  NEAR(c.frame.origin.y, safe.top, 0); NEAR(CGRectGetMaxY(c.frame), vc.view.bounds.size.height - safe.bottom, 0.001);
+  NEAR(vc.topLayoutGuide.length, safe.top, 0);
+
+  [Tag appearance].size = 7;
+  [Tag appearanceWhenContainedInInstancesOfClasses:@[ [UIScrollView class] ]].size = 9;
+  [Tag appearance].backgroundColor = UIColor.redColor;
+  Tag *t = [Tag new], *in = [Tag new];
+  UIScrollView *s = [UIScrollView new];
+  [root addSubview:t]; [s addSubview:in]; [root addSubview:s];
+  CHECK(t.size == 7 && in.size == 9 && [t.backgroundColor isEqual:UIColor.redColor]);
+  __unused int nothing;
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -1052,6 +1413,8 @@ int main(int argc, char **argv) {
       TestContacts(dir);
       TestSettings(dir);
       TestTasks(dir);
+      TestStore(dir);
+      TestMotion(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
@@ -1075,9 +1438,15 @@ int main(int argc, char **argv) {
     TestTextField();
     TestSettings(dir);
     TestTasks(dir);
+    TestStore(dir);
+    TestMotion(dir);
+    TestCoreAnimation();
+    TestAnimator();
+    TestPods();
     TestPresenting(dir);
     TestControls();
     TestFlow();
+    TestButtons();
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

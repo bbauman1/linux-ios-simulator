@@ -35,6 +35,7 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
     [self addGestureRecognizer:_panGestureRecognizer];
     for (int i = 0; i < 2; i++) {
       CALayer *l = [CALayer layer];
+      l.simFollowsViews = YES;
       l.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35].CGColor;
       l.cornerRadius = 1.5;
       l.zPosition = 1e6;
@@ -60,7 +61,12 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   id<UIScrollViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(scrollViewDidScroll:)]) [d scrollViewDidScroll:self];
 }
-- (void)setContentSize:(CGSize)s { _contentSize = s; [self simInsetsMayHaveChanged]; [self simPlaceBars]; }
+- (void)setContentSize:(CGSize)s {
+  _contentSize = s;
+  [self simInsetsMayHaveChanged];
+  [self simPlaceBars];
+  if (_simBarOwner && self.window) [([_simBarOwner isKindOfClass:[UITabBarController class]] ? (UITabBarController *)_simBarOwner : _simBarOwner.tabBarController) simUpdateBackground];
+}
 - (void)setContentInset:(UIEdgeInsets)i {
   _contentInset = i;
   [self simInsetsMayHaveChanged];
