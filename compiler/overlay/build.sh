@@ -20,10 +20,13 @@ build() { # module sources...
 os=$here/../../xcode-build/runtime/os
 mkdir -p "$out/include/os"; cp "$os"/include/os/* "$out/include/os/"
 clang -O2 -fPIC -I "$os/include" -c "$os/Sources/lock.c" -o "$out/lock.o"
+# Plurals, lists and relative dates, from the ICU that FoundationInternationalization brings.
+L=$here/../../frameworks/Sources/CLocalized
+clang -O2 -fPIC -fvisibility=hidden -I "${ICU_INCLUDE:-$(dirname "$SWIFTC")/../lib/swift}" -c "$L/localized.c" -o "$out/localized.o"
 build ObjectiveC "$here/ObjectiveC.swift"
 build CoreFoundation "$here"/CoreFoundation/*.swift
 build Foundation -enable-bare-slash-regex -Xfrontend -disable-autolink-library -Xfrontend os "$here"/Foundation/{,corelibs/}*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown}.swift "$out/lock.o"
+  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"
-mv "$out"/include/lib*.so "$out/lib/"; rm "$out/swiftc-os" "$out/lock.o"
+mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o}

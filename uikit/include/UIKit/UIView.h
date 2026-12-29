@@ -178,7 +178,7 @@ UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibili
 @property(nonatomic) BOOL accessibilityViewIsModal;
 @end
 
-UIKIT_EXTERN CGContextRef _Nullable UIGraphicsGetCurrentContext(void);
+UIKIT_EXTERN CGContextRef _Nullable UIGraphicsGetCurrentContext(void) __attribute__((cf_returns_not_retained));
 UIKIT_EXTERN void UIGraphicsPushContext(CGContextRef context);
 UIKIT_EXTERN void UIGraphicsPopContext(void);
 NS_ASSUME_NONNULL_END

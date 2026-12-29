@@ -47,6 +47,7 @@ with open(inc / "CoreGraphics.apinotes", "w") as f:
 for folder in ("CoreGraphics", "QuartzCore", "UIKit"):
     for path in (inc / folder).glob("*.h"):
         text = path.read_text()
+        if "arc_cf_code_audited" in text: continue
         text = re.sub(r"^NS_ASSUME_NONNULL_BEGIN\b.*$", r"\g<0>\n#pragma clang arc_cf_code_audited begin", text, flags=re.M)
         text = re.sub(r"^NS_ASSUME_NONNULL_END\b.*$", r"#pragma clang arc_cf_code_audited end\n\g<0>", text, flags=re.M)
         path.write_text(text)
@@ -56,8 +57,15 @@ keys = re.findall(r"NSAttributedStringKey const NS(\w+)AttributeName;", (inc / "
 notes = inc / "UIKit.apinotes"
 lines = "".join(f"- Name: NS{k}AttributeName\n  SwiftName: {k[0].lower()}{k[1:]}\n" for k in keys)
 text = notes.read_text()
+lines = "".join(l + "\n" for l in re.findall(r"- Name: \w+\n  SwiftName: \w+", lines) if l.split("\n")[0] + "\n" not in text)
 assert text.count("\nGlobals:\n") == 1 and keys
 notes.write_text(text.replace("\nGlobals:\n", "\nGlobals:\n" + lines))
+
+# Foundation/AttributedString.swift has these for Swift, so that they work without UIKit.
+path = inc / "UIKit/NSText.h"
+text, k = re.subn(r"^@interface NSAttributedString \(SIMEnumeration\)$.*?^@end$", "", path.read_text(), flags=re.M | re.S)
+assert k == 1
+path.write_text(text)
 
 values = dict(line.split() for line in VALUES.strip().splitlines())
 hidden = set(values) | set(HIDDEN)
