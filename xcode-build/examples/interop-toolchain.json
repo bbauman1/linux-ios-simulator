@@ -1,0 +1,11 @@
+{
+  "swiftc": "/opt/sim-swift/bin/swiftc",
+  "objcInterop": true,
+  "swiftFlags": ["-Xfrontend", "-enable-objc-interop", "-Xcc", "-DGNUSTEP", "-Xcc", "-DGNUSTEP_BASE_LIBRARY=1", "-Xcc", "-DGNUSTEP_RUNTIME=1", "-Xcc", "-D_NONFRAGILE_ABI=1", "-Xcc", "-D_NATIVE_OBJC_EXCEPTIONS", "-Xcc", "-fobjc-runtime=gnustep-2.0", "-Xcc", "-fblocks", "-Xcc", "-Wno-nullability-completeness"],
+  "objcFlags": ["-DGNUSTEP", "-DGNUSTEP_BASE_LIBRARY=1", "-DGNUSTEP_RUNTIME=1", "-D_NONFRAGILE_ABI=1", "-D_NATIVE_OBJC_EXCEPTIONS", "-fobjc-runtime=gnustep-2.0", "-fblocks", "-fexceptions", "-fobjc-exceptions", "-fconstant-string-class=NSConstantString"],
+  "moduleSearchPaths": ["/opt/sim-swift/overlay/include"],
+  "headerSearchPaths": ["/opt/sim-swift/overlay/include"],
+  "librarySearchPaths": ["/opt/sim-swift/overlay/lib", "/opt/sim-swift/gnustep/lib"],
+  "linkFlags": ["-use-ld=lld", "-lgnustep-base", "-lobjc"],
+  "runtimeLibraryPaths": ["/opt/sim-swift/overlay/lib", "/opt/sim-swift/gnustep/lib"]
+}

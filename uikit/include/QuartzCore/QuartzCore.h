@@ -49,6 +49,7 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 - (nullable id<CAAction>)actionForLayer:(CALayer *)layer forKey:(NSString *)event;
 @end
 
+typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U << 0, kCALayerRightEdge = 1U << 1, kCALayerBottomEdge = 1U << 2, kCALayerTopEdge = 1U << 3 };
 @interface CALayer : NSObject <CAMediaTiming>
 + (instancetype)layer;
 - (instancetype)init;
@@ -65,6 +66,8 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 @property(nonatomic) float opacity;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) BOOL masksToBounds;
+/// A promise about the contents. Only layers that show OpenGL use it.
+@property(nonatomic, getter=isOpaque) BOOL opaque;
 @property(nonatomic, nullable) CGColorRef backgroundColor;
 @property(nonatomic) CGFloat cornerRadius;
 @property(nonatomic) CACornerMask maskedCorners;
@@ -78,6 +81,13 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 @property(nonatomic) CATransform3D sublayerTransform;
 /// Smooths the edges of rotated square layers.
 @property(nonatomic) BOOL allowsEdgeAntialiasing;
+/// Kept, but nothing is cached as a picture: layers are always drawn sharp.
+@property(nonatomic) BOOL shouldRasterize;
+@property(nonatomic) CGFloat rasterizationScale;
+/// Kept, but not followed: all four edges are smoothed or none is.
+@property(nonatomic) CAEdgeAntialiasingMask edgeAntialiasingMask;
+/// Draws again when the size changes, instead of stretching the picture.
+@property(nonatomic) BOOL needsDisplayOnBoundsChange;
 /// Always in effect, as it is by default.
 @property(nonatomic) BOOL allowsGroupOpacity;
 @property(nonatomic, nullable) CGPathRef shadowPath;

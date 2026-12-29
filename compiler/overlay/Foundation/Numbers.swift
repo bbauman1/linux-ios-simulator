@@ -1,5 +1,6 @@
 // NSNumber bridging for each numeric type.
 // `as?` succeeds only when the value survives the trip, as on Apple's systems.
+import FoundationEssentials
 import ObjectiveC
 
 extension Bool: @retroactive _ObjectiveCBridgeable {

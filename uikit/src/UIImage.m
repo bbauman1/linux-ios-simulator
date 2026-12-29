@@ -128,10 +128,13 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
     return i;
   }
   NSString *ext = n.pathExtension.length ? n.pathExtension : @"png", *base = n.pathExtension.length ? n.stringByDeletingPathExtension : n;
+  static NSCache *files;
+  if (!files) files = [NSCache new];
   for (NSString *folder in ResourceFolders(b))
     for (NSString *suffix in @[ @"@3x", @"@2x", @"" ]) {
-      UIImage *i = [self imageWithContentsOfFile:[folder stringByAppendingPathComponent:[NSString stringWithFormat:@"%@%@.%@", base, suffix, ext]]];
-      if (i) return i;
+      NSString *path = [folder stringByAppendingPathComponent:[NSString stringWithFormat:@"%@%@.%@", base, suffix, ext]];
+      UIImage *i = [files objectForKey:path] ?: [self imageWithContentsOfFile:path];
+      if (i) { [files setObject:i forKey:path]; return i; }
     }
   return nil;
 }
@@ -192,10 +195,36 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
 }
 - (instancetype)initWithData:(NSData *)d { return [self initWithData:d scale:1]; }
 - (instancetype)initWithData:(NSData *)d scale:(CGFloat)s { return [self initTaking:sr_image_create_encoded(d.bytes, d.length, s)]; }
++ (UIImage *)imageWithCGImage:(CGImageRef)i scale:(CGFloat)s orientation:(UIImageOrientation)o { return [[self alloc] initWithCGImage:i scale:s orientation:o]; }
+- (instancetype)initWithCGImage:(CGImageRef)i scale:(CGFloat)s orientation:(UIImageOrientation)o {
+  if (!i) return nil;
+  if (o == UIImageOrientationUp) return [self initTaking:sr_image_copy_with_scale(SIMImage(i), s)];
+  double w = CGImageGetWidth(i), h = CGImageGetHeight(i);
+  BOOL side = o == UIImageOrientationLeft || o == UIImageOrientationRight || o == UIImageOrientationLeftMirrored || o == UIImageOrientationRightMirrored;
+  SrContext *c = sr_context_create_bitmap(side ? h : w, side ? w : h, 1);
+  switch (o) {  // from stored pixels to upright ones
+    case UIImageOrientationDown: sr_context_concat(c, (SrAffine){-1, 0, 0, -1, w, h}); break;
+    case UIImageOrientationLeft: sr_context_concat(c, (SrAffine){0, -1, 1, 0, 0, w}); break;
+    case UIImageOrientationRight: sr_context_concat(c, (SrAffine){0, 1, -1, 0, h, 0}); break;
+    case UIImageOrientationUpMirrored: sr_context_concat(c, (SrAffine){-1, 0, 0, 1, w, 0}); break;
+    case UIImageOrientationDownMirrored: sr_context_concat(c, (SrAffine){1, 0, 0, -1, 0, h}); break;
+    case UIImageOrientationLeftMirrored: sr_context_concat(c, (SrAffine){0, 1, 1, 0, 0, 0}); break;
+    default: sr_context_concat(c, (SrAffine){0, -1, -1, 0, h, w});
+  }
+  sr_context_set_image_filter(c, SR_FILTER_NONE);
+  sr_context_draw_image(c, SIMImage(i), sr_rect(0, 0, w, h));
+  SrImage *turned = sr_context_copy_image(c);
+  SrImage *scaled = sr_image_copy_with_scale(turned, s);
+  sr_release(turned); sr_release(c);
+  return [self initTaking:scaled];
+}
+- (UIImageOrientation)imageOrientation { return UIImageOrientationUp; }
 - (instancetype)initWithCGImage:(CGImageRef)i { return [self initTaking:sr_retain(SIMImage(i))]; }
 - (CGSize)size { SrSize s = sr_image_size(_i); return CGSizeMake(s.width, s.height); }
 - (CGFloat)scale { return sr_image_scale(_i); }
-- (CGImageRef)CGImage { return _cg; }
+// Lives until the autorelease pool drains, as apps often let go of the UIImage and keep using this.
+extern id objc_retainAutorelease(id);
+- (CGImageRef)CGImage { return (__bridge CGImageRef)objc_retainAutorelease((__bridge id)_cg); }
 - (UIColor *)simTint { return _tint; }
 - (UIImage *)imageWithRenderingMode:(UIImageRenderingMode)m { UIImage *v = [self simVariant]; v->_renderingMode = m; return v; }
 - (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)i { return [self resizableImageWithCapInsets:i resizingMode:UIImageResizingModeTile]; }

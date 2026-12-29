@@ -10,6 +10,7 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, converted to outlines | `symbols/data/symbols.bin` | MIT, [text](symbols/licenses/phosphor-icons-MIT.txt) |
 | Lines of the [Swift](https://github.com/swiftlang/swift) compiler and runtime, inside a patch that changes them | `compiler/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | Lines of [libobjc2](https://github.com/gnustep/libobjc2), inside a patch that changes them | `compiler/patches/` | MIT, [text](compiler/patches/LICENSE-libobjc2.txt) |
+| Lines of [swift-foundation](https://github.com/swiftlang/swift-foundation), inside a patch that changes them | `compiler/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | `CGFloat.swift` from [swift-corelibs-foundation](https://github.com/swiftlang/swift-corelibs-foundation) | `compiler/overlay/CoreFoundation/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | [OpenCombine](https://github.com/OpenCombine/OpenCombine), as one module | `swiftui/Sources/Combine/` | MIT, [text](swiftui/Sources/Combine/LICENSE-OpenCombine) |
 | Lines of [swift-foundation](https://github.com/swiftlang/swift-foundation), inside a patch that changes them | `frameworks/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
@@ -37,6 +38,7 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 
 HarfBuzz, FreeType, ICU, libpng, libjpeg-turbo, libwebp, zlib, Expat, libxml2, SQLite, curl and FFmpeg, and the fonts Inter,
 JetBrains Mono, Liberation, DejaVu, Noto and Noto Color Emoji. Each package has its license in `/usr/share/doc/<package>/copyright`.
+`objc-frameworks/` draws OpenGL ES with [Mesa](https://www.mesa3d.org) (MIT), which `setup` does not install yet.
 The English hyphenation patterns (`hyphen-en-us`) are read from their own file while an app runs.
 
 ## In a ready-made package

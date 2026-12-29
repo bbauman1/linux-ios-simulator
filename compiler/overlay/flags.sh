@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Compiler flags for Swift code that uses the overlay in $1, one per line.
 G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
-printf '%s\n' -Xfrontend -enable-objc-interop -I "$1/include" -L "$1/lib" -L "$G/lib" \
-  -Xlinker -rpath -Xlinker "$1/lib" -Xlinker -rpath -Xlinker "$G/lib" -lgnustep-base -lobjc
+printf '%s\n' -Xfrontend -enable-objc-interop -I "$1/include" -I "$1/essentials" -L "$1/lib" -L "$G/lib" \
+  -Xlinker -rpath -Xlinker "$1/lib" -Xlinker -rpath -Xlinker "$G/lib" -lswiftFoundationEssentials -lswiftFoundationInternationalization -lswiftDispatch -lgnustep-base -lobjc
 for d in GNUSTEP GNUSTEP_BASE_LIBRARY=1 GNUSTEP_RUNTIME=1 _NONFRAGILE_ABI=1 _NATIVE_OBJC_EXCEPTIONS; do
   printf '%s\n' -Xcc "-D$d"
 done

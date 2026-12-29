@@ -8,7 +8,9 @@ quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; 
 for t in interop_basic interop_foundation; do
   echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O "$t.swift" -o "$O/$t"; "$O/$t"
 done
-echo "== interop_async"; quiet "$SWIFTC" "${F[@]}" -O -parse-as-library interop_async.swift -o "$O/interop_async"; "$O/interop_async"
+for t in interop_async interop_dispatch interop_values; do
+  echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O -parse-as-library "$t.swift" -o "$O/$t"; "$O/$t"
+done
 echo "== mixed Swift and Objective-C"
 C=("$SWIFTC" "${F[@]}" -module-name Mixed -parse-as-library -import-objc-header mixed/Legacy.h)
 quiet "${C[@]}" -emit-module -emit-module-path "$O/Mixed.swiftmodule" -emit-objc-header -emit-objc-header-path "$O/Mixed-Swift.h" mixed/Main.swift
