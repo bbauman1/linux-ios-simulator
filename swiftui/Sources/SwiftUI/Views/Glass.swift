@@ -49,8 +49,20 @@ extension View {
 /// Draws the glass of everything inside as one piece, below the contents.
 public struct GlassEffectContainer<Content: View>: View {
     let spacing: CGFloat?, content: Content
+    @State private var memory = GlassMemory()
     public init(spacing: CGFloat? = nil, @ViewBuilder content: () -> Content) { (self.spacing, self.content) = (spacing, content()) }
-    public var body: some View { content.modifyItems { [spacing] in GlassContainerItem($0, id: $1, env: $2, spacing: spacing ?? 8) } }
+    public var body: some View { content.modifyItems { [spacing, memory] in GlassContainerItem($0, id: $1, env: $2, spacing: spacing ?? 8, memory: memory) } }
+}
+
+/// How glass in a container comes and goes. Pieces near others come out of them, and pieces far away fade.
+public struct GlassEffectTransition: Sendable {
+    let value: AnyTransition?
+    public static let matchedGeometry = Self(value: nil), materialize = Self(value: .opacity), identity = Self(value: .identity)
+}
+extension View {
+    /// Pieces of glass keep their identity with their view, so the ID has no effect of its own yet.
+    public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?, in namespace: Namespace.ID) -> some View { self }
+    @ViewBuilder public func glassEffectTransition(_ transition: GlassEffectTransition) -> some View { if let value = transition.value { self.transition(value) } else { self } }
 }
 
 public struct GlassButtonStyle: ButtonStyle {
@@ -71,14 +83,16 @@ private struct GlassButtonBody: View {
     let configuration: ButtonStyleConfiguration, glass: Glass, isProminent: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.self) private var environment
+    @Environment(\.isInBar) private var isInBar
     var body: some View {
         let tint = isProminent ? Color(environment.tintColor) : glass.tint
         configuration.label
             .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
-            .padding(.horizontal, 12).padding(.vertical, 7).frame(minHeight: 34)
+            .padding(.horizontal, isInBar ? 16 : 12).padding(.vertical, isInBar ? 0 : 7).frame(minWidth: isInBar ? 44 : nil, minHeight: isInBar ? 44 : nil)
             .contentShape(Capsule())
             .glassEffect(glass.tint(isEnabled ? tint : nil))
             .opacity(configuration.isPressed ? 0.8 : 1)
+            .trait { $0.drawsOwnGlass = true }
     }
 }
 private extension EnvironmentValues {
@@ -117,34 +131,138 @@ private final class GlassItem: UnaryItem {
         return [node]
     }
 }
+/// Which pieces of glass a container has, and which of them were there before the last change.
+private final class GlassMemory {
+    var ids: Set<Int> = [], stayed: Set<Int> = []
+    nonisolated init() {}
+}
 private final class GlassContainerItem: UnaryItem {
-    let spacing: CGFloat
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, spacing: CGFloat) { self.spacing = spacing; super.init(base, id: id, env: env) }
+    let spacing: CGFloat, memory: GlassMemory
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, spacing: CGFloat, memory: GlassMemory) { (self.spacing, self.memory) = (spacing, memory); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
-        // One pane for each look. Glass that is transformed, clipped or faded stays where it is.
-        var panes: [GlassDrawing] = []
-        func collect(_ node: inout RenderNode, _ origin: CGPoint) {
-            guard node.transforms.isEmpty, node.clip == nil, node.mask == nil, node.opacity == 1, node.shadow == nil, node.blurRadius == 0 else { return }
+        node.glassSpacing = spacing
+        var places: [Int: CGRect] = [:]
+        func find(_ node: RenderNode, _ origin: CGPoint) {
             let origin = origin + node.frame.origin
-            if case .glass(let glass) = node.content {
-                node.content = .group
-                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: $0.rect.offsetBy(dx: origin.x, dy: origin.y), cornerRadius: $0.cornerRadius) }
-                var look = glass
-                (look.shapes, look.spacing) = ([], spacing)
-                if let index = panes.firstIndex(where: { var other = $0; other.shapes = []; return other == look }) { panes[index].shapes += shapes } else { look.shapes = shapes; panes.append(look) }
+            if case .glass = node.content { places[node.id] = CGRect(origin: origin, size: node.frame.size) }
+            node.children.forEach { find($0, origin) }
+        }
+        node.children.forEach { find($0, .zero) }
+        let ids = Set(places.keys)
+        if ids != memory.ids { (memory.stayed, memory.ids) = (memory.ids.intersection(ids), ids) }
+        // A piece comes out of the nearest one that is already there. One that is far from all others fades in.
+        func setTransitions(_ node: inout RenderNode) {
+            if let pane = node.children.first, case .glass = pane.content, let place = places[pane.id], node.transition == nil {
+                func gap(_ other: CGRect) -> CGFloat { hypot(max(other.minX - place.maxX, place.minX - other.maxX, 0), max(other.minY - place.maxY, place.minY - other.maxY, 0)) }
+                let others = places.filter { $0.key != pane.id && (memory.stayed.isEmpty || memory.stayed.contains($0.key)) }.map(\.value)
+                var parts: [TransitionPart] = [.opacity, .scale(x: 1.12, y: 1.12, anchor: .center)]
+                if let source = others.min(by: { gap($0) < gap($1) }), gap(source) <= 4 * spacing {
+                    parts = [.glass(offset: CGSize(width: source.midX - place.midX, height: source.midY - place.midY), scale: 0.35)]
+                }
+                node.transition = NodeTransition(insertion: parts, removal: parts)
             }
-            for index in node.children.indices { collect(&node.children[index], origin) }
+            for index in node.children.indices { setTransitions(&node.children[index]) }
         }
-        for index in node.children.indices { collect(&node.children[index], .zero) }
-        for (index, glass) in panes.enumerated().reversed() {
-            var pane = RenderNode(id: -id - index * (1 << 40), frame: node.bounds)
-            pane.content = .glass(glass)
-            node.children.insert(pane, at: 0)
-        }
+        for index in node.children.indices { setTransitions(&node.children[index]) }
         return [node]
     }
+}
+extension RenderNode {
+    /// For a container, after any animation: its glass as one pane for each look, below the content. Glass that is
+    /// rotated, clipped or faded stays where it is.
+    @_spi(Host) public func collectingGlass() -> RenderNode {
+        guard let glassSpacing else { return self }
+        var result = self, panes: [GlassDrawing] = []
+        result.glassSpacing = nil
+        func collect(_ node: inout RenderNode, _ origin: CGPoint, _ scale: CGFloat) {
+            guard node.clip == nil, node.mask == nil, node.opacity == 1, node.shadow == nil, node.blurRadius == 0 else { return }
+            var origin = CGPoint(x: origin.x + node.frame.minX * scale, y: origin.y + node.frame.minY * scale), scale = scale
+            for transform in node.transforms.reversed() {
+                guard case .scale(let x, let y, let anchor) = transform, x == y else { return }
+                origin.x += node.frame.width * anchor.x * (1 - x) * scale
+                origin.y += node.frame.height * anchor.y * (1 - x) * scale
+                scale *= x
+            }
+            if case .glass(let glass) = node.content {
+                node.content = .group
+                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale) }
+                var look = glass
+                (look.shapes, look.spacing) = ([], glassSpacing)
+                if let index = panes.firstIndex(where: { var other = $0; other.shapes = []; return other == look }) { panes[index].shapes += shapes } else { look.shapes = shapes; panes.append(look) }
+            }
+            for index in node.children.indices { collect(&node.children[index], origin, scale) }
+        }
+        for index in result.children.indices { collect(&result.children[index], .zero, 1) }
+        for (index, glass) in panes.enumerated().reversed() {
+            var pane = RenderNode(id: -id - index * (1 << 40), frame: bounds)
+            pane.content = .glass(glass)
+            result.children.insert(pane, at: 0)
+        }
+        return result
+    }
+}
+
+// MARK: - Controls
+
+/// The white handle of a slider, a switch or a segmented control. Under a finger it turns into a larger clear lens.
+/// Measured on controls-light.mp4 of test-apps/14-glass-swiftui.
+struct GlassKnob: View {
+    var color = Color.white, hasShadow = false
+    let isLifted: Bool, reach: CGSize
+    var body: some View {
+        Color.clear.overlay {
+            Capsule().fill(color).shadow(color: .black.opacity(hasShadow && !isLifted ? 0.12 : 0), radius: 6, y: 2).opacity(isLifted ? 0 : 1)
+                .padding(.horizontal, isLifted ? -reach.width : 0).padding(.vertical, isLifted ? -reach.height : 0)
+        }
+        .overlay {
+            Color.clear.glassEffect(.lens).opacity(isLifted ? 1 : 0)
+                .padding(.horizontal, isLifted ? -reach.width : 0).padding(.vertical, isLifted ? -reach.height : 0)
+        }
+        .animation(.lens, value: isLifted)
+        .allowsHitTesting(false)
+    }
+}
+extension Animation {
+    static let lens = Animation.spring(response: 0.2, dampingFraction: 1)
+}
+/// A segmented control. The selection follows a finger that starts on it.
+struct GlassSegments: View {
+    let children: [ChildView], current: Int?, choose: @MainActor (Int) -> Void
+    @State private var pressed: Int?
+    @State private var drag: (from: Int, distance: CGFloat)?
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        GeometryReader { space in
+            let step = space.size.width / CGFloat(max(children.count, 1)), last = step * CGFloat(max(children.count - 1, 0))
+            let x = drag.map { min(max(step * CGFloat($0.from) + $0.distance, 0), last) } ?? (pressed ?? current).map { step * CGFloat($0) }
+            ZStack(alignment: .topLeading) {
+                Capsule().fill(Color.tertiaryFill)
+                if let x {
+                    GlassKnob(color: scheme == .dark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white, isLifted: pressed != nil || drag != nil, reach: CGSize(width: 9, height: 5))
+                        .frame(width: step - 4, height: space.size.height - 4).offset(x: x + 2, y: 2)
+                        .animation(drag == nil ? .lens : .spring(response: 0.1, dampingFraction: 1), value: x)
+                }
+                HStack(spacing: 0) {
+                    ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+                        child.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                            .buttonBehavior({ choose(index) }) { pressed = $0 ? index : nil }
+                            .accessible { $0.role = "radioButton"; $0.value = index == current ? "1" : "0" }
+                    }
+                }
+            }
+            .gesture(DragGesture(minimumDistance: 3).onChanged { value in
+                drag = (drag?.from ?? nearest(value.startLocation.x - step / 2, step), value.translation.width)
+            }.onEnded { value in
+                let end = nearest(step * CGFloat(drag?.from ?? current ?? 0) + value.translation.width, step)
+                drag = nil
+                choose(end)
+            })
+        }
+        .frame(height: 32)
+    }
+    private func nearest(_ x: CGFloat, _ step: CGFloat) -> Int { min(max(Int((x / step).rounded()), 0), max(children.count - 1, 0)) }
 }
 
 // MARK: - Tab bar
@@ -155,9 +273,16 @@ private final class GlassContainerItem: UnaryItem {
 /// under it larger. The tabs are there twice: in black outside of the capsule, and in the tint colour inside of it.
 /// Measured on tab-drag-light.mp4 of test-apps/06-store-uikit; UITabBarController.m in uikit does the same.
 struct GlassTabBar: View {
-    let labels: [TabItemKey.Item], current: Int, select: @MainActor (Int) -> Void
+    let labels: [TabItemKey.Item], current: Int, edge: TabBarEdge, select: @MainActor (Int) -> Void
+    @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
+    @Environment(\.tabAccessory) private var accessory
     /// Neighbouring selection capsules would overlap by this much.
-    private static let overlap: CGFloat = 7 + 1 / 3, inset: CGFloat = 4, height: CGFloat = 62
+    private static let inset: CGFloat = 4, height: CGFloat = 62
+    /// The small bar: circles of this size, and how far they are from the edges of the screen.
+    private static let small: CGFloat = 48, smallMargin: CGFloat = 28
+    /// A bar with a search tab or an accessory takes the whole width.
+    private var isWide: Bool { accessory != nil || labels.contains(where: \.isSearch) }
+    private var overlap: CGFloat { isWide ? 10 : 7 + 1 / 3 }
     /// How far the lens reaches beyond the capsule, and how much it and the bar grow.
     private static let reach: CGFloat = 8.6, magnification: CGFloat = 1.15, growth: CGFloat = 1.0765
     private struct Selection: Equatable { var x: CGFloat, isLifted: Bool }
@@ -165,13 +290,16 @@ struct GlassTabBar: View {
     /// The tab where a drag began, and how far it went.
     @State private var drag: (from: Int, distance: CGFloat)?
     var body: some View {
+        let isSmall = minimizeBehavior.isEnabled && edge.isMinimized.get()
         GeometryReader { space in
-            let count = CGFloat(max(labels.count, 1)), extra = 2 * Self.inset + Self.overlap
-            let pitch = min(86 + 2 / 3, (space.size.width - 42 - extra) / count), width = pitch * count + extra
+            let count = CGFloat(max(labels.count, 1)), extra = 2 * Self.inset + overlap
+            let pitch = min(isWide ? .infinity : 86 + 2 / 3, (space.size.width - 42 - extra) / count), width = pitch * count + extra
             let last = pitch * (count - 1), x = drag.map { min(max(pitch * CGFloat($0.from) + $0.distance, 0), last) } ?? pitch * CGFloat(pressed ?? current)
             let selection = Selection(x: x, isLifted: drag != nil || pressed != nil), isLifted = selection.isLifted
-            let pill = CGRect(x: Self.inset + x, y: Self.inset, width: pitch + Self.overlap, height: Self.height - 2 * Self.inset)
+            let pill = CGRect(x: Self.inset + x, y: Self.inset, width: pitch + overlap, height: Self.height - 2 * Self.inset)
                 .insetBy(dx: isLifted ? -Self.reach : 0, dy: isLifted ? -Self.reach : 0)
+            let middle = space.size.height - 49 + Self.height / 2, start = (space.size.width - width) / 2
+            ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 // Brightens the glass by a twentieth and keeps its colours.
                 Capsule().fill(Color(white: isLifted ? 0.05 : 0)).glassGlow()
@@ -198,8 +326,12 @@ struct GlassTabBar: View {
                     .offset(x: pill.minX, y: pill.minY).allowsHitTesting(false).accessibilityHidden(true)
             }
             .frame(width: width, height: Self.height, alignment: .topLeading)
+            .blur(radius: isSmall ? 8 : 0).opacity(isSmall ? 0 : 1)
+            .offset(x: isSmall ? Self.small / 2 - Self.inset - (pitch + overlap) / 2 - pitch * CGFloat(current) : 0)
+            .frame(width: isSmall ? Self.small : width, height: isSmall ? Self.small : Self.height, alignment: .leading)
             .glassEffect(.regular)
             .scaleEffect(isLifted ? Self.growth : 1)
+            .allowsHitTesting(!isSmall).accessibilityHidden(isSmall)
             .gesture(DragGesture(minimumDistance: 3).onChanged { value in
                 drag = (drag?.from ?? nearest(value.startLocation.x - extra / 2 - pitch / 2, pitch), value.translation.width)
             }.onEnded { value in
@@ -208,9 +340,38 @@ struct GlassTabBar: View {
                 select(end)
             })
             .animation(.spring(response: drag == nil ? 0.2 : 0.1, dampingFraction: 1), value: selection)
-            .frame(width: space.size.width)
+            .offset(x: isSmall ? Self.smallMargin : start, y: middle - (isSmall ? Self.small : Self.height) / 2)
+                if minimizeBehavior.isEnabled {
+                    circle(current, isSelected: true, isSmall: isSmall, hasGlass: false) { edge.minimize(false) }
+                        .offset(x: Self.smallMargin, y: middle - Self.small / 2)
+                    if let search = labels.firstIndex(where: \.isSearch), search != current {
+                        circle(search, isSelected: false, isSmall: isSmall, hasGlass: true) { edge.minimize(false); select(search) }
+                            .offset(x: isSmall ? space.size.width - Self.smallMargin - Self.small : start + width - extra / 2 - (pitch + Self.small) / 2, y: middle - Self.small / 2)
+                    }
+                }
+                if let accessory {
+                    let sides = 2 * Self.smallMargin + (hasSmallSearch ? 2 : 1) * Self.small + (hasSmallSearch ? 2 : 1) * 14
+                    accessory.environment(\.tabViewBottomAccessoryPlacement, isSmall ? .inline : .expanded)
+                        .frame(width: isSmall ? space.size.width - sides : width, height: Self.small).glassEffect(.regular)
+                        .offset(x: isSmall ? Self.smallMargin + Self.small + 14 : start, y: isSmall ? middle - Self.small / 2 : middle - Self.height / 2 - 8 - Self.small)
+                }
+            }
+            .animation(.spring(response: 0.35, dampingFraction: 0.9), value: isSmall)
         }
-        .frame(height: 49)
+        .frame(height: 49 + (accessory == nil ? 0 : isSmall ? 43 : 106))
+    }
+    private var hasSmallSearch: Bool { labels.indices.contains { labels[$0].isSearch && $0 != current } }
+    /// What is left of a tab in the small bar.
+    @ViewBuilder private func circle(_ index: Int, isSelected: Bool, isSmall: Bool, hasGlass: Bool, action: @escaping @MainActor () -> Void) -> some View {
+        if labels.indices.contains(index) {
+            ZStack { labels[index].label }.environment(\.labelStyle, .iconOnly).font(.system(size: 18, weight: isSelected ? .semibold : .medium)).imageScale(.large)
+                .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+                .frame(width: Self.small, height: Self.small).contentShape(Circle())
+                .buttonBehavior(action)
+                .modifier(OptionalGlass(isEnabled: hasGlass))
+                .blur(radius: isSmall ? 0 : 8).opacity(isSmall ? 1 : 0)
+                .allowsHitTesting(isSmall).accessibilityHidden(!isSmall)
+        }
     }
     private func nearest(_ x: CGFloat, _ pitch: CGFloat) -> Int { min(max(Int((x / pitch).rounded()), 0), max(labels.count - 1, 0)) }
     private func tab(_ item: TabItemKey.Item, _ pitch: CGFloat, isSelected: Bool = false) -> some View {
@@ -219,6 +380,10 @@ struct GlassTabBar: View {
             .frame(width: pitch, height: Self.height, alignment: .top)
             .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 6 + 1 / 3) } }
     }
+}
+private struct OptionalGlass: ViewModifier {
+    let isEnabled: Bool
+    func body(content: Content) -> some View { if isEnabled { content.glassEffect(.regular) } else { content } }
 }
 /// The selection capsule, or everything but it.
 private struct PillShape: Shape {

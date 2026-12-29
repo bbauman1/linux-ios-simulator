@@ -36,6 +36,7 @@ import Foundation
 
     private func draw(_ node: RenderNode, _ context: OpaquePointer) {
         guard node.opacity > 0 else { return }
+        let node = node.collectingGlass()
         sr_context_save(context)
         defer { sr_context_restore(context) }
         sr_context_translate(context, Double(node.frame.minX), Double(node.frame.minY))

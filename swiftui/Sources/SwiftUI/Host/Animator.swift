@@ -243,6 +243,14 @@ import Foundation
                         node.children[i].clip = RoundedRectangle(cornerRadius: min(radius, shown / 2)).path(in: area)
                     }
                 }
+            case .glass(let offset, let scale):
+                node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
+                node.transforms.append(.scale(x: max(1 + (scale - 1) * away, 0.01), y: max(1 + (scale - 1) * away, 0.01), anchor: .center))
+                // The glass itself is the first child.
+                for i in node.children.indices.dropFirst() {
+                    node.children[i].opacity *= min(max(1 - away, 0), 1)
+                    node.children[i].blurRadius += max(8 * away, 0)
+                }
             case .dim(let opacity):
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())

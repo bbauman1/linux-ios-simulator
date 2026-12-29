@@ -12,6 +12,8 @@ import Foundation
     case window(Edge, CGFloat)
     /// Shows only this much of the top, in rounded corners. The first child is the shadow, which shrinks along.
     case unroll(height: CGFloat, cornerRadius: CGFloat)
+    /// Glass that comes out of another piece this far away. Its content fades, and the glass does not.
+    case glass(offset: CGSize, scale: CGFloat)
     /// Darkens the view with this much black.
     case dim(Double)
     /// The app's own, until it is laid out, and after that.

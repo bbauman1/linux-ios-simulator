@@ -69,9 +69,8 @@ final class ScrollItem: UnaryItem {
         let collapsed = isUnderTitle ? title!.collapsed : 0
         let limit = CGPoint(x: max(0, content.width - rect.width), y: max(0, content.height - (rect.height - collapsed)))
         let current = offset(), position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
-        if axes.contains(.vertical), let bar = env.tabBarEdge, abs(context.origin.y + rect.maxY - bar.contentBottom) < 1 {
-            bar.found = position.y < limit.y - 0.5
-        }
+        let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
+        if let bar { bar.found = position.y < limit.y - 0.5 }
         if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
         var node = RenderNode(id: id, frame: area)
         node.clip = Path(node.bounds)
@@ -99,6 +98,7 @@ final class ScrollItem: UnaryItem {
             }
             // A large title ends up fully open or fully closed.
             if isEnd, isUnderTitle, title?.isLarge.current == true, y > 0, y < TitleCollapse.height { y = y < TitleCollapse.height / 2 ? 0 : TitleCollapse.height }
+            bar?.scrolled(by: min(max(y, 0), limit.y) - position.y)
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
         }
         node.interaction = interaction

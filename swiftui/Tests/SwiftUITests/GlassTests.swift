@@ -3,6 +3,7 @@ import Testing
 
 @MainActor private func glassPhone(_ view: some View) -> ViewHost { phone(view.environment(\.systemVersion, 27)) }
 private func panes(_ node: RenderNode) -> [GlassDrawing] {
+    let node = node.collectingGlass()
     guard node.opacity > 0 else { return [] }
     var own: [GlassDrawing] = []
     if case .glass(let drawing) = node.content { own = [drawing] }
