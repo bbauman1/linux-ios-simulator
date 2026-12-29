@@ -31,3 +31,15 @@ extension NSObject: Equatable, Hashable {
   public static func == (a: NSObject, b: NSObject) -> Bool { a.isEqual(b) }
   public func hash(into hasher: inout Hasher) { hasher.combine(self.hash) }
 }
+
+// MARK: Autorelease pools
+
+@_silgen_name("objc_autoreleasePoolPush") private func poolPush() -> OpaquePointer?
+@_silgen_name("objc_autoreleasePoolPop") private func poolPop(_ pool: OpaquePointer?)
+
+/// Runs `body`, then releases every object autoreleased by it.
+public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result {
+  let pool = poolPush()
+  defer { poolPop(pool) }
+  return try body()
+}

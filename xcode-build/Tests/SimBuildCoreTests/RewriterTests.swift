@@ -61,6 +61,12 @@ import Testing
     }
 }
 
+@Suite struct NeedsRewriterTests {
+    @Test(arguments: [("import UIKit", true), ("import SwiftUI\nlet pad = UIDevice.current", true), ("@objc func tap() {}", true),
+                      ("import SwiftUI\nstruct V: View { let myUIName = 1 }", false)])
+    func sources(text: String, expected: Bool) { #expect(ToolSteps.needsRewriter(text) == expected) }
+}
+
 @Suite struct LinuxPackageTests {
     /// The simulator answers `#if os(iOS)` with yes, except in packages that the toolchain file lists.
     @Test(arguments: [("", "ios with-ios"), (#""linuxPackages": ["plain"]"#, "linux with-linux")])

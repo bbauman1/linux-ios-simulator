@@ -5,6 +5,11 @@ typedef NS_ENUM(NSInteger, UIUserInterfaceStyle) { UIUserInterfaceStyleUnspecifi
 typedef NS_ENUM(NSInteger, UIUserInterfaceSizeClass) { UIUserInterfaceSizeClassUnspecified, UIUserInterfaceSizeClassCompact, UIUserInterfaceSizeClassRegular };
 typedef NS_ENUM(NSInteger, UIUserInterfaceLevel) { UIUserInterfaceLevelUnspecified = -1, UIUserInterfaceLevelBase = 0, UIUserInterfaceLevelElevated = 1 };
 typedef NS_ENUM(NSInteger, UIUserInterfaceIdiom) { UIUserInterfaceIdiomUnspecified = -1, UIUserInterfaceIdiomPhone = 0, UIUserInterfaceIdiomPad = 1 };
+typedef NS_ENUM(NSInteger, UITraitEnvironmentLayoutDirection) { UITraitEnvironmentLayoutDirectionUnspecified = -1, UITraitEnvironmentLayoutDirectionLeftToRight = 0, UITraitEnvironmentLayoutDirectionRightToLeft = 1 };
+typedef NS_ENUM(NSInteger, UIDisplayGamut) { UIDisplayGamutUnspecified = -1, UIDisplayGamutSRGB, UIDisplayGamutP3 };
+typedef NS_ENUM(NSInteger, UIForceTouchCapability) { UIForceTouchCapabilityUnknown, UIForceTouchCapabilityUnavailable, UIForceTouchCapabilityAvailable };
+typedef NS_ENUM(NSInteger, UIAccessibilityContrast) { UIAccessibilityContrastUnspecified = -1, UIAccessibilityContrastNormal, UIAccessibilityContrastHigh };
+typedef NS_ENUM(NSInteger, UILegibilityWeight) { UILegibilityWeightUnspecified = -1, UILegibilityWeightRegular, UILegibilityWeightBold };
 typedef NSString *UIContentSizeCategory NS_TYPED_ENUM;
 UIKIT_EXTERN UIContentSizeCategory const UIContentSizeCategoryUnspecified, UIContentSizeCategoryExtraSmall, UIContentSizeCategorySmall,
     UIContentSizeCategoryMedium, UIContentSizeCategoryLarge, UIContentSizeCategoryExtraLarge, UIContentSizeCategoryExtraExtraLarge,
@@ -28,6 +33,12 @@ UIKIT_EXTERN NSString *const UIContentSizeCategoryNewValueKey;
 @property(nonatomic, readonly) UIUserInterfaceIdiom userInterfaceIdiom;
 @property(nonatomic, readonly) UIUserInterfaceSizeClass horizontalSizeClass, verticalSizeClass;
 @property(nonatomic, readonly) CGFloat displayScale;
+@property(nonatomic, readonly) UITraitEnvironmentLayoutDirection layoutDirection;
+/// sRGB, because that is what the renderer draws.
+@property(nonatomic, readonly) UIDisplayGamut displayGamut;
+@property(nonatomic, readonly) UIForceTouchCapability forceTouchCapability;
+@property(nonatomic, readonly) UIAccessibilityContrast accessibilityContrast;
+@property(nonatomic, readonly) UILegibilityWeight legibilityWeight;
 @property(nonatomic, readonly) UIContentSizeCategory preferredContentSizeCategory;
 - (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(nullable UITraitCollection *)other;
 @end

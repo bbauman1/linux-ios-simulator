@@ -5,6 +5,10 @@ NS_ASSUME_NONNULL_BEGIN
 @class UIColor, UITraitCollection;
 typedef NS_ENUM(NSInteger, UIImageRenderingMode) { UIImageRenderingModeAutomatic, UIImageRenderingModeAlwaysOriginal, UIImageRenderingModeAlwaysTemplate };
 typedef NS_ENUM(NSInteger, UIImageResizingMode) { UIImageResizingModeTile, UIImageResizingModeStretch };
+typedef NS_ENUM(NSInteger, UIImageOrientation) {
+  UIImageOrientationUp, UIImageOrientationDown, UIImageOrientationLeft, UIImageOrientationRight,
+  UIImageOrientationUpMirrored, UIImageOrientationDownMirrored, UIImageOrientationLeftMirrored, UIImageOrientationRightMirrored,
+};
 typedef NS_ENUM(NSInteger, UIImageSymbolWeight) {
   UIImageSymbolWeightUnspecified, UIImageSymbolWeightUltraLight, UIImageSymbolWeightThin, UIImageSymbolWeightLight, UIImageSymbolWeightRegular,
   UIImageSymbolWeightMedium, UIImageSymbolWeightSemibold, UIImageSymbolWeightBold, UIImageSymbolWeightHeavy, UIImageSymbolWeightBlack,
@@ -44,10 +48,14 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 + (nullable UIImage *)imageWithData:(NSData *)data;
 + (nullable UIImage *)imageWithData:(NSData *)data scale:(CGFloat)scale;
 + (UIImage *)imageWithCGImage:(CGImageRef)image;
+/// Pixels are turned upright here, so imageOrientation is always Up and CGImage has the turned pixels, unlike Apple's.
++ (UIImage *)imageWithCGImage:(CGImageRef)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
 - (nullable instancetype)initWithContentsOfFile:(NSString *)path;
 - (nullable instancetype)initWithData:(NSData *)data;
 - (nullable instancetype)initWithData:(NSData *)data scale:(CGFloat)scale;
 - (instancetype)initWithCGImage:(CGImageRef)image;
+- (instancetype)initWithCGImage:(CGImageRef)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
+@property(nonatomic, readonly) UIImageOrientation imageOrientation;
 @property(nonatomic, readonly) CGSize size;
 @property(nonatomic, readonly) CGFloat scale;
 @property(nullable, nonatomic, readonly) CGImageRef CGImage;
