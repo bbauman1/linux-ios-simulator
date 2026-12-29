@@ -1,0 +1,7 @@
+// The copy of the headers is made by scripts/build.sh.
+module libxml2 [system] [extern_c] {
+  umbrella "."
+  export *
+  module * { export * }
+  link "xml2"
+}

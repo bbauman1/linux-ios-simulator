@@ -307,3 +307,26 @@ ssize_t sim_listxattr(const char *path, int file, char *names, size_t size, int 
   }
   return (ssize_t)used;
 }
+
+// Loaded images
+#include <link.h>
+#include <stdlib.h>
+static struct { char *name; intptr_t slide; } *images;
+static uint32_t image_count;
+static int add_image(struct dl_phdr_info *info, size_t size, void *context) {
+  (void)size; (void)context;
+  void *more = realloc(images, (image_count + 1) * sizeof *images);
+  if (!more) return 1;
+  images = more;
+  char path[4096]; const char *name = info->dlpi_name;
+  if (!image_count && (!name || !*name)) {   // the program itself has no name in this list
+    ssize_t length = readlink("/proc/self/exe", path, sizeof path - 1); path[length > 0 ? length : 0] = 0; name = path;
+  }
+  images[image_count].name = strdup(name ? name : ""); images[image_count++].slide = (intptr_t)info->dlpi_addr;
+  return 0;
+}
+static void find_images(void) { dl_iterate_phdr(add_image, NULL); }
+static pthread_once_t images_once = PTHREAD_ONCE_INIT;
+uint32_t _dyld_image_count(void) { pthread_once(&images_once, find_images); return image_count; }
+const char *_dyld_get_image_name(uint32_t index) { return index < _dyld_image_count() ? images[index].name : NULL; }
+intptr_t _dyld_get_image_vmaddr_slide(uint32_t index) { return index < _dyld_image_count() ? images[index].slide : 0; }
