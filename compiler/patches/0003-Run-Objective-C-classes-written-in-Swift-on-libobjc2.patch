@@ -1,7 +1,7 @@
 From 094555d253e8e2147f0f9e8cf16f430bd11479b1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 21:44:11 +0000
-Subject: [PATCH 3/3] Run Objective-C classes written in Swift on libobjc2
+Subject: [PATCH 3/4] Run Objective-C classes written in Swift on libobjc2
 
 BOOL, small objects, super calls, class references from Objective-C, categories,
 protocols, weak references and NSError's layout.
