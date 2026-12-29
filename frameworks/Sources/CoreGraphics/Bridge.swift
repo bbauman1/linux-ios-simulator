@@ -2,6 +2,8 @@ import Foundation
 @_implementationOnly import SimRender
 // For uikit-bridge/, not for apps: hands the renderer's objects to and from the CoreGraphics objects of our Objective-C UIKit.
 extension CGPath {
+    /// Takes over a path of the renderer.
+    public static func _sim(taking ref: UnsafeMutableRawPointer) -> CGPath { CGPath(taking: OpaquePointer(ref)) }
     public var _simRef: UnsafeMutableRawPointer { UnsafeMutableRawPointer(ref) }
     public static func _sim(copying ref: UnsafeMutableRawPointer) -> CGPath { CGPath(taking: sr_path_copy(OpaquePointer(ref))) }
     public var _simCopy: UnsafeMutableRawPointer { UnsafeMutableRawPointer(sr_path_copy(ref)) }
