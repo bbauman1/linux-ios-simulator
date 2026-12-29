@@ -34,7 +34,7 @@ struct Run {
     bool tinted = false;  // with a.color
 };
 // A run is cut where characters need different treatment.
-enum class Kind { other, digit, emoji, tab, foreign };
+enum class Kind { other, digit, emoji, tab, foreign, symbol };
 struct Span { size_t start, end; Kind kind; };
 // Apple's emoji are wider than the text size, by an amount that depends on it.
 // These are iOS's widths, in points. Noto's are 1.245 em wide.
@@ -53,7 +53,7 @@ double emoji_font_size(double size) {
 std::vector<Span> spans(const std::u16string &t, bool digits, const SkTypeface *face) {
     std::vector<Span> out;
     auto add = [&](size_t a, size_t b, Kind k) {
-        if (!out.empty() && out.back().kind == k && k != Kind::tab) out.back().end = b;
+        if (!out.empty() && out.back().kind == k && k != Kind::tab && k != Kind::symbol) out.back().end = b;
         else out.push_back({a, b, k});
     };
     bool plain = std::all_of(t.begin(), t.end(), [](char16_t c) { return c < 0x200D; });
@@ -71,7 +71,7 @@ std::vector<Span> spans(const std::u16string &t, bool digits, const SkTypeface *
             for (size_t k = i; k < end; k++) emoji |= t[k] == 0xFE0F || t[k] == 0x200D || t[k] == 0xD83C;
         if (i < end && t[i] == 0xFE0E) emoji = false;
         add(at, end, c == '\t' ? Kind::tab : emoji ? Kind::emoji : digits && c >= '0' && c <= '9' ? Kind::digit :
-                     face && c >= 0x250 && !u_isUWhiteSpace(c) && !u_iscntrl(c) && !face->unicharToGlyph(c) ? Kind::foreign : Kind::other);
+                     face && c >= 0x250 && !u_isUWhiteSpace(c) && !u_iscntrl(c) && !face->unicharToGlyph(c) ? u_hasBinaryProperty(c, UCHAR_EMOJI) ? Kind::symbol : Kind::foreign : Kind::other);
     }
     ubrk_close(it);
     return out;
@@ -279,10 +279,17 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
                     s.setFontFamilies({fonts::exact_family(emoji), fonts::exact_family(f.face)});
                     s.setFontSize((float)(emoji_font_size(f.size)));
                     s.setLetterSpacing((float)runs[i].a.kern);
-                } else if (x.kind == Kind::foreign) {
+                } else if (x.kind == Kind::foreign || x.kind == Kind::symbol) {
                     // Another font draws these. The spacing and scale that make ours look like Apple's are not for it.
                     s.setFontSize((float)f.size);
                     s.setLetterSpacing((float)runs[i].a.kern);
+                    if (x.kind == Kind::symbol) {
+                        // SkParagraph would take the emoji for a sign that has one, such as ✈.
+                        UChar32 c;
+                        U16_GET(t.data(), 0, x.start, x.end, c);
+                        int face = fonts::text_face(c, f.weight, f.italic);
+                        if (face >= 0) s.setFontFamilies({fonts::exact_family(face), fonts::exact_family(f.face)});
+                    }
                 }
                 b->pushStyle(s);
                 b->addText(t.substr(x.start, x.end - x.start));
