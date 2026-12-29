@@ -31,6 +31,38 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)reconfigureItemsWithIdentifiers:(NSArray<ItemIdentifierType> *)items;
 @end
 
+/// The items of one section as a tree, whose branches open and close.
+@interface NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> : NSObject <NSCopying>
+@property(nonatomic, readonly) NSArray<ItemIdentifierType> *items, *rootItems, *visibleItems, *expandedItems;
+- (void)appendItems:(NSArray<ItemIdentifierType> *)items;
+- (void)appendItems:(NSArray<ItemIdentifierType> *)items intoParentItem:(nullable ItemIdentifierType)parent;
+- (void)insertItems:(NSArray<ItemIdentifierType> *)items beforeItem:(ItemIdentifierType)item;
+- (void)insertItems:(NSArray<ItemIdentifierType> *)items afterItem:(ItemIdentifierType)item;
+- (void)deleteItems:(NSArray<ItemIdentifierType> *)items;
+- (void)deleteAllItems;
+- (void)expandItems:(NSArray<ItemIdentifierType> *)items;
+- (void)collapseItems:(NSArray<ItemIdentifierType> *)items;
+- (void)replaceChildrenOfParentItem:(ItemIdentifierType)parent withSnapshot:(NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshot;
+- (void)insertSnapshot:(NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshot beforeItem:(ItemIdentifierType)item;
+- (ItemIdentifierType)insertSnapshot:(NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshot afterItem:(ItemIdentifierType)item;
+- (BOOL)isExpanded:(ItemIdentifierType)item;
+- (BOOL)isVisible:(ItemIdentifierType)item;
+- (BOOL)containsItem:(ItemIdentifierType)item;
+- (NSInteger)levelOfItem:(ItemIdentifierType)item;
+- (NSInteger)indexOfItem:(ItemIdentifierType)item;
+- (nullable ItemIdentifierType)parentOfChildItem:(ItemIdentifierType)child;
+- (NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshotOfParentItem:(ItemIdentifierType)parent;
+- (NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshotOfParentItem:(ItemIdentifierType)parent includingParentItem:(BOOL)include;
+- (NSString *)visualDescription;
+@end
+@interface UICollectionViewDiffableDataSourceSectionSnapshotHandlers<ItemType> : NSObject <NSCopying>
+@property(nullable, nonatomic, copy) BOOL (^shouldExpandItemHandler)(ItemType item);
+@property(nullable, nonatomic, copy) void (^willExpandItemHandler)(ItemType item);
+@property(nullable, nonatomic, copy) BOOL (^shouldCollapseItemHandler)(ItemType item);
+@property(nullable, nonatomic, copy) void (^willCollapseItemHandler)(ItemType item);
+@property(nullable, nonatomic, copy) NSDiffableDataSourceSectionSnapshot<ItemType> *_Nonnull (^snapshotForExpandingParentItemHandler)(ItemType parent, NSDiffableDataSourceSectionSnapshot<ItemType> *currentChildSnapshot);
+@end
+
 @interface UICollectionViewDiffableDataSource<SectionIdentifierType, ItemIdentifierType> : NSObject <UICollectionViewDataSource>
 - (instancetype)initWithCollectionView:(UICollectionView *)collectionView cellProvider:(UICollectionViewCell *_Nullable (^)(UICollectionView *collectionView, NSIndexPath *indexPath, ItemIdentifierType item))provider;
 @property(nullable, nonatomic, copy) UICollectionReusableView *_Nullable (^supplementaryViewProvider)(UICollectionView *collectionView, NSString *kind, NSIndexPath *indexPath);
@@ -38,6 +70,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)applySnapshot:(NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> *)snapshot animatingDifferences:(BOOL)animate;
 - (void)applySnapshot:(NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> *)snapshot animatingDifferences:(BOOL)animate completion:(void (^_Nullable)(void))completion;
 - (void)applySnapshotUsingReloadData:(NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> *)snapshot;
+@property(nonatomic, copy) UICollectionViewDiffableDataSourceSectionSnapshotHandlers<ItemIdentifierType> *sectionSnapshotHandlers;
+- (void)applySnapshot:(NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshot toSection:(SectionIdentifierType)section animatingDifferences:(BOOL)animate;
+- (void)applySnapshot:(NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshot toSection:(SectionIdentifierType)section animatingDifferences:(BOOL)animate completion:(void (^_Nullable)(void))completion;
+- (NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshotForSection:(SectionIdentifierType)section;
 - (nullable ItemIdentifierType)itemIdentifierForIndexPath:(NSIndexPath *)indexPath;
 - (nullable NSIndexPath *)indexPathForItemIdentifier:(ItemIdentifierType)item;
 - (nullable SectionIdentifierType)sectionIdentifierForIndex:(NSInteger)index;
