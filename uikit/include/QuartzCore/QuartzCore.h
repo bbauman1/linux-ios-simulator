@@ -65,6 +65,8 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 @property(nonatomic) float opacity;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) BOOL masksToBounds;
+/// A promise about the contents. Only layers that show OpenGL use it.
+@property(nonatomic, getter=isOpaque) BOOL opaque;
 @property(nonatomic, nullable) CGColorRef backgroundColor;
 @property(nonatomic) CGFloat cornerRadius;
 @property(nonatomic) CACornerMask maskedCorners;

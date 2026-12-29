@@ -115,6 +115,7 @@ SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double 
 // The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
 SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
+SR_API SrImage *sr_image_copy_with_scale(const SrImage *, double scale);  // shares the pixels
 SR_API SrImage *sr_image_create_from_picture(const SrPicture *, SrSize size, double scale, bool opaque);
 SR_API int32_t sr_image_pixel_width(const SrImage *);
 SR_API int32_t sr_image_pixel_height(const SrImage *);
@@ -153,6 +154,9 @@ SR_API SrPicture *sr_context_finish_recording(SrContext *);  // +1; the context 
 // A context that owns pixels, transparent at first.
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
+// The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate.
+typedef enum { SR_PIXELS_RGBA = 0, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY } SrPixelFormat;  // in memory order; premultiplied
+SR_API SrContext *sr_context_create_bitmap_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, SrPixelFormat, double scale);
 
 SR_API void sr_context_save(SrContext *);
 SR_API void sr_context_restore(SrContext *);
