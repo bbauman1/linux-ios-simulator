@@ -2389,6 +2389,11 @@ static void TestOldNames(void) {
 - (void)tableView:(UITableView *)t commitEditingStyle:(UITableViewCellEditingStyle)e forRowAtIndexPath:(NSIndexPath *)p {
   if (e == UITableViewCellEditingStyleDelete) { [_rows[p.section] removeObjectAtIndex:p.row]; [t deleteRowsAtIndexPaths:@[ p ] withRowAnimation:UITableViewRowAnimationAutomatic]; }
 }
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)t leadingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)p {
+  UIContextualAction *a = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:@"Pin" handler:^(UIContextualAction *x, UIView *s, void (^done)(BOOL)) { UIPasteboard.generalPasteboard.string = @"pinned"; done(YES); }];
+  UIContextualAction *b = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:@"Flag" handler:^(UIContextualAction *x, UIView *s, void (^done)(BOOL)) { done(YES); }];
+  return [UISwipeActionsConfiguration configurationWithActions:@[ a, b ]];
+}
 - (void)tableView:(UITableView *)t moveRowAtIndexPath:(NSIndexPath *)a toIndexPath:(NSIndexPath *)b {
   id x = _rows[a.section][a.row];
   [_rows[a.section] removeObjectAtIndex:a.row];
@@ -2443,7 +2448,14 @@ static void TestTableEditing(NSString *root) {
   DragRow(Center(@"Reorder One"), CGPointMake(b.x, Center(@"Reorder Two").y - 5));
   SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(b.x, 160)); SIMHostAdvance(0.5);
   CHECK([v.rows[0] isEqual:(@[ @"One", @"Two", @"Three", @"Four" ])]);
+  SIMHostSwipe(Center(@"One"), CGPointMake(Center(@"One").x + 150, Center(@"One").y), 0.3); SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"Pin"));  // not while editing
   SIMHostTap(Center(@"Done")); SIMHostAdvance(0.5);
+  SIMHostSwipe(Center(@"One"), CGPointMake(Center(@"One").x + 150, Center(@"One").y), 0.3); SIMHostAdvance(0.5);
+  CHECK(SIMHostFindElement(@"Pin") && SIMHostFindElement(@"Flag") && Center(@"Pin").x < Center(@"Flag").x && Center(@"One").x > 164);
+  WriteOutput(root, @"table-leading");
+  SIMHostTap(Center(@"Pin")); SIMHostAdvance(0.5);
+  CHECK([UIPasteboard.generalPasteboard.string isEqual:@"pinned"] && !SIMHostFindElement(@"Pin"));
   CHECK(!v.tableView.editing && !SIMHostFindElement(@"Remove") && one.contentView.frame.origin.x == 0 && SIMHostFindElement(@"chevron"));
   // Circles to pick several rows with.
   v.tableView.allowsMultipleSelectionDuringEditing = YES;
@@ -2588,6 +2600,22 @@ static void TestMoreNames(NSString *root) {
   CHECK(SIMHostFindElement(@"No Files"));
   SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
   CHECK(!top.presentedViewController);
+  // A half height sheet goes up by the keyboard's height, and back.
+  c = [UIViewController new];
+  c.sheetPresentationController.detents = @[ [UISheetPresentationControllerDetent mediumDetent] ];
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 40, 200, 30)];
+  f.accessibilityLabel = @"In a sheet";
+  [c.view addSubview:f];
+  [top presentViewController:c animated:YES completion:nil]; SIMHostAdvance(0.8);
+  CGFloat low = Center(@"In a sheet").y;
+  SIMHostSetHardwareKeyboard(NO);
+  [f becomeFirstResponder]; SIMHostAdvance(0.8);
+  CGFloat up = low - Center(@"In a sheet").y;
+  CHECK(up > 200 && up < 400, "%g", up);
+  [f resignFirstResponder]; SIMHostAdvance(0.8);
+  SIMHostSetHardwareKeyboard(YES);
+  CHECK(fabs(Center(@"In a sheet").y - low) < 0.5, "%g", Center(@"In a sheet").y - low);
+  [top dismissViewControllerAnimated:NO completion:nil]; SIMHostAdvance(0.3);
 }
 static void TestEditMenu(void) {
   UIView *root = FreshRoot();

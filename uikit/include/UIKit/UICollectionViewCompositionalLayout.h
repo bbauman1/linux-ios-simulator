@@ -106,7 +106,7 @@ typedef UISwipeActionsConfiguration *_Nullable (^UICollectionLayoutListSwipeActi
 @property(nonatomic) UICollectionLayoutListHeaderMode headerMode;
 @property(nonatomic) UICollectionLayoutListFooterMode footerMode;
 @property(nonatomic) CGFloat headerTopPadding;
-@property(nullable, nonatomic, copy) UICollectionLayoutListSwipeActionsConfigurationProvider trailingSwipeActionsConfigurationProvider;
+@property(nullable, nonatomic, copy) UICollectionLayoutListSwipeActionsConfigurationProvider leadingSwipeActionsConfigurationProvider, trailingSwipeActionsConfigurationProvider;
 @end
 
 /// What insets are measured from.

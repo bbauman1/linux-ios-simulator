@@ -63,7 +63,7 @@ const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 
 }
 - (void)simMoveItems:(NSIndexPath * (^)(NSIndexPath *))i sections:(NSInteger (^)(NSInteger))s { _ready = NO; }
 - (UIColor *)simBackground { return nil; }
-- (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)p { return nil; }
+- (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)p leading:(BOOL)leading { return nil; }
 @end
 
 #pragma mark Flow

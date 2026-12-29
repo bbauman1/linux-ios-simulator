@@ -28,7 +28,7 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 /// Content moved: `items` and `sections` give the new place, or nil and -1 for what is gone.
 - (void)simMoveItems:(NSIndexPath * (^)(NSIndexPath *))items sections:(NSInteger (^)(NSInteger))sections;
 @property(nonatomic, readonly) UIColor *simBackground;
-- (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)path;
+- (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)path leading:(BOOL)leading;
 @end
 @interface UICollectionReusableView ()
 @property(nonatomic, copy) NSString *simReuse, *simKind;
