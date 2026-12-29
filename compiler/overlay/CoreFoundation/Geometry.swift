@@ -1,5 +1,6 @@
 // Geometry. As on Apple's systems, these types belong to CoreFoundation.
 @_exported import CoreFoundation
+import ObjectiveC
 
 extension CGPoint {
   public static var zero: CGPoint { CGPoint() }
@@ -96,4 +97,18 @@ extension CGSize: @retroactive Equatable, @retroactive Hashable {
 extension CGRect: @retroactive Equatable, @retroactive Hashable {
   public static func == (a: CGRect, b: CGRect) -> Bool { a.origin == b.origin && a.size == b.size }
   public func hash(into h: inout Hasher) { h.combine(origin); h.combine(size) }
+}
+
+// The compiler gives this to every Core Foundation class.
+public protocol _CFObject: AnyObject, Hashable {}
+extension _CFObject {
+  public static func == (a: Self, b: Self) -> Bool { a === b || (a as AnyObject as? NSObject)?.isEqual(b) == true }
+  public var hashValue: Int { (self as AnyObject as? NSObject)?.hash ?? ObjectIdentifier(self).hashValue }
+  public func hash(into h: inout Hasher) { h.combine(hashValue) }
+}
+
+extension CGPoint: CustomDebugStringConvertible { public var debugDescription: String { "(\(Double(x)), \(Double(y)))" } }
+extension CGSize: CustomDebugStringConvertible { public var debugDescription: String { "(\(Double(width)), \(Double(height)))" } }
+extension CGRect: CustomDebugStringConvertible {
+  public var debugDescription: String { "(\(Double(origin.x)), \(Double(origin.y)), \(Double(size.width)), \(Double(size.height)))" }
 }

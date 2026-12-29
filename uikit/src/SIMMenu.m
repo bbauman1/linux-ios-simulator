@@ -91,7 +91,9 @@ static CGFloat PX(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return rou
     _menu = m; _isSub = sub; _reversed = reversed; _late = [late copy];
     _shadow = [UIView new];
     _shadow.userInteractionEnabled = NO;
-    _shadow.layer.shadowOpacity = 0.21; _shadow.layer.shadowRadius = 70; _shadow.layer.shadowOffset = CGSizeZero;
+    // Fitted to Apple's menus. The blend mode is made for this shadow.
+    _shadow.layer.shadowOpacity = 0.087; _shadow.layer.shadowRadius = 37.5; _shadow.layer.shadowOffset = CGSizeZero;
+    [_shadow.layer simSet:SR_BLEND_MODE number:SR_BLEND_MENU_SHADOW];
     // The card's material would show a shadow under it, so there is none.
     _hole = [CAShapeLayer new];
     _hole.fillRule = kCAFillRuleEvenOdd;
@@ -124,7 +126,14 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   for (UIMenuElement *e in m.children) {
     NSArray *es = @[ e ];
     if ([e isKindOfClass:[UIDeferredMenuElement class]]) es = [(UIDeferredMenuElement *)e simElements:_late] ?: @[ [UIAction actionWithTitle:@"Loading…" image:nil identifier:@"loading" handler:^(UIAction *a) {}] ];
-    for (UIMenuElement *x in es) {
+    for (UIMenuElement *each in es) {
+      UIMenuElement *x = each;
+      if ([x isKindOfClass:[UICommand class]]) {  // sends its action up the responder chain
+        UICommand *c = (UICommand *)x;
+        UIAction *a = [UIAction actionWithTitle:c.title image:c.image identifier:nil handler:^(UIAction *a) { SIMSendCommand(c, nil); }];
+        a.subtitle = c.subtitle; a.attributes = c.attributes; a.state = c.state;
+        x = a;
+      }
       UIMenu *sub = [x isKindOfClass:[UIMenu class]] ? (UIMenu *)x : nil;
       if (sub.options & UIMenuOptionsDisplayInline) {
         [groups addObject:[NSMutableArray new]];
@@ -201,7 +210,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   _list.frame = CGRectMake(0, 0, kWidth, b.size.height);
   _list.scrollEnabled = _wanted > b.size.height + 0.5;
   UIBezierPath *shape = [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:kRadius], *hole = [UIBezierPath bezierPathWithRect:CGRectInset(b, -400, -400)];
-  _shadow.layer.shadowPath = shape.CGPath;
+  _shadow.layer.shadowPath = [UIBezierPath bezierPathWithRect:CGRectInset(b, -44.4, -44.4)].CGPath;
   [hole appendPath:shape];
   _hole.path = hole.CGPath;
 }

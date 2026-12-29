@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds FoundationEssentials (Swift's own Data, Date, URL...) from swift-foundation with our compiler.
 # usage: SWIFTC=path ICU=stock-swift/usr/lib/swift MACROS=dir-with-libFoundationMacros.so overlay/build-essentials.sh SOURCES OVERLAY_DIR
-# SOURCES holds swift-foundation (release/6.3, with ../patches/swift-foundation.patch), swift-collections (1.1.4) and swift-corelibs-libdispatch.
+# SOURCES holds swift-foundation (release/6.3, with ../patches/swift-foundation.patch and ../../frameworks/patches/swift-foundation-locale.patch), swift-collections (1.1.4) and swift-corelibs-libdispatch.
 # The result doesn't depend on Foundation, so it needs building once. Run build.sh after it.
 set -euo pipefail
 src=$(realpath "$1"); mkdir -p "$2/essentials" "$2/lib" "$2/obj"; out=$(realpath "$2"); inc=$out/essentials # apart from include/, which build.sh rewrites

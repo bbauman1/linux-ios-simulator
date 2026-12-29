@@ -7,7 +7,7 @@ public enum CGPathFillRule: Int, Sendable { case winding, evenOdd }
 
 // MARK: Transforms
 
-extension CGAffineTransform: @retroactive Equatable, @retroactive Hashable {
+extension CGAffineTransform: Equatable, Hashable {
   public static let identity = CGAffineTransform(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)
   public init(translationX x: CGFloat, y: CGFloat) { self.init(a: 1, b: 0, c: 0, d: 1, tx: x, ty: y) }
   public init(scaleX x: CGFloat, y: CGFloat) { self.init(a: x, b: 0, c: 0, d: y, tx: 0, ty: 0) }
@@ -43,9 +43,13 @@ extension CGColor {
   public var alpha: CGFloat { CGColorGetAlpha(self) }
   public var numberOfComponents: Int { CGColorGetNumberOfComponents(self) }
   public var components: [CGFloat]? { CGColorGetComponents(self).map { Array(UnsafeBufferPointer(start: $0, count: numberOfComponents)) } }
+  public var colorSpace: CGColorSpace? { CGColorGetColorSpace(self) }
+  public func converted(to space: CGColorSpace, intent: CGColorRenderingIntent, options: [AnyHashable: Any]?) -> CGColor? {
+    CGColorCreateCopyByMatchingToColorSpace(space, intent, self, options)
+  }
   public func copy(alpha: CGFloat) -> CGColor? { CGColorCreateCopyWithAlpha(self, alpha) }
 }
-extension CGColor: @retroactive Equatable, @retroactive Hashable {
+extension CGColor: Equatable, Hashable {
   public static func == (a: CGColor, b: CGColor) -> Bool { CGColorEqualToColor(a, b) }
   public func hash(into h: inout Hasher) { h.combine(components) }
 }
@@ -66,6 +70,7 @@ extension CGPath {
   public var boundingBox: CGRect { CGPathGetBoundingBox(self) }
   public var boundingBoxOfPath: CGRect { CGPathGetPathBoundingBox(self) }
   public func copy() -> CGPath? { CGPathCreateCopy(self) }
+  public func applyWithBlock(_ block: @escaping (UnsafePointer<CGPathElement>) -> Void) { CGPathApplyWithBlock(self, block) }
   public func mutableCopy() -> CGMutablePath? { CGPathCreateMutableCopy(self) }
   public func copy(using transform: UnsafePointer<CGAffineTransform>?) -> CGPath? { CGPathCreateCopyByTransformingPath(self, transform) }
   public func copy(strokingWithWidth width: CGFloat, lineCap: CGLineCap, lineJoin: CGLineJoin, miterLimit: CGFloat, transform: CGAffineTransform = .identity) -> CGPath {
@@ -75,7 +80,7 @@ extension CGPath {
     with(transform) { CGPathContainsPoint(self, $0, point, rule == .evenOdd) }
   }
 }
-extension CGPath: @retroactive Equatable, @retroactive Hashable {
+extension CGPath: Equatable, Hashable {
   public static func == (a: CGPath, b: CGPath) -> Bool { CGPathEqualToPath(a, b) }
   public func hash(into h: inout Hasher) { h.combine(boundingBox) }
 }
@@ -173,6 +178,23 @@ extension CGContext {
 
   public func clip(using rule: CGPathFillRule = .winding) { if rule == .evenOdd { CGContextEOClip(self) } else { CGContextClip(self) } }
   public func clip(to rect: CGRect) { CGContextClipToRect(self, rect) }
+  public func clip(to rect: CGRect, mask: CGImage) { CGContextClipToMask(self, rect, mask) }
+  public func resetClip() { CGContextResetClip(self) }
+  public func replacePathWithStrokedPath() { CGContextReplacePathWithStrokedPath(self) }
+  public func setTextDrawingMode(_ mode: CGTextDrawingMode) { CGContextSetTextDrawingMode(self, mode) }
+  public var path: CGPath? { CGContextCopyPath(self) }
+  public var isPathEmpty: Bool { CGContextIsPathEmpty(self) }
+  public var currentPointOfPath: CGPoint { CGContextGetPathCurrentPoint(self) }
+  public var boundingBoxOfPath: CGRect { CGContextGetPathBoundingBox(self) }
+  public func pathContains(_ point: CGPoint, mode: CGPathDrawingMode) -> Bool { CGContextPathContainsPoint(self, point, mode) }
+  public func setAllowsFontSubpixelPositioning(_ on: Bool) { CGContextSetAllowsFontSubpixelPositioning(self, on) }
+  public func setShouldSubpixelPositionFonts(_ on: Bool) { CGContextSetShouldSubpixelPositionFonts(self, on) }
+  public func setAllowsFontSubpixelQuantization(_ on: Bool) { CGContextSetAllowsFontSubpixelQuantization(self, on) }
+  public func setShouldSubpixelQuantizeFonts(_ on: Bool) { CGContextSetShouldSubpixelQuantizeFonts(self, on) }
+  public var colorSpace: CGColorSpace? { CGBitmapContextGetColorSpace(self) }
+  public var bitmapInfo: CGBitmapInfo { CGBitmapContextGetBitmapInfo(self) }
+  public var bitsPerComponent: Int { CGBitmapContextGetBitsPerComponent(self) }
+  public var alphaInfo: CGImageAlphaInfo { CGBitmapContextGetAlphaInfo(self) }
   public func clip(to rects: [CGRect]) { beginPath(); addRects(rects); clip() }
   public var boundingBoxOfClipPath: CGRect { CGContextGetClipBoundingBox(self) }
   public func drawPath(using mode: CGPathDrawingMode) { CGContextDrawPath(self, mode) }
@@ -208,3 +230,8 @@ extension CGContext {
     set { CGContextSetInterpolationQuality(self, newValue) }
   }
 }
+extension CGImage { public static var typeID: UInt { CGImageGetTypeID() } }
+extension CGColor { public static var typeID: UInt { CGColorGetTypeID() } }
+extension CGPath { public static var typeID: UInt { CGPathGetTypeID() } }
+extension CGColorSpace { public static var typeID: UInt { CGColorSpaceGetTypeID() } }
+extension CGContext { public static var typeID: UInt { CGContextGetTypeID() } }

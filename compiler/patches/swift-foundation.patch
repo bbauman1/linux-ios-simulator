@@ -26,3 +26,75 @@ index 584dbd9..818813b 100644
  
  #endif // !FOUNDATION_FRAMEWORK
  
+diff --git a/Sources/FoundationEssentials/Error/CocoaError.swift b/Sources/FoundationEssentials/Error/CocoaError.swift
+index 08a1bae..167e8ba 100644
+--- a/Sources/FoundationEssentials/Error/CocoaError.swift
++++ b/Sources/FoundationEssentials/Error/CocoaError.swift
+@@ -71,6 +71,9 @@ public struct CocoaError : Error {
+     }
+     
+     public static var errorDomain: String { "NSCocoaErrorDomain" }
++    // What an NSError made from this one gets.
++    public var _domain: String { Self.errorDomain }
++    public var _code: Int { code.rawValue }
+ }
+ #endif
+ 
+diff --git a/Sources/FoundationEssentials/Error/ErrorCodes+POSIX.swift b/Sources/FoundationEssentials/Error/ErrorCodes+POSIX.swift
+index 0d178f2..5fc4f4c 100644
+--- a/Sources/FoundationEssentials/Error/ErrorCodes+POSIX.swift
++++ b/Sources/FoundationEssentials/Error/ErrorCodes+POSIX.swift
+@@ -56,6 +56,9 @@ public struct POSIXError : Error, Hashable, Sendable {
+     public let code: Code
+ 
+     public static var errorDomain: String { return "NSPOSIXErrorDomain" }
++    // What an NSError made from this one gets.
++    public var _domain: String { Self.errorDomain }
++    public var _code: Int { Int(code.rawValue) }
+ 
+     public func hash(into hasher: inout Hasher) {
+         hasher.combine(code)
+diff --git a/Sources/FoundationEssentials/String/String+Essentials.swift b/Sources/FoundationEssentials/String/String+Essentials.swift
+index 7b6ab5a..37f4462 100644
+--- a/Sources/FoundationEssentials/String/String+Essentials.swift
++++ b/Sources/FoundationEssentials/String/String+Essentials.swift
+@@ -16,37 +16,8 @@ extension String {
+ #if FOUNDATION_FRAMEWORK
+     public typealias CompareOptions = NSString.CompareOptions
+ #else
+-    /// These options apply to the various search/find and comparison methods (except where noted).
+-    public struct CompareOptions : OptionSet, Sendable {
+-        public let rawValue: UInt
+-
+-        public init(rawValue: UInt) {
+-            self.rawValue = rawValue
+-        }
+-
+-        public static let caseInsensitive = CompareOptions(rawValue: 1)
+-        /// Exact character-by-character equivalence
+-        public static let literal = CompareOptions(rawValue: 2)
+-        /// Search from end of source string
+-        public static let backwards = CompareOptions(rawValue: 4)
+-        /// Search is limited to start (or end, if `.backwards`) of source string
+-        public static let anchored  = CompareOptions(rawValue: 8)
+-        /// Numbers within strings are compared using numeric value, that is,
+-        /// Foo2.txt < Foo7.txt < Foo25.txt;
+-        /// only applies to compare methods, not find
+-        public static let numeric   = CompareOptions(rawValue: 64)
+-        /// If specified, ignores diacritics (o-umlaut == o)
+-        public static let diacriticInsensitive = CompareOptions(rawValue: 128)
+-        /// If specified, ignores width differences ('a' == UFF41)
+-        public static let widthInsensitive = CompareOptions(rawValue: 256)
+-        /// If specified, comparisons are forced to return either `.orderedAscending`
+-        /// or `.orderedDescending` if the strings are equivalent but not strictly equal,
+-        /// for stability when sorting (e.g. "aaa" > "AAA" with `.caseInsensitive` specified)
+-        public static let forcedOrdering = CompareOptions(rawValue: 512)
+-        /// The search string is treated as an ICU-compatible regular expression;
+-        /// if set, no other options can apply except `.caseInsensitive` and `.anchored`
+-        public static let regularExpression = CompareOptions(rawValue: 1024)
+-    }
++    /// Objective-C's NSStringCompareOptions, which NSString uses too.
++    public typealias CompareOptions = _StringCompareOptions
+ #endif // FOUNDATION_FRAMEWORK
+ }
+ 

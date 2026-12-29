@@ -22,6 +22,14 @@ extern void SIMRunAfterLayout(void);
 extern BOOL SIMFrameWorkIsIdle(void);
 
 /// Calls a target-action method taking 0, 1 or 2 arguments.
+@interface UIMenuSystem (SIM)
+/// Everything in the app's main menu that isn't a menu itself.
+@property(nonatomic, readonly) NSArray<UIMenuElement *> *simElements;
+@end
+/// Sends a command up the responder chain, by default from the view controller in front.
+extern BOOL SIMSendCommand(UICommand *command, UIResponder *from);
+/// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
+extern BOOL SIMPressKey(NSString *key);
 extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
 extern CGFloat SIMCeilToPixel(CGFloat v);
 
@@ -48,10 +56,14 @@ extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 - (instancetype)initWithKind:(SrGlass)kind;
 @property(nonatomic, readonly) SrGlass kind;
 @property(nonatomic, strong) UIColor *glassTint;
+/// Below zero, the default, for a capsule.
+@property(nonatomic) CGFloat radius;
 @end
 
 @interface UIImage ()
 - (UIImage *)simImageForTraits:(UITraitCollection *)traits;
+/// The filled version of a symbol that has one, or the image itself.
+@property(nonatomic, readonly) UIImage *simFilled;
 @property(nonatomic, readonly) UIColor *simTint;
 @property(nonatomic, readonly) BOOL simResizable;
 @end
@@ -71,6 +83,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @end
 @interface UIFont ()
 @property(nonatomic, readonly) SrFont *srFont;
++ (UIFont *)simFontWithRenderer:(const SrFont *)font;
 /// Text styles put more space between lines than the font itself does.
 @property(nonatomic) CGFloat simLineGap;
 /// Set on fonts that follow the text size setting; nil from it means no change.
@@ -195,6 +208,7 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 - (void)simCarryBar:(UIView *)page;
 - (void)simSettleBar;
 - (void)simUpdateBackground;
+- (void)simScrolled:(UIScrollView *)scrollView by:(CGFloat)distance;  // under a finger, or by its own speed after that
 @end
 @interface UIViewController ()
 @property(nonatomic, readonly) UITabBarItem *simTabItem;  // nil until someone asks for it
@@ -294,12 +308,15 @@ UITextRange *SIMTextRange(NSRange r);
 @interface NSTextContainer ()
 @property(nonatomic, weak) NSLayoutManager *layoutManager;
 @property(nonatomic, weak) UITextView *simView;
+@property(nonatomic, readonly) BOOL simShapesLines;  // a subclass chooses where lines go
 @end
 @interface NSLayoutManager ()
 - (void)simStorageChanged;
 @property(nonatomic, weak) NSTextStorage *simStorage;
-/// Valid until the text or the container changes.
-- (SrTextLayout *)simLayoutFor:(NSTextContainer *)c;
+// In the container's coordinates
+- (CGRect)simCaretAt:(NSUInteger)index;
+- (NSRange)simWordAt:(NSUInteger)index;
+- (NSUInteger)simIndexAt:(CGPoint)point in:(NSTextContainer *)container;
 @end
 @interface UITextView () <SIMKeyboardClient>
 - (void)simTextChanged;
@@ -345,4 +362,8 @@ extern UIEdgeInsets SIMScreenSafeArea(void);
         animations:(void (^)(void))animations completion:(void (^)(BOOL finished))completion;
 @end
 /// Sends what was set on the class's appearance proxies, once per view.
-extern void SIMApplyAppearance(UIView *view);
+extern void SIMApplyAppearance(id object, UIResponder *container);
+@interface UIBarItem (SIM)
+/// The item's own attributes over those of its appearance proxies.
+- (NSDictionary *)simTitleAttributesFor:(UIControlState)state in:(UIView *)bar;
+@end

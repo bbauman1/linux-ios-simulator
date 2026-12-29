@@ -39,6 +39,7 @@ typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) { NSTextStorageEditedAt
 - (void)processEditing;
 @end
 
+@class UIBezierPath;
 @interface NSTextContainer : NSObject
 - (instancetype)initWithSize:(CGSize)size;
 @property(nullable, nonatomic, readonly, weak) NSLayoutManager *layoutManager;
@@ -47,15 +48,85 @@ typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) { NSTextStorageEditedAt
 @property(nonatomic) NSLineBreakMode lineBreakMode;
 @property(nonatomic) NSUInteger maximumNumberOfLines;
 @property(nonatomic) BOOL widthTracksTextView, heightTracksTextView;
+/// Areas that text goes around. Each takes everything between its leftmost and rightmost point beside a line.
+@property(nonatomic, copy) NSArray<UIBezierPath *> *exclusionPaths;
+@property(nonatomic, readonly, getter=isSimpleRectangularTextContainer) BOOL simpleRectangularTextContainer;
+- (CGRect)lineFragmentRectForProposedRect:(CGRect)proposedRect atIndex:(NSUInteger)characterIndex writingDirection:(NSWritingDirection)baseWritingDirection remainingRect:(nullable CGRect *)remainingRect;
+- (void)replaceLayoutManager:(NSLayoutManager *)newLayoutManager;
 @end
 
-/// Lays the text out in its first container only.
+typedef NS_OPTIONS(NSInteger, NSGlyphProperty) {
+  NSGlyphPropertyNull = 1 << 0,  // not shown
+  NSGlyphPropertyControlCharacter = 1 << 1,
+  NSGlyphPropertyElastic = 1 << 2,
+  NSGlyphPropertyNonBaseCharacter = 1 << 3,
+};
+typedef NS_OPTIONS(NSInteger, NSControlCharacterAction) {
+  NSControlCharacterActionZeroAdvancement = 1 << 0,
+  NSControlCharacterActionWhitespace = 1 << 1,  // as wide as the delegate says
+  NSControlCharacterActionHorizontalTab = 1 << 2,
+  NSControlCharacterActionLineBreak = 1 << 3,
+  NSControlCharacterActionParagraphBreak = 1 << 4,
+  NSControlCharacterActionContainerBreak = 1 << 5,
+};
+@protocol NSLayoutManagerDelegate <NSObject>
+@optional
+/// Call setGlyphs:… for the range and return its length, or return 0 to change nothing. Properties take effect; other glyphs in place of the font's own don't yet.
+- (NSUInteger)layoutManager:(NSLayoutManager *)layoutManager shouldGenerateGlyphs:(const CGGlyph *)glyphs properties:(const NSGlyphProperty *)props characterIndexes:(const NSUInteger *)charIndexes font:(UIFont *)aFont forGlyphRange:(NSRange)glyphRange;
+- (CGFloat)layoutManager:(NSLayoutManager *)layoutManager lineSpacingAfterGlyphAtIndex:(NSUInteger)glyphIndex withProposedLineFragmentRect:(CGRect)rect;
+- (CGFloat)layoutManager:(NSLayoutManager *)layoutManager paragraphSpacingBeforeGlyphAtIndex:(NSUInteger)glyphIndex withProposedLineFragmentRect:(CGRect)rect;
+- (CGFloat)layoutManager:(NSLayoutManager *)layoutManager paragraphSpacingAfterGlyphAtIndex:(NSUInteger)glyphIndex withProposedLineFragmentRect:(CGRect)rect;
+- (NSControlCharacterAction)layoutManager:(NSLayoutManager *)layoutManager shouldUseAction:(NSControlCharacterAction)action forControlCharacterAtIndex:(NSUInteger)charIndex;
+- (CGRect)layoutManager:(NSLayoutManager *)layoutManager boundingBoxForControlGlyphAtIndex:(NSUInteger)glyphIndex forTextContainer:(NSTextContainer *)textContainer proposedLineFragment:(CGRect)proposedRect glyphPosition:(CGPoint)glyphPosition characterIndex:(NSUInteger)charIndex;
+- (BOOL)layoutManager:(NSLayoutManager *)layoutManager shouldSetLineFragmentRect:(inout CGRect *)lineFragmentRect lineFragmentUsedRect:(inout CGRect *)lineFragmentUsedRect baselineOffset:(inout CGFloat *)baselineOffset inTextContainer:(NSTextContainer *)textContainer forGlyphRange:(NSRange)glyphRange;
+- (void)layoutManagerDidInvalidateLayout:(NSLayoutManager *)sender;
+- (void)layoutManager:(NSLayoutManager *)layoutManager didCompleteLayoutForTextContainer:(nullable NSTextContainer *)textContainer atEnd:(BOOL)layoutFinishedFlag;
+@end
+
+/// Text that doesn't fit a container goes on in the next one.
 @interface NSLayoutManager : NSObject
-@property(nullable, nonatomic, readonly, weak) NSTextStorage *textStorage;
+@property(nullable, nonatomic, weak) NSTextStorage *textStorage;
+@property(nullable, nonatomic, weak) id<NSLayoutManagerDelegate> delegate;
+- (void)replaceTextStorage:(NSTextStorage *)newTextStorage;
 @property(nonatomic, readonly) NSArray<NSTextContainer *> *textContainers;
 - (void)addTextContainer:(NSTextContainer *)container;
+- (void)insertTextContainer:(NSTextContainer *)container atIndex:(NSUInteger)index;
+- (void)textContainerChangedGeometry:(NSTextContainer *)container;
 - (void)removeTextContainerAtIndex:(NSUInteger)index;
-@property(nonatomic) BOOL usesFontLeading, allowsNonContiguousLayout, showsInvisibleCharacters;
+@property(nonatomic) BOOL usesFontLeading, allowsNonContiguousLayout, showsInvisibleCharacters, showsControlCharacters, usesDefaultHyphenation, limitsLayoutForSuspiciousContents;
+@property(nonatomic, readonly) BOOL hasNonContiguousLayout;
+@property(nonatomic, readonly) NSUInteger firstUnlaidCharacterIndex, firstUnlaidGlyphIndex;
+/// Subclasses may override this to learn of edits.
+- (void)processEditingForTextStorage:(NSTextStorage *)textStorage edited:(NSTextStorageEditActions)editMask range:(NSRange)newCharRange changeInLength:(NSInteger)delta invalidatedRange:(NSRange)invalidatedCharRange;
+- (void)invalidateGlyphsForCharacterRange:(NSRange)charRange changeInLength:(NSInteger)delta actualCharacterRange:(nullable NSRange *)actualCharRange;
+- (void)invalidateDisplayForGlyphRange:(NSRange)glyphRange;
+- (void)ensureGlyphsForCharacterRange:(NSRange)charRange;
+- (void)ensureGlyphsForGlyphRange:(NSRange)glyphRange;
+- (void)ensureLayoutForCharacterRange:(NSRange)charRange;
+- (void)ensureLayoutForGlyphRange:(NSRange)glyphRange;
+- (void)ensureLayoutForBoundingRect:(CGRect)bounds inTextContainer:(NSTextContainer *)container;
+- (void)setGlyphs:(const CGGlyph *)glyphs properties:(const NSGlyphProperty *)props characterIndexes:(const NSUInteger *)charIndexes font:(UIFont *)aFont forGlyphRange:(NSRange)glyphRange;
+- (CGGlyph)CGGlyphAtIndex:(NSUInteger)glyphIndex isValidIndex:(nullable BOOL *)isValidIndex;
+- (CGGlyph)CGGlyphAtIndex:(NSUInteger)glyphIndex;
+- (BOOL)isValidGlyphIndex:(NSUInteger)glyphIndex;
+- (NSGlyphProperty)propertyForGlyphAtIndex:(NSUInteger)glyphIndex;
+- (NSUInteger)getGlyphsInRange:(NSRange)glyphRange glyphs:(nullable CGGlyph *)glyphBuffer properties:(nullable NSGlyphProperty *)props characterIndexes:(nullable NSUInteger *)charIndexBuffer bidiLevels:(nullable unsigned char *)bidiLevelBuffer;
+- (nullable NSTextContainer *)textContainerForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(nullable NSRange *)effectiveGlyphRange;
+- (nullable NSTextContainer *)textContainerForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(nullable NSRange *)effectiveGlyphRange withoutAdditionalLayout:(BOOL)flag;
+- (CGRect)lineFragmentRectForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(nullable NSRange *)effectiveGlyphRange withoutAdditionalLayout:(BOOL)flag;
+- (CGRect)lineFragmentUsedRectForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(nullable NSRange *)effectiveGlyphRange withoutAdditionalLayout:(BOOL)flag;
+/// The empty line after a final newline, or in empty text.
+@property(nonatomic, readonly) CGRect extraLineFragmentRect, extraLineFragmentUsedRect;
+@property(nullable, nonatomic, readonly) NSTextContainer *extraLineFragmentTextContainer;
+- (CGSize)attachmentSizeForGlyphAtIndex:(NSUInteger)glyphIndex;
+/// What the ellipsis of the line hides, or NSNotFound.
+- (NSRange)truncatedGlyphRangeInLineFragmentForGlyphAtIndex:(NSUInteger)glyphIndex;
+- (NSRange)glyphRangeForBoundingRect:(CGRect)bounds inTextContainer:(NSTextContainer *)container;
+- (NSRange)glyphRangeForBoundingRectWithoutAdditionalLayout:(CGRect)bounds inTextContainer:(NSTextContainer *)container;
+- (CGFloat)fractionOfDistanceThroughGlyphForPoint:(CGPoint)point inTextContainer:(NSTextContainer *)container;
+/// Override this to draw the glyphs. Positions are in the context's own coordinates, on the baseline.
+- (void)showCGGlyphs:(const CGGlyph *)glyphs positions:(const CGPoint *)positions count:(NSInteger)glyphCount font:(UIFont *)font textMatrix:(CGAffineTransform)textMatrix attributes:(NSDictionary<NSAttributedStringKey, id> *)attributes inContext:(CGContextRef)CGContext;
+- (void)showCGGlyphs:(const CGGlyph *)glyphs positions:(const CGPoint *)positions count:(NSUInteger)glyphCount font:(UIFont *)font matrix:(CGAffineTransform)textMatrix attributes:(NSDictionary<NSAttributedStringKey, id> *)attributes inContext:(CGContextRef)graphicsContext;
 @property(nonatomic, readonly) NSUInteger numberOfGlyphs;
 - (void)ensureLayoutForTextContainer:(NSTextContainer *)container;
 - (void)invalidateLayoutForCharacterRange:(NSRange)charRange actualCharacterRange:(nullable NSRange *)actualCharRange;

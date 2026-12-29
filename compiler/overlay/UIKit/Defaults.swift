@@ -1,14 +1,9 @@
 // Initializers and methods that Apple gives Swift with default arguments, and C's names in Swift's style.
 
 extension UIAction {
-  public struct Identifier: RawRepresentable, Hashable, Sendable {
-    public var rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
-    public init(_ rawValue: String) { self.rawValue = rawValue }
-  }
   public convenience init(title: String = "", image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
                           attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
-    self.init(title: title, image: image, identifier: identifier?.rawValue, handler: handler)
+    self.init(title: title, image: image, identifier: identifier, handler: handler)
     if !attributes.isEmpty { self.attributes = attributes }
     if state != .off { self.state = state }
   }
@@ -59,13 +54,8 @@ extension IndexPath {
 }
 
 extension UIMenu {
-  public struct Identifier: RawRepresentable, Hashable, Sendable {
-    public var rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
-    public init(_ rawValue: String) { self.rawValue = rawValue }
-  }
   public convenience init(title: String = "", image: UIImage? = nil, identifier: UIMenu.Identifier? = nil, options: UIMenu.Options = [], children: [UIMenuElement] = []) {
-    self.init(__title: title, image: image, identifier: identifier?.rawValue, options: options, children: children)
+    self.init(__title: title, image: image, identifier: identifier, options: options, children: children)
   }
 }
 extension UIButton {
@@ -87,4 +77,14 @@ extension UIView {
 // More of C's zero flags.
 extension UIView.AnimationOptions {
   public static var curveEaseInOut: UIView.AnimationOptions { [] }
+}
+
+extension UIAccessibilityTraits: @retroactive OptionSet {}
+
+extension UIBarButtonItem {
+  public convenience init(title: String? = nil, image: UIImage? = nil, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
+    self.init(primaryAction: primaryAction, menu: menu)
+    if let title { self.title = title }
+    if let image { self.image = image }
+  }
 }

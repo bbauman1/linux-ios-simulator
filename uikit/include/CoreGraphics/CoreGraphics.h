@@ -60,6 +60,7 @@ CG_EXTERN CGFloat CGRectGetMaxY(CGRect r);
 CG_EXTERN CGFloat CGRectGetWidth(CGRect r);
 CG_EXTERN CGFloat CGRectGetHeight(CGRect r);
 CG_EXTERN bool CGRectIsNull(CGRect r);
+CG_EXTERN bool CGRectIsInfinite(CGRect r);
 CG_EXTERN bool CGRectIsEmpty(CGRect r);
 CG_EXTERN bool CGRectEqualToRect(CGRect a, CGRect b);
 CG_EXTERN bool CGRectContainsPoint(CGRect r, CGPoint p);
@@ -157,6 +158,9 @@ CG_EXTERN void CGContextScaleCTM(CGContextRef c, CGFloat sx, CGFloat sy);
 CG_EXTERN void CGContextRotateCTM(CGContextRef c, CGFloat angle);
 CG_EXTERN void CGContextConcatCTM(CGContextRef c, CGAffineTransform t);
 typedef unsigned short CGGlyph;
+typedef NS_ENUM(int32_t, CGTextDrawingMode) { kCGTextFill, kCGTextStroke, kCGTextFillStroke, kCGTextInvisible, kCGTextFillClip, kCGTextStrokeClip, kCGTextFillStrokeClip, kCGTextClip };
+/// Core Text follows it. The clipping modes draw without clipping.
+CG_EXTERN void CGContextSetTextDrawingMode(CGContextRef c, CGTextDrawingMode mode);
 /// Text space has y going up, so in a UIKit context text is upside down until the text matrix or the context is flipped.
 CG_EXTERN CGAffineTransform CGContextGetTextMatrix(CGContextRef c);
 CG_EXTERN void CGContextSetTextMatrix(CGContextRef c, CGAffineTransform t);
@@ -194,6 +198,15 @@ CG_EXTERN void CGContextStrokePath(CGContextRef c);
 CG_EXTERN void CGContextClip(CGContextRef c);
 CG_EXTERN void CGContextEOClip(CGContextRef c);
 CG_EXTERN void CGContextClipToRect(CGContextRef c, CGRect r);
+CG_EXTERN void CGContextClipToMask(CGContextRef c, CGRect r, CGImageRef _Nullable mask);
+/// Masks from CGContextClipToMask stay in force until the graphics state is restored.
+CG_EXTERN void CGContextResetClip(CGContextRef c);
+CG_EXTERN void CGContextReplacePathWithStrokedPath(CGContextRef c);
+CG_EXTERN bool CGContextIsPathEmpty(CGContextRef c);
+CG_EXTERN CGPoint CGContextGetPathCurrentPoint(CGContextRef c);
+CG_EXTERN CGRect CGContextGetPathBoundingBox(CGContextRef c);
+CG_EXTERN bool CGContextPathContainsPoint(CGContextRef c, CGPoint p, CGPathDrawingMode mode);
+CG_EXTERN CGPathRef _Nullable CGContextCopyPath(CGContextRef c);
 CG_EXTERN void CGContextFillRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextStrokeRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextStrokeRectWithWidth(CGContextRef c, CGRect r, CGFloat width);

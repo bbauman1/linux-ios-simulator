@@ -1,0 +1,286 @@
+// CFNetwork, SystemConfiguration, Security and sysctl. What each covers is in the headers.
+#import <SIMFoundation.h>
+#import <CFNetwork/CFNetwork.h>
+#import <Security/Security.h>
+#import <SystemConfiguration/SystemConfiguration.h>
+#import <errno.h>
+#import <ifaddrs.h>
+#import <net/if.h>
+#import <netdb.h>
+#import <sys/random.h>
+#import <sys/sysctl.h>
+#import <sys/sysinfo.h>
+#define NAME(n) const CFStringRef n = (__bridge const CFStringRef)@#n;
+
+#pragma mark Host names
+@interface SIMHostName : NSObject {
+ @public NSString *_name; NSArray<NSData *> *_addresses; BOOL _resolved, _cancelled; CFHostClientCallBack _callback; CFHostClientContext _context; NSRunLoop *_loop;
+}
+@end
+@implementation SIMHostName
+- (void)dealloc { if (_context.release) _context.release(_context.info); }
+/// Returns getaddrinfo's error.
+static int LookUp(NSString *name, NSArray **out) {
+  struct addrinfo hints = {.ai_family = AF_UNSPEC, .ai_socktype = SOCK_STREAM}, *all = NULL;
+  int e = getaddrinfo(name.UTF8String, NULL, &hints, &all);
+  if (e) return e;
+  NSMutableArray *found = [NSMutableArray array];
+  for (struct addrinfo *a = all; a; a = a->ai_next) [found addObject:[NSData dataWithBytes:a->ai_addr length:a->ai_addrlen]];
+  freeaddrinfo(all);
+  *out = found;
+  return 0;
+}
+@end
+#define HOST(h) ((__bridge SIMHostName *)(h))
+CFHostRef CFHostCreateWithName(CFAllocatorRef a, CFStringRef name) {
+  SIMHostName *h = [SIMHostName new];
+  h->_name = [(__bridge NSString *)name copy];
+  return (__bridge_retained CFHostRef)h;
+}
+CFArrayRef CFHostGetAddressing(CFHostRef h, Boolean *resolved) {
+  if (resolved) *resolved = HOST(h)->_resolved;
+  return (__bridge CFArrayRef)HOST(h)->_addresses;
+}
+Boolean CFHostSetClient(CFHostRef ref, CFHostClientCallBack callback, CFHostClientContext *context) {
+  SIMHostName *h = HOST(ref);
+  CFHostClientContext old = h->_context;
+  h->_callback = callback;
+  h->_context = context ? *context : (CFHostClientContext){0};
+  if (h->_context.retain) h->_context.info = (void *)h->_context.retain(h->_context.info);
+  if (old.release) old.release(old.info);
+  return true;
+}
+void CFHostScheduleWithRunLoop(CFHostRef h, CFRunLoopRef loop, CFStringRef mode) { HOST(h)->_loop = (__bridge NSRunLoop *)loop; }
+void CFHostUnscheduleFromRunLoop(CFHostRef h, CFRunLoopRef loop, CFStringRef mode) { HOST(h)->_loop = nil; }
+Boolean CFHostStartInfoResolution(CFHostRef ref, CFHostInfoType type, CFStreamError *error) {
+  SIMHostName *h = HOST(ref);
+  if (type != kCFHostAddresses) return false;
+  h->_cancelled = NO;
+  if (!h->_callback) {
+    NSArray *found = nil;
+    int e = LookUp(h->_name, &found);
+    h->_addresses = found;
+    h->_resolved = !e;
+    if (error) *error = (CFStreamError){e ? kCFStreamErrorDomainNetDB : 0, e};
+    return !e;
+  }
+  if (error) *error = (CFStreamError){0, 0};
+  NSRunLoop *loop = h->_loop;
+  NSString *name = h->_name;
+  dispatch_async(dispatch_get_global_queue(0, 0), ^{
+    NSArray *found = nil;
+    int e = LookUp(name, &found);
+    CFRunLoopPerformBlock((__bridge CFRunLoopRef)loop, kCFRunLoopCommonModes, ^{
+      if (h->_cancelled || !h->_loop) return;
+      h->_addresses = found;
+      h->_resolved = !e;
+      CFStreamError err = {e ? kCFStreamErrorDomainNetDB : 0, e};
+      if (h->_callback) h->_callback((__bridge CFHostRef)h, type, &err, h->_context.info);
+    });
+    CFRunLoopWakeUp((__bridge CFRunLoopRef)loop);
+  });
+  return true;
+}
+void CFHostCancelInfoResolution(CFHostRef h, CFHostInfoType type) { HOST(h)->_cancelled = YES; }
+
+#pragma mark Sockets on a run loop
+@interface SIMSocket : NSObject {
+ @public int _fd; CFOptionFlags _types, _flags; CFSocketCallBack _callback; CFSocketContext _context; BOOL _invalid, _paused; dispatch_source_t _readable; CFRunLoopSourceRef _source; NSRunLoop *_loop;
+}
+@end
+@implementation SIMSocket
+- (void)resumeReading { if (_paused && _readable) { _paused = NO; dispatch_resume(_readable); } }
+- (void)perform {
+  if (_invalid) return;
+  if (_callback && (_types & kCFSocketReadCallBack)) _callback((__bridge CFSocketRef)self, kCFSocketReadCallBack, NULL, NULL, _context.info);
+  if (!_invalid && (_flags & kCFSocketAutomaticallyReenableReadCallBack)) [self resumeReading];
+}
+- (void)invalidate {
+  if (_invalid) return;
+  _invalid = YES;
+  if (_source) CFRunLoopSourceInvalidate(_source);
+  int fd = _fd;
+  BOOL closes = (_flags & kCFSocketCloseOnInvalidate) != 0;
+  if (_readable) {  // the descriptor may only be closed once nobody watches it
+    if (closes) dispatch_source_set_cancel_handler(_readable, ^{ close(fd); });
+    dispatch_source_cancel(_readable);
+    [self resumeReading];
+    _readable = nil;
+  } else if (closes) close(fd);
+  if (_context.release) _context.release(_context.info);
+  _context = (CFSocketContext){0};
+}
+- (void)dealloc { [self invalidate]; if (_source) CFRelease(_source); }
+@end
+#define SOCK(s) ((__bridge SIMSocket *)(s))
+CFSocketRef CFSocketCreateWithNative(CFAllocatorRef a, CFSocketNativeHandle fd, CFOptionFlags types, CFSocketCallBack callback, const CFSocketContext *context) {
+  SIMSocket *s = [SIMSocket new];
+  s->_fd = fd; s->_types = types; s->_callback = callback;
+  s->_flags = kCFSocketAutomaticallyReenableReadCallBack | kCFSocketCloseOnInvalidate;
+  if (context) s->_context = *context;
+  if (s->_context.retain) s->_context.info = (void *)s->_context.retain(s->_context.info);
+  return (__bridge_retained CFSocketRef)s;
+}
+CFSocketNativeHandle CFSocketGetNative(CFSocketRef s) { return SOCK(s)->_fd; }
+CFOptionFlags CFSocketGetSocketFlags(CFSocketRef s) { return SOCK(s)->_flags; }
+void CFSocketSetSocketFlags(CFSocketRef s, CFOptionFlags flags) { SOCK(s)->_flags = flags; }
+void CFSocketInvalidate(CFSocketRef s) { [SOCK(s) invalidate]; }
+Boolean CFSocketIsValid(CFSocketRef s) { return !SOCK(s)->_invalid; }
+static void SocketPerform(void *info) { __strong SIMSocket *s = (__bridge SIMSocket *)info; [s perform]; }
+static void SocketSchedule(void *info, CFRunLoopRef loop, CFRunLoopMode mode) {
+  SIMSocket *s = (__bridge SIMSocket *)info;
+  if (s->_readable || s->_invalid) return;
+  s->_loop = (__bridge NSRunLoop *)loop;
+  dispatch_source_t d = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, s->_fd, 0, dispatch_get_global_queue(0, 0));
+  s->_readable = d;
+  __weak SIMSocket *weak = s;
+  dispatch_source_set_event_handler(d, ^{
+    SIMSocket *me = weak;
+    if (!me || me->_invalid) return;
+    dispatch_suspend(d);  // until the callback has read
+    me->_paused = YES;
+    CFRunLoopSourceSignal(me->_source);
+    CFRunLoopWakeUp((__bridge CFRunLoopRef)me->_loop);
+  });
+  dispatch_resume(d);
+}
+CFRunLoopSourceRef CFSocketCreateRunLoopSource(CFAllocatorRef a, CFSocketRef ref, CFIndex order) {
+  SIMSocket *s = SOCK(ref);
+  if (!s->_source) {
+    CFRunLoopSourceContext c = {.info = (__bridge void *)s, .schedule = SocketSchedule, .perform = SocketPerform};
+    s->_source = CFRunLoopSourceCreate(a, order, &c);
+  }
+  return (CFRunLoopSourceRef)CFRetain(s->_source);
+}
+
+#pragma mark Streams, which can't be made yet
+void CFStreamCreatePairWithSocket(CFAllocatorRef a, CFSocketNativeHandle fd, CFReadStreamRef *read, CFWriteStreamRef *write) {
+  if (read) *read = NULL;
+  if (write) *write = NULL;
+}
+#define STREAM(kind) \
+  CFStreamStatus CF##kind##StreamGetStatus(CF##kind##StreamRef s) { return kCFStreamStatusError; } \
+  CFErrorRef CF##kind##StreamCopyError(CF##kind##StreamRef s) { return (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSPOSIXErrorDomain code:ENOTSUP userInfo:nil]; } \
+  Boolean CF##kind##StreamOpen(CF##kind##StreamRef s) { return false; } \
+  void CF##kind##StreamClose(CF##kind##StreamRef s) {} \
+  Boolean CF##kind##StreamSetProperty(CF##kind##StreamRef s, CFStringRef name, CFTypeRef value) { return false; } \
+  Boolean CF##kind##StreamSetClient(CF##kind##StreamRef s, CFOptionFlags e, CF##kind##StreamClientCallBack c, CFStreamClientContext *x) { return false; } \
+  void CF##kind##StreamScheduleWithRunLoop(CF##kind##StreamRef s, CFRunLoopRef l, CFRunLoopMode m) {} \
+  void CF##kind##StreamUnscheduleFromRunLoop(CF##kind##StreamRef s, CFRunLoopRef l, CFRunLoopMode m) {}
+STREAM(Read)
+STREAM(Write)
+Boolean CFReadStreamHasBytesAvailable(CFReadStreamRef s) { return false; }
+CFIndex CFReadStreamRead(CFReadStreamRef s, UInt8 *buffer, CFIndex n) { return -1; }
+Boolean CFWriteStreamCanAcceptBytes(CFWriteStreamRef s) { return false; }
+CFIndex CFWriteStreamWrite(CFWriteStreamRef s, const UInt8 *buffer, CFIndex n) { return -1; }
+NAME(kCFErrorDomainCFNetwork) NAME(kCFGetAddrInfoFailureKey)
+NAME(kCFStreamPropertyShouldCloseNativeSocket) NAME(kCFStreamPropertySSLSettings) NAME(kCFStreamNetworkServiceType) NAME(kCFStreamNetworkServiceTypeVoIP)
+NAME(kCFStreamSSLLevel) NAME(kCFStreamSSLPeerName) NAME(kCFStreamSSLCertificates) NAME(kCFStreamSSLIsServer) NAME(kCFStreamSSLValidatesCertificateChain)
+NAME(kCFStreamSSLAllowsAnyRoot) NAME(kCFStreamSSLAllowsExpiredRoots) NAME(kCFStreamSSLAllowsExpiredCertificates) NAME(kCFStreamSocketSecurityLevelNegotiatedSSL)
+NAME(kCFStreamSocketSecurityLevelSSLv2) NAME(kCFStreamSocketSecurityLevelSSLv3) NAME(kCFStreamSocketSecurityLevelTLSv1)
+
+#pragma mark Reachability
+static SCNetworkReachabilityFlags Reachable(void) {
+  struct ifaddrs *all = NULL;
+  BOOL found = NO;
+  if (getifaddrs(&all)) return 0;
+  for (struct ifaddrs *i = all; i; i = i->ifa_next)
+    if (i->ifa_addr && (i->ifa_addr->sa_family == AF_INET || i->ifa_addr->sa_family == AF_INET6) && (i->ifa_flags & IFF_UP) && !(i->ifa_flags & IFF_LOOPBACK)) found = YES;
+  freeifaddrs(all);
+  return found ? kSCNetworkReachabilityFlagsReachable : 0;
+}
+@interface SIMReachability : NSObject { @public SCNetworkReachabilityCallBack _callback; SCNetworkReachabilityContext _context; dispatch_source_t _timer; SCNetworkReachabilityFlags _last; } @end
+@implementation SIMReachability
+- (void)dealloc { if (_timer) dispatch_source_cancel(_timer); if (_context.release) _context.release(_context.info); }
+@end
+#define REACH(r) ((__bridge SIMReachability *)(r))
+SCNetworkReachabilityRef SCNetworkReachabilityCreateWithAddress(CFAllocatorRef a, const struct sockaddr *address) { return (__bridge_retained SCNetworkReachabilityRef)[SIMReachability new]; }
+SCNetworkReachabilityRef SCNetworkReachabilityCreateWithName(CFAllocatorRef a, const char *name) { return (__bridge_retained SCNetworkReachabilityRef)[SIMReachability new]; }
+Boolean SCNetworkReachabilityGetFlags(SCNetworkReachabilityRef r, SCNetworkReachabilityFlags *flags) { *flags = Reachable(); return true; }
+Boolean SCNetworkReachabilitySetCallback(SCNetworkReachabilityRef ref, SCNetworkReachabilityCallBack callback, SCNetworkReachabilityContext *context) {
+  SIMReachability *r = REACH(ref);
+  @synchronized(r) {
+    SCNetworkReachabilityContext old = r->_context;
+    r->_callback = callback;
+    r->_context = callback && context ? *context : (SCNetworkReachabilityContext){0};
+    if (r->_context.retain) r->_context.info = (void *)r->_context.retain(r->_context.info);
+    if (old.release) old.release(old.info);
+  }
+  return true;
+}
+Boolean SCNetworkReachabilitySetDispatchQueue(SCNetworkReachabilityRef ref, dispatch_queue_t queue) {
+  SIMReachability *r = REACH(ref);
+  @synchronized(r) {
+    if (r->_timer) { dispatch_source_cancel(r->_timer); r->_timer = nil; }
+    if (!queue) return true;
+    r->_last = Reachable();
+    r->_timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, queue);
+    dispatch_source_set_timer(r->_timer, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), 5 * NSEC_PER_SEC, NSEC_PER_SEC);
+    __weak SIMReachability *weak = r;
+    dispatch_source_set_event_handler(r->_timer, ^{
+      SIMReachability *me = weak;
+      SCNetworkReachabilityFlags now = Reachable();
+      if (!me || now == me->_last) return;
+      me->_last = now;
+      SCNetworkReachabilityCallBack call; SCNetworkReachabilityContext c;
+      @synchronized(me) { call = me->_callback; c = me->_context; if (c.retain) c.info = (void *)c.retain(c.info); }
+      if (call) call((__bridge SCNetworkReachabilityRef)me, now, c.info);
+      if (c.release) c.release(c.info);
+    });
+    dispatch_resume(r->_timer);
+  }
+  return true;
+}
+
+#pragma mark Security
+const SecRandomRef kSecRandomDefault = NULL;
+int SecRandomCopyBytes(SecRandomRef rnd, size_t count, void *bytes) {
+  for (uint8_t *p = bytes; count;) {
+    ssize_t n = getrandom(p, count, 0);
+    if (n < 0 && errno == EINTR) continue;
+    if (n < 0) return -1;
+    p += n; count -= n;
+  }
+  return errSecSuccess;
+}
+NAME(kSecClass) NAME(kSecClassKey) NAME(kSecClassGenericPassword) NAME(kSecClassInternetPassword) NAME(kSecClassCertificate) NAME(kSecClassIdentity)
+NAME(kSecAttrAccount) NAME(kSecAttrService) NAME(kSecAttrServer) NAME(kSecAttrAccessGroup) NAME(kSecAttrLabel) NAME(kSecAttrApplicationTag) NAME(kSecAttrAccessible)
+NAME(kSecAttrKeyType) NAME(kSecAttrKeyTypeRSA) NAME(kSecAttrKeyClass) NAME(kSecAttrKeyClassPublic) NAME(kSecAttrKeyClassPrivate) NAME(kSecAttrKeySizeInBits)
+NAME(kSecAttrAccessibleWhenUnlocked) NAME(kSecAttrAccessibleAfterFirstUnlock) NAME(kSecAttrAccessibleWhenUnlockedThisDeviceOnly) NAME(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+NAME(kSecValueData) NAME(kSecValueRef) NAME(kSecReturnData) NAME(kSecReturnAttributes) NAME(kSecReturnRef) NAME(kSecReturnPersistentRef) NAME(kSecMatchLimit) NAME(kSecMatchLimitOne) NAME(kSecMatchLimitAll)
+OSStatus SecItemAdd(CFDictionaryRef a, CFTypeRef *r) { return errSecUnimplemented; }
+OSStatus SecItemCopyMatching(CFDictionaryRef q, CFTypeRef *r) { return errSecUnimplemented; }
+OSStatus SecItemUpdate(CFDictionaryRef q, CFDictionaryRef c) { return errSecUnimplemented; }
+OSStatus SecItemDelete(CFDictionaryRef q) { return errSecUnimplemented; }
+size_t SecKeyGetBlockSize(SecKeyRef k) { return 0; }
+OSStatus SecKeyEncrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
+OSStatus SecKeyDecrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
+
+SSLContextRef SSLCreateContext(CFAllocatorRef a, SSLProtocolSide side, SSLConnectionType type) { return NULL; }
+#define SSL(name, ...) OSStatus name(SSLContextRef c, ##__VA_ARGS__) { return errSecUnimplemented; }
+SSL(SSLSetIOFuncs, SSLReadFunc r, SSLWriteFunc w) SSL(SSLSetConnection, SSLConnectionRef x) SSL(SSLSetPeerDomainName, const char *n, size_t l)
+SSL(SSLSetCertificate, CFArrayRef a) SSL(SSLSetProtocolVersionMin, SSLProtocol v) SSL(SSLSetProtocolVersionMax, SSLProtocol v)
+SSL(SSLSetEnabledCiphers, const SSLCipherSuite *s, size_t n) SSL(SSLHandshake) SSL(SSLClose)
+SSL(SSLRead, void *d, size_t n, size_t *done) SSL(SSLWrite, const void *d, size_t n, size_t *done) SSL(SSLGetBufferedReadSize, size_t *n)
+
+#pragma mark sysctl
+__attribute__((constructor)) static void IgnorePipes(void) { signal(SIGPIPE, SIG_IGN); }  // see SO_NOSIGPIPE
+int sysctlbyname(const char *name, void *old, size_t *n, void *new_, size_t newLength) {
+  if (new_) { errno = EPERM; return -1; }
+  const void *value = NULL;
+  size_t size = 0;
+  int cpus = get_nprocs();
+  struct sysinfo info;
+  sysinfo(&info);
+  int64_t memory = (int64_t)info.totalram * info.mem_unit;
+  const char *text = !strcmp(name, "hw.machine") ? "iPhone17,3" : !strcmp(name, "hw.model") ? "D47AP" : !strcmp(name, "kern.osversion") ? "22A3354" : NULL;
+  if (text) value = text, size = strlen(text) + 1;
+  else if (!strcmp(name, "hw.ncpu") || !strcmp(name, "hw.logicalcpu") || !strcmp(name, "hw.physicalcpu") || !strcmp(name, "hw.activecpu")) value = &cpus, size = sizeof cpus;
+  else if (!strcmp(name, "hw.memsize")) value = &memory, size = sizeof memory;
+  else { errno = ENOENT; return -1; }
+  if (!old) { if (n) *n = size; return 0; }
+  if (*n < size) { errno = ENOMEM; return -1; }
+  memcpy(old, value, size);
+  *n = size;
+  return 0;
+}

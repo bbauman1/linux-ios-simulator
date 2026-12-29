@@ -136,6 +136,7 @@ extension ViewHost {
         case .dragging(let handler, let origin): handler.ended(dragPoint(touch, time), origin)
         case .scrolling(let id):
             guard let target = interaction(id) else { break }
+            if let node = node(where: { $0.id == id })?.node, TouchTracker.rubberBand(touch.stretch.height, node.frame.height) > RefreshableContent<EmptyView>.pullDistance { target.onRefresh?() }
             let axes = target.scrollAxes, velocity = CGSize(width: axes.contains(.horizontal) ? velocity.width : 0, height: axes.contains(.vertical) ? velocity.height : 0)
             let isFast = hypot(velocity.width, velocity.height) > 50 && touch.stretch == .zero
             if target.settlesOnTargets || !isFast {
@@ -241,8 +242,8 @@ extension ViewHost {
             guard distance > Self.slop, touch.held == nil else { continue }
             if let goBack = interaction.goBack, touch.start.x < 24, isHorizontal, moved.width > 0 { choose(.spent); return goBack() }
             // Pulled down at its top, the content of a sheet moves the sheet.
-            if interaction.onScroll != nil, !isHorizontal, moved.height > 0, interaction.scrollPosition.y <= 0, touch.targets.contains(where: { $0.interaction.pull != nil }) { continue }
-            if let pull = interaction.pull, !isHorizontal, moved.height > 0 { return choose(.dragging(pull, origin: .zero)) }
+            if interaction.onScroll != nil, !isHorizontal, interaction.scrollPosition.y <= 0, touch.targets.contains(where: { $0.interaction.pull != nil && (moved.height > 0 || $0.interaction.pullsBothWays) }) { continue }
+            if let pull = interaction.pull, !isHorizontal, moved.height > 0 || interaction.pullsBothWays { return choose(.dragging(pull, origin: .zero)) }
             // The handle stays pressed while it moves.
             if interaction.onSlide != nil { touch.phase = .sliding(node: id); return }
             if interaction.onScroll != nil, interaction.scrollAxes.contains(isHorizontal ? .horizontal : .vertical) { return choose(.scrolling(node: id)) }

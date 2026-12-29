@@ -25,6 +25,7 @@
 #ifdef __OBJC__
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
+#include <Security/Security.h>
 #include <os/lock.h>
 // Apple's runtime finds methods by name alone. libobjc2 also compares the type encoding, so a method
 // added at run time with a loosely written encoding ("v:@") would never be called. These use the
@@ -33,8 +34,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-IMP SIMClassReplaceMethod(Class cls, SEL name, IMP imp, const char *types);
-BOOL SIMClassAddMethod(Class cls, SEL name, IMP imp, const char *types);
+_Null_unspecified IMP SIMClassReplaceMethod(_Null_unspecified Class cls, _Null_unspecified SEL name, _Null_unspecified IMP imp, const char *_Null_unspecified types);
+BOOL SIMClassAddMethod(_Null_unspecified Class cls, _Null_unspecified SEL name, _Null_unspecified IMP imp, const char *_Null_unspecified types);
 #ifdef __cplusplus
 }
 #endif
@@ -43,6 +44,13 @@ BOOL SIMClassAddMethod(Class cls, SEL name, IMP imp, const char *types);
 enum { kNilOptions = 0 };
 enum { noErr = 0 };
 #define NSMachErrorDomain NSMACHErrorDomain
+@interface NSData (SIMFoundation)
+- (nullable instancetype)initWithBase64Encoding:(nonnull NSString *)string;
+- (nonnull NSString *)base64Encoding;
+@end
+#ifndef NSLocalizedStringWithDefaultValue
+#define NSLocalizedStringWithDefaultValue(key_, table_, bundle_, value_, comment_) [(bundle_) localizedStringForKey:(key_) value:(value_) table:(table_)]
+#endif
 @interface NSThread (SIMFoundation)
 /// Kept for source compatibility: every thread runs at the same priority.
 @property double threadPriority;
@@ -71,6 +79,11 @@ enum { noErr = 0 };
 #ifndef OS_UNFAIR_LOCK_AVAILABILITY
 #define OS_UNFAIR_LOCK_AVAILABILITY
 #endif
+#include <netinet/in.h>
+// BSD's socket addresses begin with their own length, which Linux's lack. What is written there goes into bytes that Linux ignores.
+#define sin_len sin_zero[0]
+#define sin6_len sin6_flowinfo
+#define SO_NOSIGPIPE 0x1022  // setsockopt refuses it, and needn't know: SIGPIPE is ignored in every app
 #include <pthread.h>
 #include <sys/syscall.h>
 #include <unistd.h>

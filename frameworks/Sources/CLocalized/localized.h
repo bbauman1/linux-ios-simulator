@@ -18,3 +18,5 @@ int32_t sim_add32(int32_t amount, volatile int32_t *value);
 int64_t sim_add64(int64_t amount, volatile int64_t *value);
 bool sim_swap32(int32_t old, int32_t new_value, volatile int32_t *value);
 bool sim_swap64(int64_t old, int64_t new_value, volatile int64_t *value);
+// Where the words (with what is between them) or sentences of a text end, and ICU's kind for each: from 100 a number, from 200 a word.
+int32_t sim_text_breaks(bool words, const uint16_t *text, int32_t length, int32_t *ends, int32_t *kinds, int32_t capacity);

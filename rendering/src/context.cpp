@@ -12,7 +12,9 @@
 #include "include/codec/SkWebpDecoder.h"
 #include "include/effects/SkGradient.h"
 #include "include/effects/SkImageFilters.h"
+#include "include/effects/SkLumaColorFilter.h"
 #include "include/effects/SkRuntimeEffect.h"
+#include "src/core/SkCanvasPriv.h"
 #include "include/encode/SkJpegEncoder.h"
 #include "include/encode/SkPngEncoder.h"
 
@@ -50,7 +52,7 @@ SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stri
     return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(rgba_info(w, h, premul), px, (size_t)stride)), scale);
 }
 SrImage *sr_image_copy_with_scale(const SrImage *i, double scale) { return i ? wrap_image(i->image, scale) : nullptr; }
-static std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
+std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
     static const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(), SkJpegDecoder::Decoder(), SkWebpDecoder::Decoder()};
     return SkCodec::MakeFromData(SkData::MakeWithCopy(data, length), decoders);
@@ -131,6 +133,26 @@ static sk_sp<SkBlender> glass_blender(int m) {
     }();
     return all[m - SR_BLEND_GLASS_TINT_LIGHT];
 }
+// The shadow of iOS menus deepens colours more than black would, and a little differently for each: white loses the shadow's
+// alpha, mid grey 1.4 times that, pure red 2.7 times, while blue also gains some red and green. Fitted to
+// test-apps/shadow-probe, 22 colours, within 1 level of 255 on average.
+static sk_sp<SkBlender> menu_shadow_blender() {
+    static const auto blender = [] {
+        auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
+            "half4 main(half4 s, half4 d) {"
+            "  half a = s.a + d.a * (1 - s.a);"
+            "  half3 c = d.a > 0 ? d.rgb / d.a : half3(0);"
+            "  half3 q = c * c, x = half3(c.r * c.g, c.r * c.b, c.g * c.b);"
+            "  half3 loss = half3("
+            "    dot(c, half3(3.49, 1.85, -0.86)) + dot(q, half3(-0.81, -0.84, 0.09)) + dot(x, half3(-2.02, -0.12, 0.21)),"
+            "    dot(c, half3(1.01, 4.27, -1.13)) + dot(q, half3(-0.25, -1.90, 0.21)) + dot(x, half3(-1.47, 0.14, 0.15)),"
+            "    dot(c, half3(0.99, 1.84, 1.81)) + dot(q, half3(-0.23, -0.84, -0.15)) + dot(x, half3(-0.88, -0.52, -1.01)));"
+            "  return half4(clamp(c - s.a * loss, 0, 1) * d.a, a);"
+            "}"));
+        return effect ? effect->makeBlender(nullptr) : nullptr;
+    }();
+    return blender;
+}
 static SkBlendMode blend_mode(int m) {
     using B = SkBlendMode;
     static const B t[] = {B::kSrcOver, B::kMultiply, B::kScreen, B::kOverlay, B::kDarken, B::kLighten, B::kColorDodge,
@@ -140,7 +162,9 @@ static SkBlendMode blend_mode(int m) {
     return (unsigned)m < std::size(t) ? t[m] : B::kSrcOver;
 }
 void set_blend(SkPaint &p, int m) {
-    if (is_glass_blend(m)) p.setBlender(glass_blender(m)); else p.setBlendMode(blend_mode(m));
+    if (is_glass_blend(m)) p.setBlender(glass_blender(m));
+    else if (m == SR_BLEND_MENU_SHADOW) p.setBlender(menu_shadow_blender());
+    else p.setBlendMode(blend_mode(m));
 }
 SkSamplingOptions sampling(int f) {
     if (f == SR_FILTER_NONE) return SkSamplingOptions(SkFilterMode::kNearest);
@@ -509,6 +533,26 @@ SrAffine sr_context_get_ctm(const SrContext *c) {
 }
 void sr_context_clip_rect(SrContext *c, SrRect r) { NEED_CANVAS(); c->canvas->clipRect(sk(r), c->s().aa); }
 void sr_context_clip_path(SrContext *c, const SrPath *p, bool eo) { NEED_CANVAS(); c->canvas->clipPath(p ? p->drawn(eo) : SkPath(), c->s().aa); }
+void sr_context_clip_image(SrContext *c, const SrImage *i, SrRect r, bool upside_down) {
+    NEED_CANVAS();
+    if (!i || !i->image) return;
+    const SkRect to = sk(r);
+    SkMatrix m = SkMatrix::RectToRectOrIdentity(SkRect::Make(i->image->bounds()), to);
+    if (upside_down) m.postConcat(SkMatrix::MakeAll(1, 0, 0, 0, -1, to.top() + to.bottom(), 0, 0, 1));
+    auto shader = i->image->makeShader(SkTileMode::kClamp, SkTileMode::kClamp, sampling(c->s().filter), &m);
+    if (i->image->isOpaque()) shader = shader->makeWithColorFilter(SkLumaColorFilter::Make());
+    c->canvas->clipRect(to, c->s().aa);
+    c->canvas->clipShader(std::move(shader));
+}
+void sr_context_reset_clip(SrContext *c) { NEED_CANVAS(); SkCanvasPriv::ResetClip(c->canvas); }
+SrPath *sr_context_copy_stroke_outline(const SrContext *c, const SrPath *p) {
+    if (!c || !p) return nullptr;
+    auto &s = c->stack.back();
+    SrPath *dashed = s.dash.empty() ? nullptr : sr_path_copy_dashed(p, s.dash_phase, s.dash.data(), (int32_t)s.dash.size());
+    SrPath *r = sr_path_copy_stroked(dashed ? dashed : p, s.width, (SrLineCap)s.cap, (SrLineJoin)s.join, s.miter);
+    sr_release(dashed);
+    return r;
+}
 SrRect sr_context_get_clip_bounds(const SrContext *c) { NEED_CANVAS(SrRect{}); return sr(c->canvas->getLocalClipBounds()); }
 
 #define SETTER(name, type, stmt) void sr_context_set_##name(SrContext *c, type v) { if (c) { auto &s = c->s(); stmt; } }

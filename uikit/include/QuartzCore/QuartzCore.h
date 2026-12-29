@@ -158,6 +158,9 @@ CG_EXTERN NSString *const kCAOnOrderIn, *const kCAOnOrderOut, *const kCATransiti
 
 typedef NSString *CAGradientLayerType NS_TYPED_ENUM;
 CG_EXTERN CAGradientLayerType const kCAGradientLayerAxial, kCAGradientLayerRadial, kCAGradientLayerConic;
+/// Holds layers in three dimensions without flattening them, and shows nothing itself.
+@interface CATransformLayer : CALayer
+@end
 @interface CAGradientLayer : CALayer
 /// CGColorRefs.
 @property(nonatomic, copy, nullable) NSArray *colors;
@@ -186,3 +189,4 @@ NS_ASSUME_NONNULL_END
 #if __has_include(<OpenGLES/EAGLDrawable.h>)
 #import <OpenGLES/EAGLDrawable.h>
 #endif
+#import <QuartzCore/CAEmitterLayer.h>

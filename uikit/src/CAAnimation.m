@@ -34,11 +34,23 @@ CATransitionSubtype const kCATransitionFromRight = @"fromRight", kCATransitionFr
 - (void)runActionForKey:(NSString *)e object:(id)o arguments:(NSDictionary *)d { if ([o isKindOfClass:[CALayer class]]) [o addAnimation:self forKey:e]; }
 @end
 
+CAValueFunctionName const kCAValueFunctionRotateX = @"rotateX", kCAValueFunctionRotateY = @"rotateY", kCAValueFunctionRotateZ = @"rotateZ";
+CAValueFunctionName const kCAValueFunctionScale = @"scale", kCAValueFunctionScaleX = @"scaleX", kCAValueFunctionScaleY = @"scaleY", kCAValueFunctionScaleZ = @"scaleZ";
+CAValueFunctionName const kCAValueFunctionTranslate = @"translate", kCAValueFunctionTranslateX = @"translateX", kCAValueFunctionTranslateY = @"translateY", kCAValueFunctionTranslateZ = @"translateZ";
+@implementation CAValueFunction
++ (instancetype)functionWithName:(CAValueFunctionName)n { CAValueFunction *f = [self new]; f->_name = [n copy]; return f; }
+@end
+static NSString *PathOf(CAPropertyAnimation *a) {
+  NSString *f = a.valueFunction.name;
+  if (!f || ![a.keyPath isEqual:@"transform"]) return a.keyPath;
+  NSString *kind = [f hasPrefix:@"rotate"] ? @"rotation" : [f hasPrefix:@"scale"] ? @"scale" : @"translation", *axis = [f substringFromIndex:[f length] - 1].lowercaseString;
+  return [@"xyz" containsString:axis] ? [NSString stringWithFormat:@"transform.%@.%@", kind, axis] : [@"transform.function." stringByAppendingString:f];
+}
 @implementation CAPropertyAnimation
 + (instancetype)animationWithKeyPath:(NSString *)p { CAPropertyAnimation *a = [self new]; a.keyPath = p; return a; }
 - (id)copyWithZone:(NSZone *)z {
   CAPropertyAnimation *a = [super copyWithZone:z];
-  a.keyPath = _keyPath; a.additive = _additive; a.cumulative = _cumulative;
+  a.valueFunction = _valueFunction; a.keyPath = _keyPath; a.additive = _additive; a.cumulative = _cumulative;
   return a;
 }
 @end
@@ -271,7 +283,7 @@ static SrFillMode Fill(NSString *m) {
 // +1, or NULL if the key path or the values aren't ones we know.
 static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inherited) {
   SIMKey k;
-  if (!KeyNamed(p.keyPath, &k)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); return NULL; }
+  if (!KeyNamed(PathOf(p), &k)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); return NULL; }
   CFTimeInterval d = DurationOf(p, inherited);
   double shown[kMax] = {0}, model[kMax] = {0};
   int n = 0;
@@ -358,7 +370,7 @@ static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inh
   int i = 0;
   for (CAPropertyAnimation *p in g.animations) {
     SIMKey k;
-    if (![p isKindOfClass:[CAPropertyAnimation class]] || !KeyNamed(p.keyPath, &k) || k.key == SR_KEY_PATH) continue;
+    if (![p isKindOfClass:[CAPropertyAnimation class]] || !KeyNamed(PathOf(p), &k) || k.key == SR_KEY_PATH) continue;
     SrLayerProperty whole = Whole(k.key);
     double v[kMax];
     int n = sr_layer_get(self.srLayer, whole, v, kMax);

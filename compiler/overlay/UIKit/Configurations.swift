@@ -69,6 +69,10 @@ public struct _UIButtonConfigurationValue: _ObjectValue {
   public static func bordered() -> Self { Self(_ObjectiveCType.bordered()) }
   public static func borderedTinted() -> Self { Self(_ObjectiveCType.borderedTinted()) }
   public static func borderedProminent() -> Self { Self(_ObjectiveCType.borderedProminent()) }
+  public static func glass() -> Self { Self(_ObjectiveCType.glass()) }
+  public static func prominentGlass() -> Self { Self(_ObjectiveCType.prominentGlass()) }
+  public static func clearGlass() -> Self { Self(_ObjectiveCType.clearGlass()) }
+  public static func prominentClearGlass() -> Self { Self(_ObjectiveCType.prominentClearGlass()) }
 
   public mutating func setDefaultContentInsets() { _own().setDefaultContentInsets() }
   public var attributedTitle: AttributedString? {

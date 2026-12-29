@@ -60,6 +60,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   CGFloat _scroll;  // how far the text has moved left to keep the caret in view
   BOOL _editing;
 }
+@synthesize inputView = _inputView, inputAccessoryView = _inputAccessoryView;
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _shown = [NSMutableAttributedString new];

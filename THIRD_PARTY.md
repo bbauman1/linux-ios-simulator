@@ -11,7 +11,8 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | Lines of the [Swift](https://github.com/swiftlang/swift) compiler and runtime, inside a patch that changes them | `compiler/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | Lines of [libobjc2](https://github.com/gnustep/libobjc2), inside a patch that changes them | `compiler/patches/` | MIT, [text](compiler/patches/LICENSE-libobjc2.txt) |
 | Lines of [swift-foundation](https://github.com/swiftlang/swift-foundation), inside a patch that changes them | `compiler/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
-| `CGFloat.swift` from [swift-corelibs-foundation](https://github.com/swiftlang/swift-corelibs-foundation) | `compiler/overlay/CoreFoundation/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
+| Lines of [GNUstep Base](https://github.com/gnustep/libs-base), inside a patch that changes them | `compiler/patches/gnustep-base-home-and-run-loop.patch` | LGPL-2.1, unlike the rest of this repository, [text](compiler/patches/LICENSE-gnustep-base.txt) |
+| `CGFloat.swift` and the files in `corelibs/`, some shortened, from [swift-corelibs-foundation](https://github.com/swiftlang/swift-corelibs-foundation) | `compiler/overlay/CoreFoundation/`, `compiler/overlay/Foundation/corelibs/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | [OpenCombine](https://github.com/OpenCombine/OpenCombine), as one module | `swiftui/Sources/Combine/` | MIT, [text](swiftui/Sources/Combine/LICENSE-OpenCombine) |
 | Lines of [swift-foundation](https://github.com/swiftlang/swift-foundation), inside a patch that changes them | `frameworks/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | Files that [CocoaPods](https://github.com/CocoaPods/CocoaPods) generates in a project, as a test fixture | `xcode-build/Tests/SimBuildCoreTests/Fixtures/Pods/` | MIT |
@@ -38,7 +39,8 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 
 HarfBuzz, FreeType, ICU, libpng, libjpeg-turbo, libwebp, zlib, Expat, libxml2, SQLite, curl and FFmpeg, and the fonts Inter,
 JetBrains Mono, Liberation, DejaVu, Noto and Noto Color Emoji. Each package has its license in `/usr/share/doc/<package>/copyright`.
-`objc-frameworks/` draws OpenGL ES with [Mesa](https://www.mesa3d.org) (MIT), which `setup` does not install yet.
+`objc-frameworks/` draws OpenGL ES with [Mesa](https://www.mesa3d.org) (MIT) and links [OpenSSL](https://www.openssl.org) 3 (Apache 2.0) for
+its CommonCrypto. `setup` does not install Mesa yet.
 The English hyphenation patterns (`hyphen-en-us`) are read from their own file while an app runs.
 
 ## In a ready-made package

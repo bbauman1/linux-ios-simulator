@@ -1051,6 +1051,22 @@ static void other_scripts() {
     sr_release(l); sr_release(x);
 }
 
+// Half-covering black in the menus' shadow mode, against the values in test-apps/shadow-probe carried on to that strength.
+static void menu_shadow() {
+    struct { SrColor from; int to[3]; } cases[] = {
+        {{1, 1, 1, 1}, {236, 236, 236}}, {{128 / 255., 128 / 255., 128 / 255., 1}, {102, 103, 101}}, {{0, 0, 0, 1}, {0, 0, 0}},
+        {{1, 0, 0, 1}, {204, 0, 0}}, {{0, 0, 1, 1}, {14, 17, 224}}, {{48 / 255., 176 / 255., 199 / 255., 1}, {34, 149, 168}},
+    };
+    for (auto &c : cases) {
+        SrLayer *root = box(sr_rect(0, 0, 40, 40), c.from), *shade = box(sr_rect(10, 0, 30, 40), {0, 0, 0, 19 / 255.}, root);
+        double mode = SR_BLEND_MENU_SHADOW;
+        sr_layer_set(shade, SR_BLEND_MODE, &mode, 1);
+        Pixels p = render(root, 40, 40, 1);
+        CHECK(is(p.at(20, 20), c.to[0], c.to[1], c.to[2]));
+        CHECK(is(p.at(5, 20), (int)std::lround(c.from.r * 255), (int)std::lround(c.from.g * 255), (int)std::lround(c.from.b * 255)));
+        sr_release(root);
+    }
+}
 // Placing a layout's glyphs one by one gives the same picture as drawing the layout.
 static void glyph_runs() {
     SrFont *font = sr_font_create("system", 17, 400, false);
@@ -1294,8 +1310,72 @@ static void groups() {
     }
 }
 
+static std::string gif(const std::vector<SrImage *> &frames, const std::vector<double> &seconds, int loops) {
+    std::string out;
+    CHECK(sr_gif_encode(frames.data(), seconds.data(), (int)frames.size(), loops, [](void *u, const void *d, size_t n) { ((std::string *)u)->assign((const char *)d, n); }, &out));
+    return out;
+}
+static void image_files() {
+    // Three 4 x 2 frames: red, green with a hole on the left, blue.
+    std::vector<SrImage *> in;
+    for (int k = 0; k < 3; k++) {
+        uint8_t px[32] = {};
+        for (int i = 0; i < 8; i++) if (k != 1 || i % 4 > 1) px[i * 4 + k] = px[i * 4 + 3] = 255;
+        in.push_back(sr_image_create_rgba(px, 4, 2, 16, true, 1));
+    }
+    std::string file = gif(in, {0.1, 0.25, 0.02}, 0);
+    SrImageFile *f = sr_image_file_open(file.data(), file.size());
+    CHECK(sr_image_file_format(f) == SR_IMAGE_GIF && sr_image_file_is_complete(f) && sr_image_file_frame_count(f) == 3);
+    CHECK(sr_image_file_width(f) == 4 && sr_image_file_height(f) == 2 && sr_image_file_loop_count(f) == 0 && sr_image_file_has_alpha(f));
+    NEAR(sr_image_file_frame_duration(f, 1), 0.25, 1e-9); NEAR(sr_image_file_frame_duration(f, 3), 0, 0);
+    for (int k : {2, 1, 0, 1, 2}) {  // in any order
+        SrImage *i = sr_image_file_copy_frame(f, k, 0);
+        Pixels p = read(i);
+        CHECK(is(p.at(3, 1), k == 0 ? 255 : 0, k == 1 ? 255 : 0, k == 2 ? 255 : 0, 255, 0));
+        CHECK(p.at(0, 0)[3] == (k == 1 ? 0 : 255));
+        sr_release(i);
+    }
+    CHECK(!sr_image_file_copy_frame(f, 3, 0) && !sr_image_file_copy_frame(f, -1, 0));
+    SrImage *small = sr_image_file_copy_frame(f, 0, 2);
+    CHECK(sr_image_pixel_width(small) == 2 && sr_image_pixel_height(small) == 1);
+    sr_release(small); sr_release(f);
+    // Half a file still has its first frames.
+    f = sr_image_file_open(file.data(), file.size() * 2 / 3);
+    CHECK(f && !sr_image_file_is_complete(f) && sr_image_file_frame_count(f) >= 1 && sr_image_file_frame_count(f) < 3);
+    sr_release(f);
+    CHECK(!sr_image_file_open(file.data(), 8) && !sr_image_file_open("nonsense", 8) && !sr_image_file_open(nullptr, 0));
+    for (SrImage *i : in) sr_release(i);
+
+    // A long frame with many colours, so that codes reach 12 bits and start over.
+    std::vector<uint8_t> px(200 * 100 * 4, 255);
+    uint32_t r = 1;
+    for (size_t i = 0; i < px.size(); i += 4) r = r * 1103515245 + 12345, px[i] = (r >> 16) % 6 * 51, px[i + 1] = (r >> 20) % 6 * 51, px[i + 2] = (r >> 24) % 6 * 51;
+    SrImage *noise = sr_image_create_rgba(px.data(), 200, 100, 800, true, 1);
+    file = gif({noise}, {0}, -1);
+    f = sr_image_file_open(file.data(), file.size());
+    SrImage *back = sr_image_file_copy_frame(f, 0, 0);
+    CHECK(read(back).v == px && sr_image_file_loop_count(f) == -1 && !sr_image_file_has_alpha(f));
+    sr_release(back); sr_release(f);
+
+    std::string jpeg;
+    sr_image_encode(noise, 0.9, [](void *u, const void *d, size_t n) { ((std::string *)u)->assign((const char *)d, n); }, &jpeg);
+    f = sr_image_file_open(jpeg.data(), jpeg.size());
+    CHECK(sr_image_file_format(f) == SR_IMAGE_JPEG && sr_image_file_is_complete(f) && sr_image_file_frame_count(f) == 1 && !sr_image_file_has_alpha(f));
+    small = sr_image_file_copy_frame(f, 0, 37);
+    CHECK(sr_image_pixel_width(small) == 37 && sr_image_pixel_height(small) == 19);
+    sr_release(small); sr_release(f); sr_release(noise);
+
+    // Stored lying on its side (6): the first pixel of the file belongs at the top right.
+    const uint8_t side[] = {255, 0, 0, 255, 0, 255, 0, 255};
+    SrImage *lying = sr_image_create_rgba(side, 2, 1, 8, true, 1), *up = sr_image_copy_upright(lying, 6);
+    Pixels p = read(up);
+    CHECK(p.w == 1 && p.h == 2 && is(p.at(0, 0), 255, 0, 0) && is(p.at(0, 1), 0, 255, 0));
+    CHECK(!sr_image_copy_upright(lying, 9));
+    sr_release(lying); sr_release(up);
+}
+
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

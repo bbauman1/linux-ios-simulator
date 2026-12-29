@@ -6,7 +6,16 @@ typedef NS_ENUM(NSInteger, UIModalPresentationStyle) {
   UIModalPresentationOverFullScreen, UIModalPresentationOverCurrentContext, UIModalPresentationPopover, UIModalPresentationNone = -1, UIModalPresentationAutomatic = -2,
 };
 typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCoverVertical, UIModalTransitionStyleFlipHorizontal, UIModalTransitionStyleCrossDissolve, UIModalTransitionStylePartialCurl };
-@interface UIViewController : UIResponder <NSCoding, UITraitEnvironment>
+@protocol UIViewControllerTransitionCoordinator;
+@class UITraitCollection;
+@protocol UIContentContainer <NSObject>
+@property(nonatomic, readonly) CGSize preferredContentSize;
+- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)container;
+/// Nothing turns or resizes the screen yet, so only the app's own code calls these.
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
+- (void)willTransitionToTraitCollection:(UITraitCollection *)newCollection withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
+@end
+@interface UIViewController : UIResponder <NSCoding, UITraitEnvironment, UIContentContainer>
 @property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 - (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder;

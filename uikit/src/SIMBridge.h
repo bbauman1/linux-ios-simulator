@@ -13,6 +13,10 @@ static inline SrColor SIMColor(CGColorRef _Nullable c) {
 }
 
 // The objects behind CGPathRef, CGImageRef and CGContextRef.
+// What CFGetTypeID (objc-frameworks) asks objects that aren't Foundation's for. Core Foundation's own numbers are below 100.
+enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMTypeContext };
+#define SIM_TYPE_ID(n) - (unsigned long)sim_cfTypeID { return n; }
+
 @interface SIMCGColor : NSObject { @public CGFloat c[4]; }
 @end
 @interface SIMCGPath : NSObject { @public SrPath *_p; }
@@ -21,13 +25,14 @@ static inline SrColor SIMColor(CGColorRef _Nullable c) {
 @interface SIMCGImage : NSObject { @public SrImage *_i; }
 - (instancetype)initTaking:(SrImage *)i;
 @end
-@interface SIMCGContext : NSObject { @public SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; CGFloat _flipped; /* a bitmap's height: its y axis points up */ }
+@interface SIMCGContext : NSObject { @public SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; NSMutableArray<NSNumber *> *_textModes; /* one for each saved state */ CGFloat _flipped; /* a bitmap's height: its y axis points up */ }
 - (instancetype)initTaking:(SrContext *)c;
 @property(nonatomic, readonly) CGContextRef ref;
 @end
 extern SrPath *_Nullable SIMPath(CGPathRef _Nullable p);
 extern SrImage *_Nullable SIMImage(CGImageRef _Nullable i);
 extern SrContext *_Nullable SIMContext(CGContextRef _Nullable c);
+extern CGTextDrawingMode SIMTextMode(CGContextRef _Nonnull c);
 
 /// Parameters in force inside a UIView animation block. nil outside one.
 @interface SIMAnimationState : NSObject

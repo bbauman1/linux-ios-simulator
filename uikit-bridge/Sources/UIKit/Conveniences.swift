@@ -2,11 +2,18 @@ import SimObjC
 // Initializers and methods that Apple adds for Swift, mostly for their default arguments.
 
 extension UIAction {
-    public convenience init(title: String = "", image: UIImage? = nil, identifier: String? = nil, discoverabilityTitle: String? = nil,
+    public convenience init(title: String = "", image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
                             attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
         self.init(title: title, image: image, identifier: identifier, handler: handler)
         if !attributes.isEmpty { self.attributes = attributes }
         if state != .off { self.state = state }
+    }
+}
+extension UIBarButtonItem {
+    public convenience init(title: String? = nil, image: UIImage? = nil, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
+        self.init(primaryAction: primaryAction, menu: menu)
+        if let title { self.title = title }
+        if let image { self.image = image }
     }
 }
 // `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
@@ -42,8 +49,9 @@ public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kS
 
 // UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
 extension UIView: UIAppearance, UIAppearanceContainer {}
+extension UIBarItem: UIAppearance {}
 extension UIViewController: UIAppearanceContainer {}
-extension UIAppearance where Self: UIView {
+extension UIAppearance where Self: _SIMObject {
     public static func appearance() -> Self { appearance(whenContainedInInstancesOf: []) }
     public static func appearance(whenContainedInInstancesOf containers: [any UIAppearanceContainer.Type]) -> Self {
         let c = _classes.objc(for: Self.self), s = so_sel("appearanceWhenContainedInInstancesOfClasses:")

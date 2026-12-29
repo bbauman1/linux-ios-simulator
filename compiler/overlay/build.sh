@@ -30,3 +30,10 @@ build Foundation -enable-bare-slash-regex -Xfrontend -disable-autolink-library -
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"
 mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o}
+# Darwin sits in a folder of its own, because packages that also support Linux ask whether it exists.
+D=$here/../../frameworks
+mkdir -p "$out/darwin/include"; cp -r "$D"/modules/darwin/include/* "$out/darwin/include/"
+clang -O2 -fPIC -I "$D/modules" -c "$D/Sources/Darwin/darwin.c" -o "$out/darwin.o"
+"$SWIFTC" "${F[@]}" -O -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin -emit-library -emit-module \
+  -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -o "$out/lib/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" "$D/Sources/Darwin/Darwin.swift" "$out/darwin.o"
+rm "$out/darwin.o"

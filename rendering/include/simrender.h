@@ -125,6 +125,28 @@ SR_API bool sr_image_read_rgba(const SrImage *, void *out, int64_t bytes_per_row
 // Calls `write` once with the encoded bytes. jpeg_quality < 0 means PNG.
 typedef void (*SrDataWriter)(void *user, const void *bytes, size_t length);
 SR_API bool sr_image_encode(const SrImage *, double jpeg_quality, SrDataWriter write, void *user);
+// Turns pixels that are stored in one of Exif's orientations (1 to 8) upright.
+SR_API SrImage *sr_image_copy_upright(const SrImage *, int32_t orientation);
+
+// An image file that may have several frames: PNG (first frame only), JPEG, WebP or GIF. Reads as much as there is of a file
+// that is still loading; NULL until the size is known. Frames are complete pictures, with earlier frames already drawn under them.
+typedef struct SrImageFile SrImageFile;
+typedef enum { SR_IMAGE_UNKNOWN = 0, SR_IMAGE_PNG, SR_IMAGE_JPEG, SR_IMAGE_WEBP, SR_IMAGE_GIF } SrImageFormat;
+SR_API SrImageFile *sr_image_file_open(const void *data, size_t length);  // copies the data; free with sr_release
+SR_API SrImageFormat sr_image_file_format(const SrImageFile *);
+SR_API bool sr_image_file_is_complete(const SrImageFile *);
+SR_API int32_t sr_image_file_frame_count(const SrImageFile *);
+SR_API int32_t sr_image_file_width(const SrImageFile *);   // pixels, as stored
+SR_API int32_t sr_image_file_height(const SrImageFile *);
+SR_API int32_t sr_image_file_orientation(const SrImageFile *);  // Exif, 1 to 8
+SR_API bool sr_image_file_has_alpha(const SrImageFile *);
+SR_API double sr_image_file_frame_duration(const SrImageFile *, int32_t frame);  // seconds, as written in the file
+SR_API int32_t sr_image_file_loop_count(const SrImageFile *);  // how often to play; 0 = forever, -1 = not given
+// Shrinks the frame if its longer side is over max_size pixels, which is fast for JPEG. 0 = full size. Safe on any thread.
+SR_API SrImage *sr_image_file_copy_frame(SrImageFile *, int32_t frame, int32_t max_size);
+// Writes an animation at the size of the first image. `seconds` holds each frame's duration. `loops` as above. At most 255
+// colours a frame, without dithering.
+SR_API bool sr_gif_encode(const SrImage *const *images, const double *seconds, int32_t count, int32_t loops, SrDataWriter write, void *user);
 
 // ---------------------------------------------------------------- drawing
 typedef enum {  // same numbering as CGBlendMode
@@ -137,7 +159,11 @@ typedef enum {  // same numbering as CGBlendMode
     SR_BLEND_PLUS_LIGHTER,
     // For what sits on Liquid Glass and lets the light behind through, measured on the tab bar and alerts of iOS 27.2:
     // coloured labels, and the capsule that marks a selection (any opaque colour; only its shape counts).
-    SR_BLEND_GLASS_TINT_LIGHT = 100, SR_BLEND_GLASS_TINT_DARK, SR_BLEND_GLASS_FILL_LIGHT, SR_BLEND_GLASS_FILL_DARK
+    SR_BLEND_GLASS_TINT_LIGHT = 100, SR_BLEND_GLASS_TINT_DARK, SR_BLEND_GLASS_FILL_LIGHT, SR_BLEND_GLASS_FILL_DARK,
+    // The shadow of iOS 18's menus, which changes the colours behind more than black does. For a layer that holds only the
+    // shadow, in black, with the panel's own area masked out. Its place and size, also measured: a shadow path of the panel's
+    // rectangle grown by 44.4 points on each side, shadow opacity 0.087, radius 37.5, no offset.
+    SR_BLEND_MENU_SHADOW = 110
 } SrBlendMode;
 typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
@@ -167,7 +193,12 @@ SR_API void sr_context_concat(SrContext *, SrAffine);
 SR_API SrAffine sr_context_get_ctm(const SrContext *);  // excludes the scale factor
 SR_API void sr_context_clip_rect(SrContext *, SrRect);
 SR_API void sr_context_clip_path(SrContext *, const SrPath *, bool even_odd);
+// Clips by an image's alpha, or by its brightness if it is opaque. `upside_down` for contexts whose y axis points up.
+SR_API void sr_context_clip_image(SrContext *, const SrImage *, SrRect, bool upside_down);
+SR_API void sr_context_reset_clip(SrContext *);  // until the state is restored; clips by an image stay
 SR_API SrRect sr_context_get_clip_bounds(const SrContext *);
+// The outline that stroking the path would fill, with the line width, dashes and so on in force.
+SR_API SrPath *sr_context_copy_stroke_outline(const SrContext *, const SrPath *);
 
 // Graphics state, saved and restored with the context.
 SR_API void sr_context_set_fill_color(SrContext *, SrColor);

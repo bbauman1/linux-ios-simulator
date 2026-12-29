@@ -110,6 +110,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 - (void)willMoveToWindow:(nullable UIWindow *)newWindow;
 - (void)didMoveToWindow;
 
+/// Closes the keyboard if it belongs to this view or one inside it.
+- (BOOL)endEditing:(BOOL)force;
 - (void)addInteraction:(id<UIInteraction>)interaction;
 - (void)removeInteraction:(id<UIInteraction>)interaction;
 @property(nonatomic, copy) NSArray<id<UIInteraction>> *interactions;
@@ -126,6 +128,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 - (void)drawRect:(CGRect)rect;
 - (void)setNeedsDisplay;
 - (void)setNeedsDisplayInRect:(CGRect)rect;
+/// Shows only where this view, placed in the same coordinates, isn't clear.
+@property(nullable, nonatomic, strong) UIView *maskView NS_SWIFT_NAME(mask);
 @property(nonatomic) BOOL clipsToBounds;
 @property(nonatomic, copy, nullable) UIColor *backgroundColor;
 @property(nonatomic) CGFloat alpha;
@@ -144,6 +148,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g;
 
 @property(class, nonatomic, readonly) BOOL areAnimationsEnabled;
+/// How long the animation block that is running takes, or 0.
+@property(class, nonatomic, readonly) NSTimeInterval inheritedAnimationDuration;
 + (void)setAnimationsEnabled:(BOOL)enabled;
 + (void)performWithoutAnimation:(void (NS_NOESCAPE ^)(void))actions;
 + (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations;
