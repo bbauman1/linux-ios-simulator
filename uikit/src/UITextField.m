@@ -149,6 +149,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   return a;
 }
 - (UIColor *)simPlaceholderColor { return UIColor.placeholderTextColor; }
+- (UIColor *)simClearColor { return UIColor.secondaryLabelColor; }
 - (SrTextLayout *)simLayoutText { return SIMCreateTextLayout([self simVisible], CGSizeZero, 1, NSTextAlignmentLeft, NSLineBreakByClipping); }
 
 #pragma mark Layout
@@ -197,12 +198,12 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
     _clear = [_UITextFieldClearButton buttonWithType:UIButtonTypeCustom];
     UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"xmark.circle.fill"]];
     i.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17];
-    i.tintColor = UIColor.secondaryLabelColor;
     i.contentMode = UIViewContentModeCenter;
     [_clear addSubview:i];
     _clear.accessibilityLabel = @"Clear text";
     [_clear addTarget:self action:@selector(simClear) forControlEvents:UIControlEventTouchUpInside];
   }
+  _clear.subviews.firstObject.tintColor = self.simClearColor;
   [self simPlace:_clear on:clear at:[self clearButtonRectForBounds:b]];
   [self simPlace:_rightView on:!clear && [self simShows:_rightViewMode] at:[self rightViewRectForBounds:b]];
   CGRect r = _editing ? [self editingRectForBounds:b] : _shown.length ? [self textRectForBounds:b] : [self placeholderRectForBounds:b];

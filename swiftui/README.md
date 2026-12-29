@@ -39,8 +39,7 @@ apps look like iOS 18. `glassEffect(_:in:)`, `GlassEffectContainer` and the `.gl
 in either look. The glass itself is drawn by SimRender, described in `rendering/README.md`.
 
 Measured on test app 06 against iOS 27.2 in light and dark. Not done yet: the lens that lifts while dragging between tabs,
-glass search fields, sheets and menus, and the new shapes of lists, steppers and buttons. The tint on dark glass was
-measured with blue only.
+glass search fields, sheets and menus, and the new shapes of lists, steppers and buttons.
 
 ## How it is put together
 

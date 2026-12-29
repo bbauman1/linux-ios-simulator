@@ -72,6 +72,9 @@ shadow. Nothing else is needed on that layer; contents and sublayers go on top.
 Code that draws into an `SrContext` instead of layers calls `sr_context_fill_glass`, with a cache object it keeps for each
 piece of glass.
 
+Coloured labels on glass, and the capsule that marks the selected tab, let the light behind through. Draw them with
+`SR_BLEND_GLASS_TINT_LIGHT`, `SR_BLEND_GLASS_FILL_LIGHT` or their dark counterparts, as a layer's `SR_BLEND_MODE` or in a context.
+
 iOS switches small glass between light and dark to suit what is behind it. `sr_layer_glass_luminance` gives that
 brightness as of the last frame; UIKit and SwiftUI decide when to switch, and animate it.
 

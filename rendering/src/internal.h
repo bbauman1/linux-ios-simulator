@@ -108,7 +108,8 @@ inline SkMatrix sk(SrAffine t) {
 }
 inline SrRect sr(const SkRect &r) { return {{r.x(), r.y()}, {r.width(), r.height()}}; }
 
-SkBlendMode blend_mode(int mode);
+void set_blend(SkPaint &, int mode);
+bool is_glass_blend(int mode);
 SkSamplingOptions sampling(int filter);
 // Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's
 // matrix leads to real pixels even though it is recording.

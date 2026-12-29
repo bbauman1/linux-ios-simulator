@@ -40,6 +40,7 @@ if(SIMRENDER_LIBRARY)
   enable_testing()
   add_executable(uikit_tests tests/main.m)
   target_link_libraries(uikit_tests UIKit)
+  target_include_directories(uikit_tests PRIVATE ${SIMRENDER_INCLUDE})
   target_compile_definitions(uikit_tests PRIVATE
     TEXT_PROBE="${CMAKE_CURRENT_SOURCE_DIR}/../test-apps/text-probe/reference/iphone16-ios18.0"
     MOTION_TRACE="${CMAKE_CURRENT_SOURCE_DIR}/../test-apps/08-motion-uikit/reference/iphone16-ios18.0/curves.trace.json")
