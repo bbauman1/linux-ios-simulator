@@ -1,0 +1,21 @@
+{
+  "devices": ["ios27"],
+  "scenarios": [
+    { "args": ["-page", "controls"], "steps": [
+      { "shot": "controls" },
+      { "record": "controls" }, { "tap": "glass" }, { "wait": 1 }, { "tapLabel": "Month" }, { "wait": 1 }, { "tap": "switch" }, { "wait": 1 },
+      { "drag": [160, 430, 300, 430] }, { "wait": 1 }, { "stopRecord": true }, { "shot": "controls-changed" }
+    ] },
+    { "args": ["-page", "merge"], "steps": [
+      { "shot": "merge-closed" },
+      { "record": "merge" }, { "tap": "toggle" }, { "wait": 1.5 }, { "tap": "toggle" }, { "wait": 1.5 }, { "stopRecord": true },
+      { "tap": "toggle" }, { "wait": 1.5 }, { "shot": "merge-open" }
+    ] },
+    { "args": ["-page", "bars"], "steps": [
+      { "shot": "bars" },
+      { "record": "bars" }, { "swipe": [200, 650, 200, 300] }, { "wait": 2 }, { "stopRecord": true }, { "shot": "bars-minimized" },
+      { "swipe": [200, 300, 200, 650] }, { "wait": 2 }, { "swipe": [200, 300, 200, 650] }, { "wait": 2 }, { "shot": "bars-scrolled-back" },
+      { "tapLabel": "Library" }, { "wait": 1 }, { "shot": "bars-library" }
+    ] }
+  ]
+}
