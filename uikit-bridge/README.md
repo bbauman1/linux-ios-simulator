@@ -31,7 +31,7 @@ visibly from Apple's iOS 18.0 screenshots:
 | 01 hello | 0.4% |
 | 02 canvas | under 0.1%, and 3.7% on the text page |
 | 03 contacts | 0.5 to 1%, scrolled 3.7% |
-| 04 settings | 1.2 to 1.6%. Large accessibility text is not in `uikit/` yet |
+| 04 settings | 1.8 to 2.1%. Large accessibility text is not in `uikit/` yet |
 | 05 tasks | 0.2 to 0.6%. Saves its data and reads it back after a relaunch |
 | 06 store | 0.3 to 1.1% |
 | 08 motion | 0.3% on still frames. The clips are not compared |
