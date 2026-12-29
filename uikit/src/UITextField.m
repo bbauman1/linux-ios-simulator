@@ -115,17 +115,19 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)setSecureTextEntry:(BOOL)s { _secureTextEntry = s; [self simChanged]; }
 - (void)setBorderStyle:(UITextBorderStyle)s {
   _borderStyle = s;
-  self.layer.cornerRadius = s == UITextBorderStyleRoundedRect ? 5 : 0;
+  self.layer.cornerRadius = s == UITextBorderStyleRoundedRect ? (_simInAlert ? 7 : 5) : 0;
+  self.layer.cornerCurve = _simInAlert ? kCACornerCurveContinuous : kCACornerCurveCircular;
   self.layer.borderWidth = s == UITextBorderStyleNone ? 0 : s == UITextBorderStyleRoundedRect ? 1 / UIScreen.mainScreen.scale : 1;
   [self simBorderColor];
   [self simChanged];
 }
 - (void)simBorderColor {
   if (_borderStyle == UITextBorderStyleNone) return;
+  BOOL inAlert = _simInAlert;
   BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-  self.layer.borderColor = (dark ? [UIColor colorWithWhite:1 alpha:0.2] : [UIColor colorWithWhite:0 alpha:0.2]).CGColor;
+  self.layer.borderColor = (dark ? [UIColor colorWithWhite:1 alpha:_simInAlert ? 0.31 : 0.2] : [UIColor colorWithWhite:0 alpha:_simInAlert ? 0.26 : 0.2]).CGColor;
   if (_borderStyle == UITextBorderStyleRoundedRect && !self.backgroundColor)
-    self.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? UIColor.blackColor : UIColor.whiteColor; }];  // also in a sheet
+    self.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? (inAlert ? [UIColor colorWithRed:28 / 255.0 green:28 / 255.0 blue:30 / 255.0 alpha:1] : UIColor.blackColor) : UIColor.whiteColor; }];  // also in a sheet
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBorderColor]; [_editor setNeedsDisplay]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = self.tintColor; }
