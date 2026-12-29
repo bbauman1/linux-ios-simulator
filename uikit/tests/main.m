@@ -2678,6 +2678,11 @@ static void TestEditMenu(void) {
   m.menuItems = nil;
   [b resignFirstResponder];
 }
+static NSUInteger CountKind(NSArray<UIView *> *views, NSString *kind) {
+  NSUInteger n = 0;
+  for (UIView *v in views) n += [NSStringFromClass([v class]) isEqualToString:kind] + CountKind(v.subviews, kind);
+  return n;
+}
 static void TestKeyboard(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"text"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -2707,6 +2712,15 @@ static void TestKeyboard(NSString *root) {
   TapKeys(@"Hi");
   CHECK([SIMHostFindElement(@"name")[@"value"] isEqual:@"Hi"], "%@", SIMHostFindElement(@"name"));
   Both(dir, @"name-typed");
+  // Letters over held keys. They stay inside the screen, and go when the finger does.
+  NSUInteger before = CountKind([UIApplication.sharedApplication valueForKey:@"simWindows"], @"_UIKBKeyPopup");
+  SIMHostTouch(UITouchPhaseBegan, 1, Center(@"q")); SIMHostTouch(UITouchPhaseMoved, 1, Center(@"g")); SIMHostAdvance(0.05);
+  WriteOutput(dir, @"key-held-light");
+  CHECK(before == 0 && CountKind([UIApplication.sharedApplication valueForKey:@"simWindows"], @"_UIKBKeyPopup") == 1);
+  SIMHostTouch(UITouchPhaseMoved, 1, Center(@"p")); SIMHostAdvance(0.05);
+  WriteOutput(dir, @"key-held-edge-light");
+  SIMHostTouch(UITouchPhaseCancelled, 1, Center(@"p")); SIMHostAdvance(0.05);
+  CHECK(CountKind([UIApplication.sharedApplication valueForKey:@"simWindows"], @"_UIKBKeyPopup") == 0);
   SIMHostTap(Center(@"next")); SIMHostAdvance(1);
   Both(dir, @"email-keyboard");
   CHECK(end.size.height == 336);
