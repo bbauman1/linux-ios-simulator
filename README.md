@@ -19,7 +19,7 @@ against clean-room versions of SwiftUI, UIKit and Apple's other frameworks. Use 
 
 **UIKit test apps**, also from unmodified Swift source:
 
-![Contacts, a contact page, search in dark mode, settings and an alert in dark mode](docs/images/uikit.png)
+![Shop, task list, contact page, calendar and settings](docs/images/uikit.png)
 
 **In the browser**, with the element tree that agents use:
 
@@ -29,14 +29,13 @@ against clean-room versions of SwiftUI, UIKit and Apple's other frameworks. Use 
 
 | | Status |
 | --- | --- |
-| SwiftUI apps | ✅ Test apps 01 to 06 run, in light and dark, and closely match iOS 18: lists, forms, navigation, tabs, sheets, alerts, saved data |
-| UIKit apps in Swift | 🟡 Test apps 01 to 04 run and closely match iOS 18, but [need a manual build](uikit-bridge). `./sim` can't run them yet |
-| UIKit apps in Objective-C | ✅ Copies of test apps 01 to 06 run, plus storyboards and XIBs: tables, collection views, tabs, Auto Layout, navigation, controls, menus, alerts |
-| Xcode projects | 🟡 Projects, workspaces, Swift packages, asset catalogs and storyboards are read and built. Unit tests run |
+| SwiftUI apps | ✅ 9 of our 14 test apps run and closely match iOS 18: lists, forms, navigation, tabs, menus, alerts, date pickers, animations, saved data |
+| UIKit apps | ✅ 8 of our 14 test apps run from their Swift source and closely match iOS 18: tables, collection views, tabs, Auto Layout, navigation, controls, alerts, calendars |
+| Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
 | System frameworks | 🟡 SwiftData, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
-| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, bar buttons, alerts and `glassEffect` in SwiftUI. Not in search fields, sheets, menus or UIKit yet |
+| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, bar buttons, alerts and glass views, in SwiftUI and UIKit. Not in sheets or menus yet |
 | Third-party apps | ❌ None has run yet |
 
 [STATUS.md](STATUS.md) has the result for each test app. Text uses the open font Inter in place of Apple's San Francisco.
@@ -51,7 +50,7 @@ Start a session with access to this repository (it is private for now) and paste
 ```text
 Install the iOS simulator from https://github.com/bbauman1/linux-ios-simulator in this session and show me an app running in it.
 
-1. Clone the repository if it isn't here yet, and run ./sim setup in it. It takes 5 to 10 minutes, so run it in the
+1. Clone the repository if it isn't here yet, and run ./sim setup in it. It takes 7 to 15 minutes, so run it in the
    background and wait until it prints "Ready".
 2. Run ./sim run test-apps/06-store-swiftui --background
 3. Run ./sim start_recording, then use the app: ./sim tree shows what is on screen, ./sim tap label="Cart" taps something,
@@ -63,7 +62,7 @@ If a step fails, show me the error. STATUS.md says what isn't supported yet.
 ```
 
 To see your own app, ask for its folder, the one with the `.xcodeproj`, instead of `test-apps/06-store-swiftui`.
-It has to be SwiftUI only for now. Apps look like iOS 18. Put `SIM_IOS=27` before `./sim run` for Liquid Glass.
+Apps look like iOS 18. Add `--ios 27` to `./sim run` for Liquid Glass.
 
 ### On your own machine
 
@@ -71,7 +70,7 @@ You need Ubuntu 24.04 (x86_64), Node.js 22.18 or later, and about 4 GB of disk s
 
 ```sh
 git clone https://github.com/bbauman1/linux-ios-simulator && cd linux-ios-simulator
-./sim setup                                # once, about 5 minutes on 4 cores
+./sim setup                                # once, about 7 minutes on 4 cores
 ./sim run test-apps/03-contacts-swiftui    # prints a link to open in your browser
 ```
 
@@ -85,7 +84,7 @@ Run `./sim setup` again after pulling. It rebuilds only what changed.
 | --- | --- |
 | `./sim tree` | Lists what is on screen |
 | `./sim tap label="Bea Barnes"` | Taps something |
-| `./sim screenshot out=screen.png` | Saves a screenshot |
+| `./sim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
 | `./sim start_recording`, then `./sim stop_recording out=demo.mp4` | Records a video. Touches show as dots |
 | `./sim stop` | Stops the app |
 | `./sim help` | Lists everything else: typing, swiping, dark mode, links, logs |
@@ -94,11 +93,11 @@ Coding agents can also connect over MCP, with `./sim mcp`.
 
 ## To do
 
-- [ ] UIKit apps through `./sim`, and the rest of the UIKit test apps
-- [ ] SwiftUI and UIKit in the same app
-- [ ] Liquid Glass in UIKit and the rest of SwiftUI
+- [ ] SwiftUI and UIKit in the same app through `./sim` (it works with a manual build of [`uikit-bridge/`](uikit-bridge))
+- [ ] Sheet sizes, popovers and UIKit context menus
+- [ ] Liquid Glass sheets and menus
 - [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, string catalogs, swipe buttons
-- [ ] UIKit: `UITextView`, copy and paste, Dynamic Type, right-to-left layout
+- [ ] UIKit: table editing, right-to-left layout, pinch and rotate
 - [ ] On-screen keyboard
 - [ ] Core Data
 - [ ] A real open source app, start to finish
