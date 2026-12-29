@@ -48,6 +48,10 @@ typedef NS_OPTIONS(NSUInteger, UIViewKeyframeAnimationOptions) {
 UIKIT_EXTERN const CGFloat UIViewNoIntrinsicMetric;
 
 typedef NS_ENUM(NSInteger, UIViewTintAdjustmentMode) { UIViewTintAdjustmentModeAutomatic, UIViewTintAdjustmentModeNormal, UIViewTintAdjustmentModeDimmed };
+typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
+  UISemanticContentAttributeUnspecified, UISemanticContentAttributePlayback, UISemanticContentAttributeSpatial,
+  UISemanticContentAttributeForceLeftToRight, UISemanticContentAttributeForceRightToLeft,
+};
 /// What a popover can point at: views and bar button items.
 @protocol UIPopoverPresentationControllerSourceItem <NSObject>
 @end
@@ -70,6 +74,12 @@ typedef NS_ENUM(NSInteger, UIViewTintAdjustmentMode) { UIViewTintAdjustmentModeA
 @property(nonatomic) BOOL autoresizesSubviews;
 @property(nonatomic) UIViewAutoresizing autoresizingMask;
 @property(nonatomic) UIEdgeInsets layoutMargins;
+/// Kept, but not followed yet: margins never include the parent's.
+@property(nonatomic) BOOL preservesSuperviewLayoutMargins;
+/// Kept, but not followed yet: margins always start inside the safe area.
+@property(nonatomic) BOOL insetsLayoutMarginsFromSafeArea;
+/// Kept for the app to read. Only views that arrange themselves follow it.
+@property(nonatomic) UISemanticContentAttribute semanticContentAttribute;
 @property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
 @property(nonatomic, readonly) UIEdgeInsets safeAreaInsets;
 - (void)safeAreaInsetsDidChange;
@@ -118,6 +128,8 @@ typedef NS_ENUM(NSInteger, UIViewTintAdjustmentMode) { UIViewTintAdjustmentModeA
 @property(nonatomic, copy, nullable) UIColor *backgroundColor;
 @property(nonatomic) CGFloat alpha;
 @property(nonatomic, getter=isOpaque) BOOL opaque;
+/// Kept, but not followed: every drawing starts on a clear surface.
+@property(nonatomic) BOOL clearsContextBeforeDrawing;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) UIViewContentMode contentMode;
 @property(null_resettable, nonatomic, strong) UIColor *tintColor;

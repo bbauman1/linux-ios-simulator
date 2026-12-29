@@ -26,6 +26,11 @@ static UITraitCollection *gCurrent;
 - (UIUserInterfaceSizeClass)horizontalSizeClass { return UIUserInterfaceSizeClassCompact; }
 - (UIUserInterfaceSizeClass)verticalSizeClass { return UIUserInterfaceSizeClassRegular; }
 - (CGFloat)displayScale { return UIScreen.mainScreen.scale; }
+- (UITraitEnvironmentLayoutDirection)layoutDirection { return (UITraitEnvironmentLayoutDirection)UIApplication.sharedApplication.userInterfaceLayoutDirection; }
+- (UIDisplayGamut)displayGamut { return UIDisplayGamutSRGB; }
+- (UIForceTouchCapability)forceTouchCapability { return UIForceTouchCapabilityUnavailable; }
+- (UIAccessibilityContrast)accessibilityContrast { return UIAccessibilityContrastNormal; }
+- (UILegibilityWeight)legibilityWeight { return UILegibilityWeightRegular; }
 - (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(UITraitCollection *)o { return o.userInterfaceStyle != _userInterfaceStyle || o.userInterfaceLevel != _userInterfaceLevel; }
 @end
 
@@ -95,6 +100,12 @@ static void P3ToSRGB(double *p) {
   if (_provider) return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [[self resolvedColorWithTraitCollection:t] colorWithAlphaComponent:a]; }];
   const CGFloat *k = CGColorGetComponents(_c);
   return [UIColor colorWithRed:k[0] green:k[1] blue:k[2] alpha:a];
+}
+- (BOOL)getWhite:(CGFloat *)w alpha:(CGFloat *)a {
+  const CGFloat *k = CGColorGetComponents(self.CGColor);
+  if (k[0] != k[1] || k[1] != k[2]) return NO;
+  if (w) *w = k[0]; if (a) *a = k[3];
+  return YES;
 }
 - (BOOL)getRed:(CGFloat *)r green:(CGFloat *)g blue:(CGFloat *)b alpha:(CGFloat *)a {
   const CGFloat *k = CGColorGetComponents(self.CGColor);

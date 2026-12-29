@@ -1,4 +1,5 @@
 // Swift conveniences on Foundation's collection classes.
+import FoundationEssentials
 import ObjectiveC
 
 /// Walks any NSEnumerator.
