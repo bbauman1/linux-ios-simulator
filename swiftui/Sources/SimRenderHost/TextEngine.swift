@@ -1,0 +1,116 @@
+import Foundation
+import SimRender
+@_spi(Host) import SwiftUI
+
+/// Text measured and laid out by the rendering engine.
+final class RenderTextEngine: TextEngine {
+    let scale: CGFloat
+    private var fonts: [ResolvedFont: OpaquePointer] = [:]
+    init(scale: CGFloat) { self.scale = scale }
+
+    private func font(_ font: ResolvedFont) -> OpaquePointer {
+        if let known = fonts[font] { return known }
+        let family: String
+        switch (font.family, font.design) {
+        case (let name?, _): family = name
+        case (nil, .serif): family = "system-serif"
+        case (nil, .rounded): family = "system-rounded"
+        case (nil, .monospaced): family = "system-mono"
+        case (nil, .default): family = "system"
+        }
+        let new = sr_font_create(family, Double(font.size), font.weight, font.isItalic)!
+        fonts[font] = new
+        return new
+    }
+    private func up(_ v: Double) -> CGFloat { CGFloat(((v * Double(scale)) - 0.001).rounded(.up)) / scale }
+
+    /// A laid-out text, to be released by the caller.
+    func layout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
+        let layout = plainLayout(text, width: width, lines: lines)
+        let count = sr_text_layout_line_count(layout)
+        guard text.avoidsOrphans, count > 1, text.runs.count == 1 else { return layout }
+        // A single word on the last line takes the word before it along.
+        var last = SrTextLine()
+        _ = sr_text_layout_line(layout, count - 1, &last)
+        let string = text.runs[0].string as NSString, ending = string.substring(from: Int(last.range.location))
+        guard !ending.trimmingCharacters(in: .whitespacesAndNewlines).contains(" ") else { return layout }
+        let before = string.substring(to: Int(last.range.location)).trimmingCharacters(in: .whitespaces)
+        guard let space = before.lastIndex(of: " ") else { return layout }
+        var moved = text
+        moved.runs[0].string = before[..<space] + "\n" + before[before.index(after: space)...] + " " + ending
+        let new = plainLayout(moved, width: width, lines: lines)
+        guard sr_text_layout_line_count(new) == count else { sr_release(UnsafeMutableRawPointer(new)); return layout }
+        sr_release(UnsafeMutableRawPointer(layout))
+        return new
+    }
+    private func plainLayout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
+        let string = sr_text_create()!
+        defer { sr_release(UnsafeMutableRawPointer(string)) }
+        for run in text.runs.isEmpty ? [.init(string: "\u{200B}", font: text.emptyFont, paint: .color(.init(red: 0, green: 0, blue: 0)))] : text.runs {
+            var attributes = sr_text_attributes_default()
+            attributes.font = font(run.font)
+            attributes.color = run.paint.averageColor
+            attributes.kern = Double(run.kerning)
+            attributes.baseline_offset = Double(run.baselineOffset)
+            attributes.underline = run.underline ? 1 : 0
+            attributes.strikethrough = run.strikethrough ? 1 : 0
+            run.string.withCString { sr_text_append(string, $0, run.string.utf8.count, &attributes) }
+        }
+        var style = sr_paragraph_style_default()
+        // Zero means unlimited to the engine.
+        if let width, width.isFinite { style.max_width = max(Double(width), 0.01) }
+        style.max_lines = Int32(lines ?? 0)
+        switch text.alignment {
+        case .leading: style.align = text.isRightToLeft ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT
+        case .center: style.align = SR_ALIGN_CENTER
+        case .trailing: style.align = text.isRightToLeft ? SR_ALIGN_LEFT : SR_ALIGN_RIGHT
+        }
+        if lines != nil {
+            switch text.truncation {
+            case .head: style.line_break = SR_BREAK_TRUNCATE_HEAD
+            case .tail: style.line_break = SR_BREAK_TRUNCATE_TAIL
+            case .middle: style.line_break = SR_BREAK_TRUNCATE_MIDDLE
+            }
+        }
+        style.line_spacing = Double(text.lineSpacing)
+        return sr_text_layout_create(string, &style)!
+    }
+    /// How many lines fit, when the height limits them.
+    private func lineLimit(_ text: ResolvedText, height: CGFloat?) -> Int? {
+        var limit = text.lineLimit.map { max($0, 1) }
+        if let height, height.isFinite {
+            let size = text.runs.map(\.font.size).max() ?? text.emptyFont.size
+            let line = size * 1.193359375 + text.lineSpacing
+            limit = min(limit ?? .max, max(1, Int((height + text.lineSpacing + 0.5) / line)))
+        }
+        return limit
+    }
+    func measure(_ text: ResolvedText, in proposal: ProposedViewSize) -> TextMetrics {
+        let layout = layout(text, width: proposal.width, lines: lineLimit(text, height: proposal.height))
+        defer { sr_release(UnsafeMutableRawPointer(layout)) }
+        let size = sr_text_layout_size(layout)
+        var first = SrTextLine(), last = SrTextLine()
+        _ = sr_text_layout_line(layout, 0, &first)
+        _ = sr_text_layout_line(layout, max(0, sr_text_layout_line_count(layout) - 1), &last)
+        return TextMetrics(size: CGSize(width: min(up(size.width), proposal.width.map { max($0, 0) } ?? .infinity), height: up(size.height)),
+                           firstBaseline: CGFloat(first.baseline), lastBaseline: CGFloat(last.baseline))
+    }
+    func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer) {
+        let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, height: size.height))
+        sr_context_draw_text(context, layout, SrPoint(x: 0, y: 0))
+        sr_release(UnsafeMutableRawPointer(layout))
+    }
+}
+
+extension SrColor {
+    init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }
+}
+extension Paint {
+    /// Text and symbols take one color. A gradient uses its first stop.
+    var averageColor: SrColor {
+        switch self {
+        case .color(let c), .material(_, let c): return SrColor(c)
+        case .linear(let s, _, _), .radial(let s, _, _, _), .angular(let s, _, _, _): return s.first.map { SrColor($0.color) } ?? SrColor()
+        }
+    }
+}
