@@ -110,6 +110,13 @@ public enum ToolSteps {
 
     // MARK: Platform conditions
 
+    /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
+    /// `UIDevice`, without importing it.
+    static func needsRewriter(_ text: String) -> Bool {
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged"].contains { text.contains($0) }
+            || text.contains(#/\bUI[A-Z]/#)
+    }
+
     /// Writes copies of the files that ask about the platform, lets a rewriter change them further, and writes an overlay that
     /// makes the compiler read each copy under the original name.
     public static func prepareSources(list: String, folder: String, overlay: String, keepConditions: Bool = false,

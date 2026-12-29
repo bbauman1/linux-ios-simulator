@@ -1,0 +1,33 @@
+#!/bin/bash
+# Writes <.sim folder>/toolchain.json, which tells simbuild where everything is. The paths in it are absolute, so it is
+# written where the folder will be used: by setup.sh, or by install.sh for a ready-made package.
+set -euo pipefail
+sim=$(realpath "$1")
+fonts=$sim/fonts; [ -d "$fonts" ] || fonts=$sim/build/rendering/fonts
+headers=$(dirname "$sim")/xcode-build/runtime/umbrella-headers
+# modules/uikit has a copy of SwiftUI and the frameworks.
+cat > "$sim/toolchain.json" <<JSON
+{
+  "swiftc": "$sim/swift/usr/bin/swiftc",
+  "hostSwift": "$sim/swift/usr/bin/swift",
+  "hostSwiftc": "$sim/swift/usr/bin/swiftc",
+  "moduleSearchPaths": ["$sim/modules/uikit", "$sim/modules/os"],
+  "librarySearchPaths": ["$sim/modules/uikit", "$sim/modules/os"],
+  "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock", "FoundationAdditions"],
+  "foundationSources": ["$sim/modules/uikit/shadow/FoundationShadow.swift"],
+  "headerSearchPaths": ["$headers", "$sim/modules/uikit"],
+  "linuxPackages": ["swift-numerics", "xctest-dynamic-overlay", "zipfoundation"],
+  "pluralStrings": false,
+  "runtimeLibraryPaths": ["$sim/foundation", "$sim/render/lib", "$sim/symbols/lib", "$sim/swift/usr/lib/swift/linux", "$sim/gnustep/lib"],
+  "modulePathsWhenImported": {
+    "Darwin": ["$sim/modules/uikit/darwin/include"], "MachO": ["$sim/modules/uikit/darwin/include"]
+  },
+  "swiftFlags": ["-D", "TAPSIM", "-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays",
+    "-plugin-path", "$sim/modules/uikit/plugins", "-plugin-path", "$sim/modules/swiftui/plugins"],
+  "sourceRewriter": ["$sim/modules/uikit/simrewrite", "--selectors", "$sim/modules/uikit/selectors.json"],
+  "environment": {
+    "SWIFTUI_HOST": "$sim/modules/swiftui/libSimRenderHost.so",
+    "SIMRENDER_FONT_PATH": "/usr/share/fonts:$fonts"
+  }
+}
+JSON

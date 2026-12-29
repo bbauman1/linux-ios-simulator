@@ -82,9 +82,8 @@ final class ScrollItem: UnaryItem {
             context.host.scheduleAfterLayout { [setOffset, current] in setOffset(current) }
         }
         let position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
-        if axes.contains(.vertical), let bar = env.tabBarEdge, abs(context.origin.y + rect.maxY - bar.contentBottom) < 1 {
-            bar.found = position.y < limit.y - 0.5
-        }
+        let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
+        if let bar { bar.found = position.y < limit.y - 0.5 }
         if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
         var node = RenderNode(id: id, frame: area)
         node.clip = Path(node.bounds)
@@ -121,13 +120,18 @@ final class ScrollItem: UnaryItem {
             }
             // A large title ends up fully open or fully closed.
             if isEnd, isUnderTitle, title?.isLarge.current == true, y > 0, y < TitleCollapse.height { y = y < TitleCollapse.height / 2 ? 0 : TitleCollapse.height }
+            bar?.scrolled(by: min(max(y, 0), limit.y) - position.y)
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
         }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height)
         var inner = context.moved(by: area.origin)
-        if axes.contains(.vertical) { inner.scrollTop = context.origin.y + rect.minY }
+        if axes.contains(.vertical) {
+            inner.scrollTop = context.origin.y + rect.minY
+            // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
+            inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
+        }
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         return [node]
     }
@@ -197,9 +201,12 @@ struct ListSectionLabel<Content: View>: View {
 }
 public struct List<SelectionValue: Hashable, Content: View>: View {
     let content: Content
+    var selection: ListSelection?
+    @Environment(\.editMode) private var editMode
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
-    public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { self.content = content() }
+    public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
+    public init(selection: Binding<Set<SelectionValue>>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(set: $0) }) }
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = [] }
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
@@ -215,6 +222,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         return result
     }
     public var body: some View {
+        let selection = selection, isEditing = editMode?.wrappedValue.isEditing == true
         let isPlain = style == .plain, isInset = style != .plain && style != .grouped
         let top: CGFloat = isPlain || title?.isLarge.get() == true ? 0 : 20
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true)) { children in
@@ -230,7 +238,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         ForEach(group.headers) { $0.padding(EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
                     VStack(spacing: 0) {
-                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, isInset: isInset, isPlain: isPlain) }
+                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: isInset ? 10 : 0))
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
@@ -286,25 +294,44 @@ private final class PinnedItem: UnaryItem {
     }
 }
 private struct ListRow: View {
-    let row: ChildView, hasSeparator: Bool, isInset: Bool, isPlain: Bool
+    let row: ChildView, hasSeparator: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool
+    @State private var asksToDelete = false
+    private var choose: (@MainActor () -> Void)? {
+        guard let selection, let tag = row.traits.tag, !selection.isMultiple || isEditing else { return nil }
+        return { selection.toggle(tag) }
+    }
     @Environment(\.defaultMinListRowHeight) private var minimumHeight
+    @ViewBuilder private func content(picks: Bool, deletes: Bool, isChosen: Bool) -> some View {
+        HStack(spacing: 16) {
+            if picks {
+                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.tertiary)).accessibilityHidden(true)
+            } else if deletes {
+                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.accessibilityLabel("Remove").onTapGesture { withAnimation { asksToDelete.toggle() } }
+            }
+            row.frame(maxWidth: .infinity, alignment: .leading)
+            if deletes, asksToDelete { Text("Delete").foregroundStyle(Color.red).onTapGesture { asksToDelete = false; withAnimation { row.traits.delete?() } } }
+        }
+    }
     var body: some View {
         let traits = row.traits
         let insets = traits.list.insets ?? EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
-        row.frame(maxWidth: .infinity, alignment: .leading)
+        let picks = isEditing && selection?.isMultiple == true, deletes = isEditing && !picks && traits.delete != nil
+        let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? false
+        content(picks: picks, deletes: deletes, isChosen: isChosen)
             .padding(insets)
             .frame(minHeight: minimumHeight)
             .background { traits.list.background ?? AnyView(isPlain ? Color.systemBackground : Color.groupedCell) }
-            .modifyItems { RowItem($0, id: $1, env: $2, delete: traits.delete, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil) }
+            .background { if isChosen { Color.selectedRow } }
+            .modifyItems { RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: traits.delete, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil) }
     }
 }
 /// Makes the whole row respond when it holds a button, carries swipe to delete, and draws the
 /// separator, which starts where the row's first text does.
 private final class RowItem: UnaryItem {
-    let delete: (@MainActor () -> Void)?
+    let delete: (@MainActor () -> Void)?, choose: (@MainActor () -> Void)?, isEditing: Bool
     let separatorInset: CGFloat?, separator: Paint, separatorID: Int, pixel: CGFloat
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, delete: (@MainActor () -> Void)?, separatorInset: CGFloat?) {
-        self.delete = delete
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, separatorInset: CGFloat?) {
+        (self.delete, self.choose, self.isEditing) = (delete, choose, isEditing)
         self.separatorInset = separatorInset
         separator = .color(Color.separator.resolve(in: env))
         separatorID = -id
@@ -325,8 +352,10 @@ private final class RowItem: UnaryItem {
         }
         let interaction = Interaction(), action = rowAction(node.children)
         interaction.isEnabled = action?.isEnabled ?? true
+        // While editing, a tap picks the row instead of opening it.
         interaction.onTap = action?.onTap
-        interaction.onDelete = delete
+        if let choose, isEditing || action == nil { interaction.onTap = { choose() } }
+        if !isEditing { interaction.onDelete = delete }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(givesFrameToContent: true)
         if let separatorInset {
@@ -345,6 +374,12 @@ private final class RowItem: UnaryItem {
         }
         return [node]
     }
+}
+extension List {
+    public init<Data: RandomAccessCollection, Row: View>(_ data: Data, selection: Binding<SelectionValue?>?, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, Data.Element.ID, Row>, Data.Element: Identifiable { self.init(selection: selection) { ForEach(data, content: rowContent) } }
+    public init<Data: RandomAccessCollection, Row: View>(_ data: Data, selection: Binding<Set<SelectionValue>>?, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, Data.Element.ID, Row>, Data.Element: Identifiable { self.init(selection: selection) { ForEach(data, content: rowContent) } }
+    public init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>, selection: Binding<SelectionValue?>?, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, ID, Row> { self.init(selection: selection) { ForEach(data, id: id, content: rowContent) } }
+    public init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>, selection: Binding<Set<SelectionValue>>?, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, ID, Row> { self.init(selection: selection) { ForEach(data, id: id, content: rowContent) } }
 }
 extension List where SelectionValue == Never {
     public init(@ViewBuilder content: () -> Content) { self.content = content() }

@@ -109,6 +109,8 @@ typedef UISwipeActionsConfiguration *_Nullable (^UICollectionLayoutListSwipeActi
 @property(nullable, nonatomic, copy) UICollectionLayoutListSwipeActionsConfigurationProvider trailingSwipeActionsConfigurationProvider;
 @end
 
+/// What insets are measured from.
+typedef NS_ENUM(NSInteger, UIContentInsetsReference) { UIContentInsetsReferenceAutomatic, UIContentInsetsReferenceNone, UIContentInsetsReferenceSafeArea, UIContentInsetsReferenceLayoutMargins, UIContentInsetsReferenceReadableContent };
 @interface NSCollectionLayoutSection : NSObject <NSCopying>
 + (instancetype)sectionWithGroup:(NSCollectionLayoutGroup *)group;
 + (instancetype)sectionWithListConfiguration:(UICollectionLayoutListConfiguration *)configuration layoutEnvironment:(id<NSCollectionLayoutEnvironment>)environment;
@@ -118,9 +120,11 @@ typedef UISwipeActionsConfiguration *_Nullable (^UICollectionLayoutListSwipeActi
 @property(nonatomic, copy) NSArray<NSCollectionLayoutBoundarySupplementaryItem *> *boundarySupplementaryItems;
 @property(nonatomic, copy) NSArray<NSCollectionLayoutDecorationItem *> *decorationItems;
 @property(nonatomic) BOOL supplementariesFollowContentInsets;
+@property(nonatomic) UIContentInsetsReference contentInsetsReference, supplementaryContentInsetsReference;
 @end
 @interface UICollectionViewCompositionalLayoutConfiguration : NSObject <NSCopying>
 @property(nonatomic) CGFloat interSectionSpacing;
+@property(nonatomic) UIContentInsetsReference contentInsetsReference;
 @end
 typedef NSCollectionLayoutSection *_Nullable (^UICollectionViewCompositionalLayoutSectionProvider)(NSInteger section, id<NSCollectionLayoutEnvironment> environment);
 /// Scrolls vertically; sections may scroll sideways on their own.
@@ -150,6 +154,17 @@ typedef NSCollectionLayoutSection *_Nullable (^UICollectionViewCompositionalLayo
 @interface UICellAccessoryCustomView : UICellAccessory
 - (instancetype)initWithCustomView:(UIView *)view;
 @property(nonatomic, readonly, strong) UIView *customView;
+@end
+/// Opens and closes a branch of a section snapshot.
+typedef NS_ENUM(NSInteger, UICellAccessoryOutlineDisclosureStyle) {
+  UICellAccessoryOutlineDisclosureStyleAutomatic,
+  UICellAccessoryOutlineDisclosureStyleHeader,  // a tap anywhere on the cell
+  UICellAccessoryOutlineDisclosureStyleCell,    // a tap on the accessory; the cell can be selected
+};
+@interface UICellAccessoryOutlineDisclosure : UICellAccessory
+@property(nonatomic) UICellAccessoryOutlineDisclosureStyle style;
+/// Replaces opening and closing.
+@property(nullable, nonatomic, copy) void (^actionHandler)(void);
 @end
 @interface UICollectionViewListCell : UICollectionViewCell
 - (UIListContentConfiguration *)defaultContentConfiguration;

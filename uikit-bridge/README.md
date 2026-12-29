@@ -41,9 +41,13 @@ visibly from Apple's iOS 18.0 screenshots:
 | 06 store | 0.3 to 1.1% |
 | 07 mixed | 0.4%, with either one outside |
 | 08 motion | 0.3% on still frames. The clips are not compared |
+| 09 menus | 0.3 to 0.7%, submenu 1.5% |
 | 10 calendar | 0.5 to 2% |
+| 11 sheets | 0.1 to 0.6% |
 
-Apps 09 and 11 wait for context menus, sheets and popovers in `uikit/`.
+Three open source games also build from their own Xcode projects and play with swipes: T2iles (jVirus/swiftui-2048) and SwiftUI-2048
+(unixzii), both SwiftUI, and swift-2048 (austinzheng), which is UIKit with a storyboard and Swift 4 names. There are no pictures from
+Apple to compare them with.
 
 Objects are freed: 400 view controllers with tables, buttons and closures leave none behind. UIKit keeps the views that it last
 showed until something else replaces them.
@@ -72,6 +76,9 @@ generated classes with an underscore. `STRUCT_CLASSES` in `generate.py` lists th
 SwiftUI and UIKit (`-enable-cross-import-overlays`, set in `out/toolchain.json`). `UIHostingController` runs a SwiftUI `ViewHost` in a UIView and
 draws with SwiftUI's own drawing code. `UIViewRepresentable` leaves room in SwiftUI's picture and puts the real view there. A SwiftUI app
 that imports UIKit runs inside a UIKit app as a whole, as on iOS.
+
+**Older apps.** `OldNames.swift` has the names from before Swift 4.2, which the compiler offers only to targets that build as Swift 4.
+Storyboards find the app's classes by name, because all of them get their Objective-C class at launch.
 
 `Conveniences.swift`, `Overlay.swift` and `Actions.swift` hold what Apple adds by hand for Swift, such as default arguments,
 `NotificationCenter.addObserver(_:selector:name:object:)` and `perform(_:with:)`.

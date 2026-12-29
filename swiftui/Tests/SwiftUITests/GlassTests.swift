@@ -3,6 +3,7 @@ import Testing
 
 @MainActor private func glassPhone(_ view: some View) -> ViewHost { phone(view.environment(\.systemVersion, 27)) }
 private func panes(_ node: RenderNode) -> [GlassDrawing] {
+    let node = node.collectingGlass()
     guard node.opacity > 0 else { return [] }
     var own: [GlassDrawing] = []
     if case .glass(let drawing) = node.content { own = [drawing] }
@@ -17,8 +18,81 @@ private struct TwoTabs: View {
         }
     }
 }
+private struct Opening: View {
+    @Namespace private var space
+    @State private var isOpen = false
+    var body: some View {
+        GlassEffectContainer(spacing: 20) {
+            HStack(spacing: 10) {
+                Button { withAnimation(.linear(duration: 1)) { isOpen.toggle() } } label: { Box("toggle", 50, 50) }.buttonStyle(.plain).glassEffect().glassEffectID("toggle", in: space)
+                if isOpen { Box("extra", 50, 50).glassEffect().glassEffectID("extra", in: space) }
+            }
+        }
+        .frame(width: 200, alignment: .leading)
+    }
+}
+private struct Shrinking: View {
+    var body: some View {
+        TabView {
+            Tab("Home", systemImage: "house") { ScrollView { Color.red.frame(height: 3000) } }
+            Tab(role: .search) { Text("Search page") }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabViewBottomAccessory { Text("Playing") }
+    }
+}
+private struct Bars: View {
+    var body: some View {
+        NavigationStack {
+            Text("Page").navigationTitle("A title").navigationBarTitleDisplayMode(.inline).toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button("Like", systemImage: "heart") {} }
+                ToolbarItem(placement: .topBarTrailing) { Button("Share", systemImage: "square.and.arrow.up") {} }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) { Button("Done") {}.buttonStyle(.glassProminent) }
+            }
+        }
+    }
+}
 
 @MainActor @Suite struct GlassTests {
+    @Test func aNewPieceComesOutOfItsNeighbourAndGoesBack() {
+        let view = host(300, 200, Opening()), animator = Animator()
+        func xs(_ time: Double) -> [CGFloat] { panes(animator.frame(at: time)).flatMap { $0.shapes.map { $0.rect.midX } } }
+        func change(_ time: Double) { view.tap(at: CGPoint(x: 75, y: 100)); animator.update(view.render(), animation: view.animation, at: time) }
+        animator.update(view.render(), animation: nil, at: 0)
+        #expect(xs(0).count == 1)
+        change(1)
+        for (time, distance) in [(1.0, 0.0), (1.5, 30), (1.9, 54)] {
+            let x = xs(time)
+            // One pane, so that the shapes merge.
+            #expect(panes(animator.frame(at: time)).count == 1)
+            #expect(x.count == 2 && abs(x[1] - x[0] - distance) < 0.5, "\(time): \(x)")
+        }
+        change(3)
+        let x = xs(3.5)
+        #expect(x.count == 2 && abs(abs(x[1] - x[0]) - 30) < 0.5, "\(x)")
+        #expect(xs(4.1).count == 1)
+    }
+    @Test func theTabBarShrinksWhenThePageScrollsDown() {
+        let host = glassPhone(Shrinking())
+        func widths() -> [CGFloat] { panes(host.render()).flatMap { $0.shapes.map(\.rect.width) }.sorted() }
+        #expect(widths() == [48, 360, 360])
+        host.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: -100))
+        #expect(widths() == [48, 48, 222])
+        // Scrolling back does not bring it back, and a tap on what is left of it does.
+        host.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: 50))
+        #expect(widths() == [48, 48, 222])
+        host.tap(at: CGPoint(x: 52, y: 822))
+        #expect(widths() == [48, 360, 360])
+    }
+    @Test func aSpacerSplitsTheButtonsInABar() {
+        let glass = panes(glassPhone(Bars()).render())
+        #expect(glass.count == 2)
+        #expect(glass.map { $0.tint != nil } == [false, true])
+        #expect(glass.allSatisfy { $0.shapes.first?.rect.height == 44 })
+        // In the iOS 18 look, only the button that asks for glass has some.
+        #expect(panes(phone(Bars()).render()).count == 1)
+    }
     @Test func glassSitsBehindItsContentAtItsSize() {
         let glass = panes(host(300, 200, Color.clear.frame(width: 100, height: 40).glassEffect(.clear.tint(.red))).render())
         #expect(glass.count == 1)

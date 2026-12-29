@@ -33,8 +33,16 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 @interface UICollectionReusableView ()
 @property(nonatomic, copy) NSString *simReuse, *simKind;
 @property(nonatomic) SIMListRow simRow;
-@property(nonatomic) BOOL simNeedsMeasure;
+@property(nonatomic) BOOL simNeedsMeasure, simHiddenByLayout;
 @property(nonatomic, weak) UICollectionView *simCollection;
+@end
+@interface UICollectionViewDiffableDataSource ()
+- (void)simToggleAt:(NSIndexPath *)path;  // opens or closes a branch
+@end
+@interface UICollectionViewListCell ()
+- (void)simShowLevel:(NSInteger)level open:(BOOL)open;
+@property(nonatomic, readonly) BOOL simTapToggles;
+- (void)simToggle;
 @end
 @interface UICollectionView ()
 - (void)simCell:(UICollectionViewCell *)cell touch:(UITouchPhase)phase;
