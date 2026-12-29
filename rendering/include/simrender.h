@@ -63,9 +63,10 @@ typedef enum { SR_CAP_BUTT = 0, SR_CAP_ROUND = 1, SR_CAP_SQUARE = 2 } SrLineCap;
 typedef enum { SR_JOIN_MITER = 0, SR_JOIN_ROUND = 1, SR_JOIN_BEVEL = 2 } SrLineJoin;  // = CGLineJoin
 typedef enum {
     SR_CORNER_CIRCULAR = 0,    // a true quarter circle; SwiftUI's .circular
-    SR_CORNER_CONTINUOUS = 1,  // the UIBezierPath(roundedRect:) shape; .continuous
-    SR_CORNER_UIKIT = 2        // what a UIView's plain layer.cornerRadius draws on iOS 18
+    SR_CORNER_CONTINUOUS = 1,  // .continuous in SwiftUI and CALayerCornerCurve
+    SR_CORNER_UIKIT = 2,       // what a UIView's plain layer.cornerRadius draws on iOS 18
                                // and 27, measured from screenshots. It is not a circle.
+    SR_CORNER_BEZIER_PATH = 3  // UIBezierPath(roundedRect:cornerRadius:), slightly different again
 } SrCornerCurve;
 enum {  // = CACornerMask / UIRectCorner
     SR_CORNER_TOP_LEFT = 1, SR_CORNER_TOP_RIGHT = 2,
@@ -109,7 +110,9 @@ SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
 // ----------------------------------------------------------------- images
 // RGBA, 8 bits per channel. `scale` is pixels per point.
 SR_API SrImage *sr_image_create_rgba(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, bool premultiplied, double scale);
-SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP
+SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP; pixels as stored
+// The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
+SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
 SR_API SrImage *sr_image_create_from_picture(const SrPicture *, SrSize size, double scale, bool opaque);
 SR_API int32_t sr_image_pixel_width(const SrImage *);
@@ -200,6 +203,25 @@ SR_API void sr_context_end_layer(SrContext *);
 // Like begin_layer, with a blur and an optional 4x5 row-major colour matrix
 // (offsets 0...1) applied to the group. End it with sr_context_end_layer.
 SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const double *color_matrix);
+
+// Materials: UIBlurEffect, SwiftUI's Material and the bars. The colours behind
+// are remapped, then blurred, using only what lies inside the material's own
+// bounds. Luminance goes through `curve`; the colour's distance from grey is
+// multiplied by `chroma`. Values are the measured looks of iOS 18.
+typedef struct {
+    double blur_radius;  // points, as in SR_BLUR_RADIUS
+    double chroma;
+    double curve[9];     // output luminance for inputs 0, 1/8 ... 1
+} SrMaterial;
+typedef enum {
+    SR_MATERIAL_ULTRA_THIN = 0, SR_MATERIAL_THIN, SR_MATERIAL_REGULAR, SR_MATERIAL_THICK, SR_MATERIAL_ULTRA_THICK,
+    SR_MATERIAL_BAR  // navigation and tab bars, systemChromeMaterial
+} SrMaterialKind;
+SR_API SrMaterial sr_material_system(SrMaterialKind, bool dark);
+// Fills the path with what is already drawn under it, seen through the
+// material. For fades pass `opacity`: inside sr_context_begin_layer only the
+// layer's own drawing is visible to it, not what is below the layer.
+SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd, const SrMaterial *, double opacity);
 
 // ------------------------------------------------------------------ fonts
 // Family names understood besides the registered ones:
@@ -354,6 +376,8 @@ typedef enum {
     SR_LINE_DASH_PATTERN,   // n: none
     SR_EDGE_ANTIALIASING,   // 1: 1. CALayer.allowsEdgeAntialiasing, for square corners. UIKit's default is 0.
     SR_CONTENTS_TILED,      // 1: 0. SR_CONTENTS_CENTER repeats instead of stretching (UIImage.ResizingMode.tile)
+    SR_MATERIAL,            // 11: 0 (off). An SrMaterial, drawn below the background colour in the layer's rounded
+                            // bounds. Fades with the layer's opacity, but not with a parent's.
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
