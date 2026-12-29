@@ -1,0 +1,68 @@
+# SimSymbols
+
+Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
+someone other than Apple.
+
+- 1,595 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
+  listed name, and for `a` to `z` and `0` to `50`.
+- 293 of the names are stand-ins: a related picture, not what the name says (`tortoise` is a speedometer).
+  Lookup reports them as `SIM_SYMBOL_STAND_IN`.
+- Any other name gives a dashed box with a question mark, and `SIM_SYMBOL_MISSING`.
+
+## Using it
+
+[`include/simsymbols.h`](include/simsymbols.h) is plain C with no dependencies; its comments are the reference.
+[`include/simsymbols_simrender.h`](include/simsymbols_simrender.h) draws with the renderer.
+
+```c
+SimSymbol symbol;
+if (sim_symbol_lookup("heart.fill", 17, 4, SIM_SYMBOL_MEDIUM, &symbol) == SIM_SYMBOL_MISSING) { /* log the name */ }
+// symbol.width, .height and .baseline are for layout. Then, with a context whose origin is the image's top-left:
+sim_symbol_draw(context, &symbol, &tint, 1);
+```
+
+Outlines are vectors and take any colour, so draw them at the final size instead of scaling a bitmap.
+Names ending in an enclosure have two layers, for palette and hierarchical colours.
+
+## Build and test (Ubuntu 24.04)
+
+```sh
+cmake -G Ninja -S . -B build/cmake -DCMAKE_C_COMPILER=clang
+ninja -C build/cmake && ctest --test-dir build/cmake --output-on-failure
+```
+
+Add `-DSIMRENDER_INCLUDE=<folder with simrender.h> -DSIMRENDER_LIBRARY=<libsimrender.so>` to build `contact_sheet`, which
+draws icons to a PNG for checking by eye.
+
+## Adding or changing an icon
+
+Edit [`data/symbols.txt`](data/symbols.txt); its first lines explain the format. Then:
+
+```sh
+python3 -m venv build/venv && build/venv/bin/pip install -r scripts/requirements.txt
+scripts/fetch-phosphor.sh && build/venv/bin/python scripts/generate.py
+```
+
+This rewrites `data/symbols.bin` (built into the library) and `data/icons.tsv`. Both are committed, so other parts of the
+project need neither Python nor a download.
+
+## Where the artwork comes from
+
+- [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, MIT, [licence text](licenses/phosphor-icons-MIT.txt).
+  It has thin, light, regular and bold outlines and solid versions, close to how SF Symbols is organised.
+- Our own drawings, in [`scripts/own_icons.py`](scripts/own_icons.py): shapes, letters, digits, badges and a few others.
+- Combinations of the two (slashes, badges, a mark inside a bubble), made by `scripts/generate.py`.
+
+Rules: do not copy, trace or convert Apple's artwork, or the glyphs of the SF Pro font. Do not take icons from sets that
+redraw SF Symbols, such as Framework7 Icons, whatever their licence. Names are used only to look icons up.
+Company logos (`apple.logo` and so on) are left out and show the missing icon.
+
+## Known gaps
+
+- **Sizes are estimates.** Apple's image sizes differ per symbol. `scripts/measure.swift` records them on a Mac as
+  `data/measurements.json`, and `generate.py` uses that file when it exists. It has not been run yet.
+- Nine weights map to four: ultra light and thin; light; regular and medium; semibold to black.
+- Badges and slashes are part of the main layer, so they take its colour in palette mode. There is no multicolour mode.
+- No variable values (`speaker.wave.3` at 50%), symbol effects, or mirroring for right-to-left languages.
+- The name list was written from general knowledge, not from Apple's catalogue, so some names may not exist on iOS.

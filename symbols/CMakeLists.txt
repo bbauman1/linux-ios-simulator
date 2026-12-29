@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.22)
+project(SimSymbols C)
+set(CMAKE_C_STANDARD 11)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+add_compile_options(-Wall -Wextra)
+
+add_library(simsymbols SHARED src/simsymbols.c)
+target_include_directories(simsymbols PUBLIC include)
+set_target_properties(simsymbols PROPERTIES C_VISIBILITY_PRESET hidden)
+set(bin ${CMAKE_CURRENT_SOURCE_DIR}/data/symbols.bin)
+target_compile_definitions(simsymbols PRIVATE SIM_SYMBOLS_BIN="${bin}")
+set_source_files_properties(src/simsymbols.c PROPERTIES OBJECT_DEPENDS ${bin})
+
+enable_testing()
+add_executable(test_symbols tests/test_symbols.c)
+target_link_libraries(test_symbols simsymbols m)
+add_test(NAME symbols COMMAND test_symbols)
+
+# Optional: PNG sheets for checking by eye. Needs the renderer.
+if(SIMRENDER_LIBRARY AND SIMRENDER_INCLUDE)
+  add_executable(contact_sheet tests/contact_sheet.c)
+  target_include_directories(contact_sheet PRIVATE ${SIMRENDER_INCLUDE})
+  target_link_libraries(contact_sheet simsymbols ${SIMRENDER_LIBRARY})
+endif()

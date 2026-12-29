@@ -1,0 +1,216 @@
+#include "simsymbols.h"
+
+#include <string.h>
+
+// data/symbols.bin, written by scripts/generate.py. Little-endian, 4-byte aligned up to the outlines.
+__asm__(".section .rodata\n.balign 8\n.hidden sim_symbols_data\n.globl sim_symbols_data\n"
+        "sim_symbols_data:\n.incbin \"" SIM_SYMBOLS_BIN "\"\n.previous\n");
+extern const char sim_symbols_data[] __attribute__((visibility("hidden")));
+
+typedef struct { char magic[4]; uint32_t name_count, glyph_count, name_bytes; } Header;
+typedef struct {
+    uint32_t name;
+    uint16_t glyph, inner;            // inner: the drawing used inside a circle or square
+    uint16_t stand_in;
+    uint16_t width, height, baseline; // hundredths of a point at 100 pt, regular, medium; 0 if not measured
+} Entry;
+typedef struct { uint32_t outline[4]; } Glyph;  // thin, light, regular, bold; byte offsets
+typedef struct { int16_t left, top, right, bottom; uint16_t verb_count, value_count; } Outline;
+// followed by int16 values[value_count], uint8 verbs[verb_count]
+
+enum { ENCLOSE_NONE = 0, ENCLOSE_CIRCLE, ENCLOSE_SQUARE, ENCLOSE_RECTANGLE, ENCLOSE_PORTRAIT, ENCLOSE_APP, ENCLOSE_FILLED = 8 };
+typedef struct { double half_width, half_height, radius; } Enclosure;
+static const Enclosure kEnclosures[6] = {{0, 0, 0}, {104, 104, 104}, {96, 96, 40}, {116, 88, 32}, {88, 116, 32}, {96, 96, 50}};
+
+#define UNIT (1.0 / 64)      // stored coordinates to the 256-unit box
+#define CAP_HEIGHT 0.7045    // San Francisco's, in ems: icons are centred on it
+static const double kStroke[4] = {8, 12, 16, 24};
+
+// Sizes, in ems. Apple's image sizes are facts an app's layout depends on; see data/measurements.json.
+#define CIRCLE_SIZE 1.05     // diameter of "circle" at medium scale
+#define MARGIN 0.06          // empty edge around the ink
+static const double kScale[4] = {1, 0.785, 1, 1.28};
+
+static const Header *header(void) { return (const Header *)sim_symbols_data; }
+static const Entry *entries(void) { return (const Entry *)(header() + 1); }
+static const Glyph *glyphs(void) { return (const Glyph *)(entries() + header()->name_count); }
+static const char *names(void) { return (const char *)(glyphs() + header()->glyph_count); }
+static const Outline *outline(uint32_t glyph, int weight) {
+    return (const Outline *)(names() + header()->name_bytes + glyphs()[glyph].outline[weight]);
+}
+
+static const Entry *find(const char *name, size_t length) {
+    size_t low = 0, high = header()->name_count;
+    while (low < high) {
+        size_t middle = (low + high) / 2;
+        const char *candidate = names() + entries()[middle].name;
+        int order = strncmp(candidate, name, length);
+        if (order == 0 && candidate[length] != 0) order = 1;
+        if (order == 0) return &entries()[middle];
+        if (order < 0) low = middle + 1; else high = middle;
+    }
+    return NULL;
+}
+
+static bool strip(const char *name, size_t *length, const char *suffix) {
+    size_t n = strlen(suffix);
+    if (*length <= n || memcmp(name + *length - n, suffix, n) != 0) return false;
+    *length -= n;
+    return true;
+}
+
+// Finds a drawing for name[0..<length]; sets the enclosure and lowers `match` when the picture is only close.
+static const Entry *resolve(const char *name, size_t length, int32_t *enclosure, SimSymbolMatch *match) {
+    static const char *const languages[] = {".ar", ".he", ".hi", ".ja", ".ko", ".th", ".zh", ".rtl", ".km", ".my",
+                                            ".bn", ".gu", ".kn", ".ml", ".mr", ".or", ".pa", ".si", ".ta", ".te", ".mni", ".sat", ".el", ".ru"};
+    *enclosure = ENCLOSE_NONE;
+    *match = SIM_SYMBOL_MATCH;
+    const Entry *entry = name[0] == '=' ? NULL : find(name, length);
+    if (entry) return entry;
+
+    size_t rest = length;
+    int32_t filled = strip(name, &rest, ".fill") ? ENCLOSE_FILLED : 0;
+    size_t before = rest;
+    int32_t shape = strip(name, &rest, ".circle") ? ENCLOSE_CIRCLE
+                  : strip(name, &rest, ".square") ? ENCLOSE_SQUARE
+                  : strip(name, &rest, ".rectangle.portrait") ? ENCLOSE_PORTRAIT
+                  : strip(name, &rest, ".rectangle") ? ENCLOSE_RECTANGLE
+                  : strip(name, &rest, ".app") ? ENCLOSE_APP : ENCLOSE_NONE;
+    if (shape) {
+        char hidden[4] = "=";
+        if (rest <= 2) {  // a letter or a number
+            memcpy(hidden + 1, name, rest);
+            entry = find(hidden, rest + 1);
+        }
+        if (!entry) entry = find(name, rest);
+        if (entry) { *enclosure = shape | filled; return entry; }
+    }
+    for (size_t i = 0; i < sizeof languages / sizeof *languages; i++) {
+        size_t base = length;
+        if (strip(name, &base, languages[i])) return resolve(name, base, enclosure, match);
+    }
+    if (filled && (entry = find(name, before))) {
+        *match = SIM_SYMBOL_STAND_IN;
+        return entry;
+    }
+    *match = SIM_SYMBOL_MISSING;
+    return find("=fallback", 9);
+}
+
+SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t weight, SimSymbolScale scale, SimSymbol *out) {
+    static const uint8_t outline_for_weight[10] = {2, 0, 0, 1, 2, 2, 3, 3, 3, 3};
+    int w = outline_for_weight[weight < 0 || weight > 9 ? 0 : weight];
+    SimSymbol symbol = {0};
+    const Entry *entry = resolve(name ? name : "", name ? strlen(name) : 0, &symbol.impl.enclosure, &symbol.match);
+    if (entry->stand_in && symbol.match == SIM_SYMBOL_MATCH) symbol.match = SIM_SYMBOL_STAND_IN;
+
+    double left, top, right, bottom;  // of the ink, in box units
+    double stroke = kStroke[w];
+    int32_t shape = symbol.impl.enclosure & 7;
+    const Outline *glyph;
+    if (shape) {
+        symbol.layer_count = 2;
+        // Shrinking thins the strokes, so take the next weight up.
+        glyph = outline(entry->inner, w < 3 ? w + 1 : 3);
+        double gl = glyph->left * UNIT, gt = glyph->top * UNIT, gr = glyph->right * UNIT, gb = glyph->bottom * UNIT;
+        double width = gr - gl, height = gb - gt, longest = width > height ? width : height;
+        double fit = 0.6;
+        if (longest * fit > 122) fit = 122 / longest;
+        symbol.impl.glyph_scale = fit;
+        symbol.impl.glyph_x = 128 - fit * (gl + gr) / 2;
+        symbol.impl.glyph_y = 128 - fit * (gt + gb) / 2;
+        const Enclosure e = kEnclosures[shape];
+        left = 128 - e.half_width; right = 128 + e.half_width;
+        top = 128 - e.half_height; bottom = 128 + e.half_height;
+    } else {
+        symbol.layer_count = 1;
+        glyph = outline(entry->glyph, w);
+        symbol.impl.glyph_scale = 1;
+        left = glyph->left * UNIT; top = glyph->top * UNIT;
+        right = glyph->right * UNIT; bottom = glyph->bottom * UNIT;
+    }
+    symbol.impl.glyph = glyph;
+    symbol.impl.stroke = stroke;
+
+    double size = point_size * kScale[scale >= 1 && scale <= 3 ? scale : 0];
+    double margin = MARGIN * size;
+    double k = CIRCLE_SIZE * size / 208;
+    if (!shape && entry->width) {
+        symbol.width = entry->width * size / 10000;
+        symbol.height = entry->height * size / 10000;
+        symbol.baseline = entry->baseline * size / 10000;
+        double fit_x = (symbol.width - 2 * margin) / (right - left), fit_y = (symbol.height - 2 * margin) / (bottom - top);
+        k = fit_x < fit_y ? fit_x : fit_y;
+    } else {
+        symbol.width = (right - left) * k + 2 * margin;
+        symbol.height = (bottom - top) * k + 2 * margin;
+        symbol.baseline = (bottom - 128) * k + margin - CAP_HEIGHT / 2 * point_size;
+    }
+    symbol.impl.scale = k;
+    symbol.impl.x = symbol.width / 2 - k * (left + right) / 2;
+    symbol.impl.y = symbol.height / 2 - k * (top + bottom) / 2;
+    *out = symbol;
+    return symbol.match;
+}
+
+typedef struct { const SimSymbol *symbol; SimSymbolVisitor visit; void *user; } Pen;
+
+static void emit(Pen pen, int32_t element, const double *xy) {
+    static const int counts[5] = {1, 1, 2, 3, 0};
+    SimSymbolPoint points[3];
+    for (int i = 0; i < counts[element]; i++) {
+        points[i].x = pen.symbol->impl.x + pen.symbol->impl.scale * xy[2 * i];
+        points[i].y = pen.symbol->impl.y + pen.symbol->impl.scale * xy[2 * i + 1];
+    }
+    pen.visit(pen.user, element, points);
+}
+
+static void emit_round_rect(Pen pen, double half_width, double half_height, double r) {
+    double l = 128 - half_width, t = 128 - half_height, R = 128 + half_width, b = 128 + half_height;
+    double c = r * (1 - 0.5522847498);
+    emit(pen, 0, (double[]){l + r, t});
+    emit(pen, 1, (double[]){R - r, t});
+    emit(pen, 3, (double[]){R - c, t, R, t + c, R, t + r});
+    emit(pen, 1, (double[]){R, b - r});
+    emit(pen, 3, (double[]){R, b - c, R - c, b, R - r, b});
+    emit(pen, 1, (double[]){l + r, b});
+    emit(pen, 3, (double[]){l + c, b, l, b - c, l, b - r});
+    emit(pen, 1, (double[]){l, t + r});
+    emit(pen, 3, (double[]){l, t + c, l + c, t, l + r, t});
+    emit(pen, 4, NULL);
+}
+
+void sim_symbol_visit(const SimSymbol *symbol, int32_t layer, SimSymbolVisitor visit, void *user) {
+    Pen pen = {symbol, visit, user};
+    int32_t shape = symbol->impl.enclosure & 7;
+    if (shape && layer != 0) {
+        const Enclosure e = kEnclosures[shape];
+        double s = symbol->impl.stroke;
+        emit_round_rect(pen, e.half_width, e.half_height, e.radius);
+        if (!(symbol->impl.enclosure & ENCLOSE_FILLED))
+            emit_round_rect(pen, e.half_width - s, e.half_height - s, e.radius - s);
+    }
+    if (shape && layer > 0) return;
+    const Outline *glyph = symbol->impl.glyph;
+    const int16_t *values = (const int16_t *)(glyph + 1);
+    const uint8_t *verbs = (const uint8_t *)(values + glyph->value_count);
+    static const int counts[5] = {2, 2, 4, 6, 0};
+    for (int i = 0; i < glyph->verb_count; i++) {
+        double xy[6];
+        for (int j = 0; j < counts[verbs[i]]; j++)
+            xy[j] = values[j] * UNIT * symbol->impl.glyph_scale + (j % 2 ? symbol->impl.glyph_y : symbol->impl.glyph_x);
+        emit(pen, verbs[i], xy);
+        values += counts[verbs[i]];
+    }
+}
+
+const char *sim_symbol_name_at(int32_t index) {
+    // Names starting with '=' are internal and sort together.
+    const uint32_t count = header()->name_count;
+    if (index < 0) return NULL;
+    const Entry *first = find("=0", 2);
+    uint32_t hidden_start = (uint32_t)(first - entries()), hidden_end = hidden_start;
+    while (hidden_end < count && names()[entries()[hidden_end].name] == '=') hidden_end++;
+    uint32_t i = (uint32_t)index < hidden_start ? (uint32_t)index : (uint32_t)index + (hidden_end - hidden_start);
+    return i < count ? names() + entries()[i].name : NULL;
+}
