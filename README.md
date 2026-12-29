@@ -7,23 +7,60 @@ against independently written versions of SwiftUI, UIKit and Apple's other frame
 
 <p align="center"><img src="docs/images/demo.gif" width="300" alt="Scrolling a SwiftUI shop app, opening a product and adding it to the cart"></p>
 
-*Recorded with `./tapsim`. Everything pictured here was drawn on Linux. None of it comes from Apple's simulator.*
+*Our own test app, recorded with `tapsim`. Everything pictured here was drawn on Linux. None of it comes from Apple's simulator.*
 
-**SwiftUI test apps**, built from unmodified source:
+## Install and run your app
 
-![Shop, product page, task list, contacts and a settings alert in dark mode](docs/images/swiftui.png)
+### In a Claude cloud session
 
-**Liquid Glass**, the iOS 26 and later look, in the same SwiftUI shop app:
+Start a session on your app's repository and paste this:
 
-![A glass tab bar and alert over the shop app, in light and dark mode](docs/images/glass.png)
+```text
+Build my iOS app and show me what it looks like, using tapsim, an iOS simulator for Linux.
 
-**UIKit test apps**, also from unmodified Swift source:
+1. Install it: git clone --depth 1 https://github.com/bbauman1/linux-ios-simulator ~/tapsim && ~/tapsim/tapsim setup
+   This takes 7 to 15 minutes, so run it in the background and wait until it prints "Ready".
+2. Find the folder with my app's .xcodeproj or .xcworkspace and run ~/tapsim/tapsim run <that folder> --background
+3. Run ~/tapsim/tapsim start_recording, then use the app like a person would: tapsim tree shows what is on screen,
+   tapsim tap label="..." taps something, and tapsim help lists the rest.
+4. Run ~/tapsim/tapsim screenshot out=screen.png full_resolution=true and ~/tapsim/tapsim stop_recording out=demo.mp4,
+   then ~/tapsim/tapsim stop
+5. Send me the screenshot and the video.
 
-![Shop, task list, contact page, calendar and settings](docs/images/uikit.png)
+tapsim supports only part of iOS. If my app doesn't build, don't change my code. Tell me which APIs or frameworks are missing.
+```
 
-**In the browser**, with the element tree that agents use:
+### On your own machine
 
-![The shop app in the browser viewer, with its element tree beside it](docs/images/viewer.png)
+You need Ubuntu 24.04 (x86_64), Node.js 22.18 or later, and about 4 GB of disk space.
+
+```sh
+git clone --depth 1 https://github.com/bbauman1/linux-ios-simulator ~/tapsim
+export PATH="$HOME/tapsim:$PATH"
+tapsim setup              # once, about 7 minutes on 4 cores
+tapsim run ~/my-app       # the folder with your .xcodeproj. Prints a link to open in your browser
+```
+
+### Will my app run?
+
+A small app that uses common parts of SwiftUI or UIKit has the best chance. Many real apps will not build yet, because they use
+something that is still missing, and no third-party app has run so far. Apps that mix Swift with Objective-C, or that use
+WebKit, maps, the camera, widgets or prebuilt binary frameworks, don't work. [What works](#what-works) has more.
+
+## Use
+
+`tapsim run <app folder>` stays in the foreground. Add `--background` to get your terminal back, then:
+
+| Command | What it does |
+| --- | --- |
+| `tapsim tree` | Lists what is on screen |
+| `tapsim tap label="Sign in"` | Taps something |
+| `tapsim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
+| `tapsim start_recording`, then `tapsim stop_recording out=demo.mp4` | Records a video. Touches show as dots |
+| `tapsim stop` | Stops the app |
+| `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |
+
+Apps look like iOS 18. Add `--ios 27` to `tapsim run` for Liquid Glass. Coding agents can also connect over MCP, with `tapsim mcp`.
 
 ## What works
 
@@ -34,7 +71,7 @@ against independently written versions of SwiftUI, UIKit and Apple's other frame
 | SwiftUI and UIKit in one app | ✅ Works in both directions |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
-| System frameworks | 🟡 SwiftData, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
+| System frameworks | 🟡 SwiftData, Core Data, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
 | Liquid Glass (iOS 26 and later) | 🟡 Tab bars, bar buttons, alerts and glass views, in SwiftUI and UIKit. Not in sheets or menus yet |
 | Third-party apps | ❌ None has run yet |
@@ -42,68 +79,44 @@ against independently written versions of SwiftUI, UIKit and Apple's other frame
 [STATUS.md](STATUS.md) has the result for each test app. Text uses the open font Inter in place of Apple's San Francisco.
 Widths are within 0.3% of Apple's on average.
 
-## Install
+## Pictures
 
-### In a Claude cloud session
+**SwiftUI**, our test apps, built from unmodified source:
 
-Start a session and paste this:
+![Shop, product page, task list, contacts and a settings alert in dark mode](docs/images/swiftui.png)
 
-```text
-Install the iOS simulator from https://github.com/bbauman1/linux-ios-simulator in this session and show me an app running in it.
+**Liquid Glass**, the iOS 26 and later look, in the same SwiftUI shop app:
 
-1. Clone the repository if it isn't here yet, and run ./tapsim setup in it. It takes 7 to 15 minutes, so run it in the
-   background and wait until it prints "Ready".
-2. Run ./tapsim run test-apps/06-store-swiftui --background
-3. Run ./tapsim start_recording, then use the app: ./tapsim tree shows what is on screen, ./tapsim tap label="Cart" taps something,
-   and ./tapsim help lists the rest. Add something to the cart.
-4. Run ./tapsim screenshot out=screen.png and ./tapsim stop_recording out=demo.mp4, then ./tapsim stop
-5. Send me the screenshot and the video.
+![A glass tab bar and alert over the shop app, in light and dark mode](docs/images/glass.png)
 
-If a step fails, show me the error. STATUS.md says what isn't supported yet.
-```
+**UIKit**, our test apps, also from unmodified Swift source:
 
-To see your own app, ask for its folder, the one with the `.xcodeproj`, instead of `test-apps/06-store-swiftui`.
-Apps look like iOS 18. Add `--ios 27` to `./tapsim run` for Liquid Glass.
+![Shop, task list, contact page, calendar and settings](docs/images/uikit.png)
 
-### On your own machine
+**In the browser**, with the element tree that agents use:
 
-You need Ubuntu 24.04 (x86_64), Node.js 22.18 or later, and about 4 GB of disk space.
-
-```sh
-git clone https://github.com/bbauman1/linux-ios-simulator && cd linux-ios-simulator
-./tapsim setup                                # once, about 7 minutes on 4 cores
-./tapsim run test-apps/03-contacts-swiftui    # prints a link to open in your browser
-```
-
-Run `./tapsim setup` again after pulling. It rebuilds only what changed.
-
-## Use
-
-`./tapsim run <app folder>` stays in the foreground. Add `--background` to get your terminal back, then:
-
-| Command | What it does |
-| --- | --- |
-| `./tapsim tree` | Lists what is on screen |
-| `./tapsim tap label="Bea Barnes"` | Taps something |
-| `./tapsim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
-| `./tapsim start_recording`, then `./tapsim stop_recording out=demo.mp4` | Records a video. Touches show as dots |
-| `./tapsim stop` | Stops the app |
-| `./tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |
-
-Coding agents can also connect over MCP, with `./tapsim mcp`.
+![The shop app in the browser viewer, with its element tree beside it](docs/images/viewer.png)
 
 ## To do
 
+- [ ] A one-line install that downloads a ready-made package
 - [ ] Sheet sizes, popovers and UIKit context menus
 - [ ] Liquid Glass sheets and menus
 - [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, string catalogs, swipe buttons
 - [ ] UIKit: table editing, right-to-left layout, pinch and rotate
 - [ ] On-screen keyboard
-- [ ] Core Data
 - [ ] A real open source app, start to finish
 - [ ] React Native
 
-## Folders
+## Build from source and contribute
+
+`tapsim setup` builds everything from this repository. Run it again after pulling, and it rebuilds only what changed.
+Our own test apps are in [`test-apps/`](test-apps):
+
+```sh
+./tapsim run test-apps/06-store-swiftui
+./tapsim test       # plays every test app's script and compares it with Apple's simulator
+```
 
 | Folder | Contents |
 | --- | --- |
