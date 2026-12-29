@@ -89,7 +89,7 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 /// Leaves out the keys that aren't known.
 - (nullable NSDictionary<NSString *, id> *)resourceValuesForKeys:(nonnull NSArray<NSString *> *)keys error:(NSError *_Nullable *_Nullable)error;
 @end
-#define sel_isMapped sel_is_mapped
+#define sel_isMapped(selector) ((selector) != NULL)  // every selector that exists is registered
 @interface NSThread (SIMFoundation)
 /// Kept for source compatibility: every thread runs at the same priority.
 @property double threadPriority;
