@@ -3,6 +3,7 @@
 //
 // The standard library copies on the way to Objective-C (_bridgeToObjectiveCImpl)
 // and this file copies on the way back.
+import FoundationEssentials
 @_exported import Foundation
 @_exported import CoreFoundation
 @_exported import ObjectiveC

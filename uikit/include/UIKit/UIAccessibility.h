@@ -1,6 +1,8 @@
 #pragma once
 // The settings that apps ask about. An element's own labels and traits are in UIView.h.
-#import <UIKit/UIKitDefines.h>
+#import <UIKit/UIView.h>
+#import <UIKit/UIImage.h>
+#import <UIKit/UIBezierPath.h>
 NS_ASSUME_NONNULL_BEGIN
 typedef uint32_t UIAccessibilityNotifications NS_TYPED_ENUM;
 UIKIT_EXTERN const UIAccessibilityNotifications UIAccessibilityScreenChangedNotification, UIAccessibilityLayoutChangedNotification,
@@ -52,4 +54,62 @@ UIKIT_EXTERN NSNotificationName const UIAccessibilityVoiceOverStatusDidChangeNot
     UIAccessibilityPrefersCrossFadeTransitionsStatusDidChangeNotification,
     UIAccessibilityButtonShapesEnabledStatusDidChangeNotification,
     UIAccessibilityAnnouncementDidFinishNotification, UIAccessibilityElementFocusedNotification;
+
+typedef NS_ENUM(NSInteger, UIAccessibilityNavigationStyle) { UIAccessibilityNavigationStyleAutomatic, UIAccessibilityNavigationStyleSeparate, UIAccessibilityNavigationStyleCombined };
+typedef NS_ENUM(NSInteger, UIAccessibilityScrollDirection) {
+  UIAccessibilityScrollDirectionRight = 1, UIAccessibilityScrollDirectionLeft, UIAccessibilityScrollDirectionUp, UIAccessibilityScrollDirectionDown, UIAccessibilityScrollDirectionNext, UIAccessibilityScrollDirectionPrevious,
+};
+typedef NS_ENUM(NSInteger, UIAccessibilityContainerType) { UIAccessibilityContainerTypeNone, UIAccessibilityContainerTypeDataTable, UIAccessibilityContainerTypeList, UIAccessibilityContainerTypeLandmark, UIAccessibilityContainerTypeSemanticGroup };
+@class UIAccessibilityCustomAction;
+typedef BOOL (^UIAccessibilityCustomActionHandler)(UIAccessibilityCustomAction *customAction);
+@interface UIAccessibilityCustomAction : NSObject
+- (instancetype)initWithName:(NSString *)name target:(nullable id)target selector:(SEL)selector;
+- (instancetype)initWithName:(NSString *)name actionHandler:(nullable UIAccessibilityCustomActionHandler)actionHandler;
+- (instancetype)initWithName:(NSString *)name image:(nullable UIImage *)image target:(nullable id)target selector:(SEL)selector;
+- (instancetype)initWithName:(NSString *)name image:(nullable UIImage *)image actionHandler:(nullable UIAccessibilityCustomActionHandler)actionHandler;
+- (instancetype)initWithAttributedName:(NSAttributedString *)attributedName target:(nullable id)target selector:(SEL)selector;
+@property(nonatomic, copy) NSString *name;
+@property(nonatomic, copy) NSAttributedString *attributedName;
+@property(nullable, nonatomic, strong) UIImage *image;
+@property(nullable, nonatomic, weak) id target;
+@property(nonatomic) SEL selector;
+@property(nullable, nonatomic, copy) UIAccessibilityCustomActionHandler actionHandler;
+@end
+
+/// Kept for VoiceOver, which doesn't exist here, and for apps that read them back.
+@interface NSObject (UIAccessibilityDetails)
+@property(nullable, nonatomic, copy) NSAttributedString *accessibilityAttributedLabel, *accessibilityAttributedValue, *accessibilityAttributedHint;
+/// In screen coordinates. Views answer with their own frame unless one is set.
+@property(nonatomic) CGRect accessibilityFrame;
+@property(nullable, nonatomic, copy) UIBezierPath *accessibilityPath;
+/// The middle of the frame unless one is set.
+@property(nonatomic) CGPoint accessibilityActivationPoint;
+@property(nullable, nonatomic, copy) NSString *accessibilityLanguage;
+@property(nonatomic) BOOL accessibilityElementsHidden, shouldGroupAccessibilityChildren, accessibilityIgnoresInvertColors, accessibilityRespondsToUserInteraction;
+@property(nonatomic) UIAccessibilityNavigationStyle accessibilityNavigationStyle;
+@property(nonatomic) UIAccessibilityContainerType accessibilityContainerType;
+@property(nullable, nonatomic, copy) NSArray<UIAccessibilityCustomAction *> *accessibilityCustomActions;
+@property(nullable, nonatomic, copy) NSArray<NSString *> *accessibilityUserInputLabels;
+@property(nullable, nonatomic, copy) NSArray *accessibilityHeaderElements;
+@property(nullable, nonatomic, copy) NSArray *accessibilityElements;
+- (NSInteger)accessibilityElementCount;
+- (nullable id)accessibilityElementAtIndex:(NSInteger)index;
+- (NSInteger)indexOfAccessibilityElement:(id)element;
+- (BOOL)accessibilityActivate;
+- (void)accessibilityIncrement;
+- (void)accessibilityDecrement;
+- (BOOL)accessibilityScroll:(UIAccessibilityScrollDirection)direction;
+- (BOOL)accessibilityPerformEscape;
+- (BOOL)accessibilityPerformMagicTap;
+- (void)accessibilityElementDidBecomeFocused;
+- (void)accessibilityElementDidLoseFocus;
+- (BOOL)accessibilityElementIsFocused;
+@end
+@interface UIAccessibilityElement : UIResponder
+- (instancetype)initWithAccessibilityContainer:(id)container;
+@property(nullable, nonatomic, weak) id accessibilityContainer;
+@property(nonatomic) CGRect accessibilityFrameInContainerSpace;
+@end
+UIKIT_EXTERN CGRect UIAccessibilityConvertFrameToScreenCoordinates(CGRect rect, UIView *view);
+UIKIT_EXTERN UIBezierPath *UIAccessibilityConvertPathToScreenCoordinates(UIBezierPath *path, UIView *view);
 NS_ASSUME_NONNULL_END

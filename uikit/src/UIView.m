@@ -29,6 +29,8 @@ static BOOL gAnimationsEnabled = YES;
     _autoresizesSubviews = YES;
     _opaque = YES;
     _layoutMargins = UIEdgeInsetsMake(8, 8, 8, 8);
+    _insetsLayoutMarginsFromSafeArea = YES;
+    _clearsContextBeforeDrawing = YES;
     self.frame = f;
     if ([self simDraws]) [_layer setNeedsDisplay];
   }

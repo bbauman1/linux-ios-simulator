@@ -196,3 +196,4 @@ CG_EXTERN void CGContextStrokeEllipseInRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextDrawImage(CGContextRef c, CGRect r, CGImageRef _Nullable image);
 
 NS_ASSUME_NONNULL_END
+#import <CoreGraphics/CGBitmap.h>

@@ -1,20 +1,8 @@
 // Errors: `throws` on the Swift side, NSError on the Objective-C side.
+import FoundationEssentials
 import ObjectiveC
 
-/// Errors that say something about themselves in user-facing words.
-public protocol LocalizedError: Error {
-  var errorDescription: String? { get }
-  var failureReason: String? { get }
-  var recoverySuggestion: String? { get }
-  var helpAnchor: String? { get }
-}
-extension LocalizedError {
-  public var errorDescription: String? { nil }
-  public var failureReason: String? { nil }
-  public var recoverySuggestion: String? { nil }
-  public var helpAnchor: String? { nil }
-}
-/// Errors that choose their own domain, code and userInfo.
+/// Errors that choose their own domain, code and userInfo. (LocalizedError comes from FoundationEssentials.)
 public protocol CustomNSError: Error {
   static var errorDomain: String { get }
   var errorCode: Int { get }

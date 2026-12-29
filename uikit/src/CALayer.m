@@ -246,7 +246,10 @@ static void AnimationDone(void *user, bool finished) {
   if (CGRectEqualToRect(old, b)) return;
   double v[4] = {b.origin.x, b.origin.y, b.size.width, b.size.height};
   [self simSet:SR_BOUNDS values:v count:4];
-  if (!CGSizeEqualToSize(old.size, b.size)) [self setNeedsLayout];
+  if (!CGSizeEqualToSize(old.size, b.size)) {
+    [self setNeedsLayout];
+    if (_needsDisplayOnBoundsChange) [self setNeedsDisplay];
+  }
 }
 - (CGPoint)position { double v[2] = {0}; sr_layer_get(_sr, SR_POSITION, v, 2); return CGPointMake(v[0], v[1]); }
 - (void)setPosition:(CGPoint)p { double v[2] = {p.x, p.y}; [self simSet:SR_POSITION values:v count:2]; }
