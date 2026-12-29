@@ -1,0 +1,258 @@
+#import <CoreGraphics/CoreGraphics.h>
+#import "SIMBridge.h"
+
+#define REF(type, o) ((type)(__bridge_retained void *)(o))
+static id Retain(const void *p) { return (__bridge id)p; }
+static void Release(const void *p) { if (p) { id o = (__bridge_transfer id)p; (void)o; } }
+
+#pragma mark Colour spaces
+
+@interface SIMCGColorSpace : NSObject { @public CGColorSpaceModel _model; }
+@end
+@implementation SIMCGColorSpace
+@end
+static CGColorSpaceRef Space(CGColorSpaceModel m) { SIMCGColorSpace *s = [SIMCGColorSpace new]; s->_model = m; return REF(CGColorSpaceRef, s); }
+NSString *const kCGColorSpaceSRGB = @"kCGColorSpaceSRGB", *const kCGColorSpaceExtendedSRGB = @"kCGColorSpaceExtendedSRGB",
+         *const kCGColorSpaceDisplayP3 = @"kCGColorSpaceDisplayP3", *const kCGColorSpaceGenericGrayGamma2_2 = @"kCGColorSpaceGenericGrayGamma2_2";
+CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void) { return Space(kCGColorSpaceModelRGB); }
+CGColorSpaceRef CGColorSpaceCreateDeviceGray(void) { return Space(kCGColorSpaceModelMonochrome); }
+CGColorSpaceRef CGColorSpaceCreateWithName(NSString *n) {
+  if ([@[ kCGColorSpaceSRGB, kCGColorSpaceExtendedSRGB, kCGColorSpaceDisplayP3 ] containsObject:n]) return Space(kCGColorSpaceModelRGB);
+  return [n isEqualToString:kCGColorSpaceGenericGrayGamma2_2] ? Space(kCGColorSpaceModelMonochrome) : NULL;
+}
+CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef s) { return s ? REF(CGColorSpaceRef, Retain(s)) : NULL; }
+void CGColorSpaceRelease(CGColorSpaceRef s) { Release(s); }
+CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef s) { return s ? ((SIMCGColorSpace *)Retain(s))->_model : kCGColorSpaceModelUnknown; }
+size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef s) {
+  if (!s) return 0;
+  return CGColorSpaceGetModel(s) == kCGColorSpaceModelMonochrome ? 1 : 3;
+}
+CGColorRef CGColorCreate(CGColorSpaceRef s, const CGFloat *k) {
+  if (!s || !k) return NULL;
+  return CGColorSpaceGetModel(s) == kCGColorSpaceModelMonochrome ? CGColorCreateSRGB(k[0], k[0], k[0], k[1]) : CGColorCreateSRGB(k[0], k[1], k[2], k[3]);
+}
+CGColorRef CGColorCreateGenericRGB(CGFloat r, CGFloat g, CGFloat b, CGFloat a) { return CGColorCreateSRGB(r, g, b, a); }
+CGColorRef CGColorCreateCopyWithAlpha(CGColorRef c, CGFloat a) {
+  const CGFloat *k = CGColorGetComponents(c);
+  return k ? CGColorCreateSRGB(k[0], k[1], k[2], a) : NULL;
+}
+
+#pragma mark Data providers
+
+@interface SIMCGDataProvider : NSObject { @public const void *_bytes; size_t _size; void *_info; CGDataProviderReleaseDataCallback _release; }
+@end
+@implementation SIMCGDataProvider
+- (void)dealloc { if (_release) _release(_info, _bytes, _size); }
+@end
+CGDataProviderRef CGDataProviderCreateWithData(void *info, const void *data, size_t size, CGDataProviderReleaseDataCallback release) {
+  if (!data) return NULL;
+  SIMCGDataProvider *p = [SIMCGDataProvider new];
+  p->_bytes = data; p->_size = size; p->_info = info; p->_release = release;
+  return REF(CGDataProviderRef, p);
+}
+static void Drop(void *info, const void *data, size_t size) { Release(info); }
+CGDataProviderRef CGDataProviderCreateWithNSData(NSData *d) {
+  d = [d copy];
+  return d ? CGDataProviderCreateWithData((__bridge_retained void *)d, d.bytes, d.length, Drop) : NULL;
+}
+NSData *CGDataProviderCopyNSData(CGDataProviderRef p) {
+  if (!p) return nil;
+  SIMCGDataProvider *o = Retain(p);
+  return [[NSData alloc] initWithBytes:o->_bytes length:o->_size];
+}
+CGDataProviderRef CGDataProviderRetain(CGDataProviderRef p) { return p ? REF(CGDataProviderRef, Retain(p)) : NULL; }
+void CGDataProviderRelease(CGDataProviderRef p) { Release(p); }
+
+#pragma mark Pixel formats
+
+// Where the colours are in memory. `straight`: alpha is not multiplied in yet, which only images may have.
+static bool Format(size_t bitsPerComponent, size_t bitsPerPixel, CGColorSpaceRef s, uint32_t info, SrPixelFormat *format, bool *straight) {
+  uint32_t alpha = info & kCGBitmapAlphaInfoMask, order = info & kCGBitmapByteOrderMask;
+  *straight = alpha == kCGImageAlphaLast || alpha == kCGImageAlphaFirst;
+  if (bitsPerComponent != 8 || (info & kCGBitmapFloatInfoMask)) return false;
+  if (alpha == kCGImageAlphaOnly) { *format = SR_PIXELS_ALPHA; return bitsPerPixel == 8; }
+  if (CGColorSpaceGetNumberOfComponents(s) == 1) { *format = SR_PIXELS_GRAY; return bitsPerPixel == 8 && alpha == kCGImageAlphaNone; }
+  if (bitsPerPixel != 32 || CGColorSpaceGetNumberOfComponents(s) != 3) return false;
+  bool little = order == kCGBitmapByteOrder32Little;
+  if (!little && order != kCGBitmapByteOrderDefault && order != kCGBitmapByteOrder32Big) return false;
+  switch (alpha) {
+    case kCGImageAlphaPremultipliedLast: case kCGImageAlphaLast: *format = SR_PIXELS_RGBA; return !little;
+    case kCGImageAlphaNoneSkipLast: *format = SR_PIXELS_RGBX; return !little;
+    case kCGImageAlphaPremultipliedFirst: case kCGImageAlphaFirst: *format = SR_PIXELS_BGRA; return little;
+    case kCGImageAlphaNoneSkipFirst: *format = SR_PIXELS_BGRX; return little;
+    default: return false;
+  }
+}
+
+#pragma mark Images
+
+static CGImageRef Image(SrImage *i) { return i ? REF(CGImageRef, [[SIMCGImage alloc] initTaking:i]) : NULL; }
+CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, CGBitmapInfo info, CGDataProviderRef provider,
+                         const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) {
+  SrPixelFormat f; bool straight;
+  if (!provider || !w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight)) return NULL;
+  SIMCGDataProvider *p = Retain(provider);
+  if (stride < w * bpp / 8 || p->_size < stride * (h - 1) + w * bpp / 8) return NULL;
+  uint8_t *rgba = malloc(w * h * 4);
+  for (size_t y = 0; y < h; y++) {
+    const uint8_t *in = (const uint8_t *)p->_bytes + y * stride;
+    uint8_t *out = rgba + y * w * 4;
+    for (size_t x = 0; x < w; x++, out += 4) switch (f) {
+      case SR_PIXELS_ALPHA: out[0] = out[1] = out[2] = 0; out[3] = in[x]; break;
+      case SR_PIXELS_GRAY: out[0] = out[1] = out[2] = in[x]; out[3] = 255; break;
+      case SR_PIXELS_RGBA: case SR_PIXELS_RGBX: memcpy(out, in + x * 4, 4); if (f == SR_PIXELS_RGBX) out[3] = 255; break;
+      default: out[0] = in[x * 4 + 2]; out[1] = in[x * 4 + 1]; out[2] = in[x * 4]; out[3] = f == SR_PIXELS_BGRX ? 255 : in[x * 4 + 3];
+    }
+  }
+  CGImageRef i = Image(sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, !straight, 1));
+  free(rgba);
+  return i;
+}
+CGImageRef CGImageCreateCopy(CGImageRef i) { return CGImageRetain(i); }  // images don't change
+CGImageRef CGImageCreateWithImageInRect(CGImageRef i, CGRect r) {
+  if (!i) return NULL;
+  r = CGRectIntersection(CGRectIntegral(r), CGRectMake(0, 0, CGImageGetWidth(i), CGImageGetHeight(i)));
+  return CGRectIsEmpty(r) ? NULL : Image(sr_image_create_subimage(SIMImage(i), SIMRect(r)));
+}
+size_t CGImageGetBitsPerComponent(CGImageRef i) { return i ? 8 : 0; }
+size_t CGImageGetBitsPerPixel(CGImageRef i) { return i ? 32 : 0; }
+size_t CGImageGetBytesPerRow(CGImageRef i) { return CGImageGetWidth(i) * 4; }
+CGImageAlphaInfo CGImageGetAlphaInfo(CGImageRef i) { return i ? kCGImageAlphaPremultipliedLast : kCGImageAlphaNone; }
+CGBitmapInfo CGImageGetBitmapInfo(CGImageRef i) { return (CGBitmapInfo)CGImageGetAlphaInfo(i); }
+CGColorSpaceRef CGImageGetColorSpace(CGImageRef i) {
+  static CGColorSpaceRef rgb; static dispatch_once_t once;
+  dispatch_once(&once, ^{ rgb = CGColorSpaceCreateDeviceRGB(); });
+  return i ? rgb : NULL;
+}
+static void Free(void *info, const void *data, size_t size) { free((void *)data); }
+#include <objc/runtime.h>
+CGDataProviderRef CGImageGetDataProvider(CGImageRef i) {
+  if (!i) return NULL;
+  static char key;
+  id image = Retain(i);
+  @synchronized(image) {
+    id p = objc_getAssociatedObject(image, &key);
+    if (!p) {
+      size_t stride = CGImageGetBytesPerRow(i), size = stride * CGImageGetHeight(i);
+      void *px = malloc(size);
+      if (!sr_image_read_rgba(SIMImage(i), px, (int64_t)stride, true)) { free(px); return NULL; }
+      CGDataProviderRef made = CGDataProviderCreateWithData(NULL, px, size, Free);
+      p = (__bridge_transfer id)(void *)made;
+      objc_setAssociatedObject(image, &key, p, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return (__bridge CGDataProviderRef)p;
+  }
+}
+
+#pragma mark Bitmap contexts
+
+@interface SIMCGBitmapContext : SIMCGContext { @public
+  void *_data; size_t _w, _h, _stride, _bpp; bool _owned; CGBitmapContextReleaseDataCallback _release; void *_info; }
+@end
+@implementation SIMCGBitmapContext
+- (void)dealloc {
+  sr_release(_c); _c = NULL;  // before the pixels it draws on
+  if (_owned) free(_data);
+  if (_release) _release(_info, _data);
+}
+@end
+static SIMCGBitmapContext *Bitmap(CGContextRef c) {
+  id o = Retain(c);
+  return [o isKindOfClass:[SIMCGBitmapContext class]] ? o : nil;
+}
+CGContextRef CGBitmapContextCreateWithData(void *data, size_t w, size_t h, size_t bpc, size_t stride, CGColorSpaceRef s, uint32_t info,
+                                           CGBitmapContextReleaseDataCallback release, void *releaseInfo) {
+  SrPixelFormat f; bool straight;
+  size_t bpp = (info & kCGBitmapAlphaInfoMask) == kCGImageAlphaOnly || CGColorSpaceGetNumberOfComponents(s) == 1 ? 8 : 32;
+  if (!w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight) || straight) return NULL;
+  if (!stride && !data) stride = (w * bpp / 8 + 63) & ~(size_t)63;
+  if (stride < w * bpp / 8) return NULL;
+  void *pixels = data ?: calloc(h, stride);
+  SrContext *sr = pixels ? sr_context_create_bitmap_on(pixels, (int32_t)w, (int32_t)h, (int64_t)stride, f, 1) : NULL;
+  if (!sr) { if (!data) free(pixels); return NULL; }
+  sr_context_translate(sr, 0, (double)h);
+  sr_context_scale(sr, 1, -1);
+  SIMCGBitmapContext *c = [[SIMCGBitmapContext alloc] initTaking:sr];
+  c->_flipped = h;
+  c->_data = pixels; c->_w = w; c->_h = h; c->_stride = stride; c->_bpp = bpp; c->_owned = !data; c->_release = release; c->_info = releaseInfo;
+  return REF(CGContextRef, c);
+}
+CGContextRef CGBitmapContextCreate(void *data, size_t w, size_t h, size_t bpc, size_t stride, CGColorSpaceRef s, uint32_t info) {
+  return CGBitmapContextCreateWithData(data, w, h, bpc, stride, s, info, NULL, NULL);
+}
+void *CGBitmapContextGetData(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_data : NULL; }
+size_t CGBitmapContextGetWidth(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_w : 0; }
+size_t CGBitmapContextGetHeight(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_h : 0; }
+size_t CGBitmapContextGetBytesPerRow(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_stride : 0; }
+size_t CGBitmapContextGetBitsPerPixel(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_bpp : 0; }
+CGImageRef CGBitmapContextCreateImage(CGContextRef c) { return Bitmap(c) ? Image(sr_context_copy_image(SIMContext(c))) : NULL; }
+CGContextRef CGContextRetain(CGContextRef c) { return c ? REF(CGContextRef, Retain(c)) : NULL; }
+void CGContextRelease(CGContextRef c) { Release(c); }
+
+#pragma mark Drawing
+
+void CGContextSetInterpolationQuality(CGContextRef c, CGInterpolationQuality q) {
+  sr_context_set_image_filter(SIMContext(c), q == kCGInterpolationNone ? SR_FILTER_NONE : q == kCGInterpolationHigh ? SR_FILTER_HIGH : SR_FILTER_LINEAR);
+}
+void CGContextSetShouldAntialias(CGContextRef c, bool yes) { sr_context_set_antialias(SIMContext(c), yes); }
+void CGContextSetAllowsAntialiasing(CGContextRef c, bool yes) { sr_context_set_antialias(SIMContext(c), yes); }
+void CGContextSetShouldSmoothFonts(CGContextRef c, bool yes) {}
+void CGContextSetAllowsFontSmoothing(CGContextRef c, bool yes) {}
+CGRect CGContextGetClipBoundingBox(CGContextRef c) {
+  SrRect r = sr_context_get_clip_bounds(SIMContext(c));
+  return CGRectMake(r.origin.x, r.origin.y, r.size.width, r.size.height);
+}
+void CGContextStrokeLineSegments(CGContextRef c, const CGPoint *p, size_t n) {
+  CGContextBeginPath(c);
+  for (size_t i = 0; i + 1 < n; i += 2) { CGContextMoveToPoint(c, p[i].x, p[i].y); CGContextAddLineToPoint(c, p[i + 1].x, p[i + 1].y); }
+  CGContextStrokePath(c);
+}
+void CGContextBeginTransparencyLayer(CGContextRef c, NSDictionary *info) { sr_context_begin_layer(SIMContext(c)); }
+void CGContextEndTransparencyLayer(CGContextRef c) { sr_context_end_layer(SIMContext(c)); }
+CGPathRef CGPathCreateCopyByTransformingPath(CGPathRef p, const CGAffineTransform *m) {
+  if (!p) return NULL;
+  if (!m) return CGPathCreateCopy(p);
+  return REF(CGPathRef, [[SIMCGPath alloc] initTaking:sr_path_copy_transformed(SIMPath(p), (SrAffine){m->a, m->b, m->c, m->d, m->tx, m->ty})]);
+}
+CGPathRef CGPathCreateCopyByStrokingPath(CGPathRef p, const CGAffineTransform *m, CGFloat width, CGLineCap cap, CGLineJoin join, CGFloat miter) {
+  if (!p) return NULL;
+  CGPathRef moved = CGPathCreateCopyByTransformingPath(p, m);
+  SrPath *s = sr_path_copy_stroked(SIMPath(moved), width, (SrLineCap)cap, (SrLineJoin)join, miter);
+  CGPathRelease(moved);
+  return s ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:s]) : NULL;
+}
+
+@interface SIMCGGradient : NSObject { @public SrColor *_colors; double *_at; int32_t _n; }
+@end
+@implementation SIMCGGradient
+- (void)dealloc { free(_colors); free(_at); }
+@end
+static CGGradientRef Gradient(size_t n, const CGFloat *at, SrColor (^color)(size_t)) {
+  if (!n) return NULL;
+  SIMCGGradient *g = [SIMCGGradient new];
+  g->_n = (int32_t)n; g->_colors = malloc(n * sizeof(SrColor));
+  for (size_t i = 0; i < n; i++) g->_colors[i] = color(i);
+  if (at) { g->_at = malloc(n * sizeof(double)); for (size_t i = 0; i < n; i++) g->_at[i] = at[i]; }
+  return REF(CGGradientRef, g);
+}
+CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef s, NSArray *colors, const CGFloat *at) {
+  return Gradient(colors.count, at, ^(size_t i) { return SIMColor((__bridge CGColorRef)colors[i]); });
+}
+CGGradientRef CGGradientCreateWithColorComponents(CGColorSpaceRef s, const CGFloat *k, const CGFloat *at, size_t n) {
+  bool gray = CGColorSpaceGetNumberOfComponents(s) == 1;
+  return Gradient(n, at, ^(size_t i) {
+    const CGFloat *q = k + i * (gray ? 2 : 4);
+    return gray ? sr_rgba(q[0], q[0], q[0], q[1]) : sr_rgba(q[0], q[1], q[2], q[3]);
+  });
+}
+CGGradientRef CGGradientRetain(CGGradientRef g) { return g ? REF(CGGradientRef, Retain(g)) : NULL; }
+void CGGradientRelease(CGGradientRef g) { Release(g); }
+static void Fill(CGContextRef c, CGGradientRef ref, SrGradientType type, CGPoint a, CGFloat r0, CGPoint b, CGFloat r1, uint32_t options) {
+  if (!c || !ref) return;
+  SIMCGGradient *g = Retain(ref);
+  sr_context_draw_gradient(SIMContext(c), type, g->_colors, g->_at, g->_n, SIMPoint(a), r0, SIMPoint(b), r1, options);
+}
+void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGPoint b, CGGradientDrawingOptions o) { Fill(c, g, SR_GRADIENT_LINEAR, a, 0, b, 0, o); }
+void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGFloat r0, CGPoint b, CGFloat r1, CGGradientDrawingOptions o) {
+  Fill(c, g, SR_GRADIENT_RADIAL, a, r0, b, r1, o);
+}

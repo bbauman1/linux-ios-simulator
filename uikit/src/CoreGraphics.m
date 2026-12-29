@@ -219,7 +219,11 @@ SrContext *SIMContext(CGContextRef c) { return c ? ((__bridge SIMCGContext *)(vo
 // go through the transform in force when they are added, not when drawn.
 #define PATH(ctx) ((__bridge CGMutablePathRef)O(ctx)->_path)
 
-CGAffineTransform CGContextGetCTM(CGContextRef c) { SrAffine t = sr_context_get_ctm(C(c)); return CGAffineTransformMake(t.a, t.b, t.c, t.d, t.tx, t.ty); }
+CGAffineTransform CGContextGetCTM(CGContextRef c) {
+  SrAffine t = sr_context_get_ctm(C(c));
+  CGFloat h = O(c)->_flipped;
+  return h ? CGAffineTransformMake(t.a, -t.b, t.c, -t.d, t.tx, h - t.ty) : CGAffineTransformMake(t.a, t.b, t.c, t.d, t.tx, t.ty);
+}
 void CGContextSaveGState(CGContextRef c) { sr_context_save(C(c)); }
 void CGContextRestoreGState(CGContextRef c) { sr_context_restore(C(c)); }
 void CGContextTranslateCTM(CGContextRef c, CGFloat x, CGFloat y) { sr_context_translate(C(c), x, y); }
@@ -237,7 +241,7 @@ void CGContextSetMiterLimit(CGContextRef c, CGFloat v) { sr_context_set_miter_li
 void CGContextSetLineDash(CGContextRef c, CGFloat phase, const CGFloat *l, size_t n) { sr_context_set_line_dash(C(c), phase, l, (int32_t)n); }
 void CGContextSetAlpha(CGContextRef c, CGFloat a) { sr_context_set_alpha(C(c), a); }
 void CGContextSetBlendMode(CGContextRef c, CGBlendMode m) { sr_context_set_blend_mode(C(c), (SrBlendMode)m); }
-void CGContextSetShadowWithColor(CGContextRef c, CGSize o, CGFloat blur, CGColorRef k) { sr_context_set_shadow(C(c), sr_size(o.width, o.height), blur, SIMColor(k)); }
+void CGContextSetShadowWithColor(CGContextRef c, CGSize o, CGFloat blur, CGColorRef k) { sr_context_set_shadow(C(c), sr_size(o.width, O(c)->_flipped ? -o.height : o.height), blur, SIMColor(k)); }
 
 void CGContextBeginPath(CGContextRef c) { O(c)->_path = (__bridge_transfer SIMCGPath *)(void *)CGPathCreateMutable(); }
 #define T CGAffineTransform t = CGContextGetCTM(c)

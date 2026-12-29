@@ -1,0 +1,113 @@
+// Colour spaces, bitmaps, image pixels, data providers and gradients. Clean room, from public documentation.
+// Imported by CoreGraphics.h. Everything is sRGB or grey: other colour spaces keep their name but not their colours.
+#pragma once
+#import <CoreGraphics/CoreGraphics.h>
+NS_ASSUME_NONNULL_BEGIN
+
+typedef struct SIM_BRIDGED CGColorSpace *CGColorSpaceRef;
+typedef struct SIM_BRIDGED CGDataProvider *CGDataProviderRef;
+
+typedef NS_ENUM(int32_t, CGColorSpaceModel) {
+  kCGColorSpaceModelUnknown = -1, kCGColorSpaceModelMonochrome, kCGColorSpaceModelRGB, kCGColorSpaceModelCMYK, kCGColorSpaceModelLab,
+  kCGColorSpaceModelDeviceN, kCGColorSpaceModelIndexed, kCGColorSpaceModelPattern, kCGColorSpaceModelXYZ,
+};
+typedef NS_ENUM(int32_t, CGColorRenderingIntent) {
+  kCGRenderingIntentDefault, kCGRenderingIntentAbsoluteColorimetric, kCGRenderingIntentRelativeColorimetric,
+  kCGRenderingIntentPerceptual, kCGRenderingIntentSaturation,
+};
+typedef NS_ENUM(uint32_t, CGImageAlphaInfo) {
+  kCGImageAlphaNone, kCGImageAlphaPremultipliedLast, kCGImageAlphaPremultipliedFirst, kCGImageAlphaLast, kCGImageAlphaFirst,
+  kCGImageAlphaNoneSkipLast, kCGImageAlphaNoneSkipFirst, kCGImageAlphaOnly,
+};
+typedef NS_OPTIONS(uint32_t, CGBitmapInfo) {
+  kCGBitmapAlphaInfoMask = 0x1F, kCGBitmapFloatInfoMask = 0xF00, kCGBitmapFloatComponents = 1 << 8,
+  kCGBitmapByteOrderMask = 0x7000, kCGBitmapByteOrderDefault = 0, kCGBitmapByteOrder16Little = 1 << 12,
+  kCGBitmapByteOrder32Little = 2 << 12, kCGBitmapByteOrder16Big = 3 << 12, kCGBitmapByteOrder32Big = 4 << 12,
+};
+#define kCGBitmapByteOrder16Host kCGBitmapByteOrder16Little
+#define kCGBitmapByteOrder32Host kCGBitmapByteOrder32Little
+typedef NS_ENUM(int32_t, CGInterpolationQuality) {
+  kCGInterpolationDefault = 0, kCGInterpolationNone = 1, kCGInterpolationLow = 2, kCGInterpolationMedium = 4, kCGInterpolationHigh = 3,
+};
+typedef NS_OPTIONS(uint32_t, CGGradientDrawingOptions) { kCGGradientDrawsBeforeStartLocation = 1, kCGGradientDrawsAfterEndLocation = 2 };
+
+CG_EXTERN NSString *const kCGColorSpaceSRGB;
+CG_EXTERN NSString *const kCGColorSpaceExtendedSRGB;
+CG_EXTERN NSString *const kCGColorSpaceDisplayP3;
+CG_EXTERN NSString *const kCGColorSpaceGenericGrayGamma2_2;
+CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
+CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceGray(void);
+/// NULL for a name it doesn't know.
+CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateWithName(NSString *_Nullable name);
+CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceRetain(CGColorSpaceRef _Nullable s);
+CG_EXTERN void CGColorSpaceRelease(CGColorSpaceRef _Nullable s);
+CG_EXTERN size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef _Nullable s);
+CG_EXTERN CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef _Nullable s);
+/// Components in the space's order, alpha last.
+CG_EXTERN CGColorRef _Nullable CGColorCreate(CGColorSpaceRef _Nullable s, const CGFloat *_Nullable components);
+CG_EXTERN CGColorRef CGColorCreateGenericRGB(CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+CG_EXTERN CGColorRef _Nullable CGColorCreateCopyWithAlpha(CGColorRef _Nullable c, CGFloat alpha);
+
+typedef void (*CGDataProviderReleaseDataCallback)(void *_Nullable info, const void *data, size_t size);
+CG_EXTERN CGDataProviderRef _Nullable CGDataProviderCreateWithData(void *_Nullable info, const void *_Nullable data, size_t size, CGDataProviderReleaseDataCallback _Nullable release);
+/// Swift and Objective-C both reach CFData as NSData here.
+CG_EXTERN CGDataProviderRef _Nullable CGDataProviderCreateWithNSData(NSData *_Nullable data);
+CG_EXTERN NSData *_Nullable CGDataProviderCopyNSData(CGDataProviderRef _Nullable p) NS_RETURNS_RETAINED;
+CG_EXTERN CGDataProviderRef _Nullable CGDataProviderRetain(CGDataProviderRef _Nullable p);
+CG_EXTERN void CGDataProviderRelease(CGDataProviderRef _Nullable p);
+
+/// 8 bits per component: RGB with or without alpha in either byte order, grey, and alpha only. Others give NULL.
+/// Images are kept as premultiplied RGBA, and the getters below describe that and not the format they were made from.
+CG_EXTERN CGImageRef _Nullable CGImageCreate(size_t width, size_t height, size_t bitsPerComponent, size_t bitsPerPixel, size_t bytesPerRow,
+    CGColorSpaceRef _Nullable space, CGBitmapInfo info, CGDataProviderRef _Nullable provider, const CGFloat *_Nullable decode,
+    bool shouldInterpolate, CGColorRenderingIntent intent);
+CG_EXTERN CGImageRef _Nullable CGImageCreateCopy(CGImageRef _Nullable i);
+/// `rect` is in pixels from the top left.
+CG_EXTERN CGImageRef _Nullable CGImageCreateWithImageInRect(CGImageRef _Nullable i, CGRect rect);
+CG_EXTERN size_t CGImageGetBitsPerComponent(CGImageRef _Nullable i);
+CG_EXTERN size_t CGImageGetBitsPerPixel(CGImageRef _Nullable i);
+CG_EXTERN size_t CGImageGetBytesPerRow(CGImageRef _Nullable i);
+CG_EXTERN CGImageAlphaInfo CGImageGetAlphaInfo(CGImageRef _Nullable i);
+CG_EXTERN CGBitmapInfo CGImageGetBitmapInfo(CGImageRef _Nullable i);
+CG_EXTERN CGColorSpaceRef _Nullable CGImageGetColorSpace(CGImageRef _Nullable i);
+/// Lives as long as the image.
+CG_EXTERN CGDataProviderRef _Nullable CGImageGetDataProvider(CGImageRef _Nullable i);
+
+/// Draws straight into `data`, or into memory of its own if that is NULL. 8 bits per component; premultiplied or no alpha.
+/// The origin is at the bottom left, as in Core Graphics.
+CG_EXTERN CGContextRef _Nullable CGBitmapContextCreate(void *_Nullable data, size_t width, size_t height, size_t bitsPerComponent,
+    size_t bytesPerRow, CGColorSpaceRef _Nullable space, uint32_t bitmapInfo);
+typedef void (*CGBitmapContextReleaseDataCallback)(void *_Nullable info, void *_Nullable data);
+CG_EXTERN CGContextRef _Nullable CGBitmapContextCreateWithData(void *_Nullable data, size_t width, size_t height, size_t bitsPerComponent,
+    size_t bytesPerRow, CGColorSpaceRef _Nullable space, uint32_t bitmapInfo, CGBitmapContextReleaseDataCallback _Nullable release, void *_Nullable info);
+/// These return 0 or NULL for a context that isn't a bitmap.
+CG_EXTERN void *_Nullable CGBitmapContextGetData(CGContextRef _Nullable c);
+CG_EXTERN size_t CGBitmapContextGetWidth(CGContextRef _Nullable c);
+CG_EXTERN size_t CGBitmapContextGetHeight(CGContextRef _Nullable c);
+CG_EXTERN size_t CGBitmapContextGetBytesPerRow(CGContextRef _Nullable c);
+CG_EXTERN size_t CGBitmapContextGetBitsPerPixel(CGContextRef _Nullable c);
+CG_EXTERN CGImageRef _Nullable CGBitmapContextCreateImage(CGContextRef _Nullable c);
+CG_EXTERN CGContextRef _Nullable CGContextRetain(CGContextRef _Nullable c);
+CG_EXTERN void CGContextRelease(CGContextRef _Nullable c);
+
+CG_EXTERN void CGContextSetInterpolationQuality(CGContextRef c, CGInterpolationQuality q);
+CG_EXTERN void CGContextSetShouldAntialias(CGContextRef c, bool yes);
+CG_EXTERN void CGContextSetAllowsAntialiasing(CGContextRef c, bool yes);
+/// Text is always drawn with grey antialiasing, as on iOS, so the font smoothing settings change nothing.
+CG_EXTERN void CGContextSetShouldSmoothFonts(CGContextRef c, bool yes);
+CG_EXTERN void CGContextSetAllowsFontSmoothing(CGContextRef c, bool yes);
+CG_EXTERN CGRect CGContextGetClipBoundingBox(CGContextRef c);
+CG_EXTERN void CGContextStrokeLineSegments(CGContextRef c, const CGPoint *points, size_t count);
+CG_EXTERN void CGContextBeginTransparencyLayer(CGContextRef c, NSDictionary *_Nullable info);
+CG_EXTERN void CGContextEndTransparencyLayer(CGContextRef c);
+CG_EXTERN CGPathRef _Nullable CGPathCreateCopyByStrokingPath(CGPathRef p, const CGAffineTransform *_Nullable m, CGFloat width, CGLineCap cap, CGLineJoin join, CGFloat miterLimit);
+CG_EXTERN CGPathRef _Nullable CGPathCreateCopyByTransformingPath(CGPathRef p, const CGAffineTransform *_Nullable m);
+
+/// `colors` holds CGColorRefs. `locations` may be NULL for even spacing.
+CG_EXTERN CGGradientRef _Nullable CGGradientCreateWithColors(CGColorSpaceRef _Nullable s, NSArray *colors, const CGFloat *_Nullable locations);
+CG_EXTERN CGGradientRef _Nullable CGGradientCreateWithColorComponents(CGColorSpaceRef s, const CGFloat *components, const CGFloat *_Nullable locations, size_t count);
+CG_EXTERN CGGradientRef _Nullable CGGradientRetain(CGGradientRef _Nullable g);
+CG_EXTERN void CGGradientRelease(CGGradientRef _Nullable g);
+CG_EXTERN void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint start, CGPoint end, CGGradientDrawingOptions options);
+CG_EXTERN void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint c0, CGFloat r0, CGPoint c1, CGFloat r1, CGGradientDrawingOptions options);
+NS_ASSUME_NONNULL_END
