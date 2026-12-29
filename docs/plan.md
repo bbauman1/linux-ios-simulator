@@ -60,6 +60,9 @@ The `Darwin` module moved to the frameworks thread (track I).
 5. C and E join through UIHostingController and UIViewRepresentable.
 6. Widen coverage by what the test apps need. React Native last.
 
+## The combined setup
+The viewer thread (G) owns one setup that brings the pieces together on a clean cloud machine: fetch `main`, install, build a test app, open it in the browser. It starts with what already works (SwiftUI apps on stock Swift, Objective-C UIKit apps). Swift UIKit apps join when the compiler does. The compiler thread will supply a prebuilt toolchain so that a fresh machine doesn't spend hours compiling one.
+
 ## Main risks
 - **Compiler (A):** the fork's README says `#selector` and Swift classes that subclass Objective-C classes do not work yet. If A fails, B, C, D, F and G and an Objective-C UIKit still stand; only Swift apps using UIKit are blocked.
 - **Licensing:** GNUstep Foundation is LGPL. It is a separate shared library for now; decide before open sourcing whether to keep it.
