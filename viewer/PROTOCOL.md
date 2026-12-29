@@ -1,0 +1,77 @@
+# App link protocol, version 1
+
+How a running app process talks to the viewer server. `link/simlink.h` implements
+the app's side in C. Use that library unless there is a reason not to.
+
+The server listens on a Unix stream socket and starts the app with its path in
+`SIMLINK_SOCKET`. The app connects to it once.
+
+## Framing
+
+Every message, in both directions:
+
+| Bytes | Meaning |
+| --- | --- |
+| 4 | JSON length, unsigned little endian |
+| 4 | payload length, unsigned little endian |
+| … | JSON object in UTF-8, always with a `type` |
+| … | payload (only frames have one) |
+
+Positions are screen points from the top left. Frame rectangles are pixels.
+
+## App to server
+
+| `type` | Fields |
+| --- | --- |
+| `hello` | `protocol` (1), `name`, `bundleId`. Must come first. |
+| `frame` | `width`, `height` of the whole screen in pixels, `rect` [x, y, w, h] that changed. The payload is that rectangle as tightly packed, opaque RGBA8. The first frame, and the first after a size change, covers the whole screen. |
+| `reply` | `id` of the request. `error` (a string) if it failed. `tree` for a tree request. |
+
+## Server to app
+
+A message with an `id` needs exactly one `reply`. One without needs none. Answer
+an unknown `type` that has an `id` with an error, so new requests can be added.
+
+| `type` | Reply? | Fields |
+| --- | --- | --- |
+| `configure` | no | `width`, `height` (points), `scale`, `safeTop`, `safeBottom`, `dark`. Follows `hello`; draw nothing before it. |
+| `touch` | no | `phase` (`began`, `moved`, `ended`, `cancelled`), `touchId`, `x`, `y`, `time` in ms |
+| `text` | yes | `text` to insert. Error if nothing has keyboard focus. |
+| `key` | yes | `key`: `return`, `delete`, `tab`, `escape`, `up`, `down`, `left`, `right` |
+| `tree` | yes | none |
+| `idle` | yes | none |
+| `appearance` | yes | `dark` |
+| `location` | yes | `latitude`, `longitude` |
+| `push` | yes | `payload`: the APNs payload object |
+| `openURL` | yes | `url` |
+
+### Rules that keep agents reliable
+
+- **Idle.** Reply to `idle` when all earlier input is handled, no finite animation
+  or scroll is running, the main queue is empty, and the frame showing the result
+  has been sent. A screenshot taken after the reply must show the final state. The
+  server stops waiting after a few seconds, so an endless spinner is not an error.
+- **Touch time.** Work out velocity from `time`, not from when the message arrives.
+  Scripted gestures use evenly spaced times, so a swipe scrolls equally far on a
+  slow machine.
+- **Order.** Handle messages in the order they arrive.
+
+## Accessibility tree
+
+The format all tracks share. The root is the application; `frame` is always in
+screen points, never relative to the parent.
+
+```json
+{
+  "role": "application", "label": "Groceries", "identifier": "", "value": "",
+  "frame": [0, 0, 402, 874],
+  "children": [
+    { "role": "button", "label": "Add", "identifier": "add-button", "value": "",
+      "frame": [326, 120, 60, 44], "children": [] }
+  ]
+}
+```
+
+`role` and `frame` are required, the rest may be left out. Extra fields pass
+through untouched. The server reads one of them: `enabled: false` makes an
+element refuse taps.
