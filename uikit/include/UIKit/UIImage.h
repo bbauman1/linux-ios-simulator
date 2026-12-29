@@ -64,6 +64,9 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 @property(nonatomic, readonly) UIImageResizingMode resizingMode;
 - (UIImage *)imageWithRenderingMode:(UIImageRenderingMode)mode;
 /// Repeats the part between the caps.
+/// The old way to stretch the single column and row after the caps.
+- (UIImage *)stretchableImageWithLeftCapWidth:(NSInteger)leftCapWidth topCapHeight:(NSInteger)topCapHeight;
+@property(nonatomic, readonly) NSInteger leftCapWidth, topCapHeight;
 - (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)insets;
 - (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)insets resizingMode:(UIImageResizingMode)mode;
 - (UIImage *)imageWithTintColor:(UIColor *)color;

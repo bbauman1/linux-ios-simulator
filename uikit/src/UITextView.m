@@ -23,6 +23,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   BOOL _editing, _quiet;
   CGFloat _upDownX, _layoutWidth;  // where up and down keep to; -1 when nothing is kept
 }
+@synthesize inputView = _inputView, inputAccessoryView = _inputAccessoryView;
 @dynamic delegate;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)u { return [self new]; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f textContainer:nil]; }

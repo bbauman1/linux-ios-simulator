@@ -18,6 +18,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (UIColor *)colorWithAlphaComponent:(CGFloat)a;
 /// NO unless red, green and blue are the same.
 - (BOOL)getWhite:(nullable CGFloat *)white alpha:(nullable CGFloat *)alpha;
+- (BOOL)getHue:(nullable CGFloat *)h saturation:(nullable CGFloat *)s brightness:(nullable CGFloat *)b alpha:(nullable CGFloat *)a;
 - (BOOL)getRed:(nullable CGFloat *)r green:(nullable CGFloat *)g blue:(nullable CGFloat *)b alpha:(nullable CGFloat *)a;
 @property(nonatomic, readonly) CGColorRef CGColor;
 /// Set the fill and/or stroke colour of the current drawing context.

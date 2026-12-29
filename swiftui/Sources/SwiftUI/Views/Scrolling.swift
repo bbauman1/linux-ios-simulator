@@ -24,6 +24,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     var offset = CGPoint.zero, stretch = CGSize.zero
     private let paging = PageState()
     private var page: Int?
+    private var refreshing: Task<Void, Never>?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
@@ -31,7 +32,35 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     }
     override func reevaluate() {
         page = evaluate { (view as! ScrollContainer<Content>).page?.wrappedValue }
-        child = reconcile(child, (view as! ScrollContainer<Content>).content, env)
+        updateContent()
+    }
+    private func updateContent() {
+        let view = view as! ScrollContainer<Content>
+        if env.refresh != nil, view.axes == .vertical, view.page == nil {
+            // Only the outermost scroll view refreshes.
+            var inner = env
+            inner.refresh = nil
+            child = reconcile(child, RefreshableContent(content: view.content, isRefreshing: refreshing != nil), inner)
+        } else {
+            child = reconcile(child, view.content, env)
+        }
+    }
+    private func refresh() {
+        guard refreshing == nil, let action = env.refresh else { return }
+        refreshing = Task { @MainActor [weak self] in
+            await action()
+            guard let self, isMounted else { return }
+            endRefreshing()
+        }
+        withAnimation { invalidate() }
+    }
+    private func endRefreshing() {
+        refreshing = nil
+        withAnimation { invalidate() }
+    }
+    override func willUnmount() {
+        super.willUnmount()
+        refreshing?.cancel()
     }
     override func makeItems() -> [LayoutItem] {
         guard let content = child?.singleItem() else { return [] }
@@ -44,16 +73,16 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             guard stretch != $0 else { return }
             stretch = $0
             invalidate()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) })]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() })]
     }
 }
 final class ScrollItem: UnaryItem {
     let axes: Axis.Set, offset: () -> CGPoint, setOffset: (CGPoint) -> Void, env: EnvironmentValues
     let behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets
     let stretch: CGSize, setStretch: (CGSize) -> Void
-    let paging: PageState, page: (index: Int, set: (Int) -> Void)?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?) {
-        (self.paging, self.page) = (paging, page)
+    let paging: PageState, page: (index: Int, set: (Int) -> Void)?, refresh: (() -> Void)?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?) {
+        (self.paging, self.page, self.refresh) = (paging, page, refresh)
         (self.stretch, self.setStretch) = (stretch, setStretch)
         (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
         (self.behavior, self.targets, self.margins) = (behavior, targets, margins)
@@ -95,6 +124,7 @@ final class ScrollItem: UnaryItem {
         interaction.scrollAxes = axes
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         interaction.settlesOnTargets = behavior != nil
+        interaction.onRefresh = refresh
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
             // Where the finger went down decides how far one flick can go.
@@ -173,7 +203,7 @@ extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollM
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false }
+struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct InListKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -234,7 +264,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         if !group.headers.isEmpty { Color.clear.frame(height: 22) }
                         ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1)
                     } else {
-                        Color.clear.frame(height: isFirst ? 0 : group.headers.isEmpty ? 35 + 1 / 3 : 17 + 2 / 3)
+                        Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? 35 + 1 / 3 : 17 + 2 / 3)
                         ForEach(group.headers) { $0.padding(EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
                     VStack(spacing: 0) {
@@ -253,8 +283,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     }
 }
 /// Where a section's rows end in the window. Set while placing them, before the header is placed.
-private final class SectionExtent { nonisolated(unsafe) var bottom = CGFloat.infinity; nonisolated init() {} }
-private final class SectionExtentItem: UnaryItem {
+final class SectionExtent { nonisolated(unsafe) var bottom = CGFloat.infinity; nonisolated init() {} }
+final class SectionExtentItem: UnaryItem {
     let extent: SectionExtent
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) { self.extent = extent; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
@@ -267,13 +297,13 @@ private struct PlainHeader: View {
     let header: ChildView, extent: SectionExtent
     var body: some View {
         header.padding(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20)).frame(maxWidth: .infinity, alignment: .leading)
-            .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent) }
+            .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: true) }
     }
 }
-private final class PinnedItem: UnaryItem {
-    let extent: SectionExtent, bar: Paint, separator: Paint, pixel: CGFloat
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) {
-        self.extent = extent
+final class PinnedItem: UnaryItem {
+    let extent: SectionExtent, hasBar: Bool, bar: Paint, separator: Paint, pixel: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent, hasBar: Bool) {
+        (self.extent, self.hasBar) = (extent, hasBar)
         (bar, separator, pixel) = (Material.bar.paint(in: env), .color(Color.separator.resolve(in: env)), 1 / env.displayScale)
         super.init(base, id: id, env: env)
     }
@@ -285,6 +315,7 @@ private final class PinnedItem: UnaryItem {
         var node = RenderNode(id: id, frame: frame)
         node.children = base.render(in: node.bounds, p, context.moved(by: frame.origin))
         func fill(_ id: Int, _ area: CGRect, _ paint: Paint) -> RenderNode { RenderNode(id: id, frame: area, content: .shape(Path(CGRect(origin: .zero, size: area.size)), paint, ShapeDrawing())) }
+        if !hasBar { return [node] }
         if frame.minY > rect.minY {
             node.children.insert(fill(-id, node.bounds, bar), at: 0)
         } else {
@@ -314,7 +345,8 @@ private struct ListRow: View {
     }
     var body: some View {
         let traits = row.traits
-        let insets = traits.list.insets ?? EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+        var insets = traits.list.insets ?? EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+        let _ = insets.leading += traits.list.indent
         let picks = isEditing && selection?.isMultiple == true, deletes = isEditing && !picks && traits.delete != nil
         let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? false
         content(picks: picks, deletes: deletes, isChosen: isChosen)

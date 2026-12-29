@@ -47,13 +47,22 @@ extension RenderNode {
     }
     /// The wide, soft shadow of floating panels. It leaves the panel's own area free, because the panel's material would
     /// show it.
-    @MainActor static func panelShadow(id: Int, frame: CGRect, cornerRadius: CGFloat, opacity: Double = 0.21) -> RenderNode {
+    @MainActor static func panelShadow(id: Int, frame: CGRect, cornerRadius: CGFloat, isBubble: Bool = false) -> RenderNode {
         let reach: CGFloat = 170
         var node = RenderNode(id: id, frame: frame)
         let shape = RoundedRectangle(cornerRadius: cornerRadius).path(in: node.bounds)
         var panel = RenderNode(id: id - (1 << 42), frame: node.bounds)
         panel.content = .shape(shape, .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
-        panel.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: Float(opacity)), radius: 70, offset: .zero)
+        if isBubble {
+            panel.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.42), radius: 70, offset: .zero)
+        } else {
+            // The shadow of a larger shape, which itself stays out of sight. Sizes measured on iOS 18.
+            let grown = CGRect(x: -44.4, y: -44.4, width: frame.width + 88.8, height: frame.height + 88.8), away: CGFloat = 3000
+            panel.frame.origin.x -= away
+            panel.content = .shape(Path(grown), .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
+            panel.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.087), radius: 37.5, offset: CGSize(width: away, height: 0))
+            node.glassBlend = GlassBlend(isFill: false, isDark: false, isPanelShadow: true)
+        }
         var around = Path(node.bounds.insetBy(dx: -reach, dy: -reach))
         around.addPath(shape)
         var hole = RenderNode(id: id - (1 << 43), frame: node.bounds)
@@ -195,10 +204,13 @@ struct MenuPanel<Content: View>: View {
     var header: AnyView?
     var close: (() -> Void)?
     @State private var submenu: OpenSubmenu?
+    @Environment(\.lacksPanelShadow) private var lacksShadow
     var body: some View {
         let show = $submenu, isBehind = submenu != nil
         FloatingPanel(width: FloatingMetrics.menuWidth, content: MenuRows(content: content, header: header, close: close).environment(\.showSubmenu) { value in withAnimation(.control) { show.wrappedValue = value } }
             .opacity(isBehind ? 0.5 : 1).allowsHitTesting(!isBehind).accessibilityHidden(isBehind))
+            // The submenu's shadow is the only one while it is open.
+            .environment(\.lacksPanelShadow, lacksShadow || isBehind)
             .overlay { if isBehind { Color.clear.contentShape(Rectangle()).onTapGesture { withAnimation(.control) { show.wrappedValue = nil } }.accessibilityHidden(true) } }
             .scaleEffect(isBehind ? 0.967 : 1, anchor: .topLeading)
             .overlay(alignment: .topLeading) {
