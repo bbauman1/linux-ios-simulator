@@ -1,9 +1,14 @@
 // Initializers and methods that Apple gives Swift with default arguments, and C's names in Swift's style.
 
 extension UIAction {
-  public convenience init(title: String = "", image: UIImage? = nil, identifier: String? = nil, discoverabilityTitle: String? = nil,
+  public struct Identifier: RawRepresentable, Hashable, Sendable {
+    public var rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public init(_ rawValue: String) { self.rawValue = rawValue }
+  }
+  public convenience init(title: String = "", image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
                           attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
-    self.init(title: title, image: image, identifier: identifier, handler: handler)
+    self.init(title: title, image: image, identifier: identifier?.rawValue, handler: handler)
     if !attributes.isEmpty { self.attributes = attributes }
     if state != .off { self.state = state }
   }
@@ -51,4 +56,35 @@ extension IndexPath {
   public var section: Int { get { self[0] } set { self[0] = newValue } }
   public var row: Int { get { self[1] } set { self[1] = newValue } }
   public var item: Int { get { self[1] } set { self[1] = newValue } }
+}
+
+extension UIMenu {
+  public struct Identifier: RawRepresentable, Hashable, Sendable {
+    public var rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public init(_ rawValue: String) { self.rawValue = rawValue }
+  }
+  public convenience init(title: String = "", image: UIImage? = nil, identifier: UIMenu.Identifier? = nil, options: UIMenu.Options = [], children: [UIMenuElement] = []) {
+    self.init(__title: title, image: image, identifier: identifier?.rawValue, options: options, children: children)
+  }
+}
+extension UIButton {
+  public convenience init(type: UIButton.ButtonType = .system, primaryAction: UIAction?) { self.init(__type: type, primaryAction: primaryAction) }
+  public convenience init(configuration: UIButton.Configuration, primaryAction: UIAction? = nil) { self.init(__configuration: configuration, primaryAction: primaryAction) }
+}
+extension UIContextMenuConfiguration {
+  public convenience init(identifier: (any NSCopying)? = nil, previewProvider: UIContextMenuContentPreviewProvider? = nil, actionProvider: UIContextMenuActionProvider? = nil) {
+    self.init(__identifier: identifier, previewProvider: previewProvider, actionProvider: actionProvider)
+  }
+}
+extension UIView {
+  public static func animate(springDuration duration: TimeInterval = 0.5, bounce: CGFloat = 0, initialSpringVelocity: CGFloat = 0, delay: TimeInterval = 0,
+                             options: UIView.AnimationOptions = [], animations: @escaping () -> Void, completion: ((Bool) -> Void)? = nil) {
+    __animate(springDuration: duration, bounce: bounce, initialSpringVelocity: initialSpringVelocity, delay: delay, options: options, animations: animations, completion: completion)
+  }
+}
+
+// More of C's zero flags.
+extension UIView.AnimationOptions {
+  public static var curveEaseInOut: UIView.AnimationOptions { [] }
 }

@@ -566,6 +566,7 @@ extension StringProtocol {
         // dispatching to the minimal selector for the supplied options.
         // So let's do that; the switch should compile away anyhow.
         let aString = aString._ephemeralString
+        if mask.needsFolding { return _ns.foldedCompare(aString, options: mask, range: _toRelativeNSRange(range ?? startIndex..<endIndex), locale: locale) }
         return locale != nil ? _ns.compare(
             aString,
             options: mask,
@@ -1126,6 +1127,7 @@ extension StringProtocol {
         locale: Locale? = nil
         ) -> Range<Index>? {
         let aString = aString._ephemeralString
+        if mask.needsFolding { return _optionalRange(_ns.foldedRange(of: aString, options: mask, range: _toRelativeNSRange(searchRange ?? startIndex..<endIndex))) }
         return _optionalRange(
             locale != nil ? _ns.range(
                 of: aString,

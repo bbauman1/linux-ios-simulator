@@ -93,8 +93,9 @@ final class _Numbers<Value: Hashable> {
 final class _Differ<S: Hashable, I: Hashable> {
     var current = NSDiffableDataSourceSnapshot<S, I>()
     let sections = _Numbers<S>(), items = _Numbers<I>()
+    var outlines = false, handlers: Any?  // see Outlines.swift
     func objc(_ s: NSDiffableDataSourceSnapshot<S, I>) -> _NSDiffableDataSourceSnapshot<NSNumber, NSNumber> {
-        items.keep(Set(current.itemIdentifiers).union(s.itemIdentifiers)); sections.keep(Set(current.sectionIdentifiers).union(s.sectionIdentifiers))
+        if !outlines { items.keep(Set(current.itemIdentifiers).union(s.itemIdentifiers)); sections.keep(Set(current.sectionIdentifiers).union(s.sectionIdentifiers)) }
         let o = _NSDiffableDataSourceSnapshot<NSNumber, NSNumber>()
         for x in s.sections {
             let n = sections.number(x.id)
@@ -118,17 +119,27 @@ open class UICollectionViewDiffableDataSource<SectionIdentifierType: Hashable, I
         differ = d
         super.init(collectionView: collectionView) { cellProvider($0, $1, items.value($2)) }
     }
-    @nonobjc open func snapshot() -> NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> { differ.current }
+    @nonobjc open func snapshot() -> NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> {
+        guard differ.outlines else { return differ.current }
+        // Items under a closed one aren't in the ordinary snapshot.
+        let now = super.snapshot()
+        var s = NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>()
+        for n in now.sectionIdentifiers {
+            s.appendSections([differ.sections.value(n)])
+            s.appendItems(now.itemIdentifiersInSection(withIdentifier: n).map(differ.items.value))
+        }
+        return s
+    }
     @nonobjc open func apply(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>, animatingDifferences: Bool = true, completion: (() -> Void)? = nil) {
         super.applySnapshot(differ.objc(snapshot), animatingDifferences: animatingDifferences, completion: completion)
     }
     @nonobjc open func applySnapshotUsingReloadData(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>, completion: (() -> Void)? = nil) {
-        super.applySnapshotUsingReloadData(differ.objc(snapshot)); completion?()
+        super.applySnapshot(usingReloadData: differ.objc(snapshot)); completion?()
     }
-    @nonobjc open func itemIdentifier(for indexPath: IndexPath) -> ItemIdentifierType? { differ.current.item(indexPath) }
-    @nonobjc open func indexPath(for itemIdentifier: ItemIdentifierType) -> IndexPath? { differ.current.path(itemIdentifier) }
-    @nonobjc open func sectionIdentifier(for index: Int) -> SectionIdentifierType? { differ.current.sections.indices.contains(index) ? differ.current.sections[index].id : nil }
-    @nonobjc open func index(for sectionIdentifier: SectionIdentifierType) -> Int? { differ.current.indexOfSection(sectionIdentifier) }
+    @nonobjc open func itemIdentifier(for indexPath: IndexPath) -> ItemIdentifierType? { snapshot().item(indexPath) }
+    @nonobjc open func indexPath(for itemIdentifier: ItemIdentifierType) -> IndexPath? { snapshot().path(itemIdentifier) }
+    @nonobjc open func sectionIdentifier(for index: Int) -> SectionIdentifierType? { let s = snapshot().sections; return s.indices.contains(index) ? s[index].id : nil }
+    @nonobjc open func index(for sectionIdentifier: SectionIdentifierType) -> Int? { snapshot().indexOfSection(sectionIdentifier) }
 }
 
 open class UITableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemIdentifierType: Hashable>: _UITableViewDiffableDataSource<NSNumber, NSNumber> {
@@ -144,7 +155,7 @@ open class UITableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemId
         super.applySnapshot(differ.objc(snapshot), animatingDifferences: animatingDifferences, completion: completion)
     }
     @nonobjc open func applySnapshotUsingReloadData(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>, completion: (() -> Void)? = nil) {
-        super.applySnapshotUsingReloadData(differ.objc(snapshot)); completion?()
+        super.applySnapshot(usingReloadData: differ.objc(snapshot)); completion?()
     }
     @nonobjc open func itemIdentifier(for indexPath: IndexPath) -> ItemIdentifierType? { differ.current.item(indexPath) }
     @nonobjc open func indexPath(for itemIdentifier: ItemIdentifierType) -> IndexPath? { differ.current.path(itemIdentifier) }

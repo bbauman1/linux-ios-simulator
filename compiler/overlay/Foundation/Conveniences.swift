@@ -22,3 +22,21 @@ extension ProcessInfo {
     return TimeInterval(t.tv_sec) + TimeInterval(t.tv_nsec) / 1e9
   }
 }
+
+extension RunLoop {
+  /// Runs a block on the loop's next pass.
+  public func perform(_ block: @escaping () -> Void) { perform(inModes: [.common], block: block) }
+  public func perform(inModes modes: [RunLoop.Mode], block: @escaping () -> Void) {
+    // One timer in several modes still fires once.
+    let timer = Timer(timeInterval: 0, repeats: false) { _ in block() }
+    for mode in modes { add(timer, forMode: mode) }
+  }
+}
+extension Timer {
+  private static let toleranceKey = UnsafeRawPointer(UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1))
+  /// How late the timer may fire. GNUstep's timers always aim for the exact time, which is allowed, so this only remembers the value.
+  public var tolerance: TimeInterval {
+    get { (objc_getAssociatedObject(self, Self.toleranceKey) as? NSNumber)?.doubleValue ?? 0 }
+    set { objc_setAssociatedObject(self, Self.toleranceKey, NSNumber(value: newValue), .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
+  }
+}

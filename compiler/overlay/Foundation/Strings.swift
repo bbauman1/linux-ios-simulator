@@ -7,7 +7,7 @@ extension NSString {
     compare(other, options: [.caseInsensitive, .numeric, .widthInsensitive], range: everything, locale: Locale.current as NSLocale)
   }
   public func localizedStandardRange(of other: String) -> NSRange {
-    range(of: other, options: [.caseInsensitive, .diacriticInsensitive], range: everything, locale: Locale.current)
+    foldedRange(of: other, options: [.caseInsensitive, .diacriticInsensitive], range: everything)
   }
   public func localizedStandardContains(_ other: String) -> Bool { localizedStandardRange(of: other).length > 0 }
   public func localizedCaseInsensitiveContains(_ other: String) -> Bool {
@@ -23,5 +23,33 @@ extension NSString {
       s = (String(kept) as NSString).precomposedStringWithCanonicalMapping
     }
     return options.contains(.caseInsensitive) ? s.lowercased() : s
+  }
+}
+
+extension String.CompareOptions {
+  /// Differences that GNUstep's own search and comparison don't know how to ignore.
+  var needsFolding: Bool { !isDisjoint(with: [.diacriticInsensitive, .widthInsensitive]) && !contains(.regularExpression) }
+}
+extension NSString {
+  /// Searches character by character in folded text, and answers with the place in the original.
+  func foldedRange(of other: String, options: NSString.CompareOptions, range: NSRange) -> NSRange {
+    let wanted = Array((other as NSString).folding(options: options, locale: nil).utf16)
+    var text: [UInt16] = [], starts: [Int] = [], ends: [Int] = [], at = range.location
+    for c in substring(with: range) {
+      let length = c.utf16.count
+      for unit in (String(c) as NSString).folding(options: options, locale: nil).utf16 { text.append(unit); starts.append(at); ends.append(at + length) }
+      at += length
+    }
+    guard !wanted.isEmpty, text.count >= wanted.count else { return NSRange(location: NSNotFound, length: 0) }
+    let last = text.count - wanted.count, backwards = options.contains(.backwards)
+    let places = options.contains(.anchored) ? (backwards ? last...last : 0...0) : 0...last
+    func fits(_ i: Int) -> Bool { text[i..<(i + wanted.count)].elementsEqual(wanted) }
+    guard let i = backwards ? places.last(where: fits) : places.first(where: fits) else { return NSRange(location: NSNotFound, length: 0) }
+    return NSRange(location: starts[i], length: ends[i + wanted.count - 1] - starts[i])
+  }
+  func foldedCompare(_ other: String, options: NSString.CompareOptions, range: NSRange, locale: Locale?) -> ComparisonResult {
+    let ours = substring(with: range).folding(options: options, locale: nil) as NSString, rest = options.subtracting([.diacriticInsensitive, .widthInsensitive])
+    let whole = NSRange(location: 0, length: Int(ours.length)), theirs = other.folding(options: options, locale: nil)
+    return locale == nil ? ours.compare(theirs, options: rest, range: whole) : ours.compare(theirs, options: rest, range: whole, locale: locale! as NSLocale)
   }
 }

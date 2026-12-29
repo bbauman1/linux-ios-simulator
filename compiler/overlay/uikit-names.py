@@ -32,10 +32,19 @@ UICellAccessory UICellAccessory
 """
 # Written again in Swift, on top of the original.
 HIDDEN = """UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView
-UIListContentTextProperties UIListContentImageProperties NSDiffableDataSourceSnapshot UICollectionViewDiffableDataSource UITableViewDiffableDataSource
+UIListContentTextProperties UIListContentImageProperties NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot UICellAccessoryOutlineDisclosure
+UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource
 UIContentConfiguration UIContentView""".split()
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:"}
+# Classes at the top of a family that belongs to the main actor (subclasses inherit that), and the protocols that don't.
+MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint
+NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
+UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange
+UICollectionViewDiffableDataSource UITableViewDiffableDataSource""".split())
+FREE = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment"}
+REFINED = ["menuWithTitle:[^;]* image:", "buttonWithType:[^;]* primaryAction:", "buttonWithConfiguration:", "configurationWithIdentifier:[^;]* previewProvider:"]
+refined = set()
 inc = pathlib.Path(sys.argv[1])
 with open(inc / "CoreGraphics.apinotes", "w") as f:
     f.write("# Written by uikit-names.py.\nName: CoreGraphics\nFunctions:\n")
@@ -72,10 +81,12 @@ hidden = set(values) | set(HIDDEN)
 left = set(hidden)
 def rename(m):
     name = m[2]
-    if name not in hidden: return m[0]
+    main = name not in FREE if m[1] == "protocol" else name in MAIN
+    actor = '__attribute__((swift_attr("@MainActor")))\n' if main else ""
+    if name not in hidden: return actor + m[0]
     left.discard(name)
     bridge = f', swift_bridge("UIKit.{values[name]}")' if name in values else ""
-    return f'__attribute__((swift_name("_{name}"){bridge}))\n{m[0]}'
+    return f'__attribute__((swift_name("_{name}"){bridge}))\n{actor}{m[0]}'
 for path in (inc / "UIKit").glob("*.h"):
     text = path.read_text()
     text = re.sub(r"^@(interface|protocol) (\w+)(?! *\()(?! *;)", rename, text, flags=re.M)
@@ -84,7 +95,15 @@ for path in (inc / "UIKit").glob("*.h"):
         first = start.split(":")[0]
         text = re.sub(r"(^@interface " + cls + r"\b(?:(?!^@end).)*?^- \([^)]*\)" + first + r":[^;]*?)(\s*NS_DESIGNATED_INITIALIZER)?;", r"\1 NS_DESIGNATED_INITIALIZER;", text, flags=re.M | re.S)
     path.write_text(text)
+    # Defaults.swift declares these again with default arguments.
+    for start in REFINED:
+        text, k = re.subn(r"(^\+ [^;\n]*\b" + start + r"[^;]*);", r"\1 __attribute__((swift_private));", text, flags=re.M)
+        refined.update([start] * k)
+    path.write_text(text)
 assert not left, left
+assert refined == set(REFINED), refined
 text = notes.read_text()
 text = re.sub(r"^- Name: (\w+)\n  SwiftName: [^\n]*\n", lambda m: f"- Name: {m[1]}\n" if m[1] in hidden else m[0], text, flags=re.M)
+text, k = re.subn(r"'animate\(springDuration:bounce:initial", "'__animate(springDuration:bounce:initial", text)
+assert k == 1
 notes.write_text(text)

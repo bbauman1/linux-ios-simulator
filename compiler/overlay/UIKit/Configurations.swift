@@ -59,7 +59,7 @@ public struct _UIButtonConfigurationValue: _ObjectValue {
   public typealias Size = UIButtonConfigurationSize
   public typealias CornerStyle = UIButtonConfigurationCornerStyle
   public typealias TitleAlignment = UIButtonConfigurationTitleAlignment
-  public typealias Indicator = UIButtonConfigurationIndicator
+  public typealias Indicator = UIButton.ConfigurationIndicator
 
   public static func plain() -> Self { Self(_ObjectiveCType.plain()) }
   public static func tinted() -> Self { Self(_ObjectiveCType.tinted()) }
@@ -110,9 +110,9 @@ public struct UICollectionLayoutListConfiguration: _ObjectValue {
   public typealias _ObjectiveCType = _UICollectionLayoutListConfiguration
   public var _shared: _Shared<_UICollectionLayoutListConfiguration>
   public init(_shared: _Shared<_UICollectionLayoutListConfiguration>) { self._shared = _shared }
-  public typealias Appearance = UICollectionLayoutListAppearance
-  public typealias HeaderMode = UICollectionLayoutListHeaderMode
-  public typealias FooterMode = UICollectionLayoutListFooterMode
+  public typealias Appearance = _ObjectiveCType.Appearance
+  public typealias HeaderMode = _ObjectiveCType.HeaderMode
+  public typealias FooterMode = _ObjectiveCType.FooterMode
   public init(appearance: Appearance) { self.init(_ObjectiveCType(appearance: appearance)) }
 }
 
@@ -164,7 +164,7 @@ public struct UIListContentConfiguration: _ObjectValue, UIContentConfiguration {
 }
 extension UIListContentView: UIContentView {
   public var configuration: any UIContentConfiguration {
-    get { value(self, "configuration") } set { perform(NSSelectorFromString("setConfiguration:"), with: object(newValue)) }
+    get { UIKit.value(self, "configuration") } set { perform(NSSelectorFromString("setConfiguration:"), with: object(newValue)) }
   }
 }
 
@@ -240,6 +240,17 @@ public struct UICellAccessory: _ObjectiveCBridgeable {
     let l = _UICellAccessoryLabel(text: text)
     if let f = options.font { l.font = f }
     return .init(l, options.tintColor)
+  }
+  public struct OutlineDisclosureOptions {
+    public enum Style: Hashable, Sendable { case automatic, header, cell }
+    public var style: Style, isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?
+    public init(style: Style = .automatic, isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil) { self.style = style; self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor }
+  }
+  public static func outlineDisclosure(displayed: DisplayedState = .always, options: OutlineDisclosureOptions = .init(), actionHandler: (() -> Void)? = nil) -> UICellAccessory {
+    let o = _UICellAccessoryOutlineDisclosure()
+    o.style = switch options.style { case .automatic: .automatic; case .header: .header; case .cell: .cell }
+    o.actionHandler = actionHandler
+    return .init(o, options.tintColor)
   }
   public static func customView(configuration: CustomViewConfiguration) -> UICellAccessory { .init(_UICellAccessoryCustomView(customView: configuration.customView), configuration.tintColor) }
 }

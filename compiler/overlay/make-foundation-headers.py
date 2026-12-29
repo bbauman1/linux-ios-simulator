@@ -227,6 +227,30 @@ def loose(text, name, start):
     if not body.strip() or k != 1: sys.exit(f'{name}: not converted')
     return text
 
+# What the arrays hold that GNUstep declares without saying so, by property or by the first part of a method's name.
+ELEMENTS = {'NSString': """ISOCountryCodes ISOCurrencyCodes ISOLanguageCodes arguments availableLocaleIdentifiers callStackSymbols commonISOCurrencyCodes
+preferredLanguages eraSymbols longEraSymbols monthSymbols quarterSymbols shortMonthSymbols shortQuarterSymbols shortStandaloneMonthSymbols
+shortStandaloneQuarterSymbols shortStandaloneWeekdaySymbols shortWeekdaySymbols standaloneMonthSymbols standaloneQuarterSymbols
+standaloneWeekdaySymbols veryShortMonthSymbols veryShortStandaloneMonthSymbols veryShortStandaloneWeekdaySymbols veryShortWeekdaySymbols
+weekdaySymbols knownTimeZoneNames localizations preferredLocalizations pathComponents volatileDomainNames localizedRecoveryOptions
+preferredLocalizationsFromArray localizationsArray valueTransformerNames pathsForResourcesOfType pathWithComponents fileURLWithPathComponents
+componentsToDisplayForPath directoryContentsAtPath contentsOfDirectoryAtPath subpathsAtPath subpathsOfDirectoryAtPath stringArrayForKey
+stringsByAppendingPaths persistentDomainNames NSSearchPathForDirectoriesInDomains""",
+            'NSURL': 'contentsOfDirectoryAtURL URLsForDirectory URLsForResourcesWithExtension', 'NSBundle': 'allBundles allFrameworks',
+            'NSURLQueryItem': 'queryItems percentEncodedQueryItems', 'NSOperation': 'operations dependencies addOperations', 'NSHTTPCookie': 'cookies cookiesForURL cookiesWithResponseHeaderFields setCookies requestHeaderFieldsWithCookies'}
+
+def elements(text):
+    total = 0
+    for element, names in ELEMENTS.items():
+        n = '|'.join(names.split())
+        typed = f'NSArray<{element} *> *'
+        text, a = re.subn(r'\bNSArray\s*\*\s*(?=\)?\s*(?:%s)\b)' % n, typed, text)
+        text, b = re.subn(r'((?:%s):\s*\((?:nullable )?)NSArray\s*\*' % n, r'\1' + typed, text)
+        if a + b and f'@interface {element} ' not in text: text = text.replace('#import', f'@class {element};\n#import', 1)
+        total += a + b
+    if total: text = re.sub(r'^@class\s+NSArray;', '', text, flags=re.M).replace('#import', '#import <Foundation/NSArray.h>\n#import', 1)
+    return text
+
 # Corrections to what the general rules above give, by header.
 FIXES = {
     'NSURL.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
@@ -235,7 +259,7 @@ FIXES = {
     'NSUUID.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
     'NSCalendar.h': [(r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)')],
     'NSTimeZone.h': [(r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSString *name;')],
-    'NSNotification.h': [(r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;'), (r'(?<=ForName: \()NSNotificationName', 'nullable NSNotificationName')],
+    'NSNotification.h': [(r'^- \(id\)(?=\s*addObserverForName)', '- (id<NSObject>)'), (r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;'), (r'(?<=ForName: \()NSNotificationName', 'nullable NSNotificationName')],
     'NSAttributedString.h': [(r'NSDictionary\s*\*\)', 'NSDictionary<NSAttributedStringKey, id> *)'), (r'(?<=[aA]ttribute: \()NSString\s*\*', 'NSAttributedStringKey'),
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
@@ -245,8 +269,13 @@ FIXES = {
                    (r'(?<=: \()(NSUInteger \*)(?=\)(?:startIndex|lineEndIndex|contentsEndIndex|endIndex|contentsEnd))', r'nullable \1'),
                    (r'(?<=options: \()NSUInteger(?=\)\s*mask)', 'NSStringCompareOptions')],
     'NSCharacterSet.h': [(r'^\+ \(id\)(?= characterSetWithContentsOfFile)', '+ (nullable instancetype)'), (r'^\+ \(id\)', '+ (instancetype)'), (r'nonnull\) id (?=\w+CharacterSet;)', 'nonnull) NSCharacterSet *')],
-    'NSProcessInfo.h': [(r'^@class NSArray;', '#import <Foundation/NSArray.h>'), (r'^@class NSDictionary;', '#import <Foundation/NSDictionary.h>'), (r'nullable\) NSArray\* arguments', 'nonnull) NSArray<NSString *> *arguments'), (r'nullable\) NSDictionary\* environment', 'nonnull) NSDictionary<NSString *, NSString *> *environment')],
-    'NSFileManager.h': [(r'^@class NSArray;', '#import <Foundation/NSArray.h>'), (r'(?<=includingPropertiesForKeys: \()NSArray\*(?=\))', 'nullable NSArray<NSString *> *')],
+    'NSProcessInfo.h': [(r'^@class NSDictionary;', '#import <Foundation/NSDictionary.h>'), (r'nullable\) (?=NSArray<NSString \*> \*arguments)', 'nonnull) '), (r'nullable\) NSDictionary\* environment', 'nonnull) NSDictionary<NSString *, NSString *> *environment')],
+    'NSFileManager.h': [(r'(?<=includingPropertiesForKeys: \()NSArray\*(?=\))', 'nullable NSArray<NSString *> *')],
+    'NSKeyValueObserving.h': [(r'^typedef NSString \*NSKeyValueChangeKey;', ''), (r'(?=^GS_EXPORT NSString \*const NSKeyValueChangeIndexesKey)', 'typedef NSString *NSKeyValueChangeKey;\n'),
+                              (r'^GS_EXPORT NSString \*const (?=NSKeyValueChange\w+Key;)', 'GS_EXPORT NSKeyValueChangeKey const '),
+                              (r'(?<=change: \()NSDictionary\s*\*', 'nullable NSDictionary<NSKeyValueChangeKey, id> *'), (r'(?<=observeValueForKeyPath: \()NSString\s*\*', 'nullable NSString *'),
+                              (r'(?<=ofObject: \()id(?=\)anObject)', 'nullable id')],
+    'NSRunLoop.h': [(r'(?<=[mM]ode: \()NSString\s*\*', 'NSRunLoopMode'), (r'nullable\) NSString\* currentMode', 'nullable) NSRunLoopMode currentMode')],
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
     'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
@@ -281,7 +310,7 @@ def main(src, dst):
         p = os.path.join(f, name)
         if not name.endswith('.h') or name == 'Foundation.h': continue
         s = open(p, encoding='utf-8', errors='replace').read()
-        t = enums(convert(s))
+        t = elements(enums(convert(s)))
         # C functions that return a string or array never return nil.
         t = re.sub(r'^(GS_EXPORT\s+NS(?:String|Array)\s*\*)\s*(?=\w+\s*\()', r'\1 _Nonnull ', t, flags=re.M)
         # A method that can fail returns nil, which is what lets Swift import it as throwing.
@@ -298,6 +327,7 @@ def main(src, dst):
             if not k: sys.exit(f'{name}: nothing matches {a}')
         if name == 'NSValue.h': t = numbers(t)
         if name == 'NSObjCRuntime.h':
+            t = t.replace('enum {NSNotFound = NSIntegerMax};', 'static const NSInteger NSNotFound = NSIntegerMax;')  # An Int in Swift, not a UInt.
             t = re.sub(r'(^#define NS_ENUM\(\.\.\.\).*$)', lambda m: m[1] + ENUM_MACROS, t, count=1, flags=re.M)
             # FoundationEssentials uses this type too, so it lives in a header of its own.
             t, k = re.subn(r'typedef NS_ENUM\(NSInteger, NSComparisonResult\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>', t)

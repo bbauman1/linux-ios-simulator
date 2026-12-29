@@ -50,13 +50,14 @@ NSPredicateOperatorType NSComparisonPredicate.Operator|NSComparisonPredicateModi
 NSComparisonPredicateOptions NSComparisonPredicate.Options|NSCompoundPredicateType NSCompoundPredicate.LogicalType
 NSExpressionType NSExpression.ExpressionType|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
 NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options'''
-TYPEDEFS = {'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key'}
+TYPEDEFS = {'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key'}
 # Constants of a type above become its members, so these need no type name.
-GLOBALS = {'NSRunLoopCommonModes': 'common', 'NSDefaultRunLoopMode': 'default'}
-ENUMERATORS = '''NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberFormatterCurrencyStyle currency
+GLOBALS = {'NSKeyValueChangeIndexesKey': 'indexesKey', 'NSKeyValueChangeKindKey': 'kindKey', 'NSKeyValueChangeNewKey': 'newKey', 'NSKeyValueChangeOldKey': 'oldKey', 'NSKeyValueChangeNotificationIsPriorKey': 'notificationIsPriorKey', 'NSRunLoopCommonModes': 'common', 'NSDefaultRunLoopMode': 'default'}
+ENUMERATORS = '''NSPropertyListOpenStepFormat openStep|NSPropertyListXMLFormat_v1_0 xml|NSPropertyListBinaryFormat_v1_0 binary
+NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberFormatterCurrencyStyle currency
 NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut'''
 # Selectors whose documented Swift name isn't what the compiler would work out.
-METHODS = {'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
+METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
 addObserverForName:object:queue:usingBlock: addObserver(forName:object:queue:using:)''',
 'NSFileManager': '''URLsForDirectory:inDomains: urls(for:in:)|URLForDirectory:inDomain:appropriateForURL:create:error: url(for:in:appropriateFor:create:)
@@ -96,7 +97,11 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     for c in sorted((set(DROP) | set(SPECIAL)) & declared):
         f.write(f'- Name: {c}\n  SwiftName: {SPECIAL.get(c, c[2:])}\n')
         if c in METHODS: write_methods(f, c)
-    for c in 'NSNotificationCenter', 'NSFileManager', 'NSString', 'NSMutableCharacterSet', 'NSCharacterSet':
+        if c == 'NSFileHandle':
+            f.write('  Properties:\n')
+            for n in 'StandardInput', 'StandardOutput', 'StandardError', 'NullDevice':
+                f.write(f'  - Name: fileHandleWith{n}\n    PropertyKind: Class\n    SwiftName: {n[0].lower()}{n[1:]}\n')
+    for c in 'NSArray', 'NSSet', 'NSNotificationCenter', 'NSFileManager', 'NSString', 'NSMutableCharacterSet', 'NSCharacterSet':
         f.write(f'- Name: {c}\n'); write_methods(f, c)
     f.write('  Properties:\n')
     for pair in re.split(r'[|\n]', SETS):

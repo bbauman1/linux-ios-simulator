@@ -6,7 +6,7 @@ public protocol _ObjectiveCBridgeableError: Error {
   init?(_bridgedNSError error: __shared NSError)
 }
 // The runtime finds this by name.
-public func _bridgeNSErrorToError<T: _ObjectiveCBridgeableError>(_ error: __shared NSError, out: UnsafeMutablePointer<T>) -> Bool {
+public func _bridgeNSErrorToError<T: _ObjectiveCBridgeableError>(_ error: NSError, out: UnsafeMutablePointer<T>) -> Bool {
   guard let value = T(_bridgedNSError: error) else { return false }
   out.initialize(to: value)
   return true

@@ -72,3 +72,4 @@ extension AttributedString {
     }
 }
 
+extension NSUnderlineStyle: @retroactive Hashable, @retroactive @unchecked Sendable {}

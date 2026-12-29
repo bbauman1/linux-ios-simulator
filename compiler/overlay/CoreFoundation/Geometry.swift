@@ -4,12 +4,13 @@
 extension CGPoint {
   public static var zero: CGPoint { CGPoint() }
   public init(x: Int, y: Int) { self.init(x: CGFloat(x), y: CGFloat(y)) }
-  public init(x: Double, y: Double) { self.init(x: CGFloat(x), y: CGFloat(y)) }
+  // Field by field: in here the C initializer takes Doubles too, so calling it would call this one again.
+  public init(x: Double, y: Double) { self.init(); self.x = CGFloat(x); self.y = CGFloat(y) }
 }
 extension CGSize {
   public static var zero: CGSize { CGSize() }
   public init(width: Int, height: Int) { self.init(width: CGFloat(width), height: CGFloat(height)) }
-  public init(width: Double, height: Double) { self.init(width: CGFloat(width), height: CGFloat(height)) }
+  public init(width: Double, height: Double) { self.init(); self.width = CGFloat(width); self.height = CGFloat(height) }
 }
 extension CGRect {
   public init(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) {

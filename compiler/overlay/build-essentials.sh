@@ -15,8 +15,9 @@ for s in "$f"/_FoundationCShims/*.c; do
 done
 module() { # name sources-folder flags...
   local m=$1 d=$2; shift 2
-  if [ -z "${REBUILD:-}" ] && [ "$m" != "${ONLY:-FoundationEssentials}" ] && [ -f "$out/obj/$m.o" ] && [ -f "$inc/$m.swiftmodule" ]; then objects+=("$out/obj/$m.o"); return; fi
-  mapfile -t files < <(find "$d" -name '*.swift' | sort)
+  # Whatever comes after a rebuilt module was compiled against the old one.
+  if [ -z "${REBUILD:-}${changed:-}" ] && [ "$m" != "${ONLY:-FoundationEssentials}" ] && [ -f "$out/obj/$m.o" ] && [ -f "$inc/$m.swiftmodule" ]; then objects+=("$out/obj/$m.o"); return; fi
+  changed=1; mapfile -t files < <(find "$d" -name '*.swift' | sort)
   "${S[@]}" "$@" -module-name "$m" -emit-module -emit-module-path "$inc/$m.swiftmodule" -emit-object "${files[@]}" -o "$out/obj/$m.o"
   objects+=("$out/obj/$m.o")
 }
