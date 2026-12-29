@@ -311,11 +311,26 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override func willUnmount() { host.stopObservingPreferences(self) }
 }
 
+/// How the app wants its navigation titles, for hosts where that can be set outside SwiftUI, as with `UINavigationBar.appearance()`.
+@_spi(Host) public struct NavigationTitleLook: Sendable {
+    public struct Style: Sendable { public var font: Font?, color: Color?; public init(font: Font? = nil, color: Color? = nil) { (self.font, self.color) = (font, color) } }
+    public var title = Style(), largeTitle = Style()
+    public init() {}
+}
+private struct TitleLookKey: EnvironmentKey { static var defaultValue: NavigationTitleLook { NavigationTitleLook() } }
+extension EnvironmentValues { @_spi(Host) public var navigationTitleLook: NavigationTitleLook { get { self[TitleLookKey.self] } set { self[TitleLookKey.self] = newValue } } }
+extension Text {
+    fileprivate func titleLook(_ style: NavigationTitleLook.Style, _ font: Font) -> Text {
+        let text = self.font(style.font ?? font)
+        return style.color.map { text.foregroundColor($0) } ?? text
+    }
+}
 struct NavigationBar: View {
     @Environment(\.isInSheet) private var isInSheet
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tintColor) private var tintColor
+    @Environment(\.navigationTitleLook) private var look
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side && !$0.isSpacer }.enumerated()) }
     /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
@@ -337,7 +352,7 @@ struct NavigationBar: View {
         .environment(\.prominentTint, tintColor)
     }
     @ViewBuilder private var titleView: some View {
-        if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
+        if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.titleLook(look.title, .headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
     }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
@@ -372,7 +387,7 @@ struct NavigationBar: View {
             .padding(.bottom, usesGlass ? 10 : 0)
             }
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
-                title.font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+                title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
                     .padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 0 : 3 + 2 / 3, leading: 16, bottom: typeSize.isAccessibilitySize ? 4 + 1 / 3 : 7 + 2 / 3, trailing: 16)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
                     .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : nil, alignment: .bottom).clipped()
             }
