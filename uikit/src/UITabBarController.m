@@ -79,6 +79,9 @@ static const CGFloat kGlassTab = 94, kGlassStep = 86 + 2.0 / 3, kGlassHeight = 6
   SIMBlendOnGlass(_label, Glass() && on && self.enabled, NO);
   _icon.image = on && _item.selectedImage ? _item.selectedImage : _item.image;
   _icon.tintColor = _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : on ? tint : other;
+  NSDictionary *a = [_item simTitleAttributesFor:!self.enabled ? UIControlStateDisabled : on ? UIControlStateSelected : UIControlStateNormal in:self.superview];
+  if (a[NSFontAttributeName]) { _label.font = a[NSFontAttributeName]; [self setNeedsLayout]; }
+  if (a[NSForegroundColorAttributeName]) _label.textColor = a[NSForegroundColorAttributeName];
 }
 - (void)layoutSubviews {
   [super layoutSubviews];

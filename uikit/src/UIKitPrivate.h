@@ -353,4 +353,8 @@ extern UIEdgeInsets SIMScreenSafeArea(void);
         animations:(void (^)(void))animations completion:(void (^)(BOOL finished))completion;
 @end
 /// Sends what was set on the class's appearance proxies, once per view.
-extern void SIMApplyAppearance(UIView *view);
+extern void SIMApplyAppearance(id object, UIResponder *container);
+@interface UIBarItem (SIM)
+/// The item's own attributes over those of its appearance proxies.
+- (NSDictionary *)simTitleAttributesFor:(UIControlState)state in:(UIView *)bar;
+@end

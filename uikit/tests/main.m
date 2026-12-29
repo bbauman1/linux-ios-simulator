@@ -1987,6 +1987,24 @@ typedef NS_ERROR_ENUM(NSCocoaErrorDomain, SampleError) { SampleErrorOne = 1 };
   CHECK([b menuForIdentifier:@"mine"] == mine);
 }
 @end
+static UILabel *LabelNamed(UIView *v, NSString *t) {
+  if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:t]) return (UILabel *)v;
+  for (UIView *s in v.subviews) { UILabel *l = LabelNamed(s, t); if (l) return l; }
+  return nil;
+}
+static void TestBarItemAppearance(void) {
+  [[UIBarButtonItem appearance] setTitleTextAttributes:@{NSForegroundColorAttributeName : UIColor.redColor, NSFontAttributeName : [UIFont systemFontOfSize:12]} forState:UIControlStateNormal];
+  UIViewController *c = [UIViewController new];
+  UIBarButtonItem *a = [[UIBarButtonItem alloc] initWithTitle:@"One" style:UIBarButtonItemStylePlain target:nil action:NULL], *b = [[UIBarButtonItem alloc] initWithTitle:@"Two" style:UIBarButtonItemStylePlain target:nil action:NULL];
+  [b setTitleTextAttributes:@{NSForegroundColorAttributeName : UIColor.greenColor} forState:UIControlStateNormal];
+  c.navigationItem.rightBarButtonItems = @[ a, b ];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:c];
+  SIMHostAdvance(0.1);
+  UILabel *one = LabelNamed(gWindow, @"One"), *two = LabelNamed(gWindow, @"Two");
+  CHECK([one.textColor isEqual:UIColor.redColor] && one.font.pointSize == 12 && one.frame.size.height < 18);
+  CHECK([two.textColor isEqual:UIColor.greenColor] && two.font.pointSize == 12);
+  [[UIBarButtonItem appearance] setTitleTextAttributes:nil forState:UIControlStateNormal];
+}
 static void TestKeys(void) {
   Keys *k = [Keys new];
   k.heard = [NSMutableArray new];
@@ -2105,7 +2123,7 @@ int main(int argc, char **argv) {
     TestCoreAnimation();
     TestAnimator();
     TestPods();
-    TestKeys();
+    TestKeys(); TestBarItemAppearance();
     TestPresenting(dir);
     TestControls();
     TestFlow();
