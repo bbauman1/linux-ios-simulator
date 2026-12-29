@@ -1,9 +1,9 @@
 #!/bin/bash
 # Builds a SwiftUI test app from its unmodified sources and plays its flow.json.
-# usage: SIMRENDER_DIR=<engine folder> scripts/run-app.sh <app folder> <output folder> [light|dark] [iphone17|iphone16]
+# usage: SIMRENDER_DIR=<engine> SIMSYMBOLS_DIR=<icons> scripts/run-app.sh <app folder> <output folder> [light|dark] [iphone17|iphone16]
 set -euo pipefail
 app=$(realpath "$1"); mkdir -p "$2"; out=$(realpath "$2"); scheme=${3:-light}; device=${4:-iphone17}
-: "${SIMRENDER_DIR:?set it to the folder with the rendering engine\'s include/ and lib/}"
+: "${SIMRENDER_DIR:?folder with the include/ and lib/ of the rendering engine}" "${SIMSYMBOLS_DIR:?folder with the include/ and lib/ of the icon library}"
 cd "$(dirname "$0")/.."
 name=App_$(basename "$app" | tr -c 'A-Za-z0-9\n' '_')
 rm -rf .apps && mkdir -p ".apps/$name"

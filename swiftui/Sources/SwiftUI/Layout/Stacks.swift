@@ -351,11 +351,17 @@ final class LeafNode: Node {
 final class ContentItem: LayoutItem {
     private let sizing: (ProposedViewSize) -> CGSize
     private let content: (CGRect) -> RenderContent
-    init(id: Int, size: @escaping (ProposedViewSize) -> CGSize, content: @escaping (CGRect) -> RenderContent) {
-        (sizing, self.content) = (size, content)
+    /// Distance from the bottom edge up to the text baseline.
+    private let baseline: CGFloat?
+    init(id: Int, size: @escaping (ProposedViewSize) -> CGSize, content: @escaping (CGRect) -> RenderContent, baseline: CGFloat? = nil) {
+        (sizing, self.content, self.baseline) = (size, content, baseline)
         super.init(id: id)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { sizing(proposal) }
+    override func explicitGuide(_ key: AlignmentKey, _ proposal: ProposedViewSize) -> CGFloat? {
+        guard let baseline, key == VerticalAlignment.firstTextBaseline.key || key == VerticalAlignment.lastTextBaseline.key else { return nil }
+        return size(proposal).height - baseline
+    }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         [RenderNode(id: id, frame: rect, content: content(CGRect(origin: .zero, size: rect.size)))]
     }

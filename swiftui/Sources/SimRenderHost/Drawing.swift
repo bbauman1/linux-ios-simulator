@@ -1,5 +1,6 @@
 import Foundation
 import SimRender
+import SimSymbols
 @_spi(Host) import SwiftUI
 
 /// Draws the core's render nodes with the rendering engine.
@@ -35,7 +36,7 @@ import SimRender
         if node.opacity < 1 || node.shadow != nil {
             sr_context_set_alpha(context, node.opacity)
             if let shadow = node.shadow {
-                sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius), SrColor(shadow.color))
+                sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
             }
             sr_context_begin_layer(context)
             layers += 1
@@ -194,10 +195,27 @@ import SimRender
             } else {
                 sr_context_draw_image(context, image, SrRect(rect))
             }
-        case .system: placeholder(rect, drawing.tint, context)
+        case .system(let request):
+            var symbol = Symbols.lookup(request)
+            let path = sr_path_create()!
+            defer { sr_release(UnsafeMutableRawPointer(path)) }
+            sim_symbol_visit(&symbol, -1, { path, element, p in
+                let path = OpaquePointer(path)
+                switch element {
+                case 0: sr_path_move(path, p![0].x, p![0].y)
+                case 1: sr_path_line(path, p![0].x, p![0].y)
+                case 2: sr_path_quad(path, p![0].x, p![0].y, p![1].x, p![1].y)
+                case 3: sr_path_cubic(path, p![0].x, p![0].y, p![1].x, p![1].y, p![2].x, p![2].y)
+                default: sr_path_close(path)
+                }
+            }, UnsafeMutableRawPointer(path))
+            // Resizable symbols stretch to their frame.
+            if symbol.width > 0, symbol.height > 0 { sr_context_scale(context, Double(rect.width) / symbol.width, Double(rect.height) / symbol.height) }
+            sr_context_set_fill_color(context, drawing.tint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
+            sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
         }
     }
-    /// Stands in for missing images, and for all symbols until the replacement icons arrive.
+    /// Stands in for missing images.
     private func placeholder(_ rect: CGRect, _ tint: Paint?, _ context: OpaquePointer) {
         let inset = min(rect.width, rect.height) * 0.12
         withPath(Path(roundedRect: rect.insetBy(dx: inset, dy: inset), cornerRadius: inset * 1.5, style: .circular)) {
@@ -240,5 +258,21 @@ extension SrRect {
     }
     func size(_ name: String) -> CGSize? {
         image(name).map { let s = sr_image_size($0); return CGSize(width: s.width, height: s.height) }
+    }
+}
+
+/// The project's open icons, found by SF Symbols name.
+@MainActor enum Symbols {
+    private static var reported: Set<String> = []
+    static func lookup(_ request: SymbolRequest) -> SimSymbol {
+        var symbol = SimSymbol()
+        let match = sim_symbol_lookup(request.name, Double(request.font.size), Int32((request.font.weight / 100).rounded()), SimSymbolScale(UInt32(request.scale)), &symbol)
+        if match == SIM_SYMBOL_MISSING, reported.insert(request.name).inserted { print("No icon for symbol \(request.name)") }
+        return symbol
+    }
+    static func metrics(_ request: SymbolRequest, scale: CGFloat) -> SymbolMetrics {
+        let symbol = lookup(request)
+        func round(_ v: Double) -> CGFloat { (CGFloat(v) * scale).rounded() / scale }
+        return SymbolMetrics(size: CGSize(width: round(symbol.width), height: round(symbol.height)), baseline: round(symbol.baseline))
     }
 }

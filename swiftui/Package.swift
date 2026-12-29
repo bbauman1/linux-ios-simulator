@@ -12,13 +12,14 @@ var targets: [Target] = [
     .testTarget(name: "SwiftUITests", dependencies: ["SwiftUI", "ExampleApps"], swiftSettings: settings),
 ]
 
-// The core builds and is tested without a renderer. With SIMRENDER_DIR set to a folder that has
-// the engine's include/ and lib/, there is also a host that draws. scripts/run-app.sh copies app
+// The core builds and is tested without a renderer. With SIMRENDER_DIR and SIMSYMBOLS_DIR set to
+// folders that have the engine's and the icon library's include/ and lib/, there is also a host that draws. scripts/run-app.sh copies app
 // sources into .apps, and each folder there becomes an executable using that host.
-if let engine = ProcessInfo.processInfo.environment["SIMRENDER_DIR"] {
+if let engine = Context.environment["SIMRENDER_DIR"], let symbols = Context.environment["SIMSYMBOLS_DIR"] {
+    let libraries = [engine, symbols].flatMap { ["-L", $0 + "/lib", "-Xlinker", "-rpath", "-Xlinker", $0 + "/lib"] }
     targets += [
-        .target(name: "SimRenderHost", dependencies: ["SwiftUI"], swiftSettings: settings + [.unsafeFlags(["-I", engine + "/include"])],
-                linkerSettings: [.unsafeFlags(["-L", engine + "/lib", "-Xlinker", "-rpath", "-Xlinker", engine + "/lib"]), .linkedLibrary("simrender")]),
+        .target(name: "SimRenderHost", dependencies: ["SwiftUI"], swiftSettings: settings + [.unsafeFlags(["-I", engine + "/include", "-I", symbols + "/include"])],
+                linkerSettings: [.unsafeFlags(libraries), .linkedLibrary("simrender"), .linkedLibrary("simsymbols")]),
         .target(name: "HostAutostart", dependencies: ["SimRenderHost"]),
     ]
     let apps = Context.packageDirectory + "/.apps"

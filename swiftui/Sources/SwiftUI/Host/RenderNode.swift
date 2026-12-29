@@ -22,8 +22,19 @@ import Foundation
     public var capInsets: [CGFloat]?
     public var isTiled = false
 }
+/// A symbol by name, in the font and scale around it.
+@_spi(Host) public struct SymbolRequest: Hashable, Sendable {
+    public var name: String, font: ResolvedFont
+    /// 1 small, 2 medium, 3 large.
+    public var scale: Int
+}
+@_spi(Host) public struct SymbolMetrics: Hashable, Sendable {
+    /// Baseline is measured up from the bottom edge.
+    public var size: CGSize, baseline: CGFloat
+    public init(size: CGSize, baseline: CGFloat) { (self.size, self.baseline) = (size, baseline) }
+}
 @_spi(Host) public enum ImageSource: Hashable, Sendable {
-    case system(String, ResolvedFont)
+    case system(SymbolRequest)
     case named(String)
 }
 @_spi(Host) public enum RenderTransform: Hashable, Sendable {
@@ -114,7 +125,7 @@ extension RenderNode {
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.string), at: 0)
-        case .image(.system(let name, _), _): result.insert(element("image", label: name), at: 0)
+        case .image(.system(let symbol), _): result.insert(element("image", label: symbol.name), at: 0)
         case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
         case .group, .shape: break
         }
@@ -125,7 +136,12 @@ extension RenderNode {
         }
         switch properties.element {
         case .inherit: break
-        case .ignoreChildren: result = [element(properties.role ?? "genericElement")]
+        case .ignoreChildren:
+            // Apple reports the area that the content really covers, before clipping.
+            let drawn = contentFrame, area = (drawn.isNull ? frame : drawn).offsetBy(dx: origin.x, dy: origin.y)
+            var single = element(properties.role ?? "genericElement")
+            single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
+            result = [single]
         case .combineChildren: result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
         case .containChildren:
             var container = element(properties.role ?? "group")
@@ -140,6 +156,48 @@ extension RenderNode {
             if properties.isDisabled { result[index].enabled = false }
         }
         return result
+    }
+
+    /// The box around everything drawn in the node, transformed, in the parent's coordinates.
+    /// Null when nothing is drawn.
+    var contentFrame: CGRect {
+        var box = CGRect(origin: .zero, size: frame.size)
+        if case .group = content { box = .null }
+        for child in children { box = box.union(child.contentFrame) }
+        if box.isNull { return box }
+        for transform in transforms {
+            func map(_ anchor: UnitPoint, _ move: (CGPoint) -> CGPoint) {
+                let c = CGPoint(x: frame.width * anchor.x, y: frame.height * anchor.y)
+                let corners = [(box.minX, box.minY), (box.maxX, box.minY), (box.minX, box.maxY), (box.maxX, box.maxY)].map { p -> CGPoint in
+                    let q = move(CGPoint(x: p.0 - c.x, y: p.1 - c.y))
+                    return CGPoint(x: q.x + c.x, y: q.y + c.y)
+                }
+                let xs = corners.map(\.x), ys = corners.map(\.y)
+                box = CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+            }
+            switch transform {
+            case .scale(let x, let y, let anchor): map(anchor) { CGPoint(x: $0.x * x, y: $0.y * y) }
+            case .rotation(let a, let anchor): map(anchor) { CGPoint(x: $0.x * cos(a) - $0.y * sin(a), y: $0.x * sin(a) + $0.y * cos(a)) }
+            case .rotation3D(let a, let axis, let anchor, let z, let perspective):
+                let distance = max(frame.width, frame.height) / max(perspective, 1e-6)
+                map(anchor) { p in
+                    let (x, y, depth) = Self.rotate(p, z, a, axis)
+                    let k = 1 / max(1 - (depth + z) / distance, 1e-6)
+                    return CGPoint(x: x * k, y: y * k)
+                }
+            }
+        }
+        return box.offsetBy(dx: frame.minX, dy: frame.minY)
+    }
+    /// Rodrigues' formula for a point in the plane z = -anchorZ.
+    private static func rotate(_ p: CGPoint, _ anchorZ: CGFloat, _ angle: Double, _ axis: [Double]) -> (x: CGFloat, y: CGFloat, z: CGFloat) {
+        let length = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).squareRoot()
+        guard length > 0 else { return (p.x, p.y, 0) }
+        let k = axis.map { $0 / length }, v = [Double(p.x), Double(p.y), -Double(anchorZ)], c = cos(angle), s = sin(angle)
+        let dot = k[0] * v[0] + k[1] * v[1] + k[2] * v[2]
+        let cross = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]]
+        let r = (0..<3).map { v[$0] * c + cross[$0] * s + k[$0] * dot * (1 - c) }
+        return (CGFloat(r[0]), CGFloat(r[1]), CGFloat(r[2]))
     }
 
     /// The interactions under a point in the parent's coordinates, innermost first. Nil when

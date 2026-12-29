@@ -66,7 +66,8 @@ private struct Flow: Decodable {
         host?.close()
         var values = EnvironmentValues()
         values.colorScheme = isDark ? .dark : .light
-        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) }, rootView: makeRootView())
+        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) },
+                        symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, rootView: makeRootView())
         host.render()
     }
     private func check(_ done: Bool, _ what: String) {

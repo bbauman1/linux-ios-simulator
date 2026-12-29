@@ -1,0 +1,63 @@
+# SwiftUI for Linux
+
+A clean-room SwiftUI that runs app sources unchanged on the stock Swift 6.3 toolchain for Linux. It covers state, view
+updates, layout, controls, lists, navigation and presentation. The core has no dependencies beyond Foundation and does not
+draw by itself.
+
+## Build and test (Ubuntu 24.04)
+
+With Swift 6.3.3 installed, or inside the Docker image `swift:6.3.3-noble`:
+
+```sh
+swift build
+swift test
+```
+
+To draw, you also need the rendering engine (`rendering/`) and the icon library (`symbols/`), each as a folder with `include/`
+and `lib/`. The script builds a test app from its sources and plays its `flow.json`:
+
+```sh
+export SIMRENDER_DIR=... SIMSYMBOLS_DIR=...
+scripts/run-app.sh ../test-apps/02-canvas-swiftui out/canvas light iphone17
+scripts/compare.py out/canvas ../test-apps/02-canvas-swiftui/reference/iphone17-ios27.2 --picture side-by-side.png
+```
+
+`run-app.sh` needs `python3`; `compare.py` needs Pillow.
+
+## How it is put together
+
+| Folder in `Sources/` | Contents |
+| --- | --- |
+| `Combine` | The part of Combine that SwiftUI apps commonly use |
+| `SwiftUI/Runtime` | The node tree. A node keeps identity and state while view values come and go |
+| `SwiftUI/Data` | `@State`, `@Binding`, `@Environment` and the other property wrappers, animation values |
+| `SwiftUI/Layout` | Size proposals, stacks, grids, the `Layout` protocol |
+| `SwiftUI/Views`, `Modifiers`, `Style` | The public API |
+| `SwiftUI/Host` | `ViewHost` and the boundary to the outside |
+| `SimRenderHost` | Text measuring, drawing and the `flow.json` player on the rendering engine. Built only when it is available |
+| `HostAutostart` | Installs that host before an app's `main` |
+
+An update goes: a state change marks the nodes that read it, `ViewHost.render()` re-runs their bodies, layout items are
+rebuilt where something changed, and the result is a tree of `RenderNode` values.
+
+### The boundary
+
+Everything a platform needs is marked `@_spi(Host)`. A host creates a `ViewHost` with a size, safe area, a `TextEngine` that
+measures text, and functions that give image and symbol sizes. It then calls `render()` when `onNeedsUpdate` fires, draws
+the `RenderNode` tree, and passes in taps, scrolling and typing. `UIHostingController` can use the same interface.
+`accessibilityTree()` gives the project's shared accessibility JSON.
+
+## Clean-room rule
+
+Written from Apple's public documentation, published measurements and the reference captures in `test-apps/`. No Apple SDK
+headers, private interfaces, fonts or symbols. OpenSwiftUI was considered as a base and not used: its sources refer to
+Apple's private implementation, and it has no lists, forms, navigation stack, scroll view or tabs.
+
+## Known gaps
+
+- Control, list and bar sizes follow published iOS 18 numbers and have not been compared with references yet.
+- Animations are reported to the host but not played by `SimRenderHost`.
+- Lazy stacks build all their children.
+- Gestures beyond tap and long press, string catalogs, Markdown in text, `@Entry` and `onMove` are missing.
+- Materials are drawn as flat colors. Text in a gradient uses its first color.
+- `Image` and `Color` names are read from an uncompiled asset catalog (images) or not at all (colors).

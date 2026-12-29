@@ -28,21 +28,27 @@ extension Image: PrimitiveView {
         LeafNode(context) { node, view in
             let image = view as! Image, env = node.env
             let natural: CGSize, content: RenderContent
+            var baseline: CGFloat?
             switch image.source {
             case .system(let name):
                 var font = env.font ?? .body
                 if let weight = env.fontWeight { font.weight = weight }
                 let resolved = font.resolve(in: env)
-                // Symbols differ in width. The real sizes need the replacement icon set.
-                let factor: CGFloat = env.imageScale == .small ? 0.8 : env.imageScale == .large ? 1.28 : 1
-                natural = CGSize(width: (resolved.size * 1.2 * factor).rounded(), height: (resolved.size * 1.2 * factor).rounded())
-                content = .image(.system(name, resolved), ImageDrawing(tint: ForegroundStyle().paint(in: env)))
+                let request = SymbolRequest(name: name, font: resolved, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
+                if let metrics = node.host.symbolMetrics(request) {
+                    natural = metrics.size
+                    baseline = metrics.baseline
+                } else {
+                    let side = (resolved.size * 1.2 * [0.8, 1, 1.28][request.scale - 1]).rounded()
+                    natural = CGSize(width: side, height: side)
+                }
+                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env)))
             case .named(let name):
                 natural = node.host.imageSize(name) ?? CGSize(width: 100, height: 100)
                 content = .image(.named(name), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
                                                               capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }
-            return ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : natural }, content: { _ in content })
+            return ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : natural }, content: { _ in content }, baseline: baseline)
         }
     }
 }

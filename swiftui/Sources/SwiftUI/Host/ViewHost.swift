@@ -8,6 +8,8 @@ import Foundation
     public let textEngine: any TextEngine
     /// Natural size of an asset catalog image, in points.
     public let imageSize: (String) -> CGSize?
+    /// Size of a named symbol. Nil falls back to an estimate.
+    public let symbolMetrics: (SymbolRequest) -> SymbolMetrics?
     public var size: CGSize { didSet { if size != oldValue { needsLayout = true; requestUpdate() } } }
     /// Parts of the window covered by the status bar, home indicator and similar.
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
@@ -37,8 +39,10 @@ import Foundation
     func bodyCount<V: View>(_ type: V.Type) -> Int { bodyCounts[ObjectIdentifier(type)] ?? 0 }
 
     public init(size: CGSize, safeAreaInsets: EdgeInsets = EdgeInsets(), textEngine: any TextEngine = EstimatedTextEngine(),
-                environment: EnvironmentValues = EnvironmentValues(), imageSize: @escaping (String) -> CGSize? = { _ in nil }, rootView: some View) {
+                environment: EnvironmentValues = EnvironmentValues(), imageSize: @escaping (String) -> CGSize? = { _ in nil },
+                symbolMetrics: @escaping (SymbolRequest) -> SymbolMetrics? = { _ in nil }, rootView: some View) {
         self.imageSize = imageSize
+        self.symbolMetrics = symbolMetrics
         self.size = size
         self.safeAreaInsets = safeAreaInsets
         self.textEngine = textEngine
