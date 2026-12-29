@@ -138,10 +138,10 @@ import Foundation
         public var id: Int
         public var get: () -> String, set: (String) -> Void
         public var submit: () -> Void
-        /// Whether the keyboard starts sentences with a capital.
-        public var capitalizes: () -> Bool
         public var focusChanged: (Bool) -> Void
         var isInAlert = false
+        var traits: () -> KeyboardTraits
+        let geometry: TextGeometry
     }
 }
 
@@ -154,6 +154,8 @@ import Foundation
     public var isDisabled = false
     /// List rows: a single button or text inside is reported with the row's frame.
     var givesFrameToContent = false
+    /// Text fields: how much larger than the text the field looks. Nil reports what is drawn.
+    var fieldMargins: EdgeInsets?
 }
 
 /// Same fields as the project's shared accessibility JSON.
@@ -201,7 +203,7 @@ extension RenderNode {
             }
         }
         guard let properties else { return result }
-        if properties.givesFrameToContent, result.count == 1, ["button", "staticText", "genericElement"].contains(result[0].role) {
+        if properties.givesFrameToContent, result.count == 1, ["button", "staticText", "genericElement", "textField", "secureTextField"].contains(result[0].role) {
             if result[0].activationPoint == nil, result[0].role != "button" { result[0].activationPoint = firstControl(origin) }
             result[0].frame = [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) }
         }
@@ -213,8 +215,10 @@ extension RenderNode {
         case .inherit: break
         case .ignoreChildren:
             // Apple reports the area that the content really covers, before clipping.
-            let drawn = contentFrame, area = (drawn.isNull ? frame : drawn).offsetBy(dx: origin.x, dy: origin.y)
+            let drawn = contentFrame
+            var area = (drawn.isNull ? frame : drawn).offsetBy(dx: origin.x, dy: origin.y)
             var single = element(properties.role ?? "genericElement")
+            if let m = properties.fieldMargins { area = CGRect(x: rect.minX - m.leading, y: rect.minY - m.top, width: rect.width + m.width, height: rect.height + m.height) }
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
         case .combineChildren:

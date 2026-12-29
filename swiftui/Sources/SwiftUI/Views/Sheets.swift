@@ -126,7 +126,7 @@ struct SheetView: View {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
             Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : isInSheet || !isFull ? 0.12 : 0).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
                 .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
-            item.content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
                 .background { if let background = settings.background { background.ignoresSafeArea() } else { Color.systemBackground.ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) { SheetGrabber() } }
                 .clipShape(SheetShape(radius: settings.cornerRadius ?? 10))

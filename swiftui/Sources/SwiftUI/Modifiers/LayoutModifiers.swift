@@ -272,16 +272,23 @@ public struct SafeAreaRegions: OptionSet, Sendable {
     public static let container = Self(rawValue: 1), keyboard = Self(rawValue: 2), all = Self(rawValue: .max)
 }
 final class IgnoresSafeAreaItem: UnaryItem {
-    let edges: Edge.Set
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edges: Edge.Set) {
-        self.edges = edges
+    let edges: Edge.Set, regions: SafeAreaRegions
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edges: Edge.Set, regions: SafeAreaRegions) {
+        (self.edges, self.regions) = (edges, regions)
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         // Compare the space on offer, not the child's size, with the safe area.
         let offered = p.replacingUnspecifiedDimensions(by: rect.size)
         let space = CGRect(x: rect.midX - offered.width / 2, y: rect.midY - offered.height / 2, width: offered.width, height: offered.height)
-        let area = context.extended(space, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size), size = base.size(offer)
+        var edges = edges, outer = context
+        // The bottom edge belongs to the keyboard while there is one. Ignoring only that stops at the bars again.
+        if !regions.contains(.keyboard), context.withoutKeyboard != nil { edges.remove(.bottom) }
+        if !regions.contains(.container) {
+            guard let free = context.withoutKeyboard, edges.contains(.bottom) else { return super.render(in: rect, p, context) }
+            (edges, outer.container) = (.bottom, free)
+        }
+        let area = outer.extended(space, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size), size = base.size(offer)
         var inner = context
         inner.safeArea = context.safeArea.union(area.offsetBy(dx: context.origin.x, dy: context.origin.y))
         inner.barArea = context.barArea
@@ -309,7 +316,7 @@ struct SafeAreaInsetLayout: Layout {
     }
 }
 extension View {
-    public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View { modifyItems { IgnoresSafeAreaItem($0, id: $1, env: $2, edges: edges) } }
+    public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View { modifyItems { IgnoresSafeAreaItem($0, id: $1, env: $2, edges: edges, regions: regions) } }
     public func edgesIgnoringSafeArea(_ edges: Edge.Set) -> some View { ignoresSafeArea(edges: edges) }
     /// The content is laid out beside the bar rather than scrolling under it.
     public func safeAreaInset<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {

@@ -102,6 +102,24 @@ extension CGContext {
         same([thumbnail.width, thumbnail.height], [10, 20], "turned and scaled")
         let row = thumbnail.dataProvider!.data! as Data
         check(row[1 * 4 + 2] > 200 && row[8 * 4] > 200, "the stored top, in red, is now on the right")
+        // An animated GIF, there and back, all at once and while it loads.
+        let film = NSMutableData(), writer = CGImageDestinationCreateWithData(film, "com.compuserve.gif" as CFString, 3, nil)!
+        CGImageDestinationSetProperties(writer, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        for (i, color) in [red, blue, red].enumerated() {
+            let c = context(8, 8); c.setFillColor(color); c.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            CGImageDestinationAddImage(writer, c.makeImage()!, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: Double(i) * 0.2]] as CFDictionary)
+        }
+        check(CGImageDestinationFinalize(writer), "write a GIF")
+        let gif = CGImageSourceCreateWithData(film, nil)!
+        same(CGImageSourceGetType(gif) as String?, "com.compuserve.gif", "GIF"); same(CGImageSourceGetCount(gif), 3, "GIF frames")
+        same(((CGImageSourceCopyProperties(gif, nil)! as NSDictionary)[kCGImagePropertyGIFDictionary] as? [String: Any])?["LoopCount"] as? Int, 0, "loops for ever")
+        let delays = (0..<3).map { ((CGImageSourceCopyPropertiesAtIndex(gif, $0, nil)! as NSDictionary)[kCGImagePropertyGIFDictionary] as! [String: Any])[kCGImagePropertyGIFDelayTime as String] as! Double }
+        same(delays, [0.1, 0.2, 0.4], "delays; none at all counts as 0.1")
+        let second = context(1, 1); second.draw(CGImageSourceCreateImageAtIndex(gif, 1, nil)!, in: CGRect(x: 0, y: 0, width: 1, height: 1)); same(second.pixel(0, 0), [0, 0, 255, 255], "second frame")
+        let loading = CGImageSourceCreateIncremental(nil)
+        same(CGImageSourceGetStatus(loading), .statusReadingHeader, "nothing yet")
+        CGImageSourceUpdateData(loading, film.subdata(with: NSRange(location: 0, length: film.length - 20)) as CFData, false); same(CGImageSourceGetStatus(loading), .statusIncomplete, "half")
+        CGImageSourceUpdateData(loading, film, true); same(CGImageSourceGetStatus(loading), .statusComplete, "whole"); same(CGImageSourceGetCount(loading), 3, "whole count")
         same(CGImageSourceGetCount(CGImageSourceCreateWithData(Data([1, 2, 3]) as CFData, nil)!), 0, "not an image")
         finish("CoreGraphics, ImageIO")
     }
