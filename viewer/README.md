@@ -33,6 +33,10 @@ bin/simview --help                # every action and option
 
 `simview run` without an app waits for one started elsewhere, such as in a debugger.
 
+`render-app/` shows the real renderer in the viewer. Put `simrender.h` and `libsimrender.so`
+from the `rendering/` track in `build/simrender/`, run `make build/render-app`, and start it the
+same way. Its main loop is the pattern for UIKit to follow.
+
 ## Agents over MCP
 
 ```json
