@@ -21,6 +21,7 @@
 #import <UIKit/UILabel.h>
 #import <UIKit/UIImageView.h>
 #import <UIKit/UIButton.h>
+#import <UIKit/UIContextMenuInteraction.h>
 #import <UIKit/UIScrollView.h>
 #import <UIKit/UIViewController.h>
 #import <UIKit/UIBarItem.h>

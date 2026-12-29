@@ -10,10 +10,26 @@ Base (fetched, not vendored):
 
 `build-swift-x86_64.sh` builds the compiler, standard library and libdispatch for x86_64. Its paths are for the current cloud machine.
 
-## Status
-- `patches/` holds the Swift fork changes from DESIGN.md. Written but not yet compiled.
-- libobjc2 v2.3: 190 of 190 tests pass on Ubuntu 24.04 x86_64 with clang 18.
-- `tests/objc_runtime_smoke.m` (target-action, KVO, blocks, ARC): passes.
-- x86_64 Swift build: in progress, not yet verified.
-- `tests/class_adapter_test.m`: Swift-style classes load into libobjc2 and work from Objective-C (17 checks pass). See DESIGN.md.
-- The fork's docs say Swift-defined `@objc` metadata, subclassing and categories are not implemented.
+## Status (x86_64 Linux only)
+Works, each covered by a test that passes:
+- Swift classes that subclass `NSObject` or an app's own Objective-C class, with `@objc`, `dynamic`, `#selector`, target-action, `super` and `override`
+- `@objc` protocols with optional methods, categories (`extension NSString { @objc ... }`), generic subclasses
+- Bridging of strings, arrays, dictionaries, sets, numbers, closures and errors, both ways
+- Key-value observing and coding on Swift properties
+- One app target with both languages: a bridging header one way, the generated `-Swift.h` the other
+- `test-apps/01-hello-uikit`, unmodified, on `uikit/`: plays its flow, and 0.45 to 0.47% of pixels differ from Apple's iOS 18.0 screenshots (light mode)
+
+Not tested yet: the other UIKit test apps, Core Data managed classes, prebuilt frameworks, threads under load, arm64.
+
+Known gaps:
+- Foundation here is GNUstep's classes. `Data`, `Date`, `URL` and the other Swift value types aren't there yet, so most larger apps won't compile.
+- Bridging a collection copies it. Apple's doesn't.
+- `os(iOS)` and `targetEnvironment(simulator)` are false.
+- Printing an `NSObject` subclass's name gives the mangled form.
+
+## Pieces
+- `patches/000*.patch`: the Swift fork, on the base above. `patches/libobjc2-swift-subclasses.patch`: libobjc2 v2.3 at the tag. It copies Swift's
+  method table into the hidden subclasses used for observing, and fixes a lookup bug in `class_setSuperclass`.
+- `overlay/build.sh OUT`: the Swift modules ObjectiveC, CoreFoundation and Foundation over GNUstep. `overlay/build-uikit.sh OUT` adds CoreGraphics and UIKit.
+- `overlay/CoreFoundation/CGFloat.swift` comes from swift-corelibs-foundation (Apache-2.0 with runtime exception).
+- `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation and the mixed app.

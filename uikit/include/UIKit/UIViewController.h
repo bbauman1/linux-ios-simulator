@@ -31,6 +31,8 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)viewDidLayoutSubviews;
 - (void)viewSafeAreaInsetsDidChange;
 @property(nonatomic) UIEdgeInsets additionalSafeAreaInsets;
+/// For popovers, previews and containers.
+@property(nonatomic) CGSize preferredContentSize;
 /// The tab bar slides away while this controller, or one pushed after it, is on top.
 @property(nonatomic) BOOL hidesBottomBarWhenPushed;
 @property(nullable, nonatomic, weak, readonly) UIViewController *parentViewController;

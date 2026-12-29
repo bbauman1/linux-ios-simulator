@@ -199,8 +199,9 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIViewController ()
 @property(nonatomic, readonly) UITabBarItem *simTabItem;  // nil until someone asks for it
 @end
-/// Shows `menu` next to `from` and calls back with what was picked.
-void SIMShowMenu(UIMenu *menu, UIControl *from, void (^chosen)(UIAction *action));
+/// Shows `menu` next to `from` and calls back with what was picked. `title` is the control's text, which the rows line up with.
+@class _UIContextMenuContainerView;
+_UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect title, BOOL reversible, void (^chosen)(UIAction *action), void (^closing)(void));
 @interface UIMenu ()
 @property(nonatomic, readonly) NSArray<UIAction *> *simActions;
 @end
