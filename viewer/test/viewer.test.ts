@@ -57,6 +57,17 @@ async function assertSamePixels(): Promise<void> {
 
 test("shows the exact screen", options, () => assertSamePixels());
 
+test("records a video", options, async () => {
+  await page.getByRole("button", { name: "Record" }).click();
+  await page.getByRole("button", { name: "Stop recording" }).waitFor();
+  const [video] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Stop recording" }).click(),
+  ]);
+  assert.match(video.suggestedFilename(), /\.mp4$/);
+  await page.getByRole("button", { name: "Record", exact: true }).waitFor();
+});
+
 test("a click is a touch", options, async () => {
   await page.mouse.click(...await at(200, 200));
   await perform(sim, "wait_for", { label: "29 left" });

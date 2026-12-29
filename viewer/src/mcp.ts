@@ -1,4 +1,7 @@
 // An MCP server over stdio. Each action is one tool.
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { actions } from "./actions.ts";
@@ -22,10 +25,14 @@ export async function serveMcp(getSession: () => Session): Promise<void> {
       },
       async (input: unknown) => {
         const session = getSession();
-        const { image, json, settled } = await call(session, name, input);
+        const { image, video, json, settled } = await call(session, name, input);
         const content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[] = [];
         if (image) content.push({ type: "image", data: image.toString("base64"), mimeType: "image/png" });
-        else if (name === "status") content.push({ type: "text", text: JSON.stringify({ ...json.data, viewer: session.viewerUrl }) });
+        else if (video) {
+          const file = join(mkdtempSync(join(tmpdir(), "simview-recording-")), "recording.mp4");
+          writeFileSync(file, video);
+          content.push({ type: "text", text: `Saved ${file}` });
+        } else if (name === "status") content.push({ type: "text", text: JSON.stringify({ ...json.data, viewer: session.viewerUrl }) });
         else content.push({ type: "text", text: json.text });
         if (!settled) content.push({ type: "text", text: "Note: the app was still animating when this was read." });
         return { content };

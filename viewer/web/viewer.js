@@ -95,12 +95,15 @@ function setStatus(text, bad = false) {
 
 function showState(next) {
   state = next;
-  const { device, app, status, exit, dark } = state;
+  const { device, app, status, exit, dark, recording } = state;
   $("app-name").textContent = app?.name ?? "Simulator";
   document.title = app?.name ?? "Simulator";
   $("device-name").textContent = `${device.name}, ${device.width} × ${device.height}`;
   setStatus({ running: "Running", starting: "Starting", stopped: "Stopped", exited: "Stopped" }[status], status === "exited");
   $("appearance").textContent = dark ? "Light mode" : "Dark mode";
+  $("record").textContent = recording ? "Stop recording" : "Record";
+  $("record").classList.toggle("recording", recording);
+  $("record").disabled = status !== "running" && !recording;
   $("device").style.setProperty("--w", device.width);
   $("device").style.setProperty("--h", device.height);
   $("device").style.setProperty("--corner", device.cornerRadius);
@@ -361,17 +364,22 @@ $("simulate-panel").addEventListener("submit", (event) => {
     open_url: () => ({ url: fields.url }),
   }[form.dataset.action]());
 });
-$("screenshot").addEventListener("click", async () => {
+async function download(name, input, extension) {
   try {
-    const blob = await (await act("screenshot", { full_resolution: true })).blob();
+    const blob = await (await act(name, input)).blob();
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `${state.app?.name ?? "screenshot"}.png`;
+    link.download = `${state.app?.name ?? "app"}.${extension}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   } catch (error) {
     notice(error.message);
   }
+}
+$("screenshot").addEventListener("click", () => download("screenshot", { full_resolution: true }, "png"));
+$("record").addEventListener("click", () => {
+  if (state.recording) download("stop_recording", {}, "mp4");
+  else attempt("start_recording");
 });
 for (const id of ["restart", "restart-stopped"]) $(id).addEventListener("click", () => attempt("restart"));
 
