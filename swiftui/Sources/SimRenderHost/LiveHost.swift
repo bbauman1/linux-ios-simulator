@@ -14,13 +14,8 @@ import SimRender
     private var pixels: [UInt8] = []
     private var needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
 
-    private struct Finger {
-        let id: Int64, start: CGPoint, startTime: Double
-        var last: CGPoint, lastTime: Double, velocity = CGSize.zero
-        var isDragging = false, isDone = false
-    }
-    private var finger: Finger?
-    private var momentum: (point: CGPoint, velocity: CGSize)?
+    /// The finger that is down, and what to add to its times to get ours.
+    private var finger: (id: Int64, clockOffset: Double)?
     private var lastFrame = 0.0
 
     init(makeRootView: @escaping () -> AnyView) {
@@ -45,7 +40,7 @@ import SimRender
     }
     private func now() -> Double { ProcessInfo.processInfo.systemUptime }
     /// Whether another frame is due without any new input. Endless animations count too.
-    private var isBusy: Bool { needsRender || animator.isAnimating || momentum != nil || finger != nil }
+    private var isBusy: Bool { needsRender || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating }
 
     private func pass() {
         var event = simlink_event()
@@ -59,15 +54,9 @@ import SimRender
         guard host != nil else { return }
         let time = now()
         guard time - lastFrame >= 1 / 60 || !waitingForIdle.isEmpty else { return }
-        if let finger, !finger.isDone, !finger.isDragging, time - finger.startTime > 0.5 {
-            // Held still: a long press. What follows is not a tap.
-            self.finger!.isDone = host.longPress(at: finger.start)
-        }
-        glide(time)
-        let wasAnimating = animator.isAnimating
-        if needsRender || wasAnimating {
-            quietPasses = 0
-            if needsRender {
+        host.advance(to: time)
+        if needsRender || host.needsUpdate || animator.isAnimating {
+            if needsRender || host.needsUpdate {
                 needsRender = false
                 let tree = host.render()
                 animator.update(tree, animation: host.animation, at: time)
@@ -76,7 +65,7 @@ import SimRender
         }
         lastFrame = time
         // Work that was queued on the main actor needs a turn of the run loop to show its effect.
-        if !needsRender, momentum == nil, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
+        if !needsRender, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
         if quietPasses > 2 {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []
@@ -136,7 +125,6 @@ import SimRender
         let insets = EdgeInsets(top: event.safe_top, leading: 0, bottom: event.safe_bottom, trailing: 0)
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: launchValues(isDark: isDark), imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
-        host.onNeedsUpdate = { [weak self] in self?.needsRender = true }
         needsRender = true
     }
     private func loadAssets(_ text: RenderTextEngine) {
@@ -162,44 +150,23 @@ import SimRender
         return result
     }
 
-    // MARK: Gestures
-
-    // A small stand-in until ViewHost recognizes gestures from raw touches itself.
+    /// Touch times come from the viewer's clock. They are what velocity is worked out from, so the
+    /// distance between them must stay as it is: one offset serves the whole touch.
     private func touch(_ event: simlink_event) {
-        let point = CGPoint(x: event.x, y: event.y), time = event.time_ms / 1000
+        let point = CGPoint(x: event.x, y: event.y), sent = event.time_ms / 1000
         if event.phase == SIMLINK_BEGAN {
             guard finger == nil else { return }
-            finger = Finger(id: event.touch_id, start: point, startTime: now(), last: point, lastTime: time)
-            // Touching a moving list stops it, and is not a tap.
-            finger!.isDone = momentum != nil
-            momentum = nil
+            finger = (event.touch_id, now() - sent)
+            host.touchBegan(at: point, time: now())
             return
         }
-        guard var current = finger, current.id == event.touch_id else { return }
-        if event.phase == SIMLINK_MOVED {
-            if hypot(point.x - current.start.x, point.y - current.start.y) > 10 { current.isDragging = true }
-            let step = CGSize(width: point.x - current.last.x, height: point.y - current.last.y), elapsed = time - current.lastTime
-            if current.isDragging { host.scroll(at: current.start, by: step) }
-            if elapsed > 0 { current.velocity = CGSize(width: step.width / elapsed, height: step.height / elapsed) }
-            (current.last, current.lastTime) = (point, time)
-            finger = current
-            return
+        guard let finger, finger.id == event.touch_id else { return }
+        let time = sent + finger.clockOffset
+        switch event.phase {
+        case SIMLINK_MOVED: host.touchMoved(at: point, time: time)
+        case SIMLINK_ENDED: host.touchEnded(at: point, time: time)
+        default: host.touchCancelled()
         }
-        finger = nil
-        guard event.phase == SIMLINK_ENDED else { return }
-        if !current.isDragging {
-            if !current.isDone { host.tap(at: current.start) }
-        } else if current.start.x - point.x > size.width / 2, abs(point.y - current.start.y) < 40, host.swipeToDelete(at: current.start) {
-        } else if time - current.lastTime < 0.06, hypot(current.velocity.width, current.velocity.height) > 50 {
-            momentum = (current.start, current.velocity)
-        }
-    }
-    /// Scrolls on after a flick, slowing down at UIScrollView's documented normal rate of 0.998 per ms.
-    private func glide(_ time: Double) {
-        guard var current = momentum else { return }
-        let elapsed = min(max(time - lastFrame, 0), 0.05), rate = pow(0.998, elapsed * 1000)
-        host.scroll(at: current.point, by: CGSize(width: current.velocity.width * elapsed, height: current.velocity.height * elapsed))
-        current.velocity = CGSize(width: current.velocity.width * rate, height: current.velocity.height * rate)
-        momentum = hypot(current.velocity.width, current.velocity.height) < 10 ? nil : current
+        if event.phase != SIMLINK_MOVED { self.finger = nil }
     }
 }
