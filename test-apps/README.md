@@ -45,6 +45,18 @@ Comparing against Linux output:
 - The same design does not give the same pixels in both frameworks. SwiftUI blends gradient colors differently from
   `CAGradientLayer`, and `layer.cornerRadius` corners differ in shape from a SwiftUI `.circular` rounded rectangle.
 
+## Liquid Glass
+
+`glass-probe` is not a test app but a measuring tool: known backdrops with glass shapes on top, on iOS 27.2 only (it needs iOS 26).
+`scripts/capture_glass.sh` writes `glass-probe/reference/iphone17-ios27.2/<page>-<glass>-<light|dark>.png` for the pages
+`ramp`, `edge`, `lines`, `tiles`, `scene` and `merge` with glass `none`, `regular`, `clear` and `tint`. `none` is the bare backdrop.
+
+- The backdrops do not change between light and dark, and neither does `clear` glass: those pairs are identical files.
+- `merge-none` is the same image as `lines-none`, because both pages use the same backdrop.
+
+`06-store-uikit/reference/iphone17-ios27.2/tab-drag-light.mp4` shows the tab bar selection being held for 0.4 seconds and then
+dragged from Shop to Cart over 1.5 seconds. The first 6 seconds or so are still. The frame rate varies, so use the frame times.
+
 ## flow.json
 
 `scenarios` each start from a fresh install, with optional launch `args`. Steps run in order:
