@@ -76,6 +76,15 @@ dragged from Shop to Cart over 1.5 seconds. The first 6 seconds or so are still.
 The home indicator stays faintly visible near the bottom edge, at pixels x 380-800, y 2517-2531; leave it out of any fit.
 In dark mode `thick` and `ultraThick` are the same on every page.
 
+## Text
+
+`text-probe` shows right-to-left text, Chinese, Japanese, Korean, emoji, other scripts and paragraph styles on iOS 18.0.
+`scripts/capture_text.sh` writes these to `text-probe/reference/iphone16-ios18.0/`:
+
+- `<page>-<part>.png`: screenshots. Files ending in `-ja` ran with Japanese as the app's language.
+- `page-<page>.json`: the part and frame of each sample, in points.
+- `text-probe.json`: size, line breaks, line widths and baselines of each sample.
+
 ## Calendars
 
 - `multiple` in SwiftUI opens at the last month of its range (June), not at the selected dates, on both iOS versions.
