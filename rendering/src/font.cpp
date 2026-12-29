@@ -58,8 +58,10 @@ const std::map<std::string, std::vector<const char *>> &aliases() {
     return t;
 }
 // Tried in this order for characters the chosen font lacks, then the rest.
-const char *const kFallback[] = {"inter", "noto sans", "dejavu sans", "noto sans cjk jp", "noto sans cjk sc", "wenquanyi zen hei",
-                                 "ipagothic", "noto sans arabic", "noto sans hebrew", "noto sans thai", "noto sans devanagari", "freesans"};
+// Chinese shapes come before Japanese ones, as on an iPhone set to English.
+const char *const kFallback[] = {"inter", "noto sans", "noto sans cjk sc", "noto sans cjk jp", "noto looped thai", "noto sans arabic", "noto sans hebrew",
+                                 "noto sans thai", "noto sans devanagari", "noto sans bengali", "noto sans tamil", "noto sans georgian", "noto sans armenian",
+                                 "dejavu sans", "wenquanyi zen hei", "ipagothic"};
 const char kEmoji[] = "noto color emoji";
 
 class Manager;
@@ -125,6 +127,7 @@ struct Registry {
     }
     std::vector<Face> faces;
     std::vector<int> fallback;
+    std::string chinese = "noto sans cjk sc";  // for characters that several languages share
     sk_sp<SkFontMgr> loader = SkFontMgr_New_Custom_Empty();
     sk_sp<skia::textlayout::FontCollection> collection;
     bool scanned = false;
@@ -207,9 +210,14 @@ struct Registry {
             int i = match(n, 400, false);
             if (i >= 0) fallback.push_back(i);
         };
-        for (auto *n : kFallback) add_family(n);
+        for (auto *n : kFallback) {
+            if (!std::strncmp(n, "noto sans cjk", 13)) add_family(chinese);
+            add_family(n);
+        }
         std::set<std::string> rest;
         for (auto &f : faces) if (!f.tuned) rest.insert(f.family);
+        for (auto &n : rest) if (n.rfind("noto sans", 0) == 0) add_family(n);
+        for (auto &n : rest) if (n.rfind("noto serif", 0) && n.rfind("unifont", 0)) add_family(n);
         for (auto &n : rest) add_family(n);
         int emoji = match(kEmoji, 400, false);  // last: it also has digits
         if (emoji >= 0) fallback.push_back(emoji);
@@ -367,6 +375,17 @@ sk_sp<skia::textlayout::FontCollection> fonts::collection() {
     }
     return r.collection;
 }
+uint32_t fonts::face_id(int face) { return registry().faces[face].typeface->uniqueID(); }
+int fonts::text_face(int32_t c, double weight, bool italic) {
+    auto &r = registry();
+    const int emoji = emoji_face();
+    for (int i : r.fallback_faces()) {
+        if (i == emoji || !r.faces[i].typeface->unicharToGlyph(c)) continue;
+        int m = r.match(r.faces[i].family, weight, italic);
+        return r.faces[m].typeface->unicharToGlyph(c) ? m : i;
+    }
+    return -1;
+}
 int fonts::emoji_face() { return registry().match(kEmoji, 400, false); }
 SkString fonts::exact_family(int face) { return SkStringPrintf("face#%d", face); }
 
@@ -381,6 +400,18 @@ SkFont SrFont::skfont() const {
 
 int32_t sr_fonts_register_file(const char *path) { Lock l(text_mutex()); return path ? registry().add_file(path) : 0; }
 int32_t sr_fonts_register_directory(const char *path) { Lock l(text_mutex()); return path ? registry().add_directory(path) : 0; }
+void sr_fonts_set_language(const char *tag) {
+    Lock l(text_mutex());
+    const std::string t = lower(tag ? tag : "");
+    auto starts = [&](const char *s) { return t.rfind(s, 0) == 0; };
+    std::string f = starts("ja") ? "noto sans cjk jp" : starts("ko") ? "noto sans cjk kr" : starts("zh-hk") || starts("zh-hant-hk") ? "noto sans cjk hk"
+                  : starts("zh-hant") || starts("zh-tw") ? "noto sans cjk tc" : "noto sans cjk sc";
+    auto &r = registry();
+    if (r.chinese == f) return;
+    r.chinese = f;
+    r.fallback.clear();
+    r.collection = nullptr;
+}
 int32_t sr_fonts_register_data(const void *d, size_t n) { Lock l(text_mutex()); return d && n ? registry().add(SkData::MakeWithCopy(d, n)) : 0; }
 bool sr_font_family_exists(const char *family) { Lock l(text_mutex()); return !registry().resolve(lower(family)).empty(); }
 void sr_fonts_visit_families(void (*visit)(void *, const char *), void *user) {

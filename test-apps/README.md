@@ -16,6 +16,10 @@ Apple's iOS Simulator.
 | 8 | `08-motion-uikit`, `08-motion-swiftui` | `-page curves`: linear, ease and spring timing. `-page transitions`: views fading, scaling, sliding, turning; a card that grows; a changing number |
 | 9 | `09-menus-uikit`, `09-menus-swiftui` | Pull-down menu with sections, submenu, disabled and destructive items; pop-up button; context menu with preview; bar button menu. Clips of each opening and closing |
 | 10 | `10-calendar-uikit`, `10-calendar-swiftui` | `-page inline`, `compact`, `wheels` or `multiple`: date pickers and multi-date calendars. Dates are fixed in 2025, so today never shows |
+| 11 | `11-sheets-uikit`, `11-sheets-swiftui` | Sheet, sheet with three heights, full screen cover, alert, alert with a text field, action sheet, popover; closing by button and by dragging |
+| 12 | `12-text-uikit`, `12-text-swiftui` | Name, email, password and number keyboards, Return moving to the next field, a Done bar above the keyboard, text selection and edit menu, an editor that grows. No iOS 27.2 captures yet |
+| 13 | `13-grids-uikit`, `13-grids-swiftui` | `-page sections`: cards that snap sideways, grids, badges, pinned headers. `-page waterfall`: a custom layout. `-page outline`: a list with folders that open and close. The UIKit app has no iOS 27.2 captures yet |
+| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. Still missing: `bars-library-light` for UIKit and `bars-library-dark` for SwiftUI. In those two runs the tab bar stayed small in `bars-scrolled-back`, after one swipe back; `flow.json` now swipes twice |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -74,6 +78,15 @@ dragged from Shop to Cart over 1.5 seconds. The first 6 seconds or so are still.
 The home indicator stays faintly visible near the bottom edge, at pixels x 380-800, y 2517-2531; leave it out of any fit.
 In dark mode `thick` and `ultraThick` are the same on every page.
 
+## Text
+
+`text-probe` shows right-to-left text, Chinese, Japanese, Korean, emoji, other scripts and paragraph styles on iOS 18.0.
+`scripts/capture_text.sh` writes these to `text-probe/reference/iphone16-ios18.0/`:
+
+- `<page>-<part>.png`: screenshots. Files ending in `-ja` ran with Japanese as the app's language.
+- `page-<page>.json`: the part and frame of each sample, in points.
+- `text-probe.json`: size, line breaks, line widths and baselines of each sample.
+
 ## Calendars
 
 - `multiple` in SwiftUI opens at the last month of its range (June), not at the selected dates, on both iOS versions.
@@ -103,6 +116,7 @@ limits an app to those simulators. Steps run in order:
 | `swipe` | [x0, y0, x1, y1] in points |
 | `swipeLeft` | Identifier of a list row; a full swipe that triggers its delete action |
 | `type` | Text for the focused field; `\n` presses Return |
+| `keys` | Text to tap on the on-screen keyboard; `\n` taps return. The simulator must have its on-screen keyboard showing (I/O > Keyboard > Toggle Software Keyboard). `type` hides it again |
 | `wait` | Seconds |
 | `longPress` | Identifier, held for 1 second |
 | `drag` | [x0, y0, x1, y1] in points, with a short rest before moving |

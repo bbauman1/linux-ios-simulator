@@ -9,11 +9,19 @@ import Foundation
     /// What each piece of glass keeps between frames, by node, and whether this frame drew it.
     private var glass: [Int: (cache: OpaquePointer, isUsed: Bool)] = [:]
     init(text: RenderTextEngine, assets: AssetCatalog) { (self.text, self.assets) = (text, assets) }
-    deinit { for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) } }
+    private var canvas: (context: OpaquePointer, size: CGSize, scale: CGFloat)?
+    deinit {
+        if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
+        for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
+    }
 
     func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor) -> OpaquePointer {
-        let context = sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!
-        defer { sr_release(UnsafeMutableRawPointer(context)) }
+        // Kept between frames, since getting this much memory from the system takes a while.
+        if canvas?.size != size || canvas?.scale != scale {
+            if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
+            canvas = (sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!, size, scale)
+        }
+        let context = canvas!.context
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
         draw(root, in: context)
@@ -59,6 +67,11 @@ import Foundation
             sr_context_begin_layer(context)
             layers += 1
         }
+        if let blend = node.glassBlend {
+            sr_context_set_blend_mode(context, blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
+            sr_context_begin_layer(context)
+            layers += 1
+        }
         if node.blurRadius > 0 {
             sr_context_begin_filter_layer(context, Double(node.blurRadius), nil)
             layers += 1
@@ -92,10 +105,6 @@ import Foundation
         let cache = glass[id]?.cache ?? sr_glass_cache_create()!
         glass[id] = (cache, true)
         sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, drawing.opacity, cache)
-    }
-    /// Fitted by eye and by five colors of test-apps/06-store-swiftui on iOS 27.2.
-    private static func scrollEdge(isDark: Bool) -> SrMaterial {
-        SrMaterial(blur_radius: 4, chroma: 0.42, curve: isDark ? (0.115, 0.14, 0.17, 0.21, 0.26, 0.29, 0.32, 0.34, 0.36) : (0.58, 0.66, 0.74, 0.81, 0.875, 0.925, 0.955, 0.975, 1))
     }
     private func hasMaterial(_ node: RenderNode) -> Bool {
         if case .shape(_, .material, _) = node.content { return true }
@@ -191,7 +200,7 @@ import Foundation
                 path = stroked!
             }
             if case .material(let level, let c) = paint {
-                var material = level == 6 ? Self.scrollEdge(isDark: c.red < 0.5) : sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
+                var material = sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
                 sr_context_fill_material(context, path, drawing.evenOdd, &material, Double(c.opacity))
                 return
             }

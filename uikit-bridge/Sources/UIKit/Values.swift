@@ -1,0 +1,200 @@
+import SimObjC
+// Values that exist on both sides: Swift's Foundation has its own strings, dates and so on, and GNUstep's classes hold the
+// Objective-C ones, so they are copied when they cross. Everything returned here is autoreleased.
+
+func _string(_ p: _P) -> String {
+    var n = 0
+    let c = so_string_utf8(p, &n)
+    defer { free(c) }
+    return String(decoding: UnsafeRawBufferPointer(start: c, count: n), as: UTF8.self)
+}
+func _ns(_ s: String) -> _P { var s = s; return s.withUTF8 { b in b.withMemoryRebound(to: CChar.self) { so_string($0.baseAddress ?? UnsafePointer(bitPattern: 1)!, b.count) } } }
+
+func _opt<A, B>(_ a: A?, _ f: (A) -> B) -> B? { a.map(f) }
+
+/// `f` gets a pointer that isn't nil; its type allows nil so that the generated code is the same everywhere.
+func _optFrom<B>(_ p: _P?, _ f: (_P?) -> B) -> B? { p == nil ? nil : f(p) }
+func _list<T>(_ a: [T], _ f: (T) -> _P) -> _P { let l = a.map(f); return so_array(l, l.count) }
+func _array<T>(_ p: _P, _ f: (_P?) -> T) -> [T] { (0..<so_count(p)).map { f(so_array_get(p, $0)) } }
+func _set<T>(_ a: Set<T>, _ f: (T) -> _P) -> _P { let l = a.map(f); return so_set(l, l.count) }
+func _setFrom<T: Hashable>(_ p: _P, _ f: (_P?) -> T) -> Set<T> { Set(_array(so_set_array(p), f)) }
+func _dict<K, V>(_ d: [K: V], _ k: (K) -> _P, _ v: (V) -> _P) -> _P {
+    var keys: [_P] = [], values: [_P] = []
+    for (a, b) in d { keys.append(k(a)); values.append(v(b)) }
+    return so_dictionary(keys, values, keys.count)
+}
+func _dictFrom<K: Hashable, V>(_ p: _P, _ k: (_P?) -> K, _ v: (_P?) -> V) -> [K: V] {
+    var d: [K: V] = [:]
+    for key in _array(so_dictionary_keys(p), { $0! }) { d[k(key)] = v(so_dictionary_get(p, key)) }
+    return d
+}
+
+func _ns(_ i: IndexPath) -> _P { let a = Array(i); return so_index_path(a, a.count) }
+func _indexPath(_ p: _P) -> IndexPath { IndexPath(indexes: (0..<so_count_indexes(p)).map { so_index_path_get(p, $0) }) }
+func _ns(_ s: IndexSet) -> _P { let a = Array(s); return so_index_set(a, a.count) }
+func _indexSet(_ p: _P) -> IndexSet {
+    var a = [Int](repeating: 0, count: so_count(p))
+    so_index_set_get(p, &a)
+    return IndexSet(a)
+}
+func _ns(_ d: Date) -> _P { so_date(d.timeIntervalSinceReferenceDate) }
+func _date(_ p: _P) -> Date { Date(timeIntervalSinceReferenceDate: so_date_value(p)) }
+func _ns(_ u: URL) -> _P { so_url(_ns(u.absoluteString)) }
+func _url(_ p: _P) -> URL { URL(string: _string(so_url_string(p)))! }
+func _ns(_ d: Data) -> _P { d.withUnsafeBytes { so_data($0.baseAddress, $0.count) } }
+func _data(_ p: _P) -> Data { so_data_bytes(p).map { Data(bytes: $0, count: so_length(p)) } ?? Data() }
+func _ns(_ t: TimeZone) -> _P { so_identified(SO_TIME_ZONE, _ns(t.identifier)) }
+func _timeZone(_ p: _P) -> TimeZone { TimeZone(identifier: _string(so_identifier(SO_TIME_ZONE, p))) ?? .current }
+func _ns(_ l: Locale) -> _P { so_identified(SO_LOCALE, _ns(l.identifier)) }
+func _locale(_ p: _P) -> Locale { Locale(identifier: _string(so_identifier(SO_LOCALE, p))) }
+func _ns(_ c: Calendar) -> _P { so_identified(SO_CALENDAR, _ns("\(c.identifier)")) }
+func _calendar(_ p: _P) -> Calendar { Calendar.current }
+func _ns(_ b: Bundle) -> _P { so_identified(SO_BUNDLE, _ns(b.bundlePath)) }
+func _bundle(_ p: _P) -> Bundle { Bundle(path: _string(so_identifier(SO_BUNDLE, p))) ?? .main }
+func _ns(_ n: NSNumber) -> _P { so_number_double(n.doubleValue) }
+func _ns(_ e: Error) -> _P { let n = e as NSError; return so_error(_ns(n.domain), n.code, _ns(n.localizedDescription)) }
+func _error(_ p: _P) -> Error { NSError(domain: _string(so_error_domain(p)), code: so_error_code(p), userInfo: [NSLocalizedDescriptionKey: _string(so_error_message(p))]) }
+
+func _ns(_ s: NSAttributedString) -> _P {
+    let out = so_attributed(_ns(s.string))
+    s.enumerateAttributes(in: NSRange(location: 0, length: s.length)) { a, r, _ in
+        so_attributed_set(out, _dict(a, { _ns($0.rawValue) }, { _any($0) ?? so_null() }), SORange(a: r.location, b: r.length))
+    }
+    return out
+}
+func _attributed(_ p: _P) -> NSAttributedString {
+    let out = NSMutableAttributedString(string: _string(so_attributed_string(p)))
+    var i = 0
+    while i < out.length {
+        var r = SORange()
+        let d = so_attributed_at(p, i, &r)
+        out.setAttributes(_dictFrom(d, { NSAttributedString.Key(rawValue: _string($0!)) }, { _fromAny($0) ?? NSNull() }), range: NSRange(location: r.a, length: r.b))
+        i = r.a + max(r.b, 1)
+    }
+    return out
+}
+
+func _ns(_ c: CGColor) -> _P { let v = c._simComponents; return so_cgcolor(v[0], v[1], v[2], v[3]) }
+func _cgColor(_ p: _P) -> CGColor {
+    var v = [Double](repeating: 0, count: 4)
+    so_cgcolor_get(p, &v)
+    return CGColor(red: CGFloat(v[0]), green: CGFloat(v[1]), blue: CGFloat(v[2]), alpha: CGFloat(v[3]))
+}
+func _ns(_ c: CGPath) -> _P { so_cgpath(c._simCopy) }
+func _cgPath(_ p: _P) -> CGPath { CGPath._sim(copying: so_cgpath_sr(p)!) }
+func _ns(_ i: CGImage) -> _P { so_cgimage(i._simRetained) }
+func _cgImage(_ p: _P) -> CGImage { CGImage._sim(retaining: so_cgimage_sr(p)!) }
+func _ns(_ c: CGContext) -> _P { c._simOwner! }
+func _cgContext(_ p: _P) -> CGContext { CGContext._sim(live: so_cgcontext_sr(p)!, owner: p) }
+
+private final class _Box { let value: Any; init(_ v: Any) { value = v } }
+
+/// Any Swift value as an Objective-C object. What has no counterpart travels in a box and comes back as it was.
+func _any(_ v: Any?) -> _P? {
+    guard let v else { return nil }
+    switch v {
+    case let v as _SIMObject: return v._p
+    case let v as any _SIMValue: return v._pointer
+    case let v as String: return _ns(v)
+    case let v as NSNumber where Swift.type(of: v as Any) is AnyClass: return so_number_double(v.doubleValue)
+    case let v as Bool: return so_number_bool(v)
+    case let v as Double: return so_number_double(v)
+    case let v as CGFloat: return so_number_double(Double(v))
+    case let v as Float: return so_number_double(Double(v))
+    case let v as any BinaryInteger: return so_number_int(Int64(truncatingIfNeeded: v))
+    case let v as NSAttributedString: return _ns(v)
+    case let v as IndexPath: return _ns(v)
+    case let v as Date: return _ns(v)
+    case let v as URL: return _ns(v)
+    case let v as Data: return _ns(v)
+    case let v as CGColor: return _ns(v)
+    case let v as CGPath: return _ns(v)
+    case let v as CGImage: return _ns(v)
+    case is NSNull: return so_null()
+    case let v as [Any]: return _list(v) { _any($0) ?? so_null() }
+    case let v as [AnyHashable: Any]: return _dict(v, { _any($0.base)! }, { _any($0) ?? so_null() })
+    default: break
+    }
+    let m = Mirror(reflecting: v)
+    if m.displayStyle == .optional { return m.children.first.flatMap { _any($0.value) } }
+    if let r = v as? any RawRepresentable, let raw = _raw(r) { return raw }
+    if Swift.type(of: v) is AnyClass { return _classes.box(v as AnyObject) }
+    return so_box(Unmanaged.passRetained(_Box(v)).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() }
+}
+private func _raw<R: RawRepresentable>(_ r: R) -> _P? {
+    switch r.rawValue {
+    case let v as String: return _ns(v)
+    case let v as any BinaryInteger: return so_number_int(Int64(truncatingIfNeeded: v))
+    default: return nil
+    }
+}
+func _fromAny(_ p: _P?) -> Any? {
+    guard let p else { return nil }
+    if so_is_peer(p) { return _wrap(p) }
+    switch so_kind(p) {
+    case SO_STRING: return _string(p)
+    case SO_NUMBER:
+        switch UInt8(bitPattern: so_number_type(p)) {
+        case UInt8(ascii: "B"): return so_number_int_value(p) != 0
+        case UInt8(ascii: "d"): return so_number_double_value(p)
+        default: return Int(so_number_int_value(p))
+        }
+    case SO_ARRAY: return _array(p) { _fromAny($0)! }
+    case SO_DICTIONARY: return _dictFrom(p, { _fromAny($0) as! AnyHashable }, { _fromAny($0)! })
+    case SO_SET: return Set(_array(so_set_array(p)) { _fromAny($0) as! AnyHashable })
+    case SO_DATE: return _date(p)
+    case SO_URL: return _url(p)
+    case SO_DATA: return _data(p)
+    case SO_INDEX_PATH: return _indexPath(p)
+    case SO_INDEX_SET: return _indexSet(p)
+    case SO_ATTRIBUTED: return _attributed(p)
+    case SO_BOX: return Unmanaged<_Box>.fromOpaque(so_box_context(p)).takeUnretainedValue().value
+    case SO_NULL: return NSNull()
+    case SO_NSERROR: return _error(p)
+    case SO_TIME_ZONE: return _timeZone(p)
+    case SO_LOCALE: return _locale(p)
+    case SO_CALENDAR: return _calendar(p)
+    case SO_BUNDLE: return _bundle(p)
+    case SO_CGCOLOR: return _cgColor(p)
+    case SO_CGPATH: return _cgPath(p)
+    case SO_CGIMAGE: return _cgImage(p)
+    case SO_CLASS: return _classes.swift(for: p)
+    default: return _values[so_object_class(p)]?(p) ?? _wrap(p)
+    }
+}
+func _class(_ t: AnyClass) -> _P { _classes.objc(for: t) }
+func _type(_ p: _P) -> AnyClass { _classes.swift(for: p) ?? _SIMObject.self }
+
+public struct Selector: Hashable, ExpressibleByStringLiteral, CustomStringConvertible, @unchecked Sendable {
+    let p: _P
+    init(p: _P) { self.p = p }
+    public init(_ name: String) { p = so_sel(name) }
+    public init(stringLiteral name: String) { p = so_sel(name) }
+    public var description: String { String(cString: so_sel_name(p)) }
+}
+public func NSStringFromSelector(_ s: Selector) -> String { s.description }
+public func NSSelectorFromString(_ s: String) -> Selector { Selector(s) }
+
+// MARK: Blocks
+
+final class _Closure<F> { let f: F; init(_ f: F) { self.f = f } }
+/// A block that calls `invoke`, which finds `f` again with `_closure`.
+func _block<F>(_ f: F, _ invoke: _P) -> _P {
+    so_autorelease(so_block(invoke, Unmanaged.passRetained(_Closure(f)).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() })
+}
+@inline(__always) func _closure<F>(_ block: _P, _: F.Type) -> F { Unmanaged<_Closure<F>>.fromOpaque(so_block_context(block)).takeUnretainedValue().f }
+/// Keeps an Objective-C block for as long as the Swift closure around it lives.
+final class _Block {
+    let p: _P, invoke: _P
+    init(_ p: _P) { self.p = so_block_copy(p); invoke = so_block_invoke(p) }
+    deinit { so_block_release(p) }
+}
+
+// MARK: Structs. The C ones have the same fields in the same order.
+
+@inline(__always) func _c2<T>(_ v: T) -> SO2 { unsafeBitCast(v, to: SO2.self) }
+@inline(__always) func _c4<T>(_ v: T) -> SO4 { unsafeBitCast(v, to: SO4.self) }
+@inline(__always) func _c6<T>(_ v: T) -> SO6 { unsafeBitCast(v, to: SO6.self) }
+@inline(__always) func _c16<T>(_ v: T) -> SO16 { unsafeBitCast(v, to: SO16.self) }
+@inline(__always) func _cRange(_ v: NSRange) -> SORange { SORange(a: v.location, b: v.length) }
+@inline(__always) func _s<A, T>(_ v: A, _: T.Type) -> T { unsafeBitCast(v, to: T.self) }

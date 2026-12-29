@@ -7,6 +7,7 @@ import Foundation
 ///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_SCHEME (light or dark), SIM_ASSETS (an .xcassets
 ///   folder, for apps whose bundle has no compiled Assets.simassets),
 ///   SIM_DEVICE (iphone17 or iphone16), SIM_IOS (18 or 27: the look of bars and alerts), SIM_LABEL (app name)
+/// With SIM_FRAME_TIMES set to a number, it times that many frames of scrolling instead.
 /// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
 @_cdecl("swiftui_sim_host_install")
 public func installHost() {
@@ -74,6 +75,7 @@ private struct Flow: Decodable {
         prepareProcess()
         if isRecording { MediaClock.now = { MainActor.assumeIsolated { FlowRunner.recordingClock } } }
         launch()
+        if let count = environment["SIM_FRAME_TIMES"].flatMap({ Int($0) }) { timeFrames(count) }
         let steps: [Flow.Step]
         if let path = environment["SIM_FLOW"], let data = FileManager.default.contents(atPath: path) {
             do {
@@ -93,6 +95,35 @@ private struct Flow: Decodable {
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = isRecording
         settle(0.2)
+    }
+    /// Scrolls the middle of the screen up and down and prints how long each part of a frame takes, as the live host does them.
+    private func timeFrames(_ count: Int) -> Never {
+        var times: [(String, [Double])] = [("views and layout", []), ("drawing", []), ("reading pixels", [])], total: [Double] = []
+        var pixels = [UInt8](repeating: 0, count: Int(size.width * scale) * Int(size.height * scale) * 4)
+        host.playsAnimatedValues = true
+        for frame in 0..<count + 10 {
+            var marks = [ProcessInfo.processInfo.systemUptime]
+            func mark() { marks.append(ProcessInfo.processInfo.systemUptime) }
+            let time = marks[0]
+            check(host.scroll(at: CGPoint(x: size.width / 2, y: size.height * 0.6), by: CGSize(width: 0, height: frame / 40 % 2 == 0 ? -7 : 7)), "scroll")
+            host.advance(to: time)
+            animator.update(host.render(at: time), animation: host.animation, at: time)
+            let tree = animator.frame(at: time)
+            mark()
+            let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1))
+            mark()
+            pixels.withUnsafeMutableBytes { _ = sr_image_read_rgba(image, $0.baseAddress, Int64(sr_image_pixel_width(image)) * 4, true) }
+            sr_release(UnsafeMutableRawPointer(image))
+            mark()
+            if frame < 10 { continue }
+            for part in 0..<3 { times[part].1.append((marks[part + 1] - marks[part]) * 1000) }
+            total.append((marks[3] - marks[0]) * 1000)
+        }
+        for (name, values) in times + [("whole frame", total)] {
+            let sorted = values.sorted()
+            print(name.padding(toLength: 18, withPad: " ", startingAt: 0), String(format: "median %6.2f ms, 95%% within %6.2f ms", sorted[count / 2], sorted[count * 95 / 100]))
+        }
+        exit(failures == 0 ? 0 : 1)
     }
     private func check(_ done: Bool, _ what: String) {
         if !done { print("FAILED \(what)"); failures += 1 }

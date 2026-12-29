@@ -8,7 +8,11 @@ const SIMDevice SIMDeviceIPhone16 = {393, 852, 3, {59, 0, 34, 0}};
 static SIMDevice gDevice = {402, 874, 3, {62, 0, 34, 0}};
 static BOOL gDark;
 UIUserInterfaceStyle SIMSystemStyle(void) { return gDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight; }
-int SIMSystemVersion(void) { return gDevice.width == 393 && gDevice.height == 852 ? 18 : 27; }
+int SIMSystemVersion(void) {
+  static int chosen; static dispatch_once_t once;
+  dispatch_once(&once, ^{ const char *v = getenv("SIM_IOS"); chosen = v ? atoi(v) : 0; });
+  return chosen ?: gDevice.width == 393 && gDevice.height == 852 ? 18 : 27;
+}
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
 
 @implementation UIScreen
@@ -211,6 +215,7 @@ static UIApplication *gApp;
     _visible = [NSMutableArray new];
     _applicationState = UIApplicationStateInactive;
     _simScreenLayer = [CALayer layer];
+    _simScreenLayer.simFollowsViews = YES;
     _simScreenLayer.anchorPoint = CGPointZero;
     _simScreenLayer.bounds = UIScreen.mainScreen.bounds;
     _simScreenLayer.simIsScreenRoot = YES;
@@ -329,6 +334,7 @@ void SIMFrame(void) {
     CALayer *root = gApp.simScreenLayer;
     SIMRunFrameClients(now);
     Layout();
+    SIMEndImplicitTransaction();
     SIMRunAfterLayout();
     Layout();
     [root simDisplayTree];

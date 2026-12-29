@@ -54,6 +54,8 @@
   if (!self.text.length) return CGSizeZero;
   SrTextLayout *l = [self simLayout:limit lines:n];
   SrSize s = sr_text_layout_size(l);
+  // Wrapped attributed text also counts the space at which a line breaks, as measured on iOS 18.
+  if (_attributed && n != 1 && limit.width > 0) s.width = MIN(limit.width, sr_text_layout_width_with_spaces(l));
   sr_release(l);
   return CGSizeMake(SIMCeilToPixel(s.width), SIMCeilToPixel(s.height));
 }

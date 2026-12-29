@@ -50,6 +50,10 @@ import Foundation
 }
 
 /// One element of the drawing, positioned in its parent's coordinates.
+@_spi(Host) public struct GlassBlend: Hashable, Sendable {
+    /// Whether it is the capsule that marks a selection, and not a coloured label.
+    public var isFill: Bool, isDark: Bool
+}
 @_spi(Host) public struct RenderNode {
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
     public internal(set) var id: Int
@@ -63,6 +67,8 @@ import Foundation
     public var transforms: [RenderTransform] = []
     public var shadow: ShadowEffect?
     public var blurRadius: CGFloat = 0
+    /// How it mixes with the glass it sits on.
+    public var glassBlend: GlassBlend?
     /// Area that takes touches in addition to visible content.
     public var contentShape: Path?
     public var allowsHitTesting = true

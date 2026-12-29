@@ -97,3 +97,8 @@ char *sim_plural(const char *locale, double value) {
   uplrules_close(rules);
   return utf8(text, length, &error);
 }
+
+int32_t sim_add32(int32_t amount, volatile int32_t *value) { return __atomic_add_fetch(value, amount, __ATOMIC_SEQ_CST); }
+int64_t sim_add64(int64_t amount, volatile int64_t *value) { return __atomic_add_fetch(value, amount, __ATOMIC_SEQ_CST); }
+bool sim_swap32(int32_t old, int32_t new_value, volatile int32_t *value) { return __atomic_compare_exchange_n(value, &old, new_value, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+bool sim_swap64(int64_t old, int64_t new_value, volatile int64_t *value) { return __atomic_compare_exchange_n(value, &old, new_value, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }

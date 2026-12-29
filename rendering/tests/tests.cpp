@@ -357,8 +357,13 @@ static void texts() {
     NEAR(sr_text_layout_caret(l, 0).size.height, 20.287, 0.01);
     sr_release(l);
 
-    // Right to left by content, aligned to the right in a wide frame.
+    // Right to left by content. Only an explicit direction moves it to the right.
     st.max_width = 300;
+    l = text("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", st);
+    CHECK(sr_text_layout_line(l, 0, &a) && a.rect.origin.x < 1);
+    CHECK(sr_text_layout_caret(l, 0).origin.x > sr_text_layout_caret(l, 4).origin.x);
+    sr_release(l);
+    st.direction = SR_DIRECTION_RTL;
     l = text("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", st);
     CHECK(sr_text_layout_line(l, 0, &a) && a.rect.origin.x > 200);
     CHECK(sr_text_layout_caret(l, 0).origin.x > sr_text_layout_caret(l, 4).origin.x);
@@ -674,6 +679,26 @@ static void glass_layers() {
     CHECK(p.at(200, 170)[2] > 200 && p.at(200, 170)[0] < 40);
     sr_layer_set_color(g, SR_GLASS_TINT, none);
 
+    // Blends for what sits on glass, over plain grey: d is the grey.
+    auto on_grey = [&](double d, SrColor c, int mode) {
+        SrLayer *r = box(sr_rect(0, 0, 20, 20), {d, d, d, 1}), *top = box(sr_rect(5, 5, 10, 10), c, r);
+        sr_layer_set_number(top, SR_BLEND_MODE, mode);
+        Pixels q = render(r, 20, 20, 1);
+        CHECK(is(q.at(1, 1), (int)std::lround(d * 255), (int)std::lround(d * 255), (int)std::lround(d * 255)));
+        auto px = q.at(10, 10);
+        std::array<int, 4> out = {px[0], px[1], px[2], px[3]};
+        sr_release(r);
+        return out;
+    };
+    const SrColor accent = {0, 145 / 255.0, 1, 1};
+    auto near4 = [](std::array<int, 4> a, int r, int g, int b) { return std::abs(a[0] - r) < 3 && std::abs(a[1] - g) < 3 && std::abs(a[2] - b) < 3 && a[3] == 255; };
+    CHECK(near4(on_grey(10 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 6, 151, 255));
+    CHECK(near4(on_grey(130 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 78, 223, 255));
+    CHECK(near4(on_grey(235 / 255.0, {0, 136 / 255.0, 1, 1}, SR_BLEND_GLASS_TINT_LIGHT), 0, 130, 249));
+    CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
+    CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
+    CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
+
     // A mark behind shows through regular glass, not through frosted glass. (Light glass hides detail over white.)
     sr_layer_set_number(g, SR_GLASS_DARK, 1);
     SrLayer *mark = box(sr_rect(99, 80, 2, 10), red);
@@ -907,8 +932,209 @@ static void animations() {
     sr_release(l);
 }
 
+// From the second time on, an image that keeps its size is drawn from a scaled copy. That must not show.
+static void repeated_images() {
+    const int n = 300;
+    std::vector<uint8_t> photo((size_t)n * n * 4);
+    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+        uint8_t *p = &photo[(size_t)(y * n + x) * 4];
+        p[0] = (uint8_t)(x * 255 / n), p[1] = (uint8_t)(y * 255 / n), p[2] = (x / 20 + y / 20) % 2 ? 255 : 0, p[3] = 255;
+    }
+    SrImage *image = sr_image_create_rgba(photo.data(), n, n, n * 4, true, 1);
+    const SrRect places[] = {sr_rect(10, 10, 80, 80), sr_rect(10.25, 9.5, 77.3, 61.7), sr_rect(-20, 60, 140, 70)};
+    // Straight into a bitmap, inside a group, and in a recording that is enlarged later.
+    for (int how = 0; how < 3; how++) for (const SrRect &place : places) for (int round = 0; round < 2; round++) for (double alpha : {1.0, 0.5}) {
+        Pixels frames[3];
+        for (Pixels &frame : frames) {
+            SrContext *bitmap = sr_context_create_bitmap(300, 300, 3), *c = how == 2 ? sr_context_create_recording({100, 100}) : bitmap;
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, sr_rect(0, 0, 100, 100));
+            if (round) {
+                SrPath *clip = sr_path_create();
+                sr_path_add_rounded_rect(clip, sr_rect(15, 15, 70, 70), 12, 12);
+                sr_context_clip_path(c, clip, false);
+                sr_release(clip);
+            }
+            sr_context_set_alpha(c, alpha);
+            if (how == 1) sr_context_begin_layer(c);
+            sr_context_draw_image(c, image, place);
+            if (how == 1) sr_context_end_layer(c);
+            if (how == 2) {
+                SrPicture *picture = sr_context_finish_recording(c);
+                sr_context_draw_picture(bitmap, picture);
+                sr_release(picture); sr_release(c);
+            }
+            SrImage *shot = sr_context_copy_image(bitmap);
+            frame = read(shot);
+            sr_release(shot); sr_release(bitmap);
+        }
+        for (int k = 1; k < 3; k++) {
+            int most = 0;
+            CHECK(frames[k].v.size() == frames[0].v.size());
+            for (size_t i = 0; i < frames[0].v.size(); i++) most = std::max(most, std::abs(frames[0].v[i] - frames[k].v[i]));
+            CHECK(most <= 2);
+        }
+    }
+    sr_release(image);
+}
+
+// Another font's letters keep their own width: Inter's spacing is not added.
+static void other_scripts() {
+    if (!sr_font_family_exists("noto sans cjk jp")) return;
+    auto width = [](const char *t, double size) {
+        SrText *x = sr_text_create();
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = sr_font_create("system", size, 400, false);
+        sr_text_append(x, t, strlen(t), &a);
+        SrParagraphStyle p = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(x, &p);
+        double w = sr_text_layout_size(l).width;
+        sr_release(l); sr_release(x); sr_release((void *)a.font);
+        return w;
+    };
+    for (double size : {13., 17., 28.}) {
+        NEAR(width("日本語", size), 3 * size, size < 20 ? 0.5 : 4.5);
+        NEAR(width("A日本語", size), width("A", size) + width("日本語", size), 0.5);
+    }
+    // Marks stay with the letters they sit on, which stay joined.
+    if (sr_font_family_exists("noto sans arabic")) NEAR(width("بِسْمِ", 22), width("بسم", 22), 0.01);
+    // A text sign asked for as text is not an emoji, and is without being asked.
+    CHECK(std::fabs(width("✈\uFE0E", 28) - width("✈\uFE0F", 28)) > 1);
+    NEAR(width("🌶", 28), 32, 0.1);
+    // Chinese characters take the shapes of the app's language.
+    auto ink = [&] {
+        SrText *x = sr_text_create();
+        SrTextAttributes at = sr_text_attributes_default();
+        sr_text_append(x, "直", strlen("直"), &at);
+        SrTextLayout *l = sr_text_layout_create(x, nullptr);
+        SrContext *c = sr_context_create_bitmap(80, 80, 3);
+        sr_context_draw_text(c, l, {0, 0});
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i); sr_release(c); sr_release(l); sr_release(x);
+        return p.v;
+    };
+    auto simplified = ink();
+    sr_fonts_set_language("ja-JP");
+    CHECK(ink() != simplified);
+    sr_fonts_set_language("en");
+    CHECK(ink() == simplified);
+    // Breaking between any two characters.
+    SrText *x = sr_text_create();
+    SrTextAttributes at = sr_text_attributes_default();
+    sr_text_append(x, "The quick brown fox jumps", 25, &at);
+    SrParagraphStyle p = sr_paragraph_style_default();
+    p.max_width = 60; p.line_break = SR_BREAK_CHAR_WRAP;
+    SrTextLayout *l = sr_text_layout_create(x, &p);
+    SrTextLine a, b;
+    CHECK(sr_text_layout_line_count(l) >= 3 && sr_text_layout_line(l, 0, &a) && sr_text_layout_line(l, 1, &b));
+    CHECK(a.range.length < 9 && b.range.location == a.range.length && a.rect.size.width <= 60.01);
+    CHECK(sr_text_layout_size(l).width <= 60.01);
+    sr_release(l);
+    p.max_lines = 2;
+    l = sr_text_layout_create(x, &p);
+    CHECK(sr_text_layout_line_count(l) == 2 && sr_text_layout_is_truncated(l));
+    sr_release(l); sr_release(x);
+}
+
+// Groups are recorded, then drawn into a layer as large as their contents.
+static void groups() {
+    SrColor blue = {0, 0, 1, 1}, red = {1, 0, 0, 1};
+    auto draw = [&](bool recorded, auto body) {
+        SrContext *c = sr_context_create_bitmap(80, 80, 2);
+        if (recorded) {
+            SrContext *r = sr_context_create_recording({40, 40});
+            body(r);
+            SrPicture *p = sr_context_finish_recording(r);
+            sr_context_draw_picture(c, p);
+            sr_release(p); sr_release(r);
+        } else body(c);
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i); sr_release(c);
+        return p;
+    };
+    for (bool recorded : {false, true}) {
+        // The square is outside the clip. Its hard shadow is not.
+        Pixels p = draw(recorded, [&](SrContext *c) {
+            sr_context_clip_rect(c, sr_rect(0, 0, 20, 40));
+            sr_context_set_shadow(c, {-20, 0}, 0, red);
+            sr_context_begin_layer(c);
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, sr_rect(25, 5, 10, 10));
+            sr_context_end_layer(c);
+        });
+        CHECK(is(p.at(20, 20), 255, 0, 0)); CHECK(is(p.at(60, 20), 0, 0, 0, 0)); CHECK(is(p.at(20, 40), 0, 0, 0, 0));
+        // Groups in groups, moved, with a mask in the inner one, then drawing after them.
+        p = draw(recorded, [&](SrContext *c) {
+            sr_context_translate(c, 10, 10);
+            sr_context_set_alpha(c, 0.5);
+            sr_context_begin_layer(c);
+            NEAR(sr_context_get_ctm(c).tx, 10, 1e-6);
+            sr_context_scale(c, 2, 2);
+            sr_context_begin_layer(c);
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, sr_rect(0, 0, 10, 10));
+            sr_context_save(c);
+            sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+            sr_context_begin_layer(c);
+            sr_context_fill_rect(c, sr_rect(0, 0, 5, 10));
+            sr_context_end_layer(c);
+            sr_context_restore(c);
+            sr_context_end_layer(c);
+            sr_context_end_layer(c);
+            sr_context_set_alpha(c, 1);
+            NEAR(sr_context_get_ctm(c).a, 1, 1e-6);
+            sr_context_fill_rect(c, sr_rect(0, 25, 5, 5));
+        });
+        CHECK(is(p.at(30, 30), 0, 0, 128, 128, 2)); CHECK(is(p.at(50, 30), 0, 0, 0, 0)); CHECK(is(p.at(24, 74), 0, 0, 0));
+        // An empty group with a mask still clears what it covers.
+        p = draw(recorded, [&](SrContext *c) {
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, sr_rect(0, 0, 40, 40));
+            sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+            sr_context_begin_layer(c);
+            sr_context_end_layer(c);
+        });
+        CHECK(is(p.at(30, 30), 0, 0, 0, 0));
+    }
+    // Glass in a group sees what the group has drawn before it, and nothing after.
+    SrGlassStyle style = {};
+    style.kind = SR_GLASS_REGULAR;
+    SrGlassShape shape = {sr_rect(5, 5, 30, 30), 15};
+    auto glass = [&](SrColor under, bool shadow, bool layer) {
+        return draw(false, [&](SrContext *c) {
+            if (shadow) sr_context_set_shadow(c, {0, 0}, 4, red);
+            sr_context_begin_layer(c);
+            sr_context_set_fill_color(c, under);
+            sr_context_fill_rect(c, sr_rect(0, 0, 40, 40));
+            if (layer) {
+                SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+                double frame[2] = {30, 30}, at[2] = {20, 20}, kind = SR_GLASS_REGULAR, radius = 15;
+                double bounds[4] = {0, 0, frame[0], frame[1]};
+                sr_layer_set(l, SR_BOUNDS, bounds, 4); sr_layer_set(l, SR_POSITION, at, 2);
+                sr_layer_set(l, SR_GLASS, &kind, 1); sr_layer_set(l, SR_CORNER_RADIUS, &radius, 1);
+                sr_layer_render(l, c, 0);
+                sr_release(l);
+            } else {
+                SrGlassCache *k = sr_glass_cache_create();
+                sr_context_fill_glass(c, &shape, 1, &style, 1, k);
+                sr_release(k);  // before the group ends
+            }
+            sr_context_set_fill_color(c, red);
+            sr_context_fill_rect(c, sr_rect(0, 0, 2, 2));
+            sr_context_end_layer(c);
+        });
+    };
+    for (bool layer : {false, true}) for (bool shadow : {false, true}) {
+        Pixels b = glass(blue, shadow, layer), g = glass({0, 1, 0, 1}, shadow, layer);
+        CHECK(b.at(40, 40)[2] > g.at(40, 40)[2] + 10); CHECK(g.at(40, 40)[1] > b.at(40, 40)[1] + 10);
+        CHECK(is(b.at(1, 1), 255, 0, 0));
+    }
+}
+
 int main() {
-    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -12,7 +12,8 @@ The interface is [`include/simrender.h`](include/simrender.h); its comments are 
 ```sh
 sudo apt-get install clang cmake ninja-build generate-ninja pkg-config git python3 \
   libharfbuzz-dev libicu-dev libfreetype-dev libpng-dev libjpeg-turbo8-dev libwebp-dev libexpat1-dev zlib1g-dev \
-  fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+  fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
+  fonts-noto-core fonts-noto-cjk
 scripts/build-skia.sh           # once, and when it changes; fetches a pinned Skia from GitHub and builds the parts needed
 cmake -G Ninja -B build/cmake -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
 ninja -C build/cmake
@@ -71,6 +72,9 @@ shadow. Nothing else is needed on that layer; contents and sublayers go on top.
 Code that draws into an `SrContext` instead of layers calls `sr_context_fill_glass`, with a cache object it keeps for each
 piece of glass.
 
+Coloured labels on glass, and the capsule that marks the selected tab, let the light behind through. Draw them with
+`SR_BLEND_GLASS_TINT_LIGHT`, `SR_BLEND_GLASS_FILL_LIGHT` or their dark counterparts, as a layer's `SR_BLEND_MODE` or in a context.
+
 iOS switches small glass between light and dark to suit what is behind it. `sr_layer_glass_luminance` gives that
 brightness as of the last frame; UIKit and SwiftUI decide when to switch, and animate it.
 
@@ -90,6 +94,11 @@ everything can take a quarter longer from run to run):
 | Tab bar, changing size every frame | 3.1 ms |
 | Tab bar, nothing behind it moves | 0.2 ms |
 
+A whole frame of a real app, `test-apps/06-store-swiftui`, takes 17 ms while its photos scroll behind a glass tab bar and a
+blurred navigation bar, or 15 ms with the iOS 18 bars: 4 ms for views and layout, 10 to 12 for drawing and 1.6 to read the
+pixels. To repeat it, run `swiftui/scripts/run-app.sh` with `CONFIGURATION=release SIM_FRAME_TIMES=200`. An image that is
+drawn at the same size again comes from a scaled copy; the copies take at most 64 MB.
+
 Not there yet: the colour fringes and the lifted lens while a tab is dragged, the stronger shadow over text, and glass on
 rotated layers (a plain translucent fill). The neck between merging shapes is slightly thicker than Apple's.
 
@@ -97,6 +106,9 @@ rotated layers (a plain translucent fill). The neck between merging shapes is sl
 
 Apple's fonts are not included and must not be added. `"system"` is Inter, scaled to San Francisco's capital height, with
 San Francisco's line height, and widths fitted as described under "Text widths".
+
+Letters Inter lacks come from the Noto fonts, sized, spaced and placed to match UIKit's in `test-apps/text-probe`.
+`scripts/compare-text.py` compares lines, sizes and pictures; `scripts/fit-scripts.py` works out the table.
 
 Fonts are looked up in `/usr/share/fonts`, or in the directories in `SIMRENDER_FONT_PATH` (separated by colons).
 Apps add their own with `sr_fonts_register_*`.
@@ -111,7 +123,8 @@ The adjusted copy of Inter exists only in memory; asking for "Inter" gives the o
 
 ## Known gaps
 
-- No breaking by character. Paragraph formats (indents, tab stops, alignment, spacing) are not compared with Apple's yet.
+- No hyphenation. Chinese text can break a character earlier than Apple's before a quotation mark. The last line of justified
+  Arabic or Hebrew sits at the right, where UIKit's sits at the left in an English app.
 - An underline and a strikethrough on the same run share one style and colour.
 - `plusDarker` blending is approximated.
 - Colour is sRGB only; Display P3 has to be converted first.

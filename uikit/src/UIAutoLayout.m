@@ -20,7 +20,7 @@ static Expr Plus(Expr a, Expr b, double k) {
 }
 typedef struct { Expr x, y, w, h; } Box;  // in the layout root's coordinates
 
-typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideSafeArea, GuideMargins, GuideScrollContent, GuideScrollFrame };
+typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideSafeArea, GuideMargins, GuideScrollContent, GuideScrollFrame, GuideTop, GuideBottom };
 @interface UILayoutGuide ()
 @property(nonatomic) GuideKind simKind;
 @property(nonatomic, weak) UIView *owningView;
@@ -102,6 +102,8 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
       case GuidePlain: b = [self freeBox]; break;
       case GuideSafeArea: b = Inset([self box:v], v.safeAreaInsets); break;
       case GuideMargins: b = Inset([self box:v], v.simEffectiveMargins); break;
+      case GuideTop: b = [self box:v]; b.h = Constant(v.safeAreaInsets.top); break;
+      case GuideBottom: b = [self box:v]; b.y = Plus(Plus(b.y, b.h, 1), Constant(v.safeAreaInsets.bottom), -1); b.h = Constant(v.safeAreaInsets.bottom); break;
       case GuideScrollFrame: b = [self box:v]; break;
       case GuideScrollContent: b = [self content:v]; break;
     }
@@ -434,6 +436,13 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 }
 - (UILayoutGuide *)safeAreaLayoutGuide { return [self simGuide:GuideSafeArea name:@"UIViewSafeAreaLayoutGuide"]; }
 - (UILayoutGuide *)layoutMarginsGuide { return [self simGuide:GuideMargins name:@"UIViewLayoutMarginsGuide"]; }
+@end
+@implementation UILayoutGuide (UILayoutSupport)
+- (CGFloat)length { return self.simKind == GuideBottom ? self.owningView.safeAreaInsets.bottom : self.owningView.safeAreaInsets.top; }
+@end
+@implementation UIViewController (UILayoutSupport)
+- (id<UILayoutSupport>)topLayoutGuide { return [self.view simGuide:GuideTop name:@"_UIViewControllerTop"]; }
+- (id<UILayoutSupport>)bottomLayoutGuide { return [self.view simGuide:GuideBottom name:@"_UIViewControllerBottom"]; }
 @end
 @implementation UIScrollView (SIMGuides)
 - (UILayoutGuide *)contentLayoutGuide { return [self simGuide:GuideScrollContent name:@"UIScrollView-contentLayoutGuide"]; }
