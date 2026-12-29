@@ -1,12 +1,16 @@
 import Foundation
-import SimRender
+@_implementationOnly import SimRender
 @_spi(Host) import SwiftUI
 
 /// Text measured and laid out by the rendering engine.
 final class RenderTextEngine: TextEngine {
     let scale: CGFloat
     private var fonts: [ResolvedFont: OpaquePointer] = [:]
-    init(scale: CGFloat) { self.scale = scale }
+    init(scale: CGFloat) {
+        self.scale = scale
+        // Chinese characters that languages share look different in each.
+        if let language = UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first { sr_fonts_set_language(language) }
+    }
 
     private func font(_ font: ResolvedFont) -> OpaquePointer {
         if let known = fonts[font] { return known }

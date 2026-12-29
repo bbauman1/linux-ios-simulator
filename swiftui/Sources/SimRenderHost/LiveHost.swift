@@ -1,6 +1,6 @@
 import Foundation
-import SimLink
-import SimRender
+@_implementationOnly import SimLink
+@_implementationOnly import SimRender
 @_spi(Host) import SwiftUI
 
 /// Runs an app live in the viewer: input comes from its socket, and frames, the accessibility

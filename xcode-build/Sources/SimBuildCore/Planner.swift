@@ -245,7 +245,7 @@ public final class Planner {
             if model.generatesObjectiveC { diagnostics.warn("\(target.id): Objective-C classes are not generated from models yet", path: path) }
             if model.generatesSwift, target.sources.contains(where: { fileRole($0.path) == .swift }) {
                 let output = layout.derived.appending(path: path.lastPathComponent.deletingPathExtension + "+CoreDataClasses.swift")
-                add("Generate classes for \(path.lastPathComponent)", tool("data-model-classes", ["--output", output, path]),
+                add("Generate classes for \(path.lastPathComponent)", tool("data-model-classes", (toolchain.objcInterop ? [] : ["--macros"]) + ["--output", output, path]),
                     inputs: Files.allFiles(path), outputs: [output])
                 swift.append(output)
             }
