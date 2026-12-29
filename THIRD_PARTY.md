@@ -1,6 +1,6 @@
 # Third-party software
 
-Almost nothing from other projects is stored in this repository. `./sim setup` downloads the rest from its own source, or
+Almost nothing from other projects is stored in this repository. `./tapsim setup` downloads the rest from its own source, or
 installs it from Ubuntu, and builds it on your machine. Anyone who hands out built copies also has to pass on the licenses below.
 
 ## Stored in this repository
@@ -13,7 +13,7 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | `CGFloat.swift` from [swift-corelibs-foundation](https://github.com/swiftlang/swift-corelibs-foundation) | `compiler/overlay/CoreFoundation/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | Files that [CocoaPods](https://github.com/CocoaPods/CocoaPods) generates in a project, as a test fixture | `xcode-build/Tests/SimBuildCoreTests/Fixtures/Pods/` | MIT |
 
-## Downloaded by `./sim setup`
+## Downloaded by `./tapsim setup`
 
 libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject](https://github.com/OpenSwiftProject).
 

@@ -1,4 +1,4 @@
-# Linux iOS simulator: parallel plan
+# tapsim: parallel plan
 
 Updated 2026-12-29 by the "Plan the Linux iOS simulator" thread, which owns this file. Other threads: read it, and ask that thread for changes.
 
