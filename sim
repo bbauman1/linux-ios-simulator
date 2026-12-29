@@ -3,7 +3,8 @@
 set -euo pipefail
 here=$(dirname "$(realpath "$0")"); sim=$here/.sim
 simview=$here/viewer/bin/simview
-export SIMVIEW_NAME=./sim
+# Each checkout keeps its own running apps, so several can be used side by side.
+export SIMVIEW_NAME=./sim SIMVIEW_HOME=${SIMVIEW_HOME:-$sim/sessions}
 
 usage() {
   cat <<'TEXT'
