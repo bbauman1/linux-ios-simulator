@@ -1,6 +1,6 @@
 #import "UIKitPrivate.h"
 
-@implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; }
+@implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     self.userInteractionEnabled = NO;
@@ -61,6 +61,22 @@
 - (CGSize)intrinsicContentSize {
   return [self simSize:CGSizeMake(_numberOfLines == 1 ? 0 : _preferredMaxLayoutWidth, 0) lines:_numberOfLines];
 }
+// Auto Layout: always offer the full unwrapped width, with the height that the
+// width from the last solve needs.
+- (CGSize)simLayoutIntrinsicSize {
+  if (_numberOfLines == 1 || _preferredMaxLayoutWidth > 0 || _layoutWidth <= 0) return self.intrinsicContentSize;
+  CGSize free = self.intrinsicContentSize;
+  if (_layoutWidth >= free.width) return free;
+  return CGSizeMake(free.width, [self simSize:CGSizeMake(_layoutWidth, 0) lines:_numberOfLines].height);
+}
+- (BOOL)simSetLayoutWidth:(CGFloat)w {
+  if (_numberOfLines == 1 || _preferredMaxLayoutWidth > 0 || fabs(w - _layoutWidth) < 0.01) return NO;
+  CGFloat before = self.simLayoutIntrinsicSize.height;
+  _layoutWidth = w;
+  return self.simLayoutIntrinsicSize.height != before;
+}
+- (CGFloat)simFirstBaseline { return self.font.ascender; }
+- (CGFloat)simLastBaseline { return -self.font.descender; }
 - (CGRect)textRectForBounds:(CGRect)b limitedToNumberOfLines:(NSInteger)n {
   CGSize s = [self simSize:b.size lines:n];
   CGFloat x = b.origin.x, slack = b.size.width - s.width;

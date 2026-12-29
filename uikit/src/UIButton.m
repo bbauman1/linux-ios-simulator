@@ -54,6 +54,7 @@
   CGRect r = UIEdgeInsetsInsetRect(self.bounds, _contentEdgeInsets);
   CGSize s = _label.intrinsicContentSize;
   s.width = MIN(s.width, MAX(0, r.size.width));
+  s.height = ceil(s.height);  // whole points, as measured on iOS 18 and 27
   CGFloat x = r.origin.x, slack = r.size.width - s.width;
   switch (self.contentHorizontalAlignment) {
     case UIControlContentHorizontalAlignmentLeft: case UIControlContentHorizontalAlignmentLeading: break;

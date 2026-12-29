@@ -1,5 +1,5 @@
 #import "UIKitPrivate.h"
-#import <SIMHost.h>
+#import "SIMHostPrivate.h"
 
 #pragma mark Device and screen
 
@@ -272,19 +272,20 @@ static NSMutableDictionary<NSNumber *, UITouch *> *gTouches;
 
 void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before launching"); gDevice = d; }
 
-static void Frame(void) {
+static void Layout(void) { for (UIWindow *w in gApp.windows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+void SIMFrame(void) {
   @autoreleasepool {
     double now = SIMNow();
     CALayer *root = gApp.simScreenLayer;
     SIMRunFrameClients(now);
-    [root simLayoutTree];
+    Layout();
     SIMRunAfterLayout();
-    [root simLayoutTree];
+    Layout();
     [root simDisplayTree];
     sr_layer_tick(root.srLayer, now);
   }
 }
-static void StartApp(NSString *principal, NSString *delegate) {
+void SIMStartApp(NSString *principal, NSString *delegate) {
   Class appClass = principal ? NSClassFromString(principal) : [UIApplication class];
   gApp = [appClass new];
   id d = delegate ? [NSClassFromString(delegate) new] : nil;
@@ -294,8 +295,8 @@ static void StartApp(NSString *principal, NSString *delegate) {
 void SIMHostLaunch(NSString *delegate) {
   gTime = 1000;
   SIMSetClockOverride(gTime);
-  StartApp(nil, delegate);
-  Frame();
+  SIMStartApp(nil, delegate);
+  SIMFrame();
 }
 void SIMHostAdvance(NSTimeInterval seconds) {
   int n = MAX(1, (int)round(seconds * 60));
@@ -303,14 +304,14 @@ void SIMHostAdvance(NSTimeInterval seconds) {
     gTime += 1 / 60.0;
     SIMSetClockOverride(gTime);
     @autoreleasepool { [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantPast]]; }
-    Frame();
+    SIMFrame();
   }
 }
-void SIMHostTouch(UITouchPhase phase, NSInteger ident, CGPoint p) {
+void SIMHostTouch(UITouchPhase phase, NSInteger ident, CGPoint p) { SIMSendTouch(phase, ident, p, SIMNow()); }
+void SIMSendTouch(UITouchPhase phase, NSInteger ident, CGPoint p, NSTimeInterval now) {
   static double lastUp; static CGPoint lastPoint; static NSUInteger lastCount;
   if (!gTouches) gTouches = [NSMutableDictionary new];
   @autoreleasepool {
-    double now = SIMNow();
     UITouch *t = gTouches[@(ident)];
     if (phase == UITouchPhaseBegan) {
       t = [UITouch new];
@@ -354,11 +355,12 @@ void SIMHostSwipe(CGPoint a, CGPoint b, NSTimeInterval d) {
   SIMHostTouch(UITouchPhaseEnded, 0, b);
   SIMHostAdvance(0);
 }
-static void Render(void) {
+BOOL SIMRender(void) {
   if (!gSurface) gSurface = sr_surface_create(gDevice.width, gDevice.height, gDevice.scale);
-  sr_surface_render(gSurface, gApp.simScreenLayer.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
+  return sr_surface_render(gSurface, gApp.simScreenLayer.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
 }
-BOOL SIMHostWritePNG(NSString *path) { Render(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
+SrSurface *SIMScreenSurface(void) { return gSurface; }
+BOOL SIMHostWritePNG(NSString *path) { SIMRender(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
 
 static NSNumber *Rounded(CGFloat v) { return @(round(v * 1000) / 1000); }
 static NSDictionary *Element(UIView *v, UIWindow *w) {
@@ -394,16 +396,12 @@ NSDictionary *SIMHostFindElement(NSString *s) {
   return Find(t, @"identifier", s) ?: Find(t, @"label", s);
 }
 
-@interface SIMFrameTimer : NSObject
-@end
-@implementation SIMFrameTimer
-- (void)fire:(NSTimer *)t { Frame(); Render(); }
-@end
 int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *delegate) {
-  @autoreleasepool {
-    StartApp(principal, delegate);
-    [NSTimer scheduledTimerWithTimeInterval:1 / 60.0 target:[SIMFrameTimer new] selector:@selector(fire:) userInfo:nil repeats:YES];
+  if (getenv("SIMLINK_SOCKET")) return SIMRunWithViewer(principal, delegate);
+  @autoreleasepool { SIMStartApp(principal, delegate); }
+  for (;;) @autoreleasepool {
+    [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:1 / 60.0]];
+    SIMFrame();
   }
-  while (YES) @autoreleasepool { [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantFuture]]; }
   return 0;
 }

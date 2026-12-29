@@ -1,6 +1,7 @@
 #pragma once
 #import <UIKit/UIView.h>
 #import <UIKit/UIGestureRecognizer.h>
+#import <UIKit/NSLayoutConstraint.h>
 NS_ASSUME_NONNULL_BEGIN
 typedef CGFloat UIScrollViewDecelerationRate NS_TYPED_ENUM;
 UIKIT_EXTERN const UIScrollViewDecelerationRate UIScrollViewDecelerationRateNormal, UIScrollViewDecelerationRateFast;
@@ -36,6 +37,7 @@ typedef NS_ENUM(NSInteger, UIScrollViewContentInsetAdjustmentBehavior) {
 @property(nonatomic, readonly, getter=isDragging) BOOL dragging;
 @property(nonatomic, readonly, getter=isDecelerating) BOOL decelerating;
 @property(nonatomic, readonly) UIPanGestureRecognizer *panGestureRecognizer;
+@property(nonatomic, readonly, strong) UILayoutGuide *contentLayoutGuide, *frameLayoutGuide;
 - (void)setContentOffset:(CGPoint)offset animated:(BOOL)animated;
 - (void)scrollRectToVisible:(CGRect)rect animated:(BOOL)animated;
 @end

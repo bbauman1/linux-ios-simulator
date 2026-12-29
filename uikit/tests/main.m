@@ -7,82 +7,8 @@ static int gFailures, gChecks;
   fprintf(stderr, "FAIL %s:%d %s  %s\n", __func__, __LINE__, #cond, [NSString stringWithFormat:@"" __VA_ARGS__].UTF8String); } } while (0)
 #define NEAR(a, b, tol) CHECK(fabs((double)(a) - (double)(b)) <= (tol), "got %g, want %g", (double)(a), (double)(b))
 
-static NSMutableArray<NSString *> *gLog;
-static void Log(NSString *s) { [gLog addObject:s]; }
-static UIWindow *gWindow;
 
-// The same screen as test-apps/01-hello-uikit, line for line, in Objective-C.
-@interface HelloViewController : UIViewController
-@end
-@implementation HelloViewController { UIView *_square; UILabel *_title, *_countLabel; UIButton *_button; int _count; }
-- (void)viewDidLoad {
-  [super viewDidLoad];
-  Log(@"viewDidLoad");
-  self.view.backgroundColor = UIColor.whiteColor;
-  _square = [UIView new];
-  _square.backgroundColor = [UIColor colorWithRed:0.20 green:0.40 blue:0.90 alpha:1];
-  _square.layer.cornerRadius = 24;
-  _square.isAccessibilityElement = YES;
-  _square.accessibilityIdentifier = @"square";
-  _square.accessibilityLabel = @"Blue square";
-  _title = [UILabel new];
-  _title.text = @"Hello, world";
-  _title.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBold];
-  _title.textColor = UIColor.blackColor;
-  _title.textAlignment = NSTextAlignmentCenter;
-  _title.accessibilityIdentifier = @"title";
-  _countLabel = [UILabel new];
-  _countLabel.font = [UIFont systemFontOfSize:17];
-  _countLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-  _countLabel.textAlignment = NSTextAlignmentCenter;
-  _countLabel.accessibilityIdentifier = @"count";
-  _button = [UIButton buttonWithType:UIButtonTypeCustom];
-  [_button setTitle:@"Tap me" forState:UIControlStateNormal];
-  [_button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-  _button.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-  _button.backgroundColor = _square.backgroundColor;
-  _button.layer.cornerRadius = 12;
-  _button.accessibilityIdentifier = @"tapButton";
-  __weak HelloViewController *me = self;
-  [_button addAction:[UIAction actionWithHandler:^(UIAction *a) {
-    HelloViewController *s = me;
-    if (s) { s->_count++; [s updateCount]; }
-  }] forControlEvents:UIControlEventTouchUpInside];
-  for (UIView *v in @[ _square, _title, _countLabel, _button ]) [self.view addSubview:v];
-  [self updateCount];
-}
-- (void)viewWillAppear:(BOOL)a { Log(@"viewWillAppear"); }
-- (void)viewDidAppear:(BOOL)a { Log(@"viewDidAppear"); }
-- (void)viewDidLayoutSubviews {
-  CGFloat w = self.view.bounds.size.width;
-  _square.frame = CGRectMake((w - 120) / 2, 200, 120, 120);
-  _title.frame = CGRectMake(20, 352, w - 40, 41);
-  _countLabel.frame = CGRectMake(20, 405, w - 40, 21);
-  _button.frame = CGRectMake((w - 200) / 2, 458, 200, 50);
-}
-- (void)updateCount { _countLabel.text = _count == 1 ? @"Tapped 1 time" : [NSString stringWithFormat:@"Tapped %d times", _count]; }
-@end
-
-@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
-@property(nonatomic, strong) UIWindow *window;
-@end
-@implementation SceneDelegate
-- (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)o {
-  Log(@"willConnect");
-  self.window = gWindow = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)s];
-  self.window.rootViewController = [HelloViewController new];
-  [self.window makeKeyAndVisible];
-}
-@end
-@interface AppDelegate : UIResponder <UIApplicationDelegate>
-@end
-@implementation AppDelegate
-- (UISceneConfiguration *)application:(UIApplication *)a configurationForConnectingSceneSession:(UISceneSession *)s options:(UISceneConnectionOptions *)o {
-  UISceneConfiguration *c = [[UISceneConfiguration alloc] initWithName:nil sessionRole:s.role];
-  c.delegateClass = [SceneDelegate class];
-  return c;
-}
-@end
+#include "../examples/HelloApp.h"
 
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
@@ -340,6 +266,135 @@ static void TestAnimation(void) {
   CHECK(done == -1, "%d", done);
 }
 
+#define FRAME(v, x, y, w, h) CHECK(CGRectEqualToRect((v).frame, CGRectMake(x, y, w, h)), "got %@", NSStringFromCGRect((v).frame))
+static UIView *Auto(UIView *parent, UIView *v) {
+  v.translatesAutoresizingMaskIntoConstraints = NO;
+  [parent addSubview:v];
+  return v;
+}
+static void TestAutoLayout(NSString *dir) {
+  UIView *root = FreshRoot();
+  UIView *a = Auto(root, [UIView new]), *b = Auto(a, [UIView new]);
+  NSLayoutConstraint *h = [a.heightAnchor constraintEqualToConstant:100];
+  [NSLayoutConstraint activateConstraints:@[
+    [a.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:8],
+    [a.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:16],
+    [a.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-16], h,
+    [b.centerXAnchor constraintEqualToAnchor:a.centerXAnchor], [b.centerYAnchor constraintEqualToAnchor:a.centerYAnchor],
+    [b.widthAnchor constraintEqualToAnchor:a.widthAnchor multiplier:0.5], [b.heightAnchor constraintEqualToAnchor:b.widthAnchor multiplier:0.2],
+  ]];
+  SIMHostAdvance(0);
+  FRAME(a, 16, 70, 370, 100);
+  NEAR(b.frame.origin.x, 92.667, 0.001); NEAR(b.frame.origin.y, 31.667, 0.001);  // half points land on whole pixels
+  // Animating a constraint: the frame moves inside layoutIfNeeded.
+  [UIView animateWithDuration:0.4 animations:^{ h.constant = 200; [root layoutIfNeeded]; }];
+  NEAR(a.frame.size.height, 200, 0);
+  SIMHostAdvance(0.2);
+  CGFloat mid = ((CALayer *)a.layer.presentationLayer).bounds.size.height;
+  CHECK(mid > 110 && mid < 190, "%g", mid);
+
+  // Priorities: the strongest wins outright; two weak ones never outvote it.
+  UIView *c = Auto(root, [UIView new]);
+  NSLayoutConstraint *w1 = [c.widthAnchor constraintEqualToConstant:100], *w2 = [c.widthAnchor constraintEqualToConstant:300], *w3 = [c.widthAnchor constraintEqualToConstant:400];
+  w1.priority = 501; w2.priority = 500; w3.priority = 500;
+  [NSLayoutConstraint activateConstraints:@[ w1, w2, w3, [c.widthAnchor constraintLessThanOrEqualToConstant:90], [c.heightAnchor constraintEqualToConstant:10] ]];
+  [root layoutIfNeeded];
+  NEAR(c.frame.size.width, 90, 0);
+
+  // Labels: hugging, compression and wrapping.
+  UILabel *l = (UILabel *)Auto(root, [UILabel new]), *r = (UILabel *)Auto(root, [UILabel new]);
+  l.text = @"Name"; r.text = @"A long value that has to wrap over several lines to fit beside its name";
+  r.numberOfLines = 0;
+  [l setContentHuggingPriority:252 forAxis:UILayoutConstraintAxisHorizontal];
+  [l setContentCompressionResistancePriority:751 forAxis:UILayoutConstraintAxisHorizontal];
+  UIView *below = Auto(root, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [l.leadingAnchor constraintEqualToAnchor:root.layoutMarginsGuide.leadingAnchor], [l.topAnchor constraintEqualToAnchor:a.bottomAnchor constant:10],
+    [r.leadingAnchor constraintEqualToAnchor:l.trailingAnchor constant:8], [r.firstBaselineAnchor constraintEqualToAnchor:l.firstBaselineAnchor],
+    [r.trailingAnchor constraintEqualToAnchor:root.layoutMarginsGuide.trailingAnchor],
+    [below.topAnchor constraintEqualToAnchor:r.bottomAnchor], [below.heightAnchor constraintEqualToConstant:5],
+  ]];
+  [root layoutIfNeeded];
+  NEAR(l.frame.size.width, l.intrinsicContentSize.width, 0.34);
+  NEAR(l.frame.origin.x, 16, 0);
+  NEAR(CGRectGetMaxX(r.frame), 386, 0.01);
+  CHECK(r.frame.size.height > 39, "%@", NSStringFromCGRect(r.frame));
+  NEAR(r.frame.size.height, [r sizeThatFits:CGSizeMake(r.frame.size.width, 0)].height, 0.34);
+  NEAR(below.frame.origin.y, CGRectGetMaxY(r.frame), 0.01);
+
+  // A required conflict is reported and skipped, not fatal.
+  [c.widthAnchor constraintEqualToConstant:500].active = YES;
+  [root layoutIfNeeded];
+  NEAR(c.frame.size.width, 90, 0);
+
+  // Removing a view drops the constraints that reached it.
+  NSUInteger before = root.constraints.count;
+  [below removeFromSuperview];
+  CHECK(root.constraints.count == before - 1);
+  SIMHostAdvance(0);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"autolayout.png"]);
+}
+
+static void TestStacksAndScroll(NSString *dir) {
+  UIView *root = FreshRoot();
+  NSMutableArray<UIView *> *vs = [NSMutableArray new];
+  UIColor *colors[] = {UIColor.systemRedColor, UIColor.systemGreenColor, UIColor.systemBlueColor};
+  for (int i = 0; i < 3; i++) {
+    UIView *v = [UIView new];
+    v.backgroundColor = colors[i];
+    [v.heightAnchor constraintEqualToConstant:20 + i * 10].active = YES;
+    [vs addObject:v];
+  }
+  UIStackView *s = [[UIStackView alloc] initWithArrangedSubviews:vs];
+  s.axis = UILayoutConstraintAxisVertical; s.spacing = 5;
+  Auto(root, s);
+  [NSLayoutConstraint activateConstraints:@[ [s.topAnchor constraintEqualToAnchor:root.topAnchor constant:100],
+    [s.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:20], [s.widthAnchor constraintEqualToConstant:200] ]];
+  SIMHostAdvance(0);
+  FRAME(s, 20, 100, 200, 100);
+  FRAME(vs[2], 0, 60, 200, 40);
+  vs[1].hidden = YES;
+  SIMHostAdvance(0);
+  FRAME(s, 20, 100, 200, 65);
+  FRAME(vs[2], 0, 25, 200, 40);
+  vs[1].hidden = NO;
+  s.axis = UILayoutConstraintAxisHorizontal; s.distribution = UIStackViewDistributionFillEqually; s.alignment = UIStackViewAlignmentCenter; s.spacing = 10;
+  SIMHostAdvance(0);
+  FRAME(s, 20, 100, 200, 40);
+  FRAME(vs[0], 0, 10, 60, 20);
+  FRAME(vs[2], 140, 0, 60, 40);
+  [vs[1] removeFromSuperview];
+  CHECK(s.arrangedSubviews.count == 2);
+
+  // Content size from constraints, and a size measured without a window.
+  UIScrollView *sv = (UIScrollView *)Auto(root, [UIScrollView new]);
+  UIView *content = Auto(sv, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [sv.topAnchor constraintEqualToAnchor:root.topAnchor constant:200], [sv.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
+    [sv.leadingAnchor constraintEqualToAnchor:root.leadingAnchor], [sv.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
+    [content.topAnchor constraintEqualToAnchor:sv.topAnchor], [content.bottomAnchor constraintEqualToAnchor:sv.bottomAnchor constant:-10],
+    [content.leadingAnchor constraintEqualToAnchor:sv.contentLayoutGuide.leadingAnchor], [content.trailingAnchor constraintEqualToAnchor:sv.contentLayoutGuide.trailingAnchor],
+    [content.widthAnchor constraintEqualToAnchor:sv.frameLayoutGuide.widthAnchor], [content.heightAnchor constraintEqualToConstant:1500] ]];
+  SIMHostAdvance(0);
+  FRAME(sv, 0, 200, 402, 674);
+  CHECK(CGSizeEqualToSize(sv.contentSize, CGSizeMake(402, 1510)), "%@", NSStringFromCGSize(sv.contentSize));
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 400), 0.1);
+  SIMHostAdvance(3);
+  CHECK(sv.contentOffset.y > 200);
+  FRAME(content, 0, 0, 402, 1500);
+
+  UIView *card = [UIView new];
+  UILabel *t = (UILabel *)Auto(card, [UILabel new]);
+  t.numberOfLines = 0;
+  t.text = @"Some text long enough that it takes more than one line when it is narrow";
+  [NSLayoutConstraint activateConstraints:@[ [t.topAnchor constraintEqualToAnchor:card.topAnchor constant:10], [t.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
+    [t.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:10], [t.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-10] ]];
+  CGSize fit = [card systemLayoutSizeFittingSize:CGSizeMake(200, 0) withHorizontalFittingPriority:1000 verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+  NEAR(fit.width, 200, 0);
+  NEAR(fit.height, 20 + [t sizeThatFits:CGSizeMake(180, 0)].height, 0.34);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"stack.png"]);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -353,6 +408,8 @@ int main(int argc, char **argv) {
     TestControlsAndGestures();
     TestScroll(dir);
     TestAnimation();
+    TestAutoLayout(dir);
+    TestStacksAndScroll(dir);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

@@ -209,6 +209,7 @@ static const CGFloat kTapSlop = 45, kPanSlop = 10;
   CGPoint _origin;
   struct { NSTimeInterval t; CGPoint p; } _samples[8];
   int _count;
+  NSTimeInterval _at;  // when the finger moved, which may be before we heard of it
 }
 - (instancetype)initWithTarget:(id)t action:(SEL)a {
   if ((self = [super initWithTarget:t action:a])) { _minimumNumberOfTouches = 1; _maximumNumberOfTouches = NSUIntegerMax; }
@@ -217,10 +218,11 @@ static const CGFloat kTapSlop = 45, kPanSlop = 10;
 - (void)reset { _count = 0; }
 - (void)sample {
   if (_count == 8) { memmove(_samples, _samples + 1, sizeof _samples[0] * 7); _count = 7; }
-  _samples[_count].t = self.simNow;
+  _samples[_count].t = _at;
   _samples[_count++].p = [self locationInView:nil];
 }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {
+  _at = ((UITouch *)t.anyObject).timestamp;
   if (self.numberOfTouches > _maximumNumberOfTouches) {
     if (self.state == UIGestureRecognizerStatePossible) self.state = UIGestureRecognizerStateFailed;
     return;
@@ -236,6 +238,7 @@ static const CGFloat kTapSlop = 45, kPanSlop = 10;
   _origin.x += now.x - before.x; _origin.y += now.y - before.y;
 }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {
+  _at = ((UITouch *)t.anyObject).timestamp;
   [self sample];
   if (self.state != UIGestureRecognizerStatePossible) { self.state = UIGestureRecognizerStateChanged; return; }
   CGPoint p = [self locationInView:nil];
@@ -247,6 +250,7 @@ static const CGFloat kTapSlop = 45, kPanSlop = 10;
   self.state = UIGestureRecognizerStateBegan;
 }
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {
+  _at = ((UITouch *)t.anyObject).timestamp;
   if (self.state == UIGestureRecognizerStatePossible) { if (self.numberOfTouches <= t.count) self.state = UIGestureRecognizerStateFailed; return; }
   if (self.numberOfTouches <= t.count) { self.state = UIGestureRecognizerStateEnded; return; }
   // Drop the lifted finger from the centroid without moving the content.
@@ -266,7 +270,7 @@ static const CGFloat kTapSlop = 45, kPanSlop = 10;
 }
 - (CGPoint)velocityInView:(UIView *)v {
   // Over the last 100 ms; a finger that has stopped has no velocity.
-  NSTimeInterval now = self.simNow;
+  NSTimeInterval now = _at;
   int first = _count - 1;
   if (_count < 2 || now - _samples[first].t > 0.1) return CGPointZero;
   while (first > 0 && now - _samples[first - 1].t <= 0.1) first--;

@@ -7,6 +7,7 @@
   _view.simViewController = nil;
   _view = v;
   v.simViewController = self;
+  v.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);  // the system minimum on iPhone; the safe area is added to it
 }
 - (UIView *)viewIfLoaded { return _view; }
 - (BOOL)isViewLoaded { return _view != nil; }

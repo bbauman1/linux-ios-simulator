@@ -1,0 +1,86 @@
+#import "SIMHostPrivate.h"
+#include <unistd.h>
+
+#if !SIM_HAS_VIEWER
+int SIMRunWithViewer(NSString *principal, NSString *delegate) {
+  fprintf(stderr, "This UIKit was built without the viewer connection (SIMLINK_DIR).\n");
+  return 1;
+}
+#else
+#import "simlink.h"
+
+static void ReplyTree(simlink *link, int64_t id) {
+  NSData *j = [NSJSONSerialization dataWithJSONObject:SIMHostAccessibilityTree() options:0 error:NULL];
+  NSString *s = j ? [[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding] : nil;
+  if (s) simlink_reply_tree(link, id, s.UTF8String);
+  else simlink_reply_error(link, id, "could not write the accessibility tree");
+}
+
+int SIMRunWithViewer(NSString *principal, NSString *delegate) {
+  simlink *link = simlink_connect(NULL);
+  if (!link) { fprintf(stderr, "Could not connect to the viewer.\n"); return 1; }
+  NSString *name = NSProcessInfo.processInfo.processName;
+  simlink_hello(link, name.UTF8String, (NSBundle.mainBundle.bundleIdentifier ?: name).UTF8String);
+  NSMutableArray<NSNumber *> *waiting = [NSMutableArray new];
+  BOOL started = NO;
+  double clockOffset = NAN;  // from the viewer's touch clock to ours
+  for (;;) @autoreleasepool {
+    double frameStart = SIMNow();
+    simlink_event e;
+    int more;
+    while ((more = simlink_next(link, &e)) == 1) {
+      switch (e.type) {
+        case SIMLINK_CONFIGURE:
+          if (started) break;
+          SIMHostSetDevice((SIMDevice){e.width, e.height, e.scale, {e.safe_top, 0, e.safe_bottom, 0}});
+          SIMStartApp(principal, delegate);
+          started = YES;
+          break;
+        case SIMLINK_TOUCH: {
+          if (!started) break;
+          double now = SIMNow(), sent = e.time_ms / 1000;
+          // The smallest delay seen is the best estimate of the clocks' difference.
+          if (isnan(clockOffset) || now - sent < clockOffset) clockOffset = now - sent;
+          static const UITouchPhase phases[] = {UITouchPhaseBegan, UITouchPhaseMoved, UITouchPhaseEnded, UITouchPhaseCancelled};
+          SIMSendTouch(phases[e.phase], (NSInteger)e.touch_id, CGPointMake(e.x, e.y), MIN(now, sent + clockOffset));
+          break;
+        }
+        case SIMLINK_TREE:
+          if (started) { SIMFrame(); ReplyTree(link, e.request_id); }
+          else simlink_reply_error(link, e.request_id, "the app has not started");
+          break;
+        case SIMLINK_IDLE: [waiting addObject:@(e.request_id)]; break;
+        default:
+          if (e.request_id) simlink_reply_error(link, e.request_id, "not supported by UIKit yet");
+      }
+    }
+    if (more < 0) return 0;
+    if (started) {
+      SIMFrame();
+      if (SIMRender()) {
+        SrSurface *s = SIMScreenSurface();
+        int64_t stride;
+        const void *px = sr_surface_pixels(s, &stride);
+        simlink_send_frame(link, px, sr_surface_pixel_width(s), sr_surface_pixel_height(s), (size_t)stride, SIMLINK_RGBA8);
+      }
+    }
+    double left = 1 / 60.0 - (SIMNow() - frameStart);
+    // Serve the main queue and timers until the next frame is due.
+    [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:MAX(0, left)]];
+    left = 1 / 60.0 - (SIMNow() - frameStart);
+    if (left > 0) usleep((useconds_t)(left * 1e6));  // the run loop returns at once when it has no sources
+    if (started && SIMFiniteAnimations <= 0 && SIMFrameWorkIsIdle()) {
+      SIMFrame();
+      if (!SIMRender()) {  // the last frame sent is the final one
+        for (NSNumber *n in waiting) simlink_reply_ok(link, n.longLongValue);
+        [waiting removeAllObjects];
+      } else {
+        SrSurface *s = SIMScreenSurface();
+        int64_t stride;
+        const void *px = sr_surface_pixels(s, &stride);
+        simlink_send_frame(link, px, sr_surface_pixel_width(s), sr_surface_pixel_height(s), (size_t)stride, SIMLINK_RGBA8);
+      }
+    }
+  }
+}
+#endif

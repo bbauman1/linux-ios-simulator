@@ -22,6 +22,7 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   int _lock;  // 1: horizontal only, 2: vertical only
   CALayer *_bars[2];
   double _barsUntil;
+  UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -57,15 +58,16 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   id<UIScrollViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(scrollViewDidScroll:)]) [d scrollViewDidScroll:self];
 }
-- (void)setContentSize:(CGSize)s { _contentSize = s; [self simPlaceBars]; }
+- (void)setContentSize:(CGSize)s { _contentSize = s; [self simInsetsMayHaveChanged]; [self simPlaceBars]; }
 - (void)setContentInset:(UIEdgeInsets)i {
-  UIEdgeInsets old = self.adjustedContentInset;
   _contentInset = i;
-  [self simKeepTop:old];
+  [self simInsetsMayHaveChanged];
 }
 // Content resting at its top stays there when the inset changes.
-- (void)simKeepTop:(UIEdgeInsets)old {
-  UIEdgeInsets now = self.adjustedContentInset;
+- (void)simInsetsMayHaveChanged {
+  UIEdgeInsets old = _appliedInset, now = self.adjustedContentInset;
+  if (UIEdgeInsetsEqualToEdgeInsets(old, now)) return;
+  _appliedInset = now;
   CGPoint o = self.contentOffset;
   if (o.y == -old.top) o.y = -now.top;
   if (o.x == -old.left) o.x = -now.left;
@@ -90,14 +92,16 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   return i;
 }
 - (void)simSetWindow:(UIWindow *)w {
-  UIEdgeInsets old = self.adjustedContentInset;
   [super simSetWindow:w];
-  [self simKeepTop:old];
+  if (w) [self simInsetsMayHaveChanged];
 }
 - (void)setFrame:(CGRect)f {
-  UIEdgeInsets old = self.adjustedContentInset;
   [super setFrame:f];
-  if (_panGestureRecognizer) { [self simKeepTop:old]; [self simPlaceBars]; }
+  if (_panGestureRecognizer) { [self simInsetsMayHaveChanged]; [self simPlaceBars]; }
+}
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  [self simInsetsMayHaveChanged];  // Auto Layout moves the view without setFrame:
 }
 - (CGPoint)simMin { UIEdgeInsets i = self.adjustedContentInset; return CGPointMake(-i.left, -i.top); }
 - (CGPoint)simMax {

@@ -49,6 +49,8 @@ static BOOL gAnimationsEnabled = YES;
   CGSize old = _layer.bounds.size;
   change();
   CGSize now = _layer.bounds.size;
+  SIMLayoutState *s = _simLayoutIfLoaded;
+  if (s && (!_superview || (s->_translates && s->_used))) [self simMarkLayoutDirty];
   if (CGSizeEqualToSize(old, now)) return;
   if (_autoresizesSubviews) for (UIView *v in [_subviews copy]) [v simAutoresizeFrom:old to:now];
   if (_contentMode == UIViewContentModeRedraw || self.simRedrawsOnResize) [self setNeedsDisplay];
@@ -88,11 +90,15 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   UIEdgeInsets a = self.simViewController.additionalSafeAreaInsets;
   return UIEdgeInsetsMake(s.top + a.top, s.left + a.left, s.bottom + a.bottom, s.right + a.right);
 }
+- (void)setLayoutMargins:(UIEdgeInsets)m { _layoutMargins = m; if (_simLayoutIfLoaded) [self simMarkLayoutDirty]; }
 - (void)safeAreaInsetsDidChange {}
 - (CGSize)sizeThatFits:(CGSize)s { return self.bounds.size; }
 - (void)sizeToFit { CGRect b = self.bounds; b.size = [self sizeThatFits:b.size]; self.bounds = b; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric); }
-- (void)invalidateIntrinsicContentSize { [self.superview setNeedsLayout]; }
+- (void)invalidateIntrinsicContentSize {
+  if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
+  [self.superview setNeedsLayout];
+}
 
 #pragma mark Hierarchy
 - (UIView *)superview { return _superview; }
@@ -115,6 +121,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [v willMoveToSuperview:self];
   if (oldWindow != w) [v simWillMoveToWindow:w];
   if (old) {
+    [v simDropOutsideConstraints];
     [old willRemoveSubview:v];
     [old->_subviews removeObjectIdenticalTo:v];
     [old setNeedsLayout];
@@ -126,7 +133,13 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if (oldWindow != w) [v simSetWindow:w];
   [v didMoveToSuperview];
   [self didAddSubview:v];
+  if ([self simSubtreeUsesLayout:v]) [self simMarkLayoutDirty];
   [self setNeedsLayout];
+}
+- (BOOL)simSubtreeUsesLayout:(UIView *)v {
+  if (v->_simLayoutIfLoaded) return YES;
+  for (UIView *c in v->_subviews) if ([self simSubtreeUsesLayout:c]) return YES;
+  return NO;
 }
 // The layer may hold sublayers that aren't views, so go by neighbours.
 - (void)simPlaceLayer:(UIView *)v at:(NSUInteger)i {
@@ -159,6 +172,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   UIView *me = self;  // the parent may hold the last reference
   UIWindow *w = _window;
   [me willMoveToSuperview:nil];
+  [me simDropOutsideConstraints];
   if (w) [me simWillMoveToWindow:nil];
   [parent willRemoveSubview:me];
   [parent->_subviews removeObjectIdenticalTo:me];
@@ -218,12 +232,22 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 
 #pragma mark Layout and drawing
 - (void)setNeedsLayout { [_layer setNeedsLayout]; }
-- (void)layoutIfNeeded { [_layer layoutIfNeeded]; }
-- (void)layoutSubviews {}
+// Layout can dirty more layout (a constraint changed in viewDidLayoutSubviews),
+// so repeat until it settles, within reason.
+- (void)layoutIfNeeded {
+  for (int i = 0; i < 10; i++) {
+    [self simSolveIfNeeded];
+    NSUInteger before = SIMLayoutStamp;
+    [_layer layoutIfNeeded];
+    if (SIMLayoutStamp == before) break;
+  }
+}
+- (void)layoutSubviews { [self simApplySolvedFrames]; }
 - (void)layoutSublayersOfLayer:(CALayer *)l {
   if (l != _layer) return;
   UIViewController *vc = self.simViewController;
   [vc viewWillLayoutSubviews];
+  [self simSolveIfNeeded];
   [self layoutSubviews];
   [vc viewDidLayoutSubviews];
 }
@@ -244,7 +268,11 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (CGFloat)alpha { return _layer.opacity; }
 - (void)setAlpha:(CGFloat)a { _layer.opacity = MAX(0, MIN(1, a)); }
 - (BOOL)isHidden { return _layer.hidden; }
-- (void)setHidden:(BOOL)h { _layer.hidden = h; }
+- (void)setHidden:(BOOL)h {
+  if (h == _layer.hidden) return;
+  _layer.hidden = h;
+  if ([_superview isKindOfClass:[UIStackView class]]) [(UIStackView *)_superview simSubviewHiddenChanged];
+}
 - (UIColor *)tintColor { return _tint ?: _superview.tintColor ?: UIColor.systemBlueColor; }
 - (void)setTintColor:(UIColor *)c { _tint = c; [self simTintChanged]; }
 - (void)simTintChanged {

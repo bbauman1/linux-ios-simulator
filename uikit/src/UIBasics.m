@@ -241,6 +241,7 @@ void SIMAfterLayout(dispatch_block_t b) {
   if (!gAfterLayout) gAfterLayout = [NSMutableArray new];
   [gAfterLayout addObject:[b copy]];
 }
+BOOL SIMFrameWorkIsIdle(void) { return !gClients.count && !gAfterLayout.count; }
 void SIMRunAfterLayout(void) {
   NSArray *blocks = [gAfterLayout copy];
   [gAfterLayout removeAllObjects];

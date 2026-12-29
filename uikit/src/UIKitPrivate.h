@@ -15,6 +15,8 @@ extern void SIMAddFrameClient(id<SIMFrameClient> client);
 extern void SIMAfterLayout(dispatch_block_t block);
 extern void SIMRunFrameClients(NSTimeInterval now);
 extern void SIMRunAfterLayout(void);
+/// Nothing is scrolling, no gesture is undecided and no callback is waiting.
+extern BOOL SIMFrameWorkIsIdle(void);
 
 /// Calls a target-action method taking 0, 1 or 2 arguments.
 extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
@@ -57,12 +59,42 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 - (void)simTick:(NSTimeInterval)now;
 @end
 
+/// Auto Layout state, made only for views that take part.
+@interface SIMLayoutState : NSObject {
+ @public
+  NSMutableArray<NSLayoutConstraint *> *_constraints;
+  NSMutableArray<UILayoutGuide *> *_guides;
+  UILayoutPriority _hugging[2], _compression[2];
+  BOOL _translates, _used, _needsUpdate, _hasSolved;
+  BOOL _dirty;  // on the root: solve again
+  CGRect _solved;
+}
+@end
+
 @interface UIView ()
+@property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
 /// Content depends on size, so a resize must redraw.
 @property(nonatomic, readonly) BOOL simRedrawsOnResize;
 - (void)simSetWindow:(UIWindow *)window;
+@end
+
+@interface UIView (SIMLayoutEngine)
+@property(nonatomic, readonly) SIMLayoutState *simLayout;
+- (void)simMarkLayoutDirty;
+- (void)simSolveIfNeeded;
+- (void)simApplySolvedFrames;
+- (void)simDropOutsideConstraints;
+@property(nonatomic, readonly) UIEdgeInsets simEffectiveMargins;
+@property(nonatomic, readonly) CGSize simLayoutIntrinsicSize;
+@property(nonatomic, readonly) CGFloat simFirstBaseline;  // from the top
+@property(nonatomic, readonly) CGFloat simLastBaseline;   // from the bottom
+/// Tells a label its width. YES when that changes its height.
+- (BOOL)simSetLayoutWidth:(CGFloat)w;
+@end
+@interface UIStackView ()
+- (void)simSubviewHiddenChanged;
 @end
 
 @interface UIControl ()

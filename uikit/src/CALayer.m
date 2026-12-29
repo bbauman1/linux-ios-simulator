@@ -90,8 +90,10 @@ CALayerCornerCurve const kCACornerCurveContinuous = @"continuous";
 
 #pragma mark Layer
 
+NSInteger SIMFiniteAnimations;
 static void AnimationDone(void *user, bool finished) {
   SIMAnimationState *state = (__bridge_transfer SIMAnimationState *)user;
+  if (!state.repeats) SIMFiniteAnimations--;
   [state releasePendingFinished:finished];
 }
 
@@ -110,6 +112,8 @@ static void AnimationDone(void *user, bool finished) {
     _sr = sr_layer_create([[self class] simLayerKind]);
     _subs = [NSMutableArray new];
     _contentsScale = 1;
+    // What Apple's simulator draws for a plain cornerRadius isn't quite a circle.
+    sr_layer_set_number(_sr, SR_CORNER_CURVE, SR_CORNER_UIKIT);
     _border = CGColorCreateSRGB(0, 0, 0, 1);
     _shadow = CGColorCreateSRGB(0, 0, 0, 1);
     _needsLayout = YES;
@@ -161,6 +165,7 @@ static void AnimationDone(void *user, bool finished) {
   else if (state.autoreverses) sr_animation_set_repeat(a, 1, true);
   sr_animation_set_fill_mode(a, SR_FILL_BACKWARDS, true);  // hold the start value during the delay
   [state retainPending];
+  if (!state.repeats) SIMFiniteAnimations++;
   sr_animation_set_completion(a, AnimationDone, (__bridge_retained void *)state);
   sr_layer_add_animation(_sr, a, key, now + state.delay);
   sr_release(a);
@@ -236,7 +241,7 @@ NUMBER(CGFloat, shadowRadius, setShadowRadius, SR_SHADOW_RADIUS)
   return [self simNumber:SR_CORNER_CURVE] == SR_CORNER_CONTINUOUS ? kCACornerCurveContinuous : kCACornerCurveCircular;
 }
 - (void)setCornerCurve:(CALayerCornerCurve)c {
-  sr_layer_set_number(_sr, SR_CORNER_CURVE, [c isEqualToString:kCACornerCurveContinuous] ? SR_CORNER_CONTINUOUS : SR_CORNER_CIRCULAR);
+  sr_layer_set_number(_sr, SR_CORNER_CURVE, [c isEqualToString:kCACornerCurveContinuous] ? SR_CORNER_CONTINUOUS : SR_CORNER_UIKIT);
 }
 
 #define COLOR(get, set, ivar, prop) \
@@ -327,7 +332,8 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 }
 
 #pragma mark Layout and display
-- (void)setNeedsLayout { _needsLayout = YES; }
+NSUInteger SIMLayoutStamp;
+- (void)setNeedsLayout { if (!_needsLayout) SIMLayoutStamp++; _needsLayout = YES; }
 - (BOOL)needsLayout { return _needsLayout; }
 - (void)layoutSublayers {
   id<CALayerDelegate> d = self.delegate;
@@ -356,7 +362,7 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
   if ([d respondsToSelector:@selector(displayLayer:)]) { [d displayLayer:self]; return; }
   CGRect b = self.bounds;
   if (CGRectIsEmpty(b)) { sr_layer_set_picture(_sr, NULL); return; }
-  SrContext *c = sr_context_create_recording((SrSize){b.size.width, b.size.height});
+  SrContext *c = sr_context_create_recording_rect(SIMRect(b));
   [self drawInContext:c];
   SrPicture *p = sr_context_finish_recording(c);
   sr_layer_set_picture(_sr, p);
