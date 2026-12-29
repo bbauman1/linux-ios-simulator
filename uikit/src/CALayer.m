@@ -504,6 +504,16 @@ NSUInteger SIMLayoutStamp;
 }
 @end
 
+#pragma mark Transform
+@implementation CATransformLayer
+- (void)setBackgroundColor:(CGColorRef)c {}
+- (void)setContents:(id)c {}
+- (void)setBorderWidth:(CGFloat)w {}
+- (void)setShadowOpacity:(float)o {}
+- (void)setMasksToBounds:(BOOL)m {}
+- (void)display {}
+@end
+
 #pragma mark Gradient
 
 CAGradientLayerType const kCAGradientLayerAxial = @"axial", kCAGradientLayerRadial = @"radial", kCAGradientLayerConic = @"conic";

@@ -23,6 +23,13 @@
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { [self.nextResponder touchesMoved:t withEvent:e]; }
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { [self.nextResponder touchesEnded:t withEvent:e]; }
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { [self.nextResponder touchesCancelled:t withEvent:e]; }
+- (void)motionBegan:(UIEventSubtype)m withEvent:(UIEvent *)e { [self.nextResponder motionBegan:m withEvent:e]; }
+- (void)motionEnded:(UIEventSubtype)m withEvent:(UIEvent *)e { [self.nextResponder motionEnded:m withEvent:e]; }
+- (void)motionCancelled:(UIEventSubtype)m withEvent:(UIEvent *)e { [self.nextResponder motionCancelled:m withEvent:e]; }
+- (void)remoteControlReceivedWithEvent:(UIEvent *)e { [self.nextResponder remoteControlReceivedWithEvent:e]; }
+- (UIView *)inputView { return nil; }
+- (UIView *)inputAccessoryView { return nil; }
+- (void)reloadInputViews {}
 - (BOOL)canPerformAction:(SEL)a withSender:(id)s { return [self respondsToSelector:a]; }
 - (id)targetForAction:(SEL)a withSender:(id)s {
   for (UIResponder *r = self; r; r = r.nextResponder) if ([r canPerformAction:a withSender:s]) return r;

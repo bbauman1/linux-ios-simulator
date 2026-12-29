@@ -227,6 +227,12 @@ extern id objc_retainAutorelease(id);
 - (CGImageRef)CGImage { return (__bridge CGImageRef)objc_retainAutorelease((__bridge id)_cg); }
 - (UIColor *)simTint { return _tint; }
 - (UIImage *)imageWithRenderingMode:(UIImageRenderingMode)m { UIImage *v = [self simVariant]; v->_renderingMode = m; return v; }
+- (UIImage *)stretchableImageWithLeftCapWidth:(NSInteger)l topCapHeight:(NSInteger)t {
+  CGSize s = self.size;
+  return [self resizableImageWithCapInsets:UIEdgeInsetsMake(t, l, t > 0 ? MAX(0, s.height - t - 1) : 0, l > 0 ? MAX(0, s.width - l - 1) : 0) resizingMode:UIImageResizingModeStretch];
+}
+- (NSInteger)leftCapWidth { return (NSInteger)_capInsets.left; }
+- (NSInteger)topCapHeight { return (NSInteger)_capInsets.top; }
 - (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)i { return [self resizableImageWithCapInsets:i resizingMode:UIImageResizingModeTile]; }
 - (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)i resizingMode:(UIImageResizingMode)m {
   UIImage *v = [self simVariant];

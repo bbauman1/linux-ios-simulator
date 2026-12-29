@@ -317,6 +317,14 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self.traitCollection performAsCurrentTraitCollection:^{ [self drawRect:self.bounds]; }];
   UIGraphicsPopContext();
 }
+- (void)setMaskView:(UIView *)v { _maskView = v; _layer.mask = v.layer; }
+- (BOOL)endEditing:(BOOL)force {
+  UIView *r = (UIView *)UIApplication.sharedApplication.simFirstResponder;
+  if (![r isKindOfClass:[UIView class]] || ![r isDescendantOfView:self]) return YES;
+  if (![r resignFirstResponder] && force) UIApplication.sharedApplication.simFirstResponder = nil;
+  return !r.isFirstResponder;
+}
++ (NSTimeInterval)inheritedAnimationDuration { return SIMAnimationState.current.duration; }
 - (BOOL)clipsToBounds { return _layer.masksToBounds; }
 - (void)setClipsToBounds:(BOOL)c { _layer.masksToBounds = c; }
 - (void)setBackgroundColor:(UIColor *)c { _backgroundColor = c; _layer.backgroundColor = [c resolvedColorWithTraitCollection:self.traitCollection].CGColor; }
