@@ -107,11 +107,45 @@ public struct Transaction: Identifiable, Hashable, Sendable {
   public var webOrderLineItemID: String? { nil }
   public var jsonRepresentation: Data { (try? JSONSerialization.data(withJSONObject: ["transactionId": "\(id)", "originalTransactionId": "\(originalID)", "productId": productID, "quantity": purchasedQuantity, "purchaseDate": purchaseDate.timeIntervalSince1970 * 1000], options: .sortedKeys)) ?? Data() }
 
+  /// What was paid, for all of `purchasedQuantity`. A first purchase that began with an introductory offer has that offer.
+  public let price: Decimal?, currency: Locale.Currency?, offer: Offer?
+  public var currencyCode: String? { currency?.identifier }
+  public struct OfferType: RawRepresentable, Hashable, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let introductory = Self(rawValue: 1), promotional = Self(rawValue: 2), code = Self(rawValue: 3), winBack = Self(rawValue: 4) }
+  public struct Offer: Hashable, Sendable {
+    public struct PaymentMode: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+      public static let freeTrial = Self(rawValue: "FREE_TRIAL"), payAsYouGo = Self(rawValue: "PAY_AS_YOU_GO"), payUpFront = Self(rawValue: "PAY_UP_FRONT"), oneTime = Self(rawValue: "ONE_TIME") }
+    public let id: String?, type: OfferType, paymentMode: PaymentMode?, period: Product.SubscriptionPeriod?
+  }
+  public var offerType: OfferType? { offer?.type }
+  public var offerID: String? { offer?.id }
+  public var offerPaymentModeStringRepresentation: String? { offer?.paymentMode?.rawValue }
+  public var offerPeriodStringRepresentation: String? {
+    offer?.period.map { period in
+      let unit = switch period.unit { case .day: "D"; case .week: "W"; case .month: "M"; case .year: "Y" }
+      return "P\(period.value)\(unit)"
+    }
+  }
+  public struct Reason: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+    public static let purchase = Self(rawValue: "PURCHASE"), renewal = Self(rawValue: "RENEWAL") }
+  public var reason: Reason { id == originalID ? .purchase : .renewal }
+  public var reasonStringRepresentation: String { reason.rawValue }
+  public var environment: AppStore.Environment { .xcode }
+  public var environmentStringRepresentation: String { environment.rawValue }
+  public var storefront: Storefront { .here }
+  public var storefrontCountryCode: String { storefront.countryCode }
+
   init(_ purchase: Store.Purchase) {
     id = purchase.id; originalID = purchase.originalID; productID = purchase.productID; purchaseDate = purchase.date; originalPurchaseDate = purchase.originalDate; expirationDate = purchase.expires
     purchasedQuantity = purchase.quantity; appAccountToken = purchase.token; revocationDate = purchase.revoked
     let product = Store.shared.product(purchase.productID)
     productType = product?.type ?? .nonConsumable; subscriptionGroupID = product?.subscription?.subscriptionGroupID
+    let introduction = purchase.id == purchase.originalID ? product?.subscription?.introductoryOffer : nil
+    offer = introduction.map { offer in
+      let mode: Offer.PaymentMode = switch offer.paymentMode { case .freeTrial: .freeTrial; case .payAsYouGo: .payAsYouGo; default: .payUpFront }
+      return Offer(id: offer.id, type: .introductory, paymentMode: mode, period: offer.period)
+    }
+    price = product.map { (introduction?.price ?? $0.price) * Decimal(purchase.quantity) }; currency = product == nil ? nil : Store.shared.currency.currency
   }
   public func finish() async { Store.shared.finish(id) }
 
@@ -161,5 +195,6 @@ enum ReviewLog { static func note() { NotificationCenter.default.post(name: .ini
 
 public struct Storefront: Identifiable, Hashable, Sendable {
   public let countryCode: String, id: String
-  public static var current: Storefront? { get async { Storefront(countryCode: "USA", id: "143441") } }
+  static let here = Storefront(countryCode: "USA", id: "143441")
+  public static var current: Storefront? { get async { here } }
 }

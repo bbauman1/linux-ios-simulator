@@ -104,9 +104,14 @@ What a view looks like halfway through a transition has not been compared.
 `06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
 visibly, mostly in text and in the tab icons, which are not Apple's drawings.
 
+Text sizes (Dynamic Type): fonts for text styles, `UIFontMetrics`, `adjustsFontForContentSizeCategory` and the traits follow the
+setting, before launch (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL`) or while running
+(`SIMHostSetContentSizeCategory`). Lists stack side-by-side text at the accessibility sizes. Only the second accessibility size is
+compared with Apple; spacing at the other four is scaled from it, and iOS 27 is unmeasured.
+
 ## Not yet
 
-the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, Dynamic Type sizes, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
+the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
 layout, pinch and rotation, PDF and SVG images. No Swift app has been compiled against
 it yet.
 

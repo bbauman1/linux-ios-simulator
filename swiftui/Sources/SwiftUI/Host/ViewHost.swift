@@ -124,6 +124,11 @@ import Foundation
 
     // MARK: Update cycle
 
+    /// The size that the root view chooses when it is offered this much. Nil asks for its ideal size.
+    public func sizeThatFits(width: CGFloat? = nil, height: CGFloat? = nil) -> CGSize {
+        update()
+        return root.singleItem()?.size(ProposedViewSize(width: width, height: height)) ?? .zero
+    }
     /// Applies pending changes and returns the current drawing. Changes that start an animation
     /// start it at `time`, on the clock of `advance(to:)`.
     @discardableResult
@@ -274,6 +279,10 @@ import Foundation
         return search(accessibilityElements())
     }
     /// Taps the middle of an element, as the test scripts do.
+    @discardableResult public func longPress(_ element: AccessibilityElement?) -> Bool {
+        guard let frame = element?.frame else { return false }
+        return longPress(at: CGPoint(x: frame[0] + frame[2] / 2, y: frame[1] + frame[3] / 2))
+    }
     @discardableResult public func tap(_ element: AccessibilityElement?) -> Bool {
         guard let element else { return false }
         let frame = element.frame

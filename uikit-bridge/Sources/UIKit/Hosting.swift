@@ -1,0 +1,25 @@
+import SimObjC
+// What the module that joins SwiftUI and UIKit needs from this one. See Sources/SwiftUIHosting.
+
+/// Something that wants a call before each frame.
+@MainActor public protocol _SIMFrameClient: AnyObject { func _frame(at time: Double) }
+@MainActor public enum _SIMFrames {
+    private struct Entry { weak var client: (any _SIMFrameClient)? }
+    private static var clients: [Entry] = []
+    public static func add(_ c: any _SIMFrameClient) { if !clients.contains(where: { $0.client === c }) { clients.append(Entry(client: c)) } }
+    static func run() {
+        guard !clients.isEmpty else { return }
+        clients.removeAll { $0.client == nil }
+        for c in clients { c.client?._frame(at: CACurrentMediaTime()) }
+    }
+}
+/// A view that stands for an element of the accessibility tree and that nobody sees.
+public protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
+nonisolated(unsafe) private var _withRole: Set<_P> = []
+@MainActor public func _simUseRole(_ v: any _SIMAccessibilityRole) {
+    let c = _classes.objc(for: type(of: v))
+    guard _withRole.insert(c).inserted else { return }
+    let role: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMAccessibilityRole).map { v in _ns(MainActor.assumeIsolated { v._role }) } }
+    so_add_method(c, so_sel("simAccessibilityRole"), unsafeBitCast(role, to: _P.self), "@@:", nil)
+}
+@MainActor public func _simStart(delegate: AnyClass) -> Int32 { _start(principal: nil, delegate: delegate) }

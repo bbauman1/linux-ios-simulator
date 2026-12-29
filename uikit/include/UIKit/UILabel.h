@@ -5,7 +5,7 @@
 #import <UIKit/NSText.h>
 NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, UIBaselineAdjustment) { UIBaselineAdjustmentAlignBaselines, UIBaselineAdjustmentAlignCenters, UIBaselineAdjustmentNone };
-@interface UILabel : UIView
+@interface UILabel : UIView <UIContentSizeCategoryAdjusting>
 @property(nullable, nonatomic, copy) NSString *text;
 @property(nullable, nonatomic, copy) NSAttributedString *attributedText;
 @property(null_resettable, nonatomic, strong) UIFont *font;

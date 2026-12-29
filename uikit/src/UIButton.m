@@ -233,6 +233,11 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
   if (c.simLook == Tinted) return [base colorWithAlphaComponent:0.18];
   return c.baseBackgroundColor ?: UIColor.secondarySystemFillColor;
 }
+- (void)simTextSizeChanged { if (_configuration) { [self simUpdate]; [self invalidateIntrinsicContentSize]; } }
+// What a configuration leaves out comes from the older setters.
+- (NSString *)simTitle { return _configuration.title.length ? _configuration.title : self.currentAttributedTitle.string ?: self.currentTitle; }
+- (NSAttributedString *)simRich { return _configuration.title.length ? _configuration.attributedTitle : self.currentAttributedTitle; }
+- (UIImage *)simImage { return _configuration.image ?: self.currentImage; }
 - (void)simPut:(UIView *)v { if (v.superview != self) [self addSubview:v]; }
 - (NSAttributedString *)simText:(NSString *)t rich:(NSAttributedString *)rich font:(UIFont *)f color:(UIColor *)color transformer:(UIConfigurationTextAttributesTransformer)change {
   if (!t.length) return nil;
@@ -261,14 +266,14 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
   UIColor *color = [self simForeground];
   _label.numberOfLines = 0;
   _label.lineBreakMode = NSLineBreakByWordWrapping;
-  _label.attributedText = [self simText:c.title rich:c.attributedTitle font:f color:color transformer:c.titleTextAttributesTransformer];
-  if (c.title.length) [self simPut:_label]; else [_label removeFromSuperview];
+  _label.attributedText = [self simText:self.simTitle rich:self.simRich font:f color:color transformer:c.titleTextAttributesTransformer];
+  if (self.simTitle.length) [self simPut:_label]; else [_label removeFromSuperview];
   if (c.subtitle.length) {
     if (!_sub) { _sub = [UILabel new]; _sub.isAccessibilityElement = NO; _sub.numberOfLines = 0; }
     _sub.attributedText = [self simText:c.subtitle rich:c.attributedSubtitle font:g color:color transformer:c.subtitleTextAttributesTransformer];
     [self simPut:_sub];
   } else { [_sub removeFromSuperview]; _sub = nil; }
-  NSTextAlignment side = c.titleAlignment == UIButtonConfigurationTitleAlignmentCenter || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && (!c.image || c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom))) ? NSTextAlignmentCenter
+  NSTextAlignment side = c.titleAlignment == UIButtonConfigurationTitleAlignmentCenter || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && (!self.simImage || c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom))) ? NSTextAlignmentCenter
       : c.titleAlignment == UIButtonConfigurationTitleAlignmentTrailing || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && c.imagePlacement & NSDirectionalRectEdgeTrailing) ? NSTextAlignmentRight : NSTextAlignmentLeft;
   _label.textAlignment = _sub.textAlignment = side;
   if (c.showsActivityIndicator) {
@@ -276,9 +281,9 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
     _spinner.color = color;
     [self simPut:_spinner];
   } else { [_spinner removeFromSuperview]; _spinner = nil; }
-  if (c.image && !c.showsActivityIndicator) {
+  if (self.simImage && !c.showsActivityIndicator) {
     self.imageView.preferredSymbolConfiguration = c.preferredSymbolConfigurationForImage ?: [UIImageSymbolConfiguration configurationWithFont:f];
-    _icon.image = c.image;
+    _icon.image = self.simImage;
     _icon.tintColor = c.imageColorTransformer ? c.imageColorTransformer(color) : color;
     [self simPut:_icon];
   } else [_icon removeFromSuperview];
@@ -397,7 +402,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)accessibilityLabel {
   if (super.accessibilityLabel) return super.accessibilityLabel;
-  NSString *t = _configuration ? _configuration.title : self.currentAttributedTitle.string ?: self.currentTitle;
+  NSString *t = _configuration ? self.simTitle : self.currentAttributedTitle.string ?: self.currentTitle;
   return _configuration.subtitle.length ? [NSString stringWithFormat:@"%@, %@", t ?: @"", _configuration.subtitle] : t;
 }
 @end

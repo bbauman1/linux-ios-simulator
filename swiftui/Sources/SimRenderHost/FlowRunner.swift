@@ -1,5 +1,5 @@
 import Foundation
-import SimRender
+@_implementationOnly import SimRender
 @_spi(Host) import SwiftUI
 
 /// Plays one scenario of a test app's flow.json and saves its screenshots and accessibility
@@ -17,15 +17,13 @@ public func installHost() {
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?, copyFile: String?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
 
 /// What iOS does before an app's own code runs.
 @MainActor func prepareProcess() {
-    // The simulator's language and region, unless the caller chose others.
-    if ProcessInfo.processInfo.environment["SIM_LOCALE"] == nil { setenv("LANG", "en_US.UTF-8", 1); setenv("LC_ALL", "en_US.UTF-8", 1) }
     // Apps expect these folders to exist, as they do in an iOS app container.
     if let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] {
         for folder in ["Documents", "Library/Caches", "tmp"] { try? FileManager.default.createDirectory(atPath: home + "/" + folder, withIntermediateDirectories: true) }
@@ -135,6 +133,7 @@ private struct Flow: Decodable {
         if let name = step.shot { save(name) }
         if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }
         if let label = step.tapLabel { check(host.tap(host.control(label: label)), "tapLabel \(label)") }
+        if let id = step.longPress { check(host.longPress(host.element(identifier: id)), "longPress \(id)") }
         if let p = step.tapAt { check(host.tap(at: CGPoint(x: p[0], y: p[1])), "tapAt \(p)") }
         if let s = step.swipe { check(host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1]), isFlick: true), "swipe \(s)") }
         if let d = step.drag {

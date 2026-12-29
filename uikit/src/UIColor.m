@@ -5,11 +5,13 @@
 @implementation UITraitCollection
 static UITraitCollection *gCurrent;
 + (UITraitCollection *)traitCollectionWithUserInterfaceStyle:(UIUserInterfaceStyle)s { return [self simStyle:s elevated:NO]; }
-+ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up {
-  static UITraitCollection *all[6];
++ (UITraitCollection *)traitCollectionWithPreferredContentSizeCategory:(UIContentSizeCategory)c { return [self simStyle:0 elevated:NO size:SIMSizeIndex(c)]; }
++ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up { return [self simStyle:s elevated:up size:SIMSystemSizeIndex()]; }
++ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up size:(NSInteger)size {
+  static UITraitCollection *all[6 * 13];
   if (s < 0 || s > 2) s = 0;
-  NSInteger i = s + (up ? 3 : 0);
-  if (!all[i]) { all[i] = [UITraitCollection new]; all[i]->_userInterfaceStyle = s; all[i]->_userInterfaceLevel = up ? UIUserInterfaceLevelElevated : UIUserInterfaceLevelBase; }
+  NSInteger i = s + (up ? 3 : 0) + 6 * (size + 1);
+  if (!all[i]) { all[i] = [UITraitCollection new]; all[i]->_userInterfaceStyle = s; all[i]->_userInterfaceLevel = up ? UIUserInterfaceLevelElevated : UIUserInterfaceLevelBase; all[i]->_preferredContentSizeCategory = SIMSizeCategoryAt(size); }
   return all[i];
 }
 + (UITraitCollection *)currentTraitCollection { return gCurrent ?: [self traitCollectionWithUserInterfaceStyle:SIMSystemStyle()]; }

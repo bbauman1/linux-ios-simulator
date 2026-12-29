@@ -163,6 +163,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 }
 - (NSInteger)numberOfSections { [self simCount]; return (NSInteger)_counts.count; }
 - (NSInteger)numberOfItemsInSection:(NSInteger)s { [self simCount]; return _counts[s].integerValue; }
+- (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
 - (void)reloadData {
   for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
   for (NSArray *k in _others) [self simRecycle:_others[k] at:nil];
