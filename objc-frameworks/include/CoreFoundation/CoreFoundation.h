@@ -11,6 +11,9 @@
 #define CF_EXPORT extern
 #endif
 #define CF_INLINE static inline
+#ifndef FOUNDATION_EXTERN
+#define FOUNDATION_EXTERN CF_EXPORT
+#endif
 #ifndef CF_RETURNS_RETAINED
 #define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
 #endif
@@ -117,9 +120,26 @@ CF_EXPORT const UInt8 *CFDataGetBytePtr(CFDataRef d);
 CF_EXPORT UInt8 *CFDataGetMutableBytePtr(CFMutableDataRef d);
 CF_EXPORT void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *bytes, CFIndex n);
 
-/// Collections always retain and compare their members, whichever callbacks they get.
-typedef struct { CFIndex version; const void *retain, *release, *copyDescription, *equal; } CFArrayCallBacks;
-typedef struct { CFIndex version; const void *retain, *release, *copyDescription, *equal, *hash; } CFDictionaryKeyCallBacks, CFSetCallBacks;
+typedef const void *(*CFAllocatorRetainCallBack)(const void *);
+typedef struct {
+  CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *);
+  void *(*allocate)(CFIndex, CFOptionFlags, void *); void *(*reallocate)(void *, CFIndex, CFOptionFlags, void *);
+  void (*deallocate)(void *, void *); CFIndex (*preferredSize)(CFIndex, CFOptionFlags, void *);
+} CFAllocatorContext;
+/// Allocators can be told apart, but memory always comes from malloc.
+CF_EXPORT CFAllocatorRef CFAllocatorCreate(CFAllocatorRef a, CFAllocatorContext *c) CF_RETURNS_RETAINED;
+CF_EXPORT void CFAllocatorGetContext(CFAllocatorRef a, CFAllocatorContext *c);
+
+/// Members must be objects. A CFArray's own `retain` callback is used when it is created. The other callbacks are ignored: collections
+/// release, compare and hash their members as objects.
+typedef struct {
+  CFIndex version; const void *(*retain)(CFAllocatorRef, const void *); void (*release)(CFAllocatorRef, const void *);
+  CFStringRef (*copyDescription)(const void *); Boolean (*equal)(const void *, const void *);
+} CFArrayCallBacks;
+typedef struct {
+  CFIndex version; const void *(*retain)(CFAllocatorRef, const void *); void (*release)(CFAllocatorRef, const void *);
+  CFStringRef (*copyDescription)(const void *); Boolean (*equal)(const void *, const void *); CFHashCode (*hash)(const void *);
+} CFDictionaryKeyCallBacks, CFSetCallBacks;
 typedef CFArrayCallBacks CFDictionaryValueCallBacks;
 CF_EXPORT const CFArrayCallBacks kCFTypeArrayCallBacks;
 CF_EXPORT const CFDictionaryKeyCallBacks kCFTypeDictionaryKeyCallBacks, kCFCopyStringDictionaryKeyCallBacks;

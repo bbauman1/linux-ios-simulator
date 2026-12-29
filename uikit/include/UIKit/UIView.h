@@ -48,6 +48,10 @@ typedef NS_OPTIONS(NSUInteger, UIViewKeyframeAnimationOptions) {
 UIKIT_EXTERN const CGFloat UIViewNoIntrinsicMetric;
 
 typedef NS_ENUM(NSInteger, UIViewTintAdjustmentMode) { UIViewTintAdjustmentModeAutomatic, UIViewTintAdjustmentModeNormal, UIViewTintAdjustmentModeDimmed };
+typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
+  UISemanticContentAttributeUnspecified, UISemanticContentAttributePlayback, UISemanticContentAttributeSpatial,
+  UISemanticContentAttributeForceLeftToRight, UISemanticContentAttributeForceRightToLeft,
+};
 @interface UIView : UIResponder <NSCoding, CALayerDelegate, UITraitEnvironment>
 @property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 @property(class, nonatomic, readonly) Class layerClass;
@@ -67,6 +71,12 @@ typedef NS_ENUM(NSInteger, UIViewTintAdjustmentMode) { UIViewTintAdjustmentModeA
 @property(nonatomic) BOOL autoresizesSubviews;
 @property(nonatomic) UIViewAutoresizing autoresizingMask;
 @property(nonatomic) UIEdgeInsets layoutMargins;
+/// Kept, but not followed yet: margins never include the parent's.
+@property(nonatomic) BOOL preservesSuperviewLayoutMargins;
+/// Kept, but not followed yet: margins always start inside the safe area.
+@property(nonatomic) BOOL insetsLayoutMarginsFromSafeArea;
+/// Kept for the app to read. Only views that arrange themselves follow it.
+@property(nonatomic) UISemanticContentAttribute semanticContentAttribute;
 @property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
 @property(nonatomic, readonly) UIEdgeInsets safeAreaInsets;
 - (void)safeAreaInsetsDidChange;

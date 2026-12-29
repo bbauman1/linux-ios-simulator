@@ -1,5 +1,6 @@
 // The old atomic functions. Clean room, from public documentation.
 #pragma once
+#include <sched.h>
 #include <stdbool.h>
 #include <stdint.h>
 static inline int32_t OSAtomicAdd32(int32_t n, volatile int32_t *v) { return __atomic_add_fetch(v, n, __ATOMIC_SEQ_CST); }
@@ -14,4 +15,9 @@ static inline bool OSAtomicCompareAndSwap32(int32_t was, int32_t to, volatile in
 static inline bool OSAtomicCompareAndSwapPtr(void *was, void *to, void *volatile *v) { return __atomic_compare_exchange_n(v, &was, to, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
 #define OSAtomicCompareAndSwap32Barrier OSAtomicCompareAndSwap32
 #define OSAtomicCompareAndSwapPtrBarrier OSAtomicCompareAndSwapPtr
+typedef int32_t OSSpinLock;
+#define OS_SPINLOCK_INIT 0
+static inline bool OSSpinLockTry(volatile OSSpinLock *l) { return OSAtomicCompareAndSwap32(0, 1, l); }
+static inline void OSSpinLockLock(volatile OSSpinLock *l) { while (!OSSpinLockTry(l)) sched_yield(); }
+static inline void OSSpinLockUnlock(volatile OSSpinLock *l) { __atomic_store_n(l, 0, __ATOMIC_RELEASE); }
 static inline void OSMemoryBarrier(void) { __atomic_thread_fence(__ATOMIC_SEQ_CST); }

@@ -37,8 +37,10 @@
 #import <UIKit/NSTextStorage.h>
 #import <UIKit/UITextView.h>
 #import <UIKit/UIPasteboard.h>
+#import <UIKit/UIMenuController.h>
 #import <UIKit/UISearchController.h>
 #import <UIKit/UIControls.h>
+#import <UIKit/UIPageControl.h>
 #import <UIKit/UIPickerView.h>
 #import <UIKit/UICalendarView.h>
 #import <UIKit/UIAlertController.h>

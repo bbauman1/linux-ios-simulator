@@ -26,6 +26,11 @@ static UITraitCollection *gCurrent;
 - (UIUserInterfaceSizeClass)horizontalSizeClass { return UIUserInterfaceSizeClassCompact; }
 - (UIUserInterfaceSizeClass)verticalSizeClass { return UIUserInterfaceSizeClassRegular; }
 - (CGFloat)displayScale { return UIScreen.mainScreen.scale; }
+- (UITraitEnvironmentLayoutDirection)layoutDirection { return (UITraitEnvironmentLayoutDirection)UIApplication.sharedApplication.userInterfaceLayoutDirection; }
+- (UIDisplayGamut)displayGamut { return UIDisplayGamutSRGB; }
+- (UIForceTouchCapability)forceTouchCapability { return UIForceTouchCapabilityUnavailable; }
+- (UIAccessibilityContrast)accessibilityContrast { return UIAccessibilityContrastNormal; }
+- (UILegibilityWeight)legibilityWeight { return UILegibilityWeightRegular; }
 - (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(UITraitCollection *)o { return o.userInterfaceStyle != _userInterfaceStyle || o.userInterfaceLevel != _userInterfaceLevel; }
 @end
 

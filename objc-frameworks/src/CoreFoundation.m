@@ -7,9 +7,18 @@ const CFAllocatorRef kCFAllocatorDefault = NULL, kCFAllocatorSystemDefault = NUL
 id simCFNull __asm__("kCFNull"), simCFTrue __asm__("kCFBooleanTrue"), simCFFalse __asm__("kCFBooleanFalse");
 const CFTimeInterval kCFAbsoluteTimeIntervalSince1970 = 978307200.0, kCFAbsoluteTimeIntervalSince1904 = 3061152000.0;
 const CFRunLoopMode kCFRunLoopDefaultMode = (CFRunLoopMode)@"kCFRunLoopDefaultMode", kCFRunLoopCommonModes = (CFRunLoopMode)@"kCFRunLoopCommonModes";
-const CFArrayCallBacks kCFTypeArrayCallBacks; const CFSetCallBacks kCFTypeSetCallBacks;
-const CFDictionaryKeyCallBacks kCFTypeDictionaryKeyCallBacks, kCFCopyStringDictionaryKeyCallBacks;
-const CFDictionaryValueCallBacks kCFTypeDictionaryValueCallBacks;
+static const void *RetainMember(CFAllocatorRef a, const void *o) { return CFRetain(o); }
+static void ReleaseMember(CFAllocatorRef a, const void *o) { CFRelease(o); }
+const CFArrayCallBacks kCFTypeArrayCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual};
+const CFSetCallBacks kCFTypeSetCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual, CFHash};
+const CFDictionaryKeyCallBacks kCFTypeDictionaryKeyCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual, CFHash},
+  kCFCopyStringDictionaryKeyCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual, CFHash};
+const CFDictionaryValueCallBacks kCFTypeDictionaryValueCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual};
+
+@interface SIMAllocator : NSObject { @public CFAllocatorContext _c; } @end
+@implementation SIMAllocator @end
+CFAllocatorRef CFAllocatorCreate(CFAllocatorRef a, CFAllocatorContext *c) { SIMAllocator *o = [SIMAllocator new]; if (c) o->_c = *c; return (CFAllocatorRef)o; }
+void CFAllocatorGetContext(CFAllocatorRef a, CFAllocatorContext *c) { *c = a ? ((SIMAllocator *)a)->_c : (CFAllocatorContext){0}; }
 
 CFTypeRef CFRetain(CFTypeRef o) { return [(id)o retain]; }
 void CFRelease(CFTypeRef o) { [(id)o release]; }
@@ -75,7 +84,12 @@ void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *b, CFIndex n) { [(NSMuta
 
 #pragma mark Collections
 
-CFArrayRef CFArrayCreate(CFAllocatorRef a, const void **v, CFIndex n, const CFArrayCallBacks *c) { return (CFArrayRef)[[NSArray alloc] initWithObjects:(const id *)v count:n]; }
+CFArrayRef CFArrayCreate(CFAllocatorRef a, const void **v, CFIndex n, const CFArrayCallBacks *c) {
+  NSArray *x = [[NSArray alloc] initWithObjects:(const id *)v count:n];
+  // The array has retained its members. If the callback is to do that, or to take over the caller's reference, undo ours.
+  if (c && c->retain && c->retain != RetainMember) for (CFIndex i = 0; i < n; i++) CFRelease(c->retain(a, v[i]));
+  return (CFArrayRef)x;
+}
 CFMutableArrayRef CFArrayCreateMutable(CFAllocatorRef a, CFIndex n, const CFArrayCallBacks *c) { return (CFMutableArrayRef)[[NSMutableArray alloc] init]; }
 CFIndex CFArrayGetCount(CFArrayRef x) { return [(NSArray *)x count]; }
 const void *CFArrayGetValueAtIndex(CFArrayRef x, CFIndex i) { return [(NSArray *)x objectAtIndex:i]; }
