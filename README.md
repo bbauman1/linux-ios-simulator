@@ -29,8 +29,9 @@ against clean-room versions of SwiftUI, UIKit and Apple's other frameworks. Use 
 
 | | Status |
 | --- | --- |
-| SwiftUI apps | ✅ 9 of our 14 test apps run and closely match iOS 18: lists, forms, navigation, tabs, menus, alerts, date pickers, animations, saved data |
-| UIKit apps | ✅ 8 of our 14 test apps run from their Swift source and closely match iOS 18: tables, collection views, tabs, Auto Layout, navigation, controls, alerts, calendars |
+| SwiftUI apps | ✅ 10 of our 14 test apps run and closely match iOS 18: lists, forms, navigation, tabs, menus, alerts, date pickers, animations, saved data |
+| UIKit apps | ✅ 9 of our 14 test apps run from their Swift source and closely match iOS 18: tables, collection views, tabs, Auto Layout, navigation, controls, alerts, calendars |
+| SwiftUI and UIKit in one app | ✅ Works in both directions |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
 | System frameworks | 🟡 SwiftData, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
@@ -93,7 +94,6 @@ Coding agents can also connect over MCP, with `./sim mcp`.
 
 ## To do
 
-- [ ] SwiftUI and UIKit in the same app through `./sim` (it works with a manual build of [`uikit-bridge/`](uikit-bridge))
 - [ ] Sheet sizes, popovers and UIKit context menus
 - [ ] Liquid Glass sheets and menus
 - [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, string catalogs, swipe buttons
