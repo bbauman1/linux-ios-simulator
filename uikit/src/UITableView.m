@@ -27,6 +27,8 @@ const CGFloat UITableViewAutomaticDimension = -1;
 @interface UITableView () <UIGestureRecognizerDelegate>
 @end
 @implementation UITableView {
+  UIContextMenuInteraction *_held;
+  NSIndexPath *_heldRow;
   NSMutableArray<SIMSection *> *_sections;  // nil: not loaded
   NSMutableDictionary<NSIndexPath *, UITableViewCell *> *_cells;
   NSMutableDictionary<NSString *, NSMutableArray *> *_spare, *_spareHeaders;
@@ -63,7 +65,26 @@ const CGFloat UITableViewAutomaticDimension = -1;
 }
 - (UIColor *)separatorColor { return _separatorColor ?: UIColor.separatorColor; }
 - (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self reloadData]; }
-- (void)setDelegate:(id<UITableViewDelegate>)d { [super setDelegate:d]; [self reloadData]; }
+- (void)setDelegate:(id<UITableViewDelegate>)d {
+  [super setDelegate:d];
+  if (!_held && [d respondsToSelector:@selector(tableView:contextMenuConfigurationForRowAtIndexPath:point:)]) [self addInteraction:_held = [[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
+  [self reloadData];
+}
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
+  id<UITableViewDelegate> d = self.delegate;
+  _heldRow = [self indexPathForRowAtPoint:p];
+  return _heldRow && [d respondsToSelector:@selector(tableView:contextMenuConfigurationForRowAtIndexPath:point:)] ? [d tableView:self contextMenuConfigurationForRowAtIndexPath:_heldRow point:p] : nil;
+}
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c highlightPreviewForItemWithIdentifier:(id)n {
+  id<UITableViewDelegate> d = self.delegate;
+  UITargetedPreview *p = [d respondsToSelector:@selector(tableView:previewForHighlightingContextMenuWithConfiguration:)] ? [d tableView:self previewForHighlightingContextMenuWithConfiguration:c] : nil;
+  UIView *cell = [self cellForRowAtIndexPath:_heldRow];
+  return p ?: cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UITableViewDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(tableView:willPerformPreviewActionForMenuWithConfiguration:animator:)]) [d tableView:self willPerformPreviewActionForMenuWithConfiguration:c animator:a];
+}
 - (void)setRowHeight:(CGFloat)h { _rowHeight = h; [self reloadData]; }
 - (void)setTableHeaderView:(UIView *)v { [_tableHeaderView removeFromSuperview]; _tableHeaderView = v; if (v) [self addSubview:v]; [self simPosition]; [self setNeedsLayout]; }
 - (void)setTableFooterView:(UIView *)v { [_tableFooterView removeFromSuperview]; _tableFooterView = v; if (v) [self addSubview:v]; [self simPosition]; [self setNeedsLayout]; }
