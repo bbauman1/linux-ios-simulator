@@ -1,3 +1,210 @@
-// The Swift half of CoreGraphics.
+// The Swift half of CoreGraphics. The initializers' names are in coregraphics-names.py.
 @_exported import CoreGraphics
 @_exported import CoreFoundation
+import Foundation
+
+public enum CGPathFillRule: Int, Sendable { case winding, evenOdd }
+
+// MARK: Transforms
+
+extension CGAffineTransform: @retroactive Equatable, @retroactive Hashable {
+  public static let identity = CGAffineTransform(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)
+  public init(translationX x: CGFloat, y: CGFloat) { self.init(a: 1, b: 0, c: 0, d: 1, tx: x, ty: y) }
+  public init(scaleX x: CGFloat, y: CGFloat) { self.init(a: x, b: 0, c: 0, d: y, tx: 0, ty: 0) }
+  public init(rotationAngle angle: CGFloat) { self = CGAffineTransformMakeRotation(angle) }
+  public init(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat, _ tx: CGFloat, _ ty: CGFloat) {
+    self.init(a: a, b: b, c: c, d: d, tx: tx, ty: ty)
+  }
+  public var isIdentity: Bool { self == .identity }
+  public func concatenating(_ t: CGAffineTransform) -> CGAffineTransform { CGAffineTransformConcat(self, t) }
+  public func translatedBy(x: CGFloat, y: CGFloat) -> CGAffineTransform { CGAffineTransformTranslate(self, x, y) }
+  public func scaledBy(x: CGFloat, y: CGFloat) -> CGAffineTransform { CGAffineTransformScale(self, x, y) }
+  public func rotated(by angle: CGFloat) -> CGAffineTransform { CGAffineTransformRotate(self, angle) }
+  public func inverted() -> CGAffineTransform { CGAffineTransformInvert(self) }
+  public static func == (l: CGAffineTransform, r: CGAffineTransform) -> Bool { CGAffineTransformEqualToTransform(l, r) }
+  public func hash(into h: inout Hasher) { for v in [a, b, c, d, tx, ty] { h.combine(v) } }
+}
+extension CGPoint { public func applying(_ t: CGAffineTransform) -> CGPoint { CGPointApplyAffineTransform(self, t) } }
+extension CGSize { public func applying(_ t: CGAffineTransform) -> CGSize { CGSizeApplyAffineTransform(self, t) } }
+extension CGRect { public func applying(_ t: CGAffineTransform) -> CGRect { CGRectApplyAffineTransform(self, t) } }
+extension CGVector {
+  public static var zero: CGVector { CGVector() }
+  public init(dx: Double, dy: Double) { self.init(dx: CGFloat(dx), dy: CGFloat(dy)) }
+  public init(dx: Int, dy: Int) { self.init(dx: CGFloat(dx), dy: CGFloat(dy)) }
+}
+private func with<T>(_ t: CGAffineTransform, _ body: (UnsafePointer<CGAffineTransform>?) -> T) -> T {
+  if t.isIdentity { return body(nil) }
+  return withUnsafePointer(to: t) { body($0) }
+}
+
+// MARK: Colours
+
+extension CGColor {
+  public var alpha: CGFloat { CGColorGetAlpha(self) }
+  public var numberOfComponents: Int { CGColorGetNumberOfComponents(self) }
+  public var components: [CGFloat]? { CGColorGetComponents(self).map { Array(UnsafeBufferPointer(start: $0, count: numberOfComponents)) } }
+  public func copy(alpha: CGFloat) -> CGColor? { CGColorCreateCopyWithAlpha(self, alpha) }
+}
+extension CGColor: @retroactive Equatable, @retroactive Hashable {
+  public static func == (a: CGColor, b: CGColor) -> Bool { CGColorEqualToColor(a, b) }
+  public func hash(into h: inout Hasher) { h.combine(components) }
+}
+extension CGColorSpace {
+  public static var sRGB: String { kCGColorSpaceSRGB }
+  public static var extendedSRGB: String { kCGColorSpaceExtendedSRGB }
+  public static var displayP3: String { kCGColorSpaceDisplayP3 }
+  public static var genericGrayGamma2_2: String { kCGColorSpaceGenericGrayGamma2_2 }
+  public var numberOfComponents: Int { CGColorSpaceGetNumberOfComponents(self) }
+  public var model: CGColorSpaceModel { CGColorSpaceGetModel(self) }
+}
+
+// MARK: Paths
+
+extension CGPath {
+  public var isEmpty: Bool { CGPathIsEmpty(self) }
+  public var currentPoint: CGPoint { CGPathGetCurrentPoint(self) }
+  public var boundingBox: CGRect { CGPathGetBoundingBox(self) }
+  public var boundingBoxOfPath: CGRect { CGPathGetPathBoundingBox(self) }
+  public func copy() -> CGPath? { CGPathCreateCopy(self) }
+  public func mutableCopy() -> CGMutablePath? { CGPathCreateMutableCopy(self) }
+  public func copy(using transform: UnsafePointer<CGAffineTransform>?) -> CGPath? { CGPathCreateCopyByTransformingPath(self, transform) }
+  public func copy(strokingWithWidth width: CGFloat, lineCap: CGLineCap, lineJoin: CGLineJoin, miterLimit: CGFloat, transform: CGAffineTransform = .identity) -> CGPath {
+    with(transform) { CGPathCreateCopyByStrokingPath(self, $0, width, lineCap, lineJoin, miterLimit) } ?? CGMutablePath()
+  }
+  public func contains(_ point: CGPoint, using rule: CGPathFillRule = .winding, transform: CGAffineTransform = .identity) -> Bool {
+    with(transform) { CGPathContainsPoint(self, $0, point, rule == .evenOdd) }
+  }
+}
+extension CGPath: @retroactive Equatable, @retroactive Hashable {
+  public static func == (a: CGPath, b: CGPath) -> Bool { CGPathEqualToPath(a, b) }
+  public func hash(into h: inout Hasher) { h.combine(boundingBox) }
+}
+extension CGMutablePath {
+  public func move(to p: CGPoint, transform t: CGAffineTransform = .identity) { with(t) { CGPathMoveToPoint(self, $0, p.x, p.y) } }
+  public func addLine(to p: CGPoint, transform t: CGAffineTransform = .identity) { with(t) { CGPathAddLineToPoint(self, $0, p.x, p.y) } }
+  public func addLines(between points: [CGPoint], transform t: CGAffineTransform = .identity) {
+    for (i, p) in points.enumerated() { if i == 0 { move(to: p, transform: t) } else { addLine(to: p, transform: t) } }
+  }
+  public func addQuadCurve(to end: CGPoint, control c: CGPoint, transform t: CGAffineTransform = .identity) {
+    with(t) { CGPathAddQuadCurveToPoint(self, $0, c.x, c.y, end.x, end.y) }
+  }
+  public func addCurve(to end: CGPoint, control1 a: CGPoint, control2 b: CGPoint, transform t: CGAffineTransform = .identity) {
+    with(t) { CGPathAddCurveToPoint(self, $0, a.x, a.y, b.x, b.y, end.x, end.y) }
+  }
+  public func addRect(_ rect: CGRect, transform t: CGAffineTransform = .identity) { with(t) { CGPathAddRect(self, $0, rect) } }
+  public func addRects(_ rects: [CGRect], transform t: CGAffineTransform = .identity) { for r in rects { addRect(r, transform: t) } }
+  public func addEllipse(in rect: CGRect, transform t: CGAffineTransform = .identity) { with(t) { CGPathAddEllipseInRect(self, $0, rect) } }
+  public func addRoundedRect(in rect: CGRect, cornerWidth: CGFloat, cornerHeight: CGFloat, transform t: CGAffineTransform = .identity) {
+    with(t) { CGPathAddRoundedRect(self, $0, rect, cornerWidth, cornerHeight) }
+  }
+  public func addArc(center: CGPoint, radius: CGFloat, startAngle: CGFloat, endAngle: CGFloat, clockwise: Bool, transform t: CGAffineTransform = .identity) {
+    with(t) { CGPathAddArc(self, $0, center.x, center.y, radius, startAngle, endAngle, clockwise) }
+  }
+  public func addRelativeArc(center: CGPoint, radius: CGFloat, startAngle: CGFloat, delta: CGFloat, transform t: CGAffineTransform = .identity) {
+    addArc(center: center, radius: radius, startAngle: startAngle, endAngle: startAngle + delta, clockwise: delta < 0, transform: t)
+  }
+  public func addArc(tangent1End a: CGPoint, tangent2End b: CGPoint, radius: CGFloat, transform t: CGAffineTransform = .identity) {
+    with(t) { CGPathAddArcToPoint(self, $0, a.x, a.y, b.x, b.y, radius) }
+  }
+  public func addPath(_ path: CGPath, transform t: CGAffineTransform = .identity) { with(t) { CGPathAddPath(self, $0, path) } }
+  public func closeSubpath() { CGPathCloseSubpath(self) }
+}
+
+// MARK: Images and gradients
+
+extension CGImage {
+  public var width: Int { CGImageGetWidth(self) }
+  public var height: Int { CGImageGetHeight(self) }
+  public var bitsPerComponent: Int { CGImageGetBitsPerComponent(self) }
+  public var bitsPerPixel: Int { CGImageGetBitsPerPixel(self) }
+  public var bytesPerRow: Int { CGImageGetBytesPerRow(self) }
+  public var alphaInfo: CGImageAlphaInfo { CGImageGetAlphaInfo(self) }
+  public var bitmapInfo: CGBitmapInfo { CGImageGetBitmapInfo(self) }
+  public var colorSpace: CGColorSpace? { CGImageGetColorSpace(self) }
+  public var dataProvider: CGDataProvider? { CGImageGetDataProvider(self) }
+  public func cropping(to rect: CGRect) -> CGImage? { CGImageCreateWithImageInRect(self, rect) }
+}
+extension CGDataProvider { public var data: Data? { CGDataProviderCopyNSData(self) } }
+
+// MARK: Drawing
+
+extension CGContext {
+  public func saveGState() { CGContextSaveGState(self) }
+  public func restoreGState() { CGContextRestoreGState(self) }
+  public var ctm: CGAffineTransform { CGContextGetCTM(self) }
+  public func translateBy(x: CGFloat, y: CGFloat) { CGContextTranslateCTM(self, x, y) }
+  public func scaleBy(x: CGFloat, y: CGFloat) { CGContextScaleCTM(self, x, y) }
+  public func rotate(by angle: CGFloat) { CGContextRotateCTM(self, angle) }
+  public func concatenate(_ t: CGAffineTransform) { CGContextConcatCTM(self, t) }
+
+  public func setFillColor(_ c: CGColor) { CGContextSetFillColorWithColor(self, c) }
+  public func setStrokeColor(_ c: CGColor) { CGContextSetStrokeColorWithColor(self, c) }
+  public func setFillColor(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { CGContextSetRGBFillColor(self, red, green, blue, alpha) }
+  public func setStrokeColor(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { CGContextSetRGBStrokeColor(self, red, green, blue, alpha) }
+  public func setFillColor(gray: CGFloat, alpha: CGFloat) { CGContextSetRGBFillColor(self, gray, gray, gray, alpha) }
+  public func setStrokeColor(gray: CGFloat, alpha: CGFloat) { CGContextSetRGBStrokeColor(self, gray, gray, gray, alpha) }
+  public func setLineWidth(_ width: CGFloat) { CGContextSetLineWidth(self, width) }
+  public func setLineCap(_ cap: CGLineCap) { CGContextSetLineCap(self, cap) }
+  public func setLineJoin(_ join: CGLineJoin) { CGContextSetLineJoin(self, join) }
+  public func setMiterLimit(_ limit: CGFloat) { CGContextSetMiterLimit(self, limit) }
+  public func setLineDash(phase: CGFloat, lengths: [CGFloat]) { CGContextSetLineDash(self, phase, lengths, lengths.count) }
+  public func setAlpha(_ alpha: CGFloat) { CGContextSetAlpha(self, alpha) }
+  public func setBlendMode(_ mode: CGBlendMode) { CGContextSetBlendMode(self, mode) }
+  public func setShadow(offset: CGSize, blur: CGFloat, color: CGColor?) { CGContextSetShadowWithColor(self, offset, blur, color) }
+  public func setShadow(offset: CGSize, blur: CGFloat) { setShadow(offset: offset, blur: blur, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1.0 / 3)) }
+  public func setShouldAntialias(_ on: Bool) { CGContextSetShouldAntialias(self, on) }
+  public func setAllowsAntialiasing(_ on: Bool) { CGContextSetAllowsAntialiasing(self, on) }
+
+  public func beginPath() { CGContextBeginPath(self) }
+  public func closePath() { CGContextClosePath(self) }
+  public func move(to p: CGPoint) { CGContextMoveToPoint(self, p.x, p.y) }
+  public func addLine(to p: CGPoint) { CGContextAddLineToPoint(self, p.x, p.y) }
+  public func addLines(between points: [CGPoint]) { CGContextAddLines(self, points, points.count) }
+  public func addQuadCurve(to end: CGPoint, control c: CGPoint) { CGContextAddQuadCurveToPoint(self, c.x, c.y, end.x, end.y) }
+  public func addCurve(to end: CGPoint, control1 a: CGPoint, control2 b: CGPoint) { CGContextAddCurveToPoint(self, a.x, a.y, b.x, b.y, end.x, end.y) }
+  public func addArc(center: CGPoint, radius: CGFloat, startAngle: CGFloat, endAngle: CGFloat, clockwise: Bool) {
+    CGContextAddArc(self, center.x, center.y, radius, startAngle, endAngle, clockwise ? 1 : 0)
+  }
+  public func addArc(tangent1End a: CGPoint, tangent2End b: CGPoint, radius: CGFloat) { CGContextAddArcToPoint(self, a.x, a.y, b.x, b.y, radius) }
+  public func addRect(_ rect: CGRect) { CGContextAddRect(self, rect) }
+  public func addRects(_ rects: [CGRect]) { for r in rects { addRect(r) } }
+  public func addEllipse(in rect: CGRect) { CGContextAddEllipseInRect(self, rect) }
+  public func addPath(_ path: CGPath) { CGContextAddPath(self, path) }
+
+  public func clip(using rule: CGPathFillRule = .winding) { if rule == .evenOdd { CGContextEOClip(self) } else { CGContextClip(self) } }
+  public func clip(to rect: CGRect) { CGContextClipToRect(self, rect) }
+  public func clip(to rects: [CGRect]) { beginPath(); addRects(rects); clip() }
+  public var boundingBoxOfClipPath: CGRect { CGContextGetClipBoundingBox(self) }
+  public func drawPath(using mode: CGPathDrawingMode) { CGContextDrawPath(self, mode) }
+  public func fillPath(using rule: CGPathFillRule = .winding) { if rule == .evenOdd { CGContextEOFillPath(self) } else { CGContextFillPath(self) } }
+  public func strokePath() { CGContextStrokePath(self) }
+  public func fill(_ rect: CGRect) { CGContextFillRect(self, rect) }
+  public func fill(_ rects: [CGRect]) { for r in rects { fill(r) } }
+  public func stroke(_ rect: CGRect) { CGContextStrokeRect(self, rect) }
+  public func stroke(_ rect: CGRect, width: CGFloat) { CGContextStrokeRectWithWidth(self, rect, width) }
+  public func clear(_ rect: CGRect) { CGContextClearRect(self, rect) }
+  public func fillEllipse(in rect: CGRect) { CGContextFillEllipseInRect(self, rect) }
+  public func strokeEllipse(in rect: CGRect) { CGContextStrokeEllipseInRect(self, rect) }
+  public func strokeLineSegments(between points: [CGPoint]) { CGContextStrokeLineSegments(self, points, points.count) }
+
+  public func draw(_ image: CGImage, in rect: CGRect) { CGContextDrawImage(self, rect, image) }
+  public func drawLinearGradient(_ gradient: CGGradient, start: CGPoint, end: CGPoint, options: CGGradientDrawingOptions) {
+    CGContextDrawLinearGradient(self, gradient, start, end, options)
+  }
+  public func drawRadialGradient(_ gradient: CGGradient, startCenter: CGPoint, startRadius: CGFloat, endCenter: CGPoint, endRadius: CGFloat, options: CGGradientDrawingOptions) {
+    CGContextDrawRadialGradient(self, gradient, startCenter, startRadius, endCenter, endRadius, options)
+  }
+  public func beginTransparencyLayer(auxiliaryInfo: NSDictionary?) { CGContextBeginTransparencyLayer(self, nil) }
+  public func endTransparencyLayer() { CGContextEndTransparencyLayer(self) }
+
+  public var width: Int { CGBitmapContextGetWidth(self) }
+  public var height: Int { CGBitmapContextGetHeight(self) }
+  public var bytesPerRow: Int { CGBitmapContextGetBytesPerRow(self) }
+  public var bitsPerPixel: Int { CGBitmapContextGetBitsPerPixel(self) }
+  public var data: UnsafeMutableRawPointer? { CGBitmapContextGetData(self) }
+  public func makeImage() -> CGImage? { CGBitmapContextCreateImage(self) }
+  public var interpolationQuality: CGInterpolationQuality {
+    get { .default }
+    set { CGContextSetInterpolationQuality(self, newValue) }
+  }
+}

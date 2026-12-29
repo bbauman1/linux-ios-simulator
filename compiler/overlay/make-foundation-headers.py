@@ -94,6 +94,8 @@ OPEN = re.compile(r'^@(interface|protocol)\b(?!.*;\s*$)')
 
 def is_object(t): return bool(re.search(r'\*\s*$|^\s*(id|Class|instancetype)\b|\^', t)) and '**' not in t
 
+def plain(t): return re.sub(r'\bnullable\s+', '', t).strip()
+
 def convert(text):
     lines, out, i = text.split('\n'), [], 0
     while i < len(lines):
@@ -104,13 +106,12 @@ def convert(text):
         setters = {}
         for l in block:
             m = SETTER.match(l)
-            if m: setters[(m[1], m[2][0].lower() + m[2][1:])] = m[3].strip()
-            if m: setters[(m[1], m[2])] = m[3].strip()
+            if m: setters[(m[1], m[2][0].lower() + m[2][1:])] = setters[(m[1], m[2])] = plain(m[3])
         done, seen = set(), set()
         for l in block:
             m = GETTER.match(l)
             if m:
-                sign, t, name, rest = m[1], m[2].strip(), m[3], m[4]
+                sign, t, name, rest = m[1], plain(m[2]), m[3], m[4]
                 skip = CLASS_METHODS if sign == '+' else METHODS
                 if t not in ('void', 'oneway void', 'instancetype', 'IBAction') and name not in skip and '^' not in t \
                         and '(' not in t and (sign, name) not in seen:
@@ -128,7 +129,7 @@ def convert(text):
                     if st == t and re.match(r'(id\b|NS(?!Zone)\w+(<.*>)?\s*\*$)', t):
                         attrs.append('copy' if 'NSString' in t else 'strong')
                     if is_object(t) or t in ('const char*', 'const char *'):
-                        attrs.append('nullable' if name in NULLABLE else 'nonnull')
+                        attrs.append('nullable' if name in NULLABLE or 'nullable' in m[2] else 'nonnull')
                     if st == t: done.add((sign, pname))
                     out.append(f"@property ({', '.join(a for a in attrs if a)}) {t} {pname};{rest}")
                     continue
@@ -150,7 +151,8 @@ BRIDGED = {'NSString': 'String', 'NSArray': 'Array', 'NSDictionary': 'Dictionary
 # Value types that come from swift-foundation's FoundationEssentials module.
 VALUES = {'NSData': 'Data', 'NSDate': 'Date', 'NSURL': 'URL', 'NSUUID': 'UUID', 'NSIndexPath': 'IndexPath', 'NSLocale': 'Locale',
           'NSTimeZone': 'TimeZone', 'NSCalendar': 'Calendar', 'NSDateComponents': 'DateComponents', 'NSDateInterval': 'DateInterval',
-          'NSURLComponents': 'URLComponents', 'NSURLQueryItem': 'URLQueryItem', 'NSNotification': 'Foundation.Notification'}
+          'NSURLComponents': 'URLComponents', 'NSURLQueryItem': 'URLQueryItem', 'NSNotification': 'Foundation.Notification',
+          'NSCharacterSet': 'Foundation.CharacterSet', 'NSIndexSet': 'Foundation.IndexSet', 'NSURLRequest': 'Foundation.URLRequest'}
 NAMES = {**{k: 'Swift.' + v for k, v in BRIDGED.items()}, **{k: (v if '.' in v else 'FoundationEssentials.' + v) for k, v in VALUES.items()}}
 
 def bridge(text):
@@ -201,7 +203,7 @@ ENUM_MACROS = """
 """
 
 # Types whose values GNUstep declares away from the typedef: (header, type, how the value names start).
-LOOSE = [('NSJSONSerialization.h', 'NSJSONReadingOptions', 'NSJSONReading'), ('NSJSONSerialization.h', 'NSJSONWritingOptions', 'NSJSONWriting'),
+LOOSE = [('NSURLRequest.h', 'NSURLRequestCachePolicy', 'NSURLRequestUseProtocolCachePolicy'), ('NSJSONSerialization.h', 'NSJSONReadingOptions', 'NSJSONReading'), ('NSJSONSerialization.h', 'NSJSONWritingOptions', 'NSJSONWriting'),
          ('NSPropertyList.h', 'NSPropertyListMutabilityOptions', 'NSPropertyList(Immutable|Mutable)'),
          ('NSRegularExpression.h', 'NSRegularExpressionOptions', None), ('NSRegularExpression.h', 'NSMatchingFlags', None),
          ('NSRegularExpression.h', 'NSMatchingOptions', None),
@@ -220,7 +222,7 @@ def loose(text, name, start):
         body = '\n' + blocks[0][1]; text = text[:blocks[0].start()] + text[blocks[0].end():]
     # GNUstep's own extra values would keep the compiler from finding the common prefix.
     body = re.sub(r'^\s*GS\w+[^\n]*\n', '', body, flags=re.M)
-    kind = 'NS_ENUM' if name.endswith('Directory') else 'NS_OPTIONS'
+    kind = 'NS_ENUM' if name.endswith(('Directory', 'Policy')) else 'NS_OPTIONS'
     text, k = typedef.subn(lambda m: f'typedef {kind}(NSUInteger, {name}) {{{body}}};', text)
     if not body.strip() or k != 1: sys.exit(f'{name}: not converted')
     return text
@@ -233,7 +235,25 @@ FIXES = {
     'NSUUID.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
     'NSCalendar.h': [(r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)')],
     'NSTimeZone.h': [(r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSString *name;')],
-    'NSNotification.h': [(r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;')],
+    'NSNotification.h': [(r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;'), (r'(?<=ForName: \()NSNotificationName', 'nullable NSNotificationName')],
+    'NSAttributedString.h': [(r'NSDictionary\s*\*\)', 'NSDictionary<NSAttributedStringKey, id> *)'), (r'(?<=[aA]ttribute: \()NSString\s*\*', 'NSAttributedStringKey'),
+                             (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
+                             (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
+    # FoundationEssentials uses these options too.
+    'NSString.h': [(r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
+                   (r'^(- )\(instancetype\)(?= initWith(?:Bytes|BytesNoCopy|UTF8String|Data):)', r'\1(nullable instancetype)'), (r'nullable NSDictionary\*\)locale', 'nullable id)locale'),
+                   (r'(?<=: \()(NSUInteger \*)(?=\)(?:startIndex|lineEndIndex|contentsEndIndex|endIndex|contentsEnd))', r'nullable \1'),
+                   (r'(?<=options: \()NSUInteger(?=\)\s*mask)', 'NSStringCompareOptions')],
+    'NSCharacterSet.h': [(r'^\+ \(id\)(?= characterSetWithContentsOfFile)', '+ (nullable instancetype)'), (r'^\+ \(id\)', '+ (instancetype)'), (r'nonnull\) id (?=\w+CharacterSet;)', 'nonnull) NSCharacterSet *')],
+    'NSProcessInfo.h': [(r'^@class NSArray;', '#import <Foundation/NSArray.h>'), (r'^@class NSDictionary;', '#import <Foundation/NSDictionary.h>'), (r'nullable\) NSArray\* arguments', 'nonnull) NSArray<NSString *> *arguments'), (r'nullable\) NSDictionary\* environment', 'nonnull) NSDictionary<NSString *, NSString *> *environment')],
+    'NSFileManager.h': [(r'^@class NSArray;', '#import <Foundation/NSArray.h>'), (r'(?<=includingPropertiesForKeys: \()NSArray\*(?=\))', 'nullable NSArray<NSString *> *')],
+    'NSFileHandle.h': [(r'^\+ \((?:id|instancetype)\) fileHandleWith(Standard\w+|NullDevice);', r'@property (class, readonly, nonnull) NSFileHandle *fileHandleWith\1;')],
+    'NSIndexSet.h': [(r'^\+ \(id\)', '+ (instancetype)'), (r'^- \(id\)(?= init)', '- (instancetype)')],
+    # Regions are added per declaration below, and one can't open inside another.
+    'NSURLSession.h': [(r'^NS_ASSUME_NONNULL_(BEGIN|END)$', '')],
+    'NSURLRequest.h': [(r'^- \(void\) set(?!Debug|Assumes|Value)([A-Z]\w*): \(([^)]*?)\s*\)\w+;',
+                        lambda m: f"@property (readwrite, nonatomic{', copy, nullable' if '*' in m[2] else ''}) {m[2]} {m[1] if m[1][1].isupper() else m[1][0].lower() + m[1][1:]};"),
+                       (r'^- \(NSString \*\)(?= valueForHTTPHeaderField)', '- (nullable NSString *)'), (r'(?<=setValue: \()NSString', 'nullable NSString')],
     'NSData.h': [(r'nonnull\) const void\s*\*\s*bytes;', 'nullable) const void *bytes;')],
 }
 

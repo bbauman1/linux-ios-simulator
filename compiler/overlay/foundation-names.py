@@ -11,7 +11,7 @@ for root, _, files in os.walk(os.path.join(out, 'Foundation')):
         if f.endswith('.h'): declared |= set(re.findall(r'@interface\s+(NS\w+)\s*(?:<\w[^>]*>)?\s*:', open(os.path.join(root, f), errors='replace').read()))
 # Classes that lose the NS prefix in Swift. Those with a Swift value type (NSURL, NSData, NSDate...) keep it.
 DROP = '''NSBlockOperation NSBundle NSByteCountFormatter NSCachedURLResponse NSDateComponentsFormatter NSDateFormatter
-NSDateIntervalFormatter NSDimension NSEnergyFormatter NSFileHandle NSFileWrapper NSFormatter
+NSDateIntervalFormatter NSEnergyFormatter NSFileHandle NSFileWrapper NSFormatter
 NSHTTPCookie NSHTTPCookieStorage NSHTTPURLResponse NSHost NSInputStream NSISO8601DateFormatter NSJSONSerialization
 NSLengthFormatter NSMassFormatter NSMeasurementFormatter NSMessagePort NSNetService NSNetServiceBrowser
 NSNotificationQueue NSNumberFormatter NSOperation NSOperationQueue NSOutputStream
@@ -24,6 +24,8 @@ NSUnitTemperature NSUnitVolume NSURLAuthenticationChallenge NSURLCache NSURLCred
 NSURLProtectionSpace NSURLProtocol NSURLResponse NSURLSession NSURLSessionConfiguration NSURLSessionDataTask
 NSURLSessionDownloadTask NSURLSessionStreamTask NSURLSessionTask NSURLSessionUploadTask
 NSValueTransformer NSXMLDTD NSXMLDTDNode NSXMLDocument NSXMLElement NSXMLNode NSXMLParser NSDirectoryEnumerator'''.split()
+PROTOCOLS = '''NSURLSessionDelegate NSURLSessionTaskDelegate NSURLSessionDataDelegate NSURLSessionDownloadDelegate NSURLProtocolClient
+NSURLAuthenticationChallengeSender NSStreamDelegate NSXMLParserDelegate NSNetServiceBrowserDelegate NSNetServiceDelegate'''.split()
 SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'NSFileManager.DirectoryEnumerator'}
 # NSFileManager, NSNotificationCenter and NSProcessInfo get their names in Foundation/Names.swift instead, because
 # FoundationEssentials has classes with the short names and only a Swift declaration hides those.
@@ -35,10 +37,10 @@ NSDirectoryEnumerationOptions NSFileManager.DirectoryEnumerationOptions|NSCalend
 NSDateFormatterStyle DateFormatter.Style|NSDateFormatterBehavior DateFormatter.Behavior|NSNumberFormatterStyle NumberFormatter.Style
 NSNumberFormatterBehavior NumberFormatter.Behavior|NSNumberFormatterRoundingMode NumberFormatter.RoundingMode
 NSNumberFormatterPadPosition NumberFormatter.PadPosition|NSByteCountFormatterCountStyle ByteCountFormatter.CountStyle
-NSByteCountFormatterUnits ByteCountFormatter.Units|NSStringCompareOptions NSString.CompareOptions
-NSStringEnumerationOptions NSString.EnumerationOptions|NSDataSearchOptions NSData.SearchOptions
+NSByteCountFormatterUnits ByteCountFormatter.Units
+NSStringEnumerationOptions NSString.EnumerationOptions|NSStringEncodingConversionOptions NSString.EncodingConversionOptions|NSDataSearchOptions NSData.SearchOptions
 NSDataBase64EncodingOptions NSData.Base64EncodingOptions|NSDataBase64DecodingOptions NSData.Base64DecodingOptions
-NSOperationQueuePriority Operation.QueuePriority|NSQualityOfService QualityOfService|NSURLSessionTaskState URLSessionTask.State
+NSURLRequestCachePolicy NSURLRequest.CachePolicy|NSOperationQueuePriority Operation.QueuePriority|NSQualityOfService QualityOfService|NSURLSessionTaskState URLSessionTask.State
 NSURLSessionResponseDisposition URLSession.ResponseDisposition|NSURLSessionAuthChallengeDisposition URLSession.AuthChallengeDisposition
 NSURLCredentialPersistence URLCredential.Persistence|NSURLCacheStoragePolicy URLCache.StoragePolicy|NSStreamEvent Stream.Event
 NSStreamStatus Stream.Status|NSPostingStyle NotificationQueue.PostingStyle|NSNotificationCoalescing NotificationQueue.NotificationCoalescing
@@ -49,6 +51,10 @@ NSComparisonPredicateOptions NSComparisonPredicate.Options|NSCompoundPredicateTy
 NSExpressionType NSExpression.ExpressionType|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
 NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options'''
 TYPEDEFS = {'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key'}
+# Constants of a type above become its members, so these need no type name.
+GLOBALS = {'NSRunLoopCommonModes': 'common', 'NSDefaultRunLoopMode': 'default'}
+ENUMERATORS = '''NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberFormatterCurrencyStyle currency
+NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut'''
 # Selectors whose documented Swift name isn't what the compiler would work out.
 METHODS = {'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
@@ -62,8 +68,18 @@ objectForInfoDictionaryKey: object(forInfoDictionaryKey:)|localizedStringForKey:
 'NSRunLoop': 'addTimer:forMode: add(_:forMode:)|addPort:forMode: add(_:forMode:)|runMode:beforeDate: run(mode:before:)',
 'NSJSONSerialization': '''JSONObjectWithData:options:error: jsonObject(with:options:)|dataWithJSONObject:options:error: data(withJSONObject:options:)
 isValidJSONObject: isValidJSONObject(_:)''',
+'NSString': 'componentsSeparatedByCharactersInSet: components(separatedBy:)|stringByPaddingToLength:withString:startingAtIndex: padding(toLength:withPad:startingAt:)',
+'NSCharacterSet': 'characterSetWithCharactersInString: init(charactersIn:)|characterSetWithRange: init(range:)|characterSetWithBitmapRepresentation: init(bitmapRepresentation:)',
+'NSMutableCharacterSet': '''addCharactersInRange: addCharacters(in:)|addCharactersInString: addCharacters(in:)|removeCharactersInRange: removeCharacters(in:)
+removeCharactersInString: removeCharacters(in:)|formIntersectionWithCharacterSet: formIntersection(with:)|formUnionWithCharacterSet: formUnion(with:)''',
 'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)'}
-CLASS_LEVEL = {'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
+SETS = '''controlCharacterSet controlCharacters|whitespaceCharacterSet whitespaces|whitespaceAndNewlineCharacterSet whitespacesAndNewlines
+decimalDigitCharacterSet decimalDigits|letterCharacterSet letters|lowercaseLetterCharacterSet lowercaseLetters|uppercaseLetterCharacterSet uppercaseLetters
+nonBaseCharacterSet nonBaseCharacters|alphanumericCharacterSet alphanumerics|decomposableCharacterSet decomposables|illegalCharacterSet illegalCharacters
+punctuationCharacterSet punctuationCharacters|capitalizedLetterCharacterSet capitalizedLetters|symbolCharacterSet symbols|newlineCharacterSet newlines
+URLFragmentAllowedCharacterSet urlFragmentAllowed|URLHostAllowedCharacterSet urlHostAllowed|URLPasswordAllowedCharacterSet urlPasswordAllowed
+URLPathAllowedCharacterSet urlPathAllowed|URLQueryAllowedCharacterSet urlQueryAllowed|URLUserAllowedCharacterSet urlUserAllowed'''
+CLASS_LEVEL = {'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
 
 SET = 'Object Bool Double Float Integer'.split()
 def write_methods(f, c):
@@ -77,14 +93,23 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     for c in sorted((set(DROP) | set(SPECIAL)) & declared):
         f.write(f'- Name: {c}\n  SwiftName: {SPECIAL.get(c, c[2:])}\n')
         if c in METHODS: write_methods(f, c)
-    for c in 'NSNotificationCenter', 'NSFileManager':
+    for c in 'NSNotificationCenter', 'NSFileManager', 'NSString', 'NSMutableCharacterSet', 'NSCharacterSet':
         f.write(f'- Name: {c}\n'); write_methods(f, c)
+    f.write('  Properties:\n')
+    for pair in re.split(r'[|\n]', SETS):
+        f.write("  - Name: {}\n    PropertyKind: Class\n    SwiftName: {}\n".format(*pair.split()))
     # Without these the compiler drops "URL" from the end, because the class is a URL too.
     f.write('- Name: NSURL\n  Properties:\n')
     for p in 'baseURL', 'absoluteURL', 'filePathURL':
         f.write(f'  - Name: {p}\n    PropertyKind: Instance\n    SwiftName: {p}\n')
     f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
     for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
+    f.write('Protocols:\n')
+    for p in PROTOCOLS: f.write(f'- Name: {p}\n  SwiftName: {p[2:]}\n')
+    f.write('Globals:\n')
+    for c, n in GLOBALS.items(): f.write(f'- Name: {c}\n  SwiftName: {n}\n')
+    f.write('Enumerators:\n')
+    for pair in re.split(r'[|\n]', ENUMERATORS): f.write('- Name: {}\n  SwiftName: {}\n'.format(*pair.split()))
     f.write('Tags:\n')
     for pair in re.split(r'[|\n]', TAGS):
         f.write('- Name: {}\n  SwiftName: {}\n'.format(*pair.split()))

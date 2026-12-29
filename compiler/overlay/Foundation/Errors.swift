@@ -39,7 +39,7 @@ public func _convertErrorToNSError(_ error: Error) -> NSError {
 
 // The runtime looks this up by name to fill in an NSError made from a Swift error.
 public func _getErrorDefaultUserInfo<T: Error>(_ error: T) -> AnyObject? {
-  var info = (error as? any CustomNSError)?.errorUserInfo ?? [:]
+  var info = (error as? any CustomNSError)?.errorUserInfo ?? (error as? CocoaError)?.userInfo ?? [:]
   if let e = error as? any LocalizedError {
     info[NSLocalizedDescriptionKey] = info[NSLocalizedDescriptionKey] ?? e.errorDescription
     info[NSLocalizedFailureReasonErrorKey] = info[NSLocalizedFailureReasonErrorKey] ?? e.failureReason
