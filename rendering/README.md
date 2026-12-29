@@ -130,6 +130,12 @@ or glyph data is used. The average error is 0.3%, or about 0.4 to 0.5% on string
 only just fits can still wrap differently.
 The adjusted copy of Inter exists only in memory; asking for "Inter" gives the original.
 
+## Picker wheels
+
+`sr_wheel_row` gives the transform, position and brightness of one row of a picker wheel, and `sr_wheel_rows_at` turns a tap
+back into a row. The drum was fitted to iOS 18.0's wheels, 216 and 172 points high, in `test-apps/10-calendar-uikit`; other heights
+are in between or extended from those. iOS cuts rows at the edges of the band while they move through it; that is up to the caller.
+
 ## Known gaps
 
 - Chinese text can break a character earlier than Apple's before a quotation mark. The last line of justified
