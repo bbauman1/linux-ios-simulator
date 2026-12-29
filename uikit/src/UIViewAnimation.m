@@ -124,6 +124,16 @@ static NSMutableArray<SIMTrack *> *gKeyframes;
   if (i) sr_release(i);
   return v;
 }
+- (UIView *)resizableSnapshotViewFromRect:(CGRect)r afterScreenUpdates:(BOOL)after withCapInsets:(UIEdgeInsets)i {
+  UIView *all = [self snapshotViewAfterScreenUpdates:after], *v = [[UIView alloc] initWithFrame:CGRectZero];
+  [UIView performWithoutAnimation:^{
+    v.frame = (CGRect){CGPointZero, r.size};
+    v.clipsToBounds = YES;
+    all.frame = CGRectMake(-r.origin.x, -r.origin.y, self.bounds.size.width, self.bounds.size.height);
+    [v addSubview:all];
+  }];
+  return v;
+}
 - (BOOL)drawViewHierarchyInRect:(CGRect)r afterScreenUpdates:(BOOL)after {
   CGContextRef c = UIGraphicsGetCurrentContext();
   if (!c) return NO;

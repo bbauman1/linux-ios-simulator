@@ -83,6 +83,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (void)drawInRect:(CGRect)rect;
 - (void)drawInRect:(CGRect)rect blendMode:(CGBlendMode)mode alpha:(CGFloat)alpha;
 - (void)drawAtPoint:(CGPoint)point;
+- (void)drawAtPoint:(CGPoint)point blendMode:(CGBlendMode)mode alpha:(CGFloat)alpha;
 @end
 /// There is no photo library: the picture becomes a PNG file in the app's own Photos folder. The selector takes
 /// the image, an NSError and the context, as in image:didFinishSavingWithError:contextInfo:.

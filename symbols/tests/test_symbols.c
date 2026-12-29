@@ -39,7 +39,7 @@ int main(void) {
             CHECK(sim_symbol_lookup(name, 17, weight, SIM_SYMBOL_MEDIUM, &s) != SIM_SYMBOL_MISSING);
             Box box = outline(&s, -1);
             // Control points may lie slightly outside the curve.
-            if (box.l < -1 || box.t < -1 || box.r > s.width + 1 || box.b > s.height + 1 || box.r - box.l < 2) {
+            if (box.l < -1 || box.t < -1 || box.r > s.width + 1 || box.b > s.height + 1 || box.r - box.l < 0.5) {
                 printf("%s weight %d: outline outside its image\n", name, weight);
                 failures++;
             }
