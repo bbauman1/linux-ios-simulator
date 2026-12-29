@@ -1,0 +1,190 @@
+import Foundation
+
+@MainActor
+struct NodeContext {
+    unowned let host: ViewHost
+    weak var parent: Node?
+}
+
+/// One position in the view tree. A node outlives the view values that describe it, so it is
+/// where state, subscriptions and identity live.
+@MainActor
+class Node {
+    unowned let host: ViewHost
+    weak var parent: Node?
+    let depth: Int
+    let id: Int
+    private(set) var view: (any View)?
+    private(set) var env = EnvironmentValues()
+    private(set) var isMounted = true
+    private var itemCache: (epoch: Int, items: [LayoutItem])?
+
+    init(_ context: NodeContext) {
+        host = context.host
+        parent = context.parent
+        depth = (context.parent?.depth ?? 0) + 1
+        id = context.host.nextNodeID()
+    }
+
+    /// Child nodes in view order.
+    var children: [Node] { [] }
+
+    /// Takes a new view value of the same type, or a new environment, or both.
+    func update(_ view: any View, _ env: EnvironmentValues) {
+        self.view = view
+        self.env = env
+    }
+
+    func willUnmount() {}
+    final func unmount() {
+        guard isMounted else { return }
+        for child in children { child.unmount() }
+        willUnmount()
+        isMounted = false
+    }
+
+    /// Reuses `node` if it already shows this type of view, otherwise replaces it.
+    final func reconcile(_ node: Node?, _ view: any View, _ env: EnvironmentValues) -> Node {
+        if let node, let old = node.view, type(of: old) == type(of: view) {
+            node.update(view, env)
+            return node
+        }
+        node?.unmount()
+        let new = makeNode(for: view, NodeContext(host: host, parent: self))
+        new.update(view, env)
+        return new
+    }
+
+    // MARK: Layout items
+
+    /// The things this node contributes to the nearest layout container. A `Group` or `ForEach`
+    /// contributes one item per child, an `EmptyView` none.
+    final var items: [LayoutItem] {
+        if let itemCache, itemCache.epoch == host.epoch { return itemCache.items }
+        let items = makeItems()
+        itemCache = (host.epoch, items)
+        return items
+    }
+    func makeItems() -> [LayoutItem] { children.flatMap(\.items) }
+
+    /// The node's content as one item, for places that hold a single view.
+    final func singleItem(alignment: Alignment = .center) -> LayoutItem? {
+        let items = items
+        if items.count <= 1 { return items.first }
+        return LayoutContainerItem(id: host.itemID(id, -1), layout: ZStackLayout(alignment: alignment), items: items, env: env)
+    }
+
+    // MARK: Preferences
+
+    func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
+        var result: K.Value?
+        for child in children {
+            guard let next = child.preference(key) else { continue }
+            if var value = result {
+                K.reduce(value: &value) { next }
+                result = value
+            } else {
+                result = next
+            }
+        }
+        return result
+    }
+}
+
+@MainActor
+func makeNode(for view: any View, _ context: NodeContext) -> Node {
+    if let primitive = view as? any PrimitiveView { return primitive.makeNode(context) }
+    func composite<V: View>(_ view: V) -> Node { CompositeNode<V>(context) }
+    return composite(view)
+}
+
+/// A node whose content comes from running user code that may read state.
+@MainActor
+class EvaluatingNode: Node {
+    private(set) var needsEvaluation = true
+    private var dependencies: [ObjectIdentifier: StateLocationBase] = [:]
+
+    final func invalidate() {
+        guard isMounted, !needsEvaluation else { return }
+        needsEvaluation = true
+        host.enqueue(self)
+    }
+
+    /// Runs `work`, recording the state and observable properties it reads.
+    final func evaluate<T>(_ work: () -> T) -> T {
+        needsEvaluation = false
+        for location in dependencies.values { location.removeDependent(self) }
+        dependencies = [:]
+        let previous = StateTracking.current
+        StateTracking.current = self
+        defer { StateTracking.current = previous }
+        let reference = WeakNode(node: self)
+        return withObservationTracking(work) {
+            onMain { reference.node?.invalidate() }
+        }
+    }
+
+    final func addDependency(_ location: StateLocationBase) {
+        guard dependencies.updateValue(location, forKey: ObjectIdentifier(location)) == nil else { return }
+        location.addDependent(self)
+    }
+
+    /// Re-runs the user code with the current view value and environment.
+    func reevaluate() {}
+
+    override func willUnmount() {
+        super.willUnmount()
+        for location in dependencies.values { location.removeDependent(self) }
+        dependencies = [:]
+    }
+}
+
+struct WeakNode: @unchecked Sendable { weak var node: EvaluatingNode? }
+
+/// Runs now when already on the main thread, otherwise soon.
+func onMain(_ work: @escaping @MainActor () -> Void) {
+    if Thread.isMainThread {
+        MainActor.assumeIsolated(work)
+    } else {
+        nonisolated(unsafe) let work = work
+        DispatchQueue.main.async { MainActor.assumeIsolated { work() } }
+    }
+}
+
+@MainActor
+enum StateTracking { static var current: EvaluatingNode? }
+
+/// Runs `body` of a user-defined view.
+final class CompositeNode<V: View>: EvaluatingNode {
+    private let properties = PropertyStore()
+    private var content: (any View)?
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        let new = view as! V
+        let old = self.view as! V?
+        let environmentChanged = env.id != self.env.id
+        super.update(view, env)
+        let changed = old.map { !valuesMatch($0, new) } ?? true
+        if changed || needsEvaluation || (environmentChanged && properties.environmentChanged(env)) {
+            reevaluate()
+        } else if environmentChanged, let content {
+            child = reconcile(child, content, env)
+        }
+    }
+
+    override func reevaluate() {
+        var view = self.view as! V
+        properties.install(into: &view, node: self, env: env)
+        host.bodyCounts[ObjectIdentifier(V.self), default: 0] += 1
+        let content = evaluate { view.body }
+        self.content = content
+        child = reconcile(child, content, env)
+    }
+
+    override func willUnmount() {
+        super.willUnmount()
+        properties.unmount()
+    }
+}
