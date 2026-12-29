@@ -47,6 +47,9 @@ Each of these has a test in `tests/main.m`:
   not open the calendar), `UIActivityIndicatorView` (does not turn, no test)
 - Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
   with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
+- Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
+  relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.
+  `tests/Board.app` is written by hand; embed segues and `UIMainStoryboardFile` have no test here
 - `UILabel`, `UIButton` (title only) and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
@@ -64,7 +67,7 @@ materials are approximated.
 
 ## Not yet
 
-`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection views, table editing mode, diffable data sources, storyboards, `UIButton.Configuration`, visual format constraints, right-to-left
+`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection views, table editing mode, diffable data sources, `UIButton.Configuration`, visual format constraints, right-to-left
 layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
 it yet.
 

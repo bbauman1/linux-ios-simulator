@@ -6,9 +6,15 @@ typedef NS_ENUM(NSInteger, UIModalPresentationStyle) {
   UIModalPresentationOverFullScreen, UIModalPresentationOverCurrentContext, UIModalPresentationPopover, UIModalPresentationNone = -1, UIModalPresentationAutomatic = -2,
 };
 typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCoverVertical, UIModalTransitionStyleFlipHorizontal, UIModalTransitionStyleCrossDissolve, UIModalTransitionStylePartialCurl };
-@interface UIViewController : UIResponder <UITraitEnvironment>
+@interface UIViewController : UIResponder <NSCoding, UITraitEnvironment>
 @property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 - (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder;
+@property(nullable, nonatomic, readonly, copy) NSString *nibName;
+@property(nullable, nonatomic, readonly, strong) NSBundle *nibBundle;
+/// Pushes inside a navigation controller, presents anywhere else.
+- (void)showViewController:(UIViewController *)controller sender:(nullable id)sender;
+- (void)showDetailViewController:(UIViewController *)controller sender:(nullable id)sender;
 - (instancetype)init;
 @property(null_resettable, nonatomic, strong) UIView *view;
 @property(nullable, nonatomic, readonly, strong) UIView *viewIfLoaded;
