@@ -1,0 +1,434 @@
+import Foundation
+
+struct RemotePackage: Hashable {
+    var url: String
+    var requirement: [String: String]
+
+    var manifestLine: String? {
+        let location = ".package(url: \(swiftLiteral(url)), "
+        func value(_ key: String) -> String { swiftLiteral(requirement[key] ?? "") }
+        switch requirement["kind"] {
+        case "upToNextMajorVersion": return location + "from: \(value("minimumVersion")))"
+        case "upToNextMinorVersion": return location + ".upToNextMinor(from: \(value("minimumVersion"))))"
+        case "exactVersion": return location + "exact: \(value("version")))"
+        case "versionRange": return location + "\(value("minimumVersion"))..<\(value("maximumVersion")))"
+        case "branch": return location + "branch: \(value("branch")))"
+        case "revision": return location + "revision: \(value("revision")))"
+        default: return nil
+        }
+    }
+}
+
+func swiftLiteral(_ text: String) -> String {
+    "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+}
+
+/// SwiftPM's name for a package: the last part of its address, in lower case.
+func packageIdentity(_ location: String) -> String {
+    var name = location
+    while name.hasSuffix("/") { name.removeLast() }
+    name = name.split(whereSeparator: { $0 == "/" || $0 == ":" }).last.map(String.init) ?? name
+    if name.hasSuffix(".git") { name = String(name.dropLast(4)) }
+    return name.lowercased()
+}
+
+/// Turns SwiftPM packages into the same kind of targets as Xcode projects.
+///
+/// SwiftPM does the version resolution and reads the manifests. The targets are then laid out here,
+/// because SwiftPM would plan them for Linux and drop everything that is conditional on iOS.
+final class PackageLoader {
+    private struct Product {
+        var package: String
+        var kind: String
+        var targets: [String]
+    }
+
+    private let graph: BuildGraph
+    private let options: LoadOptions
+    private var products: [String: [Product]] = [:]
+    private var pending: [(target: BuildTarget, package: String, dependency: [String: Any])] = []
+    private var identityByName: [String: String] = [:]
+
+    init(graph: BuildGraph, options: LoadOptions) {
+        self.graph = graph
+        self.options = options
+    }
+
+    func load(local: [String], remote: [RemotePackage], resolvedFiles: [String]) throws {
+        let local = Array(Set(local.map(standardize))).sorted()
+        guard !local.isEmpty || !remote.isEmpty else { return }
+        guard options.readPackages else {
+            graph.diagnostics.add(.note, "\(local.count) local and \(Set(remote).count) remote packages were not read")
+            return
+        }
+        var directories: [(identity: String, path: String)] = []
+        for path in local {
+            guard Files.exists(path.appending(path: "Package.swift")) else {
+                graph.diagnostics.error("local package has no Package.swift", path: path)
+                continue
+            }
+            directories.append((packageIdentity(path), path))
+        }
+
+        var manifests = try readManifests(directories)
+        let needsResolution = !remote.isEmpty || manifests.contains { !(($0.json["dependencies"] as? [Any]) ?? []).isEmpty }
+        if needsResolution {
+            let resolved = try resolve(local: directories.map(\.path), remote: remote, resolvedFiles: resolvedFiles)
+            let known = Set(directories.map(\.path))
+            manifests += try readManifests(resolved.filter { !known.contains($0.path) })
+        }
+        for manifest in manifests { addPackage(manifest.identity, at: manifest.path, manifest.json) }
+        for entry in pending { connect(entry.target, package: entry.package, entry.dependency) }
+    }
+
+    /// Targets behind a product, for a project that uses it.
+    func targets(for reference: PackageProductReference) -> [String]? {
+        guard let candidates = products[reference.product] else { return nil }
+        let match = candidates.first { $0.package == reference.package } ?? candidates[0]
+        return match.targets
+    }
+
+    // MARK: Reading
+
+    /// Asks SwiftPM to resolve everything together, through a package that depends on all of it.
+    private func resolve(local: [String], remote: [RemotePackage],
+                         resolvedFiles: [String]) throws -> [(identity: String, path: String)] {
+        let directory = options.locations.packages
+        var lines: [String] = []
+        var seen: Set<String> = []
+        for path in local where seen.insert(packageIdentity(path)).inserted {
+            lines.append(".package(path: \(swiftLiteral(path)))")
+        }
+        for package in remote where seen.insert(packageIdentity(package.url)).inserted {
+            if let line = package.manifestLine { lines.append(line) }
+            else { graph.diagnostics.error("unknown version requirement for \(package.url)") }
+        }
+        let manifest = """
+        // swift-tools-version:6.0
+        // Written by simbuild to resolve every package together.
+        import PackageDescription
+        let package = Package(name: "SimBuildDependencies", platforms: [.macOS(.v15), .iOS(.v18)], dependencies: [
+            \(lines.joined(separator: ",\n    "))
+        ])
+
+        """
+        let changed = try Files.writeIfChanged(manifest, to: directory.appending(path: "Package.swift"))
+        let state = directory.appending(path: ".build/workspace-state.json")
+        let pins = resolvedFiles.first(where: Files.exists)
+        var pinsChanged = false
+        if let pins, let data = FileManager.default.contents(atPath: pins) {
+            // SwiftPM rewrites its own copy, so the comparison is with the last one taken.
+            pinsChanged = try Files.writeIfChanged(data, to: directory.appending(path: "Xcode.resolved"))
+            if pinsChanged { try Files.writeIfChanged(data, to: directory.appending(path: "Package.resolved")) }
+        }
+        if changed || pinsChanged || !Files.exists(state) || options.updatePackages {
+            let result = try runProcess([options.toolchain.hostSwift, "package", "--package-path", directory, "resolve"])
+            guard result.status == 0 else {
+                let reason = (result.errors + result.output).split(separator: "\n").filter { $0.contains("error:") }
+                graph.diagnostics.error("package resolution failed: " + (reason.isEmpty ? result.errors.trimmed
+                    : reason.joined(separator: "; ")))
+                return []
+            }
+        }
+        guard let data = FileManager.default.contents(atPath: state),
+              let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let dependencies = (json["object"] as? [String: Any])?["dependencies"] as? [[String: Any]]
+        else { throw SimBuildError("cannot read \(state)") }
+        return dependencies.compactMap { entry in
+            guard let reference = entry["packageRef"] as? [String: Any],
+                  let identity = reference["identity"] as? String else { return nil }
+            if reference["kind"] as? String == "fileSystem", let location = reference["location"] as? String {
+                return (identity, location)
+            }
+            guard let subpath = entry["subpath"] as? String else { return nil }
+            return (identity, directory.appending(path: ".build/checkouts/" + subpath))
+        }
+    }
+
+    private struct Manifest { var identity: String; var path: String; var json: [String: Any] }
+
+    private func readManifests(_ packages: [(identity: String, path: String)]) throws -> [Manifest] {
+        let lock = NSLock()
+        var results: [Int: Manifest] = [:]
+        DispatchQueue.concurrentPerform(iterations: packages.count) { index in
+            let package = packages[index]
+            do {
+                let json = try manifest(at: package.path)
+                lock.withLock { results[index] = Manifest(identity: package.identity, path: package.path, json: json) }
+            } catch {
+                lock.withLock { graph.diagnostics.error("cannot read manifest: \(error)", path: package.path) }
+            }
+        }
+        return results.sorted { $0.key < $1.key }.map(\.value)
+    }
+
+    private func manifest(at path: String) throws -> [String: Any] {
+        let manager = FileManager.default
+        var key = Data(options.toolchain.hostSwift.utf8)
+        for name in ((try? manager.contentsOfDirectory(atPath: path)) ?? []).sorted()
+        where name.hasPrefix("Package") && name.hasSuffix(".swift") {
+            key.append(manager.contents(atPath: path.appending(path: name)) ?? Data())
+        }
+        let cache = options.locations.packages.appending(path: "manifests/\(packageIdentity(path))-\(stableHash(key + Data(path.utf8))).json")
+        if let data = manager.contents(atPath: cache), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            return json
+        }
+        let result = try runProcess([options.toolchain.hostSwift, "package", "--package-path", path,
+                                     "--scratch-path", options.locations.packages.appending(path: "scratch/\(stableHash(Data(path.utf8)))"),
+                                     "dump-package"])
+        let data = Data(result.output.utf8)
+        guard result.status == 0, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw SimBuildError(result.errors.trimmed)
+        }
+        try Files.writeIfChanged(data, to: cache)
+        return json
+    }
+
+    // MARK: Laying out targets
+
+    private func targetID(_ package: String, _ target: String) -> String { "\(package):\(target)" }
+
+    private func addPackage(_ identity: String, at directory: String, _ json: [String: Any]) {
+        let packageName = json["name"] as? String ?? identity
+        identityByName[packageName.lowercased()] = identity
+        let traits = enabledTraits(json)
+        for product in json["products"] as? [[String: Any]] ?? [] {
+            guard let name = product["name"] as? String else { continue }
+            let kind = (product["type"] as? [String: Any])?.keys.first ?? "library"
+            if kind == "plugin" { continue }
+            let targets = (product["targets"] as? [String] ?? []).map { targetID(identity, $0) }
+            products[name, default: []].append(Product(package: identity, kind: kind, targets: targets))
+        }
+        for target in json["targets"] as? [[String: Any]] ?? [] {
+            addTarget(target, identity: identity, packageName: packageName, directory: directory, package: json, traits: traits)
+        }
+    }
+
+    private func enabledTraits(_ json: [String: Any]) -> Set<String> {
+        var enabled: Set<String> = []
+        let traits = json["traits"] as? [[String: Any]] ?? []
+        func enable(_ name: String) {
+            for trait in traits where trait["name"] as? String == name {
+                for next in trait["enabledTraits"] as? [String] ?? [] where enabled.insert(next).inserted { enable(next) }
+            }
+        }
+        enable("default")
+        return enabled
+    }
+
+    private func applies(_ condition: Any?, traits: Set<String>) -> Bool {
+        guard let condition = condition as? [String: Any] else { return true }
+        let platforms = condition["platformNames"] as? [String] ?? []
+        if !platforms.isEmpty, !platforms.contains("ios") { return false }
+        if let configuration = condition["config"] as? String, configuration != buildConfiguration { return false }
+        if let needed = condition["traits"] as? [String], traits.isDisjoint(with: needed) { return false }
+        return true
+    }
+
+    /// SwiftPM knows only debug and release.
+    private var buildConfiguration: String {
+        options.context.configuration.lowercased().contains("debug") ? "debug" : "release"
+    }
+
+    private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
+                           package: [String: Any], traits: Set<String>) {
+        guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
+        let kind: ProductKind
+        switch type {
+        case "regular": kind = .packageModule
+        case "executable": kind = .commandLineTool
+        case "macro": kind = .macro
+        case "system": kind = .systemLibrary
+        case "binary": kind = .binary
+        case "test": kind = .unitTestBundle
+        default: return
+        }
+
+        let toolsVersion = (package["toolsVersion"] as? [String: Any])?["_version"] as? String ?? "5.0"
+        let languages = package["swiftLanguageVersions"] as? [String] ?? []
+        let major = Int(toolsVersion.split(separator: ".").first ?? "5") ?? 5
+        let language = languages.filter { ["4", "4.2", "5", "6"].contains($0) }.max() ?? (major >= 6 ? "6" : "5")
+
+        guard let root = targetDirectory(name, type: type, json, directory) else {
+            if kind != .unitTestBundle {
+                graph.diagnostics.warn("source folder for package target '\(name)' is missing", path: directory)
+            }
+            return
+        }
+        var values: [String: [String]] = [
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS": ["SWIFT_PACKAGE"] + traits.sorted(),
+            "GCC_PREPROCESSOR_DEFINITIONS": ["SWIFT_PACKAGE=1"],
+        ]
+        if buildConfiguration == "debug" {
+            values["SWIFT_ACTIVE_COMPILATION_CONDITIONS"]?.append("DEBUG")
+            values["GCC_PREPROCESSOR_DEFINITIONS"]?.append("DEBUG=1")
+        }
+        var frameworks: [String] = []
+        var languageOverride: String?
+        for setting in json["settings"] as? [[String: Any]] ?? [] {
+            guard applies(setting["condition"], traits: traits), let kind = setting["kind"] as? [String: Any],
+                  let (key, payload) = kind.first else { continue }
+            let tool = setting["tool"] as? String
+            let argument = (payload as? [String: Any])?["_0"]
+            let words = argument as? [String] ?? (argument as? String).map { [$0] } ?? []
+            func append(_ name: String, _ items: [String]) { values[name, default: []] += items }
+            switch key {
+            case "define" where tool == "swift": append("SWIFT_ACTIVE_COMPILATION_CONDITIONS", words)
+            case "define": append("GCC_PREPROCESSOR_DEFINITIONS", words)
+            case "headerSearchPath": append("HEADER_SEARCH_PATHS", words.map { absolute($0, relativeTo: root) })
+            case "enableUpcomingFeature": append("OTHER_SWIFT_FLAGS", words.flatMap { ["-enable-upcoming-feature", $0] })
+            case "enableExperimentalFeature": append("OTHER_SWIFT_FLAGS", words.flatMap { ["-enable-experimental-feature", $0] })
+            case "strictMemorySafety": append("OTHER_SWIFT_FLAGS", ["-strict-memory-safety"])
+            case "defaultIsolation":
+                if words.first?.contains("MainActor") == true { append("OTHER_SWIFT_FLAGS", ["-default-isolation", "MainActor"]) }
+            case "interoperabilityMode":
+                if words.first == "Cxx" { append("OTHER_SWIFT_FLAGS", ["-cxx-interoperability-mode=default"]) }
+            case "swiftLanguageMode": languageOverride = words.first
+            case "linkedFramework": frameworks += words
+            case "linkedLibrary": append("OTHER_LDFLAGS", words.map { "-l" + $0 })
+            case "unsafeFlags" where tool == "swift": append("OTHER_SWIFT_FLAGS", words)
+            case "unsafeFlags" where tool == "linker": append("OTHER_LDFLAGS", words)
+            case "unsafeFlags": append("OTHER_CFLAGS", words)
+            default: break
+            }
+        }
+        var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
+        layer["SWIFT_VERSION"] = languageOverride ?? language
+        layer["GCC_C_LANGUAGE_STANDARD"] = package["cLanguageStandard"] as? String ?? ""
+        layer["CLANG_CXX_LANGUAGE_STANDARD"] = package["cxxLanguageStandard"] as? String ?? ""
+        layer["PROJECT_NAME"] = identity
+        layer["CLANG_ENABLE_OBJC_ARC"] = "YES"
+        layer["DEVELOPMENT_LANGUAGE"] = package["defaultLocalization"] as? String ?? "en"
+        if buildConfiguration == "debug" {
+            layer["SWIFT_OPTIMIZATION_LEVEL"] = "-Onone"
+            layer["GCC_OPTIMIZATION_LEVEL"] = "0"
+            layer["ENABLE_TESTABILITY"] = "YES"
+        }
+        let settings = SettingsScope(
+            context: options.context,
+            layers: [DefaultSettings.platform(options.context), DefaultSettings.product(kind),
+                     DefaultSettings.locations(options.locations, container: directory, sourceRoot: directory,
+                                               target: name, context: options.context),
+                     SettingsTable(layer)],
+            scalars: DefaultSettings.scalars)
+        DefaultSettings.applyPlatformOverrides(to: settings)
+
+        let target = BuildTarget(id: targetID(identity, name), name: name, kind: kind, container: directory, settings: settings)
+        target.systemFrameworks = frameworks
+        target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
+                                           defaultLocalization: package["defaultLocalization"] as? String)
+        if kind == .binary {
+            if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
+            graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
+        } else if kind != .systemLibrary {
+            addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
+        }
+        graph.add(target)
+        if !(json["pluginUsages"] as? [Any] ?? []).isEmpty {
+            graph.diagnostics.warn("package target '\(name)' uses a build tool plugin, which is not run", path: directory)
+        }
+        for dependency in json["dependencies"] as? [[String: Any]] ?? [] {
+            guard let list = dependency.values.first as? [Any], applies(list.last, traits: traits) else { continue }
+            pending.append((target, identity, dependency))
+        }
+    }
+
+    private func settingQuote(_ word: String) -> String {
+        guard word.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" || $0 == "\\" }) else { return word }
+        return "\"" + word.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+
+    private func targetDirectory(_ name: String, type: String, _ json: [String: Any], _ package: String) -> String? {
+        if type == "binary" { return package }
+        if let path = json["path"] as? String {
+            let root = absolute(path, relativeTo: package)
+            return Files.isDirectory(root) ? root : nil
+        }
+        let parents = type == "test" ? ["Tests", "Sources", "Source", "src", "srcs"] : ["Sources", "Source", "src", "srcs"]
+        for parent in parents {
+            let root = package.appending(path: parent).appending(path: name)
+            if Files.isDirectory(root) { return root }
+        }
+        // From 5.9 a package with a single target can keep its files directly in Sources.
+        let single = package.appending(path: type == "test" ? "Tests" : "Sources")
+        return Files.isDirectory(single) ? single : nil
+    }
+
+    private func addFiles(_ json: [String: Any], root: String, toolsVersion: String, to target: BuildTarget) {
+        let excluded = (json["exclude"] as? [String] ?? []).map(standardize)
+        let only = (json["sources"] as? [String])?.map(standardize)
+        let publicHeaders = json["publicHeadersPath"] as? String ?? "include"
+        func inside(_ path: String, _ folder: String) -> Bool {
+            folder == "." || path == folder || path.hasPrefix(folder + "/")
+        }
+        var rules: [(path: String, copy: Bool)] = []
+        for resource in json["resources"] as? [[String: Any]] ?? [] {
+            guard let path = resource["path"] as? String else { continue }
+            let rule = (resource["rule"] as? [String: Any])?.keys.first ?? "process"
+            if rule == "embedInCode" {
+                graph.diagnostics.warn("resource '\(path)' is embedded in code, which is not supported yet", path: root)
+                continue
+            }
+            if rule == "copy" {
+                target.resources.append(ResourceFile(path: absolute(path, relativeTo: root), verbatim: true))
+            }
+            rules.append((standardize(path), rule == "copy"))
+        }
+
+        var publicFiles: [String] = []
+        for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } }) {
+            let full = root.appending(path: path)
+            let role = fileRole(path)
+            let rule = rules.filter { inside(path, $0.path) }.max { $0.path.count < $1.path.count }
+            if rule?.copy == true { continue }
+            let isSource = only?.contains { inside(path, $0) } ?? true
+            switch role {
+            case .swift, .clang, .assembly:
+                if isSource { target.sources.append(SourceFile(path: full)) }
+            case .metal, .model:
+                if isSource || rule != nil { target.sources.append(SourceFile(path: full)) }
+            case .header:
+                let isPublic = inside(path, standardize(publicHeaders))
+                if isPublic { publicFiles.append(full) }
+                target.headers.append(HeaderFile(path: full, visibility: isPublic ? .public : .project))
+            case .resource:
+                // Xcode picks these up even when the manifest does not list them.
+                let automatic = ["xcassets", "xcstrings", "storyboard", "xib"].contains(path.pathExtension)
+                    || region(of: path) != nil
+                if rule != nil || automatic {
+                    target.resources.append(ResourceFile(path: full, region: region(of: path)))
+                }
+            case .ignored: break
+            }
+        }
+        if target.sources.contains(where: { [.clang, .assembly].contains(fileRole($0.path)) }) || !publicFiles.isEmpty {
+            target.package?.publicHeaders = absolute(publicHeaders, relativeTo: root)
+        }
+    }
+
+    // MARK: Connecting targets
+
+    private func connect(_ target: BuildTarget, package: String, _ dependency: [String: Any]) {
+        guard let (key, value) = dependency.first, let list = value as? [Any], let name = list.first as? String else { return }
+        let ownTarget = targetID(package, name)
+        if key == "target" || (key == "byName" && graph.targets[ownTarget] != nil) {
+            if graph.targets[ownTarget] != nil { target.addDependency(ownTarget, link: true) }
+            return
+        }
+        let wanted = key == "product" && list.count > 1 ? (list[1] as? String)?.lowercased() : nil
+        guard let candidates = products[name] else {
+            graph.diagnostics.warn("\(target.id) needs package product '\(name)', which was not found")
+            return
+        }
+        let identity = wanted.flatMap { identityByName[$0] } ?? wanted
+        let product = candidates.first { $0.package == identity } ?? candidates[0]
+        for id in product.targets where graph.targets[id] != nil { target.addDependency(id, link: true) }
+    }
+}
+
+/// Hashes the same way in every run, unlike `Hasher`.
+func stableHash(_ data: Data) -> String {
+    var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+    for byte in data { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
+    return String(hash, radix: 16)
+}

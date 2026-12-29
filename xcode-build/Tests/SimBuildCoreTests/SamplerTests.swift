@@ -1,0 +1,70 @@
+import Foundation
+import Testing
+@testable import SimBuildCore
+
+private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Sampler").path
+
+/// Reads, plans, builds and runs a project that has an app, a framework with C code, a local
+/// package with resources, a script phase, xcconfig files and an Xcode 16 synchronized folder.
+@Suite(.serialized) struct SamplerTests {
+    private func options(_ output: String, configuration: String = "Debug") -> LoadOptions {
+        LoadOptions(context: SettingsContext(configuration: configuration), locations: BuildLocations(root: output))
+    }
+
+    private func temporaryFolder() -> String {
+        FileManager.default.temporaryDirectory.appendingPathComponent("sampler-\(UUID().uuidString)").path
+    }
+
+    @Test func readsTheProject() throws {
+        let output = temporaryFolder()
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        let graph = try Workspace.load(fixture, options: options(output))
+        #expect(graph.diagnostics.all.isEmpty)
+        #expect(graph.schemes.map(\.launchTarget) == ["Sampler/Sampler"])
+
+        let app = try graph.target(named: "Sampler")
+        #expect(app.kind == .application)
+        #expect(Set(app.sources.map(\.path.lastPathComponent)) == ["Main.swift", "RowView.swift", "Generated.swift"])
+        #expect(Set(app.resources.map(\.path.lastPathComponent)) == ["words.txt", "Localizable.strings"])
+        #expect(app.resources.first { $0.path.hasSuffix(".strings") }?.region == "en")
+        #expect(app.settings.string("PRODUCT_BUNDLE_IDENTIFIER") == "dev.simulator.sampler")
+        #expect(app.settings.list("SWIFT_ACTIVE_COMPILATION_CONDITIONS") == ["DEBUG", "BASE_FLAG", "DEBUG_FLAG"])
+        #expect(Set(app.dependencies.filter(\.link).map(\.id)) == ["Sampler/Kit", "greeter:Greeter"])
+        #expect(try graph.target(named: "Kit").sources.first { $0.path.hasSuffix(".c") }?.flags == ["-Wall", "-DKIT=1"])
+
+        let package = try graph.target(named: "greeter:Greeter")
+        let conditions = package.settings.list("SWIFT_ACTIVE_COMPILATION_CONDITIONS")
+        #expect(conditions.contains("ON_IOS") && !conditions.contains("ON_LINUX"))
+    }
+
+    @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
+        let output = temporaryFolder()
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        let load = options(output, configuration: configuration)
+        let graph = try Workspace.load(fixture, options: load)
+        let tool = Bundle.main.bundlePath + "/simbuild"
+        try #require(FileManager.default.isExecutableFile(atPath: tool), "build the simbuild product first")
+        let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: tool)).plan(targets: ["Sampler/Sampler"])
+        #expect(!plan.diagnostics.contains { $0.severity == .error })
+        try Files.writeIfChanged(plan.ninjaFile(), to: output + "/build.ninja")
+
+        let build = try runProcess(["ninja", "-C", output])
+        try #require(build.status == 0, "\(build.output)\(build.errors)")
+        let again = try runProcess(["ninja", "-C", output])
+        #expect(again.output.contains("no work to do"))
+
+        let app = try #require(plan.products.first { $0.kind == .application })
+        let run = try runProcess([try #require(app.executable)])
+        #expect(run.output == """
+        platform: iOS simulator
+        \(configuration == "Debug" ? "conditions: ok\n" : "")kit: Kit 42
+        package: Hi Linux 7
+        generated: 2 words for Sampler
+        view: row
+        bundle: dev.simulator.sampler 1.2
+        resource: some words
+        string: Hello from en
+
+        """)
+    }
+}

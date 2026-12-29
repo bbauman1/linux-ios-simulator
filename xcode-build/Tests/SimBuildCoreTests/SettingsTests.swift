@@ -1,0 +1,106 @@
+import Foundation
+import Testing
+@testable import SimBuildCore
+
+private func scope(_ layers: [[(String, String)]], configuration: String = "Debug") -> SettingsScope {
+    SettingsScope(context: SettingsContext(arch: "x86_64", configuration: configuration),
+                  layers: layers.map { SettingsTable($0.map { SettingAssignment(key: $0.0, value: $0.1) }) },
+                  scalars: ["SRCROOT"])
+}
+
+@Suite struct SettingsTests {
+    @Test func inheritedUsesTheLayerBelow() {
+        let settings = scope([[("FLAGS", "a")], [("FLAGS", "$(inherited) b")], [("FLAGS", "${FLAGS} c")]])
+        #expect(settings.string("FLAGS") == "a b c")
+        #expect(settings.list("FLAGS") == ["a", "b", "c"])
+    }
+
+    @Test func laterLinesInOneFileInheritFromEarlierOnes() {
+        #expect(scope([[("FLAGS", "a"), ("FLAGS", "$(inherited) b")]]).list("FLAGS") == ["a", "b"])
+    }
+
+    @Test func conditionsSelectSDKArchitectureAndConfiguration() {
+        let layer = [("X", "plain"), ("X[sdk=iphoneos*]", "device"), ("X[sdk=iphonesimulator*][arch=x86_64]", "simulator"),
+                     ("Y", "plain"), ("Y[config=Release]", "release")]
+        #expect(scope([layer]).string("X") == "simulator")
+        #expect(scope([layer]).string("Y") == "plain")
+        #expect(scope([layer], configuration: "Release").string("Y") == "release")
+    }
+
+    @Test func referencesCanBeNested() {
+        let settings = scope([[("ID_Debug", "dev.app"), ("CONFIGURATION", "Debug"), ("ID", "$(ID_$(CONFIGURATION))")]])
+        #expect(settings.string("ID") == "dev.app")
+    }
+
+    @Test func operators() {
+        let settings = scope([[("NAME", "My App 2"), ("PATH_", "/a/b/c.txt"), ("EMPTY", "")]])
+        #expect(settings.expand("$(NAME:c99extidentifier)") == "My_App_2")
+        #expect(settings.expand("$(NAME:rfc1034identifier:lower)") == "my-app-2")
+        #expect(settings.expand("$(PATH_:file) $(PATH_:base) $(PATH_:suffix) $(PATH_:dir)") == "c.txt c .txt /a/b/")
+        #expect(settings.expand("$(EMPTY:default=x:y)") == "x:y")
+        #expect(settings.expand("$(MISSING:default=$(NAME))") == "My App 2")
+    }
+
+    @Test func listsKeepQuotedItemsAndPathsWithSpacesTogether() {
+        let settings = scope([[("SRCROOT", "/my project")],
+                              [("PATHS", #""$(SRCROOT)/a dir" $(SRCROOT)/b -DTEXT=\"x\""#)]])
+        #expect(settings.list("PATHS") == ["/my project/a dir", "/my project/b", #"-DTEXT="x""#])
+    }
+
+    @Test func settingsThatReferToEachOtherDoNotHang() {
+        #expect(scope([[("A", "$(B)"), ("B", "$(A)")]]).string("A") == "")
+    }
+
+    @Test func xcconfigFiles() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("xcconfig-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try "BASE = one // comment\nBOTH = base;\n".write(to: folder.appendingPathComponent("Base.xcconfig"), atomically: true, encoding: .utf8)
+        try """
+        #include "Base.xcconfig"
+        #include? "Missing.xcconfig"
+        BOTH = top $(inherited)
+        URL = https:/$()/example.com
+        X[sdk=iphonesimulator*] = yes
+        """.write(to: folder.appendingPathComponent("Top.xcconfig"), atomically: true, encoding: .utf8)
+        let diagnostics = Diagnostics()
+        let table = XCConfigFile.load(folder.appendingPathComponent("Top.xcconfig").path, diagnostics: diagnostics)
+        let settings = SettingsScope(context: SettingsContext(), layers: [table])
+        #expect(diagnostics.all.isEmpty)
+        #expect(settings.string("BASE") == "one")
+        #expect(settings.string("BOTH") == "top base")
+        #expect(settings.string("URL") == "https://example.com")
+        #expect(settings.string("X") == "yes")
+    }
+}
+
+@Suite struct ParsingTests {
+    @Test func openStepPropertyList() throws {
+        let text = """
+        // !$*UTF8*$!
+        { a = 1; "b c" = (x, "y \\"z\\"", /* note */ ); d = {e = "caf\\U00e9\\n"; }; path = ../a-b/c.swift; }
+        """
+        let value = try OpenStepPlistParser.parse(Data(text.utf8)).dictionary
+        #expect(value?["a"]?.string == "1")
+        #expect(value?["b c"]?.strings == ["x", "y \"z\""])
+        #expect(value?["d"]?.dictionary?["e"]?.string == "café\n")
+        #expect(value?["path"]?.string == "../a-b/c.swift")
+    }
+
+    @Test func malformedPropertyListSaysWhere() {
+        #expect(throws: SimBuildError.self) { try OpenStepPlistParser.parse(Data("{\n a = ;\n}".utf8)) }
+    }
+
+    @Test func platformConditionsKeepTheirLength() {
+        let source = "#if os(iOS) || os( macOS )\nlet a = \"os(iOS)\"\n  #elseif !targetEnvironment(simulator)\n#endif"
+        let result = ToolSteps.rewritePlatformConditions(source)
+        #expect(result == "#if true    || false      \nlet a = \"os(iOS)\"\n  #elseif !true                        \n#endif")
+        #expect(result?.count == source.count)
+        #expect(ToolSteps.rewritePlatformConditions("#if DEBUG\nmacos(iOS)\n#endif") == nil)
+    }
+
+    @Test func macOnlyScripts() {
+        #expect(MacTools.used(in: "# xcrun is not needed\necho \"open the app\"\npython3 make.py").isEmpty)
+        #expect(MacTools.used(in: "/usr/libexec/PlistBuddy -c Print x") == ["PlistBuddy"])
+    }
+}
