@@ -22,6 +22,14 @@ extern void SIMRunAfterLayout(void);
 extern BOOL SIMFrameWorkIsIdle(void);
 
 /// Calls a target-action method taking 0, 1 or 2 arguments.
+@interface UIMenuSystem (SIM)
+/// Everything in the app's main menu that isn't a menu itself.
+@property(nonatomic, readonly) NSArray<UIMenuElement *> *simElements;
+@end
+/// Sends a command up the responder chain, by default from the view controller in front.
+extern BOOL SIMSendCommand(UICommand *command, UIResponder *from);
+/// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
+extern BOOL SIMPressKey(NSString *key);
 extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
 extern CGFloat SIMCeilToPixel(CGFloat v);
 

@@ -223,7 +223,7 @@ final class _Classes: @unchecked Sendable {
     private var types: [_P: AnyClass] = [:]
     private var makers: [ObjectIdentifier: _P] = [:]
     private var entries: [ObjectIdentifier: [_Entry]] = [:]
-    var members: [ObjectIdentifier: _SIMMembers] = [:]
+    var members: [ObjectIdentifier: _SIMMembers] = [:], registered: [AnyClass] = []
     private var boxes: [ObjectIdentifier: _P] = [:]  // classes of Swift objects that aren't UIKit's
     private var loaded = 0
 
@@ -256,6 +256,11 @@ final class _Classes: @unchecked Sendable {
         add(to: c, t)
         so_peer_ready(c)
         return c
+    }
+    /// Storyboards and nib files name the app's classes, and Objective-C can only find those that exist already.
+    func makeAll() {
+        loadMembers()
+        for c in registered { _ = anyClass(c) }
     }
     /// The Objective-C class for any Swift class, also one that isn't UIKit's.
     func anyClass(_ t: AnyClass) -> _P { t is _SIMObject.Type ? objc(for: t) : boxClass(t) }

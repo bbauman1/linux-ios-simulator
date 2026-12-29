@@ -205,6 +205,34 @@ static const CGFloat kTapSlop = 45, kPanSlop = 10;
 
 #pragma mark Pan
 
+// Swipes are quick and straight: a new one starts over unless it gets far enough in time.
+static const CGFloat kSwipeDistance = 50, kSwipeDrift = 0.6;  // drift: sideways, as a part of the way gone
+static const NSTimeInterval kSwipeTime = 0.5;
+@implementation UISwipeGestureRecognizer { CGPoint _start; NSTimeInterval _began; }
+- (instancetype)initWithTarget:(id)t action:(SEL)a {
+  if ((self = [super initWithTarget:t action:a])) { _numberOfTouchesRequired = 1; _direction = UISwipeGestureRecognizerDirectionRight; }
+  return self;
+}
+- (CGPoint)locationInView:(UIView *)v {  // where the swipe began, as Apple documents
+  return self.state == UIGestureRecognizerStateEnded && self.view.window ? [self.view.window convertPoint:_start toView:v] : [super locationInView:v];
+}
+- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {
+  if (self.numberOfTouches > _numberOfTouchesRequired) { self.state = UIGestureRecognizerStateFailed; return; }
+  _start = [super locationInView:nil]; _began = ((UITouch *)t.anyObject).timestamp;
+}
+- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {
+  if (self.state != UIGestureRecognizerStatePossible) return;
+  if (((UITouch *)t.anyObject).timestamp - _began > kSwipeTime) { self.state = UIGestureRecognizerStateFailed; return; }
+  CGPoint p = [super locationInView:nil];
+  CGFloat dx = p.x - _start.x, dy = p.y - _start.y, ax = fabs(dx), ay = fabs(dy);
+  if (MAX(ax, ay) < kSwipeDistance) return;
+  UISwipeGestureRecognizerDirection d = ax > ay ? (dx > 0 ? UISwipeGestureRecognizerDirectionRight : UISwipeGestureRecognizerDirectionLeft) : dy > 0 ? UISwipeGestureRecognizerDirectionDown : UISwipeGestureRecognizerDirectionUp;
+  BOOL ok = (_direction & d) && MIN(ax, ay) <= kSwipeDrift * MAX(ax, ay) && self.numberOfTouches == _numberOfTouchesRequired;
+  self.state = ok ? UIGestureRecognizerStateEnded : UIGestureRecognizerStateFailed;
+}
+- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { if (self.state == UIGestureRecognizerStatePossible) self.state = UIGestureRecognizerStateFailed; }
+@end
+
 @implementation UIPanGestureRecognizer {
   CGPoint _origin;
   struct { NSTimeInterval t; CGPoint p; } _samples[8];

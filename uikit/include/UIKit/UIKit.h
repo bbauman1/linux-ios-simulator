@@ -48,6 +48,7 @@
 #import <UIKit/UICalendarView.h>
 #import <UIKit/UIPresentationController.h>
 #import <UIKit/UIAlertController.h>
+#import <UIKit/UIAlertView.h>
 #import <UIKit/UINib.h>
 #import <UIKit/UIStoryboard.h>
 #import <UIKit/UIVisualEffectView.h>
@@ -55,4 +56,7 @@
 #import <UIKit/UIScene.h>
 #import <UIKit/UIApplication.h>
 #import <UIKit/UIDevice.h>
+#import <UIKit/UIFeedbackGenerator.h>
+#import <UIKit/UIKeyCommand.h>
+#import <UIKit/UIMenuBuilder.h>
 #import <UIKit/UIOrientation.h>
