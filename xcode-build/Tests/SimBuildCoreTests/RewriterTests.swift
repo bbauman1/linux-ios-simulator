@@ -60,3 +60,34 @@ import Testing
         #expect(failed.status != 0 && (failed.output + failed.errors).contains("cannot rewrite Tool"))
     }
 }
+
+@Suite struct LinuxPackageTests {
+    /// The simulator answers `#if os(iOS)` with yes, except in packages that the toolchain file lists.
+    @Test(arguments: [("", "ios with-ios"), (#""linuxPackages": ["plain"]"#, "linux with-linux")])
+    func platform(keys: String, expected: String) throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("linux-\(UUID().uuidString)/Plain").path
+        defer { try? FileManager.default.removeItem(atPath: folder.deletingLastPathComponent) }
+        try Files.writeIfChanged("{ \(keys) }", to: folder + "/toolchain.json")
+        try Files.writeIfChanged("""
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "Plain", targets: [.executableTarget(name: "Tool", swiftSettings: [
+            .define("WITH_IOS", .when(platforms: [.iOS])), .define("WITH_LINUX", .when(platforms: [.linux]))])])
+        """, to: folder + "/Package.swift")
+        try Files.writeIfChanged("""
+        #if os(iOS)
+        let system = "ios"
+        #elseif os(Linux)
+        let system = "linux"
+        #endif
+        #if WITH_IOS
+        print(system, "with-ios")
+        #elseif WITH_LINUX
+        print(system, "with-linux")
+        #endif
+        """, to: folder + "/Sources/Tool/main.swift")
+        let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder, "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+        #expect(result.status == 0, "\(result.output)\(result.errors)")
+        #expect(try runProcess([folder + "/out/Products/Debug-iphonesimulator/Tool"]).output.trimmed == expected)
+    }
+}
