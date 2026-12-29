@@ -52,7 +52,7 @@ swiftc ${UIKIT_OPT:--O} -wmo -num-threads 4 -emit-library -emit-module -module-n
 # With a SwiftUI build at hand, also the module that joins the two. build-hosting.sh can also run by itself later.
 [ ! -f "$swiftui/libSwiftUI.so" ] || SWIFTUI=$swiftui "$here/scripts/build-hosting.sh" "$build"
 
-# For simbuild (xcode-build/). Paths are relative to this file.
+# For simbuild (xcode-build/). Paths are relative to this file, except in flags.
 cat > "$build/toolchain.json" <<JSON
 {
   "moduleSearchPaths": ["lib"],
@@ -61,7 +61,7 @@ cat > "$build/toolchain.json" <<JSON
   "runtimeLibraryPaths": ["$gnustep/lib", "$rendering/lib", "$symbols/lib"],
   "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation"],
   "pluralStrings": false,
-  "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays"],
+  "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays", "-plugin-path", "$lib/plugins"],
   "sourceRewriter": ["\$(TOOLCHAIN_FILE_DIR)/simrewrite", "--selectors", "\$(TOOLCHAIN_FILE_DIR)/selectors.json"]
 }
 JSON

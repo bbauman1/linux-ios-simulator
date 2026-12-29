@@ -46,7 +46,7 @@ Widths are within 0.3% of Apple's on average.
 
 ### In a Claude cloud session
 
-Start a session with access to this repository (it is private for now) and paste this:
+Start a session and paste this:
 
 ```text
 Install the iOS simulator from https://github.com/bbauman1/linux-ios-simulator in this session and show me an app running in it.
@@ -119,10 +119,11 @@ Coding agents can also connect over MCP, with `./tapsim mcp`.
 
 The simulator contains no Apple code, fonts or icons. `test-apps/` also holds screenshots from Apple's simulator, used only for comparison.
 
-## Legal
+## License and legal
+
+This project's own work is under the [Apache License 2.0](LICENSE). [THIRD_PARTY.md](THIRD_PARTY.md) lists the other software it uses, with licenses.
+The license does not cover the screenshots and clips of Apple's simulator in `test-apps/`, which show Apple's fonts, icons and emoji.
 
 This is an independent project. It is not affiliated with, authorized, sponsored or otherwise approved by Apple Inc.
 Apple, iPhone, iPad, Mac, SF Symbols, Swift, SwiftUI and Xcode are trademarks of Apple Inc. IOS is a trademark or
 registered trademark of Cisco in the U.S. and other countries. They are used here only to say what the project works with.
-
-[THIRD_PARTY.md](THIRD_PARTY.md) lists the software this project uses, with licenses.

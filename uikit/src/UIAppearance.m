@@ -68,12 +68,3 @@ void SIMApplyAppearance(UIView *v) {
 - (void)removeMotionEffect:(UIMotionEffect *)e { NSMutableArray *a = [self.motionEffects mutableCopy]; [a removeObject:e]; self.motionEffects = a; }
 @end
 
-const UIAccessibilityNotifications UIAccessibilityScreenChangedNotification = 1000, UIAccessibilityLayoutChangedNotification = 1001,
-    UIAccessibilityAnnouncementNotification = 1008, UIAccessibilityPageScrolledNotification = 1009;
-UIAccessibilityAssistiveTechnologyIdentifier const UIAccessibilityNotificationVoiceOverIdentifier = @"UIAccessibilityNotificationVoiceOverIdentifier",
-    UIAccessibilityNotificationSwitchControlIdentifier = @"UIAccessibilityNotificationSwitchControlIdentifier";
-void UIAccessibilityPostNotification(UIAccessibilityNotifications n, id a) {}
-id UIAccessibilityFocusedElement(UIAccessibilityAssistiveTechnologyIdentifier i) { return nil; }
-BOOL UIAccessibilityIsVoiceOverRunning(void) { return NO; }
-BOOL UIAccessibilityIsReduceMotionEnabled(void) { return NO; }
-BOOL UIAccessibilityIsReduceTransparencyEnabled(void) { return NO; }
