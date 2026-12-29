@@ -8,7 +8,7 @@ mkdir -p "$logs" "$stamps"
 . /etc/os-release
 [ "${VERSION_ID:-}" = 24.04 ] || echo "Warning: this is only tested on Ubuntu 24.04"
 
-packages=(clang cmake lld ninja-build generate-ninja pkg-config git curl python3 binutils
+packages=(ffmpeg clang cmake lld ninja-build generate-ninja pkg-config git curl python3 binutils
   libharfbuzz-dev libicu-dev libfreetype-dev libpng-dev libjpeg-turbo8-dev libwebp-dev libexpat1-dev zlib1g-dev
   libcurl4-openssl-dev libxml2-dev libncurses-dev libsqlite3-dev libstdc++-13-dev libedit2 python3-pil
   fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji fonts-noto-core fonts-noto-cjk)

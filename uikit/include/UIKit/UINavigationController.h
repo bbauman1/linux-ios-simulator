@@ -2,6 +2,7 @@
 #import <UIKit/UIViewController.h>
 #import <UIKit/UIControl.h>
 #import <UIKit/UIImage.h>
+#import <UIKit/UIBarItem.h>
 NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, UIBarButtonItemStyle) { UIBarButtonItemStylePlain = 0, UIBarButtonItemStyleDone = 2, UIBarButtonItemStyleProminent = 2 };
 typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
@@ -12,24 +13,20 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
   UIBarButtonSystemItemPause, UIBarButtonSystemItemRewind, UIBarButtonSystemItemFastForward, UIBarButtonSystemItemUndo, UIBarButtonSystemItemRedo,
   UIBarButtonSystemItemClose = 24,
 };
-@interface UIBarButtonItem : NSObject
+@interface UIBarButtonItem : UIBarItem
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item primaryAction:(nullable UIAction *)action;
 - (instancetype)initWithPrimaryAction:(nullable UIAction *)action;
 - (instancetype)initWithCustomView:(UIView *)view;
-@property(nullable, nonatomic, copy) NSString *title;
-@property(nullable, nonatomic, strong) UIImage *image;
 @property(nonatomic) UIBarButtonItemStyle style;
 @property(nullable, nonatomic, weak) id target;
 @property(nullable, nonatomic) SEL action;
 @property(nullable, nonatomic, copy) UIAction *primaryAction;
 @property(nullable, nonatomic, strong) UIView *customView;
-@property(nonatomic, getter=isEnabled) BOOL enabled;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) CGFloat width;
-@property(nonatomic) NSInteger tag;
 @property(nullable, nonatomic, strong) UIColor *tintColor;
 @end
 

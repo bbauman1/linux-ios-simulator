@@ -2,6 +2,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
+import { readFile, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +10,7 @@ import { createInterface } from "node:readline";
 import type { Device } from "./devices.ts";
 import { Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
+import { Recorder } from "./recorder.ts";
 import { type Element, parseTree } from "./tree.ts";
 
 const PROTOCOL_VERSION = 1;
@@ -24,6 +26,7 @@ export interface State {
   app: { name: string; bundleId: string } | null;
   device: Device;
   dark: boolean;
+  recording: boolean;
   /** Why the app is not running, when it exited. */
   exit: string | null;
 }
@@ -34,6 +37,7 @@ interface Events {
   state: [State];
   frame: [Rect];
   log: [LogLine];
+  touch: [Touch];
   /** Touches made through the agent API, so a viewer can show them. */
   agentTouch: [Touch];
 }
@@ -51,6 +55,7 @@ export class Simulator extends EventEmitter<Events> {
   #child: ChildProcess | null = null;
   #socket: Socket | null = null;
   #pending = new Map<number, Pending>();
+  #recorder: Recorder | null = null;
   #nextId = 1;
   #nextLog = 1;
 
@@ -61,7 +66,7 @@ export class Simulator extends EventEmitter<Events> {
     this.#environment = environment;
     this.#directory = mkdtempSync(join(tmpdir(), "simview-"));
     this.socketPath = join(this.#directory, "app.sock");
-    this.state = { status: "stopped", app: null, device, dark, exit: null };
+    this.state = { status: "stopped", app: null, device, dark, recording: false, exit: null };
   }
 
   /** Resolves when the app has drawn its first frame. */
@@ -104,7 +109,39 @@ export class Simulator extends EventEmitter<Events> {
     await this.waitUntilRunning();
   }
 
+  /** Recording goes on when the app restarts. */
+  async startRecording(): Promise<void> {
+    if (this.#recorder) throw new Error("Already recording. Use stop_recording to get the video");
+    this.#requireRunning();
+    const recorder = this.#recorder = new Recorder(this, join(this.#directory, "recording.mp4"));
+    try {
+      await recorder.started();
+    } catch (error) {
+      recorder.cancel();
+      this.#recorder = null;
+      throw error;
+    }
+    this.#update({ recording: true });
+  }
+
+  /** The MP4 file, and its length in seconds. */
+  async stopRecording(): Promise<{ video: Buffer; seconds: number }> {
+    const recorder = this.#recorder;
+    if (!recorder) throw new Error("Nothing is being recorded. Use start_recording first");
+    this.#recorder = null;
+    const file = join(this.#directory, "recording.mp4");
+    try {
+      const seconds = await recorder.stop();
+      return { video: await readFile(file), seconds };
+    } finally {
+      await rm(file, { force: true });
+      this.#update({ recording: false });
+    }
+  }
+
   async close(): Promise<void> {
+    this.#recorder?.cancel();
+    this.#recorder = null;
     await this.#stopApp();
     this.#server?.close();
     this.#server = null;
@@ -113,6 +150,7 @@ export class Simulator extends EventEmitter<Events> {
 
   touch(touch: Touch): void {
     this.#requireRunning().write(encodeMessage({ type: "touch", ...touch }));
+    this.emit("touch", touch);
   }
 
   async request(type: string, fields: Record<string, unknown> = {}, timeout = REQUEST_TIMEOUT): Promise<LinkMessage> {

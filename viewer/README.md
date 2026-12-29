@@ -28,8 +28,13 @@ Then, in another terminal:
 bin/simview tree
 bin/simview tap label=Settings
 bin/simview screenshot out=screen.png
+bin/simview start_recording
+bin/simview stop_recording out=demo.mp4
 bin/simview --help                # every action and option
 ```
+
+With `run --background` the command returns once the app is on screen, and `simview stop` ends it. `simview help tap` lists
+the inputs of `tap`. Recordings need `ffmpeg`. They show touches as dots and cut still periods to one second.
 
 `simview run` without an app waits for one started elsewhere, such as in a debugger.
 

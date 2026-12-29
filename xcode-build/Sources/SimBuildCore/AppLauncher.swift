@@ -41,7 +41,7 @@ public struct AppLauncher {
         // What the toolchain file says is a default, so that a single run can differ.
         for (name, value) in toolchain.environment where result[name] == nil { result[name] = value }
         let libraries = (inherited["LD_LIBRARY_PATH"] ?? "").split(separator: ":").map(String.init)
-            + toolchain.librarySearchPaths + toolchain.runtimeLibraryPaths
+            + toolchain.librarySearchPaths + toolchain.runtimeLibraryPaths + toolchain.swiftLibraryPaths
         if !libraries.isEmpty { result["LD_LIBRARY_PATH"] = libraries.joined(separator: ":") }
         result["HOME"] = container
         result["CFFIXED_USER_HOME"] = container
