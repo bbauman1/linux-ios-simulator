@@ -488,6 +488,7 @@ __attribute__((constructor)) static void CopyLanguages(void) {
     a[@"NSLanguages"] = wanted;
     [d removeVolatileDomainForName:NSArgumentDomain];
     [d setVolatileDomain:a forName:NSArgumentDomain];
+    [NSUserDefaults setUserLanguages:wanted];  // already read by now, so replace them too
   }
 }
 int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *delegate) {
