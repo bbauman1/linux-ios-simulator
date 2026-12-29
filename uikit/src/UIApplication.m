@@ -1,0 +1,449 @@
+#import "UIKitPrivate.h"
+#import "SIMHostPrivate.h"
+
+#pragma mark Device and screen
+
+const SIMDevice SIMDeviceIPhone17 = {402, 874, 3, {62, 0, 34, 0}};
+const SIMDevice SIMDeviceIPhone16 = {393, 852, 3, {59, 0, 34, 0}};
+static SIMDevice gDevice = {402, 874, 3, {62, 0, 34, 0}};
+static BOOL gDark;
+UIUserInterfaceStyle SIMSystemStyle(void) { return gDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight; }
+int SIMSystemVersion(void) { return gDevice.width == 393 && gDevice.height == 852 ? 18 : 27; }
+UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
+
+@implementation UIScreen
++ (UIScreen *)mainScreen {
+  static UIScreen *s; static dispatch_once_t once;
+  dispatch_once(&once, ^{ s = [UIScreen new]; });
+  return s;
+}
+- (CGRect)bounds { return CGRectMake(0, 0, gDevice.width, gDevice.height); }
+- (CGFloat)scale { return gDevice.scale; }
+@end
+
+#pragma mark Window
+
+const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWindowLevelAlert = 2000;
+
+@interface UIScrollView ()
+- (void)simTouchDown;
+- (void)simTouchUp;
+@end
+
+// UIKit puts two container views between a window and its root view. Apps can
+// see them in the hierarchy, and accessibility trees show them.
+@implementation UITransitionView
+@end
+@implementation UIDropShadowView
+@end
+
+@implementation UIWindow { UITransitionView *_container; }
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    _screen = UIScreen.mainScreen;
+    [super setHidden:YES];  // until shown
+    [self simSetWindow:self];
+  }
+  return self;
+}
+- (instancetype)initWithWindowScene:(UIWindowScene *)s {
+  if ((self = [self initWithFrame:UIScreen.mainScreen.bounds])) self.windowScene = s;
+  return self;
+}
+- (void)simSetWindow:(UIWindow *)w { if (w) [super simSetWindow:w]; }
+- (UIResponder *)nextResponder { return (UIResponder *)self.windowScene ?: UIApplication.sharedApplication; }
+- (void)setRootViewController:(UIViewController *)vc {
+  if (_rootViewController == vc) return;
+  [_container removeFromSuperview];
+  _container = nil;
+  _rootViewController = vc;
+  if (vc && !self.hidden) [self simInstallRoot];
+}
+- (void)simInstallRoot {
+  if (_container || !_rootViewController) return;
+  UIViewAutoresizing fill = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  _container = [[UITransitionView alloc] initWithFrame:self.bounds];
+  UIDropShadowView *inner = [[UIDropShadowView alloc] initWithFrame:self.bounds];
+  UIView *root = _rootViewController.view;
+  root.frame = self.bounds;
+  _container.autoresizingMask = inner.autoresizingMask = root.autoresizingMask = fill;
+  [inner addSubview:root];
+  [_container addSubview:inner];
+  [self insertSubview:_container atIndex:0];
+}
+- (void)setHidden:(BOOL)h {
+  if (h == self.hidden) return;
+  [super setHidden:h];
+  [UIApplication.sharedApplication simWindow:self visible:!h];
+  if (!h) [self simInstallRoot];
+}
+- (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
+- (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
+- (void)makeKeyWindow { [UIApplication.sharedApplication simMakeKey:self]; }
+- (void)makeKeyAndVisible { self.hidden = NO; [self makeKeyWindow]; }
+- (void)endEditingForPresentation {
+  UIResponder *f = UIApplication.sharedApplication.simFirstResponder;
+  if ([f isKindOfClass:[UIView class]] && ((UIView *)f).window == self) [f resignFirstResponder];
+}
+- (void)becomeKeyWindow {}
+- (void)resignKeyWindow {}
+
+- (void)sendEvent:(UIEvent *)e {
+  for (UITouch *t in e.allTouches) if (t.window == self && t.phase != UITouchPhaseStationary) [self simRoute:t event:e];
+}
+- (void)simRoute:(UITouch *)t event:(UIEvent *)e {
+  NSSet *set = [NSSet setWithObject:t];
+  if (t.phase == UITouchPhaseBegan) {
+    t.view = [self hitTest:t.simLocation withEvent:e];
+    NSMutableArray *gs = [NSMutableArray new];
+    for (UIView *v = t.view; v; v = v.superview) {
+      if ([v isKindOfClass:[UIScrollView class]]) [(UIScrollView *)v simTouchDown];
+      for (UIGestureRecognizer *g in v.gestureRecognizers) {
+        id<UIGestureRecognizerDelegate> d = g.delegate;
+        if (!g.enabled) continue;
+        if ([d respondsToSelector:@selector(gestureRecognizer:shouldReceiveTouch:)] && ![d gestureRecognizer:g shouldReceiveTouch:t]) continue;
+        [gs addObject:g];
+      }
+    }
+    t.gestureRecognizers = gs;
+  }
+  for (UIGestureRecognizer *g in t.gestureRecognizers) [g simDeliver:t event:e];
+  if (!t.simViewCancelled) {
+    BOOL taken = NO;
+    for (UIGestureRecognizer *g in t.gestureRecognizers)
+      taken |= g.cancelsTouchesInView && [g.simTouches containsObject:t] && g.state != UIGestureRecognizerStatePossible &&
+               g.state != UIGestureRecognizerStateFailed && g.state != UIGestureRecognizerStateCancelled;
+    if (taken && t.phase != UITouchPhaseBegan) {
+      t.simViewCancelled = YES;
+      UITouchPhase p = t.phase;
+      t.phase = UITouchPhaseCancelled;
+      [t.view touchesCancelled:set withEvent:e];
+      t.phase = p;
+    } else {
+      switch (t.phase) {
+        case UITouchPhaseBegan: [t.view touchesBegan:set withEvent:e]; break;
+        case UITouchPhaseMoved: [t.view touchesMoved:set withEvent:e]; break;
+        case UITouchPhaseEnded: [t.view touchesEnded:set withEvent:e]; break;
+        case UITouchPhaseCancelled: [t.view touchesCancelled:set withEvent:e]; break;
+        case UITouchPhaseStationary: break;
+      }
+    }
+  }
+  if (t.phase == UITouchPhaseEnded || t.phase == UITouchPhaseCancelled) {
+    for (UIGestureRecognizer *g in t.gestureRecognizers) [g simTouchGone:t];
+    for (UIView *v = t.view; v; v = v.superview) if ([v isKindOfClass:[UIScrollView class]]) [(UIScrollView *)v simTouchUp];
+  }
+}
+@end
+
+#pragma mark Scenes
+
+UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSessionRoleApplication";
+
+@interface UISceneSession ()
+@property(nonatomic) UISceneSessionRole role;
+@property(nonatomic, copy) UISceneConfiguration *configuration;
+@property(nonatomic) UIScene *scene;
+@end
+@implementation UISceneSession
+@end
+@implementation UISceneConnectionOptions
+@end
+@implementation UISceneConfiguration
++ (instancetype)configurationWithName:(NSString *)n sessionRole:(UISceneSessionRole)r { return [[self alloc] initWithName:n sessionRole:r]; }
+- (instancetype)initWithName:(NSString *)n sessionRole:(UISceneSessionRole)r { if ((self = [super init])) { _name = [n copy]; _role = r; } return self; }
+- (id)copyWithZone:(NSZone *)z {
+  UISceneConfiguration *c = [[UISceneConfiguration alloc] initWithName:_name sessionRole:_role];
+  c.sceneClass = _sceneClass; c.delegateClass = _delegateClass;
+  return c;
+}
+@end
+@interface UIScene ()
+@property(nonatomic, weak) UISceneSession *simSession;
+@property(nonatomic) UISceneActivationState activationState;
+@end
+@implementation UIScene
+- (UISceneSession *)session { return self.simSession; }
+- (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
+@end
+@implementation UIWindowScene
+- (UIScreen *)screen { return UIScreen.mainScreen; }
+- (NSArray *)windows {
+  return [UIApplication.sharedApplication.windows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"windowScene == %@", self]];
+}
+- (UIWindow *)keyWindow { UIWindow *k = UIApplication.sharedApplication.keyWindow; return k.windowScene == self ? k : nil; }
+@end
+
+#pragma mark Application
+
+static UIApplication *gApp;
+
+@implementation UIApplication {
+  NSMutableArray<UIWindow *> *_visible;
+  __weak UIWindow *_key;
+  id _delegateOwner;
+  UISceneSession *_session;
+}
++ (UIApplication *)sharedApplication { return gApp; }
+- (instancetype)init {
+  if ((self = [super init])) {
+    _visible = [NSMutableArray new];
+    _applicationState = UIApplicationStateInactive;
+    _simScreenLayer = [CALayer layer];
+    _simScreenLayer.anchorPoint = CGPointZero;
+    _simScreenLayer.bounds = UIScreen.mainScreen.bounds;
+    _simScreenLayer.simIsScreenRoot = YES;
+  }
+  return self;
+}
+- (NSArray *)windows { return [_visible copy]; }
+- (UIWindow *)keyWindow { return _key; }
+- (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
+- (void)simWindow:(UIWindow *)w visible:(BOOL)v {
+  if (v) {
+    [_visible addObject:w];
+    [_simScreenLayer addSublayer:w.layer];
+  } else {
+    [w.layer removeFromSuperlayer];
+    [_visible removeObjectIdenticalTo:w];
+    if (_key == w) _key = nil;
+  }
+}
+- (void)simMakeKey:(UIWindow *)w {
+  if (_key == w) return;
+  [_key resignKeyWindow];
+  _key = w;
+  [w becomeKeyWindow];
+}
+- (UIResponder *)nextResponder {
+  id d = self.delegate;
+  return [d isKindOfClass:[UIResponder class]] && d != self ? d : nil;
+}
+- (void)sendEvent:(UIEvent *)e {
+  NSMutableOrderedSet<UIWindow *> *ws = [NSMutableOrderedSet new];
+  for (UITouch *t in e.allTouches) if (t.window) [ws addObject:t.window];
+  for (UIWindow *w in ws) [w sendEvent:e];
+}
+- (BOOL)sendAction:(SEL)a to:(id)t from:(id)s forEvent:(UIEvent *)e {
+  if (!t) {
+    UIResponder *start = self.simFirstResponder ?: ([s isKindOfClass:[UIResponder class]] ? s : self);
+    t = [start targetForAction:a withSender:s];
+  }
+  if (![t respondsToSelector:a]) {
+    if (t) [t doesNotRecognizeSelector:a];
+    return NO;
+  }
+  SIMPerform(t, a, s, e);
+  return YES;
+}
+
+- (void)simLaunch:(id<UIApplicationDelegate>)d {
+  _delegateOwner = d;
+  self.delegate = d;
+  if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
+  if ([d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)]) [self simConnectScene:d];
+  self.applicationState = UIApplicationStateActive;
+  if (_session) {
+    UIScene *s = _session.scene;
+    s.activationState = UISceneActivationStateForegroundActive;
+    if ([s.delegate respondsToSelector:@selector(sceneDidBecomeActive:)]) [s.delegate sceneDidBecomeActive:s];
+  } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
+    [d applicationDidBecomeActive:self];
+  }
+}
+- (void)simConnectScene:(id<UIApplicationDelegate>)d {
+  UISceneConnectionOptions *o = [UISceneConnectionOptions new];
+  UISceneSession *session = [UISceneSession new];
+  session.role = UIWindowSceneSessionRoleApplication;
+  session.configuration = [d application:self configurationForConnectingSceneSession:session options:o];
+  UIScene *scene = [session.configuration.sceneClass ?: [UIWindowScene class] new];
+  scene.simSession = session;
+  scene.activationState = UISceneActivationStateForegroundInactive;
+  session.scene = scene;
+  _session = session;
+  scene.delegate = [session.configuration.delegateClass new];
+  if ([scene.delegate respondsToSelector:@selector(scene:willConnectToSession:options:)]) [scene.delegate scene:scene willConnectToSession:session options:o];
+  if ([scene.delegate respondsToSelector:@selector(sceneWillEnterForeground:)]) [scene.delegate sceneWillEnterForeground:scene];
+}
+@end
+
+#pragma mark Host
+
+static SrSurface *gSurface;
+static double gTime;
+static NSMutableDictionary<NSNumber *, UITouch *> *gTouches;
+
+void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before launching"); gDevice = d; }
+
+void SIMHostSetDarkMode(BOOL dark) {
+  gDark = dark;
+  for (UIWindow *w in gApp.windows) [w simUpdateTraits];
+}
+
+static void Layout(void) { for (UIWindow *w in gApp.windows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+void SIMFrame(void) {
+  @autoreleasepool {
+    double now = SIMNow();
+    CALayer *root = gApp.simScreenLayer;
+    SIMRunFrameClients(now);
+    Layout();
+    SIMRunAfterLayout();
+    Layout();
+    [root simDisplayTree];
+    sr_layer_tick(root.srLayer, now);
+  }
+}
+void SIMStartApp(NSString *principal, NSString *delegate) {
+  Class appClass = principal ? NSClassFromString(principal) : [UIApplication class];
+  gApp = [appClass new];
+  id d = delegate ? [NSClassFromString(delegate) new] : nil;
+  if (delegate && !d) [NSException raise:NSInvalidArgumentException format:@"No app delegate class named %@", delegate];
+  [gApp simLaunch:d ?: (id)gApp];
+}
+void SIMHostLaunch(NSString *delegate) {
+  gTime = 1000;
+  SIMSetClockOverride(gTime);
+  SIMStartApp(nil, delegate);
+  SIMFrame();
+}
+void SIMHostAdvance(NSTimeInterval seconds) {
+  int n = MAX(1, (int)round(seconds * 60));
+  for (int i = 0; i < n; i++) {
+    gTime += 1 / 60.0;
+    SIMSetClockOverride(gTime);
+    @autoreleasepool { [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantPast]]; }
+    SIMFrame();
+  }
+}
+void SIMHostTouch(UITouchPhase phase, NSInteger ident, CGPoint p) { SIMSendTouch(phase, ident, p, SIMNow()); }
+void SIMSendTouch(UITouchPhase phase, NSInteger ident, CGPoint p, NSTimeInterval now) {
+  static double lastUp; static CGPoint lastPoint; static NSUInteger lastCount;
+  if (!gTouches) gTouches = [NSMutableDictionary new];
+  @autoreleasepool {
+    UITouch *t = gTouches[@(ident)];
+    if (phase == UITouchPhaseBegan) {
+      t = [UITouch new];
+      t.simPrevious = p;
+      BOOL again = now - lastUp < 0.35 && hypot(p.x - lastPoint.x, p.y - lastPoint.y) < 45;
+      t.tapCount = again ? lastCount + 1 : 1;
+      for (UIWindow *w in [gApp.windows sortedArrayUsingComparator:^(UIWindow *a, UIWindow *b) {
+             return [@(b.windowLevel) compare:@(a.windowLevel)]; }])
+        if ([w hitTest:p withEvent:nil]) { t.window = w; break; }
+      gTouches[@(ident)] = t;
+    } else if (!t) {
+      return;
+    } else {
+      t.simPrevious = t.simLocation;
+    }
+    t.simLocation = p; t.phase = phase; t.timestamp = now;
+    UIEvent *e = [UIEvent new];
+    e.timestamp = now;
+    e.allTouches = [NSSet setWithArray:gTouches.allValues];
+    for (UITouch *o in e.allTouches) if (o != t) o.phase = UITouchPhaseStationary;
+    [gApp sendEvent:e];
+    if (phase == UITouchPhaseEnded || phase == UITouchPhaseCancelled) {
+      lastUp = now; lastPoint = p; lastCount = t.tapCount;
+      [gTouches removeObjectForKey:@(ident)];
+    }
+  }
+}
+void SIMHostTap(CGPoint p) {
+  SIMHostTouch(UITouchPhaseBegan, 0, p);
+  SIMHostAdvance(0.05);
+  SIMHostTouch(UITouchPhaseEnded, 0, p);
+  SIMHostAdvance(0);
+}
+void SIMHostSwipe(CGPoint a, CGPoint b, NSTimeInterval d) {
+  int n = MAX(2, (int)round(d * 60));
+  SIMHostTouch(UITouchPhaseBegan, 0, a);
+  for (int i = 1; i <= n; i++) {
+    SIMHostAdvance(0);
+    SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n));
+  }
+  SIMHostTouch(UITouchPhaseEnded, 0, b);
+  SIMHostAdvance(0);
+}
+BOOL SIMRender(void) {
+  if (!gSurface) gSurface = sr_surface_create(gDevice.width, gDevice.height, gDevice.scale);
+  return sr_surface_render(gSurface, gApp.simScreenLayer.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
+}
+SrSurface *SIMScreenSurface(void) { return gSurface; }
+void SIMHostType(NSString *text) {
+  // One character at a time, so that delegates see each change.
+  for (NSUInteger i = 0; i < text.length;) {
+    NSRange r = [text rangeOfComposedCharacterSequenceAtIndex:i];
+    NSString *c = [text substringWithRange:r];
+    id f = gApp.simFirstResponder;
+    if ([c isEqualToString:@"\n"] && [f respondsToSelector:@selector(simKey:)]) [f simKey:@"return"];
+    else if ([f respondsToSelector:@selector(simKey:)]) [f simType:c];
+    else if ([f conformsToProtocol:@protocol(UIKeyInput)]) [f insertText:c];
+    i = NSMaxRange(r);
+  }
+}
+void SIMHostKey(NSString *k) {
+  id f = gApp.simFirstResponder;
+  if ([f respondsToSelector:@selector(simKey:)]) [f simKey:k];
+  else if ([f conformsToProtocol:@protocol(UIKeyInput)]) { if ([k isEqualToString:@"delete"]) [f deleteBackward]; if ([k isEqualToString:@"return"]) [f insertText:@"\n"]; }
+}
+BOOL SIMHostWritePNG(NSString *path) { SIMRender(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
+
+static NSNumber *Rounded(CGFloat v) { return @(round(v * 1000) / 1000); }
+// Apple's trees list siblings by where they are: rows from the top, then left
+// to right. Tops up to about 10 points apart count as one row.
+static BOOL Before(CGRect a, CGRect b) {
+  CGFloat dy = a.origin.y - b.origin.y;
+  return fabs(dy) > 10 ? dy < 0 : a.origin.x < b.origin.x;
+}
+static NSDictionary *Element(UIView *v, UIWindow *w) {
+  NSMutableArray *kids = [NSMutableArray new];
+  // An element speaks for what is inside it, except that a control's parts stay visible.
+  NSMutableArray<UIView *> *shown = [NSMutableArray new];
+  NSArray<UIView *> *fixed = v.simAccessibilityChildren;  // views that give their own order
+  for (UIView *s in fixed) if (!s.hidden && s.alpha >= 0.01) [shown addObject:s];
+  if (!fixed && (!v.isAccessibilityElement || [v isKindOfClass:[UIControl class]]))
+    for (UIView *s in v.subviews) if (!s.hidden && s.alpha >= 0.01) {
+      CGRect r = [s convertRect:s.bounds toView:w];
+      NSUInteger i = shown.count;
+      while (i > 0 && Before(r, [shown[i - 1] convertRect:shown[i - 1].bounds toView:w])) i--;
+      [shown insertObject:s atIndex:i];
+    }
+  for (UIView *s in shown) [kids addObject:Element(s, w)];
+  CGRect f = [v convertRect:v.simAccessibilityRect toView:w];
+  id none = [NSNull null];
+  BOOL leaf = v.isAccessibilityElement;
+  NSString *role = v.simAccessibilityRole;
+  if ([role isEqualToString:@"view"]) role = leaf ? @"genericElement" : @"group";
+  NSMutableDictionary *d = [@{
+    @"role" : role, @"label" : (leaf ? v.accessibilityLabel : nil) ?: none,
+    @"identifier" : v.accessibilityIdentifier ?: none, @"value" : v.accessibilityValue ?: none,
+    @"frame" : @[ Rounded(f.origin.x), Rounded(f.origin.y), Rounded(f.size.width), Rounded(f.size.height) ],
+    @"children" : kids,
+  } mutableCopy];
+  if ([v isKindOfClass:[UIControl class]] && !((UIControl *)v).enabled) d[@"enabled"] = @NO;
+  return d;
+}
+NSDictionary *SIMHostAccessibilityTree(void) {
+  NSMutableArray *kids = [NSMutableArray new];
+  for (UIWindow *w in gApp.windows) [kids addObject:Element(w, w)];
+  return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],
+           @"frame" : @[ @0, @0, @(gDevice.width), @(gDevice.height) ], @"children" : kids};
+}
+static NSDictionary *Find(NSDictionary *d, NSString *key, NSString *want) {
+  if ([d[key] isEqual:want]) return d;
+  for (NSDictionary *k in d[@"children"]) { NSDictionary *hit = Find(k, key, want); if (hit) return hit; }
+  return nil;
+}
+NSDictionary *SIMHostFindElement(NSString *s) {
+  NSDictionary *t = SIMHostAccessibilityTree();
+  return Find(t, @"identifier", s) ?: Find(t, @"label", s);
+}
+
+int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *delegate) {
+  if (getenv("SIMLINK_SOCKET")) return SIMRunWithViewer(principal, delegate);
+  @autoreleasepool { SIMStartApp(principal, delegate); }
+  for (;;) @autoreleasepool {
+    [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:1 / 60.0]];
+    SIMFrame();
+  }
+  return 0;
+}

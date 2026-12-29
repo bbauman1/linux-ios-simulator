@@ -1,0 +1,95 @@
+#pragma once
+#import <UIKit/UIGeometry.h>
+#import <UIKit/UIFont.h>
+NS_ASSUME_NONNULL_BEGIN
+@class UIColor, UITraitCollection;
+typedef NS_ENUM(NSInteger, UIImageRenderingMode) { UIImageRenderingModeAutomatic, UIImageRenderingModeAlwaysOriginal, UIImageRenderingModeAlwaysTemplate };
+typedef NS_ENUM(NSInteger, UIImageResizingMode) { UIImageResizingModeTile, UIImageResizingModeStretch };
+typedef NS_ENUM(NSInteger, UIImageSymbolWeight) {
+  UIImageSymbolWeightUnspecified, UIImageSymbolWeightUltraLight, UIImageSymbolWeightThin, UIImageSymbolWeightLight, UIImageSymbolWeightRegular,
+  UIImageSymbolWeightMedium, UIImageSymbolWeightSemibold, UIImageSymbolWeightBold, UIImageSymbolWeightHeavy, UIImageSymbolWeightBlack,
+};
+typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
+  UIImageSymbolScaleDefault = -1, UIImageSymbolScaleUnspecified = 0, UIImageSymbolScaleSmall, UIImageSymbolScaleMedium, UIImageSymbolScaleLarge,
+};
+@interface UIImageConfiguration : NSObject <NSCopying>
+@end
+@interface UIImageSymbolConfiguration : UIImageConfiguration
++ (instancetype)configurationWithPointSize:(CGFloat)size;
++ (instancetype)configurationWithPointSize:(CGFloat)size weight:(UIImageSymbolWeight)weight;
++ (instancetype)configurationWithPointSize:(CGFloat)size weight:(UIImageSymbolWeight)weight scale:(UIImageSymbolScale)scale;
++ (instancetype)configurationWithWeight:(UIImageSymbolWeight)weight;
++ (instancetype)configurationWithScale:(UIImageSymbolScale)scale;
++ (instancetype)configurationWithTextStyle:(UIFontTextStyle)style;
++ (instancetype)configurationWithTextStyle:(UIFontTextStyle)style scale:(UIImageSymbolScale)scale;
++ (instancetype)configurationWithFont:(UIFont *)font;
++ (instancetype)configurationWithFont:(UIFont *)font scale:(UIImageSymbolScale)scale;
+/// Values set in `other` win.
+- (instancetype)configurationByApplyingConfiguration:(nullable UIImageConfiguration *)other;
+@end
+@interface UIImage : NSObject <NSCopying>
+/// From the app's asset catalog, else a file in the bundle.
++ (nullable UIImage *)imageNamed:(NSString *)name;
++ (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
+/// Open artwork under SF Symbols names. A name without artwork gives a dashed box and a log line, not nil.
++ (nullable UIImage *)systemImageNamed:(NSString *)name;
++ (nullable UIImage *)systemImageNamed:(NSString *)name withConfiguration:(nullable UIImageConfiguration *)configuration;
+- (nullable UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)configuration;
+- (UIImage *)imageWithConfiguration:(UIImageConfiguration *)configuration;
+@property(nonatomic, readonly, getter=isSymbolImage) BOOL symbolImage;
+@property(nullable, nonatomic, readonly) __kindof UIImageConfiguration *configuration;
+/// Symbols only; 0 otherwise.
+@property(nonatomic, readonly) CGFloat baselineOffsetFromBottom;
++ (nullable UIImage *)imageWithContentsOfFile:(NSString *)path;
++ (nullable UIImage *)imageWithData:(NSData *)data;
++ (nullable UIImage *)imageWithData:(NSData *)data scale:(CGFloat)scale;
++ (UIImage *)imageWithCGImage:(CGImageRef)image;
+- (nullable instancetype)initWithContentsOfFile:(NSString *)path;
+- (nullable instancetype)initWithData:(NSData *)data;
+- (nullable instancetype)initWithData:(NSData *)data scale:(CGFloat)scale;
+- (instancetype)initWithCGImage:(CGImageRef)image;
+@property(nonatomic, readonly) CGSize size;
+@property(nonatomic, readonly) CGFloat scale;
+@property(nullable, nonatomic, readonly) CGImageRef CGImage;
+@property(nonatomic, readonly) UIImageRenderingMode renderingMode;
+@property(nonatomic, readonly) UIEdgeInsets capInsets;
+@property(nonatomic, readonly) UIImageResizingMode resizingMode;
+- (UIImage *)imageWithRenderingMode:(UIImageRenderingMode)mode;
+/// Repeats the part between the caps.
+- (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)insets;
+- (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)insets resizingMode:(UIImageResizingMode)mode;
+- (UIImage *)imageWithTintColor:(UIColor *)color;
+- (UIImage *)imageWithTintColor:(UIColor *)color renderingMode:(UIImageRenderingMode)mode;
+- (void)drawInRect:(CGRect)rect;
+- (void)drawInRect:(CGRect)rect blendMode:(CGBlendMode)mode alpha:(CGFloat)alpha;
+- (void)drawAtPoint:(CGPoint)point;
+@end
+UIKIT_EXTERN NSData *_Nullable UIImagePNGRepresentation(UIImage *image);
+UIKIT_EXTERN NSData *_Nullable UIImageJPEGRepresentation(UIImage *image, CGFloat quality);
+UIKIT_EXTERN void UIGraphicsBeginImageContextWithOptions(CGSize size, BOOL opaque, CGFloat scale);
+UIKIT_EXTERN UIImage *_Nullable UIGraphicsGetImageFromCurrentImageContext(void);
+UIKIT_EXTERN void UIGraphicsEndImageContext(void);
+UIKIT_EXTERN void UIRectFill(CGRect rect);
+
+@interface UIGraphicsImageRendererFormat : NSObject
++ (instancetype)defaultFormat;
++ (instancetype)preferredFormat;
+@property(nonatomic) CGFloat scale;
+@property(nonatomic) BOOL opaque;
+@end
+@interface UIGraphicsImageRendererContext : NSObject
+@property(nonatomic, readonly) CGContextRef CGContext;
+@property(nonatomic, readonly) UIGraphicsImageRendererFormat *format;
+@property(nonatomic, readonly) UIImage *currentImage;
+- (void)fillRect:(CGRect)rect;
+- (void)strokeRect:(CGRect)rect;
+- (void)clipToRect:(CGRect)rect;
+@end
+@interface UIGraphicsImageRenderer : NSObject
+- (instancetype)initWithSize:(CGSize)size;
+- (instancetype)initWithSize:(CGSize)size format:(UIGraphicsImageRendererFormat *)format;
+- (instancetype)initWithBounds:(CGRect)bounds format:(UIGraphicsImageRendererFormat *)format;
+- (UIImage *)imageWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
+- (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
+@end
+NS_ASSUME_NONNULL_END
