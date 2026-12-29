@@ -1,0 +1,148 @@
+import Foundation
+
+public let SKErrorDomain = "SKErrorDomain"
+public struct SKError: CustomNSError, Error, Sendable {
+  public enum Code: Int, Sendable { case unknown, clientInvalid, paymentCancelled, paymentInvalid, paymentNotAllowed, storeProductNotAvailable, cloudServicePermissionDenied, cloudServiceNetworkConnectionFailed }
+  public let code: Code
+  public init(_ code: Code) { self.code = code }
+  public static var errorDomain: String { SKErrorDomain }
+  public var errorCode: Int { code.rawValue }
+  public static let unknown = Code.unknown, paymentCancelled = Code.paymentCancelled, paymentNotAllowed = Code.paymentNotAllowed, storeProductNotAvailable = Code.storeProductNotAvailable
+}
+
+open class SKProductSubscriptionPeriod: NSObject, @unchecked Sendable {
+  public let numberOfUnits: Int, unit: SKProduct.PeriodUnit
+  init(_ period: Product.SubscriptionPeriod) { numberOfUnits = period.value; unit = switch period.unit { case .day: .day; case .week: .week; case .month: .month; case .year: .year } }
+}
+open class SKProduct: NSObject, @unchecked Sendable {
+  public enum PeriodUnit: UInt, Sendable { case day, week, month, year }
+  let product: Product
+  init(_ product: Product) { self.product = product }
+  open var productIdentifier: String { product.id }
+  open var localizedTitle: String { product.displayName }
+  open var localizedDescription: String { product.description }
+  open var price: NSDecimalNumber { NSDecimalNumber(decimal: product.price) }
+  open var priceLocale: Locale { product.locale }
+  open var isFamilyShareable: Bool { product.isFamilyShareable }
+  open var subscriptionGroupIdentifier: String? { product.subscription?.subscriptionGroupID }
+  open var subscriptionPeriod: SKProductSubscriptionPeriod? { product.subscription.map { .init($0.subscriptionPeriod) } }
+}
+
+public protocol SKRequestDelegate: NSObjectProtocol { func requestDidFinish(_ request: SKRequest); func request(_ request: SKRequest, didFailWithError error: any Error) }
+extension SKRequestDelegate { public func requestDidFinish(_ request: SKRequest) {}; public func request(_ request: SKRequest, didFailWithError error: any Error) {} }
+open class SKRequest: NSObject, @unchecked Sendable {
+  open weak var delegate: (any SKRequestDelegate)?
+  var cancelled = false
+  open func cancel() { cancelled = true }
+  open func start() { DispatchQueue.main.async { if !self.cancelled { self.finish(); self.delegate?.requestDidFinish(self) } } }
+  func finish() {}
+}
+open class SKReceiptRefreshRequest: SKRequest, @unchecked Sendable { public init(receiptProperties: [String: Any]? = nil) {} }
+public protocol SKProductsRequestDelegate: SKRequestDelegate { func productsRequest(_ request: SKProductsRequest, didReceive response: SKProductsResponse) }
+open class SKProductsResponse: NSObject, @unchecked Sendable {
+  public let products: [SKProduct], invalidProductIdentifiers: [String]
+  init(_ products: [SKProduct], _ invalid: [String]) { self.products = products; invalidProductIdentifiers = invalid }
+}
+open class SKProductsRequest: SKRequest, @unchecked Sendable {
+  private let identifiers: Set<String>
+  public init(productIdentifiers: Set<String>) { identifiers = productIdentifiers }
+  override func finish() {
+    let found = Store.shared.products.filter { identifiers.contains($0.id) }
+    (delegate as? any SKProductsRequestDelegate)?.productsRequest(self, didReceive: SKProductsResponse(found.map(SKProduct.init), identifiers.subtracting(found.map(\.id)).sorted()))
+  }
+}
+
+open class SKPayment: NSObject, @unchecked Sendable {
+  open fileprivate(set) var productIdentifier: String, quantity = 1, applicationUsername: String?
+  public init(product: SKProduct) { productIdentifier = product.productIdentifier }
+  fileprivate init(_ id: String, _ quantity: Int) { productIdentifier = id; self.quantity = quantity }
+}
+open class SKMutablePayment: SKPayment, @unchecked Sendable {
+  open override var productIdentifier: String { get { super.productIdentifier } set { super.productIdentifier = newValue } }
+  open override var quantity: Int { get { super.quantity } set { super.quantity = newValue } }
+  open override var applicationUsername: String? { get { super.applicationUsername } set { super.applicationUsername = newValue } }
+}
+public enum SKPaymentTransactionState: Int, Sendable { case purchasing, purchased, failed, restored, deferred }
+open class SKPaymentTransaction: NSObject, @unchecked Sendable {
+  public let payment: SKPayment
+  open fileprivate(set) var transactionState = SKPaymentTransactionState.purchasing, error: (any Error)?, transactionIdentifier: String?, transactionDate: Date?, original: SKPaymentTransaction?
+  init(_ payment: SKPayment) { self.payment = payment }
+}
+public protocol SKPaymentTransactionObserver: NSObjectProtocol {
+  func paymentQueue(_ queue: SKPaymentQueue, updatedTransactions transactions: [SKPaymentTransaction])
+  func paymentQueue(_ queue: SKPaymentQueue, removedTransactions transactions: [SKPaymentTransaction])
+  func paymentQueue(_ queue: SKPaymentQueue, restoreCompletedTransactionsFailedWithError error: any Error)
+  func paymentQueueRestoreCompletedTransactionsFinished(_ queue: SKPaymentQueue)
+  func paymentQueue(_ queue: SKPaymentQueue, shouldAddStorePayment payment: SKPayment, for product: SKProduct) -> Bool
+}
+extension SKPaymentTransactionObserver {
+  public func paymentQueue(_ queue: SKPaymentQueue, removedTransactions transactions: [SKPaymentTransaction]) {}
+  public func paymentQueue(_ queue: SKPaymentQueue, restoreCompletedTransactionsFailedWithError error: any Error) {}
+  public func paymentQueueRestoreCompletedTransactionsFinished(_ queue: SKPaymentQueue) {}
+  public func paymentQueue(_ queue: SKPaymentQueue, shouldAddStorePayment payment: SKPayment, for product: SKProduct) -> Bool { false }
+}
+/// The older way to buy. Observers are called on the main queue.
+open class SKPaymentQueue: NSObject, @unchecked Sendable {
+  private static let shared = SKPaymentQueue()
+  open class func `default`() -> SKPaymentQueue { shared }
+  open class func canMakePayments() -> Bool { true }
+  private let lock = NSLock()
+  private var observers: [any SKPaymentTransactionObserver] = [], waiting: [SKPaymentTransaction] = []
+  open var transactions: [SKPaymentTransaction] { lock.withLock { waiting } }
+  open var transactionObservers: [any SKPaymentTransactionObserver] { lock.withLock { observers } }
+  open func add(_ observer: any SKPaymentTransactionObserver) { lock.withLock { observers.append(observer) } }
+  open func remove(_ observer: any SKPaymentTransactionObserver) { lock.withLock { observers.removeAll { $0 === observer } } }
+  private func tell(_ body: @escaping @Sendable (SKPaymentQueue, any SKPaymentTransactionObserver) -> Void) { DispatchQueue.main.async { for observer in self.transactionObservers { body(self, observer) } } }
+  private func update(_ transaction: SKPaymentTransaction, _ state: SKPaymentTransactionState, error: (any Error)? = nil) {
+    DispatchQueue.main.async {
+      transaction.transactionState = state; transaction.error = error
+      for observer in self.transactionObservers { observer.paymentQueue(self, updatedTransactions: [transaction]) }
+    }
+  }
+  open func add(_ payment: SKPayment) {
+    let transaction = SKPaymentTransaction(payment)
+    lock.withLock { waiting.append(transaction) }
+    update(transaction, .purchasing)
+    guard let product = Store.shared.product(payment.productIdentifier) else { return update(transaction, .failed, error: SKError(.storeProductNotAvailable)) }
+    switch ProcessInfo.processInfo.environment["SIM_STOREKIT_PURCHASE"] {
+    case "cancel": update(transaction, .failed, error: SKError(.paymentCancelled))
+    case "pending": update(transaction, .deferred)
+    case "fail": update(transaction, .failed, error: SKError(.unknown))
+    default:
+      let bought = Store.shared.buy(product, quantity: payment.quantity, token: nil)
+      transaction.transactionIdentifier = "\(bought.id)"; transaction.transactionDate = bought.purchaseDate
+      update(transaction, .purchased)
+    }
+  }
+  open func finishTransaction(_ transaction: SKPaymentTransaction) {
+    lock.withLock { waiting.removeAll { $0 === transaction } }
+    if transaction.transactionState == .purchased, let id = transaction.transactionIdentifier.flatMap(UInt64.init) { Store.shared.finish(id) }
+    tell { $1.paymentQueue($0, removedTransactions: [transaction]) }
+  }
+  open func restoreCompletedTransactions() {
+    let restored = Store.shared.all().filter { $0.revoked == nil && Store.shared.product($0.productID)?.type != .consumable }.map { purchase -> SKPaymentTransaction in
+      let transaction = SKPaymentTransaction(SKPayment(purchase.productID, purchase.quantity)), original = SKPaymentTransaction(transaction.payment)
+      original.transactionState = .purchased; original.transactionIdentifier = "\(purchase.originalID)"; original.transactionDate = purchase.originalDate
+      transaction.transactionState = .restored; transaction.original = original; transaction.transactionIdentifier = "\(purchase.id)"; transaction.transactionDate = purchase.date
+      return transaction
+    }
+    lock.withLock { waiting += restored }
+    tell { if !restored.isEmpty { $1.paymentQueue($0, updatedTransactions: restored) }; $1.paymentQueueRestoreCompletedTransactionsFinished($0) }
+  }
+}
+
+open class SKStoreReviewController: NSObject {
+  @MainActor open class func requestReview() { ReviewLog.note() }
+  @MainActor open class func requestReview<Scene: AnyObject>(in scene: Scene) { ReviewLog.note() }
+}
+
+/// Reports nothing: there is no ad network to report to.
+open class SKAdNetwork: NSObject {
+  public struct CoarseConversionValue: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+    public static let low = Self(rawValue: "low"), medium = Self(rawValue: "medium"), high = Self(rawValue: "high") }
+  open class func registerAppForAdNetworkAttribution() {}
+  open class func updateConversionValue(_ value: Int) {}
+  open class func updatePostbackConversionValue(_ value: Int, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
+  open class func updatePostbackConversionValue(_ value: Int, coarseValue: CoarseConversionValue, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
+  open class func updatePostbackConversionValue(_ value: Int, coarseValue: CoarseConversionValue, lockWindow: Bool, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
+}

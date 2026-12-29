@@ -110,17 +110,39 @@ public enum ToolSteps {
 
     // MARK: Platform conditions
 
-    /// Writes copies of the files that ask about the platform, and an overlay that makes the
-    /// compiler read each copy under the original name.
-    public static func prepareSources(list: String, folder: String, overlay: String) throws {
-        var entries: [String] = []
-        for path in splitWords(readText(list) ?? "") {
+    /// Writes copies of the files that ask about the platform, lets a rewriter change them further, and writes an overlay that
+    /// makes the compiler read each copy under the original name.
+    public static func prepareSources(list: String, folder: String, overlay: String, keepConditions: Bool = false,
+                                      module: String = "", rewriter: [String] = []) throws {
+        let paths = splitWords(readText(list) ?? "")
+        var copies: [String: String] = [:]
+        for path in paths where !keepConditions {
             guard let text = readText(path), let rewritten = rewritePlatformConditions(text) else { continue }
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
             try Files.writeIfChanged(rewritten, to: copy)
-            entries.append("""
-                {"type": "file", "name": \(jsonString(path)), "external-contents": \(jsonString(copy))}
-            """)
+            copies[path] = copy
+        }
+        if !rewriter.isEmpty {
+            let output = folder.appending(path: "rewritten")
+            let sources = output + ".txt", map = output + ".json"
+            try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(atPath: map)
+            try Files.writeIfChanged(paths.map { (copies[$0] ?? $0) + "\n" }.joined(), to: sources)
+            let result = try runProcess(rewriter + ["--module", module, "--sources", sources, "--output", output, "--map", map])
+            print(result.output + result.errors, terminator: "")
+            guard result.status == 0 else { throw SimBuildError("the source rewriter failed for \(module)") }
+            guard let data = FileManager.default.contents(atPath: map), let changed = try? JSONDecoder().decode([String: String].self, from: data)
+            else { throw SimBuildError("the source rewriter did not write \(map)") }
+            for path in paths {
+                guard let copy = changed[copies[path] ?? path] else { continue }
+                guard Files.exists(copy) else { throw SimBuildError("the source rewriter did not write \(copy)") }
+                copies[path] = copy
+            }
+        }
+        let entries = paths.compactMap { path in
+            copies[path].map { """
+                {"type": "file", "name": \(jsonString(path)), "external-contents": \(jsonString($0))}
+            """ }
         }
         try Files.writeIfChanged("""
         {"version": 0, "case-sensitive": "true", "use-external-names": "false", "roots": [

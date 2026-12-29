@@ -10,6 +10,8 @@ public struct Color: Hashable, Sendable {
     indirect enum Provider: Hashable, Sendable {
         case fixed(Resolved)
         case adaptive(light: Resolved, dark: Resolved)
+        /// The color up to iOS 18, and since iOS 26.
+        case versioned(Color, Color)
         case accent
         case hierarchical(Int)
         case opacity(Color, Double)
@@ -49,11 +51,22 @@ public struct Color: Hashable, Sendable {
         }
         return Color(.adaptive(light: rgb(light, lightAlpha), dark: rgb(dark, darkAlpha)))
     }
-    // System colors as published in the Human Interface Guidelines (iOS 18).
-    public static let red = adaptive(0xFF3B30, 0xFF453A), orange = adaptive(0xFF9500, 0xFF9F0A), yellow = adaptive(0xFFCC00, 0xFFD60A)
-    public static let green = adaptive(0x34C759, 0x30D158), mint = adaptive(0x00C7BE, 0x63E6E2), teal = adaptive(0x30B0C7, 0x40CBE0)
-    public static let cyan = adaptive(0x32ADE6, 0x64D2FF), blue = adaptive(0x007AFF, 0x0A84FF), indigo = adaptive(0x5856D6, 0x5E5CE6)
-    public static let purple = adaptive(0xAF52DE, 0xBF5AF2), pink = adaptive(0xFF2D55, 0xFF375F), brown = adaptive(0xA2845E, 0xAC8E68)
+    // System colors as published in the Human Interface Guidelines: iOS 18 light and dark, then iOS 26 light and dark.
+    public static let red = system(0xFF3B30, 0xFF453A, 0xFF383C, 0xFF4245)
+    public static let orange = system(0xFF9500, 0xFF9F0A, 0xFF8D28, 0xFF9230)
+    public static let yellow = system(0xFFCC00, 0xFFD60A, 0xFFCC00, 0xFFD600)
+    public static let green = system(0x34C759, 0x30D158, 0x34C759, 0x30D158)
+    public static let mint = system(0x00C7BE, 0x63E6E2, 0x00C8B3, 0x00DAC3)
+    public static let teal = system(0x30B0C7, 0x40CBE0, 0x00C3D0, 0x00D2E0)
+    public static let cyan = system(0x32ADE6, 0x64D2FF, 0x00C0E8, 0x3CD3FE)
+    public static let blue = system(0x007AFF, 0x0A84FF, 0x0088FF, 0x0091FF)
+    public static let indigo = system(0x5856D6, 0x5E5CE6, 0x6155F5, 0x6D7CFF)
+    public static let purple = system(0xAF52DE, 0xBF5AF2, 0xCB30E0, 0xDB34F2)
+    public static let pink = system(0xFF2D55, 0xFF375F, 0xFF2D55, 0xFF375F)
+    public static let brown = system(0xA2845E, 0xAC8E68, 0xAC7F5E, 0xB78A66)
+    private static func system(_ light: UInt32, _ dark: UInt32, _ newLight: UInt32, _ newDark: UInt32) -> Color {
+        Color(.versioned(adaptive(light, dark), adaptive(newLight, newDark)))
+    }
     public static let gray = adaptive(0x8E8E93, 0x8E8E93)
     public static let white = Color(white: 1), black = Color(white: 0), clear = Color(white: 0, opacity: 0)
     public static let primary = adaptive(0x000000, 0xFFFFFF)
@@ -93,6 +106,7 @@ public struct Color: Hashable, Sendable {
         switch provider {
         case .fixed(let color): return color
         case .adaptive(let light, let dark): return env.colorScheme == .dark ? dark : light
+        case .versioned(let old, let new): return (env.usesGlass ? new : old).resolve(in: env)
         case .surface(let light, let dark, let elevated): return env.colorScheme == .dark ? (env.isInSheet ? elevated : dark) : light
         case .accent:
             if let tint = env.tint, case .color(let color) = tint.paint(in: env.withoutTint) { return color }
@@ -136,7 +150,8 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     case linear([Stop], UnitPoint, UnitPoint)
     case radial([Stop], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat)
     case angular([Stop], center: UnitPoint, start: Double, end: Double)
-    /// The blurred backdrop. The first value is the thickness, 0 ultra thin to 4 ultra thick, or 5 for bars. The color is
+    /// The blurred backdrop. The first value is the thickness, 0 ultra thin to 4 ultra thick, 5 for bars, or 6 for
+    /// content under the bars of iOS 26 and later. The color is
     /// what it looks like without a backdrop, dark or light, and its opacity fades the material.
     case material(Int, Color.Resolved)
 
@@ -218,6 +233,7 @@ public struct Material: PaintableStyle {
     let level: Int
     public static let ultraThin = Self(level: 0), thin = Self(level: 1), regular = Self(level: 2), thick = Self(level: 3), ultraThick = Self(level: 4)
     public static let bar = Self(level: 5)
+    static let scrollEdge = Self(level: 6)
     func paint(in env: EnvironmentValues) -> Paint {
         .material(level, Color(white: env.colorScheme == .dark ? 0.15 : 0.97).resolve(in: env))
     }

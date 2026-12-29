@@ -14,6 +14,7 @@ import Foundation
     case shape(Path, Paint, ShapeDrawing)
     case text(ResolvedText)
     case image(ImageSource, ImageDrawing)
+    case glass(GlassDrawing)
 }
 @_spi(Host) public struct ImageDrawing: Hashable, Sendable {
     /// Draws the image's alpha in this paint.
@@ -167,7 +168,7 @@ extension RenderNode {
         case .image(.system(let symbol), _): result.insert(element("image", label: symbol.name), at: 0)
         case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
         case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)
-        case .group, .shape, .image(.pixels, _): break
+        case .group, .shape, .glass, .image(.pixels, _): break
         }
         // `ignoreChildren` and `combineChildren` work out their own transformed area.
         if properties?.element != .ignoreChildren, properties?.element != .combineChildren {
@@ -285,6 +286,7 @@ extension RenderNode {
         case .group: isInside = false
         case .shape(let path, _, let drawing): isInside = drawing.stroke == nil && path.contains(local, eoFill: drawing.evenOdd)
         case .text, .image: isInside = bounds.contains(local)
+        case .glass(let glass): isInside = glass.shapes.contains { $0.rect.contains(local) }
         }
         return isInside || contentShape?.contains(local) == true ? mine() : nil
     }

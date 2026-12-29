@@ -12,6 +12,12 @@ endif()
 set(SKIA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build/skia" CACHE PATH "Skia checkout")
 set(SKIA_LIBS "${SKIA_DIR}/out/simrender" CACHE PATH "Skia build output")
 
+# build-skia.sh changes a line of Skia. An older checkout still has it.
+file(STRINGS "${SKIA_DIR}/modules/skparagraph/src/TextLine.cpp" unpatched REGEX "fShift \\+= cluster->getHalfLetterSpacing")
+if(unpatched)
+  message(FATAL_ERROR "Skia in ${SKIA_DIR} is out of date. Run scripts/build-skia.sh again.")
+endif()
+
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET harfbuzz freetype2 icu-uc icu-i18n libpng libjpeg libwebp libwebpmux libwebpdemux zlib expat)
 

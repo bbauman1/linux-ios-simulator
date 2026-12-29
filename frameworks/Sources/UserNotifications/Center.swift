@@ -1,0 +1,152 @@
+import Dispatch
+import Foundation
+
+open class UNNotificationSettings: NSObject, @unchecked Sendable {
+  public let authorizationStatus: UNAuthorizationStatus
+  private let options: UNAuthorizationOptions
+  init(_ status: UNAuthorizationStatus, _ options: UNAuthorizationOptions) { authorizationStatus = status; self.options = options }
+  private func setting(_ option: UNAuthorizationOptions) -> UNNotificationSetting { (authorizationStatus == .authorized || authorizationStatus == .provisional) && options.contains(option) ? .enabled : .disabled }
+  open var alertSetting: UNNotificationSetting { setting(.alert) }
+  open var badgeSetting: UNNotificationSetting { setting(.badge) }
+  open var soundSetting: UNNotificationSetting { setting(.sound) }
+  open var lockScreenSetting: UNNotificationSetting { setting(.alert) }
+  open var notificationCenterSetting: UNNotificationSetting { setting(.alert) }
+  open var carPlaySetting: UNNotificationSetting { .notSupported }
+  open var criticalAlertSetting: UNNotificationSetting { .notSupported }
+  open var announcementSetting: UNNotificationSetting { .notSupported }
+  open var timeSensitiveSetting: UNNotificationSetting { .notSupported }
+  open var scheduledDeliverySetting: UNNotificationSetting { .disabled }
+  open var directMessagesSetting: UNNotificationSetting { .disabled }
+  open var alertStyle: UNAlertStyle { alertSetting == .enabled ? .banner : .none }
+  open var showPreviewsSetting: UNShowPreviewsSetting { .always }
+  open var providesAppNotificationSettings: Bool { options.contains(.providesAppNotificationSettings) }
+}
+
+public protocol UNUserNotificationCenterDelegate: NSObjectProtocol {
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void)
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void)
+  func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?)
+  // Apps write either these or the ones with a completion handler.
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async
+}
+extension UNUserNotificationCenterDelegate {
+  public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    nonisolated(unsafe) let me = self, done = completionHandler
+    Task { @MainActor in done(await me.userNotificationCenter(center, willPresent: notification)) }
+  }
+  public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+    nonisolated(unsafe) let me = self, done = completionHandler
+    Task { @MainActor in await me.userNotificationCenter(center, didReceive: response); done() }
+  }
+  public func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {}
+  // Without either, a notification stays hidden while the app is open.
+  public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [] }
+  public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {}
+}
+
+/// Notifications of this app, for as long as it runs. The user's side is played through the default notification center:
+/// `SimulatorNotificationPresented` is posted when one is shown, with the UNNotification as its object. Posting
+/// `SimulatorNotificationTapped` with "identifier", and maybe "action" and "text", answers a delivered one.
+open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
+  private static let shared = UNUserNotificationCenter()
+  open class func current() -> UNUserNotificationCenter { shared }
+
+  private let lock = NSLock(), queue = DispatchQueue(label: "UNUserNotificationCenter")
+  private var pending: [(request: UNNotificationRequest, timer: DispatchWorkItem)] = [], delivered: [UNNotification] = [], categories: Set<UNNotificationCategory> = []
+  private weak var watcher: (any UNUserNotificationCenterDelegate)?
+  private static let key = "simulator.UNAuthorizationOptions"
+
+  private override init() {
+    super.init()
+    NotificationCenter.default.addObserver(forName: .init("SimulatorNotificationTapped"), object: nil, queue: nil) { [weak self] note in
+      guard let self, let id = note.userInfo?["identifier"] as? String else { return }
+      self.tap(id, note.userInfo?["action"] as? String ?? UNNotificationDefaultActionIdentifier, note.userInfo?["text"] as? String)
+    }
+  }
+  open weak var delegate: (any UNUserNotificationCenterDelegate)? { get { lock.withLock { watcher } } set { lock.withLock { watcher = newValue } } }
+  open var supportsContentExtensions: Bool { false }
+
+  // MARK: Permission. Asking is answered with yes, unless SIM_NOTIFICATIONS is "deny".
+  private var settings: UNNotificationSettings {
+    guard let options = UserDefaults.standard.object(forKey: Self.key) as? Int else { return UNNotificationSettings(.notDetermined, []) }
+    let asked = UNAuthorizationOptions(rawValue: UInt(options))
+    return UNNotificationSettings(denied ? .denied : asked.contains(.provisional) ? .provisional : .authorized, asked)
+  }
+  private var denied: Bool { ProcessInfo.processInfo.environment["SIM_NOTIFICATIONS"] == "deny" }
+  open func requestAuthorization(options: UNAuthorizationOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+    UserDefaults.standard.set(Int(options.rawValue), forKey: Self.key)
+    queue.async { completionHandler(!self.denied, self.denied ? UNError(.notificationsNotAllowed) : nil) }
+  }
+  @discardableResult
+  open func requestAuthorization(options: UNAuthorizationOptions = []) async throws -> Bool {
+    try await withCheckedThrowingContinuation { continuation in requestAuthorization(options: options) { granted, error in if let error { continuation.resume(throwing: error) } else { continuation.resume(returning: granted) } } }
+  }
+  open func getNotificationSettings(completionHandler: @escaping @Sendable (UNNotificationSettings) -> Void) { queue.async { completionHandler(self.settings) } }
+  open func notificationSettings() async -> UNNotificationSettings { settings }
+
+  open func setNotificationCategories(_ categories: Set<UNNotificationCategory>) { lock.withLock { self.categories = categories } }
+  open func getNotificationCategories(completionHandler: @escaping @Sendable (Set<UNNotificationCategory>) -> Void) { queue.async { completionHandler(self.lock.withLock { self.categories }) } }
+  open func notificationCategories() async -> Set<UNNotificationCategory> { lock.withLock { categories } }
+
+  // MARK: Scheduling
+  open func add(_ request: UNNotificationRequest, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+    let status = settings.authorizationStatus
+    var problem: UNError?
+    if status == .denied || status == .notDetermined { problem = UNError(.notificationsNotAllowed) }
+    else if let trigger = request.trigger, !(trigger is UNPushNotificationTrigger), trigger.next(after: Date()) == nil { problem = UNError(.notificationInvalidNoDate) }
+    if problem == nil { schedule(request) }
+    queue.async { [problem] in completionHandler?(problem) }
+  }
+  open func add(_ request: UNNotificationRequest) async throws {
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in add(request) { if let error = $0 { continuation.resume(throwing: error) } else { continuation.resume() } } }
+  }
+  private func schedule(_ request: UNNotificationRequest) {
+    // A request replaces the waiting one of the same name.
+    removePendingNotificationRequests(withIdentifiers: [request.identifier])
+    guard let trigger = request.trigger, let date = trigger.next(after: Date()) else { return queue.async { self.deliver(request) } }
+    let timer = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.lock.withLock { self.pending.removeAll { $0.request === request } }
+      self.deliver(request)
+      if trigger.repeats { self.schedule(request) }
+    }
+    lock.withLock { pending.append((request, timer)) }
+    queue.asyncAfter(wallDeadline: .now() + max(0, date.timeIntervalSinceNow), execute: timer)
+  }
+  private func deliver(_ request: UNNotificationRequest) {
+    let notification = UNNotification(request)
+    let show: @Sendable (UNNotificationPresentationOptions) -> Void = { options in
+      guard !options.isEmpty else { return }
+      if !options.isDisjoint(with: [.list, .alert]) { self.lock.withLock { self.delivered.removeAll { $0.request.identifier == request.identifier }; self.delivered.append(notification) } }
+      if options.contains(.badge), let badge = request.content.badge { UserDefaults.standard.set(badge.intValue, forKey: "simulator.badge") }
+      if !options.isDisjoint(with: [.banner, .alert]) { NotificationCenter.default.post(name: .init("SimulatorNotificationPresented"), object: notification) }
+    }
+    DispatchQueue.main.async { self.delegate?.userNotificationCenter(self, willPresent: notification, withCompletionHandler: show) }
+  }
+  private func tap(_ id: String, _ action: String, _ text: String?) {
+    guard let notification = lock.withLock({ () -> UNNotification? in delivered.firstIndex { $0.request.identifier == id }.map { delivered.remove(at: $0) } }) else { return }
+    if action == UNNotificationDismissActionIdentifier {
+      let wanted = lock.withLock { categories.first { $0.identifier == notification.request.content.categoryIdentifier }?.options.contains(.customDismissAction) ?? false }
+      if !wanted { return }
+    }
+    let response = text.map { UNTextInputNotificationResponse(notification, action, $0) } ?? UNNotificationResponse(notification, action)
+    DispatchQueue.main.async { self.delegate?.userNotificationCenter(self, didReceive: response, withCompletionHandler: {}) }
+  }
+
+  // MARK: Lists
+  open func getPendingNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.pending.map(\.request) }) } }
+  open func pendingNotificationRequests() async -> [UNNotificationRequest] { lock.withLock { pending.map(\.request) } }
+  open func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
+    lock.withLock { pending.removeAll { item in let gone = identifiers.contains(item.request.identifier); if gone { item.timer.cancel() }; return gone } }
+  }
+  open func removeAllPendingNotificationRequests() { lock.withLock { pending.forEach { $0.timer.cancel() }; pending = [] } }
+  open func getDeliveredNotifications(completionHandler: @escaping @Sendable ([UNNotification]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.delivered }) } }
+  open func deliveredNotifications() async -> [UNNotification] { lock.withLock { delivered } }
+  open func removeDeliveredNotifications(withIdentifiers identifiers: [String]) { lock.withLock { delivered.removeAll { identifiers.contains($0.request.identifier) } } }
+  open func removeAllDeliveredNotifications() { lock.withLock { delivered = [] } }
+  open func setBadgeCount(_ count: Int, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+    UserDefaults.standard.set(count, forKey: "simulator.badge"); queue.async { completionHandler?(count < 0 ? UNError(.badgeInputInvalid) : nil) }
+  }
+  open func setBadgeCount(_ count: Int) async throws { if count < 0 { throw UNError(.badgeInputInvalid) }; UserDefaults.standard.set(count, forKey: "simulator.badge") }
+}
