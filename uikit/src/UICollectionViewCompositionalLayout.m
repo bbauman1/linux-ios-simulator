@@ -102,6 +102,7 @@ static NSCollectionLayoutGroup *Group(NSCollectionLayoutSize *s, NSArray *items,
 - (id)copyWithZone:(NSZone *)z {
   UICollectionLayoutListConfiguration *c = [[UICollectionLayoutListConfiguration alloc] initWithAppearance:_appearance];
   c.showsSeparators = _showsSeparators; c.backgroundColor = _backgroundColor; c.headerMode = _headerMode; c.footerMode = _footerMode; c.headerTopPadding = _headerTopPadding;
+  c.leadingSwipeActionsConfigurationProvider = _leadingSwipeActionsConfigurationProvider;
   c.trailingSwipeActionsConfigurationProvider = _trailingSwipeActionsConfigurationProvider;
   return c;
 }
@@ -200,9 +201,10 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   if (!_wholeList) return nil;
   return _wholeList.backgroundColor ?: [_wholeList grouped] ? UIColor.systemGroupedBackgroundColor : UIColor.systemBackgroundColor;
 }
-- (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)p {
+- (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)p leading:(BOOL)leading {
   if (p.section >= (NSInteger)_sections.count) return nil;
   UICollectionLayoutListConfiguration *l = _sections[p.section]->_section->_list;
+  if (leading) return l.leadingSwipeActionsConfigurationProvider ? l.leadingSwipeActionsConfigurationProvider(p) : nil;
   return l.trailingSwipeActionsConfigurationProvider ? l.trailingSwipeActionsConfigurationProvider(p) : nil;
 }
 
