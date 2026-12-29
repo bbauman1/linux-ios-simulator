@@ -1,0 +1,216 @@
+#import "UICollectionViewPrivate.h"
+
+NSString *const UICollectionElementKindSectionHeader = @"UICollectionElementKindSectionHeader";
+NSString *const UICollectionElementKindSectionFooter = @"UICollectionElementKindSectionFooter";
+const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 1.7976931348623157e308};
+
+@implementation SIMSideways
+@end
+
+@implementation UICollectionViewLayoutAttributes
++ (instancetype)make:(UICollectionElementCategory)c kind:(NSString *)k path:(NSIndexPath *)p {
+  UICollectionViewLayoutAttributes *a = [self new];
+  a->_representedElementCategory = c; a->_representedElementKind = [k copy]; a->_indexPath = p;
+  return a;
+}
++ (instancetype)layoutAttributesForCellWithIndexPath:(NSIndexPath *)p { return [self make:UICollectionElementCategoryCell kind:nil path:p]; }
++ (instancetype)layoutAttributesForSupplementaryViewOfKind:(NSString *)k withIndexPath:(NSIndexPath *)p { return [self make:UICollectionElementCategorySupplementaryView kind:k path:p]; }
++ (instancetype)layoutAttributesForDecorationViewOfKind:(NSString *)k withIndexPath:(NSIndexPath *)p { return [self make:UICollectionElementCategoryDecorationView kind:k path:p]; }
+- (instancetype)init {
+  if ((self = [super init])) { _alpha = 1; _transform = CGAffineTransformIdentity; _simScroller = -1; }
+  return self;
+}
+- (id)copyWithZone:(NSZone *)z {
+  UICollectionViewLayoutAttributes *a = [[self class] new];
+  a->_representedElementCategory = _representedElementCategory; a->_representedElementKind = _representedElementKind; a->_indexPath = _indexPath;
+  a->_center = _center; a->_size = _size; a->_transform = _transform; a->_alpha = _alpha; a->_zIndex = _zIndex; a->_hidden = _hidden;
+  a->_simSelfWidth = _simSelfWidth; a->_simSelfHeight = _simSelfHeight; a->_simScroller = _simScroller; a->_simRow = _simRow;
+  return a;
+}
+- (CGRect)bounds { return CGRectMake(0, 0, _size.width, _size.height); }
+- (void)setBounds:(CGRect)b { _size = b.size; }
+- (CGRect)frame {
+  CGRect r = CGRectApplyAffineTransform(CGRectMake(-_size.width / 2, -_size.height / 2, _size.width, _size.height), _transform);
+  return CGRectOffset(r, _center.x, _center.y);
+}
+- (void)setFrame:(CGRect)f { _size = f.size; _center = CGPointMake(CGRectGetMidX(f), CGRectGetMidY(f)); }
+- (NSArray *)simKey { return @[ _representedElementKind ?: @"", _indexPath ]; }
+- (NSString *)description { return [NSString stringWithFormat:@"<%@ %@ %@ %@>", [self class], _representedElementKind ?: @"cell", _indexPath, NSStringFromCGRect(self.frame)]; }
+@end
+
+@implementation UICollectionViewLayout { BOOL _ready; }
+- (instancetype)init { if ((self = [super init])) _simDecorations = [NSMutableDictionary new]; return self; }
+- (void)simAttach:(UICollectionView *)v { _collectionView = v; _ready = NO; }
+- (void)invalidateLayout { _ready = NO; [_collectionView setNeedsLayout]; }
+- (void)simPrepare { if (_ready) return; _ready = YES; [self prepareLayout]; }
+- (void)prepareLayout {}
+- (CGSize)collectionViewContentSize { return CGSizeZero; }
+- (NSArray *)layoutAttributesForElementsInRect:(CGRect)r { return nil; }
+- (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p { return nil; }
+- (UICollectionViewLayoutAttributes *)layoutAttributesForSupplementaryViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return nil; }
+- (UICollectionViewLayoutAttributes *)layoutAttributesForDecorationViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return nil; }
+- (UICollectionViewLayoutAttributes *)initialLayoutAttributesForAppearingItemAtIndexPath:(NSIndexPath *)p { return nil; }
+- (UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingItemAtIndexPath:(NSIndexPath *)p { return nil; }
+- (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)b { return NO; }
+- (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)p withOriginalAttributes:(UICollectionViewLayoutAttributes *)o { return NO; }
+- (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)p withScrollingVelocity:(CGPoint)v { return p; }
+- (void)registerClass:(Class)c forDecorationViewOfKind:(NSString *)k { _simDecorations[k] = c; }
+- (NSDictionary *)simSideways { return nil; }
+- (BOOL)simTake:(UICollectionViewLayoutAttributes *)p for:(UICollectionViewLayoutAttributes *)o {
+  if (![self shouldInvalidateLayoutForPreferredLayoutAttributes:p withOriginalAttributes:o]) return NO;
+  _ready = NO;
+  return YES;
+}
+- (void)simMoveItems:(NSIndexPath * (^)(NSIndexPath *))i sections:(NSInteger (^)(NSInteger))s { _ready = NO; }
+- (UIColor *)simBackground { return nil; }
+- (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)p { return nil; }
+@end
+
+#pragma mark Flow
+@implementation UICollectionViewFlowLayout {
+  NSMutableArray<NSMutableArray<UICollectionViewLayoutAttributes *> *> *_items;
+  NSMutableArray<UICollectionViewLayoutAttributes *> *_edges;  // headers and footers
+  NSMutableArray<NSValue *> *_extents;                          // start and end of each section
+  NSMutableDictionary<NSIndexPath *, NSValue *> *_asked;
+  CGSize _content;
+  CGFloat _breadth;
+}
+- (instancetype)init {
+  if ((self = [super init])) { _minimumLineSpacing = _minimumInteritemSpacing = 10; _itemSize = CGSizeMake(50, 50); _asked = [NSMutableDictionary new]; }
+  return self;
+}
+#define CHANGED(type, name, set) - (void)set:(type)v { name = v; [self invalidateLayout]; }
+CHANGED(CGFloat, _minimumLineSpacing, setMinimumLineSpacing) CHANGED(CGFloat, _minimumInteritemSpacing, setMinimumInteritemSpacing)
+CHANGED(CGSize, _itemSize, setItemSize) CHANGED(CGSize, _estimatedItemSize, setEstimatedItemSize)
+CHANGED(CGSize, _headerReferenceSize, setHeaderReferenceSize) CHANGED(CGSize, _footerReferenceSize, setFooterReferenceSize)
+CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewScrollDirection, _scrollDirection, setScrollDirection)
+- (BOOL)selfSizing { return _estimatedItemSize.width > 0 || _estimatedItemSize.height > 0; }
+- (void)prepareLayout {
+  UICollectionView *v = self.collectionView;
+  id<UICollectionViewDelegateFlowLayout> d = (id)v.delegate;
+  BOOL side = _scrollDirection == UICollectionViewScrollDirectionHorizontal, own = [self selfSizing];
+  UIEdgeInsets a = v.adjustedContentInset;
+  CGFloat breadth = side ? v.bounds.size.height - a.top - a.bottom : v.bounds.size.width - a.left - a.right, y = 0;
+  if (breadth != _breadth) { _breadth = breadth; [_asked removeAllObjects]; }
+  _items = [NSMutableArray new]; _edges = [NSMutableArray new]; _extents = [NSMutableArray new];
+  CGFloat k = UIScreen.mainScreen.scale;
+  // Laid out as if scrolling down; `R` turns it around for sideways layouts.
+#define R(x, y, w, h) (side ? CGRectMake(y, x, h, w) : CGRectMake(x, y, w, h))
+#define PX(v) (round((v) * k) / k)
+  for (NSInteger s = 0; s < v.numberOfSections; s++) {
+    UIEdgeInsets i = [d respondsToSelector:@selector(collectionView:layout:insetForSectionAtIndex:)] ? [d collectionView:v layout:self insetForSectionAtIndex:s] : _sectionInset;
+    CGFloat line = [d respondsToSelector:@selector(collectionView:layout:minimumLineSpacingForSectionAtIndex:)] ? [d collectionView:v layout:self minimumLineSpacingForSectionAtIndex:s] : _minimumLineSpacing;
+    CGFloat gap = [d respondsToSelector:@selector(collectionView:layout:minimumInteritemSpacingForSectionAtIndex:)] ? [d collectionView:v layout:self minimumInteritemSpacingForSectionAtIndex:s] : _minimumInteritemSpacing;
+    CGSize head = [d respondsToSelector:@selector(collectionView:layout:referenceSizeForHeaderInSection:)] ? [d collectionView:v layout:self referenceSizeForHeaderInSection:s] : _headerReferenceSize;
+    CGSize foot = [d respondsToSelector:@selector(collectionView:layout:referenceSizeForFooterInSection:)] ? [d collectionView:v layout:self referenceSizeForFooterInSection:s] : _footerReferenceSize;
+    CGFloat start = y, before = side ? i.left : i.top, after = side ? i.right : i.bottom, lead = side ? i.top : i.left, trail = side ? i.bottom : i.right;
+    NSIndexPath *zero = [NSIndexPath indexPathForItem:0 inSection:s];
+    CGFloat h = side ? head.width : head.height;
+    if (h > 0) {
+      UICollectionViewLayoutAttributes *e = [UICollectionViewLayoutAttributes layoutAttributesForSupplementaryViewOfKind:UICollectionElementKindSectionHeader withIndexPath:zero];
+      e.frame = R(0, y, breadth, h); e.zIndex = 10;
+      [_edges addObject:e];
+      y += h;
+    }
+    y += before;
+    NSInteger n = [v numberOfItemsInSection:s];
+    NSMutableArray<UICollectionViewLayoutAttributes *> *items = [NSMutableArray new];
+    BOOL even = YES;
+    CGFloat w0 = 0, room = breadth - lead - trail;
+    for (NSInteger r = 0; r < n; r++) {
+      NSIndexPath *p = [NSIndexPath indexPathForItem:r inSection:s];
+      UICollectionViewLayoutAttributes *e = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:p];
+      CGSize z = [d respondsToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)] ? [d collectionView:v layout:self sizeForItemAtIndexPath:p] : _itemSize;
+      if (own) {
+        e.simSelfWidth = e.simSelfHeight = YES;
+        BOOL automatic = _estimatedItemSize.width == UICollectionViewFlowLayoutAutomaticSize.width;
+        z = _asked[p] ? _asked[p].CGSizeValue : automatic ? _itemSize : _estimatedItemSize;
+      }
+      e.size = z;
+      CGFloat w = side ? z.height : z.width;
+      if (r == 0) w0 = w; else if (fabs(w - w0) > 1e-6) even = NO;
+      [items addObject:e];
+    }
+    NSInteger across = even && w0 > 0 ? MAX(1, (NSInteger)floor((room + gap + 1e-6) / (w0 + gap))) : 0;
+    for (NSInteger r = 0; r < n;) {
+      CGFloat used = 0, tall = 0;
+      NSInteger e = r;
+      for (; e < n; e++) {
+        CGSize z = items[e].size;
+        CGFloat w = side ? z.height : z.width;
+        if (e > r && used + gap + w > room + 1e-6) break;
+        used += w + (e > r ? gap : 0);
+        tall = MAX(tall, side ? z.width : z.height);
+      }
+      NSInteger c = e - r;
+      CGFloat x = lead, space = gap;
+      if (across > 1) space = (room - w0 * across) / (across - 1);         // the last line keeps the columns
+      else if (e < n && c > 1) space = gap + (room - used) / (c - 1);
+      else if (c == 1 && (e < n || across == 1)) x = lead + (room - used) / 2;
+      for (; r < e; r++) {
+        CGSize z = items[r].size;
+        CGFloat w = side ? z.height : z.width, t = side ? z.width : z.height;
+        items[r].frame = R(PX(x), PX(y + (tall - t) / 2), w, t);
+        x += w + space;
+      }
+      y += tall + (e < n ? line : 0);
+    }
+    y += after;
+    [_items addObject:items];
+    h = side ? foot.width : foot.height;
+    if (h > 0) {
+      UICollectionViewLayoutAttributes *e = [UICollectionViewLayoutAttributes layoutAttributesForSupplementaryViewOfKind:UICollectionElementKindSectionFooter withIndexPath:zero];
+      e.frame = R(0, y, breadth, h); e.zIndex = 10;
+      [_edges addObject:e];
+      y += h;
+    }
+    [_extents addObject:[NSValue valueWithCGPoint:CGPointMake(start, y)]];
+  }
+  _content = side ? CGSizeMake(y, breadth) : CGSizeMake(breadth, y);
+#undef R
+#undef PX
+}
+- (CGSize)collectionViewContentSize { return _content; }
+- (UICollectionViewLayoutAttributes *)pinned:(UICollectionViewLayoutAttributes *)e {
+  BOOL head = [e.representedElementKind isEqual:UICollectionElementKindSectionHeader];
+  if (!(head ? _sectionHeadersPinToVisibleBounds : _sectionFootersPinToVisibleBounds)) return e;
+  UICollectionView *v = self.collectionView;
+  UIEdgeInsets a = v.adjustedContentInset;
+  CGRect f = e.frame, b = UIEdgeInsetsInsetRect(v.bounds, a);
+  CGPoint x = _extents[e.indexPath.section].CGPointValue;
+  if (_scrollDirection == UICollectionViewScrollDirectionHorizontal) f.origin.x = head ? MIN(MAX(f.origin.x, b.origin.x), x.y - f.size.width) : MAX(MIN(f.origin.x, CGRectGetMaxX(b) - f.size.width), x.x);
+  else f.origin.y = head ? MIN(MAX(f.origin.y, b.origin.y), x.y - f.size.height) : MAX(MIN(f.origin.y, CGRectGetMaxY(b) - f.size.height), x.x);
+  e = [e copy];
+  e.frame = f;
+  return e;
+}
+- (NSArray *)layoutAttributesForElementsInRect:(CGRect)r {
+  NSMutableArray *a = [NSMutableArray new];
+  for (NSArray *s in _items) for (UICollectionViewLayoutAttributes *e in s) if (CGRectIntersectsRect(e.frame, r)) [a addObject:e];
+  for (UICollectionViewLayoutAttributes *e in _edges) { UICollectionViewLayoutAttributes *p = [self pinned:e]; if (CGRectIntersectsRect(p.frame, r)) [a addObject:p]; }
+  return a;
+}
+- (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p {
+  return p.section < (NSInteger)_items.count && p.item < (NSInteger)_items[p.section].count ? _items[p.section][p.item] : nil;
+}
+- (UICollectionViewLayoutAttributes *)layoutAttributesForSupplementaryViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
+  for (UICollectionViewLayoutAttributes *e in _edges) if ([e.representedElementKind isEqual:k] && [e.indexPath isEqual:p]) return [self pinned:e];
+  return nil;
+}
+- (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)b {
+  CGSize now = self.collectionView.bounds.size;
+  return _scrollDirection == UICollectionViewScrollDirectionHorizontal ? b.size.height != now.height : b.size.width != now.width;
+}
+- (BOOL)simTake:(UICollectionViewLayoutAttributes *)p for:(UICollectionViewLayoutAttributes *)o {
+  if (!o.simSelfHeight || CGSizeEqualToSize(p.size, o.size)) return [super simTake:p for:o];
+  _asked[o.indexPath] = [NSValue valueWithCGSize:p.size];
+  [self invalidateLayout];
+  return YES;
+}
+- (void)simMoveItems:(NSIndexPath * (^)(NSIndexPath *))items sections:(NSInteger (^)(NSInteger))sections {
+  [super simMoveItems:items sections:sections];
+  NSMutableDictionary *now = [NSMutableDictionary new];
+  for (NSIndexPath *p in _asked) { NSIndexPath *q = items(p); if (q) now[q] = _asked[p]; }
+  _asked = now;
+}
+@end

@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Builds the test apps from their Xcode projects, plays their scripts live with real touches, and
+compares every shot with Apple's iOS 18.0 simulator. Run it through `./sim test`.
+
+usage: ./sim test [app ...] [--dark] [--write]
+
+Screenshots and logs go to .sim/test/. --write puts the results into STATUS.md.
+"""
+import argparse, concurrent.futures, json, pathlib, re, shutil, statistics, subprocess, sys
+from PIL import Image, ImageChops
+
+root = pathlib.Path(__file__).resolve().parent.parent
+sim = root / ".sim"
+REFERENCE = "reference/iphone16-ios18.0"
+
+def difference(mine, theirs):
+    """Percent of pixels that differ by more than 16 of 255, without the status bar and home indicator."""
+    a, b = Image.open(mine).convert("RGB"), Image.open(theirs).convert("RGB")
+    if a.size != b.size: return 100.0
+    counts = ImageChops.difference(a, b).convert("L").crop((0, 62 * 3, a.width, a.height - 34 * 3)).histogram()
+    return sum(counts[17:]) / sum(counts) * 100
+
+def test(app, scheme):
+    folder, out = root / "test-apps" / app, sim / "test" / app
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    build = [sim / "build/simbuild/release/simbuild", "build", folder, "--toolchain", sim / "toolchain.json", "-o", sim / "apps" / f"test-{app}"]
+    result = subprocess.run(build, capture_output=True, text=True)
+    (out / "build.log").write_text(result.stdout + result.stderr)
+    if result.returncode:
+        lines = (result.stdout + result.stderr).splitlines()
+        errors = [l for l in lines if "error:" in l]
+        # The compiler's own messages name a file and line, and say more than those of the tools around it.
+        error = next((l for l in errors if re.search(r":\d+:\d+: ", l)), (errors or lines or ["no output"])[0])
+        return "does not build", re.sub(r"^.*?error: ", "", error)[:110]
+    build[1] = "run"
+    play = [root / "viewer/bin/simview", "play", folder / "flow.json", "--out", out, "--device", "iphone-16", *(["--dark"] if scheme == "dark" else []),
+            "--", *build, "--data", "{home}/data", "--"]
+    try:
+        result = subprocess.run(play, capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        return "stops", "The script did not finish in 5 minutes"
+    (out / "play.log").write_text(result.stdout + result.stderr)
+    if result.returncode: return "stops", (result.stderr.strip().splitlines() or ["no output"])[0][:160]
+    shots = {p.stem: difference(out / p.name, p) for p in sorted((folder / REFERENCE).glob(f"*-{scheme}.png")) if (out / p.name).exists()}
+    if not shots: return "runs", "No Apple screenshots to compare with"
+    worst = max(shots, key=shots.get)
+    return "works", f"{statistics.median(shots.values()):.1f}% of pixels differ in the middle one of {len(shots)} shots, {shots[worst]:.1f}% in the worst ({worst})"
+
+parser = argparse.ArgumentParser(prog="./sim test")
+parser.add_argument("apps", nargs="*")
+parser.add_argument("--dark", action="store_true")
+parser.add_argument("--write", action="store_true")
+options = parser.parse_args()
+every = sorted(p.parent.name for p in (root / "test-apps").glob("*/flow.json"))
+apps = [pathlib.Path(a).name for a in options.apps] or every
+if unknown := set(apps) - set(every): sys.exit(f"Not a test app: {', '.join(sorted(unknown))}. Choose from {', '.join(every)}")
+
+results = {}
+with concurrent.futures.ThreadPoolExecutor(2) as pool:
+    jobs = {pool.submit(test, app, "dark" if options.dark else "light"): app for app in apps}
+    for job in concurrent.futures.as_completed(jobs):
+        results[jobs[job]] = job.result()
+        print(f"{jobs[job]}: {results[jobs[job]][0]}. {results[jobs[job]][1]}", flush=True)
+if options.write:
+    if set(apps) != set(every): sys.exit("--write needs a run of all apps")
+    status = root / "STATUS.md"
+    table = "\n".join(["| App | Result | Details |", "| --- | --- | --- |"]
+                      + [f"| `{a}` | {results[a][0]} | {results[a][1].replace('|', '/')} |" for a in every])
+    text = status.read_text()
+    start, end = "<!-- results: written by ./sim test --write -->\n", "\n<!-- end of results -->"
+    status.write_text(text[:text.index(start) + len(start)] + table + text[text.index(end):])
+sys.exit(0 if all(r[0] in ("works", "runs") for r in results.values()) else 1)

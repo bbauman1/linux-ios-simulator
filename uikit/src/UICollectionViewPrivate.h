@@ -1,0 +1,45 @@
+#pragma once
+#import "UIKitPrivate.h"
+#import "SIMSwipe.h"
+/// How a list shows one of its rows.
+typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; UICollectionLayoutListAppearance look; } SIMListRow;
+@interface UICollectionViewLayoutAttributes ()
+@property(nonatomic) BOOL simSelfWidth, simSelfHeight;  // the view decides
+@property(nonatomic) NSInteger simScroller;             // the section that scrolls sideways, or -1
+@property(nonatomic) SIMListRow simRow;
+@property(nonatomic, readonly) NSArray *simKey;
+@end
+/// A section that scrolls sideways.
+@interface SIMSideways : NSObject {
+ @public
+  CGRect _frame;       // in the collection view's content
+  CGFloat _width;      // of its own content
+  UICollectionLayoutSectionOrthogonalScrollingBehavior _behavior;
+  NSMutableArray<NSValue *> *_groups;  // x and width of each group
+}
+@end
+@interface UICollectionViewLayout ()
+- (void)simAttach:(UICollectionView *)view;
+- (void)simPrepare;
+@property(nonatomic, readonly) NSDictionary<NSNumber *, SIMSideways *> *simSideways;
+@property(nonatomic, readonly) NSMutableDictionary<NSString *, Class> *simDecorations;
+/// Remembers a size a view asked for. YES when the layout has to change.
+- (BOOL)simTake:(UICollectionViewLayoutAttributes *)preferred for:(UICollectionViewLayoutAttributes *)original;
+/// Content moved: `items` and `sections` give the new place, or nil and -1 for what is gone.
+- (void)simMoveItems:(NSIndexPath * (^)(NSIndexPath *))items sections:(NSInteger (^)(NSInteger))sections;
+@property(nonatomic, readonly) UIColor *simBackground;
+- (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)path;
+@end
+@interface UICollectionReusableView ()
+@property(nonatomic, copy) NSString *simReuse, *simKind;
+@property(nonatomic) SIMListRow simRow;
+@property(nonatomic) BOOL simNeedsMeasure;
+@property(nonatomic, weak) UICollectionView *simCollection;
+@end
+@interface UICollectionView ()
+- (void)simCell:(UICollectionViewCell *)cell touch:(UITouchPhase)phase;
+- (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
+- (CGFloat)simSidewaysOffset:(NSInteger)section;
+/// Takes the data source's new content. The blocks give each old item's and section's new place.
+- (void)simChangeItems:(NSIndexPath * (^)(NSIndexPath *))items sections:(NSInteger (^)(NSInteger))sections animated:(BOOL)animated completion:(void (^)(BOOL))done;
+@end

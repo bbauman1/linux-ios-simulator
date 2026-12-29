@@ -85,7 +85,12 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 }
 @end
 
+@interface UITraitCollection ()
++ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)style elevated:(BOOL)elevated;
+@end
 @interface UIView ()
+/// The contents of a sheet.
+@property(nonatomic) BOOL simElevated;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
@@ -167,6 +172,12 @@ void SIMShowMenu(UIMenu *menu, UIControl *from, void (^chosen)(UIAction *action)
 @property(nonatomic) CGFloat simTextMargin;
 - (CGFloat)simHeightForWidth:(CGFloat)w;
 @end
+/// Fills `into` with whatever the configuration makes, reusing `old` when it can.
+UIView<UIContentView> *SIMInstallContent(UIView<UIContentView> *old, id<UIContentConfiguration> configuration, UIView *into);
+CGFloat SIMFitHeight(UIView *content, CGFloat width);
+@interface UIListContentView ()
+@property(nonatomic, readonly) CGFloat simTextLeading;
+@end
 @interface UIContextualAction ()
 @property(nonatomic, copy) void (^simHandler)(UIContextualAction *, UIView *, void (^)(BOOL));
 @end
@@ -206,7 +217,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 @end
 
 /// The system's side margin: 16 points, or 20 on the wider phones.
-UIColor *_Nonnull SIMBarColor(UITraitCollection *_Nonnull t);
+/// One of the system materials as the layer's backdrop, or none. Clear the background colour too.
+void SIMSetMaterial(CALayer *_Nonnull layer, SrMaterialKind kind, UITraitCollection *_Nonnull t, BOOL on);
 extern CGFloat SIMSideMargin(CGFloat width);
 
 @interface UIStackView ()

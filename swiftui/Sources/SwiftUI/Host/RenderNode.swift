@@ -71,6 +71,8 @@ import Foundation
     public var resetsAnimation = false
     /// How the node comes and goes. Nil looks for one further inside.
     public var transition: NodeTransition?
+    /// How nodes directly under this one leave, instead of what they said themselves.
+    var childRemoval: [TransitionPart]?
     /// Set on a node that something else has fully covered, and which therefore has no children.
     /// Says how it moved out of the way.
     public var covered: [TransitionPart]?
