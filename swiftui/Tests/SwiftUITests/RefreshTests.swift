@@ -39,4 +39,10 @@ private final class Gate: @unchecked Sendable { var runs = 0, isOpen = false }
         let host = host(200, 100, VStack(alignment: .leading, spacing: 0) { Box("a", 20, 20).modifier(Spaced()); Box("b", 20, 20).modifier(Spaced()).disabled(true) })
         #expect(host.frame("b")![0] - host.frame("a")![0] == 20)
     }
+    @Test func navigationTitlesFollowTheHost() {
+        let host = phone(NavigationStack { Text("x").navigationTitle("Films") })
+        host.updateEnvironment { $0.navigationTitleLook.largeTitle = .init(font: .system(size: 60)) }
+        let height = host.element(label: "Films")!.frame[3]
+        #expect(height > 60)
+    }
 }

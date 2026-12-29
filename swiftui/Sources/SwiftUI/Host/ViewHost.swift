@@ -44,7 +44,14 @@ import Foundation
     private(set) var drawingCount = 0
     private var tree: RenderNode
     private var root: RootNode!
-    private var focused: Interaction.TextInput?
+    private(set) var editing: TextEditing!
+    /// Whether text fields bring up a keyboard on the screen, as on a device without a hardware keyboard.
+    public var showsKeyboard: Bool { get { editing.showsKeyboard } set { editing.showsKeyboard = newValue } }
+    /// The window's part under the keyboard and the buttons above it. Empty while there is none.
+    public var keyboardFrame: CGRect {
+        let height = editing.coveredHeight
+        return CGRect(x: 0, y: size.height - height, width: size.width, height: height)
+    }
     // Input in progress. See Touches.swift.
     var touch: TouchTracker?
     var coasting: Coasting?
@@ -69,8 +76,10 @@ import Foundation
         self.textEngine = textEngine
         self.environment = environment
         tree = RenderNode(id: 0, frame: CGRect(origin: .zero, size: size))
+        editing = TextEditing(self)
+        self.environment.editing = editing
         root = RootNode(NodeContext(host: self, parent: nil))
-        root.show(PresentationRoot(content: rootView), environment)
+        root.show(PresentationRoot(content: rootView), self.environment)
     }
 
     public func setRootView(_ view: some View) {
@@ -205,7 +214,7 @@ import Foundation
         for (interaction, unit) in hits {
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
             guard interaction.isEnabled else { return true }
-            if let text = interaction.text { focus(text) }
+            if let text = interaction.text, let place = place(of: interaction) { editing.tap(text, at: CGPoint(x: point.x - place.x, y: point.y - place.y), count: 1) }
             if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             interaction.onPress?(true)
             update()
@@ -237,27 +246,32 @@ import Foundation
         update()
         return true
     }
-    /// Types into the focused text field.
-    @discardableResult public func type(_ string: String) -> Bool {
-        guard let focused else { return false }
-        for var character in string {
-            let before = focused.get()
-            if focused.capitalizes(), before.isEmpty || [". ", "? ", "! "].contains(String(before.suffix(2))), let capital = character.uppercased().first { character = capital }
-            if character == "\n" { focused.submit() } else if character == "\u{8}" { focused.set(String(focused.get().dropLast())) } else { focused.set(focused.get() + String(character)) }
+    /// Types into the focused text field, as a hardware keyboard does. "\n" is the return key and "\u{8}" deletes.
+    /// With `capitalizes`, sentences start with a capital.
+    @discardableResult public func type(_ string: String, capitalizes: Bool = true) -> Bool {
+        guard editing.input != nil else { return false }
+        for character in string {
+            guard let input = editing.input else { return false }
+            let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences
+            switch character {
+            case "\u{8}": editing.deleteBackward()
+            default: editing.insert(isCapital ? character.uppercased() : String(character))
+            }
             update()
         }
         return true
     }
-    func focus(_ text: Interaction.TextInput) {
-        guard focused?.id != text.id else { return }
-        focused?.focusChanged(false)
-        focused = text
-        text.focusChanged(true)
+    /// Moves the cursor in the focused text field.
+    @discardableResult public func moveCaret(by step: Int) -> Bool {
+        guard editing.input != nil else { return false }
+        editing.moveCaret(by: step)
+        update()
+        return true
     }
     /// Alerts have several fields appear at once, and only the first gets the focus.
-    func focusFirst(_ text: Interaction.TextInput) { if focused.map({ $0.id > text.id || !$0.isInAlert }) ?? true { focus(text) } }
+    func focusFirst(_ text: Interaction.TextInput) { if editing.input.map({ $0.id > text.id || !$0.isInAlert }) ?? true { editing.focus(text) } }
     func setFocus(_ text: Interaction.TextInput, _ isFocused: Bool) {
-        if isFocused { focus(text) } else if focused?.id == text.id { focused = nil; text.focusChanged(false) }
+        if isFocused { editing.focus(text) } else if editing.input?.id == text.id { editing.focus(nil) }
     }
 
     public func accessibilityElements() -> [AccessibilityElement] { update().accessibilityElements() }

@@ -17,7 +17,7 @@ public func installHost() {
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?, copyFile: String?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
@@ -85,6 +85,8 @@ private struct Flow: Decodable {
         } else {
             steps = [Flow.Step(shot: "initial")]
         }
+        // A script that uses the keyboard on the screen has it from the start.
+        host.showsKeyboard = steps.contains { $0.keys != nil }
         for step in steps { perform(step) }
         exit(failures == 0 ? 0 : 1)
     }
@@ -156,7 +158,9 @@ private struct Flow: Decodable {
             let frame = host.element(identifier: id)?.frame
             check(frame.map { host.swipeToDelete(at: CGPoint(x: $0[0] + $0[2] / 2, y: $0[1] + $0[3] / 2)) } ?? false, "swipeLeft \(id)")
         }
-        if let string = step.type { check(host.type(string), "type \(string)") }
+        if let string = step.type { host.showsKeyboard = false; check(host.type(string), "type \(string)") }
+        // Taps on the keyboard on the screen.
+        if let string = step.keys { host.showsKeyboard = true; check(host.type(string, capitalizes: false), "keys \(string)") }
         if step.relaunch == true { launch() }
         // Files that an app wrote about itself. Screenshot runs cut waits short, so they may have none.
         if let name = step.copyFile, let home = environment["CFFIXED_USER_HOME"], isRecording {
