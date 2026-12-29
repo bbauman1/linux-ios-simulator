@@ -87,7 +87,7 @@ open class CNContactVCardSerialization: NSObject {
     }
 
     static func text(_ contact: CNContact, identifiers: Bool) -> String {
-        var lines = ["BEGIN:VCARD", "VERSION:3.0", "PRODID:-//linux-ios-simulator//EN"], item = 0
+        var lines = ["BEGIN:VCARD", "VERSION:3.0", "PRODID:-//tapsim//EN"], item = 0
         func escape(_ s: String) -> String {
             s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ",", with: "\\,").replacingOccurrences(of: ";", with: "\\;").replacingOccurrences(of: "\n", with: "\\n")
         }

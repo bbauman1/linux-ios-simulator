@@ -2,16 +2,18 @@ import Foundation
 @_implementationOnly import SimRender
 // For uikit-bridge/, not for apps: hands the renderer's objects to and from the CoreGraphics objects of our Objective-C UIKit.
 extension CGPath {
+    /// Takes over a path of the renderer.
+    public static func _sim(taking ref: UnsafeMutableRawPointer) -> CGPath { CGPath(taking: OpaquePointer(ref)) }
     public var _simRef: UnsafeMutableRawPointer { UnsafeMutableRawPointer(ref) }
     public static func _sim(copying ref: UnsafeMutableRawPointer) -> CGPath { CGPath(taking: sr_path_copy(OpaquePointer(ref))) }
     public var _simCopy: UnsafeMutableRawPointer { UnsafeMutableRawPointer(sr_path_copy(ref)) }
 }
 extension CGImage {
     public var _simRetained: UnsafeMutableRawPointer { sr_retain(UnsafeMutableRawPointer(ref)); return UnsafeMutableRawPointer(ref) }
-    public static func _sim(retaining ref: UnsafeMutableRawPointer) -> CGImage {
+    public static func _sim(retaining ref: UnsafeMutableRawPointer, alpha: CGImageAlphaInfo = .premultipliedLast) -> CGImage {
         sr_retain(ref)
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
-        return CGImage(taking: OpaquePointer(ref), format: PixelFormat(space: space, info: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), bitsPerPixel: nil)!, space: space)
+        return CGImage(taking: OpaquePointer(ref), format: PixelFormat(space: space, info: CGBitmapInfo(rawValue: alpha.rawValue), bitsPerPixel: nil)!, space: space)
     }
 }
 extension CGColor {

@@ -88,7 +88,7 @@ public final class CGContext {
         format.fromRGBA(readRGBA(image), to: pixels, width: width, height: height, bytesPerRow: bytesPerRow)
         lastSeen = Data(bytes: pixels, count: lastSeen.count)
     }
-    private func draw(_ body: () -> Void) {
+    func draw(_ body: () -> Void) {
         readSharedPixels()
         body()
         if isShared && layers == 0 { writePixels() }
@@ -111,13 +111,16 @@ public final class CGContext {
 
     // MARK: State
 
-    public func saveGState() { sr_context_save(ref); qualities.append(quality) }
+    public func saveGState() { sr_context_save(ref); saved.append((quality, text)) }
     public func restoreGState() {
-        guard let last = qualities.popLast() else { return }
-        quality = last
+        guard let last = saved.popLast() else { return }
+        (quality, text) = last
         sr_context_restore(ref)
     }
-    private var qualities: [CGInterpolationQuality] = []
+    private var saved: [(CGInterpolationQuality, TextState)] = []
+    var text = TextState()
+    /// Not part of what saveGState() saves.
+    public var textMatrix = CGAffineTransform.identity
     private var quality = CGInterpolationQuality.default
     public var interpolationQuality: CGInterpolationQuality {
         get { quality }
