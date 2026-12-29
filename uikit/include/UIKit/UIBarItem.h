@@ -1,5 +1,6 @@
 #pragma once
 #import <UIKit/UIGeometry.h>
+#import <UIKit/UIControl.h>
 #import <UIKit/UIImage.h>
 NS_ASSUME_NONNULL_BEGIN
 @interface UIBarItem : NSObject
@@ -7,5 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, copy) NSString *title;
 @property(nullable, nonatomic, strong) UIImage *image;
 @property(nonatomic) NSInteger tag;
+/// The font and the foreground color are used.
+- (void)setTitleTextAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes forState:(UIControlState)state;
+- (nullable NSDictionary<NSAttributedStringKey, id> *)titleTextAttributesForState:(UIControlState)state;
 @end
 NS_ASSUME_NONNULL_END

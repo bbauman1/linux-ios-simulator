@@ -57,6 +57,10 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         UINavigationBar.appearance().tintColor = .green
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100)), table = UITableView(), plain = UIScrollView()
         window.addSubview(table); window.addSubview(plain)
+        UIBarButtonItem.appearance().setTitleTextAttributes([.foregroundColor: UIColor.red], for: .normal)
+        let done = UIBarButtonItem(title: "Done", style: .done, target: nil, action: nil)
+        done.setTitleTextAttributes([.font: UIFont.boldSystemFont(ofSize: 20)], for: .normal)
+        check("bar item attributes", (done.titleTextAttributes(for: .normal)?[.font] as? UIFont)?.pointSize == 20 && done.titleTextAttributes(for: .highlighted) == nil)
         check("appearance", table.backgroundColor == .red && plain.backgroundColor != .red)
 
         func identifier(_ x: any NSCopying) -> any NSCopying { UIContextMenuConfiguration(identifier: x).identifier }
