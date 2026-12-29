@@ -5,6 +5,7 @@
 #import <UIKit/UIViewController.h>
 #import <UIKit/UIContentConfiguration.h>
 NS_ASSUME_NONNULL_BEGIN
+@class UINib;
 @interface NSIndexPath (UIKitAdditions)
 + (instancetype)indexPathForRow:(NSInteger)row inSection:(NSInteger)section;
 + (instancetype)indexPathForItem:(NSInteger)item inSection:(NSInteger)section;
@@ -115,6 +116,7 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 @property(null_resettable, nonatomic, strong) UIColor *separatorColor;
 @property(nonatomic) UIEdgeInsets separatorInset;
 @property(nonatomic) BOOL allowsSelection, allowsMultipleSelection;
+- (void)registerNib:(nullable UINib *)nib forCellReuseIdentifier:(NSString *)identifier;
 - (void)registerClass:(nullable Class)cellClass forCellReuseIdentifier:(NSString *)identifier;
 - (void)registerClass:(nullable Class)viewClass forHeaderFooterViewReuseIdentifier:(NSString *)identifier;
 - (nullable __kindof UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)identifier;

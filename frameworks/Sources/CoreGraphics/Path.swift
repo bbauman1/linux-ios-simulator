@@ -1,0 +1,162 @@
+import Foundation
+@_implementationOnly import SimRender
+
+public enum CGLineCap: Int32, Sendable { case butt, round, square }
+public enum CGLineJoin: Int32, Sendable { case miter, round, bevel }
+public enum CGPathFillRule: Int, Sendable { case winding, evenOdd }
+public enum CGPathDrawingMode: Int32, Sendable { case fill, eoFill, stroke, fillStroke, eoFillStroke }
+public enum CGPathElementType: Int32, Sendable { case moveToPoint, addLineToPoint, addQuadCurveToPoint, addCurveToPoint, closeSubpath }
+public struct CGPathElement {
+    public var type: CGPathElementType
+    public var points: UnsafeMutablePointer<CGPoint>
+}
+
+func sr(_ p: CGPoint) -> SrPoint { SrPoint(x: Double(p.x), y: Double(p.y)) }
+func sr(_ r: CGRect) -> SrRect { let r = r.standardized; return SrRect(origin: sr(r.origin), size: SrSize(width: Double(r.width), height: Double(r.height))) }
+func sr(_ t: CGAffineTransform) -> SrAffine { SrAffine(a: Double(t.a), b: Double(t.b), c: Double(t.c), d: Double(t.d), tx: Double(t.tx), ty: Double(t.ty)) }
+func cg(_ p: SrPoint) -> CGPoint { CGPoint(x: p.x, y: p.y) }
+func cg(_ r: SrRect) -> CGRect { CGRect(x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height) }
+func cg(_ t: SrAffine) -> CGAffineTransform { CGAffineTransform(CGFloat(t.a), CGFloat(t.b), CGFloat(t.c), CGFloat(t.d), CGFloat(t.tx), CGFloat(t.ty)) }
+func release(_ object: OpaquePointer) { sr_release(UnsafeMutableRawPointer(object)) }
+
+public class CGPath: Hashable, @unchecked Sendable {
+    let ref: OpaquePointer
+    init(taking ref: OpaquePointer) { self.ref = ref }
+    deinit { release(ref) }
+
+    fileprivate static func build(_ transform: UnsafePointer<CGAffineTransform>?, _ body: (OpaquePointer) -> Void) -> OpaquePointer {
+        let path = sr_path_create()!
+        body(path)
+        guard let transform else { return path }
+        defer { release(path) }
+        return sr_path_copy_transformed(path, sr(transform.pointee))
+    }
+    public convenience init(rect: CGRect, transform: UnsafePointer<CGAffineTransform>?) {
+        self.init(taking: Self.build(transform) { sr_path_add_rect($0, sr(rect)) })
+    }
+    public convenience init(ellipseIn rect: CGRect, transform: UnsafePointer<CGAffineTransform>?) {
+        self.init(taking: Self.build(transform) { sr_path_add_ellipse($0, sr(rect)) })
+    }
+    public convenience init(roundedRect rect: CGRect, cornerWidth: CGFloat, cornerHeight: CGFloat, transform: UnsafePointer<CGAffineTransform>?) {
+        self.init(taking: Self.build(transform) { sr_path_add_rounded_rect($0, sr(rect), Double(cornerWidth), Double(cornerHeight)) })
+    }
+
+    public func copy() -> CGPath? { CGPath(taking: sr_path_copy(ref)) }
+    public func copy(using transform: UnsafePointer<CGAffineTransform>?) -> CGPath? { CGPath(taking: sr_path_copy_transformed(ref, sr(transform?.pointee ?? .identity))) }
+    public func mutableCopy() -> CGMutablePath? { CGMutablePath(taking: sr_path_copy(ref)) }
+    public func mutableCopy(using transform: UnsafePointer<CGAffineTransform>?) -> CGMutablePath? {
+        CGMutablePath(taking: sr_path_copy_transformed(ref, sr(transform?.pointee ?? .identity)))
+    }
+    public func copy(strokingWithWidth width: CGFloat, lineCap: CGLineCap, lineJoin: CGLineJoin, miterLimit: CGFloat, transform: CGAffineTransform = .identity) -> CGPath {
+        let stroked = sr_path_copy_stroked(ref, Double(width), SrLineCap(UInt32(lineCap.rawValue)), SrLineJoin(UInt32(lineJoin.rawValue)), Double(miterLimit))!
+        defer { release(stroked) }
+        return CGPath(taking: sr_path_copy_transformed(stroked, sr(transform)))
+    }
+    public func copy(dashingWithPhase phase: CGFloat, lengths: [CGFloat], transform: CGAffineTransform = .identity) -> CGPath {
+        let dashed = sr_path_copy_dashed(ref, Double(phase), lengths.map(Double.init), Int32(lengths.count))!
+        defer { release(dashed) }
+        return CGPath(taking: sr_path_copy_transformed(dashed, sr(transform)))
+    }
+    private func combined(_ other: CGPath, _ op: SrPathOp) -> CGPath { CGPath(taking: sr_path_copy_op(ref, other.ref, op) ?? sr_path_create()) }
+    public func union(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_UNION) }
+    public func intersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_INTERSECT) }
+    public func subtracting(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_SUBTRACT) }
+    public func symmetricDifference(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_XOR) }
+
+    public var isEmpty: Bool { sr_path_is_empty(ref) }
+    public var boundingBox: CGRect { isEmpty ? .null : cg(sr_path_control_bounds(ref)) }
+    public var boundingBoxOfPath: CGRect { isEmpty ? .null : cg(sr_path_bounds(ref)) }
+    public var currentPoint: CGPoint {
+        var point = SrPoint()
+        return sr_path_current_point(ref, &point) ? cg(point) : .zero
+    }
+    public func contains(_ point: CGPoint, using rule: CGPathFillRule = .winding, transform: CGAffineTransform = .identity) -> Bool {
+        sr_path_contains(ref, sr(point.applying(transform.inverted())), rule == .evenOdd)
+    }
+    public func applyWithBlock(_ block: (UnsafePointer<CGPathElement>) -> Void) {
+        withoutActuallyEscaping(block) { block in
+            var box = block
+            withUnsafeMutablePointer(to: &box) { box in
+                sr_path_visit(ref, { user, type, points in
+                    let block = user!.assumingMemoryBound(to: ((UnsafePointer<CGPathElement>) -> Void).self).pointee
+                    var copy = (0..<3).map { i in i < [1, 1, 2, 3, 0][Int(type.rawValue)] ? cg(points![i]) : .zero }
+                    copy.withUnsafeMutableBufferPointer {
+                        var element = CGPathElement(type: CGPathElementType(rawValue: Int32(type.rawValue))!, points: $0.baseAddress!)
+                        block(&element)
+                    }
+                }, box)
+            }
+        }
+    }
+    public static func == (a: CGPath, b: CGPath) -> Bool { a === b || sr_path_equal(a.ref, b.ref) }
+    public func hash(into hasher: inout Hasher) {
+        let box = boundingBox
+        hasher.combine(box.isNull ? 0 : box.origin.x); hasher.combine(box.isNull ? 0 : box.size.width)
+    }
+}
+
+public final class CGMutablePath: CGPath, @unchecked Sendable {
+    public init() { super.init(taking: sr_path_create()) }
+    override init(taking ref: OpaquePointer) { super.init(taking: ref) }
+
+    private func add(_ t: CGAffineTransform, _ body: (OpaquePointer) -> Void) {
+        if t.isIdentity { return body(ref) }
+        let part = sr_path_create()!
+        body(part)
+        sr_path_add_path(ref, part, sr(t))
+        release(part)
+    }
+    public func move(to p: CGPoint, transform t: CGAffineTransform = .identity) { let p = sr(p.applying(t)); sr_path_move(ref, p.x, p.y) }
+    public func addLine(to p: CGPoint, transform t: CGAffineTransform = .identity) { let p = sr(p.applying(t)); sr_path_line(ref, p.x, p.y) }
+    public func addLines(between points: [CGPoint], transform t: CGAffineTransform = .identity) {
+        guard let first = points.first else { return }
+        move(to: first, transform: t)
+        for p in points.dropFirst() { addLine(to: p, transform: t) }
+    }
+    public func addQuadCurve(to end: CGPoint, control: CGPoint, transform t: CGAffineTransform = .identity) {
+        let c = sr(control.applying(t)), e = sr(end.applying(t))
+        sr_path_quad(ref, c.x, c.y, e.x, e.y)
+    }
+    public func addCurve(to end: CGPoint, control1: CGPoint, control2: CGPoint, transform t: CGAffineTransform = .identity) {
+        let a = sr(control1.applying(t)), b = sr(control2.applying(t)), e = sr(end.applying(t))
+        sr_path_cubic(ref, a.x, a.y, b.x, b.y, e.x, e.y)
+    }
+    public func closeSubpath() { sr_path_close(ref) }
+    public func addRect(_ rect: CGRect, transform: CGAffineTransform = .identity) { add(transform) { sr_path_add_rect($0, sr(rect)) } }
+    public func addRects(_ rects: [CGRect], transform: CGAffineTransform = .identity) { for r in rects { addRect(r, transform: transform) } }
+    public func addEllipse(in rect: CGRect, transform: CGAffineTransform = .identity) { add(transform) { sr_path_add_ellipse($0, sr(rect)) } }
+    public func addRoundedRect(in rect: CGRect, cornerWidth: CGFloat, cornerHeight: CGFloat, transform: CGAffineTransform = .identity) {
+        add(transform) { sr_path_add_rounded_rect($0, sr(rect), Double(cornerWidth), Double(cornerHeight)) }
+    }
+    /// `clockwise` has Apple's meaning, for a y axis that points up. The renderer's flag is for one that points down.
+    public func addArc(center: CGPoint, radius: CGFloat, startAngle: CGFloat, endAngle: CGFloat, clockwise: Bool, transform: CGAffineTransform = .identity) {
+        let start = CGPoint(x: center.x + radius * CGFloat(cos(Double(startAngle))), y: center.y + radius * CGFloat(sin(Double(startAngle))))
+        if !transform.isIdentity, !isEmpty { addLine(to: start, transform: transform) }
+        add(transform) { sr_path_add_arc($0, sr(center), Double(radius), Double(startAngle), Double(endAngle), !clockwise) }
+    }
+    public func addRelativeArc(center: CGPoint, radius: CGFloat, startAngle: CGFloat, delta: CGFloat, transform: CGAffineTransform = .identity) {
+        addArc(center: center, radius: radius, startAngle: startAngle, endAngle: startAngle + delta, clockwise: delta < 0, transform: transform)
+    }
+    public func addArc(tangent1End: CGPoint, tangent2End: CGPoint, radius: CGFloat, transform: CGAffineTransform = .identity) {
+        guard transform.isIdentity else {
+            let part = CGMutablePath()
+            part.move(to: currentPoint.applying(transform.inverted()))
+            part.addArc(tangent1End: tangent1End, tangent2End: tangent2End, radius: radius)
+            var first = true
+            part.applyWithBlock { element in  // continue the current subpath instead of starting another
+                defer { first = false }
+                let p = element.pointee.points
+                switch element.pointee.type {
+                case .moveToPoint: if !first { self.move(to: p[0], transform: transform) }
+                case .addLineToPoint: self.addLine(to: p[0], transform: transform)
+                case .addQuadCurveToPoint: self.addQuadCurve(to: p[1], control: p[0], transform: transform)
+                case .addCurveToPoint: self.addCurve(to: p[2], control1: p[0], control2: p[1], transform: transform)
+                case .closeSubpath: self.closeSubpath()
+                }
+            }
+            return
+        }
+        sr_path_add_arc_to(ref, sr(tangent1End), sr(tangent2End), Double(radius))
+    }
+    public func addPath(_ path: CGPath, transform: CGAffineTransform = .identity) { sr_path_add_path(ref, path.ref, sr(transform)) }
+}

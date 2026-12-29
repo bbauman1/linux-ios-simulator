@@ -214,6 +214,12 @@ static const double kSpring = 11;  // 1/s; settles in roughly half a second
   if ([d respondsToSelector:@selector(scrollViewWillBeginDecelerating:)]) [d scrollViewWillBeginDecelerating:self];
   SIMAddFrameClient((id<SIMFrameClient>)self);
 }
+- (void)simStayInside {
+  CGPoint o = self.contentOffset, lo = self.simMin, hi = self.simMax;
+  if (_dragging || o.y <= hi.y || o.y <= lo.y) return;
+  _decelerating = _animating = NO;
+  self.contentOffset = CGPointMake(o.x, MAX(lo.y, hi.y));
+}
 - (void)simSettle {
   CGPoint o = self.contentOffset, lo = self.simMin, hi = self.simMax;
   if (_decelerating || _animating || (o.x >= lo.x && o.x <= hi.x && o.y >= lo.y && o.y <= hi.y)) return;

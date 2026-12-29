@@ -53,7 +53,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
   server stops waiting after a few seconds, so an endless spinner is not an error.
 - **Touch time.** Work out velocity from `time`, not from when the message arrives.
   Scripted gestures use evenly spaced times, so a swipe scrolls equally far on a
-  slow machine.
+  slow machine. All touches share one clock that never goes back. Its zero is arbitrary.
 - **Order.** Handle messages in the order they arrive.
 
 ## Accessibility tree
@@ -72,6 +72,10 @@ screen points, never relative to the parent.
 }
 ```
 
+Roles follow `test-apps/README.md`, such as `staticText`, `heading`, `button`, `textField` and
+`checkBox`. Scrolling containers are `scrollView`.
+
 `role` and `frame` are required, the rest may be left out. Extra fields pass
-through untouched. The server reads one of them: `enabled: false` makes an
-element refuse taps.
+through untouched. The server reads two of them: `enabled: false` makes an
+element refuse taps, and `activationPoint` [x, y] says where to tap when that is
+not the middle.

@@ -30,6 +30,9 @@ BADGES = {  # name: (icon, on a disc?)
 }
 
 
+SHAPES = ["circle", "square", "rectangle", "rectangle.portrait", "app"]  # in the library's order
+
+
 def parse_svg_path(d):
     path, pos, start, last_control, previous = Path(), (0.0, 0.0), (0.0, 0.0), None, ""
     # Arc flags may be written without separators, so arcs are read character by character below.
@@ -136,6 +139,21 @@ def phosphor(name, weight, solid):
     return phosphor_cache[key]
 
 
+def placed(icon, place, weight):
+    """A second icon at "x,y,size", or where it was drawn if `place` is empty. Shrinking thins the lines, so make up for it."""
+    draw = lambda w: own.number(int(icon), WEIGHTS[w]) if icon.isdigit() else recipe(icon.replace("^", "|"), w)
+    if not place:
+        return draw(weight)
+    x, y, size = map(float, place.split(","))
+    l, t, r, b = draw(weight).bounds
+    scale = size / max(r - l, b - t)
+    order = list(WEIGHTS)
+    used = min(order[order.index(weight):], key=lambda w: abs(WEIGHTS[w] * scale - WEIGHTS[weight]))
+    mark = fitted(draw(used), x, y, size)
+    thin = min(0.8 * WEIGHTS[weight] - WEIGHTS[used] * scale, 5)  # more would close small holes
+    return mark if "!" in icon or thin < 0.5 else own.union(mark, own.stroke(mark, thin))
+
+
 def recipe(text, weight):
     """An icon with its changes applied."""
     base, *changes = text.split("|")
@@ -147,17 +165,22 @@ def recipe(text, weight):
         path = phosphor(base, weight, solid)
     for change in changes:
         key, _, value = change.partition("=")
+        if key == "at":
+            path = fitted(path, *map(float, value.split(",")))
+            continue
+        if key == "over":
+            icon, _, place = value.partition("@")
+            # Solid icons get a solid second icon, unless it is marked "-".
+            icon = icon[1:] if icon.startswith("-") else icon.replace("^", "!^", 1) if solid and "^" in icon else \
+                icon + "!" if solid else icon
+            mark = placed(icon, place, weight)
+            shape = silhouette(mark)
+            path = own.union(own.subtract(own.subtract(path, shape), own.stroke(shape, 24)), mark)
+            continue
         if key == "with":
             icon, _, place = value.partition("@")
-            x, y, size = map(float, place.split(",")) if place else (128, 128, 80)
-            heavier = {"thin": "light", "light": "regular"}.get(weight, "bold")
-            if icon.isdigit():
-                mark = own.number(int(icon), WEIGHTS[heavier])
-            elif icon.startswith("own:"):
-                mark = recipe(icon, heavier)
-            else:
-                mark = phosphor(icon.rstrip("!"), heavier, icon.endswith("!"))
-            path = (own.subtract if solid else own.union)(path, fitted(mark, x, y, size))
+            mark = placed(icon, place, weight)
+            path = (own.subtract if solid else own.union)(path, mark)
             continue
         if key == "half":
             x, y, w, h = {"left": (0, 0, 128, 256), "right": (128, 0, 128, 256),
@@ -183,6 +206,16 @@ def recipe(text, weight):
             sys.exit(f"unknown change {change}")
         path = path.transform(*m)
     return path
+
+
+def silhouette(path):
+    """The icon with its holes filled in."""
+    filled = []
+    for contour in path.contours:
+        outline = Path()
+        outline.addPath(contour)
+        filled.append(outline)
+    return own.union(*filled)
 
 
 def slashed(path, weight):
@@ -272,10 +305,14 @@ def read_table():
                     badge_name = name + (".badge.fill" if variant != name else ".badge")
                 else:
                     badge_name = f"{variant}.badge.{badge}"
+                    aliases = [f"{name}.badge.{badge}.fill"] if variant != name else []
+                if badge == ".":
+                    aliases = []
                 key = f"badge({art},{badge})"
                 extra = [BADGES[badge][0]] if BADGES[badge][0] else []
-                add(badge_name, key, lambda w, art=art, badge=badge: badged(recipe(art, w), badge, w), key, stand_in,
-                    [art, "own:badge", *extra])
+                for made in (badge_name, *aliases):  # Apple uses both orders
+                    add(made, key, lambda w, art=art, badge=badge: badged(recipe(art, w), badge, w), key, stand_in,
+                        [art, "own:badge", *extra])
     # Names starting with "=" are only used inside .circle and .square, and for the missing-icon picture.
     for letter in own.LETTERS:
         add("=" + letter, "=" + letter, lambda w, x=letter: own.letter(x, w), "=" + letter, False, ["own:letters"])
@@ -326,21 +363,31 @@ def main():
         return glyph_ids[key]
 
     metrics_file = ROOT / "data/measurements.json"
-    measured = json.loads(metrics_file.read_text())["symbols"] if metrics_file.exists() else {}
+    measurements = json.loads(metrics_file.read_text()) if metrics_file.exists() else {}
+    measured = measurements.get("symbols", {})
+    enclosed = set(measurements.get("enclosed", []))
     names, table = bytearray(), bytearray()
     # Leave out names that iOS does not have, so that an app's typing mistakes still show.
-    missing = set(json.loads(metrics_file.read_text())["missing"]) if metrics_file.exists() else set()
+    # Some exist only inside a shape (slash.circle, not slash): "=" keeps those for the library's own use.
+    missing = set(measurements.get("missing", []))
     for name in missing & icons.keys():
         icon = icons.pop(name)
-        if ".fill.badge." in name:  # some names put .fill last instead
-            icons.setdefault(name.replace(".fill.badge.", ".badge.") + ".fill", icon)
+        if any(f"{name}.{shape}" in enclosed for shape in SHAPES):
+            icons["=" + name] = icon
     ordered = sorted(icons.items(), key=lambda item: item[0].encode())
     for name, (key, _, inner, stand_in, _) in ordered:
         # At 100 pt, medium scale, regular weight. Solid and outlined versions have nearly the same size.
-        size = measured.get(name) or measured.get(name.removesuffix(".fill"))
-        width, height, baseline = size or (0, 0, -327.68)
-        table += struct.pack("<IHHHHHH", len(names), glyph(key), glyph(inner), stand_in,
-                             round(width * 100), round(height * 100), round(baseline * 100) + 32768)
+        size = measured.get(name) or measured.get(name.removesuffix(".fill")) or (0, 0, 0, 0, 0, 0, 0)
+        width, height, baseline, _, left, _, right = size
+        # Bit 0: stand-in. Then two bits per shape: does iOS have <name>.<shape>, and with .fill?
+        flags = int(stand_in)
+        plain = name.removeprefix("=")
+        checked = name in measured or name.startswith("=") and enclosed
+        for i, shape in enumerate(SHAPES):
+            for j, full in enumerate((f"{plain}.{shape}", f"{plain}.{shape}.fill")):
+                flags |= (not checked or full in enclosed) << (1 + 2 * i + j)
+        table += struct.pack("<IHHHHHhhh", len(names), glyph(key), glyph(inner), flags, round(width * 100),
+                             round(height * 100), round(baseline * 100), round(left * 100), round(right * 100))
         names += name.encode() + b"\0"
     names += b"\0" * (-len(names) % 4)
     glyph_table = b"".join(struct.pack("<4I", *entry) for entry in glyphs)
@@ -350,7 +397,8 @@ def main():
     with open(ROOT / "data/icons.tsv", "w") as out:
         out.write("name\tmatch\tartwork\tlicense\n")
         for name, (_, _, _, stand_in, sources) in ordered:
-            extra = [i for s in sources for i in re.findall(r"\|with=([^|@]+)", s) if not i.isdigit()]
+            extra = [i.lstrip("-").split("^")[0] for s in sources for i in re.findall(r"\|(?:with|over)=([^|@]+)", s)
+                     if not i.isdigit()]
             extra += ["own:digits" for s in sources if re.search(r"\|with=\d", s)]
             extra += [BADGES[b][0] for s in sources for b in re.findall(r"\|badge=([^|]+)", s)]
             seen = list(dict.fromkeys(source_of(s) for s in sources + extra))

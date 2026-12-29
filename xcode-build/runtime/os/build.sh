@@ -10,7 +10,7 @@ cd "$work"
 mkdir -p "$out/os"
 cp "$here"/include/os/* "$out/os/"
 ${CC:-clang} -O2 -fPIC -Wall -Wextra -I "$here/include" -c "$here/Sources/lock.c" -o lock.o
-${SWIFTC:-swiftc} -O -wmo -swift-version 6 -parse-as-library -module-name os -module-link-name os -import-underlying-module \
+${SWIFTC:-swiftc} -O -wmo -swift-version 6 -parse-as-library -module-name os -module-link-name os -Xfrontend -disable-autolink-library -Xfrontend os -import-underlying-module \
     -I "$out" -emit-module -emit-module-path "$out/os.swiftmodule" -emit-library -o "$out/libos.so" -Xlinker -soname=libos.so \
     "$here"/Sources/UnfairLock.swift "$here"/Sources/Message.swift "$here"/Sources/Log.swift "$here"/Sources/Signpost.swift lock.o
 ${SWIFTC:-swiftc} -O -wmo -swift-version 6 -parse-as-library -module-name OSLog -module-link-name OSLog -I "$out" -L "$out" \

@@ -140,7 +140,7 @@ final class PackageLoader {
         if changed || manifestChanged || options.updatePackages { try? FileManager.default.removeItem(atPath: incomplete) }
         if Files.exists(incomplete) { return checkouts(in: scratch) }
         if changed || manifestChanged || !Files.exists(state) || options.updatePackages {
-            let result = try runProcess([options.toolchain.hostSwift, "package", "--package-path", package,
+            let result = try runProcess(try swiftPackage + ["--package-path", package,
                                          "--scratch-path", scratch, "resolve"])
             guard result.status == 0 else {
                 // Binary downloads come last and cannot run on Linux anyway, so carry on when they fail.
@@ -180,6 +180,20 @@ final class PackageLoader {
             .filter { Files.exists($0.1.appending(path: "Package.swift")) }
     }
 
+    /// `swift package`, with manifests compiled by `ToolSteps.compileManifest`.
+    private var swiftPackage: [String] {
+        get throws {
+            let command = [options.toolchain.hostSwift, "package"]
+            guard let tool = options.tool else { return command }
+            let script = options.locations.packages.appending(path: "compile-manifest")
+            let words = [tool, "tool", "compile-manifest", "--compiler", options.toolchain.hostSwiftc].map(shellQuote).joined(separator: " ")
+            if try Files.writeIfChanged("#!/bin/sh\nexec \(words) -- \"$@\"\n", to: script) {
+                try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script)
+            }
+            return ["SWIFT_EXEC_MANIFEST=" + script] + command
+        }
+    }
+
     private struct Manifest { var identity: String; var path: String; var json: [String: Any] }
 
     private func readManifests(_ packages: [(identity: String, path: String)]) throws -> [Manifest] {
@@ -200,6 +214,7 @@ final class PackageLoader {
     private func manifest(at path: String) throws -> [String: Any] {
         let manager = FileManager.default
         var key = Data(options.toolchain.hostSwift.utf8)
+        if options.tool != nil { key.append(Data("macOS".utf8)) }
         for name in ((try? manager.contentsOfDirectory(atPath: path)) ?? []).sorted()
         where name.hasPrefix("Package") && name.hasSuffix(".swift") {
             key.append(manager.contents(atPath: path.appending(path: name)) ?? Data())
@@ -208,7 +223,7 @@ final class PackageLoader {
         if let data = manager.contents(atPath: cache), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             return json
         }
-        let result = try runProcess([options.toolchain.hostSwift, "package", "--package-path", path,
+        let result = try runProcess(try swiftPackage + ["--package-path", path,
                                      "--scratch-path", options.locations.packages.appending(path: "scratch/\(stableHash(Data(path.utf8)))"),
                                      "dump-package"])
         let data = Data(result.output.utf8)

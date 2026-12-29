@@ -1,0 +1,317 @@
+import Foundation
+
+// MARK: - Frame
+
+final class FrameItem: UnaryItem {
+    let width: CGFloat?, height: CGFloat?, alignment: Alignment
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, width: CGFloat?, height: CGFloat?, alignment: Alignment) {
+        (self.width, self.height, self.alignment) = (width.map { max($0, 0) }, height.map { max($0, 0) }, alignment)
+        super.init(base, id: id, env: env)
+        traits.isSpacer = false
+    }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width ?? p.width, height: height ?? p.height) }
+    override func computeSize(_ p: ProposedViewSize) -> CGSize {
+        if let width, let height { return CGSize(width: width, height: height) }
+        let child = base.size(childProposal(p))
+        return CGSize(width: width ?? child.width, height: height ?? child.height)
+    }
+    override func childOrigin(_ p: ProposedViewSize) -> CGPoint { alignedOrigin(p, alignment) }
+}
+extension UnaryItem {
+    /// Aligns the child inside this item. The item's own guides are its default ones.
+    func alignedOrigin(_ p: ProposedViewSize, _ alignment: Alignment) -> CGPoint {
+        let size = size(p)
+        return alignment.offset(of: base.dimensions(childProposal(p)), in: ViewDimensions(width: size.width, height: size.height) { _ in nil })
+    }
+}
+final class FlexibleFrameItem: UnaryItem {
+    struct Bounds {
+        var minimum: CGFloat?, ideal: CGFloat?, maximum: CGFloat?
+        func offer(_ proposed: CGFloat?) -> CGFloat? {
+            guard let value = proposed ?? ideal else { return nil }
+            return max(min(value, maximum ?? .infinity), minimum ?? -.infinity)
+        }
+        /// The frame follows the proposal between its limits. A missing limit is the child's size.
+        func resolve(_ proposed: CGFloat?, child: CGFloat) -> CGFloat {
+            if minimum == nil, maximum == nil { return proposed == nil ? ideal ?? child : child }
+            var low = minimum ?? child
+            let high = maximum.map { max($0, minimum ?? 0) } ?? max(child, low)
+            low = min(low, high)
+            return min(max(proposed ?? ideal ?? child, low), high)
+        }
+    }
+    let width: Bounds, height: Bounds, alignment: Alignment
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, width: Bounds, height: Bounds, alignment: Alignment) {
+        (self.width, self.height, self.alignment) = (width, height, alignment)
+        super.init(base, id: id, env: env)
+        traits.isSpacer = false
+    }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width.offer(p.width), height: height.offer(p.height)) }
+    override func computeSize(_ p: ProposedViewSize) -> CGSize {
+        let child = base.size(childProposal(p))
+        return CGSize(width: width.resolve(p.width, child: child.width), height: height.resolve(p.height, child: child.height))
+    }
+    override func childOrigin(_ p: ProposedViewSize) -> CGPoint { alignedOrigin(p, alignment) }
+}
+extension View {
+    public func frame(width: CGFloat? = nil, height: CGFloat? = nil, alignment: Alignment = .center) -> some View {
+        modifyItems { FrameItem($0, id: $1, env: $2, width: width, height: height, alignment: alignment) }
+    }
+    public func frame(minWidth: CGFloat? = nil, idealWidth: CGFloat? = nil, maxWidth: CGFloat? = nil,
+                      minHeight: CGFloat? = nil, idealHeight: CGFloat? = nil, maxHeight: CGFloat? = nil, alignment: Alignment = .center) -> some View {
+        modifyItems {
+            FlexibleFrameItem($0, id: $1, env: $2, width: .init(minimum: minWidth, ideal: idealWidth, maximum: maxWidth),
+                              height: .init(minimum: minHeight, ideal: idealHeight, maximum: maxHeight), alignment: alignment)
+        }
+    }
+}
+
+// MARK: - Padding, offset, position
+
+final class PaddingItem: UnaryItem {
+    let insets: EdgeInsets
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, insets: EdgeInsets) {
+        self.insets = insets
+        super.init(base, id: id, env: env)
+        traits.isSpacer = false
+    }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { p.inset(by: insets) }
+    override func computeSize(_ p: ProposedViewSize) -> CGSize {
+        let child = base.size(childProposal(p))
+        return CGSize(width: max(0, child.width + insets.width), height: max(0, child.height + insets.height))
+    }
+    override func childOrigin(_ p: ProposedViewSize) -> CGPoint { CGPoint(x: insets.leading, y: insets.top) }
+}
+final class OffsetItem: UnaryItem {
+    let offset: CGSize
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, offset: CGSize) {
+        self.offset = offset
+        super.init(base, id: id, env: env)
+    }
+    // Only drawing moves. Layout and alignment keep the original place.
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        super.render(in: rect.offsetBy(dx: isRightToLeft ? -offset.width : offset.width, dy: offset.height), p, context)
+    }
+}
+final class PositionItem: UnaryItem {
+    let position: CGPoint
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, position: CGPoint) {
+        self.position = position
+        super.init(base, id: id, env: env)
+    }
+    override func computeSize(_ p: ProposedViewSize) -> CGSize {
+        let child = base.size(p)
+        return p.replacingUnspecifiedDimensions(by: child)
+    }
+    override func explicitGuide(_ key: AlignmentKey, _ p: ProposedViewSize) -> CGFloat? { nil }
+    override func childOrigin(_ p: ProposedViewSize) -> CGPoint {
+        let child = base.size(p)
+        return CGPoint(x: position.x - child.width / 2, y: position.y - child.height / 2)
+    }
+}
+final class FixedSizeItem: UnaryItem {
+    let horizontal: Bool, vertical: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, horizontal: Bool, vertical: Bool) {
+        (self.horizontal, self.vertical) = (horizontal, vertical)
+        super.init(base, id: id, env: env)
+    }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: horizontal ? nil : p.width, height: vertical ? nil : p.height) }
+}
+final class AspectRatioItem: UnaryItem {
+    let ratio: CGFloat?, mode: ContentMode
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, ratio: CGFloat?, mode: ContentMode) {
+        (self.ratio, self.mode) = (ratio, mode)
+        super.init(base, id: id, env: env)
+    }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize {
+        let ideal = base.size(.unspecified)
+        let ratio = ratio ?? (ideal.height > 0 ? ideal.width / ideal.height : 1)
+        guard ratio > 0 else { return p }
+        switch (p.width, p.height) {
+        case (nil, nil): return ProposedViewSize(ideal.width / max(ideal.height, 0.001) > ratio ? CGSize(width: ideal.width, height: ideal.width / ratio) : CGSize(width: ideal.height * ratio, height: ideal.height))
+        case (let w?, nil): return .init(width: w, height: w / ratio)
+        case (nil, let h?): return .init(width: h * ratio, height: h)
+        case (let w?, let h?):
+            let widthLimits = (w / ratio <= h) == (mode == .fit)
+            return widthLimits ? .init(width: w, height: w / ratio) : .init(width: h * ratio, height: h)
+        }
+    }
+}
+final class GuideItem: UnaryItem {
+    let key: AlignmentKey, value: (ViewDimensions) -> CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, key: AlignmentKey, value: @escaping (ViewDimensions) -> CGFloat) {
+        (self.key, self.value) = (key, value)
+        super.init(base, id: id, env: env)
+    }
+    override func explicitGuide(_ key: AlignmentKey, _ p: ProposedViewSize) -> CGFloat? {
+        key == self.key ? value(base.dimensions(p)) : super.explicitGuide(key, p)
+    }
+}
+final class TraitItem: UnaryItem {
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, change: (inout ItemTraits) -> Void) {
+        super.init(base, id: id, env: env)
+        change(&traits)
+    }
+}
+extension View {
+    func trait(_ change: @escaping (inout ItemTraits) -> Void) -> ItemModifierView<Self> { modifyItems { TraitItem($0, id: $1, env: $2, change: change) } }
+
+    public func padding(_ insets: EdgeInsets) -> some View { modifyItems { PaddingItem($0, id: $1, env: $2, insets: insets) } }
+    public func padding(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View { padding(EdgeInsets(edges, length ?? 16)) }
+    public func padding(_ length: CGFloat) -> some View { padding(EdgeInsets(.all, length)) }
+    public func offset(_ offset: CGSize) -> some View { modifyItems { OffsetItem($0, id: $1, env: $2, offset: offset) } }
+    public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some View { offset(CGSize(width: x, height: y)) }
+    public func position(_ position: CGPoint) -> some View { modifyItems { PositionItem($0, id: $1, env: $2, position: position) } }
+    public func position(x: CGFloat = 0, y: CGFloat = 0) -> some View { position(CGPoint(x: x, y: y)) }
+    public func fixedSize(horizontal: Bool, vertical: Bool) -> some View { modifyItems { FixedSizeItem($0, id: $1, env: $2, horizontal: horizontal, vertical: vertical) } }
+    public func fixedSize() -> some View { fixedSize(horizontal: true, vertical: true) }
+    public func aspectRatio(_ aspectRatio: CGFloat? = nil, contentMode: ContentMode) -> some View { modifyItems { AspectRatioItem($0, id: $1, env: $2, ratio: aspectRatio, mode: contentMode) } }
+    public func aspectRatio(_ size: CGSize, contentMode: ContentMode) -> some View { aspectRatio(size.width / size.height, contentMode: contentMode) }
+    public func scaledToFit() -> some View { aspectRatio(contentMode: .fit) }
+    public func scaledToFill() -> some View { aspectRatio(contentMode: .fill) }
+    public func alignmentGuide(_ guide: HorizontalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
+    public func alignmentGuide(_ guide: VerticalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
+    public func layoutPriority(_ value: Double) -> some View { trait { $0.layoutPriority = value } }
+    public func zIndex(_ value: Double) -> some View { trait { $0.zIndex = value } }
+    public func tag<V: Hashable>(_ tag: V) -> some View { trait { $0.tag = AnyHashable(tag) } }
+    public func layoutValue<K: LayoutValueKey>(key: K.Type, value: K.Value) -> some View { trait { $0.layoutValues[ObjectIdentifier(key)] = value } }
+}
+
+// MARK: - Background and overlay
+
+/// Draws a second view behind or in front of each item, sized by the item.
+struct DecorationView<Content: View, Decoration: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, decoration: Decoration
+    let alignment: Alignment, isBehind: Bool
+    /// Edges on which the decoration grows under the bars, if it touches them.
+    var ignoredEdges: Edge.Set = []
+    func makeNode(_ context: NodeContext) -> Node { DecorationNode<Content, Decoration>(context) }
+}
+final class DecorationNode<Content: View, Decoration: View>: Node {
+    private var content: Node?, decoration: Node?
+    override var children: [Node] { [content, decoration].compactMap { $0 } }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        let view = view as! DecorationView<Content, Decoration>
+        content = reconcile(content, view.content, env)
+        decoration = reconcile(decoration, view.decoration, env)
+    }
+    override func makeItems() -> [LayoutItem] {
+        let view = view as! DecorationView<Content, Decoration>
+        let decoration = decoration?.singleItem(alignment: view.alignment)
+        return (content?.items ?? []).map {
+            DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: view.alignment, isBehind: view.isBehind, ignoredEdges: view.ignoredEdges)
+        }
+    }
+}
+final class DecorationItem: UnaryItem {
+    let decoration: LayoutItem?, alignment: Alignment, isBehind: Bool, ignoredEdges: Edge.Set
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, decoration: LayoutItem?, alignment: Alignment, isBehind: Bool, ignoredEdges: Edge.Set) {
+        (self.decoration, self.alignment, self.isBehind, self.ignoredEdges) = (decoration, alignment, isBehind, ignoredEdges)
+        super.init(base, id: id, env: env)
+    }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let content = super.render(in: rect, p, context)
+        guard let decoration else { return content }
+        let area = context.extended(rect, edges: ignoredEdges), offer = ProposedViewSize(area.size)
+        var origin = alignment.offset(of: decoration.dimensions(offer), in: ignoredEdges.isEmpty ? dimensions(p) : ViewDimensions(width: area.width, height: area.height) { _ in nil })
+        let size = decoration.size(offer)
+        if isRightToLeft { origin.x = area.width - origin.x - size.width }
+        let extra = decoration.render(in: CGRect(origin: area.origin + origin, size: size), offer, context)
+        return isBehind ? extra + content : content + extra
+    }
+}
+extension RenderContext {
+    /// Grows a rect in local coordinates to the window edge, on the given edges where it touches
+    /// the edge of the safe area.
+    func extended(_ rect: CGRect, edges: Edge.Set) -> CGRect {
+        guard !edges.isEmpty else { return rect }
+        var (minX, minY, maxX, maxY) = (rect.minX + origin.x, rect.minY + origin.y, rect.maxX + origin.x, rect.maxY + origin.y)
+        let slack: CGFloat = 0.5
+        if edges.contains(.top), minY <= safeArea.minY + slack { minY = min(minY, container.minY) }
+        if edges.contains(.bottom), maxY >= safeArea.maxY - slack { maxY = max(maxY, container.maxY) }
+        if edges.contains(.leading), minX <= safeArea.minX + slack { minX = min(minX, container.minX) }
+        if edges.contains(.trailing), maxX >= safeArea.maxX - slack { maxX = max(maxX, container.maxX) }
+        return CGRect(x: minX - origin.x, y: minY - origin.y, width: maxX - minX, height: maxY - minY)
+    }
+}
+/// Fills a shape with a style, for the shape-taking forms of background and overlay.
+struct StyledShape<S: Shape, Style: ShapeStyle>: View {
+    let shape: S, style: Style, fill: FillStyle
+    var body: some View { shape.fill(style, style: fill) }
+}
+extension View {
+    public func background<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { DecorationView(content: self, decoration: content(), alignment: alignment, isBehind: true) }
+    @_disfavoredOverload
+    public func background<V: View>(_ background: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: background, alignment: alignment, isBehind: true) }
+    public func background<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
+        DecorationView(content: self, decoration: StyledShape(shape: Rectangle(), style: style, fill: FillStyle()), alignment: .center, isBehind: true, ignoredEdges: edges)
+    }
+    public func background<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
+        DecorationView(content: self, decoration: StyledShape(shape: shape, style: style, fill: fillStyle), alignment: .center, isBehind: true)
+    }
+    public func background<T: Shape>(in shape: T, fillStyle: FillStyle = FillStyle()) -> some View { background(BackgroundStyle(), in: shape, fillStyle: fillStyle) }
+    public func overlay<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { DecorationView(content: self, decoration: content(), alignment: alignment, isBehind: false) }
+    @_disfavoredOverload
+    public func overlay<V: View>(_ overlay: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: overlay, alignment: alignment, isBehind: false) }
+    public func overlay<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
+        DecorationView(content: self, decoration: StyledShape(shape: Rectangle(), style: style, fill: FillStyle()), alignment: .center, isBehind: false, ignoredEdges: edges)
+    }
+    public func overlay<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
+        DecorationView(content: self, decoration: StyledShape(shape: shape, style: style, fill: fillStyle), alignment: .center, isBehind: false)
+    }
+}
+
+// MARK: - Safe area
+
+public struct SafeAreaRegions: OptionSet, Sendable {
+    public let rawValue: UInt
+    public init(rawValue: UInt) { self.rawValue = rawValue }
+    public static let container = Self(rawValue: 1), keyboard = Self(rawValue: 2), all = Self(rawValue: .max)
+}
+final class IgnoresSafeAreaItem: UnaryItem {
+    let edges: Edge.Set
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edges: Edge.Set) {
+        self.edges = edges
+        super.init(base, id: id, env: env)
+    }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        // Compare the space on offer, not the child's size, with the safe area.
+        let offered = p.replacingUnspecifiedDimensions(by: rect.size)
+        let space = CGRect(x: rect.midX - offered.width / 2, y: rect.midY - offered.height / 2, width: offered.width, height: offered.height)
+        let area = context.extended(space, edges: edges), offer = ProposedViewSize(area.size), size = base.size(offer)
+        var inner = context
+        inner.safeArea = context.safeArea.union(area.offsetBy(dx: context.origin.x, dy: context.origin.y))
+        return base.render(in: CGRect(x: area.midX - size.width / 2, y: area.midY - size.height / 2, width: size.width, height: size.height), offer, inner)
+    }
+}
+struct SafeAreaInsetLayout: Layout {
+    let edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat
+    private func parts(_ p: ProposedViewSize, _ s: Subviews) -> (bar: CGSize, content: ProposedViewSize) {
+        let bar = s.count > 1 ? s[1].sizeThatFits(.init(width: p.width, height: nil)) : .zero
+        return (bar, .init(width: p.width, height: p.height.map { max(0, $0 - bar.height - spacing) }))
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (bar, offer) = parts(proposal, subviews), content = subviews.first?.sizeThatFits(offer) ?? .zero
+        return CGSize(width: max(content.width, bar.width), height: content.height + bar.height + spacing)
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (bar, offer) = parts(proposal, subviews)
+        subviews.first?.place(at: CGPoint(x: b.midX, y: edge == .top ? b.minY + bar.height + spacing : b.minY), anchor: .top, proposal: offer)
+        guard subviews.count > 1 else { return }
+        let d = subviews[1].dimensions(in: .init(width: b.width, height: nil))
+        let x = ViewDimensions(width: b.width, height: b.height) { _ in nil }[alignment] - d[alignment]
+        subviews[1].place(at: CGPoint(x: b.minX + x, y: edge == .top ? b.minY : b.maxY - bar.height), proposal: .init(width: b.width, height: nil))
+    }
+}
+extension View {
+    public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View { modifyItems { IgnoresSafeAreaItem($0, id: $1, env: $2, edges: edges) } }
+    public func edgesIgnoringSafeArea(_ edges: Edge.Set) -> some View { ignoresSafeArea(edges: edges) }
+    /// The content is laid out beside the bar rather than scrolling under it.
+    public func safeAreaInset<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
+        SafeAreaInsetLayout(edge: edge, alignment: alignment, spacing: spacing ?? 8)() { Single(content: self); Single(content: content()) }
+    }
+}
+/// Makes any content count as one layout child.
+struct Single<Content: View>: View { let content: Content; var body: some View { ZStack { content } } }

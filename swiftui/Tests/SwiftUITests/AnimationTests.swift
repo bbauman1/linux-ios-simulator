@@ -1,0 +1,180 @@
+@testable @_spi(Host) import SwiftUI
+import Foundation
+import Testing
+
+/// A host and the animator that a screen would use, on a clock that the test sets.
+@MainActor private final class Player {
+    let host: ViewHost, animator = Animator()
+    init(_ host: ViewHost) { self.host = host; commit(at: 0) }
+    func commit(at time: Double) { let tree = host.render(); animator.update(tree, animation: host.animation, at: time) }
+    func color(_ time: Double) -> [(frame: CGRect, opacity: Double)] {
+        var found: [(CGRect, Double)] = []
+        func walk(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double) {
+            let start = origin + node.frame.origin, opacity = opacity * node.opacity
+            if case .shape(_, .color(let c), _) = node.content, c.red > 0.9, c.green < 0.5 { found.append((CGRect(origin: start, size: node.frame.size), opacity)) }
+            node.children.forEach { walk($0, start, opacity) }
+        }
+        walk(animator.frame(at: time), .zero, 1)
+        return found
+    }
+}
+@MainActor @Observable private final class Model { var isOn = false; var other = 0.0 }
+
+@MainActor @Suite struct AnimationTests {
+    @Test func curves() {
+        #expect(abs(Animation.linear(duration: 2).progress(at: 0.5) - 0.25) < 1e-6)
+        #expect(Animation.easeIn(duration: 1).progress(at: 0.25) < 0.25)
+        #expect(Animation.linear(duration: 1).delay(1).progress(at: 1.5) == Animation.linear(duration: 1).progress(at: 0.5))
+        #expect(abs(Animation.linear(duration: 1).speed(2).progress(at: 0.25) - 0.5) < 1e-6)
+        #expect(abs(Animation.linear(duration: 1).repeatForever().progress(at: 1.25) - 0.75) < 1e-6)
+        #expect(Animation.linear.repeatForever().duration == .infinity)
+        // A bouncy spring overshoots, a smooth one does not.
+        let times = stride(from: 0, through: 1.5, by: 0.01)
+        #expect(times.map(Animation.bouncy.progress).max()! > 1.01)
+        #expect(times.map(Animation.smooth.progress).max()! <= 1)
+        for spring in [Animation.bouncy, .smooth, .spring(response: 0.5, dampingFraction: 2)] { #expect(abs(spring.progress(at: spring.duration * 0.999) - 1) < 0.002) }
+    }
+
+    @Test func movesAndResizes() {
+        let model = Model()
+        struct Content: View { let model: Model; var body: some View { Color.red.frame(width: model.isOn ? 100 : 50, height: 20).frame(maxWidth: .infinity, alignment: .leading).offset(x: model.isOn ? 40 : 0) } }
+        let player = Player(host(300, 20, Content(model: model)))
+        withAnimation(.linear(duration: 1)) { model.isOn = true }
+        player.commit(at: 10)
+        #expect(player.color(10)[0].frame == CGRect(x: 0, y: 0, width: 50, height: 20))
+        let half = player.color(10.5)[0].frame
+        #expect(abs(half.minX - 20) < 1e-3 && abs(half.width - 75) < 1e-3)
+        #expect(player.color(11)[0].frame == CGRect(x: 40, y: 0, width: 100, height: 20))
+        #expect(!player.animator.isAnimating)
+        // Without a transaction the change is immediate.
+        model.isOn = false
+        player.commit(at: 12)
+        #expect(!player.animator.isAnimating && player.color(12)[0].frame.width == 50)
+    }
+
+    @Test func interruptionContinuesFromTheCurrentPlace() {
+        let model = Model()
+        struct Content: View { let model: Model; var body: some View { Color.red.frame(width: 10, height: 10).offset(x: model.other) } }
+        let player = Player(host(10, 10, Content(model: model)))
+        withAnimation(.linear(duration: 1)) { model.other = 100 }
+        player.commit(at: 0)
+        #expect(abs(player.color(0.5)[0].frame.minX - 50) < 1e-3)
+        withAnimation(.linear(duration: 1)) { model.other = 0 }
+        player.commit(at: 0.5)
+        #expect(abs(player.color(0.5)[0].frame.minX - 50) < 1e-3)
+        #expect(player.color(1.5)[0].frame.minX == 0)
+    }
+
+    @Test func animationModifierOnlyFollowsItsValue() {
+        let model = Model()
+        struct Content: View {
+            let model: Model
+            var body: some View { Color.red.frame(width: 10, height: 10).offset(x: model.isOn ? 100 : 0, y: model.other).animation(.linear(duration: 1), value: model.isOn) }
+        }
+        let player = Player(host(10, 10, Content(model: model)))
+        model.other = 50
+        player.commit(at: 0)
+        #expect(!player.animator.isAnimating)
+        model.isOn = true
+        player.commit(at: 1)
+        #expect(abs(player.color(1.5)[0].frame.minX - 50) < 1e-3)
+        // A later change of something else must not pick the animation up again.
+        model.other = 80
+        player.commit(at: 3)
+        #expect(!player.animator.isAnimating)
+    }
+
+    @Test func transitions() {
+        let model = Model()
+        struct Content: View {
+            let model: Model
+            var body: some View { ZStack(alignment: .topLeading) { Color.clear; if model.isOn { Color.red.frame(width: 40, height: 40).transition(.move(edge: .leading).combined(with: .opacity)).padding(5) } } }
+        }
+        let player = Player(host(200, 200, Content(model: model)))
+        withAnimation(.linear(duration: 1)) { model.isOn = true }
+        player.commit(at: 0)
+        #expect(player.color(0)[0].opacity == 0)
+        let half = player.color(0.5)[0]
+        #expect(abs(half.opacity - 0.5) < 1e-3 && abs(half.frame.minX - (5 - 20)) < 1e-3)
+        #expect(player.color(1)[0].opacity == 1)
+        // It leaves the view tree at once but stays in the drawing until it has faded.
+        withAnimation(.linear(duration: 1)) { model.isOn = false }
+        player.commit(at: 2)
+        #expect(player.color(2)[0].opacity == 1)
+        #expect(abs(player.color(2.5)[0].opacity - 0.5) < 1e-3)
+        #expect(player.color(3).isEmpty && !player.animator.isAnimating)
+    }
+
+    @Test func endlessAnimationStopsAtTheNextChange() {
+        let model = Model()
+        struct Content: View { let model: Model; var body: some View { Color.red.frame(width: 10, height: 10).offset(x: model.other) } }
+        let player = Player(host(10, 10, Content(model: model)))
+        withAnimation(.linear(duration: 1).repeatForever()) { model.other = 100 }
+        player.commit(at: 0)
+        #expect(abs(player.color(5.25)[0].frame.minX - 75) < 1e-2)
+        model.other = 0
+        player.commit(at: 6)
+        #expect(player.color(6.5)[0].frame.minX == 0 && !player.animator.isAnimating)
+    }
+
+    @Test func customShapesAnimateTheirData() {
+        struct Bar: Shape {
+            var amount: Double
+            var animatableData: Double { get { amount } set { amount = newValue } }
+            func path(in rect: CGRect) -> Path { Path(CGRect(x: 0, y: 0, width: rect.width * amount * amount, height: rect.height)) }
+        }
+        let model = Model()
+        struct Content: View { let model: Model; var body: some View { Bar(amount: model.isOn ? 1 : 0).fill(.red) } }
+        let player = Player(host(100, 10, Content(model: model)))
+        withAnimation(.linear(duration: 1)) { model.isOn = true }
+        player.commit(at: 0)
+        var width: CGFloat = 0
+        func walk(_ node: RenderNode) { if case .shape(let path, .color(let c), _) = node.content, c.red > 0.9 { width = path.boundingRect.width }; node.children.forEach(walk) }
+        walk(player.animator.frame(at: 0.5))
+        // A blend of the two paths would give 50.
+        #expect(abs(width - 25) < 0.01)
+        #expect(abs(Circle().trim(from: 0, to: 0.5).path(in: CGRect(x: 0, y: 0, width: 10, height: 10)).boundingRect.height - 5) < 0.1)
+    }
+
+    @Test func pushedScreenSlidesOverTheOneBehind() {
+        struct Content: View {
+            var body: some View { NavigationStack { VStack { Color.red.frame(width: 50, height: 50); NavigationLink("Go") { Color.red.frame(width: 60, height: 60) } } } }
+        }
+        let player = Player(phone(Content()))
+        #expect(player.host.tap(player.host.element(label: "Go")))
+        player.commit(at: 0)
+        let start = player.color(0), middle = player.color(0.1)
+        #expect(start.count == 2 && middle.count == 2)
+        #expect(start[1].frame.minX > 402 && middle[1].frame.minX < start[1].frame.minX && middle[0].frame.minX < start[0].frame.minX)
+        #expect(player.color(5).count == 1)
+        #expect(player.host.tap(player.host.control(label: "Back")))
+        player.commit(at: 6)
+        #expect(player.color(6.1).count == 2)
+        #expect(player.color(9).count == 1 && player.color(9)[0].frame.width == 50)
+    }
+
+    @Test func sheetSlidesUpAndDown() {
+        struct Content: View {
+            @State var isShown = false
+            var body: some View { Button("Show") { isShown = true }.sheet(isPresented: $isShown) { VStack { Color.red.frame(width: 60, height: 60); Button("Hide") { isShown = false } } } }
+        }
+        let player = Player(phone(Content()))
+        player.host.tap(player.host.element(label: "Show"))
+        player.commit(at: 0)
+        #expect(player.color(0)[0].frame.minY > 874)
+        // The screen behind shrinks into a card gradually.
+        func scale(_ time: Double) -> CGFloat {
+            var result: CGFloat = 1
+            func walk(_ node: RenderNode) { for case .scale(let x, _, _) in node.transforms { result = min(result, x) }; node.children.forEach(walk) }
+            walk(player.animator.frame(at: time))
+            return result
+        }
+        #expect(scale(0) == 1)
+        let rest = player.color(5)[0].frame.minY
+        #expect(rest < 874)
+        player.host.tap(player.host.element(label: "Hide"))
+        player.commit(at: 6)
+        #expect(player.color(6)[0].frame.minY == rest && player.color(6.1)[0].frame.minY > rest)
+        #expect(player.color(9).isEmpty)
+    }
+}

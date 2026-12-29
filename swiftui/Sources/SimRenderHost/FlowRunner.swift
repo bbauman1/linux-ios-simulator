@@ -1,0 +1,153 @@
+import Foundation
+import SimRender
+@_spi(Host) import SwiftUI
+
+/// Plays one scenario of a test app's flow.json and saves its screenshots and accessibility
+/// trees. Settings come from the environment, because the arguments belong to the app:
+///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_SCHEME (light or dark), SIM_ASSETS (an .xcassets
+///   folder, for apps whose bundle has no compiled Assets.simassets),
+///   SIM_DEVICE (iphone17 or iphone16), SIM_LABEL (app name)
+/// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
+@_cdecl("swiftui_sim_host_install")
+public func installHost() {
+    MainActor.assumeIsolated { AppHost.run = { ProcessInfo.processInfo.environment["SIMLINK_SOCKET"] == nil ? FlowRunner(makeRootView: $0).run() : LiveHost(makeRootView: $0).run() } }
+}
+
+private struct Flow: Decodable {
+    struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
+    struct Step: Decodable {
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, swipe: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?
+    }
+    var scenarios: [Scenario]
+}
+
+/// What iOS does before an app's own code runs.
+@MainActor func prepareProcess() {
+    // Apps expect these folders to exist, as they do in an iOS app container.
+    if let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] {
+        for folder in ["Documents", "Library/Caches", "tmp"] { try? FileManager.default.createDirectory(atPath: home + "/" + folder, withIntermediateDirectories: true) }
+    }
+    // `-key value` arguments act as user defaults.
+    let arguments = CommandLine.arguments
+    for (key, value) in zip(arguments, arguments.dropFirst()) where key.hasPrefix("-") {
+        UserDefaults.standard.register(defaults: [String(key.dropFirst()): value])
+    }
+}
+@MainActor func launchValues(isDark: Bool) -> EnvironmentValues {
+    var values = EnvironmentValues()
+    values.colorScheme = isDark ? .dark : .light
+    if let category = UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") {
+        let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
+        if let index = names.firstIndex(of: String(category.dropFirst("UICTContentSizeCategory".count))) { values.dynamicTypeSize = DynamicTypeSize.allCases[index] }
+    }
+    return values
+}
+
+@MainActor private final class FlowRunner {
+    let makeRootView: () -> AnyView
+    let environment = ProcessInfo.processInfo.environment
+    let isDark: Bool, size: CGSize, insets: EdgeInsets, scale: CGFloat = 3
+    let text: RenderTextEngine, assets: AssetCatalog, drawing: Drawing
+    var host: ViewHost!
+    var failures = 0
+    var animator = Animator(), clock = 0.0, frames = 0
+
+    init(makeRootView: @escaping () -> AnyView) {
+        self.makeRootView = makeRootView
+        isDark = environment["SIM_SCHEME"] == "dark"
+        if environment["SIM_DEVICE"] == "iphone16" {
+            (size, insets) = (CGSize(width: 393, height: 852), EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0))
+        } else {
+            (size, insets) = (CGSize(width: 402, height: 874), EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
+        }
+        text = RenderTextEngine(scale: scale)
+        assets = AssetCatalog(folder: environment["SIM_ASSETS"].map { URL(fileURLWithPath: $0) }, scale: scale, isDark: isDark)
+        SwiftUI.Color.lookUp = { [assets] name, isDark in MainActor.assumeIsolated { assets.color(name, isDark: isDark) } }
+        drawing = Drawing(text: text, assets: assets)
+    }
+
+    func run() {
+        prepareProcess()
+        launch()
+        let steps: [Flow.Step]
+        if let path = environment["SIM_FLOW"], let data = FileManager.default.contents(atPath: path) {
+            do {
+                let scenarios = try JSONDecoder().decode(Flow.self, from: data).scenarios
+                steps = scenarios[Int(environment["SIM_SCENARIO"] ?? "0") ?? 0].steps
+            } catch { print("Cannot read \(path): \(error)"); exit(2) }
+        } else {
+            steps = [Flow.Step(shot: "initial")]
+        }
+        for step in steps { perform(step) }
+        exit(failures == 0 ? 0 : 1)
+    }
+    private func launch() {
+        host?.close()
+        animator = Animator()
+        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: launchValues(isDark: isDark), imageSize: { [assets] in assets.size($0) }, 
+                        symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
+        settle(0.2)
+    }
+    private func check(_ done: Bool, _ what: String) {
+        if !done { print("FAILED \(what)"); failures += 1 }
+    }
+    private func perform(_ step: Flow.Step) {
+        if let name = step.shot { save(name) }
+        if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }
+        if let label = step.tapLabel { check(host.tap(host.control(label: label)), "tapLabel \(label)") }
+        if let p = step.tapAt { check(host.tap(at: CGPoint(x: p[0], y: p[1])), "tapAt \(p)") }
+        if let s = step.swipe { check(host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1]), isFlick: true), "swipe \(s)") }
+        if let id = step.swipeLeft {
+            let frame = host.element(identifier: id)?.frame
+            check(frame.map { host.swipeToDelete(at: CGPoint(x: $0[0] + $0[2] / 2, y: $0[1] + $0[3] / 2)) } ?? false, "swipeLeft \(id)")
+        }
+        if let string = step.type { check(host.type(string), "type \(string)") }
+        if step.relaunch == true { launch() }
+        // Lets tasks and timers run. Screenshots show the final state without playing animations,
+        // so scripted waits can be shorter.
+        settle(min(step.wait ?? 0, 0.3))
+    }
+    private func settle(_ seconds: TimeInterval) {
+        host.render()
+        record()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+        host.render()
+        record()
+    }
+    /// With `SIM_RECORD` set to a number of frames per second, plays what just changed on a clock of
+    /// its own and saves every frame, so that recordings do not depend on the machine's speed.
+    private func record() {
+        guard let rate = environment["SIM_RECORD"].flatMap(Double.init), rate > 0 else { return }
+        animator.update(host.render(), animation: host.animation, at: clock)
+        // Endless animations are cut off after one second.
+        let end = max(animator.end, animator.isAnimating ? clock + 1 : clock)
+        while animator.isAnimating, clock < end {
+            clock += 1 / rate
+            frames += 1
+            write(animator.frame(at: clock), to: String(format: "frame-%05d", frames))
+        }
+    }
+    private func save(_ name: String) {
+        let folder = URL(fileURLWithPath: environment["SIM_OUT"] ?? ".")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let base = folder.appendingPathComponent("\(name)-\(isDark ? "dark" : "light")")
+        write(host.render(), to: base.lastPathComponent)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        do {
+            try encoder.encode(host.accessibilityTree(label: environment["SIM_LABEL"])).write(to: base.appendingPathExtension("json"))
+        } catch { check(false, "save \(name): \(error)") }
+    }
+    private func write(_ tree: RenderNode, to name: String) {
+        let folder = URL(fileURLWithPath: environment["SIM_OUT"] ?? ".")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let gray = isDark ? 0.0 : 1.0
+        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1))
+        defer { sr_release(UnsafeMutableRawPointer(image)) }
+        var png = Data()
+        withUnsafeMutablePointer(to: &png) {
+            _ = sr_image_encode(image, -1, { $0!.assumingMemoryBound(to: Data.self).pointee.append($1!.assumingMemoryBound(to: UInt8.self), count: $2) }, $0)
+        }
+        do { try png.write(to: folder.appendingPathComponent(name + ".png")) } catch { check(false, "save \(name): \(error)") }
+    }
+}

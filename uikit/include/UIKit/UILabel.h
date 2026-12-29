@@ -4,6 +4,7 @@
 #import <UIKit/UIColor.h>
 #import <UIKit/NSText.h>
 NS_ASSUME_NONNULL_BEGIN
+typedef NS_ENUM(NSInteger, UIBaselineAdjustment) { UIBaselineAdjustmentAlignBaselines, UIBaselineAdjustmentAlignCenters, UIBaselineAdjustmentNone };
 @interface UILabel : UIView
 @property(nullable, nonatomic, copy) NSString *text;
 @property(nullable, nonatomic, copy) NSAttributedString *attributedText;
@@ -18,6 +19,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) CGFloat preferredMaxLayoutWidth;
 /// Text size settings are not simulated, so this has no effect.
 @property(nonatomic) BOOL adjustsFontForContentSizeCategory;
+/// Shrinks one line of text to fit, down to `minimumScaleFactor`.
+@property(nonatomic) BOOL adjustsFontSizeToFitWidth;
+@property(nonatomic) CGFloat minimumScaleFactor;
+@property(nonatomic) UIBaselineAdjustment baselineAdjustment;
 - (CGRect)textRectForBounds:(CGRect)bounds limitedToNumberOfLines:(NSInteger)lines;
 - (void)drawTextInRect:(CGRect)rect;
 @end

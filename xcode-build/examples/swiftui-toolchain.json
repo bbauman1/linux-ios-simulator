@@ -1,6 +1,7 @@
 {
-  "moduleSearchPaths": ["/mnt/project-files/swiftui/lib", "/mnt/project-files/xcode-build/lib"],
-  "librarySearchPaths": ["/mnt/project-files/swiftui/lib", "/mnt/project-files/xcode-build/lib"],
+  "moduleSearchPaths": ["/mnt/project-files/swiftui/lib", "/mnt/project-files/xcode-build/lib", "/mnt/project-files/frameworks/lib"],
+  "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock"],
+  "librarySearchPaths": ["/mnt/project-files/swiftui/lib", "/mnt/project-files/xcode-build/lib", "/mnt/project-files/frameworks/lib"],
   "runtimeLibraryPaths": ["/mnt/project-files/rendering/lib", "/mnt/project-files/symbols/lib"],
   "environment": { "SWIFTUI_HOST": "/mnt/project-files/swiftui/lib/libSimRenderHost.so" }
 }

@@ -118,7 +118,7 @@ static void paths(void) {
             sr_context_set_fill_color(c, BLUE); sr_context_fill_rect(c, sr_rect(0, 0, 50, 100));
             sr_context_set_fill_color(c, YELLOW); sr_context_fill_rect(c, sr_rect(50, 0, 50, 100));
         } else {
-            sr_path_add_corner_rect(p, sr_rect(10, 25, 80, 50), 16, SR_CORNER_ALL, SR_CORNER_CONTINUOUS);
+            sr_path_add_corner_rect(p, sr_rect(10, 25, 80, 50), 16, SR_CORNER_ALL, SR_CORNER_BEZIER_PATH);
             sr_context_set_fill_color(c, BLUE);
             sr_context_set_line_width(c, 3);
             sr_context_draw_path(c, p, SR_DRAW_FILL | SR_DRAW_STROKE);

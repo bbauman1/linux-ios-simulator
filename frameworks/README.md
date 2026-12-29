@@ -4,6 +4,7 @@ Clean-room versions of the Apple modules that are not about the screen, for buil
 from Apple's public documentation. Nothing here comes from an SDK.
 
 ```sh
+export SIMRENDER_DIR=...       # include/ and lib/ of the renderer, needed for CoreGraphics and ImageIO
 scripts/build.sh out          # all modules, into one folder
 scripts/test.sh out           # all tests, or name some: scripts/test.sh out SecurityTests
 ```
@@ -22,6 +23,9 @@ for another compiler.
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
 | Compression | The C API with `COMPRESSION_ZLIB` | Other algorithms return an error; `InputFilter` and `OutputFilter` |
+| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB | PDF, patterns, clipping to a mask, fonts, 16-bit and float pixels |
+| ImageIO | Reading PNG, JPEG, WebP and icon files with PNG frames, thumbnails, orientation; writing PNG and JPEG | GIF, HEIC, animation, metadata other than size and orientation |
+| Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
 | SQLite3, zlib | The system's libraries under Apple's module names | |
 
@@ -36,6 +40,14 @@ for another compiler.
 - **Network state.** `SIM_NETWORK=none`, `wifi`, `cellular` or `ethernet` makes an app see that kind of connection. It does not
   block traffic.
 - **Dynamic types.** The identifier of a type for an unknown extension looks different from the one an iPhone makes.
+- **Darwin** is not in `out/` itself but in `out/darwin/include`. Packages that also support Linux ask `canImport(Darwin)` and would
+  take the code meant for Apple. Add `-I out/darwin/include` only for a target that imports Darwin. It also needs the `os` module of
+  `xcode-build/runtime/os`; if you have no copy, use the one in `out/darwin/os`.
+- **sysctl.** `hw.machine` is this computer's own processor, as in Apple's simulator. The version comes from
+  `SIMULATOR_RUNTIME_VERSION` and `SIMULATOR_RUNTIME_BUILD_VERSION`, or else is 18.0.
+- **Swift Testing** imports `_Testing_CoreGraphics` by itself in files that import both Testing and CoreGraphics. It is empty here.
+- **CoreGraphics.** This one is for packages built with stock Swift. Apps that use `uikit/` get the CoreGraphics in there instead.
+  Never load both into one process: an image of one is not an image of the other.
 
 ## Third-party code
 

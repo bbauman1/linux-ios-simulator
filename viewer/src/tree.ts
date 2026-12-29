@@ -11,6 +11,8 @@ export interface Element {
   frame: Frame;
   children: Element[];
   enabled?: boolean;
+  /** Where to tap, when that is not the middle of the frame. */
+  activationPoint?: [number, number];
 }
 
 const text = z.union([z.string(), z.number(), z.boolean(), z.null()])
@@ -26,6 +28,7 @@ const elementSchema: z.ZodType<Element, unknown> = z.lazy(() =>
     frame: z.tuple([z.number(), z.number(), z.number(), z.number()]),
     children: z.array(elementSchema).nullish().transform((c) => c ?? []),
     enabled: z.boolean().optional(),
+    activationPoint: z.tuple([z.number(), z.number()]).optional(),
   }),
 );
 
@@ -51,11 +54,14 @@ export function* walk(element: Element): Generator<Element> {
 }
 
 export function findAll(root: Element, query: Query): Element[] {
+  const elements = [...walk(root)].slice(1);
   const wanted = query.text?.toLowerCase();
-  return [...walk(root)].filter((e) =>
-    e !== root &&
+  // SwiftUI joins the texts in a row into one label, as in "Bea Barnes, Boston".
+  // Naming one part is enough when nothing has exactly that label.
+  const exact = elements.some((e) => e.label === query.label);
+  return elements.filter((e) =>
     (query.identifier === undefined || e.identifier === query.identifier) &&
-    (query.label === undefined || e.label === query.label) &&
+    (query.label === undefined || e.label === query.label || (!exact && e.label.split(", ").includes(query.label))) &&
     (query.role === undefined || e.role === query.role) &&
     (wanted === undefined ||
       e.label.toLowerCase().includes(wanted) ||
@@ -102,13 +108,25 @@ export function describe(e: Element): string {
   return `${line} [${e.frame.map((n) => Math.round(n * 10) / 10).join(", ")}]`;
 }
 
-/** A compact text form of the tree, cheap for an agent to read. */
+/**
+ * A compact text form of the tree, cheap for an agent to read. Groups that say nothing are
+ * left out and their children kept. Elements that are off screen are only counted.
+ */
 export function outline(root: Element): string {
   const lines: string[] = [];
-  const visit = (e: Element, depth: number) => {
-    lines.push("  ".repeat(depth) + describe(e));
-    for (const child of e.children) visit(child, depth + 1);
+  const visit = (e: Element, depth: number, clip: Frame) => {
+    const plain = e.role === "group" && !e.label && !e.identifier && !e.value;
+    if (!plain) lines.push("  ".repeat(depth) + describe(e));
+    const inner = plain ? depth : depth + 1;
+    const clips = e === root || e.role === "scrollView";
+    const area = clips ? intersect(e.frame, clip) ?? clip : clip;
+    let hidden = 0;
+    for (const child of e.children) {
+      if ([...walk(child)].some((c) => intersect(c.frame, area))) visit(child, inner, area);
+      else hidden++;
+    }
+    if (hidden) lines.push(`${"  ".repeat(inner)}(${hidden} more off screen)`);
   };
-  visit(root, 0);
+  visit(root, 0, root.frame);
   return lines.join("\n");
 }

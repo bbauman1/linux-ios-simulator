@@ -1,8 +1,8 @@
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 
 typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
 @implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated; }
-- (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { return [self init]; }
 - (void)simBeginAppear:(BOOL)a {
   if (_appearance == Appearing || _appearance == Shown) return;
   _appearance = Appearing; _animated = a;
@@ -15,7 +15,24 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
   [self viewWillDisappear:a];
 }
 - (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; [self viewDidDisappear:_animated]; } }
-- (instancetype)init { if ((self = [super init])) { _children = [NSMutableArray new]; _modalPresentationStyle = UIModalPresentationAutomatic; } return self; }
+- (instancetype)init { return [self initWithNibName:nil bundle:nil]; }
+- (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
+  if ((self = [super init])) { _children = [NSMutableArray new]; _modalPresentationStyle = UIModalPresentationAutomatic; _nibName = [n copy]; _nibBundle = b; }
+  return self;
+}
+- (instancetype)initWithCoder:(NSCoder *)coder {
+  SEL s = @selector(initWithNibName:bundle:);
+  self = ((id(*)(id, SEL, id, id))SIMSystemMethod(self, s))(self, s, nil, nil);
+  if (self) SIMNibDecode(coder, self);
+  return self;
+}
+- (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
+- (void)showViewController:(UIViewController *)vc sender:(id)sender {
+  for (UIViewController *p = _parentViewController; p; p = p.parentViewController)
+    if ([p respondsToSelector:@selector(showViewController:sender:)] && [p isKindOfClass:[UINavigationController class]]) { [p showViewController:vc sender:sender]; return; }
+  [self presentViewController:vc animated:YES completion:nil];
+}
+- (void)showDetailViewController:(UIViewController *)vc sender:(id)sender { [self showViewController:vc sender:sender]; }
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
 - (void)setView:(UIView *)v {
   _view.simViewController = nil;
@@ -26,7 +43,7 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
 }
 - (UIView *)viewIfLoaded { return _view; }
 - (BOOL)isViewLoaded { return _view != nil; }
-- (void)loadView { self.view = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
+- (void)loadView { if (!SIMNibLoadView(self, _nibName, _nibBundle)) self.view = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
 - (void)loadViewIfNeeded {
   if (_view) return;
   [self loadView];

@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { Simulator } from "./simulator.ts";
 import {
-  describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame,
+  describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame, walk,
 } from "./tree.ts";
 
 /** `image` is a PNG. `settled` is false if the app was still busy when we stopped waiting. */
@@ -20,7 +20,7 @@ const action = <S extends z.ZodRawShape>(a: Action<S>): Action => a as unknown a
 
 const query = {
   identifier: z.string().optional().describe("Exact accessibility identifier. The most reliable choice"),
-  label: z.string().optional().describe("Exact accessibility label"),
+  label: z.string().optional().describe("Exact accessibility label, or one part of a label like \"Bea Barnes, Boston\""),
   text: z.string().optional().describe("Part of the label or value, ignoring case"),
   role: z.string().optional().describe("Role, such as button or textField. Narrows the other fields"),
   index: z.number().int().min(0).optional().describe("Which match to use, from 0, when several fit"),
@@ -45,7 +45,10 @@ function isVisible(root: Element, element: Element): boolean {
 function resolve(root: Element, wanted: Query): { element: Element; frame: Frame } {
   const all = findAll(root, wanted);
   if (!all.length) throw new Error(`No element matches ${describeQuery(wanted)}. The screen has:\n${outline(root)}`);
-  const visible = all.filter((e) => isVisible(root, e));
+  // A button's title is an element of its own. Naming the title means the button.
+  const isPart = (e: Element) => (e.role === "staticText" || e.role === "image") &&
+    all.some((other) => other !== e && [...walk(other)].includes(e));
+  const visible = all.filter((e) => isVisible(root, e) && !isPart(e));
   if (!visible.length) {
     throw new Error(`${describe(all[0]!)} is off screen. Use scroll_to first`);
   }
@@ -59,14 +62,21 @@ function resolve(root: Element, wanted: Query): { element: Element; frame: Frame
   return { element, frame: visibleFrame(root, element)! };
 }
 
+/** `visible` is the part of the element's frame that can be seen. */
+export function tapPoint(element: Element, [x, y, w, h]: Frame): [number, number] {
+  const [ax, ay] = element.activationPoint ?? [NaN, NaN];
+  if (ax >= x && ay >= y && ax < x + w && ay < y + h) return [ax, ay];
+  return [x + w / 2, y + h / 2];
+}
+
 async function locate(sim: Simulator, input: Query & { x?: number | undefined; y?: number | undefined }): Promise<[number, number]> {
   const wanted = pickQuery(input);
   if (wanted) {
     if (input.x !== undefined || input.y !== undefined) throw new Error("Give an element or x and y, not both");
     // Coordinates read during an animation would be stale by the time of the tap.
     await sim.settle();
-    const [x, y, w, h] = resolve(await sim.tree(), wanted).frame;
-    return [x + w / 2, y + h / 2];
+    const { element, frame } = resolve(await sim.tree(), wanted);
+    return tapPoint(element, frame);
   }
   if (input.x === undefined || input.y === undefined) {
     throw new Error("Give identifier, label, text or role, or both x and y");
@@ -82,9 +92,12 @@ const AGENT_TOUCH = 0;
 const STEP = 16;
 let clock = 0;
 
-/** Touch times are evenly spaced whatever the real timing, so gestures repeat exactly. */
-async function drag(sim: Simulator, points: [number, number][]): Promise<void> {
-  clock += 1000;
+/**
+ * Touch times are evenly spaced whatever the real timing, so gestures repeat exactly.
+ * Each gesture starts from the clock that the viewer's touches use.
+ */
+export async function drag(sim: Simulator, points: [number, number][]): Promise<void> {
+  clock = Math.max(clock + STEP, performance.now());
   for (const [i, [x, y]] of points.entries()) {
     const phase = i === 0 ? "began" : i === points.length - 1 ? "ended" : "moved";
     const touch = { phase, touchId: AGENT_TOUCH, x, y, time: clock } as const;
@@ -97,7 +110,7 @@ async function drag(sim: Simulator, points: [number, number][]): Promise<void> {
   }
 }
 
-async function press(sim: Simulator, [x, y]: [number, number], duration: number): Promise<void> {
+export async function press(sim: Simulator, [x, y]: [number, number], duration: number): Promise<void> {
   const steps = Math.max(2, Math.round(duration / STEP) + 1);
   await drag(sim, Array.from({ length: steps }, () => [x, y]));
 }
@@ -217,12 +230,12 @@ export const actions: Record<string, Action> = {
         const area = views.map((v) => visibleFrame(tree, v)).filter((f) => f !== null)
           .sort((a, b) => b[2] * b[3] - a[2] * a[3])[0];
         if (!area) throw new Error("There is no scroll view on screen");
-        const before = outline(tree);
+        const before = JSON.stringify(tree);
         await swipe(sim, area, finger, 0.6, 300, true);
         await sim.settle(input.settle_timeout);
         tree = await sim.tree();
-        if (outline(tree) === before) {
-          throw new Error(`Reached the end without finding ${describeQuery(wanted)}. The screen has:\n${before}`);
+        if (JSON.stringify(tree) === before) {
+          throw new Error(`Reached the end without finding ${describeQuery(wanted)}. The screen has:\n${outline(tree)}`);
         }
       }
     },
