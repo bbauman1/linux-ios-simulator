@@ -57,6 +57,8 @@ UICollectionLayoutListFooterMode UICollectionLayoutListConfiguration.FooterMode
 UICollectionLayoutSectionOrthogonalScrollingBehavior UICollectionLayoutSectionOrthogonalScrollingBehavior
 UIViewAnimatingState UIViewAnimatingState
 UIViewAnimatingPosition UIViewAnimatingPosition
+UICalendarViewDecoration UICalendarView.Decoration
+UICalendarViewDecorationSize UICalendarView.DecorationSize
 UITextRange UITextRange
 UITextPosition UITextPosition
 """
@@ -105,6 +107,13 @@ UIListContentConfiguration +subtitleCellConfiguration subtitleCell()
 UIListContentConfiguration +valueCellConfiguration valueCell()
 UIAlertController addTextFieldWithConfigurationHandler: addTextField(configurationHandler:)
 NSParagraphStyle +defaultParagraphStyle default()
+UICalendarViewDecoration +decorationWithColor:size: default(color:size:)
+UICalendarViewDecoration +decorationWithImage:color:size: image(_:color:size:)
+UICalendarViewDecoration initWithCustomViewProvider: init(customViewProvider:)
+UICalendarViewDelegate calendarView:decorationForDateComponents: calendarView(_:decorationFor:)
+UICalendarView setVisibleDateComponents:animated: setVisible(_:animated:)
+UICalendarSelectionMultiDate setSelectedDates:animated: setSelectedDates(_:animated:)
+UICalendarSelectionSingleDate setSelectedDate:animated: setSelected(_:animated:)
 NSCollectionLayoutDimension +fractionalWidthDimension: fractionalWidth(_:)
 NSCollectionLayoutDimension +fractionalHeightDimension: fractionalHeight(_:)
 NSCollectionLayoutDimension +absoluteDimension: absolute(_:)
