@@ -16,6 +16,12 @@ int SIMSystemVersion(void) {
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
 
+UIApplicationOpenURLOptionsKey const UIApplicationOpenURLOptionsSourceApplicationKey = @"UIApplicationOpenURLOptionsSourceApplicationKey";
+UIApplicationOpenURLOptionsKey const UIApplicationOpenURLOptionsAnnotationKey = @"UIApplicationOpenURLOptionsAnnotationKey";
+UIApplicationOpenURLOptionsKey const UIApplicationOpenURLOptionsOpenInPlaceKey = @"UIApplicationOpenURLOptionsOpenInPlaceKey";
+static id gDelegate;  // see SIMHostLaunchWith
+static void (^gLaunched)(void);
+
 @implementation UIScreen
 + (UIScreen *)mainScreen {
   static UIScreen *s; static dispatch_once_t once;
@@ -152,7 +158,23 @@ UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSe
 @end
 @implementation UISceneSession
 @end
+@implementation UIOpenURLContext
+@end
+@implementation UISceneOpenURLOptions
+@end
+@implementation UIApplication (UIRemoteNotifications)
+- (BOOL)isRegisteredForRemoteNotifications { return NO; }
+- (void)registerForRemoteNotifications {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    id<UIApplicationDelegate> d = self.delegate;
+    if ([d respondsToSelector:@selector(application:didFailToRegisterForRemoteNotificationsWithError:)])
+      [d application:self didFailToRegisterForRemoteNotificationsWithError:[NSError errorWithDomain:NSCocoaErrorDomain code:3010 userInfo:@{NSLocalizedDescriptionKey : @"remote notifications are not supported in the simulator"}]];
+  });
+}
+- (void)unregisterForRemoteNotifications {}
+@end
 @implementation UISceneConnectionOptions
+- (NSSet *)URLContexts { return [NSSet set]; }
 @end
 static NSArray<NSDictionary *> *SceneEntries(UISceneSessionRole role) {
   NSDictionary *m = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
@@ -297,10 +319,12 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   BOOL scenes = asks || [b objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
   NSString *main = scenes ? nil : [b objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
+  if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:self willFinishLaunchingWithOptions:nil];
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidFinishLaunchingNotification object:self];
   [w makeKeyAndVisible];
   if (scenes) [self simConnectScene:d];
+  if (gLaunched) { gLaunched(); gLaunched = nil; }
   self.applicationState = UIApplicationStateActive;
   if (_session) {
     UIScene *s = _session.scene;
@@ -369,10 +393,11 @@ void SIMFrame(void) {
     sr_layer_tick(root.srLayer, now);
   }
 }
+void SIMHostLaunchWith(id d, void (^f)(void)) { gDelegate = d; gLaunched = [f copy]; }
 void SIMStartApp(NSString *principal, NSString *delegate) {
   Class appClass = principal ? NSClassFromString(principal) : [UIApplication class];
   gApp = [appClass new];
-  id d = delegate ? [NSClassFromString(delegate) new] : nil;
+  id d = gDelegate ?: delegate ? [NSClassFromString(delegate) new] : nil;
   if (delegate && !d) [NSException raise:NSInvalidArgumentException format:@"No app delegate class named %@", delegate];
   [gApp simLaunch:d ?: (id)gApp];
 }

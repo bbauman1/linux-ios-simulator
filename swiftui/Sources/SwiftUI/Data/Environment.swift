@@ -67,6 +67,8 @@ public struct Environment<Value>: DynamicProperty {
     }
     public var wrappedValue: Value { value ?? read(EnvironmentValues()) }
 }
+// Its closures only read through key paths and types.
+extension Environment: @unchecked Sendable where Value: Sendable {}
 extension Environment: StoredProperty {
     mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
         let current = read(env)

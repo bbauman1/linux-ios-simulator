@@ -11,6 +11,7 @@ rendering=${RENDERING:-/mnt/project-files/rendering}; symbols=${SYMBOLS:-/mnt/pr
 export PATH=$swift/bin:$PATH
 
 for f in SwiftUI.swiftmodule Combine.swiftmodule libSwiftUI.so libCombine.so; do cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done
+if [ -d "$swiftui/plugins" ]; then mkdir -p "$lib/plugins"; cp -u "$swiftui"/plugins/* "$lib/plugins/"; fi
 host=$build/hosting; rm -rf "$host"; mkdir -p "$host" "$lib/SwiftUI.swiftcrossimport"
 printf 'version: 1\nmodules:\n- name: _SwiftUI_UIKit\n' > "$lib/SwiftUI.swiftcrossimport/UIKit.swiftoverlay"
 cp "$here"/Sources/SwiftUIHosting/*.swift "$host/"

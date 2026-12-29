@@ -94,3 +94,14 @@ public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows
     defer { so_pool_pop(pool) }
     return try body()
 }
+
+// MARK: Geometry in NSValue
+
+extension NSValue {
+    public convenience init(cgRect: CGRect) { self.init(rect: cgRect) }
+    public convenience init(cgPoint: CGPoint) { self.init(point: cgPoint) }
+    public convenience init(cgSize: CGSize) { self.init(size: cgSize) }
+    public var cgRectValue: CGRect { rectValue }
+    public var cgPointValue: CGPoint { pointValue }
+    public var cgSizeValue: CGSize { sizeValue }
+}

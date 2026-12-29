@@ -58,8 +58,13 @@ public struct ImportReport: Codable {
         guard text.contains(module) else { return false }
         // One entry for each `#if` around the line: whether its current branch is sure to be used.
         var branches: [Bool] = []
-        func certain(_ condition: Substring) -> Bool {
-            condition.contains("os(iOS)") && !condition.contains("!") && !condition.contains("&&")
+        func certain(_ line: Substring) -> Bool {
+            let condition = line.drop { !$0.isWhitespace }.prefix(while: { $0 != "/" }).filter { !$0.isWhitespace }
+            return condition.split(separator: "||").contains { $0.split(separator: "&&").allSatisfy { term in
+                let isNegated = term.hasPrefix("!"), name = term.drop { $0 == "!" }
+                if name.hasPrefix("os("), name.hasSuffix(")") { return (name == "os(iOS)") != isNegated }
+                return !isNegated && ["canImport(UIKit)", "canImport(SwiftUI)", "canImport(Foundation)"].contains(String(name))
+            } }
         }
         for line in text.split(separator: "\n") {
             let start = line.drop { $0 == " " || $0 == "\t" }
