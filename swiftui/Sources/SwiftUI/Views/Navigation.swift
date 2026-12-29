@@ -382,14 +382,14 @@ struct PresentationRoot<Content: View>: View {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content)
                 .environment(\.isTintDimmed, presented.contains { $0.kind != .floating })
-                .modifyItems { [isCard = presented.contains { $0.kind == .sheet }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
-                .observePreference(PresentationKey.self) { presented = $0 }
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }] in
                     // Changes of the content have their own animations.
                     $0.resetsAnimation = true
                     if isBehindMenu { $0.accessibility = AccessibilityProperties(isHidden: true) }
                 }
-                .screen(isCovered: presented.contains { $0.kind == .cover }, by: [])
+                .modifyItems { [isCard = presented.contains { $0.kind == .sheet }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
+                .observePreference(PresentationKey.self) { presented = $0 }
+                .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
             ForEach(presented) { PresentationView(item: $0) }
         }
         .animation(.present, value: presented.map(\.id))
@@ -434,7 +434,8 @@ private final class SheetBackdropItem: UnaryItem {
         black.opacity = isCard ? 1 : 0
         black.content = .shape(Path(black.bounds), .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
         var card = RenderNode(id: id, frame: window.offsetBy(dx: 0, dy: isCard ? context.safeArea.minY - context.container.minY : 0))
-        card.clip = RoundedRectangle(cornerRadius: isCard ? 10 / scale : 0).path(in: card.bounds)
+        // Never quite square, so that both forms have the same corners to blend.
+        card.clip = RoundedRectangle(cornerRadius: isCard ? 10 / scale : 0.001).path(in: card.bounds)
         card.transforms = [.scale(x: scale, y: scale, anchor: .top)]
         // The content keeps its place in the window as far as its own layout can tell.
         card.children = super.render(in: rect.offsetBy(dx: -window.minX, dy: -window.minY), p, context.moved(by: window.origin))

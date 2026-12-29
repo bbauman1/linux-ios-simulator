@@ -162,6 +162,14 @@ import Testing
         player.host.tap(player.host.element(label: "Show"))
         player.commit(at: 0)
         #expect(player.color(0)[0].frame.minY > 874)
+        // The screen behind shrinks into a card gradually.
+        func scale(_ time: Double) -> CGFloat {
+            var result: CGFloat = 1
+            func walk(_ node: RenderNode) { for case .scale(let x, _, _) in node.transforms { result = min(result, x) }; node.children.forEach(walk) }
+            walk(player.animator.frame(at: time))
+            return result
+        }
+        #expect(scale(0) == 1)
         let rest = player.color(5)[0].frame.minY
         #expect(rest < 874)
         player.host.tap(player.host.element(label: "Hide"))

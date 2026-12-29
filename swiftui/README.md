@@ -56,6 +56,10 @@ measures text, and functions that give image and symbol sizes. It then calls `re
 the `RenderNode` tree, and passes in taps, scrolling and typing. `UIHostingController` can use the same interface.
 `accessibilityTree()` gives the project's shared accessibility JSON.
 
+Changes are animated by passing each tree to `Animator.update(_:animation:at:)` and drawing `Animator.frame(at:)` while
+`isAnimating` is true. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
+without playing animations; with `SIM_RECORD=60` it also saves every frame at 60 frames per second.
+
 ## Clean-room rule
 
 Written from Apple's public documentation, published measurements and the reference captures in `test-apps/`. No Apple SDK
@@ -66,9 +70,12 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 
 - Rows and control sizes at accessibility text sizes are still off.
 - How far a flick carries is one factor fitted to test app 03, not a model of deceleration.
-- Animations are reported to the host but not played by `SimRenderHost`.
+- Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`, `Animatable`
+  views (animatable shapes work), custom `Transition` types, blending text into other text, and bar titles that move
+  separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
+- Menus, date pickers and wheels follow published descriptions of iOS 18. There is no reference capture of them yet.
 - Lazy stacks build all their children.
-- Swipe buttons and the menu, calendar and keyboard are not drawn.
+- Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` waits for UIKit.
 - Gestures beyond tap and long press, string catalogs, Markdown in text, `@Entry` and `onMove` are missing.
 - Materials are drawn as flat colors, without the blur of what is behind bars. Text in a gradient uses its first color.

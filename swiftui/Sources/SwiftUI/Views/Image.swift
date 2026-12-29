@@ -71,10 +71,10 @@ public struct Label<Title: View, Icon: View>: View {
                 icon.font(.system(size: 18, weight: .medium)).imageScale(.large).frame(height: 38).accessibilityHidden(true)
                 title.padding(.top, 36)
             }
-        case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon }
+        case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.accessibilityHidden(true) }
         case .both:
             HStack(spacing: isInList ? 16 : 8) {
-                if isInList { icon.foregroundStyle(.tint).frame(width: 28) } else { icon }
+                Group { if isInList { icon.foregroundStyle(.tint).frame(width: 28) } else { icon } }.accessibilityHidden(true)
                 title
             }
         }
