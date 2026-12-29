@@ -48,7 +48,10 @@ function resolve(root: Element, wanted: Query): { element: Element; frame: Frame
   // A button's title is an element of its own. Naming the title means the button.
   const isPart = (e: Element) => (e.role === "staticText" || e.role === "image") &&
     all.some((other) => other !== e && [...walk(other)].includes(e));
-  const visible = all.filter((e) => isVisible(root, e) && !isPart(e));
+  let visible = all.filter((e) => isVisible(root, e) && !isPart(e));
+  // A form row's caption can share the identifier of its control. The control is meant.
+  const controls = visible.filter((e) => e.role !== "staticText" && e.role !== "image");
+  if (controls.length === 1 && wanted.index === undefined) visible = controls;
   if (!visible.length) {
     throw new Error(`${describe(all[0]!)} is off screen. Use scroll_to first`);
   }
