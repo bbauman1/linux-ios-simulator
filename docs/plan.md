@@ -10,15 +10,16 @@ Background: `/mnt/project-files/linux-ios-simulator-brief.md`.
 
 ## Tracks
 
-| Track | Thread | Needs the custom compiler? | Can do now | Waits for |
+| Track | Thread | Needs the custom compiler? | State | Waits for |
 | --- | --- | --- | --- | --- |
-| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Build fork, test and patch interop | - |
-| B. Rendering engine | Build the simulator's rendering engine | No | Skia, text, layers, animation, PNG output | - |
-| C. SwiftUI core | Build SwiftUI support for Linux | No, until UIKit hosting | State, diffing, layout in pure Swift 6.3.3 | B to draw; A and E for UIHostingController / UIViewRepresentable |
-| D. Xcode project building | Build Xcode projects on Linux | No, until final app compile | Parse projects, settings, assets; emit build plan | A to compile UIKit apps |
-| F. Test apps and references | (starting) | No | Write apps, capture Mac screenshots and accessibility trees | Brett's Mac |
-| **E. UIKit core** | **not started, ready to split off** | **No, if written in Objective-C** | Views, controllers, responder chain, controls, Auto Layout | B to draw; A only for Swift apps to use it |
-| G. Agent API and browser viewer | not started | No | Protocol, server and viewer against fake frames and trees | B's frame output, E's accessibility tree |
+| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Runtime half prototyped; first patch written; compiler building, nothing proven from Swift yet | - |
+| B. Rendering engine | Build the simulator's rendering engine | No | In progress | - |
+| C. SwiftUI core | Build SwiftUI support for Linux | No, until UIKit hosting | In progress | A and E for UIHostingController / UIViewRepresentable |
+| D. Xcode project building | Build Xcode projects on Linux | For Swift UIKit apps | `simbuild` builds an Objective-C UIKit app from its project | A |
+| E. UIKit core | Build UIKit for Linux | Only for Swift apps to use it | Objective-C hello app runs in the viewer; Auto Layout and stack views done | A |
+| F. Test apps and references | Create iOS test apps | No | In progress | Brett's Mac |
+| G. Agent API and browser viewer | Build browser viewer and agent controls | No | First version done | - |
+| H. Icons | Build open replacements for SF Symbols | No | Started. Phosphor Icons (MIT) and our own drawings, used by UIKit and SwiftUI | - |
 
 ## Why UIKit can start now
 Write UIKit in Objective-C / Objective-C++, with stock clang and `libobjc2`. Checked on 2026-12-29: subclassing `NSObject`, target-action, KVO, blocks and ARC all ran on Linux with GNUstep Foundation. Swift apps then see UIKit through its headers. The custom compiler is needed only when a Swift app subclasses or calls it.
@@ -37,6 +38,17 @@ These keep the tracks independent. Raise objections with the planning thread.
 7. **App link protocol** (how a running app talks to the agent API and viewer): defined in `viewer/PROTOCOL.md` on branch `viewer/agent-api`. It moves to `contracts/` once UIKit agrees with it.
 
 Versions: Swift 6.3 (stock `swift:6.3.3-noble` Docker image for pure Swift), clang 18, `libobjc2` 2.3, Ubuntu 24.04 x86_64.
+
+## What the compiler track owes the others
+In this order:
+1. A `swiftc` that compiles `@objc` classes, for `simbuild`'s toolchain file (`objcInterop: true`).
+2. `test-apps/01-hello-uikit` compiled in Swift against `uikit/`. This is the first full proof.
+3. A `Darwin` module for packages that import it.
+4. `os(iOS)` and `targetEnvironment(simulator)` true, if cheap. Until then `simbuild` rewrites them in copied sources.
+
+The Swift half of UIKit (`UIApplicationDelegate.main()`, renames, closure conveniences) lives in `uikit/overlay/`. The UIKit thread writes it and the compiler thread compiles it.
+
+Open: Swift Foundation 6.3.3 crashed on a `.stringsdict` plural lookup in `simbuild`'s test. No owner yet; the choice of Foundation is decided after proof 2.
 
 ## Order of joining up
 1. B draws a static layer tree to PNG.
@@ -61,6 +73,7 @@ Repository: https://github.com/bbauman1/linux-ios-simulator (private). One top-l
 | `xcode-build/` | D | Project parser, asset and data model compilers, `sim build` |
 | `uikit/` | E | Objective-C UIKit, public headers, tests |
 | `test-apps/` | F | One folder per app, with `reference/` screenshots and accessibility trees |
+| `symbols/` | H | Open icon set that replaces SF Symbols (branch `symbols/open-icons`) |
 | `viewer/` | G | Agent API server and browser viewer |
 | `contracts/` | shared | Renderer C header, build plan schema, accessibility tree schema |
 | `docs/` | plan | This plan and design notes |
