@@ -60,7 +60,9 @@ public struct Font: Hashable, Sendable {
         case .system(let size): font = ResolvedFont(size: size)
         case .style(let style): font = ResolvedFont(size: style.sizes[setting], weight: style == .headline ? 600 : 400)
             // Text styles space their lines a little wider than the font alone.
-            font.leading = max(0, (Self.lineHeights[style]! / style.sizes[3] - 1.193359375) * font.size)
+            let extra = max(0, Self.lineHeights[style]! / style.sizes[3] - 1.193359375)
+            // The published line heights are much tighter at accessibility sizes, 40 points for 33-point text.
+            font.leading = (env.dynamicTypeSize.isAccessibilitySize ? min(extra, 0.019) : extra) * font.size
         case .custom(let name, let size, let style): font = ResolvedFont(family: name, size: style.map { size * $0.sizes[setting] / $0.sizes[3] } ?? size)
         }
         if let weight { font.weight = weight.value }

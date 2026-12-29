@@ -288,6 +288,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
 
 struct NavigationBar: View {
     @Environment(\.isInSheet) private var isInSheet
+    @Environment(\.dynamicTypeSize) private var typeSize
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side }.enumerated()) }
     var body: some View {
@@ -311,7 +312,7 @@ struct NavigationBar: View {
             }
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
                 title.font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
-                    .padding(EdgeInsets(top: 3 + 2 / 3, leading: 16, bottom: 7 + 2 / 3, trailing: 16)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
+                    .padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 0 : 3 + 2 / 3, leading: 16, bottom: typeSize.isAccessibilitySize ? 4 + 1 / 3 : 7 + 2 / 3, trailing: 16)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
                     .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : nil, alignment: .bottom).clipped()
             }
             if let content = bar.search {
