@@ -1,0 +1,5 @@
+{
+  "scenarios": [
+    { "steps": [{ "shot": "initial" }, { "tap": "tapButton" }, { "shot": "tapped-once" }, { "tap": "tapButton" }, { "tap": "tapButton" }, { "shot": "tapped-three-times" }] }
+  ]
+}
