@@ -36,6 +36,8 @@ public final class Planner {
         /// Everything that has to be done before the product can be copied somewhere.
         var completion: [String] = []
         var usesCxx = false
+        /// Modules from `modulePathsWhenImported` that code using this target has to find as well.
+        var extraModules: Set<String> = []
     }
 
     private struct Key: Hashable { var id: String; var host: Bool }
@@ -261,6 +263,12 @@ public final class Planner {
         }
 
         let dependencyKeys = closure(of: key)
+        if !key.host {
+            output.extraModules = dependencyKeys.reduce(into: []) { $0.formUnion(outputs[$1]?.extraModules ?? []) }
+            for name in toolchain.modulePathsWhenImported.keys where swift.contains(where: { readText($0).map { ImportReport.requires(name, $0) } ?? false }) {
+                output.extraModules.insert(name)
+            }
+        }
         let headers = try planHeaders(target, layout, hasSwift: !swift.isEmpty)
         output.interface = headers.outputs
         output.clangFlags = headers.exported
@@ -282,7 +290,7 @@ public final class Planner {
 
         var swiftHeader: String?
         if !swift.isEmpty {
-            let result = try planSwift(target, layout, host: key.host, sources: swift, inputs: interface,
+            let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, sources: swift, inputs: interface,
                                        clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty)
             output.objects += result.objects
             output.interface.append(result.module)
@@ -453,7 +461,7 @@ public final class Planner {
 
     // MARK: Swift
 
-    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, sources: [String], inputs: [String],
+    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
                            hasClang: Bool) throws -> (objects: [String], module: String, header: String?) {
         let settings = target.settings
@@ -504,6 +512,7 @@ public final class Planner {
         if !host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
             arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] }
+            for name in extraModules.sorted() { arguments += (toolchain.modulePathsWhenImported[name] ?? []).flatMap { ["-I", $0] } }
             arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
             if target.package == nil { arguments += ["-F", layout.products] }
             if !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
@@ -776,9 +785,13 @@ public final class Planner {
                 catalogs.append(path)
                 continue
             }
+            if type == "stringsdict", !toolchain.pluralStrings {
+                diagnostics.warn("\(target.id): left out, because this Foundation cannot read plural strings", path: path)
+                continue
+            }
             if type == "xcstrings", !resource.verbatim {
                 let stamp = layout.intermediates.appending(path: "Strings/\(path.lastPathComponent).stamp")
-                add("Compile \(path.lastPathComponent)", tool("strings", ["--stamp", stamp, "--output", folder, path]),
+                add("Compile \(path.lastPathComponent)", tool("strings", ["--stamp", stamp, "--output", folder] + (toolchain.pluralStrings ? [] : ["--no-plurals"]) + [path]),
                     inputs: [path], outputs: [stamp])
                 stamps.append(stamp)
                 continue

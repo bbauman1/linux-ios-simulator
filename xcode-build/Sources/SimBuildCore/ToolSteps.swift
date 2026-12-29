@@ -55,8 +55,8 @@ public enum ToolSteps {
         try Files.writeIfChanged(AssetSymbols.swiftSource(compiler.assets, extensions: extensions, isPackage: isPackage), to: output)
     }
 
-    public static func strings(_ path: String, output: String, stamp: String) throws {
-        let files = try StringCatalog.compile(path)
+    public static func strings(_ path: String, output: String, stamp: String, plurals: Bool = true) throws {
+        let files = try StringCatalog.compile(path, plurals: plurals)
         // Languages that have been taken out of the catalog since the last build.
         let earlier = (readText(stamp) ?? "").split(separator: "\n").map(String.init)
         for name in earlier where files[name] == nil { try? FileManager.default.removeItem(atPath: output.appending(path: name)) }
