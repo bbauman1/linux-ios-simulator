@@ -9,11 +9,19 @@ import SimSymbols
     /// What each piece of glass keeps between frames, by node, and whether this frame drew it.
     private var glass: [Int: (cache: OpaquePointer, isUsed: Bool)] = [:]
     init(text: RenderTextEngine, assets: AssetCatalog) { (self.text, self.assets) = (text, assets) }
-    deinit { for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) } }
+    private var canvas: (context: OpaquePointer, size: CGSize, scale: CGFloat)?
+    deinit {
+        if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
+        for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
+    }
 
     func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor) -> OpaquePointer {
-        let context = sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!
-        defer { sr_release(UnsafeMutableRawPointer(context)) }
+        // Kept between frames, since getting this much memory from the system takes a while.
+        if canvas?.size != size || canvas?.scale != scale {
+            if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
+            canvas = (sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!, size, scale)
+        }
+        let context = canvas!.context
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
         draw(root, context)

@@ -907,8 +907,150 @@ static void animations() {
     sr_release(l);
 }
 
+// From the second time on, an image that keeps its size is drawn from a scaled copy. That must not show.
+static void repeated_images() {
+    const int n = 300;
+    std::vector<uint8_t> photo((size_t)n * n * 4);
+    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+        uint8_t *p = &photo[(size_t)(y * n + x) * 4];
+        p[0] = (uint8_t)(x * 255 / n), p[1] = (uint8_t)(y * 255 / n), p[2] = (x / 20 + y / 20) % 2 ? 255 : 0, p[3] = 255;
+    }
+    SrImage *image = sr_image_create_rgba(photo.data(), n, n, n * 4, true, 1);
+    const SrRect places[] = {sr_rect(10, 10, 80, 80), sr_rect(10.25, 9.5, 77.3, 61.7), sr_rect(-20, 60, 140, 70)};
+    // Straight into a bitmap, inside a group, and in a recording that is enlarged later.
+    for (int how = 0; how < 3; how++) for (const SrRect &place : places) for (int round = 0; round < 2; round++) for (double alpha : {1.0, 0.5}) {
+        Pixels frames[3];
+        for (Pixels &frame : frames) {
+            SrContext *bitmap = sr_context_create_bitmap(300, 300, 3), *c = how == 2 ? sr_context_create_recording({100, 100}) : bitmap;
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, sr_rect(0, 0, 100, 100));
+            if (round) {
+                SrPath *clip = sr_path_create();
+                sr_path_add_rounded_rect(clip, sr_rect(15, 15, 70, 70), 12, 12);
+                sr_context_clip_path(c, clip, false);
+                sr_release(clip);
+            }
+            sr_context_set_alpha(c, alpha);
+            if (how == 1) sr_context_begin_layer(c);
+            sr_context_draw_image(c, image, place);
+            if (how == 1) sr_context_end_layer(c);
+            if (how == 2) {
+                SrPicture *picture = sr_context_finish_recording(c);
+                sr_context_draw_picture(bitmap, picture);
+                sr_release(picture); sr_release(c);
+            }
+            SrImage *shot = sr_context_copy_image(bitmap);
+            frame = read(shot);
+            sr_release(shot); sr_release(bitmap);
+        }
+        for (int k = 1; k < 3; k++) {
+            int most = 0;
+            CHECK(frames[k].v.size() == frames[0].v.size());
+            for (size_t i = 0; i < frames[0].v.size(); i++) most = std::max(most, std::abs(frames[0].v[i] - frames[k].v[i]));
+            CHECK(most <= 2);
+        }
+    }
+    sr_release(image);
+}
+
+// Groups are recorded, then drawn into a layer as large as their contents.
+static void groups() {
+    SrColor blue = {0, 0, 1, 1}, red = {1, 0, 0, 1};
+    auto draw = [&](bool recorded, auto body) {
+        SrContext *c = sr_context_create_bitmap(80, 80, 2);
+        if (recorded) {
+            SrContext *r = sr_context_create_recording({40, 40});
+            body(r);
+            SrPicture *p = sr_context_finish_recording(r);
+            sr_context_draw_picture(c, p);
+            sr_release(p); sr_release(r);
+        } else body(c);
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i); sr_release(c);
+        return p;
+    };
+    for (bool recorded : {false, true}) {
+        // The square is outside the clip. Its hard shadow is not.
+        Pixels p = draw(recorded, [&](SrContext *c) {
+            sr_context_clip_rect(c, sr_rect(0, 0, 20, 40));
+            sr_context_set_shadow(c, {-20, 0}, 0, red);
+            sr_context_begin_layer(c);
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, sr_rect(25, 5, 10, 10));
+            sr_context_end_layer(c);
+        });
+        CHECK(is(p.at(20, 20), 255, 0, 0)); CHECK(is(p.at(60, 20), 0, 0, 0, 0)); CHECK(is(p.at(20, 40), 0, 0, 0, 0));
+        // Groups in groups, moved, with a mask in the inner one, then drawing after them.
+        p = draw(recorded, [&](SrContext *c) {
+            sr_context_translate(c, 10, 10);
+            sr_context_set_alpha(c, 0.5);
+            sr_context_begin_layer(c);
+            NEAR(sr_context_get_ctm(c).tx, 10, 1e-6);
+            sr_context_scale(c, 2, 2);
+            sr_context_begin_layer(c);
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, sr_rect(0, 0, 10, 10));
+            sr_context_save(c);
+            sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+            sr_context_begin_layer(c);
+            sr_context_fill_rect(c, sr_rect(0, 0, 5, 10));
+            sr_context_end_layer(c);
+            sr_context_restore(c);
+            sr_context_end_layer(c);
+            sr_context_end_layer(c);
+            sr_context_set_alpha(c, 1);
+            NEAR(sr_context_get_ctm(c).a, 1, 1e-6);
+            sr_context_fill_rect(c, sr_rect(0, 25, 5, 5));
+        });
+        CHECK(is(p.at(30, 30), 0, 0, 128, 128, 2)); CHECK(is(p.at(50, 30), 0, 0, 0, 0)); CHECK(is(p.at(24, 74), 0, 0, 0));
+        // An empty group with a mask still clears what it covers.
+        p = draw(recorded, [&](SrContext *c) {
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, sr_rect(0, 0, 40, 40));
+            sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+            sr_context_begin_layer(c);
+            sr_context_end_layer(c);
+        });
+        CHECK(is(p.at(30, 30), 0, 0, 0, 0));
+    }
+    // Glass in a group sees what the group has drawn before it, and nothing after.
+    SrGlassStyle style = {};
+    style.kind = SR_GLASS_REGULAR;
+    SrGlassShape shape = {sr_rect(5, 5, 30, 30), 15};
+    auto glass = [&](SrColor under, bool shadow, bool layer) {
+        return draw(false, [&](SrContext *c) {
+            if (shadow) sr_context_set_shadow(c, {0, 0}, 4, red);
+            sr_context_begin_layer(c);
+            sr_context_set_fill_color(c, under);
+            sr_context_fill_rect(c, sr_rect(0, 0, 40, 40));
+            if (layer) {
+                SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+                double frame[2] = {30, 30}, at[2] = {20, 20}, kind = SR_GLASS_REGULAR, radius = 15;
+                double bounds[4] = {0, 0, frame[0], frame[1]};
+                sr_layer_set(l, SR_BOUNDS, bounds, 4); sr_layer_set(l, SR_POSITION, at, 2);
+                sr_layer_set(l, SR_GLASS, &kind, 1); sr_layer_set(l, SR_CORNER_RADIUS, &radius, 1);
+                sr_layer_render(l, c, 0);
+                sr_release(l);
+            } else {
+                SrGlassCache *k = sr_glass_cache_create();
+                sr_context_fill_glass(c, &shape, 1, &style, 1, k);
+                sr_release(k);  // before the group ends
+            }
+            sr_context_set_fill_color(c, red);
+            sr_context_fill_rect(c, sr_rect(0, 0, 2, 2));
+            sr_context_end_layer(c);
+        });
+    };
+    for (bool layer : {false, true}) for (bool shadow : {false, true}) {
+        Pixels b = glass(blue, shadow, layer), g = glass({0, 1, 0, 1}, shadow, layer);
+        CHECK(b.at(40, 40)[2] > g.at(40, 40)[2] + 10); CHECK(g.at(40, 40)[1] > b.at(40, 40)[1] + 10);
+        CHECK(is(b.at(1, 1), 255, 0, 0));
+    }
+}
+
 int main() {
-    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks();
+    paths(); corners(); texts(); contexts(); groups(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
