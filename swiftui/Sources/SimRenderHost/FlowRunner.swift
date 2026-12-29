@@ -143,6 +143,7 @@ private struct Flow: Decodable {
             for i in 1...20 { let f = Double(i) / 20; host.touchMoved(at: CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f), time: now + f / 2) }
             host.touchMoved(at: b, time: now + 0.8)
             host.touchEnded(at: b, time: now + 0.8)
+            host.advance(to: now + 0.8)
         }
         // A finger that comes down or moves to a point and stays there, until `lift`.
         if let p = step.hold {

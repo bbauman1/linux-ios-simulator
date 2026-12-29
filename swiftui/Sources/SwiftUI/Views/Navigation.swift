@@ -89,7 +89,7 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom)
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView }
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false }
 @MainActor @preconcurrency public protocol ToolbarContent { var _entries: _ToolbarEntries { get } }
 public struct _ToolbarEntries { let list: [ToolbarEntry] }
 extension ToolbarContent { var entries: [ToolbarEntry] { _entries.list } }
@@ -102,6 +102,13 @@ public struct ToolbarItemGroup<Content: View>: ToolbarContent {
     let placement: ToolbarItemPlacement, content: Content
     public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
     public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content.environment(\.isInBar, true)))]) }
+}
+public struct SpacerSizing: Equatable, Sendable { let name: String; public static let fixed = Self(name: "fixed"), flexible = Self(name: "flexible") }
+/// Splits the buttons on one side of a bar into separate pieces of glass. In the iOS 18 look it does nothing.
+public struct ToolbarSpacer: ToolbarContent {
+    let placement: ToolbarItemPlacement
+    public init(_ sizing: SpacerSizing = .flexible, placement: ToolbarItemPlacement = .automatic) { self.placement = placement }
+    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(EmptyView()), isSpacer: true)]) }
 }
 public struct _ToolbarList: ToolbarContent { public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
@@ -308,23 +315,40 @@ struct NavigationBar: View {
     @Environment(\.isInSheet) private var isInSheet
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.tintColor) private var tintColor
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
-    private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side }.enumerated()) }
+    private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side && !$0.isSpacer }.enumerated()) }
     /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
     private var glassButtons: some View {
-        HStack(spacing: 12) {
-            if !isRoot {
-                Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
+        GlassBarLayout {
+            HStack(spacing: 12) {
+                if !isRoot {
+                    Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
+                }
+                glassGroups(.leading)
             }
-            glassGroup(items(.leading))
-            Spacer(minLength: 0)
-            glassGroup(items(.trailing).filter { !$0.element.placement.isEmphasized })
-            ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).tint(Color.white).padding(.horizontal, 10).barButtonGlass(tint: .accentColor) }
+            HStack(spacing: 12) {
+                glassGroups(.trailing)
+                ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).tint(Color.white).padding(.horizontal, 10).barButtonGlass(tint: .accentColor) }
+            }
+            ZStack { titleView }
         }
         .tint(Color.primary)
+        .environment(\.prominentTint, tintColor)
     }
-    @ViewBuilder private func glassGroup(_ items: [(offset: Int, element: ToolbarEntry)]) -> some View {
-        if !items.isEmpty { HStack(spacing: 16) { ForEach(items, id: \.offset) { $0.element.content } }.padding(.horizontal, 10).barButtonGlass() }
+    @ViewBuilder private var titleView: some View {
+        if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
+    }
+    /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
+    private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
+        let groups = bar.items.filter { $0.placement.side == side && !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
+        return ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+            ChildrenReader(ForEach(group, id: \.offset) { $0.element.content }) { children in
+                let shared = children.filter { !$0.traits.drawsOwnGlass }
+                if !shared.isEmpty { HStack(spacing: 32) { ForEach(shared, id: \.id) { $0 } }.padding(.horizontal, shared.count > 1 ? 12 + 1 / 3 : 10).barButtonGlass() }
+                ForEach(children.filter { $0.traits.drawsOwnGlass }, id: \.id) { $0 }
+            }
+        }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -343,7 +367,7 @@ struct NavigationBar: View {
             .padding(.horizontal, 16)
             .frame(height: isInSheet ? 56 : 44)
             .overlay {
-                if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
+                if !usesGlass { titleView }
             }
             .padding(.bottom, usesGlass ? 10 : 0)
             }
@@ -362,6 +386,24 @@ struct NavigationBar: View {
                 }
                 .padding(EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
             }
+        }
+    }
+}
+
+/// The leading buttons, the trailing buttons and the title. The title is centred when there is room for that,
+/// and otherwise follows the leading buttons.
+private struct GlassBarLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: CGSize(width: 370, height: 44)) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let any = ProposedViewSize(width: nil, height: bounds.height), widths = subviews.map { $0.sizeThatFits(any).width }
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: any)
+        subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: any)
+        let start = widths[0] > 0 ? bounds.minX + widths[0] + 12 : bounds.minX, end = widths[1] > 0 ? bounds.maxX - widths[1] - 12 : bounds.maxX
+        if bounds.midX - widths[2] / 2 >= start, bounds.midX + widths[2] / 2 <= end {
+            subviews[2].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: any)
+        } else {
+            subviews[2].place(at: CGPoint(x: start, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: max(end - start, 0), height: bounds.height))
         }
     }
 }
@@ -759,7 +801,7 @@ private struct ItemPresentation<Item>: ViewModifier {
 // MARK: - Tabs
 
 struct TabItemKey: PreferenceKey {
-    struct Item { let label: AnyView; var badge: Text? }
+    struct Item { let label: AnyView; var badge: Text?, isSearch = false }
     static var defaultValue: [Item] { [] }
     static func reduce(value: inout [Item], nextValue: () -> [Item]) { value += nextValue() }
 }
@@ -777,6 +819,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var edge = TabBarEdge()
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tabPages) private var pages
+    @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
         if let pages { paged(pages) } else { tabs }
@@ -792,17 +835,18 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         }
     }
     @ViewBuilder private var tabs: some View {
-        let selected = selection?.wrappedValue
+        let selected = selection?.wrappedValue, _ = edge.behavior = minimizeBehavior
         VStack(spacing: 0) {
-            ChildrenReader(content.environment(\.tabBarEdge, edge)) { children in
+            ChildrenReader(content.environment(\.tabBarEdge, edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic)) { children in
                 let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
                 ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(maxWidth: .infinity, maxHeight: .infinity).culled($0 != current) } }
                     .modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) }
                 let select: @MainActor (Int) -> Void = { offset in
                     index = offset
+                    edge.minimize(false)
                     if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
                 }
-                if isBarHidden {} else if usesGlass { GlassTabBar(labels: labels, current: current, select: select).zIndex(1) } else { HStack(spacing: 0) {
+                if isBarHidden {} else if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
@@ -826,7 +870,14 @@ extension TabView where SelectionValue == Int { public init(@ViewBuilder content
 final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(unsafe) var contentBottom: CGFloat = 0
     /// What the scroll views say while the content is being placed.
     nonisolated(unsafe) var found = false
+    let isMinimized = StateLocation(false)
+    nonisolated(unsafe) var behavior = TabBarMinimizeBehavior.automatic
     nonisolated init() {}
+    @MainActor func minimize(_ new: Bool) { if isMinimized.current != new { isMinimized.set(new, transaction: .current) } }
+    /// The content under the bar moved this far down. Moving back does not bring the bar back: on iOS 27.2 only a tap on it does.
+    @MainActor func scrolled(by distance: CGFloat) {
+        if (behavior == .onScrollDown && distance > 1) || (behavior == .onScrollUp && distance < -1) { minimize(true) }
+    }
 }
 private struct TabBarBackground: ViewModifier {
     let edge: TabBarEdge

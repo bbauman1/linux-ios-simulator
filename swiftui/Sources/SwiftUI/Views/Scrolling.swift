@@ -82,9 +82,8 @@ final class ScrollItem: UnaryItem {
             context.host.scheduleAfterLayout { [setOffset, current] in setOffset(current) }
         }
         let position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
-        if axes.contains(.vertical), let bar = env.tabBarEdge, abs(context.origin.y + rect.maxY - bar.contentBottom) < 1 {
-            bar.found = position.y < limit.y - 0.5
-        }
+        let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
+        if let bar { bar.found = position.y < limit.y - 0.5 }
         if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
         var node = RenderNode(id: id, frame: area)
         node.clip = Path(node.bounds)
@@ -121,13 +120,18 @@ final class ScrollItem: UnaryItem {
             }
             // A large title ends up fully open or fully closed.
             if isEnd, isUnderTitle, title?.isLarge.current == true, y > 0, y < TitleCollapse.height { y = y < TitleCollapse.height / 2 ? 0 : TitleCollapse.height }
+            bar?.scrolled(by: min(max(y, 0), limit.y) - position.y)
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
         }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height)
         var inner = context.moved(by: area.origin)
-        if axes.contains(.vertical) { inner.scrollTop = context.origin.y + rect.minY }
+        if axes.contains(.vertical) {
+            inner.scrollTop = context.origin.y + rect.minY
+            // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
+            inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
+        }
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         return [node]
     }

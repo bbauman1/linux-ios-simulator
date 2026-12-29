@@ -143,7 +143,8 @@ extension ViewHost {
             } else { coasting = Coasting(node: id, velocity: velocity, start: time) }
         case .swiping(let id):
             if let found = node(where: { $0.id == id }), -touch.translation.width > found.node.frame.width / 2 { withAnimation { found.node.interaction?.onDelete?() } }
-        case .sliding, .spent: break
+        case .sliding: release(touch, at: time)
+        case .spent: break
         }
         settleTree()
     }
@@ -213,7 +214,7 @@ extension ViewHost {
         DragPoint(start: touch.start, location: touch.location, velocity: touch.velocity(at: time), time: Date())
     }
     private func showPress(of released: TouchTracker? = nil) {
-        guard let touch = released ?? touch, touch.pressed == nil, let target = touch.targets.first(where: { $0.interaction.onTap != nil || $0.interaction.onLongPress != nil })?.interaction, target.isEnabled else { return }
+        guard let touch = released ?? touch, touch.pressed == nil, let target = touch.targets.first(where: { $0.interaction.onTap != nil || $0.interaction.onLongPress != nil || $0.interaction.onSlide != nil })?.interaction, target.isEnabled else { return }
         touch.pressed = target
         target.onPress?(true)
         settleTree()
@@ -242,7 +243,8 @@ extension ViewHost {
             // Pulled down at its top, the content of a sheet moves the sheet.
             if interaction.onScroll != nil, !isHorizontal, moved.height > 0, interaction.scrollPosition.y <= 0, touch.targets.contains(where: { $0.interaction.pull != nil }) { continue }
             if let pull = interaction.pull, !isHorizontal, moved.height > 0 { return choose(.dragging(pull, origin: .zero)) }
-            if interaction.onSlide != nil { return choose(.sliding(node: id)) }
+            // The handle stays pressed while it moves.
+            if interaction.onSlide != nil { touch.phase = .sliding(node: id); return }
             if interaction.onScroll != nil, interaction.scrollAxes.contains(isHorizontal ? .horizontal : .vertical) { return choose(.scrolling(node: id)) }
             if interaction.onDelete != nil, isHorizontal, moved.width < 0 { return choose(.swiping(node: id)) }
         }

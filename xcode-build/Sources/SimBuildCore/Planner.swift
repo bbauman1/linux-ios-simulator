@@ -532,9 +532,9 @@ public final class Planner {
             optimization, "-g", "-j", "4",
         ]
         let simulated = !host && !isLinuxPackage(target)
-        let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains { path in
-            let text = readText(path) ?? ""
-            return ["UIKit", "@objc", "#selector", "#keyPath", "@IB", "@NSManaged"].contains { text.contains($0) }
+        // Generated files are left out: on a first build they don't exist yet, and the answer must not change on the next one.
+        let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
+            !$0.hasPrefix(layout.derived + "/") && ToolSteps.needsRewriter(readText($0) ?? "")
         }
         // Rewriting one file can depend on another, which the compiler would not notice when it only looks for changed files.
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"]

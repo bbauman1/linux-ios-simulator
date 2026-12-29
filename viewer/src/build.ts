@@ -1,0 +1,146 @@
+// Runs simbuild for ./tapsim, and turns a failed build into a list of what stands in the way:
+//   node build.ts <log file> -- simbuild build ...
+// Compilers stop at the first missing framework. To list everything at once, the failed steps are checked again
+// with an empty module in place of each framework that is missing.
+import { spawn, spawnSync } from "node:child_process";
+import { createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join, relative } from "node:path";
+import { createInterface } from "node:readline";
+
+export interface Problem { message: string; places: string[] }
+export interface Report { frameworks: Problem[]; names: Problem[]; other: Problem[] }
+
+const MISSING_MODULE = /^(?:no such module '([\w.]+)'|unable to resolve module dependency: '([\w.]+)')/;
+const MISSING_NAME = /^(cannot find |cannot infer contextual base|value of type .* has no (dynamic )?member|type '.*' has no member|no macro named|unknown attribute|no exact matches in call to)/;
+
+/** Groups the errors in compiler output. Each error counts once per place, although compilers repeat them. */
+export function report(output: string, base: string): Report {
+  const all = new Map<string, Set<string>>();
+  const add = (message: string, place: string) => {
+    const places = all.get(message) ?? new Set();
+    if (place) places.add(place);
+    all.set(message, places);
+  };
+  for (const line of output.split("\n")) {
+    const found = /^(\/[^:]+):(\d+)(?::\d+)?: (?:fatal )?error: (.*)$/.exec(line);
+    if (found) { add(found[3]!, `${shorten(found[1]!, base)}:${found[2]}`); continue; }
+    // Without a place: errors of simbuild and the linker. The compiler's summaries say nothing new.
+    const plain = /^(?:\S+: )?error: (.*)$/i.exec(line) ?? /(undefined (?:symbol|reference).*)$/.exec(line);
+    if (plain && !/^(emit-module command|fatalError|linker? command failed)/i.test(plain[1]!)) add(plain[1]!, "");
+  }
+  const result: Report = { frameworks: [], names: [], other: [] };
+  for (const [message, set] of all) {
+    const module = MISSING_MODULE.exec(message);
+    const problem = { message: module ? (module[1] ?? module[2])! : message, places: [...set] };
+    (module ? result.frameworks : MISSING_NAME.test(message) ? result.names : result.other).push(problem);
+  }
+  for (const list of [result.frameworks, result.names, result.other]) list.sort((a, b) => b.places.length - a.places.length);
+  return result;
+}
+
+const shorten = (file: string, base: string) => { const short = relative(base, file); return short.startsWith("../../") ? file : short; };
+
+export function text(found: Report, log: string): string {
+  const lines: string[] = [];
+  const section = (title: string, problems: Problem[], limit: number) => {
+    if (!problems.length) return;
+    lines.push("", title);
+    for (const { message, places } of problems.slice(0, limit)) {
+      const more = places.length > 3 ? ` and ${places.length - 3} more` : "";
+      lines.push(`  ${message}${places.length ? `   ${places.slice(0, 3).join(", ")}${more}` : ""}`);
+    }
+    if (problems.length > limit) lines.push(`  and ${problems.length - limit} more, in the log`);
+  };
+  section("Frameworks that tapsim does not have:", found.frameworks, 40);
+  section("Names that tapsim does not know. They may belong to a framework above, or be missing here, or be mistakes in the app:", found.names, 60);
+  section("Other errors:", found.other, 30);
+  if (found.frameworks.length || found.names.length) lines.push("",
+    "To run the app without these, put the code that needs them, and its imports, between `#if !TAPSIM` and `#endif`,",
+    "with something simple after `#else` where a view or value is needed. TAPSIM is only set here, so the app stays the same in Xcode.");
+  lines.push("", `Full log: ${log}`);
+  return lines.join("\n");
+}
+
+/** The compile steps that failed, as ninja printed them: swiftc @arguments.rsp @sources.rsp. */
+function failedCompiles(output: string): { swiftc: string; files: string[] }[] {
+  const steps = new Map<string, { swiftc: string; files: string[] }>();
+  for (const line of output.split("\n")) {
+    const found = /^(\S*swiftc) (@\S+\.rsp(?: @\S+\.rsp)*)$/.exec(line.trim());
+    if (found) steps.set(line, { swiftc: found[1]!, files: found[2]!.split(" ").map((f) => f.slice(1)) });
+  }
+  return [...steps.values()];
+}
+
+const readArguments = (file: string) =>
+  readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => line.startsWith('"') ? JSON.parse(line) as string : line);
+
+/** Checks a failed step again with empty stand-ins for missing frameworks, until no more turn up. */
+function checkAgain(step: { swiftc: string; files: string[] }): string {
+  const drop = new Set(["-c", "-emit-module", "-incremental", "-enable-batch-mode"]), dropWithValue = new Set(["-emit-module-path", "-output-file-map", "-j"]);
+  const kept: string[] = [], all = step.files.flatMap(readArguments);
+  for (let i = 0; i < all.length; i++) {
+    const argument = all[i]!;
+    if (dropWithValue.has(argument)) i++;
+    else if (!drop.has(argument)) kept.push(argument);
+  }
+  const stubs = mkdtempSync(join(tmpdir(), "tapsim-stubs-")), made = new Set<string>();
+  let missing = "", last = "";
+  try {
+    writeFileSync(join(stubs, "Empty.swift"), "");
+    writeFileSync(join(stubs, "check.rsp"), kept.map((argument) => JSON.stringify(argument)).join("\n"));
+    for (let round = 0; round < 12; round++) {
+      last = spawnSync(step.swiftc, ["-typecheck", "-suppress-warnings", "-I", stubs, `@${join(stubs, "check.rsp")}`], { encoding: "utf8", maxBuffer: 1 << 28 }).stderr;
+      const lines = last.split("\n").filter((line) => MISSING_MODULE.test(/ error: (.*)$/.exec(line)?.[1] ?? ""));
+      // Every import of these, not only the ones that the compiler came to.
+      const modules = new Set(lines.map((line) => { const m = MISSING_MODULE.exec(/ error: (.*)$/.exec(line)![1]!)!; return (m[1] ?? m[2])!.split(".")[0]!; }));
+      const fresh = [...modules].filter((name) => !made.has(name));
+      if (!fresh.length) break;
+      for (const name of fresh) {
+        made.add(name);
+        for (const file of kept.filter((argument) => argument.endsWith(".swift") && existsSync(argument)))
+          readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+            if (new RegExp(`^\\s*(?:@\\w+(?:\\(\\w+\\))?\\s+|public\\s+|internal\\s+)*import\\s+(?:(?:struct|class|enum|protocol|func|var|let|typealias)\\s+)?${name}\\b`).test(line))
+              missing += `${file}:${i + 1}:1: error: no such module '${name}'\n`;
+          });
+        spawnSync(step.swiftc, ["-emit-module", "-parse-as-library", "-module-name", name, "-o", join(stubs, `${name}.swiftmodule`), join(stubs, "Empty.swift")]);
+      }
+    }
+  } finally { rmSync(stubs, { recursive: true, force: true }); }
+  return missing + last;
+}
+
+async function main() {
+  const [log, , program, ...options] = process.argv.slice(2);
+  if (!log || !program) throw new Error("usage: build.ts <log file> -- <command>");
+  const base = process.cwd();
+  let output = "", warnings = 0;
+  const child = spawn(program, options, { stdio: ["ignore", "pipe", "pipe"] });
+  const file = createWriteStream(log);
+  const read = (stream: NodeJS.ReadableStream) => new Promise<void>((done) => {
+    createInterface({ input: stream }).on("line", (line) => {
+      output += line + "\n"; file.write(line + "\n");
+      if (/: warning: /.test(line) && line.startsWith("/")) warnings++;
+      if (/^\[\d+\/\d+\] |^application |^(simbuild: )?warning: |^Fetching |^Cloning /.test(line)) console.log(line);
+    }).on("close", done);
+  });
+  const status = new Promise<number>((done) => child.on("close", (code) => done(code ?? 1)));
+  await Promise.all([read(child.stdout), read(child.stderr)]);
+  const code = await status;
+  if (code === 0) {
+    if (warnings) console.log(`${warnings} compiler warnings, in ${log}`);
+    file.end(); return;
+  }
+  const steps = failedCompiles(output);
+  let found = report(output, base);
+  if (found.frameworks.length && steps.length) {
+    const again = steps.map(checkAgain).join("\n");
+    file.write(`\nChecked again, with empty modules in place of missing frameworks:\n${again}`);
+    found = report(again, base);
+  }
+  file.end();
+  if (found.frameworks.length + found.names.length + found.other.length === 0) console.log(output.split("\n").slice(-30).join("\n"));
+  console.log(`\nThe app did not build.\n${text(found, log)}`);
+  process.exitCode = code;
+}
+if (process.argv[1] && basename(process.argv[1]) === "build.ts") await main();
