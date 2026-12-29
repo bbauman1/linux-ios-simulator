@@ -26,6 +26,8 @@ shared format (contract 6 in `docs/plan.md`): `role`, `label`, `identifier`, `va
 `reference-data/build-settings/<app>.json` is what `xcodebuild -showBuildSettings -json` reports for each app (Debug, iOS
 Simulator, arm64), from `scripts/dump_build_settings.py`. Personal paths and names are replaced by `$REPO`, `$HOME`, `$TMP`,
 `$PATH` and `user`.
+`reference-data/symbol-measurements.json` holds sizes and baseline offsets of Apple's symbol images on iOS 27.2, from
+`symbols/scripts/measure.swift` on branch `symbols/open-icons`. It contains no artwork.
 
 Two devices, because iOS 26 and later draw system controls in a different style:
 
