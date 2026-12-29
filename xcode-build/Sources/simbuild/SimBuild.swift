@@ -128,11 +128,14 @@ struct PlanningOptions: ParsableArguments {
     @Option(help: "Which script phases to run: auto, all or none.")
     var scripts = PlanOptions.Scripts.auto
 
+    @Flag(help: "Also build the widgets and other extensions inside an app. The simulator can't start them.")
+    var extensions = false
+
     /// Writes plan.json and build.ninja, and returns the folder they are in.
     func makePlan(tests: Bool = false) throws -> (plan: BuildPlan, folder: String) {
         let options = try project.loadOptions()
         let graph = try Workspace.load(project.path, options: options)
-        let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts, runsTests: tests))
+        let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts, runsTests: tests, extensions: extensions))
         let plan: BuildPlan
         do { plan = try planner.plan(targets: try tests ? testTargets(graph) : roots(graph)) } catch {
             report(graph.diagnostics)

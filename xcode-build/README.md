@@ -193,6 +193,9 @@ custom build rules, build tool plugins, `.embedInCode` resources and binary-only
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.
 
+An app is built without its widgets, other extensions and watch app, because the simulator can't start those.
+`--extensions` builds the extensions too, and `--target <name>` builds one by itself.
+
 ## Comparing with Xcode
 
 `scripts/compare-settings.py` compares build settings with the ones that Xcode reports, which are in
