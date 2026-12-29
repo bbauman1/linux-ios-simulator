@@ -16,13 +16,15 @@ public func installHost() {
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, swipe: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?, copyFile: String?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, swipe: [Double]?, drag: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
 
 /// What iOS does before an app's own code runs.
 @MainActor func prepareProcess() {
+    // The simulator's language and region, unless the caller chose others.
+    if ProcessInfo.processInfo.environment["SIM_LOCALE"] == nil { setenv("LANG", "en_US.UTF-8", 1); setenv("LC_ALL", "en_US.UTF-8", 1) }
     // Apps expect these folders to exist, as they do in an iOS app container.
     if let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] {
         for folder in ["Documents", "Library/Caches", "tmp"] { try? FileManager.default.createDirectory(atPath: home + "/" + folder, withIntermediateDirectories: true) }
@@ -103,6 +105,14 @@ private struct Flow: Decodable {
         if let label = step.tapLabel { check(host.tap(host.control(label: label)), "tapLabel \(label)") }
         if let p = step.tapAt { check(host.tap(at: CGPoint(x: p[0], y: p[1])), "tapAt \(p)") }
         if let s = step.swipe { check(host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1]), isFlick: true), "swipe \(s)") }
+        if let d = step.drag {
+            // A slow drag that rests before it lets go, so nothing coasts.
+            let now = ProcessInfo.processInfo.systemUptime, a = CGPoint(x: d[0], y: d[1]), b = CGPoint(x: d[2], y: d[3])
+            host.touchBegan(at: a, time: now)
+            for i in 1...20 { let f = Double(i) / 20; host.touchMoved(at: CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f), time: now + f / 2) }
+            host.touchMoved(at: b, time: now + 0.8)
+            host.touchEnded(at: b, time: now + 0.8)
+        }
         if let id = step.swipeLeft {
             let frame = host.element(identifier: id)?.frame
             check(frame.map { host.swipeToDelete(at: CGPoint(x: $0[0] + $0[2] / 2, y: $0[1] + $0[3] / 2)) } ?? false, "swipeLeft \(id)")

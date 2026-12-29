@@ -13,6 +13,8 @@ static inline SrColor SIMColor(CGColorRef _Nullable c) {
 }
 
 // The objects behind CGPathRef, CGImageRef and CGContextRef.
+@interface SIMCGColor : NSObject { @public CGFloat c[4]; }
+@end
 @interface SIMCGPath : NSObject { @public SrPath *_p; }
 - (instancetype)initTaking:(SrPath *)p;
 @end
@@ -36,6 +38,8 @@ extern SrContext *_Nullable SIMContext(CGContextRef _Nullable c);
 @property(nonatomic) NSInteger pending;  // running animations, plus one while the block runs
 @property(nonatomic) BOOL allFinished;
 @property(nonatomic, copy, nullable) void (^completion)(BOOL finished);
+/// Takes changes instead of animating them (keyframe blocks, property animators). Values are arrays of `count` doubles.
+@property(nonatomic, copy, nullable) void (^recorder)(id _Nonnull layer, int property, const double *_Nonnull from, const double *_Nonnull to, int count);
 + (nullable SIMAnimationState *)current;
 + (void)push:(nullable SIMAnimationState *)state;  // nil disables animation until popped
 + (void)pop;

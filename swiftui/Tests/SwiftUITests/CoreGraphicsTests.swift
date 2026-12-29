@@ -4,9 +4,12 @@ import Testing
 
 @MainActor @Suite struct CoreGraphicsTests {
     @Test func pathsConvertBothWays() {
-        // Core Graphics paths keep 32-bit numbers, so these are ones that survive.
-        let path = Path { $0.move(to: CGPoint(x: 1, y: 2)); $0.addQuadCurve(to: CGPoint(x: 5, y: 6), control: CGPoint(x: 3.5, y: 4)); $0.addCurve(to: .zero, control1: CGPoint(x: 7, y: 8), control2: CGPoint(x: 9, y: 10)); $0.closeSubpath() }
-        #expect(Path(path.cgPath) == path)
+        // The renderer may split curves and spell out closing lines, so this compares what the path covers.
+        let path = Path(roundedRect: CGRect(x: 1, y: 2, width: 30, height: 40), cornerRadius: 8), back = Path(path.cgPath)
+        #expect(back.boundingRect == path.boundingRect)
+        for x in stride(from: 0.5, to: 32, by: 1.3) { for y in stride(from: 1.5, to: 44, by: 1.7) { #expect(back.contains(CGPoint(x: x, y: y)) == path.contains(CGPoint(x: x, y: y))) } }
+        let lines = Path { $0.move(to: CGPoint(x: 1, y: 2)); $0.addLine(to: CGPoint(x: 5, y: 6)); $0.addQuadCurve(to: CGPoint(x: 9, y: 2), control: CGPoint(x: 7, y: 9)) }
+        #expect(Path(lines.cgPath) == lines)
         let moved = Path(CGRect(x: 0, y: 0, width: 10, height: 10)).applying(CGAffineTransform(translationX: 5, y: 0))
         #expect(moved.boundingRect == CGRect(x: 5, y: 0, width: 10, height: 10))
         #expect(moved.intersection(Path(CGRect(x: 0, y: 0, width: 8, height: 8))).boundingRect == CGRect(x: 5, y: 0, width: 3, height: 8))
