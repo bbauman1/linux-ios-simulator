@@ -1,0 +1,14 @@
+{
+  "scenarios": [
+    { "steps": [
+      { "shot": "empty" },
+      { "tap": "add" }, { "wait": 1 }, { "shot": "editor" },
+      { "tap": "title" }, { "type": "Buy milk" }, { "tap": "notes" }, { "type": "Two bottles" }, { "tapLabel": "High" }, { "tap": "save" }, { "wait": 1 },
+      { "tap": "add" }, { "wait": 1 }, { "tap": "title" }, { "type": "Call the dentist" }, { "tap": "save" }, { "wait": 1 },
+      { "shot": "two-tasks" },
+      { "tap": "task-1" }, { "wait": 1 }, { "shot": "first-done" },
+      { "tapLabel": "Active" }, { "wait": 1 }, { "shot": "active-only" },
+      { "relaunch": true }, { "shot": "after-relaunch" }
+    ] }
+  ]
+}

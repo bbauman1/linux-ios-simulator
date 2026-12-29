@@ -1,0 +1,12 @@
+{
+  "scenarios": [
+    { "steps": [
+      { "shot": "initial" },
+      { "tap": "wifi" }, { "tapLabel": "Dark" }, { "tapLabel": "Increment" }, { "tapLabel": "Increment" }, { "shot": "changed" },
+      { "swipe": [30, 700, 30, 300] }, { "wait": 1 }, { "tap": "reset" }, { "shot": "reset-alert" },
+      { "tapLabel": "Reset" }, { "wait": 1 }, { "shot": "after-reset" }
+    ] },
+    { "steps": [{ "tap": "name" }, { "type": "Sam Rivera\n" }, { "wait": 1 }, { "shot": "name-entered" }] },
+    { "args": ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"], "steps": [{ "shot": "accessibility-text-size" }] }
+  ]
+}

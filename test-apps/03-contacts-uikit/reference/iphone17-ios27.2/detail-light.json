@@ -1,0 +1,312 @@
+{
+ "role": "application",
+ "label": "ContactsUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Bea Barnes",
+           "value": null,
+           "frame": [
+            0,
+            62,
+            402,
+            54
+           ],
+           "children": [
+            {
+             "role": "button",
+             "label": "Contacts",
+             "identifier": "BackButton",
+             "value": null,
+             "frame": [
+              16,
+              62,
+              44,
+              44
+             ],
+             "children": []
+            },
+            {
+             "role": "heading",
+             "label": "Bea Barnes",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              156,
+              73.667,
+              90,
+              20.667
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": "BB",
+                 "identifier": "initials",
+                 "value": null,
+                 "frame": [
+                  151,
+                  140,
+                  100,
+                  100
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Bea Barnes",
+                 "identifier": "name",
+                 "value": null,
+                 "frame": [
+                  132.667,
+                  256.0,
+                  136.667,
+                  33.667
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  313.667,
+                  370,
+                  89.667
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    32,
+                    325.667,
+                    338,
+                    20.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "Phone",
+                     "identifier": "phone-title",
+                     "value": null,
+                     "frame": [
+                      32,
+                      325.667,
+                      48.333,
+                      20.333
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "555-0112",
+                     "identifier": "phone-value",
+                     "value": null,
+                     "frame": [
+                      297,
+                      325.667,
+                      73,
+                      20.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    32,
+                    358,
+                    338,
+                    1
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    32,
+                    371,
+                    338,
+                    20.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "City",
+                     "identifier": "city-title",
+                     "value": null,
+                     "frame": [
+                      32,
+                      371,
+                      30.333,
+                      20.333
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Boston",
+                     "identifier": "city-value",
+                     "value": null,
+                     "frame": [
+                      316.333,
+                      371,
+                      53.667,
+                      20.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": "Toolbar",
+           "identifier": "Toolbar",
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
