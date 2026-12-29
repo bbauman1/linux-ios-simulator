@@ -53,10 +53,12 @@ int main(void) {
     CHECK(look("plus.circle", &s) == SIM_SYMBOL_MATCH && look("circle", &t) == SIM_SYMBOL_MATCH);
     CHECK(fabs(s.width - t.width) < 0.05);
     CHECK(look("a.circle", &s) == SIM_SYMBOL_MATCH && look("50.square.fill", &s) == SIM_SYMBOL_MATCH);
+    CHECK(look("slash.circle", &s) == SIM_SYMBOL_MATCH && look("slash", &s) == SIM_SYMBOL_MISSING);
+    CHECK(look("carrot.circle", &s) == SIM_SYMBOL_MISSING);  // iOS has carrot, but not in a circle
     CHECK(look("51.circle", &s) == SIM_SYMBOL_MISSING);
     CHECK(look("a", &s) == SIM_SYMBOL_MISSING && look("=a", &s) == SIM_SYMBOL_MISSING);
     CHECK(look("wifi.fill", &s) == SIM_SYMBOL_STAND_IN);
-    CHECK(look("character.ar", &s) == SIM_SYMBOL_STAND_IN && look("textformat.size.ar", &s) == SIM_SYMBOL_STAND_IN);
+    CHECK(look("character.ar", &s) == SIM_SYMBOL_MATCH && look("faxmachine", &s) == SIM_SYMBOL_STAND_IN);
     CHECK(look("star.sla", &s) == SIM_SYMBOL_MISSING);  // a prefix is not a match
     CHECK(look("carrot.slash", &s) == SIM_SYMBOL_MISSING);  // never drop a slash: it reverses the meaning
     CHECK(look("", &s) == SIM_SYMBOL_MISSING && look(NULL, &s) == SIM_SYMBOL_MISSING);
@@ -82,6 +84,15 @@ int main(void) {
     }
     CHECK(look("ellipsis", &s) && s.baseline < 0);
     CHECK(look("rocket", &s) == SIM_SYMBOL_MISSING);  // not an iOS name
+    // Alignment insets and SwiftUI's size at 100 pt.
+    sim_symbol_lookup("person.badge.plus", 100, 4, SIM_SYMBOL_MEDIUM, &s);
+    SimSymbolLayout layout = sim_symbol_layout(&s, 100);
+    CHECK(fabs(layout.right - 18) < 0.1 && layout.left == 0 && fabs(layout.top + 6.33) < 0.5 && fabs(layout.bottom - 17.67) < 0.5);
+    CHECK(fabs(s.width - layout.left - layout.right - 110.33) < 0.1);
+    // Test app 05: a large circle at 17 pt has an accessibility frame of 21.67 x 21.67, 2 points inside its image.
+    sim_symbol_lookup("circle", 17, 4, SIM_SYMBOL_LARGE, &s);
+    layout = sim_symbol_layout(&s, 17);
+    CHECK(fabs(layout.ink_width - 21.67) < 0.5 && fabs(layout.ink_x - 2) < 0.3 && fabs(layout.ink_y - 2) < 0.3);
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

@@ -21,8 +21,10 @@ ctest --test-dir build/cmake --output-on-failure
 
 `build/cmake/tests/simrender_scenes <directory>` draws sample screens to PNG files.
 `simrender_canvas` draws the pages of `test-apps/02-canvas-uikit`, and `scripts/compare-canvas.py` compares them with
-Apple's screenshots. Fills, gradients, images, shadows and opacity match to within 2 levels of 255. Curved edges differ by
-fractions of a pixel, most in `.continuous` corners. Text sits on the same baselines but uses a different font.
+Apple's screenshots. Fills, gradients, images, shadows and opacity match to within 2 levels of 255. Curved edges are at
+most about a quarter of a pixel off. Text sits on the same baselines but uses a different font.
+`simrender_material` draws a picture as seen through a bar or another system material, and `scripts/fit-materials.py`
+compares it with `test-apps/material-probe`: every material is within 1 level of 255 on average, light and dark.
 
 ## How a frame is made
 
@@ -44,8 +46,13 @@ sr_surface_write_png(screen, "frame.png");                 // or sr_surface_pixe
 - **Layer edges.** UIKit leaves the edges of rotated square-cornered layers jagged; set `SR_EDGE_ANTIALIASING` to 0 for
   that. SwiftUI smooths them, which is the default here.
 - **Resizable images.** UIKit tiles the middle by default: set `SR_CONTENTS_TILED` along with `SR_CONTENTS_CENTER`.
+- **Bars, menus and sheets.** Use `sr_context_fill_material` or the `SR_MATERIAL` layer property with
+  `sr_material_system(kind, dark)`. They need the scene below on the same canvas, so fade them with their own opacity rather
+  than inside a group.
 - **Corner shape.** In Apple's screenshots (iOS 18.0 and 27.2), a view with only `layer.cornerRadius` set does not have
-  circular corners. Use `SR_CORNER_UIKIT` for it. SwiftUI's `.circular` is a true circle (`SR_CORNER_CIRCULAR`).
+  circular corners. Use `SR_CORNER_UIKIT` for it. SwiftUI's `.circular`, and a layer whose `cornerCurve` is
+  set to `.circular` explicitly, draw true circles (`SR_CORNER_CIRCULAR`),
+  and `UIBezierPath(roundedRect:cornerRadius:)` is a third shape (`SR_CORNER_BEZIER_PATH`).
 
 ## Fonts
 

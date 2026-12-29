@@ -1,0 +1,230 @@
+import Foundation
+@_implementationOnly import SimRender
+
+public enum CGImageAlphaInfo: UInt32, Sendable {
+    case none, premultipliedLast, premultipliedFirst, last, first, noneSkipLast, noneSkipFirst, alphaOnly
+}
+public enum CGImageByteOrderInfo: UInt32, Sendable {
+    case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000
+}
+public struct CGBitmapInfo: OptionSet, Hashable, Sendable {
+    public let rawValue: UInt32
+    public init(rawValue: UInt32) { self.rawValue = rawValue }
+    public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { rawValue = alpha.rawValue | byteOrder.rawValue }
+    public static let alphaInfoMask = Self(rawValue: 0x1f)
+    public static let floatInfoMask = Self(rawValue: 0xf00)
+    public static let floatComponents = Self(rawValue: 0x100)
+    public static let byteOrderMask = Self(rawValue: 0x7000)
+    public static let byteOrderDefault = Self([])
+    public static let byteOrder16Little = Self(rawValue: 0x1000)
+    public static let byteOrder32Little = Self(rawValue: 0x2000)
+    public static let byteOrder16Big = Self(rawValue: 0x3000)
+    public static let byteOrder32Big = Self(rawValue: 0x4000)
+}
+
+/// Where the channels of a pixel are, for formats with 8 bits per component.
+struct PixelFormat {
+    let info: CGBitmapInfo
+    let alpha: CGImageAlphaInfo
+    let bytes: Int
+    /// Offsets of red, green, blue and alpha. Gray has the same offset three times.
+    private let offsets: (r: Int, g: Int, b: Int, a: Int?)
+    private let isGray: Bool
+
+    init?(space: CGColorSpace?, info: CGBitmapInfo, bitsPerPixel: Int?) {
+        guard let alpha = CGImageAlphaInfo(rawValue: info.rawValue & 0x1f), !info.contains(.floatComponents) else { return nil }
+        self.info = info; self.alpha = alpha
+        let first = [.first, .premultipliedFirst, .noneSkipFirst].contains(alpha), none = alpha == .none, order = info.rawValue & 0x7000
+        isGray = alpha != .alphaOnly && space?.model == .monochrome
+        if alpha == .alphaOnly {
+            bytes = 1; offsets = (0, 0, 0, 0)
+        } else if isGray {
+            bytes = none ? 1 : 2
+            let color = first ? 1 : 0
+            offsets = (color, color, color, none ? nil : 1 - color)
+        } else {
+            guard space == nil || space?.model == .rgb else { return nil }
+            bytes = none ? 3 : 4
+            guard order == 0 || order == 0x4000 || (order == 0x2000 && bytes == 4) else { return nil }
+            let base = first ? [1, 2, 3, 0] : [0, 1, 2, 3], o = order == 0x2000 ? base.map { 3 - $0 } : base
+            offsets = (o[0], o[1], o[2], none ? nil : o[3])
+        }
+        if let bitsPerPixel, bitsPerPixel != bytes * 8 { return nil }
+    }
+
+    var isOpaque: Bool { [.none, .noneSkipFirst, .noneSkipLast].contains(alpha) }
+    private var isPremultiplied: Bool { alpha != .first && alpha != .last }
+
+    /// Turns pixels in this format into premultiplied RGBA without padding between rows.
+    func toRGBA(_ source: UnsafeRawPointer, width: Int, height: Int, bytesPerRow: Int) -> [UInt8] {
+        var out = [UInt8](repeating: 255, count: width * height * 4)
+        out.withUnsafeMutableBufferPointer { out in
+            for y in 0..<height {
+                let row = (source + y * bytesPerRow).assumingMemoryBound(to: UInt8.self)
+                for x in 0..<width {
+                    let p = row + x * bytes, q = (y * width + x) * 4
+                    let a = isOpaque ? 255 : Int(p[offsets.a!])
+                    func value(_ v: UInt8) -> UInt8 { isPremultiplied ? v : UInt8((Int(v) * a + 127) / 255) }
+                    if alpha == .alphaOnly { out[q] = 0; out[q + 1] = 0; out[q + 2] = 0 } else {
+                        out[q] = value(p[offsets.r]); out[q + 1] = value(p[offsets.g]); out[q + 2] = value(p[offsets.b])
+                    }
+                    out[q + 3] = UInt8(a)
+                }
+            }
+        }
+        return out
+    }
+    func fromRGBA(_ source: [UInt8], to target: UnsafeMutableRawPointer, width: Int, height: Int, bytesPerRow: Int) {
+        source.withUnsafeBufferPointer { source in
+            for y in 0..<height {
+                let row = (target + y * bytesPerRow).assumingMemoryBound(to: UInt8.self)
+                for x in 0..<width {
+                    let p = row + x * bytes, q = (y * width + x) * 4, a = Int(source[q + 3])
+                    if alpha == .alphaOnly { p[0] = UInt8(a); continue }
+                    func value(_ v: UInt8) -> UInt8 { isPremultiplied || a == 0 ? v : UInt8(min((Int(v) * 255 + a / 2) / a, 255)) }
+                    let r = value(source[q]), g = value(source[q + 1]), b = value(source[q + 2])
+                    if isGray {
+                        let sum: Int = Int(r) * 2126 + Int(g) * 7152 + Int(b) * 722
+                        p[offsets.r] = UInt8((sum + 5000) / 10000)
+                    } else {
+                        p[offsets.r] = r; p[offsets.g] = g; p[offsets.b] = b
+                    }
+                    if let o = offsets.a { p[o] = isOpaque ? 255 : UInt8(a) }
+                }
+            }
+        }
+    }
+}
+
+public final class CGDataProvider: @unchecked Sendable {
+    public let data: CFData?
+    public init?(data: CFData) { self.data = (data as Data) as NSData }
+    public init?(url: CFURL) {
+        guard let bytes = try? Data(contentsOf: url as URL) else { return nil }
+        data = bytes as NSData
+    }
+    public init?(filename: UnsafePointer<CChar>) {
+        guard let bytes = try? Data(contentsOf: URL(fileURLWithPath: String(cString: filename))) else { return nil }
+        data = bytes as NSData
+    }
+}
+
+func readRGBA(_ image: OpaquePointer) -> [UInt8] {
+    let width = Int(sr_image_pixel_width(image)), height = Int(sr_image_pixel_height(image))
+    var out = [UInt8](repeating: 0, count: width * height * 4)
+    _ = sr_image_read_rgba(image, &out, Int64(width * 4), true)
+    return out
+}
+func makeImage(_ rgba: [UInt8], _ width: Int, _ height: Int) -> OpaquePointer? {
+    sr_image_create_rgba(rgba, Int32(width), Int32(height), Int64(width * 4), true, 1)
+}
+
+public final class CGImage: Hashable, @unchecked Sendable {
+    let ref: OpaquePointer
+    let format: PixelFormat
+    public let width, height, bytesPerRow: Int
+    public let colorSpace: CGColorSpace?
+    public let shouldInterpolate: Bool
+    public let renderingIntent: CGColorRenderingIntent = .defaultIntent
+    public let isMask = false
+
+    init(taking ref: OpaquePointer, format: PixelFormat, space: CGColorSpace?, bytesPerRow: Int? = nil, shouldInterpolate: Bool = true) {
+        self.ref = ref; self.format = format; self.colorSpace = space; self.shouldInterpolate = shouldInterpolate
+        width = Int(sr_image_pixel_width(ref)); height = Int(sr_image_pixel_height(ref))
+        self.bytesPerRow = bytesPerRow ?? width * format.bytes
+    }
+    deinit { release(ref) }
+
+    /// 8 bits per component, in gray or RGB. Other formats return nil.
+    public convenience init?(
+        width: Int, height: Int, bitsPerComponent: Int, bitsPerPixel: Int, bytesPerRow: Int, space: CGColorSpace, bitmapInfo: CGBitmapInfo,
+        provider: CGDataProvider, decode: UnsafePointer<CGFloat>?, shouldInterpolate: Bool, intent: CGColorRenderingIntent
+    ) {
+        guard width > 0, height > 0, bitsPerComponent == 8, decode == nil, let data = provider.data,
+              let format = PixelFormat(space: space, info: bitmapInfo, bitsPerPixel: bitsPerPixel),
+              bytesPerRow >= width * format.bytes, data.length >= bytesPerRow * (height - 1) + width * format.bytes,
+              let ref = makeImageRef(format.toRGBA(data.bytes, width: width, height: height, bytesPerRow: bytesPerRow), width, height) else { return nil }
+        self.init(taking: ref, format: format, space: space, bytesPerRow: bytesPerRow, shouldInterpolate: shouldInterpolate)
+    }
+    public convenience init?(pngDataProviderSource source: CGDataProvider, decode: UnsafePointer<CGFloat>?, shouldInterpolate: Bool, intent: CGColorRenderingIntent) {
+        guard let data = source.data else { return nil }
+        self.init(encoded: data as Data, alpha: .last)
+    }
+    public convenience init?(jpegDataProviderSource source: CGDataProvider, decode: UnsafePointer<CGFloat>?, shouldInterpolate: Bool, intent: CGColorRenderingIntent) {
+        guard let data = source.data else { return nil }
+        self.init(encoded: data as Data, alpha: .noneSkipLast)
+    }
+    /// For ImageIO: PNG, JPEG or WebP data.
+    public convenience init?(encoded data: Data, alpha: CGImageAlphaInfo) {
+        var data = data
+        if data.starts(with: [0xff, 0xd8]), let (value, range) = Self.jpegOrientation([UInt8](data)), value != 1 {
+            // The renderer's decoder turns some images by itself and fails on others. A CGImage holds the pixels as stored.
+            data = Data(data)
+            data.replaceSubrange(range, with: [0, 0])
+        }
+        guard let ref = data.withUnsafeBytes({ sr_image_create_encoded($0.baseAddress, $0.count, 1) }) else { return nil }
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        self.init(taking: ref, format: PixelFormat(space: space, info: CGBitmapInfo(rawValue: alpha.rawValue), bitsPerPixel: nil)!, space: space)
+    }
+    /// For ImageIO: the orientation in a JPEG's Exif block, and where its two bytes are.
+    public static func jpegOrientation(_ b: [UInt8]) -> (value: UInt32, range: Range<Int>)? {
+        var at = 2
+        while at + 4 <= b.count, b[at] == 0xff, b[at + 1] != 0xda {
+            let length = Int(b[at + 2]) << 8 | Int(b[at + 3]), end = at + 2 + length
+            guard length >= 2, end <= b.count else { return nil }
+            if b[at + 1] == 0xe1, length >= 16, b[(at + 4)..<(at + 10)].elementsEqual([0x45, 0x78, 0x69, 0x66, 0, 0]) {
+                let tiff = Array(b[(at + 10)..<end]), little = tiff.first == 0x49
+                func number(_ at: Int, _ count: Int) -> Int? {
+                    guard at >= 0, at + count <= tiff.count else { return nil }
+                    let part = tiff[at..<(at + count)]
+                    return (little ? Array(part.reversed()) : Array(part)).reduce(0) { $0 << 8 | Int($1) }
+                }
+                guard let directory = number(4, 4), let count = number(directory, 2) else { return nil }
+                for i in 0..<count where number(directory + 2 + i * 12, 2) == 0x112 {
+                    let place = directory + 2 + i * 12 + 8, start = at + 10 + place
+                    return number(place, 2).flatMap { (1...8).contains($0) ? (UInt32($0), start..<(start + 2)) : nil }
+                }
+                return nil
+            }
+            at = end
+        }
+        return nil
+    }
+    /// For ImageIO: PNG, or JPEG if there is a quality between 0 and 1.
+    public func encoded(jpegQuality: Double?) -> Data? {
+        var out: Data?
+        let ok = withUnsafeMutablePointer(to: &out) { out in
+            sr_image_encode(ref, jpegQuality ?? -1, { user, bytes, count in
+                user!.assumingMemoryBound(to: Data?.self).pointee = Data(bytes: bytes!, count: count)
+            }, out)
+        }
+        return ok ? out : nil
+    }
+
+    public var bitsPerComponent: Int { 8 }
+    public var bitsPerPixel: Int { format.bytes * 8 }
+    public var alphaInfo: CGImageAlphaInfo { format.alpha }
+    public var bitmapInfo: CGBitmapInfo { format.info }
+    public var byteOrderInfo: CGImageByteOrderInfo { CGImageByteOrderInfo(rawValue: format.info.rawValue & 0x7000) ?? .orderDefault }
+    public var utType: CFString? { nil }
+    public var dataProvider: CGDataProvider? {
+        var data = Data(count: bytesPerRow * height)
+        data.withUnsafeMutableBytes { format.fromRGBA(readRGBA(ref), to: $0.baseAddress!, width: width, height: height, bytesPerRow: bytesPerRow) }
+        return CGDataProvider(data: data as NSData)
+    }
+
+    public func copy() -> CGImage? { self }
+    public func copy(colorSpace: CGColorSpace) -> CGImage? {
+        guard colorSpace.model == self.colorSpace?.model, let ref = makeImageRef(readRGBA(ref), width, height) else { return nil }
+        return CGImage(taking: ref, format: format, space: colorSpace, bytesPerRow: bytesPerRow)
+    }
+    /// The part of the image inside `rect`, whose origin is at the top left.
+    public func cropping(to rect: CGRect) -> CGImage? {
+        let part = rect.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        guard !part.isNull, part.width >= 1, part.height >= 1, let ref = sr_image_create_subimage(ref, sr(part)) else { return nil }
+        return CGImage(taking: ref, format: format, space: colorSpace)
+    }
+    public static func == (a: CGImage, b: CGImage) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+private func makeImageRef(_ rgba: [UInt8], _ width: Int, _ height: Int) -> OpaquePointer? { makeImage(rgba, width, height) }

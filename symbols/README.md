@@ -3,10 +3,10 @@
 Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
 someone other than Apple.
 
-- 1,577 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- 1,653 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
 - `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
   listed name, and for `a` to `z` and `0` to `50`.
-- 288 of the names are stand-ins: a related picture, not what the name says (`tortoise` is a speedometer).
+- 22 of the names are stand-ins: a related picture, not what the name says (`faxmachine` is a printer).
   Lookup reports them as `SIM_SYMBOL_STAND_IN`.
 - Any other name gives a dashed box with a question mark, and `SIM_SYMBOL_MISSING`.
 
@@ -28,8 +28,12 @@ Names ending in an enclosure have two layers, for palette and hierarchical colou
 ## Sizes
 
 An app's layout depends on the size of Apple's images, so those sizes were measured on iOS 27.2 with `scripts/measure.swift`
-(`data/measurements.json`: numbers only, no artwork). Each icon is fitted into the size measured for its name. Other weights,
-scales and point sizes follow a formula that is off by 0.2 points on average over 270 measured cases (12 to 100 pt).
+(`data/measurements.json`: numbers only, no artwork). Each icon is fitted into the size measured for its name; names not
+measured get an estimate. Other weights, scales and point sizes follow a formula that is off by 0.2 points on average over 270 measured cases (12 to 100 pt).
+
+`sim_symbol_layout` gives the alignment insets and the drawn rectangle. SwiftUI lays an icon out at
+`(width - left - right) x height`, which matched all 1,650 measured names. When new measurements replace the file, keep the old
+`missing` names in it: `measure.swift` only checks names that are listed.
 Results are not rounded; Apple's are whole pixels, and rounding to the nearest pixel comes closest.
 
 ## Build and test (Ubuntu 24.04)
@@ -58,7 +62,7 @@ project need neither Python nor a download.
 
 - [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, MIT, [licence text](licenses/phosphor-icons-MIT.txt).
   It has thin, light, regular and bold outlines and solid versions, close to how SF Symbols is organised.
-- Our own drawings, in [`scripts/own_icons.py`](scripts/own_icons.py): shapes, letters, digits, badges and a few others.
+- Our own drawings, in [`scripts/own_icons.py`](scripts/own_icons.py): shapes, letters, digits, badges, and things Phosphor lacks.
 - Combinations of the two (slashes, badges, a mark inside a bubble), made by `scripts/generate.py`.
 
 Rules: do not copy, trace or convert Apple's artwork, or the glyphs of the SF Pro font. Do not take icons from sets that
@@ -70,5 +74,5 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 - Nine weights map to four: ultra light and thin; light; regular and medium; semibold to black.
 - Badges and slashes are part of the main layer, so they take its colour in palette mode. There is no multicolour mode.
 - No variable values (`speaker.wave.3` at 50%), symbol effects, or mirroring for right-to-left languages.
-- The listed names were checked against iOS 27.2, except about 20 `.badge.<x>.fill` names. Names made on demand, such as
-  `carrot.circle`, are not checked, so one may work here and be missing on iOS.
+- Names were checked against iOS 27.2, including shapes such as `carrot.circle`, which iOS lacks. Those count as missing here too.
+  Names that only other iOS versions have are not covered.

@@ -43,6 +43,7 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_STROKE_COLOR, kClear);
         set(SR_MITER_LIMIT, {10});
         set(SR_EDGE_ANTIALIASING, {1});
+        set(SR_MATERIAL, Values(sizeof(SrMaterial) / sizeof(double), 0));
         for (int p : {SR_GRADIENT_COLORS, SR_GRADIENT_LOCATIONS, SR_LINE_DASH_PATTERN}) (*d)[p] = {0, {}};
         return d;
     }();
@@ -118,12 +119,12 @@ struct Renderer {
         return b.detach();
     }
     void clip_to_shape(const Presentation &p) {
-        if (p.num(SR_CORNER_RADIUS) > 0) canvas->clipPath(shape(p), true);
+        if (p.num(SR_CORNER_RADIUS) > 0) canvas->clipPath(for_filling(shape(p)), true);
         else canvas->clipRect(p.bounds(), true);
     }
     void fill_shape(const Presentation &p, SkPaint &paint) {
         paint.setAntiAlias(p.num(SR_CORNER_RADIUS) > 0 || p.num(SR_EDGE_ANTIALIASING));
-        if (p.num(SR_CORNER_RADIUS) > 0) canvas->drawPath(shape(p), paint);
+        if (p.num(SR_CORNER_RADIUS) > 0) canvas->drawPath(for_filling(shape(p)), paint);
         else canvas->drawRect(p.bounds(), paint);
     }
 
@@ -278,7 +279,15 @@ struct Renderer {
         paint.setColor4f(sk(c));
         canvas->drawPath(ring.detach(), paint);
     }
-    void draw_backdrop(const Presentation &p) {
+    void draw_backdrop(const Presentation &p, float alpha) {
+        if (auto &v = p.get(SR_MATERIAL); v != defaults()[SR_MATERIAL].value) {
+            SrMaterial m;
+            std::copy(v.begin(), v.end(), (double *)&m);
+            canvas->save();
+            clip_to_shape(p);
+            draw_material(canvas, m, p.bounds(), alpha);
+            canvas->restore();
+        }
         double blur = p.num(SR_BACKDROP_BLUR_RADIUS), sat = p.num(SR_BACKDROP_SATURATION);
         if (blur <= 0 && sat == 1) return;
         sk_sp<SkImageFilter> f;
@@ -293,7 +302,7 @@ struct Renderer {
         SkRect b = p.bounds();
         // The filter already holds the scene, so replace rather than blend.
         SkPaint src;
-        src.setBlendMode(SkBlendMode::kSrc);
+        if (alpha < 1) src.setAlphaf(alpha); else src.setBlendMode(SkBlendMode::kSrc);
         canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &src, f.get(), 0));
         canvas->restore();
         canvas->restore();
@@ -351,6 +360,9 @@ struct Renderer {
         int parts = !clear(p.color(SR_BACKGROUND_COLOR)) + (l->image || l->picture) + (p.num(SR_BORDER_WIDTH) > 0) +
                     (l->kind == SR_LAYER_GRADIENT) + 2 * (l->kind == SR_LAYER_SHAPE) + 2 * !l->children.empty() + 2 * shadow;
         bool group = (opacity < 1 && parts > 1) || blend != SR_BLEND_NORMAL || blur > 0 || matrix || l->mask;
+        // Inside a group there is no backdrop to see, so a fade draws it first.
+        bool early = group && !l->mask && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL;
+        if (early) draw_backdrop(p, opacity);
         if (group) {
             SkPaint paint;
             paint.setAlphaf(opacity);
@@ -363,7 +375,7 @@ struct Renderer {
             canvas->saveLayer(&b, &paint);
             opacity = 1;
         }
-        draw_backdrop(p);
+        if (!early) draw_backdrop(p, opacity);
         SkPath cast;
         if (shadow) {
             SrColor c = p.color(SR_SHADOW_COLOR);

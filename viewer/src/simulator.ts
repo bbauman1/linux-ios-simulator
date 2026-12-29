@@ -46,6 +46,7 @@ export class Simulator extends EventEmitter<Events> {
 
   readonly #command: string[];
   readonly #directory: string;
+  readonly #environment: Record<string, string>;
   #server: Server | null = null;
   #child: ChildProcess | null = null;
   #socket: Socket | null = null;
@@ -54,9 +55,10 @@ export class Simulator extends EventEmitter<Events> {
   #nextLog = 1;
 
   /** With an empty command the app is started by someone else, such as a debugger. */
-  constructor(command: string[], device: Device, dark = false) {
+  constructor(command: string[], device: Device, dark = false, environment: Record<string, string> = {}) {
     super();
     this.#command = command;
+    this.#environment = environment;
     this.#directory = mkdtempSync(join(tmpdir(), "simview-"));
     this.socketPath = join(this.#directory, "app.sock");
     this.state = { status: "stopped", app: null, device, dark, exit: null };
@@ -175,7 +177,7 @@ export class Simulator extends EventEmitter<Events> {
   #spawn(): void {
     const [file, ...args] = this.#command as [string, ...string[]];
     const child = spawn(file, args, {
-      env: { ...process.env, SIMLINK_SOCKET: this.socketPath },
+      env: { ...process.env, ...this.#environment, SIMLINK_SOCKET: this.socketPath },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.#child = child;

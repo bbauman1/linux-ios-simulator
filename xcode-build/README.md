@@ -49,6 +49,11 @@ running `UIApplication`. `Bundle.main` shows the app's files, plus the tests' ow
 XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. UI tests, and tests written in
 Objective-C, are not run.
 
+## Packages
+
+SwiftPM fetches packages and reads their manifests. Manifests are compiled as if on macOS, where Xcode runs them, because some
+refuse to work on Linux or describe other targets there. One that only compiles as Linux is read that way.
+
 ## Compilers
 
 `--toolchain file.json` says which compilers to use and where the simulator's frameworks are. Every key is optional,
@@ -73,7 +78,12 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
   default it reads copies of those files with the conditions already answered. Line and column numbers are unchanged.
 - `implicitImports`: modules that every Swift file sees without importing them. Apple's Foundation includes `URLSession`,
   Core Foundation and the unfair locks, and app code relies on it. On Linux these are in `FoundationNetworking`,
-  `CoreFoundation` and `os_lock`.
+  `CoreFoundation` and `os_lock`. Targets that import neither Foundation nor one of Apple's frameworks do not get them.
+- `modulePathsWhenImported`: more module folders, by module name, as in `{ "Darwin": ["sdk/darwin"] }`. Only targets that
+  import the module get them, along with the targets that depend on those. Packages that support Linux ask
+  `canImport(Darwin)`, and would take their Apple branch if every target could find it.
+- `pluralStrings`: set to false when Foundation cannot read `.stringsdict` files. String catalogs are then built with only
+  the "other" form of each plural, and a project's own `.stringsdict` files are left out with a warning.
 - `hostSwift`, `hostSwiftc`: stock compilers for package manifests and macros, which run on the build machine.
 
 `examples/uikit-objc-toolchain.json` builds Objective-C apps against `uikit/` from this repo and GNUstep:
@@ -107,14 +117,14 @@ phase, xcconfig files and an Xcode 16 synchronized folder. The tests build it in
 - Asset catalogs become `Assets.simassets`, described in [`contracts/compiled-assets.md`](../contracts/compiled-assets.md).
   The Swift names for assets, such as `Image(.logo)`, are generated when the frameworks include `DeveloperToolsSupport`.
 - Storyboards and XIBs become JSON, described in [`contracts/compiled-nibs.md`](../contracts/compiled-nibs.md).
-  `runtime/nib` loads them. All 148 iOS files in the seven open source apps used for testing compile. What they use that is
+  UIKit loads them. All 148 iOS files in the seven open source apps used for testing compile. What they use that is
   not supported: bar appearances, title text attributes of navigation bars, and web view configurations.
 - Core Data models become `.momd` folders with JSON in them, described in
   [`contracts/compiled-data-models.md`](../contracts/compiled-data-models.md). The Swift classes that Xcode would generate are
   generated and compiled too. They use `@objc` and `@NSManaged`, so they need a `CoreData` module and a Swift compiler with
   Objective-C interop. All 32 model versions in the test apps compile.
 - String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux
-  crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those.
+  crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those. Until then, use `pluralStrings`.
 
 ## Not done yet
 

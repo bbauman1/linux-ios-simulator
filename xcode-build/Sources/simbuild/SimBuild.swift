@@ -46,6 +46,7 @@ struct ProjectOptions: ParsableArguments {
             locations: BuildLocations(root: root),
             toolchain: try toolchain.map(Toolchain.load) ?? Toolchain(),
             overrides: settings, readPackages: packages)
+        options.tool = toolPath()
         options.updatePackages = updatePackages
         return options
     }
@@ -178,10 +179,6 @@ struct PlanningOptions: ParsableArguments {
         throw ValidationError("choose a target with --target: "
             + (applications.isEmpty ? graph.allTargets.filter { $0.package == nil } : applications).map(\.name).joined(separator: ", "))
     }
-
-    private func toolPath() -> String {
-        (try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe")) ?? CommandLine.arguments[0]
-    }
 }
 
 extension PlanOptions.Scripts: ExpressibleByArgument {}
@@ -307,7 +304,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, FindTests.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, FindTests.self, CompileManifest.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -347,8 +344,9 @@ struct Tool: ParsableCommand {
     struct Strings: ParsableCommand {
         @Option var stamp: String
         @Option var output: String
+        @Flag var noPlurals = false
         @Argument var path: String
-        func run() throws { try ToolSteps.strings(path, output: output, stamp: stamp) }
+        func run() throws { try ToolSteps.strings(path, output: output, stamp: stamp, plurals: !noPlurals) }
     }
 
     struct Nib: ParsableCommand {
@@ -374,6 +372,13 @@ struct Tool: ParsableCommand {
         func run() throws { try ToolSteps.dataModelClasses(path, output: output) }
     }
 
+    struct CompileManifest: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "compile-manifest")
+        @Option var compiler: String
+        @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
+        func run() throws { throw ExitCode(try ToolSteps.compileManifest(compiler: compiler, arguments: arguments.filter { $0 != "--" })) }
+    }
+
     struct FindTests: ParsableCommand {
         @Option var sources: String
         @Option var condition: [String] = []
@@ -393,4 +398,8 @@ struct Tool: ParsableCommand {
         @Option var stamp: String
         func run() throws { try ToolSteps.runScript(spec: spec, stamp: stamp) }
     }
+}
+
+private func toolPath() -> String {
+    (try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe")) ?? CommandLine.arguments[0]
 }

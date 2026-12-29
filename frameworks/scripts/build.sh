@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds every module into one folder, for tools that call swiftc or clang directly.
-# usage: scripts/build.sh <output folder>
+# usage: scripts/build.sh <output folder>, or ONLY="Network Darwin" scripts/build.sh <output folder> to rebuild some Swift modules
 # An app then needs only -I <output> -L <output> and an rpath: importing a module links its library.
 # Needs Swift 6.3.3 and clang on PATH, plus zlib1g-dev and libsqlite3-dev.
 set -euo pipefail
@@ -19,6 +19,7 @@ c_module CommonCrypto -I "$crypto/include" $hidden "$crypto/libCCryptoBoringSSL.
 c_module Compression -lz &
 
 swift_module() {  # name, source folders separated by colons, extra flags
+  [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
   local name=$1 dirs; IFS=: read -ra dirs <<< "$2"; shift 2
   local files=(); while IFS= read -r -d '' f; do files+=("$f"); done < <(find "${dirs[@]}" -name '*.swift' -print0 | sort -z)
   swiftc -O -whole-module-optimization -parse-as-library -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
@@ -27,8 +28,26 @@ swift_module() {  # name, source folders separated by colons, extra flags
 swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -suppress-warnings @"$crypto/swift-flags" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCryptoSupport.a" "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 swift_module CoreFoundation Sources/CoreFoundation -swift-version 6
-swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-version 6 &
+# Darwin has a folder of its own, because packages that also support Linux ask whether Darwin exists. It is two levels down,
+# since clang also looks for modules one level below each search path.
+# Darwin shows os_unfair_lock, which comes with the os module of xcode-build/. A copy goes to darwin/os, for those who have no other.
+[ -n "${ONLY:-}" ] && [[ " $ONLY " != *" Darwin "* ]] || (../xcode-build/runtime/os/build.sh "$out/darwin/os"
+ clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Darwin/darwin.c -o "$objects/darwin.o"
+ swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin \
+   -Xfrontend -disable-autolink-library -Xfrontend Darwin -emit-library -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" \
+   -o "$out/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' \
+   Sources/Darwin/Darwin.swift "$objects/darwin.o") &
+swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-version 6 -import-underlying-module &
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CNetwork/network.c -o "$objects/network.o"
+# Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
+if [ "${SIMRENDER_DIR:-}" ]; then
+  (swift_module CoreGraphics Sources/CoreGraphics -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
+     -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib"
+   swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
+   swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module) &
+else
+  echo "SIMRENDER_DIR is not set: leaving out CoreGraphics and ImageIO" >&2
+fi
 (swift_module Network Sources/Network -swift-version 6 -Xcc -fmodule-map-file=Sources/CNetwork/module.modulemap "$objects/network.o"; swift_module SystemConfiguration Sources/SystemConfiguration -swift-version 6) &
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -c Sources/CSecurity/security.c -o "$objects/security.o"
 swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=Sources/CSecurity/module.modulemap "$objects/security.o" \

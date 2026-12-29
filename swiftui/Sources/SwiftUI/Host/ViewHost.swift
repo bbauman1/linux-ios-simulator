@@ -35,6 +35,13 @@ import Foundation
     private var tree: RenderNode
     private var root: RootNode!
     private var focused: Interaction.TextInput?
+    // Input in progress. See Touches.swift.
+    var touch: TouchTracker?
+    var coasting: Coasting?
+    var releasing: (interaction: Interaction, end: Double)?
+    var lastTap: (node: Int, time: Double, count: Int)?
+    /// Whether something changed that the next `render()` will show.
+    public var needsUpdate: Bool { isUpdateRequested }
     /// How often each view type's body ran. For tests.
     var bodyCounts: [ObjectIdentifier: Int] = [:]
     /// Updates that gave up because views kept changing state. For tests.
@@ -121,7 +128,7 @@ import Foundation
     /// Settles the tree after input or before a query. The platform still gets the animation
     /// from its next `render()`.
     @discardableResult
-    private func update() -> RenderNode {
+    func update() -> RenderNode {
         guard !isRendering else { return tree }
         isRendering = true
         defer { isRendering = false }
@@ -172,7 +179,7 @@ import Foundation
 
     // MARK: Input
 
-    private func interactions(at point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)] {
+    func interactions(at point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)] {
         update().hitTest(point) ?? []
     }
     /// Sends a tap. Returns false when nothing at the point responds.
@@ -224,7 +231,7 @@ import Foundation
         }
         return true
     }
-    private func focus(_ text: Interaction.TextInput) {
+    func focus(_ text: Interaction.TextInput) {
         guard focused?.id != text.id else { return }
         focused?.focusChanged(false)
         focused = text

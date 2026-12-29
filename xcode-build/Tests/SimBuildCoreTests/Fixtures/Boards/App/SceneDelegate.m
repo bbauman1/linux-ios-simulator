@@ -1,5 +1,4 @@
 #import "SceneDelegate.h"
-#import "UIStoryboard.h"
 
 @implementation SceneDelegate
 

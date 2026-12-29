@@ -16,7 +16,8 @@ module Combine
 module SwiftUI
 if [ "${SIMRENDER_DIR:-}" ] && [ "${SIMSYMBOLS_DIR:-}" ]; then
   clang -c -fPIC HostAutostart/autostart.c -I HostAutostart/include -o "$out/autostart.o"
-  module SimRenderHost "$out/autostart.o" -I "$SIMRENDER_DIR/include" -I "$SIMSYMBOLS_DIR/include" -L "$SIMRENDER_DIR/lib" -L "$SIMSYMBOLS_DIR/lib" -lsimrender -lsimsymbols \
+  clang -c -O2 -fPIC SimLink/simlink.c -o "$out/simlink.o"
+  module SimRenderHost "$out/autostart.o" "$out/simlink.o" -I SimLink -I "$SIMRENDER_DIR/include" -I "$SIMSYMBOLS_DIR/include" -L "$SIMRENDER_DIR/lib" -L "$SIMSYMBOLS_DIR/lib" -lsimrender -lsimsymbols \
     -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMSYMBOLS_DIR/lib"
-  rm "$out/autostart.o"
+  rm "$out/autostart.o" "$out/simlink.o"
 fi

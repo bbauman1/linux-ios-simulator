@@ -44,6 +44,7 @@ iOS 26 and later is not attempted yet. App 07 needs UIKit.
 | `SwiftUI/Views`, `Modifiers`, `Style` | The public API |
 | `SwiftUI/Host` | `ViewHost` and the boundary to the outside |
 | `SimRenderHost` | Text measuring, drawing and the `flow.json` player on the rendering engine. Built only when it is available |
+| `SimRenderHost/LiveHost.swift` | Runs an app live in the viewer when `SIMLINK_SOCKET` is set. `SimLink` is a link to `viewer/link` |
 | `HostAutostart` | Installs that host before an app's `main` |
 
 An update goes: a state change marks the nodes that read it, `ViewHost.render()` re-runs their bodies, layout items are
@@ -55,6 +56,9 @@ Everything a platform needs is marked `@_spi(Host)`. A host creates a `ViewHost`
 measures text, and functions that give image and symbol sizes. It then calls `render()` when `onNeedsUpdate` fires, draws
 the `RenderNode` tree, and passes in taps, scrolling and typing. `UIHostingController` can use the same interface.
 `accessibilityTree()` gives the project's shared accessibility JSON.
+
+Raw touches go in through `touchBegan`, `touchMoved`, `touchEnded` and `advance(to:)` (`Host/Touches.swift`). They become taps,
+long presses, drags and scrolling that slows down. Call `advance` before each frame while `isAdvancing` is true.
 
 Changes are animated by passing each tree to `Animator.update(_:animation:at:)` and drawing `Animator.frame(at:)` while
 `isAnimating` is true. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
@@ -68,7 +72,6 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 
 ## Known gaps
 
-- Rows and control sizes at accessibility text sizes are still off.
 - How far a flick carries is one factor fitted to test app 03, not a model of deceleration.
 - Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`, `Animatable`
   views (animatable shapes work), custom `Transition` types, blending text into other text, and bar titles that move
@@ -77,7 +80,9 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 - Lazy stacks build all their children.
 - Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` waits for UIKit.
-- Gestures beyond tap and long press, string catalogs, Markdown in text, `@Entry` and `onMove` are missing.
-- Materials are drawn as flat colors, without the blur of what is behind bars. Text in a gradient uses its first color.
+- Tap, long press and drag gestures work, with one finger. Pinching, rotating and combining gestures are missing. Swiping back
+  from the edge pops the screen but does not follow the finger.
+- String catalogs, Markdown in text, `@Entry` and `onMove` are missing.
+- Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.
