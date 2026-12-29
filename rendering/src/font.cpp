@@ -1,5 +1,6 @@
 // Font registry, matching and metrics.
 #include "font.h"
+#include "hyphen.h"
 
 #include "include/core/SkFontMetrics.h"
 #include "include/core/SkFontMgr.h"
@@ -132,6 +133,29 @@ struct Registry {
     sk_sp<skia::textlayout::FontCollection> collection;
     bool scanned = false;
 
+    // Adds the weights of a variable font that its family doesn't have yet. False if the font has only one.
+    bool add_weights(const sk_sp<SkTypeface> &tf, const char *name) {
+        const auto wght = SkSetFourByteTag('w', 'g', 'h', 't');
+        const int n = tf->getVariationDesignParameters({});
+        std::vector<SkFontParameters::Variation::Axis> axes(std::max(0, n));
+        if (n <= 0 || tf->getVariationDesignParameters(SkSpan(axes)) != n) return false;
+        auto axis = std::find_if(axes.begin(), axes.end(), [&](auto &a) { return a.tag == wght; });
+        if (axis == axes.end()) return false;
+        const std::string family = lower(name);
+        for (int weight = 100; weight <= 900; weight += 100) {
+            if (weight < axis->min || weight > axis->max) continue;
+            if (std::any_of(faces.begin(), faces.end(), [&](auto &f) { return f.family == family && f.weight == weight && !f.italic; })) continue;
+            // Strokes as dark as those of iOS's own Chinese, Japanese and Korean fonts, which stop at semibold. Measured on
+            // the "weights" samples of test-apps/text-probe.
+            const bool cjk = family.rfind("noto sans cjk", 0) == 0;
+            const int drawn = !cjk ? weight : weight == 300 ? 318 : weight == 500 ? 448 : std::min(weight, 720);
+            const SkFontArguments::VariationPosition::Coordinate at{wght, (float)drawn};
+            auto face = tf->makeClone(SkFontArguments().setVariationDesignPosition({&at, 1}));
+            if (!face) continue;
+            faces.push_back({face, family, family + "-" + std::to_string(weight), name, weight, false, true});
+        }
+        return true;
+    }
     int add(sk_sp<SkData> data) {
         int added = 0;
         for (int index = 0; index < 64; index++) {
@@ -139,6 +163,7 @@ struct Registry {
             if (!tf) break;
             SkString name, ps;
             tf->getFamilyName(&name);
+            if (add_weights(tf, name.c_str())) { added++; continue; }
             tf->getPostScriptName(&ps);
             SkFontStyle st = tf->fontStyle();
             bool known = false;
@@ -173,7 +198,7 @@ struct Registry {
         if (scanned) return;
         scanned = true;
         const char *env = std::getenv("SIMRENDER_FONT_PATH");
-        std::string paths = env && *env ? env : "/usr/share/fonts";
+        std::string paths = env && *env ? env : "/usr/share/fonts:" SR_FONTS;  // the second fills gaps in the first
         for (size_t at = 0; at <= paths.size();) {
             size_t end = std::min(paths.find(':', at), paths.size());
             if (end > at) add_directory(paths.substr(at, end - at));
@@ -403,6 +428,7 @@ int32_t sr_fonts_register_directory(const char *path) { Lock l(text_mutex()); re
 void sr_fonts_set_language(const char *tag) {
     Lock l(text_mutex());
     const std::string t = lower(tag ? tag : "");
+    hyphen::set_language(t);
     auto starts = [&](const char *s) { return t.rfind(s, 0) == 0; };
     std::string f = starts("ja") ? "noto sans cjk jp" : starts("ko") ? "noto sans cjk kr" : starts("zh-hk") || starts("zh-hant-hk") ? "noto sans cjk hk"
                   : starts("zh-hant") || starts("zh-tw") ? "noto sans cjk tc" : "noto sans cjk sc";

@@ -113,6 +113,15 @@ Letters Inter lacks come from the Noto fonts, sized, spaced and placed to match 
 Fonts are looked up in `/usr/share/fonts`, or in the directories in `SIMRENDER_FONT_PATH` (separated by colons).
 Apps add their own with `sr_fonts_register_*`.
 
+Ubuntu's Chinese, Japanese and Korean fonts have a regular and a bold weight. The build downloads the variable font with the
+others (Noto Sans CJK, 33 MB, from a pinned commit) into its own folder; without it those two stand in for every weight.
+
+## Hyphenation
+
+`sr_text_set_hyphenation` works like `NSParagraphStyle.hyphenationFactor`, and soft hyphens always work. The patterns are read
+from `/usr/share/hyphen`: install `hyphen-en-us` for English, or another `hyphen-*` package and call `sr_fonts_set_language`.
+Only files in UTF-8 are read, and rules that change a word's spelling are ignored.
+
 ## Text widths
 
 The system font is Inter, with its letter widths and spacing adjusted so that whole strings come out as wide as iOS makes
@@ -123,7 +132,7 @@ The adjusted copy of Inter exists only in memory; asking for "Inter" gives the o
 
 ## Known gaps
 
-- No hyphenation. Chinese text can break a character earlier than Apple's before a quotation mark. The last line of justified
+- Chinese text can break a character earlier than Apple's before a quotation mark. The last line of justified
   Arabic or Hebrew sits at the right, where UIKit's sits at the left in an English app.
 - An underline and a strikethrough on the same run share one style and colour.
 - `plusDarker` blending is approximated.
@@ -135,4 +144,5 @@ The adjusted copy of Inter exists only in memory; asking for "Inter" gives the o
 
 Nothing is vendored. Skia (BSD-3-Clause) is fetched at the commit in `scripts/build-skia.sh`. Linked from Ubuntu:
 HarfBuzz (MIT), FreeType (FTL), ICU (Unicode), libpng, libjpeg-turbo, libwebp, zlib and Expat (all permissive).
-Inter, JetBrains Mono, Liberation and Noto Color Emoji are under the SIL Open Font License; DejaVu has its own free licence.
+Inter, JetBrains Mono, Liberation, Noto and Noto Color Emoji are under the SIL Open Font License; DejaVu has its own free licence.
+The English hyphenation patterns, read when an app runs, are GPL-2+, LGPL-2.1+ or MPL-1.1+.
