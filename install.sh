@@ -4,12 +4,8 @@
 # TAPSIM_HOME is the folder to install to (~/.tapsim), and TAPSIM_PACKAGE a package that is already downloaded.
 set -euo pipefail
 repo=${TAPSIM_REPO:-bbauman1/linux-ios-simulator}
-# download <file> <to>: from the latest release. While the repo is private, this uses the machine's GitHub sign-in, if it has one.
-download() {
-  curl -fsSL --retry 3 "https://github.com/$repo/releases/latest/download/$1" -o "$2" 2> /dev/null && return
-  local id
-  id=$(gh api "repos/$repo/releases/latest" --jq ".assets[] | select(.name == \"$1\") | .id" 2> /dev/null) && [ -n "$id" ] \
-    && gh api "repos/$repo/releases/assets/$id" -H "Accept: application/octet-stream" > "$2" && return
+download() {  # file, to: from the latest release
+  curl -fsSL --retry 3 "https://github.com/$repo/releases/latest/download/$1" -o "$2" && return
   echo "Could not download $1 from the latest release of github.com/$repo" >&2; return 1
 }
 main() {
