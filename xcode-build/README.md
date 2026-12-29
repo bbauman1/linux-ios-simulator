@@ -47,6 +47,15 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
   default it reads copies of those files with the conditions already answered. Line and column numbers are unchanged.
 - `hostSwift`, `hostSwiftc`: stock compilers for package manifests and macros, which run on the build machine.
 
+`examples/uikit-objc-toolchain.json` builds Objective-C apps against `uikit/` from this repo and GNUstep:
+
+```sh
+simbuild build Tests/SimBuildCoreTests/Fixtures/HelloObjC --toolchain examples/uikit-objc-toolchain.json -o out
+```
+
+It expects UIKit in `uikit/build` and the runtime that `uikit/scripts/setup-runtime.sh` installs. Swift apps need the
+Swift compiler from `compiler/` and Swift modules for the frameworks.
+
 What the frameworks need to provide: a Swift module or clang module for each framework an app imports, built with
 `-module-link-name` so that the library is linked by importing it, and a `Darwin` module, because code that falls through
 `#if os(Linux)` imports it.
