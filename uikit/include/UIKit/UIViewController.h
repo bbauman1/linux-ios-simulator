@@ -37,7 +37,6 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 @property(nonatomic) BOOL hidesBottomBarWhenPushed;
 @property(nullable, nonatomic, weak, readonly) UIViewController *parentViewController;
 @property(nonatomic, readonly) NSArray<__kindof UIViewController *> *childViewControllers;
-/// Full screen, sheets (full height only) and alerts. Popovers are shown as sheets, as on an iPhone.
 @property(nonatomic) UIModalPresentationStyle modalPresentationStyle;
 @property(nonatomic) UIModalTransitionStyle modalTransitionStyle;
 /// YES stops a sheet from being dragged away.

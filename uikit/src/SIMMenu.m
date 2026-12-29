@@ -354,6 +354,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   CGSize size = content ? content.bounds.size : r.size;
   _UIContextMenuView *v = _menu ? [self make:_menu submenu:NO] : nil;
   if (v && !v.cells.count) v = nil;
+  v.shaded = NO;  // measured: only the held view has a shadow
   if (content) {
     CGSize want = content.simViewController.preferredContentSize;
     if (want.width <= 0 || want.height <= 0) want = CGSizeMake(a.size.width - 16, a.size.height * 0.6);
@@ -390,7 +391,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   _UIContextMenuView *under = _open.lastObject, *v = [self make:(UIMenu *)c.element submenu:YES];
   CGRect a = CGRectInset(self.area, 0, kEdge), row = [c convertRect:c.bounds toView:self];
   CGFloat h = MIN(v.wanted, a.size.height), y = MAX(CGRectGetMinY(a), MIN(row.origin.y - 16.2, CGRectGetMaxY(a) - h));
-  v.shaded = NO;  // measured: only the held view has a shadow
+  v.shaded = YES;
   under.opened = c;
   [_open addObject:v];
   [UIView performWithoutAnimation:^{ v.frame = row; [self addSubview:v]; [v layoutIfNeeded]; }];

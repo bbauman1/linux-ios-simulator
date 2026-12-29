@@ -255,9 +255,11 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   [super simStateChanged];
   if (_automaticallyUpdatesConfiguration && (_configuration || _configurationUpdateHandler)) [self setNeedsUpdateConfiguration]; else [self simUpdate];
 }
+// Behind an alert or a sheet, grey buttons look as if they were off. Measured on iOS 18.0; tinted ones are assumed to.
+- (BOOL)simFaint { return !self.enabled || (self.tintAdjustmentMode == UIViewTintAdjustmentModeDimmed && (_configuration.simLook == Gray || _configuration.simLook == Tinted) && !_configuration.baseBackgroundColor); }
 - (UIColor *)simForeground {
   UIButtonConfiguration *c = _configuration;
-  if (!self.enabled) return UIColor.tertiaryLabelColor;
+  if (self.simFaint && (!self.enabled || !c.baseForegroundColor)) return UIColor.tertiaryLabelColor;
   if (c.baseForegroundColor) return c.baseForegroundColor;
   return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : self.tintColor;
 }
@@ -266,7 +268,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if (c.background.backgroundColor) return c.background.backgroundColor;
   BOOL on = self.selected && c.automaticallyUpdateForSelection;
   if (c.simLook == Plain) return on ? [(c.baseBackgroundColor ?: self.tintColor) colorWithAlphaComponent:0.18] : UIColor.clearColor;
-  if (!self.enabled) return UIColor.tertiarySystemFillColor;
+  if (self.simFaint) return UIColor.tertiarySystemFillColor;
   UIColor *base = c.baseBackgroundColor ?: self.tintColor;
   if (c.simLook == Filled || on) return base;
   if (c.simLook == Tinted) return [base colorWithAlphaComponent:0.18];
