@@ -25,7 +25,7 @@ extension View {
     public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity } }
     /// Keeps the space but draws nothing and takes no input.
     public func hidden() -> some View { effect { $0.opacity = 0; $0.accessibility = AccessibilityProperties(isHidden: true) } }
-    public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds) } }
+    public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds); $0.clipsEvenOdd = style.isEOFilled } }
     public func clipped(antialiased: Bool = false) -> some View { clipShape(Rectangle()) }
     public func cornerRadius(_ radius: CGFloat, antialiased: Bool = true) -> some View { clipShape(RoundedRectangle(cornerRadius: radius, style: .circular)) }
     public func blur(radius: CGFloat, opaque: Bool = false) -> some View { effect { $0.blurRadius = radius } }

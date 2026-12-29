@@ -38,8 +38,8 @@ Set `SIM_IOS=27` when running an app to get glass tab bars, bar buttons and aler
 apps look like iOS 18. `glassEffect(_:in:)`, `GlassEffectContainer` and the `.glass` and `.glassProminent` button styles work
 in either look. The glass itself is drawn by SimRender, described in `rendering/README.md`.
 
-Measured on test app 06 against iOS 27.2 in light and dark. Not done yet: the lens that lifts while dragging between tabs,
-glass search fields, sheets and menus, and the new shapes of lists, steppers and buttons.
+Measured on test app 06 against iOS 27.2 in light and dark. In a tab bar, the selection lifts
+into a lens that follows the finger. Not done yet: glass search fields, sheets and menus, and the new shapes of lists, steppers and buttons.
 
 ## How it is put together
 

@@ -2,14 +2,15 @@
 # Builds the module that joins SwiftUI and UIKit: UIHostingController, UIViewRepresentable and so on. Also adds SwiftUI and
 # Combine to the build folder. A file that imports both SwiftUI and UIKit gets it by itself.
 # usage: scripts/build-hosting.sh <build folder of scripts/build.sh>
-# Needs what build.sh needs, and a SwiftUI build made with swiftui/scripts/build-module.sh (SWIFTUI).
+# Needs what build.sh needs, and a SwiftUI build made with swiftui/scripts/build-module.sh (SWIFTUI). That one must have been built
+# with SIMFRAMEWORKS_DIR set to the same frameworks: another CoreGraphics gives crashes, not errors.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd); root=$(dirname "$here"); build=$(realpath "$1"); lib=$build/lib
 swift=${SWIFT_USR:-/opt/swift/usr}; gnustep=${GNUSTEP:-/opt/openswift/gnustep}
 rendering=${RENDERING:-/mnt/project-files/rendering}; symbols=${SYMBOLS:-/mnt/project-files/symbols}; swiftui=${SWIFTUI:-/mnt/project-files/swiftui/lib}
 export PATH=$swift/bin:$PATH
 
-cp -u "$swiftui"/{SwiftUI,Combine}.swiftmodule "$swiftui"/lib{SwiftUI,Combine}.so "$lib/"
+for f in SwiftUI.swiftmodule Combine.swiftmodule libSwiftUI.so libCombine.so; do cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done
 host=$build/hosting; rm -rf "$host"; mkdir -p "$host" "$lib/SwiftUI.swiftcrossimport"
 printf 'version: 1\nmodules:\n- name: _SwiftUI_UIKit\n' > "$lib/SwiftUI.swiftcrossimport/UIKit.swiftoverlay"
 cp "$here"/Sources/SwiftUIHosting/*.swift "$host/"
@@ -24,3 +25,5 @@ swiftc ${UIKIT_OPT:--O} -wmo -parse-as-library -swift-version 5 -suppress-warnin
   -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
   -Xcc -fmodule-map-file="$rendering/include/module.modulemap" -Xcc -fmodule-map-file="$symbols/include/module.modulemap" \
   -L "$rendering/lib" -L "$symbols/lib" -lsimrender -lsimsymbols -Xlinker -rpath-link -Xlinker "$gnustep/lib" "${sources[@]}"
+# The same for SwiftData and the others that frameworks/ joins to SwiftUI
+PATH=$swift/bin:$PATH "$root/frameworks/scripts/build-overlays.sh" "$lib" "$lib"

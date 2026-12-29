@@ -22,6 +22,8 @@ swiftui/scripts/compare.py out/contacts test-apps/03-contacts-uikit/reference/ip
 
 Without `SWIFTUI` you get UIKit alone. `scripts/build-hosting.sh out` adds the part that joins the two later.
 
+`uikit-bridge/scripts/test.sh out` checks values that pass between Swift, SwiftUI and UIKit.
+
 `UIKIT_OPT=-Onone` builds the module faster. To build any Xcode project, give simbuild `--toolchain out/toolchain.json`.
 
 ## Status
@@ -58,7 +60,9 @@ showed until something else replaces them.
    reaches the framework's method.
 4. **Memory.** A Swift object and its Objective-C half share one reference count, the Swift one. Weak references work on both sides.
 5. **Rewriting.** `simrewrite` parses the sources with SwiftSyntax, removes `@objc` and `@IBOutlet`, turns `#selector(tap(_:))` into
-   `Selector("tap:")`, and adds a table of each class's methods after the last line. Lines and columns don't move.
+   `Selector("tap:")`, and adds a table of each class's methods after the last line. Lines and columns don't move. A file that imports
+   SwiftUI and uses UIKit names gets `import UIKit` there too, because Apple's SwiftUI brings UIKit along.
+6. **Notifications.** What UIKit posts goes on to the `NotificationCenter` of Swift's Foundation, which is a separate one.
 
 `Lists.swift` holds what Apple made generic or a struct for Swift: diffable data sources, cell registrations and accessories, on top of
 generated classes with an underscore. `STRUCT_CLASSES` in `generate.py` lists the classes that become structs by themselves, such as
