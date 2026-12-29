@@ -185,7 +185,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @end
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
-@interface UIScrollView ()
+@interface UIScrollView () <SIMFrameClient>
 /// Moves back at once when the content has become too short for the offset.
 - (void)simStayInside;
 /// A navigation bar follows this scroll view.
@@ -229,6 +229,8 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @property(nonatomic, copy) NSArray<NSDictionary *> *simStaticSections;
 - (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;
 - (void)simAccessoryTapped:(UITableViewCell *)cell;
+- (void)simEditTapped:(UITableViewCell *)cell;
+- (void)simDrag:(UITableViewCell *)cell by:(UITouch *)touch;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
 @interface UITableViewCell ()
@@ -239,6 +241,9 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @property(nonatomic) CGFloat simSwipe;
 @property(nonatomic, copy) NSArray<UIContextualAction *> *simActions;
 @property(nonatomic) BOOL simSeparatorHidden, simTopSeparator;
+/// What the table says about this row in editing mode. Picks: a circle to select it with.
+@property(nonatomic) UITableViewCellEditingStyle simEditStyle;
+@property(nonatomic) BOOL simPicks, simMoves, simStaysPut;
 @property(nonatomic, weak) UITableView *simTable;
 - (CGFloat)simHeightForWidth:(CGFloat)w;
 @end
@@ -265,6 +270,8 @@ CGFloat SIMFitHeight(UIView *content, CGFloat width);
 /// What transitionCoordinator returns while a screen comes or goes.
 @interface SIMTransitionCoordinator : NSObject <UIViewControllerTransitionCoordinator>
 @property(class, nonatomic, readonly) SIMTransitionCoordinator *current;
+- (void)simInteractionStarted;
+- (void)simInteractionEnded:(BOOL)cancelled;
 + (instancetype)beginIn:(UIView *)container from:(UIViewController *)from to:(UIViewController *)to animated:(BOOL)a duration:(NSTimeInterval)d;
 - (BOOL)concerns:(UIViewController *)vc;
 - (void)run;  // inside the animation
