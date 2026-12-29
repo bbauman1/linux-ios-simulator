@@ -506,6 +506,7 @@ public final class Planner {
             arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] }
             arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
             if target.package == nil { arguments += ["-F", layout.products] }
+            arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
             if !toolchain.nativePlatformConditions {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",

@@ -1,0 +1,312 @@
+import Foundation
+
+public struct Color: Hashable, Sendable {
+    public enum RGBColorSpace: Hashable, Sendable { case sRGB, sRGBLinear, displayP3 }
+    /// Gamma-encoded sRGB components, 0...1.
+    public struct Resolved: Hashable, Sendable {
+        public var red: Float, green: Float, blue: Float, opacity: Float
+        public init(red: Float, green: Float, blue: Float, opacity: Float = 1) { (self.red, self.green, self.blue, self.opacity) = (red, green, blue, opacity) }
+    }
+    indirect enum Provider: Hashable, Sendable {
+        case fixed(Resolved)
+        case adaptive(light: Resolved, dark: Resolved)
+        case accent
+        case hierarchical(Int)
+        case opacity(Color, Double)
+        case named(String)
+        /// A background, which is lighter in dark sheets.
+        case surface(light: Resolved, dark: Resolved, elevated: Resolved)
+        case mix(Color, Color, Double)
+    }
+    let provider: Provider
+    init(_ provider: Provider) { self.provider = provider }
+
+    public init(_ colorSpace: RGBColorSpace = .sRGB, red: Double, green: Double, blue: Double, opacity: Double = 1) {
+        func encode(_ v: Double) -> Float {
+            guard colorSpace == .sRGBLinear else { return Float(v) }
+            return Float(v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055)
+        }
+        provider = .fixed(Resolved(red: encode(red), green: encode(green), blue: encode(blue), opacity: Float(opacity)))
+    }
+    public init(_ colorSpace: RGBColorSpace = .sRGB, white: Double, opacity: Double = 1) {
+        self.init(colorSpace, red: white, green: white, blue: white, opacity: opacity)
+    }
+    public init(hue: Double, saturation: Double, brightness: Double, opacity: Double = 1) {
+        let h = (hue - floor(hue)) * 6, c = brightness * saturation
+        let x = c * (1 - abs(h.truncatingRemainder(dividingBy: 2) - 1)), m = brightness - c
+        let (r, g, b) = [(c, x, 0), (x, c, 0), (0, c, x), (0, x, c), (x, 0, c), (c, 0, x)][min(Int(h), 5)]
+        self.init(red: r + m, green: g + m, blue: b + m, opacity: opacity)
+    }
+    /// A color from the asset catalog. The host looks the name up.
+    public init(_ name: String, bundle: Bundle? = nil) { provider = .named(name) }
+    /// Finds a color of the app's asset catalog, by name and whether the appearance is dark. The host sets this.
+    @_spi(Host) nonisolated(unsafe) public static var lookUp: (String, Bool) -> Resolved? = { _, _ in nil }
+    public init(_ resolved: Resolved) { provider = .fixed(resolved) }
+
+    static func adaptive(_ light: UInt32, _ dark: UInt32, _ lightAlpha: Float = 1, _ darkAlpha: Float = 1) -> Color {
+        func rgb(_ v: UInt32, _ a: Float) -> Resolved {
+            Resolved(red: Float(v >> 16 & 255) / 255, green: Float(v >> 8 & 255) / 255, blue: Float(v & 255) / 255, opacity: a)
+        }
+        return Color(.adaptive(light: rgb(light, lightAlpha), dark: rgb(dark, darkAlpha)))
+    }
+    // System colors as published in the Human Interface Guidelines (iOS 18).
+    public static let red = adaptive(0xFF3B30, 0xFF453A), orange = adaptive(0xFF9500, 0xFF9F0A), yellow = adaptive(0xFFCC00, 0xFFD60A)
+    public static let green = adaptive(0x34C759, 0x30D158), mint = adaptive(0x00C7BE, 0x63E6E2), teal = adaptive(0x30B0C7, 0x40CBE0)
+    public static let cyan = adaptive(0x32ADE6, 0x64D2FF), blue = adaptive(0x007AFF, 0x0A84FF), indigo = adaptive(0x5856D6, 0x5E5CE6)
+    public static let purple = adaptive(0xAF52DE, 0xBF5AF2), pink = adaptive(0xFF2D55, 0xFF375F), brown = adaptive(0xA2845E, 0xAC8E68)
+    public static let gray = adaptive(0x8E8E93, 0x8E8E93)
+    public static let white = Color(white: 1), black = Color(white: 0), clear = Color(white: 0, opacity: 0)
+    public static let primary = adaptive(0x000000, 0xFFFFFF)
+    public static let secondary = adaptive(0x3C3C43, 0xEBEBF5, 0.6, 0.6)
+    public static let accentColor = Color(.accent)
+    static let tertiary = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3), quaternary = adaptive(0x3C3C43, 0xEBEBF5, 0.18, 0.16)
+    static let separator = adaptive(0x3C3C43, 0x545458, 0.29, 0.6)
+    static let systemBackground = surface(0xFFFFFF, 0x000000, 0x1C1C1E)
+    static let groupedBackground = surface(0xF2F2F7, 0x000000, 0x1C1C1E), groupedCell = surface(0xFFFFFF, 0x1C1C1E, 0x2C2C2E)
+    private static func surface(_ light: UInt32, _ dark: UInt32, _ elevated: UInt32) -> Color {
+        guard case .adaptive(let l, let d) = adaptive(light, dark).provider, case .adaptive(_, let e) = adaptive(light, elevated).provider else { fatalError() }
+        return Color(.surface(light: l, dark: d, elevated: e))
+    }
+    static let fill = adaptive(0x787880, 0x787880, 0.2, 0.36), secondaryFill = adaptive(0x787880, 0x787880, 0.16, 0.32), tertiaryFill = adaptive(0x767680, 0x767680, 0.12, 0.24)
+    /// The thin line between the halves of a control.
+    static let controlDivider = adaptive(0x3C3C43, 0x545458, 0.135, 0.6)
+    static let placeholder = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3)
+
+    /// The UIKit colors that apps pass to `Color(_:)`. UIColor takes over once UIKit is linked.
+    public struct SystemColor: Sendable {
+        let color: Color
+        public static let label = Self(color: .primary), secondaryLabel = Self(color: .secondary), tertiaryLabel = Self(color: .tertiary), quaternaryLabel = Self(color: .quaternary)
+        public static let systemBackground = Self(color: .systemBackground), secondarySystemBackground = Self(color: adaptive(0xF2F2F7, 0x1C1C1E)), tertiarySystemBackground = Self(color: adaptive(0xFFFFFF, 0x2C2C2E))
+        public static let systemGroupedBackground = Self(color: .groupedBackground), secondarySystemGroupedBackground = Self(color: .groupedCell), tertiarySystemGroupedBackground = Self(color: adaptive(0xF2F2F7, 0x2C2C2E))
+        public static let separator = Self(color: .separator), systemFill = Self(color: .fill), secondarySystemFill = Self(color: .secondaryFill)
+        public static let systemGray = Self(color: .gray), systemGray2 = Self(color: adaptive(0xAEAEB2, 0x636366)), systemGray3 = Self(color: adaptive(0xC7C7CC, 0x48484A))
+        public static let systemGray4 = Self(color: adaptive(0xD1D1D6, 0x3A3A3C)), systemGray5 = Self(color: adaptive(0xE5E5EA, 0x2C2C2E)), systemGray6 = Self(color: adaptive(0xF2F2F7, 0x1C1C1E))
+        public static let systemBlue = Self(color: .blue), systemRed = Self(color: .red), systemGreen = Self(color: .green), systemOrange = Self(color: .orange), systemYellow = Self(color: .yellow)
+    }
+    @_disfavoredOverload public init(_ color: SystemColor) { self = color.color }
+
+    public func opacity(_ opacity: Double) -> Color { Color(.opacity(self, opacity)) }
+    public func mix(with other: Color, by fraction: Double) -> Color { Color(.mix(self, other, fraction)) }
+    public var gradient: AnyGradient { AnyGradient(Gradient(colors: [mix(with: .white, by: 0.2), self])) }
+
+    public func resolve(in env: EnvironmentValues) -> Resolved {
+        switch provider {
+        case .fixed(let color): return color
+        case .adaptive(let light, let dark): return env.colorScheme == .dark ? dark : light
+        case .surface(let light, let dark, let elevated): return env.colorScheme == .dark ? (env.isInSheet ? elevated : dark) : light
+        case .accent:
+            if let tint = env.tint, case .color(let color) = tint.paint(in: env.withoutTint) { return color }
+            return Color.blue.resolve(in: env)
+        case .hierarchical(let level): return [Color.primary, .secondary, .tertiary, .quaternary][min(level, 3)].resolve(in: env)
+        case .opacity(let base, let opacity):
+            var color = base.resolve(in: env)
+            color.opacity *= Float(opacity)
+            return color
+        case .named(let name): return Color.lookUp(name, env.colorScheme == .dark) ?? Color.gray.resolve(in: env)
+        case .mix(let a, let b, let t):
+            let a = a.resolve(in: env), b = b.resolve(in: env), t = Float(t)
+            func mix(_ x: Float, _ y: Float) -> Float { x + (y - x) * t }
+            return Resolved(red: mix(a.red, b.red), green: mix(a.green, b.green), blue: mix(a.blue, b.blue), opacity: mix(a.opacity, b.opacity))
+        }
+    }
+}
+extension EnvironmentValues {
+    var withoutTint: EnvironmentValues { var copy = self; copy.tint = nil; return copy }
+}
+extension Color: View, PrimitiveView {
+    public typealias Body = Never
+    func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! Color } }
+}
+/// A leaf that fills whatever it is offered, and extends under the bars when it touches them.
+@MainActor
+func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNode, any View) -> any ShapeStyle) -> Node {
+    LeafNode(context) { node, view in
+        let paint = AnyShapeStyle(style(node, view)).paint(in: node.env)
+        return ContentItem(id: node.host.itemID(node.id, 0), size: { $0.replacingUnspecifiedDimensions() },
+                           content: { .shape(Path($0), paint, .init()) })
+    }
+}
+
+// MARK: - Shape styles
+
+/// What to fill with, after everything that depends on the environment is settled.
+@_spi(Host) public enum Paint: Hashable, Sendable {
+    public struct Stop: Hashable, Sendable { public var color: Color.Resolved, location: CGFloat }
+    case color(Color.Resolved)
+    case linear([Stop], UnitPoint, UnitPoint)
+    case radial([Stop], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat)
+    case angular([Stop], center: UnitPoint, start: Double, end: Double)
+    /// Blurred backdrop under a tint. The payload is the thickness, 0 ultra thin to 4 ultra thick.
+    case material(Int, Color.Resolved)
+
+    func opacity(_ value: Double) -> Paint {
+        func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); return c }
+        func fade(_ s: [Stop]) -> [Stop] { s.map { Stop(color: fade($0.color), location: $0.location) } }
+        switch self {
+        case .color(let c): return .color(fade(c))
+        case .linear(let s, let a, let b): return .linear(fade(s), a, b)
+        case .radial(let s, let c, let a, let b): return .radial(fade(s), center: c, startRadius: a, endRadius: b)
+        case .angular(let s, let c, let a, let b): return .angular(fade(s), center: c, start: a, end: b)
+        case .material(let level, let c): return .material(level, fade(c))
+        }
+    }
+}
+
+public protocol ShapeStyle: Sendable {
+    associatedtype Resolved: ShapeStyle = Never
+    func resolve(in environment: EnvironmentValues) -> Resolved
+}
+extension Never: ShapeStyle {
+    public func resolve(in environment: EnvironmentValues) -> Never { fatalError() }
+}
+/// Styles the core knows how to paint directly.
+protocol PaintableStyle: ShapeStyle where Resolved == Never { func paint(in env: EnvironmentValues) -> Paint }
+extension PaintableStyle {
+    public func resolve(in environment: EnvironmentValues) -> Never { fatalError("\(Self.self) is painted directly") }
+}
+extension Color: ShapeStyle {}
+extension Color.Resolved: PaintableStyle { func paint(in env: EnvironmentValues) -> Paint { .color(self) } }
+
+public struct AnyShapeStyle: PaintableStyle {
+    private let style: any ShapeStyle
+    public init<S: ShapeStyle>(_ style: S) { self.style = (style as? AnyShapeStyle)?.style ?? style }
+    func paint(in env: EnvironmentValues) -> Paint {
+        func open<S: ShapeStyle>(_ style: S) -> Paint {
+            if let style = style as? any PaintableStyle { return style.paint(in: env) }
+            return AnyShapeStyle(style.resolve(in: env)).paint(in: env)
+        }
+        return open(style)
+    }
+}
+extension AnyShapeStyle: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool {
+        func open<S: ShapeStyle>(_ mine: S) -> Bool { ((other as? AnyShapeStyle)?.style as? S).map { valuesMatch(mine, $0) } ?? false }
+        return open(style)
+    }
+}
+
+public struct ForegroundStyle: PaintableStyle {
+    public init() {}
+    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.paint(in: env) ?? .color(Color.primary.resolve(in: env)) }
+}
+private struct TintDimmedKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isTintDimmed: Bool { get { self[TintDimmedKey.self] } set { self[TintDimmedKey.self] = newValue } } }
+/// The tint, which turns gray behind sheets and alerts.
+public struct TintShapeStyle: PaintableStyle {
+    public init() {}
+    func paint(in env: EnvironmentValues) -> Paint { env.isTintDimmed ? .color(Color.gray.resolve(in: env)) : env.tint?.paint(in: env.withoutTint) ?? .color(Color.accentColor.resolve(in: env)) }
+}
+public struct BackgroundStyle: PaintableStyle {
+    public init() {}
+    func paint(in env: EnvironmentValues) -> Paint { .color(Color.systemBackground.resolve(in: env)) }
+}
+public struct SeparatorShapeStyle: PaintableStyle {
+    public init() {}
+    func paint(in env: EnvironmentValues) -> Paint { .color(Color.separator.resolve(in: env)) }
+}
+public struct HierarchicalShapeStyle: PaintableStyle {
+    let level: Int
+    public static let primary = Self(level: 0), secondary = Self(level: 1), tertiary = Self(level: 2), quaternary = Self(level: 3)
+    func paint(in env: EnvironmentValues) -> Paint { .color(Color(.hierarchical(level)).resolve(in: env)) }
+}
+public struct _OpacityShapeStyle<S: ShapeStyle>: PaintableStyle {
+    let base: S, value: Double
+    func paint(in env: EnvironmentValues) -> Paint { AnyShapeStyle(base).paint(in: env).opacity(value) }
+}
+public struct Material: PaintableStyle {
+    let level: Int
+    public static let ultraThin = Self(level: 0), thin = Self(level: 1), regular = Self(level: 2), thick = Self(level: 3), ultraThick = Self(level: 4)
+    public static let bar = Self(level: 3)
+    func paint(in env: EnvironmentValues) -> Paint {
+        let opacity = [0.44, 0.6, 0.73, 0.84, 0.92][level]
+        return .material(level, Color(white: env.colorScheme == .dark ? 0.15 : 0.97, opacity: opacity).resolve(in: env))
+    }
+}
+
+public struct Gradient: Hashable, Sendable {
+    public struct Stop: Hashable, Sendable {
+        public var color: Color, location: CGFloat
+        public init(color: Color, location: CGFloat) { (self.color, self.location) = (color, location) }
+    }
+    public var stops: [Stop]
+    public init(stops: [Stop]) { self.stops = stops }
+    public init(colors: [Color]) {
+        stops = colors.enumerated().map { Stop(color: $1, location: colors.count < 2 ? 0 : CGFloat($0) / CGFloat(colors.count - 1)) }
+    }
+    func resolve(_ env: EnvironmentValues) -> [Paint.Stop] { stops.map { .init(color: $0.color.resolve(in: env), location: $0.location) } }
+}
+public struct AnyGradient: PaintableStyle, Hashable {
+    let gradient: Gradient
+    public init(_ gradient: Gradient) { self.gradient = gradient }
+    func paint(in env: EnvironmentValues) -> Paint { .linear(gradient.resolve(env), .top, .bottom) }
+}
+public struct LinearGradient: PaintableStyle, View, PrimitiveView {
+    public typealias Body = Never
+    let gradient: Gradient, startPoint: UnitPoint, endPoint: UnitPoint
+    nonisolated public init(gradient: Gradient, startPoint: UnitPoint, endPoint: UnitPoint) { (self.gradient, self.startPoint, self.endPoint) = (gradient, startPoint, endPoint) }
+    nonisolated public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: Gradient(colors: colors), startPoint: startPoint, endPoint: endPoint) }
+    nonisolated public init(stops: [Gradient.Stop], startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: Gradient(stops: stops), startPoint: startPoint, endPoint: endPoint) }
+    nonisolated func paint(in env: EnvironmentValues) -> Paint { .linear(gradient.resolve(env), startPoint, endPoint) }
+    func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! LinearGradient } }
+}
+public struct RadialGradient: PaintableStyle, View, PrimitiveView {
+    public typealias Body = Never
+    let gradient: Gradient, center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat
+    nonisolated public init(gradient: Gradient, center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) { (self.gradient, self.center, self.startRadius, self.endRadius) = (gradient, center, startRadius, endRadius) }
+    nonisolated public init(colors: [Color], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) { self.init(gradient: Gradient(colors: colors), center: center, startRadius: startRadius, endRadius: endRadius) }
+    nonisolated func paint(in env: EnvironmentValues) -> Paint { .radial(gradient.resolve(env), center: center, startRadius: startRadius, endRadius: endRadius) }
+    func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! RadialGradient } }
+}
+public struct AngularGradient: PaintableStyle, View, PrimitiveView {
+    public typealias Body = Never
+    let gradient: Gradient, center: UnitPoint, startAngle: Angle, endAngle: Angle
+    nonisolated public init(gradient: Gradient, center: UnitPoint, startAngle: Angle = .zero, endAngle: Angle = .zero) { (self.gradient, self.center, self.startAngle, self.endAngle) = (gradient, center, startAngle, endAngle) }
+    nonisolated public init(colors: [Color], center: UnitPoint, angle: Angle = .zero) { self.init(gradient: Gradient(colors: colors), center: center, startAngle: angle, endAngle: Angle(degrees: angle.degrees + 360)) }
+    nonisolated func paint(in env: EnvironmentValues) -> Paint { .angular(gradient.resolve(env), center: center, start: startAngle.radians, end: endAngle.radians) }
+    func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! AngularGradient } }
+}
+
+
+extension ShapeStyle where Self == Color {
+    public static var red: Color { Color.red }
+    public static var orange: Color { Color.orange }
+    public static var yellow: Color { Color.yellow }
+    public static var green: Color { Color.green }
+    public static var mint: Color { Color.mint }
+    public static var teal: Color { Color.teal }
+    public static var cyan: Color { Color.cyan }
+    public static var blue: Color { Color.blue }
+    public static var indigo: Color { Color.indigo }
+    public static var purple: Color { Color.purple }
+    public static var pink: Color { Color.pink }
+    public static var brown: Color { Color.brown }
+    public static var white: Color { Color.white }
+    public static var gray: Color { Color.gray }
+    public static var black: Color { Color.black }
+    public static var clear: Color { Color.clear }
+}
+extension ShapeStyle where Self == HierarchicalShapeStyle {
+    public static var primary: HierarchicalShapeStyle { .init(level: 0) }
+    public static var secondary: HierarchicalShapeStyle { .init(level: 1) }
+    public static var tertiary: HierarchicalShapeStyle { .init(level: 2) }
+    public static var quaternary: HierarchicalShapeStyle { .init(level: 3) }
+}
+extension ShapeStyle where Self == Material {
+    public static var ultraThinMaterial: Material { .ultraThin }
+    public static var thinMaterial: Material { .thin }
+    public static var regularMaterial: Material { .regular }
+    public static var thickMaterial: Material { .thick }
+    public static var ultraThickMaterial: Material { .ultraThick }
+    public static var bar: Material { .bar }
+}
+extension ShapeStyle where Self == ForegroundStyle { public static var foreground: ForegroundStyle { .init() } }
+extension ShapeStyle where Self == TintShapeStyle { public static var tint: TintShapeStyle { .init() } }
+extension ShapeStyle where Self == BackgroundStyle { public static var background: BackgroundStyle { .init() } }
+extension ShapeStyle where Self == SeparatorShapeStyle { public static var separator: SeparatorShapeStyle { .init() } }
+extension ShapeStyle where Self == LinearGradient {
+    public static func linearGradient(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) -> LinearGradient { .init(colors: colors, startPoint: startPoint, endPoint: endPoint) }
+}
+extension ShapeStyle {
+    @_disfavoredOverload
+    public func opacity(_ opacity: Double) -> some ShapeStyle { _OpacityShapeStyle(base: self, value: opacity) }
+}

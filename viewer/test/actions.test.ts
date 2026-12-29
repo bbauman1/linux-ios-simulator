@@ -57,7 +57,7 @@ test("the same swipe scrolls the same distance", async () => {
 });
 
 test("unclear targets explain themselves", async () => {
-  await assert.rejects(go("tap", { role: "cell" }), /elements match role="cell".*\n0: cell/);
+  await assert.rejects(go("tap", { role: "genericElement" }), /elements match role="genericElement".*\n0: genericElement/);
   await assert.rejects(go("tap", { identifier: "nope" }), /No element matches identifier="nope"/);
   await assert.rejects(go("tap", { x: 500, y: 10 }), /outside the 402 x 874 screen/);
   await assert.rejects(go("tap", { identifer: "typo" }), /Unrecognized key/);
@@ -122,4 +122,22 @@ test("an app that cannot start says why", async () => {
   await broken.start();
   await assert.rejects(broken.waitUntilRunning(), /could not start.*ENOENT/);
   await broken.close();
+});
+
+test("naming a button's title taps the button, and plain groups are left out", async () => {
+  const { parseTree, outline } = await import("../src/tree.ts");
+  const root = parseTree({
+    role: "application", frame: [0, 0, 402, 874], children: [{ role: "group", frame: [0, 0, 402, 874], children: [
+      { role: "button", label: "Settings", frame: [310, 72, 84, 44], children: [{ role: "staticText", label: "Settings", frame: [312, 80, 80, 20] }] },
+    ] }],
+  });
+  assert.equal(outline(root), 'application [0, 0, 402, 874]\n  button "Settings" [310, 72, 84, 44]\n    staticText "Settings" [312, 80, 80, 20]');
+  const real = sim.tree;
+  sim.tree = async () => root;
+  try {
+    await go("tap", { label: "Settings" });
+  } finally {
+    sim.tree = real;
+  }
+  assert.match(await go("tap", { label: "Back" }), /#item-list/);
 });

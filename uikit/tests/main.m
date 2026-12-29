@@ -605,6 +605,25 @@ static void TestContacts(NSString *dir) {
   CHECK(t.numberOfSections == 14 && !SIMHostFindElement(@"contact-abbott"));
   WriteOutput(dir, @"contacts-after-delete");
 
+  // Searching from further down: the four results must be in view.
+  SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 200), 0.15);
+  SIMHostAdvance(3);
+  SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 500), 1);
+  SIMHostAdvance(2);
+  CGFloat down = t.contentOffset.y;
+  CHECK(down > 200, "%g", down);
+  if (SIMHostFindElement(@"Search")) {
+    SIMHostTap(Center(@"Search"));
+    SIMHostAdvance(0.5);
+    SIMHostType(@"an");
+    SIMHostAdvance(0.5);
+    CHECK(t.numberOfSections == 4 && t.visibleCells.count >= 4, "%d cells at %g", (int)t.visibleCells.count, t.contentOffset.y);
+    SIMHostTap(Center(@"Cancel"));
+    SIMHostAdvance(0.5);
+  } else CHECK(NO, "no search field");
+  t.contentOffset = CGPointMake(0, -inset);
+  SIMHostAdvance(0.5);
+
   // Search: the bar takes the place of the titles, typing filters, Cancel brings everything back.
   SIMHostTap(Center(@"Search"));
   SIMHostAdvance(0.5);
