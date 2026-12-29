@@ -11,6 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 @interface UIView (UIAppearance) <UIAppearance, UIAppearanceContainer>
 @end
+@interface UIBarItem (UIAppearance) <UIAppearance>
+@end
 
 /// Accepted and ignored: the simulated device doesn't tilt.
 @interface UIMotionEffect : NSObject <NSCopying>

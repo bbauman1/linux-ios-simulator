@@ -35,11 +35,26 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 @property(nonatomic) int simSpace;  // 1 flexible, 2 fixed
 @end
 
-@implementation UIBarItem
+@implementation UIBarItem { NSMutableDictionary<NSNumber *, NSDictionary *> *_attributes; }
 - (instancetype)init { if ((self = [super init])) _enabled = YES; return self; }
 - (void)simChanged {}
 - (void)setTitle:(NSString *)t { _title = [t copy]; [self simChanged]; }
 - (void)setImage:(UIImage *)i { _image = i; [self simChanged]; }
+- (void)setTitleTextAttributes:(NSDictionary *)a forState:(UIControlState)s {
+  if (!_attributes) _attributes = [NSMutableDictionary new];
+  _attributes[@(s)] = [a copy];
+  [self simChanged];
+}
+- (NSDictionary *)titleTextAttributesForState:(UIControlState)s { return _attributes[@(s)]; }
+- (NSDictionary *)simTitleAttributesFor:(UIControlState)s in:(UIView *)bar {
+  // The proxies' values go to a stand-in, so that they never replace the item's own.
+  UIBarItem *general = [[self class] new];
+  SIMApplyAppearance(general, bar);
+  NSMutableDictionary *all = [NSMutableDictionary new];
+  for (UIBarItem *i in @[ general, self ]) [all addEntriesFromDictionary:i->_attributes[@(UIControlStateNormal)] ?: @{}];
+  if (s != UIControlStateNormal) for (UIBarItem *i in @[ general, self ]) [all addEntriesFromDictionary:i->_attributes[@(s)] ?: @{}];
+  return all;
+}
 - (void)setEnabled:(BOOL)e { _enabled = e; [self simChanged]; }
 @end
 
@@ -201,6 +216,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (_item.primaryAction) [_item.primaryAction simPerformFrom:_item];
   else if (_item.action) [UIApplication.sharedApplication sendAction:_item.action to:_item.target from:_item forEvent:e];
 }
+- (void)didMoveToSuperview { [super didMoveToSuperview]; [self simStateChanged]; }
 - (void)tintColorDidChange { if (_glass && _item.style == UIBarButtonItemStyleDone) _glass.glassTint = self.tintColor; [self simStateChanged]; }
 - (void)simStateChanged {
   [super simStateChanged];
@@ -208,6 +224,13 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
   _label.textColor = c;
   _image.tintColor = c;
+  if (_label && self.superview) {
+    UIControlState s = !self.enabled ? UIControlStateDisabled : self.highlighted ? UIControlStateHighlighted : UIControlStateNormal;
+    NSDictionary *a = [_item ?: [UIBarButtonItem new] simTitleAttributesFor:s in:self.superview];
+    UIFont *font = a[NSFontAttributeName];
+    if (font && ![font isEqual:_label.font]) { _label.font = font; [self.superview setNeedsLayout]; [self setNeedsLayout]; }
+    if (a[NSForegroundColorAttributeName]) _label.textColor = a[NSForegroundColorAttributeName];
+  }
   _label.alpha = _image.alpha = self.highlighted || _shownMenu ? 0.3 : 1;
 }
 - (CGSize)sizeThatFits:(CGSize)s {

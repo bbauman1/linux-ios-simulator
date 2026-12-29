@@ -239,7 +239,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (void)simSetWindow:(UIWindow *)w {
   _window = w;
-  if (w) SIMApplyAppearance(self);
+  if (w) SIMApplyAppearance(self, self.nextResponder);
   if (!w && self.isFirstResponder) [self resignFirstResponder];
   [self didMoveToWindow];
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
