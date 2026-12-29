@@ -166,7 +166,9 @@ SR_CLONES void join(Field &d, const Field &e, float k) {
     const float inv = 1 / std::max(k, 1e-3f);
     for (int i = 0; i < kRun; i++) {
         float t = std::min(std::max(0.5f + 0.5f * (e.d[i] - d.d[i]) * inv, 0.f), 1.f);
-        d.d[i] += (e.d[i] - d.d[i]) * t + k * t * (1 - t);
+        // Only edges that face each other flow together. Shapes on top of each other keep their outline, as they do on iOS 27.2.
+        float facing = std::min(std::max(0.5f - 0.5f * (d.nx[i] * e.nx[i] + d.ny[i] * e.ny[i]), 0.f), 1.f);
+        d.d[i] += (e.d[i] - d.d[i]) * t + k * t * (1 - t) * facing;
         d.nx[i] += (e.nx[i] - d.nx[i]) * t;
         d.ny[i] += (e.ny[i] - d.ny[i]) * t;
         d.bend[i] += (e.bend[i] - d.bend[i]) * t;

@@ -256,12 +256,16 @@ struct TextFieldBody: View {
     let prompt: Text, isSecure: Bool
     @Binding var text: String
     @Environment(\.textFieldStyle) private var style
+    @Environment(\.isInAlert) private var isInAlert
     @Environment(\.isInList) private var isInList
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         // Reading the text here subscribes this view to it.
         let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure)
-        if style.kind == .roundedBorder {
+        if isInAlert {
+            field.padding(7).background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.separator, lineWidth: 1 / 3))
+                .background(Color.adaptive(0xFFFFFF, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 6)).trait { $0.isTextInput = true }
+        } else if style.kind == .roundedBorder {
             field.padding(EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
                 .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
                 .background(Color.adaptive(0xFFFFFF, 0x000000), in: RoundedRectangle(cornerRadius: 5))
@@ -281,6 +285,9 @@ final class TextInputNode: EvaluatingNode {
         if input == nil {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.submit?() }, capitalizes: { [unowned self] in self.env.autocapitalization == .sentences }, focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0 })
+            input.isInAlert = env.isInAlert
+            // The first field of an alert is ready for typing.
+            if env.isInAlert { host.scheduleAfterLayout { [weak self] in if let self, isMounted { host.focusFirst(input) } } }
         }
         reevaluate()
     }

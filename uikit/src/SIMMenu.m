@@ -91,7 +91,9 @@ static CGFloat PX(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return rou
     _menu = m; _isSub = sub; _reversed = reversed; _late = [late copy];
     _shadow = [UIView new];
     _shadow.userInteractionEnabled = NO;
-    _shadow.layer.shadowOpacity = 0.21; _shadow.layer.shadowRadius = 70; _shadow.layer.shadowOffset = CGSizeZero;
+    // Fitted to Apple's menus. The blend mode is made for this shadow.
+    _shadow.layer.shadowOpacity = 0.087; _shadow.layer.shadowRadius = 37.5; _shadow.layer.shadowOffset = CGSizeZero;
+    [_shadow.layer simSet:SR_BLEND_MODE number:SR_BLEND_MENU_SHADOW];
     // The card's material would show a shadow under it, so there is none.
     _hole = [CAShapeLayer new];
     _hole.fillRule = kCAFillRuleEvenOdd;
@@ -208,7 +210,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   _list.frame = CGRectMake(0, 0, kWidth, b.size.height);
   _list.scrollEnabled = _wanted > b.size.height + 0.5;
   UIBezierPath *shape = [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:kRadius], *hole = [UIBezierPath bezierPathWithRect:CGRectInset(b, -400, -400)];
-  _shadow.layer.shadowPath = shape.CGPath;
+  _shadow.layer.shadowPath = [UIBezierPath bezierPathWithRect:CGRectInset(b, -44.4, -44.4)].CGPath;
   [hole appendPath:shape];
   _hole.path = hole.CGPath;
 }

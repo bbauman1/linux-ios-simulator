@@ -56,6 +56,8 @@ import Foundation
     public var isFill: Bool, isDark: Bool
     /// Brightens what is below instead, as if lit from behind.
     public var isGlow = false
+    /// The shadow of a floating panel, which changes the colours behind it more than black does.
+    public var isPanelShadow = false
 }
 @_spi(Host) public struct RenderNode {
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
@@ -111,6 +113,8 @@ import Foundation
     var drag: DragHandler?
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.
     var pull: DragHandler?
+    /// The sheet can grow too, so `pull` also takes movements up.
+    var pullsBothWays = false
     /// Goes back, for a swipe that starts at the leading edge.
     var goBack: (() -> Void)?
     /// Moves the content by a finger movement in points. The flag says that the finger let go, so
@@ -120,6 +124,8 @@ import Foundation
     public var scrollAxes = Axis.Set.vertical, settlesOnTargets = false
     /// Moves the content past its end by some points, without changing the scroll position.
     var onStretch: ((CGSize) -> Void)?
+    /// Loads new content, once the finger has pulled far enough and lets go.
+    var onRefresh: (() -> Void)?
     var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
@@ -135,6 +141,7 @@ import Foundation
         /// Whether the keyboard starts sentences with a capital.
         public var capitalizes: () -> Bool
         public var focusChanged: (Bool) -> Void
+        var isInAlert = false
     }
 }
 
@@ -211,7 +218,9 @@ extension RenderNode {
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
         case .combineChildren:
+            let identifier = result.compactMap(\.identifier).first
             result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
+            if properties.identifier == nil { result[0].identifier = identifier }
             // Apple counts what the content covers, before clipping.
             let drawn = contentFrame.offsetBy(dx: origin.x, dy: origin.y).union(rect)
             result[0].frame = [drawn.minX, drawn.minY, drawn.width, drawn.height].map { Double($0) }

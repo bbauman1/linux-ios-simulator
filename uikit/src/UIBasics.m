@@ -136,6 +136,7 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
 - (void)dealloc { sr_release(_font); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (SrFont *)srFont { return _font; }
++ (UIFont *)simFontWithRenderer:(const SrFont *)f { return [[self alloc] initWithRenderer:sr_retain((SrFont *)f)]; }
 + (UIFont *)family:(const char *)f size:(CGFloat)s weight:(UIFontWeight)w italic:(bool)i {
   UIFont *font = [[self alloc] initWithRenderer:sr_font_create(f, s, RendererWeight(w), i)];
   font->_family = @(f);

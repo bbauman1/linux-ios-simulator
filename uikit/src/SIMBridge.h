@@ -13,6 +13,10 @@ static inline SrColor SIMColor(CGColorRef _Nullable c) {
 }
 
 // The objects behind CGPathRef, CGImageRef and CGContextRef.
+// What CFGetTypeID (objc-frameworks) asks objects that aren't Foundation's for. Core Foundation's own numbers are below 100.
+enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMTypeContext };
+#define SIM_TYPE_ID(n) - (unsigned long)sim_cfTypeID { return n; }
+
 @interface SIMCGColor : NSObject { @public CGFloat c[4]; }
 @end
 @interface SIMCGPath : NSObject { @public SrPath *_p; }
