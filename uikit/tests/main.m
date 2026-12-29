@@ -1195,6 +1195,127 @@ static void CaptureSwipe(CGPoint a, CGPoint b) {
   SIMHostAdvance(0);
 }
 // Measures from test-apps/scroll-probe.
+// Text that has to go around something, or whose glyphs a delegate or subclass changes
+@interface LayoutSpy : NSObject <NSLayoutManagerDelegate> @end
+@implementation LayoutSpy { @public BOOL _hides, _sets; NSUInteger _asked; }
+- (BOOL)respondsToSelector:(SEL)s {
+  if (s == @selector(layoutManager:shouldGenerateGlyphs:properties:characterIndexes:font:forGlyphRange:)) return _hides;
+  if (s == @selector(layoutManager:shouldSetLineFragmentRect:lineFragmentUsedRect:baselineOffset:inTextContainer:forGlyphRange:)) return _sets;
+  return [super respondsToSelector:s];
+}
+- (NSUInteger)layoutManager:(NSLayoutManager *)l shouldGenerateGlyphs:(const CGGlyph *)g properties:(const NSGlyphProperty *)p characterIndexes:(const NSUInteger *)c font:(UIFont *)f forGlyphRange:(NSRange)r {
+  _asked += r.length;
+  NSGlyphProperty *q = malloc(r.length * sizeof *q);
+  for (NSUInteger i = 0; i < r.length; i++) q[i] = [l.textStorage.string characterAtIndex:c[i]] == '*' ? NSGlyphPropertyNull : p[i];
+  [l setGlyphs:g properties:q characterIndexes:c font:f forGlyphRange:r];
+  free(q);
+  return r.length;
+}
+- (BOOL)layoutManager:(NSLayoutManager *)l shouldSetLineFragmentRect:(inout CGRect *)f lineFragmentUsedRect:(inout CGRect *)u baselineOffset:(inout CGFloat *)b inTextContainer:(NSTextContainer *)c forGlyphRange:(NSRange)r { f->size.height = 40; *b = 30; return YES; }
+@end
+@interface GlyphSpy : NSLayoutManager @end
+@implementation GlyphSpy { @public NSInteger _shown; }
+- (void)showCGGlyphs:(const CGGlyph *)g positions:(const CGPoint *)p count:(NSInteger)n font:(UIFont *)f textMatrix:(CGAffineTransform)m attributes:(NSDictionary *)a inContext:(CGContextRef)c {
+  _shown += n;
+  [super showCGGlyphs:g positions:p count:n font:f textMatrix:m attributes:a inContext:c];
+}
+@end
+@interface PlainShape : NSTextContainer @end
+@implementation PlainShape
+- (CGRect)lineFragmentRectForProposedRect:(CGRect)r atIndex:(NSUInteger)i writingDirection:(NSWritingDirection)d remainingRect:(CGRect *)rest { return [super lineFragmentRectForProposedRect:r atIndex:i writingDirection:d remainingRect:rest]; }
+@end
+static NSArray<NSString *> *LinesOf(NSLayoutManager *l) {
+  NSMutableArray *a = [NSMutableArray new];
+  [l enumerateLineFragmentsForGlyphRange:NSMakeRange(0, l.numberOfGlyphs) usingBlock:^(CGRect f, CGRect u, NSTextContainer *c, NSRange r, BOOL *stop) {
+    [a addObject:[NSString stringWithFormat:@"%lu+%lu %.1f %.1f %.1f %.1f", (unsigned long)r.location, (unsigned long)r.length, f.origin.y, f.size.height, u.size.width, [l locationForGlyphAtIndex:r.location].y]];
+  }];
+  return a;
+}
+static void TestLayoutManager(void) {
+  NSString *words = @"The quick brown fox jumps over the lazy dog and runs along the river until evening.\nThen it sleeps under an old tree, and nothing wakes it before the sun is up again.";
+  NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
+  style.lineSpacing = 3; style.paragraphSpacing = 7; style.headIndent = 12;
+  NSDictionary *look = @{NSFontAttributeName: [UIFont systemFontOfSize:15], NSParagraphStyleAttributeName: style};
+  NSTextStorage *(^text)(NSString *) = ^(NSString *s) { return [[NSTextStorage alloc] initWithString:s attributes:look]; };
+  // Line by line gives what the renderer's own layout gives.
+  NSTextStorage *s = text(words), *s2 = text(words);
+  NSLayoutManager *a = [NSLayoutManager new], *b = [NSLayoutManager new];
+  [s addLayoutManager:a]; [s2 addLayoutManager:b];
+  NSTextContainer *ca = [[NSTextContainer alloc] initWithSize:CGSizeMake(200, 0)], *cb = [[PlainShape alloc] initWithSize:CGSizeMake(200, 0)];
+  [a addTextContainer:ca]; [b addTextContainer:cb];
+  NSArray *la = LinesOf(a), *lb = LinesOf(b);
+  CHECK(la.count > 4 && [la isEqual:lb], "%s\n%s", la.description.UTF8String, lb.description.UTF8String);
+  CGRect ua = [a usedRectForTextContainer:ca], ub = [b usedRectForTextContainer:cb];
+  NEAR(ua.size.height, ub.size.height, 0.6); NEAR(ua.size.width, ub.size.width, 0.6);
+  for (NSUInteger i = 0; i < words.length; i += 23) {
+    CGRect r = [b boundingRectForGlyphRange:NSMakeRange(i, 1) inTextContainer:cb];
+    CHECK([b characterIndexForPoint:CGPointMake(CGRectGetMidX(r) - 0.5, CGRectGetMidY(r)) inTextContainer:cb fractionOfDistanceBetweenInsertionPoints:NULL] == i, "at %lu", (unsigned long)i);
+  }
+  // Around a picture on the right, then one in the middle with text on both sides
+  cb.exclusionPaths = @[[UIBezierPath bezierPathWithRect:CGRectMake(120, 0, 80, 40)]];
+  CHECK(!cb.simpleRectangularTextContainer);
+  CGRect f = [b lineFragmentRectForGlyphAtIndex:0 effectiveRange:NULL];
+  NEAR(CGRectGetMaxX(f), 120, 0.01);
+  NEAR([b lineFragmentRectForGlyphAtIndex:words.length - 1 effectiveRange:NULL].size.width, 200, 0.01);
+  CHECK(LinesOf(b).count > la.count);
+  cb.size = CGSizeMake(300, 0);
+  cb.exclusionPaths = @[[UIBezierPath bezierPathWithOvalInRect:CGRectMake(110, -30, 80, 100)]];
+  NSRange first, second;
+  f = [b lineFragmentRectForGlyphAtIndex:0 effectiveRange:&first];
+  CGRect g = [b lineFragmentRectForGlyphAtIndex:NSMaxRange(first) effectiveRange:&second];
+  CHECK(f.origin.y == g.origin.y && CGRectGetMaxX(f) < 125 && g.origin.x > 175, "%g to %g, then from %g", f.origin.x, CGRectGetMaxX(f), g.origin.x);
+  // What doesn't fit goes on in the next container.
+  cb.exclusionPaths = @[];
+  cb.size = CGSizeMake(200, 45);
+  NSTextContainer *next = [[NSTextContainer alloc] initWithSize:CGSizeMake(150, 0)];
+  [b addTextContainer:next];
+  NSRange r1 = [b glyphRangeForTextContainer:cb], r2 = [b glyphRangeForTextContainer:next];
+  CHECK(r1.length && NSMaxRange(r1) == r2.location && NSMaxRange(r2) == words.length, "%s %s", NSStringFromRange(r1).UTF8String, NSStringFromRange(r2).UTF8String);
+  CHECK([b textContainerForGlyphAtIndex:words.length - 1 effectiveRange:NULL] == next);
+  NEAR([b lineFragmentRectForGlyphAtIndex:r2.location effectiveRange:NULL].origin.y, 0, 0.01);
+  [b removeTextContainerAtIndex:1];
+  [b ensureLayoutForTextContainer:cb];
+  CHECK([b firstUnlaidCharacterIndex] == NSMaxRange(r1), "%lu", (unsigned long)b.firstUnlaidCharacterIndex);
+  // An ellipsis hides the rest.
+  ca.maximumNumberOfLines = 2; ca.lineBreakMode = NSLineBreakByTruncatingTail;
+  NSRange last, hidden;
+  [a lineFragmentRectForGlyphAtIndex:30 effectiveRange:&last];
+  hidden = [a truncatedGlyphRangeInLineFragmentForGlyphAtIndex:last.location];
+  CHECK(hidden.location != NSNotFound && hidden.location > last.location && NSMaxRange(hidden) == words.length, "%s in %s", NSStringFromRange(hidden).UTF8String, NSStringFromRange(last).UTF8String);
+  // A delegate hides the marks and sets the line height.
+  LayoutSpy *spy = [LayoutSpy new];
+  spy->_hides = YES;
+  NSTextStorage *marked = text(@"some *bold* words"), *plain = text(@"some bold words");
+  NSLayoutManager *m = [NSLayoutManager new], *p = [NSLayoutManager new];
+  NSTextContainer *cm = [[NSTextContainer alloc] initWithSize:CGSizeZero], *cp = [[NSTextContainer alloc] initWithSize:CGSizeZero];
+  [marked addLayoutManager:m]; [plain addLayoutManager:p]; [m addTextContainer:cm]; [p addTextContainer:cp];
+  CHECK([m usedRectForTextContainer:cm].size.width > [p usedRectForTextContainer:cp].size.width + 5);
+  m.delegate = spy;
+  NEAR([m usedRectForTextContainer:cm].size.width, [p usedRectForTextContainer:cp].size.width, 0.6);
+  CHECK(spy->_asked == marked.length && [m propertyForGlyphAtIndex:5] == NSGlyphPropertyNull && [p propertyForGlyphAtIndex:4] == NSGlyphPropertyElastic && [p CGGlyphAtIndex:0] != 0);
+  spy = [LayoutSpy new]; spy->_sets = YES;
+  p.delegate = spy;
+  NEAR([p lineFragmentRectForGlyphAtIndex:0 effectiveRange:NULL].size.height, 40, 0.01); NEAR([p locationForGlyphAtIndex:0].y, 30, 0.01);
+  // The empty line after a newline
+  NSTextStorage *open = text(@"one\n");
+  NSLayoutManager *e = [NSLayoutManager new];
+  [open addLayoutManager:e]; [e addTextContainer:[[NSTextContainer alloc] initWithSize:CGSizeMake(200, 0)]];
+  CHECK(e.extraLineFragmentRect.size.height > 10 && e.extraLineFragmentRect.origin.y > 10 && LinesOf(e).count == 1, "%s", NSStringFromCGRect(e.extraLineFragmentRect).UTF8String);
+  CHECK(a.extraLineFragmentTextContainer == nil);
+  // A subclass that draws the glyphs itself draws the same picture.
+  NSData *(^draw)(NSLayoutManager *) = ^(NSLayoutManager *l) {
+    NSTextStorage *t = text(words);
+    NSTextContainer *c = [[NSTextContainer alloc] initWithSize:CGSizeMake(200, 0)];
+    [t addLayoutManager:l]; [l addTextContainer:c];
+    return UIImagePNGRepresentation([[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 200)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [l drawGlyphsForGlyphRange:NSMakeRange(0, l.numberOfGlyphs) atPoint:CGPointMake(0, 4)]; }]);
+  };
+  GlyphSpy *own = [GlyphSpy new];
+  NSData *one = draw([NSLayoutManager new]), *two = draw(own);
+  CHECK(own->_shown > 100, "%ld glyphs", (long)own->_shown);
+  CHECK(one.length > 500 && [one isEqual:two], "%lu and %lu bytes", (unsigned long)one.length, (unsigned long)two.length);
+  [one writeToFile:@"/tmp/out/layout-a.png" atomically:YES]; [two writeToFile:@"/tmp/out/layout-b.png" atomically:YES];
+}
+
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
   gWindow.rootViewController = c;
@@ -2018,7 +2139,8 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager();
+    TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
