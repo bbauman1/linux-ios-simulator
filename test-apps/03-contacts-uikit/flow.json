@@ -1,0 +1,12 @@
+{
+  "scenarios": [
+    { "steps": [
+      { "shot": "list" },
+      { "tap": "toggleCities" }, { "shot": "without-cities" },
+      { "swipe": [200, 700, 200, 300] }, { "wait": 1 }, { "shot": "scrolled" }
+    ] },
+    { "steps": [{ "tap": "contact-barnes" }, { "shot": "detail" }, { "tapLabel": "Contacts" }, { "shot": "back-to-list" }] },
+    { "steps": [{ "tapLabel": "Search" }, { "type": "an" }, { "shot": "search" }] },
+    { "steps": [{ "swipeLeft": "contact-aziz" }, { "wait": 1 }, { "shot": "after-swipe-delete" }] }
+  ]
+}
