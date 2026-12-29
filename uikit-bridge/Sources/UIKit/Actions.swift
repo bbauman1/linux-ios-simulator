@@ -42,7 +42,7 @@ public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String
         let f = unsafeBitCast(f, to: ((T, _SIMArguments) -> Any?).self)
         m.actions[name] = { o, a in f(o as! T, _SIMArguments(a: a)) }
     }
-    _classes.members[ObjectIdentifier(c)] = m
+    if _classes.members.updateValue(m, forKey: ObjectIdentifier(c)) == nil { _classes.registered.append(c) }
 }
 public struct _SIMArguments {
     var a: [Any?]

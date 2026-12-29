@@ -326,12 +326,14 @@ void CTRunDraw(CTRunRef run, CGContextRef c, CFRange n) {
   const SrColor color = fill ? SIMColor(ColorOf(fill)) : sr_rgba(0, 0, 0, 1);
   if (own) sr_context_set_fill_color(g, color);
   const double outline = [d[NSStrokeWidthAttributeName] doubleValue];  // percent of the size; below 0 fills too
-  if (outline <= 0) Glyphs(g, r->_font.srFont, r->_glyphs + w.location, r->_at + w.location, w.length);
-  if (outline) {
+  const CGTextDrawingMode mode = SIMTextMode(c) % 4;
+  const BOOL modeStrokes = mode == kCGTextStroke || mode == kCGTextFillStroke;
+  if (mode != kCGTextInvisible && mode != kCGTextStroke && outline <= 0) Glyphs(g, r->_font.srFont, r->_glyphs + w.location, r->_at + w.location, w.length);
+  if (mode != kCGTextInvisible && (outline || modeStrokes)) {
     id stroke = d[KEY(kCTStrokeColorAttributeName)] ?: d[NSStrokeColorAttributeName];
     if (stroke) sr_context_set_stroke_color(g, SIMColor(ColorOf(stroke)));
-    else if (own) sr_context_set_stroke_color(g, color);
-    sr_context_set_line_width(g, fabs(outline) / 100 * r->_font.pointSize);
+    else if (own && outline) sr_context_set_stroke_color(g, color);
+    if (outline) sr_context_set_line_width(g, fabs(outline) / 100 * r->_font.pointSize);
     for (CFIndex i = w.location; i < w.location + w.length; i++) {
       if (r->_glyphs[i] == kNoGlyph) continue;
       SrPath *p = sr_font_copy_glyph_path(r->_font.srFont, r->_glyphs[i]), *q = sr_path_copy_transformed(p, (SrAffine){1, 0, 0, 1, r->_at[i].x, -r->_at[i].y});

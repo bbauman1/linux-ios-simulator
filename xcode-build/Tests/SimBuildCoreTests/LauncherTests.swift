@@ -35,6 +35,20 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: folder + "/mine.txt"))
     }
 
+    @Test func offersOnlyTheListedFonts() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for (name, text) in [("Listed.ttf", ""), ("Other.ttf", ""), ("Info.plist", "<plist><dict><key>UIAppFonts</key><array><string>Listed.ttf</string><string>Missing.ttf</string></array></dict></plist>")] {
+            try Files.writeIfChanged(text, to: folder + "/App.app/" + name)
+        }
+        let product = BuiltProduct(target: "App/App", kind: .application, path: folder + "/App.app", executable: folder + "/App.app/App",
+                                   infoPlist: nil, bundleIdentifier: "dev.simulator.app", moduleName: "App")
+        let launcher = try AppLauncher(product: product, dataFolder: folder + "/data", toolchain: Toolchain())
+        for _ in 0..<2 { try launcher.prepareContainer() }
+        let path = try #require(launcher.environment(["SIMRENDER_FONT_PATH": "/fonts"])["SIMRENDER_FONT_PATH"])
+        #expect(path.hasPrefix("/fonts:"))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: String(path.dropFirst(7))) == ["Listed.ttf"])
+    }
+
     @Test func setsTheEnvironment() throws {
         var toolchain = Toolchain()
         toolchain.librarySearchPaths = ["/sdk/lib"]

@@ -137,7 +137,11 @@ typedef enum {  // same numbering as CGBlendMode
     SR_BLEND_PLUS_LIGHTER,
     // For what sits on Liquid Glass and lets the light behind through, measured on the tab bar and alerts of iOS 27.2:
     // coloured labels, and the capsule that marks a selection (any opaque colour; only its shape counts).
-    SR_BLEND_GLASS_TINT_LIGHT = 100, SR_BLEND_GLASS_TINT_DARK, SR_BLEND_GLASS_FILL_LIGHT, SR_BLEND_GLASS_FILL_DARK
+    SR_BLEND_GLASS_TINT_LIGHT = 100, SR_BLEND_GLASS_TINT_DARK, SR_BLEND_GLASS_FILL_LIGHT, SR_BLEND_GLASS_FILL_DARK,
+    // The shadow of iOS 18's menus, which changes the colours behind more than black does. For a layer that holds only the
+    // shadow, in black, with the panel's own area masked out. Its place and size, also measured: a shadow path of the panel's
+    // rectangle grown by 44.4 points on each side, shadow opacity 0.087, radius 37.5, no offset.
+    SR_BLEND_MENU_SHADOW = 110
 } SrBlendMode;
 typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
@@ -167,7 +171,12 @@ SR_API void sr_context_concat(SrContext *, SrAffine);
 SR_API SrAffine sr_context_get_ctm(const SrContext *);  // excludes the scale factor
 SR_API void sr_context_clip_rect(SrContext *, SrRect);
 SR_API void sr_context_clip_path(SrContext *, const SrPath *, bool even_odd);
+// Clips by an image's alpha, or by its brightness if it is opaque. `upside_down` for contexts whose y axis points up.
+SR_API void sr_context_clip_image(SrContext *, const SrImage *, SrRect, bool upside_down);
+SR_API void sr_context_reset_clip(SrContext *);  // until the state is restored; clips by an image stay
 SR_API SrRect sr_context_get_clip_bounds(const SrContext *);
+// The outline that stroking the path would fill, with the line width, dashes and so on in force.
+SR_API SrPath *sr_context_copy_stroke_outline(const SrContext *, const SrPath *);
 
 // Graphics state, saved and restored with the context.
 SR_API void sr_context_set_fill_color(SrContext *, SrColor);
