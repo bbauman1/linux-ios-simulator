@@ -1,7 +1,7 @@
 # linux-ios-simulator
 
 Run iOS apps on Linux, from source, without a Mac. Your app is built from its Xcode project into a native Linux program,
-against clean-room versions of SwiftUI, UIKit and Apple's other frameworks. Use it in a browser, or let a coding agent drive it.
+against independently written versions of SwiftUI, UIKit and Apple's other frameworks. Use it in a browser, or let a coding agent drive it.
 
 **Early days.** Our own test apps run. Third-party apps don't yet.
 
@@ -29,8 +29,9 @@ against clean-room versions of SwiftUI, UIKit and Apple's other frameworks. Use 
 
 | | Status |
 | --- | --- |
-| SwiftUI apps | ✅ 9 of our 14 test apps run and closely match iOS 18: lists, forms, navigation, tabs, menus, alerts, date pickers, animations, saved data |
-| UIKit apps | ✅ 8 of our 14 test apps run from their Swift source and closely match iOS 18: tables, collection views, tabs, Auto Layout, navigation, controls, alerts, calendars |
+| SwiftUI apps | ✅ 10 of our 14 test apps run and closely match iOS 18: lists, forms, navigation, tabs, menus, alerts, date pickers, animations, saved data |
+| UIKit apps | ✅ 9 of our 14 test apps run from their Swift source and closely match iOS 18: tables, collection views, tabs, Auto Layout, navigation, controls, alerts, calendars |
+| SwiftUI and UIKit in one app | ✅ Works in both directions |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
 | System frameworks | 🟡 SwiftData, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
@@ -93,7 +94,6 @@ Coding agents can also connect over MCP, with `./sim mcp`.
 
 ## To do
 
-- [ ] SwiftUI and UIKit in the same app through `./sim` (it works with a manual build of [`uikit-bridge/`](uikit-bridge))
 - [ ] Sheet sizes, popovers and UIKit context menus
 - [ ] Liquid Glass sheets and menus
 - [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, string catalogs, swipe buttons
@@ -118,3 +118,11 @@ Coding agents can also connect over MCP, with `./sim mcp`.
 | [`contracts/`](contracts), [`docs/`](docs) | Shared formats, and the plan |
 
 The simulator contains no Apple code, fonts or icons. `test-apps/` also holds screenshots from Apple's simulator, used only for comparison.
+
+## Legal
+
+This is an independent project. It is not affiliated with, authorized, sponsored or otherwise approved by Apple Inc.
+Apple, iPhone, iPad, Mac, SF Symbols, Swift, SwiftUI and Xcode are trademarks of Apple Inc. IOS is a trademark or
+registered trademark of Cisco in the U.S. and other countries. They are used here only to say what the project works with.
+
+[THIRD_PARTY.md](THIRD_PARTY.md) lists the software this project uses, with licenses.

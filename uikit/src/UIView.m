@@ -10,6 +10,7 @@ static BOOL gAnimationsEnabled = YES;
   __weak UIView *_superview;
   __weak UIWindow *_window;
   NSMutableArray<UIGestureRecognizer *> *_recognizers;
+  NSMutableArray<id<UIInteraction>> *_interactions;
   UIColor *_tint;
   UIViewTintAdjustmentMode _tintAdjustmentMode;
   UITraitCollection *_traits;  // in effect when last checked
@@ -368,6 +369,24 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
 - (void)simTextSizeChanged {}
+
+#pragma mark Interactions
+- (NSArray *)interactions { return _interactions ? [_interactions copy] : @[]; }
+- (void)setInteractions:(NSArray *)is { for (id i in self.interactions) if (![is containsObject:i]) [self removeInteraction:i]; for (id i in is) [self addInteraction:i]; }
+- (void)addInteraction:(id<UIInteraction>)i {
+  if ([_interactions containsObject:i]) return;
+  [i.view removeInteraction:i];
+  if (!_interactions) _interactions = [NSMutableArray new];
+  [i willMoveToView:self];
+  [_interactions addObject:i];
+  [i didMoveToView:self];
+}
+- (void)removeInteraction:(id<UIInteraction>)i {
+  if (![_interactions containsObject:i]) return;
+  [i willMoveToView:nil];
+  [_interactions removeObject:i];
+  [i didMoveToView:nil];
+}
 
 #pragma mark Gestures
 - (NSArray *)gestureRecognizers { return _recognizers.count ? [_recognizers copy] : nil; }

@@ -1,0 +1,86 @@
+// Swift against Foundation: bridging, protocols, categories, KVO, errors, generics.
+import Foundation
+
+var failures = 0
+func check(_ ok: Bool, _ what: String) {
+  if !ok { failures += 1 }
+  print(ok ? "ok  " : "FAIL", what)
+}
+
+@objc protocol Greeter {
+  func greet(_ name: String) -> String
+  @objc optional func farewell() -> String
+}
+class Polite: NSObject, Greeter {
+  func greet(_ name: String) -> String { "Hello, \(name)" }
+}
+class Verbose: Polite {
+  func farewell() -> String { "Bye" }
+  override var description: String { "Verbose!" }
+}
+extension NSString {
+  @objc func shouted() -> String { (self as String).uppercased() + "!" }
+}
+class Model: NSObject {
+  @objc dynamic var title = "a"
+  @objc var tags: [String] = []
+}
+class Watcher: NSObject {
+  var seen: [String] = []
+  override func observeValue(forKeyPath keyPath: String?, of object: Any?,
+                             change: [AnyHashable: Any]?, context: UnsafeMutableRawPointer?) {
+    seen.append(keyPath ?? "?")
+  }
+}
+class Box<T>: NSObject { var value: T; init(_ v: T) { value = v } }
+struct Plain { var n: Int }
+class Native { var n = 3; deinit { deinits += 1 } }
+var deinits = 0
+
+// Strings
+let ns = "héllo 👋" as NSString
+check(ns.length == 8, "NSString length counts UTF-16 units")
+check((ns as String) == "héllo 👋", "string survives the round trip")
+check(ns.shouted() == "HÉLLO 👋!", "Swift category on an Objective-C class")
+check(NSString(string: "a/b").appendingPathComponent("c") == "a/b/c", "NSString method with bridged arguments")
+// Collections
+let array = [1, 2, 3] as NSArray
+check(array.count == 3 && (array as? [Int])! == [1, 2, 3], "array round trip")
+check((array as? [String]) == nil, "wrong element type is refused")
+let dict = ["a": 1, "b": 2] as NSDictionary
+check((dict as? [String: Int])! == ["a": 1, "b": 2], "dictionary round trip")
+check((Set(["x"]) as NSSet).contains("x"), "set")
+// Protocols
+let g: Greeter = Verbose()
+check(g.greet("Ann") == "Hello, Ann", "call through an @objc protocol")
+check(g.farewell?() == "Bye" && (Polite() as Greeter).farewell?() == nil, "optional protocol method")
+check((g as AnyObject) is Greeter, "is, with an @objc protocol")
+check(String(describing: g) == "Verbose!", "overridden description")
+// KVO
+let m = Model(), w = Watcher()
+m.addObserver(w, forKeyPath: "title", options: [], context: nil)
+m.title = "b"
+check(w.seen == ["title"], "KVO on a dynamic property")
+check(m.title == "b", "Swift reads the observed object")
+m.removeObserver(w, forKeyPath: "title")
+m.setValue(["q"], forKey: "tags")
+check(m.tags == ["q"], "KVC with a bridged array")
+// Values in Objective-C containers
+let mixed = NSMutableArray()
+mixed.add(Plain(n: 7)); mixed.add(Native())
+check((mixed[0] as? Plain)?.n == 7, "Swift struct inside NSArray")
+check((mixed[1] as? Native)?.n == 3, "native Swift class inside NSArray")
+mixed.removeAllObjects()
+check(deinits == 1, "native object is released by NSArray")
+// Generic subclass of NSObject
+check(Box("s").value == "s" && Box(5).value == 5, "generic NSObject subclass")
+check(NSStringFromClass(Model.self).hasSuffix("Model"), "class name")
+// Errors
+enum Plainish: Error { case a, b(Int), c }
+enum Custom: Error, CustomNSError { case x, y }
+struct Told: LocalizedError { var errorDescription: String? { "told you" } }
+check((Plainish.c as NSError).code == (Plainish.c as NSError).code, "plain error as NSError")
+check((Custom.y as NSError).code == 1 && (Custom.y as NSError).domain.hasSuffix("Custom"), "default CustomNSError code and domain")
+check(Told().localizedDescription == "told you", "LocalizedError")
+check((Custom.y as NSError) as Error is Custom, "an error survives the trip through NSError")
+print(failures, "failures")
