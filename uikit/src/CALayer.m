@@ -411,7 +411,10 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (CGRect)convertRect:(CGRect)r toLayer:(CALayer *)l { return ConvertRect(r, ^(CGPoint p) { return [self convertPoint:p toLayer:l]; }); }
 - (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
 
-- (instancetype)initWithLayer:(id)other { return [self init]; }
+- (instancetype)initWithLayer:(id)other {
+  if ((self = [self init]) && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
+  return self;
+}
 - (instancetype)presentationLayer {
   CALayer *copy = [[[self class] alloc] initWithLayer:self];
   double v[64], now = SIMNow();

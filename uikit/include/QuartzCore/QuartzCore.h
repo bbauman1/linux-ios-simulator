@@ -19,6 +19,9 @@ CG_EXTERN CATransform3D CATransform3DRotate(CATransform3D t, CGFloat angle, CGFl
 CG_EXTERN CATransform3D CATransform3DConcat(CATransform3D a, CATransform3D b);
 CG_EXTERN CATransform3D CATransform3DMakeAffineTransform(CGAffineTransform m);
 CG_EXTERN bool CATransform3DIsAffine(CATransform3D t);
+CG_EXTERN bool CATransform3DEqualToTransform(CATransform3D a, CATransform3D b);
+/// The transform itself if it can't be undone.
+CG_EXTERN CATransform3D CATransform3DInvert(CATransform3D t);
 CG_EXTERN CGAffineTransform CATransform3DGetAffineTransform(CATransform3D t);
 
 @interface NSValue (CATransform3DAdditions)
@@ -132,6 +135,16 @@ typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U
 @property(nullable, nonatomic, copy) NSDictionary<NSString *, id<CAAction>> *actions;
 @end
 
+CG_EXTERN NSString *const kCAOnOrderIn, *const kCAOnOrderOut, *const kCATransition;
+@interface CALayer (CALayerDefaults)
+/// What a property holds in a new layer. nil for plain zeros.
++ (nullable id)defaultValueForKey:(NSString *)key;
+/// For subclasses: whether a change of this property needs a new picture. NO here, and only asked by apps so far.
++ (BOOL)needsDisplayForKey:(NSString *)key;
+/// Kept, but not drawn.
+@property(nullable, nonatomic, copy) NSArray *filters, *backgroundFilters;
+@property(nullable, nonatomic, strong) id compositingFilter;
+@end
 @interface CALayer (CALayerAnimations)
 - (void)addAnimation:(CAAnimation *)anim forKey:(nullable NSString *)key;
 - (nullable __kindof CAAnimation *)animationForKey:(NSString *)key;
@@ -170,3 +183,6 @@ CG_EXTERN CAShapeLayerLineJoin const kCALineJoinMiter, kCALineJoinRound, kCALine
 @end
 
 NS_ASSUME_NONNULL_END
+#if __has_include(<OpenGLES/EAGLDrawable.h>)
+#import <OpenGLES/EAGLDrawable.h>
+#endif

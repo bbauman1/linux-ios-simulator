@@ -1,3 +1,7 @@
 module CoreGraphics [system] { header "CoreGraphics/CoreGraphics.h" export * }
 module QuartzCore [system] { header "QuartzCore/QuartzCore.h" export * }
-module UIKit [system] { umbrella header "UIKit/UIKit.h" export * }
+module UIKit [system] {
+  umbrella header "UIKit/UIKit.h"
+  export *
+  module UIGestureRecognizerSubclass {}  // UIKit.h has it all; this makes the import compile
+}
