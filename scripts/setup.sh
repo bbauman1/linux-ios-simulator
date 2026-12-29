@@ -11,7 +11,7 @@ mkdir -p "$logs" "$stamps"
 packages=(ffmpeg clang cmake lld ninja-build generate-ninja pkg-config git curl python3 binutils
   libharfbuzz-dev libicu-dev libfreetype-dev libpng-dev libjpeg-turbo8-dev libwebp-dev libexpat1-dev zlib1g-dev
   libcurl4-openssl-dev libxml2-dev libncurses-dev libsqlite3-dev libstdc++-13-dev libedit2 python3-pil
-  autoconf automake build-essential libffi-dev libgnutls28-dev libxslt1-dev libssl-dev tzdata uuid-dev
+  hyphen-en-us autoconf automake build-essential libffi-dev libgnutls28-dev libxslt1-dev libssl-dev tzdata uuid-dev
   fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji fonts-noto-core fonts-noto-cjk)
 if ! dpkg -s "${packages[@]}" > /dev/null 2>&1; then
   echo "Installing Ubuntu packages"
@@ -62,11 +62,11 @@ swift_toolchain() { python3 -I scripts/fetch-swift.py "$sim/swift" && "$sim/swif
 simbuild() {
   swift build --package-path xcode-build --scratch-path "$sim/build/simbuild" -c release --product simbuild
 }
-# A folder of modules is replaced as a whole, so nothing stale stays behind.
-replace() { rm -rf "$sim/modules/$1"; mkdir -p "$sim/modules"; mv "$sim/modules/.new-$1" "$sim/modules/$1"; }
+# A folder of modules is replaced as a whole, so nothing stale stays behind. Apps built with the old one would crash.
+replace() { rm -rf "$sim/apps"; rm -rf "$sim/modules/$1"; mkdir -p "$sim/modules"; mv "$sim/modules/.new-$1" "$sim/modules/$1"; }
 swiftui() {
   rm -rf "$sim/modules/.new-swiftui"
-  SIMRENDER_DIR=$sim/render SIMSYMBOLS_DIR=$sim/symbols SIMFRAMEWORKS_DIR=$sim/modules/uikit swiftui/scripts/build-module.sh "$sim/modules/.new-swiftui"
+  SIMRENDER_DIR=$sim/render SIMSYMBOLS_DIR=$sim/symbols SIMFRAMEWORKS_DIR=$sim/modules/frameworks swiftui/scripts/build-module.sh "$sim/modules/.new-swiftui"
   replace swiftui
 }
 os_modules() { rm -rf "$sim/modules/.new-os"; xcode-build/runtime/os/build.sh "$sim/modules/.new-os"; replace os; }
@@ -83,11 +83,9 @@ objc_runtime() {
 uikit() {
   rm -rf "$sim/build/uikit"  # leftovers of an older layout can break the build
   SWIFT_USR=$sim/swift/usr GNUSTEP=$sim/gnustep FRAMEWORKS=$sim/modules/frameworks RENDERING=$sim/render SYMBOLS=$sim/symbols \
-    SIMLINK_DIR=$root/viewer/link uikit-bridge/scripts/build.sh "$sim/build/uikit"
+    SWIFTUI=$sim/modules/swiftui SIMLINK_DIR=$root/viewer/link uikit-bridge/scripts/build.sh "$sim/build/uikit"
   rm -rf "$sim/modules/.new-uikit"; mkdir -p "$sim/modules"
   cp -r "$sim/build/uikit/lib" "$sim/modules/.new-uikit"
-  # The bridge leaves ImageIO out. With it, this folder has all of frameworks and replaces it.
-  cp -r "$sim"/modules/frameworks/*ImageIO* "$sim/modules/.new-uikit/"
   install -m 755 "$sim/build/uikit/simrewrite" "$sim/modules/.new-uikit/"
   cp "$sim/build/uikit/selectors.json" "$sim/modules/.new-uikit/"
   replace uikit
@@ -105,23 +103,23 @@ part os xcode-build/runtime/os os_modules & a=$!
 part frameworks "frameworks rendering/include" frameworks & b=$!
 part simbuild "xcode-build/Sources xcode-build/Package.swift xcode-build/Package.resolved" simbuild & c=$!
 finish $a $b $c
-under_uikit="uikit/include uikit/src uikit/CMakeLists.txt uikit-bridge frameworks rendering/include symbols/include viewer/link"
-part uikit "$under_uikit" uikit & a=$!
+under_swiftui="frameworks rendering/include symbols/include viewer/link swiftui"
+part swiftui "$under_swiftui" swiftui & a=$!
 finish $a
-part swiftui "swiftui $under_uikit" swiftui & a=$!
+part uikit "$under_swiftui uikit/include uikit/src uikit/CMakeLists.txt uikit-bridge" uikit & a=$!
 finish $a
 
 python3 -I - "$sim" <<'PY'
 import json, sys
 sim = sys.argv[1]
-modules = [f"{sim}/modules/{name}" for name in ("swiftui", "os", "uikit")]
+modules = [f"{sim}/modules/{name}" for name in ("uikit", "os")]  # the UIKit build has a copy of SwiftUI and the frameworks
 json.dump({
     "swiftc": f"{sim}/swift/usr/bin/swiftc", "hostSwift": f"{sim}/swift/usr/bin/swift", "hostSwiftc": f"{sim}/swift/usr/bin/swiftc",
     "moduleSearchPaths": modules, "librarySearchPaths": modules,
     "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock"],
     "runtimeLibraryPaths": [f"{sim}/render/lib", f"{sim}/symbols/lib", f"{sim}/swift/usr/lib/swift/linux", f"{sim}/gnustep/lib"],
     "modulePathsWhenImported": {"Darwin": [f"{sim}/modules/uikit/darwin/include"]},
-    "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers"],
+    "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays"],
     "sourceRewriter": [f"{sim}/modules/uikit/simrewrite", "--selectors", f"{sim}/modules/uikit/selectors.json"],
     "environment": {"SWIFTUI_HOST": f"{sim}/modules/swiftui/libSimRenderHost.so"},
 }, open(f"{sim}/toolchain.json", "w"), indent=2)
