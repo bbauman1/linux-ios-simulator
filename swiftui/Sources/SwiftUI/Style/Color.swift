@@ -211,7 +211,7 @@ extension EnvironmentValues { var isTintDimmed: Bool { get { self[TintDimmedKey.
 /// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
-    func paint(in env: EnvironmentValues) -> Paint { env.isTintDimmed ? .color(Color.gray.resolve(in: env)) : env.tint?.paint(in: env.withoutTint) ?? .color(Color.accentColor.resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint { env.isTintDimmed ? .color((env.usesGlass ? Color.gray : .adaptive(0x949494, 0x737373)).resolve(in: env)) : env.tint?.paint(in: env.withoutTint) ?? .color(Color.accentColor.resolve(in: env)) }
 }
 public struct BackgroundStyle: PaintableStyle {
     public init() {}

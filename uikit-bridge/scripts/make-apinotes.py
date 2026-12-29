@@ -53,6 +53,7 @@ UINotificationFeedbackType UINotificationFeedbackGenerator.FeedbackType
 UIListContentTextProperties UIListContentConfiguration.TextProperties
 UIListContentImageProperties UIListContentConfiguration.ImageProperties
 UIButtonConfiguration UIButton.Configuration
+UITabBarMinimizeBehavior UITabBarController.MinimizeBehavior
 UIButtonConfigurationSize UIButtonConfigurationSize
 UIButtonConfigurationTitleAlignment UIButtonConfigurationTitleAlignment
 UIButtonConfigurationCornerStyle UIButtonConfigurationCornerStyle
@@ -91,6 +92,18 @@ UIImage +systemImageNamed:withConfiguration: init(systemName:withConfiguration:)
 UIImage +systemImageNamed:compatibleWithTraitCollection: init(systemName:compatibleWith:)
 UIImage +imageNamed:inBundle:withConfiguration: init(named:in:with:)
 UIFont +systemFontOfSize: systemFont(ofSize:)
+UIBarButtonItem +fixedSpaceItem fixedSpace()
+UIBarButtonItem +fixedSpaceItemOfWidth: fixedSpace(_:)
+UIBarButtonItem +flexibleSpaceItem flexibleSpace()
+UITab initWithTitle:image:identifier:viewControllerProvider: init(title:image:identifier:viewControllerProvider:)
+UISearchTab initWithViewControllerProvider: init(viewControllerProvider:)
+UITabAccessory initWithContentView: init(contentView:)
+UICornerRadius +fixedRadius: fixed(_:)
+UICornerRadius +containerConcentricRadius containerConcentric()
+UICornerRadius +containerConcentricRadiusWithMinimum: containerConcentric(minimum:)
+UICornerConfiguration +capsuleConfiguration capsule()
+UICornerConfiguration +capsuleConfigurationWithMaximumRadius: capsule(maximumRadius:)
+UICornerConfiguration +configurationWithUniformRadius: corners(radius:)
 UIBarButtonItem initWithImage:style:target:action: init(image:style:target:action:)
 UIActivityIndicatorView initWithActivityIndicatorStyle: init(style:)
 UIControl actionsForTarget:forControlEvent: actions(forTarget:forControlEvent:)
@@ -170,6 +183,10 @@ UIButtonConfiguration +borderlessButtonConfiguration borderless()
 UIButtonConfiguration +borderedButtonConfiguration bordered()
 UIButtonConfiguration +borderedTintedButtonConfiguration borderedTinted()
 UIButtonConfiguration +borderedProminentButtonConfiguration borderedProminent()
+UIButtonConfiguration +glassButtonConfiguration glass()
+UIButtonConfiguration +prominentGlassButtonConfiguration prominentGlass()
+UIButtonConfiguration +clearGlassButtonConfiguration clearGlass()
+UIButtonConfiguration +prominentClearGlassButtonConfiguration prominentClearGlass()
 """
 anchors = ""
 for relation, name in [("EqualTo", "equalTo"), ("GreaterThanOrEqualTo", "greaterThanOrEqualTo"), ("LessThanOrEqualTo", "lessThanOrEqualTo")]:

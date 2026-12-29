@@ -465,7 +465,7 @@ extension NavigationLink where Label == Text, Destination == Never {
 // MARK: - Presentations
 
 struct Presentation: Identifiable {
-    enum Kind { case sheet, cover, alert, dialog, floating }
+    enum Kind { case sheet, popover, cover, alert, dialog, floating }
     let id: Int, kind: Kind, anchor: FloatingAnchor?, content: AnyView
     let dismiss: @MainActor () -> Void
 }
@@ -479,6 +479,8 @@ struct PresentationRoot<Content: View>: View {
     @State private var presented: [Presentation] = []
     @State private var motion = Animation.present
     @State private var editMode = EditMode.inactive
+    /// Sheets that leave part of the screen behind them uncovered.
+    @State private var partial: Set<Int> = []
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }
         ZStack {
@@ -496,7 +498,7 @@ struct PresentationRoot<Content: View>: View {
                     $0.transforms = [.scale(x: scale, y: scale, anchor: .center)]
                     $0.blurRadius = holdsPreview ? 10 : 0
                 }
-                .modifyItems { [isCard = presented.contains { $0.kind == .sheet }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
+                .modifyItems { [isCard = presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
                 .observePreference(PresentationKey.self) { new in
                     let old = Set(presented.map(\.id)), ids = Set(new.map(\.id))
                     if let opened = new.first(where: { !old.contains($0.id) }) { motion = opened.kind == .floating ? .menuOpen : .present }
@@ -506,30 +508,26 @@ struct PresentationRoot<Content: View>: View {
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
             // Behind a held view.
             if holdsPreview { Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
-            ForEach(presented) { PresentationView(item: $0) }
+            ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } }) }
         }
         .animation(motion, value: presented.map(\.id))
         .environment(\.editMode, $editMode)
     }
 }
 private struct PresentationView: View {
-    let item: Presentation
-    @Environment(\.isInSheet) private var isInSheet
+    let item: Presentation, setFull: @MainActor (Bool) -> Void
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         switch item.kind {
         case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
         case .sheet:
-            ZStack {
-                // The first sheet turns the screen behind it into a card that is dimmed already.
-                Color.black.opacity(isInSheet ? 0.12 : 0).ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss)
-                item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground)
-                    .clipShape(SheetShape()).padding(.top, 10).modifier(SheetPull(dismiss: item.dismiss)).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
-            }
+            SheetView(item: item, setFull: setFull)
+        case .popover:
+            PopoverView(item: item, setFull: setFull)
         case .alert, .dialog:
             ZStack(alignment: item.kind == .alert ? .center : .bottom) {
                 Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea()
-                item.content.padding(item.kind == .alert ? 0 : 8)
+                item.content.padding(.horizontal, item.kind == .alert ? 0 : 8)
                     .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.window(.bottom, 0.6)], removal: [.window(.bottom, 0.6)]))
             }
         case .floating:
@@ -540,29 +538,6 @@ private struct PresentationView: View {
         }
     }
 }
-/// Lets a finger pull the sheet down, and closes it when it lets go far enough or fast enough.
-private struct SheetPull: ViewModifier {
-    let dismiss: @MainActor () -> Void
-    @State private var distance: CGFloat = 0
-    @State private var isLocked = false
-    func body(content: Content) -> some View {
-        content.offset(y: distance).onPreferenceChange(DismissDisabledKey.self) { isLocked = $0 }
-            .interactive { [isLocked] in
-                $0.pull = DragHandler(minimumDistance: 10, changed: { drag, _ in
-                    let moved = max(drag.location.y - drag.start.y, 0)
-                    distance = isLocked ? TouchTracker.rubberBand(moved, 300) : moved
-                }, ended: { drag, _ in
-                    let moved = drag.location.y - drag.start.y
-                    if !isLocked, moved + Deceleration.distance(drag.velocity.height) > 300 { dismiss() } else { withAnimation(.present) { distance = 0 } }
-                }, cancelled: { withAnimation(.present) { distance = 0 } })
-            }
-    }
-}
-private struct DismissDisabledKey: PreferenceKey {
-    static var defaultValue: Bool { false }
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
-}
-extension View { public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { preference(key: DismissDisabledKey.self, value: isDisabled) } }
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
     let isCard: Bool, isDark: Bool, isRoot: Bool
@@ -586,12 +561,6 @@ private final class SheetBackdropItem: UnaryItem {
         return [black, card]
     }
 }
-/// Rounded at the top, and open at the bottom so that the sheet covers the home indicator area.
-private struct SheetShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10).path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 200))
-    }
-}
 /// Adds a presentation while `isPresented`.
 struct PresentationSource<Content: View, Presented: View>: View {
     let content: Content, isPresented: Bool, kind: Presentation.Kind
@@ -613,7 +582,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.navigator = nil
                     $0.titleCollapse = nil
                     $0.tabBarEdge = nil
-                    if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false) } else { $0.isInSheet = kind == .sheet }
+                    if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false) } else { $0.isInSheet = kind == .sheet || kind == .popover }
                     $0.isInMenu = false
                     $0.isInBar = false
                     $0.isTintDimmed = false
@@ -677,7 +646,9 @@ struct AlertBody<Message: View, Actions: View>: View {
             VStack(spacing: 3 + 2 / 3) { title?.font(.system(size: 17, weight: .semibold)); message.font(.system(size: 13)) }.environment(\.avoidsOrphans, true).multilineTextAlignment(.center).padding(EdgeInsets(top: 19 + 2 / 3, leading: 16, bottom: 20, trailing: 16))
             ChildrenReader(actions.environment(\.isInAlert, true)) { children in
                 // Two choices sit side by side with Cancel first. In a longer list Cancel is last.
+                let fields = children.filter(\.traits.isTextInput), children = children.filter { !$0.traits.isTextInput }
                 let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
+                if !fields.isEmpty { VStack(spacing: 6) { ForEach(fields) { $0 } }.padding(EdgeInsets(top: 2 / 3, leading: 16, bottom: 12, trailing: 16)) }
                 if children.count == 2 {
                     Divider()
                     HStack(spacing: 0) {
@@ -708,6 +679,7 @@ private final class AlertActionItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         node.contentShape = Path(node.bounds)
+        node.accessibility = AccessibilityProperties(givesFrameToContent: true)
         func wrap(_ nodes: [RenderNode]) -> Interaction? {
             for node in nodes { if let found = node.interaction ?? wrap(node.children) { return found } }
             return nil
@@ -720,15 +692,19 @@ private final class AlertActionItem: UnaryItem {
     }
 }
 extension View {
-    private func present<V: View>(_ isPresented: Bool, _ kind: Presentation.Kind, dismiss: @escaping @MainActor () -> Void, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> AnyView {
-        AnyView(PresentationSource(content: self, isPresented: isPresented, kind: kind, dismiss: dismiss, presented: content)
+    fileprivate func present<V: View>(_ isPresented: Bool, _ kind: Presentation.Kind, anchor: FloatingAnchor? = nil, dismiss: @escaping @MainActor () -> Void, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> AnyView {
+        AnyView(PresentationSource(content: self, isPresented: isPresented, kind: kind, anchor: anchor, dismiss: dismiss, presented: content)
             .onChange(of: isPresented) { _, new in if !new { onDismiss?() } })
     }
     public func sheet<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
         modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .sheet, dismiss: { isPresented.wrappedValue = false }, onDismiss: onDismiss, content: content) })
     }
-    /// On iPhones a popover is a sheet.
-    public func popover<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View { sheet(isPresented: isPresented, content: content) }
+    public func popover<V: View>(isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdge: Edge? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
+        modifier(PopoverSource(isPresented: isPresented, presented: content))
+    }
+    public func popover<Item: Identifiable, V: View>(item: Binding<Item?>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdge: Edge? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
+        modifier(PopoverSource(isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })) { if let value = item.wrappedValue { content(value).id(value.id) } })
+    }
     public func fullScreenCover<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
         modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .cover, dismiss: { isPresented.wrappedValue = false }, onDismiss: onDismiss, content: content) })
     }
@@ -782,6 +758,21 @@ extension View {
     }
     public func alert<E: LocalizedError, A: View, M: View>(isPresented: Binding<Bool>, error: E?, @ViewBuilder actions: @escaping (E) -> A, @ViewBuilder message: @escaping (E) -> M) -> some View {
         alert(Text(verbatim: error?.errorDescription ?? ""), isPresented: isPresented, presenting: error, actions: actions, message: message)
+    }
+}
+/// The part of a view that a popover points at. Only its whole bounds are used so far.
+public enum PopoverAttachmentAnchor: Sendable {
+    public struct Source: Sendable { public static let bounds = Self(); public static func rect(_ rect: CGRect) -> Self { Self() } }
+    case rect(Source), point(UnitPoint)
+}
+private struct PopoverSource<Presented: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let presented: () -> Presented
+    @State private var anchor = FloatingAnchor()
+    init(isPresented: Binding<Bool>, @ViewBuilder presented: @escaping () -> Presented) { (_isPresented, self.presented) = (isPresented, presented) }
+    func body(content: Content) -> some View {
+        content.modifyItems { [anchor] in FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor) }
+            .present(isPresented, .popover, anchor: anchor, dismiss: { isPresented = false }, content: presented)
     }
 }
 /// These read the binding in a body, so that the presenter updates when it changes.
