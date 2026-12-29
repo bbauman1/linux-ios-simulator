@@ -118,8 +118,8 @@ compared with Apple; spacing at the other four is scaled from it, and iOS 27 is 
 ## Not yet
 
 the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
-layout, pinch and rotation, PDF and SVG images. No Swift app has been compiled against
-it yet.
+layout, pinch and rotation, PDF and SVG images. The custom Swift compiler runs
+only `01-hello-uikit` against it so far.
 
 ## Licences of what it links
 

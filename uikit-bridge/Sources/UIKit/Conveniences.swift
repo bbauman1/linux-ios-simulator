@@ -23,3 +23,12 @@ extension UIApplication.LaunchOptionsKey {
 extension UICalendarView.Decoration {
     public static func customView(_ provider: @escaping () -> UIView) -> UICalendarView.Decoration { .init(customViewProvider: provider) }
 }
+extension UISheetPresentationController.Detent {
+    /// A height from the bottom of the safe area, or nil to leave this detent out.
+    public static func custom(identifier: Identifier? = nil, resolver: @escaping (_ context: any UISheetPresentationControllerDetentResolutionContext) -> CGFloat?) -> UISheetPresentationController.Detent {
+        customDetent(withIdentifier: identifier) { resolver($0) ?? UISheetPresentationControllerDetentInactive }
+    }
+}
+extension UISheetPresentationController {
+    public static var automaticDimension: CGFloat { UISheetPresentationControllerAutomaticDimension }
+}

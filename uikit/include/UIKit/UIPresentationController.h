@@ -44,9 +44,9 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @end
 @protocol UIViewControllerTransitioningDelegate <NSObject>
 @optional
-- (nullable id<UIViewControllerAnimatedTransitioning>)animationControllerForPresentedController:(UIViewController *)presented presentingController:(UIViewController *)presenting sourceController:(UIViewController *)source;
-- (nullable id<UIViewControllerAnimatedTransitioning>)animationControllerForDismissedController:(UIViewController *)dismissed;
-- (nullable UIPresentationController *)presentationControllerForPresentedViewController:(UIViewController *)presented presentingViewController:(nullable UIViewController *)presenting sourceViewController:(UIViewController *)source;
+- (nullable id<UIViewControllerAnimatedTransitioning>)animationControllerForPresentedController:(UIViewController *)presented presentingController:(UIViewController *)presenting sourceController:(UIViewController *)source NS_SWIFT_NAME(animationController(forPresented:presenting:source:));
+- (nullable id<UIViewControllerAnimatedTransitioning>)animationControllerForDismissedController:(UIViewController *)dismissed NS_SWIFT_NAME(animationController(forDismissed:));
+- (nullable UIPresentationController *)presentationControllerForPresentedViewController:(UIViewController *)presented presentingViewController:(nullable UIViewController *)presenting sourceViewController:(UIViewController *)source NS_SWIFT_NAME(presentationController(forPresented:presenting:source:));
 @end
 
 #pragma mark Presentation controllers
@@ -58,7 +58,7 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 - (BOOL)presentationControllerShouldDismiss:(UIPresentationController *)presentationController;
 - (void)presentationControllerWillDismiss:(UIPresentationController *)presentationController;
 - (void)presentationControllerDidDismiss:(UIPresentationController *)presentationController;
-- (void)presentationControllerDidAttemptToDismiss:(UIPresentationController *)presentationController;
+- (void)presentationControllerDidAttemptToDismiss:(UIPresentationController *)presentationController NS_SWIFT_NAME(presentationControllerDidAttemptToDismiss(_:));
 @end
 @interface UIPresentationController : NSObject <UITraitEnvironment>
 - (instancetype)initWithPresentedViewController:(UIViewController *)presented presentingViewController:(nullable UIViewController *)presenting NS_DESIGNATED_INITIALIZER;
@@ -127,9 +127,6 @@ typedef NS_OPTIONS(NSUInteger, UIPopoverArrowDirection) {
   UIPopoverArrowDirectionUp = 1, UIPopoverArrowDirectionDown = 2, UIPopoverArrowDirectionLeft = 4, UIPopoverArrowDirectionRight = 8,
   UIPopoverArrowDirectionAny = 15, UIPopoverArrowDirectionUnknown = NSUIntegerMax,
 };
-/// What a popover can point at: views and bar button items.
-@protocol UIPopoverPresentationControllerSourceItem <NSObject>
-@end
 @class UIPopoverPresentationController;
 @protocol UIPopoverPresentationControllerDelegate <UIAdaptivePresentationControllerDelegate>
 @optional
@@ -149,8 +146,6 @@ typedef NS_OPTIONS(NSUInteger, UIPopoverArrowDirection) {
 @property(nullable, nonatomic, copy) UIColor *backgroundColor;
 @property(nonatomic) UIEdgeInsets popoverLayoutMargins;
 @property(nonatomic, readonly, strong) UISheetPresentationController *adaptiveSheetPresentationController;
-@end
-@interface UIView (UIPopoverPresentationControllerSourceItem) <UIPopoverPresentationControllerSourceItem>
 @end
 
 @interface UIViewController (UIPresentationController)
