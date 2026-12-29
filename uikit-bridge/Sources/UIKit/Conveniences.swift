@@ -15,3 +15,8 @@ extension UIImage {
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
 }
+extension UIApplication.LaunchOptionsKey {
+    public static let url = Self(rawValue: "UIApplicationLaunchOptionsURLKey"), sourceApplication = Self(rawValue: "UIApplicationLaunchOptionsSourceApplicationKey")
+    public static let remoteNotification = Self(rawValue: "UIApplicationLaunchOptionsRemoteNotificationKey"), location = Self(rawValue: "UIApplicationLaunchOptionsLocationKey")
+    public static let userActivityDictionary = Self(rawValue: "UIApplicationLaunchOptionsUserActivityDictionaryKey"), shortcutItem = Self(rawValue: "UIApplicationLaunchOptionsShortcutItemKey")
+}

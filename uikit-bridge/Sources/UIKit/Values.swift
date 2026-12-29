@@ -94,6 +94,7 @@ func _any(_ v: Any?) -> _P? {
     guard let v else { return nil }
     switch v {
     case let v as _SIMObject: return v._p
+    case let v as any _SIMValue: return v._pointer
     case let v as String: return _ns(v)
     case let v as NSNumber where Swift.type(of: v as Any) is AnyClass: return so_number_double(v.doubleValue)
     case let v as Bool: return so_number_bool(v)
@@ -158,7 +159,7 @@ func _fromAny(_ p: _P?) -> Any? {
     case SO_CGPATH: return _cgPath(p)
     case SO_CGIMAGE: return _cgImage(p)
     case SO_CLASS: return _classes.swift(for: p)
-    default: return _wrap(p)
+    default: return _values[so_object_class(p)]?(p) ?? _wrap(p)
     }
 }
 func _class(_ t: AnyClass) -> _P { _classes.objc(for: t) }
