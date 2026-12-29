@@ -75,6 +75,8 @@ frameworks() {
   SIMRENDER_DIR=$sim/render frameworks/scripts/build.sh "$sim/modules/.new-frameworks"
   replace frameworks
 }
+# One library of Swift's Foundation, changed so that apps start in US English and follow -AppleLocale and -AppleLanguages.
+foundation() { frameworks/scripts/build-foundation.sh "$sim/foundation"; }
 # The Objective-C runtime and Foundation under UIKit.
 objc_runtime() {
   apt-get() { :; }; export -f apt-get  # the packages it wants are in the list above
@@ -102,7 +104,8 @@ export PATH=$sim/swift/usr/bin:$PATH
 part os xcode-build/runtime/os os_modules & a=$!
 part frameworks "frameworks rendering/include" frameworks & b=$!
 part simbuild "xcode-build/Sources xcode-build/Package.swift xcode-build/Package.resolved" simbuild & c=$!
-finish $a $b $c
+part foundation "frameworks/patches frameworks/scripts/build-foundation.sh" foundation & d=$!
+finish $a $b $c $d
 under_swiftui="frameworks rendering/include symbols/include viewer/link swiftui"
 part swiftui "$under_swiftui" swiftui & a=$!
 finish $a
@@ -117,9 +120,9 @@ json.dump({
     "swiftc": f"{sim}/swift/usr/bin/swiftc", "hostSwift": f"{sim}/swift/usr/bin/swift", "hostSwiftc": f"{sim}/swift/usr/bin/swiftc",
     "moduleSearchPaths": modules, "librarySearchPaths": modules,
     "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock"],
-    "runtimeLibraryPaths": [f"{sim}/render/lib", f"{sim}/symbols/lib", f"{sim}/swift/usr/lib/swift/linux", f"{sim}/gnustep/lib"],
+    "runtimeLibraryPaths": [f"{sim}/foundation", f"{sim}/render/lib", f"{sim}/symbols/lib", f"{sim}/swift/usr/lib/swift/linux", f"{sim}/gnustep/lib"],
     "modulePathsWhenImported": {"Darwin": [f"{sim}/modules/uikit/darwin/include"]},
-    "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays"],
+    "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays", "-plugin-path", f"{sim}/modules/uikit/plugins"],
     "sourceRewriter": [f"{sim}/modules/uikit/simrewrite", "--selectors", f"{sim}/modules/uikit/selectors.json"],
     "environment": {"SWIFTUI_HOST": f"{sim}/modules/swiftui/libSimRenderHost.so"},
 }, open(f"{sim}/toolchain.json", "w"), indent=2)

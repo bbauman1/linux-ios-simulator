@@ -93,7 +93,6 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
   `PhaseAnimator`, `KeyframeAnimator`, `TimelineView`, and bar titles that move
   separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
-- Foundation on Linux always uses the `en_001` region, so an app's own `Date.formatted()` gives "18 Mar 2025" where Apple's simulator gives "Mar 18, 2025".
 - Lazy stacks build all their children.
 - Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` waits for UIKit.
