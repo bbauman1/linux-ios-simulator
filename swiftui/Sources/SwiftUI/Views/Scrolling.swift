@@ -127,7 +127,11 @@ final class ScrollItem: UnaryItem {
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height)
         var inner = context.moved(by: area.origin)
-        if axes.contains(.vertical) { inner.scrollTop = context.origin.y + rect.minY }
+        if axes.contains(.vertical) {
+            inner.scrollTop = context.origin.y + rect.minY
+            // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
+            inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
+        }
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         return [node]
     }

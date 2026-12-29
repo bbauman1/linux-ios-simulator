@@ -36,7 +36,11 @@ struct RenderContext {
     var origin = CGPoint.zero
     /// The window, and the part of it that bars and cutouts leave free, in window coordinates.
     var container: CGRect
-    var safeArea: CGRect
+    var safeArea: CGRect { didSet { ignoredArea = nil } }
+    /// The safe area as `ignoresSafeArea` sees it. Inside another `ignoresSafeArea` it is still there, so a background that
+    /// starts under the status bar grows to the top of the screen, as on iOS.
+    var barArea: CGRect { get { ignoredArea ?? safeArea } set { ignoredArea = newValue } }
+    var ignoredArea: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
     /// Top of the visible part of the vertical scroll view around this, in window coordinates.
     var scrollTop: CGFloat?

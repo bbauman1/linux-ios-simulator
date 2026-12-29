@@ -146,12 +146,12 @@ public struct Stepper<Label: View>: View {
             half("plus", "Increment", increment)
         }
         .frame(width: 94, height: 32)
-        .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 8)))
+        .background(usesGlass ? Color.adaptive(0x3C3C43, 0xEBEBF5, 0.08, 0.08) : Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 8)))
         .accessible { $0.element = .containChildren; $0.role = "stepper" }
     }
     private func half(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
         Button(action: action ?? {}) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(action == nil ? Color.primary.opacity(0.5) : .primary).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            Image(systemName: symbol).font(usesGlass ? .system(size: 15, weight: .bold) : .system(size: 17, weight: .medium)).foregroundStyle(action == nil ? Color.primary.opacity(0.5) : .primary).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(action == nil)

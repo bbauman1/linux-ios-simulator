@@ -46,8 +46,8 @@ import Foundation
             return
         }
         var ids = Set<Int>()
-        var removals: [Int: [TransitionPart]] = [:]
-        func collect(_ node: RenderNode) { ids.insert(node.id); if let removal = node.childRemoval { removals[node.id] = removal }; node.children.forEach(collect); node.mask?.forEach(collect) }
+        var removals: [Int: [TransitionPart]] = [:], glassRemovals: [Int: [TransitionPart]] = [:]
+        func collect(_ node: RenderNode) { ids.insert(node.id); if let removal = node.childRemoval { removals[node.id] = removal }; glassRemovals.merge(node.glassRemovals) { $1 }; node.children.forEach(collect); node.mask?.forEach(collect) }
         collect(new)
         let known = Set(records.keys)
         var childAnimations: [Int: Animation?] = [:]
@@ -101,6 +101,7 @@ import Foundation
                 let presence = records[child.id]?.presence ?? Presence()
                 let look = present(child, time, applyingPresence: false)
                 var transition = Self.transition(of: child)!
+                if !glassRemovals.isEmpty, let parts = Self.glassPiece(in: child, where: { glassRemovals[$0.id] != nil }).flatMap({ glassRemovals[$0.id] }), !parts.isEmpty { transition.removal = parts }
                 if let removal = removals[node.id] { transition.removal = removal }
                 leaving.append((node.id, Ghost(node: look, after: previous, presence: presence), transition))
             }
@@ -194,6 +195,21 @@ import Foundation
         }
     }
 
+    /// The view with the glass, below the modifiers around it. Stops at a transition that the app chose.
+    private static func glassPiece(in node: RenderNode, where isPiece: (RenderNode) -> Bool) -> RenderNode? {
+        if isPiece(node) { return node }
+        return node.transition == nil && node.children.count == 1 ? glassPiece(in: node.children[0], where: isPiece) : nil
+    }
+    /// Fades what lies on a piece of glass. The glass itself is the first child.
+    private static func fadeContent(_ node: inout RenderNode, _ away: Double) {
+        if let first = node.children.first, case .glass = first.content {
+            for i in node.children.indices.dropFirst() {
+                node.children[i].opacity *= min(max(1 - away, 0), 1)
+                node.children[i].blurRadius += max(8 * away, 0)
+            }
+        } else if node.children.count == 1 { fadeContent(&node.children[0], away) }
+    }
+
     // MARK: Drawing
 
     private func present(_ node: RenderNode, _ time: Double, applyingPresence: Bool = true) -> RenderNode {
@@ -246,11 +262,7 @@ import Foundation
             case .glass(let offset, let scale):
                 node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
                 node.transforms.append(.scale(x: max(1 + (scale - 1) * away, 0.01), y: max(1 + (scale - 1) * away, 0.01), anchor: .center))
-                // The glass itself is the first child.
-                for i in node.children.indices.dropFirst() {
-                    node.children[i].opacity *= min(max(1 - away, 0), 1)
-                    node.children[i].blurRadius += max(8 * away, 0)
-                }
+                Self.fadeContent(&node, away)
             case .dim(let opacity):
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())

@@ -303,6 +303,7 @@ struct NavigationBar: View {
     @Environment(\.isInSheet) private var isInSheet
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.tintColor) private var tintColor
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, backTitle: Text?, back: @MainActor () -> Void
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side && !$0.isSpacer }.enumerated()) }
     /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
@@ -321,6 +322,7 @@ struct NavigationBar: View {
             ZStack { titleView }
         }
         .tint(Color.primary)
+        .environment(\.prominentTint, tintColor)
     }
     @ViewBuilder private var titleView: some View {
         if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
@@ -331,7 +333,7 @@ struct NavigationBar: View {
         return ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
             ChildrenReader(ForEach(group, id: \.offset) { $0.element.content }) { children in
                 let shared = children.filter { !$0.traits.drawsOwnGlass }
-                if !shared.isEmpty { HStack(spacing: 16) { ForEach(shared, id: \.id) { $0 } }.padding(.horizontal, 10).barButtonGlass() }
+                if !shared.isEmpty { HStack(spacing: 32) { ForEach(shared, id: \.id) { $0 } }.padding(.horizontal, shared.count > 1 ? 12 + 1 / 3 : 10).barButtonGlass() }
                 ForEach(children.filter { $0.traits.drawsOwnGlass }, id: \.id) { $0 }
             }
         }

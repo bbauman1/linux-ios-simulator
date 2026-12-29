@@ -109,6 +109,7 @@ import Foundation
     }
     private func hasMaterial(_ node: RenderNode) -> Bool {
         if case .shape(_, .material, _) = node.content { return true }
+        if node.glassBlend != nil { return true }
         if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
     }

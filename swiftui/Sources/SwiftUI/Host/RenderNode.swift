@@ -74,6 +74,8 @@ import Foundation
     public var glassBlend: GlassBlend?
     /// Draws the glass of everything inside as one piece below the rest. Pieces closer than about half of this flow together.
     public var glassSpacing: CGFloat?
+    /// How pieces of glass that are gone now leave, by the view they belonged to.
+    var glassRemovals: [Int: [TransitionPart]] = [:]
     /// Area that takes touches in addition to visible content.
     public var contentShape: Path?
     public var allowsHitTesting = true

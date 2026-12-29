@@ -79,23 +79,25 @@ extension ButtonStyle where Self == GlassButtonStyle {
     public static func glass(_ glass: Glass) -> Self { .init(glass) }
 }
 extension ButtonStyle where Self == GlassProminentButtonStyle { public static var glassProminent: Self { .init() } }
+private struct ProminentTintKey: EnvironmentKey { static var defaultValue: Color.Resolved? { nil } }
+extension EnvironmentValues { var prominentTint: Color.Resolved? { get { self[ProminentTintKey.self] } set { self[ProminentTintKey.self] = newValue } } }
 private struct GlassButtonBody: View {
     let configuration: ButtonStyleConfiguration, glass: Glass, isProminent: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.self) private var environment
     @Environment(\.isInBar) private var isInBar
     var body: some View {
-        let tint = isProminent ? Color(environment.tintColor) : glass.tint
-        configuration.label
+        let tint = isProminent ? Color(environment.prominentTint ?? environment.tintColor) : glass.tint
+        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil)
             .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
-            .padding(.horizontal, isInBar ? 16 : 12).padding(.vertical, isInBar ? 0 : 7).frame(minWidth: isInBar ? 44 : nil, minHeight: isInBar ? 44 : nil)
+            .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : 12).padding(.vertical, isInBar ? 0 : 7).frame(minWidth: isInBar ? 44 : nil, minHeight: isInBar ? 44 : nil)
             .contentShape(Capsule())
             .glassEffect(glass.tint(isEnabled ? tint : nil))
             .opacity(configuration.isPressed ? 0.8 : 1)
             .trait { $0.drawsOwnGlass = true }
     }
 }
-private extension EnvironmentValues {
+extension EnvironmentValues {
     var tintColor: Color.Resolved { if case .color(let c) = TintShapeStyle().paint(in: self) { return c } else { return Color.accentColor.resolve(in: self) } }
 }
 
@@ -131,9 +133,11 @@ private final class GlassItem: UnaryItem {
         return [node]
     }
 }
-/// Which pieces of glass a container has, and which of them were there before the last change.
+/// Where the pieces of glass in a container are, and where they were before the last one came or went.
 private final class GlassMemory {
-    var ids: Set<Int> = [], stayed: Set<Int> = []
+    struct Piece { let view: Int, place: CGRect }
+    struct Layout { var origin = CGPoint.zero, pieces: [Int: Piece] = [:] }
+    var last = Layout(), before = Layout()
     nonisolated init() {}
 }
 private final class GlassContainerItem: UnaryItem {
@@ -143,29 +147,39 @@ private final class GlassContainerItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         node.glassSpacing = spacing
-        var places: [Int: CGRect] = [:]
+        var now = GlassMemory.Layout(origin: context.origin + rect.origin)
         func find(_ node: RenderNode, _ origin: CGPoint) {
             let origin = origin + node.frame.origin
-            if case .glass = node.content { places[node.id] = CGRect(origin: origin, size: node.frame.size) }
-            node.children.forEach { find($0, origin) }
-        }
-        node.children.forEach { find($0, .zero) }
-        let ids = Set(places.keys)
-        if ids != memory.ids { (memory.stayed, memory.ids) = (memory.ids.intersection(ids), ids) }
-        // A piece comes out of the nearest one that is already there. One that is far from all others fades in.
-        func setTransitions(_ node: inout RenderNode) {
-            if let pane = node.children.first, case .glass = pane.content, let place = places[pane.id], node.transition == nil {
-                func gap(_ other: CGRect) -> CGFloat { hypot(max(other.minX - place.maxX, place.minX - other.maxX, 0), max(other.minY - place.maxY, place.minY - other.maxY, 0)) }
-                let others = places.filter { $0.key != pane.id && (memory.stayed.isEmpty || memory.stayed.contains($0.key)) }.map(\.value)
-                var parts: [TransitionPart] = [.opacity, .scale(x: 1.12, y: 1.12, anchor: .center)]
-                if let source = others.min(by: { gap($0) < gap($1) }), gap(source) <= 4 * spacing {
-                    parts = [.glass(offset: CGSize(width: source.midX - place.midX, height: source.midY - place.midY), scale: 0.35)]
-                }
-                node.transition = NodeTransition(insertion: parts, removal: parts)
+            for child in node.children {
+                if case .glass = child.content { now.pieces[child.id] = .init(view: node.id, place: child.frame.offsetBy(dx: origin.x, dy: origin.y)) }
+                find(child, origin)
             }
+        }
+        find(node, CGPoint(x: -rect.minX, y: -rect.minY))
+        if Set(now.pieces.keys) != Set(memory.last.pieces.keys) { memory.before = memory.last }
+        memory.last = now
+        let before = memory.before, stayed = Set(now.pieces.keys).intersection(before.pieces.keys)
+        // A piece comes out of the nearest one that is already there, and goes back into it. One that is far from all
+        // others fades where it is. The container itself may move, which is taken out again.
+        func parts(_ place: CGRect, in here: GlassMemory.Layout, towards there: GlassMemory.Layout) -> [TransitionPart] {
+            func gap(_ other: CGRect) -> CGFloat { hypot(max(other.minX - place.maxX, place.minX - other.maxX, 0), max(other.minY - place.maxY, place.minY - other.maxY, 0)) }
+            let nearest = stayed.map { ($0, gap(here.pieces[$0]!.place)) }.min { $0.1 < $1.1 }
+            if let nearest, nearest.1 <= 4 * spacing {
+                let source = there.pieces[nearest.0]!.place
+                return [.glass(offset: CGSize(width: source.midX - place.midX, height: source.midY - place.midY), scale: 0.35)]
+            }
+            let shift = before.pieces.isEmpty ? CGSize.zero : CGSize(width: here.origin.x - there.origin.x, height: here.origin.y - there.origin.y)
+            return [.opacity, .glass(offset: shift, scale: 1.12)]
+        }
+        var arriving: [Int: [TransitionPart]] = [:], leaving: [Int: [TransitionPart]] = [:]
+        for (id, piece) in now.pieces { arriving[piece.view] = before.pieces[id] == nil ? parts(piece.place, in: now, towards: before) : [.opacity] }
+        for (id, piece) in before.pieces where now.pieces[id] == nil { leaving[piece.view] = parts(piece.place, in: before, towards: now) }
+        func setTransitions(_ node: inout RenderNode) {
+            if let parts = arriving[node.id], node.transition == nil { node.transition = NodeTransition(insertion: parts, removal: parts) }
             for index in node.children.indices { setTransitions(&node.children[index]) }
         }
         for index in node.children.indices { setTransitions(&node.children[index]) }
+        node.glassRemovals = leaving
         return [node]
     }
 }
@@ -185,7 +199,8 @@ extension RenderNode {
                 origin.y += node.frame.height * anchor.y * (1 - x) * scale
                 scale *= x
             }
-            if case .glass(let glass) = node.content {
+            // A lens lies on top of what it magnifies.
+            if case .glass(let glass) = node.content, glass.kind != .lens {
                 node.content = .group
                 let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale) }
                 var look = glass
@@ -300,6 +315,8 @@ struct GlassTabBar: View {
                 .insetBy(dx: isLifted ? -Self.reach : 0, dy: isLifted ? -Self.reach : 0)
             let middle = space.size.height - 49 + Self.height / 2, start = (space.size.width - width) / 2
             ZStack(alignment: .topLeading) {
+            // The small button of the search tab splits off from the bar.
+            ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 // Brightens the glass by a twentieth and keeps its colours.
                 Capsule().fill(Color(white: isLifted ? 0.05 : 0)).glassGlow()
@@ -307,7 +324,7 @@ struct GlassTabBar: View {
                     .frame(width: pill.width, height: pill.height).offset(x: pill.minX, y: pill.minY)
                 HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
-                        tab(item, pitch).contentShape(Rectangle())
+                        tab(item, pitch, isSmall: isSmall).contentShape(Rectangle())
                             .buttonBehavior({ select(offset) }) { pressed = $0 ? offset : nil }
                             .accessibilityValue(item.badge ?? Text(verbatim: ""))
                     }
@@ -316,7 +333,7 @@ struct GlassTabBar: View {
                 .clipShape(PillShape(pill: pill, isHole: true), style: FillStyle(eoFill: true))
                 HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { _, item in
-                        tab(item, pitch, isSelected: true).scaleEffect(isLifted ? Self.magnification : 1)
+                        tab(item, pitch, isSmall: isSmall, isSelected: true).scaleEffect(isLifted ? Self.magnification : 1)
                     }
                 }
                 .padding(.horizontal, extra / 2)
@@ -326,7 +343,7 @@ struct GlassTabBar: View {
                     .offset(x: pill.minX, y: pill.minY).allowsHitTesting(false).accessibilityHidden(true)
             }
             .frame(width: width, height: Self.height, alignment: .topLeading)
-            .blur(radius: isSmall ? 8 : 0).opacity(isSmall ? 0 : 1)
+            .opacity(isSmall ? 0 : 1)
             .offset(x: isSmall ? Self.small / 2 - Self.inset - (pitch + overlap) / 2 - pitch * CGFloat(current) : 0)
             .frame(width: isSmall ? Self.small : width, height: isSmall ? Self.small : Self.height, alignment: .leading)
             .glassEffect(.regular)
@@ -346,9 +363,11 @@ struct GlassTabBar: View {
                         .offset(x: Self.smallMargin, y: middle - Self.small / 2)
                     if let search = labels.firstIndex(where: \.isSearch), search != current {
                         circle(search, isSelected: false, isSmall: isSmall, hasGlass: true) { edge.minimize(false); select(search) }
-                            .offset(x: isSmall ? space.size.width - Self.smallMargin - Self.small : start + width - extra / 2 - (pitch + Self.small) / 2, y: middle - Self.small / 2)
+                            .offset(x: isSmall ? space.size.width - Self.smallMargin - Self.small : start + width - Self.small - (Self.height - Self.small) / 2, y: middle - Self.small / 2)
                     }
                 }
+            }
+            .modifier(MergedGlass(isEnabled: minimizeBehavior.isEnabled))
                 if let accessory {
                     let sides = 2 * Self.smallMargin + (hasSmallSearch ? 2 : 1) * Self.small + (hasSmallSearch ? 2 : 1) * 14
                     accessory.environment(\.tabViewBottomAccessoryPlacement, isSmall ? .inline : .expanded)
@@ -364,22 +383,26 @@ struct GlassTabBar: View {
     /// What is left of a tab in the small bar.
     @ViewBuilder private func circle(_ index: Int, isSelected: Bool, isSmall: Bool, hasGlass: Bool, action: @escaping @MainActor () -> Void) -> some View {
         if labels.indices.contains(index) {
-            ZStack { labels[index].label }.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).font(.system(size: 18, weight: isSelected ? .semibold : .medium)).imageScale(.large)
+            ZStack { labels[index].label }.environment(\.isTabLabel, true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).font(.system(size: 18, weight: isSelected ? .semibold : .medium)).imageScale(.large)
+                .blur(radius: isSmall ? 0 : 8).opacity(isSmall ? 1 : 0)
                 .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
                 .frame(width: Self.small, height: Self.small).contentShape(Circle())
                 .buttonBehavior(action)
                 .modifier(OptionalGlass(isEnabled: hasGlass))
-                .blur(radius: isSmall ? 0 : 8).opacity(isSmall ? 1 : 0)
                 .allowsHitTesting(isSmall).accessibilityHidden(!isSmall)
         }
     }
     private func nearest(_ x: CGFloat, _ pitch: CGFloat) -> Int { min(max(Int((x / pitch).rounded()), 0), max(labels.count - 1, 0)) }
-    private func tab(_ item: TabItemKey.Item, _ pitch: CGFloat, isSelected: Bool = false) -> some View {
-        TabLabel(content: item.label).fontWeight(isSelected ? .semibold : nil).glassBlend(isEnabled: isSelected)
+    private func tab(_ item: TabItemKey.Item, _ pitch: CGFloat, isSmall: Bool, isSelected: Bool = false) -> some View {
+        TabLabel(content: item.label).fontWeight(isSelected ? .semibold : nil).blur(radius: isSmall ? 8 : 0).glassBlend(isEnabled: isSelected)
             .foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(width: pitch, height: Self.height, alignment: .top)
             .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 6 + 1 / 3) } }
     }
+}
+private struct MergedGlass: ViewModifier {
+    let isEnabled: Bool
+    func body(content: Content) -> some View { if isEnabled { GlassEffectContainer(spacing: 8) { content } } else { content } }
 }
 private struct OptionalGlass: ViewModifier {
     let isEnabled: Bool
