@@ -60,3 +60,10 @@ public func CFURLCreateWithString(_ allocator: CFAllocator?, _ string: CFString!
     guard let url = base.map({ URL(string: text, relativeTo: $0 as URL) }) ?? URL(string: text), url.relativeString == text else { return nil }
     return url as NSURL
 }
+
+// MARK: Errors
+public func CFErrorGetDomain(_ error: CFError!) -> CFErrorDomain! { error.domain as NSString }
+public func CFErrorGetCode(_ error: CFError!) -> CFIndex { error.code }
+public func CFErrorCopyUserInfo(_ error: CFError!) -> CFDictionary! { NSDictionary(dictionary: error.userInfo) }
+public func CFErrorCopyDescription(_ error: CFError!) -> CFString! { error.localizedDescription as NSString }
+public typealias CFErrorDomain = CFString

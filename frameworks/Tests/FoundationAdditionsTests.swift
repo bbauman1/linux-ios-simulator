@@ -166,6 +166,9 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
 
   @MainActor static func main() async throws {
     formatters(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process()
+    var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
+    let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
+    check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
     finish("FoundationAdditions")
   }
 }

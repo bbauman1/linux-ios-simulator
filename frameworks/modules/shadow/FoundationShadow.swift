@@ -5,6 +5,8 @@ import Foundation
 import FoundationAdditions
 
 public typealias PersonNameComponentsFormatter = FoundationAdditions.PersonNameComponentsFormatter
+public typealias NSExpression = FoundationAdditions.NSExpression
+public typealias NSComparisonPredicate = FoundationAdditions.NSComparisonPredicate
 
 @usableFromInline
 func NSLocalizedString(_ key: String, tableName: String? = nil, bundle: Bundle = Bundle.main, value: String = "", comment: String) -> String {
@@ -26,3 +28,7 @@ extension Bundle {
   @usableFromInline
   func localizedString(forKey key: String, value: String?, table: String?) -> String { simulatorLocalizedString(key, table, self, value ?? "") }
 }
+
+// Linux Foundation marks these as unavailable. Its URLSession never asks for them, so code that handles them compiles and does not run.
+@usableFromInline let NSURLAuthenticationMethodServerTrust = "NSURLAuthenticationMethodServerTrust"
+@usableFromInline let NSURLAuthenticationMethodClientCertificate = "NSURLAuthenticationMethodClientCertificate"
