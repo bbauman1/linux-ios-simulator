@@ -19,7 +19,7 @@ struct ScrollContainer<Content: View>: View, PrimitiveView {
 }
 final class ScrollNode<Content: View>: EvaluatingNode {
     private var child: Node?
-    var offset = CGPoint.zero
+    var offset = CGPoint.zero, stretch = CGSize.zero
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
@@ -36,13 +36,19 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             guard offset != $0 else { return }
             offset = $0
             invalidate()
+        }, stretch: stretch, setStretch: { [unowned self] in
+            guard stretch != $0 else { return }
+            stretch = $0
+            invalidate()
         })]
     }
 }
 final class ScrollItem: UnaryItem {
     let axes: Axis.Set, offset: () -> CGPoint, setOffset: (CGPoint) -> Void, env: EnvironmentValues
     let behavior: ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void) {
+    let stretch: CGSize, setStretch: (CGSize) -> Void
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void) {
+        (self.stretch, self.setStretch) = (stretch, setStretch)
         (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
         (self.behavior, self.targets, self.margins) = (behavior, targets, margins)
         super.init(base, id: id, env: env)
@@ -75,6 +81,7 @@ final class ScrollItem: UnaryItem {
         targets?.frames = []
         let origin = context.origin + rect.origin, behavior = behavior, targets = targets, margins = margins, page = rect.size, isRTL = isRightToLeft
         interaction.scrollAxes = axes
+        (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         interaction.settlesOnTargets = behavior != nil
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
@@ -96,7 +103,7 @@ final class ScrollItem: UnaryItem {
         }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
-        let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed)
+        let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height)
         var inner = context.moved(by: area.origin)
         if axes.contains(.vertical) { inner.scrollTop = context.origin.y + rect.minY }
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)

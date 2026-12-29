@@ -1,0 +1,94 @@
+#import "SIMSwipe.h"
+
+@implementation UISwipeActionPullView
+- (instancetype)initWithActions:(NSArray<UIContextualAction *> *)actions perform:(void (^)(UIContextualAction *, UIView *))perform {
+  if (!(self = [super initWithFrame:CGRectZero])) return nil;
+  self.clipsToBounds = YES;
+  // The first action sits at the edge.
+  for (UIContextualAction *x in actions) {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.backgroundColor = x.backgroundColor;
+    [b setTitle:x.title forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:17];
+    b.accessibilityLabel = x.title;
+    if (x.image) {
+      [b setTitle:nil forState:UIControlStateNormal];
+      UIImageView *i = [[UIImageView alloc] initWithImage:x.image];
+      i.tintColor = UIColor.whiteColor;
+      i.contentMode = UIViewContentModeCenter;
+      i.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+      i.frame = b.bounds;
+      [b addSubview:i];
+    }
+    __weak UIButton *source = b;
+    [b addAction:[UIAction actionWithHandler:^(UIAction *z) { perform(x, source); }] forControlEvents:UIControlEventTouchUpInside];
+    [self insertSubview:b atIndex:0];
+  }
+  return self;
+}
+- (void)simPlaceIn:(CGRect)b swipe:(CGFloat)d {
+  CGFloat s = MAX(0, d);
+  self.frame = CGRectMake(b.size.width - s, 0, s, b.size.height);
+  NSArray<UIView *> *views = self.subviews;  // last action first
+  CGFloat each = s / MAX(1, views.count);
+  [views enumerateObjectsUsingBlock:^(UIView *v, NSUInteger i, BOOL *stop) { v.frame = CGRectMake(i * each, 0, each, b.size.height); }];
+}
+@end
+
+@implementation SIMSwipeController {
+  __weak UIScrollView<SIMSwipeOwner> *_owner;
+  CGFloat _width, _start;
+  BOOL _full;
+}
+- (instancetype)initWithOwner:(UIScrollView<SIMSwipeOwner> *)o {
+  if ((self = [super init])) {
+    _owner = o;
+    _pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(panned:)];
+    [o addGestureRecognizer:_pan];
+  }
+  return self;
+}
+- (BOOL)shouldBegin {
+  CGPoint v = [_pan velocityInView:nil];
+  if (fabs(v.x) <= fabs(v.y)) return NO;
+  if (_open) return YES;
+  if (v.x > 0) return NO;
+  UIView<SIMSwipeCell> *c = [_owner simSwipeCellAt:[_pan locationInView:_owner]];
+  UISwipeActionsConfiguration *k = c ? [_owner simSwipeActionsFor:c] : nil;
+  if (!k.actions.count) return NO;
+  c.simActions = k.actions;
+  _open = c;
+  _full = k.performsFirstActionWithFullSwipe;
+  _width = 82 * k.actions.count;
+  return YES;
+}
+- (void)panned:(UIPanGestureRecognizer *)g {
+  if (!_open) return;
+  if (g.state == UIGestureRecognizerStateBegan) _start = _open.simSwipe;
+  CGFloat x = MAX(0, _start - [g translationInView:nil].x), w = _open.bounds.size.width;
+  if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) { _open.simSwipe = x; return; }
+  if (g.state != UIGestureRecognizerStateEnded) { [self close]; return; }
+  CGFloat v = [g velocityInView:nil].x;
+  if (_full && x > w * 0.55) { [self perform:_open.simActions.firstObject from:_open]; return; }
+  if (v > 200 || (x < _width / 2 && v > -200)) { [self close]; return; }
+  UIView<SIMSwipeCell> *c = _open;
+  CGFloat to = _width;
+  [UIView animateWithDuration:0.25 animations:^{ c.simSwipe = to; }];
+}
+- (void)close {
+  UIView<SIMSwipeCell> *c = _open;
+  _open = nil;
+  [UIView animateWithDuration:0.25 animations:^{ c.simSwipe = 0; } completion:^(BOOL f) { if (c.simSwipe == 0) c.simActions = nil; }];
+}
+- (void)forget:(UIView *)c { if (c == _open) _open = nil; }
+- (void)perform:(UIContextualAction *)a from:(UIView *)source {
+  UIView<SIMSwipeCell> *c = _open;
+  if (a.style == UIContextualActionStyleDestructive) [UIView animateWithDuration:0.2 animations:^{ c.simSwipe = c.bounds.size.width; }];
+  __weak SIMSwipeController *me = self;
+  a.simHandler(a, source, ^(BOOL ok) {
+    SIMSwipeController *s = me;
+    // Still shown: the row was not deleted.
+    if (s && c && s->_open == c && [s->_owner simShowsCell:c]) [s close];
+  });
+}
+@end

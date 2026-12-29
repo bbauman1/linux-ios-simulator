@@ -1,0 +1,25 @@
+// The Swift half of this module re-exports Glibc. The parts exist so that "import Darwin.C" and the like compile;
+// each of them brings the whole module, as on Apple's systems.
+module Darwin [system] {
+  header "Darwin.h"
+  link "Darwin"
+  export *
+  module C {
+    module errno {}
+    module math {}
+    module stdio {}
+    module stdlib {}
+    module string {}
+    module time {}
+  }
+  module POSIX {
+    module dlfcn {}
+    module fcntl {}
+    module pthread {}
+    module unistd {}
+    module sys { module socket {} module stat {} module sysctl {} module time {} module types {} module utsname {} module xattr {} }
+  }
+  module Mach { module mach_time {} module task_info {} }
+  module libkern { module OSAtomic {} module OSByteOrder {} }
+  module sys { module sysctl {} module time {} module types {} }
+}

@@ -54,4 +54,23 @@ import Testing
         """)
         #expect(plan.contains("Swift module Other"))
     }
+
+    @Test func extraModulesGoToTheirUsers() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("extra-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("""
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "P", targets: [
+            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"])])
+        """, to: folder + "/Package.swift")
+        try Files.writeIfChanged("#if canImport(Darwin)\nimport Darwin\n#endif\n", to: folder + "/Sources/Low/File.swift")
+        try Files.writeIfChanged("import Darwin\n", to: folder + "/Sources/Middle/File.swift")
+        try Files.writeIfChanged("let x = 1\n", to: folder + "/Sources/High/File.swift")
+        try Files.writeIfChanged(#"{ "modulePathsWhenImported": { "Darwin": ["only-darwin"] } }"#, to: folder + "/toolchain.json")
+        let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", folder, "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+        #expect(result.status == 0, "\(result.output)\(result.errors)")
+        let users = Files.allFiles(folder + "/out/Intermediates").filter { $0.hasSuffix("arguments.rsp") && readText($0)?.contains("only-darwin") == true }
+        #expect(users.count == 2 && !users.contains { $0.contains("/Low") }, "\(users)")
+    }
 }

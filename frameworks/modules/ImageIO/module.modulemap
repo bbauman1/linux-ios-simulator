@@ -1,0 +1,8 @@
+// Only so that "import ImageIO.CGImageDestination" compiles. Any part brings the whole Swift module.
+module ImageIO [system] {
+  module CGImageDestination {}
+  module CGImageMetadata {}
+  module CGImageProperties {}
+  module CGImageSource {}
+  module ImageIOBase {}
+}

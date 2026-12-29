@@ -3,7 +3,8 @@ import Foundation
 /// Turns an `.xcstrings` file into the `.strings` and `.stringsdict` files that Foundation reads.
 enum StringCatalog {
     /// Relative path, such as `en.lproj/Localizable.strings`, to contents.
-    static func compile(_ path: String) throws -> [String: Data] {
+    /// Without plurals, a string that has them gets its "other" form for every number.
+    static func compile(_ path: String, plurals: Bool = true) throws -> [String: Data] {
         guard let data = FileManager.default.contents(atPath: path),
               let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { throw SimBuildError("cannot read \(path)") }
@@ -16,7 +17,10 @@ enum StringCatalog {
             // The key is the text in the source language until someone writes something else.
             if localizations[source] == nil { plain[source, default: [:]][key] = key }
             for (language, entry) in localizations {
-                if let dictionary = pluralEntry(key, entry) { plural[language, default: [:]][key] = dictionary }
+                if let dictionary = pluralEntry(key, entry) {
+                    if plurals { plural[language, default: [:]][key] = dictionary }
+                    else { plain[language, default: [:]][key] = otherForm(dictionary) }
+                }
                 else if let text = text(entry) { plain[language, default: [:]][key] = text }
             }
         }
@@ -28,6 +32,16 @@ enum StringCatalog {
         for (language, strings) in plural {
             result["\(language).lproj/\(table).stringsdict"] = try PropertyListSerialization.data(
                 fromPropertyList: strings, format: .xml, options: 0)
+        }
+        return result
+    }
+
+    private static func otherForm(_ entry: [String: Any]) -> String {
+        var result = entry["NSStringLocalizedFormatKey"] as? String ?? ""
+        for (name, value) in entry {
+            guard let rule = value as? [String: Any], let other = rule["other"] as? String else { continue }
+            result = result.replacingOccurrences(of: "%([0-9]+\\$)?#@\(name)@", with: NSRegularExpression.escapedTemplate(for: other),
+                                                 options: .regularExpression)
         }
         return result
     }

@@ -30,6 +30,14 @@ enum Deceleration {
         (start, startTime, self.targets, self.stoppedScrolling) = (point, time, targets, stoppedScrolling)
         samples = [(time, point)]
     }
+    /// How far the finger has pulled a scroll view past its end, before the resistance.
+    var stretch = CGSize.zero
+    /// The resistance grows with the distance and never lets the content go further than `size`.
+    static func rubberBand(_ distance: CGFloat, _ size: CGFloat) -> CGFloat {
+        guard size > 0 else { return 0 }
+        let amount = (1 - 1 / (abs(distance) * 0.55 / size + 1)) * size
+        return distance < 0 ? -amount : amount
+    }
     var translation: CGSize { CGSize(width: location.x - start.x, height: location.y - start.y) }
     /// Points per second over the last tenth of a second.
     func velocity(at time: Double) -> CGSize {
@@ -39,7 +47,10 @@ enum Deceleration {
         return CGSize(width: (last.point.x - first.point.x) / span, height: (last.point.y - first.point.y) / span)
     }
 }
-struct Coasting { let node: Int, velocity: CGSize, start: Double; var travelled = CGSize.zero }
+struct Coasting { let node: Int, velocity: CGSize, start: Double; var travelled = CGSize.zero
+    /// Set once the content has hit its end, with the speed it had.
+    var bounce: (velocity: CGSize, start: Double)?
+}
 
 extension ViewHost {
     /// How far a finger can move and still tap.
@@ -76,10 +87,37 @@ extension ViewHost {
         switch touch.phase {
         case .pending, .spent, .swiping: break
         case .dragging(let handler, let origin): handler.changed(dragPoint(touch, time), origin)
-        case .scrolling(let id): interaction(id)?.onScroll?(step, false)
+        case .scrolling(let id): scroll(touch, id, step)
         case .sliding(let id): slide(id, point)
         }
         settleTree()
+    }
+    /// Moves a scroll view with the finger. What goes past its end stretches it instead.
+    private func scroll(_ touch: TouchTracker, _ id: Int, _ step: CGSize) {
+        guard let (node, _) = node(where: { $0.id == id }), let target = node.interaction else { return }
+        func split(_ step: CGFloat, _ stretch: inout CGFloat, _ position: CGFloat, _ limit: CGFloat) -> CGFloat {
+            var step = step
+            if stretch != 0 {
+                let new = stretch + step
+                if (new > 0) == (stretch > 0) { stretch = new; return 0 }
+                (stretch, step) = (0, new)
+            }
+            let new = position - step, reached = min(max(new, 0), limit)
+            stretch = reached - new
+            return position - reached
+        }
+        var part = CGSize.zero
+        if target.onStretch == nil { part = step } else {
+            if target.scrollAxes.contains(.vertical) { part.height = split(step.height, &touch.stretch.height, target.scrollPosition.y, target.scrollLimit.y) }
+            if target.scrollAxes.contains(.horizontal) {
+                let sign: CGFloat = target.isRightToLeft ? -1 : 1
+                touch.stretch.width *= sign
+                part.width = sign * split(sign * step.width, &touch.stretch.width, target.scrollPosition.x, target.scrollLimit.x)
+                touch.stretch.width *= sign
+            }
+            target.onStretch?(CGSize(width: TouchTracker.rubberBand(touch.stretch.width, node.frame.width), height: TouchTracker.rubberBand(touch.stretch.height, node.frame.height)))
+        }
+        if part != .zero { target.onScroll?(part, false) }
     }
     public func touchEnded(at point: CGPoint, time: Double) {
         guard let touch else { return }
@@ -96,7 +134,7 @@ extension ViewHost {
         case .scrolling(let id):
             guard let target = interaction(id) else { break }
             let axes = target.scrollAxes, velocity = CGSize(width: axes.contains(.horizontal) ? velocity.width : 0, height: axes.contains(.vertical) ? velocity.height : 0)
-            let isFast = hypot(velocity.width, velocity.height) > 50
+            let isFast = hypot(velocity.width, velocity.height) > 50 && touch.stretch == .zero
             if target.settlesOnTargets || !isFast {
                 settle(id, isFast ? CGSize(width: Deceleration.distance(velocity.width), height: Deceleration.distance(velocity.height)) : .zero)
             } else { coasting = Coasting(node: id, velocity: velocity, start: time) }
@@ -126,7 +164,13 @@ extension ViewHost {
                 release(touch, at: time)
             }
         }
-        if var moving = coasting {
+        if let moving = coasting, let bounce = moving.bounce {
+            // A critically damped spring that starts at the end of the content.
+            let t = max(time - bounce.start, 0), rate = 12.0, factor = t * exp(-rate * t)
+            let isOver = t > 0.1 && hypot(bounce.velocity.width, bounce.velocity.height) * factor < 0.3
+            interaction(moving.node)?.onStretch?(isOver ? .zero : CGSize(width: bounce.velocity.width * factor, height: bounce.velocity.height * factor))
+            if isOver { coasting = nil }
+        } else if var moving = coasting {
             let elapsed = max(time - moving.start, 0)
             let total = CGSize(width: Deceleration.distance(moving.velocity.width, after: elapsed), height: Deceleration.distance(moving.velocity.height, after: elapsed))
             let speed = Deceleration.velocity(hypot(moving.velocity.width, moving.velocity.height), after: elapsed)
@@ -137,7 +181,15 @@ extension ViewHost {
             coasting = moving
             settleTree()
             // Nothing scrolled means that an end is reached.
-            if speed < 10 || before == nil || (step != .zero && interaction(moving.node) === before) { coasting = nil; settle(moving.node, .zero) }
+            let isAtEnd = step != .zero && interaction(moving.node) === before
+            if speed < 10 || before == nil || isAtEnd {
+                coasting = nil
+                settle(moving.node, .zero)
+                if isAtEnd, before?.onStretch != nil, speed > 100 {
+                    moving.bounce = (CGSize(width: Deceleration.velocity(moving.velocity.width, after: elapsed), height: Deceleration.velocity(moving.velocity.height, after: elapsed)), time)
+                    coasting = moving
+                }
+            }
         }
         settleTree()
     }
@@ -180,6 +232,10 @@ extension ViewHost {
                 return choose(.dragging(drag, origin: node(where: { $0.id == id })?.origin ?? .zero))
             }
             guard distance > Self.slop else { continue }
+            if let goBack = interaction.goBack, touch.start.x < 24, isHorizontal, moved.width > 0 { choose(.spent); return goBack() }
+            // Pulled down at its top, the content of a sheet moves the sheet.
+            if interaction.onScroll != nil, !isHorizontal, moved.height > 0, interaction.scrollPosition.y <= 0, touch.targets.contains(where: { $0.interaction.pull != nil }) { continue }
+            if let pull = interaction.pull, !isHorizontal, moved.height > 0 { return choose(.dragging(pull, origin: .zero)) }
             if interaction.onSlide != nil { return choose(.sliding(node: id)) }
             if interaction.onScroll != nil, interaction.scrollAxes.contains(isHorizontal ? .horizontal : .vertical) { return choose(.scrolling(node: id)) }
             if interaction.onDelete != nil, isHorizontal, moved.width < 0 { return choose(.swiping(node: id)) }
@@ -190,7 +246,12 @@ extension ViewHost {
         node.interaction?.onSlide?(min(max((point.x - origin.x) / node.frame.width, 0), 1))
     }
     /// Lets a scroll view travel the rest of its way and stop on a target, a page or a full title.
-    private func settle(_ id: Int, _ rest: CGSize) { withAnimation(.smooth) { interaction(id)?.onScroll?(rest, true) } }
+    private func settle(_ id: Int, _ rest: CGSize) {
+        withAnimation(.smooth) {
+            interaction(id)?.onScroll?(rest, true)
+            interaction(id)?.onStretch?(.zero)
+        }
+    }
     private func tap(_ touch: TouchTracker, _ time: Double) {
         for (interaction, id) in touch.targets {
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }

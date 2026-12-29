@@ -22,6 +22,9 @@ public struct Toolchain: Codable, Sendable {
 
     /// Where the simulator's UIKit, SwiftUI and other modules are.
     public var moduleSearchPaths: [String] = []
+    /// More module folders, by module name, for targets that import that module and for those that depend on them. Others
+    /// must not find the module, because `canImport` would send code that supports Linux down its Apple branch.
+    public var modulePathsWhenImported: [String: [String]] = [:]
     public var frameworkSearchPaths: [String] = []
     /// Modules that every Swift file sees without importing them, because Apple's Foundation includes what is in them.
     public var implicitImports: [String] = []
@@ -39,6 +42,9 @@ public struct Toolchain: Codable, Sendable {
     /// false, a rewritten copy of the affected files is given to the compiler instead.
     public var nativePlatformConditions = false
 
+    /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form.
+    public var pluralStrings = true
+
     public init() {}
 
     public init(from decoder: Decoder) throws {
@@ -52,7 +58,8 @@ public struct Toolchain: Codable, Sendable {
         try read(.targetTriple, \.targetTriple)
         try read(.swiftFlags, \.swiftFlags); try read(.clangFlags, \.clangFlags)
         try read(.objcFlags, \.objcFlags); try read(.linkFlags, \.linkFlags)
-        try read(.implicitImports, \.implicitImports)
+        try read(.implicitImports, \.implicitImports); try read(.pluralStrings, \.pluralStrings)
+        try read(.modulePathsWhenImported, \.modulePathsWhenImported)
         try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
         try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
@@ -72,6 +79,7 @@ public struct Toolchain: Codable, Sendable {
         toolchain.hostSwift = tool(toolchain.hostSwift)
         toolchain.hostSwiftc = tool(toolchain.hostSwiftc)
         toolchain.moduleSearchPaths = toolchain.moduleSearchPaths.map { absolute($0, relativeTo: base) }
+        toolchain.modulePathsWhenImported = toolchain.modulePathsWhenImported.mapValues { $0.map { absolute($0, relativeTo: base) } }
         toolchain.frameworkSearchPaths = toolchain.frameworkSearchPaths.map { absolute($0, relativeTo: base) }
         toolchain.headerSearchPaths = toolchain.headerSearchPaths.map { absolute($0, relativeTo: base) }
         toolchain.librarySearchPaths = toolchain.librarySearchPaths.map { absolute($0, relativeTo: base) }

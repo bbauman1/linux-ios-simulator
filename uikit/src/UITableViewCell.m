@@ -1,11 +1,9 @@
 #import "UIKitPrivate.h"
 #import "SIMNib.h"
+#import "SIMSwipe.h"
 
-@interface UIListContentView ()
-@property(nonatomic, readonly) CGFloat simTextLeading;
-@end
 // Fills the content view with whatever the configuration makes, reusing it when it can.
-static UIView<UIContentView> *Install(UIView<UIContentView> *old, id<UIContentConfiguration> c, UIView *into) {
+UIView<UIContentView> *SIMInstallContent(UIView<UIContentView> *old, id<UIContentConfiguration> c, UIView *into) {
   if (c && old && [(id)old.configuration isKindOfClass:[(id)c class]]) { old.configuration = c; return old; }
   [old removeFromSuperview];
   UIView<UIContentView> *v = [c makeContentView];
@@ -15,7 +13,7 @@ static UIView<UIContentView> *Install(UIView<UIContentView> *old, id<UIContentCo
   [into insertSubview:v atIndex:0];
   return v;
 }
-static CGFloat Fit(UIView *v, CGFloat w) {
+CGFloat SIMFitHeight(UIView *v, CGFloat w) {
   if ([v isKindOfClass:[UIListContentView class]]) return [v sizeThatFits:CGSizeMake(w, 0)].height;
   return [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
 }
@@ -50,10 +48,6 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
 @interface _UITableViewCellSeparatorView : UIView
 @end
 @implementation _UITableViewCellSeparatorView
-@end
-@interface UISwipeActionPullView : UIView
-@end
-@implementation UISwipeActionPullView
 @end
 
 // New text moves the cell's other labels.
@@ -147,7 +141,7 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
 }
 - (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
 - (void)setContentConfiguration:(id<UIContentConfiguration>)c {
-  _content = Install(_content, c, _contentView);
+  _content = SIMInstallContent(_content, c, _contentView);
   [_text removeFromSuperview]; [_detail removeFromSuperview]; [_image removeFromSuperview];
   _text = _detail = nil; _image = nil;
   [self setNeedsLayout];
@@ -197,11 +191,11 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
 - (CGFloat)simContentWidth:(CGFloat)w { return _accessory ? w - 20 - _accessory.bounds.size.width : w; }
 - (CGFloat)simHeightForWidth:(CGFloat)w {
   CGFloat least = Now() ? 52 : 44, cw = [self simContentWidth:w], h = 0;
-  if (_content) h = Fit(_content, cw);
+  if (_content) h = SIMFitHeight(_content, cw);
   else if (_text || _detail || _image) {
     CGFloat t = [_text sizeThatFits:CGSizeMake(cw - 2 * _simTextMargin, 0)].height, d = [_detail sizeThatFits:CGSizeMake(cw - 2 * _simTextMargin, 0)].height;
     h = (_style == UITableViewCellStyleSubtitle && d > 0 ? t + d + 3 : MAX(t, d)) + 22;
-  } else if (_contentView.subviews.count) { h = Fit(_contentView, cw); if (h > 0) least = 0; }  // an app's own views decide alone
+  } else if (_contentView.subviews.count) { h = SIMFitHeight(_contentView, cw); if (h > 0) least = 0; }  // an app's own views decide alone
   // Cells laid out the old way have room for the separator inside their 44 points.
   if (!_content && (_text || _detail || _image)) least -= SeparatorRoom();
   return SIMCeilToPixel(MAX(least, h) + (self.simTable.separatorStyle == UITableViewCellSeparatorStyleNone ? 0 : SeparatorRoom()));
@@ -248,7 +242,7 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
   _separator.frame = CGRectMake(l + dx, h - (Now() ? 1 : 1 / k), MAX(0, w - l - r), Now() ? 1 : 1 / k);
   _topSeparator.backgroundColor = _separator.backgroundColor;
   _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20), 1 / k);
-  [self simLayoutPull];
+  [_pull simPlaceIn:b swipe:_simSwipe];
 #undef PX
 }
 
@@ -288,42 +282,11 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
   [_pull removeFromSuperview];
   _pull = nil;
   if (!a.count) return;
-  _pull = [UISwipeActionPullView new];
-  _pull.clipsToBounds = YES;
+  __weak UITableViewCell *me = self;
+  _pull = [[UISwipeActionPullView alloc] initWithActions:a perform:^(UIContextualAction *x, UIView *source) { [me.simTable simPerform:x from:source]; }];
   [self insertSubview:_pull atIndex:0];
-  // The first action sits at the edge.
-  for (UIContextualAction *x in a) {
-    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-    b.backgroundColor = x.backgroundColor;
-    [b setTitle:x.title forState:UIControlStateNormal];
-    b.titleLabel.font = [UIFont systemFontOfSize:17];
-    b.accessibilityLabel = x.title;
-    if (x.image) {
-      [b setTitle:nil forState:UIControlStateNormal];
-      UIImageView *i = [[UIImageView alloc] initWithImage:x.image];
-      i.tintColor = UIColor.whiteColor;
-      i.contentMode = UIViewContentModeCenter;
-      i.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-      i.frame = b.bounds;
-      [b addSubview:i];
-    }
-    __weak UITableViewCell *me = self;
-    __weak UIButton *source = b;
-    [b addAction:[UIAction actionWithHandler:^(UIAction *z) { [me.simTable simPerform:x from:source]; }] forControlEvents:UIControlEventTouchUpInside];
-    [_pull insertSubview:b atIndex:0];
-  }
 }
 - (void)setSimSwipe:(CGFloat)s { _simSwipe = s; [self setNeedsLayout]; [self layoutIfNeeded]; }
-- (void)simLayoutPull {
-  if (!_pull) return;
-  CGRect b = self.bounds;
-  CGFloat s = MAX(0, _simSwipe);
-  _pull.frame = CGRectMake(b.size.width - s, 0, s, b.size.height);
-  NSArray<UIView *> *views = _pull.subviews;  // last action first
-  CGFloat each = s / MAX(1, views.count);
-  [views enumerateObjectsUsingBlock:^(UIView *v, NSUInteger i, BOOL *stop) { v.frame = CGRectMake(i * each, 0, each, b.size.height); }];
-}
-
 // The content's own views show up directly in the cell.
 - (NSArray *)simAccessibilityChildren {
   NSMutableArray *a = [NSMutableArray arrayWithObjects:_topSeparator, _system, nil];
@@ -370,11 +333,11 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
   return c;
 }
 - (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
-- (void)setContentConfiguration:(id<UIContentConfiguration>)c { _content = Install(_content, c, _contentView); }
+- (void)setContentConfiguration:(id<UIContentConfiguration>)c { _content = SIMInstallContent(_content, c, _contentView); }
 - (CGFloat)simHeightForWidth:(CGFloat)w {
-  if (_content) return MAX(28, Fit(_content, w));
+  if (_content) return MAX(28, SIMFitHeight(_content, w));
   if (_label) return MAX(28, _label.intrinsicContentSize.height + 8);
-  return _contentView.subviews.count ? Fit(_contentView, w) : 28;
+  return _contentView.subviews.count ? SIMFitHeight(_contentView, w) : 28;
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
