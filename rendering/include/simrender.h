@@ -133,7 +133,10 @@ typedef enum {  // same numbering as CGBlendMode
     SR_BLEND_COLOR, SR_BLEND_LUMINOSITY, SR_BLEND_CLEAR, SR_BLEND_COPY, SR_BLEND_SOURCE_IN,
     SR_BLEND_SOURCE_OUT, SR_BLEND_SOURCE_ATOP, SR_BLEND_DESTINATION_OVER, SR_BLEND_DESTINATION_IN,
     SR_BLEND_DESTINATION_OUT, SR_BLEND_DESTINATION_ATOP, SR_BLEND_XOR, SR_BLEND_PLUS_DARKER,
-    SR_BLEND_PLUS_LIGHTER
+    SR_BLEND_PLUS_LIGHTER,
+    // For what sits on Liquid Glass and lets the light behind through, measured on the tab bar and alerts of iOS 27.2:
+    // coloured labels, and the capsule that marks a selection (any opaque colour; only its shape counts).
+    SR_BLEND_GLASS_TINT_LIGHT = 100, SR_BLEND_GLASS_TINT_DARK, SR_BLEND_GLASS_FILL_LIGHT, SR_BLEND_GLASS_FILL_DARK
 } SrBlendMode;
 typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
@@ -216,7 +219,8 @@ typedef struct {
 } SrMaterial;
 typedef enum {
     SR_MATERIAL_ULTRA_THIN = 0, SR_MATERIAL_THIN, SR_MATERIAL_REGULAR, SR_MATERIAL_THICK, SR_MATERIAL_ULTRA_THICK,
-    SR_MATERIAL_BAR  // navigation and tab bars, systemChromeMaterial
+    SR_MATERIAL_BAR,        // navigation and tab bars, systemChromeMaterial
+    SR_MATERIAL_SCROLL_EDGE  // content under the navigation bars of iOS 26 and later
 } SrMaterialKind;
 SR_API SrMaterial sr_material_system(SrMaterialKind, bool dark);
 // Fills the path with what is already drawn under it, seen through the

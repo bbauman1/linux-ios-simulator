@@ -674,6 +674,26 @@ static void glass_layers() {
     CHECK(p.at(200, 170)[2] > 200 && p.at(200, 170)[0] < 40);
     sr_layer_set_color(g, SR_GLASS_TINT, none);
 
+    // Blends for what sits on glass, over plain grey: d is the grey.
+    auto on_grey = [&](double d, SrColor c, int mode) {
+        SrLayer *r = box(sr_rect(0, 0, 20, 20), {d, d, d, 1}), *top = box(sr_rect(5, 5, 10, 10), c, r);
+        sr_layer_set_number(top, SR_BLEND_MODE, mode);
+        Pixels q = render(r, 20, 20, 1);
+        CHECK(is(q.at(1, 1), (int)std::lround(d * 255), (int)std::lround(d * 255), (int)std::lround(d * 255)));
+        auto px = q.at(10, 10);
+        std::array<int, 4> out = {px[0], px[1], px[2], px[3]};
+        sr_release(r);
+        return out;
+    };
+    const SrColor accent = {0, 145 / 255.0, 1, 1};
+    auto near4 = [](std::array<int, 4> a, int r, int g, int b) { return std::abs(a[0] - r) < 3 && std::abs(a[1] - g) < 3 && std::abs(a[2] - b) < 3 && a[3] == 255; };
+    CHECK(near4(on_grey(10 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 6, 151, 255));
+    CHECK(near4(on_grey(130 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 78, 223, 255));
+    CHECK(near4(on_grey(235 / 255.0, {0, 136 / 255.0, 1, 1}, SR_BLEND_GLASS_TINT_LIGHT), 0, 130, 249));
+    CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
+    CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
+    CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
+
     // A mark behind shows through regular glass, not through frosted glass. (Light glass hides detail over white.)
     sr_layer_set_number(g, SR_GLASS_DARK, 1);
     SrLayer *mark = box(sr_rect(99, 80, 2, 10), red);

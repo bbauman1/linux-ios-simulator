@@ -40,6 +40,7 @@ if(SIMRENDER_LIBRARY)
   enable_testing()
   add_executable(uikit_tests tests/main.m)
   target_link_libraries(uikit_tests UIKit)
+  target_include_directories(uikit_tests PRIVATE ${SIMRENDER_INCLUDE})
   target_compile_definitions(uikit_tests PRIVATE
     MOTION_TRACE="${CMAKE_CURRENT_SOURCE_DIR}/../test-apps/08-motion-uikit/reference/iphone16-ios18.0/curves.trace.json")
   # The store app's pictures come from test-apps/, in the compiled form of contracts/compiled-assets.md.
