@@ -117,6 +117,7 @@ void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOpt
 sk_sp<SkColorFilter> tint_filter(SkColor4f);
 sk_sp<SkColorFilter> matrix_filter(const double *matrix20);
 sk_sp<SkSurface> make_surface(int w, int h);
+std::unique_ptr<class SkCodec> open_codec(const void *data, size_t length);  // PNG, JPEG or WebP
 SrImage *wrap_image(sk_sp<SkImage>, double scale);
 bool encode_image(SkImage *, double jpeg_quality, SrDataWriter, void *user);
 

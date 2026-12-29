@@ -52,7 +52,7 @@ SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stri
     return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(rgba_info(w, h, premul), px, (size_t)stride)), scale);
 }
 SrImage *sr_image_copy_with_scale(const SrImage *i, double scale) { return i ? wrap_image(i->image, scale) : nullptr; }
-static std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
+std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
     static const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(), SkJpegDecoder::Decoder(), SkWebpDecoder::Decoder()};
     return SkCodec::MakeFromData(SkData::MakeWithCopy(data, length), decoders);
