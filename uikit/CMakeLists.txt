@@ -1,0 +1,25 @@
+cmake_minimum_required(VERSION 3.22)
+project(uikit LANGUAGES C OBJC)
+set(GNUSTEP_PREFIX /opt/openswift/gnustep CACHE PATH "Objective-C runtime and Foundation")
+set(SIMRENDER_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/../rendering/include CACHE PATH "Folder holding simrender.h")
+set(SIMRENDER_LIBRARY "" CACHE FILEPATH "Built renderer; without it only the library is built")
+
+file(GLOB SOURCES CONFIGURE_DEPENDS src/*.m)
+add_library(UIKit SHARED ${SOURCES})
+target_include_directories(UIKit PUBLIC include PRIVATE src ${SIMRENDER_INCLUDE})
+target_include_directories(UIKit SYSTEM PUBLIC ${GNUSTEP_PREFIX}/include)
+target_compile_options(UIKit PUBLIC -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc
+  -fconstant-string-class=NSConstantString -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -D_NATIVE_OBJC_EXCEPTIONS
+  PRIVATE -Wall -Wno-unused-function -Werror=objc-method-access -Werror=incomplete-implementation)
+target_link_directories(UIKit PUBLIC ${GNUSTEP_PREFIX}/lib)
+target_link_libraries(UIKit PUBLIC gnustep-base objc dispatch BlocksRuntime m)
+target_link_options(UIKit PUBLIC -fuse-ld=lld)
+set_target_properties(UIKit PROPERTIES BUILD_RPATH ${GNUSTEP_PREFIX}/lib)
+
+if(SIMRENDER_LIBRARY)
+  target_link_libraries(UIKit PUBLIC ${SIMRENDER_LIBRARY})
+  enable_testing()
+  add_executable(uikit_tests tests/main.m)
+  target_link_libraries(uikit_tests UIKit)
+  add_test(NAME uikit COMMAND uikit_tests ${CMAKE_BINARY_DIR}/out)
+endif()

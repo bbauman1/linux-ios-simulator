@@ -1,0 +1,26 @@
+// The simulator's side of UIKit: a headless device that hosts one app.
+// Not part of UIKit; the agent API and tests use it. Main thread only.
+#pragma once
+#import <UIKit/UIKit.h>
+NS_ASSUME_NONNULL_BEGIN
+typedef struct { CGFloat width, height, scale; UIEdgeInsets safeArea; } SIMDevice;
+UIKIT_EXTERN const SIMDevice SIMDeviceIPhone17, SIMDeviceIPhone16;
+/// Call before launching. Defaults to iPhone 17.
+UIKIT_EXTERN void SIMHostSetDevice(SIMDevice device);
+/// Launches the app without entering a run loop, and takes over the clock:
+/// time moves only in SIMHostAdvance, so runs are repeatable.
+UIKIT_EXTERN void SIMHostLaunch(NSString *_Nullable delegateClassName);
+/// Runs 60 Hz frames for this many simulated seconds; at least one frame.
+UIKIT_EXTERN void SIMHostAdvance(NSTimeInterval seconds);
+/// `identifier` tells fingers apart. Points are in screen coordinates.
+UIKIT_EXTERN void SIMHostTouch(UITouchPhase phase, NSInteger identifier, CGPoint point);
+UIKIT_EXTERN void SIMHostTap(CGPoint point);
+/// Moves in a straight line for `duration`, then lifts. For a flick, keep it short.
+UIKIT_EXTERN void SIMHostSwipe(CGPoint from, CGPoint to, NSTimeInterval duration);
+UIKIT_EXTERN BOOL SIMHostWritePNG(NSString *path);
+/// role, label, identifier, value, frame, children, and enabled: false when
+/// disabled: the format in contracts and test-apps/README.md.
+UIKIT_EXTERN NSDictionary *SIMHostAccessibilityTree(void);
+/// First element with this identifier, else this label. nil if there is none.
+UIKIT_EXTERN NSDictionary *_Nullable SIMHostFindElement(NSString *identifierOrLabel);
+NS_ASSUME_NONNULL_END

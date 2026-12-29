@@ -1,0 +1,88 @@
+#import "UIKitPrivate.h"
+
+@implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; }
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    self.userInteractionEnabled = NO;
+    self.opaque = NO;
+    _numberOfLines = 1;
+    _enabled = YES;
+    _lineBreakMode = NSLineBreakByTruncatingTail;
+    _textAlignment = NSTextAlignmentNatural;
+  }
+  return self;
+}
+- (void)simChanged { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
+- (NSString *)text { return _attributed ? _attributed.string : _text; }
+- (void)setText:(NSString *)t { _text = [t copy]; _attributed = nil; [self simChanged]; }
+- (NSAttributedString *)attributedText { return _attributed ?: (_text ? [self simStyled] : nil); }
+- (void)setAttributedText:(NSAttributedString *)a { _attributed = [a copy]; _text = nil; [self simChanged]; }
+- (UIFont *)font { return _font ?: (_font = [UIFont systemFontOfSize:UIFont.labelFontSize]); }
+- (void)setFont:(UIFont *)f { _font = f; [self simChanged]; }
+- (UIColor *)textColor { return _textColor ?: UIColor.labelColor; }
+- (void)setTextColor:(UIColor *)c { _textColor = c; [self setNeedsDisplay]; }
+- (void)setHighlighted:(BOOL)h { _highlighted = h; [self setNeedsDisplay]; }
+- (void)setHighlightedTextColor:(UIColor *)c { _highlightedTextColor = c; [self setNeedsDisplay]; }
+- (void)setEnabled:(BOOL)e { _enabled = e; [self setNeedsDisplay]; }
+- (void)setTextAlignment:(NSTextAlignment)a { _textAlignment = a; [self setNeedsDisplay]; }
+- (void)setLineBreakMode:(NSLineBreakMode)m { _lineBreakMode = m; [self simChanged]; }
+- (void)setNumberOfLines:(NSInteger)n { _numberOfLines = n; [self simChanged]; }
+- (void)setPreferredMaxLayoutWidth:(CGFloat)w { _preferredMaxLayoutWidth = w; [self simChanged]; }
+
+// The text with the label's font and colour wherever a run has none.
+- (NSAttributedString *)simStyled {
+  UIColor *color = _highlighted && _highlightedTextColor ? _highlightedTextColor : self.textColor;
+  if (!_enabled) color = [color colorWithAlphaComponent:CGColorGetAlpha(color.CGColor) * 0.4];
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:self.text ?: @""
+      attributes:@{NSFontAttributeName : self.font, NSForegroundColorAttributeName : color}];
+  if (_attributed)
+    for (NSUInteger i = 0; i < _attributed.length;) {
+      NSRange r;
+      NSDictionary *d = [_attributed attributesAtIndex:i effectiveRange:&r];
+      if (d.count) [s addAttributes:d range:r];
+      i = NSMaxRange(r);
+    }
+  return s;
+}
+- (SrTextLayout *)simLayout:(CGSize)limit lines:(NSInteger)n {
+  return SIMCreateTextLayout([self simStyled], limit, n, _textAlignment, _lineBreakMode);
+}
+- (CGSize)simSize:(CGSize)limit lines:(NSInteger)n {
+  if (!self.text.length) return CGSizeZero;
+  SrTextLayout *l = [self simLayout:limit lines:n];
+  SrSize s = sr_text_layout_size(l);
+  sr_release(l);
+  return CGSizeMake(SIMCeilToPixel(s.width), SIMCeilToPixel(s.height));
+}
+- (CGSize)sizeThatFits:(CGSize)s {
+  // One line reports its full width, whatever was offered.
+  return [self simSize:CGSizeMake(_numberOfLines == 1 ? 0 : s.width, 0) lines:_numberOfLines];
+}
+- (CGSize)intrinsicContentSize {
+  return [self simSize:CGSizeMake(_numberOfLines == 1 ? 0 : _preferredMaxLayoutWidth, 0) lines:_numberOfLines];
+}
+- (CGRect)textRectForBounds:(CGRect)b limitedToNumberOfLines:(NSInteger)n {
+  CGSize s = [self simSize:b.size lines:n];
+  CGFloat x = b.origin.x, slack = b.size.width - s.width;
+  if (_textAlignment == NSTextAlignmentCenter) x += slack / 2;
+  if (_textAlignment == NSTextAlignmentRight) x += slack;
+  return CGRectMake(x, b.origin.y, s.width, s.height);
+}
+- (BOOL)simRedrawsOnResize { return YES; }
+- (void)drawRect:(CGRect)r { [self drawTextInRect:self.bounds]; }
+- (void)drawTextInRect:(CGRect)r {
+  if (!self.text.length || CGRectIsEmpty(r)) return;
+  SrTextLayout *l = [self simLayout:r.size lines:_numberOfLines];
+  CGFloat scale = UIScreen.mainScreen.scale, h = sr_text_layout_size(l).height;
+  CGFloat y = r.origin.y + round(MAX(0, r.size.height - h) / 2 * scale) / scale;
+  CGContextRef c = UIGraphicsGetCurrentContext();
+  CGContextSaveGState(c);
+  CGContextClipToRect(c, r);
+  sr_context_draw_text(c, l, sr_point(r.origin.x, y));
+  CGContextRestoreGState(c);
+  sr_release(l);
+}
+- (NSString *)simAccessibilityRole { return @"StaticText"; }
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)accessibilityLabel { return super.accessibilityLabel ?: self.text; }
+@end

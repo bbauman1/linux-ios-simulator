@@ -1,0 +1,316 @@
+#import "UIKitPrivate.h"
+
+const UIScrollViewDecelerationRate UIScrollViewDecelerationRateNormal = 0.998, UIScrollViewDecelerationRateFast = 0.99;
+
+// How far content moves when dragged `x` past its edge, in a view `d` long:
+// it follows at 0.55 speed at first and never goes beyond `d`.
+static CGFloat RubberBand(CGFloat x, CGFloat d) { return d <= 0 ? 0 : (1 - 1 / (fabs(x) * 0.55 / d + 1)) * d * (x < 0 ? -1 : 1); }
+
+// Motion along one axis: exponential decay, handing over to a critically
+// damped spring at an edge or towards a chosen target.
+typedef struct {
+  BOOL active, spring;
+  double t0, x0, v0, target;
+} SIMAxis;
+static const double kSpring = 11;  // 1/s; settles in roughly half a second
+
+@implementation UIScrollView {
+  SIMAxis _axis[2];
+  BOOL _animating;  // setContentOffset:animated:
+  double _animStart; CGPoint _animFrom, _animTo;
+  CGPoint _dragStart;
+  int _lock;  // 1: horizontal only, 2: vertical only
+  CALayer *_bars[2];
+  double _barsUntil;
+}
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    _scrollEnabled = _bounces = YES;
+    _showsVerticalScrollIndicator = _showsHorizontalScrollIndicator = YES;
+    _decelerationRate = UIScrollViewDecelerationRateNormal;
+    self.clipsToBounds = YES;
+    _panGestureRecognizer = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(simPan:)];
+    [self addGestureRecognizer:_panGestureRecognizer];
+    for (int i = 0; i < 2; i++) {
+      CALayer *l = [CALayer layer];
+      l.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35].CGColor;
+      l.cornerRadius = 1.5;
+      l.zPosition = 1e6;
+      l.opacity = 0;
+      _bars[i] = l;
+      [self.layer addSublayer:l];
+    }
+  }
+  return self;
+}
+
+#pragma mark Geometry
+- (CGPoint)contentOffset { return self.bounds.origin; }
+- (void)setContentOffset:(CGPoint)o { [self simStop]; [self simMoveTo:o]; }
+- (void)simMoveTo:(CGPoint)o {
+  CGRect b = self.bounds;
+  if (CGPointEqualToPoint(b.origin, o)) return;
+  b.origin = o;
+  self.bounds = b;
+  [self setNeedsLayout];
+  [self simPlaceBars];
+  id<UIScrollViewDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(scrollViewDidScroll:)]) [d scrollViewDidScroll:self];
+}
+- (void)setContentSize:(CGSize)s { _contentSize = s; [self simPlaceBars]; }
+- (void)setContentInset:(UIEdgeInsets)i {
+  UIEdgeInsets old = self.adjustedContentInset;
+  _contentInset = i;
+  [self simKeepTop:old];
+}
+// Content resting at its top stays there when the inset changes.
+- (void)simKeepTop:(UIEdgeInsets)old {
+  UIEdgeInsets now = self.adjustedContentInset;
+  CGPoint o = self.contentOffset;
+  if (o.y == -old.top) o.y = -now.top;
+  if (o.x == -old.left) o.x = -now.left;
+  if (!_dragging) [self simMoveTo:o];
+}
+- (UIEdgeInsets)adjustedContentInset {
+  UIEdgeInsets i = _contentInset;
+  if (_contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) return i;
+  // Measured from the frame, since the bounds move with the content.
+  UIView *p = self.superview;
+  UIEdgeInsets s = p ? p.safeAreaInsets : UIEdgeInsetsZero;
+  CGRect f = self.frame, b = p.bounds;
+  BOOL all = _contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentAlways;
+  if (all || _contentSize.height > 0 || _alwaysBounceVertical) {
+    i.top += MAX(0, s.top - (CGRectGetMinY(f) - CGRectGetMinY(b)));
+    i.bottom += MAX(0, s.bottom - (CGRectGetMaxY(b) - CGRectGetMaxY(f)));
+  }
+  if (all || _contentSize.width > f.size.width || _alwaysBounceHorizontal) {
+    i.left += MAX(0, s.left - (CGRectGetMinX(f) - CGRectGetMinX(b)));
+    i.right += MAX(0, s.right - (CGRectGetMaxX(b) - CGRectGetMaxX(f)));
+  }
+  return i;
+}
+- (void)simSetWindow:(UIWindow *)w {
+  UIEdgeInsets old = self.adjustedContentInset;
+  [super simSetWindow:w];
+  [self simKeepTop:old];
+}
+- (void)setFrame:(CGRect)f {
+  UIEdgeInsets old = self.adjustedContentInset;
+  [super setFrame:f];
+  if (_panGestureRecognizer) { [self simKeepTop:old]; [self simPlaceBars]; }
+}
+- (CGPoint)simMin { UIEdgeInsets i = self.adjustedContentInset; return CGPointMake(-i.left, -i.top); }
+- (CGPoint)simMax {
+  UIEdgeInsets i = self.adjustedContentInset;
+  CGSize v = self.bounds.size;
+  CGPoint lo = self.simMin;
+  return CGPointMake(MAX(lo.x, _contentSize.width + i.right - v.width), MAX(lo.y, _contentSize.height + i.bottom - v.height));
+}
+- (BOOL)simCanScroll:(int)axis {
+  CGPoint lo = self.simMin, hi = self.simMax;
+  return axis == 0 ? hi.x > lo.x || (_bounces && _alwaysBounceHorizontal) : hi.y > lo.y || (_bounces && _alwaysBounceVertical);
+}
+
+#pragma mark Dragging
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+  if (g != _panGestureRecognizer) return [super gestureRecognizerShouldBegin:g];
+  if (!_scrollEnabled) return NO;
+  // Leave a drag along the other axis to an enclosing scroll view.
+  CGPoint v = [_panGestureRecognizer velocityInView:nil];
+  return [self simCanScroll:fabs(v.x) > fabs(v.y) ? 0 : 1];
+}
+// Called by the window for a touch anywhere inside: a finger down stops the motion.
+- (void)simTouchDown {
+  _tracking = YES;
+  if (!_axis[0].active && !_axis[1].active && !_animating) return;
+  BOOL was = _decelerating;
+  [self simStop];
+  if (was) [self simEndDecelerating];
+}
+- (void)simTouchUp {
+  _tracking = NO;
+  if (!_dragging) [self simSettle];  // the finger caught it mid-bounce
+}
+- (void)simPan:(UIPanGestureRecognizer *)g {
+  id<UIScrollViewDelegate> d = self.delegate;
+  CGPoint t = [g translationInView:nil];
+  switch (g.state) {
+    case UIGestureRecognizerStateBegan: {
+      _dragging = YES;
+      CGPoint v = [g velocityInView:nil];
+      _lock = !_directionalLockEnabled ? 0 : fabs(v.x) > fabs(v.y) ? 1 : 2;
+      _dragStart = [self simUnband:self.contentOffset];
+      if ([d respondsToSelector:@selector(scrollViewWillBeginDragging:)]) [d scrollViewWillBeginDragging:self];
+      [self simDragBy:t];
+      break;
+    }
+    case UIGestureRecognizerStateChanged: [self simDragBy:t]; break;
+    case UIGestureRecognizerStateEnded: [self simDragBy:t]; [self simRelease:[g velocityInView:nil]]; break;
+    case UIGestureRecognizerStateCancelled: [self simRelease:CGPointZero]; break;
+    default: break;
+  }
+}
+- (CGFloat)simBand:(CGFloat)x lo:(CGFloat)lo hi:(CGFloat)hi view:(CGFloat)d {
+  if (x >= lo && x <= hi) return x;
+  CGFloat edge = x < lo ? lo : hi;
+  return _bounces ? edge + RubberBand(x - edge, d) : edge;
+}
+// The finger offset that would show this content offset; the inverse of simBand.
+- (CGPoint)simUnband:(CGPoint)o {
+  CGPoint lo = self.simMin, hi = self.simMax;
+  CGSize s = self.bounds.size;
+  CGFloat (^f)(CGFloat, CGFloat, CGFloat, CGFloat) = ^(CGFloat x, CGFloat a, CGFloat b, CGFloat d) {
+    if (x >= a && x <= b) return x;
+    CGFloat edge = x < a ? a : b, y = MIN(fabs(x - edge), d * 0.999);
+    CGFloat raw = d <= 0 ? 0 : (1 / (1 - y / d) - 1) * d / 0.55;
+    return edge + (x < edge ? -raw : raw);
+  };
+  return CGPointMake(f(o.x, lo.x, hi.x, s.width), f(o.y, lo.y, hi.y, s.height));
+}
+- (void)simDragBy:(CGPoint)t {
+  CGPoint lo = self.simMin, hi = self.simMax, o = self.contentOffset;
+  CGSize s = self.bounds.size;
+  if (_lock != 2 && [self simCanScroll:0]) o.x = [self simBand:_dragStart.x - t.x lo:lo.x hi:hi.x view:s.width];
+  if (_lock != 1 && [self simCanScroll:1]) o.y = [self simBand:_dragStart.y - t.y lo:lo.y hi:hi.y view:s.height];
+  [self simMoveTo:o];
+}
+- (void)simRelease:(CGPoint)finger {
+  id<UIScrollViewDelegate> d = self.delegate;
+  _dragging = NO;
+  double v[2] = {_lock != 2 && [self simCanScroll:0] ? -finger.x : 0, _lock != 1 && [self simCanScroll:1] ? -finger.y : 0};
+  CGPoint o = self.contentOffset, lo = self.simMin, hi = self.simMax;
+  double at[2] = {o.x, o.y}, mn[2] = {lo.x, lo.y}, mx[2] = {hi.x, hi.y}, page[2] = {self.bounds.size.width, self.bounds.size.height}, to[2];
+  double k = -1000 * log(_decelerationRate);  // decay per second
+  for (int i = 0; i < 2; i++) {
+    if (fabs(v[i]) < 20) v[i] = 0;
+    to[i] = at[i] + v[i] / k;
+    if (_pagingEnabled && page[i] > 0) {
+      double here = (at[i] - mn[i]) / page[i];
+      double p = fabs(v[i]) > 200 ? (v[i] > 0 ? floor(here) + 1 : ceil(here) - 1) : round(here);
+      to[i] = mn[i] + p * page[i];
+    }
+    to[i] = MAX(mn[i], MIN(mx[i], to[i]));
+  }
+  CGPoint natural = CGPointMake(to[0], to[1]), target = natural;
+  if ([d respondsToSelector:@selector(scrollViewWillEndDragging:withVelocity:targetContentOffset:)])
+    [d scrollViewWillEndDragging:self withVelocity:CGPointMake(v[0] / 1000, v[1] / 1000) targetContentOffset:&target];
+  double tt[2] = {target.x, target.y}, now = SIMNow();
+  BOOL moving = NO;
+  for (int i = 0; i < 2; i++) {
+    BOOL chosen = _pagingEnabled || tt[i] != to[i], outside = at[i] < mn[i] || at[i] > mx[i];
+    BOOL go = v[i] != 0 || outside || (chosen && tt[i] != at[i]);
+    if (!_bounces && !chosen && ((at[i] <= mn[i] && v[i] < 0) || (at[i] >= mx[i] && v[i] > 0))) go = NO;
+    _axis[i] = (SIMAxis){go, chosen || outside, now, at[i], v[i], outside && !chosen ? (at[i] < mn[i] ? mn[i] : mx[i]) : tt[i]};
+    moving |= go;
+  }
+  if ([d respondsToSelector:@selector(scrollViewDidEndDragging:willDecelerate:)]) [d scrollViewDidEndDragging:self willDecelerate:moving];
+  if (!moving) { [self simShowBarsFor:0.4]; return; }
+  _decelerating = YES;
+  if ([d respondsToSelector:@selector(scrollViewWillBeginDecelerating:)]) [d scrollViewWillBeginDecelerating:self];
+  SIMAddFrameClient((id<SIMFrameClient>)self);
+}
+- (void)simSettle {
+  CGPoint o = self.contentOffset, lo = self.simMin, hi = self.simMax;
+  if (_decelerating || _animating || (o.x >= lo.x && o.x <= hi.x && o.y >= lo.y && o.y <= hi.y)) return;
+  double now = SIMNow();
+  _axis[0] = (SIMAxis){YES, YES, now, o.x, 0, MAX(lo.x, MIN(hi.x, o.x))};
+  _axis[1] = (SIMAxis){YES, YES, now, o.y, 0, MAX(lo.y, MIN(hi.y, o.y))};
+  _decelerating = YES;
+  SIMAddFrameClient((id<SIMFrameClient>)self);
+}
+- (void)simStop { _axis[0].active = _axis[1].active = _decelerating = _animating = NO; }
+- (void)simEndDecelerating {
+  _decelerating = NO;
+  id<UIScrollViewDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(scrollViewDidEndDecelerating:)]) [d scrollViewDidEndDecelerating:self];
+}
+
+#pragma mark Motion
+- (double)simStep:(int)i at:(double)now lo:(double)lo hi:(double)hi {
+  SIMAxis *a = &_axis[i];
+  double t = now - a->t0, k = -1000 * log(_decelerationRate);
+  if (!a->spring) {
+    double x = a->x0 + a->v0 / k * (1 - exp(-k * t)), v = a->v0 * exp(-k * t);
+    if (x >= lo && x <= hi) { if (fabs(v) < 10) a->active = NO; return x; }
+    double edge = x < lo ? lo : hi;
+    if (!_bounces) { a->active = NO; return edge; }
+    // Work out when it crossed the edge, and let the spring take over from there.
+    double left = 1 - (edge - a->x0) * k / a->v0;
+    double hit = left > 0 ? -log(left) / k : t;
+    *a = (SIMAxis){YES, YES, a->t0 + hit, edge, a->v0 * exp(-k * hit), edge};
+    t = now - a->t0;
+  }
+  double d = a->x0 - a->target, x = a->target + (d + (a->v0 + kSpring * d) * t) * exp(-kSpring * t);
+  double speed = (a->v0 - (a->v0 + kSpring * d) * kSpring * t) * exp(-kSpring * t);
+  if (fabs(x - a->target) < 0.2 && fabs(speed) < 5) { a->active = NO; return a->target; }
+  return x;
+}
+- (BOOL)simFrameAtTime:(NSTimeInterval)now {
+  CGPoint o = self.contentOffset;
+  if (_animating) {
+    double p = MIN(1, (now - _animStart) / 0.3), e = p * p * (3 - 2 * p);
+    if (p >= 1) _animating = NO;
+    [self simMoveTo:p >= 1 ? _animTo : CGPointMake(_animFrom.x + (_animTo.x - _animFrom.x) * e, _animFrom.y + (_animTo.y - _animFrom.y) * e)];
+    if (p >= 1) {
+      id<UIScrollViewDelegate> d = self.delegate;
+      if ([d respondsToSelector:@selector(scrollViewDidEndScrollingAnimation:)]) [d scrollViewDidEndScrollingAnimation:self];
+    }
+  } else if (_axis[0].active || _axis[1].active) {
+    CGPoint lo = self.simMin, hi = self.simMax;
+    if (_axis[0].active) o.x = [self simStep:0 at:now lo:lo.x hi:hi.x];
+    if (_axis[1].active) o.y = [self simStep:1 at:now lo:lo.y hi:hi.y];
+    BOOL done = !_axis[0].active && !_axis[1].active;
+    [self simMoveTo:o];
+    if (done && _decelerating) [self simEndDecelerating];
+  }
+  if (_barsUntil && !_dragging && !_decelerating && !_animating && now >= _barsUntil) {
+    _barsUntil = 0;
+    [UIView animateWithDuration:0.25 animations:^{ self->_bars[0].opacity = self->_bars[1].opacity = 0; }];
+  }
+  return _axis[0].active || _axis[1].active || _animating || _barsUntil > 0;
+}
+- (void)setContentOffset:(CGPoint)o animated:(BOOL)animated {
+  if (!animated) { [self setContentOffset:o]; return; }
+  [self simStop];
+  if (CGPointEqualToPoint(o, self.contentOffset)) return;
+  _animating = YES; _animStart = SIMNow(); _animFrom = self.contentOffset; _animTo = o;
+  SIMAddFrameClient((id<SIMFrameClient>)self);
+}
+- (void)scrollRectToVisible:(CGRect)r animated:(BOOL)animated {
+  UIEdgeInsets i = self.adjustedContentInset;
+  CGRect v = UIEdgeInsetsInsetRect(self.bounds, i);
+  CGPoint o = self.contentOffset, lo = self.simMin, hi = self.simMax;
+  if (CGRectGetMaxX(r) > CGRectGetMaxX(v)) o.x += CGRectGetMaxX(r) - CGRectGetMaxX(v);
+  if (CGRectGetMinX(r) < CGRectGetMinX(v)) o.x += CGRectGetMinX(r) - CGRectGetMinX(v);
+  if (CGRectGetMaxY(r) > CGRectGetMaxY(v)) o.y += CGRectGetMaxY(r) - CGRectGetMaxY(v);
+  if (CGRectGetMinY(r) < CGRectGetMinY(v)) o.y += CGRectGetMinY(r) - CGRectGetMinY(v);
+  [self setContentOffset:CGPointMake(MAX(lo.x, MIN(hi.x, o.x)), MAX(lo.y, MIN(hi.y, o.y))) animated:animated];
+}
+
+#pragma mark Indicators
+- (void)simShowBarsFor:(double)s { _barsUntil = SIMNow() + s; SIMAddFrameClient((id<SIMFrameClient>)self); }
+- (void)simPlaceBars {
+  if (!_bars[0]) return;
+  CGRect b = self.bounds;
+  UIEdgeInsets in = self.adjustedContentInset;
+  BOOL show[2] = {_showsHorizontalScrollIndicator && _contentSize.width > b.size.width,
+                  _showsVerticalScrollIndicator && _contentSize.height > b.size.height};
+  [SIMAnimationState push:nil];
+  for (int i = 0; i < 2; i++) {
+    double view = i ? b.size.height : b.size.width, content = i ? _contentSize.height : _contentSize.width;
+    double pos = i ? b.origin.y : b.origin.x, start = i ? in.top : in.left, end = i ? in.bottom : in.right;
+    double track = view - start - end - 6;
+    if (!show[i] || track <= 0) { _bars[i].opacity = 0; continue; }
+    double range = content + start + end - view, p = range > 0 ? (pos + start) / range : 0;
+    double len = MAX(36, track * view / (content + start + end));
+    double over = p < 0 ? -(pos + start) : p > 1 ? pos + start - range : 0;  // shrinks when overscrolled
+    len = MAX(7, len - over);
+    p = MAX(0, MIN(1, p));
+    double at = pos + start + 3 + p * (track - len);
+    _bars[i].frame = i ? CGRectMake(CGRectGetMaxX(b) - 6, at, 3, len) : CGRectMake(at, CGRectGetMaxY(b) - 6, len, 3);
+    if (_dragging || _decelerating || _animating) _bars[i].opacity = 1;
+  }
+  [SIMAnimationState pop];
+  if (_dragging || _decelerating || _animating) [self simShowBarsFor:0.4];
+}
+@end
