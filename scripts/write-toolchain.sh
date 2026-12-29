@@ -22,7 +22,7 @@ cat > "$sim/toolchain.json" <<JSON
   "modulePathsWhenImported": {
     "Darwin": ["$sim/modules/uikit/darwin/include"], "MachO": ["$sim/modules/uikit/darwin/include"]
   },
-  "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays",
+  "swiftFlags": ["-D", "TAPSIM", "-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays",
     "-plugin-path", "$sim/modules/uikit/plugins"],
   "sourceRewriter": ["$sim/modules/uikit/simrewrite", "--selectors", "$sim/modules/uikit/selectors.json"],
   "environment": {

@@ -41,10 +41,6 @@ cp -r viewer/{bin,src,web,package.json,package-lock.json} "$to/viewer/"
 cp tapsim LICENSE THIRD_PARTY.md "$to/"; mkdir -p "$to/xcode-build/runtime"; cp -r xcode-build/runtime/umbrella-headers "$to/xcode-build/runtime/"
 cp scripts/write-toolchain.sh "$to/scripts/"; cp -r licenses "$to/"
 cp /usr/share/doc/libxml2/copyright "$to/licenses/libxml2.txt"  # its headers are in modules/uikit/libxml
-for app in 03-contacts-swiftui 03-contacts-uikit; do
-  mkdir -p "$to/examples/$app"
-  git ls-files -- "test-apps/$app" | grep -v "/reference" | while read -r f; do install -D -m 644 "$f" "$to/examples/${f#test-apps/}"; done
-done
 echo "$version" > "$to/VERSION"
 
 # Find libraries from where each file is, instead of from where they were built. Drop debug information.
