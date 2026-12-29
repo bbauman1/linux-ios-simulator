@@ -1,0 +1,633 @@
+#import <AVFoundation/AVFoundation.h>
+#import <CoreImage/CoreImage.h>
+// The value of each name is the name itself. Those that end up in files or travel between frameworks have Apple's documented value.
+#define K(name) NSString *const name = @ #name;
+K(AVLayerVideoGravityResize) K(AVLayerVideoGravityResizeAspect) K(AVLayerVideoGravityResizeAspectFill) 
+K(AVVideoCodecKey) K(AVVideoWidthKey) K(AVVideoHeightKey) K(AVVideoCompressionPropertiesKey)
+K(AVVideoAverageBitRateKey) K(AVVideoProfileLevelKey) K(AVVideoScalingModeKey) K(AVVideoMaxKeyFrameIntervalKey) K(AVVideoExpectedSourceFrameRateKey) K(AVVideoAllowFrameReorderingKey)
+K(AVVideoProfileLevelH264HighAutoLevel) K(AVVideoProfileLevelH264MainAutoLevel) K(AVVideoProfileLevelH264BaselineAutoLevel) K(AVVideoH264EntropyModeKey) K(AVVideoH264EntropyModeCABAC)
+K(AVVideoH264EntropyModeCAVLC) K(AVVideoPixelAspectRatioKey) K(AVVideoPixelAspectRatioHorizontalSpacingKey) K(AVVideoPixelAspectRatioVerticalSpacingKey) K(AVVideoCleanApertureKey)
+K(AVVideoCleanApertureWidthKey) K(AVVideoCleanApertureHeightKey) K(AVVideoCleanApertureHorizontalOffsetKey) K(AVVideoCleanApertureVerticalOffsetKey) K(AVVideoColorPropertiesKey)
+K(AVVideoColorPrimariesKey) K(AVVideoColorPrimaries_ITU_R_709_2) K(AVVideoTransferFunctionKey) K(AVVideoTransferFunction_ITU_R_709_2) K(AVVideoYCbCrMatrixKey) K(AVVideoYCbCrMatrix_ITU_R_709_2)
+K(AVVideoYCbCrMatrix_ITU_R_601_4) K(AVFormatIDKey) K(AVSampleRateKey) K(AVNumberOfChannelsKey) K(AVEncoderBitRateKey) K(AVEncoderAudioQualityKey) K(AVChannelLayoutKey) K(AVLinearPCMBitDepthKey)
+K(AVLinearPCMIsBigEndianKey) K(AVLinearPCMIsFloatKey) K(AVLinearPCMIsNonInterleaved) K(AVAudioTimePitchAlgorithmSpectral) K(AVAudioTimePitchAlgorithmTimeDomain)
+K(AVAudioTimePitchAlgorithmVarispeed) K(AVFoundationErrorDomain) K(AVURLAssetPreferPreciseDurationAndTimingKey) K(AVURLAssetReferenceRestrictionsKey) K(AVAssetExportPresetPassthrough)
+K(AVAssetExportPresetHighestQuality) K(AVAssetExportPresetMediumQuality) K(AVAssetExportPresetLowQuality) K(AVAssetExportPresetAppleM4A) K(AVPlayerItemDidPlayToEndTimeNotification)
+K(AVPlayerItemFailedToPlayToEndTimeNotification) K(AVPlayerItemPlaybackStalledNotification) K(AVPlayerItemNewErrorLogEntryNotification) K(AVAudioSessionCategoryAmbient)
+K(AVAudioSessionCategorySoloAmbient) K(AVAudioSessionCategoryPlayback) K(AVAudioSessionCategoryRecord) K(AVAudioSessionCategoryPlayAndRecord) K(AVAudioSessionModeDefault)
+K(AVAudioSessionModeVoiceChat) K(AVAudioSessionModeVideoRecording) K(AVAudioSessionModeMoviePlayback) K(AVAudioSessionInterruptionNotification) K(AVAudioSessionRouteChangeNotification)
+K(AVAudioSessionInterruptionTypeKey) K(AVAudioSessionRouteChangeReasonKey) K(AVCaptureSessionPresetPhoto) K(AVCaptureSessionPresetHigh) K(AVCaptureSessionPresetMedium)
+K(AVCaptureSessionPresetLow) K(AVCaptureSessionPreset640x480) K(AVCaptureSessionPreset1280x720) K(AVCaptureSessionPreset1920x1080) K(AVCaptureSessionPresetInputPriority)
+K(AVCaptureDeviceTypeBuiltInWideAngleCamera) K(AVCaptureDeviceTypeBuiltInUltraWideCamera) K(AVCaptureDeviceTypeBuiltInTelephotoCamera) K(AVCaptureDeviceTypeBuiltInDualCamera)
+K(AVCaptureDeviceTypeBuiltInDualWideCamera) K(AVCaptureDeviceTypeBuiltInTripleCamera) K(AVCaptureDeviceTypeBuiltInTrueDepthCamera) K(AVMetadataObjectTypeQRCode) K(AVMetadataObjectTypeEAN13Code)
+K(AVMetadataObjectTypeFace) K(AVCaptureSessionRuntimeErrorNotification) K(AVCaptureSessionDidStartRunningNotification) K(AVCaptureSessionDidStopRunningNotification)
+K(AVCaptureSessionWasInterruptedNotification) K(AVCaptureSessionInterruptionEndedNotification) K(AVCaptureSessionInterruptionReasonKey) K(AVCaptureSessionErrorKey)
+K(AVCaptureDeviceSubjectAreaDidChangeNotification)
+#undef K
+AVMediaType const AVMediaTypeVideo = @"vide", AVMediaTypeAudio = @"soun", AVMediaTypeText = @"text", AVMediaTypeMetadata = @"meta";
+AVFileType const AVFileTypeMPEG4 = @"public.mpeg-4", AVFileTypeQuickTimeMovie = @"com.apple.quicktime-movie", AVFileTypeAppleM4A = @"com.apple.m4a-audio", AVFileTypeAppleM4V = @"com.apple.m4v-video",
+    AVFileTypeWAVE = @"com.microsoft.waveform-audio", AVFileTypeMPEGLayer3 = @"public.mp3", AVFileTypeJPEG = @"public.jpeg", AVFileTypeHEIC = @"public.heic";
+AVVideoCodecType const AVVideoCodecTypeH264 = @"avc1", AVVideoCodecTypeHEVC = @"hvc1", AVVideoCodecTypeJPEG = @"jpeg", AVVideoCodecTypeHEVCWithAlpha = @"muxa";
+
+static NSError *failure(NSString *what) { return [NSError errorWithDomain:AVFoundationErrorDomain code:AVErrorUnknown userInfo:@{NSLocalizedDescriptionKey: what}]; }
+static BOOL fail(NSError **out, NSString *what) {
+  if (out) *out = failure(what);
+  return NO;
+}
+static void later(dispatch_block_t block) { if (block) dispatch_async(dispatch_get_global_queue(0, 0), block); }
+
+CGRect AVMakeRectWithAspectRatioInsideRect(CGSize a, CGRect r) {
+  if (a.width <= 0 || a.height <= 0) return r;
+  CGFloat s = MIN(r.size.width / a.width, r.size.height / a.height), w = a.width * s, h = a.height * s;
+  return CGRectMake(r.origin.x + (r.size.width - w) / 2, r.origin.y + (r.size.height - h) / 2, w, h);
+}
+@implementation NSValue (NSValueAVFoundationExtensions)
++ (NSValue *)valueWithCMTime:(CMTime)t { return [self valueWithBytes:&t objCType:@encode(CMTime)]; }
++ (NSValue *)valueWithCMTimeRange:(CMTimeRange)r { return [self valueWithBytes:&r objCType:@encode(CMTimeRange)]; }
+- (CMTime)CMTimeValue {
+  CMTime t = kCMTimeInvalid;
+  if (!strcmp(self.objCType, @encode(CMTime))) [self getValue:&t];
+  return t;
+}
+- (CMTimeRange)CMTimeRangeValue {
+  CMTimeRange r = kCMTimeRangeInvalid;
+  if (!strcmp(self.objCType, @encode(CMTimeRange))) [self getValue:&r];
+  return r;
+}
+@end
+
+// MARK: Assets
+#define LOADING \
+  -(AVKeyValueStatus)statusOfValueForKey : (NSString *)key error : (NSError **)e { return AVKeyValueStatusLoaded; } \
+  -(void)loadValuesAsynchronouslyForKeys : (NSArray *)keys completionHandler : (void (^)(void))handler { later(handler); }
+#define SAME -(id)copyWithZone : (NSZone *)z { return self; }
+@implementation AVAsset
++ (instancetype)assetWithURL:(NSURL *)u { return (id)[[AVURLAsset alloc] initWithURL:u options:nil]; }
+LOADING SAME
+- (CMTime)duration { return kCMTimeZero; }
+- (float)preferredRate { return 1; }
+- (float)preferredVolume { return 1; }
+- (CGAffineTransform)preferredTransform { return CGAffineTransformIdentity; }
+- (NSArray *)tracks { return @[]; }
+- (NSArray *)commonMetadata { return @[]; }
+- (NSArray *)metadata { return @[]; }
+- (NSArray *)tracksWithMediaType:(AVMediaType)type {
+  NSMutableArray *found = [NSMutableArray new];
+  for (AVAssetTrack *t in self.tracks) if ([t.mediaType isEqual:type]) [found addObject:t];
+  return found;
+}
+- (AVAssetTrack *)trackWithTrackID:(CMPersistentTrackID)i {
+  for (AVAssetTrack *t in self.tracks) if (t.trackID == i) return t;
+  return nil;
+}
+- (void)cancelLoading {}
+@end
+@implementation AVURLAsset
++ (instancetype)URLAssetWithURL:(NSURL *)u options:(NSDictionary *)o { return [[self alloc] initWithURL:u options:o]; }
+- (instancetype)initWithURL:(NSURL *)u options:(NSDictionary *)o {
+  if ((self = [super init])) _URL = [u copy];
+  return self;
+}
+@end
+@implementation AVAssetTrackSegment {
+@package
+  CMTimeMapping _timeMapping;
+}
+@synthesize timeMapping = _timeMapping;
+@end
+@implementation AVAssetTrack {
+@package
+  CMPersistentTrackID _trackID;
+  AVMediaType _mediaType;
+}
+@synthesize trackID = _trackID, mediaType = _mediaType;
+LOADING SAME
+- (NSArray *)formatDescriptions { return @[]; }
+- (BOOL)isEnabled { return YES; }
+- (CMTimeRange)timeRange { return kCMTimeRangeZero; }
+- (CMTimeScale)naturalTimeScale { return 600; }
+- (float)preferredVolume { return 1; }
+- (CMTime)minFrameDuration { return kCMTimeInvalid; }
+- (CGAffineTransform)preferredTransform { return CGAffineTransformIdentity; }
+- (NSArray *)segments { return @[]; }
+- (BOOL)hasMediaCharacteristic:(NSString *)c { return NO; }
+@end
+@implementation AVMetadataItem
+SAME
+@end
+@implementation AVAssetImageGenerator
++ (instancetype)assetImageGeneratorWithAsset:(AVAsset *)a { return [[self alloc] initWithAsset:a]; }
+- (instancetype)initWithAsset:(AVAsset *)a {
+  if ((self = [super init])) _asset = a, _requestedTimeToleranceBefore = _requestedTimeToleranceAfter = kCMTimePositiveInfinity;
+  return self;
+}
+- (CGImageRef)copyCGImageAtTime:(CMTime)t actualTime:(CMTime *)actual error:(NSError **)e { return fail(e, @"Video can't be decoded"), NULL; }
+- (void)generateCGImagesAsynchronouslyForTimes:(NSArray *)times completionHandler:(AVAssetImageGeneratorCompletionHandler)handler {
+  later(^{ for (NSValue *t in times) handler(t.CMTimeValue, NULL, kCMTimeInvalid, AVAssetImageGeneratorFailed, failure(@"Video can't be decoded")); });
+}
+- (void)cancelAllCGImageGeneration {}
+@end
+
+// MARK: Compositions
+@implementation AVCompositionTrackSegment {
+@package
+  NSURL *_sourceURL;
+  CMPersistentTrackID _sourceTrackID;
+}
+@synthesize sourceURL = _sourceURL, sourceTrackID = _sourceTrackID;
+@end
+@implementation AVCompositionTrack {
+@package
+  NSMutableArray *_parts;
+}
+@dynamic segments;
+- (NSArray *)segments { return [_parts copy] ?: @[]; }
+- (CMTimeRange)timeRange {
+  AVCompositionTrackSegment *last = _parts.lastObject;
+  return last ? CMTimeRangeMake(kCMTimeZero, CMTimeRangeGetEnd(last->_timeMapping.target)) : kCMTimeRangeZero;
+}
+@end
+@implementation AVMutableCompositionTrack
+@synthesize preferredTransform = _transform, preferredVolume = _volume;
+/// Segments are kept in the order they come; a later one that overlaps doesn't push the others aside.
+- (BOOL)insertTimeRange:(CMTimeRange)r ofTrack:(AVAssetTrack *)track atTime:(CMTime)at error:(NSError **)e {
+  if (!track) return fail(e, @"There is no track to insert");
+  AVCompositionTrackSegment *s = [AVCompositionTrackSegment new];
+  if (CMTIME_IS_INVALID(at)) at = CMTimeRangeGetEnd(self.timeRange);
+  s->_timeMapping = (CMTimeMapping){r, CMTimeRangeMake(at, r.duration)};
+  s->_sourceTrackID = track.trackID;
+  AVAsset *asset = track.asset;
+  s->_sourceURL = [asset isKindOfClass:AVURLAsset.class] ? ((AVURLAsset *)asset).URL : nil;
+  if (!_parts) _parts = [NSMutableArray new];
+  [_parts addObject:s];
+  return YES;
+}
+- (void)scaleTimeRange:(CMTimeRange)r toDuration:(CMTime)d {
+  for (AVCompositionTrackSegment *s in _parts) if (CMTimeRangeEqual(s->_timeMapping.target, r)) s->_timeMapping.target.duration = d;
+}
+- (void)removeTimeRange:(CMTimeRange)r {
+  NSMutableArray *kept = [NSMutableArray new];
+  for (AVCompositionTrackSegment *s in _parts) if (!CMTimeRangeContainsTime(r, s->_timeMapping.target.start)) [kept addObject:s];
+  _parts = kept;
+}
+@end
+@implementation AVComposition {
+@package
+  NSMutableArray *_list;
+}
+- (NSArray *)tracks { return [_list copy] ?: @[]; }
+- (CMTime)duration {
+  CMTime end = kCMTimeZero;
+  for (AVAssetTrack *t in _list) if (CMTimeCompare(CMTimeRangeGetEnd(t.timeRange), end) > 0) end = CMTimeRangeGetEnd(t.timeRange);
+  return end;
+}
+- (id)mutableCopyWithZone:(NSZone *)z {
+  AVMutableComposition *c = [AVMutableComposition new];
+  c->_list = [_list mutableCopy];
+  c.naturalSize = self.naturalSize;
+  return c;
+}
+@end
+@implementation AVMutableComposition
+@synthesize naturalSize = _size;
++ (instancetype)composition { return [self new]; }
+- (id)copyWithZone:(NSZone *)z { return [self mutableCopyWithZone:z]; }
+- (AVMutableCompositionTrack *)addMutableTrackWithMediaType:(AVMediaType)type preferredTrackID:(CMPersistentTrackID)wanted {
+  AVMutableCompositionTrack *t = [AVMutableCompositionTrack new];
+  CMPersistentTrackID next = 1;
+  for (AVAssetTrack *o in _list) next = MAX(next, o.trackID + 1);
+  t->_mediaType = type, t->_trackID = wanted && ![self trackWithTrackID:wanted] ? wanted : next;
+  t.preferredTransform = CGAffineTransformIdentity, t.preferredVolume = 1;
+  if (!_list) _list = [NSMutableArray new];
+  [_list addObject:t];
+  return t;
+}
+- (void)removeTrack:(AVCompositionTrack *)t { [_list removeObject:t]; }
+- (BOOL)insertTimeRange:(CMTimeRange)r ofAsset:(AVAsset *)a atTime:(CMTime)at error:(NSError **)e {
+  if (!a.tracks.count) return fail(e, @"The file has no tracks that can be read");
+  for (AVAssetTrack *t in a.tracks) {
+    AVMutableCompositionTrack *mine = (id)[self tracksWithMediaType:t.mediaType].firstObject ?: [self addMutableTrackWithMediaType:t.mediaType preferredTrackID:kCMPersistentTrackID_Invalid];
+    if (![mine insertTimeRange:r ofTrack:t atTime:at error:e]) return NO;
+  }
+  return YES;
+}
+@end
+@implementation AVVideoCompositionLayerInstruction
+SAME
+@end
+@implementation AVMutableVideoCompositionLayerInstruction
+@synthesize trackID = _track;
++ (instancetype)videoCompositionLayerInstruction { return [self new]; }
++ (instancetype)videoCompositionLayerInstructionWithAssetTrack:(AVAssetTrack *)t {
+  AVMutableVideoCompositionLayerInstruction *i = [self new];
+  i.trackID = t.trackID;
+  return i;
+}
+- (void)setTransform:(CGAffineTransform)t atTime:(CMTime)time {}
+- (void)setOpacity:(float)o atTime:(CMTime)time {}
+- (void)setCropRectangle:(CGRect)r atTime:(CMTime)time {}
+@end
+@implementation AVVideoCompositionInstruction
+SAME
+@end
+@implementation AVMutableVideoCompositionInstruction
+@synthesize timeRange = _range, layerInstructions = _layers;
++ (instancetype)videoCompositionInstruction { return [self new]; }
+@end
+@implementation AVVideoCompositionCoreAnimationTool
++ (instancetype)videoCompositionCoreAnimationToolWithPostProcessingAsVideoLayer:(CALayer *)v inLayer:(CALayer *)a { return [self new]; }
+@end
+@implementation AVAsynchronousCIImageFilteringRequest
+- (void)finishWithImage:(CIImage *)i context:(id)c {}
+- (void)finishWithError:(NSError *)e {}
+@end
+@implementation AVVideoComposition
++ (instancetype)videoCompositionWithAsset:(AVAsset *)a applyingCIFiltersWithHandler:(void (^)(AVAsynchronousCIImageFilteringRequest *))h { return [self new]; }
+- (id)mutableCopyWithZone:(NSZone *)z {
+  AVMutableVideoComposition *c = [AVMutableVideoComposition new];
+  c.frameDuration = self.frameDuration, c.renderSize = self.renderSize, c.renderScale = self.renderScale, c.instructions = self.instructions, c.animationTool = self.animationTool;
+  c.colorPrimaries = self.colorPrimaries, c.colorTransferFunction = self.colorTransferFunction, c.colorYCbCrMatrix = self.colorYCbCrMatrix;
+  return c;
+}
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+@implementation AVMutableVideoComposition
+@synthesize frameDuration = _frame, renderSize = _size, renderScale = _scale, instructions = _list, animationTool = _tool, colorPrimaries = _primaries, colorTransferFunction = _transfer, colorYCbCrMatrix = _matrix;
+- (instancetype)init {
+  if ((self = [super init])) _scale = 1;
+  return self;
+}
++ (instancetype)videoComposition { return [self new]; }
+- (id)copyWithZone:(NSZone *)z { return [self mutableCopyWithZone:z]; }
+@end
+@implementation AVAudioMix
+SAME
+@end
+
+// MARK: Reading, writing, exporting
+@implementation AVAssetReaderOutput {
+@package
+  AVMediaType _mediaType;
+}
+@synthesize mediaType = _mediaType;
+- (CMSampleBufferRef)copyNextSampleBuffer { return NULL; }
+- (void)resetForReadingTimeRanges:(NSArray *)r {}
+@end
+@implementation AVAssetReaderTrackOutput
++ (instancetype)assetReaderTrackOutputWithTrack:(AVAssetTrack *)t outputSettings:(NSDictionary *)s { return [[self alloc] initWithTrack:t outputSettings:s]; }
+- (instancetype)initWithTrack:(AVAssetTrack *)t outputSettings:(NSDictionary *)s {
+  if ((self = [super init])) _track = t, _mediaType = t.mediaType;
+  return self;
+}
+@end
+@implementation AVAssetReaderAudioMixOutput
++ (instancetype)assetReaderAudioMixOutputWithAudioTracks:(NSArray *)t audioSettings:(NSDictionary *)s { return [[self alloc] initWithAudioTracks:t audioSettings:s]; }
+- (instancetype)initWithAudioTracks:(NSArray *)t audioSettings:(NSDictionary *)s {
+  if ((self = [super init])) _audioTracks = [t copy], _mediaType = AVMediaTypeAudio;
+  return self;
+}
+@end
+@implementation AVAssetReaderVideoCompositionOutput
++ (instancetype)assetReaderVideoCompositionOutputWithVideoTracks:(NSArray *)t videoSettings:(NSDictionary *)s { return [[self alloc] initWithVideoTracks:t videoSettings:s]; }
+- (instancetype)initWithVideoTracks:(NSArray *)t videoSettings:(NSDictionary *)s {
+  if ((self = [super init])) _videoTracks = [t copy], _mediaType = AVMediaTypeVideo;
+  return self;
+}
+@end
+@implementation AVAssetReader {
+  NSMutableArray *_list;
+}
++ (instancetype)assetReaderWithAsset:(AVAsset *)a error:(NSError **)e { return [[self alloc] initWithAsset:a error:e]; }
+- (instancetype)initWithAsset:(AVAsset *)a error:(NSError **)e {
+  if ((self = [super init])) _asset = a, _list = [NSMutableArray new], _timeRange = CMTimeRangeMake(kCMTimeZero, kCMTimePositiveInfinity);
+  return self;
+}
+- (NSArray *)outputs { return [_list copy]; }
+- (BOOL)canAddOutput:(AVAssetReaderOutput *)o { return o != nil; }
+- (void)addOutput:(AVAssetReaderOutput *)o { [_list addObject:o]; }
+- (BOOL)startReading {
+  _error = failure(@"Media can't be decoded"), _status = AVAssetReaderStatusFailed;
+  return NO;
+}
+- (void)cancelReading { if (_status == AVAssetReaderStatusUnknown) _status = AVAssetReaderStatusCancelled; }
+@end
+@implementation AVAssetWriterInput
++ (instancetype)assetWriterInputWithMediaType:(AVMediaType)t outputSettings:(NSDictionary *)s { return [[self alloc] initWithMediaType:t outputSettings:s]; }
+- (instancetype)initWithMediaType:(AVMediaType)t outputSettings:(NSDictionary *)s sourceFormatHint:(CMFormatDescriptionRef)h {
+  if ((self = [super init])) _mediaType = t, _outputSettings = [s copy], _transform = CGAffineTransformIdentity;
+  return self;
+}
+- (instancetype)initWithMediaType:(AVMediaType)t outputSettings:(NSDictionary *)s { return [self initWithMediaType:t outputSettings:s sourceFormatHint:NULL]; }
+- (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)q usingBlock:(void (^)(void))b {}
+- (BOOL)appendSampleBuffer:(CMSampleBufferRef)b { return NO; }
+- (void)markAsFinished {}
+@end
+@implementation AVAssetWriterInputPixelBufferAdaptor
++ (instancetype)assetWriterInputPixelBufferAdaptorWithAssetWriterInput:(AVAssetWriterInput *)i sourcePixelBufferAttributes:(NSDictionary *)a { return [[self alloc] initWithAssetWriterInput:i sourcePixelBufferAttributes:a]; }
+- (instancetype)initWithAssetWriterInput:(AVAssetWriterInput *)i sourcePixelBufferAttributes:(NSDictionary *)a {
+  if ((self = [super init])) _assetWriterInput = i, _sourcePixelBufferAttributes = [a copy];
+  return self;
+}
+- (BOOL)appendPixelBuffer:(CVPixelBufferRef)b withPresentationTime:(CMTime)t { return NO; }
+@end
+@implementation AVAssetWriter {
+  NSMutableArray *_list;
+}
++ (instancetype)assetWriterWithURL:(NSURL *)u fileType:(AVFileType)t error:(NSError **)e { return [[self alloc] initWithURL:u fileType:t error:e]; }
+- (instancetype)initWithURL:(NSURL *)u fileType:(AVFileType)t error:(NSError **)e {
+  if ((self = [super init])) _outputURL = [u copy], _outputFileType = [t copy], _list = [NSMutableArray new], _metadata = @[];
+  return self;
+}
+- (NSArray *)inputs { return [_list copy]; }
+- (BOOL)canApplyOutputSettings:(NSDictionary *)s forMediaType:(AVMediaType)t { return YES; }
+- (BOOL)canAddInput:(AVAssetWriterInput *)i { return i != nil; }
+- (void)addInput:(AVAssetWriterInput *)i { [_list addObject:i]; }
+- (BOOL)startWriting {
+  _error = failure(@"Media can't be encoded"), _status = AVAssetWriterStatusFailed;
+  return NO;
+}
+- (void)startSessionAtSourceTime:(CMTime)t {}
+- (void)endSessionAtSourceTime:(CMTime)t {}
+- (void)cancelWriting { if (_status == AVAssetWriterStatusUnknown) _status = AVAssetWriterStatusCancelled; }
+- (void)finishWritingWithCompletionHandler:(void (^)(void))h { later(h); }
+@end
+@implementation AVAssetExportSession
++ (instancetype)exportSessionWithAsset:(AVAsset *)a presetName:(NSString *)n { return [[self alloc] initWithAsset:a presetName:n]; }
+- (instancetype)initWithAsset:(AVAsset *)a presetName:(NSString *)n {
+  if ((self = [super init])) _asset = a, _presetName = [n copy], _timeRange = CMTimeRangeMake(kCMTimeZero, kCMTimePositiveInfinity);
+  return self;
+}
+- (void)exportAsynchronouslyWithCompletionHandler:(void (^)(void))h {
+  _error = failure(@"Media can't be encoded"), _status = AVAssetExportSessionStatusFailed;
+  later(h);
+}
+- (void)cancelExport {}
+@end
+
+// MARK: Playing
+@implementation AVPlayerItemOutput
+- (CMTime)itemTimeForHostTime:(CFTimeInterval)t { return kCMTimeInvalid; }
+@end
+@implementation AVPlayerItemVideoOutput
+- (instancetype)initWithPixelBufferAttributes:(NSDictionary *)a { return [super init]; }
+- (instancetype)initWithOutputSettings:(NSDictionary *)s { return [super init]; }
+- (BOOL)hasNewPixelBufferForItemTime:(CMTime)t { return NO; }
+- (CVPixelBufferRef)copyPixelBufferForItemTime:(CMTime)t itemTimeForDisplay:(CMTime *)out { return NULL; }
+- (void)setDelegate:(id<AVPlayerItemOutputPullDelegate>)d queue:(dispatch_queue_t)q { _delegate = d; }
+- (void)requestNotificationOfMediaDataChangeWithAdvanceInterval:(NSTimeInterval)i {}
+@end
+@implementation AVPlayerItem {
+  NSMutableArray *_list;
+}
++ (instancetype)playerItemWithURL:(NSURL *)u { return [[self alloc] initWithURL:u]; }
++ (instancetype)playerItemWithAsset:(AVAsset *)a { return [[self alloc] initWithAsset:a]; }
+- (instancetype)initWithURL:(NSURL *)u { return [self initWithAsset:[AVURLAsset URLAssetWithURL:u options:nil]]; }
+- (instancetype)initWithAsset:(AVAsset *)a {
+  if ((self = [super init])) _asset = a, _list = [NSMutableArray new], _forwardPlaybackEndTime = _reversePlaybackEndTime = kCMTimeInvalid, _audioTimePitchAlgorithm = AVAudioTimePitchAlgorithmTimeDomain;
+  return self;
+}
+- (CMTime)duration { return kCMTimeIndefinite; }
+- (NSArray *)loadedTimeRanges { return @[]; }
+- (NSArray *)seekableTimeRanges { return @[]; }
+- (BOOL)isPlaybackBufferEmpty { return YES; }
+- (NSArray *)outputs { return [_list copy]; }
+- (CMTime)currentTime { return kCMTimeZero; }
+- (void)addOutput:(AVPlayerItemOutput *)o { if (o) [_list addObject:o]; }
+- (void)removeOutput:(AVPlayerItemOutput *)o { [_list removeObject:o]; }
+- (void)seekToTime:(CMTime)t completionHandler:(void (^)(BOOL))h { if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(NO); }); }
+- (void)seekToTime:(CMTime)t toleranceBefore:(CMTime)b toleranceAfter:(CMTime)a completionHandler:(void (^)(BOOL))h { [self seekToTime:t completionHandler:h]; }
+- (void)seekToTime:(CMTime)t toleranceBefore:(CMTime)b toleranceAfter:(CMTime)a {}
+- (void)cancelPendingSeeks {}
+@end
+@implementation AVPlayer
++ (instancetype)playerWithURL:(NSURL *)u { return [[self alloc] initWithURL:u]; }
++ (instancetype)playerWithPlayerItem:(AVPlayerItem *)i { return [[self alloc] initWithPlayerItem:i]; }
+- (instancetype)init { return [self initWithPlayerItem:nil]; }
+- (instancetype)initWithURL:(NSURL *)u { return [self initWithPlayerItem:[AVPlayerItem playerItemWithURL:u]]; }
+- (instancetype)initWithPlayerItem:(AVPlayerItem *)i {
+  if ((self = [super init])) _currentItem = i, _volume = 1, _actionAtItemEnd = AVPlayerActionAtItemEndPause, _automaticallyWaitsToMinimizeStalling = _allowsExternalPlayback = _preventsDisplaySleepDuringVideoPlayback = YES;
+  return self;
+}
++ (NSSet *)keyPathsForValuesAffectingTimeControlStatus { return [NSSet setWithObject:@"rate"]; }
+- (AVPlayerTimeControlStatus)timeControlStatus { return _rate ? AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate : AVPlayerTimeControlStatusPaused; }
+- (void)play { self.rate = 1; }
+- (void)pause { self.rate = 0; }
+- (void)playImmediatelyAtRate:(float)r { self.rate = r; }
+- (void)replaceCurrentItemWithPlayerItem:(AVPlayerItem *)i {
+  [self willChangeValueForKey:@"currentItem"];
+  _currentItem = i;
+  [self didChangeValueForKey:@"currentItem"];
+}
+- (CMTime)currentTime { return kCMTimeZero; }
+- (void)seekToTime:(CMTime)t {}
+- (void)seekToTime:(CMTime)t completionHandler:(void (^)(BOOL))h { if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(NO); }); }
+- (void)seekToTime:(CMTime)t toleranceBefore:(CMTime)b toleranceAfter:(CMTime)a {}
+- (void)seekToTime:(CMTime)t toleranceBefore:(CMTime)b toleranceAfter:(CMTime)a completionHandler:(void (^)(BOOL))h { [self seekToTime:t completionHandler:h]; }
+- (id)addPeriodicTimeObserverForInterval:(CMTime)i queue:(dispatch_queue_t)q usingBlock:(void (^)(CMTime))b { return [b copy]; }
+- (id)addBoundaryTimeObserverForTimes:(NSArray *)t queue:(dispatch_queue_t)q usingBlock:(void (^)(void))b { return [b copy]; }
+- (void)removeTimeObserver:(id)o {}
+@end
+@implementation AVPlayerLayer
+@synthesize videoGravity = _gravity;
++ (instancetype)playerLayerWithPlayer:(AVPlayer *)p {
+  AVPlayerLayer *l = [self layer];
+  l.player = p;
+  return l;
+}
+- (AVLayerVideoGravity)videoGravity { return _gravity ?: AVLayerVideoGravityResizeAspect; }
+- (void)setVideoGravity:(AVLayerVideoGravity)g { _gravity = [g copy]; }
+- (CGRect)videoRect { return CGRectZero; }
+@end
+@implementation AVSampleBufferDisplayLayer
+@synthesize videoGravity = _gravity;
+- (AVLayerVideoGravity)videoGravity { return _gravity ?: AVLayerVideoGravityResizeAspect; }
+- (void)setVideoGravity:(AVLayerVideoGravity)g { _gravity = [g copy]; }
+- (BOOL)isReadyForMoreMediaData { return YES; }
+/// Shows the picture of the sample at once, whatever its time.
+- (void)enqueueSampleBuffer:(CMSampleBufferRef)b {
+  CVImageBufferRef picture = CMSampleBufferGetImageBuffer(b);
+  if (!picture) return;
+  CIImage *i = [CIImage imageWithCVPixelBuffer:picture];
+  CGImageRef image = [CIContext.context createCGImage:i fromRect:i.extent];
+  id contents = (__bridge_transfer id)image;
+  dispatch_async(dispatch_get_main_queue(), ^{ self.contents = contents; });
+}
+- (void)flush {}
+- (void)flushAndRemoveImage { self.contents = nil; }
+- (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)q usingBlock:(void (^)(void))b {}
+- (void)stopRequestingMediaData {}
+@end
+
+// MARK: Sound
+@implementation AVAudioSession
++ (AVAudioSession *)sharedInstance {
+  static AVAudioSession *s;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ s = [AVAudioSession new]; s->_category = AVAudioSessionCategorySoloAmbient, s->_mode = AVAudioSessionModeDefault, s->_outputVolume = 1, s->_sampleRate = 48000; });
+  return s;
+}
+- (BOOL)setCategory:(AVAudioSessionCategory)c mode:(AVAudioSessionMode)m options:(AVAudioSessionCategoryOptions)o error:(NSError **)e { return _category = [c copy], _mode = [m copy], _categoryOptions = o, YES; }
+- (BOOL)setCategory:(AVAudioSessionCategory)c withOptions:(AVAudioSessionCategoryOptions)o error:(NSError **)e { return [self setCategory:c mode:_mode options:o error:e]; }
+- (BOOL)setCategory:(AVAudioSessionCategory)c error:(NSError **)e { return [self setCategory:c mode:_mode options:0 error:e]; }
+- (BOOL)setMode:(AVAudioSessionMode)m error:(NSError **)e { return _mode = [m copy], YES; }
+- (BOOL)setActive:(BOOL)a error:(NSError **)e { return YES; }
+- (BOOL)setActive:(BOOL)a withOptions:(AVAudioSessionSetActiveOptions)o error:(NSError **)e { return YES; }
+- (AVAudioSessionRecordPermission)recordPermission { return AVAudioSessionRecordPermissionDenied; }
+- (void)requestRecordPermission:(void (^)(BOOL))r { later(^{ r(NO); }); }
+@end
+
+// MARK: Camera
+@implementation AVFrameRateRange
+@end
+@implementation AVCaptureDeviceFormat
+- (NSArray *)videoSupportedFrameRateRanges { return @[]; }
+- (NSArray *)secondaryNativeResolutionZoomFactors { return @[]; }
+- (BOOL)isVideoStabilizationModeSupported:(AVCaptureVideoStabilizationMode)m { return NO; }
+@end
+@implementation AVCaptureDevice
++ (NSArray *)devices { return @[]; }
++ (NSArray *)devicesWithMediaType:(AVMediaType)t { return @[]; }
++ (AVCaptureDevice *)defaultDeviceWithMediaType:(AVMediaType)t { return nil; }
++ (AVCaptureDevice *)defaultDeviceWithDeviceType:(AVCaptureDeviceType)d mediaType:(AVMediaType)t position:(AVCaptureDevicePosition)p { return nil; }
++ (AVAuthorizationStatus)authorizationStatusForMediaType:(AVMediaType)t { return AVAuthorizationStatusDenied; }
++ (void)requestAccessForMediaType:(AVMediaType)t completionHandler:(void (^)(BOOL))h { later(^{ h(NO); }); }
+- (NSArray *)constituentDevices { return @[]; }
+- (NSArray *)virtualDeviceSwitchOverVideoZoomFactors { return @[]; }
+- (NSArray *)formats { return @[]; }
+- (BOOL)supportsAVCaptureSessionPreset:(AVCaptureSessionPreset)p { return NO; }
+- (BOOL)lockForConfiguration:(NSError **)e { return fail(e, @"There is no camera"); }
+- (void)unlockForConfiguration {}
+- (BOOL)isFlashModeSupported:(AVCaptureFlashMode)m { return NO; }
+- (BOOL)isTorchModeSupported:(AVCaptureTorchMode)m { return NO; }
+- (BOOL)setTorchModeOnWithLevel:(float)l error:(NSError **)e { return fail(e, @"There is no camera"); }
+- (BOOL)isFocusModeSupported:(AVCaptureFocusMode)m { return NO; }
+- (BOOL)isExposureModeSupported:(AVCaptureExposureMode)m { return NO; }
+- (BOOL)isWhiteBalanceModeSupported:(AVCaptureWhiteBalanceMode)m { return NO; }
+- (void)setExposureTargetBias:(float)b completionHandler:(void (^)(CMTime))h { if (h) later(^{ h(kCMTimeZero); }); }
+- (void)rampToVideoZoomFactor:(CGFloat)f withRate:(float)r {}
+- (void)cancelVideoZoomRamp {}
+@end
+@implementation AVCaptureDeviceDiscoverySession
++ (instancetype)discoverySessionWithDeviceTypes:(NSArray *)d mediaType:(AVMediaType)t position:(AVCaptureDevicePosition)p { return [self new]; }
+- (NSArray *)devices { return @[]; }
+@end
+@implementation AVCaptureInputPort
+@end
+@implementation AVCaptureInput
+- (NSArray *)ports { return @[]; }
+@end
+@implementation AVCaptureDeviceInput
++ (instancetype)deviceInputWithDevice:(AVCaptureDevice *)d error:(NSError **)e { return [[self alloc] initWithDevice:d error:e]; }
+- (instancetype)initWithDevice:(AVCaptureDevice *)d error:(NSError **)e { return fail(e, @"There is no camera"), nil; }
+@end
+@implementation AVCaptureConnection
+@end
+@implementation AVCaptureOutput
+- (NSArray *)connections { return @[]; }
+- (AVCaptureConnection *)connectionWithMediaType:(AVMediaType)t { return nil; }
+@end
+@implementation AVCaptureSession {
+  NSMutableArray *_in, *_out;
+}
+- (instancetype)init {
+  if ((self = [super init])) _in = [NSMutableArray new], _out = [NSMutableArray new], _sessionPreset = AVCaptureSessionPresetHigh;
+  return self;
+}
+- (BOOL)canSetSessionPreset:(AVCaptureSessionPreset)p { return YES; }
+- (NSArray *)inputs { return [_in copy]; }
+- (NSArray *)outputs { return [_out copy]; }
+- (BOOL)canAddInput:(AVCaptureInput *)i { return i != nil; }
+- (void)addInput:(AVCaptureInput *)i { [_in addObject:i]; }
+- (void)removeInput:(AVCaptureInput *)i { if (i) [_in removeObject:i]; }
+- (BOOL)canAddOutput:(AVCaptureOutput *)o { return o != nil; }
+- (void)addOutput:(AVCaptureOutput *)o { [_out addObject:o]; }
+- (void)removeOutput:(AVCaptureOutput *)o { if (o) [_out removeObject:o]; }
+- (void)beginConfiguration {}
+- (void)commitConfiguration {}
+- (void)setRunning:(BOOL)r {
+  if (r == _running) return;
+  [self willChangeValueForKey:@"running"];
+  _running = r;
+  [self didChangeValueForKey:@"running"];
+  [NSNotificationCenter.defaultCenter postNotificationName:r ? AVCaptureSessionDidStartRunningNotification : AVCaptureSessionDidStopRunningNotification object:self];
+}
+- (void)startRunning { [self setRunning:YES]; }
+- (void)stopRunning { [self setRunning:NO]; }
+@end
+@implementation AVCaptureVideoDataOutput
+@synthesize videoSettings = _settings;
+- (NSDictionary *)videoSettings { return _settings ?: @{}; }
+- (void)setVideoSettings:(NSDictionary *)s { _settings = [s copy]; }
+- (NSArray *)availableVideoCVPixelFormatTypes { return @[@(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange), @(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange), @(kCVPixelFormatType_32BGRA)]; }
+- (void)setSampleBufferDelegate:(id<AVCaptureVideoDataOutputSampleBufferDelegate>)d queue:(dispatch_queue_t)q { _sampleBufferDelegate = d; }
+- (NSDictionary *)recommendedVideoSettingsForAssetWriterWithOutputFileType:(AVFileType)t { return nil; }
+@end
+@implementation AVCaptureAudioDataOutput
+- (void)setSampleBufferDelegate:(id<AVCaptureAudioDataOutputSampleBufferDelegate>)d queue:(dispatch_queue_t)q { _sampleBufferDelegate = d; }
+- (NSDictionary *)recommendedAudioSettingsForAssetWriterWithOutputFileType:(AVFileType)t { return nil; }
+@end
+@implementation AVMetadataObject
+@end
+@implementation AVMetadataMachineReadableCodeObject
+- (NSArray *)corners { return @[]; }
+@end
+@implementation AVCaptureMetadataOutput
+@synthesize metadataObjectTypes = _types;
+- (NSArray *)metadataObjectTypes { return _types ?: @[]; }
+- (void)setMetadataObjectTypes:(NSArray *)t { _types = [t copy]; }
+- (NSArray *)availableMetadataObjectTypes { return @[AVMetadataObjectTypeQRCode, AVMetadataObjectTypeEAN13Code, AVMetadataObjectTypeFace]; }
+- (void)setMetadataObjectsDelegate:(id<AVCaptureMetadataOutputObjectsDelegate>)d queue:(dispatch_queue_t)q { _metadataObjectsDelegate = d; }
+@end
+@implementation AVCapturePhotoSettings
++ (instancetype)photoSettingsWithFormat:(NSDictionary *)f {
+  static int64_t next;
+  AVCapturePhotoSettings *s = [self new];
+  s->_format = [f copy], s->_uniqueID = __sync_add_and_fetch(&next, 1), s->_photoQualityPrioritization = AVCapturePhotoQualityPrioritizationBalanced;
+  return s;
+}
++ (instancetype)photoSettings { return [self photoSettingsWithFormat:@{AVVideoCodecKey: AVVideoCodecTypeJPEG}]; }
+- (NSArray *)availablePreviewPhotoPixelFormatTypes { return @[@(kCVPixelFormatType_32BGRA)]; }
+SAME
+@end
+@implementation AVCaptureResolvedPhotoSettings {
+@package
+  int64_t _uniqueID;
+}
+@synthesize uniqueID = _uniqueID;
+@end
+@implementation AVCapturePhoto
+- (NSDictionary *)metadata { return @{}; }
+- (NSData *)fileDataRepresentation { return nil; }
+- (CGImageRef)CGImageRepresentation { return NULL; }
+@end
+@implementation AVCapturePhotoOutput
+- (NSArray *)availablePhotoCodecTypes { return @[AVVideoCodecTypeJPEG]; }
+- (NSArray *)supportedFlashModes { return @[@(AVCaptureFlashModeOff)]; }
+- (void)capturePhotoWithSettings:(AVCapturePhotoSettings *)s delegate:(id<AVCapturePhotoCaptureDelegate>)d {
+  AVCaptureResolvedPhotoSettings *r = [AVCaptureResolvedPhotoSettings new];
+  r->_uniqueID = s.uniqueID;
+  later(^{
+    if ([d respondsToSelector:@selector(captureOutput:didFinishCaptureForResolvedSettings:error:)]) [d captureOutput:self didFinishCaptureForResolvedSettings:r error:failure(@"There is no camera")];
+  });
+}
+@end
+@implementation AVCaptureVideoPreviewLayer
+@synthesize videoGravity = _gravity;
++ (instancetype)layerWithSession:(AVCaptureSession *)s { return [[self alloc] initWithSession:s]; }
+- (instancetype)initWithSession:(AVCaptureSession *)s {
+  if ((self = [super init])) _session = s;
+  return self;
+}
+- (AVLayerVideoGravity)videoGravity { return _gravity ?: AVLayerVideoGravityResizeAspect; }
+- (void)setVideoGravity:(AVLayerVideoGravity)g { _gravity = [g copy]; }
+- (void)setSessionWithNoConnection:(AVCaptureSession *)s { self.session = s; }
+/// The camera lies on its side in an upright phone, so its x runs down the screen.
+- (CGPoint)captureDevicePointOfInterestForPoint:(CGPoint)p {
+  CGSize s = self.bounds.size;
+  return s.width && s.height ? CGPointMake(p.y / s.height, 1 - p.x / s.width) : CGPointMake(0.5, 0.5);
+}
+- (CGPoint)pointForCaptureDevicePointOfInterest:(CGPoint)p {
+  CGSize s = self.bounds.size;
+  return CGPointMake((1 - p.y) * s.width, p.x * s.height);
+}
+@end

@@ -244,9 +244,12 @@ void CGContextTranslateCTM(CGContextRef c, CGFloat x, CGFloat y) { sr_context_tr
 void CGContextScaleCTM(CGContextRef c, CGFloat x, CGFloat y) { sr_context_scale(C(c), x, y); }
 void CGContextRotateCTM(CGContextRef c, CGFloat a) { sr_context_rotate(C(c), a); }
 void CGContextConcatCTM(CGContextRef c, CGAffineTransform t) { sr_context_concat(C(c), Affine(t)); }
-void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef k) { sr_context_set_fill_color(C(c), SIMColor(k)); }
+static __thread SrColor gFill;
+// The colour last set to fill with, on this thread. Saved states are not followed.
+SrColor SIMLastFillColor(void) { return gFill; }
+void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef k) { gFill = SIMColor(k); sr_context_set_fill_color(C(c), SIMColor(k)); }
 void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef k) { sr_context_set_stroke_color(C(c), SIMColor(k)); }
-void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { sr_context_set_fill_color(C(c), sr_rgba(r, g, b, a)); }
+void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { gFill = sr_rgba(r, g, b, a); sr_context_set_fill_color(C(c), sr_rgba(r, g, b, a)); }
 void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { sr_context_set_stroke_color(C(c), sr_rgba(r, g, b, a)); }
 void CGContextSetLineWidth(CGContextRef c, CGFloat w) { sr_context_set_line_width(C(c), w); }
 void CGContextSetLineCap(CGContextRef c, CGLineCap v) { sr_context_set_line_cap(C(c), (SrLineCap)v); }

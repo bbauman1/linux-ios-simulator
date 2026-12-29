@@ -259,7 +259,13 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   }
   return self;
 }
-- (NSArray *)windows { return [_visible copy]; }
+- (NSArray *)simWindows { return [_visible copy]; }
+// The keyboard's window is the system's.
+- (NSArray *)windows {
+  NSMutableArray *a = [_visible mutableCopy];
+  if (SIMKeyboardWindow()) [a removeObjectIdenticalTo:SIMKeyboardWindow()];
+  return a;
+}
 - (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirection {
   NSString *l = [NSBundle.mainBundle.preferredLocalizations.firstObject componentsSeparatedByString:@"-"].firstObject;
   return [@[ @"ar", @"he", @"fa", @"ur", @"ps", @"yi", @"dv", @"ug", @"ckb" ] containsObject:l ?: @""] ? UIUserInterfaceLayoutDirectionRightToLeft : UIUserInterfaceLayoutDirectionLeftToRight;
@@ -373,10 +379,10 @@ void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before la
 
 void SIMHostSetDarkMode(BOOL dark) {
   gDark = dark;
-  for (UIWindow *w in gApp.windows) [w simUpdateTraits];
+  for (UIWindow *w in gApp.simWindows) [w simUpdateTraits];
 }
 
-static void Layout(void) { for (UIWindow *w in gApp.windows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+static void Layout(void) { for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
 // GNUstep's run loop doesn't serve libdispatch's main queue; libdispatch offers this to run loops that do.
 extern void _dispatch_main_queue_callback_4CF(void *message);
 void SIMFrame(void) {
@@ -385,6 +391,7 @@ void SIMFrame(void) {
     double now = SIMNow();
     CALayer *root = gApp.simScreenLayer;
     SIMRunFrameClients(now);
+    SIMUpdateKeyboard();
     Layout();
     SIMEndImplicitTransaction();
     SIMRunAfterLayout();
@@ -427,10 +434,11 @@ void SIMSendTouch(UITouchPhase phase, NSInteger ident, CGPoint p, NSTimeInterval
       t.simPrevious = p;
       BOOL again = now - lastUp < 0.35 && hypot(p.x - lastPoint.x, p.y - lastPoint.y) < 45;
       t.tapCount = again ? lastCount + 1 : 1;
-      for (UIWindow *w in [gApp.windows sortedArrayUsingComparator:^(UIWindow *a, UIWindow *b) {
+      for (UIWindow *w in [gApp.simWindows sortedArrayUsingComparator:^(UIWindow *a, UIWindow *b) {
              return [@(b.windowLevel) compare:@(a.windowLevel)]; }])
         if ([w hitTest:p withEvent:nil]) { t.window = w; break; }
       gTouches[@(ident)] = t;
+      [SIMEditMenu touchBeganAt:p];
     } else if (!t) {
       return;
     } else {
@@ -470,6 +478,7 @@ BOOL SIMRender(void) {
 }
 SrSurface *SIMScreenSurface(void) { return gSurface; }
 void SIMHostType(NSString *text) {
+  if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
   // One character at a time, so that delegates see each change.
   for (NSUInteger i = 0; i < text.length;) {
     NSRange r = [text rangeOfComposedCharacterSequenceAtIndex:i];
@@ -483,6 +492,8 @@ void SIMHostType(NSString *text) {
   }
 }
 void SIMHostKey(NSString *k) {
+  if ([k isEqualToString:@"keyboard"]) { SIMToggleKeyboard(); return; }
+  if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
   id f = gApp.simFirstResponder;
   if ([f respondsToSelector:@selector(simKey:)]) [f simKey:k];
   else if ([f conformsToProtocol:@protocol(UIKeyInput)]) { if ([k isEqualToString:@"delete"]) [f deleteBackward]; if ([k isEqualToString:@"return"]) [f insertText:@"\n"]; }
@@ -527,7 +538,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
 }
 NSDictionary *SIMHostAccessibilityTree(void) {
   NSMutableArray *kids = [NSMutableArray new];
-  for (UIWindow *w in gApp.windows) [kids addObject:Element(w, w)];
+  for (UIWindow *w in gApp.simWindows) [kids addObject:Element(w, w)];
   return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],
            @"frame" : @[ @0, @0, @(gDevice.width), @(gDevice.height) ], @"children" : kids};
 }

@@ -1,0 +1,214 @@
+#import <CoreImage/CoreImage.h>
+#import <UIKit/UIKit.h>
+CIFormat const kCIFormatRGBA8 = 24, kCIFormatBGRA8 = 26, kCIFormatARGB8 = 23;
+#define K(name) NSString *const name = @ #name;
+K(kCIContextWorkingColorSpace) K(kCIContextOutputColorSpace) K(kCIContextUseSoftwareRenderer) K(kCIImageColorSpace)
+NSString *const kCIInputImageKey = @"inputImage", *const kCIInputRadiusKey = @"inputRadius", *const kCIOutputImageKey = @"outputImage";
+K(CIDetectorTypeFace) K(CIDetectorTypeRectangle) K(CIDetectorTypeQRCode) K(CIDetectorAccuracy) K(CIDetectorAccuracyLow) K(CIDetectorAccuracyHigh) K(CIDetectorMinFeatureSize) K(CIDetectorTracking) K(CIDetectorImageOrientation)
+
+@implementation CIColor
++ (instancetype)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a {
+  CIColor *c = [self new];
+  c->_red = r, c->_green = g, c->_blue = b, c->_alpha = a;
+  return c;
+}
++ (instancetype)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b { return [self colorWithRed:r green:g blue:b alpha:1]; }
++ (instancetype)colorWithCGColor:(CGColorRef)color { return [[self alloc] initWithColor:[UIColor colorWithCGColor:color]]; }
+- (instancetype)initWithColor:(UIColor *)color {
+  if ((self = [super init])) [color getRed:&_red green:&_green blue:&_blue alpha:&_alpha];
+  return self;
+}
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+@implementation CIVector
++ (instancetype)vectorWithX:(CGFloat)x Y:(CGFloat)y Z:(CGFloat)z W:(CGFloat)w {
+  CIVector *v = [self new];
+  v->_X = x, v->_Y = y, v->_Z = z, v->_W = w;
+  return v;
+}
++ (instancetype)vectorWithX:(CGFloat)x Y:(CGFloat)y { return [self vectorWithX:x Y:y Z:0 W:0]; }
++ (instancetype)vectorWithCGPoint:(CGPoint)p { return [self vectorWithX:p.x Y:p.y]; }
++ (instancetype)vectorWithCGRect:(CGRect)r { return [self vectorWithX:r.origin.x Y:r.origin.y Z:r.size.width W:r.size.height]; }
+- (CGPoint)CGPointValue { return CGPointMake(_X, _Y); }
+- (CGRect)CGRectValue { return CGRectMake(_X, _Y, _Z, _W); }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+
+// A picture is where it is, and how to draw it there. Core Image's y axis points up, as in a bitmap context.
+typedef void (^Draw)(CGContextRef c);
+@implementation CIImage {
+  Draw _draw;
+  id _cgImage, _buffer;
+}
+static CIImage *make(CGRect extent, Draw draw) {
+  CIImage *i = [CIImage alloc];
+  i->_extent = extent, i->_draw = draw;
+  return i;
+}
+static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
+  OSType f = CVPixelBufferGetPixelFormatType(b);
+  uint32_t info = f == kCVPixelFormatType_32BGRA ? kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little : f == kCVPixelFormatType_32ARGB ? kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Big : kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big;
+  if (CVPixelBufferGetPlaneCount(b) || f == kCVPixelFormatType_OneComponent8) return NULL;
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(b), CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b), 8, CVPixelBufferGetBytesPerRow(b), rgb, info);
+  CGColorSpaceRelease(rgb);
+  return c;
+}
+- (instancetype)initWithCGImage:(CGImageRef)image options:(NSDictionary *)options {
+  if (!image || !(self = [super init])) return nil;
+  CGRect r = _extent = CGRectMake(0, 0, CGImageGetWidth(image), CGImageGetHeight(image));
+  id kept = _cgImage = (__bridge id)image;
+  _draw = ^(CGContextRef c) { CGContextDrawImage(c, r, (__bridge CGImageRef)kept); };
+  return self;
+}
+- (instancetype)initWithCGImage:(CGImageRef)image { return [self initWithCGImage:image options:nil]; }
+- (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)b options:(NSDictionary *)options {
+  if (!b || !(self = [super init])) return nil;
+  CGRect r = _extent = CGRectMake(0, 0, CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b));
+  id kept = _buffer = (__bridge id)b;
+  _draw = ^(CGContextRef c) {
+    CGContextRef from = bufferContext((__bridge CVPixelBufferRef)kept);
+    CGImageRef image = from ? CGBitmapContextCreateImage(from) : NULL;
+    if (image) CGContextDrawImage(c, r, image);
+    CGImageRelease(image);
+    if (from) CGContextRelease(from);
+  };
+  return self;
+}
+- (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)b { return [self initWithCVPixelBuffer:b options:nil]; }
+- (instancetype)initWithImage:(UIImage *)image { return [self initWithCGImage:image.CGImage options:nil]; }
+- (instancetype)initWithData:(NSData *)data { return [self initWithImage:[UIImage imageWithData:data]]; }
+- (instancetype)initWithColor:(CIColor *)k {
+  if (!(self = [super init])) return nil;
+  _extent = CGRectInfinite;
+  _draw = ^(CGContextRef c) {
+    CGContextSetRGBFillColor(c, k.red, k.green, k.blue, k.alpha);
+    CGContextFillRect(c, CGContextGetClipBoundingBox(c));
+  };
+  return self;
+}
++ (CIImage *)imageWithCGImage:(CGImageRef)i { return [[self alloc] initWithCGImage:i]; }
++ (CIImage *)imageWithCVPixelBuffer:(CVPixelBufferRef)b { return [[self alloc] initWithCVPixelBuffer:b]; }
++ (CIImage *)imageWithData:(NSData *)d { return [[self alloc] initWithData:d]; }
++ (CIImage *)imageWithContentsOfURL:(NSURL *)u { return [self imageWithData:[NSData dataWithContentsOfURL:u]]; }
++ (CIImage *)imageWithColor:(CIColor *)c { return [[self alloc] initWithColor:c]; }
++ (CIImage *)emptyImage { return make(CGRectNull, ^(CGContextRef c) {}); }
+- (id)copyWithZone:(NSZone *)z { return self; }
+- (NSDictionary *)properties { return @{}; }
+- (CGImageRef)CGImage { return (__bridge CGImageRef)_cgImage; }
+- (CVPixelBufferRef)pixelBuffer { return (__bridge CVPixelBufferRef)_buffer; }
+- (CGColorSpaceRef)colorSpace { return _cgImage ? CGImageGetColorSpace(self.CGImage) : NULL; }
+- (void)simDraw:(CGContextRef)c {
+  CGContextSaveGState(c);
+  _draw(c);
+  CGContextRestoreGState(c);
+}
+- (CIImage *)imageByApplyingTransform:(CGAffineTransform)t {
+  BOOL endless = CGRectIsInfinite(_extent) || CGRectIsNull(_extent);
+  return make(endless ? _extent : CGRectApplyAffineTransform(_extent, t), ^(CGContextRef c) {
+    CGContextConcatCTM(c, t);
+    [self simDraw:c];
+  });
+}
+- (CIImage *)imageByApplyingOrientation:(int)o {  // EXIF's numbers
+  CGFloat w = _extent.size.width, h = _extent.size.height;
+  CGAffineTransform t[9] = {[2] = {-1, 0, 0, 1, w, 0}, [3] = {-1, 0, 0, -1, w, h}, [4] = {1, 0, 0, -1, 0, h}, [5] = {0, -1, -1, 0, h, w}, [6] = {0, -1, 1, 0, 0, w}, [7] = {0, 1, 1, 0, 0, 0}, [8] = {0, 1, -1, 0, h, 0}};
+  if (o < 2 || o > 8) return self;
+  return [self imageByApplyingTransform:CGAffineTransformConcat(CGAffineTransformMakeTranslation(-_extent.origin.x, -_extent.origin.y), t[o])];
+}
+- (CIImage *)imageByCroppingToRect:(CGRect)r {
+  return make(CGRectIntersection(_extent, r), ^(CGContextRef c) {
+    CGContextClipToRect(c, r);
+    [self simDraw:c];
+  });
+}
+- (CIImage *)imageByCompositingOverImage:(CIImage *)under {
+  return make(CGRectUnion(_extent, under.extent), ^(CGContextRef c) {
+    [under simDraw:c];
+    [self simDraw:c];
+  });
+}
+- (CIImage *)imageByClampingToExtent { return self; }
+- (CIImage *)imageByApplyingFilter:(NSString *)name withInputParameters:(NSDictionary *)params {
+  static NSMutableSet *told;
+  @synchronized(CIImage.class) {
+    if (!told) told = [NSMutableSet new];
+    if (![told containsObject:name]) NSLog(@"Core Image: the filter %@ is missing; the picture stays as it is", name), [told addObject:name];
+  }
+  return self;
+}
+- (CIImage *)imageByApplyingFilter:(NSString *)name { return [self imageByApplyingFilter:name withInputParameters:nil]; }
+@end
+
+@interface CIImage (SIM)
+- (void)simDraw:(CGContextRef)c;
+@end
+@implementation CIContext
++ (instancetype)context { return [self new]; }
++ (instancetype)contextWithOptions:(NSDictionary *)o { return [self new]; }
++ (instancetype)contextWithEAGLContext:(EAGLContext *)c { return [self new]; }
++ (instancetype)contextWithEAGLContext:(EAGLContext *)c options:(NSDictionary *)o { return [self new]; }
+- (CGImageRef)createCGImage:(CIImage *)image fromRect:(CGRect)r {
+  if (!image || CGRectIsInfinite(r) || CGRectIsEmpty(r)) return NULL;
+  r = CGRectIntegral(r);
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(NULL, r.size.width, r.size.height, 8, 0, rgb, kCGImageAlphaPremultipliedLast);
+  CGColorSpaceRelease(rgb);
+  if (!c) return NULL;
+  CGContextTranslateCTM(c, -r.origin.x, -r.origin.y);
+  [image simDraw:c];
+  CGImageRef out = CGBitmapContextCreateImage(c);
+  CGContextRelease(c);
+  return out;
+}
+- (void)render:(CIImage *)image toCVPixelBuffer:(CVPixelBufferRef)b bounds:(CGRect)bounds colorSpace:(CGColorSpaceRef)space {
+  CGContextRef c = b ? bufferContext(b) : NULL;
+  if (!c) return;
+  CGContextTranslateCTM(c, -bounds.origin.x, -bounds.origin.y);
+  CGContextClearRect(c, bounds);
+  CGContextClipToRect(c, bounds);
+  [image simDraw:c];
+  CGContextRelease(c);
+}
+- (void)render:(CIImage *)image toCVPixelBuffer:(CVPixelBufferRef)b { [self render:image toCVPixelBuffer:b bounds:CGRectMake(0, 0, CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b)) colorSpace:NULL]; }
+- (void)drawImage:(CIImage *)image inRect:(CGRect)in fromRect:(CGRect)from {}
+- (NSData *)JPEGRepresentationOfImage:(CIImage *)image colorSpace:(CGColorSpaceRef)space options:(NSDictionary *)o {
+  CGImageRef drawn = [self createCGImage:image fromRect:image.extent];
+  NSNumber *quality = o[(__bridge NSString *)kCGImageDestinationLossyCompressionQuality];
+  NSData *data = drawn ? UIImageJPEGRepresentation([UIImage imageWithCGImage:drawn], quality ? quality.doubleValue : 0.8) : nil;
+  CGImageRelease(drawn);
+  return data;
+}
+- (BOOL)writeJPEGRepresentationOfImage:(CIImage *)image toURL:(NSURL *)url colorSpace:(CGColorSpaceRef)space options:(NSDictionary *)o error:(NSError **)e {
+  if ([[self JPEGRepresentationOfImage:image colorSpace:space options:o] writeToURL:url atomically:YES]) return YES;
+  if (e) *e = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteUnknownError userInfo:nil];
+  return NO;
+}
+- (void)clearCaches {}
+@end
+@implementation CIFilter {
+  NSMutableDictionary *_values;
+}
++ (CIFilter *)filterWithName:(NSString *)name {
+  CIFilter *f = [self new];
+  f->_name = [name copy], f->_values = [NSMutableDictionary new];
+  return f;
+}
+- (void)setDefaults {}
+- (void)setValue:(id)v forKey:(NSString *)k { if (v) _values[k] = v; else [_values removeObjectForKey:k]; }
+- (id)valueForKey:(NSString *)k { return [k isEqual:kCIOutputImageKey] ? self.outputImage : _values[k]; }
+- (CIImage *)outputImage { return [_values[kCIInputImageKey] imageByApplyingFilter:_name]; }
+@end
+@implementation CIFeature
+@end
+@implementation CIFaceFeature
+@end
+@implementation CIRectangleFeature
+@end
+@implementation CIQRCodeFeature
+@end
+@implementation CIDetector
++ (CIDetector *)detectorOfType:(NSString *)t context:(CIContext *)c options:(NSDictionary *)o { return [self new]; }
+- (NSArray *)featuresInImage:(CIImage *)i { return @[]; }
+- (NSArray *)featuresInImage:(CIImage *)i options:(NSDictionary *)o { return @[]; }
+@end

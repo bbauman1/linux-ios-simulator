@@ -1,5 +1,6 @@
 @_exported import CoreGraphics
 import Foundation
+@_implementationOnly import SimRender
 
 private func text(_ s: String) -> CFString { s as NSString }
 nonisolated(unsafe) public let kCGImageSourceTypeIdentifierHint = text("kCGImageSourceTypeIdentifierHint")
@@ -22,6 +23,34 @@ nonisolated(unsafe) public let kCGImagePropertyColorModelGray = text("Gray")
 nonisolated(unsafe) public let kCGImagePropertyTIFFDictionary = text("{TIFF}")
 nonisolated(unsafe) public let kCGImagePropertyTIFFOrientation = text("Orientation")
 nonisolated(unsafe) public let kCGImagePropertyExifDictionary = text("{Exif}")
+nonisolated(unsafe) public let kCGImagePropertyFileSize = text("FileSize")
+nonisolated(unsafe) public let kCGImagePropertyGIFDictionary = text("{GIF}")
+nonisolated(unsafe) public let kCGImagePropertyPNGDictionary = text("{PNG}")
+nonisolated(unsafe) public let kCGImagePropertyWebPDictionary = text("{WebP}")
+nonisolated(unsafe) public let kCGImagePropertyJFIFDictionary = text("{JFIF}")
+nonisolated(unsafe) public let kCGImagePropertyGPSDictionary = text("{GPS}")
+nonisolated(unsafe) public let kCGImagePropertyIPTCDictionary = text("{IPTC}")
+nonisolated(unsafe) public let kCGImagePropertyProfileName = text("ProfileName")
+nonisolated(unsafe) public let kCGImagePropertyDPIWidth = text("DPIWidth")
+nonisolated(unsafe) public let kCGImagePropertyDPIHeight = text("DPIHeight")
+nonisolated(unsafe) public let kCGImagePropertyGIFHasGlobalColorMap = text("HasGlobalColorMap")
+nonisolated(unsafe) public let kCGImagePropertyAPNGFrameInfoArray = text("FrameInfo")
+nonisolated(unsafe) public let kCGImagePropertyGIFFrameInfoArray = text("FrameInfo")
+nonisolated(unsafe) public let kCGImagePropertyWebPFrameInfoArray = text("FrameInfo")
+nonisolated(unsafe) public let kCGImagePropertyIPTCImageOrientation = text("ImageOrientation")
+nonisolated(unsafe) public let kCGImagePropertyGIFLoopCount = text("LoopCount")
+nonisolated(unsafe) public let kCGImagePropertyGIFDelayTime = text("DelayTime")
+nonisolated(unsafe) public let kCGImagePropertyGIFUnclampedDelayTime = text("UnclampedDelayTime")
+nonisolated(unsafe) public let kCGImagePropertyAPNGLoopCount = text("LoopCount")
+nonisolated(unsafe) public let kCGImagePropertyAPNGDelayTime = text("DelayTime")
+nonisolated(unsafe) public let kCGImagePropertyAPNGUnclampedDelayTime = text("UnclampedDelayTime")
+nonisolated(unsafe) public let kCGImagePropertyWebPLoopCount = text("LoopCount")
+nonisolated(unsafe) public let kCGImagePropertyWebPDelayTime = text("DelayTime")
+nonisolated(unsafe) public let kCGImagePropertyWebPUnclampedDelayTime = text("UnclampedDelayTime")
+nonisolated(unsafe) public let kCGImageDestinationBackgroundColor = text("kCGImageDestinationBackgroundColor")
+nonisolated(unsafe) public let kCGImageDestinationMergeMetadata = text("kCGImageDestinationMergeMetadata")
+nonisolated(unsafe) public let kCGImageDestinationMetadata = text("kCGImageDestinationMetadata")
+nonisolated(unsafe) public let kCGImageDestinationEmbedThumbnail = text("kCGImageDestinationEmbedThumbnail")
 nonisolated(unsafe) public let kCGImageDestinationLossyCompressionQuality = text("kCGImageDestinationLossyCompressionQuality")
 nonisolated(unsafe) public let kCGImageDestinationImageMaxPixelSize = text("kCGImageDestinationImageMaxPixelSize")
 
@@ -32,84 +61,112 @@ public enum CGImageSourceStatus: Int32, Sendable {
     case statusUnexpectedEOF = -5, statusInvalidData, statusUnknownType, statusReadingHeader, statusIncomplete, statusComplete
 }
 
-/// PNG, JPEG and WebP, and icon files whose frames are PNG. An animated image shows its first frame only.
+/// PNG, JPEG, WebP and GIF, and icon files whose frames are PNG. An animated PNG shows its first frame only.
 public final class CGImageSource: @unchecked Sendable {
-    let type: String?
-    fileprivate let frames: [Frame]
-
-    fileprivate struct Frame {
-        let data: Data
-        let alpha: CGImageAlphaInfo
-        let orientation: UInt32
-        let image: CGImage
-
+    fileprivate static let types = [SR_IMAGE_PNG.rawValue: "public.png", SR_IMAGE_JPEG.rawValue: "public.jpeg", SR_IMAGE_WEBP.rawValue: "org.webmproject.webp", SR_IMAGE_GIF.rawValue: "com.compuserve.gif"]
+    /// An opened file, freed when nobody uses it.
+    fileprivate final class File {
+        let ref: OpaquePointer
         init?(_ data: Data) {
-            self.data = data
-            let bytes = [UInt8](data.prefix(26))
-            var orientation: UInt32 = 1
-            switch CGImageSource.kind(bytes) {
-            case "public.png":
-                guard bytes.count == 26 else { return nil }
-                alpha = [4, 6].contains(bytes[25]) || bytes[25] == 3 ? .last : .noneSkipLast
-            case "public.jpeg": alpha = .noneSkipLast; orientation = CGImage.jpegOrientation([UInt8](data))?.value ?? 1
-            default: alpha = .last
-            }
-            self.orientation = orientation
-            guard let image = CGImage(encoded: data, alpha: alpha) else { return nil }
-            self.image = image
+            guard let ref = data.withUnsafeBytes({ sr_image_file_open($0.baseAddress, $0.count) }) else { return nil }
+            self.ref = ref
+        }
+        deinit { sr_release(UnsafeMutableRawPointer(ref)) }
+        var format: SrImageFormat { sr_image_file_format(ref) }
+        var count: Int { Int(sr_image_file_frame_count(ref)) }
+        /// The key of the part of the properties that is about animation.
+        var animation: CFString? { format == SR_IMAGE_GIF ? kCGImagePropertyGIFDictionary : format == SR_IMAGE_WEBP ? kCGImagePropertyWebPDictionary : nil }
+        func image(_ frame: Int, _ size: Int, upright: Bool = false) -> CGImage? {
+            guard var image = sr_image_file_copy_frame(ref, Int32(frame), Int32(clamping: size)) else { return nil }
+            if upright, let turned = sr_image_copy_upright(image, sr_image_file_orientation(ref)) { sr_release(UnsafeMutableRawPointer(image)); image = turned }
+            defer { sr_release(UnsafeMutableRawPointer(image)) }
+            return CGImage._sim(retaining: UnsafeMutableRawPointer(image), alpha: sr_image_file_has_alpha(ref) ? .last : .noneSkipLast)
         }
     }
+    private let lock = NSLock()
+    private var files: [File] = [], isIcon = false, isFinal = false
+    fileprivate private(set) var size = 0
 
-    fileprivate static func kind(_ b: [UInt8]) -> String? {
-        if b.starts(with: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) { return "public.png" }
-        if b.starts(with: [0xff, 0xd8, 0xff]) { return "public.jpeg" }
-        if b.count >= 12, b.starts(with: Array("RIFF".utf8)), b[8..<12].elementsEqual("WEBP".utf8) { return "org.webmproject.webp" }
-        if b.starts(with: Array("GIF8".utf8)) { return "com.compuserve.gif" }
-        if b.starts(with: [0, 0, 1, 0]) { return "com.microsoft.ico" }
-        return nil
-    }
-
-    init(data: Data) {
-        type = Self.kind([UInt8](data.prefix(26)))
-        guard type == "com.microsoft.ico" else { frames = Frame(data).map { [$0] } ?? []; return }
+    fileprivate init() {}
+    fileprivate convenience init(data: Data) { self.init(); update(data, final: true) }
+    fileprivate func update(_ data: Data, final: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        size = data.count; isFinal = final; isIcon = data.starts(with: [0, 0, 1, 0])
+        guard isIcon else { files = File(data).map { [$0] } ?? []; return }
         let b = [UInt8](data)
         func number(_ at: Int, _ count: Int) -> Int { (0..<count).reduce(0) { $0 | Int(b[at + $1]) << (8 * $1) } }
-        let count = b.count >= 6 ? number(4, 2) : 0
-        frames = (0..<count).compactMap { i in
+        files = (0..<(b.count >= 6 ? number(4, 2) : 0)).compactMap { i in
             let entry = 6 + i * 16
             guard entry + 16 <= b.count else { return nil }
             let size = number(entry + 8, 4), start = number(entry + 12, 4)
-            guard start + size <= b.count else { return nil }
-            return Frame(Data(b[start..<(start + size)]))
+            return start + size <= b.count ? File(Data(b[start..<(start + size)])) : nil
+        }
+    }
+    fileprivate var type: String? { lock.withLock { isIcon ? "com.microsoft.ico" : files.first.flatMap { Self.types[$0.format.rawValue] } } }
+    fileprivate var count: Int { lock.withLock { isIcon ? files.count : files.first?.count ?? 0 } }
+    fileprivate var first: File? { lock.withLock { files.first } }
+    fileprivate func frame(_ index: Int) -> (file: File, index: Int)? {
+        lock.withLock {
+            if isIcon { return files.indices.contains(index) ? (files[index], 0) : nil }
+            return files.first.flatMap { (0..<$0.count).contains(index) ? ($0, index) : nil }
+        }
+    }
+    fileprivate var status: CGImageSourceStatus {
+        lock.withLock {
+            guard let file = files.first else { return !isFinal ? .statusReadingHeader : isIcon ? .statusInvalidData : .statusUnknownType }
+            return sr_image_file_is_complete(file.ref) ? .statusComplete : isFinal ? .statusUnexpectedEOF : .statusIncomplete
         }
     }
 }
 
 public func CGImageSourceCreateWithData(_ data: CFData, _ options: CFDictionary?) -> CGImageSource? { CGImageSource(data: data as Data) }
 public func CGImageSourceCreateWithURL(_ url: CFURL, _ options: CFDictionary?) -> CGImageSource? {
-    (try? Data(contentsOf: url as URL)).map(CGImageSource.init(data:))
+    (try? Data(contentsOf: url as URL)).map { CGImageSource(data: $0) }
 }
 public func CGImageSourceCreateWithDataProvider(_ provider: CGDataProvider, _ options: CFDictionary?) -> CGImageSource? {
     provider.data.map { CGImageSource(data: $0 as Data) }
 }
+/// For a file that is still loading. Give CGImageSourceUpdateData() all of the data so far each time.
+public func CGImageSourceCreateIncremental(_ options: CFDictionary?) -> CGImageSource { CGImageSource() }
+public func CGImageSourceUpdateData(_ source: CGImageSource, _ data: CFData, _ final: Bool) { source.update(data as Data, final: final) }
+public func CGImageSourceUpdateDataProvider(_ source: CGImageSource, _ provider: CGDataProvider, _ final: Bool) { if let data = provider.data { source.update(data as Data, final: final) } }
 public func CGImageSourceGetType(_ source: CGImageSource) -> CFString? { source.type.map(text) }
-public func CGImageSourceGetCount(_ source: CGImageSource) -> Int { source.frames.count }
+public func CGImageSourceGetCount(_ source: CGImageSource) -> Int { source.count }
 public func CGImageSourceGetPrimaryImageIndex(_ source: CGImageSource) -> Int { 0 }
-public func CGImageSourceGetStatus(_ source: CGImageSource) -> CGImageSourceStatus {
-    !source.frames.isEmpty ? .statusComplete : source.type == nil ? .statusUnknownType : .statusInvalidData
+public func CGImageSourceGetStatus(_ source: CGImageSource) -> CGImageSourceStatus { source.status }
+public func CGImageSourceGetStatusAtIndex(_ source: CGImageSource, _ index: Int) -> CGImageSourceStatus {
+    let count = source.count, all = source.status
+    if index + 1 < count { return .statusComplete }  // a later frame has begun
+    return index < count || all != .statusComplete ? all : .statusInvalidData
 }
-public func CGImageSourceCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg", "org.webmproject.webp", "com.microsoft.ico"] as NSArray }
+public func CGImageSourceRemoveCacheAtIndex(_ source: CGImageSource, _ index: Int) {}
+public func CGImageSourceCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "com.microsoft.ico"] as NSArray }
 public func CGImageSourceCreateImageAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CGImage? {
-    source.frames.indices.contains(index) ? source.frames[index].image : nil
+    guard let (file, frame) = source.frame(index) else { return nil }
+    let factor = ((options as? [String: Any])?[kCGImageSourceSubsampleFactor as String] as? NSNumber)?.doubleValue ?? 1
+    let longer = Double(max(sr_image_file_width(file.ref), sr_image_file_height(file.ref)))
+    return file.image(frame, factor > 1 ? Int((longer / factor).rounded(.up)) : 0)
+}
+/// What is true of the whole file.
+public func CGImageSourceCopyProperties(_ source: CGImageSource, _ options: CFDictionary?) -> CFDictionary? {
+    guard let file = source.first else { return nil }
+    var out: [String: Any] = [kCGImagePropertyFileSize as String: source.size]
+    let loops = sr_image_file_loop_count(file.ref)
+    if let key = file.animation, loops >= 0 { out[key as String] = ["LoopCount": Int(loops)] as NSDictionary }
+    return out as NSDictionary
 }
 public func CGImageSourceCopyPropertiesAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CFDictionary? {
-    guard source.frames.indices.contains(index) else { return nil }
-    let frame = source.frames[index]
-    var out: [String: Any] = [
-        "PixelWidth": frame.image.width, "PixelHeight": frame.image.height, "Depth": 8, "ColorModel": "RGB", "HasAlpha": frame.alpha == .last]
-    if source.type == "public.jpeg" {
-        out["Orientation"] = frame.orientation
-        out["{TIFF}"] = ["Orientation": frame.orientation]
+    guard let (file, frame) = source.frame(index) else { return nil }
+    var out: [String: Any] = ["PixelWidth": Int(sr_image_file_width(file.ref)), "PixelHeight": Int(sr_image_file_height(file.ref)), "Depth": 8, "ColorModel": "RGB", "HasAlpha": sr_image_file_has_alpha(file.ref)]
+    if file.format == SR_IMAGE_JPEG {
+        let orientation = UInt32(sr_image_file_orientation(file.ref))
+        out["Orientation"] = orientation
+        out["{TIFF}"] = ["Orientation": orientation] as NSDictionary
+    }
+    if let key = file.animation {
+        // Files often ask for no delay at all, which every viewer plays at ten frames a second.
+        let wait = sr_image_file_frame_duration(file.ref, Int32(frame))
+        out[key as String] = ["UnclampedDelayTime": wait, "DelayTime": wait < 0.0195 ? 0.1 : wait] as NSDictionary
     }
     return out as NSDictionary
 }
@@ -118,45 +175,35 @@ public func CGImageSourceCopyPropertiesAtIndex(_ source: CGImageSource, _ index:
 public func CGImageSourceCreateThumbnailAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CGImage? {
     let options = options as? [String: Any] ?? [:]
     func isOn(_ key: CFString) -> Bool { options[key as String] as? Bool == true }
-    guard source.frames.indices.contains(index),
-          isOn(kCGImageSourceCreateThumbnailFromImageAlways) || isOn(kCGImageSourceCreateThumbnailFromImageIfAbsent) else { return nil }
-    let frame = source.frames[index], image = frame.image
-    let limit = (options[kCGImageSourceThumbnailMaxPixelSize as String] as? NSNumber)?.doubleValue ?? .infinity
-    return image.redrawn(maxPixelSize: limit, orientation: isOn(kCGImageSourceCreateThumbnailWithTransform) ? frame.orientation : 1)
+    guard let (file, frame) = source.frame(index), isOn(kCGImageSourceCreateThumbnailFromImageAlways) || isOn(kCGImageSourceCreateThumbnailFromImageIfAbsent) else { return nil }
+    let limit = (options[kCGImageSourceThumbnailMaxPixelSize as String] as? NSNumber)?.doubleValue ?? 0
+    return file.image(frame, limit >= 1 ? Int(limit) : 0, upright: isOn(kCGImageSourceCreateThumbnailWithTransform))
 }
 
 extension CGImage {
-    fileprivate func redrawn(maxPixelSize: Double, orientation: UInt32) -> CGImage? {
+    fileprivate func redrawn(maxPixelSize: Double) -> CGImage? {
         let scale = min(maxPixelSize / Double(max(width, height)), 1)
         let w = max(Int((Double(width) * scale).rounded()), 1), h = max(Int((Double(height) * scale).rounded()), 1)
-        let turned = orientation >= 5, opaque = [.none, .noneSkipFirst, .noneSkipLast].contains(alphaInfo)
-        let info = opaque ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast
-        guard let context = CGContext(data: nil, width: turned ? h : w, height: turned ? w : h, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info.rawValue) else { return nil }
-        let W = CGFloat(w), H = CGFloat(h)
-        // Where the stored picture's lower left corner and axes end up, with y pointing up.
-        let transforms: [CGAffineTransform] = [
-            .identity, CGAffineTransform(-1, 0, 0, 1, W, 0), CGAffineTransform(-1, 0, 0, -1, W, H), CGAffineTransform(1, 0, 0, -1, 0, H),
-            CGAffineTransform(0, -1, -1, 0, H, W), CGAffineTransform(0, -1, 1, 0, 0, W), CGAffineTransform(0, 1, 1, 0, 0, 0), CGAffineTransform(0, 1, -1, 0, H, 0)]
-        context.concatenate(transforms[Int(orientation) - 1])
+        let info = [.none, .noneSkipFirst, .noneSkipLast].contains(alphaInfo) ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast
+        guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info.rawValue) else { return nil }
         context.interpolationQuality = .high
         context.draw(self, in: CGRect(x: 0, y: 0, width: w, height: h))
         return context.makeImage()
     }
 }
 
-/// Writes one PNG or JPEG image. Metadata, such as an orientation passed in the properties, is not written.
+/// Writes PNG, JPEG or an animated GIF. Of the metadata, only the delays and the loop count of a GIF are written.
 public final class CGImageDestination {
-    fileprivate let type: String
+    fileprivate let type: String, count: Int
     fileprivate let write: (Data) -> Bool
-    fileprivate var pending: (image: CGImage, properties: [String: Any])?
+    fileprivate var pending: [(image: CGImage, properties: [String: Any])] = []
     fileprivate var properties: [String: Any] = [:]
     fileprivate init?(_ type: CFString, _ count: Int, _ write: @escaping (Data) -> Bool) {
-        guard count == 1, ["public.png", "public.jpeg"].contains(type as String) else { return nil }
-        self.type = type as String; self.write = write
+        guard count == 1 && ["public.png", "public.jpeg"].contains(type as String) || count > 0 && type as String == "com.compuserve.gif" else { return nil }
+        self.type = type as String; self.count = count; self.write = write
     }
 }
-public func CGImageDestinationCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg"] as NSArray }
+public func CGImageDestinationCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg", "com.compuserve.gif"] as NSArray }
 public func CGImageDestinationCreateWithData(_ data: CFMutableData, _ type: CFString, _ count: Int, _ options: CFDictionary?) -> CGImageDestination? {
     CGImageDestination(type, count) { data.append($0); return true }
 }
@@ -165,19 +212,35 @@ public func CGImageDestinationCreateWithURL(_ url: CFURL, _ type: CFString, _ co
 }
 public func CGImageDestinationSetProperties(_ destination: CGImageDestination, _ properties: CFDictionary?) { destination.properties = properties as? [String: Any] ?? [:] }
 public func CGImageDestinationAddImage(_ destination: CGImageDestination, _ image: CGImage, _ properties: CFDictionary?) {
-    destination.pending = (image, properties as? [String: Any] ?? [:])
+    if destination.pending.count < destination.count { destination.pending.append((image, properties as? [String: Any] ?? [:])) }
 }
 public func CGImageDestinationAddImageFromSource(_ destination: CGImageDestination, _ source: CGImageSource, _ index: Int, _ properties: CFDictionary?) {
-    if let image = CGImageSourceCreateImageAtIndex(source, index, nil) { CGImageDestinationAddImage(destination, image, properties) }
+    guard let image = CGImageSourceCreateImageAtIndex(source, index, nil) else { return }
+    // What the source says about the image comes along, unless `properties` says otherwise.
+    let known = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [String: Any] ?? [:]
+    CGImageDestinationAddImage(destination, image, known.merging(properties as? [String: Any] ?? [:]) { $1 } as NSDictionary)
 }
 public func CGImageDestinationFinalize(_ destination: CGImageDestination) -> Bool {
-    guard var (image, properties) = destination.pending else { return false }
-    destination.pending = nil
-    properties.merge(destination.properties) { mine, _ in mine }
-    if let limit = (properties[kCGImageDestinationImageMaxPixelSize as String] as? NSNumber)?.doubleValue {
-        guard let smaller = image.redrawn(maxPixelSize: limit, orientation: 1) else { return false }
-        image = smaller
+    guard destination.pending.count == destination.count else { return false }
+    let limit = ((destination.pending[0].properties[kCGImageDestinationImageMaxPixelSize as String] ?? destination.properties[kCGImageDestinationImageMaxPixelSize as String]) as? NSNumber)?.doubleValue
+    let images = destination.pending.compactMap { limit.map($0.image.redrawn) ?? $0.image }, each = destination.pending.map(\.properties)
+    destination.pending = []
+    guard images.count == destination.count else { return false }
+    if destination.type == "com.compuserve.gif" {
+        func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue ?? value as? Double }
+        let waits = each.map { properties in
+            let animation = (properties["{GIF}"] ?? properties["{WebP}"]) as? [String: Any]
+            return number(animation?["UnclampedDelayTime"]) ?? number(animation?["DelayTime"]) ?? 0
+        }
+        let loops = number((destination.properties["{GIF}"] as? [String: Any])?["LoopCount"]) ?? -1, refs = images.map { $0._simRetained }
+        defer { refs.forEach { sr_release($0) } }
+        var out = Data()
+        let ok = withUnsafeMutablePointer(to: &out) {
+            sr_gif_encode(refs.map { OpaquePointer($0) }, waits, Int32(refs.count), Int32(loops), { user, bytes, count in user!.assumingMemoryBound(to: Data.self).pointee.append(Data(bytes: bytes!, count: count)) }, $0)
+        }
+        return ok && destination.write(out)
     }
+    let image = images[0], properties = each[0].merging(destination.properties) { mine, _ in mine }
     let quality = (properties[kCGImageDestinationLossyCompressionQuality as String] as? NSNumber)?.doubleValue ?? 0.8
     return image.encoded(jpegQuality: destination.type == "public.jpeg" ? min(max(quality, 0), 1) : nil).map(destination.write) ?? false
 }

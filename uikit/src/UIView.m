@@ -60,6 +60,10 @@ static BOOL gAnimationsEnabled = YES;
 - (CGPoint)center { return _layer.position; }
 - (void)setCenter:(CGPoint)c { _layer.position = c; }
 - (CGAffineTransform)transform { return _layer.affineTransform; }
+- (CATransform3D)transform3D { return _layer.transform; }
+- (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
+- (CGFloat)contentScaleFactor { return _layer.contentsScale; }
+- (void)setContentScaleFactor:(CGFloat)s { _layer.contentsScale = s; }
 - (void)setTransform:(CGAffineTransform)t { _layer.affineTransform = t; }
 - (void)simResize:(void (NS_NOESCAPE ^)(void))change {
   CGSize old = _layer.bounds.size;

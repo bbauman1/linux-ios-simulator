@@ -1,4 +1,6 @@
 // Built without ARC: these functions are the retain counting.
+#include <ctype.h>
+#import <SIMFoundation.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/runtime.h>
 #include <stdatomic.h>
@@ -293,6 +295,166 @@ void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void)) 
 - (id)initWithBase64Encoding:(NSString *)s { return [self initWithBase64EncodedString:s options:NSDataBase64DecodingIgnoreUnknownCharacters]; }
 - (NSString *)base64Encoding { return [self base64EncodedStringWithOptions:0]; }
 @end
+@implementation NSData (SIMFoundationURL)
+- (id)initWithContentsOfURL:(NSURL *)u options:(NSDataReadingOptions)o error:(NSError **)e {
+  if ((self = [self initWithContentsOfURL:u])) return self;
+  if (e) *e = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadNoSuchFileError userInfo:u ? [NSDictionary dictionaryWithObject:u forKey:NSURLErrorKey] : nil];
+  return nil;
+}
+- (id)initWithContentsOfFile:(NSString *)p options:(NSDataReadingOptions)o error:(NSError **)e {
+  if ((self = [self initWithContentsOfFile:p])) return self;
+  if (e) *e = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadNoSuchFileError userInfo:p ? [NSDictionary dictionaryWithObject:p forKey:NSFilePathErrorKey] : nil];
+  return nil;
+}
++ (id)dataWithContentsOfFile:(NSString *)p options:(NSDataReadingOptions)o error:(NSError **)e { return [[[self alloc] initWithContentsOfFile:p options:o error:e] autorelease]; }
++ (id)dataWithContentsOfURL:(NSURL *)u options:(NSDataReadingOptions)o error:(NSError **)e { return [[[self alloc] initWithContentsOfURL:u options:o error:e] autorelease]; }
+@end
+@interface SIMLinkResult : NSTextCheckingResult {
+@public
+  NSRange found;
+  NSURL *link;
+  NSString *number;  // set for a phone number
+}
+@end
+@implementation SIMLinkResult
+- (void)dealloc { [link release]; [number release]; [super dealloc]; }
+- (NSRange)range { return found; }
+- (NSUInteger)numberOfRanges { return 1; }
+- (NSRange)rangeAtIndex:(NSUInteger)i { return i ? NSMakeRange(NSNotFound, 0) : found; }
+- (NSTextCheckingType)resultType { return number ? NSTextCheckingTypePhoneNumber : NSTextCheckingTypeLink; }
+- (NSString *)phoneNumber { return number; }
+- (NSURL *)URL { return link; }
+- (NSTextCheckingResult *)resultByAdjustingRangesWithOffset:(NSInteger)o {
+  SIMLinkResult *l = [[SIMLinkResult new] autorelease];
+  l->found = NSMakeRange(found.location + o, found.length), l->link = [link retain], l->number = [number retain];
+  return l;
+}
+@end
+@implementation NSTextCheckingResult (SIMFoundation)
++ (NSTextCheckingResult *)linkCheckingResultWithRange:(NSRange)r URL:(NSURL *)u {
+  SIMLinkResult *l = [[SIMLinkResult new] autorelease];
+  l->found = r, l->link = [u retain];
+  return l;
+}
++ (NSTextCheckingResult *)phoneNumberCheckingResultWithRange:(NSRange)r phoneNumber:(NSString *)n {
+  SIMLinkResult *l = [[SIMLinkResult new] autorelease];
+  l->found = r, l->number = [n copy];
+  return l;
+}
+@end
+@implementation NSDataDetector {
+  NSTextCheckingTypes _types;
+}
++ (NSDataDetector *)dataDetectorWithTypes:(NSTextCheckingTypes)t error:(NSError **)e { return [[[self alloc] initWithTypes:t error:e] autorelease]; }
+- (instancetype)initWithTypes:(NSTextCheckingTypes)t error:(NSError **)e {
+  NSMutableArray *forms = [NSMutableArray array];
+  if (t & NSTextCheckingTypeLink) [forms addObject:@"(?:[a-z][a-z0-9+.-]*://|www\\.)[^\\s<>\"]*[^\\s<>\".,;:!?')\\]]|\\b(?:[a-z0-9-]+\\.)+(?:com|org|net|io|dev|app|me|edu|gov)\\b(?:/[^\\s<>\"]*[^\\s<>\".,;:!?')\\]])?"];
+  if (t & NSTextCheckingTypePhoneNumber) [forms addObject:@"(?<![\\w.])\\+?\\(?\\d[\\d ().-]{5,16}\\d(?![\\w])"];
+  if (!forms.count) [forms addObject:@"(?!)"];
+  if ((self = [super initWithPattern:[forms componentsJoinedByString:@"|"] options:NSRegularExpressionCaseInsensitive error:e])) _types = t;
+  return self;
+}
+- (NSTextCheckingTypes)checkingTypes { return _types; }
+- (NSArray *)matchesInString:(NSString *)s options:(NSMatchingOptions)o range:(NSRange)r {
+  NSMutableArray *out = [NSMutableArray array];
+  for (NSTextCheckingResult *m in [super matchesInString:s options:o range:r]) {
+    NSString *text = [s substringWithRange:m.range];
+    unichar first = [text characterAtIndex:0];
+    if (_types & NSTextCheckingTypePhoneNumber && [text rangeOfCharacterFromSet:NSCharacterSet.letterCharacterSet].location == NSNotFound && (first == '+' || first == '(' || isdigit(first))) {
+      [out addObject:[NSTextCheckingResult phoneNumberCheckingResultWithRange:m.range phoneNumber:text]];
+      continue;
+    }
+    NSURL *u = [NSURL URLWithString:[text rangeOfString:@"://"].location == NSNotFound ? [@"http://" stringByAppendingString:text] : text];
+    if (u) [out addObject:[NSTextCheckingResult linkCheckingResultWithRange:m.range URL:u]];
+  }
+  return out;
+}
+- (NSUInteger)numberOfMatchesInString:(NSString *)s options:(NSMatchingOptions)o range:(NSRange)r { return [self matchesInString:s options:o range:r].count; }
+- (NSTextCheckingResult *)firstMatchInString:(NSString *)s options:(NSMatchingOptions)o range:(NSRange)r {
+  NSArray *all = [self matchesInString:s options:o range:r];
+  return all.count ? [all objectAtIndex:0] : nil;
+}
+- (NSRange)rangeOfFirstMatchInString:(NSString *)s options:(NSMatchingOptions)o range:(NSRange)r {
+  NSTextCheckingResult *m = [self firstMatchInString:s options:o range:r];
+  return m ? m.range : NSMakeRange(NSNotFound, 0);
+}
+- (void)enumerateMatchesInString:(NSString *)s options:(NSMatchingOptions)o range:(NSRange)r usingBlock:(GSRegexBlock)block {
+  BOOL stop = NO;
+  for (NSTextCheckingResult *m in [self matchesInString:s options:o range:r]) {
+    block(m, 0, &stop);
+    if (stop) break;
+  }
+}
+@end
+NSString *const NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope = @"NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope";
+@implementation NSFileCoordinator (SIMFoundation)
+- (instancetype)initWithFilePresenter:(id<NSFilePresenter>)p { return [self init]; }
+@end
+@implementation NSURL (SIMFoundationResources)
+- (NSDictionary *)resourceValuesForKeys:(NSArray *)keys error:(NSError **)e {
+  NSMutableDictionary *out = [NSMutableDictionary dictionary];
+  for (NSString *k in keys) {
+    id v = nil;
+    if ([self getResourceValue:&v forKey:k error:NULL] && v) [out setObject:v forKey:k];
+  }
+  return out;
+}
+@end
+@implementation NSURL (SIMFoundation)
+- (BOOL)startAccessingSecurityScopedResource { return self.isFileURL; }
+- (void)stopAccessingSecurityScopedResource {}
+- (NSData *)bookmarkDataWithOptions:(NSUInteger)o includingResourceValuesForKeys:(NSArray *)k relativeToURL:(NSURL *)u error:(NSError **)e {
+  if (self.isFileURL && [NSFileManager.defaultManager fileExistsAtPath:self.path]) return [self.absoluteString dataUsingEncoding:NSUTF8StringEncoding];
+  if (e) *e = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadNoSuchFileError userInfo:nil];
+  return nil;
+}
++ (instancetype)URLByResolvingBookmarkData:(NSData *)d options:(NSUInteger)o relativeToURL:(NSURL *)u bookmarkDataIsStale:(BOOL *)stale error:(NSError **)e {
+  if (stale) *stale = NO;
+  NSString *s = [[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] autorelease];
+  NSURL *found = s.length ? [self URLWithString:s] : nil;
+  if (found.isFileURL && [NSFileManager.defaultManager fileExistsAtPath:found.path]) return found;
+  if (e) *e = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadNoSuchFileError userInfo:nil];
+  return nil;
+}
+@end
+
+// `leave` names characters that stay as they are, and `escape` legal ones to escape all the same. Only UTF-8 is written.
+CFStringRef CFURLCreateStringByAddingPercentEscapes(CFAllocatorRef a, CFStringRef string, CFStringRef leave, CFStringRef escape, CFStringEncoding encoding) {
+  if (!string) return NULL;
+  static const char legal[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!*'();:@&=+$,/?";
+  NSMutableCharacterSet *keep = [[NSMutableCharacterSet new] autorelease];
+  [keep addCharactersInString:[NSString stringWithUTF8String:legal]];
+  if (escape) [keep removeCharactersInString:(NSString *)escape];
+  if (leave) [keep addCharactersInString:(NSString *)leave];
+  NSMutableString *out = [NSMutableString new];
+  NSString *in = (NSString *)string;
+  for (NSUInteger i = 0; i < in.length;) {
+    NSRange r = [in rangeOfComposedCharacterSequenceAtIndex:i];
+    NSString *c = [in substringWithRange:r];
+    if (r.length == 1 && [keep characterIsMember:[c characterAtIndex:0]]) [out appendString:c];
+    else for (const unsigned char *b = (const unsigned char *)c.UTF8String; b && *b; b++) [out appendFormat:@"%%%02X", *b];
+    i = NSMaxRange(r);
+  }
+  return (CFStringRef)out;
+}
+// An escape for a character in `leave` stays. NULL there means that none is replaced, as in Apple's version.
+CFStringRef CFURLCreateStringByReplacingPercentEscapes(CFAllocatorRef a, CFStringRef string, CFStringRef leave) {
+  if (!string) return NULL;
+  if (!leave) return (CFStringRef)[(NSString *)string copy];
+  const char *in = ((NSString *)string).UTF8String;
+  NSMutableData *out = [NSMutableData data];
+  NSString *kept = (NSString *)leave;
+  for (; *in; in++) {
+    unsigned v;
+    if (*in == '%' && isxdigit(in[1]) && isxdigit(in[2]) && sscanf(in + 1, "%2x", &v) == 1 && (v > 127 || [kept rangeOfString:[NSString stringWithFormat:@"%c", (char)v]].location == NSNotFound)) {
+      unsigned char c = v;
+      [out appendBytes:&c length:1];
+      in += 2;
+    } else [out appendBytes:in length:1];
+  }
+  return (CFStringRef)[[NSString alloc] initWithData:out encoding:NSUTF8StringEncoding];
+}
+CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CFAllocatorRef a, CFStringRef s, CFStringRef leave, CFStringEncoding e) { return CFURLCreateStringByReplacingPercentEscapes(a, s, leave); }
 @implementation NSThread (SIMFoundation)
 // Every thread runs at the same priority here.
 - (void)setThreadPriority:(double)p {}

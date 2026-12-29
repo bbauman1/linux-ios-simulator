@@ -25,6 +25,9 @@ UIKIT_EXTERN void SIMHostSwipe(CGPoint from, CGPoint to, NSTimeInterval duration
 extern void SIMHostLaunchWith(id delegate, void (^launched)(void));
 /// Types into the first responder, as a hardware keyboard would. "\n" is the return key.
 UIKIT_EXTERN void SIMHostType(NSString *text);
+/// With one, the on-screen keyboard stays hidden. SIMHostType and SIMHostKey connect one, and the key "keyboard" switches.
+/// Off at launch, unless the environment has SIM_HARDWARE_KEYBOARD=1.
+UIKIT_EXTERN void SIMHostSetHardwareKeyboard(BOOL connected);
 /// "return", "delete", "left", "right", "up", "down".
 UIKIT_EXTERN void SIMHostKey(NSString *name);
 UIKIT_EXTERN BOOL SIMHostWritePNG(NSString *path);
