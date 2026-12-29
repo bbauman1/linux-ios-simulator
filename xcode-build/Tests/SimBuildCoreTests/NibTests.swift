@@ -1,0 +1,83 @@
+import Foundation
+import Testing
+@testable import SimBuildCore
+
+private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Boards").path
+
+@Suite struct NibTests {
+    /// Compiles the contents of a XIB's view.
+    private func view(_ xml: String, attributes: String = "") throws -> (NibValue, [Diagnostic]) {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).xib").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        try """
+        <document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" targetRuntime="iOS.CocoaTouch">
+        <objects><view id="top" \(attributes)><rect key="frame" x="0" y="0" width="100" height="50"/>\(xml)</view></objects></document>
+        """.write(toFile: path, atomically: true, encoding: .utf8)
+        let (output, warnings) = try NibCompiler.compile(path, moduleName: "App")
+        return (try #require(output?["objects"]?[0]), warnings)
+    }
+
+    @Test func compilesAStoryboard() throws {
+        let (output, warnings) = try NibCompiler.compile(fixtures + "/App/Base.lproj/Main.storyboard", moduleName: "Boards")
+        #expect(warnings.isEmpty)
+        let storyboard = try #require(output)
+        #expect(storyboard["initial"] == .string("vcM-ai-n01"))
+        #expect(storyboard["identifiers"]?["Details"] == .string("vcC-hi-l01"))
+
+        let controller = try #require(storyboard["scenes"]?[0]?["objects"]?[0])
+        #expect(controller["customClass"] == .string("CounterViewController"))
+        #expect(controller["outlets"]?[0] == .object(["property": .string("countLabel"), "destination": .string("lbC-ou-n01")]))
+        let view = try #require(controller["properties"]?["view"]?["object"])
+        #expect(view["guides"]?["safeAreaLayoutGuide"] == .string("sfA-re-001"))
+        #expect(view["constraints"]?[6]?["variations"]?[0] == .object(["heightClass": .string("compact"), "constant": .int(8)]))
+
+        let stack = try #require(view["subviews"]?[0])
+        #expect(stack["properties"]?["axis"] == .int(1))
+        #expect(stack["properties"]?["alignment"] == .int(3))
+        #expect(stack["arrangedSubviews"]?[0]?["properties"]?["text"]
+            == .object(["string": .string("From a storyboard"), "key": .string("lbT-it-l01.text")]))
+        let button = try #require(stack["arrangedSubviews"]?[2])
+        #expect(button["actions"]?[0]?["events"] == .int(64))
+        #expect(button["states"]?[0]?["title"]?["key"] == .string("btT-ap-001.normalTitle"))
+        #expect(button["properties"]?["titleLabel.font"]?["font"]?["weight"] == .double(0.3))
+        #expect(view["subviews"]?[2]?["constraints"]?[0]?["multiplier"] == .int(3))
+    }
+
+    @Test func compilesAXIB() throws {
+        let (output, warnings) = try NibCompiler.compile(fixtures + "/App/Badge.xib", moduleName: "Boards")
+        #expect(warnings.isEmpty)
+        #expect(output?["placeholders"]?["-1"]?["kind"] == .string("owner"))
+        #expect(output?["placeholders"]?["-1"]?["outlets"]?[0]?["destination"] == .string("lbB-ad-g01"))
+    }
+
+    @Test func usesTheTargetsModule() throws {
+        let own = try view("", attributes: #"customClass="Card" customModule="Old" customModuleProvider="target""#).0
+        #expect(own["customModule"] == .string("App"))
+        #expect(try view("", attributes: #"customClass="Card" customModule="Kit""#).0["customModule"] == .string("Kit"))
+    }
+
+    @Test func readsVariationsAndConstraints() throws {
+        let (view, warnings) = try view("""
+        <constraints>
+          <constraint firstAttribute="width" secondItem="top" secondAttribute="height" multiplier="16:9" priority="750" id="a"/>
+          <constraint firstAttribute="width" relation="lessThanOrEqual" constant="20" id="b"/>
+          <constraint firstAttribute="height" constant="20" placeholder="YES" id="c"/>
+        </constraints>
+        <variation key="default"><mask key="constraints"><exclude reference="b"/></mask></variation>
+        <variation key="heightClass=regular-widthClass=compact"><mask key="constraints"><include reference="b"/></mask></variation>
+        """)
+        #expect(warnings.isEmpty)
+        #expect(view["constraints"]?[0]?["multiplier"] == .double(16.0 / 9))
+        #expect(view["constraints"]?[1]?["relation"] == .int(-1))
+        #expect(view["constraints"]?[2] == nil)
+        #expect(view["variations"] == .array([
+            .object(["removeConstraints": .array([.string("b")])]),
+            .object(["heightClass": .string("regular"), "widthClass": .string("compact"), "addConstraints": .array([.string("b")])]),
+        ]))
+    }
+
+    @Test func saysWhatIsNotSupported() throws {
+        let warnings = try view(#"<subviews><holographicView id="x"><rect key="frame" x="0" y="0" width="1" height="1"/></holographicView></subviews>"#).1
+        #expect(warnings.map(\.message) == ["<holographicView> is not supported; using UIView"])
+    }
+}

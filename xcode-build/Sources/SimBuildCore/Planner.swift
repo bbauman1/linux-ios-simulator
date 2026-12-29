@@ -1,0 +1,907 @@
+import Foundation
+
+public struct PlanOptions: Sendable {
+    public enum Scripts: String, CaseIterable, Sendable { case auto, all, none }
+    /// `auto` runs the scripts that say which files they produce and use nothing that only macOS has.
+    public var scripts = Scripts.auto
+    /// The simbuild program, which the plan calls for copying, Info.plist files and similar steps.
+    public var tool: String
+
+    /// Make unit test targets into programs that run their tests.
+    public var runsTests: Bool
+
+    public init(tool: String, scripts: Scripts = .auto, runsTests: Bool = false) {
+        self.tool = tool
+        self.scripts = scripts
+        self.runsTests = runsTests
+    }
+}
+
+/// Turns targets into commands.
+public final class Planner {
+    /// What a target gives to the targets that use it.
+    private struct Output {
+        /// Files that must exist before code that imports this target can compile.
+        var interface: [String] = []
+        /// Flags for clang, and for Swift through `-Xcc`.
+        var clangFlags: [String] = []
+        var objects: [String] = []
+        var linkFlags: [String] = []
+        /// Set when the code lives in its own shared library.
+        var library: String?
+        var frameworkName: String?
+        /// Resource bundles that go into the app.
+        var bundles: [String] = []
+        var macro: (executable: String, module: String)?
+        /// Everything that has to be done before the product can be copied somewhere.
+        var completion: [String] = []
+        var usesCxx = false
+    }
+
+    private struct Key: Hashable { var id: String; var host: Bool }
+
+    private let graph: BuildGraph
+    private let toolchain: Toolchain
+    private let options: PlanOptions
+    private let configuration: String
+    private let locations: BuildLocations
+    private var outputs: [Key: Output] = [:]
+    private var closures: [Key: [Key]] = [:]
+    private var plan: BuildPlan
+    private var claimedOutputs: Set<String> = []
+    private var diagnostics: Diagnostics { graph.diagnostics }
+
+    public init(graph: BuildGraph, load: LoadOptions, options: PlanOptions) {
+        self.graph = graph
+        self.options = options
+        toolchain = load.toolchain
+        locations = load.locations
+        configuration = load.context.configuration
+        plan = BuildPlan(configuration: configuration, productsDirectory: load.locations.products(configuration))
+    }
+
+    public func plan(targets roots: [String]) throws -> BuildPlan {
+        for target in try graph.closure(of: roots) {
+            if target.kind == .macro || target.kind == .unsupported { continue }
+            try planOnce(target, host: false)
+        }
+        plan.diagnostics = diagnostics.all
+        // A newer simbuild may write something else, so its own steps run again.
+        for index in plan.tasks.indices where plan.tasks[index].command.first == options.tool {
+            plan.tasks[index].inputs.append(options.tool)
+        }
+        return plan
+    }
+
+    // MARK: Dependencies
+
+    private func planOnce(_ target: BuildTarget, host: Bool) throws {
+        let key = Key(id: target.id, host: host)
+        guard outputs[key] == nil else { return }
+        outputs[key] = Output()
+        for dependency in dependencies(of: key) where outputs[dependency] == nil {
+            if let next = graph.targets[dependency.id] { try planOnce(next, host: dependency.host) }
+        }
+        outputs[key] = try planTarget(target, key: key)
+    }
+
+    /// Macros, and everything they are made of, run on this machine rather than in the simulator.
+    private func dependencies(of key: Key) -> [Key] {
+        (graph.targets[key.id]?.dependencies ?? []).compactMap { dependency in
+            guard let target = graph.targets[dependency.id], target.kind != .unsupported else { return nil }
+            return Key(id: dependency.id, host: key.host || target.kind == .macro)
+        }
+    }
+
+    /// All direct and indirect dependencies, not going past a macro's edge.
+    private func closure(of key: Key) -> [Key] {
+        if let known = closures[key] { return known }
+        var result: [Key] = []
+        var seen: Set<Key> = [key]
+        func visit(_ next: Key) {
+            for dependency in dependencies(of: next) where seen.insert(dependency).inserted {
+                result.append(dependency)
+                if dependency.host == key.host { visit(dependency) }
+            }
+        }
+        visit(key)
+        closures[key] = result
+        return result
+    }
+
+    /// Static code that has to go into this binary, and the shared libraries it uses.
+    private func linkClosure(of key: Key) -> (statics: [Key], libraries: [Key]) {
+        var statics: [Key] = [], libraries: [Key] = []
+        var seen: Set<Key> = [key]
+        func visit(_ next: Key) {
+            for dependency in graph.targets[next.id]?.dependencies ?? [] where dependency.link {
+                guard let target = graph.targets[dependency.id] else { continue }
+                let nextKey = Key(id: dependency.id, host: key.host)
+                guard target.kind != .macro, seen.insert(nextKey).inserted else { continue }
+                if target.kind.isDynamicCode { libraries.append(nextKey) }
+                else if target.kind.linksStatically || target.kind == .systemLibrary {
+                    statics.append(nextKey)
+                    visit(nextKey)
+                }
+            }
+        }
+        visit(key)
+        return (statics, libraries)
+    }
+
+    // MARK: Tasks
+
+    private func add(_ description: String, _ command: [String], inputs: [String], outputs: [String],
+                     dependencyFile: String? = nil, always: Bool = false) {
+        var fresh: [String] = []
+        for output in outputs {
+            if claimedOutputs.insert(output).inserted { fresh.append(output) }
+            else { diagnostics.warn("two steps produce \(output); only the first is used") }
+        }
+        guard !fresh.isEmpty else { return }
+        var seen: Set<String> = []
+        plan.tasks.append(BuildTask(description: description, command: command,
+                                    inputs: inputs.filter { seen.insert($0).inserted }, outputs: fresh,
+                                    dependencyFile: dependencyFile, always: always))
+    }
+
+    private func tool(_ name: String, _ arguments: [String]) -> [String] { [options.tool, "tool", name] + arguments }
+
+    private func write(_ text: String, _ path: String) throws -> String {
+        try Files.writeIfChanged(text, to: path)
+        return path
+    }
+
+    /// Response file with one quoted argument on each line.
+    private func responseFile(_ arguments: [String], _ path: String) throws -> String {
+        try write(arguments.map { "\"" + $0.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"") + "\"" }.joined(separator: "\n") + "\n", path)
+    }
+
+    // MARK: One target
+
+    private struct Layout {
+        var products: String
+        var modules: String
+        var intermediates: String
+        var derived: String
+        var wrapper: String?
+        var binary: String
+    }
+
+    private func layout(_ target: BuildTarget, host: Bool) -> Layout {
+        let settings = target.settings
+        var products = settings.string("TARGET_BUILD_DIR")
+        var intermediates = settings.string("TARGET_TEMP_DIR")
+        if host {
+            products = locations.intermediates.appending(path: "host/products")
+            intermediates = locations.intermediates.appending(path: "host/\(target.id.replacingOccurrences(of: ":", with: "_"))")
+        } else if let package = target.package {
+            intermediates = locations.intermediates.appending(
+                path: "\(package.identity).build/\(configuration)-iphonesimulator/\(target.name).build")
+        }
+        return Layout(products: products, modules: products.appending(path: "Modules"), intermediates: intermediates,
+                      derived: intermediates.appending(path: "DerivedSources"),
+                      wrapper: target.kind.isWrapper ? products.appending(path: settings.string("WRAPPER_NAME")) : nil,
+                      binary: products.appending(path: settings.string("EXECUTABLE_PATH")))
+    }
+
+    private func planTarget(_ target: BuildTarget, key: Key) throws -> Output {
+        let settings = target.settings
+        let layout = layout(target, host: key.host)
+        var output = Output()
+
+        if target.kind == .binary { return output }
+        if target.kind == .systemLibrary {
+            let map = (target.package?.directory ?? "").appending(path: "module.modulemap")
+            output.clangFlags = ["-fmodule-map-file=" + map]
+            output.interface = [map]
+            return output
+        }
+
+        let scriptStamps = try planScripts(target, layout, beforeSources: true, after: [])
+        let generated = Set(plan.tasks.flatMap(\.outputs))
+        var sources: [SourceFile] = []
+        for source in target.sources {
+            var source = source
+            source.path = settings.expand(source.path)
+            if Files.exists(source.path) || generated.contains(source.path) { sources.append(source) }
+            else { diagnostics.error("\(target.id): source file is missing", path: source.path) }
+        }
+        var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
+        let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
+        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel"].contains($0.pathExtension) }
+        for source in sources where [.metal, .model].contains(fileRole(source.path)) && !models.contains(source.path) {
+            diagnostics.warn("\(source.path.pathExtension) files are not compiled yet", path: source.path)
+        }
+
+        let resourceBundle = key.host || (target.resources.isEmpty && models.isEmpty) ? nil
+            : target.package.map { "\($0.name)_\(target.name)" }
+        if let resourceBundle, !swift.isEmpty {
+            swift.append(try write(Templates.bundleAccessor(resourceBundle),
+                                   layout.derived.appending(path: "resource_bundle_accessor.swift")))
+        }
+
+        let catalogs = key.host ? [] : target.resources.map { settings.expand($0.path) }.filter { $0.pathExtension == "xcassets" && Files.exists($0) }
+        if !catalogs.isEmpty, !swift.isEmpty, settings.bool("ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS", default: true) {
+            let output = layout.derived.appending(path: "GeneratedAssetSymbols.swift")
+            var arguments = ["--output", output] + (target.package == nil ? [] : ["--package"])
+            if settings.bool("ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS") { arguments.append("--extensions") }
+            add("Generate asset names for \(target.name)", tool("asset-symbols", arguments + catalogs),
+                inputs: catalogs.flatMap(Files.allFiles), outputs: [output])
+            swift.append(output)
+        }
+
+        for path in models {
+            let model: DataModel
+            do { model = try DataModel(DataModel.versions(path).current) } catch {
+                diagnostics.error("\(target.id): \(error)", path: path)
+                continue
+            }
+            if model.generatesObjectiveC { diagnostics.warn("\(target.id): Objective-C classes are not generated from models yet", path: path) }
+            if model.generatesSwift, target.sources.contains(where: { fileRole($0.path) == .swift }) {
+                let output = layout.derived.appending(path: path.lastPathComponent.deletingPathExtension + "+CoreDataClasses.swift")
+                add("Generate classes for \(path.lastPathComponent)", tool("data-model-classes", ["--output", output, path]),
+                    inputs: Files.allFiles(path), outputs: [output])
+                swift.append(output)
+            }
+        }
+
+        let isTestProgram = options.runsTests && target.kind == .unitTestBundle && !swift.isEmpty
+        if isTestProgram {
+            let runner = layout.derived.appending(path: "TestRunner.swift")
+            let list = try responseFile(swift, layout.intermediates.appending(path: "test-sources.rsp"))
+            add("Find tests in \(target.name)",
+                tool("find-tests", conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
+                inputs: swift + [list], outputs: [runner])
+            swift.append(runner)
+            if clang.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
+                diagnostics.warn("\(target.id): tests written in Objective-C are not run")
+            }
+        }
+
+        let dependencyKeys = closure(of: key)
+        let headers = try planHeaders(target, layout, hasSwift: !swift.isEmpty)
+        output.interface = headers.outputs
+        output.clangFlags = headers.exported
+
+        var interface: [String] = scriptStamps + headers.outputs
+        var clangFlags = headers.internal
+        var macros: [(executable: String, module: String)] = []
+        for dependency in dependencyKeys {
+            guard let product = outputs[dependency] else { continue }
+            if let macro = product.macro, dependency.host != key.host || target.kind != .macro {
+                macros.append(macro)
+                interface.append(macro.executable)
+            }
+            if dependency.host != key.host { continue }
+            interface += product.interface
+            clangFlags += product.clangFlags
+        }
+        clangFlags += try commonClangFlags(target, layout, host: key.host)
+
+        var swiftHeader: String?
+        if !swift.isEmpty {
+            let result = try planSwift(target, layout, host: key.host, sources: swift, inputs: interface,
+                                       clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty)
+            output.objects += result.objects
+            output.interface.append(result.module)
+            swiftHeader = result.header
+        }
+        for source in clang {
+            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags,
+                                            inputs: interface + (swiftHeader.map { [$0] } ?? [])))
+        }
+        output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
+        output.linkFlags = linkFlags(target)
+
+        // Resources go in before the later scripts, which may change them.
+        var completion = scriptStamps
+        if let resourceBundle {
+            let bundle = layout.products.appending(path: resourceBundle + ".bundle")
+            completion += try planResources(target, layout, models: models, into: bundle, infoPlist: false)
+            output.bundles = [bundle]
+        } else if let wrapper = layout.wrapper {
+            completion += try planResources(target, layout, models: models, into: wrapper, infoPlist: true)
+        }
+
+        switch target.kind {
+        case .packageModule: completion += output.objects
+        case .staticLibrary, .staticFramework:
+            if !output.objects.isEmpty {
+                let list = try responseFile(output.objects, layout.intermediates.appending(path: "archive.rsp"))
+                add("Archive \(target.name)", [toolchain.archiver, "rcs", layout.binary, "@" + list],
+                    inputs: output.objects + [list], outputs: [layout.binary])
+                completion.append(layout.binary)
+            }
+        case .aggregate, .bundle: break
+        default:
+            if output.objects.isEmpty {
+                // A sticker pack, or an app that only wraps something else.
+                if target.kind == .application { diagnostics.warn("\(target.id) has no code") }
+            } else {
+                try planLink(target, key, layout, objects: output.objects, usesCxx: output.usesCxx)
+                completion.append(layout.binary)
+                if target.kind == .macro { output.macro = (layout.binary, target.moduleName) }
+                if target.kind.isDynamicCode {
+                    output.library = layout.binary
+                    output.frameworkName = target.kind == .framework ? settings.string("WRAPPER_NAME") : nil
+                }
+            }
+        }
+
+        if !key.host {
+            if let wrapper = layout.wrapper, [.application, .appExtension, .unitTestBundle, .uiTestBundle, .framework].contains(target.kind) {
+                for dependency in linkClosure(of: key).statics {
+                    for bundle in outputs[dependency]?.bundles ?? [] {
+                        completion.append(planCopy(bundle, to: wrapper.appending(path: bundle.lastPathComponent), layout,
+                                                   inputs: outputs[dependency]?.completion ?? []))
+                    }
+                }
+            }
+            completion += planCopyPhases(target, layout)
+            completion += try planScripts(target, layout, beforeSources: false, after: completion)
+            plan.products.append(BuiltProduct(
+                target: target.id, kind: target.kind, path: layout.wrapper ?? layout.binary,
+                executable: output.objects.isEmpty ? nil : layout.binary,
+                infoPlist: layout.wrapper?.appending(path: "Info.plist"),
+                bundleIdentifier: settings.string("PRODUCT_BUNDLE_IDENTIFIER"), moduleName: target.moduleName))
+            if isTestProgram { plan.products[plan.products.count - 1].hostApp = hostApps(of: target).first.flatMap { host in
+                plan.products.first { $0.target == host.id }?.path
+            } }
+            if (target.package != nil && !isTestProgram) || target.kind == .aggregate { plan.products.removeLast() }
+        }
+        output.completion = completion
+        return output
+    }
+
+    // MARK: Headers and clang modules
+
+    private struct Headers {
+        var outputs: [String] = []
+        /// Flags for this target, and for the targets that use it.
+        var `internal`: [String] = []
+        var exported: [String] = []
+        var hasModule = false
+    }
+
+    private func planHeaders(_ target: BuildTarget, _ layout: Layout, hasSwift: Bool) throws -> Headers {
+        var result = Headers()
+        let settings = target.settings
+        if let package = target.package {
+            guard let folder = package.publicHeaders, Files.isDirectory(folder) else { return result }
+            let custom = folder.appending(path: "module.modulemap")
+            let map: String
+            if Files.exists(custom) { map = custom } else {
+                let headers = target.headers.filter { $0.visibility == .public }.map(\.path)
+                let umbrella = [folder.appending(path: target.moduleName + ".h"),
+                                folder.appending(path: target.moduleName + "/" + target.moduleName + ".h")]
+                    .first(where: headers.contains)
+                if headers.isEmpty { return result }
+                map = try write(Templates.moduleMap(target.moduleName, umbrella: umbrella ?? folder,
+                                                    isFolder: umbrella == nil, framework: false, swiftHeader: nil),
+                                layout.intermediates.appending(path: "module.modulemap"))
+            }
+            result.exported = ["-I" + folder, "-fmodule-map-file=" + map]
+            result.internal = ["-I" + folder]
+            result.outputs = [map]
+            return result
+        }
+
+        // Any header in the target can be included by its name alone.
+        if settings.bool("USE_HEADERMAP", default: true), !target.headers.isEmpty {
+            var entries: [String: String] = [:]
+            for header in target.headers {
+                let name = header.path.lastPathComponent
+                if entries[name] == nil { entries[name] = header.path }
+                if header.visibility != .project { entries["\(target.productName)/\(name)"] = header.path }
+            }
+            let path = layout.intermediates.appending(path: target.name + ".hmap")
+            try Files.writeIfChanged(HeaderMap.data(entries), to: path)
+            result.internal.append("-I" + path)
+        }
+        guard target.kind.isFramework, let wrapper = layout.wrapper else { return result }
+
+        let shared = target.headers.filter { $0.visibility != .project }
+        for header in shared {
+            let folder = header.visibility == .public ? "Headers" : "PrivateHeaders"
+            result.outputs.append(planCopy(header.path, to: wrapper.appending(path: "\(folder)/\(header.path.lastPathComponent)"),
+                                           layout, inputs: []))
+        }
+        result.exported = ["-F" + layout.products]
+        guard settings.bool("DEFINES_MODULE") else { return result }
+        let custom = settings.string("MODULEMAP_FILE")
+        let map = wrapper.appending(path: "Modules/module.modulemap")
+        if !custom.isEmpty {
+            result.outputs.append(planCopy(absolute(custom, relativeTo: settings.string("SRCROOT")), to: map, layout, inputs: []))
+            result.hasModule = true
+        } else if let umbrella = shared.first(where: { $0.visibility == .public && $0.path.lastPathComponent == target.moduleName + ".h" }) {
+            let swiftHeader = hasSwift && toolchain.objcInterop ? settings.string("SWIFT_OBJC_INTERFACE_HEADER_NAME") : nil
+            let source = try write(Templates.moduleMap(target.moduleName, umbrella: umbrella.path.lastPathComponent,
+                                                       isFolder: false, framework: true, swiftHeader: swiftHeader),
+                                   layout.intermediates.appending(path: "module.modulemap"))
+            result.outputs.append(planCopy(source, to: map, layout, inputs: []))
+            result.hasModule = true
+        }
+        return result
+    }
+
+    private func commonClangFlags(_ target: BuildTarget, _ layout: Layout, host: Bool) throws -> [String] {
+        let settings = target.settings
+        let root = settings.string("SRCROOT")
+        var flags = settings.list("GCC_PREPROCESSOR_DEFINITIONS").map { "-D" + $0 }
+        func folders(_ setting: String) -> [String] {
+            settings.list(setting).flatMap { entry -> [String] in
+                let recursive = entry.hasSuffix("/**")
+                let path = absolute(recursive ? String(entry.dropLast(3)) : entry, relativeTo: root)
+                guard recursive else { return [path] }
+                return [path] + Files.subfolders(path)
+            }
+        }
+        flags += folders("USER_HEADER_SEARCH_PATHS").map { "-iquote" + $0 }
+        flags += folders("HEADER_SEARCH_PATHS").map { "-I" + $0 }
+        flags += folders("FRAMEWORK_SEARCH_PATHS").map { "-F" + $0 }
+        if let package = target.package { flags.append("-I" + package.directory) }
+        flags.append("-I" + layout.derived)
+        if !host {
+            if target.package == nil { flags.append("-F" + layout.products) }
+            flags += toolchain.headerSearchPaths.map { "-I" + $0 }
+            flags += toolchain.frameworkSearchPaths.map { "-F" + $0 }
+        }
+        return flags
+    }
+
+    // MARK: Swift
+
+    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, sources: [String], inputs: [String],
+                           clangFlags: [String], macros: [(executable: String, module: String)],
+                           hasClang: Bool) throws -> (objects: [String], module: String, header: String?) {
+        let settings = target.settings
+        let folder = layout.intermediates.appending(path: "Swift")
+        let module = layout.modules.appending(path: target.moduleName + ".swiftmodule")
+        let optimization = settings.string("SWIFT_OPTIMIZATION_LEVEL")
+        let wholeModule = settings.string("SWIFT_COMPILATION_MODE") == "wholemodule" || optimization != "-Onone"
+
+        var names: [String: Int] = [:]
+        var map: [String: [String: String]] = [
+            "": ["swift-dependencies": folder.appending(path: "module.swiftdeps")],
+        ]
+        var objects: [String] = []
+        for source in sources {
+            var name = source.lastPathComponent.deletingPathExtension
+            // Two files in different folders can have the same name.
+            let count = names[name.lowercased(), default: 0]
+            names[name.lowercased()] = count + 1
+            if count > 0 { name += "-\(count)" }
+            let base = folder.appending(path: name)
+            map[source] = ["object": base + ".o", "swiftmodule": base + "~partial.swiftmodule",
+                           "swift-dependencies": base + ".swiftdeps", "dependencies": base + ".d",
+                           "diagnostics": base + ".dia"]
+            objects.append(base + ".o")
+        }
+        let outputMap = try write(jsonText(map) + "\n", folder.appending(path: "output-file-map.json"))
+        let list = try responseFile(sources, folder.appending(path: "sources.rsp"))
+
+        var arguments = [
+            "-module-name", target.moduleName, "-c", "-emit-module", "-emit-module-path", module,
+            "-output-file-map", outputMap, "-swift-version", swiftLanguageMode(settings.string("SWIFT_VERSION")),
+            optimization, "-g", "-j", "4",
+        ]
+        arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
+        // Otherwise a lone file is treated as a script.
+        if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
+        if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
+        if let package = target.package { arguments += ["-package-name", c99Identifier(package.identity)] }
+        arguments += conditions(settings).flatMap { ["-D", $0] }
+        arguments += SwiftFeatures.flags(settings)
+        arguments += otherSwiftFlags(settings)
+        arguments += ["-I", layout.modules]
+        arguments += settings.list("SWIFT_INCLUDE_PATHS")
+            .flatMap { ["-I", absolute($0, relativeTo: settings.string("SRCROOT"))] }
+        for macro in macros { arguments += ["-load-plugin-executable", "\(macro.executable)#\(macro.module)"] }
+
+        var prepared: [String] = []
+        if !host {
+            if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
+            arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] }
+            arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
+            if target.package == nil { arguments += ["-F", layout.products] }
+            arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+            if !toolchain.nativePlatformConditions {
+                let overlay = folder.appending(path: "platform-overlay.yaml")
+                add("Prepare \(target.name) sources",
+                    tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
+                                             "--overlay", overlay]),
+                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, options.tool], outputs: [overlay])
+                arguments += ["-vfsoverlay", overlay]
+                prepared.append(overlay)
+            }
+            arguments += toolchain.swiftFlags
+        }
+        let bridging = settings.string("SWIFT_OBJC_BRIDGING_HEADER")
+        var bridgingInputs: [String] = []
+        if !bridging.isEmpty {
+            let path = absolute(bridging, relativeTo: settings.string("SRCROOT"))
+            arguments += ["-import-objc-header", path]
+            bridgingInputs = [path] + target.headers.map(\.path).filter { $0 != path }
+            if !toolchain.objcInterop {
+                diagnostics.warn("\(target.id) has a bridging header; Objective-C declarations in it need a Swift compiler with interop")
+            }
+        }
+        if target.kind.isFramework, hasClang || target.headers.contains(where: { $0.visibility == .public }),
+           settings.bool("DEFINES_MODULE"), toolchain.objcInterop {
+            arguments.append("-import-underlying-module")
+        }
+        var header: String?
+        var outputs = [module] + objects
+        if toolchain.objcInterop, !host {
+            let path = layout.derived.appending(path: settings.string("SWIFT_OBJC_INTERFACE_HEADER_NAME"))
+            arguments += ["-emit-objc-header", "-emit-objc-header-path", path]
+            outputs.append(path)
+            header = path
+        } else if hasClang, target.package == nil {
+            diagnostics.warn("\(target.id) mixes Swift with other languages; Objective-C cannot see its Swift code without a compiler that has interop")
+        }
+        arguments += clangFlags.flatMap { ["-Xcc", $0] }
+
+        let argumentFile = try responseFile(arguments, folder.appending(path: "arguments.rsp"))
+        add("Compile Swift module \(target.moduleName)" + (host ? " (macro)" : ""),
+            [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list],
+            inputs: sources + [argumentFile, list, outputMap] + prepared + bridgingInputs + inputs, outputs: outputs)
+        return (objects, module, header)
+    }
+
+    private func conditions(_ settings: SettingsScope) -> [String] {
+        var seen: Set<String> = []
+        return settings.list("SWIFT_ACTIVE_COMPILATION_CONDITIONS").filter { seen.insert($0).inserted }
+    }
+
+    private func swiftLanguageMode(_ version: String) -> String {
+        if version.hasPrefix("4.2") { return "4.2" }
+        return version.split(separator: ".").first.map(String.init) ?? "5"
+    }
+
+    private func otherSwiftFlags(_ settings: SettingsScope) -> [String] {
+        var result: [String] = []
+        var words = settings.list("OTHER_SWIFT_FLAGS")[...]
+        while let word = words.popFirst() {
+            // These belong to the macOS linker or to Xcode's own bookkeeping.
+            if word == "-framework" || word == "-weak_framework" { _ = words.popFirst(); continue }
+            result.append(word)
+        }
+        return result
+    }
+
+    // MARK: C, C++ and Objective-C
+
+    private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
+                           flags: [String], inputs: [String]) -> String {
+        let settings = target.settings
+        let type = source.path.pathExtension
+        let isObjC = type == "m" || type == "mm"
+        let isCxx = ["mm", "cc", "cpp", "cxx", "c++"].contains(type)
+        let base = layout.intermediates.appending(
+            path: "Clang/\(source.path.lastPathComponent)-\(stableHash(Data(source.path.utf8)).prefix(6))")
+        var arguments = [isCxx ? toolchain.clangxx : toolchain.clang, "-c", source.path, "-o", base + ".o",
+                         "-MMD", "-MF", base + ".d", "-fPIC", "-g"]
+        if !host, !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
+        let level = settings.string("GCC_OPTIMIZATION_LEVEL")
+        arguments.append("-O" + (level.isEmpty ? "s" : level))
+        let standard = settings.string(isCxx ? "CLANG_CXX_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
+        if !standard.isEmpty, standard != "compiler-default" { arguments.append("-std=" + standard) }
+        if isObjC {
+            arguments += toolchain.objcFlags
+            if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
+            if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
+        }
+        if isObjC, settings.bool("CLANG_ENABLE_MODULES") {
+            arguments += ["-fmodules", "-fmodule-name=" + target.moduleName,
+                          "-fmodules-cache-path=" + locations.intermediates.appending(path: "ModuleCache")]
+        }
+        let prefix = settings.string("GCC_PREFIX_HEADER")
+        if !prefix.isEmpty { arguments += ["-include", absolute(prefix, relativeTo: settings.string("SRCROOT"))] }
+        arguments += flags
+        if !host { arguments += toolchain.clangFlags }
+        arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
+        if isCxx { arguments += settings.list("OTHER_CPLUSPLUSFLAGS").filter { !settings.list("OTHER_CFLAGS").contains($0) } }
+        arguments += source.flags
+        add("Compile \(source.path.lastPathComponent)", arguments, inputs: [source.path] + inputs, outputs: [base + ".o"],
+            dependencyFile: base + ".d")
+        return base + ".o"
+    }
+
+    // MARK: Linking
+
+    private func linkFlags(_ target: BuildTarget) -> [String] {
+        var result: [String] = []
+        var words = target.settings.list("OTHER_LDFLAGS")[...]
+        while let word = words.popFirst() {
+            switch word {
+            // Which framework to link is recorded in the module that was imported.
+            case "-framework", "-weak_framework", "-force_load", "-weak-lx", "-Xlinker": _ = words.popFirst()
+            default: if word.hasPrefix("-l") { result.append(word) }
+            }
+        }
+        for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
+        let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-lstdc++"]
+        return result.filter { !builtIn.contains($0) }
+    }
+
+    private func hostApps(of target: BuildTarget) -> [Key] {
+        target.dependencies.filter { graph.targets[$0.id]?.kind == .application }.map { Key(id: $0.id, host: false) }
+    }
+
+    private func planLink(_ target: BuildTarget, _ key: Key, _ layout: Layout, objects: [String], usesCxx: Bool) throws {
+        let settings = target.settings
+        var links = linkClosure(of: key)
+        let isTestProgram = options.runsTests && target.kind == .unitTestBundle
+        // Tests of an app use its code, so the app goes into the program too.
+        for host in isTestProgram ? hostApps(of: target) : [] {
+            links.statics.append(host)
+            let more = linkClosure(of: host)
+            links.statics += more.statics.filter { !links.statics.contains($0) }
+            links.libraries += more.libraries.filter { !links.libraries.contains($0) }
+        }
+        var allObjects = objects
+        var flags: [String] = linkFlags(target)
+        var needsCxx = usesCxx
+        for dependency in links.statics {
+            guard let product = outputs[dependency] else { continue }
+            allObjects += product.objects
+            flags += product.linkFlags
+            needsCxx = needsCxx || product.usesCxx
+        }
+        for library in target.prebuiltLibraries {
+            diagnostics.warn("\(target.id) links a prebuilt library that cannot run on Linux", path: library)
+        }
+        // Extensions and tests are loaded by a host process, so they are libraries here.
+        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || target.kind == .appExtension
+        var arguments = ["-o", layout.binary, "-g"]
+        if isLibrary { arguments += ["-emit-library", "-Xlinker", "-soname=" + settings.string("EXECUTABLE_NAME")] }
+        if isTestProgram {
+            // The app has a main function as well. The first one is used, and the tests' objects come first.
+            arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
+        } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
+        var inputs = allObjects
+        var searched: Set<String> = []
+        var allLibraries = links.libraries
+        // A library's own libraries have to be found at run time too.
+        for library in links.libraries {
+            for next in closure(of: library) where graph.targets[next.id]?.kind.isDynamicCode == true && !allLibraries.contains(next) {
+                allLibraries.append(next)
+            }
+        }
+        for dependency in allLibraries {
+            guard let product = outputs[dependency], let library = product.library else { continue }
+            // Through the linker flag, so that the Swift driver does not search the library for more flags.
+            if links.libraries.contains(dependency) { arguments += ["-Xlinker", library] }
+            inputs.append(library)
+            let folder = product.frameworkName.map { "/" + $0 } ?? ""
+            for path in ["$ORIGIN/Frameworks\(folder)", "$ORIGIN/..\(folder)", "$ORIGIN/../../Frameworks\(folder)", library.deletingLastPathComponent]
+            where searched.insert(path).inserted {
+                arguments += ["-Xlinker", "-rpath", "-Xlinker", path]
+            }
+        }
+        if !key.host {
+            if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
+            arguments += toolchain.linkFlags
+            for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
+        }
+        var seen: Set<String> = []
+        arguments += flags.filter { seen.insert($0).inserted }
+        if needsCxx { arguments.append("-lstdc++") }
+        let objectList = try responseFile(allObjects, layout.intermediates.appending(path: "link-objects.rsp"))
+        let argumentFile = try responseFile(arguments, layout.intermediates.appending(path: "link-arguments.rsp"))
+        add("Link \(target.name)" + (key.host ? " (macro)" : ""),
+            [key.host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + objectList],
+            inputs: inputs + [objectList, argumentFile], outputs: [layout.binary])
+    }
+
+    // MARK: Resources, copying and scripts
+
+    private func planCopy(_ source: String, to destination: String, _ layout: Layout, inputs: [String]) -> String {
+        let stamp = layout.intermediates.appending(
+            path: "Copy/\(destination.lastPathComponent)-\(stableHash(Data(destination.utf8)).prefix(8)).stamp")
+        let files = Files.isDirectory(source) ? Files.allFiles(source) : (inputs.isEmpty ? [source] : [])
+        add("Copy \(source.lastPathComponent)", tool("copy", ["--stamp", stamp, source, destination]),
+            inputs: files + inputs, outputs: [stamp])
+        return stamp
+    }
+
+    private func planCopyPhases(_ target: BuildTarget, _ layout: Layout) -> [String] {
+        var stamps: [String] = []
+        for phase in target.copyPhases {
+            let destination = standardize(target.settings.expand(phase.destination))
+            for item in phase.items {
+                switch item {
+                case .file(let raw):
+                    let path = target.settings.expand(raw)
+                    guard Files.exists(path) else {
+                        diagnostics.warn("\(target.id): file to copy is missing", path: path)
+                        continue
+                    }
+                    stamps.append(planCopy(path, to: destination.appending(path: path.lastPathComponent), layout, inputs: []))
+                case .product(let id):
+                    let key = Key(id: id, host: false)
+                    guard let product = graph.targets[id], let output = outputs[key], !output.completion.isEmpty else { continue }
+                    let path = product.settings.string("TARGET_BUILD_DIR").appending(path: product.settings.string("FULL_PRODUCT_NAME"))
+                    stamps.append(planCopy(path, to: destination.appending(path: path.lastPathComponent), layout,
+                                           inputs: output.completion))
+                }
+            }
+        }
+        return stamps
+    }
+
+    private func planResources(_ target: BuildTarget, _ layout: Layout, models: [String], into folder: String, infoPlist: Bool) throws -> [String] {
+        var stamps: [String] = []
+        let settings = target.settings
+        var copies: [ResourceCopy] = []
+        var inputs: [String] = []
+        var used: [String: String] = [:]
+        var catalogs: [String] = []
+        for path in models {
+            let name = DataModel.resourceName(path)
+            let stamp = layout.intermediates.appending(path: "Models/\(name).stamp")
+            add("Compile \(path.lastPathComponent)",
+                tool("data-model", ["--module", target.moduleName, "--output", folder.appending(path: name), "--stamp", stamp, path]),
+                inputs: Files.allFiles(path), outputs: [stamp])
+            stamps.append(stamp)
+        }
+        for resource in target.resources {
+            let path = settings.expand(resource.path)
+            guard Files.exists(path) else {
+                diagnostics.warn("\(target.id): resource is missing", path: path)
+                continue
+            }
+            let type = path.pathExtension
+            if type == "xcassets", !resource.verbatim {
+                catalogs.append(path)
+                continue
+            }
+            if type == "xcstrings", !resource.verbatim {
+                let stamp = layout.intermediates.appending(path: "Strings/\(path.lastPathComponent).stamp")
+                add("Compile \(path.lastPathComponent)", tool("strings", ["--stamp", stamp, "--output", folder, path]),
+                    inputs: [path], outputs: [stamp])
+                stamps.append(stamp)
+                continue
+            }
+            var destination = path.lastPathComponent
+            if type == "storyboard" || type == "xib", !resource.verbatim {
+                let name = path.lastPathComponent.deletingPathExtension
+                destination = type == "xib" ? name + ".nib" : name + ".storyboardc/storyboard.json"
+                if let region = resource.region { destination = "\(region).lproj/\(destination)" }
+                if let other = used.updateValue(path, forKey: destination), other != path {
+                    diagnostics.warn("\(target.id): two files are named \(name).\(type); using \(other)", path: path)
+                    used[destination] = other
+                    continue
+                }
+                let output = folder.appending(path: destination)
+                add("Compile \(path.lastPathComponent)", tool("nib", ["--module", target.moduleName, "--output", output, path]),
+                    inputs: [path], outputs: [output])
+                stamps.append(output)
+                continue
+            }
+            if let region = resource.region, !resource.verbatim { destination = "\(region).lproj/\(destination)" }
+            if let other = used[destination], other != path {
+                diagnostics.warn("\(target.id): two resources are named \(destination); using \(other)", path: path)
+                continue
+            }
+            used[destination] = path
+            copies.append(ResourceCopy(source: path, destination: folder.appending(path: destination)))
+            inputs += Files.isDirectory(path) ? Files.allFiles(path) : [path]
+        }
+        if !catalogs.isEmpty {
+            func name(_ setting: String) -> String? {
+                let value = settings.string(setting)
+                return value.isEmpty ? nil : value
+            }
+            let spec = try write(jsonText(AssetSpec(
+                catalogs: catalogs, appIcon: name("ASSETCATALOG_COMPILER_APPICON_NAME"),
+                accentColor: name("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME"))) + "\n",
+                layout.intermediates.appending(path: "assets.json"))
+            let index = folder.appending(path: "Assets.simassets/index.json")
+            add("Compile asset catalogs for \(target.name)", tool("assets", ["--spec", spec, "--output", index.deletingLastPathComponent]),
+                inputs: catalogs.flatMap(Files.allFiles) + [spec], outputs: [index])
+            stamps.append(index)
+        }
+        if !copies.isEmpty {
+            let list = try write(jsonText(copies) + "\n", layout.intermediates.appending(path: "resources.json"))
+            let stamp = layout.intermediates.appending(path: "resources.stamp")
+            add("Copy \(copies.count) resources for \(target.name)",
+                tool("copy-resources", ["--list", list, "--stamp", stamp]), inputs: inputs + [list], outputs: [stamp])
+            stamps.append(stamp)
+        }
+        if infoPlist {
+            let spec = InfoPlistSpec(target: target)
+            let specPath = try write(jsonText(spec) + "\n", layout.intermediates.appending(path: "info-plist.json"))
+            let destination = folder.appending(path: "Info.plist")
+            if let source = spec.source, !Files.exists(source) {
+                diagnostics.error("\(target.id): Info.plist file is missing", path: source)
+            }
+            add("Process Info.plist for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]),
+                inputs: [specPath] + (spec.source.map { Files.exists($0) ? [$0] : [] } ?? []), outputs: [destination])
+            stamps.append(destination)
+        }
+        return stamps
+    }
+
+    private func planScripts(_ target: BuildTarget, _ layout: Layout, beforeSources: Bool, after: [String]) throws -> [String] {
+        var stamps: [String] = []
+        let settings = target.settings
+        for (index, phase) in target.scripts.enumerated() where phase.beforeSources == beforeSources {
+            let root = settings.string("SRCROOT")
+            func paths(_ items: [String], _ lists: [String]) -> [String] {
+                let listed = lists.flatMap { list in
+                    (readText(absolute(settings.expand(list), relativeTo: root)) ?? "").split(separator: "\n")
+                        .map { String($0).trimmed }.filter { !$0.isEmpty && !$0.hasPrefix("#") }
+                }
+                return (items + listed).map { settings.expand($0) }.filter { !$0.isEmpty }
+                    .map { absolute($0, relativeTo: root) }
+            }
+            let inputs = paths(phase.inputs, phase.inputFileLists)
+            let outputs = paths(phase.outputs, phase.outputFileLists)
+            let macTools = MacTools.used(in: phase.script)
+            switch options.scripts {
+            case .none:
+                diagnostics.warn("\(target.id): script '\(phase.name)' was not run")
+                continue
+            case .auto where !macTools.isEmpty:
+                diagnostics.warn("\(target.id): script '\(phase.name)' was not run; it uses \(macTools.joined(separator: ", "))")
+                continue
+            case .auto where outputs.isEmpty:
+                diagnostics.warn("\(target.id): script '\(phase.name)' was not run; it does not say what it produces")
+                continue
+            default: break
+            }
+            let base = layout.intermediates.appending(path: "Scripts/script-\(index)")
+            let script = try write(phase.script + "\n", base + ".sh")
+            var environment: [String: String] = [:]
+            for name in settings.names where !name.contains("[") { environment[name] = settings.string(name) }
+            environment["SCRIPT_INPUT_FILE_COUNT"] = String(phase.inputs.count)
+            environment["SCRIPT_OUTPUT_FILE_COUNT"] = String(phase.outputs.count)
+            for (number, path) in paths(phase.inputs, []).enumerated() { environment["SCRIPT_INPUT_FILE_\(number)"] = path }
+            for (number, path) in paths(phase.outputs, []).enumerated() { environment["SCRIPT_OUTPUT_FILE_\(number)"] = path }
+            let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
+                                                     environment: environment, outputs: outputs)) + "\n", base + ".json")
+            let stamp = base + ".stamp"
+            add("Run script '\(phase.name)' for \(target.name)", tool("run-script", ["--spec", spec, "--stamp", stamp]),
+                inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + stamps + after,
+                outputs: [stamp] + outputs, always: phase.alwaysOutOfDate)
+            stamps.append(stamp)
+        }
+        return stamps
+    }
+}
+
+extension Files {
+    /// Every file below a folder, including those in opaque folders.
+    static func allFiles(_ root: String) -> [String] {
+        var result: [String] = []
+        for name in ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).sorted() where name != ".DS_Store" {
+            let path = root.appending(path: name)
+            if isDirectory(path) { result += allFiles(path) } else { result.append(path) }
+        }
+        return result
+    }
+
+    static func subfolders(_ root: String) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).sorted()
+            .filter { !$0.hasPrefix(".") && !isOpaqueDirectory($0) }
+            .map { root.appending(path: $0) }.filter(isDirectory).flatMap { [$0] + subfolders($0) }
+    }
+}
+
+enum MacTools {
+    private static let names = ["xcrun", "xcodebuild", "xcode-select", "osascript", "plutil", "PlistBuddy", "codesign",
+                                "dsymutil", "lipo", "agvtool", "sips", "ditto", "defaults", "security", "genstrings",
+                                "otool", "install_name_tool", "actool", "ibtool", "momc", "open", "brew"]
+
+    static func used(in script: String) -> [String] {
+        // Comments and messages often mention a tool without running it.
+        let code = script.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.hasPrefix("#") && !$0.hasPrefix("echo ") }.joined(separator: "\n")
+        let words = Set(code.split(whereSeparator: { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }).map(String.init))
+        return names.filter(words.contains)
+    }
+}

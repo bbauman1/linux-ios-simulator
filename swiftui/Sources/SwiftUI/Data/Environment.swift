@@ -1,0 +1,235 @@
+import Foundation
+
+public protocol EnvironmentKey {
+    associatedtype Value
+    static var defaultValue: Value { get }
+}
+
+private final class EnvironmentID: @unchecked Sendable {
+    static let shared = EnvironmentID()
+    private let lock = NSLock()
+    private var last = 0
+    func next() -> Int { lock.withLock { last += 1; return last } }
+}
+
+public struct EnvironmentValues: CustomStringConvertible {
+    private var values: [ObjectIdentifier: Any] = [:]
+    /// Two environments with the same id hold the same values.
+    private(set) var id = 0
+
+    public init() {}
+
+    public subscript<K: EnvironmentKey>(key: K.Type) -> K.Value {
+        get {
+            guard let value = values[ObjectIdentifier(key)] else { return K.defaultValue }
+            return value as! K.Value
+        }
+        set {
+            if let old = values[ObjectIdentifier(key)], valuesMatch(old as! K.Value, newValue) { return }
+            values[ObjectIdentifier(key)] = newValue
+            id = EnvironmentID.shared.next()
+        }
+    }
+    func object<T: AnyObject>(_ type: T.Type) -> T? { values[ObjectIdentifier(type)] as? T }
+    mutating func setObject<T: AnyObject>(_ object: T?) {
+        guard self.object(T.self) !== object else { return }
+        values[ObjectIdentifier(T.self)] = object
+        id = EnvironmentID.shared.next()
+    }
+    public subscript<T: Observable & AnyObject>(type: T.Type) -> T? {
+        get { object(type) }
+        set { setObject(newValue) }
+    }
+    public var description: String { "EnvironmentValues(\(values.count) values)" }
+}
+
+@propertyWrapper
+public struct Environment<Value>: DynamicProperty {
+    private let read: (EnvironmentValues) -> Value
+    private var value: Value?
+    private let source: AnyHashable
+    public init(_ keyPath: KeyPath<EnvironmentValues, Value>) {
+        read = { $0[keyPath: keyPath] }
+        source = keyPath
+    }
+    public init(_ type: Value.Type) where Value: AnyObject & Observable {
+        read = {
+            guard let object = $0.object(type) else {
+                fatalError("No Observable object of type \(type) found. A View.environment(_:) for \(type) may be missing as an ancestor of this view.")
+            }
+            return object
+        }
+        source = ObjectIdentifier(type)
+    }
+    public init<T: AnyObject & Observable>(_ type: T.Type) where Value == T? {
+        read = { $0.object(type) }
+        source = ObjectIdentifier(type)
+    }
+    public var wrappedValue: Value { value ?? read(EnvironmentValues()) }
+}
+extension Environment: StoredProperty {
+    mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
+        let current = read(env)
+        value = current
+        let read = read
+        slot.environmentIsCurrent = { valuesMatch(read($0), current) }
+    }
+}
+extension Environment: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { (other as? Environment<Value>)?.source == source }
+}
+
+public enum ColorScheme: CaseIterable, Hashable, Sendable { case light, dark }
+public enum ColorSchemeContrast: CaseIterable, Hashable, Sendable { case standard, increased }
+public enum LayoutDirection: CaseIterable, Hashable, Sendable { case leftToRight, rightToLeft }
+public enum UserInterfaceSizeClass: Hashable, Sendable { case compact, regular }
+public enum ScenePhase: Comparable, Hashable, Sendable { case background, inactive, active }
+public enum DynamicTypeSize: Int, CaseIterable, Comparable, Hashable, Sendable {
+    case xSmall, small, medium, large, xLarge, xxLarge, xxxLarge
+    case accessibility1, accessibility2, accessibility3, accessibility4, accessibility5
+    public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+    public var isAccessibilitySize: Bool { self >= .accessibility1 }
+}
+
+public struct OpenURLAction {
+    public struct Result {
+        let handled: Bool
+        public static let handled = Result(handled: true)
+        public static let discarded = Result(handled: true)
+        public static let systemAction = Result(handled: false)
+    }
+    let handler: (URL) -> Result
+    public init(handler: @escaping (URL) -> Result) { self.handler = handler }
+    public func callAsFunction(_ url: URL) { _ = handler(url) }
+}
+public struct DismissAction {
+    let action: @MainActor () -> Void
+    @MainActor public func callAsFunction() { action() }
+}
+
+/// Key types for the built-in environment values.
+private enum Keys {
+    struct Scheme: EnvironmentKey { static var defaultValue: ColorScheme { .light } }
+    struct Contrast: EnvironmentKey { static var defaultValue: ColorSchemeContrast { .standard } }
+    struct Direction: EnvironmentKey { static var defaultValue: LayoutDirection { .leftToRight } }
+    struct Horizontal: EnvironmentKey { static var defaultValue: UserInterfaceSizeClass? { .compact } }
+    struct Vertical: EnvironmentKey { static var defaultValue: UserInterfaceSizeClass? { .regular } }
+    struct Phase: EnvironmentKey { static var defaultValue: ScenePhase { .active } }
+    struct TypeSize: EnvironmentKey { static var defaultValue: DynamicTypeSize { .large } }
+    struct Scale: EnvironmentKey { static var defaultValue: CGFloat { 3 } }
+    struct Enabled: EnvironmentKey { static var defaultValue: Bool { true } }
+    struct CurrentFont: EnvironmentKey { static var defaultValue: Font? { nil } }
+    struct LineLimit: EnvironmentKey { static var defaultValue: Int? { nil } }
+    struct LineSpacing: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
+    struct ScaleFactor: EnvironmentKey { static var defaultValue: CGFloat { 1 } }
+    struct MultilineAlignment: EnvironmentKey { static var defaultValue: TextAlignment { .leading } }
+    struct Truncation: EnvironmentKey { static var defaultValue: Text.TruncationMode { .tail } }
+    struct CurrentLocale: EnvironmentKey { static var defaultValue: Locale { Locale(identifier: "en_US") } }
+    struct CurrentCalendar: EnvironmentKey { static var defaultValue: Calendar { .current } }
+    struct CurrentTimeZone: EnvironmentKey { static var defaultValue: TimeZone { .current } }
+    struct OpenURL: EnvironmentKey { static var defaultValue: OpenURLAction { OpenURLAction { _ in .systemAction } } }
+    struct Dismiss: EnvironmentKey { static var defaultValue: DismissAction { DismissAction {} } }
+    struct Presented: EnvironmentKey { static var defaultValue: Bool { false } }
+    struct RowHeight: EnvironmentKey { static var defaultValue: CGFloat { 44 } }
+    struct StackAxis: EnvironmentKey { static var defaultValue: Axis? { nil } }
+    struct Foreground: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
+    struct Tint: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
+}
+
+extension EnvironmentValues {
+    public var colorScheme: ColorScheme { get { self[Keys.Scheme.self] } set { self[Keys.Scheme.self] = newValue } }
+    public var colorSchemeContrast: ColorSchemeContrast { self[Keys.Contrast.self] }
+    public var layoutDirection: LayoutDirection { get { self[Keys.Direction.self] } set { self[Keys.Direction.self] = newValue } }
+    public var horizontalSizeClass: UserInterfaceSizeClass? { get { self[Keys.Horizontal.self] } set { self[Keys.Horizontal.self] = newValue } }
+    public var verticalSizeClass: UserInterfaceSizeClass? { get { self[Keys.Vertical.self] } set { self[Keys.Vertical.self] = newValue } }
+    public var scenePhase: ScenePhase { get { self[Keys.Phase.self] } set { self[Keys.Phase.self] = newValue } }
+    public var dynamicTypeSize: DynamicTypeSize { get { self[Keys.TypeSize.self] } set { self[Keys.TypeSize.self] = newValue } }
+    public var displayScale: CGFloat { get { self[Keys.Scale.self] } set { self[Keys.Scale.self] = newValue } }
+    public var pixelLength: CGFloat { 1 / displayScale }
+    public var isEnabled: Bool { get { self[Keys.Enabled.self] } set { self[Keys.Enabled.self] = newValue } }
+    public var font: Font? { get { self[Keys.CurrentFont.self] } set { self[Keys.CurrentFont.self] = newValue } }
+    public var lineLimit: Int? { get { self[Keys.LineLimit.self] } set { self[Keys.LineLimit.self] = newValue } }
+    public var lineSpacing: CGFloat { get { self[Keys.LineSpacing.self] } set { self[Keys.LineSpacing.self] = newValue } }
+    public var minimumScaleFactor: CGFloat { get { self[Keys.ScaleFactor.self] } set { self[Keys.ScaleFactor.self] = newValue } }
+    public var multilineTextAlignment: TextAlignment { get { self[Keys.MultilineAlignment.self] } set { self[Keys.MultilineAlignment.self] = newValue } }
+    public var truncationMode: Text.TruncationMode { get { self[Keys.Truncation.self] } set { self[Keys.Truncation.self] = newValue } }
+    public var locale: Locale { get { self[Keys.CurrentLocale.self] } set { self[Keys.CurrentLocale.self] = newValue } }
+    public var calendar: Calendar { get { self[Keys.CurrentCalendar.self] } set { self[Keys.CurrentCalendar.self] = newValue } }
+    public var timeZone: TimeZone { get { self[Keys.CurrentTimeZone.self] } set { self[Keys.CurrentTimeZone.self] = newValue } }
+    public var openURL: OpenURLAction { get { self[Keys.OpenURL.self] } set { self[Keys.OpenURL.self] = newValue } }
+    public internal(set) var dismiss: DismissAction { get { self[Keys.Dismiss.self] } set { self[Keys.Dismiss.self] = newValue } }
+    public internal(set) var isPresented: Bool { get { self[Keys.Presented.self] } set { self[Keys.Presented.self] = newValue } }
+    public var defaultMinListRowHeight: CGFloat { get { self[Keys.RowHeight.self] } set { self[Keys.RowHeight.self] = newValue } }
+    /// The axis of the nearest stack, which Spacer and Divider follow.
+    var stackAxis: Axis? { get { self[Keys.StackAxis.self] } set { self[Keys.StackAxis.self] = newValue } }
+    var foregroundStyle: AnyShapeStyle? { get { self[Keys.Foreground.self] } set { self[Keys.Foreground.self] = newValue } }
+    var tint: AnyShapeStyle? { get { self[Keys.Tint.self] } set { self[Keys.Tint.self] = newValue } }
+}
+
+// MARK: - Modifiers that change the environment
+
+struct EnvironmentModifierView<Content: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content
+    let key: AnyHashable
+    let value: Any
+    /// Whether this modifier writes the same thing as an earlier one with this key and value.
+    let isSame: (Any) -> Bool
+    let apply: (inout EnvironmentValues) -> Void
+    func makeNode(_ context: NodeContext) -> Node { EnvironmentNode<Content>(context) }
+}
+final class EnvironmentNode<Content: View>: Node {
+    private var child: Node?
+    private var derived: EnvironmentValues?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        let old = self.view as! EnvironmentModifierView<Content>?
+        let oldID = self.env.id
+        super.update(view, env)
+        let new = view as! EnvironmentModifierView<Content>
+        // Keep the derived environment, and so its id, while nothing it depends on changed.
+        let isSame = old.map { $0.key == new.key && new.isSame($0.value) } ?? false
+        if derived == nil || env.id != oldID || !isSame {
+            var next = env
+            new.apply(&next)
+            derived = next
+        }
+        child = reconcile(child, new.content, derived!)
+    }
+}
+
+extension View {
+    public func environment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, _ value: V) -> some View {
+        EnvironmentModifierView(content: self, key: keyPath, value: value,
+                                isSame: { ($0 as? V).map { valuesMatch($0, value) } ?? false },
+                                apply: { $0[keyPath: keyPath] = value })
+    }
+    public func environment<T: AnyObject & Observable>(_ object: T?) -> some View { environmentReference(object) }
+    public func environmentObject<T: ObservableObject>(_ object: T) -> some View { environmentReference(object) }
+    private func environmentReference<T: AnyObject>(_ object: T?) -> some View {
+        EnvironmentModifierView(content: self, key: ObjectIdentifier(T.self), value: object as Any,
+                                isSame: { ($0 as? T) === object }, apply: { $0.setObject(object) })
+    }
+    public func transformEnvironment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, transform: @escaping (inout V) -> Void) -> some View {
+        EnvironmentModifierView(content: self, key: keyPath, value: 0, isSame: { _ in false },
+                                apply: { transform(&$0[keyPath: keyPath]) })
+    }
+    public func font(_ font: Font?) -> some View { environment(\.font, font) }
+    public func lineLimit(_ number: Int?) -> some View { environment(\.lineLimit, number) }
+    public func lineSpacing(_ spacing: CGFloat) -> some View { environment(\.lineSpacing, spacing) }
+    public func minimumScaleFactor(_ factor: CGFloat) -> some View { environment(\.minimumScaleFactor, factor) }
+    public func multilineTextAlignment(_ alignment: TextAlignment) -> some View { environment(\.multilineTextAlignment, alignment) }
+    public func truncationMode(_ mode: Text.TruncationMode) -> some View { environment(\.truncationMode, mode) }
+    public func disabled(_ disabled: Bool) -> some View { transformEnvironment(\.isEnabled) { $0 = $0 && !disabled } }
+    public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View { environment(\.foregroundStyle, AnyShapeStyle(style)) }
+    public func foregroundColor(_ color: Color?) -> some View { environment(\.foregroundStyle, color.map { AnyShapeStyle($0) }) }
+    public func tint<S: ShapeStyle>(_ tint: S) -> some View { environment(\.tint, AnyShapeStyle(tint)) }
+    public func tint(_ tint: Color?) -> some View { environment(\.tint, tint.map { AnyShapeStyle($0) }) }
+    public func accentColor(_ color: Color?) -> some View { tint(color) }
+    public func dynamicTypeSize(_ size: DynamicTypeSize) -> some View { environment(\.dynamicTypeSize, size) }
+}
+
+// Lets `@Environment(\.self)` detect changes.
+extension EnvironmentValues: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { (other as? EnvironmentValues)?.id == id }
+}

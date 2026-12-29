@@ -1,0 +1,291 @@
+import Foundation
+
+// The boundary between this core and whatever draws it. Everything here is plain values,
+// except `Interaction`, which calls back into the view tree.
+
+@_spi(Host) public struct ShapeDrawing: Hashable, Sendable {
+    public var evenOdd = false
+    /// Nil fills the path.
+    public var stroke: StrokeStyle?
+}
+@_spi(Host) public enum RenderContent {
+    case group
+    /// A path in the node's own coordinates.
+    case shape(Path, Paint, ShapeDrawing)
+    case text(ResolvedText)
+    case image(ImageSource, ImageDrawing)
+}
+@_spi(Host) public struct ImageDrawing: Hashable, Sendable {
+    /// Draws the image's alpha in this paint.
+    public var tint: Paint?
+    /// Top, leading, bottom and trailing parts that keep their size, in points.
+    public var capInsets: [CGFloat]?
+    public var isTiled = false
+}
+/// A symbol by name, in the font and scale around it.
+@_spi(Host) public struct SymbolRequest: Hashable, Sendable {
+    public var name: String, font: ResolvedFont
+    /// 1 small, 2 medium, 3 large.
+    public var scale: Int
+}
+@_spi(Host) public struct SymbolMetrics: Hashable, Sendable {
+    /// Baseline is measured up from the bottom edge.
+    public var size: CGSize, baseline: CGFloat
+    public init(size: CGSize, baseline: CGFloat) { (self.size, self.baseline) = (size, baseline) }
+}
+@_spi(Host) public enum ImageSource: Hashable, Sendable {
+    case system(SymbolRequest)
+    case named(String)
+}
+@_spi(Host) public enum RenderTransform: Hashable, Sendable {
+    case scale(x: CGFloat, y: CGFloat, anchor: UnitPoint)
+    case rotation(radians: Double, anchor: UnitPoint)
+    case rotation3D(radians: Double, axis: [Double], anchor: UnitPoint, anchorZ: CGFloat, perspective: CGFloat)
+}
+@_spi(Host) public struct ShadowEffect: Hashable, Sendable {
+    public var color: Color.Resolved, radius: CGFloat, offset: CGSize
+}
+
+/// One element of the drawing, positioned in its parent's coordinates.
+@_spi(Host) public struct RenderNode {
+    /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
+    public let id: Int
+    public var frame: CGRect
+    public var content: RenderContent = .group
+    public var opacity = 1.0
+    /// In the node's own coordinates.
+    public var clip: Path?
+    /// Shows the content only where these are opaque.
+    public var mask: [RenderNode]?
+    public var transforms: [RenderTransform] = []
+    public var shadow: ShadowEffect?
+    public var blurRadius: CGFloat = 0
+    /// Area that takes touches in addition to visible content.
+    public var contentShape: Path?
+    public var allowsHitTesting = true
+    public var interaction: Interaction?
+    public var accessibility: AccessibilityProperties?
+    /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
+    public var animation = AnimationScope.inherited
+    /// Whether the nodes under this one go back to the animation of the transaction.
+    public var resetsAnimation = false
+    /// How the node comes and goes. Nil looks for one further inside.
+    public var transition: NodeTransition?
+    /// Set on a node that something else has fully covered, and which therefore has no children.
+    /// Says how it moved out of the way.
+    public var covered: [TransitionPart]?
+    /// Draws the node's shape in states between two others.
+    public var morph: ShapeMorph?
+    public var children: [RenderNode] = []
+}
+
+/// What a node does with input.
+@_spi(Host) @MainActor public final class Interaction {
+    public var isEnabled = true
+    public var onTap: (() -> Void)?
+    public var tapCount = 1
+    public var onPress: ((Bool) -> Void)?
+    public var onLongPress: (() -> Void)?
+    /// Moves the content by a finger movement in points. The flag says that the finger let go, so
+    /// that scrolling can settle on a target.
+    public var onScroll: ((CGSize, _ isEnd: Bool) -> Void)?
+    /// Receives a position along the node's width, 0...1.
+    public var onSlide: ((Double) -> Void)?
+    public var text: TextInput?
+    /// Removes the list row this belongs to, as a full swipe does.
+    public var onDelete: (() -> Void)?
+    /// Whether a list row passes taps anywhere in the row to this.
+    var fillsRow = false
+    public struct TextInput {
+        public var id: Int
+        public var get: () -> String, set: (String) -> Void
+        public var submit: () -> Void
+        /// Whether the keyboard starts sentences with a capital.
+        public var capitalizes: () -> Bool
+        public var focusChanged: (Bool) -> Void
+    }
+}
+
+@_spi(Host) public struct AccessibilityProperties {
+    public enum Element: Sendable { case inherit, ignoreChildren, combineChildren, containChildren }
+    public var element = Element.inherit
+    public var role: String?
+    public var label: String?, value: String?, hint: String?, identifier: String?
+    public var isHidden = false
+    public var isDisabled = false
+    /// List rows: a single button or text inside is reported with the row's frame.
+    var givesFrameToContent = false
+}
+
+/// Same fields as the project's shared accessibility JSON.
+@_spi(Host) public struct AccessibilityElement: Codable, Equatable, Sendable {
+    public var role: String
+    public var label: String?, identifier: String?, value: String?
+    /// x, y, width and height in window coordinates.
+    public var frame: [Double]
+    public var enabled: Bool?
+    public var children: [AccessibilityElement] = []
+    /// Where activating the element taps, when that is not its middle. Not part of the JSON.
+    public var activationPoint: CGPoint?
+    private enum CodingKeys: String, CodingKey { case role, label, identifier, value, frame, enabled, children }
+    func scaled(_ x: Double, _ y: Double, around c: CGPoint) -> Self {
+        var copy = self
+        copy.frame = [c.x + (frame[0] - c.x) * x, c.y + (frame[1] - c.y) * y, frame[2] * x, frame[3] * y]
+        copy.activationPoint = activationPoint.map { CGPoint(x: c.x + ($0.x - c.x) * x, y: c.y + ($0.y - c.y) * y) }
+        copy.children = children.map { $0.scaled(x, y, around: c) }
+        return copy
+    }
+}
+
+extension RenderNode {
+    /// The elements an assistive client or a test agent sees, in reading order of the view tree.
+    @_spi(Host) @MainActor public func accessibilityElements(origin: CGPoint = .zero) -> [AccessibilityElement] {
+        let rect = CGRect(origin: origin + frame.origin, size: frame.size)
+        func element(_ role: String, label: String? = nil, value: String? = nil) -> AccessibilityElement {
+            AccessibilityElement(role: role, label: label, identifier: nil, value: value, frame: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) })
+        }
+        let properties = accessibility
+        if properties?.isHidden == true { return [] }
+        var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
+        switch content {
+        case .text(let text): result.insert(element("staticText", label: text.string), at: 0)
+        case .image(.system(let symbol), _): result.insert(element("image", label: symbol.name), at: 0)
+        case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
+        case .group, .shape: break
+        }
+        // `ignoreChildren` and `combineChildren` work out their own transformed area.
+        if properties?.element != .ignoreChildren, properties?.element != .combineChildren {
+            for case .scale(let x, let y, let anchor) in transforms {
+                let c = CGPoint(x: rect.minX + rect.width * anchor.x, y: rect.minY + rect.height * anchor.y)
+                result = result.map { $0.scaled(Double(x), Double(y), around: c) }
+            }
+        }
+        guard let properties else { return result }
+        if properties.givesFrameToContent, result.count == 1, ["button", "staticText", "genericElement"].contains(result[0].role) {
+            if result[0].activationPoint == nil, result[0].role != "button" { result[0].activationPoint = firstControl(origin) }
+            result[0].frame = [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) }
+        }
+        func joinedLabel() -> String? {
+            let labels = result.compactMap(\.label)
+            return labels.isEmpty ? nil : labels.joined(separator: ", ")
+        }
+        switch properties.element {
+        case .inherit: break
+        case .ignoreChildren:
+            // Apple reports the area that the content really covers, before clipping.
+            let drawn = contentFrame, area = (drawn.isNull ? frame : drawn).offsetBy(dx: origin.x, dy: origin.y)
+            var single = element(properties.role ?? "genericElement")
+            single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
+            result = [single]
+        case .combineChildren:
+            result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
+            // Apple counts what the content covers, before clipping.
+            let drawn = contentFrame.offsetBy(dx: origin.x, dy: origin.y).union(rect)
+            result[0].frame = [drawn.minX, drawn.minY, drawn.width, drawn.height].map { Double($0) }
+            if drawn != rect, interaction?.onTap != nil { result[0].activationPoint = CGPoint(x: rect.midX, y: rect.midY) }
+            if interaction == nil { result[0].activationPoint = firstControl(origin) }
+        case .containChildren:
+            var container = element(properties.role ?? "group")
+            container.children = result
+            result = [container]
+        }
+        for index in result.indices {
+            if properties.element == .inherit, let role = properties.role { result[index].role = role }
+            if let label = properties.label { result[index].label = label }
+            if let value = properties.value { result[index].value = value }
+            if let identifier = properties.identifier, result[index].identifier == nil { result[index].identifier = identifier }
+            if properties.isDisabled { result[index].enabled = false }
+        }
+        return result
+    }
+
+    /// The middle of the first thing inside that takes taps.
+    @MainActor private func firstControl(_ origin: CGPoint) -> CGPoint? {
+        let position = origin + frame.origin
+        for child in children {
+            let start = position + child.frame.origin
+            if child.interaction?.onTap != nil { return CGPoint(x: start.x + child.frame.width / 2, y: start.y + child.frame.height / 2) }
+            if let found = child.firstControl(position) { return found }
+        }
+        return nil
+    }
+    /// The box around everything drawn in the node, transformed, in the parent's coordinates.
+    /// Null when nothing is drawn.
+    var contentFrame: CGRect {
+        var box = CGRect(origin: .zero, size: frame.size)
+        if case .group = content { box = .null }
+        for child in children { box = box.union(child.contentFrame) }
+        if box.isNull { return box }
+        for transform in transforms {
+            func map(_ anchor: UnitPoint, _ move: (CGPoint) -> CGPoint) {
+                let c = CGPoint(x: frame.width * anchor.x, y: frame.height * anchor.y)
+                let corners = [(box.minX, box.minY), (box.maxX, box.minY), (box.minX, box.maxY), (box.maxX, box.maxY)].map { p -> CGPoint in
+                    let q = move(CGPoint(x: p.0 - c.x, y: p.1 - c.y))
+                    return CGPoint(x: q.x + c.x, y: q.y + c.y)
+                }
+                let xs = corners.map(\.x), ys = corners.map(\.y)
+                box = CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+            }
+            switch transform {
+            case .scale(let x, let y, let anchor): map(anchor) { CGPoint(x: $0.x * x, y: $0.y * y) }
+            case .rotation(let a, let anchor): map(anchor) { CGPoint(x: $0.x * cos(a) - $0.y * sin(a), y: $0.x * sin(a) + $0.y * cos(a)) }
+            case .rotation3D(let a, let axis, let anchor, let z, let perspective):
+                let distance = max(frame.width, frame.height) / max(perspective, 1e-6)
+                map(anchor) { p in
+                    let (x, y, depth) = Self.rotate(p, z, a, axis)
+                    let k = 1 / max(1 - (depth + z) / distance, 1e-6)
+                    return CGPoint(x: x * k, y: y * k)
+                }
+            }
+        }
+        return box.offsetBy(dx: frame.minX, dy: frame.minY)
+    }
+    /// Rodrigues' formula for a point in the plane z = -anchorZ.
+    private static func rotate(_ p: CGPoint, _ anchorZ: CGFloat, _ angle: Double, _ axis: [Double]) -> (x: CGFloat, y: CGFloat, z: CGFloat) {
+        let length = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).squareRoot()
+        guard length > 0 else { return (p.x, p.y, 0) }
+        let k = axis.map { $0 / length }, v = [Double(p.x), Double(p.y), -Double(anchorZ)], c = cos(angle), s = sin(angle)
+        let dot = k[0] * v[0] + k[1] * v[1] + k[2] * v[2]
+        let cross = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]]
+        let r = (0..<3).map { v[$0] * c + cross[$0] * s + k[$0] * dot * (1 - c) }
+        return (CGFloat(r[0]), CGFloat(r[1]), CGFloat(r[2]))
+    }
+
+    /// The interactions under a point in the parent's coordinates, innermost first. Nil when
+    /// nothing at the point takes touches.
+    @MainActor func hitTest(_ point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)]? {
+        guard allowsHitTesting, opacity > 0 else { return nil }
+        let local = untransformed(point) - frame.origin
+        if let clip, !clip.contains(local) { return nil }
+        func mine() -> [(interaction: Interaction, unit: CGPoint)] {
+            interaction.map { [($0, CGPoint(x: frame.width > 0 ? local.x / frame.width : 0, y: frame.height > 0 ? local.y / frame.height : 0))] } ?? []
+        }
+        for child in children.reversed() {
+            if let hit = child.hitTest(local) { return hit + mine() }
+        }
+        let bounds = CGRect(origin: .zero, size: frame.size)
+        let isInside: Bool
+        switch content {
+        case .group: isInside = false
+        case .shape(let path, _, let drawing): isInside = drawing.stroke == nil && path.contains(local, eoFill: drawing.evenOdd)
+        case .text, .image: isInside = bounds.contains(local)
+        }
+        return isInside || contentShape?.contains(local) == true ? mine() : nil
+    }
+
+    private func untransformed(_ point: CGPoint) -> CGPoint {
+        transforms.reversed().reduce(point) { point, transform in
+            switch transform {
+            case .scale(let x, let y, let anchor):
+                guard x != 0, y != 0 else { return CGPoint(x: -1e9, y: -1e9) }
+                let c = CGPoint(x: frame.minX + frame.width * anchor.x, y: frame.minY + frame.height * anchor.y)
+                return CGPoint(x: c.x + (point.x - c.x) / x, y: c.y + (point.y - c.y) / y)
+            case .rotation(let angle, let anchor):
+                let c = CGPoint(x: frame.minX + frame.width * anchor.x, y: frame.minY + frame.height * anchor.y)
+                let d = point - c
+                return CGPoint(x: c.x + d.x * cos(angle) + d.y * sin(angle), y: c.y - d.x * sin(angle) + d.y * cos(angle))
+            case .rotation3D: return point
+            }
+        }
+    }
+}
