@@ -1,5 +1,5 @@
 {
- "role": "Application",
+ "role": "application",
  "label": "CanvasUIKit",
  "identifier": null,
  "value": null,
@@ -11,7 +11,7 @@
  ],
  "children": [
   {
-   "role": "Group",
+   "role": "group",
    "label": null,
    "identifier": null,
    "value": null,
@@ -23,7 +23,7 @@
    ],
    "children": [
     {
-     "role": "Group",
+     "role": "group",
      "label": null,
      "identifier": null,
      "value": null,
@@ -35,7 +35,7 @@
      ],
      "children": [
       {
-       "role": "Group",
+       "role": "group",
        "label": null,
        "identifier": null,
        "value": null,
@@ -47,7 +47,7 @@
        ],
        "children": [
         {
-         "role": "Group",
+         "role": "group",
          "label": null,
          "identifier": null,
          "value": null,
@@ -59,7 +59,7 @@
          ],
          "children": [
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 0",
            "identifier": "cell0",
            "value": null,
@@ -72,7 +72,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 1",
            "identifier": "cell1",
            "value": null,
@@ -85,7 +85,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 2",
            "identifier": "cell2",
            "value": null,
@@ -98,7 +98,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 3",
            "identifier": "cell3",
            "value": null,
@@ -111,7 +111,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 4",
            "identifier": "cell4",
            "value": null,
@@ -124,7 +124,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 5",
            "identifier": "cell5",
            "value": null,
@@ -137,7 +137,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 6",
            "identifier": "cell6",
            "value": null,
@@ -150,7 +150,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 7",
            "identifier": "cell7",
            "value": null,
@@ -163,7 +163,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 8",
            "identifier": "cell8",
            "value": null,
@@ -176,7 +176,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 9",
            "identifier": "cell9",
            "value": null,
@@ -189,7 +189,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 10",
            "identifier": "cell10",
            "value": null,
@@ -202,7 +202,7 @@
            "children": []
           },
           {
-           "role": "GenericElement",
+           "role": "genericElement",
            "label": "Cell 11",
            "identifier": "cell11",
            "value": null,

@@ -1,5 +1,5 @@
 {
- "role": "Application",
+ "role": "application",
  "label": "HelloSwiftUI",
  "identifier": null,
  "value": null,
@@ -11,7 +11,7 @@
  ],
  "children": [
   {
-   "role": "Group",
+   "role": "group",
    "label": null,
    "identifier": null,
    "value": null,
@@ -23,7 +23,7 @@
    ],
    "children": [
     {
-     "role": "Group",
+     "role": "group",
      "label": null,
      "identifier": null,
      "value": null,
@@ -35,7 +35,7 @@
      ],
      "children": [
       {
-       "role": "Group",
+       "role": "group",
        "label": null,
        "identifier": null,
        "value": null,
@@ -47,7 +47,7 @@
        ],
        "children": [
         {
-         "role": "Group",
+         "role": "group",
          "label": null,
          "identifier": null,
          "value": null,
@@ -59,7 +59,7 @@
          ],
          "children": [
           {
-           "role": "Group",
+           "role": "group",
            "label": null,
            "identifier": null,
            "value": null,
@@ -71,7 +71,7 @@
            ],
            "children": [
             {
-             "role": "GenericElement",
+             "role": "genericElement",
              "label": "Blue square",
              "identifier": "square",
              "value": null,
@@ -84,7 +84,7 @@
              "children": []
             },
             {
-             "role": "StaticText",
+             "role": "staticText",
              "label": "Hello, world",
              "identifier": "title",
              "value": null,
@@ -97,7 +97,7 @@
              "children": []
             },
             {
-             "role": "StaticText",
+             "role": "staticText",
              "label": "Tapped 1 time",
              "identifier": "count",
              "value": null,
@@ -110,7 +110,7 @@
              "children": []
             },
             {
-             "role": "Button",
+             "role": "button",
              "label": "Tap me",
              "identifier": "tapButton",
              "value": null,

@@ -1,5 +1,5 @@
 {
- "role": "Application",
+ "role": "application",
  "label": "CanvasUIKit",
  "identifier": null,
  "value": null,
@@ -11,7 +11,7 @@
  ],
  "children": [
   {
-   "role": "Group",
+   "role": "group",
    "label": null,
    "identifier": null,
    "value": null,
@@ -23,7 +23,7 @@
    ],
    "children": [
     {
-     "role": "Group",
+     "role": "group",
      "label": null,
      "identifier": null,
      "value": null,
@@ -35,7 +35,7 @@
      ],
      "children": [
       {
-       "role": "Group",
+       "role": "group",
        "label": null,
        "identifier": null,
        "value": null,
@@ -47,7 +47,7 @@
        ],
        "children": [
         {
-         "role": "Group",
+         "role": "group",
          "label": null,
          "identifier": null,
          "value": null,
@@ -59,7 +59,7 @@
          ],
          "children": [
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "Thin Regular Medium Bold Black",
            "identifier": "weights",
            "value": null,
@@ -72,7 +72,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "Default Serif Rounded Mono",
            "identifier": "designs",
            "value": null,
@@ -85,7 +85,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "Left aligned",
            "identifier": "left",
            "value": null,
@@ -98,7 +98,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "Centered",
            "identifier": "center",
            "value": null,
@@ -111,7 +111,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "Right aligned",
            "identifier": "right",
            "value": null,
@@ -124,7 +124,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "The quick brown fox jumps over the lazy dog, then turns around and does it all over again.",
            "identifier": "wrapped",
            "value": null,
@@ -137,7 +137,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "The quick brown fox jumps over the lazy dog, then turns around and does it all over again.",
            "identifier": "truncated",
            "value": null,
@@ -150,7 +150,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "The quick brown fox jumps over the lazy dog, then turns around and does it all over again.",
            "identifier": "twoLines",
            "value": null,
@@ -163,7 +163,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "The quick brown fox jumps over the lazy dog, then turns around and does it all over again.",
            "identifier": "spacing",
            "value": null,
@@ -176,7 +176,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "Underline Strike Kern Color",
            "identifier": "decorated",
            "value": null,
@@ -189,7 +189,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "Ünïcödé  日本語  العربية  हिन्दी",
            "identifier": "scripts",
            "value": null,
@@ -202,7 +202,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "Emoji 👋🏽 👩‍👩‍👧 🇯🇵",
            "identifier": "emoji",
            "value": null,
@@ -215,7 +215,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "11 point text",
            "identifier": "size11",
            "value": null,
@@ -228,7 +228,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "13 point text",
            "identifier": "size13",
            "value": null,
@@ -241,7 +241,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "15 point text",
            "identifier": "size15",
            "value": null,
@@ -254,7 +254,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "20 point text",
            "identifier": "size20",
            "value": null,
@@ -267,7 +267,7 @@
            "children": []
           },
           {
-           "role": "StaticText",
+           "role": "staticText",
            "label": "28 point text",
            "identifier": "size28",
            "value": null,

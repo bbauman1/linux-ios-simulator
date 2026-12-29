@@ -1,5 +1,5 @@
 {
- "role": "Application",
+ "role": "application",
  "label": "CanvasSwiftUI",
  "identifier": null,
  "value": null,
@@ -11,7 +11,7 @@
  ],
  "children": [
   {
-   "role": "Group",
+   "role": "group",
    "label": null,
    "identifier": null,
    "value": null,
@@ -23,7 +23,7 @@
    ],
    "children": [
     {
-     "role": "Group",
+     "role": "group",
      "label": null,
      "identifier": null,
      "value": null,
@@ -35,7 +35,7 @@
      ],
      "children": [
       {
-       "role": "Group",
+       "role": "group",
        "label": null,
        "identifier": null,
        "value": null,
@@ -47,7 +47,7 @@
        ],
        "children": [
         {
-         "role": "Group",
+         "role": "group",
          "label": null,
          "identifier": null,
          "value": null,
@@ -59,7 +59,7 @@
          ],
          "children": [
           {
-           "role": "Group",
+           "role": "group",
            "label": null,
            "identifier": null,
            "value": null,
@@ -71,7 +71,7 @@
            ],
            "children": [
             {
-             "role": "GenericElement",
+             "role": "genericElement",
              "label": "Cell 0",
              "identifier": "cell0",
              "value": null,
@@ -84,7 +84,7 @@
              "children": []
             },
             {
-             "role": "GenericElement",
+             "role": "genericElement",
              "label": "Cell 2",
              "identifier": "cell2",
              "value": null,
@@ -97,7 +97,7 @@
              "children": []
             },
             {
-             "role": "GenericElement",
+             "role": "genericElement",
              "label": "Cell 1",
              "identifier": "cell1",
              "value": null,
@@ -110,7 +110,7 @@
              "children": []
             },
             {
-             "role": "GenericElement",
+             "role": "genericElement",
              "label": "Cell 3",
              "identifier": "cell3",
              "value": null,
@@ -123,7 +123,7 @@
              "children": []
             },
             {
-             "role": "GenericElement",
+             "role": "genericElement",
              "label": "Cell 4",
              "identifier": "cell4",
              "value": null,
@@ -136,7 +136,7 @@
              "children": []
             },
             {
-             "role": "GenericElement",
+             "role": "genericElement",
              "label": "Cell 5",
              "identifier": "cell5",
              "value": null,
