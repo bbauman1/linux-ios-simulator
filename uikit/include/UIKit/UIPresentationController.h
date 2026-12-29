@@ -1,0 +1,163 @@
+#pragma once
+#import <UIKit/UIViewController.h>
+NS_ASSUME_NONNULL_BEGIN
+@class UIPresentationController, UIBarButtonItem;
+typedef NSString *UITransitionContextViewControllerKey NS_TYPED_ENUM;
+extern UITransitionContextViewControllerKey const UITransitionContextFromViewControllerKey;
+extern UITransitionContextViewControllerKey const UITransitionContextToViewControllerKey;
+typedef NSString *UITransitionContextViewKey NS_TYPED_ENUM;
+extern UITransitionContextViewKey const UITransitionContextFromViewKey;
+extern UITransitionContextViewKey const UITransitionContextToViewKey;
+
+#pragma mark Transitions
+@protocol UIViewControllerContextTransitioning <NSObject>
+@property(nonatomic, readonly) UIView *containerView;
+@property(nonatomic, readonly, getter=isAnimated) BOOL animated;
+@property(nonatomic, readonly, getter=isInteractive) BOOL interactive;
+@property(nonatomic, readonly) BOOL transitionWasCancelled;
+@property(nonatomic, readonly) UIModalPresentationStyle presentationStyle;
+- (void)completeTransition:(BOOL)didComplete;
+- (nullable __kindof UIViewController *)viewControllerForKey:(UITransitionContextViewControllerKey)key;
+- (nullable __kindof UIView *)viewForKey:(UITransitionContextViewKey)key;
+- (CGRect)initialFrameForViewController:(UIViewController *)controller;
+- (CGRect)finalFrameForViewController:(UIViewController *)controller;
+@end
+@protocol UIViewControllerAnimatedTransitioning <NSObject>
+- (NSTimeInterval)transitionDuration:(nullable id<UIViewControllerContextTransitioning>)context;
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)context;
+@optional
+- (void)animationEnded:(BOOL)completed;
+@end
+@protocol UIViewControllerTransitionCoordinatorContext <NSObject>
+@property(nonatomic, readonly, getter=isAnimated) BOOL animated;
+@property(nonatomic, readonly) UIModalPresentationStyle presentationStyle;
+@property(nonatomic, readonly) BOOL initiallyInteractive;
+@property(nonatomic, readonly, getter=isInteractive) BOOL interactive;
+@property(nonatomic, readonly, getter=isCancelled) BOOL cancelled;
+@property(nonatomic, readonly) NSTimeInterval transitionDuration;
+@property(nonatomic, readonly) UIView *containerView;
+- (nullable __kindof UIViewController *)viewControllerForKey:(UITransitionContextViewControllerKey)key;
+- (nullable __kindof UIView *)viewForKey:(UITransitionContextViewKey)key;
+@end
+@protocol UIViewControllerTransitionCoordinator <UIViewControllerTransitionCoordinatorContext>
+- (BOOL)animateAlongsideTransition:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))animation completion:(void (^_Nullable)(id<UIViewControllerTransitionCoordinatorContext> context))completion;
+@end
+@protocol UIViewControllerTransitioningDelegate <NSObject>
+@optional
+- (nullable id<UIViewControllerAnimatedTransitioning>)animationControllerForPresentedController:(UIViewController *)presented presentingController:(UIViewController *)presenting sourceController:(UIViewController *)source;
+- (nullable id<UIViewControllerAnimatedTransitioning>)animationControllerForDismissedController:(UIViewController *)dismissed;
+- (nullable UIPresentationController *)presentationControllerForPresentedViewController:(UIViewController *)presented presentingViewController:(nullable UIViewController *)presenting sourceViewController:(UIViewController *)source;
+@end
+
+#pragma mark Presentation controllers
+@protocol UIAdaptivePresentationControllerDelegate <NSObject>
+@optional
+- (UIModalPresentationStyle)adaptivePresentationStyleForPresentationController:(UIPresentationController *)controller;
+- (UIModalPresentationStyle)adaptivePresentationStyleForPresentationController:(UIPresentationController *)controller traitCollection:(UITraitCollection *)traitCollection;
+- (nullable UIViewController *)presentationController:(UIPresentationController *)controller viewControllerForAdaptivePresentationStyle:(UIModalPresentationStyle)style;
+- (BOOL)presentationControllerShouldDismiss:(UIPresentationController *)presentationController;
+- (void)presentationControllerWillDismiss:(UIPresentationController *)presentationController;
+- (void)presentationControllerDidDismiss:(UIPresentationController *)presentationController;
+- (void)presentationControllerDidAttemptToDismiss:(UIPresentationController *)presentationController;
+@end
+@interface UIPresentationController : NSObject <UITraitEnvironment>
+- (instancetype)initWithPresentedViewController:(UIViewController *)presented presentingViewController:(nullable UIViewController *)presenting NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property(nonatomic, readonly, strong) UIViewController *presentingViewController;
+@property(nonatomic, readonly, strong) UIViewController *presentedViewController;
+@property(nonatomic, readonly) UIModalPresentationStyle presentationStyle;
+@property(nullable, nonatomic, readonly, strong) UIView *containerView;
+@property(nullable, nonatomic, weak) id<UIAdaptivePresentationControllerDelegate> delegate;
+@property(nonatomic, readonly) UIModalPresentationStyle adaptivePresentationStyle;
+- (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)traitCollection;
+- (void)containerViewWillLayoutSubviews;
+- (void)containerViewDidLayoutSubviews;
+@property(nullable, nonatomic, readonly) UIView *presentedView;
+@property(nonatomic, readonly) CGRect frameOfPresentedViewInContainerView;
+@property(nonatomic, readonly) BOOL shouldPresentInFullscreen;
+@property(nonatomic, readonly) BOOL shouldRemovePresentersView;
+- (void)presentationTransitionWillBegin;
+- (void)presentationTransitionDidEnd:(BOOL)completed;
+- (void)dismissalTransitionWillBegin;
+- (void)dismissalTransitionDidEnd:(BOOL)completed;
+@end
+
+#pragma mark Sheets
+typedef NSString *UISheetPresentationControllerDetentIdentifier NS_TYPED_EXTENSIBLE_ENUM;
+extern UISheetPresentationControllerDetentIdentifier const UISheetPresentationControllerDetentIdentifierMedium;
+extern UISheetPresentationControllerDetentIdentifier const UISheetPresentationControllerDetentIdentifierLarge;
+/// Returned by a resolver to leave its detent out.
+extern CGFloat const UISheetPresentationControllerDetentInactive;
+@protocol UISheetPresentationControllerDetentResolutionContext <NSObject>
+@property(nonatomic, readonly) UITraitCollection *containerTraitCollection;
+@property(nonatomic, readonly) CGFloat maximumDetentValue;
+@end
+@interface UISheetPresentationControllerDetent : NSObject
++ (instancetype)mediumDetent;
++ (instancetype)largeDetent;
++ (instancetype)customDetentWithIdentifier:(nullable UISheetPresentationControllerDetentIdentifier)identifier resolver:(CGFloat (^)(id<UISheetPresentationControllerDetentResolutionContext> context))resolver;
+@property(nonatomic, readonly) UISheetPresentationControllerDetentIdentifier identifier;
+- (CGFloat)resolvedValueInContext:(id<UISheetPresentationControllerDetentResolutionContext>)context;
+@end
+@class UISheetPresentationController;
+@protocol UISheetPresentationControllerDelegate <UIAdaptivePresentationControllerDelegate>
+@optional
+- (void)sheetPresentationControllerDidChangeSelectedDetentIdentifier:(UISheetPresentationController *)sheetPresentationController;
+@end
+@interface UISheetPresentationController : UIPresentationController
+@property(nullable, nonatomic, weak) id<UISheetPresentationControllerDelegate> delegate;
+@property(nullable, nonatomic, strong) UIView *sourceView;
+@property(nonatomic) BOOL prefersEdgeAttachedInCompactHeight;
+@property(nonatomic) BOOL widthFollowsPreferredContentSizeWhenEdgeAttached;
+@property(nonatomic) BOOL prefersGrabberVisible;
+/// UISheetPresentationControllerAutomaticDimension keeps the system's radius.
+@property(nonatomic) CGFloat preferredCornerRadius;
+@property(nonatomic, copy) NSArray<UISheetPresentationControllerDetent *> *detents;
+@property(nullable, nonatomic, copy) UISheetPresentationControllerDetentIdentifier selectedDetentIdentifier;
+/// The screen behind stays bright and usable up to this height.
+@property(nullable, nonatomic, copy) UISheetPresentationControllerDetentIdentifier largestUndimmedDetentIdentifier;
+@property(nonatomic) BOOL prefersScrollingExpandsWhenScrolledToEdge;
+- (void)animateChanges:(void (NS_NOESCAPE ^)(void))changes;
+- (void)invalidateDetents;
+@end
+extern CGFloat const UISheetPresentationControllerAutomaticDimension;
+
+#pragma mark Popovers
+typedef NS_OPTIONS(NSUInteger, UIPopoverArrowDirection) {
+  UIPopoverArrowDirectionUp = 1, UIPopoverArrowDirectionDown = 2, UIPopoverArrowDirectionLeft = 4, UIPopoverArrowDirectionRight = 8,
+  UIPopoverArrowDirectionAny = 15, UIPopoverArrowDirectionUnknown = NSUIntegerMax,
+};
+/// What a popover can point at: views and bar button items.
+@protocol UIPopoverPresentationControllerSourceItem <NSObject>
+@end
+@class UIPopoverPresentationController;
+@protocol UIPopoverPresentationControllerDelegate <UIAdaptivePresentationControllerDelegate>
+@optional
+- (void)prepareForPopoverPresentation:(UIPopoverPresentationController *)popoverPresentationController;
+@end
+/// On an iPhone a popover becomes a sheet unless the delegate's adaptivePresentationStyle... returns UIModalPresentationNone.
+@interface UIPopoverPresentationController : UIPresentationController
+@property(nullable, nonatomic, weak) id<UIPopoverPresentationControllerDelegate> delegate;
+@property(nonatomic) UIPopoverArrowDirection permittedArrowDirections;
+@property(nullable, nonatomic, strong) UIView *sourceView;
+@property(nonatomic) CGRect sourceRect;
+@property(nullable, nonatomic, strong) id<UIPopoverPresentationControllerSourceItem> sourceItem;
+@property(nullable, nonatomic, strong) UIBarButtonItem *barButtonItem;
+@property(nonatomic) BOOL canOverlapSourceViewRect;
+@property(nonatomic, readonly) UIPopoverArrowDirection arrowDirection;
+@property(nullable, nonatomic, copy) NSArray<UIView *> *passthroughViews;
+@property(nullable, nonatomic, copy) UIColor *backgroundColor;
+@property(nonatomic) UIEdgeInsets popoverLayoutMargins;
+@property(nonatomic, readonly, strong) UISheetPresentationController *adaptiveSheetPresentationController;
+@end
+@interface UIView (UIPopoverPresentationControllerSourceItem) <UIPopoverPresentationControllerSourceItem>
+@end
+
+@interface UIViewController (UIPresentationController)
+@property(nullable, nonatomic, weak) id<UIViewControllerTransitioningDelegate> transitioningDelegate;
+@property(nullable, nonatomic, readonly) UIPresentationController *presentationController;
+@property(nullable, nonatomic, readonly) UISheetPresentationController *sheetPresentationController;
+@property(nullable, nonatomic, readonly) UIPopoverPresentationController *popoverPresentationController;
+@property(nullable, nonatomic, readonly) id<UIViewControllerTransitionCoordinator> transitionCoordinator;
+@end
+NS_ASSUME_NONNULL_END
