@@ -1,5 +1,5 @@
 // simrender_glass <backdrop.png> <out.png> <scale> <appearance> [shape...]
-//   appearance: regular, regular-dark, clear, tint, tint-dark, frosted, frosted-dark
+//   appearance: regular, regular-dark, clear, tint, tint-dark, frosted, frosted-dark, lens
 //   shape: x,y,width,height,radius in points; "+" starts a container (spacing 30) for the shapes after it.
 // simrender_glass --time: speed of a frame with an iPhone tab bar, with the content behind it moving.
 #include "simrender.h"
@@ -29,7 +29,7 @@ static SrLayer *glass(SrLayer *parent, SrRect frame, double radius, const char *
     sr_layer_set_frame(l, frame);
     sr_layer_set_number(l, SR_CORNER_RADIUS, radius);
     sr_layer_set_number(l, SR_CORNER_CURVE, SR_CORNER_CONTINUOUS);
-    sr_layer_set_number(l, SR_GLASS, !strcmp(look, "clear") ? SR_GLASS_CLEAR : !strncmp(look, "frosted", 7) ? SR_GLASS_FROSTED : SR_GLASS_REGULAR);
+    sr_layer_set_number(l, SR_GLASS, !strcmp(look, "clear") ? SR_GLASS_CLEAR : !strncmp(look, "frosted", 7) ? SR_GLASS_FROSTED : !strcmp(look, "lens") ? SR_GLASS_LENS : SR_GLASS_REGULAR);
     sr_layer_set_number(l, SR_GLASS_DARK, strstr(look, "dark") != NULL);
     if (!strcmp(look, "tint")) sr_layer_set_color(l, SR_GLASS_TINT, sr_rgba(0, 136 / 255.0, 1, 1));
     if (!strcmp(look, "tint-dark")) sr_layer_set_color(l, SR_GLASS_TINT, sr_rgba(0, 145 / 255.0, 1, 1));
