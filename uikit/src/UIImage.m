@@ -269,6 +269,16 @@ static NSData *Encode(UIImage *i, double q) {
   NSMutableData *d = [NSMutableData new];
   return i && sr_image_encode(SIMImage(i.CGImage), q, Append, (__bridge void *)d) ? d : nil;
 }
+void UIImageWriteToSavedPhotosAlbum(UIImage *i, id target, SEL done, void *context) {
+  NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
+  NSFileManager *fm = NSFileManager.defaultManager;
+  NSError *error = nil;
+  NSString *path = nil;
+  for (int n = 1; !path || [fm fileExistsAtPath:path]; n++) path = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"IMG_%04d.PNG", n]];
+  if ([fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:&error]) [UIImagePNGRepresentation(i) writeToFile:path options:NSDataWritingAtomic error:&error];
+  if (!target || !done) return;
+  dispatch_async(dispatch_get_main_queue(), ^{ ((void (*)(id, SEL, UIImage *, NSError *, void *))[target methodForSelector:done])(target, done, i, error, context); });
+}
 NSData *UIImagePNGRepresentation(UIImage *i) { return Encode(i, -1); }
 NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(0, MIN(1, q))); }
 

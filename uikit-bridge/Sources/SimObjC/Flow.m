@@ -41,11 +41,12 @@ int SOPlayFlow(NSString *delegate) {
     if (number++ < first) continue;
     for (NSString *key in step) {
       id v = step[key];
-      if ([key isEqual:@"tap"] || [key isEqual:@"tapLabel"] || [key isEqual:@"swipeLeft"]) {
+      if ([key isEqual:@"tap"] || [key isEqual:@"tapLabel"] || [key isEqual:@"swipeLeft"] || [key isEqual:@"longPress"]) {
         NSDictionary *e = SIMHostFindElement(v);
         if (!e) { printf("FAILED %s %s: not found\n", key.UTF8String, [v UTF8String]); failures++; continue; }
         CGPoint p = Center(e);
         if ([key isEqual:@"swipeLeft"]) SIMHostSwipe(CGPointMake([e[@"frame"][0] doubleValue] + [e[@"frame"][2] doubleValue] - 20, p.y), CGPointMake(10, p.y), 0.3);
+        else if ([key isEqual:@"longPress"]) { SIMHostTouch(UITouchPhaseBegan, 0, p); Wait(1); SIMHostTouch(UITouchPhaseEnded, 0, p); SIMHostAdvance(1 / 60.0); }
         else SIMHostTap(p);
       } else if ([key isEqual:@"tapAt"]) {
         SIMHostTap(CGPointMake([v[0] doubleValue], [v[1] doubleValue]));

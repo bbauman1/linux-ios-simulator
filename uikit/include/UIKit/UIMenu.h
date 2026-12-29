@@ -1,6 +1,6 @@
 #pragma once
 // UIMenuElement, UIAction, UIMenu
-#import <Foundation/Foundation.h>
+#import <UIKit/UIKitDefines.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIImage, UIAction;
 typedef NS_ENUM(NSInteger, UIMenuElementState) { UIMenuElementStateOff, UIMenuElementStateOn, UIMenuElementStateMixed };
@@ -10,24 +10,31 @@ typedef NS_OPTIONS(NSUInteger, UIMenuElementAttributes) { UIMenuElementAttribute
 @property(nullable, nonatomic, copy) NSString *subtitle;
 @property(nullable, nonatomic, readonly) UIImage *image;
 @end
+typedef NSString *UIActionIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 typedef void (^UIActionHandler)(__kindof UIAction *action);
 @interface UIAction : UIMenuElement
-+ (instancetype)actionWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable NSString *)identifier handler:(UIActionHandler)handler;
++ (instancetype)actionWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable UIActionIdentifier)identifier handler:(UIActionHandler)handler;
 + (instancetype)actionWithHandler:(UIActionHandler)handler;
 @property(nonatomic, copy) NSString *title;
 @property(nullable, nonatomic, strong) UIImage *image;
-@property(nonatomic, readonly) NSString *identifier;
+@property(nonatomic, readonly) UIActionIdentifier identifier;
 @property(nonatomic) UIMenuElementAttributes attributes;
 @property(nonatomic) UIMenuElementState state;
 @property(nonatomic, readonly, nullable) id sender;
 @end
 typedef NS_OPTIONS(NSUInteger, UIMenuOptions) { UIMenuOptionsDisplayInline = 1 << 0, UIMenuOptionsDestructive = 1 << 1, UIMenuOptionsSingleSelection = 1 << 5, UIMenuOptionsDisplayAsPalette = 1 << 7 };
+typedef NSString *UIMenuIdentifier NS_TYPED_EXTENSIBLE_ENUM;
+/// The menus of an app's menu bar; see UIMenuBuilder.
+UIKIT_EXTERN UIMenuIdentifier const UIMenuApplication, UIMenuFile, UIMenuEdit, UIMenuView, UIMenuWindow, UIMenuHelp, UIMenuFormat;
+UIKIT_EXTERN UIMenuIdentifier const UIMenuAbout, UIMenuPreferences, UIMenuServices, UIMenuHide, UIMenuQuit, UIMenuNewScene, UIMenuOpen, UIMenuOpenRecent, UIMenuClose, UIMenuPrint, UIMenuDocument;
+UIKIT_EXTERN UIMenuIdentifier const UIMenuUndoRedo, UIMenuStandardEdit, UIMenuFind, UIMenuReplace, UIMenuShare, UIMenuTextStyle, UIMenuSpelling, UIMenuSubstitutions, UIMenuTransformations, UIMenuSpeech, UIMenuLookup, UIMenuLearn;
+UIKIT_EXTERN UIMenuIdentifier const UIMenuFont, UIMenuTextSize, UIMenuTextColor, UIMenuAlignment, UIMenuToolbar, UIMenuSidebar, UIMenuFullscreen, UIMenuMinimizeAndZoom, UIMenuBringAllToFront, UIMenuRoot;
 /// Palettes are shown as ordinary rows for now.
 @interface UIMenu : UIMenuElement
 + (instancetype)menuWithChildren:(NSArray<UIMenuElement *> *)children;
 + (instancetype)menuWithTitle:(NSString *)title children:(NSArray<UIMenuElement *> *)children;
-+ (instancetype)menuWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable NSString *)identifier options:(UIMenuOptions)options children:(NSArray<UIMenuElement *> *)children;
-@property(nonatomic, readonly) NSString *identifier;
++ (instancetype)menuWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable UIMenuIdentifier)identifier options:(UIMenuOptions)options children:(NSArray<UIMenuElement *> *)children;
+@property(nonatomic, readonly) UIMenuIdentifier identifier;
 @property(nonatomic, readonly) UIMenuOptions options;
 @property(nonatomic, readonly) NSArray<UIMenuElement *> *children;
 @property(nonatomic, readonly) NSArray<UIMenuElement *> *selectedElements;

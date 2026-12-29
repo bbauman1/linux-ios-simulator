@@ -2,7 +2,8 @@
 #import <UIKit/UIKitDefines.h>
 #import <UIKit/UITextInput.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIEvent, UITouch;
+@class UIEvent, UITouch, UIKeyCommand;
+@protocol UIMenuBuilder;
 @interface UIResponder : NSObject <UIResponderStandardEditActions>
 @property(nonatomic, readonly, nullable) UIResponder *nextResponder;
 @property(nonatomic, readonly) BOOL canBecomeFirstResponder, canResignFirstResponder, isFirstResponder;
@@ -14,5 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event;
 - (BOOL)canPerformAction:(SEL)action withSender:(nullable id)sender;
 - (nullable id)targetForAction:(SEL)action withSender:(nullable id)sender;
+@property(nullable, nonatomic, readonly) NSArray<UIKeyCommand *> *keyCommands;
+- (void)buildMenuWithBuilder:(id<UIMenuBuilder>)builder;
 @end
 NS_ASSUME_NONNULL_END

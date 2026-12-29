@@ -1,3 +1,4 @@
+#include <float.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import "SIMBridge.h"
 
@@ -20,6 +21,7 @@ CGFloat CGRectGetMidY(CGRect r) { return r.origin.y + r.size.height / 2; }
 CGFloat CGRectGetMaxY(CGRect r) { r = CGRectStandardize(r); return r.origin.y + r.size.height; }
 CGFloat CGRectGetWidth(CGRect r) { return fabs(r.size.width); }
 CGFloat CGRectGetHeight(CGRect r) { return fabs(r.size.height); }
+bool CGRectIsInfinite(CGRect r) { return CGRectEqualToRect(r, CGRectInfinite); }
 bool CGRectIsNull(CGRect r) { return isinf(r.origin.x) || isinf(r.origin.y); }
 bool CGRectIsEmpty(CGRect r) { return CGRectIsNull(r) || r.size.width == 0 || r.size.height == 0; }
 bool CGRectEqualToRect(CGRect a, CGRect b) {
@@ -107,6 +109,7 @@ CGRect CGRectApplyAffineTransform(CGRect r, CGAffineTransform t) {
 }
 
 @implementation SIMCGColor
+SIM_TYPE_ID(SIMTypeColor)
 @end
 static SIMCGColor *Obj(CGColorRef c) { return (__bridge SIMCGColor *)(void *)c; }
 
@@ -127,6 +130,7 @@ bool CGColorEqualToColor(CGColorRef a, CGColorRef b) {
 #pragma mark Paths
 
 @implementation SIMCGPath
+SIM_TYPE_ID(SIMTypePath)
 - (instancetype)initTaking:(SrPath *)p { if ((self = [super init])) _p = p; return self; }
 - (void)dealloc { sr_release(_p); }
 @end
@@ -194,6 +198,7 @@ bool CGPathContainsPoint(CGPathRef p, const CGAffineTransform *m, CGPoint q, boo
 #pragma mark Images
 
 @implementation SIMCGImage
+SIM_TYPE_ID(SIMTypeImage)
 - (instancetype)initTaking:(SrImage *)i { if ((self = [super init])) _i = i; return self; }
 - (void)dealloc { sr_release(_i); }
 @end
@@ -206,8 +211,9 @@ size_t CGImageGetHeight(CGImageRef i) { return i ? sr_image_pixel_height(SIMImag
 #pragma mark Contexts
 
 @implementation SIMCGContext
+SIM_TYPE_ID(SIMTypeContext)
 - (instancetype)initTaking:(SrContext *)c {
-  if ((self = [super init])) { _c = c; _path = (__bridge_transfer SIMCGPath *)(void *)CGPathCreateMutable(); _text = CGAffineTransformIdentity; }
+  if ((self = [super init])) { _c = c; _path = (__bridge_transfer SIMCGPath *)(void *)CGPathCreateMutable(); _text = CGAffineTransformIdentity; _textModes = [NSMutableArray arrayWithObject:@(kCGTextFill)]; }
   return self;
 }
 - (void)dealloc { sr_release(_c); }
@@ -230,8 +236,10 @@ CGAffineTransform CGContextGetCTM(CGContextRef c) {
   CGFloat h = O(c)->_flipped;
   return h ? CGAffineTransformMake(t.a, -t.b, t.c, -t.d, t.tx, h - t.ty) : CGAffineTransformMake(t.a, t.b, t.c, t.d, t.tx, t.ty);
 }
-void CGContextSaveGState(CGContextRef c) { sr_context_save(C(c)); }
-void CGContextRestoreGState(CGContextRef c) { sr_context_restore(C(c)); }
+void CGContextSaveGState(CGContextRef c) { if (!c) return; sr_context_save(C(c)); [O(c)->_textModes addObject:O(c)->_textModes.lastObject]; }
+void CGContextRestoreGState(CGContextRef c) { if (!c) return; sr_context_restore(C(c)); if (O(c)->_textModes.count > 1) [O(c)->_textModes removeLastObject]; }
+void CGContextSetTextDrawingMode(CGContextRef c, CGTextDrawingMode m) { if (c) O(c)->_textModes[O(c)->_textModes.count - 1] = @(m); }
+CGTextDrawingMode SIMTextMode(CGContextRef c) { return O(c)->_textModes.lastObject.intValue; }
 void CGContextTranslateCTM(CGContextRef c, CGFloat x, CGFloat y) { sr_context_translate(C(c), x, y); }
 void CGContextScaleCTM(CGContextRef c, CGFloat x, CGFloat y) { sr_context_scale(C(c), x, y); }
 void CGContextRotateCTM(CGContextRef c, CGFloat a) { sr_context_rotate(C(c), a); }
@@ -276,6 +284,26 @@ void CGContextDrawPath(CGContextRef c, CGPathDrawingMode m) {
   static const uint32_t modes[] = {SR_DRAW_FILL, SR_DRAW_FILL | SR_DRAW_EVEN_ODD, SR_DRAW_STROKE, SR_DRAW_FILL | SR_DRAW_STROKE, SR_DRAW_FILL | SR_DRAW_EVEN_ODD | SR_DRAW_STROKE};
   Draw(c, modes[m]);
 }
+bool CGContextIsPathEmpty(CGContextRef c) { return CGPathIsEmpty(PATH(c)); }
+CGPoint CGContextGetPathCurrentPoint(CGContextRef c) { return CGPathIsEmpty(PATH(c)) ? CGPointZero : CGPointApplyAffineTransform(CGPathGetCurrentPoint(PATH(c)), CGAffineTransformInvert(CGContextGetCTM(c))); }
+CGRect CGContextGetPathBoundingBox(CGContextRef c) { return CGPathIsEmpty(PATH(c)) ? CGRectNull : CGRectApplyAffineTransform(CGPathGetBoundingBox(PATH(c)), CGAffineTransformInvert(CGContextGetCTM(c))); }
+bool CGContextPathContainsPoint(CGContextRef c, CGPoint p, CGPathDrawingMode m) {
+  p = CGPointApplyAffineTransform(p, CGContextGetCTM(c));
+  return CGPathContainsPoint(PATH(c), NULL, p, m == kCGPathEOFill || m == kCGPathEOFillStroke);
+}
+CGPathRef CGContextCopyPath(CGContextRef c) {
+  if (CGPathIsEmpty(PATH(c))) return NULL;
+  return Wrap(sr_path_copy_transformed(P(PATH(c)), Affine(CGAffineTransformInvert(CGContextGetCTM(c)))));
+}
+void CGContextReplacePathWithStrokedPath(CGContextRef c) {
+  __block SrPath *outline = NULL;
+  Use(c, ^(SrPath *p) { outline = sr_context_copy_stroke_outline(C(c), p); });
+  SIMCGPath *o = [[SIMCGPath alloc] initTaking:outline ?: sr_path_create()];
+  CGContextAddPath(c, (__bridge CGPathRef)o);
+}
+// The image is placed as CGContextDrawImage draws it.
+void CGContextClipToMask(CGContextRef c, CGRect r, CGImageRef mask) { if (mask) sr_context_clip_image(C(c), SIMImage(mask), SIMRect(r), true); }
+void CGContextResetClip(CGContextRef c) { sr_context_reset_clip(C(c)); }
 void CGContextFillPath(CGContextRef c) { Draw(c, SR_DRAW_FILL); }
 void CGContextEOFillPath(CGContextRef c) { Draw(c, SR_DRAW_FILL | SR_DRAW_EVEN_ODD); }
 void CGContextStrokePath(CGContextRef c) { Draw(c, SR_DRAW_STROKE); }

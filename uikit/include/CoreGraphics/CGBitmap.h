@@ -45,6 +45,25 @@ CG_EXTERN size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef _Nullable s);
 CG_EXTERN CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef _Nullable s);
 /// Components in the space's order, alpha last.
 CG_EXTERN CGColorRef _Nullable CGColorCreate(CGColorSpaceRef _Nullable s, const CGFloat *_Nullable components);
+CG_EXTERN CGColorSpaceRef _Nullable CGColorGetColorSpace(CGColorRef _Nullable c);
+/// Every colour is held as sRGB, so this changes one only for a grey colour space.
+CG_EXTERN CGColorRef _Nullable CGColorCreateCopyByMatchingToColorSpace(CGColorSpaceRef _Nullable s, CGColorRenderingIntent intent, CGColorRef _Nullable c, NSDictionary *_Nullable options);
+/// What CFGetTypeID gives for these objects.
+CG_EXTERN unsigned long CGColorGetTypeID(void);
+CG_EXTERN unsigned long CGColorSpaceGetTypeID(void);
+CG_EXTERN unsigned long CGPathGetTypeID(void);
+CG_EXTERN unsigned long CGImageGetTypeID(void);
+CG_EXTERN unsigned long CGContextGetTypeID(void);
+
+typedef NS_ENUM(int32_t, CGPathElementType) {
+  kCGPathElementMoveToPoint, kCGPathElementAddLineToPoint, kCGPathElementAddQuadCurveToPoint, kCGPathElementAddCurveToPoint, kCGPathElementCloseSubpath,
+};
+/// `points` holds 1, 1, 2, 3 or 0 points, and is only valid during the call.
+typedef struct CGPathElement { CGPathElementType type; CGPoint *points; } CGPathElement;
+typedef void (*CGPathApplierFunction)(void *_Nullable info, const CGPathElement *element);
+typedef void (^CGPathApplyBlock)(const CGPathElement *element);
+CG_EXTERN void CGPathApply(CGPathRef _Nullable p, void *_Nullable info, CGPathApplierFunction _Nullable function);
+CG_EXTERN void CGPathApplyWithBlock(CGPathRef _Nullable p, CGPathApplyBlock block);
 CG_EXTERN CGColorRef CGColorCreateGenericRGB(CGFloat r, CGFloat g, CGFloat b, CGFloat a);
 CG_EXTERN CGColorRef _Nullable CGColorCreateCopyWithAlpha(CGColorRef _Nullable c, CGFloat alpha);
 
@@ -86,6 +105,10 @@ CG_EXTERN size_t CGBitmapContextGetWidth(CGContextRef _Nullable c);
 CG_EXTERN size_t CGBitmapContextGetHeight(CGContextRef _Nullable c);
 CG_EXTERN size_t CGBitmapContextGetBytesPerRow(CGContextRef _Nullable c);
 CG_EXTERN size_t CGBitmapContextGetBitsPerPixel(CGContextRef _Nullable c);
+CG_EXTERN size_t CGBitmapContextGetBitsPerComponent(CGContextRef _Nullable c);
+CG_EXTERN CGColorSpaceRef _Nullable CGBitmapContextGetColorSpace(CGContextRef _Nullable c);
+CG_EXTERN CGBitmapInfo CGBitmapContextGetBitmapInfo(CGContextRef _Nullable c);
+CG_EXTERN CGImageAlphaInfo CGBitmapContextGetAlphaInfo(CGContextRef _Nullable c);
 CG_EXTERN CGImageRef _Nullable CGBitmapContextCreateImage(CGContextRef _Nullable c);
 CG_EXTERN CGContextRef _Nullable CGContextRetain(CGContextRef _Nullable c);
 CG_EXTERN void CGContextRelease(CGContextRef _Nullable c);
@@ -93,9 +116,13 @@ CG_EXTERN void CGContextRelease(CGContextRef _Nullable c);
 CG_EXTERN void CGContextSetInterpolationQuality(CGContextRef c, CGInterpolationQuality q);
 CG_EXTERN void CGContextSetShouldAntialias(CGContextRef c, bool yes);
 CG_EXTERN void CGContextSetAllowsAntialiasing(CGContextRef c, bool yes);
-/// Text is always drawn with grey antialiasing, as on iOS, so the font smoothing settings change nothing.
+/// Text is always drawn with grey antialiasing, as on iOS, and letters sit where the renderer puts them, so these change nothing.
 CG_EXTERN void CGContextSetShouldSmoothFonts(CGContextRef c, bool yes);
 CG_EXTERN void CGContextSetAllowsFontSmoothing(CGContextRef c, bool yes);
+CG_EXTERN void CGContextSetAllowsFontSubpixelPositioning(CGContextRef c, bool yes);
+CG_EXTERN void CGContextSetShouldSubpixelPositionFonts(CGContextRef c, bool yes);
+CG_EXTERN void CGContextSetAllowsFontSubpixelQuantization(CGContextRef c, bool yes);
+CG_EXTERN void CGContextSetShouldSubpixelQuantizeFonts(CGContextRef c, bool yes);
 CG_EXTERN CGRect CGContextGetClipBoundingBox(CGContextRef c);
 CG_EXTERN void CGContextStrokeLineSegments(CGContextRef c, const CGPoint *points, size_t count);
 CG_EXTERN void CGContextBeginTransparencyLayer(CGContextRef c, NSDictionary *_Nullable info);

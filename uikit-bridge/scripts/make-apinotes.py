@@ -48,6 +48,8 @@ UIUserInterfaceLayoutDirection UIUserInterfaceLayoutDirection
 UISheetPresentationControllerDetent UISheetPresentationController.Detent
 UISheetPresentationControllerDetentIdentifier UISheetPresentationControllerDetent.Identifier
 UIBarButtonItemStyle UIBarButtonItem.Style
+UIImpactFeedbackStyle UIImpactFeedbackGenerator.FeedbackStyle
+UINotificationFeedbackType UINotificationFeedbackGenerator.FeedbackType
 UIListContentTextProperties UIListContentConfiguration.TextProperties
 UIListContentImageProperties UIListContentConfiguration.ImageProperties
 UIButtonConfiguration UIButton.Configuration
@@ -156,6 +158,22 @@ UICollectionViewCompositionalLayout initWithSectionProvider: init(sectionProvide
 UICollectionViewCell updateConfigurationUsingState: updateConfiguration(using:)
 UIView +animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion: animate(springDuration:bounce:initialSpringVelocity:delay:options:animations:completion:)
 UIButton +systemButtonWithPrimaryAction: systemButton(primaryAction:)
+UIAlertView dismissWithClickedButtonIndex:animated: dismiss(withClickedButtonIndex:animated:)
+UIResponder buildMenuWithBuilder: buildMenu(with:)
+UIMenuBuilder menuForIdentifier: menu(for:)
+UIMenuBuilder actionForIdentifier: action(for:)
+UIMenuBuilder replaceMenuForIdentifier:withMenu: replace(menu:with:)
+UIMenuBuilder replaceChildrenOfMenuForIdentifier:fromChildrenBlock: replaceChildren(ofMenu:from:)
+UIMenuBuilder insertSiblingMenu:beforeMenuForIdentifier: insertSibling(_:beforeMenu:)
+UIMenuBuilder insertSiblingMenu:afterMenuForIdentifier: insertSibling(_:afterMenu:)
+UIMenuBuilder insertChildMenu:atStartOfMenuForIdentifier: insertChild(_:atStartOfMenu:)
+UIMenuBuilder insertChildMenu:atEndOfMenuForIdentifier: insertChild(_:atEndOfMenu:)
+UIMenuBuilder removeMenuForIdentifier: remove(menu:)
+UIImpactFeedbackGenerator impactOccurredWithIntensity: impactOccurred(intensity:)
+UIImpactFeedbackGenerator impactOccurredAtLocation: impactOccurred(at:)
+UIImpactFeedbackGenerator impactOccurredWithIntensity:atLocation: impactOccurred(intensity:at:)
+UISelectionFeedbackGenerator selectionChangedAtLocation: selectionChanged(at:)
+UINotificationFeedbackGenerator notificationOccurred:atLocation: notificationOccurred(_:at:)
 UIButtonConfiguration +plainButtonConfiguration plain()
 UIButtonConfiguration +tintedButtonConfiguration tinted()
 UIButtonConfiguration +grayButtonConfiguration gray()
@@ -257,6 +275,10 @@ UIAccessibilityLayoutChangedNotification UIAccessibilityNotifications.layoutChan
 UIAccessibilityAnnouncementNotification UIAccessibilityNotifications.announcement
 UIAccessibilityPageScrolledNotification UIAccessibilityNotifications.pageScrolled
 """
+for menu in """Application File Edit View Window Help Format About Preferences Services Hide Quit NewScene Open OpenRecent Close Print Document UndoRedo StandardEdit
+Find Replace Share TextStyle Spelling Substitutions Transformations Speech Lookup Learn Font TextSize TextColor Alignment Toolbar Sidebar Fullscreen MinimizeAndZoom
+BringAllToFront Root""".split(): GLOBALS += f"UIMenu{menu} UIMenu.Identifier.{menu[0].lower()}{menu[1:]}\n"
+for key in "UpArrow DownArrow LeftArrow RightArrow Escape PageUp PageDown Home End Delete".split(): GLOBALS += f"UIKeyInput{key} UIKeyCommand.input{key}\n"
 ENUMERATORS = """
 UIFontDescriptorTraitItalic traitItalic
 UIFontDescriptorTraitBold traitBold
@@ -281,7 +303,7 @@ def write(module, folder, found):
     explicit = dict(r for r in rows(TYPES))
     out = [f"# Written by scripts/make-apinotes.py.", f"Name: {module}"]
     names = {}
-    for name in found: names[name] = explicit.get(name) or (nested(name) if found[name] != "class" else None)
+    for name in found: names[name] = explicit.get(name) or (nested(name) if found[name] not in ("class", "protocol") else None)
     names = {k: v for k, v in names.items() if v and v != k}
     classes = {}
     if module == "UIKit":
@@ -293,9 +315,11 @@ def write(module, folder, found):
             kind = "Class" if len(parts) > 1 else "Instance"
             classes.setdefault(cls, {}).setdefault("Properties", []).append((prop, kind, parts[0]))
     class_names = {k for k, v in names.items() if found.get(k) == "class"}
-    if classes or class_names:
-        out.append("Classes:")
-        for cls in sorted(set(classes) | class_names):
+    protocols = {c for c in classes if found.get(c) == "protocol"}
+    for section_name, members in (("Classes", (set(classes) - protocols) | class_names), ("Protocols", protocols)):
+        if not members: continue
+        out.append(section_name + ":")
+        for cls in sorted(members):
             out.append(f"- Name: {cls}")
             if cls in class_names: out.append(f"  SwiftName: {names[cls]}")
             for section in ("Methods", "Properties"):
@@ -324,6 +348,7 @@ if __name__ == "__main__":
     for m in re.finditer(r"NS_(?:ENUM|OPTIONS)\(\w+,\s*(\w+)\)", text): found[m[1]] = "enum"
     for m in re.finditer(r"typedef [^;{]*?(\w+)\s+NS_(?:TYPED|STRING)\w*ENUM;", text): found[m[1]] = "typedef"
     for m in re.finditer(r"typedef [^;{]*?\(\^(\w+)\)", text): found[m[1]] = "typedef"
+    for m in re.finditer(r"@protocol (\w+)[^;{]*?\n", text): found[m[1]] = "protocol"
     for m in re.finditer(r"@interface (\w+)\s*(?:<[^:>]*>)?\s*:", text): found[m[1]] = "class"
     keys = re.findall(r"NSAttributedStringKey const NS(\w+)AttributeName", text)
     if (folder / "Foundation.apinotes").exists():  # only the custom compiler's overlay nests the type
