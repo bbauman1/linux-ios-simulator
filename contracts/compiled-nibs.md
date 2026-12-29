@@ -1,6 +1,6 @@
 # Compiled storyboards and XIBs
 
-Written by `xcode-build`, read by the loader in `xcode-build/runtime/nib` (to move into `uikit/`).
+Written by `xcode-build`, read by UIKit in `uikit/src/SIMNib.m`.
 
 - `Main.storyboard` becomes `Main.storyboardc/storyboard.json`.
 - `Cell.xib` becomes `Cell.nib`, which is a JSON file.
