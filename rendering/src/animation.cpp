@@ -194,7 +194,8 @@ bool SrAnimation::evaluate(double p, Values *v, SkPath *out_path) const {
 }
 
 Presentation::Presentation(const SrLayer *l, double time) : layer(l), path(l->path) {
-    if (std::isnan(time)) return;
+    if (std::isnan(time) || l->animations.empty()) return;
+    time = sr_layer_convert_time(l, time);
     for (auto &a : l->animations) {
         double p;
         Values v;
@@ -337,9 +338,10 @@ bool sr_layer_has_animation(const SrLayer *l, const char *key) {
 static bool tick(SrLayer *l, double time, std::vector<Ref<SrAnimation>> &ended) {
     bool live = false;
     auto &v = l->animations;
+    const double local = v.empty() ? 0 : sr_layer_convert_time(l, time);
     for (size_t i = 0; i < v.size();) {
         auto a = v[i];
-        if (!a->finished(time)) { live = true; i++; continue; }
+        if (!a->finished(local)) { live = true; i++; continue; }
         if (!a->done) ended.push_back(a);
         if (a->removed) { v.erase(v.begin() + (long)i); g_tree_version++; } else i++;
     }
@@ -356,8 +358,14 @@ bool sr_layer_tick(SrLayer *root, double time) {
     for (auto &a : ended) complete(a, true);
     return live || tree_animating(root);
 }
-bool tree_animating(const SrLayer *l) {
+double sr_layer_convert_time(const SrLayer *l, double time) {
+    if (!l) return time;
+    time = sr_layer_convert_time(l->parent ? l->parent : l->masked, time);
+    return (time - l->props[SR_BEGIN_TIME][0]) * l->props[SR_SPEED][0] + l->props[SR_TIME_OFFSET][0];
+}
+bool tree_animating(const SrLayer *l, bool moving_only) {
+    if (moving_only && l->props[SR_SPEED][0] == 0) return false;
     for (auto &a : l->animations) if (!a->done) return true;
-    for (auto &c : l->children) if (tree_animating(c.get())) return true;
-    return l->mask && tree_animating(l->mask.get());
+    for (auto &c : l->children) if (tree_animating(c.get(), moving_only)) return true;
+    return l->mask && tree_animating(l->mask.get(), moving_only);
 }
