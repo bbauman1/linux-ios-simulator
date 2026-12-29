@@ -52,7 +52,10 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
   UISemanticContentAttributeUnspecified, UISemanticContentAttributePlayback, UISemanticContentAttributeSpatial,
   UISemanticContentAttributeForceLeftToRight, UISemanticContentAttributeForceRightToLeft,
 };
-@interface UIView : UIResponder <NSCoding, CALayerDelegate, UITraitEnvironment>
+/// What a popover can point at: views and bar button items.
+@protocol UIPopoverPresentationControllerSourceItem <NSObject>
+@end
+@interface UIView : UIResponder <UIPopoverPresentationControllerSourceItem, NSCoding, CALayerDelegate, UITraitEnvironment>
 @property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 @property(class, nonatomic, readonly) Class layerClass;
 - (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;

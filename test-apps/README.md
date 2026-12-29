@@ -78,6 +78,10 @@ dragged from Shop to Cart over 1.5 seconds. The first 6 seconds or so are still.
 The home indicator stays faintly visible near the bottom edge, at pixels x 380-800, y 2517-2531; leave it out of any fit.
 In dark mode `thick` and `ultraThick` are the same on every page.
 
+`shadow-probe` opens a menu over one flat color, to measure what the menu's shadow and panel do to it on iOS 18.0.
+`scripts/capture_shadow.sh` writes `shadow-probe/reference/iphone16-ios18.0/<color>-<light|dark>.png` for each color in
+`shadow-probe/colors.txt`. The home indicator is visible here too.
+
 ## Text
 
 `text-probe` shows right-to-left text, Chinese, Japanese, Korean, emoji, other scripts and paragraph styles on iOS 18.0.
