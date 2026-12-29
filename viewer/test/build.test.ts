@@ -1,0 +1,24 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { report, text } from "../src/build.ts";
+
+// The places are relative to where the command runs.
+test("a failed build becomes a list without repeats", () => {
+  const output = `[5/6] Compile Swift module Tours
+/w/Tours/A.swift:2:8: error: no such module 'MapKit'
+ 2 | import MapKit
+   |        \`- error: no such module 'MapKit'
+/w/Tours/A.swift:2:8: error: no such module 'MapKit'
+/w/Tours/B.swift:9:3: error: no such module 'MapKit'
+/w/Tours/B.swift:12:3: error: cannot find 'Map' in scope
+/w/Tours/B.swift:14:3: error: value of type 'some View' has no member 'mapStyle'
+/w/Tours/B.swift:20:3: error: missing return in instance method expected to return 'Int'
+/w/Tours/B.swift:21:3: warning: variable 'x' was never used
+error: emit-module command failed with exit code 1 (use -v to see invocation)
+ld.lld: error: undefined symbol: $s3FooV`;
+  const found = report(output, "/w");
+  assert.deepEqual(found.frameworks, [{ message: "MapKit", places: ["Tours/A.swift:2", "Tours/B.swift:9"] }]);
+  assert.deepEqual(found.names.map((p) => p.message), ["cannot find 'Map' in scope", "value of type 'some View' has no member 'mapStyle'"]);
+  assert.deepEqual(found.other.map((p) => p.message), ["missing return in instance method expected to return 'Int'", "undefined symbol: $s3FooV"]);
+  assert.match(text(found, "/log"), /MapKit   Tours\/A\.swift:2, Tours\/B\.swift:9[\s\S]*#if !TAPSIM/);
+});

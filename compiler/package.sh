@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Packs the compiler, runtimes and Swift overlay into one archive that runs from any folder.
-# usage: SWIFT_BUILD=build-dir BOOTSTRAP=usr-dir SOURCES=dir compiler/package.sh OUTPUT.tar.xz
+# usage: SWIFT_BUILD=build-dir BOOTSTRAP=usr-dir SOURCES=dir ESSENTIALS=dir compiler/package.sh OUTPUT.tar.xz
 #   SWIFT_BUILD  the Swift build folder (has bin/swift-frontend and lib/swift)
 #   BOOTSTRAP    usr folder of the stock Swift that built it; the compiler itself runs on those libraries
 #   SOURCES      folder holding gnustep-src and swift-projects, for their licenses
+#   ESSENTIALS   folder that overlay/build-essentials.sh wrote to
 # Needs patchelf, strip, clang and lld.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); B=$SWIFT_BUILD; S=$BOOTSTRAP; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
@@ -59,6 +60,9 @@ for t in clang ld.lld; do command -v "$t" > /dev/null || missing+=" $t"; done
 echo "ready: $root/bin/swiftc"
 W
 chmod +x "$P"/bin/* "$P/setup.sh"
+mkdir -p "$P/overlay/lib"; cp -r "$ESSENTIALS/essentials" "$P/overlay/"
+for l in FoundationEssentials FoundationInternationalization Dispatch; do cp "$ESSENTIALS/lib/libswift$l.so" "$P/overlay/lib/"; done
+cp "$ESSENTIALS/lib/lib_FoundationICU.so" "$P/overlay/lib/"
 SWIFTC=$P/bin/swiftc GNUSTEP_PREFIX=$P/gnustep "$here/overlay/build.sh" "$P/overlay"
 rp '$ORIGIN:$ORIGIN/../../gnustep/lib:$ORIGIN/../../usr/lib/swift/linux' "$P"/overlay/lib/*.so
 rm "$P/overlay/flags"
@@ -69,7 +73,9 @@ done
 for x in GNUstep-base:$SOURCES/gnustep-src/libs-base/COPYING.LIB GNUstep-corebase:$SOURCES/gnustep-src/libs-corebase/COPYING.LIB \
   LLVM:$SOURCES/swift-projects/llvm-project/LICENSE.TXT libdispatch:$SOURCES/swift-projects/swift-corelibs-libdispatch/LICENSE \
   BlocksRuntime:$SOURCES/swift-projects/swift-corelibs-blocksruntime/LICENSE swift-syntax:$SOURCES/swift-projects/swift-syntax/LICENSE.txt \
+  swift-collections:$SOURCES/swift-projects/swift-collections/LICENSE.txt \
   swift-foundation:$SOURCES/swift-projects/swift-foundation/LICENSE.md; do cp "${x#*:}" "$P/licenses/LICENSE-${x%%:*}.txt"; done
+cp "$here"/../licenses/{swift-foundation-icu,icu}.txt "$P/licenses/"
 cp "$here/package-readme.md" "$P/README.md"; cp "$here"/patches/LICENSE* "$P/licenses/"
 git -C "$here" rev-parse HEAD > "$P/VERSION"
 mkdir -p "$(dirname "$out")"

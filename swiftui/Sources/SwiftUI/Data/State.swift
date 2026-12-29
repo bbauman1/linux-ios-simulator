@@ -51,6 +51,14 @@ public struct State<Value>: DynamicProperty {
                        set: { location.set($0, transaction: $1) })
     }
 }
+/// An identity that lasts as long as the view that declares it.
+@propertyWrapper
+public struct Namespace: DynamicProperty {
+    public struct ID: Hashable, Sendable { let value = UUID() }
+    @State private var id = ID()
+    public init() {}
+    public var wrappedValue: ID { id }
+}
 extension State where Value: ExpressibleByNilLiteral {
     public init() { self.init(wrappedValue: nil) }
 }

@@ -1,0 +1,28 @@
+diff --git a/Sources/FoundationEssentials/ComparisonResult.swift b/Sources/FoundationEssentials/ComparisonResult.swift
+index 584dbd9..818813b 100644
+--- a/Sources/FoundationEssentials/ComparisonResult.swift
++++ b/Sources/FoundationEssentials/ComparisonResult.swift
+@@ -12,21 +12,8 @@
+ 
+ #if !FOUNDATION_FRAMEWORK
+ 
+-/// Used to indicate how items in a request are ordered, from the first one given in a method invocation or function call to the last (that is, left to right in code).
+-/// Given the function:
+-/// ```
+-/// func f(a: Int, b: Int) -> ComparisonResult
+-/// ```
+-/// If:
+-///   `a < b`   then return `.orderedAscending`. The left operand is smaller than the right operand.
+-///   `a > b`   then return `.orderedDescending`. The left operand is greater than the right operand.
+-///   `a == b`  then return `.orderedSame`. The operands are equal.
+-@frozen @available(macOS 10.0, iOS 2.0, tvOS 9.0, watchOS 2.0, *)
+-public enum ComparisonResult : Int, Sendable {
+-    case orderedAscending   = -1
+-    case orderedSame        = 0
+-    case orderedDescending  = 1
+-}
++// Declared in C, so that Objective-C methods returning NSComparisonResult give the same type.
++@_exported public import _FoundationTypes
+ 
+ #endif // !FOUNDATION_FRAMEWORK
+ 
