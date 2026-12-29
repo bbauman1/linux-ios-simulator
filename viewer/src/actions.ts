@@ -6,8 +6,8 @@ import {
   describe, describeQuery, type Element, findAll, type Frame, outline, type Query, visibleFrame, walk,
 } from "./tree.ts";
 
-/** `image` is a PNG. `settled` is false if the app was still busy when we stopped waiting. */
-export interface Result { text?: string; image?: Buffer; data?: unknown; settled?: boolean }
+/** `image` is a PNG and `video` an MP4. `settled` is false if the app was still busy when we stopped waiting. */
+export interface Result { text?: string; image?: Buffer; video?: Buffer; data?: unknown; settled?: boolean }
 
 export interface Action<S extends z.ZodRawShape = z.ZodRawShape> {
   description: string;
@@ -285,6 +285,26 @@ export const actions: Record<string, Action> = {
         }
         await sleep(100);
       }
+    },
+  }),
+
+  start_recording: action({
+    description: "Start recording a video of the screen. Touches show as dots, and still periods are cut to one second",
+    input: {},
+    run: async (sim) => {
+      await sim.settle();
+      await sim.startRecording();
+      return { text: "Recording. Use the app, then stop_recording" };
+    },
+  }),
+
+  stop_recording: action({
+    description: "Stop recording and save the video as an MP4 file. Only the first 10 minutes are kept",
+    input: { settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      const settled = sim.state.status !== "running" || await sim.settle(input.settle_timeout);
+      const { video, seconds } = await sim.stopRecording();
+      return { video, text: `${seconds.toFixed(1)} seconds`, settled };
     },
   }),
 

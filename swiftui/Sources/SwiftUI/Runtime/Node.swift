@@ -26,6 +26,17 @@ class Node {
         id = context.host.nextNodeID()
     }
 
+    /// The animation of the current changes in this part of the tree.
+    var scopedAnimation: AnimationScope { .inherited }
+    final var currentAnimation: Animation? {
+        var node: Node? = self
+        while let current = node {
+            if case .use(let animation) = current.scopedAnimation { return animation }
+            node = current.parent
+        }
+        return host.currentAnimation
+    }
+
     /// Child nodes in view order.
     var children: [Node] { [] }
 
@@ -141,6 +152,9 @@ class EvaluatingNode: Node {
         location.addDependent(self)
     }
 
+    /// Moves the view's own animation on. Returns whether there is more to come.
+    func advanceAnimation(to time: Double) -> Bool { false }
+    func startAnimation(at time: Double) {}
     /// Re-runs the user code with the current view value and environment.
     func reevaluate() {}
 
@@ -182,6 +196,7 @@ final class CompositeNode<V: View>: EvaluatingNode {
     private let properties = PropertyStore()
     private var content: (any View)?
     private var child: Node?
+    private var animated: AnimatedValue?
     override var children: [Node] { child.map { [$0] } ?? [] }
 
     override func update(_ view: any View, _ env: EnvironmentValues) {
@@ -190,6 +205,13 @@ final class CompositeNode<V: View>: EvaluatingNode {
         let environmentChanged = env.id != self.env.id
         super.update(view, env)
         let changed = old.map { !valuesMatch($0, new) } ?? true
+        if changed, let old, host.playsAnimatedValues, let animation = currentAnimation {
+            let (from, to) = (Self.animatable(old), Self.animatable(new))
+            if animated == nil { animated = AnimatedValue.make(for: to) }
+            animated?.change(from: from, to: to, animation)
+            if animated?.isOver == true { animated = nil }
+            if animated != nil { host.play(self) }
+        }
         if changed || needsEvaluation || (environmentChanged && properties.environmentChanged(env)) {
             reevaluate()
         } else if environmentChanged, let content {
@@ -199,11 +221,25 @@ final class CompositeNode<V: View>: EvaluatingNode {
 
     override func reevaluate() {
         var view = self.view as! V
+        if let animated {
+            let value = animated.current(Self.animatable(view))
+            if var container = view as? any AnimatableContainer { container.animatable = value; view = container as! V } else { view = value as! V }
+            if animated.isOver { self.animated = nil }
+        }
         properties.install(into: &view, node: self, env: env)
         host.bodyCounts[ObjectIdentifier(V.self), default: 0] += 1
         let content = evaluate { view.body }
         self.content = content
         child = reconcile(child, content, env)
+    }
+
+    override func startAnimation(at time: Double) { animated?.start(at: time) }
+    private static func animatable(_ view: V) -> Any { (view as? any AnimatableContainer)?.animatable ?? view }
+    override func advanceAnimation(to time: Double) -> Bool {
+        guard let animated, isMounted else { return false }
+        animated.advance(to: time)
+        invalidate()
+        return !animated.isOver
     }
 
     override func willUnmount() {

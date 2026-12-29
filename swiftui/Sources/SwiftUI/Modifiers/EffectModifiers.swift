@@ -127,6 +127,9 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
     /// The animation of the last change of the value, and the drawing it belongs to.
     private var active: (animation: Animation?, drawing: Int)?
     override var children: [Node] { child.map { [$0] } ?? [] }
+    override var scopedAnimation: AnimationScope {
+        if let active, active.drawing == host.drawingCount { .use(active.animation) } else { .inherited }
+    }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let old = self.view as! AnimatedView<Content, V>?
         super.update(view, env)
@@ -138,7 +141,7 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
         super.makeItems().map {
             EffectItem($0, id: host.itemID(id, $0.id), env: env) { [unowned self] node in
                 // Layout can run again later for other reasons, which this animation must not touch.
-                if let active, active.drawing == host.drawingCount { node.animation = .use(active.animation) }
+                node.animation = scopedAnimation
             }
         }
     }

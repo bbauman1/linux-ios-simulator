@@ -3,7 +3,8 @@ import Foundation
 /// Turns an `.xcstrings` file into the `.strings` and `.stringsdict` files that Foundation reads.
 enum StringCatalog {
     /// Relative path, such as `en.lproj/Localizable.strings`, to contents.
-    /// Without plurals, a string that has them gets its "other" form for every number.
+    /// Without plurals, a string that has them gets its "other" form for every number. The rules go into a `.plurals` file, which
+    /// has the contents of a `.stringsdict` but is not opened by Foundation.
     static func compile(_ path: String, plurals: Bool = true) throws -> [String: Data] {
         guard let data = FileManager.default.contents(atPath: path),
               let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -18,8 +19,8 @@ enum StringCatalog {
             if localizations[source] == nil { plain[source, default: [:]][key] = key }
             for (language, entry) in localizations {
                 if let dictionary = pluralEntry(key, entry) {
-                    if plurals { plural[language, default: [:]][key] = dictionary }
-                    else { plain[language, default: [:]][key] = otherForm(dictionary) }
+                    plural[language, default: [:]][key] = dictionary
+                    if !plurals { plain[language, default: [:]][key] = otherForm(dictionary) }
                 }
                 else if let text = text(entry) { plain[language, default: [:]][key] = text }
             }
@@ -30,7 +31,7 @@ enum StringCatalog {
                 fromPropertyList: strings, format: .xml, options: 0)
         }
         for (language, strings) in plural {
-            result["\(language).lproj/\(table).stringsdict"] = try PropertyListSerialization.data(
+            result["\(language).lproj/\(table).\(plurals ? "stringsdict" : "plurals")"] = try PropertyListSerialization.data(
                 fromPropertyList: strings, format: .xml, options: 0)
         }
         return result

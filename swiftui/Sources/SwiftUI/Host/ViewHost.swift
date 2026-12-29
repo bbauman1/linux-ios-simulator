@@ -30,6 +30,16 @@ import Foundation
     private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
     private struct WeakObserver { weak var node: Node?; let check: () -> Void }
     private var pendingAnimation: Animation?
+    /// The animation of the changes that are being applied.
+    var currentAnimation: Animation? { pendingAnimation }
+    /// Whether views with animatable data of their own run through the values in between. For hosts
+    /// that call `advance(to:)` before each frame. Without it they show the final value at once.
+    public var playsAnimatedValues = false
+    private var playing: [WeakNode] = []
+    var isPlayingValues: Bool { !playing.isEmpty }
+    func play(_ node: EvaluatingNode) { if !playing.contains(where: { $0.node === node }) { playing.append(WeakNode(node: node)) } }
+    func advanceValues(to time: Double) { playing.removeAll { $0.node?.advanceAnimation(to: time) != true } }
+
     /// How many drawings `render()` has handed out.
     private(set) var drawingCount = 0
     private var tree: RenderNode
@@ -114,11 +124,13 @@ import Foundation
 
     // MARK: Update cycle
 
-    /// Applies pending changes and returns the current drawing.
+    /// Applies pending changes and returns the current drawing. Changes that start an animation
+    /// start it at `time`, on the clock of `advance(to:)`.
     @discardableResult
-    public func render() -> RenderNode {
+    public func render(at time: Double? = nil) -> RenderNode {
         guard !isRendering else { return tree }
         update()
+        if let time { for reference in playing { reference.node?.startAnimation(at: time) } }
         isUpdateRequested = false
         animation = pendingAnimation
         pendingAnimation = nil

@@ -1,0 +1,288 @@
+{
+ "role": "application",
+ "label": "CalendarSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Mar 25, 2025",
+             "identifier": "status",
+             "value": null,
+             "frame": [
+              16,
+              80,
+              102.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "group",
+             "label": "Date",
+             "identifier": "picker",
+             "value": null,
+             "frame": [
+              16,
+              124.333,
+              361,
+              353.333
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                16,
+                124.333,
+                361,
+                353.333
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  124.333,
+                  361,
+                  353.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    124.333,
+                    361,
+                    353.333
+                   ],
+                   "children": [
+                    {
+                     "role": "button",
+                     "label": "Month",
+                     "identifier": null,
+                     "value": "April 2025",
+                     "frame": [
+                      16,
+                      140.333,
+                      361,
+                      37.667
+                     ],
+                     "children": [
+                      {
+                       "role": "button",
+                       "label": "Previous Month",
+                       "identifier": "DatePicker.PreviousMonth",
+                       "value": null,
+                       "frame": [
+                        296.333,
+                        140.333,
+                        43.333,
+                        37.667
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Next Month",
+                       "identifier": "DatePicker.NextMonth",
+                       "value": null,
+                       "frame": [
+                        339.667,
+                        140.333,
+                        43.333,
+                        37.667
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Hide year picker",
+                       "identifier": "DatePicker.Hide",
+                       "value": "April 2025",
+                       "frame": [
+                        24,
+                        140.333,
+                        105.667,
+                        37.667
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": "April 2025",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          28,
+                          144.333,
+                          83.333,
+                          29.667
+                         ],
+                         "children": []
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    194,
+                    361,
+                    275.667
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      24,
+                      215.833,
+                      345,
+                      216
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        24,
+                        215.833,
+                        345,
+                        216
+                       ],
+                       "children": [
+                        {
+                         "role": "slider",
+                         "label": null,
+                         "identifier": null,
+                         "value": 4995,
+                         "frame": [
+                          90,
+                          178.333,
+                          133,
+                          291
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "slider",
+                         "label": null,
+                         "identifier": null,
+                         "value": 2024,
+                         "frame": [
+                          228,
+                          178.333,
+                          75,
+                          291
+                         ],
+                         "children": []
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

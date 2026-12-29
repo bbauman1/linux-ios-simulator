@@ -117,6 +117,88 @@ static SrTextLayout *text(const char *s, SrParagraphStyle st, double size = 17, 
     sr_release(t); sr_release(f);
     return l;
 }
+static void paragraph_formats() {
+    // A bullet list: a tab to 20 points, and later lines indented to the same place.
+    const char *body = "\xE2\x80\xA2\tThe quick brown fox jumps over the lazy dog\nCentred\n\nEnd\n";
+    const int64_t n = 2 + 43 + 1;
+    SrText *t = sr_text_create();
+    sr_text_append(t, body, std::strlen(body), nullptr);
+    SrTabStop stops[] = {{20, SR_ALIGN_LEFT}};
+    SrParagraphFormat f = sr_paragraph_format_default();
+    f.head_indent = 20; f.tabs = stops; f.tab_count = 1; f.paragraph_spacing = 10;
+    sr_text_set_paragraph_format(t, {0, n}, &f);
+    f = sr_paragraph_format_default();
+    f.align = SR_ALIGN_CENTER; f.paragraph_spacing_before = 5; f.min_line_height = 40;
+    sr_text_set_paragraph_format(t, {n, 8}, &f);
+    SrParagraphStyle st = sr_paragraph_style_default();
+    st.max_width = 200;
+    SrTextLayout *l = sr_text_layout_create(t, &st);
+    int count = sr_text_layout_line_count(l);
+    CHECK(count >= 6);
+    SrTextLine a, b;
+    SrRect r[4];
+    CHECK(sr_text_layout_rects(l, {2, 1}, r, 4) == 1);
+    NEAR(r[0].origin.x, 20, 0.02);  // "T" at the tab stop
+    CHECK(sr_text_layout_line(l, 0, &a) && a.range.location == 0);
+    for (int i = 1; i < count; i++) {
+        CHECK(sr_text_layout_line(l, i, &b) && b.range.location == a.range.location + a.range.length);
+        if (b.range.location < n) { NEAR(b.rect.origin.x, 20, 0.01); NEAR(b.rect.origin.y, a.rect.origin.y + a.rect.size.height, 1e-6); }
+        if (b.range.location == n) {
+            NEAR(b.rect.origin.y, a.rect.origin.y + a.rect.size.height + 15, 1e-6);
+            NEAR(b.rect.origin.x + b.rect.size.width / 2, 100, 0.05);
+            NEAR(b.rect.size.height, 40, 1e-9);
+        }
+        a = b;
+    }
+    CHECK(a.range.location == sr_text_length(t) && a.range.length == 0);  // the empty last line
+    for (int64_t i = 0; i < sr_text_length(t); i++) {
+        SrRect c = sr_text_layout_caret(l, i);
+        CHECK(sr_text_layout_index_at(l, sr_point(c.origin.x + 0.2, c.origin.y + 5)) == i);
+        SrRange w = sr_text_layout_word_at(l, i);
+        CHECK(w.location <= i && i < w.location + w.length);
+    }
+    double whole = sr_text_layout_size(l).height;
+    sr_release(l);
+    for (int lines = 1; lines < count; lines++) {
+        st.max_lines = lines; st.line_break = SR_BREAK_TRUNCATE_TAIL;
+        l = sr_text_layout_create(t, &st);
+        CHECK(sr_text_layout_line_count(l) == lines && sr_text_layout_is_truncated(l) && sr_text_layout_size(l).height < whole);
+        CHECK(sr_text_layout_size(l).width <= 200.03);
+        sr_release(l);
+    }
+    st = sr_paragraph_style_default();  // no width limit
+    l = sr_text_layout_create(t, &st);
+    CHECK(sr_text_layout_line_count(l) == 5);
+    CHECK(sr_text_layout_line(l, 1, &a));
+    NEAR(a.rect.origin.x + a.rect.size.width / 2, sr_text_layout_size(l).width / 2, 0.05);
+    sr_release(l); sr_release(t);
+
+    // Right and centred stops, the default interval, and a tail indent.
+    t = sr_text_create();
+    sr_text_append(t, "a\tbcd\tef\tg", 10, nullptr);
+    SrTabStop two[] = {{100, SR_ALIGN_RIGHT}, {150, SR_ALIGN_CENTER}};
+    f = sr_paragraph_format_default();
+    f.tabs = two; f.tab_count = 2;
+    sr_text_set_paragraph_format(t, {0, 10}, &f);
+    l = sr_text_layout_create(t, nullptr);
+    CHECK(sr_text_layout_rects(l, {4, 1}, r, 4) == 1);
+    NEAR(r[0].origin.x + r[0].size.width, 100, 0.1);
+    CHECK(sr_text_layout_rects(l, {6, 2}, r, 4) >= 1);
+    NEAR(r[0].origin.x + r[0].size.width / 2, 150, 0.1);
+    CHECK(sr_text_layout_rects(l, {9, 1}, r, 4) == 1);
+    NEAR(r[0].origin.x, 168, 0.1);
+    sr_release(l); sr_release(t);
+    t = sr_text_create();
+    sr_text_append(t, "right", 5, nullptr);
+    f = sr_paragraph_format_default();
+    f.align = SR_ALIGN_RIGHT; f.tail_indent = -30;
+    sr_text_set_paragraph_format(t, {0, 5}, &f);
+    st.max_width = 200;
+    l = sr_text_layout_create(t, &st);
+    CHECK(sr_text_layout_line(l, 0, &a));
+    NEAR(a.rect.origin.x + a.rect.size.width, 170, 0.05);
+    sr_release(l); sr_release(t);
+}
 static void texts() {
     SrFont *f = sr_font_create("system", 17, 400, false);
     SrFontMetrics m = sr_font_metrics(f);
@@ -624,6 +706,32 @@ static void glass_layers() {
     CHECK(render(root, 200, 200, 2).at(200, 260)[0] > 120);         // turned: the plain fill
     sr_release(root);
 
+    // Drawn in a context, glass looks the same as on a layer.
+    root = box(sr_rect(0, 0, 200, 200), white);
+    box(sr_rect(0, 100, 200, 100), black, root);
+    glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_REGULAR, root);
+    SrContext *context = sr_context_create_bitmap(400, 400, 2);
+    SrGlassCache *cache = sr_glass_cache_create();
+    CHECK(sr_glass_cache_luminance(cache) == -1);
+    const SrGlassShape shape = {sr_rect(40, 70, 120, 60), 30};
+    const SrGlassStyle style = {SR_GLASS_REGULAR, false, none, 0};
+    for (SrGlassCache *k : {(SrGlassCache *)nullptr, cache, cache, cache}) {
+        sr_context_set_fill_color(context, white);
+        sr_context_fill_rect(context, sr_rect(0, 0, 200, 200));
+        sr_context_set_fill_color(context, black);
+        sr_context_fill_rect(context, sr_rect(0, 100, 200, 100));
+        sr_context_fill_glass(context, &shape, 1, &style, 1, k);
+        SrImage *image = sr_context_copy_image(context);
+        CHECK(read(image).v == render(root, 200, 200, 2).v);
+        sr_release(image);
+    }
+    CHECK(sr_glass_cache_luminance(cache) > 0.1 && sr_glass_cache_luminance(cache) < 0.9);
+    sr_context_fill_glass(context, nullptr, 1, &style, 1, cache);
+    sr_context_fill_glass(context, &shape, 0, &style, 1, cache);
+    sr_release(cache);
+    sr_release(context);
+    sr_release(root);
+
     // Two circles 4 points apart flow together in a container and stay apart without one.
     root = box(sr_rect(0, 0, 200, 100), black);
     SrLayer *group = box(sr_rect(0, 0, 200, 100), none, root);
@@ -728,7 +836,7 @@ static void animations() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations();
+    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

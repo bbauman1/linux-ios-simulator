@@ -225,3 +225,7 @@ h2 button { padding: 1px 8px; font-weight: 400; color: var(--quiet); }
   aside { width: auto; border-left: 0; border-top: 1px solid var(--line); }
   #elements-panel, #logs-panel { flex: none; max-height: 60dvh; }
 }
+
+#record.recording {
+  color: #d70015;
+}
