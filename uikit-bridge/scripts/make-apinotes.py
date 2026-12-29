@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Writes the .apinotes files: Swift names that Apple documents and that Swift's own import rules don't produce.
+
+Apple's rules drop needless words by themselves (addSubview:, viewWithTag: and most others), so only the
+exceptions are listed here. Names of things that uikit/ doesn't have yet do no harm.
+"""
+import pathlib, sys
+
+# Types that live inside another type in Swift. The rest are found by prefix: see nested().
+TYPES = """
+UIControlEvents UIControl.Event
+UIDatePickerMode UIDatePicker.Mode
+UIBarButtonSystemItem UIBarButtonItem.SystemItem
+UITextBorderStyle UITextField.BorderStyle
+UITextFieldDidEndEditingReason UITextField.DidEndEditingReason
+UISceneConnectionOptions UIScene.ConnectionOptions
+UISceneSessionRole UISceneSession.Role
+UISceneOpenURLOptions UIScene.OpenURLOptions
+UILayoutConstraintAxis NSLayoutConstraint.Axis
+NSLayoutRelation NSLayoutConstraint.Relation
+NSLayoutAttribute NSLayoutConstraint.Attribute
+NSLayoutFormatOptions NSLayoutConstraint.FormatOptions
+UIFontDescriptorSystemDesign UIFontDescriptor.SystemDesign
+UIFontDescriptorSymbolicTraits UIFontDescriptor.SymbolicTraits
+UIViewAutoresizing UIView.AutoresizingMask
+UIActivityIndicatorViewStyle UIActivityIndicatorView.Style
+UICollectionElementCategory UICollectionView.ElementCategory
+UICollectionViewScrollPosition UICollectionView.ScrollPosition
+UICollectionViewScrollDirection UICollectionView.ScrollDirection
+UITextContentType UITextContentType
+UIGraphicsImageRendererContext UIGraphicsImageRendererContext
+UINibOptionsKey UINib.OptionsKey
+UIImageSymbolConfiguration UIImage.SymbolConfiguration
+UIImageConfiguration UIImage.Configuration
+UIImageSymbolWeight UIImage.SymbolWeight
+UIImageSymbolScale UIImage.SymbolScale
+UIPageViewControllerNavigationOrientation UIPageViewController.NavigationOrientation
+UIStoryboardViewControllerCreator UIStoryboard.ViewControllerCreator
+UIViewAnimationOptions UIView.AnimationOptions
+UIViewAnimationCurve UIView.AnimationCurve
+UIControlContentHorizontalAlignment UIControl.ContentHorizontalAlignment
+UIControlContentVerticalAlignment UIControl.ContentVerticalAlignment
+UIUserInterfaceLayoutDirection UIUserInterfaceLayoutDirection
+UISheetPresentationControllerDetent UISheetPresentationController.Detent
+UISheetPresentationControllerDetentIdentifier UISheetPresentationController.Detent.Identifier
+UIBarButtonItemStyle UIBarButtonItem.Style
+UIListContentTextProperties UIListContentConfiguration.TextProperties
+UIListContentImageProperties UIListContentConfiguration.ImageProperties
+UITextRange UITextRange
+UITextPosition UITextPosition
+"""
+# Classes that have types inside them.
+OUTER = """UITableViewHeaderFooterView UITableViewCell UITableViewController UITableView UICollectionViewLayout UICollectionViewCell UICollectionView UIScrollView
+UINavigationItem UINavigationController UINavigationBar UITabBarItem UITabBarController UITabBar UIProgressView UIImage UIFontDescriptor UIFont UITouch UIEvent
+UIGestureRecognizer UISwipeGestureRecognizer UIAlertController UIAlertAction UIContextualAction UIApplication UIScene UIStackView UIMenuElement UIMenu UIAction UIView UILabel
+UIButton UIControl UITextField UITextView UISearchBar UISearchController UISegmentedControl UIWindow UIPageControl UIPageViewController UISplitViewController
+UIToolbar UIBlurEffect UIVibrancyEffect UIImageView UIFeedbackGenerator UIImpactFeedbackGenerator UINotificationFeedbackGenerator""".split()
+STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", "UIEventSubtype": "UIEvent.EventSubtype", "UIButtonType": "UIButton.ButtonType",
+        "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
+
+METHODS = """
+UIView viewWithTag: viewWithTag(_:)
+UIView bringSubviewToFront: bringSubviewToFront(_:)
+UIView sendSubviewToBack: sendSubviewToBack(_:)
+UIView exchangeSubviewAtIndex:withSubviewAtIndex: exchangeSubview(at:withSubviewAt:)
+UIView willMoveToWindow: willMove(toWindow:)
+UIView setNeedsDisplayInRect: setNeedsDisplay(_:)
+UIView insertSubview:belowSubview: insertSubview(_:belowSubview:)
+UIView insertSubview:aboveSubview: insertSubview(_:aboveSubview:)
+UIImage imageByApplyingSymbolConfiguration: applyingSymbolConfiguration(_:)
+UIImage +systemImageNamed: init(systemName:)
+UIImage +systemImageNamed:withConfiguration: init(systemName:withConfiguration:)
+UIImage +systemImageNamed:compatibleWithTraitCollection: init(systemName:compatibleWith:)
+UIImage +imageNamed:inBundle:withConfiguration: init(named:in:with:)
+UIFont +systemFontOfSize: systemFont(ofSize:)
+UIBarButtonItem initWithImage:style:target:action: init(image:style:target:action:)
+UIActivityIndicatorView initWithActivityIndicatorStyle: init(style:)
+UIControl actionsForTarget:forControlEvent: actions(forTarget:forControlEvent:)
+UIControl addAction:forControlEvents: addAction(_:for:)
+UIControl removeAction:forControlEvents: removeAction(_:for:)
+UIViewController addChildViewController: addChild(_:)
+UIViewController removeFromParentViewController removeFromParent()
+UIViewController willMoveToParentViewController: willMove(toParent:)
+UIViewController didMoveToParentViewController: didMove(toParent:)
+UIViewController prepareForSegue:sender: prepare(for:sender:)
+UINavigationController popToViewController:animated: popToViewController(_:animated:)
+UITableView cellForRowAtIndexPath: cellForRow(at:)
+UITextField selectAll: selectAll(_:)
+UISegmentedControl isEnabledForSegmentAtIndex: isEnabledForSegment(at:)
+UISegmentedControl setTitle:forSegmentAtIndex: setTitle(_:forSegmentAt:)
+UIStoryboardSegue initWithIdentifier:source:destination: init(identifier:source:destination:)
+UIListContentConfiguration +cellConfiguration cell()
+UIListContentConfiguration +subtitleCellConfiguration subtitleCell()
+UIListContentConfiguration +valueCellConfiguration valueCell()
+UIAlertController addTextFieldWithConfigurationHandler: addTextField(configurationHandler:)
+NSParagraphStyle +defaultParagraphStyle default()
+"""
+anchors = ""
+for relation, name in [("EqualTo", "equalTo"), ("GreaterThanOrEqualTo", "greaterThanOrEqualTo"), ("LessThanOrEqualTo", "lessThanOrEqualTo")]:
+    anchors += f"NSLayoutAnchor constraint{relation}Anchor: constraint({name}:)\n"
+    anchors += f"NSLayoutAnchor constraint{relation}Anchor:constant: constraint({name}:constant:)\n"
+    anchors += f"NSLayoutDimension constraint{relation}Constant: constraint({name}Constant:)\n"
+    anchors += f"NSLayoutDimension constraint{relation}Anchor:multiplier: constraint({name}:multiplier:)\n"
+    anchors += f"NSLayoutDimension constraint{relation}Anchor:multiplier:constant: constraint({name}:multiplier:constant:)\n"
+    system = relation.replace("To", "ToSystemSpacing")
+    for cls, word in [("NSLayoutXAxisAnchor", "After"), ("NSLayoutYAxisAnchor", "Below")]:
+        anchors += f"{cls} constraint{system}{word}Anchor:multiplier: constraint({name}SystemSpacing{word}:multiplier:)\n"
+METHODS += anchors
+
+PROPERTIES = """
+UIView layoutMarginsGuide layoutMarginsGuide
+UIColor tintColor tintColor instance=no
+UIViewController childViewControllers children
+UIViewController parentViewController parent
+UIViewController presentedViewController presentedViewController
+UIViewController presentingViewController presentingViewController
+UIListContentConfiguration directionalLayoutMargins directionalLayoutMargins
+UIScreen mainScreen main class
+UIApplication sharedApplication shared class
+UIDevice currentDevice current class
+"""
+GLOBALS = """
+UITableViewAutomaticDimension UITableView.automaticDimension
+UIViewNoIntrinsicMetric UIView.noIntrinsicMetric
+UILayoutFittingCompressedSize UIView.layoutFittingCompressedSize
+UILayoutFittingExpandedSize UIView.layoutFittingExpandedSize
+UITextFieldTextDidBeginEditingNotification UITextField.textDidBeginEditingNotification
+UITextFieldTextDidEndEditingNotification UITextField.textDidEndEditingNotification
+UITextFieldTextDidChangeNotification UITextField.textDidChangeNotification
+UIWindowSceneSessionRoleApplication UISceneSessionRole.windowApplication
+"""
+ENUMERATORS = """
+UIFontDescriptorTraitItalic traitItalic
+UIFontDescriptorTraitBold traitBold
+UIFontDescriptorTraitMonoSpace traitMonoSpace
+UIFontDescriptorTraitExpanded traitExpanded
+UIFontDescriptorTraitCondensed traitCondensed
+UIBarButtonItemStyleProminent prominent
+UIUserInterfaceIdiomPhone phone
+UIUserInterfaceIdiomPad pad
+UIControlEventAllEvents allEvents
+"""
+
+def rows(text): return [line.split(None, 2) for line in text.strip().splitlines()]
+
+def nested(name):
+    if name in STAY: return STAY[name]
+    for outer in sorted(OUTER, key=len, reverse=True):
+        if name.startswith(outer) and len(name) > len(outer) and name[len(outer)].isupper(): return f"{outer}.{name[len(outer):]}"
+
+def write(module, folder, found):
+    explicit = dict(r for r in rows(TYPES))
+    out = [f"# Written by scripts/make-apinotes.py.", f"Name: {module}"]
+    names = {}
+    for name in found: names[name] = explicit.get(name) or (nested(name) if found[name] != "class" else None)
+    names = {k: v for k, v in names.items() if v and v != k}
+    classes = {}
+    if module == "UIKit":
+        for cls, selector, swift in rows(METHODS):
+            kind = "Class" if selector.startswith("+") else "Instance"
+            classes.setdefault(cls, {}).setdefault("Methods", []).append((selector.lstrip("+"), kind, swift))
+        for cls, prop, rest in rows(PROPERTIES):
+            parts = rest.split()
+            kind = "Class" if len(parts) > 1 else "Instance"
+            classes.setdefault(cls, {}).setdefault("Properties", []).append((prop, kind, parts[0]))
+    class_names = {k for k, v in names.items() if found.get(k) == "class"}
+    if classes or class_names:
+        out.append("Classes:")
+        for cls in sorted(set(classes) | class_names):
+            out.append(f"- Name: {cls}")
+            if cls in class_names: out.append(f"  SwiftName: {names[cls]}")
+            for section in ("Methods", "Properties"):
+                rowset = classes.get(cls, {}).get(section)
+                if not rowset: continue
+                out.append(f"  {section}:")
+                for what, kind, swift in rowset:
+                    out += [f"  - {'Selector' if section == 'Methods' else 'Name'}: {chr(39)}{what}{chr(39)}", *( [f"    MethodKind: {kind}"] if section == "Methods" else [f"    PropertyKind: {kind}"]), f"    SwiftName: '{swift}'"]
+    if module == "UIKit":
+        out.append("Globals:")
+        for name, swift in (r[:2] for r in rows(GLOBALS)): out += [f"- Name: {name}", f"  SwiftName: {swift}"]
+        out.append("Enumerators:")
+        for name, swift in (r[:2] for r in rows(ENUMERATORS)): out += [f"- Name: {name}", f"  SwiftName: {swift}"]
+    for section, kind in (("Tags", "enum"), ("Typedefs", "typedef")):
+        chosen = [n for n in sorted(names) if found.get(n) in (kind,)]
+        if chosen:
+            out.append(section + ":")
+            for n in chosen: out += [f"- Name: {n}", f"  SwiftName: {names[n]}"]
+    (folder / f"{module}.apinotes").write_text("\n".join(out) + "\n")
+
+if __name__ == "__main__":
+    import re
+    headers, folder = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+    text = "\n".join(p.read_text() for p in sorted((headers / "UIKit").glob("*.h")))
+    found = {}
+    for m in re.finditer(r"NS_(?:ENUM|OPTIONS)\(\w+,\s*(\w+)\)", text): found[m[1]] = "enum"
+    for m in re.finditer(r"typedef [^;{]*?(\w+)\s+NS_(?:TYPED|STRING)\w*ENUM;", text): found[m[1]] = "typedef"
+    for m in re.finditer(r"typedef [^;{]*?\(\^(\w+)\)", text): found[m[1]] = "typedef"
+    for m in re.finditer(r"@interface (\w+)\s*(?:<[^:>]*>)?\s*:", text): found[m[1]] = "class"
+    write("UIKit", folder, found)

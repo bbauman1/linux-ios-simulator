@@ -1,0 +1,130 @@
+// The Objective-C runtime and GNUstep's Foundation as plain C, for Swift built without Objective-C interop.
+// Objects, classes, selectors and method pointers are all void *. Functions that return an object return it
+// autoreleased unless they say otherwise.
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#pragma clang assume_nonnull begin
+
+typedef void *_Nullable so_ref;
+typedef struct { double a, b; } SO2;            // CGPoint, CGSize, CGVector, UIOffset
+typedef struct { double a, b, c, d; } SO4;      // CGRect, UIEdgeInsets, NSDirectionalEdgeInsets
+typedef struct { double a, b, c, d, e, f; } SO6;  // CGAffineTransform
+typedef struct { double m[16]; } SO16;          // CATransform3D
+typedef struct { long a, b; } SORange;          // NSRange
+
+// Runtime
+void *so_sel(const char *name);
+const char *so_sel_name(void *sel);
+so_ref so_class(const char *name);
+void *so_object_class(void *object);
+so_ref so_superclass(void *cls);
+const char *so_class_name(void *cls);
+bool so_is_kind(void *object, void *cls);
+bool so_responds(void *object, void *sel);
+bool so_instances_respond(void *cls, void *sel);
+/// The method that `cls` runs for `sel`; the object's own class when `cls` is NULL.
+void *so_lookup(void *object, so_ref cls, void *sel);
+void *so_class_lookup(void *cls, void *sel);
+void *so_alloc(void *cls);                 // +1
+void *so_retain(void *object);
+void so_release(void *object);
+void *so_autorelease(void *object);
+so_ref so_copy(void *object);              // +1
+bool so_equal(void *a, void *b);
+unsigned long so_hash(void *object);
+so_ref so_description(void *object);
+void *so_pool_push(void);
+void so_pool_pop(void *pool);
+
+// Classes made for Swift classes. An instance keeps a pointer to its Swift object, and retain and release go to
+// that object, so the two live and die together.
+typedef struct {
+  void (*retain)(void *swift);
+  void (*release)(void *swift);
+  bool (*alive)(void *swift);
+  /// Objective-C code is making an instance of a Swift class: returns the Objective-C half, +1, or NULL.
+  so_ref (*create)(void *cls, void *sel, const void *_Nullable const *_Nullable arguments);
+} SOHooks;
+void so_set_hooks(SOHooks hooks);
+void *so_peer_class(const char *name, void *superclass);
+void so_peer_ready(void *cls);
+void so_add_method(void *cls, void *sel, void *imp, const char *types);
+void so_add_protocol(void *cls, const char *name);
+bool so_is_peer(void *object);
+so_ref so_swift(void *object);             // the Swift object, or NULL
+void so_set_swift(void *object, so_ref swift);
+/// The nearest class that wasn't made here.
+void *so_framework_class(void *object);
+unsigned long so_native_count(void *object);
+void so_dealloc(void *object);
+
+// Blocks
+void *so_block(void *invoke, void *context, void (*release)(void *context));  // +1
+void *so_block_context(void *block);
+void *so_block_invoke(void *block);
+void *so_block_copy(void *block);          // +1
+void so_block_release(void *block);
+
+// Foundation values
+typedef enum { SO_OTHER, SO_STRING, SO_NUMBER, SO_ARRAY, SO_DICTIONARY, SO_SET, SO_DATE, SO_URL, SO_DATA, SO_INDEX_PATH, SO_INDEX_SET,
+  SO_ATTRIBUTED, SO_BOX, SO_NULL, SO_VALUE, SO_NSERROR, SO_TIME_ZONE, SO_LOCALE, SO_CALENDAR, SO_BUNDLE, SO_CGCOLOR, SO_CGPATH, SO_CGIMAGE, SO_CGCONTEXT, SO_BLOCK, SO_CLASS } SOKind;
+SOKind so_kind(void *object);
+void *so_string(const char *utf8, long length);
+char *so_string_utf8(void *string, long *length);  // malloced
+void *so_number_int(long long v);
+void *so_number_double(double v);
+void *so_number_bool(bool v);
+double so_number_double_value(void *n);
+long long so_number_int_value(void *n);
+char so_number_type(void *n);                      // 'd', 'q' or 'B'
+void *so_array(void *_Nonnull const *_Nullable objects, long count);
+long so_count(void *collection);
+void *so_array_get(void *array, long i);
+void *so_dictionary(void *_Nonnull const *_Nullable keys, void *_Nonnull const *_Nullable values, long count);
+void *so_dictionary_keys(void *dictionary);        // an array
+void *so_dictionary_get(void *dictionary, void *key);
+void *so_set(void *_Nonnull const *_Nullable objects, long count);
+void *so_set_array(void *set);
+void *so_date(double sinceReference);
+double so_date_value(void *date);
+void *so_url(void *string);
+void *so_url_string(void *url);
+void *so_data(const void *_Nullable bytes, long count);
+const void *_Nullable so_data_bytes(void *data);
+void *so_index_path(const long *_Nullable indexes, long count);
+long so_index_path_get(void *path, long i);
+void *so_index_set(const long *_Nullable indexes, long count);
+void so_index_set_get(void *set, long *out);
+void *so_attributed(void *string);                 // mutable
+void so_attributed_set(void *attributed, void *dictionary, SORange range);
+void *so_attributed_string(void *attributed);
+void *so_attributed_at(void *attributed, long i, SORange *range);
+void *so_box(void *context, void (*release)(void *context));
+void *so_box_context(void *box);
+void *so_null(void);
+void *so_error(void *domain, long code, so_ref message);
+void *so_error_domain(void *error);
+long so_error_code(void *error);
+void *so_error_message(void *error);
+void *so_identified(SOKind kind, void *name);      // a time zone, locale, calendar or bundle
+void *so_identifier(SOKind kind, void *object);
+
+// CoreGraphics objects. The renderer's objects inside them are shared, not copied.
+void *so_cgcolor(double r, double g, double b, double a);
+void so_cgcolor_get(void *color, double *rgba);
+void *so_cgpath(void *srPath);                     // takes over one reference
+so_ref so_cgpath_sr(void *path);
+void *so_cgimage(void *srImage);                   // takes over one reference
+so_ref so_cgimage_sr(void *image);
+so_ref so_cgcontext_sr(void *context);
+
+// Written by scripts/generate.py
+extern const void *_Nonnull const so_globals[];
+extern void *_Nonnull const so_functions[];
+
+// The app's run loop and the simulator's side
+void so_each_frame(void (*frame)(void));
+void so_host_device(double width, double height, double scale, double top, double bottom);
+#pragma clang assume_nonnull end
