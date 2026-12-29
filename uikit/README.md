@@ -50,8 +50,9 @@ Each of these has a test in `tests/main.m`:
 - `UINavigationController` with large titles, bar buttons, edge swipe and search; `UITableView` with sections, self-sizing
   cells, content configurations, reuse, batch updates and swipe actions
 - `UITextField` with delegate, caret, selection, clear button and secure entry, typed into from the viewer
-- `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact look only; a tap does
-  not open the calendar), `UIActivityIndicatorView` (does not turn, no test)
+- `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact with
+  its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
+  `UIActivityIndicatorView` (does not turn, no test)
 - Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
   with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
 - `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
@@ -86,6 +87,10 @@ pixel, apart from text widths, and 1.2 to 1.7% of a page's pixels differ visibly
 `05-tasks-uikit` runs whole: list, filter, add sheet, swipe to delete, tasks kept across launches. On iOS 18.0 at most 0.8%
 of a page's pixels differ visibly, in light and dark, mostly in text.
 
+`10-calendar-uikit` runs whole. On iOS 18 its element tree matches Apple's to within half a point and 0.3% to 1.5% of pixels
+differ visibly, mostly in digits. The month's slide and the pop-up's opening are not compared with Apple's recordings, and on
+iOS 27 the calendar still has its iOS 18 look.
+
 `08-motion-uikit` runs whole. In `tests/main.m` all six curves stay within 0.1% of the distance from the positions recorded in
 Apple's iOS 18.0 simulator, after allowing for the same 3 ms start in each. Stills differ in at most 0.35% of a page's pixels.
 What a view looks like halfway through a transition has not been compared.
@@ -95,7 +100,7 @@ visibly, mostly in text and in the tab icons, which are not Apple's drawings.
 
 ## Not yet
 
-`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
+`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
 layout, pinch and rotation, PDF and SVG images. No Swift app has been compiled against
 it yet.
 

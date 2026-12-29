@@ -12,7 +12,8 @@ The interface is [`include/simrender.h`](include/simrender.h); its comments are 
 ```sh
 sudo apt-get install clang cmake ninja-build generate-ninja pkg-config git python3 \
   libharfbuzz-dev libicu-dev libfreetype-dev libpng-dev libjpeg-turbo8-dev libwebp-dev libexpat1-dev zlib1g-dev \
-  fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
+  fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
+  fonts-noto-core fonts-noto-cjk
 scripts/build-skia.sh           # once, and when it changes; fetches a pinned Skia from GitHub and builds the parts needed
 cmake -G Ninja -B build/cmake -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
 ninja -C build/cmake
@@ -105,6 +106,9 @@ rotated layers (a plain translucent fill). The neck between merging shapes is sl
 
 Apple's fonts are not included and must not be added. `"system"` is Inter, scaled to San Francisco's capital height, with
 San Francisco's line height, and widths fitted as described under "Text widths".
+
+Letters Inter lacks come from the Noto fonts, at their own size and spacing. `scripts/compare-text.py` compares text in many
+scripts with UIKit's, once `test-apps/text-probe` has Apple's captures.
 
 Fonts are looked up in `/usr/share/fonts`, or in the directories in `SIMRENDER_FONT_PATH` (separated by colons).
 Apps add their own with `sr_fonts_register_*`.

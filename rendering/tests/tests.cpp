@@ -973,6 +973,26 @@ static void repeated_images() {
     sr_release(image);
 }
 
+// Another font's letters keep their own width: Inter's spacing is not added.
+static void other_scripts() {
+    if (!sr_font_family_exists("noto sans cjk jp")) return;
+    auto width = [](const char *t, double size) {
+        SrText *x = sr_text_create();
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = sr_font_create("system", size, 400, false);
+        sr_text_append(x, t, strlen(t), &a);
+        SrParagraphStyle p = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(x, &p);
+        double w = sr_text_layout_size(l).width;
+        sr_release(l); sr_release(x); sr_release((void *)a.font);
+        return w;
+    };
+    for (double size : {13., 17., 28.}) {
+        NEAR(width("日本語", size), 3 * size, 0.01);
+        NEAR(width("A日本語", size), width("A", size) + 3 * size, 0.5);
+    }
+}
+
 // Groups are recorded, then drawn into a layer as large as their contents.
 static void groups() {
     SrColor blue = {0, 0, 1, 1}, red = {1, 0, 0, 1};
@@ -1070,7 +1090,7 @@ static void groups() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -12,6 +12,19 @@ static CGPoint Center(NSDictionary *e) {
 static void Wait(double seconds) {
   for (double t = 0; t < seconds; t += 1 / 60.0) { SIMHostAdvance(1 / 60.0); usleep(16667); }
 }
+// Starts the program again in place, as a person would after quitting it. It goes on after the steps that are done.
+static void Relaunch(int step, int failures) {
+  NSArray *args = NSProcessInfo.processInfo.arguments;
+  char **argv = calloc(args.count + 1, sizeof(char *));
+  for (NSUInteger i = 0; i < args.count; i++) argv[i] = strdup([args[i] UTF8String]);
+  setenv("SIM_FLOW_STEP", [NSString stringWithFormat:@"%d", step].UTF8String, 1);
+  setenv("SIM_FLOW_FAILURES", [NSString stringWithFormat:@"%d", failures].UTF8String, 1);
+  [NSUserDefaults.standardUserDefaults synchronize];
+  fflush(NULL);
+  execv("/proc/self/exe", argv);
+  perror("relaunch");
+  exit(1);
+}
 int SOPlayFlow(NSString *delegate) {
   BOOL dark = [Setting("SIM_SCHEME", @"light") isEqual:@"dark"];
   SIMHostSetDevice([Setting("SIM_DEVICE", @"iphone17") isEqual:@"iphone16"] ? SIMDeviceIPhone16 : SIMDeviceIPhone17);
@@ -23,8 +36,9 @@ int SOPlayFlow(NSString *delegate) {
   SIMHostLaunch(delegate);
   SIMHostAdvance(1);
   Wait(0.1);
-  int failures = 0;
+  int failures = [Setting("SIM_FLOW_FAILURES", @"0") intValue], first = [Setting("SIM_FLOW_STEP", @"0") intValue], number = 0;
   for (NSDictionary *step in steps) @autoreleasepool {
+    if (number++ < first) continue;
     for (NSString *key in step) {
       id v = step[key];
       if ([key isEqual:@"tap"] || [key isEqual:@"tapLabel"] || [key isEqual:@"swipeLeft"]) {
@@ -49,6 +63,8 @@ int SOPlayFlow(NSString *delegate) {
         if (label) tree[@"label"] = label;
         [[NSJSONSerialization dataWithJSONObject:tree options:NSJSONWritingPrettyPrinted error:NULL] writeToFile:[base stringByAppendingString:@".json"] atomically:YES];
         continue;
+      } else if ([key isEqual:@"relaunch"]) {
+        Relaunch(number, failures);
       } else { printf("skipped step %s\n", key.UTF8String); continue; }
       SIMHostAdvance(1);
       Wait(0.05);
