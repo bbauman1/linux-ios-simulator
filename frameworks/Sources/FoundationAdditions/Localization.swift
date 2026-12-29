@@ -103,7 +103,9 @@ enum Translations {
   private final class Cache: @unchecked Sendable { let lock = NSLock(); var tables: [URL: [String: Any]] = [:] }
   private static let cache = Cache()
   private static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? {
-    guard let url = bundle.url(forResource: table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable", withExtension: "stringsdict") else { return nil }
+    // simbuild names these files .plurals, because Linux Foundation crashes on keys that it finds in a .stringsdict.
+    let name = table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable"
+    guard let url = bundle.url(forResource: name, withExtension: "plurals") ?? bundle.url(forResource: name, withExtension: "stringsdict") else { return nil }
     return cache.lock.withLock {
       if let known = cache.tables[url] { return known }
       let read = (try? Data(contentsOf: url)).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any]
