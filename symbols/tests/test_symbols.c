@@ -67,6 +67,21 @@ int main(void) {
     CHECK(fabs(t.width - 2 * s.width) < 1e-9 && fabs(t.baseline - 2 * s.baseline) < 1e-9);
     sim_symbol_lookup("heart", 17, 4, SIM_SYMBOL_LARGE, &t);
     CHECK(t.width > s.width);
+
+    // Apple's sizes at 17 pt (iOS 27.2), to about a pixel.
+    static const struct { const char *name; int weight; SimSymbolScale scale; double width, height, baseline; } apple[] = {
+        {"circle", 4, 2, 19.67, 19.67, 3.67}, {"star.circle", 9, 3, 27.33, 27.33, 7.67}, {"plus.square", 4, 2, 19.33, 18, 3},
+        {"chevron.right", 4, 2, 12.67, 17.33, 2.67}, {"heart", 7, 1, 17, 15, 1.67}, {"square.and.arrow.up", 4, 2, 19, 22.67, 4},
+    };
+    for (size_t i = 0; i < sizeof apple / sizeof *apple; i++) {
+        sim_symbol_lookup(apple[i].name, 17, apple[i].weight, apple[i].scale, &s);
+        if (fabs(s.width - apple[i].width) > 0.5 || fabs(s.height - apple[i].height) > 0.5 || fabs(s.baseline - apple[i].baseline) > 0.5) {
+            printf("%s: %.2f x %.2f, baseline %.2f\n", apple[i].name, s.width, s.height, s.baseline);
+            failures++;
+        }
+    }
+    CHECK(look("ellipsis", &s) && s.baseline < 0);
+    CHECK(look("rocket", &s) == SIM_SYMBOL_MISSING);  // not an iOS name
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

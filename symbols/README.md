@@ -3,10 +3,10 @@
 Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
 someone other than Apple.
 
-- 1,595 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- 1,577 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
 - `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
   listed name, and for `a` to `z` and `0` to `50`.
-- 293 of the names are stand-ins: a related picture, not what the name says (`tortoise` is a speedometer).
+- 288 of the names are stand-ins: a related picture, not what the name says (`tortoise` is a speedometer).
   Lookup reports them as `SIM_SYMBOL_STAND_IN`.
 - Any other name gives a dashed box with a question mark, and `SIM_SYMBOL_MISSING`.
 
@@ -24,6 +24,13 @@ sim_symbol_draw(context, &symbol, &tint, 1);
 
 Outlines are vectors and take any colour, so draw them at the final size instead of scaling a bitmap.
 Names ending in an enclosure have two layers, for palette and hierarchical colours.
+
+## Sizes
+
+An app's layout depends on the size of Apple's images, so those sizes were measured on iOS 27.2 with `scripts/measure.swift`
+(`data/measurements.json`: numbers only, no artwork). Each icon is fitted into the size measured for its name. Other weights,
+scales and point sizes follow a formula that is off by 0.2 points on average over 270 measured cases (12 to 100 pt).
+Results are not rounded; Apple's are whole pixels, and rounding to the nearest pixel comes closest.
 
 ## Build and test (Ubuntu 24.04)
 
@@ -60,9 +67,8 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 
 ## Known gaps
 
-- **Sizes are estimates.** Apple's image sizes differ per symbol. `scripts/measure.swift` records them on a Mac as
-  `data/measurements.json`, and `generate.py` uses that file when it exists. It has not been run yet.
 - Nine weights map to four: ultra light and thin; light; regular and medium; semibold to black.
 - Badges and slashes are part of the main layer, so they take its colour in palette mode. There is no multicolour mode.
 - No variable values (`speaker.wave.3` at 50%), symbol effects, or mirroring for right-to-left languages.
-- The name list was written from general knowledge, not from Apple's catalogue, so some names may not exist on iOS.
+- The listed names were checked against iOS 27.2, except about 20 `.badge.<x>.fill` names. Names made on demand, such as
+  `carrot.circle`, are not checked, so one may work here and be missing on iOS.

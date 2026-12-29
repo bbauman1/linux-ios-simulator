@@ -29,7 +29,7 @@ typedef enum {  // = UIImageSymbolScale; 0 and -1 (unspecified, default) mean me
 } SimSymbolScale;
 
 typedef struct {
-    double width, height;    // UIImage.size
+    double width, height;    // UIImage.size, before rounding to whole pixels
     double baseline;         // from the bottom edge up to the text baseline; UIImage.baselineOffsetFromBottom
     SimSymbolMatch match;
     int32_t layer_count;     // 1, or 2 for names ending in .circle, .square, .rectangle and their .fill

@@ -328,11 +328,19 @@ def main():
     metrics_file = ROOT / "data/measurements.json"
     measured = json.loads(metrics_file.read_text())["symbols"] if metrics_file.exists() else {}
     names, table = bytearray(), bytearray()
+    # Leave out names that iOS does not have, so that an app's typing mistakes still show.
+    missing = set(json.loads(metrics_file.read_text())["missing"]) if metrics_file.exists() else set()
+    for name in missing & icons.keys():
+        icon = icons.pop(name)
+        if ".fill.badge." in name:  # some names put .fill last instead
+            icons.setdefault(name.replace(".fill.badge.", ".badge.") + ".fill", icon)
     ordered = sorted(icons.items(), key=lambda item: item[0].encode())
     for name, (key, _, inner, stand_in, _) in ordered:
-        width, height, baseline = measured.get(name, (0, 0, 0))  # per 100 pt, medium scale, regular
+        # At 100 pt, medium scale, regular weight. Solid and outlined versions have nearly the same size.
+        size = measured.get(name) or measured.get(name.removesuffix(".fill"))
+        width, height, baseline = size or (0, 0, -327.68)
         table += struct.pack("<IHHHHHH", len(names), glyph(key), glyph(inner), stand_in,
-                             round(width * 100), round(height * 100), round(baseline * 100))
+                             round(width * 100), round(height * 100), round(baseline * 100) + 32768)
         names += name.encode() + b"\0"
     names += b"\0" * (-len(names) % 4)
     glyph_table = b"".join(struct.pack("<4I", *entry) for entry in glyphs)

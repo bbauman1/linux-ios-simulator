@@ -12,13 +12,15 @@ typedef struct {
     uint32_t name;
     uint16_t glyph, inner;            // inner: the drawing used inside a circle or square
     uint16_t stand_in;
-    uint16_t width, height, baseline; // hundredths of a point at 100 pt, regular, medium; 0 if not measured
+    uint16_t width, height, baseline; // hundredths of a point at 100 pt, regular, medium; 0 if not measured.
+                                      // baseline has 32768 added, since it can be negative
 } Entry;
 typedef struct { uint32_t outline[4]; } Glyph;  // thin, light, regular, bold; byte offsets
 typedef struct { int16_t left, top, right, bottom; uint16_t verb_count, value_count; } Outline;
 // followed by int16 values[value_count], uint8 verbs[verb_count]
 
 enum { ENCLOSE_NONE = 0, ENCLOSE_CIRCLE, ENCLOSE_SQUARE, ENCLOSE_RECTANGLE, ENCLOSE_PORTRAIT, ENCLOSE_APP, ENCLOSE_FILLED = 8 };
+static const char *const kEnclosureNames[6] = {"", "circle", "square", "rectangle", "rectangle.portrait", "app"};
 typedef struct { double half_width, half_height, radius; } Enclosure;
 static const Enclosure kEnclosures[6] = {{0, 0, 0}, {104, 104, 104}, {96, 96, 40}, {116, 88, 32}, {88, 116, 32}, {96, 96, 50}};
 
@@ -26,10 +28,12 @@ static const Enclosure kEnclosures[6] = {{0, 0, 0}, {104, 104, 104}, {96, 96, 40
 #define CAP_HEIGHT 0.7045    // San Francisco's, in ems: icons are centred on it
 static const double kStroke[4] = {8, 12, 16, 24};
 
-// Sizes, in ems. Apple's image sizes are facts an app's layout depends on; see data/measurements.json.
-#define CIRCLE_SIZE 1.05     // diameter of "circle" at medium scale
-#define MARGIN 0.06          // empty edge around the ink
-static const double kScale[4] = {1, 0.785, 1, 1.28};
+// Sizes, in ems, fitted to the image sizes in data/measurements.json (UIKit, iOS 27.2).
+// An image side is measured * kScale + kWeight: heavier strokes add the same amount whatever the scale.
+#define CIRCLE_SIZE 0.996    // diameter of "circle" at medium scale: its image less the margins
+#define MARGIN 0.087         // empty edge around the ink
+static const double kScale[4] = {1, 0.788, 1, 1.299};
+static const double kWeight[10] = {0, -0.0551, -0.0428, -0.0232, 0, 0.0091, 0.0197, 0.0324, 0.052, 0.0672};
 
 static const Header *header(void) { return (const Header *)sim_symbols_data; }
 static const Entry *entries(void) { return (const Entry *)(header() + 1); }
@@ -132,20 +136,32 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
     symbol.impl.glyph = glyph;
     symbol.impl.stroke = stroke;
 
-    double size = point_size * kScale[scale >= 1 && scale <= 3 ? scale : 0];
-    double margin = MARGIN * size;
-    double k = CIRCLE_SIZE * size / 208;
-    if (!shape && entry->width) {
-        symbol.width = entry->width * size / 10000;
-        symbol.height = entry->height * size / 10000;
-        symbol.baseline = entry->baseline * size / 10000;
-        double fit_x = (symbol.width - 2 * margin) / (right - left), fit_y = (symbol.height - 2 * margin) / (bottom - top);
-        k = fit_x < fit_y ? fit_x : fit_y;
+    double factor = kScale[scale >= 1 && scale <= 3 ? scale : 0], extra = kWeight[weight < 0 || weight > 9 ? 0 : weight];
+    double margin = MARGIN * factor, k = CIRCLE_SIZE * factor / 208;  // in ems from here on
+    // Every icon in a circle has the size of "circle", and so on.
+    const Entry *sized = shape ? find(kEnclosureNames[shape], strlen(kEnclosureNames[shape])) : entry;
+    double ink_width = right - left, ink_height = bottom - top, width, height, off_center;
+    if (sized->width) {
+        width = sized->width / 1e4 * factor + extra;
+        height = sized->height / 1e4 * factor + extra;
+        off_center = (sized->baseline - 32768 - sized->height / 2.0) / 1e4 + CAP_HEIGHT / 2;
+        double fit_x = (width - 2 * margin) / ink_width, fit_y = (height - 2 * margin) / ink_height;
+        double fit = fit_x < fit_y ? fit_x : fit_y;
+        // Where our picture has other proportions than Apple's, let it use the margins before it gets too small.
+        double loose_x = width / ink_width, loose_y = height / ink_height;
+        double loose = loose_x < loose_y ? loose_x : loose_y;
+        if (fit < 0.8 * k) fit = loose < 0.8 * k ? loose : 0.8 * k;
+        k = fit;
     } else {
-        symbol.width = (right - left) * k + 2 * margin;
-        symbol.height = (bottom - top) * k + 2 * margin;
-        symbol.baseline = (bottom - 128) * k + margin - CAP_HEIGHT / 2 * point_size;
+        k += extra / 208;
+        width = ink_width * k + 2 * margin;
+        height = ink_height * k + 2 * margin;
+        off_center = ((bottom + top) / 2 - 128) * k / factor;
     }
+    symbol.width = width * point_size;
+    symbol.height = height * point_size;
+    symbol.baseline = (height / 2 - CAP_HEIGHT / 2 + off_center * factor) * point_size;
+    k *= point_size;
     symbol.impl.scale = k;
     symbol.impl.x = symbol.width / 2 - k * (left + right) / 2;
     symbol.impl.y = symbol.height / 2 - k * (top + bottom) / 2;
