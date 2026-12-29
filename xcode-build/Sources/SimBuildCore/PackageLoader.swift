@@ -96,6 +96,11 @@ final class PackageLoader {
     /// Asks SwiftPM to resolve everything together, through a package that depends on all of it.
     private func resolve(local: [String], remote: [RemotePackage],
                          resolvedFiles: [String]) throws -> [(identity: String, path: String)] {
+        // A package opened by itself is resolved as itself, which also covers what its tests and
+        // targets without a product need.
+        if remote.isEmpty, local.count == 1 {
+            return try resolve(package: local[0], scratch: options.locations.packages.appending(path: "root-build"), changed: false)
+        }
         let directory = options.locations.packages
         var lines: [String] = []
         var seen: Set<String> = []
@@ -116,7 +121,6 @@ final class PackageLoader {
 
         """
         let changed = try Files.writeIfChanged(manifest, to: directory.appending(path: "Package.swift"))
-        let state = directory.appending(path: ".build/workspace-state.json")
         let pins = resolvedFiles.first(where: Files.exists)
         var pinsChanged = false
         if let pins, let data = FileManager.default.contents(atPath: pins) {
@@ -124,15 +128,29 @@ final class PackageLoader {
             pinsChanged = try Files.writeIfChanged(data, to: directory.appending(path: "Xcode.resolved"))
             if pinsChanged { try Files.writeIfChanged(data, to: directory.appending(path: "Package.resolved")) }
         }
-        if changed || pinsChanged || !Files.exists(state) || options.updatePackages {
-            let result = try runProcess([options.toolchain.hostSwift, "package", "--package-path", directory, "resolve"])
+        return try resolve(package: directory, scratch: directory.appending(path: ".build"), changed: changed || pinsChanged)
+    }
+
+    private func resolve(package: String, scratch: String, changed: Bool) throws -> [(identity: String, path: String)] {
+        let state = scratch.appending(path: "workspace-state.json")
+        let manifest = scratch.appending(path: "simbuild-manifest.swift")
+        let manifestChanged = try FileManager.default.contents(atPath: package.appending(path: "Package.swift"))
+            .map { try Files.writeIfChanged($0, to: manifest) } ?? true
+        let incomplete = scratch.appending(path: "simbuild-incomplete")
+        if changed || manifestChanged || options.updatePackages { try? FileManager.default.removeItem(atPath: incomplete) }
+        if Files.exists(incomplete) { return checkouts(in: scratch) }
+        if changed || manifestChanged || !Files.exists(state) || options.updatePackages {
+            let result = try runProcess([options.toolchain.hostSwift, "package", "--package-path", package,
+                                         "--scratch-path", scratch, "resolve"])
             guard result.status == 0 else {
                 // Binary downloads come last and cannot run on Linux anyway, so carry on when they fail.
-                let failures = result.errors.split(separator: "\n").filter { $0.contains("error:") }
+                let failures = result.errors.split(separator: "\n").filter { $0.contains("error:") && !$0.hasSuffix("fatalError") }
                 if !failures.isEmpty, failures.allSatisfy({ $0.contains("binary target") }) {
                     graph.diagnostics.warn("some binary-only packages could not be downloaded; they need stand-ins anyway")
-                    return checkouts(in: directory)
+                    try Files.writeIfChanged("", to: incomplete)
+                    return checkouts(in: scratch)
                 }
+                try? FileManager.default.removeItem(atPath: manifest)
                 let reason = (result.errors + result.output).split(separator: "\n").filter { $0.contains("error:") }
                 graph.diagnostics.error("package resolution failed: " + (reason.isEmpty ? result.errors.trimmed
                     : reason.joined(separator: "; ")))
@@ -150,13 +168,13 @@ final class PackageLoader {
                 return (identity, location)
             }
             guard let subpath = entry["subpath"] as? String else { return nil }
-            return (identity, directory.appending(path: ".build/checkouts/" + subpath))
+            return (identity, scratch.appending(path: "checkouts/" + subpath))
         }
     }
 
     /// The packages that were fetched before SwiftPM gave up.
-    private func checkouts(in directory: String) -> [(identity: String, path: String)] {
-        let folder = directory.appending(path: ".build/checkouts")
+    private func checkouts(in scratch: String) -> [(identity: String, path: String)] {
+        let folder = scratch.appending(path: "checkouts")
         return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
             .map { (packageIdentity($0), folder.appending(path: $0)) }
             .filter { Files.exists($0.1.appending(path: "Package.swift")) }
