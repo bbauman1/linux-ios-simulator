@@ -73,6 +73,11 @@ Changes are animated by passing each tree to `Animator.update(_:animation:at:)` 
 `playsAnimatedValues`, call `advance(to:)` before each frame and `render(at:)` with the same clock. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
 without playing animations; with `SIM_RECORD=60` it also saves every frame at 60 frames per second.
 
+## Macros
+
+`@Entry`, `#Preview` and `@Previewable` are in `Sources/SwiftUIMacros`. `scripts/build-module.sh` builds them into `plugins/` of its
+output, and code that uses them needs `-plugin-path` with that folder. `#Preview` expands to nothing.
+
 ## Core Graphics types
 
 With `SIMFRAMEWORKS_DIR` set to the output of `frameworks/scripts/build.sh`, SwiftUI uses and re-exports the `CoreGraphics`
@@ -101,10 +106,10 @@ portable tests pass here; the other one checks how a key path is printed.
 - Swipe buttons and the keyboard are not drawn.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
-- Previews compile but never run. `#Preview` is missing.
+- Previews compile but never run.
 - Tap, long press and drag gestures work, with one finger. Pinching, rotating and combining gestures are missing. Swiping back
   from the edge pops the screen but does not follow the finger.
-- String catalogs, Markdown in text, `@Entry` and `onMove` are missing.
+- String catalogs, Markdown in text and `onMove` are missing.
 - Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.
