@@ -1,4 +1,4 @@
-# linux-ios-simulator
+# tapsim
 
 Run iOS apps on Linux, from source, without a Mac. Your app is built from its Xcode project into a native Linux program,
 against independently written versions of SwiftUI, UIKit and Apple's other frameworks. Use it in a browser, or let a coding agent drive it.
@@ -7,7 +7,7 @@ against independently written versions of SwiftUI, UIKit and Apple's other frame
 
 <p align="center"><img src="docs/images/demo.gif" width="300" alt="Scrolling a SwiftUI shop app, opening a product and adding it to the cart"></p>
 
-*Recorded with `./sim`. Everything pictured here was drawn on Linux. None of it comes from Apple's simulator.*
+*Recorded with `./tapsim`. Everything pictured here was drawn on Linux. None of it comes from Apple's simulator.*
 
 **SwiftUI test apps**, built from unmodified source:
 
@@ -51,19 +51,19 @@ Start a session with access to this repository (it is private for now) and paste
 ```text
 Install the iOS simulator from https://github.com/bbauman1/linux-ios-simulator in this session and show me an app running in it.
 
-1. Clone the repository if it isn't here yet, and run ./sim setup in it. It takes 7 to 15 minutes, so run it in the
+1. Clone the repository if it isn't here yet, and run ./tapsim setup in it. It takes 7 to 15 minutes, so run it in the
    background and wait until it prints "Ready".
-2. Run ./sim run test-apps/06-store-swiftui --background
-3. Run ./sim start_recording, then use the app: ./sim tree shows what is on screen, ./sim tap label="Cart" taps something,
-   and ./sim help lists the rest. Add something to the cart.
-4. Run ./sim screenshot out=screen.png and ./sim stop_recording out=demo.mp4, then ./sim stop
+2. Run ./tapsim run test-apps/06-store-swiftui --background
+3. Run ./tapsim start_recording, then use the app: ./tapsim tree shows what is on screen, ./tapsim tap label="Cart" taps something,
+   and ./tapsim help lists the rest. Add something to the cart.
+4. Run ./tapsim screenshot out=screen.png and ./tapsim stop_recording out=demo.mp4, then ./tapsim stop
 5. Send me the screenshot and the video.
 
 If a step fails, show me the error. STATUS.md says what isn't supported yet.
 ```
 
 To see your own app, ask for its folder, the one with the `.xcodeproj`, instead of `test-apps/06-store-swiftui`.
-Apps look like iOS 18. Add `--ios 27` to `./sim run` for Liquid Glass.
+Apps look like iOS 18. Add `--ios 27` to `./tapsim run` for Liquid Glass.
 
 ### On your own machine
 
@@ -71,26 +71,26 @@ You need Ubuntu 24.04 (x86_64), Node.js 22.18 or later, and about 4 GB of disk s
 
 ```sh
 git clone https://github.com/bbauman1/linux-ios-simulator && cd linux-ios-simulator
-./sim setup                                # once, about 7 minutes on 4 cores
-./sim run test-apps/03-contacts-swiftui    # prints a link to open in your browser
+./tapsim setup                                # once, about 7 minutes on 4 cores
+./tapsim run test-apps/03-contacts-swiftui    # prints a link to open in your browser
 ```
 
-Run `./sim setup` again after pulling. It rebuilds only what changed.
+Run `./tapsim setup` again after pulling. It rebuilds only what changed.
 
 ## Use
 
-`./sim run <app folder>` stays in the foreground. Add `--background` to get your terminal back, then:
+`./tapsim run <app folder>` stays in the foreground. Add `--background` to get your terminal back, then:
 
 | Command | What it does |
 | --- | --- |
-| `./sim tree` | Lists what is on screen |
-| `./sim tap label="Bea Barnes"` | Taps something |
-| `./sim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
-| `./sim start_recording`, then `./sim stop_recording out=demo.mp4` | Records a video. Touches show as dots |
-| `./sim stop` | Stops the app |
-| `./sim help` | Lists everything else: typing, swiping, dark mode, links, logs |
+| `./tapsim tree` | Lists what is on screen |
+| `./tapsim tap label="Bea Barnes"` | Taps something |
+| `./tapsim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
+| `./tapsim start_recording`, then `./tapsim stop_recording out=demo.mp4` | Records a video. Touches show as dots |
+| `./tapsim stop` | Stops the app |
+| `./tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |
 
-Coding agents can also connect over MCP, with `./sim mcp`.
+Coding agents can also connect over MCP, with `./tapsim mcp`.
 
 ## To do
 

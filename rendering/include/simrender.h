@@ -1,4 +1,4 @@
-// SimRender: drawing, text and layer tree for the Linux iOS simulator.
+// SimRender: drawing, text and layer tree for tapsim.
 //
 // Plain C interface, so Swift, Objective-C and C++ can all call it. UIKit,
 // Core Graphics, Core Text, Core Animation and SwiftUI shims sit on top.
