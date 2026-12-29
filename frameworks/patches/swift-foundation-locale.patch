@@ -1,0 +1,46 @@
+diff --git a/Sources/FoundationEssentials/Locale/Locale_Cache.swift b/Sources/FoundationEssentials/Locale/Locale_Cache.swift
+index 96b8c36..f587f8b 100644
+--- a/Sources/FoundationEssentials/Locale/Locale_Cache.swift
++++ b/Sources/FoundationEssentials/Locale/Locale_Cache.swift
+@@ -285,19 +285,37 @@ struct LocaleCache : Sendable, ~Copyable {
+         return preferredLocaleID
+     }
+ #else
++    /// What an iOS app gets from the device's settings: launch arguments (-AppleLocale de_DE -AppleLanguages "(de, en)"),
++    /// or else SIM_LOCALE and SIM_LANGUAGES (separated by commas), or else US English.
++    private static let settings: (locale: String, languages: [String]) = {
++        func setting(_ argument: String, _ variable: String) -> String? {
++            let arguments = CommandLine.arguments
++            if let index = arguments.firstIndex(of: argument), index + 1 < arguments.count { return arguments[index + 1] }
++            return ProcessInfo.processInfo.environment[variable].flatMap { $0.isEmpty ? nil : $0 }
++        }
++        let languages = (setting("-AppleLanguages", "SIM_LANGUAGES") ?? "")
++            .split(whereSeparator: { "(), \"\n".contains($0) }).map(String.init)
++        let locale = setting("-AppleLocale", "SIM_LOCALE")
++        guard let first = languages.first else {
++            let locale = locale ?? "en_US"
++            return (locale, [String(locale.prefix(while: { $0 != "@" }).map { $0 == "_" ? "-" : $0 })])
++        }
++        return (locale ?? String(first.map { $0 == "-" ? "_" : $0 }), languages)
++    }()
++
+     func preferences() -> (LocalePreferences, Bool) {
+         var prefs = LocalePreferences()
+-        prefs.locale = "en_001"
+-        prefs.languages = ["en-001"]
++        prefs.locale = Self.settings.locale
++        prefs.languages = Self.settings.languages
+         return (prefs, true)
+     }
+ 
+     func preferredLanguages(forCurrentUser: Bool) -> [String] {
+-        [Locale.canonicalLanguageIdentifier(from: "en-001")]
++        Self.settings.languages.map { Locale.canonicalLanguageIdentifier(from: $0) }
+     }
+ 
+     func preferredLocale() -> String? {
+-        "en_001"
++        Self.settings.locale
+     }
+ #endif
+ 

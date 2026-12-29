@@ -1,9 +1,60 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
 
-static BOOL Dark(UIView *v) { return v.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark; }
 static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? d : l; }]; }
+static BOOL Is(UIViewController *vc, Class c) { return [vc isKindOfClass:c]; }
 
+UITransitionContextViewControllerKey const UITransitionContextFromViewControllerKey = @"UITransitionContextFromViewController", UITransitionContextToViewControllerKey = @"UITransitionContextToViewController";
+UITransitionContextViewKey const UITransitionContextFromViewKey = @"UITransitionContextFromView", UITransitionContextToViewKey = @"UITransitionContextToView";
+UISheetPresentationControllerDetentIdentifier const UISheetPresentationControllerDetentIdentifierMedium = @"com.apple.UIKit.medium", UISheetPresentationControllerDetentIdentifierLarge = @"com.apple.UIKit.large";
+CGFloat const UISheetPresentationControllerDetentInactive = -1, UISheetPresentationControllerAutomaticDimension = CGFLOAT_MAX;
+
+#pragma mark Coordinator
+@implementation SIMTransitionCoordinator { UIView *_container; UIViewController *_from, *_to; NSMutableArray *_alongside, *_after; BOOL _ran; }
+static SIMTransitionCoordinator *gCoordinator;
++ (SIMTransitionCoordinator *)current { return gCoordinator; }
++ (instancetype)beginIn:(UIView *)container from:(UIViewController *)from to:(UIViewController *)to animated:(BOOL)a duration:(NSTimeInterval)d {
+  SIMTransitionCoordinator *c = [self new];
+  c->_container = container; c->_from = from; c->_to = to; c->_animated = a; c->_transitionDuration = a ? d : 0;
+  c->_presentationStyle = UIModalPresentationNone;
+  c->_alongside = [NSMutableArray new]; c->_after = [NSMutableArray new];
+  return gCoordinator = c;
+}
+- (BOOL)concerns:(UIViewController *)vc {
+  for (UIViewController *v = vc; v; v = v.parentViewController) if (v == _from || v == _to || v == _from.navigationController || v == _to.navigationController) return YES;
+  return NO;
+}
+- (void)run { _ran = YES; for (void (^b)(id) in [_alongside copy]) b(self); [_alongside removeAllObjects]; }
+- (void)end { if (gCoordinator == self) gCoordinator = nil; NSArray *all = [_after copy]; [_after removeAllObjects]; for (void (^b)(id) in all) b(self); }
+- (BOOL)animateAlongsideTransition:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))animation completion:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))completion {
+  if (completion) [_after addObject:[completion copy]];
+  if (animation && !_ran) [_alongside addObject:[animation copy]];
+  return !animation || !_ran;
+}
+- (BOOL)initiallyInteractive { return NO; }
+- (BOOL)isInteractive { return NO; }
+- (BOOL)isCancelled { return NO; }
+- (UIView *)containerView { return _container; }
+- (UIViewController *)viewControllerForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewControllerKey] ? _from : [k isEqual:UITransitionContextToViewControllerKey] ? _to : nil; }
+- (UIView *)viewForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewKey] ? _from.view : [k isEqual:UITransitionContextToViewKey] ? _to.view : nil; }
+@end
+
+#pragma mark Views
+@interface SIMStage : UITransitionView
+@property(nonatomic, weak) UIPresentationController *controller;
+@property(nonatomic, copy) BOOL (^passes)(CGPoint, UIView *);  // let this touch through to the screen behind
+@end
+@implementation SIMStage
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
+  UIView *v = [super hitTest:p withEvent:e];
+  return _passes && _passes(p, v) ? nil : v;
+}
+- (void)layoutSubviews {
+  [_controller containerViewWillLayoutSubviews];
+  [super layoutSubviews];
+  [_controller containerViewDidLayoutSubviews];
+}
+@end
 @interface UIDimmingView : UIView
 @property(nonatomic, copy) dispatch_block_t tapped;
 @end
@@ -11,44 +62,282 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { if (_tapped) _tapped(); }
 @end
+// Measured on iOS 18.0: 36 by 5 points, 5 below the sheet's top edge.
+@interface _UIGrabber : UIControl
+@end
+@implementation _UIGrabber
+- (instancetype)init {
+  if ((self = [super initWithFrame:CGRectMake(0, 0, 76, 25)])) {
+    UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(20, 9.67, 36, 5)];
+    bar.backgroundColor = Pair([UIColor colorWithRed:199 / 255.0 green:199 / 255.0 blue:200 / 255.0 alpha:1], [UIColor colorWithRed:98 / 255.0 green:98 / 255.0 blue:103 / 255.0 alpha:1]);
+    bar.layer.cornerRadius = 2.5;
+    bar.userInteractionEnabled = NO;
+    [self addSubview:bar];
+  }
+  return self;
+}
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (NSString *)accessibilityLabel { return @"Sheet Grabber"; }
+- (NSArray *)simAccessibilityChildren { return @[]; }
+@end
 
-// One presentation: the views it adds to the window, and what it did to the screen below.
-@interface SIMPresentation : NSObject <UIGestureRecognizerDelegate>
+// The bubble. Measured on iOS 18.0: corners of 13 points and an arrow 13 points high.
+static const CGFloat kArrow = 13, kBubble = 13;
+@interface _UIPopoverView : UIView
+@property(nonatomic) UIPopoverArrowDirection arrow;
+@property(nonatomic) CGFloat tip;  // where the arrow points, along its edge
+@property(nonatomic) UIColor *fill;
+@property(nonatomic) UIView *content;
+@end
+@implementation _UIPopoverView { UIView *_shadow, *_plate, *_nook, *_tip45; CAShapeLayer *_hole, *_clip; }
+- (instancetype)init {
+  if ((self = [super initWithFrame:CGRectZero])) {
+    _shadow = [UIView new];
+    _shadow.userInteractionEnabled = NO;
+    _shadow.layer.shadowOpacity = 0.21; _shadow.layer.shadowRadius = 70; _shadow.layer.shadowOffset = CGSizeZero;
+    _hole = [CAShapeLayer new]; _hole.fillRule = kCAFillRuleEvenOdd;
+    _shadow.layer.mask = _hole;
+    _plate = [UIView new];
+    _plate.userInteractionEnabled = NO;
+    _plate.layer.cornerRadius = kBubble; _plate.layer.cornerCurve = kCACornerCurveContinuous;
+    _plate.clipsToBounds = YES;
+    // A masked layer sees no backdrop, so the arrow is a turned square that sticks out of the edge.
+    _nook = [UIView new];
+    _nook.userInteractionEnabled = NO; _nook.clipsToBounds = YES;
+    _tip45 = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 27.6 / M_SQRT2, 27.6 / M_SQRT2)];
+    _tip45.transform = CGAffineTransformMakeRotation(M_PI_4);
+    _tip45.layer.cornerRadius = 3; _tip45.clipsToBounds = YES;
+    [_nook addSubview:_tip45];
+    _clip = [CAShapeLayer new];
+    [self addSubview:_shadow]; [self addSubview:_plate]; [self addSubview:_nook];
+  }
+  return self;
+}
+- (void)setContent:(UIView *)c { _content = c; c.layer.mask = _clip; [self addSubview:c]; }
+- (void)simMaterial { for (UIView *v in @[ _plate, _tip45 ]) { v.backgroundColor = _fill; SIMSetMaterial(v.layer, SR_MATERIAL_REGULAR, self.traitCollection, !_fill); } }
+- (void)didMoveToWindow { [super didMoveToWindow]; [self simMaterial]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
+- (void)setFill:(UIColor *)f { _fill = f; [self simMaterial]; }
+- (UIEdgeInsets)room { return UIEdgeInsetsMake(_arrow == UIPopoverArrowDirectionUp ? kArrow : 0, _arrow == UIPopoverArrowDirectionLeft ? kArrow : 0, _arrow == UIPopoverArrowDirectionDown ? kArrow : 0, _arrow == UIPopoverArrowDirectionRight ? kArrow : 0); }
+- (UIBezierPath *)outline:(CGFloat)overlap {
+  CGRect b = UIEdgeInsetsInsetRect(self.bounds, self.room);
+  UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:kBubble];
+  if (_arrow == UIPopoverArrowDirectionUnknown) return p;
+  // Drawn pointing down from the origin, then turned and moved into place.
+  UIBezierPath *a = [UIBezierPath bezierPath];
+  [a moveToPoint:CGPointMake(-15.5, -overlap)];
+  [a addLineToPoint:CGPointMake(-15.5, 0)];
+  [a addCurveToPoint:CGPointMake(-11.5, 1.8) controlPoint1:CGPointMake(-13.6, 0) controlPoint2:CGPointMake(-12.7, 0.6)];
+  [a addLineToPoint:CGPointMake(-2.3, 11.3)];
+  [a addCurveToPoint:CGPointMake(2.3, 11.3) controlPoint1:CGPointMake(-0.9, 12.9) controlPoint2:CGPointMake(0.9, 12.9)];
+  [a addLineToPoint:CGPointMake(11.5, 1.8)];
+  [a addCurveToPoint:CGPointMake(15.5, 0) controlPoint1:CGPointMake(12.7, 0.6) controlPoint2:CGPointMake(13.6, 0)];
+  [a addLineToPoint:CGPointMake(15.5, -overlap)];
+  [a closePath];
+  CGAffineTransform t = _arrow == UIPopoverArrowDirectionDown ? CGAffineTransformMakeTranslation(_tip, CGRectGetMaxY(b))
+      : _arrow == UIPopoverArrowDirectionUp ? CGAffineTransformMake(-1, 0, 0, -1, _tip, CGRectGetMinY(b))
+      : _arrow == UIPopoverArrowDirectionLeft ? CGAffineTransformMake(0, -1, -1, 0, CGRectGetMinX(b), _tip) : CGAffineTransformMake(0, 1, 1, 0, CGRectGetMaxX(b), _tip);
+  [a applyTransform:t];
+  [p appendPath:a];
+  return p;
+}
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGRect all = self.bounds, b = UIEdgeInsetsInsetRect(all, self.room);
+  _shadow.frame = _content.frame = all;
+  _plate.frame = b;
+  _nook.hidden = _arrow == UIPopoverArrowDirectionUnknown;
+  if (_arrow == UIPopoverArrowDirectionDown || _arrow == UIPopoverArrowDirectionUp) {
+    BOOL down = _arrow == UIPopoverArrowDirectionDown;
+    _nook.frame = CGRectMake(_tip - 14, down ? CGRectGetMaxY(b) : 0, 28, kArrow);
+    _tip45.center = CGPointMake(14, down ? 0 : kArrow);
+  } else {
+    BOOL right = _arrow == UIPopoverArrowDirectionRight;
+    _nook.frame = CGRectMake(right ? CGRectGetMaxX(b) : 0, _tip - 14, kArrow, 28);
+    _tip45.center = CGPointMake(right ? 0 : kArrow, 14);
+  }
+  UIBezierPath *shape = [self outline:0], *hole = [UIBezierPath bezierPathWithRect:CGRectInset(self.bounds, -400, -400)];
+  _clip.path = [self outline:0.5].CGPath;
+  _shadow.layer.shadowPath = shape.CGPath;
+  [hole appendPath:shape];
+  _hole.path = hole.CGPath;
+}
+@end
+
+#pragma mark Detents
+@interface SIMDetentContext : NSObject <UISheetPresentationControllerDetentResolutionContext>
+@property(nonatomic) UITraitCollection *containerTraitCollection;
+@property(nonatomic) CGFloat maximumDetentValue;
+@end
+@implementation SIMDetentContext
+@end
+@implementation UISheetPresentationControllerDetent { CGFloat (^_resolver)(id); }
++ (instancetype)customDetentWithIdentifier:(NSString *)i resolver:(CGFloat (^)(id<UISheetPresentationControllerDetentResolutionContext>))r {
+  UISheetPresentationControllerDetent *d = [self new];
+  d->_identifier = [i copy] ?: NSUUID.UUID.UUIDString; d->_resolver = [r copy];
+  return d;
+}
+// Measured on iOS 18.0: 419 1/3 of 749 points.
++ (instancetype)mediumDetent { return [self customDetentWithIdentifier:UISheetPresentationControllerDetentIdentifierMedium resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> c) { return c.maximumDetentValue * 0.56; }]; }
++ (instancetype)largeDetent { return [self customDetentWithIdentifier:UISheetPresentationControllerDetentIdentifierLarge resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> c) { return c.maximumDetentValue; }]; }
+- (CGFloat)resolvedValueInContext:(id<UISheetPresentationControllerDetentResolutionContext>)c { return _resolver(c); }
+@end
+
+#pragma mark One presentation
+// The views it adds to the window, and what it did to the screen below.
+@interface SIMPresentation : NSObject <UIGestureRecognizerDelegate, UIViewControllerContextTransitioning>
 @property(nonatomic) UIViewController *shown;
 @property(nonatomic, weak) UIViewController *below;
-@property(nonatomic) UIView *stage, *card;
+@property(nonatomic) UIPresentationController *controller;
+@property(nonatomic) SIMStage *stage;
+@property(nonatomic) UIView *card;
 @property(nonatomic) UIDimmingView *dim;
 @property(nonatomic) UIModalPresentationStyle style;
 @property(nonatomic) UIPanGestureRecognizer *pan;
-@property(nonatomic) BOOL busy;
+@property(nonatomic) BOOL busy, leaving;
+@property(nonatomic, getter=isAnimated) BOOL animated;
+@property(nonatomic) CGFloat height;  // of a sheet
+@property(nonatomic) _UIGrabber *grabber;
 @property(nonatomic) dispatch_block_t finish;
+@property(nonatomic, copy) void (^complete)(BOOL);
+@property(nonatomic) CGRect firstFrame, lastFrame;
+@end
+@interface UIPresentationController ()
+@property(nonatomic, weak) SIMPresentation *simPresentation;
+@property(nonatomic, readwrite) UIViewController *presentingViewController;
+@property(nonatomic, weak) UIView *simPresentedView;
+@end
+@interface UISheetPresentationController ()
+@property(nonatomic) BOOL simAnimating;
+@end
+@interface UIPopoverPresentationController ()
+@property(nonatomic, readwrite) UIPopoverArrowDirection arrowDirection;
 @end
 @interface UIViewController (SIMPresenting)
 @property(nonatomic) SIMPresentation *simPresentation;  // of what this controller presents
 @property(nonatomic, weak) UIViewController *simPresenter;
+@property(nonatomic) UIPresentationController *simController;
 @end
 
 @implementation SIMPresentation
-- (BOOL)sheet { return _style == UIModalPresentationPageSheet; }
+- (UISheetPresentationController *)sheet {
+  if (_style != UIModalPresentationPageSheet) return nil;
+  return [_controller isKindOfClass:[UIPopoverPresentationController class]] ? ((UIPopoverPresentationController *)_controller).adaptiveSheetPresentationController
+      : [_controller isKindOfClass:[UISheetPresentationController class]] ? (UISheetPresentationController *)_controller : nil;
+}
+- (BOOL)alert { return Is(_shown, [UIAlertController class]); }
+- (BOOL)popover { return _style == UIModalPresentationPopover; }
+- (BOOL)covers { return _style == UIModalPresentationFullScreen || (_style == UIModalPresentationCustom && _controller.shouldRemovePresentersView); }
 - (UIView *)behind { UIView *v = _below.view; return v.superview ?: v; }
+- (UIView *)front { return _style == UIModalPresentationCustom ? _controller.presentedView ?: _shown.view : _card; }
 // Measured on iOS 18.0: the sheet starts 10 points below the safe area, and the
 // screen behind shrinks to the safe area's top with 16 points free at each side.
 - (CGFloat)top { return _stage.window.safeAreaInsets.top + 10; }
+- (CGFloat)full { return _stage.bounds.size.height - self.top; }
+
+#pragma mark Heights of a sheet
+// Heights from the bottom of the screen, lowest first, as [height, identifier].
+- (NSArray<NSArray *> *)stops {
+  CGFloat safe = _stage.window.safeAreaInsets.bottom, px = 1 / UIScreen.mainScreen.scale;
+  SIMDetentContext *c = [SIMDetentContext new];
+  c.containerTraitCollection = _stage.traitCollection; c.maximumDetentValue = self.full - safe;
+  NSMutableArray *a = [NSMutableArray new];
+  for (UISheetPresentationControllerDetent *d in self.sheet.detents) {
+    CGFloat v = [d resolvedValueInContext:c];
+    if (v < 0) continue;
+    [a addObject:@[ @(floor(MIN(v, c.maximumDetentValue) / px + 1e-6) * px + safe), d.identifier ]];
+  }
+  if (!a.count) [a addObject:@[ @(self.full), UISheetPresentationControllerDetentIdentifierLarge ]];
+  return [a sortedArrayUsingComparator:^NSComparisonResult(NSArray *x, NSArray *y) { return [x[0] compare:y[0]]; }];
+}
+- (CGFloat)heightOf:(NSString *)identifier in:(NSArray *)stops {
+  for (NSArray *s in stops) if ([s[1] isEqual:identifier]) return [s[0] doubleValue];
+  return -1;
+}
+- (CGFloat)rest { NSArray *s = self.stops; CGFloat h = [self heightOf:self.sheet.selectedDetentIdentifier in:s]; return h >= 0 ? h : [s[0][0] doubleValue]; }
+- (BOOL)bright { return _style == UIModalPresentationPageSheet && [self heightOf:self.sheet.largestUndimmedDetentIdentifier in:self.stops] >= _height - 0.5; }
+- (void)setHeight:(CGFloat)h {
+  _height = h;
+  NSArray *stops = self.stops;
+  CGFloat low = [stops[0][0] doubleValue], full = self.full, W = _stage.bounds.size.width, H = _stage.bounds.size.height;
+  _card.frame = CGRectMake(0, H - h, W, MAX(h, low));
+  CGFloat r = self.sheet ? self.sheet.preferredCornerRadius : UISheetPresentationControllerAutomaticDimension;
+  _card.layer.cornerRadius = r == UISheetPresentationControllerAutomaticDimension ? 10 : r;
+  // Dimmed above the largest height that keeps the screen behind usable.
+  CGFloat clear = [self heightOf:self.sheet.largestUndimmedDetentIdentifier in:stops], next = low, from = 0;
+  if (clear >= 0) { next = clear; for (NSArray *s in stops) if ([s[0] doubleValue] > clear) { next = [s[0] doubleValue]; break; } from = clear; }
+  _dim.alpha = next > from ? MAX(0, MIN(1, (h - from) / (next - from))) : 0;
+  // Only a full height sheet makes the screen behind shrink.
+  CGFloat before = 0;
+  BOOL reaches = NO;
+  for (NSArray *s in stops) { CGFloat v = [s[0] doubleValue]; if (v >= full - 0.5) reaches = YES; else before = v; }
+  [self shrink:reaches ? MAX(0, MIN(1, (h - before) / (full - before))) : 0];
+}
+- (void)updateGrabber {
+  BOOL on = self.sheet.prefersGrabberVisible;
+  if (on && !_grabber) {
+    _grabber = [_UIGrabber new];
+    [_grabber addTarget:self action:@selector(grab) forControlEvents:UIControlEventTouchUpInside];
+    [_card addSubview:_grabber];
+  } else if (!on) { [_grabber removeFromSuperview]; _grabber = nil; }
+  _grabber.center = CGPointMake(_card.bounds.size.width / 2, 7.5);
+}
+- (void)grab {
+  NSArray *stops = self.stops;
+  if (stops.count < 2 || _busy) return;
+  NSUInteger i = 0;
+  while (i < stops.count && [stops[i][0] doubleValue] <= _height + 0.5) i++;
+  [self settleOn:stops[i % stops.count]];
+}
+- (void)settleOn:(NSArray *)stop {
+  UISheetPresentationController *c = self.sheet;
+  BOOL changed = c.selectedDetentIdentifier ? ![c.selectedDetentIdentifier isEqual:stop[1]] : stop != self.stops[0] && ![stop[1] isEqual:self.stops[0][1]];
+  c.simAnimating = YES;
+  c.selectedDetentIdentifier = stop[1];
+  c.simAnimating = NO;
+  [self spring:^{ [self settle]; }];
+  if (changed && [c.delegate respondsToSelector:@selector(sheetPresentationControllerDidChangeSelectedDetentIdentifier:)]) [c.delegate sheetPresentationControllerDidChangeSelectedDetentIdentifier:c];
+}
+- (void)spring:(dispatch_block_t)b { [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:b completion:nil]; }
+// Moves to the chosen height and gives the screen behind its look for it.
+- (void)settle {
+  self.height = self.rest;
+  [self updateGrabber];
+  [self lookBehind:YES];
+  [_card layoutIfNeeded];
+}
+- (void)lookBehind:(BOOL)open {
+  UIView *v = self.behind;
+  BOOL large = open && self.sheet && _height >= self.full - 0.5;
+  if (_style == UIModalPresentationPageSheet && ![self stacked]) v.simElevated = large;
+  BOOL dims = open && (self.alert || _dim) && ![self bright];
+  v.tintAdjustmentMode = dims ? UIViewTintAdjustmentModeDimmed : UIViewTintAdjustmentModeAutomatic;
+}
+
+#pragma mark Placing
 - (void)place:(BOOL)open {
   CGRect b = _stage.bounds;
-  BOOL alert = [_shown isKindOfClass:[UIAlertController class]];
-  if (alert) {
+  if (self.alert) {
     BOOL bottom = ((UIAlertController *)_shown).preferredStyle == UIAlertControllerStyleActionSheet;
     _card.frame = b;
     _card.alpha = open || bottom ? 1 : 0;
     _shown.view.transform = open ? CGAffineTransformIdentity : bottom ? CGAffineTransformMakeTranslation(0, b.size.height / 2) : CGAffineTransformMakeScale(1.15, 1.15);
+  } else if (self.popover) {
+    if (open) [self placeBubble];
+    _card.alpha = open ? 1 : 0;
+  } else if (_style == UIModalPresentationPageSheet) {
+    if (open) self.height = self.rest;
+    else { _card.frame = CGRectOffset(CGRectMake(0, 0, _card.bounds.size.width, _card.bounds.size.height), 0, b.size.height); _height = 0; [self shrink:0]; }
   } else {
-    CGFloat t = self.sheet ? self.top : 0;
-    _card.frame = CGRectMake(0, open ? t : b.size.height, b.size.width, b.size.height - t);
+    UIView *f = self.front;
+    CGRect r = _style == UIModalPresentationCustom ? _controller.frameOfPresentedViewInContainerView : b;
+    if (_shown.modalTransitionStyle != UIModalTransitionStyleCoverVertical) f.alpha = open ? 1 : 0;
+    else if (!open) r.origin.y = b.size.height;
+    f.frame = r;
   }
   _dim.frame = b;
-  _dim.alpha = open ? 1 : 0;
-  if (self.sheet) [self shrink:open ? 1 : 0];
+  if (_style != UIModalPresentationPageSheet || !open) _dim.alpha = open ? 1 : 0;
 }
 - (void)shrink:(CGFloat)f {
   UIView *v = self.behind;
@@ -59,24 +348,168 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
   v.clipsToBounds = f > 0;
 }
 - (BOOL)stacked { return _below.simPresenter != nil; }  // a sheet over a sheet leaves the lower one in place
+
+- (void)placeBubble {
+  UIPopoverPresentationController *c = (id)_controller;
+  _UIPopoverView *v = (id)_card;
+  UIWindow *w = _stage.window;
+  id item = c.sourceItem ?: c.barButtonItem;
+  UIView *source = [item isKindOfClass:[UIBarButtonItem class]] ? SIMViewOfBarItem(w, item) : [item isKindOfClass:[UIView class]] ? item : c.sourceView;
+  CGRect from = source ? [source convertRect:item || CGRectIsNull(c.sourceRect) ? source.bounds : c.sourceRect toView:_stage] : CGRectMake(CGRectGetMidX(_stage.bounds), CGRectGetMidY(_stage.bounds), 0, 0);
+  UIEdgeInsets m = c.popoverLayoutMargins, s = w.safeAreaInsets;
+  CGRect room = UIEdgeInsetsInsetRect(_stage.bounds, UIEdgeInsetsMake(MAX(m.top, s.top), MAX(m.left, s.left), MAX(m.bottom, s.bottom), MAX(m.right, s.right)));
+  CGSize z = _shown.preferredContentSize;
+  if (z.width <= 0 || z.height <= 0) z = CGSizeMake(z.width > 0 ? z.width : 320, z.height > 0 ? z.height : 480);
+  CGFloat space[4] = {CGRectGetMaxY(room) - CGRectGetMaxY(from), CGRectGetMinY(from) - CGRectGetMinY(room), CGRectGetMaxX(room) - CGRectGetMaxX(from), CGRectGetMinX(from) - CGRectGetMinX(room)};
+  // On the roomier side above or below; beside only if neither takes it whole.
+  UIPopoverArrowDirection ok = c.permittedArrowDirections & UIPopoverArrowDirectionAny ?: UIPopoverArrowDirectionAny;
+  int side = -1, order[4] = {space[0] > space[1] ? 0 : 1, space[0] > space[1] ? 1 : 0, space[2] >= space[3] ? 2 : 3, space[2] >= space[3] ? 3 : 2};
+  for (int i = 0; i < 4 && side < 0; i++) { int d = order[i]; if ((ok >> d & 1) && space[d] >= (d < 2 ? z.height : z.width) + kArrow) side = d; }
+  for (int i = 0; i < 4 && side < 0; i++) if (ok >> order[i] & 1) side = order[i];
+  BOOL tall = side < 2;
+  z.width = MIN(z.width, tall ? room.size.width : MAX(60, space[side] - kArrow));
+  z.height = MIN(z.height, tall ? MAX(60, space[side] - kArrow) : room.size.height);
+  CGPoint mid = CGPointMake(CGRectGetMidX(from), CGRectGetMidY(from));
+  CGRect r;
+  if (tall) r = CGRectMake(floor(MAX(CGRectGetMinX(room), MIN(mid.x - z.width / 2, CGRectGetMaxX(room) - z.width))), side == 0 ? CGRectGetMaxY(from) : CGRectGetMinY(from) - z.height - kArrow, z.width, z.height + kArrow);
+  else r = CGRectMake(side == 2 ? CGRectGetMaxX(from) : CGRectGetMinX(from) - z.width - kArrow, floor(MAX(CGRectGetMinY(room), MIN(mid.y - z.height / 2, CGRectGetMaxY(room) - z.height))), z.width + kArrow, z.height);
+  v.arrow = c.arrowDirection = 1 << side;
+  CGFloat edge = kBubble + 15.5, along = tall ? z.width : z.height;
+  v.tip = MAX(MIN(edge, along / 2), MIN(ceil(tall ? mid.x - r.origin.x : mid.y - r.origin.y), MAX(along - edge, along / 2)));
+  v.fill = c.backgroundColor;
+  v.frame = r;
+  _shown.view.simBarInsets = v.room;
+  [v setNeedsLayout];
+  [v layoutIfNeeded];
+}
+
+#pragma mark Leaving by hand
+- (id<UIAdaptivePresentationControllerDelegate>)delegate { return _controller.delegate; }
+- (BOOL)mayLeave { return !_shown.modalInPresentation && !([self.delegate respondsToSelector:@selector(presentationControllerShouldDismiss:)] && ![self.delegate presentationControllerShouldDismiss:_controller]); }
+- (void)refused { if ([self.delegate respondsToSelector:@selector(presentationControllerDidAttemptToDismiss:)]) [self.delegate presentationControllerDidAttemptToDismiss:_controller]; }
+- (void)leave {
+  if (_busy) return;
+  if (![self mayLeave]) { [self refused]; return; }
+  id<UIAdaptivePresentationControllerDelegate> d = self.delegate;
+  UIPresentationController *c = _controller;
+  if ([d respondsToSelector:@selector(presentationControllerWillDismiss:)]) [d presentationControllerWillDismiss:c];
+  [_below dismissViewControllerAnimated:YES completion:^{ if ([d respondsToSelector:@selector(presentationControllerDidDismiss:)]) [d presentationControllerDidDismiss:c]; }];
+}
 - (void)drag:(UIPanGestureRecognizer *)g {
-  CGFloat y = MAX(0, [g translationInView:nil].y), h = _card.bounds.size.height;
-  if (g.state == UIGestureRecognizerStateChanged) {
-    if (_shown.modalInPresentation) y = y / 5;
-    _card.frame = CGRectMake(0, self.top + y, _card.bounds.size.width, h);
-    _dim.alpha = 1 - y / h;
-    [self shrink:1 - y / h];
-  } else if (g.state == UIGestureRecognizerStateEnded && !_shown.modalInPresentation && (y > h / 2 || [g velocityInView:nil].y > 700)) [_shown dismissViewControllerAnimated:YES completion:nil];
-  else if (g.state >= UIGestureRecognizerStateEnded) [UIView animateWithDuration:0.3 animations:^{ [self place:YES]; }];
+  static CGFloat start;
+  if (g.state == UIGestureRecognizerStateBegan) start = _height;
+  NSArray<NSArray *> *stops = self.stops;
+  CGFloat low = [stops.firstObject[0] doubleValue], high = [stops.lastObject[0] doubleValue], h = start - [g translationInView:nil].y, v = [g velocityInView:nil].y;
+  if (h > high) h = high + 20 * (1 - 1 / ((h - high) * 0.55 / 20 + 1));  // it gives a little, then stops
+  if (h < low && _shown.modalInPresentation) h = low - (low - h) / 5;
+  if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) { self.height = h; return; }
+  if (g.state != UIGestureRecognizerStateEnded) { [self spring:^{ [self settle]; }]; return; }
+  CGFloat aim = h - v * 0.15;
+  if (h < low && (h < low / 2 || v > 700)) {
+    if ([self mayLeave]) { [self leave]; return; }
+    [self refused];
+  }
+  NSArray *best = stops[0];
+  for (NSArray *s in stops) if (fabs([s[0] doubleValue] - aim) < fabs([best[0] doubleValue] - aim)) best = s;
+  [self settleOn:best];
 }
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
-  CGPoint v = [_pan velocityInView:nil];
-  if (v.y <= fabs(v.x)) return NO;
+- (BOOL)wants:(CGPoint)v over:(UIView *)u {
+  if (_busy || fabs(v.y) <= fabs(v.x)) return NO;
+  BOOL up = v.y < 0;
+  if (up && _height >= [self.stops.lastObject[0] doubleValue] - 0.5) return NO;
   // A scroll view inside goes first unless it is at its top.
-  for (UIView *u = [_card hitTest:[_pan locationInView:_card] withEvent:nil]; u && u != _card; u = u.superview)
-    if ([u isKindOfClass:[UIScrollView class]] && ((UIScrollView *)u).contentOffset.y > -((UIScrollView *)u).adjustedContentInset.top) return NO;
-  return !_busy;
+  for (; u && u != _card; u = u.superview)
+    if ([u isKindOfClass:[UIScrollView class]]) {
+      UIScrollView *s = (id)u;
+      if (s.contentOffset.y > -s.adjustedContentInset.top + 0.5 || (up && !self.sheet.prefersScrollingExpandsWhenScrolledToEdge)) return NO;
+    }
+  return YES;
 }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return [self wants:[_pan velocityInView:nil] over:[_card hitTest:[_pan locationInView:_card] withEvent:nil]]; }
+
+#pragma mark For custom animations
+- (UIView *)containerView { return _stage; }
+- (BOOL)isInteractive { return NO; }
+- (BOOL)transitionWasCancelled { return NO; }
+- (UIModalPresentationStyle)presentationStyle { return _style; }
+- (void)completeTransition:(BOOL)f { void (^c)(BOOL) = _complete; _complete = nil; if (c) c(f); }
+- (UIViewController *)viewControllerForKey:(NSString *)k {
+  BOOL from = [k isEqual:UITransitionContextFromViewControllerKey];
+  return !from && ![k isEqual:UITransitionContextToViewControllerKey] ? nil : from == _leaving ? _shown : _below;
+}
+// The screen behind is only the animator's to move when it goes away.
+- (UIView *)viewForKey:(NSString *)k {
+  BOOL from = [k isEqual:UITransitionContextFromViewKey];
+  if (!from && ![k isEqual:UITransitionContextToViewKey]) return nil;
+  return from == _leaving ? self.front : self.covers ? self.behind : nil;
+}
+- (CGRect)initialFrameForViewController:(UIViewController *)vc { return vc == _shown ? (_leaving ? self.front.frame : CGRectZero) : _stage.bounds; }
+- (CGRect)finalFrameForViewController:(UIViewController *)vc { return vc == _shown ? (_leaving ? CGRectZero : _style == UIModalPresentationCustom ? _controller.frameOfPresentedViewInContainerView : _stage.bounds) : _stage.bounds; }
+@end
+
+#pragma mark Presentation controllers
+@implementation UIPresentationController
+- (instancetype)initWithPresentedViewController:(UIViewController *)p presentingViewController:(UIViewController *)b {
+  if ((self = [super init])) { _presentedViewController = p; _presentingViewController = b; }
+  return self;
+}
+- (UIModalPresentationStyle)presentationStyle { return _presentedViewController.modalPresentationStyle; }
+- (UIModalPresentationStyle)adaptivePresentationStyle { return [self adaptivePresentationStyleForTraitCollection:self.traitCollection]; }
+- (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)t { return UIModalPresentationNone; }
+- (UIView *)containerView { return _simPresentation.stage; }
+- (UITraitCollection *)traitCollection { return self.containerView.traitCollection ?: UITraitCollection.currentTraitCollection; }
+- (void)traitCollectionDidChange:(UITraitCollection *)t {}
+- (void)containerViewWillLayoutSubviews {}
+- (void)containerViewDidLayoutSubviews {}
+- (UIView *)presentedView { return _presentedViewController.view; }
+- (CGRect)frameOfPresentedViewInContainerView { SIMPresentation *p = _simPresentation; return p.style == UIModalPresentationCustom || !p.card ? p.stage.bounds : p.card.frame; }
+- (BOOL)shouldPresentInFullscreen { return YES; }
+- (BOOL)shouldRemovePresentersView { return NO; }
+- (void)presentationTransitionWillBegin {}
+- (void)presentationTransitionDidEnd:(BOOL)f {}
+- (void)dismissalTransitionWillBegin {}
+- (void)dismissalTransitionDidEnd:(BOOL)f {}
+@end
+@implementation UISheetPresentationController
+@dynamic delegate;
+- (instancetype)initWithPresentedViewController:(UIViewController *)p presentingViewController:(UIViewController *)b {
+  if ((self = [super initWithPresentedViewController:p presentingViewController:b])) {
+    _detents = @[ [UISheetPresentationControllerDetent largeDetent] ];
+    _preferredCornerRadius = UISheetPresentationControllerAutomaticDimension;
+    _prefersScrollingExpandsWhenScrolledToEdge = YES;
+  }
+  return self;
+}
+- (void)simChanged {
+  SIMPresentation *p = self.simPresentation;
+  if (_simAnimating || !p.stage || p.busy) return;
+  [p settle];
+}
+- (void)setDetents:(NSArray *)d { _detents = [d copy]; [self simChanged]; }
+- (void)setSelectedDetentIdentifier:(NSString *)i { _selectedDetentIdentifier = [i copy]; [self simChanged]; }
+- (void)setLargestUndimmedDetentIdentifier:(NSString *)i { _largestUndimmedDetentIdentifier = [i copy]; [self simChanged]; }
+- (void)setPrefersGrabberVisible:(BOOL)v { _prefersGrabberVisible = v; [self simChanged]; }
+- (void)setPreferredCornerRadius:(CGFloat)r { _preferredCornerRadius = r; [self simChanged]; }
+- (void)invalidateDetents { [self simChanged]; }
+- (void)animateChanges:(void (NS_NOESCAPE ^)(void))changes {
+  _simAnimating = YES;
+  changes();
+  _simAnimating = NO;
+  SIMPresentation *p = self.simPresentation;
+  if (p.stage && !p.busy) [p spring:^{ [self simChanged]; }];
+}
+@end
+@implementation UIPopoverPresentationController
+@dynamic delegate;
+- (instancetype)initWithPresentedViewController:(UIViewController *)p presentingViewController:(UIViewController *)b {
+  if ((self = [super initWithPresentedViewController:p presentingViewController:b])) {
+    _permittedArrowDirections = UIPopoverArrowDirectionAny; _arrowDirection = UIPopoverArrowDirectionUnknown;
+    _sourceRect = CGRectNull; _popoverLayoutMargins = UIEdgeInsetsMake(10, 10, 10, 10);
+    _adaptiveSheetPresentationController = [[UISheetPresentationController alloc] initWithPresentedViewController:p presentingViewController:b];
+  }
+  return self;
+}
+- (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)t { return UIModalPresentationFormSheet; }
 @end
 
 @implementation UIViewController (SIMPresenting)
@@ -85,8 +518,54 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
 // Not retained: cleared when the presentation ends.
 - (UIViewController *)simPresenter { return objc_getAssociatedObject(self, @selector(simPresenter)); }
 - (void)setSimPresenter:(UIViewController *)p { objc_setAssociatedObject(self, @selector(simPresenter), p, OBJC_ASSOCIATION_ASSIGN); }
+- (UIPresentationController *)simController { return objc_getAssociatedObject(self, @selector(simController)); }
+- (void)setSimController:(UIPresentationController *)c { objc_setAssociatedObject(self, @selector(simController), c, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIViewController *)simRoot { UIViewController *r = self; while (r.parentViewController) r = r.parentViewController; return r; }
 @end
+
+@implementation UIViewController (UIPresentationController)
+- (id<UIViewControllerTransitioningDelegate>)transitioningDelegate { return ((id (^)(void))objc_getAssociatedObject(self, @selector(transitioningDelegate)) ?: ^id { return nil; })(); }
+- (void)setTransitioningDelegate:(id<UIViewControllerTransitioningDelegate>)d {
+  __weak id weak = d;
+  objc_setAssociatedObject(self, @selector(transitioningDelegate), d ? ^id { return weak; } : nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+- (UIPresentationController *)presentationController {
+  UIViewController *top = self.simRoot;
+  if (top != self && top.simPresenter) return top.presentationController;
+  UIModalPresentationStyle s = self.modalPresentationStyle;
+  BOOL sheet = Is(self, [UIAlertController class]) && ((UIAlertController *)self).preferredStyle == UIAlertControllerStyleActionSheet;
+  Class c = s == UIModalPresentationPopover || sheet ? [UIPopoverPresentationController class]
+      : Is(self, [UIAlertController class]) ? [UIPresentationController class]
+      : s == UIModalPresentationAutomatic || s == UIModalPresentationPageSheet || s == UIModalPresentationFormSheet ? [UISheetPresentationController class] : [UIPresentationController class];
+  if (s == UIModalPresentationCustom && [self.simController isKindOfClass:c]) return self.simController;
+  if ([self.simController class] == c || (self.simController && self.simPresenter)) return self.simController;
+  UIPresentationController *p = nil;
+  if (s == UIModalPresentationCustom && [self.transitioningDelegate respondsToSelector:@selector(presentationControllerForPresentedViewController:presentingViewController:sourceViewController:)])
+    p = [self.transitioningDelegate presentationControllerForPresentedViewController:self presentingViewController:self.simPresenter sourceViewController:self.simPresenter ?: self];
+  return self.simController = p ?: [[c alloc] initWithPresentedViewController:self presentingViewController:self.simPresenter];
+}
+- (UISheetPresentationController *)sheetPresentationController { UIPresentationController *c = self.presentationController; return [c isKindOfClass:[UISheetPresentationController class]] ? (id)c : nil; }
+- (UIPopoverPresentationController *)popoverPresentationController { UIPresentationController *c = self.presentationController; return [c isKindOfClass:[UIPopoverPresentationController class]] ? (id)c : nil; }
+- (id<UIViewControllerTransitionCoordinator>)transitionCoordinator { SIMTransitionCoordinator *c = SIMTransitionCoordinator.current; return [c concerns:self] ? c : nil; }
+@end
+
+static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationController *c, UITraitCollection *t) {
+  if (Is(vc, [UIAlertController class])) return UIModalPresentationOverFullScreen;
+  UIModalPresentationStyle s = vc.modalPresentationStyle, a = UIModalPresentationNone;
+  id<UIAdaptivePresentationControllerDelegate> d = c.delegate;
+  if (s == UIModalPresentationPopover) a = UIModalPresentationPageSheet;
+  if (s != UIModalPresentationCustom || d) {
+    if ([d respondsToSelector:@selector(adaptivePresentationStyleForPresentationController:traitCollection:)]) a = [d adaptivePresentationStyleForPresentationController:c traitCollection:t];
+    else if ([d respondsToSelector:@selector(adaptivePresentationStyleForPresentationController:)]) a = [d adaptivePresentationStyleForPresentationController:c];
+  }
+  if (a != UIModalPresentationNone) s = a;
+  switch (s) {
+    case UIModalPresentationFullScreen: case UIModalPresentationCurrentContext: return UIModalPresentationFullScreen;
+    case UIModalPresentationOverFullScreen: case UIModalPresentationOverCurrentContext: return UIModalPresentationOverFullScreen;
+    case UIModalPresentationCustom: case UIModalPresentationPopover: return s;
+    default: return UIModalPresentationPageSheet;
+  }
+}
 
 @implementation UIViewController (UIViewControllerPresentation)
 - (UIViewController *)presentedViewController {
@@ -103,68 +582,110 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
   }
   if (vc.parentViewController || vc.simPresenter) [NSException raise:NSInvalidArgumentException format:@"Application tried to present modally a view controller that is already being presented or has a parent (%@)", vc];
   [w endEditingForPresentation];
+  id<UIViewControllerTransitioningDelegate> t = vc.transitioningDelegate;
+  UIPresentationController *c = nil;
+  if (vc.modalPresentationStyle == UIModalPresentationCustom && [t respondsToSelector:@selector(presentationControllerForPresentedViewController:presentingViewController:sourceViewController:)] && !vc.simController)
+    vc.simController = [t presentationControllerForPresentedViewController:vc presentingViewController:root sourceViewController:self];
+  c = vc.presentationController;
+  c.presentingViewController = root;
   SIMPresentation *p = [SIMPresentation new];
-  p.shown = vc; p.below = root;
-  BOOL alert = [vc isKindOfClass:[UIAlertController class]];
-  UIModalPresentationStyle s = vc.modalPresentationStyle;
-  p.style = alert ? UIModalPresentationOverFullScreen
-      : s == UIModalPresentationFullScreen || s == UIModalPresentationCurrentContext || s == UIModalPresentationCustom ? UIModalPresentationFullScreen
-      : s == UIModalPresentationOverFullScreen || s == UIModalPresentationOverCurrentContext ? UIModalPresentationOverFullScreen : UIModalPresentationPageSheet;
+  p.below = root; p.controller = c;
+  p.style = Resolve(vc, c, w.traitCollection);
+  BOOL alert = Is(vc, [UIAlertController class]);
+  if (!alert && vc.modalPresentationStyle != UIModalPresentationCustom && p.style != UIModalPresentationPopover && [c.delegate respondsToSelector:@selector(presentationController:viewControllerForAdaptivePresentationStyle:)])
+    vc = [c.delegate presentationController:c viewControllerForAdaptivePresentationStyle:p.style] ?: vc;
+  p.shown = vc;
+  if (p.popover && [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)]) [(id)c.delegate prepareForPopoverPresentation:(id)c];
+  c.simPresentation = p;
+  if (p.sheet != c) { p.sheet.simPresentation = p; p.sheet.presentingViewController = root; }
   root.simPresentation = p;
   vc.simPresenter = root;
   UIViewAutoresizing fill = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-  p.stage = [[UITransitionView alloc] initWithFrame:w.bounds];
+  __weak SIMPresentation *weak = p;
+  p.stage = [[SIMStage alloc] initWithFrame:w.bounds];
+  p.stage.controller = c;
   p.stage.autoresizingMask = fill;
-  if (alert || p.sheet) {
+  BOOL sheet = p.style == UIModalPresentationPageSheet, custom = p.style == UIModalPresentationCustom;
+  if (alert || sheet || p.popover) {
     p.dim = [UIDimmingView new];
-    p.dim.backgroundColor = Pair([UIColor colorWithWhite:0 alpha:alert ? 0.2 : 0.12], [UIColor colorWithWhite:0 alpha:alert ? 0.48 : 0.28]);
+    p.dim.autoresizingMask = fill;
+    if (!p.popover) p.dim.backgroundColor = Pair([UIColor colorWithWhite:0 alpha:alert ? 0.2 : 0.12], [UIColor colorWithWhite:0 alpha:alert ? 0.48 : 0.28]);
+    if (!alert) { p.dim.accessibilityIdentifier = @"PopoverDismissRegion"; p.dim.accessibilityLabel = @"dismiss popup"; }
     [p.stage addSubview:p.dim];
-    __weak UIViewController *weak = vc;
-    if (alert) p.dim.tapped = ^{ [(UIAlertController *)weak simTappedOutside]; };
-    else p.dim.tapped = ^{ if (!weak.modalInPresentation) [weak dismissViewControllerAnimated:YES completion:nil]; };
+    __weak UIViewController *shown = vc;
+    p.dim.tapped = alert ? ^{ [(UIAlertController *)shown simTappedOutside]; } : ^{ [weak leave]; };
+    p.stage.passes = ^BOOL(CGPoint at, UIView *hit) {
+      if (hit && hit != weak.dim && hit != weak.stage) return NO;
+      if (weak.bright) return YES;
+      if (weak.popover) for (UIView *v in ((UIPopoverPresentationController *)weak.controller).passthroughViews) if ([v pointInside:[v convertPoint:at fromView:weak.stage] withEvent:nil]) return YES;
+      return NO;
+    };
   }
-  p.card = alert ? [SIMPassThrough new] : [UIDropShadowView new];
-  p.card.simElevated = p.sheet;
-  if (p.sheet) {
-    p.card.layer.cornerRadius = 10;
+  if (!custom) {
+    p.card = alert ? [SIMPassThrough new] : p.popover ? [_UIPopoverView new] : [UIDropShadowView new];
+    p.card.simElevated = sheet;
+    [p.stage addSubview:p.card];
+  }
+  if (sheet) {
     p.card.layer.cornerCurve = kCACornerCurveContinuous;
     p.card.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
     p.card.clipsToBounds = YES;
     p.pan = [[UIPanGestureRecognizer alloc] initWithTarget:p action:@selector(drag:)];
     p.pan.delegate = p;
     [p.card addGestureRecognizer:p.pan];
+    ((UIDropShadowView *)p.card).simWants = ^BOOL(UIScrollView *s, CGPoint v) { return [weak wants:v over:s]; };
   }
-  [p.stage addSubview:p.card];
-  BOOL covers = p.style == UIModalPresentationFullScreen;
+  BOOL covers = p.covers;
   a = a && UIView.areAnimationsEnabled;
+  p.animated = a;
+  id<UIViewControllerAnimatedTransitioning> animator = nil;
+  if (a && !alert && !sheet && !p.popover && [t respondsToSelector:@selector(animationControllerForPresentedController:presentingController:sourceController:)])
+    animator = [t animationControllerForPresentedController:vc presentingController:root sourceController:self];
+  NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.25 : 0.4;
+  SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:root to:vc animated:a duration:time];
+  k.presentationStyle = p.style;
   [UIView performWithoutAnimation:^{
     [w addSubview:p.stage];
-    p.card.frame = p.sheet ? CGRectMake(0, p.top, w.bounds.size.width, w.bounds.size.height - p.top) : p.stage.bounds;
     vc.simInTransition = YES;
     if (covers) root.simInTransition = YES;
-    vc.view.frame = p.card.bounds;
-    if (!alert) vc.view.autoresizingMask = fill;
+    if (sheet) { p.height = p.rest; [p shrink:0]; p.dim.alpha = 0; [p updateGrabber]; }
+    else if (!p.popover) p.card.frame = p.stage.bounds;
+    UIView *v = vc.view;
+    if (p.popover) { [p placeBubble]; ((_UIPopoverView *)p.card).content = v; }
+    v.frame = custom ? c.frameOfPresentedViewInContainerView : p.card.bounds;
+    if (!alert && !custom) v.autoresizingMask = fill;
     if (covers) [root simBeginDisappear:a];
     [vc simBeginAppear:a];
-    [p.card addSubview:vc.view];
-    [p.card layoutIfNeeded];
-    [p place:NO];
+    [c presentationTransitionWillBegin];
+    if (!custom) { if (!p.popover) [p.card insertSubview:v atIndex:0]; }
+    else if (!animator) [p.stage addSubview:p.front];
+    if (custom) p.front.frame = c.frameOfPresentedViewInContainerView;
+    [p.stage layoutIfNeeded];
+    if (!animator) [p place:NO];
   }];
   p.busy = YES;
-  void (^show)(void) = ^{ [p place:YES]; if (p.sheet && ![p stacked]) p.behind.simElevated = YES; if (alert || p.sheet) p.behind.tintAdjustmentMode = UIViewTintAdjustmentModeDimmed; };
+  void (^show)(void) = ^{ if (!animator) [p place:YES]; [p lookBehind:YES]; [k run]; };
   void (^end)(BOOL) = ^(BOOL f) {
     if (!p.busy) return;
     p.busy = NO;
     vc.simInTransition = root.simInTransition = NO;
     if (covers) { [root simEndDisappear]; p.behind.hidden = YES; }
     [vc simEndAppear];
+    if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];
+    [c presentationTransitionDidEnd:YES];
+    [k end];
     if (done) done();
     dispatch_block_t next = p.finish;
     p.finish = nil;
     if (next) next();
   };
-  if (a) [UIView animateWithDuration:alert ? 0.25 : 0.4 animations:show completion:end];
-  else [UIView performWithoutAnimation:^{ show(); end(YES); }];
+  if (animator) {
+    p.complete = end;
+    [UIView animateWithDuration:time animations:show];
+    [animator animateTransition:p];
+  } else if (!a) [UIView performWithoutAnimation:^{ show(); end(YES); }];
+  else if (sheet) [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:show completion:end];
+  else [UIView animateWithDuration:time animations:show completion:end];
 }
 - (void)dismissViewControllerAnimated:(BOOL)a completion:(void (^)(void))done {
   // Whoever presents something dismisses that; otherwise ask to be dismissed.
@@ -175,262 +696,50 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
   if (p.busy) { p.finish = ^{ [root dismissViewControllerAnimated:a completion:done]; }; return; }
   if (p.shown.simPresentation) [p.shown dismissViewControllerAnimated:NO completion:nil];
   UIViewController *vc = p.shown;
-  BOOL covers = p.style == UIModalPresentationFullScreen;
+  UIPresentationController *c = p.controller;
+  BOOL covers = p.covers, alert = p.alert;
   a = a && UIView.areAnimationsEnabled;
-  p.busy = YES;
+  p.busy = p.leaving = YES;
+  p.animated = a;
   p.stage.userInteractionEnabled = NO;
   vc.simInTransition = YES;
   [vc.view.window endEditingForPresentation];
   if (covers) { p.behind.hidden = NO; root.simInTransition = YES; }
+  id<UIViewControllerTransitioningDelegate> t = vc.transitioningDelegate;
+  id<UIViewControllerAnimatedTransitioning> animator = nil;
+  if (a && !alert && p.style != UIModalPresentationPageSheet && !p.popover && [t respondsToSelector:@selector(animationControllerForDismissedController:)]) animator = [t animationControllerForDismissedController:vc];
+  NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.2 : 0.35;
+  SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:vc to:root animated:a duration:time];
+  k.presentationStyle = p.style;
   [vc simBeginDisappear:a];
   if (covers) [root simBeginAppear:a];
-  void (^hide)(void) = ^{ [p place:NO]; if (p.sheet && ![p stacked]) p.behind.simElevated = NO; p.behind.tintAdjustmentMode = UIViewTintAdjustmentModeAutomatic; };
+  [c dismissalTransitionWillBegin];
+  void (^hide)(void) = ^{ if (!animator) [p place:NO]; [p lookBehind:NO]; [k run]; };
   void (^end)(BOOL) = ^(BOOL f) {
+    if (!p.leaving) return;
+    p.leaving = NO;
+    [c dismissalTransitionDidEnd:YES];
     [p.stage removeFromSuperview];
+    if (p.popover) { vc.view.layer.mask = nil; vc.view.simBarInsets = UIEdgeInsetsZero; }
     [vc.view removeFromSuperview];
     vc.view.transform = CGAffineTransformIdentity;
+    vc.view.alpha = p.alert || p.popover || vc.modalTransitionStyle == UIModalTransitionStyleCoverVertical ? vc.view.alpha : 1;
     vc.simPresenter = nil;
+    if (vc.modalPresentationStyle == UIModalPresentationCustom) vc.simController = nil;
+    c.simPresentation = nil;
     root.simPresentation = nil;
     vc.simInTransition = root.simInTransition = NO;
     [vc simEndDisappear];
     if (covers) [root simEndAppear];
+    if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];
+    [k end];
     if (done) done();
   };
-  if (a) [UIView animateWithDuration:[vc isKindOfClass:[UIAlertController class]] ? 0.2 : 0.35 animations:hide completion:end];
+  if (animator) {
+    p.complete = end;
+    [UIView animateWithDuration:time animations:hide];
+    [animator animateTransition:p];
+  } else if (a) [UIView animateWithDuration:time animations:hide completion:end];
   else [UIView performWithoutAnimation:^{ hide(); end(YES); }];
 }
-@end
-
-#pragma mark Alerts
-
-@implementation UIAlertAction { @package void (^_handler)(UIAlertAction *); __weak UIControl *_button; }
-+ (instancetype)actionWithTitle:(NSString *)t style:(UIAlertActionStyle)s handler:(void (^)(UIAlertAction *))h {
-  UIAlertAction *a = [self new];
-  a->_title = [t copy]; a->_style = s; a->_handler = [h copy]; a->_enabled = YES;
-  return a;
-}
-- (void)setEnabled:(BOOL)e { _enabled = e; _button.enabled = e; }
-@end
-@interface _UIAlertButton : UIControl
-@property(nonatomic) UILabel *label;
-@property(nonatomic) UIAlertAction *action;
-@property(nonatomic) BOOL simGlass;  // the look of iOS 26 and later
-@end
-@implementation _UIAlertButton
-- (void)simStateChanged {
-  [super simStateChanged];
-  // Measured on iOS 27.2, except for the look while pressed.
-  SIMBlendOnGlass(_label, self.simGlass && _action.style == UIAlertActionStyleDestructive, NO);
-  if (self.simGlass) self.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:self.highlighted ? 0.2 : 0.12];
-  else self.backgroundColor = self.highlighted ? UIColor.systemFillColor : nil;
-  [self tintColorDidChange];
-}
-- (void)tintColorDidChange { _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : _action.style == UIAlertActionStyleDestructive ? UIColor.systemRedColor : self.simGlass ? UIColor.labelColor : self.tintColor; }
-- (void)layoutSubviews {
-  [super layoutSubviews];
-  CGSize s = _label.intrinsicContentSize, b = self.bounds.size;
-  CGFloat k = UIScreen.mainScreen.scale, w = MIN(s.width, b.width - 16);
-  _label.frame = CGRectMake(round((b.width - w) / 2 * k) / k, round((b.height - s.height) / 2 * k) / k, w, s.height);
-}
-- (NSString *)simAccessibilityRole { return @"button"; }
-- (BOOL)isAccessibilityElement { return YES; }
-- (NSString *)accessibilityLabel { return _label.text; }
-- (NSArray *)simAccessibilityChildren { return @[]; }
-@end
-@implementation SIMPassThrough
-- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self ? nil : v; }
-@end
-@interface _UIAlertControllerView : SIMPassThrough
-@property(nonatomic, weak) UIAlertController *owner;
-@end
-
-static UIView *Panel(UIView *into, CGFloat radius) {
-  if (SIMSystemVersion() >= 26) {
-    SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_FROSTED];
-    g.userInteractionEnabled = YES;
-    g.layer.cornerRadius = 34;
-    [into addSubview:g];
-    return g;
-  }
-  UIView *v = [UIView new];
-  v.backgroundColor = Pair([UIColor colorWithRed:0.945 green:0.945 blue:0.94 alpha:0.94], [UIColor colorWithWhite:0.155 alpha:0.94]);
-  sr_layer_set_number(v.layer.srLayer, SR_BACKDROP_BLUR_RADIUS, 20);
-  v.layer.cornerRadius = radius;
-  v.layer.cornerCurve = kCACornerCurveContinuous;
-  v.clipsToBounds = YES;
-  [into addSubview:v];
-  return v;
-}
-@implementation UIAlertController {
-  NSMutableArray<UIAlertAction *> *_actions; NSMutableArray<UITextField *> *_fields;
-  UIView *_panel, *_bottom; UILabel *_titleLabel, *_messageLabel; NSMutableArray<_UIAlertButton *> *_buttons; NSMutableArray<UIView *> *_lines;
-}
-+ (instancetype)alertControllerWithTitle:(NSString *)t message:(NSString *)m preferredStyle:(UIAlertControllerStyle)s {
-  UIAlertController *c = [self new];
-  c->_preferredStyle = s;
-  c.title = t; c.message = m;
-  return c;
-}
-- (instancetype)init { if ((self = [super init])) { _actions = [NSMutableArray new]; _fields = [NSMutableArray new]; } return self; }
-- (NSArray *)actions { return [_actions copy]; }
-- (NSArray *)textFields { return _fields.count ? [_fields copy] : nil; }
-- (void)setMessage:(NSString *)m { _message = [m copy]; _messageLabel.text = m; [self.viewIfLoaded setNeedsLayout]; }
-- (void)setTitle:(NSString *)t { [super setTitle:t]; _titleLabel.text = t; [self.viewIfLoaded setNeedsLayout]; }
-- (void)addAction:(UIAlertAction *)a {
-  if (a.style == UIAlertActionStyleCancel) for (UIAlertAction *b in _actions) if (b.style == UIAlertActionStyleCancel) [NSException raise:NSInternalInconsistencyException format:@"UIAlertController can only have one action with a style of UIAlertActionStyleCancel"];
-  [_actions addObject:a];
-}
-- (void)addTextFieldWithConfigurationHandler:(void (^)(UITextField *))h {
-  if (_preferredStyle != UIAlertControllerStyleAlert) [NSException raise:NSInternalInconsistencyException format:@"Text fields can only be added to an alert controller of style UIAlertControllerStyleAlert"];
-  UITextField *f = [UITextField new];
-  f.font = [UIFont systemFontOfSize:13];
-  f.borderStyle = UITextBorderStyleRoundedRect;
-  [_fields addObject:f];
-  if (h) h(f);
-}
-// The look of action sheets on iOS 27 has not been measured; they keep the older layout, on glass.
-- (BOOL)simGlass { return SIMSystemVersion() >= 26 && _preferredStyle == UIAlertControllerStyleAlert; }
-- (UILabel *)simLabel:(NSString *)t size:(CGFloat)z weight:(UIFontWeight)w {
-  UILabel *l = [UILabel new];
-  l.numberOfLines = 0;
-  l.textAlignment = self.simGlass ? NSTextAlignmentNatural : NSTextAlignmentCenter;
-  l.font = [UIFont systemFontOfSize:z weight:w];
-  if (_preferredStyle == UIAlertControllerStyleActionSheet) l.textColor = UIColor.secondaryLabelColor;
-  l.text = t;
-  [_panel addSubview:l];
-  return l;
-}
-- (void)loadView {
-  _UIAlertControllerView *v = [[_UIAlertControllerView alloc] initWithFrame:UIScreen.mainScreen.bounds];
-  v.owner = self;
-  self.view = v;
-  BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet;
-  _panel = Panel(v, sheet ? 13 : 14);
-  _titleLabel = [self simLabel:self.title size:sheet ? 13 : 17 weight:UIFontWeightSemibold];
-  _messageLabel = [self simLabel:_message size:self.simGlass ? 15 : 13 weight:UIFontWeightRegular];
-  if (self.simGlass && _message) {
-    NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
-    p.lineSpacing = 1.6;
-    // A last line never holds a single word: the two last words stay together.
-    NSRange r = [_message rangeOfString:@" " options:NSBackwardsSearch];
-    NSString *t = r.length ? [_message stringByReplacingCharactersInRange:r withString:@"\u00a0"] : _message;
-    UIColor *c = Pair([UIColor colorWithRed:60 / 255.0 green:60 / 255.0 blue:67 / 255.0 alpha:0.6], [UIColor colorWithWhite:1 alpha:0.36]);
-    _messageLabel.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{ NSFontAttributeName : _messageLabel.font, NSForegroundColorAttributeName : c, NSParagraphStyleAttributeName : p }];
-    _messageLabel.accessibilityLabel = _message;
-  }
-  for (UITextField *f in _fields) [_panel addSubview:f];
-  _buttons = [NSMutableArray new]; _lines = [NSMutableArray new];
-  // Cancel goes last in a list and first in a pair.
-  NSMutableArray<UIAlertAction *> *order = [_actions mutableCopy];
-  UIAlertAction *cancel = nil;
-  for (UIAlertAction *a in _actions) if (a.style == UIAlertActionStyleCancel) cancel = a;
-  if (cancel) { [order removeObject:cancel]; [order insertObject:cancel atIndex:!sheet && _actions.count == 2 ? 0 : order.count]; }
-  for (UIAlertAction *a in order) {
-    _UIAlertButton *b = [_UIAlertButton new];
-    b.action = a;
-    b.label = [UILabel new];
-    b.label.text = a.title;
-    b.label.font = [UIFont systemFontOfSize:sheet ? 20 : 17 weight:self.simGlass ? UIFontWeightMedium : a == cancel || a == _preferredAction ? UIFontWeightSemibold : UIFontWeightRegular];
-    b.simGlass = self.simGlass;
-    [b addSubview:b.label];
-    a->_button = b;
-    b.enabled = a.enabled;
-    [b simStateChanged];
-    [b addTarget:self action:@selector(simChoose:) forControlEvents:UIControlEventTouchUpInside];
-    if (sheet && a == cancel) { _bottom = Panel(v, 13); _bottom.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor; [_bottom addSubview:b]; }
-    else [_panel addSubview:b];
-    [_buttons addObject:b];
-    UIView *l = [UIView new];
-    l.backgroundColor = Pair([UIColor colorWithWhite:0 alpha:0.26], [UIColor colorWithWhite:1 alpha:0.3]);
-    [_panel addSubview:l];
-    [_lines addObject:l];
-  }
-}
-- (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [_fields.firstObject becomeFirstResponder]; }
-- (void)simChoose:(_UIAlertButton *)b {
-  UIAlertAction *a = b.action;
-  [self dismissViewControllerAnimated:YES completion:^{ if (a->_handler) a->_handler(a); }];
-}
-- (void)simTappedOutside {
-  if (_preferredStyle != UIAlertControllerStyleActionSheet) return;
-  for (_UIAlertButton *b in _buttons) if (b.action.style == UIAlertActionStyleCancel) { [self simChoose:b]; return; }
-}
-- (void)viewDidLayoutSubviews {
-  [super viewDidLayoutSubviews];
-  if (self.simGlass) { [self simLayoutGlass]; return; }
-  BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet;
-  CGRect b = self.view.bounds;
-  UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
-  CGFloat px = 1 / UIScreen.mainScreen.scale, w = sheet ? b.size.width - 16 : 270, m = 16, y;
-  // Measured on iOS 18.0: 19 2/3 above the title, 3 2/3 between, 20 2/3 below.
-  CGSize t = _titleLabel.text.length ? [_titleLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero, s = _messageLabel.text.length ? [_messageLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero;
-  y = sheet ? 14 : 59 * px;
-  _titleLabel.frame = CGRectMake(m, y, w - 2 * m, t.height);
-  y += t.height + (t.height && s.height ? (sheet ? 4 : 11 * px) : 0);
-  _messageLabel.frame = CGRectMake(m, y, w - 2 * m, s.height);
-  y += s.height;
-  for (UITextField *f in _fields) { y += f == _fields.firstObject ? 16 : 6; f.frame = CGRectMake(m, y, w - 2 * m, 30); y += 30; }
-  if (t.height || s.height || _fields.count) y = ceil(y + (sheet ? 14 : 62 * px) - 1e-6); else y = 0;
-  CGFloat row = sheet ? 57 : 44;
-  BOOL pair = !sheet && _buttons.count == 2 && ({ BOOL fit = YES; for (_UIAlertButton *q in _buttons) fit &= q.label.intrinsicContentSize.width <= w / 2 - 16; fit; });
-  for (NSUInteger i = 0; i < _buttons.count; i++) {
-    _UIAlertButton *q = _buttons[i];
-    UIView *l = _lines[i];
-    if (q.superview == _bottom) { q.frame = CGRectMake(0, 0, w, row); l.hidden = YES; continue; }
-    if (pair) {
-      q.frame = i ? CGRectMake(w / 2 + px, y + px, w / 2 - px, row) : CGRectMake(0, y + px, w / 2, row);
-      l.frame = i ? CGRectMake(w / 2, y + px, px, row) : CGRectMake(0, y, w, px);
-      continue;
-    }
-    l.frame = CGRectMake(0, y, w, px);
-    l.hidden = y == 0;
-    if (y > 0) y += px;
-    q.frame = CGRectMake(0, y, w, row);
-    y += row;
-  }
-  if (pair) y += px + row;
-  if (sheet) {
-    CGFloat end = b.size.height - MAX(8, safe.bottom);
-    if (_bottom) { _bottom.frame = CGRectMake(8, end - row, w, row); end -= row + 8; }
-    _panel.frame = CGRectMake(8, end - y, w, y);
-    _panel.hidden = y == 0;
-  } else {
-    CGFloat mid = (safe.top + b.size.height - safe.bottom) / 2;
-    _panel.frame = CGRectMake(ceil((b.size.width - w) / 2 / px) * px, floor((mid - y / 2) / px) * px, w, y);
-  }
-}
-// Measured on iOS 27.2 with test-apps/04-settings-uikit. Text fields are a guess.
-- (void)simLayoutGlass {
-  CGFloat px = 1 / UIScreen.mainScreen.scale, w = 320, m = 30, y = 22;
-  CGSize t = _titleLabel.text.length ? [_titleLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero, s = _messageLabel.text.length ? [_messageLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero;
-  _titleLabel.frame = CGRectMake(m, y, w - 2 * m, t.height);
-  y += t.height + (t.height && s.height ? 22 * px : 0);
-  _messageLabel.frame = CGRectMake(m, y, w - 2 * m, s.height);
-  y += s.height;
-  for (UITextField *f in _fields) { y += f == _fields.firstObject ? 16 : 8; f.frame = CGRectMake(16, y, w - 32, 36); y += 36; }
-  y = t.height || s.height || _fields.count ? round((y + 61 * px) / px) * px : 16;
-  BOOL pair = _buttons.count == 2;
-  for (_UIAlertButton *q in _buttons) pair = pair && q.label.intrinsicContentSize.width <= 140 - 24;
-  for (UIView *l in _lines) l.hidden = YES;
-  for (NSUInteger i = 0; i < _buttons.count; i++) {
-    _UIAlertButton *q = _buttons[i];
-    q.layer.cornerRadius = 24;
-    q.layer.cornerCurve = kCACornerCurveContinuous;
-    q.frame = pair ? CGRectMake(16 + 148 * i, y, 140, 48) : CGRectMake(16, y, w - 32, 48);
-    if (!pair || i) y += 48 + (i + 1 < _buttons.count ? 8 : 0);
-  }
-  y += 16;
-  CGRect b = self.view.bounds;
-  UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
-  CGFloat mid = (safe.top + b.size.height - safe.bottom) / 2;
-  _panel.frame = CGRectMake((b.size.width - w) / 2, floor((mid - y / 2) / px + 0.5) * px, w, y);
-}
-- (NSArray<UIView *> *)simParts { NSMutableArray *a = [NSMutableArray arrayWithObject:_panel]; if (_bottom) [a addObject:_bottom]; return a; }
-@end
-@implementation _UIAlertControllerView
-- (NSString *)simAccessibilityRole { return @"sheet"; }
-- (BOOL)isAccessibilityElement { return YES; }
-- (NSString *)accessibilityLabel { return _owner.title ?: _owner.message; }
-- (NSArray *)simAccessibilityChildren { return [_owner simParts]; }
-- (CGRect)simAccessibilityRect { CGRect r = CGRectNull; for (UIView *v in [_owner simParts]) r = CGRectUnion(r, v.frame); return r; }
 @end
