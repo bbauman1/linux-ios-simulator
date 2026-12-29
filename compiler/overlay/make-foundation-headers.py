@@ -84,7 +84,7 @@ NULLABLE_SELECTORS = [r'objectForKey:', r'nextObject;', r'valueForKey(Path)?:', 
   r'initWithPath:', r'contentsAtPath:', r'contentsOfDirectory', r'attributesOfItem', r'propertyListWithData:',
   r'dataWithPropertyList:', r'JSONObjectWith', r'dataWithJSONObject:', r'performSelector:', r'initWithCString:',
   r'initWithBytes:.*encoding:', r'decodeObjectForKey:', r'decodeObjectOfClass', r'stringForObjectValue:',
-  r'URLForDirectory:', r'timeZoneWith(Name|Abbreviation):', r'initWithName:']
+  r'URLForDirectory:', r'timeZoneWith(Name|Abbreviation):', r'initWithName:', r'firstMatchInString:', r'operand;', r'URLForAuxiliaryExecutable:', r'initWithContentsOf', r'initWithCoder:', r'inputStream', r'initWithPattern:']
 # Arguments documented as accepting nil, by keyword.
 NULL_ARGS = r'(object|userInfo|forKey_|options_|ofType|inDirectory|locale|defaultValue|value|table|with|withObject|argument|target|context|queue|usingBlock_|attributes|relativeToURL|delegate|delegateQueue)'
 
@@ -147,12 +147,17 @@ def convert(text):
 # Classes that Swift imports as its own value types.
 BRIDGED = {'NSString': 'String', 'NSArray': 'Array', 'NSDictionary': 'Dictionary', 'NSSet': 'Set',
            'NSError': 'Error'}
+# Value types that come from swift-foundation's FoundationEssentials module.
+VALUES = {'NSData': 'Data', 'NSDate': 'Date', 'NSURL': 'URL', 'NSUUID': 'UUID', 'NSIndexPath': 'IndexPath', 'NSLocale': 'Locale',
+          'NSTimeZone': 'TimeZone', 'NSCalendar': 'Calendar', 'NSDateComponents': 'DateComponents', 'NSDateInterval': 'DateInterval',
+          'NSURLComponents': 'URLComponents', 'NSURLQueryItem': 'URLQueryItem', 'NSNotification': 'Foundation.Notification'}
+NAMES = {**{k: 'Swift.' + v for k, v in BRIDGED.items()}, **{k: (v if '.' in v else 'FoundationEssentials.' + v) for k, v in VALUES.items()}}
 
 def bridge(text):
-    for objc, swift in BRIDGED.items():
+    for objc, swift in NAMES.items():
         # A definition names its superclass; a category doesn't.
         text = re.sub(r'^@interface(?=\s+(?:' + objc + r'\s*:|GS_GENERIC_CLASS\(\s*' + objc + r'\b[^()]*\)\s*:))',
-                      f'__attribute__((swift_bridge("Swift.{swift}")))\n@interface', text, flags=re.M)
+                      f'__attribute__((swift_bridge("{swift}")))\n@interface', text, flags=re.M)
     # Apple leaves the key type unbounded in the class's own parameter list.
     return re.sub(r'\bKeyT\s*:\s*id<NSCopying>', 'KeyT', text)
 
@@ -195,6 +200,43 @@ ENUM_MACROS = """
 #define NS_OPTIONS(ty, name) enum __attribute__((flag_enum,enum_extensibility(open))) name : ty name; enum name : ty
 """
 
+# Types whose values GNUstep declares away from the typedef: (header, type, how the value names start).
+LOOSE = [('NSJSONSerialization.h', 'NSJSONReadingOptions', 'NSJSONReading'), ('NSJSONSerialization.h', 'NSJSONWritingOptions', 'NSJSONWriting'),
+         ('NSPropertyList.h', 'NSPropertyListMutabilityOptions', 'NSPropertyList(Immutable|Mutable)'),
+         ('NSRegularExpression.h', 'NSRegularExpressionOptions', None), ('NSRegularExpression.h', 'NSMatchingFlags', None),
+         ('NSRegularExpression.h', 'NSMatchingOptions', None),
+         ('NSPathUtilities.h', 'NSSearchPathDirectory', 'NSApplicationDirectory'), ('NSPathUtilities.h', 'NSSearchPathDomainMask', 'NSUserDomainMask'),
+         ('NSCalendar.h', 'NSCalendarOptions', 'NSCalendarWrapComponents'), ('NSCalendar.h', 'NSCalendarUnit', 'NSCalendarUnitEra')]
+
+def loose(text, name, start):
+    typedef = re.compile(r'^typedef\s+NSUInteger\s+' + name + r'\s*;', re.M)
+    if start is None:  # static const Name NSValue = 1<<0;
+        const = re.compile(r'^static\s+const\s+' + name + r'\s+(\w+)\s*=\s*([^;]+);[^\n]*\n', re.M)
+        body = ', '.join(f'{n} = {v}' for n, v in const.findall(text)); text = const.sub('', text)
+    else:
+        blocks = [m for m in re.finditer(r'^enum\s*\{([^{}]*)\}\s*;', text, re.M)
+                  if re.search(r'^\s*' + start, re.sub(r'/\*.*?\*/|//[^\n]*|^#[^\n]*', '', m[1], flags=re.S | re.M))]
+        if len(blocks) != 1: sys.exit(f'{name}: {len(blocks)} candidate enums')
+        body = '\n' + blocks[0][1]; text = text[:blocks[0].start()] + text[blocks[0].end():]
+    # GNUstep's own extra values would keep the compiler from finding the common prefix.
+    body = re.sub(r'^\s*GS\w+[^\n]*\n', '', body, flags=re.M)
+    kind = 'NS_ENUM' if name.endswith('Directory') else 'NS_OPTIONS'
+    text, k = typedef.subn(lambda m: f'typedef {kind}(NSUInteger, {name}) {{{body}}};', text)
+    if not body.strip() or k != 1: sys.exit(f'{name}: not converted')
+    return text
+
+# Corrections to what the general rules above give, by header.
+FIXES = {
+    'NSURL.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
+                (r'nullable\) NSString \* name;', 'nonnull) NSString * name;'), (r'nonnull\) NSString \* value;', 'nullable) NSString * value;'),
+                (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;')],
+    'NSUUID.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
+    'NSCalendar.h': [(r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)')],
+    'NSTimeZone.h': [(r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSString *name;')],
+    'NSNotification.h': [(r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;')],
+    'NSData.h': [(r'nonnull\) const void\s*\*\s*bytes;', 'nullable) const void *bytes;')],
+}
+
 def nonnull(m):
     # An #include may not appear inside a region.
     if re.search(r'^#\s*(import|include)', m[0], re.M): return m[0]
@@ -212,12 +254,27 @@ def main(src, dst):
         t = enums(convert(s))
         # C functions that return a string or array never return nil.
         t = re.sub(r'^(GS_EXPORT\s+NS(?:String|Array)\s*\*)\s*(?=\w+\s*\()', r'\1 _Nonnull ', t, flags=re.M)
+        # A method that can fail returns nil, which is what lets Swift import it as throwing.
+        t = re.sub(r'^([-+]\s*)\((?!nullable|BOOL|void)((?:id|instancetype|[A-Z]\w*\s*(?:<[^>()]*>\s*)?\*)\s*)\)(?=[^;{}()]*(?:\([^()]*\)[^;{}()]*)*[eE]rror\w*\s*:\s*\(\s*(?:nullable\s+)?(?:out\s+)?NSError\s*\*\s*(?:_\w+\s*)?\*[^;]*;)', r'\1(nullable \2)', t, flags=re.M)
+        for header, ty, start in LOOSE:
+            if header == name: t = loose(t, ty, start)
+        # These strings have a type of their own in Swift (Notification.Name).
+        # NSDate.h is part of the ObjectiveC module, which comes before that type.
+        if name != 'NSDate.h':
+            t, k = re.subn(r'NSString\s*\*\s*const(?=\s+\w+Notification\s*;)', 'NSNotificationName const', t)
+            if k: t = re.sub(r'^(?=[^\n]*NSNotificationName const)', '@class NSString;\ntypedef NSString *NSNotificationName;\n', t, count=1, flags=re.M)
+        for a, b in FIXES.get(name, []):
+            t, k = re.subn(a, b, t, flags=re.M)
+            if not k: sys.exit(f'{name}: nothing matches {a}')
         if name == 'NSValue.h': t = numbers(t)
         if name == 'NSObjCRuntime.h':
             t = re.sub(r'(^#define NS_ENUM\(\.\.\.\).*$)', lambda m: m[1] + ENUM_MACROS, t, count=1, flags=re.M)
+            # FoundationEssentials uses this type too, so it lives in a header of its own.
+            t, k = re.subn(r'typedef NS_ENUM\(NSInteger, NSComparisonResult\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>', t)
+            assert k == 1, 'NSComparisonResult not found'
         n += t.count('@property') - s.count('@property')
         # Regions may not span #if, so open one per declaration block instead.
-        t = re.sub(r'^@(?:interface|protocol)\b(?![^\n]*;[^\S\n]*$).*?^@end\b[^\n]*$', nonnull, t, flags=re.M | re.S)
+        t = re.sub(r'^@(?:interface|protocol)\b(?![^\n]*;[^\S\n]*$).*?^@end\b[^\n]*$|^DEFINE_BLOCK_TYPE[^\n;]*;', nonnull, t, flags=re.M | re.S)
         open(p, 'w', encoding='utf-8').write(bridge(t))
     print(n, 'getters became properties')
 

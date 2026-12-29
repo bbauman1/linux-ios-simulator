@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import <objc/runtime.h>
 
 const UIAccessibilityNotifications UIAccessibilityScreenChangedNotification = 1000, UIAccessibilityLayoutChangedNotification = 1001,
     UIAccessibilityAnnouncementNotification = 1008, UIAccessibilityPageScrolledNotification = 1009;
@@ -51,3 +52,101 @@ NOTE(PrefersCrossFadeTransitionsStatusDidChange)
 NOTE(ButtonShapesEnabledStatusDidChange)
 NOTE(AnnouncementDidFinish)
 NOTE(ElementFocused)
+
+#pragma mark What VoiceOver would read
+
+@implementation UIAccessibilityCustomAction
+- (instancetype)initWithName:(NSString *)n image:(UIImage *)i target:(id)t selector:(SEL)s {
+  if ((self = [super init])) { self.name = n; _image = i; _target = t; _selector = s; }
+  return self;
+}
+- (instancetype)initWithName:(NSString *)n image:(UIImage *)i actionHandler:(UIAccessibilityCustomActionHandler)h {
+  if ((self = [self initWithName:n image:i target:nil selector:(SEL _Nonnull)NULL])) _actionHandler = [h copy];
+  return self;
+}
+- (instancetype)initWithName:(NSString *)n target:(id)t selector:(SEL)s { return [self initWithName:n image:nil target:t selector:s]; }
+- (instancetype)initWithName:(NSString *)n actionHandler:(UIAccessibilityCustomActionHandler)h { return [self initWithName:n image:nil actionHandler:h]; }
+- (instancetype)initWithAttributedName:(NSAttributedString *)n target:(id)t selector:(SEL)s {
+  if ((self = [self initWithName:n.string image:nil target:t selector:s])) _attributedName = [n copy];
+  return self;
+}
+- (void)setName:(NSString *)n { _name = [n copy]; _attributedName = [[NSAttributedString alloc] initWithString:n ?: @""]; }
+- (void)setAttributedName:(NSAttributedString *)n { _attributedName = [n copy]; _name = [n.string copy]; }
+@end
+
+#define KEPT(type, get, set) \
+  - (type)get { return objc_getAssociatedObject(self, @selector(get)); } \
+  - (void)set:(type)v { objc_setAssociatedObject(self, @selector(get), v, OBJC_ASSOCIATION_COPY_NONATOMIC); }
+#define KEPT_NUMBER(type, get, set, start) \
+  - (type)get { NSNumber *n = objc_getAssociatedObject(self, @selector(get)); return n ? (type)n.integerValue : start; } \
+  - (void)set:(type)v { objc_setAssociatedObject(self, @selector(get), @((NSInteger)v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+// The styled text and the plain one are the same text, whichever was set last.
+#define KEPT_TEXT(get, set, plain, setPlain) \
+  - (NSAttributedString *)get { \
+    NSAttributedString *a = objc_getAssociatedObject(self, @selector(get)); NSString *s = self.plain; \
+    return !s ? nil : [a.string isEqualToString:s] ? a : [[NSAttributedString alloc] initWithString:s]; } \
+  - (void)set:(NSAttributedString *)v { objc_setAssociatedObject(self, @selector(get), v, OBJC_ASSOCIATION_COPY_NONATOMIC); self.setPlain = v.string; }
+@implementation NSObject (UIAccessibilityDetails)
+KEPT_TEXT(accessibilityAttributedLabel, setAccessibilityAttributedLabel, accessibilityLabel, accessibilityLabel)
+KEPT_TEXT(accessibilityAttributedValue, setAccessibilityAttributedValue, accessibilityValue, accessibilityValue)
+KEPT_TEXT(accessibilityAttributedHint, setAccessibilityAttributedHint, accessibilityHint, accessibilityHint)
+KEPT(UIBezierPath *, accessibilityPath, setAccessibilityPath)
+KEPT(NSString *, accessibilityLanguage, setAccessibilityLanguage)
+KEPT(NSArray *, accessibilityCustomActions, setAccessibilityCustomActions)
+KEPT(NSArray *, accessibilityUserInputLabels, setAccessibilityUserInputLabels)
+KEPT(NSArray *, accessibilityHeaderElements, setAccessibilityHeaderElements)
+KEPT(NSArray *, accessibilityElements, setAccessibilityElements)
+KEPT_NUMBER(BOOL, accessibilityElementsHidden, setAccessibilityElementsHidden, NO)
+KEPT_NUMBER(BOOL, shouldGroupAccessibilityChildren, setShouldGroupAccessibilityChildren, NO)
+KEPT_NUMBER(BOOL, accessibilityIgnoresInvertColors, setAccessibilityIgnoresInvertColors, NO)
+KEPT_NUMBER(BOOL, accessibilityRespondsToUserInteraction, setAccessibilityRespondsToUserInteraction, YES)
+KEPT_NUMBER(UIAccessibilityNavigationStyle, accessibilityNavigationStyle, setAccessibilityNavigationStyle, UIAccessibilityNavigationStyleAutomatic)
+KEPT_NUMBER(UIAccessibilityContainerType, accessibilityContainerType, setAccessibilityContainerType, UIAccessibilityContainerTypeNone)
+- (CGRect)accessibilityFrame {
+  NSValue *v = objc_getAssociatedObject(self, @selector(accessibilityFrame));
+  CGRect r = CGRectZero;
+  if (v) [v getValue:&r];
+  else if ([self isKindOfClass:UIView.class]) r = UIAccessibilityConvertFrameToScreenCoordinates([(UIView *)self bounds], (UIView *)self);
+  return r;
+}
+- (void)setAccessibilityFrame:(CGRect)r { objc_setAssociatedObject(self, @selector(accessibilityFrame), [NSValue valueWithBytes:&r objCType:@encode(CGRect)], OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (CGPoint)accessibilityActivationPoint {
+  NSValue *v = objc_getAssociatedObject(self, @selector(accessibilityActivationPoint));
+  CGRect r = self.accessibilityFrame;
+  CGPoint p = CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r));
+  if (v) [v getValue:&p];
+  return p;
+}
+- (void)setAccessibilityActivationPoint:(CGPoint)p { objc_setAssociatedObject(self, @selector(accessibilityActivationPoint), [NSValue valueWithBytes:&p objCType:@encode(CGPoint)], OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (NSInteger)accessibilityElementCount { return self.accessibilityElements.count; }
+- (id)accessibilityElementAtIndex:(NSInteger)i { NSArray *a = self.accessibilityElements; return i >= 0 && i < (NSInteger)a.count ? a[i] : nil; }
+- (NSInteger)indexOfAccessibilityElement:(id)e { NSArray *a = self.accessibilityElements; return a ? (NSInteger)[a indexOfObject:e] : NSNotFound; }
+- (BOOL)accessibilityActivate { return NO; }
+- (void)accessibilityIncrement {}
+- (void)accessibilityDecrement {}
+- (BOOL)accessibilityScroll:(UIAccessibilityScrollDirection)d { return NO; }
+- (BOOL)accessibilityPerformEscape { return NO; }
+- (BOOL)accessibilityPerformMagicTap { return NO; }
+- (void)accessibilityElementDidBecomeFocused {}
+- (void)accessibilityElementDidLoseFocus {}
+- (BOOL)accessibilityElementIsFocused { return NO; }
+@end
+
+@implementation UIAccessibilityElement { BOOL _inContainer; }
+- (instancetype)initWithAccessibilityContainer:(id)c { if ((self = [super init])) { _accessibilityContainer = c; self.isAccessibilityElement = YES; } return self; }
+- (void)setAccessibilityFrameInContainerSpace:(CGRect)r { _accessibilityFrameInContainerSpace = r; _inContainer = YES; }
+- (CGRect)accessibilityFrame {
+  id c = _accessibilityContainer;
+  return _inContainer && [c isKindOfClass:UIView.class] ? UIAccessibilityConvertFrameToScreenCoordinates(_accessibilityFrameInContainerSpace, c) : super.accessibilityFrame;
+}
+@end
+CGRect UIAccessibilityConvertFrameToScreenCoordinates(CGRect r, UIView *v) {
+  UIWindow *w = [v isKindOfClass:UIWindow.class] ? (UIWindow *)v : v.window;
+  return w ? [w convertRect:[v convertRect:r toView:w] toView:nil] : r;
+}
+UIBezierPath *UIAccessibilityConvertPathToScreenCoordinates(UIBezierPath *path, UIView *v) {
+  CGRect r = UIAccessibilityConvertFrameToScreenCoordinates(CGRectZero, v);
+  UIBezierPath *p = [path copy];
+  [p applyTransform:CGAffineTransformMakeTranslation(r.origin.x, r.origin.y)];
+  return p;
+}

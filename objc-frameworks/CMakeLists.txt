@@ -1,0 +1,27 @@
+# Objective-C versions of Apple frameworks other than UIKit, for apps with Objective-C code. Needs a built uikit/.
+cmake_minimum_required(VERSION 3.22)
+project(objc-frameworks LANGUAGES C CXX OBJC)
+if(NOT TARGET UIKit)
+  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../uikit uikit)
+endif()
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GLES REQUIRED egl glesv2)
+
+add_library(CoreFoundation SHARED src/CoreFoundation.m ../xcode-build/runtime/os/Sources/lock.c)
+target_include_directories(CoreFoundation PUBLIC ../xcode-build/runtime/os/include)
+set_source_files_properties(src/CoreFoundation.m PROPERTIES COMPILE_OPTIONS -fno-objc-arc)  # comes after the -fobjc-arc from UIKit
+add_library(OpenGLES SHARED src/OpenGLES.m)
+target_compile_options(OpenGLES PRIVATE -Wall)
+foreach(t CoreFoundation OpenGLES)
+  target_include_directories(${t} PUBLIC include)
+  target_link_libraries(${t} PUBLIC UIKit)
+endforeach()
+target_link_options(CoreFoundation PUBLIC -Wl,-rpath,$<TARGET_FILE_DIR:UIKit>)
+target_link_libraries(OpenGLES PUBLIC CoreFoundation ${GLES_LIBRARIES})
+
+if(SIMRENDER_LIBRARY)
+  enable_testing()
+  add_executable(objc_frameworks_tests tests/main.m)
+  target_link_libraries(objc_frameworks_tests OpenGLES)
+  add_test(NAME objc-frameworks COMMAND objc_frameworks_tests)
+endif()

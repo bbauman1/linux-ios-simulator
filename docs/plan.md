@@ -11,7 +11,7 @@ Updated 2026-12-29 by the "Plan the Linux iOS simulator" thread, which owns this
 
 | Track | Thread | Needs the custom compiler? | State | Waits for |
 | --- | --- | --- | --- | --- |
-| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Works on x86_64: `@objc`, `#selector`, observing Swift properties, and apps mixing Swift and Objective-C. Test app 01 runs unmodified and matches Apple to 0.5%. Next: Core Data managed classes, prebuilt frameworks, Swift's Foundation value types and Dispatch. Prebuilt: `compiler/package.sh` | - |
+| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Works on x86_64: `@objc`, `#selector`, observing Swift properties, and apps mixing Swift and Objective-C. Test app 01 runs unmodified and matches Apple to 0.5%. Swift's `Data`, `Date`, `URL` and `DispatchQueue` work too. Next: UIKit's Swift conveniences, Core Data managed classes, prebuilt frameworks. Prebuilt: `compiler/package.sh` | - |
 | B. Rendering engine | Build the simulator's rendering engine | No | In progress | - |
 | C. SwiftUI core | Build SwiftUI support for Linux | No, until UIKit hosting | In progress | A and E for UIHostingController / UIViewRepresentable |
 | D. Xcode project building | Build Xcode projects on Linux | For Swift UIKit apps | `simbuild` builds an Objective-C UIKit app from its project | A |
