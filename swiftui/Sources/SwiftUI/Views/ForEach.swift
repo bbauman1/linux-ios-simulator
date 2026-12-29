@@ -52,8 +52,9 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
     override func makeItems() -> [LayoutItem] {
         let view = view as! ForEach<Data, ID, Content>
         return nodes.enumerated().flatMap { index, entry in
-            entry.node.items.map { base in
-                TraitItem(base, id: base.id, env: env) {
+            entry.node.items.enumerated().map { number, item in
+                let base = number == 0 ? env.scrollPlaces.map { ScrollPlaceItem(item, id: item.id, env: env, places: $0, key: entry.id) } ?? item : item
+                return TraitItem(base, id: base.id, env: env) {
                     if $0.tag == nil { $0.tag = entry.id }
                     if let delete = view.delete { $0.delete = { delete(IndexSet(integer: index)) } }
                 }

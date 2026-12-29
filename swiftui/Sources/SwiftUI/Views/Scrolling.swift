@@ -22,7 +22,8 @@ struct ScrollContainer<Content: View>: View, PrimitiveView {
 final class ScrollNode<Content: View>: EvaluatingNode {
     private var child: Node?
     var offset = CGPoint.zero, stretch = CGSize.zero
-    private let paging = PageState()
+    private let paging = PageState(), container = ContainerSize()
+    private var contentEnv: (source: Int, env: EnvironmentValues)?
     private var page: Int?
     private var refreshing: Task<Void, Never>?
     override var children: [Node] { child.map { [$0] } ?? [] }
@@ -36,6 +37,13 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     }
     private func updateContent() {
         let view = view as! ScrollContainer<Content>
+        // Made again only when it changes, because every new environment makes the content look for changes.
+        if contentEnv?.source != env.id {
+            var new = env
+            new.containerSize = container
+            contentEnv = (env.id, new)
+        }
+        let env = contentEnv!.env
         if env.refresh != nil, view.axes == .vertical, view.page == nil {
             // Only the outermost scroll view refreshes.
             var inner = env
@@ -73,15 +81,17 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             guard stretch != $0 else { return }
             stretch = $0
             invalidate()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() })]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() }, container: container)]
     }
 }
 final class ScrollItem: UnaryItem {
     let axes: Axis.Set, offset: () -> CGPoint, setOffset: (CGPoint) -> Void, env: EnvironmentValues
     let behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets
     let stretch: CGSize, setStretch: (CGSize) -> Void
+    let container: ContainerSize
     let paging: PageState, page: (index: Int, set: (Int) -> Void)?, refresh: (() -> Void)?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?) {
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?, container: ContainerSize) {
+        self.container = container
         (self.paging, self.page, self.refresh) = (paging, page, refresh)
         (self.stretch, self.setStretch) = (stretch, setStretch)
         (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
@@ -115,9 +125,10 @@ final class ScrollItem: UnaryItem {
         if let bar { bar.found = position.y < limit.y - 0.5 }
         if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
         var node = RenderNode(id: id, frame: area)
-        node.clip = Path(node.bounds)
+        if !env.scrollClipDisabled { node.clip = Path(node.bounds) }
         node.contentShape = Path(node.bounds)
         let interaction = Interaction(), axes = axes, setOffset = setOffset
+        container.report(CGSize(width: rect.width - margins.leading - margins.trailing, height: rect.height - margins.top - margins.bottom), context.host)
         // Where the targets start, as scroll positions. Read when a flick ends.
         targets?.frames = []
         let origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
@@ -125,6 +136,7 @@ final class ScrollItem: UnaryItem {
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         interaction.settlesOnTargets = behavior != nil
         interaction.onRefresh = refresh
+        interaction.dismissesKeyboard = env.scrollDismissesKeyboard != .never
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
             // Where the finger went down decides how far one flick can go.
@@ -157,6 +169,7 @@ final class ScrollItem: UnaryItem {
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height)
         var inner = context.moved(by: area.origin)
+        inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y + collapsed, width: rect.width, height: rect.height - collapsed), position: position, limit: limit, axes: axes, move: setOffset)
         if axes.contains(.vertical) {
             inner.scrollTop = context.origin.y + rect.minY
             // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
@@ -405,8 +418,9 @@ private final class RowItem: UnaryItem {
                 return nil
             }
             let text = firstText(node.children, 0)
-            let start = text.map { isRightToLeft ? rect.width - $0.maxX : $0.minX } ?? separatorInset
-            let line = CGRect(x: isRightToLeft ? 0 : start, y: rect.height - pixel, width: rect.width - start, height: pixel)
+            let start = explicitGuide(HorizontalAlignment.listRowSeparatorLeading.key, p) ?? text.map { isRightToLeft ? rect.width - $0.maxX : $0.minX } ?? separatorInset
+            let end = explicitGuide(HorizontalAlignment.listRowSeparatorTrailing.key, p) ?? rect.width, width = max(0, end - start)
+            let line = CGRect(x: isRightToLeft ? rect.width - end : start, y: rect.height - pixel, width: width, height: pixel)
             node.children.append(RenderNode(id: separatorID, frame: line, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
         }
         return [node]

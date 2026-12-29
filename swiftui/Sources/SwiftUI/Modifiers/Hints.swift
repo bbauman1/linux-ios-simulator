@@ -1,0 +1,132 @@
+import Foundation
+
+// Modifiers for things this simulator does not have, such as a pointer, and a few that only tell assistive apps more. They compile and change nothing.
+
+public struct HoverEffect: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), highlight = Self(name: "highlight"), lift = Self(name: "lift") }
+public struct EventModifiers: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let capsLock = Self(rawValue: 1), shift = Self(rawValue: 2), control = Self(rawValue: 4), option = Self(rawValue: 8), command = Self(rawValue: 16), numericPad = Self(rawValue: 32), all = Self(rawValue: 63)
+}
+public struct KeyEquivalent: Hashable, Sendable, ExpressibleByExtendedGraphemeClusterLiteral {
+    public var character: Character
+    public init(_ character: Character) { self.character = character }
+    public init(extendedGraphemeClusterLiteral value: Character) { character = value }
+    public static let `return` = Self("\r"), escape = Self("\u{1B}"), delete = Self("\u{8}"), deleteForward = Self("\u{7F}"), tab = Self("\t"), space = Self(" ")
+    public static let upArrow = Self("\u{F700}"), downArrow = Self("\u{F701}"), leftArrow = Self("\u{F702}"), rightArrow = Self("\u{F703}")
+}
+public struct KeyboardShortcut: Hashable, Sendable {
+    public var key: KeyEquivalent, modifiers: EventModifiers
+    public init(_ key: KeyEquivalent, modifiers: EventModifiers = .command) { (self.key, self.modifiers) = (key, modifiers) }
+    public static let defaultAction = Self(.return, modifiers: []), cancelAction = Self(.escape, modifiers: [])
+}
+extension EventModifiers: Hashable {}
+extension View {
+    public func hoverEffect(_ effect: HoverEffect = .automatic) -> some View { self }
+    public func hoverEffect(_ effect: HoverEffect = .automatic, isEnabled: Bool) -> some View { self }
+    public func hoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
+    public func listRowHoverEffect(_ effect: HoverEffect?) -> some View { self }
+    public func listRowHoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
+    public func onHover(perform action: @escaping (Bool) -> Void) -> some View { self }
+    public func help(_ text: LocalizedStringKey) -> some View { self }
+    public func help(_ text: Text) -> some View { self }
+    @_disfavoredOverload public func help<S: StringProtocol>(_ text: S) -> some View { self }
+    public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { self }
+    public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { self }
+
+    public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { self }
+    public func accessibilitySortPriority(_ priority: Double) -> some View { self }
+    public func accessibilityInputLabels(_ labels: [LocalizedStringKey]) -> some View { self }
+    public func accessibilityInputLabels(_ labels: [Text]) -> some View { self }
+    @_disfavoredOverload public func accessibilityInputLabels<S: StringProtocol>(_ labels: [S]) -> some View { self }
+    public func accessibilityRespondsToUserInteraction(_ responds: Bool = true) -> some View { self }
+    public func accessibilityHint(_ hint: Text) -> some View { self }
+    @_disfavoredOverload public func accessibilityHint<S: StringProtocol>(_ hint: S) -> some View { self }
+
+    // The older forms.
+    public func accessibility(label: Text) -> some View { accessibilityLabel(label) }
+    public func accessibility(value: Text) -> some View { accessibilityValue(value) }
+    public func accessibility(hint: Text) -> some View { self }
+    public func accessibility(identifier: String) -> some View { accessibilityIdentifier(identifier) }
+    public func accessibility(hidden: Bool) -> some View { accessibilityHidden(hidden) }
+    public func accessibility(addTraits traits: AccessibilityTraits) -> some View { accessibilityAddTraits(traits) }
+    public func accessibility(removeTraits traits: AccessibilityTraits) -> some View { self }
+    public func accessibility(sortPriority: Double) -> some View { self }
+    public func accessibility(inputLabels: [Text]) -> some View { self }
+}
+extension AccessibilityTraits {
+    public static let updatesFrequently = Self(rawValue: 64), playsSound = Self(rawValue: 128), isKeyboardKey = Self(rawValue: 256), isSummaryElement = Self(rawValue: 512), isSearchField = Self(rawValue: 1024)
+    public static let startsMediaSession = Self(rawValue: 2048), allowsDirectInteraction = Self(rawValue: 4096), causesPageTurn = Self(rawValue: 8192), isModal = Self(rawValue: 16384), isToggle = Self(rawValue: 32768), isTabBar = Self(rawValue: 65536)
+}
+
+// MARK: - Styles and transitions that look the same here
+
+public struct TextSelectability: Sendable { public static var enabled: Self { Self() }; public static var disabled: Self { Self() } }
+public struct FormStyleKind: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), grouped = Self(name: "grouped"), columns = Self(name: "columns") }
+public struct NavigationTransitionKind: Sendable {
+    public static var automatic: Self { Self() }
+    public static func zoom(sourceID: some Hashable, in namespace: Namespace.ID) -> Self { Self() }
+}
+public struct PresentationSizingKind: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), page = Self(name: "page"), form = Self(name: "form"), fitted = Self(name: "fitted") }
+public struct ScrollEdgeEffectStyle: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), hard = Self(name: "hard"), soft = Self(name: "soft") }
+public struct MatchedGeometryProperties: OptionSet, Sendable {
+    public let rawValue: UInt32
+    public init(rawValue: UInt32) { self.rawValue = rawValue }
+    public static let position = Self(rawValue: 1), size = Self(rawValue: 2), frame = Self(rawValue: 3)
+}
+public struct ContainerBackgroundPlacement: Hashable, Sendable { let name: String; public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView") }
+public struct KeyPress: Sendable {
+    public enum Result: Sendable { case handled, ignored }
+    public struct Phases: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let down = Self(rawValue: 1), `repeat` = Self(rawValue: 2), up = Self(rawValue: 4), all = Self(rawValue: 7) }
+    public let key: KeyEquivalent, characters: String, modifiers: EventModifiers, phase: Phases
+}
+extension View {
+    public func textSelection(_ selectability: TextSelectability) -> some View { self }
+    public func formStyle(_ style: FormStyleKind) -> some View { self }
+    public func matchedTransitionSource(id: some Hashable, in namespace: Namespace.ID) -> some View { self }
+    public func navigationTransition(_ transition: NavigationTransitionKind) -> some View { self }
+    public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { self }
+    public func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { self }
+    public func scrollEdgeEffectHidden(_ hidden: Bool = true, for edges: Edge.Set = .all) -> some View { self }
+    /// Views that change places fade instead of moving from one to the other.
+    public func matchedGeometryEffect<ID: Hashable>(id: ID, in namespace: Namespace.ID, properties: MatchedGeometryProperties = .frame, anchor: UnitPoint = .center, isSource: Bool = true) -> some View { self }
+    public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }
+    public func onKeyPress(_ key: KeyEquivalent, action: @escaping () -> KeyPress.Result) -> some View { self }
+    public func onKeyPress(_ key: KeyEquivalent, phases: KeyPress.Phases, action: @escaping (KeyPress) -> KeyPress.Result) -> some View { self }
+    public func onKeyPress(phases: KeyPress.Phases = [.down, .repeat], action: @escaping (KeyPress) -> KeyPress.Result) -> some View { self }
+    public func containerBackground<S: ShapeStyle>(_ style: S, for placement: ContainerBackgroundPlacement) -> some View { background(style) }
+    public func containerBackground<V: View>(for placement: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { background(alignment: alignment) { content().ignoresSafeArea() } }
+    public func safeAreaBar<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View { safeAreaInset(edge: edge, alignment: alignment, spacing: spacing, content: content) }
+}
+
+// MARK: - Windows, of which there is only one
+
+public struct WindowResizability: Sendable { public static var automatic: Self { Self() }; public static var contentSize: Self { Self() }; public static var contentMinSize: Self { Self() } }
+/// Does nothing: the app has one window, as on an iPhone.
+@MainActor public struct OpenWindowAction {
+    public func callAsFunction(id: String) {}
+    public func callAsFunction<D: Codable & Hashable>(value: D) {}
+    public func callAsFunction<D: Codable & Hashable>(id: String, value: D) {}
+}
+@MainActor public struct DismissWindowAction {
+    public func callAsFunction() {}
+    public func callAsFunction(id: String) {}
+    public func callAsFunction<D: Codable & Hashable>(value: D) {}
+}
+extension EnvironmentValues {
+    @MainActor public var openWindow: OpenWindowAction { OpenWindowAction() }
+    @MainActor public var dismissWindow: DismissWindowAction { DismissWindowAction() }
+    public var supportsMultipleWindows: Bool { false }
+}
+extension Scene {
+    public func defaultSize(width: CGFloat, height: CGFloat) -> some Scene { self }
+    public func defaultSize(_ size: CGSize) -> some Scene { self }
+    public func windowResizability(_ resizability: WindowResizability) -> some Scene { self }
+}
+extension VerticalEdge {
+    public struct Set: OptionSet, Sendable {
+        public let rawValue: Int8
+        public init(rawValue: Int8) { self.rawValue = rawValue }
+        public static let top = Self(rawValue: 1), bottom = Self(rawValue: 2), all = Self(rawValue: 3)
+    }
+}

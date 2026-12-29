@@ -246,7 +246,10 @@ extension ViewHost {
             if let pull = interaction.pull, !isHorizontal, moved.height > 0 || interaction.pullsBothWays { return choose(.dragging(pull, origin: .zero)) }
             // The handle stays pressed while it moves.
             if interaction.onSlide != nil { touch.phase = .sliding(node: id); return }
-            if interaction.onScroll != nil, interaction.scrollAxes.contains(isHorizontal ? .horizontal : .vertical) { return choose(.scrolling(node: id)) }
+            if interaction.onScroll != nil, interaction.scrollAxes.contains(isHorizontal ? .horizontal : .vertical) {
+                if interaction.dismissesKeyboard { editing.focus(nil) }
+                return choose(.scrolling(node: id))
+            }
             if interaction.onDelete != nil, isHorizontal, moved.width < 0 { return choose(.swiping(node: id)) }
         }
     }
