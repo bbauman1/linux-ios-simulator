@@ -38,7 +38,6 @@ id SIMClassCreateInstance(Class cls, size_t extra) {
     if (!cls || !CountsItself(cls)) return class_createInstance(cls, extra);
     id object = (id)calloc(1, class_getInstanceSize(cls) + extra);
     if (!object) return nil;
-    [cls class];  // sends +initialize
     object_setClass(object, cls);
     Run(cls, object, sel_registerName(".cxx_construct"), YES);
     return object;
