@@ -112,12 +112,18 @@ typedef NS_ENUM(NSInteger, UIViewTintAdjustmentMode) { UIViewTintAdjustmentModeA
 + (void)animateWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay usingSpringWithDamping:(CGFloat)dampingRatio initialSpringVelocity:(CGFloat)velocity options:(UIViewAnimationOptions)options animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
 @end
 
+typedef uint64_t UIAccessibilityTraits NS_TYPED_ENUM;
+UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibilityTraitButton, UIAccessibilityTraitLink, UIAccessibilityTraitHeader,
+    UIAccessibilityTraitSearchField, UIAccessibilityTraitImage, UIAccessibilityTraitSelected, UIAccessibilityTraitPlaysSound, UIAccessibilityTraitKeyboardKey,
+    UIAccessibilityTraitStaticText, UIAccessibilityTraitSummaryElement, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitUpdatesFrequently,
+    UIAccessibilityTraitStartsMediaSession, UIAccessibilityTraitAdjustable, UIAccessibilityTraitAllowsDirectInteraction, UIAccessibilityTraitCausesPageTurn, UIAccessibilityTraitTabBar;
 @interface NSObject (UIAccessibility)
 @property(nonatomic) BOOL isAccessibilityElement;
 @property(nullable, nonatomic, copy) NSString *accessibilityLabel;
 @property(nullable, nonatomic, copy) NSString *accessibilityValue;
 @property(nullable, nonatomic, copy) NSString *accessibilityHint;
 @property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
+@property(nonatomic) UIAccessibilityTraits accessibilityTraits;
 @end
 
 UIKIT_EXTERN CGContextRef _Nullable UIGraphicsGetCurrentContext(void);

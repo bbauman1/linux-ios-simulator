@@ -47,6 +47,9 @@ Each of these has a test in `tests/main.m`:
   not open the calendar), `UIActivityIndicatorView` (does not turn, no test)
 - Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
   with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
+- `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
+  updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Sideways sections, grouped lists and
+  `UITableViewDiffableDataSource` are written but have no test yet
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
   relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.
   `tests/Board.app` is written by hand; embed segues and `UIMainStoryboardFile` have no test here
@@ -65,9 +68,12 @@ at the bottom of the screen. Swipe buttons and push timing are not measured yet.
 pixel, apart from text widths, and 1.2 to 1.7% of a page's pixels differ visibly, mostly in text. iOS 27 is close but its
 materials are approximated.
 
+`05-tasks-uikit` runs whole: list, filter, add sheet, swipe to delete, tasks kept across launches. On iOS 18.0 at most 0.8%
+of a page's pixels differ visibly, in light and dark, mostly in text.
+
 ## Not yet
 
-`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection views, table editing mode, diffable data sources, `UIButton.Configuration`, visual format constraints, right-to-left
+`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, wheel and calendar date pickers, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, `UIButton.Configuration`, visual format constraints, right-to-left
 layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
 it yet.
 
