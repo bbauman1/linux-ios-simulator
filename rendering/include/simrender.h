@@ -390,6 +390,24 @@ SR_API SrRect sr_text_layout_caret(const SrTextLayout *, int64_t index);
 // link hit areas, attachment frames).
 SR_API int32_t sr_text_layout_rects(const SrTextLayout *, SrRange, SrRect *out, int32_t capacity);
 SR_API SrRange sr_text_layout_word_at(const SrTextLayout *, int64_t index);
+// The glyphs of a layout, for text systems like Core Text that place them themselves. Each call hands over neighbouring
+// glyphs in one font and direction, from left to right on their line. Pointers are only valid during the call.
+// Attachments and tabs come as SR_NO_GLYPH with their width. Text cut off or replaced by an ellipsis is reported at the
+// index where the cut begins.
+#define SR_NO_GLYPH 0xFFFF
+typedef struct {
+    int32_t line, count;
+    const SrFont *font;         // may be another than the text asked for, when that one lacks the characters
+    const uint16_t *glyphs;
+    const SrPoint *positions;   // x from the layout's left edge, y down from the line's baseline
+    const double *advances;
+    const int64_t *indices;     // of each glyph's first character
+    bool right_to_left;
+} SrGlyphRun;
+SR_API void sr_text_layout_visit_glyphs(const SrTextLayout *, void (*visit)(void *user, const SrGlyphRun *), void *user);
+// What may happen before each UTF-16 unit of a text. The first unit has none of the line flags.
+enum { SR_BREAK_BEFORE_LINE = 1, SR_BREAK_BEFORE_MUST = 2, SR_BREAK_BEFORE_CHARACTER = 4 };  // a line may start here; must; a character starts here
+SR_API void sr_text_break_flags(const uint16_t *utf16, int32_t count, uint8_t *flags);
 
 // ----------------------------------------------------------------- layers
 typedef enum { SR_LAYER_PLAIN = 0, SR_LAYER_GRADIENT = 1, SR_LAYER_SHAPE = 2 } SrLayerKind;

@@ -42,6 +42,7 @@ typedef int16_t SInt16;
 typedef int32_t SInt32, OSStatus;
 typedef int64_t SInt64;
 typedef double CFTimeInterval, CFAbsoluteTime;
+enum { kCFNotFound = -1 };
 typedef struct { CFIndex location, length; } CFRange;
 CF_INLINE CFRange CFRangeMake(CFIndex l, CFIndex n) { CFRange r = {l, n}; return r; }
 typedef CF_ENUM(CFIndex, CFComparisonResult) { kCFCompareLessThan = -1L, kCFCompareEqualTo = 0, kCFCompareGreaterThan = 1 };

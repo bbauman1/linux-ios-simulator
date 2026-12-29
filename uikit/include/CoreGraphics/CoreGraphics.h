@@ -155,6 +155,12 @@ CG_EXTERN void CGContextTranslateCTM(CGContextRef c, CGFloat tx, CGFloat ty);
 CG_EXTERN void CGContextScaleCTM(CGContextRef c, CGFloat sx, CGFloat sy);
 CG_EXTERN void CGContextRotateCTM(CGContextRef c, CGFloat angle);
 CG_EXTERN void CGContextConcatCTM(CGContextRef c, CGAffineTransform t);
+typedef unsigned short CGGlyph;
+/// Text space has y going up, so in a UIKit context text is upside down until the text matrix or the context is flipped.
+CG_EXTERN CGAffineTransform CGContextGetTextMatrix(CGContextRef c);
+CG_EXTERN void CGContextSetTextMatrix(CGContextRef c, CGAffineTransform t);
+CG_EXTERN CGPoint CGContextGetTextPosition(CGContextRef c);
+CG_EXTERN void CGContextSetTextPosition(CGContextRef c, CGFloat x, CGFloat y);
 CG_EXTERN CGAffineTransform CGContextGetCTM(CGContextRef c);
 CG_EXTERN void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef _Nullable color);
 CG_EXTERN void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef _Nullable color);
