@@ -18,6 +18,7 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationCornerStyle) {
 typedef NSDictionary<NSAttributedStringKey, id> *_Nonnull (^UIConfigurationTextAttributesTransformer)(NSDictionary<NSAttributedStringKey, id> *textAttributes);
 typedef UIColor *_Nonnull (^UIConfigurationColorTransformer)(UIColor *color);
 
+typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurationIndicatorAutomatic, UIButtonConfigurationIndicatorNone, UIButtonConfigurationIndicatorPopup, UIButtonConfigurationIndicatorMenu };
 @interface UIButtonConfiguration : NSObject <NSCopying>
 + (instancetype)plainButtonConfiguration;
 + (instancetype)tintedButtonConfiguration;
@@ -45,6 +46,8 @@ typedef UIColor *_Nonnull (^UIConfigurationColorTransformer)(UIColor *color);
 @property(nonatomic) CGFloat imagePadding, titlePadding;
 @property(nonatomic) UIButtonConfigurationTitleAlignment titleAlignment;
 @property(nonatomic) BOOL automaticallyUpdateForSelection;
+/// Automatic shows two chevrons after the title of a button that keeps the choice made in its menu.
+@property(nonatomic) UIButtonConfigurationIndicator indicator;
 @end
 
 @interface UIButton : UIControl
