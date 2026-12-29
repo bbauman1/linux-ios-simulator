@@ -136,7 +136,7 @@ struct SheetView: View {
                 .interactive {
                     $0.pullsBothWays = heights.count > 1 && settings.content != .scrolls
                     $0.pull = DragHandler(minimumDistance: 10, changed: { drag, _ in distance = drag.location.y - drag.start.y }, ended: { drag, _ in
-                        let moved = drag.location.y - drag.start.y, end = rest - moved - Deceleration.distance(drag.velocity.height)
+                        let moved = drag.location.y - drag.start.y, end = rest - moved - drag.velocity.height * 0.1
                         if !isLocked, end < lowest * 0.6 { return item.dismiss() }
                         let target = heights.min { abs($0.height - end) < abs($1.height - end) }!.detent
                         withAnimation(.present) {

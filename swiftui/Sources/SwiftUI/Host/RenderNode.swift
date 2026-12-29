@@ -214,7 +214,9 @@ extension RenderNode {
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
         case .combineChildren:
+            let identifier = result.compactMap(\.identifier).first
             result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
+            if properties.identifier == nil { result[0].identifier = identifier }
             // Apple counts what the content covers, before clipping.
             let drawn = contentFrame.offsetBy(dx: origin.x, dy: origin.y).union(rect)
             result[0].frame = [drawn.minX, drawn.minY, drawn.width, drawn.height].map { Double($0) }

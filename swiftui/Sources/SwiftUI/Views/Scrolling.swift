@@ -173,7 +173,7 @@ extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollM
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false }
+struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct InListKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -234,7 +234,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         if !group.headers.isEmpty { Color.clear.frame(height: 22) }
                         ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1)
                     } else {
-                        Color.clear.frame(height: isFirst ? 0 : group.headers.isEmpty ? 35 + 1 / 3 : 17 + 2 / 3)
+                        Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? 35 + 1 / 3 : 17 + 2 / 3)
                         ForEach(group.headers) { $0.padding(EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
                     VStack(spacing: 0) {
@@ -253,8 +253,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     }
 }
 /// Where a section's rows end in the window. Set while placing them, before the header is placed.
-private final class SectionExtent { nonisolated(unsafe) var bottom = CGFloat.infinity; nonisolated init() {} }
-private final class SectionExtentItem: UnaryItem {
+final class SectionExtent { nonisolated(unsafe) var bottom = CGFloat.infinity; nonisolated init() {} }
+final class SectionExtentItem: UnaryItem {
     let extent: SectionExtent
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) { self.extent = extent; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
@@ -267,13 +267,13 @@ private struct PlainHeader: View {
     let header: ChildView, extent: SectionExtent
     var body: some View {
         header.padding(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20)).frame(maxWidth: .infinity, alignment: .leading)
-            .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent) }
+            .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: true) }
     }
 }
-private final class PinnedItem: UnaryItem {
-    let extent: SectionExtent, bar: Paint, separator: Paint, pixel: CGFloat
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) {
-        self.extent = extent
+final class PinnedItem: UnaryItem {
+    let extent: SectionExtent, hasBar: Bool, bar: Paint, separator: Paint, pixel: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent, hasBar: Bool) {
+        (self.extent, self.hasBar) = (extent, hasBar)
         (bar, separator, pixel) = (Material.bar.paint(in: env), .color(Color.separator.resolve(in: env)), 1 / env.displayScale)
         super.init(base, id: id, env: env)
     }
@@ -285,6 +285,7 @@ private final class PinnedItem: UnaryItem {
         var node = RenderNode(id: id, frame: frame)
         node.children = base.render(in: node.bounds, p, context.moved(by: frame.origin))
         func fill(_ id: Int, _ area: CGRect, _ paint: Paint) -> RenderNode { RenderNode(id: id, frame: area, content: .shape(Path(CGRect(origin: .zero, size: area.size)), paint, ShapeDrawing())) }
+        if !hasBar { return [node] }
         if frame.minY > rect.minY {
             node.children.insert(fill(-id, node.bounds, bar), at: 0)
         } else {
@@ -314,7 +315,8 @@ private struct ListRow: View {
     }
     var body: some View {
         let traits = row.traits
-        let insets = traits.list.insets ?? EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+        var insets = traits.list.insets ?? EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+        let _ = insets.leading += traits.list.indent
         let picks = isEditing && selection?.isMultiple == true, deletes = isEditing && !picks && traits.delete != nil
         let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? false
         content(picks: picks, deletes: deletes, isChosen: isChosen)

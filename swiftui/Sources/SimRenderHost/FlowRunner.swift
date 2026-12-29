@@ -137,13 +137,15 @@ private struct Flow: Decodable {
         if let p = step.tapAt { check(host.tap(at: CGPoint(x: p[0], y: p[1])), "tapAt \(p)") }
         if let s = step.swipe { check(host.scroll(at: CGPoint(x: s[0], y: s[1]), by: CGSize(width: s[2] - s[0], height: s[3] - s[1]), isFlick: true), "swipe \(s)") }
         if let d = step.drag {
-            // A slow drag that rests before it lets go, so nothing coasts.
+            // A drag of one second. Apple's scroll views coast a little after it although the finger rests
+            // before it lifts: 143 points after 400, so the last movement is spread over a longer time.
             let now = ProcessInfo.processInfo.systemUptime, a = CGPoint(x: d[0], y: d[1]), b = CGPoint(x: d[2], y: d[3])
             host.touchBegan(at: a, time: now)
-            for i in 1...20 { let f = Double(i) / 20; host.touchMoved(at: CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f), time: now + f / 2) }
-            host.touchMoved(at: b, time: now + 0.8)
-            host.touchEnded(at: b, time: now + 0.8)
-            host.advance(to: now + 0.8)
+            for i in 1...20 { let f = Double(i) / 20; host.touchMoved(at: CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f), time: now + f) }
+            host.touchMoved(at: b, time: now + 1.0176)
+            host.touchEnded(at: b, time: now + 1.0176)
+            host.advance(to: now + 1.0176)
+            if !isRecording { for i in 1...480 where host.isAdvancing { host.advance(to: now + 1.0176 + Double(i) / 60) } }
         }
         // A finger that comes down or moves to a point and stays there, until `lift`.
         if let p = step.hold {
