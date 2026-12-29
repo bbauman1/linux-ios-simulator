@@ -17,6 +17,8 @@ struct TypeInfo { var isClass = false, isGeneric = false; var names: Set<String>
 
 let removed: Set<String> = ["objc", "objcMembers", "nonobjc", "IBAction", "IBOutlet", "IBInspectable", "IBDesignable", "IBSegueAction", "GKInspectable"]
 
+let uikitNames: Set<String> = ["NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow"]
+
 func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 /// The name that Swift gives a method in Objective-C.
 func objcName(_ base: String, _ labels: [String]) -> String {
@@ -134,7 +136,25 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { path.append(n.extendedType.trimmedDescription); return .visitChildren }
     override func visitPost(_ n: ExtensionDeclSyntax) { path.removeLast() }
 
-    override func visit(_ n: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind { macro(n.macroName.text, n.arguments, n) }
+    // UIKit is one module here, without Apple's parts such as UIKit.UIApplication
+    override func visit(_ n: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
+        let names = n.path.map(\.name.text)
+        imports.insert(names[0])
+        if names[0] == "UIKit", names.count > 1, n.importKindSpecifier == nil { edits.append((range(n.path), "UIKit")) }
+        return .visitChildren
+    }
+    override func visit(_ n: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
+        if n.macroName.text == "Preview" { blank(n); return .skipChildren }
+        return macro(n.macroName.text, n.arguments, n)
+    }
+    /// Apple's SwiftUI brings UIKit along, so apps use its names without importing it.
+    var imports: Set<String> = [], usesUIKitNames = false
+    override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
+        if case .identifier(let s) = t.tokenKind, !usesUIKitNames, module[s] == nil {
+            usesUIKitNames = uikitNames.contains(s) || ["UI", "CA"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
+        }
+        return .visitChildren
+    }
     override func visit(_ n: MacroExpansionDeclSyntax) -> SyntaxVisitorContinueKind {
         if n.macroName.text == "Preview" { blank(n); return .skipChildren }
         return macro(n.macroName.text, n.arguments, n)
@@ -242,7 +262,9 @@ for (f, bytes, tree, types) in parsed {
     let name = (f.hasPrefix("/") ? String(f.dropFirst()) : f).replacingOccurrences(of: "../", with: "_/")
     let text = String(decoding: out, as: UTF8.self)
     let usesUIKit = text.contains("import UIKit") || types.values.contains { !$0.actions.isEmpty }
-    let result = text + (usesUIKit ? table(types, all, file: name) : "")
+    let more = usesUIKit ? table(types, all, file: name) : ""
+    let brought = more.isEmpty && r.usesUIKitNames && r.imports.contains("SwiftUI") && !r.imports.contains("UIKit") ? "\nimport UIKit\n" : ""
+    let result = text + more + brought
     if Array(result.utf8) == bytes && !map.isEmpty { continue }
     copies[f] = output + "/" + name
     let path = URL(fileURLWithPath: output).appendingPathComponent(name)

@@ -711,6 +711,17 @@ static void glass_layers() {
     };
     CHECK(contrast(SR_GLASS_REGULAR) > 10);
     CHECK(contrast(SR_GLASS_FROSTED) <= 3);
+    // The lens is clear in the middle, and bends only what is near its rim.
+    sr_layer_set_number(g, SR_GLASS, SR_GLASS_LENS);
+    {
+        Pixels q = render(root, 200, 200, 2);
+        CHECK(is(q.at(200, 170), 255, 0, 0, 255, 3) && is(q.at(200, 240), 0, 0, 0, 255, 3));
+        sr_layer_set_frame(mark, sr_rect(99, 71, 2, 3));
+        Pixels r = render(root, 200, 200, 2);
+        sr_layer_set_number(g, SR_GLASS, SR_GLASS_NONE);
+        CHECK(r.v != render(root, 200, 200, 2).v);
+        sr_layer_set_frame(mark, sr_rect(99, 80, 2, 10));
+    }
     sr_layer_remove_from_parent(mark);
     sr_release(mark);
     sr_layer_set_number(g, SR_GLASS, SR_GLASS_REGULAR);
@@ -1097,6 +1108,35 @@ static void hyphenation() {
     sr_release(l);
 }
 
+static void wheels() {
+    SrWheelRow r;
+    CHECK(sr_wheel_row(0, 32, 216, 50, 1, &r));
+    NEAR(r.center.x, 0, 1e-9); NEAR(r.center.y, 0, 1e-9); NEAR(r.opacity, 1, 1e-9);
+    for (int i = 0; i < 16; i++) NEAR(r.transform.m[i], i % 5 == 0, 1e-9);
+    // Rows as measured on iOS 18.0, in points from the middle.
+    const double y[] = {31.4, 58.3, 77.5, 86.3}, fade[] = {0.97, 0.89, 0.49, 0.25};
+    double before = 0;
+    for (int k = 1; k <= 4; k++) {
+        CHECK(sr_wheel_row(k, 32, 216, -60, 0.9, &r));
+        NEAR(r.center.y, y[k - 1], 0.7); NEAR(r.opacity, fade[k - 1], 0.03);
+        CHECK(r.center.x > before); before = r.center.x;  // toward the middle
+        NEAR(sr_wheel_rows_at(r.center.y, 32, 216), k, 1e-6);
+        CHECK(sr_wheel_row(-k, 32, 216, -60, 0.9, &r));
+        NEAR(r.center.y, -y[k - 1], 0.7);
+        NEAR(sr_wheel_rows_at(r.center.y, 32, 216), -k, 1e-6);
+    }
+    CHECK(!sr_wheel_row(5, 32, 216, 0, 1, &r) && !sr_wheel_row(-40, 32, 216, 0, 1, &r));
+    // Drawn, a row is narrower at the edge that is further back.
+    SrLayer *root = box(sr_rect(0, 0, 100, 216), none), *row = box(sr_rect(10, 92, 80, 32), red, root);
+    CHECK(sr_wheel_row(2, 32, 216, 0, 1, &r));
+    sr_layer_set_transform(row, SR_TRANSFORM, r.transform);
+    Pixels p = render(root, 100, 216, 3);
+    std::vector<int> widths;
+    for (int j = 0; j < p.h; j++) { int n = 0; for (int i = 0; i < p.w; i++) n += p.at(i, j)[1] < 128; if (n) widths.push_back(n); }
+    CHECK(widths.size() > 65 && widths.size() < 78 && widths.front() > widths.back());
+    sr_release(root);
+}
+
 // Groups are recorded, then drawn into a layer as large as their contents.
 static void groups() {
     SrColor blue = {0, 0, 1, 1}, red = {1, 0, 0, 1};
@@ -1194,7 +1234,7 @@ static void groups() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

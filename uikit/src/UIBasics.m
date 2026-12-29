@@ -41,7 +41,22 @@ static double RendererWeight(UIFontWeight w) {
 UIFontDescriptorSystemDesign const UIFontDescriptorSystemDesignDefault = @"NSCTFontUIFontDesignDefault",
     UIFontDescriptorSystemDesignSerif = @"NSCTFontUIFontDesignSerif", UIFontDescriptorSystemDesignRounded = @"NSCTFontUIFontDesignRounded",
     UIFontDescriptorSystemDesignMonospaced = @"NSCTFontUIFontDesignMonospaced";
-@implementation UIFontDescriptor { @package NSString *_family; double _weight; BOOL _italic; }
+#define NAME(n, v) UIFontDescriptorAttributeName const UIFontDescriptor##n##Attribute = v;
+NAME(Family, @"NSFontFamilyAttribute") NAME(Name, @"NSFontNameAttribute") NAME(Face, @"NSFontFaceAttribute") NAME(Size, @"NSFontSizeAttribute")
+NAME(Traits, @"NSCTFontTraitsAttribute") NAME(FeatureSettings, @"NSCTFontFeatureSettingsAttribute") NAME(TextStyle, @"NSCTFontUIUsageAttribute")
+UIFontDescriptorFeatureKey const UIFontFeatureTypeIdentifierKey = @"CTFeatureTypeIdentifier", UIFontFeatureSelectorIdentifierKey = @"CTFeatureSelectorIdentifier";
+UIFontDescriptorTraitKey const UIFontSymbolicTrait = @"NSCTFontSymbolicTrait", UIFontWeightTrait = @"NSCTFontWeightTrait",
+    UIFontWidthTrait = @"NSCTFontProportionTrait", UIFontSlantTrait = @"NSCTFontSlantTrait";
+static UIFontWeight PublicWeight(double w) {
+  static const double to[] = {-0.8, -0.6, -0.4, 0, 0.23, 0.3, 0.4, 0.56, 0.62};
+  return to[(int)MIN(MAX(lround(w / 100) - 1, 0), 8)];
+}
+@interface UIFont ()
++ (UIFont *)family:(const char *)f size:(CGFloat)s weight:(UIFontWeight)w italic:(bool)i;
+@end
+
+// _more holds the attributes that _family, _weight and _italic don't.
+@implementation UIFontDescriptor { @package NSString *_family; double _weight; BOOL _italic; NSDictionary *_more; }
 static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weight, BOOL italic) {
   UIFontDescriptor *d = [UIFontDescriptor new];
   d->_family = family; d->_pointSize = size; d->_weight = weight; d->_italic = italic;
@@ -56,18 +71,63 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
 }
 - (UIFontDescriptor *)fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)t {
   double w = t & UIFontDescriptorTraitBold ? MAX(_weight, 600) : _weight >= 600 ? 400 : _weight;
-  return Descriptor(_family, _pointSize, w, (t & UIFontDescriptorTraitItalic) != 0);
+  return [self simCopy:Descriptor(_family, _pointSize, w, (t & UIFontDescriptorTraitItalic) != 0)];
 }
 - (UIFontDescriptor *)fontDescriptorWithDesign:(UIFontDescriptorSystemDesign)d {
   if (![_family hasPrefix:@"system"]) return nil;
   NSString *f = @{UIFontDescriptorSystemDesignSerif : @"system-serif", UIFontDescriptorSystemDesignRounded : @"system-rounded",
                   UIFontDescriptorSystemDesignMonospaced : @"system-mono"}[d] ?: @"system";
-  return Descriptor(f, _pointSize, _weight, _italic);
+  return [self simCopy:Descriptor(f, _pointSize, _weight, _italic)];
 }
-- (UIFontDescriptor *)fontDescriptorWithSize:(CGFloat)s { return Descriptor(_family, s, _weight, _italic); }
+- (UIFontDescriptor *)fontDescriptorWithSize:(CGFloat)s { return [self simCopy:Descriptor(_family, s, _weight, _italic)]; }
+- (UIFontDescriptor *)simCopy:(UIFontDescriptor *)d { d->_more = _more; return d; }
+- (UIFontDescriptor *)fontDescriptorWithFamily:(NSString *)f { return [self fontDescriptorByAddingAttributes:@{UIFontDescriptorFamilyAttribute : f}]; }
++ (UIFontDescriptor *)fontDescriptorWithFontAttributes:(NSDictionary *)a { return [Descriptor(@"system", 12, 400, NO) fontDescriptorByAddingAttributes:a]; }
++ (UIFontDescriptor *)fontDescriptorWithName:(NSString *)n size:(CGFloat)s {
+  return [self fontDescriptorWithFontAttributes:@{UIFontDescriptorNameAttribute : n, UIFontDescriptorSizeAttribute : @(s)}];
+}
+- (UIFontDescriptor *)fontDescriptorByAddingAttributes:(NSDictionary *)a {
+  UIFontDescriptor *d = [self fontDescriptorWithSize:_pointSize];
+  NSMutableDictionary *more = [NSMutableDictionary dictionaryWithDictionary:_more ?: @{}];
+  [more addEntriesFromDictionary:a];
+  NSNumber *size = a[UIFontDescriptorSizeAttribute];
+  if (size) d->_pointSize = size.doubleValue;
+  NSString *name = a[UIFontDescriptorNameAttribute], *family = a[UIFontDescriptorFamilyAttribute];
+  UIFont *named = name ? [UIFont fontWithName:name size:MAX(d->_pointSize, 1)] : nil;
+  if (named) { UIFontDescriptor *n = named.fontDescriptor; d->_family = n->_family; d->_weight = n->_weight; d->_italic = n->_italic; }
+  else if (family) d->_family = family;
+  NSDictionary *traits = a[UIFontDescriptorTraitsAttribute];
+  NSNumber *symbolic = traits[UIFontSymbolicTrait], *weight = traits[UIFontWeightTrait], *slant = traits[UIFontSlantTrait];
+  if (symbolic) {
+    if (symbolic.unsignedIntValue & UIFontDescriptorTraitBold) d->_weight = MAX(d->_weight, 600);
+    d->_italic = (symbolic.unsignedIntValue & UIFontDescriptorTraitItalic) != 0;
+  }
+  if (weight) d->_weight = RendererWeight(weight.doubleValue);
+  if (slant) d->_italic = slant.doubleValue > 0;
+  [more removeObjectsForKeys:@[ UIFontDescriptorSizeAttribute, UIFontDescriptorNameAttribute, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute ]];
+  d->_more = more.count ? more : nil;
+  return d;
+}
+- (UIFont *)simFont { return [UIFont family:_family.UTF8String size:_pointSize weight:PublicWeight(_weight) italic:_italic]; }
+- (NSString *)postscriptName { return self.simFont.fontName; }
+- (NSDictionary *)fontAttributes {
+  NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:_more ?: @{}];
+  [a addEntriesFromDictionary:@{
+    UIFontDescriptorSizeAttribute : @(_pointSize), UIFontDescriptorFamilyAttribute : self.simFont.familyName,
+    UIFontDescriptorTraitsAttribute : @{UIFontWeightTrait : @(PublicWeight(_weight)), UIFontSymbolicTrait : @(self.symbolicTraits)},
+  }];
+  return a;
+}
+- (id)objectForKey:(UIFontDescriptorAttributeName)k { return [k isEqual:UIFontDescriptorNameAttribute] ? self.postscriptName : self.fontAttributes[k]; }
+// Feature type 6 is number spacing, and its selector 0 gives all digits the same width.
+- (BOOL)simEvenDigits {
+  for (NSDictionary *f in _more[UIFontDescriptorFeatureSettingsAttribute])
+    if ([f[UIFontFeatureTypeIdentifierKey] intValue] == 6 && [f[UIFontFeatureSelectorIdentifierKey] intValue] == 0) return YES;
+  return NO;
+}
 @end
 
-@implementation UIFont { SrFont *_font; SrFontMetrics _m; NSString *_family; }
+@implementation UIFont { SrFont *_font; SrFontMetrics _m; NSString *_family; NSDictionary *_more; }
 // Takes over the caller's reference.
 - (instancetype)initWithRenderer:(SrFont *)f {
   if ((self = [super init])) { _font = f; _m = sr_font_metrics(f); }
@@ -87,10 +147,16 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   font->_family = plain->_family;
   return font;
 }
-- (UIFontDescriptor *)fontDescriptor { return Descriptor(_family ?: self.familyName, _m.size, sr_font_weight(_font), sr_font_is_italic(_font)); }
+- (UIFontDescriptor *)fontDescriptor {
+  UIFontDescriptor *d = Descriptor(_family ?: self.familyName, _m.size, sr_font_weight(_font), sr_font_is_italic(_font));
+  d->_more = _more;
+  return d;
+}
 + (UIFont *)fontWithDescriptor:(UIFontDescriptor *)d size:(CGFloat)s {
   UIFont *f = [[self alloc] initWithRenderer:sr_font_create(d->_family.UTF8String, s > 0 ? s : d.pointSize, d->_weight, d->_italic)];
+  if (d.simEvenDigits) f = [[self alloc] initWithRenderer:sr_font_copy_monospaced_digits(f.srFont)];
   f->_family = d->_family;
+  f->_more = d->_more;
   return f;
 }
 + (UIFont *)systemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:0 italic:false]; }

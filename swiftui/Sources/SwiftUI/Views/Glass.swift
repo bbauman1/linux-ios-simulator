@@ -6,7 +6,7 @@ import Foundation
 
 /// Glass over whatever is drawn before it, in the node's own coordinates.
 @_spi(Host) public struct GlassDrawing: Hashable, Sendable {
-    public enum Kind: Int, Sendable { case regular = 1, clear, frosted }
+    public enum Kind: Int, Sendable { case regular = 1, clear, frosted, lens }
     public struct Shape: Hashable, Sendable { public var rect: CGRect, cornerRadius: CGFloat }
     public var kind: Kind, isDark: Bool
     public var tint: Color.Resolved?
@@ -26,12 +26,12 @@ extension EnvironmentValues {
 // MARK: - Public interface
 
 public struct Glass: Equatable, Sendable {
-    enum Kind { case regular, clear, frosted, identity }
+    enum Kind { case regular, clear, frosted, lens, identity }
     var kind: Kind, tint: Color? = nil, isInteractive = false
     public static let regular = Self(kind: .regular), clear = Self(kind: .clear)
     /// No glass at all.
     public static let identity = Self(kind: .identity)
-    static let frosted = Self(kind: .frosted)
+    static let frosted = Self(kind: .frosted), lens = Self(kind: .lens)
     public func tint(_ color: Color?) -> Glass { var copy = self; copy.tint = color; return copy }
     /// Interactive glass does not react to touches yet.
     public func interactive(_ isEnabled: Bool = true) -> Glass { var copy = self; copy.isInteractive = isEnabled; return copy }
@@ -102,6 +102,7 @@ private final class GlassItem: UnaryItem {
         case .regular: kind = .regular
         case .clear: kind = .clear
         case .frosted: kind = .frosted
+        case .lens: kind = .lens
         }
         let box = shape.path(in: node.bounds).boundingRect, half = min(box.width, box.height) / 2, radius: CGFloat
         switch shape {
@@ -149,41 +150,89 @@ private final class GlassContainerItem: UnaryItem {
 // MARK: - Tab bar
 
 /// The floating tab bar. It starts at the top of the space the iOS 18 bar would have and hangs 13 points into the safe area.
+///
+/// The selection is a grey capsule. Under a finger it lifts into a clear lens, which follows the finger and shows the tabs
+/// under it larger. The tabs are there twice: in black outside of the capsule, and in the tint colour inside of it.
+/// Measured on tab-drag-light.mp4 of test-apps/06-store-uikit; UITabBarController.m in uikit does the same.
 struct GlassTabBar: View {
     let labels: [TabItemKey.Item], current: Int, select: @MainActor (Int) -> Void
     /// Neighbouring selection capsules would overlap by this much.
     private static let overlap: CGFloat = 7 + 1 / 3, inset: CGFloat = 4, height: CGFloat = 62
+    /// How far the lens reaches beyond the capsule, and how much it and the bar grow.
+    private static let reach: CGFloat = 8.6, magnification: CGFloat = 1.15, growth: CGFloat = 1.0765
+    private struct Selection: Equatable { var x: CGFloat, isLifted: Bool }
+    @State private var pressed: Int?
+    /// The tab where a drag began, and how far it went.
+    @State private var drag: (from: Int, distance: CGFloat)?
     var body: some View {
         GeometryReader { space in
             let count = CGFloat(max(labels.count, 1)), extra = 2 * Self.inset + Self.overlap
             let pitch = min(86 + 2 / 3, (space.size.width - 42 - extra) / count), width = pitch * count + extra
+            let last = pitch * (count - 1), x = drag.map { min(max(pitch * CGFloat($0.from) + $0.distance, 0), last) } ?? pitch * CGFloat(pressed ?? current)
+            let selection = Selection(x: x, isLifted: drag != nil || pressed != nil), isLifted = selection.isLifted
+            let pill = CGRect(x: Self.inset + x, y: Self.inset, width: pitch + Self.overlap, height: Self.height - 2 * Self.inset)
+                .insetBy(dx: isLifted ? -Self.reach : 0, dy: isLifted ? -Self.reach : 0)
             ZStack(alignment: .topLeading) {
-                Capsule().fill(Color.black).glassBlend(isFill: true)
-                    .frame(width: pitch + Self.overlap, height: Self.height - 2 * Self.inset)
-                    .offset(x: Self.inset + pitch * CGFloat(current), y: Self.inset)
-                    .animation(.snappy, value: current)
+                // Brightens the glass by a twentieth and keeps its colours.
+                Capsule().fill(Color(white: isLifted ? 0.05 : 0)).glassGlow()
+                Capsule().fill(Color.black.opacity(isLifted ? 0 : 1)).glassBlend(isFill: true)
+                    .frame(width: pill.width, height: pill.height).offset(x: pill.minX, y: pill.minY)
                 HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
-                        Button { select(offset) } label: {
-                            TabLabel(content: item.label).fontWeight(offset == current ? .semibold : nil).glassBlend(isEnabled: offset == current)
-                                .foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
-                                .frame(width: pitch, height: Self.height, alignment: .top).contentShape(Rectangle())
-                                .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 6 + 1 / 3) } }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityValue(item.badge ?? Text(verbatim: ""))
+                        tab(item, pitch).contentShape(Rectangle())
+                            .buttonBehavior({ select(offset) }) { pressed = $0 ? offset : nil }
+                            .accessibilityValue(item.badge ?? Text(verbatim: ""))
                     }
                 }
                 .padding(.horizontal, extra / 2)
+                .clipShape(PillShape(pill: pill, isHole: true), style: FillStyle(eoFill: true))
+                HStack(spacing: 0) {
+                    ForEach(Array(labels.enumerated()), id: \.offset) { _, item in
+                        tab(item, pitch, isSelected: true).scaleEffect(isLifted ? Self.magnification : 1)
+                    }
+                }
+                .padding(.horizontal, extra / 2)
+                .clipShape(PillShape(pill: pill, isHole: false))
+                .allowsHitTesting(false).accessibilityHidden(true)
+                Color.clear.frame(width: pill.width, height: pill.height).glassEffect(.lens).opacity(isLifted ? 1 : 0)
+                    .offset(x: pill.minX, y: pill.minY).allowsHitTesting(false).accessibilityHidden(true)
             }
             .frame(width: width, height: Self.height, alignment: .topLeading)
             .glassEffect(.regular)
+            .scaleEffect(isLifted ? Self.growth : 1)
+            .gesture(DragGesture(minimumDistance: 3).onChanged { value in
+                drag = (drag?.from ?? nearest(value.startLocation.x - extra / 2 - pitch / 2, pitch), value.translation.width)
+            }.onEnded { value in
+                let end = nearest(pitch * CGFloat(drag?.from ?? current) + value.translation.width, pitch)
+                drag = nil
+                select(end)
+            })
+            .animation(.spring(response: drag == nil ? 0.2 : 0.1, dampingFraction: 1), value: selection)
             .frame(width: space.size.width)
         }
         .frame(height: 49)
     }
+    private func nearest(_ x: CGFloat, _ pitch: CGFloat) -> Int { min(max(Int((x / pitch).rounded()), 0), max(labels.count - 1, 0)) }
+    private func tab(_ item: TabItemKey.Item, _ pitch: CGFloat, isSelected: Bool = false) -> some View {
+        TabLabel(content: item.label).fontWeight(isSelected ? .semibold : nil).glassBlend(isEnabled: isSelected)
+            .foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+            .frame(width: pitch, height: Self.height, alignment: .top)
+            .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 6 + 1 / 3) } }
+    }
+}
+/// The selection capsule, or everything but it.
+private struct PillShape: Shape {
+    let pill: CGRect, isHole: Bool
+    nonisolated func path(in rect: CGRect) -> Path {
+        let capsule = Capsule().path(in: pill)
+        guard isHole else { return capsule }
+        var path = Path(rect.insetBy(dx: -20, dy: -20))
+        path.addPath(capsule)
+        return path
+    }
 }
 extension View {
+    fileprivate func glassGlow() -> some View { effect { $0.glassBlend = GlassBlend(isFill: true, isDark: false, isGlow: true) } }
     /// Lets the light of the glass below through. For coloured labels, and the capsule that marks a selection.
     func glassBlend(isFill: Bool = false, isEnabled: Bool = true) -> some View { modifier(GlassBlendModifier(isFill: isFill, isEnabled: isEnabled)) }
 }
