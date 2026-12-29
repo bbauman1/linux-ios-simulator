@@ -364,7 +364,7 @@ struct GlassTabBar: View {
     /// What is left of a tab in the small bar.
     @ViewBuilder private func circle(_ index: Int, isSelected: Bool, isSmall: Bool, hasGlass: Bool, action: @escaping @MainActor () -> Void) -> some View {
         if labels.indices.contains(index) {
-            ZStack { labels[index].label }.environment(\.labelStyle, .iconOnly).font(.system(size: 18, weight: isSelected ? .semibold : .medium)).imageScale(.large)
+            ZStack { labels[index].label }.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).font(.system(size: 18, weight: isSelected ? .semibold : .medium)).imageScale(.large)
                 .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
                 .frame(width: Self.small, height: Self.small).contentShape(Circle())
                 .buttonBehavior(action)

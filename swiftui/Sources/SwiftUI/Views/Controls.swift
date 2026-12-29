@@ -27,16 +27,28 @@ public struct Toggle<Label: View>: View {
     @Binding var isOn: Bool
     let label: Label
     @Environment(\.isInMenu) private var isInMenu
-    @State private var isPressed = false
+    @Environment(\.toggleStyle) private var style
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
     public var body: some View {
         let isOn = isOn, binding = $isOn
-        if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else { LabeledRow(title: label, control: Switch(isOn: isOn, isPressed: isPressed).interactive { $0.onTap = { binding.wrappedValue.toggle() }; $0.onPress = { isPressed = $0 } })
+        if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else {
+            let configuration = ToggleStyleConfiguration(label: StyleContent(view: AnyView(label)), isOn: binding)
+            if let style { style.make(configuration) } else { SwitchToggle(configuration: configuration) }
+        }
+    }
+}
+extension Toggle where Label == ToggleStyleConfiguration.Label { public init(_ configuration: ToggleStyleConfiguration) { self.init(isOn: configuration.$isOn) { configuration.label } } }
+struct SwitchToggle: View {
+    let configuration: ToggleStyleConfiguration
+    @State private var isPressed = false
+    var body: some View {
+        let isOn = configuration.isOn, binding = configuration.$isOn
+        LabeledRow(title: configuration.label, control: Switch(isOn: isOn, isPressed: isPressed).interactive { $0.onTap = { binding.wrappedValue.toggle() }; $0.onPress = { isPressed = $0 } })
             .accessible {
                 $0.element = .combineChildren
                 $0.role = "switch"
                 $0.value = isOn ? "1" : "0"
-            } }
+            }
     }
 }
 private struct Switch: View {
@@ -152,38 +164,57 @@ extension Stepper where Label == Text {
     @_disfavoredOverload public init<S: StringProtocol, V: Strideable>(_ title: S, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1) { self.init(value: value, in: bounds, step: step) { Text(title) } }
 }
 
-public struct ProgressView<Label: View>: View {
-    let value: Double?, label: Label
-    public init(value: Double?, total: Double = 1, @ViewBuilder label: () -> Label) { (self.value, self.label) = (value.map { min(max($0 / total, 0), 1) }, label()) }
+public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
+    let value: Double?, label: Label, currentValueLabel: CurrentValueLabel
+    @Environment(\.progressViewStyle) private var style
+    init(value: Double?, total: Double, label: Label, currentValueLabel: CurrentValueLabel) { (self.value, self.label, self.currentValueLabel) = (value.map { min(max($0 / total, 0), 1) }, label, currentValueLabel) }
+    public init<V: BinaryFloatingPoint>(value: V?, total: V = 1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) { self.init(value: value.map { Double($0) }, total: Double(total), label: label(), currentValueLabel: currentValueLabel()) }
     public var body: some View {
-        if let value {
+        let configuration = ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
+                                                           currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : StyleContent(view: AnyView(currentValueLabel)))
+        if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
+    }
+}
+struct ProgressBody: View {
+    let configuration: ProgressViewStyleConfiguration, isCircular: Bool
+    @Environment(\.tint) private var tint
+    var body: some View {
+        let value = configuration.fractionCompleted, text = value.map { "\(Int(($0 * 100).rounded()))%" }
+        if !isCircular {
             VStack(alignment: .leading, spacing: 8) {
-                label
+                configuration.label
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.fill)
-                        Capsule().fill(.tint).frame(width: proxy.size.width * value)
+                        Capsule().fill(.tint).frame(width: proxy.size.width * (value ?? 0))
                     }
                 }
                 .frame(height: 4)
-                .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator"; $0.value = "\(Int((value * 100).rounded()))%" }
+                .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator"; $0.value = text }
+                configuration.currentValueLabel.font(.caption).foregroundStyle(Color.secondary)
             }
         } else {
             VStack(spacing: 8) {
-                Circle().stroke(Color.secondary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 4])).frame(width: 20, height: 20)
-                    .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator" }
-                label
+                Circle().stroke(tint ?? AnyShapeStyle(Color.secondary), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 4])).frame(width: 20, height: 20)
+                    .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator"; $0.value = text }
+                configuration.label
             }
         }
     }
 }
-extension ProgressView where Label == EmptyView {
-    public init() { self.init(value: nil) { EmptyView() } }
-    public init<V: BinaryFloatingPoint>(value: V?, total: V = 1) { self.init(value: value.map { Double($0) }, total: Double(total)) { EmptyView() } }
+extension ProgressView where CurrentValueLabel == EmptyView {
+    public init(@ViewBuilder label: () -> Label) { self.init(value: nil, total: 1, label: label(), currentValueLabel: EmptyView()) }
+    public init<V: BinaryFloatingPoint>(value: V?, total: V = 1, @ViewBuilder label: () -> Label) { self.init(value: value.map { Double($0) }, total: Double(total), label: label(), currentValueLabel: EmptyView()) }
 }
-extension ProgressView where Label == Text {
-    public init(_ title: LocalizedStringKey) { self.init(value: nil) { Text(title) } }
-    public init<V: BinaryFloatingPoint>(_ title: LocalizedStringKey, value: V?, total: V = 1) { self.init(value: value.map { Double($0) }, total: Double(total)) { Text(title) } }
+extension ProgressView where Label == EmptyView, CurrentValueLabel == EmptyView {
+    public init() { self.init { EmptyView() } }
+    public init<V: BinaryFloatingPoint>(value: V?, total: V = 1) { self.init(value: value, total: total) { EmptyView() } }
+}
+extension ProgressView where Label == Text, CurrentValueLabel == EmptyView {
+    public init(_ title: LocalizedStringKey) { self.init { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S) { self.init { Text(title) } }
+    public init<V: BinaryFloatingPoint>(_ title: LocalizedStringKey, value: V?, total: V = 1) { self.init(value: value, total: total) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol, V: BinaryFloatingPoint>(_ title: S, value: V?, total: V = 1) { self.init(value: value, total: total) { Text(title) } }
 }
 
 // MARK: - Text fields
@@ -214,10 +245,7 @@ extension View {
         }))
     }
 }
-public enum TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder }
-private struct FieldStyleKey: EnvironmentKey { static var defaultValue: TextFieldStyleKind { .automatic } }
-extension EnvironmentValues { var textFieldStyle: TextFieldStyleKind { get { self[FieldStyleKey.self] } set { self[FieldStyleKey.self] = newValue } } }
-extension View { public func textFieldStyle(_ style: TextFieldStyleKind) -> some View { environment(\.textFieldStyle, style) } }
+public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder }
 
 struct TextInputField: View, PrimitiveView {
     typealias Body = Never
@@ -233,7 +261,7 @@ struct TextFieldBody: View {
     var body: some View {
         // Reading the text here subscribes this view to it.
         let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure)
-        if style == .roundedBorder {
+        if style.kind == .roundedBorder {
             field.padding(EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
                 .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
                 .background(Color.adaptive(0xFFFFFF, 0x000000), in: RoundedRectangle(cornerRadius: 5))
@@ -290,7 +318,11 @@ final class TextInputNode: EvaluatingNode {
 }
 public struct TextField<Label: View>: View {
     let prompt: Text, text: Binding<String>
-    public var body: some View { TextFieldBody(prompt: prompt, isSecure: false, text: text) }
+    @Environment(\.textFieldStyle) private var style
+    public var body: some View {
+        if let make = style.make { make(TextField<StyleContent>(prompt: prompt, text: text)) } else { TextFieldBody(prompt: prompt, isSecure: false, text: text) }
+    }
+    init(prompt: Text, text: Binding<String>) { (self.prompt, self.text) = (prompt, text) }
 }
 extension TextField where Label == Text {
     public init(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) { (self.prompt, self.text) = (prompt ?? Text(title), text) }
@@ -302,15 +334,15 @@ public struct SecureField<Label: View>: View {
     public var body: some View { TextFieldBody(prompt: prompt, isSecure: true, text: text) }
 }
 extension SecureField where Label == Text {
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, text: Binding<String>, prompt: Text? = nil) { (self.prompt, self.text) = (prompt ?? Text(title), text) }
     public init(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) { (self.prompt, self.text) = (prompt ?? Text(title), text) }
 }
 
 // MARK: - Picker
 
-public enum PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel }
-private struct PickerStyleKey: EnvironmentKey { static var defaultValue: PickerStyleKind { .automatic } }
-extension EnvironmentValues { var pickerStyle: PickerStyleKind { get { self[PickerStyleKey.self] } set { self[PickerStyleKey.self] = newValue } } }
-extension View { public func pickerStyle(_ style: PickerStyleKind) -> some View { environment(\.pickerStyle, style) } }
+public enum _PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel }
+private struct PickerStyleKey: EnvironmentKey { static var defaultValue: _PickerStyleKind { .automatic } }
+extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[PickerStyleKey.self] } set { self[PickerStyleKey.self] = newValue } } }
 
 public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @Binding var selection: Selection

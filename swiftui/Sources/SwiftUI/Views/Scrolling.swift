@@ -13,20 +13,24 @@ public struct ScrollView<Content: View>: View {
 }
 struct ScrollContainer<Content: View>: View, PrimitiveView {
     typealias Body = Never
-    var behavior: ScrollTargetBehaviorKind? = nil, targets: ScrollTargets? = nil, margins = EdgeInsets()
+    var behavior: _ScrollTargetBehaviorKind? = nil, targets: ScrollTargets? = nil, margins = EdgeInsets()
+    /// The page that shows, for paged tab views.
+    var page: Binding<Int>? = nil
     let axes: Axis.Set, content: Content
     func makeNode(_ context: NodeContext) -> Node { ScrollNode<Content>(context) }
 }
 final class ScrollNode<Content: View>: EvaluatingNode {
     private var child: Node?
     var offset = CGPoint.zero, stretch = CGSize.zero
+    private let paging = PageState()
+    private var page: Int?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         reevaluate()
     }
     override func reevaluate() {
-        evaluate {}
+        page = evaluate { (view as! ScrollContainer<Content>).page?.wrappedValue }
         child = reconcile(child, (view as! ScrollContainer<Content>).content, env)
     }
     override func makeItems() -> [LayoutItem] {
@@ -40,14 +44,16 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             guard stretch != $0 else { return }
             stretch = $0
             invalidate()
-        })]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) })]
     }
 }
 final class ScrollItem: UnaryItem {
     let axes: Axis.Set, offset: () -> CGPoint, setOffset: (CGPoint) -> Void, env: EnvironmentValues
-    let behavior: ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets
+    let behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets
     let stretch: CGSize, setStretch: (CGSize) -> Void
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void) {
+    let paging: PageState, page: (index: Int, set: (Int) -> Void)?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?) {
+        (self.paging, self.page) = (paging, page)
         (self.stretch, self.setStretch) = (stretch, setStretch)
         (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
         (self.behavior, self.targets, self.margins) = (behavior, targets, margins)
@@ -68,7 +74,14 @@ final class ScrollItem: UnaryItem {
         let isUnderTitle = title.map { abs(context.origin.y + rect.minY - $0.contentTop) < 1 } ?? false
         let collapsed = isUnderTitle ? title!.collapsed : 0
         let limit = CGPoint(x: max(0, content.width - rect.width), y: max(0, content.height - (rect.height - collapsed)))
-        let current = offset(), position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
+        var current = offset()
+        if let page, page.index != paging.shown {
+            // The app chose another page.
+            paging.shown = page.index
+            current.x = CGFloat(page.index) * rect.width
+            context.host.scheduleAfterLayout { [setOffset, current] in setOffset(current) }
+        }
+        let position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
         let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
         if let bar { bar.found = position.y < limit.y - 0.5 }
         if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
@@ -78,23 +91,32 @@ final class ScrollItem: UnaryItem {
         let interaction = Interaction(), axes = axes, setOffset = setOffset
         // Where the targets start, as scroll positions. Read when a flick ends.
         targets?.frames = []
-        let origin = context.origin + rect.origin, behavior = behavior, targets = targets, margins = margins, page = rect.size, isRTL = isRightToLeft
+        let origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
         interaction.scrollAxes = axes
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         interaction.settlesOnTargets = behavior != nil
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
+            // Where the finger went down decides how far one flick can go.
+            let start = paging.start ?? position
+            paging.start = isEnd ? nil : start
             if isEnd, let behavior {
                 func snap(_ value: CGFloat, _ stops: [CGFloat], _ page: CGFloat, from now: CGFloat) -> CGFloat {
-                    if behavior == .paging { return page > 0 ? (value / page).rounded() * page : value }
-                    // One flick moves by at most one target.
+                    if behavior == .paging { return page > 0 ? min(max((value / page).rounded(), (now / page).rounded() - 1), (now / page).rounded() + 1) * page : value }
                     let sorted = stops.sorted()
+                    if behavior == .viewAlignedUnlimited { return sorted.min { abs($0 - value) < abs($1 - value) } ?? value }
+                    // One flick moves by at most one target.
                     guard let current = sorted.indices.min(by: { abs(sorted[$0] - now) < abs(sorted[$1] - now) }) else { return value }
                     return sorted[max(0, current - 1)...min(sorted.count - 1, current + 1)].min { abs($0 - value) < abs($1 - value) }!
                 }
                 let frames = targets?.frames ?? []
-                x = snap(x, frames.map { isRTL ? origin.x + page.width - $0.maxX + position.x - margins.trailing : $0.minX - origin.x + position.x - margins.leading }, page.width, from: position.x)
-                y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top }, page.height, from: position.y)
+                x = snap(x, frames.map { isRTL ? origin.x + pageSize.width - $0.maxX + position.x - margins.trailing : $0.minX - origin.x + position.x - margins.leading }, pageSize.width, from: start.x)
+                y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top }, pageSize.height, from: start.y)
+                if let page, pageSize.width > 0 {
+                    let index = Int((min(max(x, 0), limit.x) / pageSize.width).rounded())
+                    paging.shown = index
+                    if index != page.index { page.set(index) }
+                }
             }
             // A large title ends up fully open or fully closed.
             if isEnd, isUnderTitle, title?.isLarge.current == true, y > 0, y < TitleCollapse.height { y = y < TitleCollapse.height / 2 ? 0 : TitleCollapse.height }
@@ -117,13 +139,14 @@ extension View {
     }
     /// Each child of the layout is a place where scrolling can stop.
     public func scrollTargetLayout(isEnabled: Bool = true) -> some View { modifyItems { isEnabled ? ScrollTargetItem($0, id: $1, env: $2) : $0 } }
-    public func scrollTargetBehavior(_ behavior: ScrollTargetBehaviorKind) -> some View { environment(\.scrollBehavior, behavior) }
     public func scrollDisabled(_ disabled: Bool) -> some View { self }
 }
 public struct ScrollIndicatorVisibility: Equatable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), visible = Self(name: "visible"), hidden = Self(name: "hidden"), never = Self(name: "never") }
 
-public enum ScrollTargetBehaviorKind: Sendable { case viewAligned, paging }
+public enum _ScrollTargetBehaviorKind: Sendable { case viewAligned, viewAlignedUnlimited, paging }
 public enum ContentMarginPlacement: Sendable { case automatic, scrollContent, scrollIndicators }
+/// The page that a paged scroll view last moved to, and where the current drag began.
+final class PageState { nonisolated(unsafe) var shown = 0, start: CGPoint?; nonisolated init() {} }
 /// Where the children of a `scrollTargetLayout` are in the window.
 final class ScrollTargets { nonisolated(unsafe) var frames: [CGRect] = []; nonisolated init() {} }
 private final class ScrollTargetItem: UnaryItem {
@@ -136,10 +159,10 @@ private final class ScrollTargetItem: UnaryItem {
     }
 }
 private struct ScrollTargetsKey: EnvironmentKey { static var defaultValue: ScrollTargets? { nil } }
-private struct ScrollBehaviorKey: EnvironmentKey { static var defaultValue: ScrollTargetBehaviorKind? { nil } }
+private struct ScrollBehaviorKey: EnvironmentKey { static var defaultValue: _ScrollTargetBehaviorKind? { nil } }
 extension EnvironmentValues {
     var scrollTargets: ScrollTargets? { get { self[ScrollTargetsKey.self] } set { self[ScrollTargetsKey.self] = newValue } }
-    var scrollBehavior: ScrollTargetBehaviorKind? { get { self[ScrollBehaviorKey.self] } set { self[ScrollBehaviorKey.self] = newValue } }
+    var scrollBehavior: _ScrollTargetBehaviorKind? { get { self[ScrollBehaviorKey.self] } set { self[ScrollBehaviorKey.self] = newValue } }
 }
 private struct ScrollMarginsKey: EnvironmentKey { static var defaultValue: EdgeInsets { EdgeInsets() } }
 extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollMarginsKey.self] } set { self[ScrollMarginsKey.self] = newValue } } }
@@ -147,16 +170,15 @@ extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollM
 // MARK: - List
 
 struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false }
-public enum ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped }
-private struct ListStyleKey: EnvironmentKey { static var defaultValue: ListStyleKind { .automatic } }
+public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped }
+private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct InListKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
-    var listStyle: ListStyleKind { get { self[ListStyleKey.self] } set { self[ListStyleKey.self] = newValue } }
+    var listStyle: _ListStyleKind { get { self[ListStyleKey.self] } set { self[ListStyleKey.self] = newValue } }
     var isInList: Bool { get { self[InListKey.self] } set { self[InListKey.self] = newValue } }
 }
 public enum Visibility: Hashable, CaseIterable, Sendable { case automatic, visible, hidden }
 extension View {
-    public func listStyle(_ style: ListStyleKind) -> some View { environment(\.listStyle, style) }
     public func listRowInsets(_ insets: EdgeInsets?) -> some View { trait { $0.list.insets = insets } }
     public func listRowBackground<V: View>(_ view: V?) -> some View { trait { $0.list.background = view.map { AnyView($0) } } }
     public func listRowSeparator(_ visibility: Visibility, edges: Edge.Set = .all) -> some View { trait { $0.list.hidesSeparator = visibility == .hidden } }

@@ -131,7 +131,7 @@ Only files in UTF-8 are read, and rules that change a word's spelling are ignore
 
 The system font is Inter, with its letter widths and spacing adjusted so that whole strings come out as wide as iOS makes
 them. `scripts/fit-font-widths.py` works the adjustments out from string widths in `test-apps/reference-data`. No Apple font
-or glyph data is used. The average error is 0.3%, or about 0.4 to 0.5% on strings that were not part of the fit, and 2.3% at most, so a line that
+or glyph data is used. The average error is 0.31%, or about 0.4 to 0.5% on strings that were not part of the fit, and 2.3% at most, so a line that
 only just fits can still wrap differently.
 The adjusted copy of Inter exists only in memory; asking for "Inter" gives the original.
 
