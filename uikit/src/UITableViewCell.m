@@ -43,6 +43,24 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (BOOL)isAccessibilityElement { return YES; }
 @end
+@interface UITableViewCellEditControl : UIControl
+@end
+@implementation UITableViewCellEditControl
+- (BOOL)isAccessibilityElement { return YES; }
+@end
+// The three lines at the end of a row that can be moved.
+@interface UITableViewCellReorderControl : UIView
+@property(nonatomic, copy) void (^moved)(UITouch *touch);
+@end
+@implementation UITableViewCellReorderControl
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
+- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
+- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
+- (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
+@end
+static const CGFloat kEditIndent = 38, kReorder = 42;
 @interface UITableViewCellContentView : UIView
 @end
 @implementation UITableViewCellContentView
@@ -73,6 +91,7 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
   UIView *_accessory, *_defaultSelected;
   UISwipeActionPullView *_pull;
   BOOL _hasInset;
+  UITableViewCellEditControl *_control; UIImageView *_controlImage; UITableViewCellReorderControl *_grip;
 }
 - (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }
 - (NSString *)simReuse { return _reuseIdentifier; }
@@ -88,6 +107,7 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
     _style = s;
     _reuseIdentifier = [i copy];
     _selectionStyle = UITableViewCellSelectionStyleDefault;
+    _shouldIndentWhileEditing = _showsReorderControl = YES;
     _contentView = [[UITableViewCellContentView alloc] initWithFrame:self.bounds];
     CGFloat v = Now() ? 15 : 11;
     _simTextMargin = Margin();
@@ -106,7 +126,66 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
   }
   return self;
 }
-- (void)prepareForReuse { self.simSwipe = 0; self.simActions = nil; [self setHighlighted:NO animated:NO]; [self setSelected:NO animated:NO]; }
+- (void)prepareForReuse { self.simSwipe = 0; self.simActions = nil; [self setHighlighted:NO animated:NO]; [self setSelected:NO animated:NO]; if (_editing) [self setEditing:NO animated:NO]; }
+
+#pragma mark Editing
+- (UITableViewCellEditingStyle)editingStyle { return _simEditStyle; }
+- (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
+// The table has the animation; what is new here fades in along with it.
+- (void)setEditing:(BOOL)e animated:(BOOL)a {
+  _editing = e;
+  BOOL control = e && (_simPicks || _simEditStyle != UITableViewCellEditingStyleNone), grip = e && _simMoves && _showsReorderControl;
+  __weak UITableViewCell *me = self;
+  if (control && !_control) {
+    _control = [[UITableViewCellEditControl alloc] initWithFrame:CGRectMake(0, 0, 44, 44)];
+    _controlImage = [UIImageView new];
+    [_control addSubview:_controlImage];
+    [_control addTarget:self action:@selector(simEditTapped) forControlEvents:UIControlEventTouchUpInside];
+    _control.alpha = 0;
+    [UIView performWithoutAnimation:^{ [self addSubview:self->_control]; [self simPlaceEditing:-kEditIndent]; }];
+  }
+  if (grip && !_grip) {
+    _grip = [[UITableViewCellReorderControl alloc] initWithFrame:CGRectMake(0, 0, kReorder, 44)];
+    UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"line.3.horizontal"]];
+    i.tintColor = UIColor.tertiaryLabelColor;
+    i.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:20];
+    [i sizeToFit];
+    [_grip addSubview:i];
+    _grip.moved = ^(UITouch *t) { UITableViewCell *c = me; [c.simTable simDrag:c by:t]; };
+    _grip.alpha = 0;
+    [UIView performWithoutAnimation:^{ [self addSubview:self->_grip]; [self simPlaceEditing:0]; }];
+  }
+  [self simShowControl];
+  _control.alpha = control;
+  _grip.alpha = grip;
+  _control.userInteractionEnabled = control && !_simPicks;
+  _grip.userInteractionEnabled = grip;
+  [self simMakeAccessory];
+  [self setNeedsLayout];
+}
+- (void)simShowControl {
+  if (!_control) return;
+  BOOL insert = _simEditStyle == UITableViewCellEditingStyleInsert;
+  UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:20];
+  _controlImage.image = [UIImage systemImageNamed:_simPicks ? (_selected ? @"checkmark.circle.fill" : @"circle") : insert ? @"plus.circle.fill" : @"minus.circle.fill"];
+  _controlImage.preferredSymbolConfiguration = c;
+  _controlImage.tintColor = _simPicks ? (_selected ? nil : UIColor.tertiaryLabelColor) : insert ? UIColor.systemGreenColor : UIColor.systemRedColor;
+  _control.accessibilityLabel = _simPicks ? (_selected ? @"Selected" : @"Not selected") : insert ? @"Insert" : @"Remove";
+  _grip.accessibilityLabel = _text.text.length ? [@"Reorder " stringByAppendingString:_text.text] : @"Reorder";
+  [_controlImage sizeToFit];
+}
+- (void)simEditTapped { [self.simTable simEditTapped:self]; }
+- (CGFloat)simIndent { return _editing && _shouldIndentWhileEditing && !_simStaysPut && (_simPicks || _simEditStyle != UITableViewCellEditingStyleNone) ? kEditIndent : 0; }
+- (CGFloat)simGripWidth { return _editing && _simMoves && _showsReorderControl ? kReorder : 0; }
+- (void)simPlaceEditing:(CGFloat)dx {
+  CGFloat h = self.bounds.size.height, w = self.bounds.size.width;
+  _control.frame = CGRectMake(dx + 9, 0, 44, h);
+  _controlImage.center = CGPointMake(22, h / 2);
+  _grip.frame = CGRectMake(w - kReorder - 8 + dx, 0, kReorder, h);
+  _grip.subviews.firstObject.center = CGPointMake(kReorder / 2, h / 2);
+}
+- (void)setEditingAccessoryType:(UITableViewCellAccessoryType)t { _editingAccessoryType = t; [self simMakeAccessory]; }
+- (void)setEditingAccessoryView:(UIView *)v { _editingAccessoryView = v; [self simMakeAccessory]; }
 
 #pragma mark Content
 - (UILabel *)textLabel {
@@ -164,17 +243,18 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
 - (void)setAccessoryView:(UIView *)v { _accessoryView = v; [self simMakeAccessory]; }
 - (void)simMakeAccessory {
   [_accessory removeFromSuperview];
-  _accessory = _accessoryView;
-  BOOL detail = _accessoryType == UITableViewCellAccessoryDetailButton || _accessoryType == UITableViewCellAccessoryDetailDisclosureButton;
-  if (!_accessory && _accessoryType != UITableViewCellAccessoryNone) {
-    NSString *n = detail ? @"info.circle" : _accessoryType == UITableViewCellAccessoryCheckmark ? @"checkmark" : @"chevron.right";
+  UITableViewCellAccessoryType type = _editing ? _editingAccessoryType : _accessoryType;
+  _accessory = _editing ? _editingAccessoryView : _accessoryView;
+  BOOL detail = type == UITableViewCellAccessoryDetailButton || type == UITableViewCellAccessoryDetailDisclosureButton;
+  if (!_accessory && type != UITableViewCellAccessoryNone) {
+    NSString *n = detail ? @"info.circle" : type == UITableViewCellAccessoryCheckmark ? @"checkmark" : @"chevron.right";
     UIImageView *v = [[_UITableViewCellAccessory alloc] initWithImage:[UIImage systemImageNamed:n]];
     v.accessibilityLabel = [n hasPrefix:@"chevron"] ? @"chevron" : n;
     v.preferredSymbolConfiguration = detail ? [UIImageSymbolConfiguration configurationWithPointSize:22]
-        : [UIImageSymbolConfiguration configurationWithPointSize:_accessoryType == UITableViewCellAccessoryCheckmark ? 17 : 14 weight:UIImageSymbolWeightSemibold];
-    if (_accessoryType == UITableViewCellAccessoryDisclosureIndicator) v.tintColor = UIColor.tertiaryLabelColor;
+        : [UIImageSymbolConfiguration configurationWithPointSize:type == UITableViewCellAccessoryCheckmark ? 17 : 14 weight:UIImageSymbolWeightSemibold];
+    if (type == UITableViewCellAccessoryDisclosureIndicator) v.tintColor = UIColor.tertiaryLabelColor;
     [v sizeToFit];
-    if (_accessoryType == UITableViewCellAccessoryDisclosureIndicator) v.bounds = CGRectMake(0, 0, 31.0 / 3, 14);
+    if (type == UITableViewCellAccessoryDisclosureIndicator) v.bounds = CGRectMake(0, 0, 31.0 / 3, 14);
     if (detail) {
       UIControl *c = [[UIControl alloc] initWithFrame:v.bounds];
       [c addSubview:v];
@@ -198,7 +278,7 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
   _contentView.layoutMargins = i;
   [self setNeedsLayout];
 }
-- (CGFloat)simContentWidth:(CGFloat)w { return _accessory ? w - 20 - _accessory.bounds.size.width : w; }
+- (CGFloat)simContentWidth:(CGFloat)w { CGFloat g = [self simGripWidth]; w -= [self simIndent] + g; return _accessory ? w - (g > 0 ? 8 : 20) - _accessory.bounds.size.width : g > 0 ? w - 8 : w; }
 // Measured on iOS 18.0 at the second accessibility size, where it is 20.67 points above and below; the other sizes are scaled from it.
 - (CGFloat)simLargeMargin { return _text.font.pointSize * 62 / 99; }
 - (void)simWrap {
@@ -234,9 +314,10 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
   UIView *sel = _selectedBackgroundView ?: _defaultSelected;
   sel.frame = CGRectOffset(b, dx, 0);
   _system.frame = CGRectOffset(b, dx, 0);
-  _contentView.frame = CGRectMake(dx, 0, cw, Now() || _separator.hidden ? h : h - SeparatorRoom());
+  CGFloat ind = [self simIndent], grip = [self simGripWidth];
+  _contentView.frame = CGRectMake(dx + ind, 0, cw, Now() || _separator.hidden ? h : h - SeparatorRoom());
   CGSize a = _accessory.bounds.size;
-  _accessory.frame = CGRectMake(PX(w - 20 - a.width + dx), PX((h - a.height) / 2), a.width, a.height);
+  _accessory.frame = CGRectMake(PX(w - (grip > 0 ? grip + 8 : 20) - a.width + dx), PX((h - a.height) / 2), a.width, a.height);
   CGFloat left = _simTextMargin, m = left;
   if ([_content isKindOfClass:[UIListContentView class]]) left = ((UIListContentView *)_content).simTextLeading;
   if (!_content && (_text || _detail || _image)) {
@@ -262,6 +343,8 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
     }
   }
   if (left == m) left = 20;
+  left += ind;
+  if (_control || _grip) [self simPlaceEditing:dx + (_editing ? 0 : -kEditIndent)];
   CGFloat l = _hasInset ? _separatorInset.left : left, r = _hasInset ? _separatorInset.right : Now() ? _simTextMargin : 0;
   _separator.backgroundColor = self.simTable.separatorColor ?: UIColor.separatorColor;
   _separator.frame = CGRectMake(l + dx, h - SeparatorRoom(), MAX(0, w - l - r), SeparatorRoom());
@@ -276,7 +359,7 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
 - (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; [self simShowSelection:NO]; }
 - (void)setSelected:(BOOL)s { [self setSelected:s animated:NO]; }
 - (void)setHighlighted:(BOOL)h { [self setHighlighted:h animated:NO]; }
-- (void)setSelected:(BOOL)s animated:(BOOL)a { _selected = s; [self simShowSelection:a]; }
+- (void)setSelected:(BOOL)s animated:(BOOL)a { _selected = s; if (_simPicks) [self simShowControl]; [self simShowSelection:a]; }
 - (void)setHighlighted:(BOOL)h animated:(BOOL)a { _highlighted = h; [self simShowSelection:a]; }
 - (void)simShowSelection:(BOOL)animated {
   BOOL on = (_selected || _highlighted) && _selectionStyle != UITableViewCellSelectionStyleNone;
@@ -317,7 +400,9 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
   NSMutableArray *a = [NSMutableArray arrayWithObjects:_topSeparator, _system, nil];
   [a addObjectsFromArray:[_content isKindOfClass:[UIListContentView class]] ? _content.subviews : _contentView.subviews];
   [a addObject:_separator];
+  if (_control.alpha > 0) [a insertObject:_control atIndex:0];
   if (_accessory) [a addObject:_accessory];
+  if (_grip.alpha > 0) [a addObject:_grip];
   if (_pull) [a addObjectsFromArray:_pull.subviews];
   return a;
 }

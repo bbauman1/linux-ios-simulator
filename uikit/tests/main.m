@@ -2366,6 +2366,99 @@ static void TestOldNames(void) {
   return [UIMenu menuWithChildren:all];
 }
 @end
+@interface EditRows : UITableViewController
+@property(nonatomic) NSMutableArray<NSMutableArray *> *rows;
+@end
+@implementation EditRows
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.title = @"Rows";
+  self.navigationItem.rightBarButtonItem = self.editButtonItem;
+  self.toolbarItems = @[ [[UIBarButtonItem alloc] initWithTitle:@"Tool" style:0 target:self action:@selector(tool)] ];
+}
+- (void)tool { [_rows[0] insertObject:@"tooled" atIndex:0]; [self.tableView insertRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ] withRowAnimation:UITableViewRowAnimationAutomatic]; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return (NSInteger)_rows.count; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)_rows[s].count; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return s ? @"Second" : nil; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"r"] ?: [[UITableViewCell alloc] initWithStyle:0 reuseIdentifier:@"r"];
+  c.textLabel.text = _rows[p.section][p.row];
+  c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+  return c;
+}
+- (void)tableView:(UITableView *)t commitEditingStyle:(UITableViewCellEditingStyle)e forRowAtIndexPath:(NSIndexPath *)p {
+  if (e == UITableViewCellEditingStyleDelete) { [_rows[p.section] removeObjectAtIndex:p.row]; [t deleteRowsAtIndexPaths:@[ p ] withRowAnimation:UITableViewRowAnimationAutomatic]; }
+}
+- (void)tableView:(UITableView *)t moveRowAtIndexPath:(NSIndexPath *)a toIndexPath:(NSIndexPath *)b {
+  id x = _rows[a.section][a.row];
+  [_rows[a.section] removeObjectAtIndex:a.row];
+  [_rows[b.section] insertObject:x atIndex:b.row];
+}
+@end
+static void DragRow(CGPoint a, CGPoint b) {
+  SIMHostTouch(UITouchPhaseBegan, 0, a); SIMHostAdvance(0.1);
+  for (int i = 1; i <= 10; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(a.x + (b.x - a.x) * i / 10, a.y + (b.y - a.y) * i / 10)); SIMHostAdvance(1 / 60.0); }
+  SIMHostAdvance(0.4);
+}
+static void TestTableEditing(NSString *root) {
+  UIView *r = FreshRoot();
+  EditRows *v = [[EditRows alloc] initWithStyle:UITableViewStylePlain];
+  v.rows = [@[ [@[ @"One", @"Two", @"Three", @"Four" ] mutableCopy], [@[ @"Five", @"Six" ] mutableCopy] ] mutableCopy];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:v];
+  UIWindow *w = r.window;
+  UIViewController *before = w.rootViewController;
+  w.rootViewController = n; SIMHostAdvance(0.2);
+  CGFloat low = v.tableView.adjustedContentInset.bottom;
+  CHECK(n.toolbarHidden && !SIMHostFindElement(@"Tool"));
+  [n setToolbarHidden:NO animated:YES]; SIMHostAdvance(0.5);
+  CHECK(v.tableView.adjustedContentInset.bottom == low + 44 && SIMHostFindElement(@"Tool"));
+  CHECK(CGRectGetMaxY(n.toolbar.frame) == w.bounds.size.height - w.safeAreaInsets.bottom);
+  SIMHostTap(Center(@"Tool")); SIMHostAdvance(0.5);
+  CHECK([v.rows[0][0] isEqual:@"tooled"] && SIMHostFindElement(@"tooled"));
+  CHECK(!SIMHostFindElement(@"Remove"));
+  SIMHostTap(Center(@"Edit")); SIMHostAdvance(0.5);
+  CHECK(v.editing && v.tableView.editing && SIMHostFindElement(@"Remove") && SIMHostFindElement(@"Done") && SIMHostFindElement(@"Reorder One"));
+  UITableViewCell *one = [v.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
+  CHECK(one.editing && one.contentView.frame.origin.x == 38 && one.editingStyle == UITableViewCellEditingStyleDelete);
+  WriteOutput(root, @"table-editing");
+  // The minus of the first row opens its delete button.
+  SIMHostTap(Center(@"Remove")); SIMHostAdvance(0.5);
+  SIMHostTap(Center(@"Delete")); SIMHostAdvance(0.6);
+  CHECK(v.rows[0].count == 4 && !SIMHostFindElement(@"tooled") && !SIMHostFindElement(@"Delete"));
+  // One goes under Three.
+  CGPoint a = Center(@"Reorder One"), b = Center(@"Reorder Three");
+  DragRow(a, b);
+  CHECK([v.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]].center.y < b.y - 60);
+  WriteOutput(root, @"table-moving");
+  SIMHostTouch(UITouchPhaseEnded, 0, b); SIMHostAdvance(0.5);
+  CHECK([v.rows[0] isEqual:(@[ @"Two", @"Three", @"One", @"Four" ])]);
+  CHECK(fabs(Center(@"Reorder One").y - b.y) < 0.5 && one.layer.zPosition == 0);
+  // And into the second section, above Six.
+  b = Center(@"Reorder Six");
+  DragRow(Center(@"Reorder One"), CGPointMake(b.x, b.y - 15));
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(b.x, b.y - 15)); SIMHostAdvance(0.5);
+  CHECK([v.rows[0] isEqual:(@[ @"Two", @"Three", @"Four" ])] && [v.rows[1] isEqual:(@[ @"Five", @"One", @"Six" ])]);
+  CHECK(Center(@"Reorder Five").y < Center(@"Reorder One").y && Center(@"Reorder One").y < Center(@"Reorder Six").y);
+  // Back to the first place of all.
+  DragRow(Center(@"Reorder One"), CGPointMake(b.x, Center(@"Reorder Two").y - 5));
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(b.x, 160)); SIMHostAdvance(0.5);
+  CHECK([v.rows[0] isEqual:(@[ @"One", @"Two", @"Three", @"Four" ])]);
+  SIMHostTap(Center(@"Done")); SIMHostAdvance(0.5);
+  CHECK(!v.tableView.editing && !SIMHostFindElement(@"Remove") && one.contentView.frame.origin.x == 0 && SIMHostFindElement(@"chevron"));
+  // Circles to pick several rows with.
+  v.tableView.allowsMultipleSelectionDuringEditing = YES;
+  [v setEditing:YES animated:NO]; SIMHostAdvance(0.2);
+  SIMHostTap(Center(@"Two")); SIMHostTap(Center(@"Four")); SIMHostAdvance(0.2);
+  CHECK(v.tableView.indexPathsForSelectedRows.count == 2 && SIMHostFindElement(@"Selected") && SIMHostFindElement(@"Not selected"));
+  WriteOutput(root, @"table-picking");
+  SIMHostTap(Center(@"Two")); SIMHostAdvance(0.2);
+  CHECK(v.tableView.indexPathsForSelectedRows.count == 1);
+  [v setEditing:NO animated:NO];
+  CHECK(!v.tableView.indexPathsForSelectedRows);
+  [n setToolbarHidden:YES animated:YES]; SIMHostAdvance(0.5);
+  CHECK(n.toolbar.hidden && v.tableView.adjustedContentInset.bottom == low);
+  w.rootViewController = before; SIMHostAdvance(0.2);
+}
 static void TestEditMenu(void) {
   UIView *root = FreshRoot();
   Bubble *b = [[Bubble alloc] initWithFrame:CGRectMake(50, 300, 200, 40)];
@@ -2602,7 +2695,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu();
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }

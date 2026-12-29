@@ -558,6 +558,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 
 @interface UINavigationController (SIMGestures) <UIGestureRecognizerDelegate>
 @end
+static const CGFloat kToolbar = 44;
 @implementation UINavigationController {
   NSMutableArray<UIViewController *> *_stack;
   UINavigationTransitionView *_container;
@@ -571,7 +572,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
   if ((self = [super initWithNibName:n bundle:b])) [self simSetUp];
   return self;
 }
-- (void)simSetUp { _stack = [NSMutableArray new]; _navigationBar = [UINavigationBar new]; _navigationBar.simOwner = self; }
+- (void)simSetUp { _stack = [NSMutableArray new]; _navigationBar = [UINavigationBar new]; _navigationBar.simOwner = self; _toolbarHidden = YES; _toolbar = [UIToolbar new]; }
 - (instancetype)initWithRootViewController:(UIViewController *)r { if ((self = [super initWithNibName:nil bundle:nil])) { [self simSetUp]; [self pushViewController:r animated:NO]; } return self; }
 - (void)showViewController:(UIViewController *)vc sender:(id)sender { [self pushViewController:vc animated:YES]; }
 - (void)loadView {
@@ -581,6 +582,8 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
   _container.clipsToBounds = YES;
   [v addSubview:_container];
   [v addSubview:_navigationBar];
+  _toolbar.hidden = _toolbarHidden;
+  [v addSubview:_toolbar];
   _edge = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(simEdge:)];
   _edge.delegate = self;
   [v addGestureRecognizer:_edge];
@@ -629,7 +632,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
   for (NSUInteger i = 1; i <= n; i++) if (_stack[i].hidesBottomBarWhenPushed) return YES;
   return NO;
 }
-- (CGFloat)simBottomFor:(UIViewController *)c { return !c || [self simHidesTabs:c] ? 0 : self.tabBarController.simBarHeight; }
+- (CGFloat)simBottomFor:(UIViewController *)c { return !c || [self simHidesTabs:c] ? 0 : self.tabBarController.simBarHeight + (_toolbarHidden ? 0 : kToolbar); }
 - (UIViewController *)simShown { return _shown; }
 - (UIViewControllerWrapperView *)simWrap:(UIViewController *)c {
   UIViewControllerWrapperView *w = [[UIViewControllerWrapperView alloc] initWithFrame:_container.bounds];
@@ -670,6 +673,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
     if (d < 0 && old) [_container insertSubview:now belowSubview:old]; else [_container addSubview:now];
   }
   _wrapper = now; _shown = to;
+  [_toolbar setItems:to.toolbarItems animated:a];
   UITabBarController *tabs = self.tabBarController;
   // The tab bar moves with the page that shows it.
   BOOL hides = [self simHidesTabs:to];
@@ -730,6 +734,10 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
   s.simTopSlack = large - extra;
   _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, [self simBottomFor:_shown] + (_navigationBar.simSearchFloats ? kFloatingSearch : 0), 0);
   if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  // Out of sight below the screen when the page has none, so that it slides.
+  BOOL tools = !_toolbarHidden && ![self simHidesTabs:_shown];
+  CGFloat under = (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom) + (tools ? self.tabBarController.simBarHeight : 0);
+  _toolbar.frame = CGRectMake(0, self.view.bounds.size.height - (tools ? under + kToolbar : -1), w, kToolbar);
   _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -fixed : top, w, fixed + shown);
   _navigationBar.simLarge = shown;
   _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5;
@@ -762,6 +770,18 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
     [self simLayoutBarFor:[self simScrollOf:self->_shown] fresh:NO];
     [self->_navigationBar layoutIfNeeded];
   } completion:^(BOOL f) { self->_navigationBar.hidden = self->_navigationBarHidden; }];
+}
+
+- (void)setToolbarHidden:(BOOL)h { [self setToolbarHidden:h animated:NO]; }
+- (void)setToolbarHidden:(BOOL)h animated:(BOOL)a {
+  if (h == _toolbarHidden) return;
+  _toolbarHidden = h;
+  if (!self.viewIfLoaded) return;
+  if (!h) { _toolbar.hidden = NO; [_toolbar layoutIfNeeded]; }
+  [UIView animateWithDuration:a ? 0.2 : 0 animations:^{
+    [self simLayoutBarFor:[self simScrollOf:self->_shown] fresh:NO];
+    [self->_wrapper layoutIfNeeded];
+  } completion:^(BOOL f) { self->_toolbar.hidden = self->_toolbarHidden; }];
 }
 
 #pragma mark Swipe back
@@ -809,6 +829,13 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 - (UINavigationController *)navigationController {
   for (UIViewController *p = self.parentViewController; p; p = p.parentViewController) if ([p isKindOfClass:[UINavigationController class]]) return (id)p;
   return nil;
+}
+- (NSArray *)toolbarItems { return objc_getAssociatedObject(self, @selector(toolbarItems)); }
+- (void)setToolbarItems:(NSArray *)i { [self setToolbarItems:i animated:NO]; }
+- (void)setToolbarItems:(NSArray *)i animated:(BOOL)a {
+  objc_setAssociatedObject(self, @selector(toolbarItems), i, OBJC_ASSOCIATION_COPY_NONATOMIC);
+  UINavigationController *n = self.navigationController;
+  if (n.simShown == self) [n.toolbar setItems:i animated:a];
 }
 @end
 
