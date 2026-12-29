@@ -350,6 +350,17 @@ extension Animator {
             mark(2)
             mark(source.hashValue)
             if var tint = drawing.tint { code(&tint); drawing.tint = tint; node.content = .image(source, drawing) }
+        case .glass(var glass):
+            mark(4); mark(glass.kind.rawValue); mark(glass.isDark ? 1 : 0); mark(glass.tint == nil ? 0 : 1); mark(glass.shapes.count)
+            if var tint = glass.tint { code(&tint); glass.tint = tint }
+            code(&glass.spacing); code(&glass.opacity)
+            for i in glass.shapes.indices {
+                var rect = glass.shapes[i].rect, w = rect.width, h = rect.height
+                code(&rect.origin.x); code(&rect.origin.y); code(&w); code(&h); code(&glass.shapes[i].cornerRadius)
+                rect.size = CGSize(width: max(w, 0), height: max(h, 0))
+                glass.shapes[i].rect = rect
+            }
+            node.content = .glass(glass)
         case .shape(var path, var paint, var drawing):
             mark(3)
             code(&paint)

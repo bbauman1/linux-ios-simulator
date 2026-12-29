@@ -21,7 +21,7 @@ private func icuName(_ unit: Unit) -> String? {
   case is UnitTemperature: ["K": "kelvin", "°C": "celsius", "°F": "fahrenheit"]
   case is UnitMass: ["kg": "kilogram", "g": "gram", "dg": "decigram", "cg": "centigram", "mg": "milligram", "µg": "microgram", "ng": "nanogram", "pg": "picogram", "oz": "ounce",
     "lb": "pound", "st": "stone", "t": "tonne", "ton": "ton", "ct": "carat", "oz t": "ounce-troy", "slug": "slug"]
-  case is UnitDuration: ["h": "hour", "min": "minute", "s": "second", "ms": "millisecond", "µs": "microsecond", "ns": "nanosecond", "ps": "picosecond"]
+  case is UnitDuration: ["h": "hour", "hr": "hour", "min": "minute", "m": "minute", "s": "second", "ms": "millisecond", "µs": "microsecond", "ns": "nanosecond", "ps": "picosecond"]
   case is UnitSpeed: ["m/s": "meter-per-second", "km/h": "kilometer-per-hour", "mph": "mile-per-hour", "kn": "knot"]
   case is UnitArea: ["Mm²": "square-megameter", "km²": "square-kilometer", "m²": "square-meter", "cm²": "square-centimeter", "mm²": "square-millimeter", "in²": "square-inch",
     "ft²": "square-foot", "yd²": "square-yard", "mi²": "square-mile", "ac": "acre", "ha": "hectare"]
@@ -34,7 +34,7 @@ private func icuName(_ unit: Unit) -> String? {
   case is UnitFrequency: ["GHz": "gigahertz", "MHz": "megahertz", "kHz": "kilohertz", "Hz": "hertz"]
   case is UnitElectricCurrent: ["A": "ampere", "mA": "milliampere"]
   case is UnitElectricPotentialDifference: ["V": "volt"]
-  case is UnitInformationStorage: ["b": "bit", "B": "byte", "kb": "kilobit", "Mb": "megabit", "Gb": "gigabit", "kB": "kilobyte", "KB": "kilobyte", "MB": "megabyte", "GB": "gigabyte", "TB": "terabyte", "PB": "petabyte"]
+  case is UnitInformationStorage: ["B": "byte", "bit": "bit", "kb": "kilobit", "Mb": "megabit", "Gb": "gigabit", "kB": "kilobyte", "KB": "kilobyte", "MB": "megabyte", "GB": "gigabyte", "TB": "terabyte", "PB": "petabyte"]
   default: [:]
   }
   return names[unit.symbol]
@@ -71,12 +71,36 @@ open class MeasurementFormatter: Formatter, @unchecked Sendable {
     let locale = locale ?? .current, numbers = numberFormatter ?? NumberFormatter()
     let least = numbers.minimumFractionDigits, most = max(least, numbers.maximumFractionDigits)
     let digits = most == 0 ? "precision-integer" : "." + String(repeating: "0", count: least) + String(repeating: "#", count: most - least)
-    guard let name = icuName(unit) else { return "\(locale.number(value, digits)) \(unit.symbol)" }
-    if unitOptions.contains(.temperatureWithoutUnit), unit is UnitTemperature { return locale.number(value, digits) + "°" }
+    guard var name = icuName(unit) else { return "\(locale.number(value, digits)) \(unit.symbol)" }
+    if unitOptions.contains(.temperatureWithoutUnit), unit is UnitTemperature { return locale.number(value, "measure-unit/temperature-generic \(unitStyle == .long ? "unit-width-full-name" : "unit-width-short") \(digits)") }
     let width = switch unitStyle { case .short: "unit-width-narrow"; case .long: "unit-width-full-name"; default: "unit-width-short" }
-    let usage = provided || unitOptions.contains(.providedUnit) ? "" : unit is UnitTemperature ? " usage/weather" : " usage/default"
-    // ICU rounds to two digits when it chooses the unit, so the digits have to be given in any case.
-    return locale.number(value, "unit/\(name) \(width) \(digits)\(usage)")
+    var value = value
+    if !provided, !unitOptions.contains(.providedUnit), let unit = unit as? Dimension, let better = Self.preferred(unit, value, locale, natural: unitOptions.contains(.naturalScale)) {
+      value = better.converter.value(fromBaseUnitValue: unit.converter.baseUnitValue(fromValue: value))
+      name = better is UnitEnergy ? "foodcalorie" : icuName(better) ?? name
+    }
+    return locale.number(value, "unit/\(name) \(width) \(digits)")
+  }
+  /// The unit that people in the locale use. Without `naturalScale` that is one per kind, however small the number gets.
+  private static func preferred(_ unit: Dimension, _ value: Double, _ locale: Locale, natural: Bool) -> Dimension? {
+    let us = locale.measurementSystem == .us, uk = locale.measurementSystem == .uk
+    /// The first unit in which the number is not too small.
+    func scaled(_ units: [(Dimension, Double)]) -> Dimension? {
+      let base = abs(unit.converter.baseUnitValue(fromValue: value))
+      return natural ? units.first { $0.0.converter.value(fromBaseUnitValue: base) >= $0.1 }?.0 ?? units.last?.0 : units.first?.0
+    }
+    switch unit {
+    case is UnitLength:
+      return us || uk ? scaled([(UnitLength.miles, 0.5), (UnitLength.feet, 1), (UnitLength.inches, 0)])
+        : scaled([(UnitLength.kilometers, 1), (UnitLength.meters, 1), (UnitLength.centimeters, 1), (UnitLength.millimeters, 0)])
+    case is UnitTemperature: return us ? UnitTemperature.fahrenheit : UnitTemperature.celsius
+    case is UnitMass: return us ? scaled([(UnitMass.pounds, 1), (UnitMass.ounces, 0)]) : scaled([(UnitMass.kilograms, 1), (UnitMass.grams, 0)])
+    case is UnitSpeed: return us || uk ? UnitSpeed.milesPerHour : UnitSpeed.kilometersPerHour
+    case is UnitVolume: return us ? scaled([(UnitVolume.gallons, 1), (UnitVolume.cups, 1), (UnitVolume.fluidOunces, 0)]) : scaled([(UnitVolume.liters, 1), (UnitVolume.milliliters, 0)])
+    case is UnitDuration: return natural ? scaled([(UnitDuration.hours, 1), (UnitDuration.minutes, 1), (UnitDuration.seconds, 0)]) : UnitDuration.seconds
+    case is UnitEnergy: return us && !natural && unit.symbol == UnitEnergy.kilocalories.symbol ? UnitEnergy.kilocalories : nil
+    default: return nil
+    }
   }
 }
 
@@ -99,12 +123,12 @@ open class PersonNameComponentsFormatter: Formatter, @unchecked Sendable {
     let given = written(name.givenName), family = written(name.familyName)
     // Chinese, Japanese and Korean names go family name first, without a space.
     let ideographic = ((given ?? "") + (family ?? "")).unicodeScalars.contains { (0x2E80...0x9FFF).contains($0.value) || (0xAC00...0xD7AF).contains($0.value) }
-    let familyFirst = ideographic || locale?.language.languageCode?.identifier == "hu"
+    let familyFirst = ideographic || ["hu", "ja", "ko", "zh", "vi"].contains(locale?.language.languageCode?.identifier)
     let short: [String?] = familyFirst ? [family, given] : [given, family]
     let parts: [String?] = switch style {
     case .default, .medium: short
-    case .short: [written(name.nickname) ?? (ideographic ? family : given) ?? given ?? family]
-    case .long: familyFirst ? [name.namePrefix, family, name.middleName, given, name.nameSuffix] : [name.namePrefix, given, name.middleName, family, name.nameSuffix]
+    case .short: written(name.nickname) != nil ? [name.nickname] : ideographic ? short : [given ?? family]
+    case .long: familyFirst ? [name.namePrefix, family, given, name.middleName, name.nameSuffix] : [name.namePrefix, given, name.middleName, family, name.nameSuffix]
     case .abbreviated: ideographic ? [family] : short.map { $0.map { String($0.prefix(1)) } }
     }
     return parts.compactMap(written).joined(separator: ideographic || style == .abbreviated ? "" : " ")

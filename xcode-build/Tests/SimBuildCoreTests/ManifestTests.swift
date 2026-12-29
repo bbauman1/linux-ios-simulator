@@ -12,7 +12,7 @@ import Testing
             try "\(name == "Atoms" ? "import Builtin\n" : "import Foundation\n")let x = 1\n".write(toFile: "\(folder)/Sources/\(name)/File.swift", atomically: true, encoding: .utf8)
         }
         try manifest.write(toFile: folder + "/Package.swift", atomically: true, encoding: .utf8)
-        try #"{ "implicitImports": ["FoundationNetworking"] }"#.write(toFile: folder + "/toolchain.json", atomically: true, encoding: .utf8)
+        try #"{ "implicitImports": ["FoundationNetworking"], "foundationSources": ["Shadow.swift"] }"#.write(toFile: folder + "/toolchain.json", atomically: true, encoding: .utf8)
         let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", folder, "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
         #expect(result.status == 0, "\(result.output)\(result.errors)")
         // Compiler arguments are in files beside the plan.
@@ -35,7 +35,8 @@ import Testing
         let package = Package(name: "P", targets: [.target(name: name), .target(name: "Atoms")])
         """)
         #expect(plan.contains("Swift module Mac") && !plan.contains("Swift module Other"))
-        // Only the target that uses Foundation gets the modules that complete it.
+        // Only the target that uses Foundation gets the modules and files that complete it.
+        #expect(plan.components(separatedBy: "/Shadow.swift\"\n").count == 2)
         #expect(plan.components(separatedBy: "FoundationNetworking").count == 2)
     }
 

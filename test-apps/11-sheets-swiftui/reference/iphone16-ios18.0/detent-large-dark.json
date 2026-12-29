@@ -1,0 +1,559 @@
+{
+ "role": "application",
+ "label": "SheetsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        16,
+        59,
+        361,
+        782.626
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          -345,
+          -723.626,
+          1083,
+          2347.878
+         ],
+         "children": []
+        },
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          16,
+          59,
+          361,
+          782.626
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            16,
+            59,
+            361,
+            782.626
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              59.0,
+              361,
+              782.626
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Sheets",
+               "value": null,
+               "frame": [
+                16,
+                108.297,
+                361,
+                40.417
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "Sheets",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  171.239,
+                  119.014,
+                  50.828,
+                  18.678
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                16,
+                59,
+                361,
+                782.626
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  59,
+                  361,
+                  782.626
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    59,
+                    361,
+                    782.626
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      16,
+                      59,
+                      361,
+                      782.626
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "Result: Nothing yet",
+                       "identifier": "status",
+                       "value": null,
+                       "frame": [
+                        30.697,
+                        163.411,
+                        132.887,
+                        18.678
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Sheet",
+                       "identifier": "sheet",
+                       "value": null,
+                       "frame": [
+                        30.697,
+                        193.112,
+                        331.606,
+                        40.417
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Resizable sheet",
+                       "identifier": "detents",
+                       "value": null,
+                       "frame": [
+                        30.697,
+                        244.552,
+                        331.606,
+                        40.417
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Full screen",
+                       "identifier": "cover",
+                       "value": null,
+                       "frame": [
+                        30.697,
+                        295.992,
+                        331.606,
+                        40.417
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Alert",
+                       "identifier": "alert",
+                       "value": null,
+                       "frame": [
+                        30.697,
+                        347.433,
+                        331.606,
+                        40.417
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Alert with text",
+                       "identifier": "prompt",
+                       "value": null,
+                       "frame": [
+                        30.697,
+                        398.873,
+                        331.606,
+                        40.417
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Choices",
+                       "identifier": "choices",
+                       "value": null,
+                       "frame": [
+                        30.697,
+                        450.313,
+                        331.606,
+                        40.417
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Popover",
+                       "identifier": "popover",
+                       "value": null,
+                       "frame": [
+                        30.697,
+                        501.753,
+                        331.606,
+                        40.417
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        -393,
+        -852,
+        1179,
+        2556
+       ],
+       "children": []
+      },
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        69,
+        393,
+        783
+       ],
+       "children": [
+        {
+         "role": "button",
+         "label": "Sheet Grabber",
+         "identifier": null,
+         "value": null,
+         "frame": [
+          158.5,
+          64,
+          76,
+          25
+         ],
+         "children": []
+        },
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          69,
+          393,
+          783
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            69,
+            393,
+            783
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              69,
+              393,
+              783
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                69,
+                393,
+                783
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  69,
+                  393,
+                  783
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": "Resizable",
+                   "value": null,
+                   "frame": [
+                    0,
+                    69,
+                    393,
+                    56
+                   ],
+                   "children": [
+                    {
+                     "role": "heading",
+                     "label": "Resizable",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      158.333,
+                      86.667,
+                      76.333,
+                      20.333
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": "Done",
+                     "identifier": "done",
+                     "value": null,
+                     "frame": [
+                      327.333,
+                      83,
+                      49.667,
+                      28.333
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        327.333,
+                        83,
+                        49.667,
+                        28.333
+                       ],
+                       "children": [
+                        {
+                         "role": "button",
+                         "label": "Done",
+                         "identifier": "done",
+                         "value": null,
+                         "frame": [
+                          327.333,
+                          83,
+                          49.667,
+                          28.333
+                         ],
+                         "children": []
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    69,
+                    393,
+                    783
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      69,
+                      393,
+                      783
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        69,
+                        393,
+                        783
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          69,
+                          393,
+                          783
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Resizable content",
+                           "identifier": "content",
+                           "value": null,
+                           "frame": [
+                            128.667,
+                            149,
+                            135.667,
+                            20.333
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

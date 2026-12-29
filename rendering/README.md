@@ -13,7 +13,7 @@ The interface is [`include/simrender.h`](include/simrender.h); its comments are 
 sudo apt-get install clang cmake ninja-build generate-ninja pkg-config git python3 \
   libharfbuzz-dev libicu-dev libfreetype-dev libpng-dev libjpeg-turbo8-dev libwebp-dev libexpat1-dev zlib1g-dev \
   fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji
-scripts/build-skia.sh           # once; fetches a pinned Skia from GitHub and builds the parts needed
+scripts/build-skia.sh           # once, and when it changes; fetches a pinned Skia from GitHub and builds the parts needed
 cmake -G Ninja -B build/cmake -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
 ninja -C build/cmake
 ctest --test-dir build/cmake --output-on-failure

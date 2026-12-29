@@ -251,6 +251,8 @@ public final class Planner {
             }
         }
 
+        if !key.host, !toolchain.foundationSources.isEmpty, usesFoundation(swift) { swift += toolchain.foundationSources }
+
         let isTestProgram = options.runsTests && target.kind == .unitTestBundle && !swift.isEmpty
         if isTestProgram {
             let runner = layout.derived.appending(path: "TestRunner.swift")
@@ -508,7 +510,13 @@ public final class Planner {
             "-output-file-map", outputMap, "-swift-version", swiftLanguageMode(settings.string("SWIFT_VERSION")),
             optimization, "-g", "-j", "4",
         ]
-        arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
+        let rewrites = !host && !toolchain.sourceRewriter.isEmpty && sources.contains { path in
+            let text = readText(path) ?? ""
+            return ["UIKit", "@objc", "#selector", "#keyPath", "@IB", "@NSManaged"].contains { text.contains($0) }
+        }
+        // Rewriting one file can depend on another, which the compiler would not notice when it only looks for changed files.
+        arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"]
+            : (rewrites ? [] : ["-incremental"]) + ["-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
@@ -531,12 +539,15 @@ public final class Planner {
             if !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
             }
-            if !toolchain.nativePlatformConditions {
+            if !toolchain.nativePlatformConditions || rewrites {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
-                                             "--overlay", overlay]),
-                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, options.tool], outputs: [overlay])
+                                             "--overlay", overlay]
+                                            + (toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
+                                            + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter : [])),
+                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, options.tool]
+                        + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
                 arguments += ["-vfsoverlay", overlay]
                 prepared.append(overlay)
             }
@@ -615,6 +626,15 @@ public final class Planner {
 
     // MARK: C, C++ and Objective-C
 
+    /// Apple's compiler defines these for the iOS simulator, whether or not a file includes `TargetConditionals.h`. Plain C does
+    /// not get them here, because packages that support Linux use them to find Apple's systems. `TARGET_OS_MAC` is left out: Linux's
+    /// own dispatch headers would look for Apple's.
+    private static let platformMacros = ["IPHONE", "IOS", "SIMULATOR"].map { "-DTARGET_OS_\($0)=1" }
+        + ["OSX", "TV", "WATCH", "VISION", "MACCATALYST", "UIKITFORMAC", "DRIVERKIT", "EMBEDDED"].map { "-DTARGET_OS_\($0)=0" }
+        + ["-DTARGET_IPHONE_SIMULATOR=1"]
+        // Older spellings that it also defines. `__nonnull` means something else in glibc.
+        + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
+
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
                            flags: [String], inputs: [String]) -> String {
         let settings = target.settings
@@ -631,6 +651,7 @@ public final class Planner {
         let standard = settings.string(isCxx ? "CLANG_CXX_LANGUAGE_STANDARD" : "GCC_C_LANGUAGE_STANDARD")
         if !standard.isEmpty, standard != "compiler-default" { arguments.append("-std=" + standard) }
         if isObjC {
+            if !host { arguments += Self.platformMacros }
             arguments += toolchain.objcFlags
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }

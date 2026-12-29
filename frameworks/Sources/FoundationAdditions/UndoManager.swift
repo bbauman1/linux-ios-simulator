@@ -52,7 +52,8 @@ open class UndoManager: NSObject {
     if let outer = open.last {
       if !group.steps.isEmpty { outer.steps.append(.group(group)) }
       if outer.name.isEmpty { outer.name = group.name }
-    } else if !group.steps.isEmpty {
+    } else {
+      // Like Apple's, this keeps a group with nothing in it.
       if isUndoing { redoStack.append(group) } else { undoStack.append(group); trim() }
     }
     if !isUndoing, !isRedoing { post(.NSUndoManagerDidCloseUndoGroup) }
