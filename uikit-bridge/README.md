@@ -14,23 +14,32 @@ uikit/scripts/setup-runtime.sh                       # the GNUstep runtime, once
 export SWIFT_USR=/opt/swift/usr GNUSTEP=/opt/openswift/gnustep
 export RENDERING=… SYMBOLS=… FRAMEWORKS=…            # built rendering/ and symbols/ (include/ and lib/), built frameworks/
 uikit-bridge/scripts/build.sh out                    # → out/lib, out/simrewrite, out/selectors.json, out/toolchain.json
+(cd xcode-build && swift build)                      # simbuild, which builds the apps
 uikit-bridge/scripts/run-app.sh out test-apps/03-contacts-uikit out/contacts iphone16
 swiftui/scripts/compare.py out/contacts test-apps/03-contacts-uikit/reference/iphone16-ios18.0
 ```
 
-`UIKIT_OPT=-Onone` builds the module faster. To build an Xcode project, give simbuild `--toolchain out/toolchain.json`.
+`UIKIT_OPT=-Onone` builds the module faster. To build any Xcode project, give simbuild `--toolchain out/toolchain.json`.
 
 ## Status
 
-These test apps build from unmodified sources and play their `flow.json` to the end. Pixels that differ visibly from Apple's
-iOS 18.0 screenshots, light and dark:
+These test apps build from their Xcode projects and unmodified sources, and play their `flow.json` to the end. Pixels that differ
+visibly from Apple's iOS 18.0 screenshots:
 
 | App | Differs |
 | --- | --- |
 | 01 hello | 0.4% |
-| 02 canvas | under 0.1% on the shape, path, gradient and transform pages, 3.7% on text. The images page needs simbuild, which compiles the asset catalog |
+| 02 canvas | under 0.1%, and 3.7% on the text page |
 | 03 contacts | 0.5 to 1%, scrolled 3.7% |
 | 04 settings | 1.2 to 1.6%. Large accessibility text is not in `uikit/` yet |
+| 05 tasks | 0.2 to 0.6%. Saves its data and reads it back after a relaunch |
+| 06 store | 0.3 to 1.1% |
+| 08 motion | 0.3% on still frames. The clips are not compared |
+
+App 07 needs SwiftUI inside UIKit. Apps 09 to 11 wait for context menus, calendars, sheets and popovers in `uikit/`.
+
+Objects are freed: 400 view controllers with tables, buttons and closures leave none behind. UIKit keeps the views that it last
+showed until something else replaces them.
 
 ## How it works
 
@@ -45,6 +54,10 @@ iOS 18.0 screenshots, light and dark:
 4. **Memory.** A Swift object and its Objective-C half share one reference count, the Swift one. Weak references work on both sides.
 5. **Rewriting.** `simrewrite` parses the sources with SwiftSyntax, removes `@objc` and `@IBOutlet`, turns `#selector(tap(_:))` into
    `Selector("tap:")`, and adds a table of each class's methods after the last line. Lines and columns don't move.
+
+`Lists.swift` holds what Apple made generic or a struct for Swift: diffable data sources, cell registrations and accessories, on top of
+generated classes with an underscore. `STRUCT_CLASSES` in `generate.py` lists the classes that become structs by themselves, such as
+`UIButton.Configuration`. They copy their object before a change when someone else may see it too.
 
 `Conveniences.swift`, `Overlay.swift` and `Actions.swift` hold what Apple adds by hand for Swift, such as default arguments,
 `NotificationCenter.addObserver(_:selector:name:object:)` and `perform(_:with:)`.
@@ -63,5 +76,5 @@ These need the custom compiler:
 These could be added here:
 
 - `@objc` methods of generic classes, and `@objc optional` requirements in an app's own protocols.
-- Types that Apple turns into Swift structs: list and background configurations and cell registrations are still classes or missing.
+- Section snapshots (`NSDiffableDataSourceSectionSnapshot`) for outline lists.
 - `async` versions of methods with a completion handler.
