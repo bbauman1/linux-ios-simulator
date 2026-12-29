@@ -14,6 +14,9 @@ if [ "$(git -C "$dir" rev-parse -q --verify HEAD || true)" != "$COMMIT" ]; then
     git -C "$dir" fetch -q --depth 1 origin "$COMMIT"
     git -C "$dir" checkout -q FETCH_HEAD
 fi
+# SkParagraph moves each line right by half its first letter spacing. iOS puts
+# all of the spacing after the letter.
+sed -i '/^ *fShift += cluster->getHalfLetterSpacing();$/d' "$dir/modules/skparagraph/src/TextLine.cpp"
 out=$dir/out/simrender
 mkdir -p "$out"
 cp "$here/scripts/skia-args.gn" "$out/args.gn"

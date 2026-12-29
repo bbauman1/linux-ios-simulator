@@ -42,7 +42,8 @@ public struct Toolchain: Codable, Sendable {
     /// false, a rewritten copy of the affected files is given to the compiler instead.
     public var nativePlatformConditions = false
 
-    /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form.
+    /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form, and
+    /// the rules go into `.plurals` files instead.
     public var pluralStrings = true
 
     public init() {}
@@ -64,6 +65,18 @@ public struct Toolchain: Codable, Sendable {
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
         try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
         try read(.objcInterop, \.objcInterop); try read(.nativePlatformConditions, \.nativePlatformConditions)
+    }
+
+    /// Where the compiler keeps Swift's own libraries. Prebuilt modules may have been built where Swift is in another folder,
+    /// so they cannot always find these themselves.
+    var swiftLibraryPaths: [String] {
+        struct Info: Decodable {
+            struct Paths: Decodable { var runtimeLibraryPaths: [String] }
+            var paths: Paths
+        }
+        let target = targetTriple.isEmpty ? [] : ["-target", targetTriple]
+        guard let result = try? runProcess([swiftc, "-print-target-info"] + target), result.status == 0 else { return [] }
+        return (try? JSONDecoder().decode(Info.self, from: Data(result.output.utf8)))?.paths.runtimeLibraryPaths ?? []
     }
 
     /// Relative paths in the file are relative to the file.

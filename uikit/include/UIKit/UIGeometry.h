@@ -40,4 +40,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSValue *)valueWithDirectionalEdgeInsets:(NSDirectionalEdgeInsets)v;
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsValue;
 @end
+typedef NS_OPTIONS(NSUInteger, NSDirectionalRectEdge) {
+  NSDirectionalRectEdgeNone = 0, NSDirectionalRectEdgeTop = 1, NSDirectionalRectEdgeLeading = 2, NSDirectionalRectEdgeBottom = 4, NSDirectionalRectEdgeTrailing = 8, NSDirectionalRectEdgeAll = 15,
+};
 NS_ASSUME_NONNULL_END

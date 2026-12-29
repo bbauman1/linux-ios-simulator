@@ -1,0 +1,1214 @@
+{
+ "role": "application",
+ "label": "CalendarUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "staticText",
+           "label": "Mar 18, 2025",
+           "identifier": "status",
+           "value": null,
+           "frame": [
+            16.0,
+            80,
+            100.333,
+            20.333
+           ],
+           "children": []
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "picker",
+           "value": null,
+           "frame": [
+            16,
+            124.333,
+            370,
+            359.667
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              124.333,
+              370,
+              359.667
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                16,
+                124.333,
+                370,
+                359.667
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  124.333,
+                  370,
+                  359.667
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Month",
+                   "identifier": null,
+                   "value": "March 2025",
+                   "frame": [
+                    16,
+                    140.333,
+                    370,
+                    37.667
+                   ],
+                   "children": [
+                    {
+                     "role": "button",
+                     "label": "Previous Month",
+                     "identifier": "DatePicker.PreviousMonth",
+                     "value": null,
+                     "frame": [
+                      305.333,
+                      140.333,
+                      43.333,
+                      37.667
+                     ],
+                     "enabled": false,
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "Next Month",
+                     "identifier": "DatePicker.NextMonth",
+                     "value": null,
+                     "frame": [
+                      348.667,
+                      140.333,
+                      43.333,
+                      37.667
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "Show year picker",
+                     "identifier": "DatePicker.Show",
+                     "value": "March 2025",
+                     "frame": [
+                      24.0,
+                      140.333,
+                      118.333,
+                      37.667
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "March 2025",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        28.0,
+                        144.333,
+                        96,
+                        29.667
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    194,
+                    370,
+                    15.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    209.667,
+                    370,
+                    266.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      16,
+                      210.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      68.667,
+                      210.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      121.333,
+                      210.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      174,
+                      210.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      226.667,
+                      210.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      279.333,
+                      210.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      332,
+                      210.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "1",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        353.833,
+                        220.667,
+                        9,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      16,
+                      254.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "2",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        36.5,
+                        264.667,
+                        11.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      68.667,
+                      254.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "3",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        89,
+                        264.667,
+                        12,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      121.333,
+                      254.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "4",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        141.5,
+                        264.667,
+                        12.333,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      174,
+                      254.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "5",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        194.333,
+                        264.667,
+                        12,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      226.667,
+                      254.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "6",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        246.833,
+                        264.667,
+                        12.333,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      279.333,
+                      254.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "7",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        300.167,
+                        264.667,
+                        11,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      332,
+                      254.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "8",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        352.167,
+                        264.667,
+                        12.333,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      16,
+                      298.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "9",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        36.167,
+                        308.667,
+                        12.333,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      68.667,
+                      298.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "10",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        84.5,
+                        308.667,
+                        21,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      121.333,
+                      298.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "11",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        138.833,
+                        308.667,
+                        17.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      174,
+                      298.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "12",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        190.167,
+                        308.667,
+                        20.333,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      226.667,
+                      298.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "13",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        242.667,
+                        308.667,
+                        20.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      279.333,
+                      298.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "14",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        295.167,
+                        308.667,
+                        21,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      332,
+                      298.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "15",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        348,
+                        308.667,
+                        20.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      16,
+                      342.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "16",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        31.833,
+                        352.667,
+                        21,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      68.667,
+                      342.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "17",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        85.167,
+                        352.667,
+                        19.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      121.333,
+                      342.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "18",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        136.5,
+                        352.667,
+                        22.333,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      174,
+                      342.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "19",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        189.833,
+                        352.667,
+                        21,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      226.667,
+                      342.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "20",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        241.167,
+                        352.667,
+                        23.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      279.333,
+                      342.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "21",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        295.5,
+                        352.667,
+                        20.333,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      332,
+                      342.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "22",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        346.833,
+                        352.667,
+                        23,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      16,
+                      386.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "23",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        30.5,
+                        396.667,
+                        23.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      68.667,
+                      386.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "24",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        83.167,
+                        396.667,
+                        23.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      121.333,
+                      386.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "25",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        136,
+                        396.667,
+                        23.333,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      174,
+                      386.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "26",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        188.5,
+                        396.667,
+                        23.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      226.667,
+                      386.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "27",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        241.833,
+                        396.667,
+                        22.333,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      279.333,
+                      386.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "28",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        293.833,
+                        396.667,
+                        23.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      332,
+                      386.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "29",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        346.5,
+                        396.667,
+                        23.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      16,
+                      430.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "30",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        30.333,
+                        440.667,
+                        24,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      68.667,
+                      430.667,
+                      52.667,
+                      44
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "31",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        84.667,
+                        440.667,
+                        20.667,
+                        24
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      121.333,
+                      430.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      174,
+                      430.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      226.667,
+                      430.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      279.333,
+                      430.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      332,
+                      430.667,
+                      52.667,
+                      44
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

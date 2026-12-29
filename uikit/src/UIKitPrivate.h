@@ -42,6 +42,8 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 
 @interface UIFont ()
 @property(nonatomic, readonly) SrFont *srFont;
+/// Text styles put more space between lines than the font itself does.
+@property(nonatomic) CGFloat simLineGap;
 @end
 
 @interface UITouch ()
@@ -129,17 +131,39 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 /// A container is animating this controller and sends the End calls itself.
 @property(nonatomic) BOOL simInTransition;
 @end
+/// A navigation or tab bar controller whose bars follow a scroll view.
+@protocol SIMBarOwner <NSObject>
+- (void)simContentScrolled:(UIScrollView *)s;
+@property(nonatomic, readonly) CGFloat simLargeHeight;
+@end
+/// The scroll view that fills a controller's view, if any.
+UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView ()
 /// Moves back at once when the content has become too short for the offset.
 - (void)simStayInside;
 /// A navigation bar follows this scroll view.
-@property(nonatomic, weak) UINavigationController *simBarOwner;
+@property(nonatomic, weak) UIViewController<SIMBarOwner> *simBarOwner;
 /// How much further the bar above can grow when the content is pulled down.
 @property(nonatomic) CGFloat simTopSlack;
 @end
-@interface UINavigationController ()
-- (void)simContentScrolled:(UIScrollView *)s;
-@property(nonatomic, readonly) CGFloat simLargeHeight;
+@interface UINavigationController () <SIMBarOwner>
+@property(nonatomic, readonly) UIViewController *simShown;
+- (BOOL)simHidesTabs:(UIViewController *)c;
+- (CGFloat)simBottomFor:(UIViewController *)c;
+@end
+@interface UIBarItem ()
+- (void)simChanged;
+@end
+@interface UITabBarController () <SIMBarOwner>
+@property(nonatomic, readonly) CGFloat simBarHeight;  // without the home indicator's space
+@property(nonatomic, readonly) BOOL simBarAway;
+/// Puts the bar into a page that is about to move, and back again.
+- (void)simCarryBar:(UIView *)page;
+- (void)simSettleBar;
+- (void)simUpdateBackground;
+@end
+@interface UIViewController ()
+@property(nonatomic, readonly) UITabBarItem *simTabItem;  // nil until someone asks for it
 @end
 /// Shows `menu` next to `from` and calls back with what was picked.
 void SIMShowMenu(UIMenu *menu, UIControl *from, void (^chosen)(UIAction *action));

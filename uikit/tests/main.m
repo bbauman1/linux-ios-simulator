@@ -14,6 +14,7 @@ static int gFailures, gChecks;
 #include "../examples/ContactsApp.h"
 #include "../examples/SettingsApp.h"
 #include "../examples/TasksApp.h"
+#include "../examples/StoreApp.h"
 
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
@@ -836,6 +837,42 @@ static void TestTasks(NSString *root) {
   CHECK(!SIMHostFindElement(@"task-1") && SIMHostFindElement(@"task-2") && list.collectionView.visibleCells.count == 1);
 }
 
+// The steps of test-apps/06-store-uikit/flow.json.
+static void TestStore(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"store"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  NSString *file = [NSBundle.mainBundle.executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"products.json"];
+  gWindow.rootViewController = [[StoreTabs alloc] initWithFile:file];
+  SIMHostAdvance(0.5);  // the products arrive through the main dispatch queue
+  Both(dir, @"shop");
+  CHECK([SIMHostFindElement(@"Shop")[@"role"] length] && SIMHostFindElement(@"featured-1"));
+  SIMHostSwipe(CGPointMake(330, 280), CGPointMake(60, 280), 0.3); SIMHostAdvance(1);
+  Both(dir, @"carousel-scrolled");
+  NEAR([SIMHostFindElement(@"featured-2")[@"frame"][0] doubleValue], 16, 0.4);
+  SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 250), 0.3); SIMHostAdvance(2);
+  Both(dir, @"grid-scrolled");
+
+  StoreTabs *tabs = [[StoreTabs alloc] initWithFile:file];
+  gWindow.rootViewController = tabs;
+  SIMHostAdvance(0.5);
+  SIMHostTap(Center(@"featured-1")); SIMHostAdvance(1);
+  CHECK(tabs.tabBar.hidden);
+  SIMHostTap(Center(@"Increment")); SIMHostAdvance(0.5);
+  Both(dir, @"product");
+  SIMHostTap(Center(@"addToCart")); SIMHostAdvance(1);
+  CHECK(!tabs.tabBar.hidden && tabs.tabBar.superview == tabs.view);
+  CHECK([tabs.tabBar.items[1].badgeValue isEqual:@"2"], "%@", tabs.tabBar.items[1].badgeValue);
+  Both(dir, @"cart-badge");
+  SIMHostTap(Center(@"Cart")); SIMHostAdvance(1);
+  CHECK(tabs.selectedIndex == 1);
+  Both(dir, @"cart");
+  SIMHostTap(Center(@"checkout")); SIMHostAdvance(1);
+  Both(dir, @"order-placed");
+  SIMHostTap(Center(@"OK")); SIMHostAdvance(1);
+  Both(dir, @"cart-empty");
+  CHECK(SIMHostFindElement(@"emptyCart") && !tabs.tabBar.items[1].badgeValue);
+}
+
 @interface Recorder : UIViewController
 @property(nonatomic) NSMutableArray *log;
 @end
@@ -846,6 +883,62 @@ static void TestTasks(NSString *root) {
 - (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_log addObject:@"willDisappear"]; }
 - (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_log addObject:@"didDisappear"]; }
 @end
+static void TestButtons(void) {
+  UIView *root = FreshRoot();
+  UIImage *plus = [UIImage systemImageNamed:@"plus"];
+  UIButtonConfiguration *c = [UIButtonConfiguration borderedButtonConfiguration];
+  c.title = @"Add"; c.image = plus; c.imagePadding = 6;
+  __block int taps = 0;
+  UIButton *b = [UIButton buttonWithConfiguration:c primaryAction:[UIAction actionWithHandler:^(UIAction *a) { taps++; }]];
+  b.accessibilityIdentifier = @"b";
+  [root addSubview:b];
+  b.frame = CGRectMake(50, 200, 200, 60);
+  SIMHostAdvance(0);
+  CGSize z = b.intrinsicContentSize;
+  NEAR(z.height, 34.33, 0.01);
+  NEAR(z.width, 24 + b.imageView.bounds.size.width + 6 + b.titleLabel.bounds.size.width, 0.4);
+  NEAR(CGRectGetMaxX(b.imageView.frame) + 6, b.titleLabel.frame.origin.x, 0.4);
+  SIMHostTap(Center(@"b"));
+  CHECK(taps == 1);
+  c.imagePlacement = NSDirectionalRectEdgeTop;
+  c.subtitle = @"To the list";
+  b.configuration = c;
+  SIMHostAdvance(0);
+  CHECK(CGRectGetMaxY(b.imageView.frame) + 5.5 < b.titleLabel.frame.origin.y);
+  CHECK([SIMHostFindElement(@"b")[@"label"] isEqual:@"Add, To the list"]);
+  c.title = @"Changed after";  // a button keeps its own copy
+  CHECK([b.configuration.title isEqual:@"Add"]);
+  b.configurationUpdateHandler = ^(UIButton *u) { UIButtonConfiguration *n = u.configuration; n.title = u.enabled ? @"On" : @"Off"; u.configuration = n; };
+  CHECK([b.currentTitle isEqual:@"On"]);
+  b.enabled = NO;
+  CHECK([b.currentTitle isEqual:@"Off"]);
+
+  UIButton *old = [UIButton buttonWithType:UIButtonTypeCustom];
+  [old setImage:plus forState:UIControlStateNormal];
+  NEAR(old.intrinsicContentSize.height, old.imageView.intrinsicContentSize.height, 0.01);
+  [old setImage:[UIImage systemImageNamed:@"minus"] forState:UIControlStateSelected];
+  old.selected = YES;
+  CHECK(old.currentImage != plus && [old imageForState:UIControlStateNormal] == plus);
+
+  // Tabs: a controller without a navigation bar, the delegate and a second tap.
+  UITabBarController *tabs = [UITabBarController new];
+  UIViewController *one = [UIViewController new], *two = [UIViewController new];
+  one.title = @"One"; two.title = @"Two";
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:one];
+  tabs.viewControllers = @[ nav, two ];
+  gWindow.rootViewController = tabs;
+  SIMHostAdvance(0);
+  CHECK([nav.tabBarItem.title isEqual:@"One"] && one.tabBarController == tabs);
+  [nav pushViewController:[UIViewController new] animated:NO];
+  SIMHostTap(Center(@"Two")); SIMHostAdvance(0.1);
+  CHECK(tabs.selectedViewController == two && two.view.window && !nav.view.window);
+  NEAR(two.view.safeAreaInsets.bottom, 83, 0.01);
+  SIMHostTap(Center(@"One")); SIMHostAdvance(0.1);
+  CHECK(nav.viewControllers.count == 2);
+  SIMHostTap(CGPointMake(Center(@"Two").x - 86, Center(@"Two").y)); SIMHostAdvance(1);
+  CHECK(nav.viewControllers.count == 1);
+}
+
 // Flow layout and batch updates.
 @interface GridSource : NSObject <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
 @property(nonatomic) NSMutableArray<NSMutableArray<NSString *> *> *rows;
@@ -1052,6 +1145,7 @@ int main(int argc, char **argv) {
       TestContacts(dir);
       TestSettings(dir);
       TestTasks(dir);
+      TestStore(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
@@ -1075,9 +1169,11 @@ int main(int argc, char **argv) {
     TestTextField();
     TestSettings(dir);
     TestTasks(dir);
+    TestStore(dir);
     TestPresenting(dir);
     TestControls();
     TestFlow();
+    TestButtons();
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

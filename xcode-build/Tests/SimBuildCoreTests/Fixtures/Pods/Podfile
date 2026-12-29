@@ -1,0 +1,8 @@
+platform :ios, '17.0'
+target 'Static' do
+  pod 'LocalPod', :path => 'LocalPod', :subspecs => ['Core', 'Extra']
+end
+target 'Dynamic' do
+  use_frameworks!
+  pod 'LocalPod', :path => 'LocalPod', :subspecs => ['Core', 'Extra']
+end
