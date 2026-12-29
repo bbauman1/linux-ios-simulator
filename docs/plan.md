@@ -20,7 +20,7 @@ Background: `/mnt/project-files/linux-ios-simulator-brief.md`.
 | F. Test apps and references | Create iOS test apps | No | In progress | Brett's Mac |
 | G. Agent API and browser viewer | Build browser viewer and agent controls | No | First version done | - |
 | H. Icons | Build open replacements for SF Symbols | No | Started. Phosphor Icons (MIT) and our own drawings, used by UIKit and SwiftUI | - |
-| I. Apple non-UI modules | (frameworks thread) | No | Started. `os`, CommonCrypto, CryptoKit, Darwin and similar, first with stock Swift 6.3.3 | A for modules with `@objc` API |
+| I. Apple non-UI modules | Add Apple's system frameworks on Linux | No | Started. `os`, CommonCrypto, CryptoKit, Darwin and similar, first with stock Swift 6.3.3 | A for modules with `@objc` API |
 
 ## Why UIKit can start now
 Write UIKit in Objective-C / Objective-C++, with stock clang and `libobjc2`. Checked on 2026-12-29: subclassing `NSObject`, target-action, KVO, blocks and ARC all ran on Linux with GNUstep Foundation. Swift apps then see UIKit through its headers. The custom compiler is needed only when a Swift app subclasses or calls it.
@@ -75,7 +75,7 @@ Repository: https://github.com/bbauman1/linux-ios-simulator (private). One top-l
 | `xcode-build/` | D | Project parser, asset and data model compilers, `sim build` |
 | `uikit/` | E | Objective-C UIKit, public headers, tests |
 | `test-apps/` | F | One folder per app, with `reference/` screenshots and accessibility trees |
-| `symbols/` | H | Open icon set that replaces SF Symbols (branch `symbols/open-icons`) |
+| `symbols/` | H | Open icon set that replaces SF Symbols |
 | `frameworks/` | I | Clean-room versions of Apple's non-UI modules |
 | `viewer/` | G | Agent API server and browser viewer |
 | `contracts/` | shared | Renderer C header, build plan schema, accessibility tree schema |
@@ -83,6 +83,8 @@ Repository: https://github.com/bbauman1/linux-ios-simulator (private). One top-l
 
 Working rules:
 - Branch per track (`compiler/...`, `rendering/...`), small commits, push often: cloud machine disks are temporary.
+- **How work lands (Brett, 2026-12-29):** when a step is finished and tested, bring the latest `main` into your branch, open a pull request, and merge it right away. Nobody reviews it; the pull request is the paper trail, so say in it what was tested and what wasn't. Never force-push `main`.
+- `main` is where tracks pick up each other's work. Don't build on another track's unmerged branch.
 - Don't commit build output, downloaded toolchains, or anything from Apple's SDK, fonts or SF Symbols.
 - Each folder has a README with how to build and test it on Ubuntu 24.04.
 - Third-party code is fetched by script at a pinned commit, with its license noted in the folder README.
