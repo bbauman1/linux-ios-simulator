@@ -92,6 +92,7 @@ STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", 
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
 METHODS = """
+UIApplication canOpenURL: canOpenURL(_:)
 UISplitViewControllerDelegate splitViewController:collapseSecondaryViewController:ontoPrimaryViewController: splitViewController(_:collapseSecondary:onto:)
 UISplitViewControllerDelegate splitViewController:showDetailViewController:sender: splitViewController(_:showDetail:sender:)
 UIView viewWithTag: viewWithTag(_:)

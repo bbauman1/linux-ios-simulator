@@ -35,7 +35,7 @@ struct Screen: View {
         let rect = NSValue(cgRect: CGRect(x: 1, y: 2, width: 3, height: 4))
         let ok = heard.prefix(3) == ["init", "launched", "scene 0"] && Set(heard.dropFirst(3)) == ["active", "view of delegate", "no pushes"]
             && UIApplication.shared.delegate is AppDelegate && UIApplication.shared.keyWindow?.windowScene != nil
-            && rect.cgRectValue.height == 4 && UIResponder.keyboardWillShowNotification == UIApplication.keyboardWillShowNotification
+            && UIApplication.shared.canOpenURL(URL(string: "https://example.com")!) && rect.cgRectValue.height == 4 && UIResponder.keyboardWillShowNotification == UIApplication.keyboardWillShowNotification
         print(ok ? "delegate: all passed" : "FAILED delegate: \(heard)")
         exit(ok ? 0 : 1)
     }
