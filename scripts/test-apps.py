@@ -29,7 +29,9 @@ def test(app, scheme):
     (out / "build.log").write_text(result.stdout + result.stderr)
     if result.returncode:
         lines = (result.stdout + result.stderr).splitlines()
-        error = next((l for l in lines if "error:" in l), lines[-1] if lines else "no output")
+        errors = [l for l in lines if "error:" in l]
+        # The compiler's own messages name a file and line, and say more than those of the tools around it.
+        error = next((l for l in errors if re.search(r":\d+:\d+: ", l)), (errors or lines or ["no output"])[0])
         return "does not build", re.sub(r"^.*?error: ", "", error)[:110]
     build[1] = "run"
     play = [root / "viewer/bin/simview", "play", folder / "flow.json", "--out", out, "--device", "iphone-16", *(["--dark"] if scheme == "dark" else []),
