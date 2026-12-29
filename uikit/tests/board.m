@@ -1,0 +1,115 @@
+// An app that starts from a storyboard. The files in Board.app are written by hand in the format of
+// contracts/compiled-nibs.md. Usage: Board [output folder for screenshots]
+#import <SIMHost.h>
+
+static int gFailures, gChecks;
+#define CHECK(cond) do { gChecks++; if (!(cond)) { gFailures++; fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #cond); } } while (0)
+static NSMutableArray *gLog;
+
+@interface AppDelegate : UIResponder <UIApplicationDelegate>
+@end
+@implementation AppDelegate
+@end
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property(nonatomic, strong) UIWindow *window;
+@end
+@implementation SceneDelegate
+- (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o { [gLog addObject:self.window.rootViewController ? @"window" : @"no window"]; }
+@end
+@interface MarkView : UIView
+@property(nonatomic) NSInteger mark;
+@end
+@implementation MarkView
+- (instancetype)initWithFrame:(CGRect)f { [gLog addObject:@"initWithFrame"]; return [super initWithFrame:f]; }
+- (instancetype)initWithCoder:(NSCoder *)c { if ((self = [super initWithCoder:c])) [gLog addObject:@"initWithCoder"]; return self; }
+- (void)awakeFromNib { [super awakeFromNib]; [gLog addObject:[NSString stringWithFormat:@"awake %d", (int)_mark]]; }
+@end
+@interface HomeController : UIViewController
+@property(nonatomic, weak) IBOutlet UILabel *countLabel;
+@property(nonatomic, weak) IBOutlet MarkView *mark;
+@property(nonatomic, strong) IBOutletCollection(UIButton) NSArray *buttons;
+@end
+@implementation HomeController { int _count; }
+- (void)viewDidLoad { [super viewDidLoad]; CHECK(_countLabel && _mark && _buttons.count == 2); [gLog addObject:@"viewDidLoad"]; }
+- (IBAction)increment:(id)s { _countLabel.text = [NSString stringWithFormat:@"Count: %d", ++_count]; }
+- (IBAction)unwindHome:(UIStoryboardSegue *)s { [gLog addObject:s.identifier]; }
+- (void)prepareForSegue:(UIStoryboardSegue *)s sender:(id)x { [gLog addObject:s.identifier]; }
+@end
+@interface RowCell : UITableViewCell
+@property(nonatomic, weak) IBOutlet UILabel *rowLabel;
+@end
+@implementation RowCell
+@end
+@interface ListController : UITableViewController
+@end
+@implementation ListController
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 30; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  RowCell *c = (RowCell *)[t dequeueReusableCellWithIdentifier:@"row" forIndexPath:p];
+  c.rowLabel.text = [NSString stringWithFormat:@"Row %d", (int)p.row];
+  return c;
+}
+@end
+@interface SheetController : UITableViewController
+@end
+@implementation SheetController
+@end
+@interface BadgeViewController : UIViewController
+@property(nonatomic, weak) IBOutlet UILabel *badge;
+@end
+@implementation BadgeViewController
+- (instancetype)init { return [super initWithNibName:nil bundle:nil]; }  // as Swift apps do; must not call itself
+@end
+
+static void Tap(NSString *name) {
+  NSArray *f = SIMHostFindElement(name)[@"frame"];
+  CHECK(f);
+  SIMHostTap(CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2));
+  SIMHostAdvance(1);
+}
+int main(int argc, char **argv) {
+  @autoreleasepool {
+    NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+    gLog = [NSMutableArray new];
+    SIMHostLaunch(@"AppDelegate");
+    SIMHostAdvance(0.1);
+    NSArray *want = @[ @"window", @"initWithCoder", @"awake 7", @"viewDidLoad" ];
+    CHECK([gLog isEqual:want]);
+    if (![gLog isEqual:want]) NSLog(@"%@", gLog);
+    UIWindow *w = UIApplication.sharedApplication.windows.firstObject;
+    UINavigationController *n = (UINavigationController *)w.rootViewController;
+    CHECK([n isKindOfClass:[UINavigationController class]] && [n.topViewController isKindOfClass:[HomeController class]]);
+    CHECK(((HomeController *)n.topViewController).mark.layer.cornerRadius == 5);
+    CHECK([SIMHostFindElement(@"Two")[@"value"] isEqual:@"1"] && [SIMHostFindElement(@"sw")[@"value"] isEqual:@"1"]);
+    Tap(@"Add one"); Tap(@"Add one");
+    CHECK([SIMHostFindElement(@"count")[@"label"] isEqual:@"Count: 2"]);
+    SIMHostWritePNG([dir stringByAppendingPathComponent:@"board-home.png"]);
+
+    Tap(@"Open list");
+    CHECK([gLog.lastObject isEqual:@"open"] && n.viewControllers.count == 2);
+    UITableView *t = ((UITableViewController *)n.topViewController).tableView;
+    CHECK([t.visibleCells.firstObject isKindOfClass:[RowCell class]] && SIMHostFindElement(@"Row 3"));
+    CHECK(fabs([t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].size.height - 60.5) < 1.5);  // decided by its constraints
+    SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 200), 0.3);
+    SIMHostAdvance(2);
+    CHECK(!SIMHostFindElement(@"Row 0"));
+    [n popViewControllerAnimated:NO];
+    SIMHostAdvance(0.1);
+
+    Tap(@"Add");
+    CHECK([n.presentedViewController isKindOfClass:[SheetController class]]);
+    CHECK(SIMHostFindElement(@"Version") && SIMHostFindElement(@"1.0"));
+    SIMHostWritePNG([dir stringByAppendingPathComponent:@"board-sheet.png"]);
+    Tap(@"Done");
+    CHECK([gLog.lastObject isEqual:@"back"] && !n.presentedViewController);
+
+    UIStoryboard *s = [UIStoryboard storyboardWithName:@"Main" bundle:nil];
+    CHECK([[s instantiateViewControllerWithIdentifier:@"List"] isKindOfClass:[ListController class]]);
+    BadgeViewController *b = [BadgeViewController new];
+    [b loadViewIfNeeded];
+    CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);
+    printf("%d checks, %d failed\n", gChecks, gFailures);
+  }
+  return gFailures != 0;
+}

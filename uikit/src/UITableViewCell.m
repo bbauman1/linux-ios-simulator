@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 
 @interface UIListContentView ()
 @property(nonatomic, readonly) CGFloat simTextLeading;
@@ -76,6 +77,14 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
   UIView *_accessory, *_defaultSelected;
   UISwipeActionPullView *_pull;
   BOOL _hasInset;
+}
+- (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }
+- (NSString *)simReuse { return _reuseIdentifier; }
+- (instancetype)initWithCoder:(NSCoder *)coder {
+  SEL s = @selector(initWithStyle:reuseIdentifier:);
+  self = ((id(*)(id, SEL, UITableViewCellStyle, id))SIMSystemMethod(self, s))(self, s, [SIMNibCreationValue(coder, @"style") integerValue], [coder decodeObjectForKey:@"reuseIdentifier"]);
+  if (self) SIMNibDecode(coder, self);
+  return self;
 }
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; }
 - (instancetype)initWithStyle:(UITableViewCellStyle)s reuseIdentifier:(NSString *)i {

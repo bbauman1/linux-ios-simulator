@@ -102,12 +102,16 @@ export function describe(e: Element): string {
   return `${line} [${e.frame.map((n) => Math.round(n * 10) / 10).join(", ")}]`;
 }
 
-/** A compact text form of the tree, cheap for an agent to read. */
+/**
+ * A compact text form of the tree, cheap for an agent to read. Real apps nest many
+ * plain containers, so groups that say nothing are left out and their children kept.
+ */
 export function outline(root: Element): string {
   const lines: string[] = [];
   const visit = (e: Element, depth: number) => {
-    lines.push("  ".repeat(depth) + describe(e));
-    for (const child of e.children) visit(child, depth + 1);
+    const plain = e.role === "group" && !e.label && !e.identifier && !e.value;
+    if (!plain) lines.push("  ".repeat(depth) + describe(e));
+    for (const child of e.children) visit(child, plain ? depth : depth + 1);
   };
   visit(root, 0);
   return lines.join("\n");

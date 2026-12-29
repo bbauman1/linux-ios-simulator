@@ -71,6 +71,9 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
   Swift and Objective-C modules.
 - `nativePlatformConditions`: the compiler itself treats `#if os(iOS)` as true. The stock Linux compiler does not, so by
   default it reads copies of those files with the conditions already answered. Line and column numbers are unchanged.
+- `implicitImports`: modules that every Swift file sees without importing them. Apple's Foundation includes `URLSession`,
+  Core Foundation and the unfair locks, and app code relies on it. On Linux these are in `FoundationNetworking`,
+  `CoreFoundation` and `os_lock`.
 - `hostSwift`, `hostSwiftc`: stock compilers for package manifests and macros, which run on the build machine.
 
 `examples/uikit-objc-toolchain.json` builds Objective-C apps against `uikit/` from this repo and GNUstep:

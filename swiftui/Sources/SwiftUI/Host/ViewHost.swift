@@ -1,0 +1,275 @@
+import Foundation
+
+/// Runs a view tree without a screen. A platform host, such as a UIHostingController, feeds it
+/// a size and input, and draws the `RenderNode` tree it returns.
+@_spi(Host) @MainActor public final class ViewHost {
+    /// Called once when something changed and `render()` should run again.
+    public var onNeedsUpdate: (() -> Void)?
+    public let textEngine: any TextEngine
+    /// Natural size of an asset catalog image, in points.
+    public let imageSize: (String) -> CGSize?
+    /// Size of a named symbol. Nil falls back to an estimate.
+    public let symbolMetrics: (SymbolRequest) -> SymbolMetrics?
+    public var hasSymbol: (String) -> Bool
+    public var size: CGSize { didSet { if size != oldValue { needsLayout = true; requestUpdate() } } }
+    /// Parts of the window covered by the status bar, home indicator and similar.
+    public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
+    /// Values the platform provides, such as the color scheme.
+    public private(set) var environment: EnvironmentValues
+    /// The animation of the changes since the previous `render()`, if any.
+    public private(set) var animation: Animation?
+
+    private var lastNodeID = 0
+    private var itemIDs: [ItemKey: Int] = [:]
+    private struct ItemKey: Hashable { let node: Int, item: Int }
+    private var dirty: [EvaluatingNode] = []
+    private var isUpdateRequested = false
+    private var needsLayout = true
+    private var isRendering = false
+    private var afterLayout: [() -> Void] = []
+    private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
+    private struct WeakObserver { weak var node: Node?; let check: () -> Void }
+    private var pendingAnimation: Animation?
+    /// How many drawings `render()` has handed out.
+    private(set) var drawingCount = 0
+    private var tree: RenderNode
+    private var root: RootNode!
+    private var focused: Interaction.TextInput?
+    /// How often each view type's body ran. For tests.
+    var bodyCounts: [ObjectIdentifier: Int] = [:]
+    /// Updates that gave up because views kept changing state. For tests.
+    private(set) var unsettledUpdates = 0
+    func bodyCount<V: View>(_ type: V.Type) -> Int { bodyCounts[ObjectIdentifier(type)] ?? 0 }
+
+    public init(size: CGSize, safeAreaInsets: EdgeInsets = EdgeInsets(), textEngine: any TextEngine = EstimatedTextEngine(),
+                environment: EnvironmentValues = EnvironmentValues(), imageSize: @escaping (String) -> CGSize? = { _ in nil },
+                symbolMetrics: @escaping (SymbolRequest) -> SymbolMetrics? = { _ in nil }, hasSymbol: @escaping (String) -> Bool = { _ in false }, rootView: some View) {
+        self.imageSize = imageSize
+        self.symbolMetrics = symbolMetrics
+        self.hasSymbol = hasSymbol
+        self.size = size
+        self.safeAreaInsets = safeAreaInsets
+        self.textEngine = textEngine
+        self.environment = environment
+        tree = RenderNode(id: 0, frame: CGRect(origin: .zero, size: size))
+        root = RootNode(NodeContext(host: self, parent: nil))
+        root.show(PresentationRoot(content: rootView), environment)
+    }
+
+    public func setRootView(_ view: some View) {
+        root.show(PresentationRoot(content: view), environment)
+        needsLayout = true
+        requestUpdate()
+    }
+    public func updateEnvironment(_ change: (inout EnvironmentValues) -> Void) {
+        let old = environment.id
+        change(&environment)
+        guard environment.id != old else { return }
+        root.updateEnvironment(environment)
+        needsLayout = true
+        requestUpdate()
+    }
+    /// Ends the views' lifetime: runs `onDisappear` and cancels tasks.
+    public func close() {
+        root.unmount()
+        runAfterLayout()
+    }
+
+    // MARK: Services for nodes
+
+    func nextNodeID() -> Int { lastNodeID += 1; return lastNodeID }
+    func itemID(_ node: Int, _ item: Int) -> Int {
+        let key = ItemKey(node: node, item: item)
+        if let known = itemIDs[key] { return known }
+        let id = nextNodeID()
+        itemIDs[key] = id
+        return id
+    }
+    func enqueue(_ node: EvaluatingNode) {
+        dirty.append(node)
+        if let animation = Transaction.current.animation, !Transaction.current.disablesAnimations { pendingAnimation = animation }
+        requestUpdate()
+    }
+    /// Runs `action` once the current update has been laid out.
+    func scheduleAfterLayout(_ action: @escaping () -> Void) {
+        afterLayout.append(action)
+        requestUpdate()
+    }
+    func observePreferences(_ node: Node, _ check: @escaping () -> Void) {
+        preferenceObservers[ObjectIdentifier(node)] = WeakObserver(node: node, check: check)
+    }
+    func stopObservingPreferences(_ node: Node) { preferenceObservers[ObjectIdentifier(node)] = nil }
+    private func requestUpdate() {
+        guard !isUpdateRequested, !isRendering else { return }
+        isUpdateRequested = true
+        onNeedsUpdate?()
+    }
+
+    // MARK: Update cycle
+
+    /// Applies pending changes and returns the current drawing.
+    @discardableResult
+    public func render() -> RenderNode {
+        guard !isRendering else { return tree }
+        update()
+        isUpdateRequested = false
+        animation = pendingAnimation
+        pendingAnimation = nil
+        drawingCount += 1
+        return tree
+    }
+    /// Settles the tree after input or before a query. The platform still gets the animation
+    /// from its next `render()`.
+    @discardableResult
+    private func update() -> RenderNode {
+        guard !isRendering else { return tree }
+        isRendering = true
+        defer { isRendering = false }
+        // Appearing views, onChange and preferences can change state again. The limit stops
+        // views that never settle.
+        for _ in 0..<32 {
+            updateDirtyNodes()
+            if needsLayout { layout() }
+            runAfterLayout()
+            for observer in preferenceObservers.values where observer.node?.isMounted == true { observer.check() }
+            if dirty.isEmpty, !needsLayout, afterLayout.isEmpty { return tree }
+        }
+        print("SwiftUI: the view tree did not settle after 32 updates in one frame")
+        unsettledUpdates += 1
+        // Try again in the next frame rather than leave views stale.
+        isUpdateRequested = false
+        DispatchQueue.main.async { MainActor.assumeIsolated { [weak self] in self?.requestUpdate() } }
+        return tree
+    }
+    private func updateDirtyNodes() {
+        while !dirty.isEmpty {
+            let nodes = dirty.sorted { $0.depth < $1.depth }
+            dirty = []
+            for node in nodes where node.isMounted && node.needsEvaluation {
+                node.reevaluate()
+                node.invalidateLayout()
+                needsLayout = true
+            }
+        }
+    }
+    private func layout() {
+        needsLayout = false
+        let window = CGRect(origin: .zero, size: size)
+        let isRTL = environment.layoutDirection == .rightToLeft
+        let safe = CGRect(x: isRTL ? safeAreaInsets.trailing : safeAreaInsets.leading, y: safeAreaInsets.top,
+                          width: max(0, size.width - safeAreaInsets.width), height: max(0, size.height - safeAreaInsets.height))
+        tree = RenderNode(id: 0, frame: window)
+        guard let item = root.singleItem() else { return }
+        let proposal = ProposedViewSize(safe.size), content = item.size(proposal)
+        let rect = CGRect(x: safe.midX - content.width / 2, y: safe.midY - content.height / 2, width: content.width, height: content.height)
+        tree.children = item.render(in: rect, proposal, RenderContext(host: self, container: window, safeArea: safe))
+    }
+    private func runAfterLayout() {
+        let actions = afterLayout
+        afterLayout = []
+        for action in actions { action() }
+    }
+
+    // MARK: Input
+
+    private func interactions(at point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)] {
+        update().hitTest(point) ?? []
+    }
+    /// Sends a tap. Returns false when nothing at the point responds.
+    @discardableResult public func tap(at point: CGPoint) -> Bool {
+        let hits = interactions(at: point)
+        for (interaction, unit) in hits {
+            guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
+            guard interaction.isEnabled else { return true }
+            if let text = interaction.text { focus(text) }
+            if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
+            interaction.onPress?(true)
+            update()
+            interaction.onPress?(false)
+            interaction.onTap?()
+            update()
+            return true
+        }
+        return false
+    }
+    @discardableResult public func longPress(at point: CGPoint) -> Bool {
+        guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return false }
+        action()
+        update()
+        return true
+    }
+    /// Performs the full swipe that deletes a list row.
+    @discardableResult public func swipeToDelete(at point: CGPoint) -> Bool {
+        guard let delete = interactions(at: point).lazy.compactMap({ $0.interaction.onDelete }).first else { return false }
+        withAnimation { delete() }
+        update()
+        return true
+    }
+    /// Moves a finger. Negative heights scroll towards the end of the content. A flick lets go at
+    /// speed: the content travels four fifths as far again, an estimate that fits test app 03.
+    @discardableResult public func scroll(at point: CGPoint, by offset: CGSize, isFlick: Bool = false) -> Bool {
+        guard let scroll = interactions(at: point).lazy.compactMap({ $0.interaction.onScroll }).first else { return false }
+        scroll(isFlick ? CGSize(width: offset.width * 1.79, height: offset.height * 1.79) : offset, isFlick)
+        update()
+        return true
+    }
+    /// Types into the focused text field.
+    @discardableResult public func type(_ string: String) -> Bool {
+        guard let focused else { return false }
+        for var character in string {
+            let before = focused.get()
+            if focused.capitalizes(), before.isEmpty || [". ", "? ", "! "].contains(String(before.suffix(2))), let capital = character.uppercased().first { character = capital }
+            if character == "\n" { focused.submit() } else if character == "\u{8}" { focused.set(String(focused.get().dropLast())) } else { focused.set(focused.get() + String(character)) }
+            update()
+        }
+        return true
+    }
+    private func focus(_ text: Interaction.TextInput) {
+        guard focused?.id != text.id else { return }
+        focused?.focusChanged(false)
+        focused = text
+        text.focusChanged(true)
+    }
+    func setFocus(_ text: Interaction.TextInput, _ isFocused: Bool) {
+        if isFocused { focus(text) } else if focused?.id == text.id { focused = nil; text.focusChanged(false) }
+    }
+
+    public func accessibilityElements() -> [AccessibilityElement] { update().accessibilityElements() }
+    /// The whole screen as the project's shared accessibility JSON describes it.
+    public func accessibilityTree(label: String? = nil) -> AccessibilityElement {
+        AccessibilityElement(role: "application", label: label, frame: [0, 0, size.width, size.height].map { Double($0) }, children: accessibilityElements())
+    }
+    /// The first element with this identifier.
+    public func element(identifier: String) -> AccessibilityElement? { find { $0.identifier == identifier } }
+    public func element(label: String) -> AccessibilityElement? { find { $0.label == label } }
+    /// The element with this label, preferring controls over plain text.
+    public func control(label: String) -> AccessibilityElement? { find { $0.label == label && $0.role != "staticText" } ?? element(label: label) }
+    private func find(_ matches: (AccessibilityElement) -> Bool) -> AccessibilityElement? {
+        func search(_ elements: [AccessibilityElement]) -> AccessibilityElement? {
+            for element in elements {
+                if matches(element) { return element }
+                if let found = search(element.children) { return found }
+            }
+            return nil
+        }
+        return search(accessibilityElements())
+    }
+    /// Taps the middle of an element, as the test scripts do.
+    @discardableResult public func tap(_ element: AccessibilityElement?) -> Bool {
+        guard let element else { return false }
+        let frame = element.frame
+        return tap(at: element.activationPoint ?? CGPoint(x: frame[0] + frame[2] / 2, y: frame[1] + frame[3] / 2))
+    }
+}
+
+private final class RootNode: Node {
+    private var child: Node?
+    private var content: (any View)?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    func show(_ view: any View, _ env: EnvironmentValues) {
+        content = view
+        child = reconcile(child, view, env)
+        invalidateLayout()
+    }
+    func updateEnvironment(_ env: EnvironmentValues) { if let content { show(content, env) } }
+}

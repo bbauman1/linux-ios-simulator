@@ -1,0 +1,83 @@
+# SwiftUI for Linux
+
+A clean-room SwiftUI that runs app sources unchanged on the stock Swift 6.3 toolchain for Linux. It covers state, view
+updates, layout, controls, lists, navigation and presentation. The core has no dependencies beyond Foundation and does not
+draw by itself.
+
+## Build and test (Ubuntu 24.04)
+
+With Swift 6.3.3 installed, or inside the Docker image `swift:6.3.3-noble`:
+
+```sh
+swift build
+swift test
+```
+
+To draw, you also need the rendering engine (`rendering/`) and the icon library (`symbols/`), each as a folder with `include/`
+and `lib/`. The script builds a test app from its sources and plays its `flow.json`:
+
+```sh
+export SIMRENDER_DIR=... SIMSYMBOLS_DIR=...
+scripts/run-app.sh ../test-apps/02-canvas-swiftui out/canvas light iphone17
+scripts/compare.py out/canvas ../test-apps/02-canvas-swiftui/reference/iphone17-ios27.2 --picture side-by-side.png
+```
+
+`run-app.sh` needs `python3`; `compare.py` needs Pillow.
+
+`scripts/build-module.sh <folder>` builds `libSwiftUI.so` and its module for tools that call `swiftc` directly. An app linked
+to it prints its accessibility tree, or draws when `SWIFTUI_HOST` names the `libSimRenderHost.so` from the same script.
+
+## Status
+
+Test apps 01 to 06 build from unmodified sources and play their scripts to the end. They have been compared
+with Apple's iOS 18.0 screenshots (iPhone 16) in light and dark and match closely, apart from the gaps below. The look of
+iOS 26 and later is not attempted yet. App 07 needs UIKit.
+
+## How it is put together
+
+| Folder in `Sources/` | Contents |
+| --- | --- |
+| `Combine` | The part of Combine that SwiftUI apps commonly use |
+| `SwiftUI/Runtime` | The node tree. A node keeps identity and state while view values come and go |
+| `SwiftUI/Data` | `@State`, `@Binding`, `@Environment` and the other property wrappers, animation values |
+| `SwiftUI/Layout` | Size proposals, stacks, grids, the `Layout` protocol |
+| `SwiftUI/Views`, `Modifiers`, `Style` | The public API |
+| `SwiftUI/Host` | `ViewHost` and the boundary to the outside |
+| `SimRenderHost` | Text measuring, drawing and the `flow.json` player on the rendering engine. Built only when it is available |
+| `HostAutostart` | Installs that host before an app's `main` |
+
+An update goes: a state change marks the nodes that read it, `ViewHost.render()` re-runs their bodies, layout items are
+rebuilt where something changed, and the result is a tree of `RenderNode` values.
+
+### The boundary
+
+Everything a platform needs is marked `@_spi(Host)`. A host creates a `ViewHost` with a size, safe area, a `TextEngine` that
+measures text, and functions that give image and symbol sizes. It then calls `render()` when `onNeedsUpdate` fires, draws
+the `RenderNode` tree, and passes in taps, scrolling and typing. `UIHostingController` can use the same interface.
+`accessibilityTree()` gives the project's shared accessibility JSON.
+
+Changes are animated by passing each tree to `Animator.update(_:animation:at:)` and drawing `Animator.frame(at:)` while
+`isAnimating` is true. Input and accessibility always use the final state. `scripts/run-app.sh` takes its screenshots
+without playing animations; with `SIM_RECORD=60` it also saves every frame at 60 frames per second.
+
+## Clean-room rule
+
+Written from Apple's public documentation, published measurements and the reference captures in `test-apps/`. No Apple SDK
+headers, private interfaces, fonts or symbols. OpenSwiftUI was considered as a base and not used: its sources refer to
+Apple's private implementation, and it has no lists, forms, navigation stack, scroll view or tabs.
+
+## Known gaps
+
+- Rows and control sizes at accessibility text sizes are still off.
+- How far a flick carries is one factor fitted to test app 03, not a model of deceleration.
+- Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`, `Animatable`
+  views (animatable shapes work), custom `Transition` types, blending text into other text, and bar titles that move
+  separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
+- Menus, date pickers and wheels follow published descriptions of iOS 18. There is no reference capture of them yet.
+- Lazy stacks build all their children.
+- Swipe buttons and the keyboard are not drawn.
+- `UIViewRepresentable` waits for UIKit.
+- Gestures beyond tap and long press, string catalogs, Markdown in text, `@Entry` and `onMove` are missing.
+- Materials are drawn as flat colors, without the blur of what is behind bars. Text in a gradient uses its first color.
+- Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
+  real compiled catalog yet.

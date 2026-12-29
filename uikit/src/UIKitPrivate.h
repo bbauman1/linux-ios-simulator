@@ -125,6 +125,8 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 @property(nonatomic) BOOL simInTransition;
 @end
 @interface UIScrollView ()
+/// Moves back at once when the content has become too short for the offset.
+- (void)simStayInside;
 /// A navigation bar follows this scroll view.
 @property(nonatomic, weak) UINavigationController *simBarOwner;
 /// How much further the bar above can grow when the content is pulled down.
@@ -143,11 +145,16 @@ void SIMShowMenu(UIMenu *menu, UIControl *from, void (^chosen)(UIAction *action)
 - (void)simPerformFrom:(id)sender;
 @end
 @interface UITableView ()
+/// Cells from a storyboard: dictionaries with header, footer, cells and heights.
+@property(nonatomic, copy) NSArray<NSDictionary *> *simStaticSections;
 - (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;
 - (void)simAccessoryTapped:(UITableViewCell *)cell;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
 @interface UITableViewCell ()
+@property(nonatomic, copy) NSString *simReuse;
+/// Has fire:, for a segue from the cell.
+@property(nonatomic, strong) id simSelectTrigger;
 @property(nonatomic) CGFloat simTextMargin;
 @property(nonatomic) CGFloat simSwipe;
 @property(nonatomic, copy) NSArray<UIContextualAction *> *simActions;

@@ -1,0 +1,387 @@
+import Foundation
+
+/// Plays the changes between the drawings of a `ViewHost`. The view tree always holds the final
+/// state, which is what input and accessibility use. Only the drawing passes through here.
+///
+/// Every change of a number adds the distance that is still to go, which its animation then takes
+/// away. A change that interrupts another one therefore continues smoothly from where things are.
+@_spi(Host) @MainActor public final class Animator {
+    private struct Motion {
+        var delta: [Double]
+        let animation: Animation, start: Double
+        var isForever: Bool { animation.duration == .infinity }
+        func remaining(_ time: Double) -> Double { 1 - animation.progress(at: time - start) }
+        func isOver(_ time: Double) -> Bool { time - start >= animation.duration }
+    }
+    /// How far a node is away: 0 in place, 1 gone.
+    private struct Presence {
+        var target = 0.0, parts: [TransitionPart] = [], motions: [Motion] = []
+        func value(_ time: Double) -> Double { motions.reduce(target) { $0 + $1.delta[0] * $1.remaining(time) } }
+        mutating func move(to new: Double, from old: Double, _ animation: Animation, _ time: Double) {
+            target = new
+            motions = [Motion(delta: [old - new], animation: animation, start: time)]
+        }
+    }
+    private struct Record {
+        var numbers: [Double], shape: [Int]
+        var motions: [Motion] = []
+        var presence = Presence()
+        /// What a covered node looked like, while it is still moving away.
+        var snapshot: RenderNode?
+    }
+    /// A removed node on its way out, drawn after the sibling it followed.
+    private struct Ghost { var node: RenderNode, after: Int?, presence: Presence }
+
+    private var records: [Int: Record] = [:]
+    private var ghosts: [Int: [Ghost]] = [:]
+    private var tree: RenderNode?
+    public init() {}
+
+    /// Takes the next drawing. `animation` is the host's animation for the changes in it.
+    public func update(_ new: RenderNode, animation: Animation?, at time: Double) {
+        prune(time)
+        guard let old = tree else {
+            tree = new
+            add(new)
+            return
+        }
+        var ids = Set<Int>()
+        func collect(_ node: RenderNode) { ids.insert(node.id); node.children.forEach(collect); node.mask?.forEach(collect) }
+        collect(new)
+        let known = Set(records.keys)
+        var childAnimations: [Int: Animation?] = [:]
+
+        func visit(_ node: RenderNode, inherited: Animation?, isInPlace: Bool) {
+            let current = node.animation.resolve(inherited: inherited, host: animation)
+            let inner = node.resetsAnimation ? animation : current
+            childAnimations[node.id] = .some(inner)
+            var childrenInPlace = true
+            let (numbers, shape) = NodeNumbers.read(node)
+            if var record = records[node.id] {
+                let wasCovered = record.presence.target == 1
+                change(&record, numbers, shape, current, time)
+                if let parts = node.covered, !wasCovered {
+                    if let current, let old = find(node.id, in: old) {
+                        let from = record.presence.value(time)
+                        record.snapshot = present(old, time, applyingPresence: false)
+                        record.presence.parts = parts
+                        record.presence.move(to: 1, from: from, current, time)
+                    } else { record.presence = Presence(target: 1, parts: parts) }
+                } else if node.covered == nil, wasCovered {
+                    let from = record.presence.value(time)
+                    if let current { record.presence.move(to: 0, from: from, current, time) } else { record.presence = Presence() }
+                    record.snapshot = nil
+                }
+                if wasCovered || node.covered != nil { childrenInPlace = false }
+                records[node.id] = record
+            } else {
+                var record = Record(numbers: numbers, shape: shape)
+                let isAllNew = !contains(node, anyOf: known)
+                if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation ?? current, !transition.insertion.isEmpty {
+                    record.presence.parts = transition.insertion
+                    // A view that comes back while it is leaving starts where it is.
+                    let from = removeGhost(node.id, time) ?? 1
+                    record.presence.move(to: 0, from: from, animation, time)
+                }
+                if let parts = node.covered { record.presence = Presence(target: 1, parts: parts) }
+                childrenInPlace = !isAllNew
+                records[node.id] = record
+            }
+            for child in node.children { visit(child, inherited: inner, isInPlace: childrenInPlace) }
+            for child in node.mask ?? [] { visit(child, inherited: inner, isInPlace: false) }
+        }
+        // Removed nodes are found in the old tree, and drawn as they look right now.
+        var leaving: [(parent: Int, ghost: Ghost, transition: NodeTransition)] = []
+        func findRemoved(_ node: RenderNode) {
+            var previous: Int?
+            for child in node.children {
+                if ids.contains(child.id) { previous = child.id; findRemoved(child); continue }
+                if contains(child, anyOf: ids) { findRemoved(child); continue }
+                let presence = records[child.id]?.presence ?? Presence()
+                let look = present(child, time, applyingPresence: false)
+                leaving.append((node.id, Ghost(node: look, after: previous, presence: presence), Self.transition(of: child)!))
+            }
+        }
+        findRemoved(old)
+        visit(new, inherited: animation, isInPlace: true)
+        for (parent, ghost, transition) in leaving {
+            guard let inherited = childAnimations[parent], let animation = transition.animation ?? inherited, !transition.removal.isEmpty, records[parent]?.presence.target != 1 else { continue }
+            var ghost = ghost
+            ghost.presence.move(to: 1, from: ghost.presence.value(time), animation, time)
+            ghost.presence.parts = transition.removal
+            ghosts[parent, default: []].append(ghost)
+        }
+        for id in known where !ids.contains(id) { records[id] = nil; ghosts[id] = nil }
+        tree = new
+    }
+    /// What to draw at a time, in the seconds that `update` used.
+    public func frame(at time: Double) -> RenderNode {
+        guard let tree else { return RenderNode(id: 0, frame: .zero) }
+        prune(time)
+        return isAnimating ? present(tree, time) : tree
+    }
+    /// Whether the drawing will still change by itself, as of the last call with a time.
+    public var isAnimating: Bool { !ghosts.isEmpty || records.values.contains { !$0.motions.isEmpty || !$0.presence.motions.isEmpty } }
+    /// When the last animation that ends will have ended.
+    public var end: Double {
+        let motions = records.values.flatMap { $0.motions + $0.presence.motions } + ghosts.values.joined().flatMap(\.presence.motions)
+        return motions.filter { !$0.isForever }.map { $0.start + $0.animation.duration }.max() ?? 0
+    }
+
+    // MARK: Bookkeeping
+
+    private func add(_ node: RenderNode) {
+        let (numbers, shape) = NodeNumbers.read(node)
+        records[node.id] = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []))
+        node.children.forEach(add)
+        node.mask?.forEach(add)
+    }
+    private func change(_ record: inout Record, _ numbers: [Double], _ shape: [Int], _ animation: Animation?, _ time: Double) {
+        let isSameShape = record.shape == shape && record.numbers.count == numbers.count
+        if !isSameShape {
+            // Different content cannot blend, but its place still can.
+            for index in record.motions.indices { record.motions[index].delta = Array(record.motions[index].delta.prefix(NodeNumbers.common)) }
+        }
+        let count = isSameShape ? numbers.count : NodeNumbers.common
+        let delta = (0..<count).map { record.numbers[$0] - numbers[$0] }
+        if delta.contains(where: { abs($0) > 1e-9 }) {
+            // A new value ends the endless animation of the old one.
+            for index in record.motions.indices where record.motions[index].isForever {
+                for n in delta.indices where abs(delta[n]) > 1e-9 && n < record.motions[index].delta.count { record.motions[index].delta[n] = 0 }
+            }
+            if let animation { record.motions.append(Motion(delta: delta, animation: animation, start: time)) }
+        }
+        record.numbers = numbers
+        record.shape = shape
+    }
+    private func prune(_ time: Double) {
+        for (id, record) in records where !record.motions.isEmpty || !record.presence.motions.isEmpty {
+            records[id]!.motions.removeAll { $0.isOver(time) || !$0.delta.contains { $0 != 0 } }
+            records[id]!.presence.motions.removeAll { $0.isOver(time) }
+            if records[id]!.presence.motions.isEmpty { records[id]!.snapshot = nil }
+        }
+        for (id, list) in ghosts {
+            let left = list.filter { !$0.presence.motions.allSatisfy { $0.isOver(time) } }
+            ghosts[id] = left.isEmpty ? nil : left
+        }
+    }
+    private func removeGhost(_ id: Int, _ time: Double) -> Double? {
+        for (parent, list) in ghosts {
+            guard let index = list.firstIndex(where: { $0.node.id == id }) else { continue }
+            let value = list[index].presence.value(time)
+            ghosts[parent]!.remove(at: index)
+            if ghosts[parent]!.isEmpty { ghosts[parent] = nil }
+            return value
+        }
+        return nil
+    }
+    private func contains(_ node: RenderNode, anyOf ids: Set<Int>) -> Bool { node.children.contains { ids.contains($0.id) || contains($0, anyOf: ids) } }
+    private func find(_ id: Int, in node: RenderNode) -> RenderNode? {
+        if node.id == id { return node }
+        for child in node.children { if let found = find(id, in: child) { return found } }
+        return nil
+    }
+    /// The transition of a view reaches through the modifiers around it.
+    private static func transition(of node: RenderNode) -> NodeTransition? {
+        var current = node
+        while true {
+            if let transition = current.transition { return transition }
+            guard current.children.count == 1 else { return .standard }
+            current = current.children[0]
+        }
+    }
+
+    // MARK: Drawing
+
+    private func present(_ node: RenderNode, _ time: Double, applyingPresence: Bool = true) -> RenderNode {
+        var result = node
+        let record = records[node.id]
+        if let snapshot = record?.snapshot { result = snapshot } else {
+            if let record, !record.motions.isEmpty {
+                var numbers = record.numbers
+                for motion in record.motions {
+                    let rest = motion.remaining(time)
+                    for (index, delta) in motion.delta.enumerated() where delta != 0 { numbers[index] += delta * rest }
+                }
+                NodeNumbers.write(numbers, to: &result)
+            }
+            result.mask = node.mask?.map { present($0, time) }
+            let leaving = ghosts[node.id] ?? []
+            func gone(_ id: Int?) -> [RenderNode] { leaving.filter { $0.after == id }.map { move($0.node, $0.presence, time) } }
+            result.children = leaving.isEmpty ? node.children.map { present($0, time) } : gone(nil) + node.children.flatMap { [present($0, time)] + gone($0.id) }
+        }
+        if applyingPresence, let presence = record?.presence, !presence.motions.isEmpty { return move(result, presence, time) }
+        return result
+    }
+    private func move(_ node: RenderNode, _ presence: Presence, _ time: Double) -> RenderNode {
+        var node = node
+        let away = presence.value(time), window = tree?.frame.size ?? .zero, size = node.frame.size
+        func shift(_ edge: Edge, _ size: CGSize) {
+            switch edge {
+            case .top: node.frame.origin.y -= size.height * away
+            case .bottom: node.frame.origin.y += size.height * away
+            case .leading: node.frame.origin.x -= size.width * away
+            case .trailing: node.frame.origin.x += size.width * away
+            }
+        }
+        for part in presence.parts {
+            switch part {
+            case .opacity: node.opacity *= min(max(1 - away, 0), 1)
+            case .blur(let radius): node.blurRadius += max(radius * away, 0)
+            case .scale(let x, let y, let anchor): node.transforms.append(.scale(x: max(1 + (x - 1) * away, 0), y: max(1 + (y - 1) * away, 0), anchor: anchor))
+            case .offset(let offset): node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
+            case .move(let edge): shift(edge, size)
+            case .window(let edge, let part): shift(edge, CGSize(width: window.width * part, height: window.height * part))
+            case .dim(let opacity):
+                var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
+                dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())
+                node.children.append(dim)
+            }
+        }
+        return node
+    }
+}
+
+/// Which animation the changes in a part of the drawing use.
+@_spi(Host) public enum AnimationScope {
+    /// That of the part around it, and at the top that of the transaction.
+    case inherited
+    case use(Animation?)
+    case transform((Animation?) -> Animation?)
+    func resolve(inherited: Animation?, host: Animation?) -> Animation? {
+        switch self {
+        case .inherited: return inherited
+        case .use(let animation): return animation
+        case .transform(let change): return change(inherited)
+        }
+    }
+}
+/// A shape that can be drawn between two of its states.
+@_spi(Host) public struct ShapeMorph {
+    let type: ObjectIdentifier, numbers: [Double]
+    let path: (CGRect, [Double]) -> Path
+}
+
+/// Turns what can animate in a node into a list of numbers and back. Two nodes with an equal
+/// `shape` can be blended number by number.
+@MainActor private struct NodeNumbers {
+    /// The leading numbers that every node has: its frame and opacity.
+    static let common = 5
+    private var numbers: [Double] = [], shape: [Int] = [], index = 0
+    private let isReading: Bool
+
+    static func read(_ node: RenderNode) -> ([Double], [Int]) {
+        var coder = NodeNumbers(isReading: true), node = node
+        coder.code(&node)
+        return (coder.numbers, coder.shape)
+    }
+    static func write(_ numbers: [Double], to node: inout RenderNode) {
+        var coder = NodeNumbers(isReading: false)
+        coder.numbers = numbers
+        coder.code(&node)
+    }
+    private init(isReading: Bool) { self.isReading = isReading }
+
+    private mutating func code(_ value: inout Double) {
+        if isReading { numbers.append(value) } else { value = numbers[index]; index += 1 }
+    }
+    private mutating func code(_ value: inout CGFloat) { var v = Double(value); code(&v); value = CGFloat(v) }
+    private mutating func code(_ value: inout Float) { var v = Double(value); code(&v); value = Float(v) }
+    private mutating func code(_ value: inout CGPoint) { code(&value.x); code(&value.y) }
+    private mutating func code(_ value: inout Color.Resolved) {
+        code(&value.red); code(&value.green); code(&value.blue); code(&value.opacity)
+        if !isReading { value.opacity = min(max(value.opacity, 0), 1) }
+    }
+    private mutating func mark(_ kind: Int) { if isReading { shape.append(kind) } }
+
+    private mutating func code(_ node: inout RenderNode) {
+        code(&node.frame.origin.x); code(&node.frame.origin.y)
+        // Text keeps its final size, because another width would break its lines elsewhere.
+        if case .text = node.content { var w = 0.0, h = 0.0; code(&w); code(&h) } else {
+            var w = node.frame.width, h = node.frame.height
+            code(&w); code(&h)
+            node.frame.size = CGSize(width: max(w, 0), height: max(h, 0))
+        }
+        code(&node.opacity)
+        code(&node.blurRadius)
+        mark(node.shadow == nil ? 0 : 1)
+        if var shadow = node.shadow {
+            code(&shadow.color); code(&shadow.radius); code(&shadow.offset.width); code(&shadow.offset.height)
+            shadow.radius = max(shadow.radius, 0)
+            node.shadow = shadow
+        }
+        node.blurRadius = max(node.blurRadius, 0)
+        mark(node.transforms.count)
+        for i in node.transforms.indices {
+            switch node.transforms[i] {
+            case .scale(var x, var y, let anchor): mark(1); code(&x); code(&y); node.transforms[i] = .scale(x: x, y: y, anchor: anchor)
+            case .rotation(var angle, let anchor): mark(2); code(&angle); node.transforms[i] = .rotation(radians: angle, anchor: anchor)
+            case .rotation3D(var angle, let axis, let anchor, let z, let perspective):
+                mark(3); code(&angle)
+                node.transforms[i] = .rotation3D(radians: angle, axis: axis, anchor: anchor, anchorZ: z, perspective: perspective)
+            }
+        }
+        mark(node.clip == nil ? 0 : 1)
+        if var clip = node.clip { code(&clip); node.clip = clip }
+        switch node.content {
+        case .group: mark(0)
+        case .text: mark(1)
+        case .image(let source, var drawing):
+            mark(2)
+            mark(source.hashValue)
+            if var tint = drawing.tint { code(&tint); drawing.tint = tint; node.content = .image(source, drawing) }
+        case .shape(var path, var paint, var drawing):
+            mark(3)
+            code(&paint)
+            mark(drawing.stroke == nil ? 0 : 1)
+            if var stroke = drawing.stroke { code(&stroke.lineWidth); code(&stroke.dashPhase); stroke.lineWidth = max(stroke.lineWidth, 0); drawing.stroke = stroke }
+            if let morph = node.morph {
+                mark(morph.type.hashValue)
+                var values = morph.numbers
+                for i in values.indices { code(&values[i]) }
+                if !isReading { path = morph.path(node.bounds, values) }
+            } else {
+                mark(0)
+                code(&path)
+            }
+            node.content = .shape(path, paint, drawing)
+        }
+    }
+    private mutating func code(_ paint: inout Paint) {
+        func code(_ stops: [Paint.Stop], _ coder: inout NodeNumbers) -> [Paint.Stop] {
+            coder.mark(stops.count)
+            return stops.map { var s = $0; coder.code(&s.color); coder.code(&s.location); return s }
+        }
+        switch paint {
+        case .color(var c): mark(1); self.code(&c); paint = .color(c)
+        case .linear(let s, var a, var b):
+            mark(2)
+            let s = code(s, &self)
+            self.code(&a.x); self.code(&a.y); self.code(&b.x); self.code(&b.y)
+            paint = .linear(s, a, b)
+        case .radial(let s, var c, var a, var b):
+            mark(3)
+            let s = code(s, &self)
+            self.code(&c.x); self.code(&c.y); self.code(&a); self.code(&b)
+            paint = .radial(s, center: c, startRadius: a, endRadius: b)
+        case .angular(let s, var c, var a, var b):
+            mark(4)
+            let s = code(s, &self)
+            self.code(&c.x); self.code(&c.y); self.code(&a); self.code(&b)
+            paint = .angular(s, center: c, start: a, end: b)
+        case .material(let level, var c): mark(5); mark(level); self.code(&c); paint = .material(level, c)
+        }
+    }
+    private mutating func code(_ path: inout Path) {
+        mark(path.elements.count)
+        path = Path(elements: path.elements.map {
+            switch $0 {
+            case .move(var p): mark(1); code(&p); return .move(to: p)
+            case .line(var p): mark(2); code(&p); return .line(to: p)
+            case .quadCurve(var p, var c): mark(3); code(&p); code(&c); return .quadCurve(to: p, control: c)
+            case .curve(var p, var a, var b): mark(4); code(&p); code(&a); code(&b); return .curve(to: p, control1: a, control2: b)
+            case .closeSubpath: mark(5); return .closeSubpath
+            }
+        })
+    }
+}

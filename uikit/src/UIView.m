@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 #import <objc/runtime.h>
 
 const CGFloat UIViewNoIntrinsicMetric = -1;
@@ -31,6 +32,14 @@ static BOOL gAnimationsEnabled = YES;
   }
   return self;
 }
+// From a storyboard or XIB. An app's initWithFrame: doesn't run then.
+- (instancetype)initWithCoder:(NSCoder *)coder {
+  SEL s = @selector(initWithFrame:);
+  self = ((id(*)(id, SEL, CGRect))SIMSystemMethod(self, s))(self, s, SIMNibFrame(coder));
+  if (self) SIMNibDecode(coder, self);
+  return self;
+}
+- (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
 - (void)dealloc {
   _layer.delegate = nil;
   [_layer removeFromSuperlayer];
