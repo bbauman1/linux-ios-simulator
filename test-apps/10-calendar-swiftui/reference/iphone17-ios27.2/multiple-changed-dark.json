@@ -1,0 +1,1040 @@
+{
+ "role": "application",
+ "label": "CalendarSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "5 dates",
+             "identifier": "status",
+             "value": null,
+             "frame": [
+              16,
+              80,
+              57,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": "picker",
+             "value": null,
+             "frame": [
+              16,
+              124.333,
+              370,
+              749.667
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                16,
+                124.333,
+                370,
+                749.667
+               ],
+               "children": [
+                {
+                 "role": "button",
+                 "label": "Month",
+                 "identifier": null,
+                 "value": "June 2025",
+                 "frame": [
+                  16,
+                  140.333,
+                  370,
+                  37.667
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Previous Month",
+                   "identifier": "DatePicker.PreviousMonth",
+                   "value": null,
+                   "frame": [
+                    305.333,
+                    140.333,
+                    43.333,
+                    37.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Next Month",
+                   "identifier": "DatePicker.NextMonth",
+                   "value": null,
+                   "frame": [
+                    348.667,
+                    140.333,
+                    43.333,
+                    37.667
+                   ],
+                   "enabled": false,
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Show year picker",
+                   "identifier": "DatePicker.Show",
+                   "value": "June 2025",
+                   "frame": [
+                    24,
+                    140.333,
+                    107.333,
+                    37.667
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "June 2025",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      28,
+                      144.333,
+                      85,
+                      29.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  194,
+                  370,
+                  15.667
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16,
+                  209.667,
+                  370,
+                  614.333
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Sunday, June 1",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    210.667,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "1",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      37.833,
+                      259.833,
+                      9,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Monday, June 2",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    68.667,
+                    210.667,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "2",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      89.167,
+                      259.833,
+                      11.667,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Tuesday, June 3",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    121.333,
+                    210.667,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "3",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      141.667,
+                      259.833,
+                      12,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Wednesday, June 4",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    174,
+                    210.667,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "4",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      194.167,
+                      259.833,
+                      12.333,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Thursday, June 5",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    226.667,
+                    210.667,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "5",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      247,
+                      259.833,
+                      12,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Friday, June 6",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    279.333,
+                    210.667,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "6",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      299.5,
+                      259.833,
+                      12.333,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Saturday, June 7",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    332,
+                    210.667,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "7",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      352.833,
+                      259.833,
+                      11,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Sunday, June 8",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "8",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      36.167,
+                      382.167,
+                      12.333,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Monday, June 9",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    68.667,
+                    333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "9",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      88.833,
+                      382.167,
+                      12.333,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Tuesday, June 10",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    121.333,
+                    333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "10",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      137.167,
+                      382.167,
+                      21,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Wednesday, June 11",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    174,
+                    333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "11",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      191.5,
+                      382.167,
+                      17.667,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Thursday, June 12",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    226.667,
+                    333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "12",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      242.833,
+                      382.167,
+                      20.333,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Friday, June 13",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    279.333,
+                    333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "13",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      294.667,
+                      382.167,
+                      22,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Saturday, June 14",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    332,
+                    333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "14",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      347.833,
+                      382.167,
+                      21,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Sunday, June 15",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    455.333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "15",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      32,
+                      504.5,
+                      20.667,
+                      24.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Monday, June 16",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    68.667,
+                    455.333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "16",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      84.5,
+                      504.5,
+                      21,
+                      24.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Tuesday, June 17",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    121.333,
+                    455.333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "17",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      137.833,
+                      504.5,
+                      19.667,
+                      24.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Wednesday, June 18",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    174,
+                    455.333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "18",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      189.833,
+                      504.5,
+                      21,
+                      24.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Thursday, June 19",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    226.667,
+                    455.333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "19",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      242.5,
+                      504.5,
+                      21,
+                      24.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Friday, June 20",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    279.333,
+                    455.333,
+                    52.667,
+                    122.333
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "20",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      293.333,
+                      504.5,
+                      24.667,
+                      24.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Saturday, June 21",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    332,
+                    455.333,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "21",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      348.167,
+                      504.5,
+                      20.333,
+                      24.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Sunday, June 22",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    577.667,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "22",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      30.833,
+                      626.833,
+                      23,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Monday, June 23",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    68.667,
+                    577.667,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "23",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      83.167,
+                      626.833,
+                      23.667,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Tuesday, June 24",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    121.333,
+                    577.667,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "24",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      135.833,
+                      626.833,
+                      23.667,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Wednesday, June 25",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    174,
+                    577.667,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "25",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      188.667,
+                      626.833,
+                      23.333,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Thursday, June 26",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    226.667,
+                    577.667,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "26",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      241.167,
+                      626.833,
+                      23.667,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Friday, June 27",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    279.333,
+                    577.667,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "27",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      294.5,
+                      626.833,
+                      22.333,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Saturday, June 28",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    332,
+                    577.667,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "28",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      346.5,
+                      626.833,
+                      23.667,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Sunday, June 29",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    700,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "29",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      30.5,
+                      749.167,
+                      23.667,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Monday, June 30",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    68.667,
+                    700,
+                    52.667,
+                    122.333
+                   ],
+                   "enabled": false,
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "30",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      83,
+                      749.167,
+                      24,
+                      24
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
