@@ -1,26 +1,27 @@
 # Linux iOS simulator: parallel plan
 
 Updated 2026-12-29 by the "Plan the Linux iOS simulator" thread, which owns this file. Other threads: read it, and ask that thread for changes.
-Background: `/mnt/project-files/linux-ios-simulator-brief.md`.
 
-## Goals from Brett
-- A tool for Brett's own apps and an experiment; will probably be open sourced.
+## Goals
+- A tool for our own apps and an experiment; will probably be open sourced.
 - UIKit and SwiftUI matter equally. React Native comes last.
-- Linux work runs on the cloud machine, Mac-only work on Brett's Mac. We write our own test apps.
+- Linux work runs on the cloud machine, Mac-only work on a Mac. We write our own test apps.
 
 ## Tracks
 
 | Track | Thread | Needs the custom compiler? | State | Waits for |
 | --- | --- | --- | --- | --- |
-| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Runtime half prototyped; first patch written; compiler building, nothing proven from Swift yet | - |
+| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Works on x86_64: `@objc`, `#selector`, observing Swift properties, and apps mixing Swift and Objective-C. Test app 01 runs unmodified and matches Apple to 0.5%. Next: Core Data managed classes, prebuilt frameworks, Swift's Foundation value types, a prebuilt package | - |
 | B. Rendering engine | Build the simulator's rendering engine | No | In progress | - |
 | C. SwiftUI core | Build SwiftUI support for Linux | No, until UIKit hosting | In progress | A and E for UIHostingController / UIViewRepresentable |
 | D. Xcode project building | Build Xcode projects on Linux | For Swift UIKit apps | `simbuild` builds an Objective-C UIKit app from its project | A |
 | E. UIKit core | Build UIKit for Linux | Only for Swift apps to use it | Objective-C hello app runs in the viewer; Auto Layout and stack views done | A |
-| F. Test apps and references | Create iOS test apps | No | In progress | Brett's Mac |
+| F. Test apps and references | Create iOS test apps | No | In progress | A Mac |
 | G. Agent API and browser viewer | Build browser viewer and agent controls | No | First version done | - |
 | H. Icons | Build open replacements for SF Symbols | No | Started. Phosphor Icons (MIT) and our own drawings, used by UIKit and SwiftUI | - |
 | I. Apple non-UI modules | Add Apple's system frameworks on Linux | No | Started. `os`, CommonCrypto, CryptoKit, Darwin and similar, first with stock Swift 6.3.3 | A for modules with `@objc` API |
+| J. Liquid Glass | Render Liquid Glass efficiently on Linux | No | Prototype under way | B |
+| K. Backup route for Swift UIKit apps | Run Swift UIKit apps without the custom compiler | No | Test apps 01 to 06 and 08 build with stock Swift and play their flows (PR 65, `uikit-bridge/`), so pure Swift test apps no longer wait for A | E |
 
 ## Why UIKit can start now
 Write UIKit in Objective-C / Objective-C++, with stock clang and `libobjc2`. Checked on 2026-12-29: subclassing `NSObject`, target-action, KVO, blocks and ARC all ran on Linux with GNUstep Foundation. Swift apps then see UIKit through its headers. The custom compiler is needed only when a Swift app subclasses or calls it.
@@ -83,7 +84,7 @@ Repository: https://github.com/bbauman1/linux-ios-simulator (private). One top-l
 
 Working rules:
 - Branch per track (`compiler/...`, `rendering/...`), small commits, push often: cloud machine disks are temporary.
-- **How work lands (Brett, 2026-12-29):** when a step is finished and tested, bring the latest `main` into your branch, open a pull request, and merge it right away. Nobody reviews it; the pull request is the paper trail, so say in it what was tested and what wasn't. Never force-push `main`.
+- **How work lands (2026-12-29):** when a step is finished and tested, bring the latest `main` into your branch, open a pull request, and merge it right away. Nobody reviews it; the pull request is the paper trail, so say in it what was tested and what wasn't. Never force-push `main`.
 - `main` is where tracks pick up each other's work. Don't build on another track's unmerged branch.
 - Don't commit build output, downloaded toolchains, or anything from Apple's SDK, fonts or SF Symbols.
 - Each folder has a README with how to build and test it on Ubuntu 24.04.
