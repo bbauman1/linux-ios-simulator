@@ -69,7 +69,7 @@ extension IndexPath {
 
 // MARK: Starting an app
 
-@MainActor
+@preconcurrency @MainActor
 @discardableResult
 public func UIApplicationMain(_ argc: Int32, _ argv: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>, _ principal: String?, _ delegate: String?) -> Int32 {
     _start(principal: principal.flatMap { NSClassFromString($0) }, delegate: delegate.flatMap { NSClassFromString($0) })
@@ -81,4 +81,11 @@ func _start(principal: AnyClass?, delegate: AnyClass?) -> Int32 {
 }
 extension UIApplicationDelegate {
     @MainActor public static func main() { exit(_start(principal: nil, delegate: Self.self as? AnyClass)) }
+}
+
+/// Swift for Linux doesn't have this one; apps get it from the ObjectiveC module.
+public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result {
+    let pool = so_pool_push()
+    defer { so_pool_pop(pool) }
+    return try body()
 }

@@ -14,15 +14,29 @@ from sourcekit import module_info
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
 SKIP = set("""UIEdgeInsets NSDirectionalEdgeInsets UIOffset NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
-NSDiffableDataSourceSnapshot UICollectionViewDiffableDataSource UITableViewDiffableDataSource UICollectionViewCellRegistration
-UICollectionViewSupplementaryRegistration UIApplicationMain NSNotificationCenter NSCoder""".split())
+UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
+STRUCT_CLASSES = """UIButton.Configuration UIListContentConfiguration UIListContentConfiguration.TextProperties UIListContentConfiguration.ImageProperties
+UIBackgroundConfiguration UICollectionLayoutListConfiguration UICellConfigurationState""".split()
+# Types whose Swift form is written by hand in Sources/UIKit, on top of a generated class or protocol with an underscore
+HAND = """UICellAccessory UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView UICellAccessoryDelete
+UICellAccessoryReorder UICellAccessoryOutlineDisclosure NSDiffableDataSourceSnapshot UICollectionViewDiffableDataSource UITableViewDiffableDataSource
+UIContentConfiguration CAFrameRateRange""".split()
+INNER = {n: "_" + n.replace(".", "") for n in STRUCT_CLASSES + HAND}
+OUTSIDE = {v: k for k, v in INNER.items()}
+HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}
+BY_HAND = {"_UICollectionViewDiffableDataSource", "_UITableViewDiffableDataSource"}  # only their properties and initializers are generated
+NAMED = {"init": "_sel_init", "initWithCollectionView:cellProvider:": "_sel_initCollection", "initWithTableView:cellProvider:": "_sel_initTable",
+         "applySnapshot:animatingDifferences:completion:": "_sel_apply", "applySnapshotUsingReloadData:": "_sel_applyReload"}
+STRUCT_SKIP = {"attributedTitle", "attributedSubtitle", "titleTextAttributesTransformer", "subtitleTextAttributesTransformer", "imageColorTransformer"}
 MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIBarButtonItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
-UISearchDisplayController UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange""".split())
+UISearchDisplayController UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource""".split())
 # Default arguments that Apple's Swift interface has and Swift's importer doesn't add
 DEFAULTS = {"menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
-            "buttonWithType:primaryAction:": {"type": ".system"}}
+            "buttonWithType:primaryAction:": {"type": ".system"}, "buttonWithConfiguration:primaryAction:": {"primaryAction": "nil"},
+            "animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion:":
+                {"springDuration": "0.5", "bounce": "0", "initialSpringVelocity": "0", "delay": "0", "options": "[]", "completion": "nil"}}
 MAIN_METHODS = {"makeContentView()"}
 NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction"}
 # Initializers inherited from the superclass that only forward to the class's own one.
@@ -39,8 +53,8 @@ VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_inde
           "NSURL": ("URL", "_url"), "NSData": ("Data", "_data"), "NSTimeZone": ("TimeZone", "_timeZone"), "NSLocale": ("Locale", "_locale"),
           "NSCalendar": ("Calendar", "_calendar"), "NSBundle": ("Bundle", "_bundle"), "NSAttributedString": ("NSAttributedString", "_attributed"),
           "NSError": ("Error", "_error"), "CGColor": ("CGColor", "_cgColor"), "CGPath": ("CGPath", "_cgPath"), "CGImage": ("CGImage", "_cgImage"),
-          "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSNumber": ("NSNumber", "_number")}
-FOUNDATION_NAMES = {"NSAttributedStringKey": "NSAttributedString.Key", "NSNotificationName": "NSNotification.Name", "NSTimeInterval": "TimeInterval"}
+          "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number")}
+FOUNDATION_NAMES = {"NSAttributedStringKey": "NSAttributedString.Key", "NSNotificationName": "NSNotification.Name", "NSTimeInterval": "TimeInterval", "NSRunLoopMode": "RunLoop.Mode"}
 CG_ENUMS = {"CGBlendMode", "CGLineCap", "CGLineJoin"}
 
 class Unsupported(Exception): pass
@@ -90,7 +104,7 @@ def returned(t, e):
 class World:
     def __init__(self):
         self.enums, self.classes, self.protocols, self.aliases, self.generic, self.owner = {n: ("Int32", False) for n in CG_ENUMS}, {}, {}, {}, set(), None
-        self.wrappers = {"NSAttributedStringKey": "NSString", "NSNotificationName": "NSString"}
+        self.wrappers = {"NSAttributedStringKey": "NSString", "NSNotificationName": "NSString", "NSRunLoopMode": "NSString", "RunLoop.Mode": "NSString"}
 
     def type(self, text):
         text = text.strip()
@@ -121,6 +135,7 @@ class World:
 
     def existential(self, text):
         if "&" in text: return T(f"any {text}", "_P?", lambda e: f"_object({e})", lambda e: f"_w(protocol: (any {text}).self, {e}) {{ _ in fatalError() }}!")
+        if text == "UIContentConfiguration": return T("any UIContentConfiguration", "_P?", lambda e: f"_content({e})", lambda e: f"_contentValue({e}!)")
         if text not in self.protocols: raise Unsupported("protocol " + text)
         return T(f"any {text}", "_P?", lambda e: f"_object({e})", lambda e: f"_w(protocol: (any {text}).self, {e}) {{ _Proxy_{text}($0) }}!")
 
@@ -148,13 +163,19 @@ class World:
             w = fresh()
             return T(f"[{k.swift}: {x.swift}]", "_P?", lambda e: f"_dict({e}, {{ {v} in {k.to(v)} }}, {{ {w} in {x.to(w)} }})",
                      lambda e: f"_dictFrom({e}!, {{ {v} in {k.frm(v)} }}, {{ {w} in {x.frm(w)} }})")
+        if name in INNER: name = INNER[name]; return T(name, "_P?", lambda e: f"{e}._o", lambda e: f"_w({name}.self, {e})!")
         if name in self.classes:
             full = f"{name}<{', '.join(args)}>"
             return T(full, "_P?", lambda e: f"{e}._o", lambda e: f"_w({full}.self, {e})!")
         raise Unsupported(name + "<>")
 
     def named(self, n):
-        if n == "Self": return self.named(self.owner)
+        if n == "Self": return self.named(OUTSIDE.get(self.owner, self.owner) if OUTSIDE.get(self.owner) in STRUCT_CLASSES else self.owner)
+        if n in ("SectionIdentifierType", "ItemIdentifierType"): n = "NSNumber"
+        if n in STRUCT_CLASSES: return T(n, "_P?", lambda e: f"{e}._pointer", lambda e: f"{n}(_p: {e}!)")
+        if n == "UICellAccessory": return T(n, "_P?", lambda e: f"{e}._pointer", lambda e: f"{n}(_p: {e}!)")
+        if n in INNER and n != "CAFrameRateRange": n = INNER[n]
+        if n == "CAFrameRateRange": return T(n, "SOF3", lambda e: f"_c({e})", lambda e: f"CAFrameRateRange({e})", "{CAFrameRateRange=fff}")
         if n in ("Void", "()"): return T("Void", "Void", lambda e: e, lambda e: e, "v")
         if n in ("BOOL", "Bool"): t = T("Bool", "UInt8", lambda e: f"({e} ? 1 : 0)", lambda e: f"({e} != 0)", "C"); t.default = "false"; return t
         if n == "SIMFloat": t = T("CGFloat", "Double", lambda e: f"Double({e})", lambda e: f"CGFloat({e})", "d"); t.default = "0"; return t
@@ -177,7 +198,9 @@ class World:
             raw = self.named(self.wrappers[n]); s = FOUNDATION_NAMES.get(n, n)
             return T(s, raw.c, lambda e: raw.to(e + ".rawValue"), lambda e: f"{s}(rawValue: {raw.frm(e)})", raw.enc)
         if n in self.aliases:
-            t = self.type(self.aliases[n]); out = T(n, t.c, t.to, t.frm, t.enc); out.function = getattr(t, "function", None); out.optional = t.optional; return out
+            t = self.type(self.aliases[n])
+            if n in HAND_ALIASES: return t
+            out = T(n, t.c, t.to, t.frm, t.enc); out.function = getattr(t, "function", None); out.optional = t.optional; return out
         if n in self.generic: return T(n, "_P?", lambda e: f"_object({e})", lambda e: f"_w({n}.self, {e})!")
         if n in self.classes:
             t = T(n, "_P?", lambda e: f"{e}._o", lambda e: f"_w({n}.self, {e})!"); t.default = n + "()"; return t
@@ -281,6 +304,7 @@ class Generator:
             else: return
             self.types.append((kind, full, e, src))
         elif kind == "class":
+            full = INNER.get(full, full)
             if full not in self.w.classes:
                 self.w.classes[full] = e
                 g = re.match(r"(?:@\w+ )*class \w+<(.*?)>", text)
@@ -289,17 +313,20 @@ class Generator:
                 m = re.search(r"class [\w<>: ,]*? : ([\w.]+(?:<[\w, ]+>)?)", head)
                 if m and self.supers[full]: self.supers[full] = m[1]
                 self.generics = getattr(self, "generics", {})
-                if g: self.generics[full] = [x.split(":")[0].strip() for x in split(g[1])]
-                self.conforms[full] = [i["key.name"] for i in e.get("key.conforms", [])]
+                self.supers[full] = INNER.get(self.supers[full], self.supers[full])
+                if g and full not in OUTSIDE: self.generics[full] = [x.split(":")[0].strip() for x in split(g[1])]
+                self.conforms[full] = [INNER.get(i["key.name"], i["key.name"]) for i in e.get("key.conforms", [])]
                 self.members.setdefault(full, {})
         elif kind == "protocol":
+            full = INNER.get(full, full)
             self.w.protocols[full] = e
-            self.conforms[full] = [i["key.name"] for i in e.get("key.conforms", [])]
+            self.conforms[full] = [INNER.get(i["key.name"], i["key.name"]) for i in e.get("key.conforms", [])]
             self.members.setdefault(full, {})
         elif kind == "typealias":
             m = re.search(r"typealias [\w`]+ = (.*)", text, re.S)
             self.w.aliases[full] = m[1]
         elif kind.startswith(("function", "var")) and "local" not in kind:
+            outer = INNER.get(outer, outer)
             usr = e.get("key.usr", "")
             if not outer: self.globals.setdefault(usr, (e, text, None))
             elif usr.startswith("c:@") or "objc" not in usr:
@@ -308,7 +335,7 @@ class Generator:
             elif " async" not in re.sub(r"\(.*\)", "", text) :
                 self.members.setdefault(outer, {}).setdefault(usr, (e, text, info_usr_selector(usr)))
             return
-        for c in children: self.visit(c, src, full)
+        for c in children: self.visit(c, src, OUTSIDE.get(full, full))
 
     # Constants: the values of option sets and of names that share a value
     def constants(self):
@@ -358,8 +385,8 @@ class Generator:
                 self.line("}")
             else:
                 raw = self.w.named(self.w.wrappers[full]).swift
-                self.line(f"public struct {name}: RawRepresentable, Hashable, Sendable {{")
-                self.line(f"  public var rawValue: {raw}; public init(rawValue: {raw}) {{ self.rawValue = rawValue }}; public init(_ rawValue: {raw}) {{ self.rawValue = rawValue }}")
+                self.line(f"public struct {name}: {'OptionSet' if full == 'UIAccessibilityTraits' else 'RawRepresentable'}, Hashable, Sendable {{")
+                self.line(f"  public {'let' if full == 'UIAccessibilityTraits' else 'var'} rawValue: {raw}; public init(rawValue: {raw}) {{ self.rawValue = rawValue }}; public init(_ rawValue: {raw}) {{ self.rawValue = rawValue }}")
                 self.wrapper_constants(full, e)
                 self.line("}")
             if outer: self.line("}")
@@ -589,6 +616,40 @@ class Generator:
         pairs = [x for d in members if not (d.cls and d.kind != "var") for x in self.forwarder(name, d, False)] + entries
         self.class_tables.append((name, pairs))
 
+    def emit_struct(self, full):
+        """The struct that apps see in place of a class. It copies its object before a change when someone else may see it too."""
+        inner = INNER[full]; outer, _, short = full.rpartition(".")
+        protocols = ["UIContentConfiguration"] if "_UIContentConfiguration" in self.conforms[inner] else []
+        if outer: self.line(f"extension {outer} {{")
+        self.line(f"public struct {short}: {', '.join(['_SIMValue', 'Hashable', '@unchecked Sendable'] + protocols)} {{")
+        self.line(f"  var _ref: {inner}\n  public var _pointer: _P {{ so_autorelease(so_copy(_ref._o)!) }}\n  public init(_p p: _P) {{ _ref = {inner}._copying(p) }}\n  init(_ref r: {inner}) {{ _ref = r }}")
+        self.line(f"  mutating func _own() {{ if !isKnownUniquelyReferenced(&_ref) {{ _ref = {inner}._copying(_ref._o) }} }}")
+        self.line(f"  public static func == (a: Self, b: Self) -> Bool {{ a._ref === b._ref || so_equal(a._ref._o, b._ref._o) }}\n  public func hash(into h: inout Hasher) {{ h.combine(_ref.hash) }}")
+        nested, copied, seen = [], [], set()
+        for d in self.class_decls[inner]:
+            if member_key(d) in seen or d.name in STRUCT_SKIP: continue
+            seen.add(member_key(d))
+            if d.kind in ("var", "let"):
+                inside = INNER.get(d.type.swift) if d.type.swift in STRUCT_CLASSES else None
+                if d.settable: self.line(f"  public var {d.name}: {d.type.swift} {{ get {{ _ref.{d.name} }} set {{ _own(); _ref.{d.name} = newValue }} }}"); copied.append(d.name)
+                elif inside: self.line(f"  public var {d.name}: {d.type.swift} {{ get {{ _ref.{d.name} }} set {{ _own(); _ref._live_{d.name}._assign(newValue._ref) }} }}"); nested.append((d, inside))
+                else: self.line(f"  public var {d.name}: {d.type.swift} {{ _ref.{d.name} }}")
+                continue
+            ps = ", ".join(p.declare() for p in d.params)
+            args = ", ".join((f"{p.label}: " if p.label != "_" else "") + p.name for p in d.params)
+            if d.kind == "init": self.line(f"  public init({ps}) {{ _ref = {inner}({args}) }}")
+            elif d.cls: self.line(f"  public static func {d.shown}({ps}) -> {d.ret.swift} {{ {inner}.{d.shown}({args}) }}")
+            else:
+                main = "@MainActor " if d.name in MAIN_METHODS else ""
+                self.line(f"  {main}public {'mutating ' if d.ret.swift == 'Void' else ''}func {d.shown}({ps}) -> {d.ret.swift} {{ {'_own(); ' if d.ret.swift == 'Void' else ''}_ref.{d.shown}({args}) }}")
+        self.line("}")
+        if outer: self.line("}")
+        self.line(f"extension {inner} {{\n  static func _copying(_ p: _P) -> {inner} {{ let c = so_copy(p)!; defer {{ so_release(c) }}; return _w({inner}.self, c)! }}")
+        for d, inside in nested:
+            s = self.sel(d.getter)
+            self.line(f"  var _live_{d.name}: {inside} {{ _w({inside}.self, unsafeBitCast(_imp(self, {s}), to: (@convention(c) (_P, _P) -> _P?).self)(_o, _S[{s}]!))! }}")
+        self.line(f"  func _assign(_ o: {inner}) {{ {'; '.join([f'{n} = o.{n}' for n in copied] + [f'_live_{d.name}._assign(o._live_{d.name})' for d, _ in nested])} }}\n}}")
+
     def emit_constants(self, owner):
         for usr, (e, text, outer) in self.globals.items():
             if outer != owner or "var" not in e["key.kind"]: continue
@@ -725,17 +786,21 @@ class Generator:
         self.line("// Written by scripts/generate.py from the headers in uikit/include.\nimport SimObjC\nimport Foundation\nimport CoreGraphics\n")
         self.emit_types()
         for alias, text in self.w.aliases.items():
+            if alias in HAND_ALIASES: continue
             outer, _, short = alias.rpartition(".")
             try: t = self.w.type(text)
             except Unsupported as x: self.skipped.append(f"{alias}: {x}"); continue
             self.line((f"extension {outer} {{ " if outer else "") + f"public typealias {short} = {t.swift}" + (" }" if outer else ""))
         for name in self.w.classes:
-            self.class_decls[name] = self.decls(name)
+            self.class_decls[name] = [d for d in self.decls(name) if name not in BY_HAND or d.kind != "func"]
         for name in [n for n in ACCESSIBILITY if n in self.class_decls and not set(self.ancestors(n)) & set(ACCESSIBILITY)]:
             self.class_decls[name] += [d for d in self.decls("NSObject") if d.kind == "var"]
         for name in self.w.protocols: self.emit_protocol(name)
         order = sorted(self.w.classes, key=lambda n: len(self.ancestors(n)))
         for name in order: self.emit_class(name)
+        structs = [n for n in STRUCT_CLASSES if INNER[n] in self.w.classes]
+        for name in structs: self.emit_struct(name)
+        self.line("func _generatedValues() -> [(String, (_P) -> Any)] {\n  [" + ",\n   ".join(f'("{self.w.classes[INNER[n]]["key.usr"].split(")")[-1]}", {{ {n}(_p: $0) }})' for n in structs) + "]\n}")
         self.out += self.pending
         self.emit_functions()
         self.line("func _generatedClasses() -> [_Generated] {\n  var all: [_Generated] = []")
@@ -751,8 +816,8 @@ class Generator:
         for i, (name, entries) in enumerate(self.protocol_tables): self.line(f'  all.append(_GeneratedProtocol(name: "{name}", matches: {{ $0 is any {name}.Type }}, entries: _ptable{i}()))')
         self.line("  return all\n}")
         for i, (name, entries) in enumerate(self.protocol_tables): self.line(f"private func _ptable{i}() -> [_Entry] {{ [{', '.join(entries)}] }}")
-        for name in ("init", "initWithCoder:"): self.sel(name)
-        self.line(f"let _sel_init = {self.selectors['init']}")
+        for name, constant in NAMED.items(): self.line(f"let {constant} = {self.sel(name)}")
+        self.sel("initWithCoder:")
         (self.outdir / "Generated.swift").write_text("\n".join(self.out) + "\n")
         names = sorted(self.selectors, key=self.selectors.get)
         (self.outdir / "Exports.m").write_text("// Written by scripts/generate.py\n#import <UIKit/UIKit.h>\n#include \"SimObjC.h\"\n"
