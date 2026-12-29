@@ -7,7 +7,7 @@ Runs one app process and lets coding agents and people use it:
 - **People** get a live, touchable screen in the browser, with an element inspector
   and the app's output.
 
-Real apps don't run yet. `fake-app/` stands in for one: a small grocery list in C,
+`fake-app/` is a stand-in app for tests: a small grocery list in C,
 drawn with Cairo. An app joins in by speaking the protocol in [PROTOCOL.md](PROTOCOL.md),
 most easily through `link/simlink.h`.
 
@@ -32,6 +32,8 @@ bin/simview --help                # every action and option
 ```
 
 `simview run` without an app waits for one started elsewhere, such as in a debugger.
+
+UIKit apps join by themselves when `uikit/` is built with `-DSIMLINK_DIR=<this folder>/link`.
 
 `render-app/` shows the real renderer in the viewer. Put `simrender.h` and `libsimrender.so`
 from the `rendering/` track in `build/simrender/`, run `make build/render-app`, and start it the

@@ -85,7 +85,7 @@ static void reply_tree(simlink *link, int64_t id) {
     SrRect f = card_frame();
     snprintf(json, sizeof json,
              "{\"role\":\"application\",\"label\":\"Renderer\",\"frame\":[0,0,%g,%g],\"children\":["
-             "{\"role\":\"text\",\"label\":\"%s\",\"identifier\":\"title\",\"frame\":[24,80,%g,40]},"
+             "{\"role\":\"staticText\",\"label\":\"%s\",\"identifier\":\"title\",\"frame\":[24,80,%g,40]},"
              "{\"role\":\"button\",\"label\":\"Card\",\"identifier\":\"card\",\"frame\":[%g,%g,%g,%g]}]}",
              W, H, moved ? "Moved" : "Tap the card", W - 48, f.origin.x, f.origin.y, f.size.width, f.size.height);
     simlink_reply_tree(link, id, json);
