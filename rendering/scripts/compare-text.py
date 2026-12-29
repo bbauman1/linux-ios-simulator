@@ -14,7 +14,7 @@ STYLES = {
     'arabic left': 'align=0', 'hebrew center': 'align=1', 'english forced rtl': 'direction=2', 'arabic justified': 'align=3', 'justified': 'align=3',
     'first line indent': 'first=30', 'hanging indent': 'head=30', 'tail inset': 'tail=-60', 'tail from start': 'tail=250', 'line spacing': 'spacing=8',
     'line height multiple': 'multiple=1.5', 'fixed line height': 'min=28\tmax=28', 'small line height': 'max=16', 'paragraph spacing': 'after=10\tbefore=4',
-    'tabs': 'tab=100\ttab=240r', 'by character': 'break=1',
+    'tabs': 'tab=100\ttab=240r', 'by character': 'break=1', 'hyphenated': 'hyphens=1',
 }
 
 
