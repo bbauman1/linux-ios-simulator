@@ -99,6 +99,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   [self simChanged];
 }
 - (UIFont *)font { return _attributes[NSFontAttributeName]; }
+- (void)simTextSizeChanged { [super simTextSizeChanged]; if (_adjustsFontForContentSizeCategory && self.font.simForSize) self.font = [self.font simFontIn:self.traitCollection]; }
 - (void)setFont:(UIFont *)f { [self simAttribute:NSFontAttributeName value:f ?: [UIFont systemFontOfSize:17]]; }
 - (UIColor *)textColor { return _attributes[NSForegroundColorAttributeName] ?: UIColor.labelColor; }
 - (void)setTextColor:(UIColor *)c { [self simAttribute:NSForegroundColorAttributeName value:c]; }
@@ -178,8 +179,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   SrTextLayout *l = [self simLayoutText];
   CGFloat w = ceil(sr_text_layout_size(l).width), i = self.simInset;
   sr_release(l);
-  // One more point than the line, as measured on iOS 18.
-  CGFloat h = ceil(self.font.lineHeight) + 1;
+  // Measured on iOS 18.0 with 17 and 33 points: 22 and 41.33.
+  CGFloat h = SIMCeilToPixel(self.font.lineHeight) + 5.0 / 3;
   if (_borderStyle == UITextBorderStyleRoundedRect) h = MAX(34, h + 12);
   return CGSizeMake(w + 2 * i + (_leftView && [self simShows:_leftViewMode] ? _leftView.bounds.size.width : 0), h);
 }

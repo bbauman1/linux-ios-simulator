@@ -1,4 +1,5 @@
 // Apple's Foundation shows these parts of Darwin and Dispatch too. They are disfavored, so that a file that imports Darwin as well uses the ones there.
+import Glibc
 @_implementationOnly import CLocalized
 
 @_disfavoredOverload public var NSEC_PER_SEC: UInt64 { 1_000_000_000 }
@@ -19,3 +20,12 @@
 @_disfavoredOverload public func OSAtomicCompareAndSwap32Barrier(_ old: Int32, _ new: Int32, _ value: UnsafeMutablePointer<Int32>!) -> Bool { sim_swap32(old, new, value) }
 @_disfavoredOverload public func OSAtomicCompareAndSwap64(_ old: Int64, _ new: Int64, _ value: UnsafeMutablePointer<Int64>!) -> Bool { sim_swap64(old, new, value) }
 @_disfavoredOverload public func OSAtomicCompareAndSwap64Barrier(_ old: Int64, _ new: Int64, _ value: UnsafeMutablePointer<Int64>!) -> Bool { sim_swap64(old, new, value) }
+
+/// The one in libDarwin.so, which is next to this library.
+private typealias Sysctl = @convention(c) (UnsafePointer<CChar>?, UnsafeMutableRawPointer?, UnsafeMutablePointer<Int>?, UnsafeMutableRawPointer?, Int) -> Int32
+private let darwinSysctl: Sysctl? = dlopen("libDarwin.so", RTLD_NOW).flatMap { dlsym($0, "sysctlbyname") }.map { unsafeBitCast($0, to: Sysctl.self) }
+@_disfavoredOverload
+public func sysctlbyname(_ name: UnsafePointer<CChar>!, _ old: UnsafeMutableRawPointer!, _ oldLength: UnsafeMutablePointer<Int>!, _ new: UnsafeMutableRawPointer!, _ newLength: Int) -> Int32 {
+  guard let darwinSysctl else { errno = ENOENT; return -1 }
+  return darwinSysctl(name, old, oldLength, new, newLength)
+}

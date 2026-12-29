@@ -150,7 +150,7 @@ public struct ModelActorMacro: MemberMacro, ExtensionMacro {
       "\(raw: access)nonisolated let modelExecutor: any SwiftData.ModelExecutor",
       "\(raw: access)nonisolated let modelContainer: SwiftData.ModelContainer",
     ]
-    if node.arguments?.trimmedDescription.contains("disableGenerateInit: true") != true {
+    if node.arguments?.as(LabeledExprListSyntax.self)?.contains(where: { $0.label?.text == "disableGenerateInit" && $0.expression.trimmedDescription == "true" }) != true {
       members.append("""
         \(raw: access)init(modelContainer: SwiftData.ModelContainer) {
           let modelContext = SwiftData.ModelContext(modelContainer)

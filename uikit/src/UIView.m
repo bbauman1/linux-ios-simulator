@@ -96,6 +96,10 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   UIView *p = _superview;
   if (p) {
     s = p.safeAreaInsets;
+    if ([p isKindOfClass:[UIScrollView class]]) {  // what a scroll view already keeps clear by insetting its content
+      UIEdgeInsets all = ((UIScrollView *)p).adjustedContentInset, own = ((UIScrollView *)p).contentInset;
+      s.top -= all.top - own.top; s.left -= all.left - own.left; s.bottom -= all.bottom - own.bottom; s.right -= all.right - own.right;
+    }
     // A transform, such as a slide during a push, doesn't count.
     CGPoint c = self.center, k = self.layer.anchorPoint;
     CGSize z = self.bounds.size;
@@ -352,15 +356,18 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   UITraitCollection *now = self.traitCollection, *old = _traits;
   if (now == old) return;
   _traits = now;
+  BOOL resized = old && old.preferredContentSizeCategory != now.preferredContentSizeCategory;
   [now performAsCurrentTraitCollection:^{
     self->_layer.backgroundColor = self->_backgroundColor.CGColor;
     [self setNeedsDisplay];
+    if (resized) [self simTextSizeChanged];
     [self.simViewController traitCollectionDidChange:old];
     [self traitCollectionDidChange:old];
     for (UIView *v in [self->_subviews copy]) [v simUpdateTraits];
   }];
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
+- (void)simTextSizeChanged {}
 
 #pragma mark Gestures
 - (NSArray *)gestureRecognizers { return _recognizers.count ? [_recognizers copy] : nil; }

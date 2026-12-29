@@ -55,6 +55,11 @@ for another compiler.
   `NSDataDetector`; `NSItemProvider`; `NSUserActivity`; `NSFileCoordinator`; shared app folders; weak collections; associated objects;
   memory pressure and more. Import it in every file with `-Xfrontend -import-module -Xfrontend FoundationAdditions`, so that code that only
   says `import Foundation` compiles. It uses public Foundation API and ICU only.
+- **Predicates.** `NSPredicate(format:)`, `NSExpression` and `NSSortDescriptor(key:ascending:)` work on dictionaries, on managed
+  objects, and on Swift objects by the names of their stored properties, computed properties excepted. Linux Foundation does not show
+  the format of a predicate, so use `_format` where Apple's code reads `predicateFormat`.
+- **Revoked certificates.** Nothing asks whether a certificate was revoked. A policy with `kSecRevocationRequirePositiveResponse`
+  therefore always fails, and other revocation policies pass.
 - **Plurals.** `out/shadow/FoundationShadow.swift` has to be compiled into every module of an app that imports Foundation. A name in
   the module itself wins over Foundation's, which is how `NSLocalizedString`, `String.localizedStringWithFormat` and `String(format:)`
   reach the versions here. Linux Foundation's own crash on a key in a `.stringsdict`. The rules are read from `<table>.plurals`, as

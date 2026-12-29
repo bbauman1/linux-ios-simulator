@@ -96,6 +96,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   [self simTextChanged];
 }
 - (UIFont *)font { return _storage.length ? [_storage attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] : _typing[NSFontAttributeName]; }
+- (void)simTextSizeChanged { [super simTextSizeChanged]; if (_adjustsFontForContentSizeCategory && self.font.simForSize) self.font = [self.font simFontIn:self.traitCollection]; }
 - (void)setFont:(UIFont *)f { [self simAttribute:NSFontAttributeName value:f ?: [UIFont systemFontOfSize:12]]; }
 - (UIColor *)textColor { return (_storage.length ? [_storage attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] : _typing[NSForegroundColorAttributeName]) ?: UIColor.labelColor; }
 - (void)setTextColor:(UIColor *)c { [self simAttribute:NSForegroundColorAttributeName value:c]; }

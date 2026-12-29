@@ -20,6 +20,7 @@ typedef NS_ENUM(NSInteger, UIApplicationState) { UIApplicationStateActive, UIApp
 @property(nonatomic, readonly) NSArray<__kindof UIWindow *> *windows;
 @property(nullable, nonatomic, readonly) UIWindow *keyWindow;
 @property(nonatomic, readonly) UIApplicationState applicationState;
+@property(nonatomic, readonly) UIContentSizeCategory preferredContentSizeCategory;
 @property(nonatomic, readonly) NSSet<UIScene *> *connectedScenes;
 - (void)sendEvent:(UIEvent *)event;
 - (BOOL)sendAction:(SEL)action to:(nullable id)target from:(nullable id)sender forEvent:(nullable UIEvent *)event;
