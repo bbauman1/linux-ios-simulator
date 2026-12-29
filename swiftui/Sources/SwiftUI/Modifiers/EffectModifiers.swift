@@ -94,7 +94,17 @@ extension View {
     // MARK: Animation
 
     public func animation<V: Equatable>(_ animation: Animation?, value: V) -> some View { AnimatedView(content: self, animation: animation, value: value) }
-    public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View { self }
+    @available(*, deprecated, message: "Use animation(_:value:) instead.")
+    public func animation(_ animation: Animation?) -> some View { effect { $0.animation = .use(animation) } }
+    public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View {
+        effect {
+            $0.animation = .transform { animation in
+                var transaction = Transaction(animation: animation)
+                transform(&transaction)
+                return transaction.disablesAnimations ? nil : transaction.animation
+            }
+        }
+    }
 }
 public struct AccessibilityChildBehavior: Hashable, Sendable {
     let element: AccessibilityProperties.Element
@@ -114,19 +124,23 @@ struct AnimatedView<Content: View, V: Equatable>: View, PrimitiveView {
 }
 final class AnimatedNode<Content: View, V: Equatable>: Node {
     private var child: Node?
-    private var active: Animation?
+    /// The animation of the last change of the value, and the drawing it belongs to.
+    private var active: (animation: Animation?, drawing: Int)?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let old = self.view as! AnimatedView<Content, V>?
         super.update(view, env)
         let view = view as! AnimatedView<Content, V>
-        active = old.map { $0.value != view.value } == true ? view.animation : nil
+        if let old, old.value != view.value { active = (view.animation, host.drawingCount) }
         child = reconcile(child, view.content, env)
     }
     override func makeItems() -> [LayoutItem] {
-        let animation = active
-        active = nil
-        return super.makeItems().map { EffectItem($0, id: host.itemID(id, $0.id), env: env) { $0.animation = animation } }
+        super.makeItems().map {
+            EffectItem($0, id: host.itemID(id, $0.id), env: env) { [unowned self] node in
+                // Layout can run again later for other reasons, which this animation must not touch.
+                if let active, active.drawing == host.drawingCount { node.animation = .use(active.animation) }
+            }
+        }
     }
 }
 

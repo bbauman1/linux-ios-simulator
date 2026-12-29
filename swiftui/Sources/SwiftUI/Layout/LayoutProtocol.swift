@@ -200,6 +200,8 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
             if isRightToLeft { frame.origin.x = rect.width - frame.maxX }
             frame.origin = frame.origin + rect.origin
             report?(frame.offsetBy(dx: context.origin.x, dy: context.origin.y))
+            // Views that `ViewThatFits` did not choose are neither drawn nor reported.
+            if frames[index].rect.minX <= -1e6 { return [] }
             return items[index].render(in: frame, frames[index].proposal, context)
         }
     }

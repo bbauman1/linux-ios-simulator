@@ -1,6 +1,6 @@
 import Foundation
 
-/// Describes an animation. The core only carries it to the drawing side, which runs it.
+/// Describes an animation. `Animator` plays it.
 public struct Animation: Hashable, Sendable {
     @_spi(Host) public indirect enum Curve: Hashable, Sendable {
         case bezier(Double, Double, Double, Double, duration: Double)
@@ -58,3 +58,14 @@ public func withTransaction<Result>(_ transaction: Transaction, _ body: () throw
 public func withAnimation<Result>(_ animation: Animation? = .default, _ body: () throws -> Result) rethrows -> Result {
     try Transaction.applying(Transaction(animation: animation), body)
 }
+/// Runs `completion` when the animation is over, or at once without one.
+@MainActor public func withAnimation<Result>(_ animation: Animation? = .default, completionCriteria: AnimationCompletionCriteria = .logicallyComplete, _ body: () throws -> Result, completion: @escaping () -> Void) rethrows -> Result {
+    let result = try withAnimation(animation, body)
+    let duration = animation?.duration ?? 0
+    if duration < .infinity {
+        nonisolated(unsafe) let completion = completion
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { completion() }
+    }
+    return result
+}
+public struct AnimationCompletionCriteria: Hashable, Sendable { let name: String; public static let logicallyComplete = Self(name: "logicallyComplete"), removed = Self(name: "removed") }

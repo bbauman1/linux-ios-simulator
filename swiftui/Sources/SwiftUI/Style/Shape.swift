@@ -10,6 +10,7 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     }
     @_spi(Host) public private(set) var elements: [Element] = []
     public init() {}
+    init(elements: [Element]) { self.elements = elements }
     public init(_ rect: CGRect) { addRect(rect) }
     public init(ellipseIn rect: CGRect) { addEllipse(in: rect) }
     public init(roundedRect rect: CGRect, cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) { addRoundedRect(in: rect, cornerSize: CGSize(width: cornerRadius, height: cornerRadius), style: style) }
@@ -40,7 +41,17 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
         addLines([r.origin, CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)])
         closeSubpath()
     }
-    public mutating func addEllipse(in r: CGRect) { addRoundedRect(in: r, cornerSize: CGSize(width: r.width / 2, height: r.height / 2), style: .circular) }
+    /// Starts at the right and goes clockwise, which `trim` makes visible.
+    public mutating func addEllipse(in r: CGRect) {
+        let k: CGFloat = 0.5522847498, a = r.width / 2, b = r.height / 2
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.midX + a * x, y: r.midY + b * y) }
+        move(to: p(1, 0))
+        addCurve(to: p(0, 1), control1: p(1, k), control2: p(k, 1))
+        addCurve(to: p(-1, 0), control1: p(-k, 1), control2: p(-1, k))
+        addCurve(to: p(0, -1), control1: p(-1, -k), control2: p(-k, -1))
+        addCurve(to: p(1, 0), control1: p(k, -1), control2: p(1, -k))
+        closeSubpath()
+    }
     public mutating func addRoundedRect(in r: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous) {
         let radii = RectangleCornerRadii(topLeading: cornerSize.width, bottomLeading: cornerSize.width, bottomTrailing: cornerSize.width, topTrailing: cornerSize.width)
         addCorners(r, radii, verticalScale: cornerSize.width > 0 ? cornerSize.height / cornerSize.width : 1, style: style)
@@ -149,7 +160,8 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
         return copy
     }
     /// The path as closed polygons, precise enough for hit testing.
-    private var polygons: [[CGPoint]] {
+    private var polygons: [[CGPoint]] { polygons(steps: 12) }
+    nonisolated private func polygons(steps: Int) -> [[CGPoint]] {
         var result: [[CGPoint]] = [], current: [CGPoint] = []
         func mix(_ a: CGPoint, _ b: CGPoint, _ t: CGFloat) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
         for element in elements {
@@ -162,8 +174,8 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
             case .quadCurve(let p, let c):
                 for i in 1...8 { let t = CGFloat(i) / 8; current.append(mix(mix(from, c, t), mix(c, p, t), t)) }
             case .curve(let p, let a, let b):
-                for i in 1...12 {
-                    let t = CGFloat(i) / 12, ab = mix(a, b, t)
+                for i in 1...steps {
+                    let t = CGFloat(i) / CGFloat(steps), ab = mix(a, b, t)
                     current.append(mix(mix(mix(from, a, t), ab, t), mix(ab, mix(b, p, t), t), t))
                 }
             case .closeSubpath: if let first = current.first { current.append(first) }
@@ -208,7 +220,7 @@ public struct FillStyle: Hashable, Sendable {
     public init(eoFill: Bool = false, antialiased: Bool = true) { (isEOFilled, isAntialiased) = (eoFill, antialiased) }
 }
 
-public protocol Shape: View, Sendable {
+public protocol Shape: View, Animatable, Sendable {
     nonisolated func path(in rect: CGRect) -> Path
     nonisolated func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize
 }
@@ -223,9 +235,46 @@ extension Shape {
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some Shape { _MappedShape(base: self) { rect, base in base.path(in: rect).offsetBy(dx: x, dy: y) } }
 }
 struct _MappedShape<Base: Shape>: Shape {
-    let base: Base
+    var base: Base
     let map: @Sendable (CGRect, Base) -> Path
     nonisolated func path(in rect: CGRect) -> Path { map(rect, base) }
+    nonisolated var animatableData: Base.AnimatableData { get { base.animatableData } set { base.animatableData = newValue } }
+}
+public struct _TrimmedShape<Base: Shape>: Shape {
+    var base: Base, from: CGFloat, to: CGFloat
+    nonisolated public func path(in rect: CGRect) -> Path { base.path(in: rect).trimmedPath(from: from, to: to) }
+    nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { base.sizeThatFits(proposal) }
+    nonisolated public var animatableData: AnimatablePair<Base.AnimatableData, AnimatablePair<CGFloat, CGFloat>> {
+        get { .init(base.animatableData, .init(from, to)) }
+        set { (base.animatableData, from, to) = (newValue.first, newValue.second.first, newValue.second.second) }
+    }
+}
+extension Shape {
+    nonisolated public func trim(from start: CGFloat = 0, to end: CGFloat = 1) -> some Shape { _TrimmedShape(base: self, from: start, to: end) }
+}
+extension Path {
+    /// The part of the path between two fractions of its length. Curves become short lines.
+    nonisolated public func trimmedPath(from start: CGFloat, to end: CGFloat) -> Path {
+        let start = min(max(start, 0), 1), end = min(max(end, 0), 1)
+        if start == 0, end == 1 { return self }
+        guard start < end else { return Path() }
+        let lines = polygons(steps: 32)
+        let total = lines.reduce(0) { sum, line in zip(line, line.dropFirst()).reduce(sum) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) } }
+        let first = total * start, last = total * end
+        var result = Path(), at: CGFloat = 0
+        for line in lines {
+            var isOpen = false
+            for (a, b) in zip(line, line.dropFirst()) {
+                let length = hypot(b.x - a.x, b.y - a.y), next = at + length
+                defer { at = next }
+                guard length > 0, next > first, at < last else { continue }
+                func point(_ d: CGFloat) -> CGPoint { let t = min(max((d - at) / length, 0), 1); return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+                if !isOpen { result.move(to: point(first)); isOpen = true }
+                result.addLine(to: point(last))
+            }
+        }
+        return result
+    }
 }
 
 public struct _ShapeView<S: Shape, Style: ShapeStyle>: View, PrimitiveView {
@@ -237,9 +286,16 @@ public struct _ShapeView<S: Shape, Style: ShapeStyle>: View, PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {
         LeafNode(context) { node, view in
             let view = view as! Self
-            let paint = AnyShapeStyle(view.style).paint(in: node.env)
+            let paint = AnyShapeStyle(view.style).paint(in: node.env), shape = view.shape
+            let morph = AnimatableNumbers.list(shape.animatableData).map { numbers in
+                ShapeMorph(type: ObjectIdentifier(S.self), numbers: numbers) { rect, numbers in
+                    var shape = shape, rest = numbers[...]
+                    if let data = AnimatableNumbers.make(S.AnimatableData.self, &rest) { shape.animatableData = data }
+                    return shape.path(in: rect)
+                }
+            }
             return ContentItem(id: node.host.itemID(node.id, 0), size: { view.shape.sizeThatFits($0) },
-                               content: { .shape(view.shape.path(in: $0), paint, .init(evenOdd: view.fill.isEOFilled, stroke: view.stroke)) })
+                               content: { .shape(view.shape.path(in: $0), paint, .init(evenOdd: view.fill.isEOFilled, stroke: view.stroke)) }, morph: morph)
         }
     }
     public func stroke<T: ShapeStyle>(_ content: T, lineWidth: CGFloat = 1) -> some View {
@@ -263,7 +319,11 @@ extension InsettableShape {
     }
 }
 public struct _InsetShape<Base: InsettableShape>: InsettableShape {
-    let base: Base, amount: CGFloat
+    var base: Base, amount: CGFloat
+    nonisolated public var animatableData: AnimatablePair<Base.AnimatableData, CGFloat> {
+        get { .init(base.animatableData, amount) }
+        set { (base.animatableData, amount) = (newValue.first, newValue.second) }
+    }
     nonisolated public func path(in rect: CGRect) -> Path {
         let inset = rect.insetBy(dx: amount, dy: amount)
         guard !inset.isNull else { return Path() }
@@ -283,6 +343,10 @@ public struct Rectangle: InsettableShape {
 }
 public struct RoundedRectangle: InsettableShape {
     public var cornerSize: CGSize, style: RoundedCornerStyle
+    nonisolated public var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { .init(cornerSize.width, cornerSize.height) }
+        set { cornerSize = CGSize(width: max(newValue.first, 0), height: max(newValue.second, 0)) }
+    }
     nonisolated public init(cornerSize: CGSize, style: RoundedCornerStyle = .continuous) { (self.cornerSize, self.style) = (cornerSize, style) }
     nonisolated public init(cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) { self.init(cornerSize: CGSize(width: cornerRadius, height: cornerRadius), style: style) }
     nonisolated public func path(in rect: CGRect) -> Path { Path { $0.addRoundedRect(in: rect, cornerSize: cornerSize, style: style) } }
@@ -296,6 +360,10 @@ public struct RectangleCornerRadii: Hashable, Sendable {
 }
 public struct UnevenRoundedRectangle: InsettableShape {
     public var cornerRadii: RectangleCornerRadii, style: RoundedCornerStyle
+    nonisolated public var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { .init(.init(cornerRadii.topLeading, cornerRadii.bottomLeading), .init(cornerRadii.bottomTrailing, cornerRadii.topTrailing)) }
+        set { cornerRadii = .init(topLeading: max(newValue.first.first, 0), bottomLeading: max(newValue.first.second, 0), bottomTrailing: max(newValue.second.first, 0), topTrailing: max(newValue.second.second, 0)) }
+    }
     nonisolated public init(cornerRadii: RectangleCornerRadii, style: RoundedCornerStyle = .continuous) { (self.cornerRadii, self.style) = (cornerRadii, style) }
     nonisolated public init(topLeadingRadius: CGFloat = 0, bottomLeadingRadius: CGFloat = 0, bottomTrailingRadius: CGFloat = 0, topTrailingRadius: CGFloat = 0, style: RoundedCornerStyle = .continuous) {
         self.init(cornerRadii: .init(topLeading: topLeadingRadius, bottomLeading: bottomLeadingRadius, bottomTrailing: bottomTrailingRadius, topTrailing: topTrailingRadius), style: style)

@@ -18,6 +18,7 @@ struct ItemTraits {
     /// Removes the row, from `ForEach.onDelete`.
     var delete: (@MainActor () -> Void)?
     var list = ListTraits()
+    var menu = MenuTraits()
 }
 struct SectionTrait {
     enum Role { case header, row, footer }

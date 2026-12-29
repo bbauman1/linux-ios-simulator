@@ -65,8 +65,17 @@ import Foundation
     public var allowsHitTesting = true
     public var interaction: Interaction?
     public var accessibility: AccessibilityProperties?
-    /// Animation to use for changes under this node, from `.animation(_:value:)`.
-    public var animation: Animation?
+    /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
+    public var animation = AnimationScope.inherited
+    /// Whether the nodes under this one go back to the animation of the transaction.
+    public var resetsAnimation = false
+    /// How the node comes and goes. Nil looks for one further inside.
+    public var transition: NodeTransition?
+    /// Set on a node that something else has fully covered, and which therefore has no children.
+    /// Says how it moved out of the way.
+    public var covered: [TransitionPart]?
+    /// Draws the node's shape in states between two others.
+    public var morph: ShapeMorph?
     public var children: [RenderNode] = []
 }
 

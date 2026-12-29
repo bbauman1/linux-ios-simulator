@@ -27,6 +27,7 @@ private struct Flow: Decodable {
     let text: RenderTextEngine, assets: AssetCatalog, drawing: Drawing
     var host: ViewHost!
     var failures = 0
+    var animator = Animator(), clock = 0.0, frames = 0
 
     init(makeRootView: @escaping () -> AnyView) {
         self.makeRootView = makeRootView
@@ -70,6 +71,7 @@ private struct Flow: Decodable {
     }
     private func launch() {
         host?.close()
+        animator = Animator()
         var values = EnvironmentValues()
         values.colorScheme = isDark ? .dark : .light
         if let category = UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") {
@@ -95,30 +97,51 @@ private struct Flow: Decodable {
         }
         if let string = step.type { check(host.type(string), "type \(string)") }
         if step.relaunch == true { launch() }
-        // Lets tasks and timers run. Nothing animates here, so scripted waits can be shorter.
+        // Lets tasks and timers run. Screenshots show the final state without playing animations,
+        // so scripted waits can be shorter.
         settle(min(step.wait ?? 0, 0.3))
     }
     private func settle(_ seconds: TimeInterval) {
         host.render()
+        record()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
         host.render()
+        record()
+    }
+    /// With `SIM_RECORD` set to a number of frames per second, plays what just changed on a clock of
+    /// its own and saves every frame, so that recordings do not depend on the machine's speed.
+    private func record() {
+        guard let rate = environment["SIM_RECORD"].flatMap(Double.init), rate > 0 else { return }
+        animator.update(host.render(), animation: host.animation, at: clock)
+        // Endless animations are cut off after one second.
+        let end = max(animator.end, animator.isAnimating ? clock + 1 : clock)
+        while animator.isAnimating, clock < end {
+            clock += 1 / rate
+            frames += 1
+            write(animator.frame(at: clock), to: String(format: "frame-%05d", frames))
+        }
     }
     private func save(_ name: String) {
         let folder = URL(fileURLWithPath: environment["SIM_OUT"] ?? ".")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = folder.appendingPathComponent("\(name)-\(isDark ? "dark" : "light")")
+        write(host.render(), to: base.lastPathComponent)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        do {
+            try encoder.encode(host.accessibilityTree(label: environment["SIM_LABEL"])).write(to: base.appendingPathExtension("json"))
+        } catch { check(false, "save \(name): \(error)") }
+    }
+    private func write(_ tree: RenderNode, to name: String) {
+        let folder = URL(fileURLWithPath: environment["SIM_OUT"] ?? ".")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let gray = isDark ? 0.0 : 1.0
-        let image = drawing.image(of: host.render(), size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1))
+        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1))
         defer { sr_release(UnsafeMutableRawPointer(image)) }
         var png = Data()
         withUnsafeMutablePointer(to: &png) {
             _ = sr_image_encode(image, -1, { $0!.assumingMemoryBound(to: Data.self).pointee.append($1!.assumingMemoryBound(to: UInt8.self), count: $2) }, $0)
         }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        do {
-            try png.write(to: base.appendingPathExtension("png"))
-            try encoder.encode(host.accessibilityTree(label: environment["SIM_LABEL"])).write(to: base.appendingPathExtension("json"))
-        } catch { check(false, "save \(name): \(error)") }
+        do { try png.write(to: folder.appendingPathComponent(name + ".png")) } catch { check(false, "save \(name): \(error)") }
     }
 }

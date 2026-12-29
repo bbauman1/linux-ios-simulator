@@ -334,9 +334,11 @@ public struct Divider: View, PrimitiveView {
         LeafNode(context) { node, _ in
             let vertical = node.env.stackAxis == .horizontal, thickness = node.env.pixelLength
             let color = Paint.color(Color.separator.resolve(in: node.env))
-            return ContentItem(id: node.host.itemID(node.id, 0), size: {
+            let item = ContentItem(id: node.host.itemID(node.id, 0), size: {
                 vertical ? CGSize(width: thickness, height: $0.height ?? 10) : CGSize(width: $0.width ?? 10, height: thickness)
             }, content: { .shape(Path($0), color, .init()) })
+            item.traits.menu.isDivider = true
+            return item
         }
     }
 }
@@ -356,8 +358,9 @@ final class ContentItem: LayoutItem {
     private let content: (CGRect) -> RenderContent
     /// Distance from the bottom edge up to the text baseline.
     private let baseline: CGFloat?
-    init(id: Int, size: @escaping (ProposedViewSize) -> CGSize, content: @escaping (CGRect) -> RenderContent, baseline: CGFloat? = nil) {
-        (sizing, self.content, self.baseline) = (size, content, baseline)
+    private let morph: ShapeMorph?
+    init(id: Int, size: @escaping (ProposedViewSize) -> CGSize, content: @escaping (CGRect) -> RenderContent, baseline: CGFloat? = nil, morph: ShapeMorph? = nil) {
+        (sizing, self.content, self.baseline, self.morph) = (size, content, baseline, morph)
         super.init(id: id)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { sizing(proposal) }
@@ -366,6 +369,6 @@ final class ContentItem: LayoutItem {
         return size(proposal).height - baseline
     }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        [RenderNode(id: id, frame: rect, content: content(CGRect(origin: .zero, size: rect.size)))]
+        [RenderNode(id: id, frame: rect, content: content(CGRect(origin: .zero, size: rect.size)), morph: morph)]
     }
 }

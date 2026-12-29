@@ -30,6 +30,8 @@ import Foundation
     private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
     private struct WeakObserver { weak var node: Node?; let check: () -> Void }
     private var pendingAnimation: Animation?
+    /// How many drawings `render()` has handed out.
+    private(set) var drawingCount = 0
     private var tree: RenderNode
     private var root: RootNode!
     private var focused: Interaction.TextInput?
@@ -113,6 +115,7 @@ import Foundation
         isUpdateRequested = false
         animation = pendingAnimation
         pendingAnimation = nil
+        drawingCount += 1
         return tree
     }
     /// Settles the tree after input or before a query. The platform still gets the animation
@@ -198,7 +201,7 @@ import Foundation
     /// Performs the full swipe that deletes a list row.
     @discardableResult public func swipeToDelete(at point: CGPoint) -> Bool {
         guard let delete = interactions(at: point).lazy.compactMap({ $0.interaction.onDelete }).first else { return false }
-        delete()
+        withAnimation { delete() }
         update()
         return true
     }

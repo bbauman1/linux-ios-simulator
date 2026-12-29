@@ -132,16 +132,12 @@ public struct NavigationStack<Data, Root: View>: View {
         return path.wrappedValue.enumerated().map { NavigationEntry(id: -$0 - 1, target: .value($1)) } + entries
     }
     private func push(_ target: NavigationEntry.Target) {
-        withAnimation {
-            if case .value(let value) = target, let path { path.wrappedValue.append(value); return }
-            entries.append(NavigationEntry(id: nextID, target: target))
-            nextID += 1
-        }
+        if case .value(let value) = target, let path { path.wrappedValue.append(value); return }
+        entries.append(NavigationEntry(id: nextID, target: target))
+        nextID += 1
     }
     private func pop() {
-        withAnimation {
-            if !entries.isEmpty { entries.removeLast() } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
-        }
+        if !entries.isEmpty { entries.removeLast() } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
     }
     private func content(_ entry: NavigationEntry) -> AnyView {
         switch entry.target {
@@ -152,14 +148,18 @@ public struct NavigationStack<Data, Root: View>: View {
     public var body: some View {
         let screens = screens
         ZStack {
-            screen(root, id: 0, previous: nil).culled(!screens.isEmpty)
+            screen(root, id: 0, previous: nil).screen(isCovered: !screens.isEmpty, by: Self.behind)
             ForEach(Array(screens.enumerated()), id: \.element.id) { index, entry in
-                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).culled(index != screens.count - 1)
+                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).screen(isCovered: index != screens.count - 1, by: Self.behind)
+                    .transition(.parts(insertion: [.window(.trailing, 1)], removal: [.window(.trailing, 1)]))
             }
         }
+        .animation(.push, value: screens.map(\.id))
         .environment(\.navigator, Navigator(push: push))
         .observePreference(DestinationKey.self) { [store] in store.update($0) }
     }
+    /// A screen moves aside a little and gets darker under the next one.
+    private static var behind: [TransitionPart] { [.window(.leading, 0.3), .dim(0.1)] }
     private func screen(_ content: some View, id: Int, previous: Int?) -> some View {
         let bar = store.bar(for: id), title = store.title(for: id)
         return VStack(spacing: 0) {
@@ -365,8 +365,8 @@ extension NavigationLink where Label == Text, Destination == Never {
 // MARK: - Presentations
 
 struct Presentation: Identifiable {
-    enum Kind { case sheet, cover, alert, dialog }
-    let id: Int, kind: Kind, content: AnyView
+    enum Kind { case sheet, cover, alert, dialog, floating }
+    let id: Int, kind: Kind, anchor: FloatingAnchor?, content: AnyView
     let dismiss: @MainActor () -> Void
 }
 struct PresentationKey: PreferenceKey {
@@ -381,11 +381,18 @@ struct PresentationRoot<Content: View>: View {
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content)
-                .environment(\.isTintDimmed, !presented.isEmpty)
+                .environment(\.isTintDimmed, presented.contains { $0.kind != .floating })
                 .modifyItems { [isCard = presented.contains { $0.kind == .sheet }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
-                .observePreference(PresentationKey.self) { presented = $0 }.culled(presented.contains { $0.kind == .cover })
+                .observePreference(PresentationKey.self) { presented = $0 }
+                .effect { [isBehindMenu = presented.contains { $0.kind == .floating }] in
+                    // Changes of the content have their own animations.
+                    $0.resetsAnimation = true
+                    if isBehindMenu { $0.accessibility = AccessibilityProperties(isHidden: true) }
+                }
+                .screen(isCovered: presented.contains { $0.kind == .cover }, by: [])
             ForEach(presented) { PresentationView(item: $0) }
         }
+        .animation(.present, value: presented.map(\.id))
     }
 }
 private struct PresentationView: View {
@@ -394,38 +401,46 @@ private struct PresentationView: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         switch item.kind {
-        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground)
+        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
         case .sheet:
             ZStack {
                 // The first sheet turns the screen behind it into a card that is dimmed already.
                 Color.black.opacity(isInSheet ? 0.12 : 0).ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss)
                 item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground)
-                    .clipShape(SheetShape()).padding(.top, 10)
+                    .clipShape(SheetShape()).padding(.top, 10).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
             }
         case .alert, .dialog:
             ZStack(alignment: item.kind == .alert ? .center : .bottom) {
                 Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea()
                 item.content.padding(item.kind == .alert ? 0 : 8)
+                    .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.window(.bottom, 0.6)], removal: [.window(.bottom, 0.6)]))
+            }
+        case .floating:
+            ZStack {
+                Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityHidden(true)
+                if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) } }
             }
         }
     }
 }
 /// Shrinks the screen behind a sheet into a card on black.
 private final class SheetBackdropItem: UnaryItem {
-    let isCard: Bool, isDark: Bool
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool) { isDark = env.colorScheme == .dark; self.isCard = isCard && !env.isInSheet; super.init(base, id: id, env: env) }
+    let isCard: Bool, isDark: Bool, isRoot: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, isCard: Bool) { isDark = env.colorScheme == .dark; isRoot = !env.isInSheet; self.isCard = isCard && isRoot; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        guard isCard else { return super.render(in: rect, p, context) }
-        let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y), scale = (window.width - 32) / window.width
+        guard isRoot else { return super.render(in: rect, p, context) }
+        let window = context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y), scale = isCard ? (window.width - 32) / window.width : 1
         var black = RenderNode(id: -id, frame: window)
+        black.opacity = isCard ? 1 : 0
         black.content = .shape(Path(black.bounds), .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
-        var card = RenderNode(id: id, frame: window.offsetBy(dx: 0, dy: context.safeArea.minY - context.container.minY))
-        card.clip = RoundedRectangle(cornerRadius: 10 / scale).path(in: card.bounds)
+        var card = RenderNode(id: id, frame: window.offsetBy(dx: 0, dy: isCard ? context.safeArea.minY - context.container.minY : 0))
+        card.clip = RoundedRectangle(cornerRadius: isCard ? 10 / scale : 0).path(in: card.bounds)
         card.transforms = [.scale(x: scale, y: scale, anchor: .top)]
         // The content keeps its place in the window as far as its own layout can tell.
         card.children = super.render(in: rect.offsetBy(dx: -window.minX, dy: -window.minY), p, context.moved(by: window.origin))
         var dim = RenderNode(id: -id - (1 << 40), frame: card.bounds)
         dim.content = .shape(Path(dim.bounds), .color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: 0.08) : .init(red: 0, green: 0, blue: 0, opacity: 0.12)), ShapeDrawing())
+        dim.opacity = isCard ? 1 : 0
         card.children.append(dim)
         return [black, card]
     }
@@ -437,15 +452,16 @@ private struct SheetShape: Shape {
     }
 }
 /// Adds a presentation while `isPresented`.
-private struct PresentationSource<Content: View, Presented: View>: View {
+struct PresentationSource<Content: View, Presented: View>: View {
     let content: Content, isPresented: Bool, kind: Presentation.Kind
+    var anchor: FloatingAnchor?
     let dismiss: @MainActor () -> Void
     let presented: () -> Presented
     @Environment(\.self) private var environment
     @State private var id = PresentationSource.makeID()
     private static func makeID() -> Int { Int.random(in: 1...Int.max) }
     var body: some View {
-        let environment = environment, dismiss = dismiss, kind = kind
+        let environment = environment, dismiss = dismiss, kind = kind, anchor = anchor
         content.transformPreference(PresentationKey.self) { list in
             guard isPresented else { return }
             let view = PresentationRoot(content: presented())
@@ -456,11 +472,12 @@ private struct PresentationSource<Content: View, Presented: View>: View {
                     $0.navigator = nil
                     $0.titleCollapse = nil
                     $0.tabBarEdge = nil
-                    $0.isInSheet = kind == .sheet
+                    if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, .automatic, false) } else { $0.isInSheet = kind == .sheet }
+                    $0.isInMenu = false
                     $0.isTintDimmed = false
                     $0.isInList = false
                 }
-            list.append(Presentation(id: id, kind: kind, content: AnyView(view), dismiss: dismiss))
+            list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))
         }
     }
 }
@@ -523,6 +540,8 @@ extension View {
     public func sheet<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
         modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .sheet, dismiss: { isPresented.wrappedValue = false }, onDismiss: onDismiss, content: content) })
     }
+    /// On iPhones a popover is a sheet.
+    public func popover<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View { sheet(isPresented: isPresented, content: content) }
     public func fullScreenCover<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
         modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .cover, dismiss: { isPresented.wrappedValue = false }, onDismiss: onDismiss, content: content) })
     }

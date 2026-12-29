@@ -24,15 +24,16 @@ extension View { public func labelsHidden() -> some View { environment(\.labelsA
 public struct Toggle<Label: View>: View {
     @Binding var isOn: Bool
     let label: Label
+    @Environment(\.isInMenu) private var isInMenu
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) { (_isOn, self.label) = (isOn, label()) }
     public var body: some View {
         let isOn = isOn, binding = $isOn
-        LabeledRow(title: label, control: Switch(isOn: isOn).interactive { $0.onTap = { binding.wrappedValue.toggle() } })
+        if isInMenu { Button { binding.wrappedValue.toggle() } label: { label }.trait { $0.menu.isChecked = isOn } } else { LabeledRow(title: label, control: Switch(isOn: isOn).interactive { $0.onTap = { binding.wrappedValue.toggle() } })
             .accessible {
                 $0.element = .combineChildren
                 $0.role = "switch"
                 $0.value = isOn ? "1" : "0"
-            }
+            } }
     }
 }
 private struct Switch: View {
@@ -44,6 +45,7 @@ private struct Switch: View {
         Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
             .frame(width: 51, height: 31)
             .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 2, y: 1) }
+            .animation(.control, value: isOn)
             .opacity(isEnabled ? 1 : 0.5)
             .padding(.trailing, isInList ? -2 : 0)
     }
@@ -279,7 +281,7 @@ extension SecureField where Label == Text {
 
 // MARK: - Picker
 
-public enum PickerStyleKind: Sendable { case automatic, menu, segmented, inline }
+public enum PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel }
 private struct PickerStyleKey: EnvironmentKey { static var defaultValue: PickerStyleKind { .automatic } }
 extension EnvironmentValues { var pickerStyle: PickerStyleKind { get { self[PickerStyleKey.self] } set { self[PickerStyleKey.self] = newValue } } }
 extension View { public func pickerStyle(_ style: PickerStyleKind) -> some View { environment(\.pickerStyle, style) } }
@@ -291,18 +293,28 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     private var isDark: Bool { scheme == .dark }
     @Environment(\.isInList) private var isInList
+    @Environment(\.isInMenu) private var isInMenu
     @State private var isOpen = false
     public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
     private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
     private func choose(_ child: ChildView) {
         if let value = child.traits.tag?.base as? Selection { selection = value }
-        isOpen = false
     }
     public var body: some View {
+        if isInMenu { options } else { control }
+    }
+    /// The choices as menu rows.
+    private var options: some View {
+        let selection = selection
+        return ChildrenReader(content) { children in
+            ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
+        }
+    }
+    @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
         ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = .system(size: 13) } }
-            .foregroundStyle(isInList && (style == .automatic || style == .menu) && !isOpen ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Color.primary))) { children in
+            .foregroundStyle(isInList && (style == .automatic || style == .menu) ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Color.primary))) { children in
             switch style {
             case .segmented:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
@@ -332,17 +344,17 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                     }
                     .buttonStyle(.plain)
                 }
+            case .wheel:
+                WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
+                    .frame(maxWidth: .infinity).background { WheelBand() }
             case .automatic, .menu:
-                VStack(alignment: .trailing, spacing: 4) {
-                    LabeledRow(title: label, control: Button { isOpen.toggle() } label: {
+                    LabeledRow(title: label, control: Button { isOpen = true } label: {
                         HStack(spacing: 4) {
                             ForEach(children.filter(matches)) { $0 }.foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle()))
                             Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(isInList ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle())).accessibilityHidden(true)
                         }
-                    })
-                    // Opens in place for now. iOS shows a floating menu.
-                    if isOpen { ForEach(children) { child in Button { choose(child) } label: { child } } }
-                }
+                    }
+                    .floating(isPresented: $isOpen, width: 250) { MenuRows(content: options) })
             }
         }
     }

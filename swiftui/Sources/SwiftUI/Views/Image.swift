@@ -60,6 +60,7 @@ public struct Label<Title: View, Icon: View>: View {
     @Environment(\.labelStyle) private var style
     @Environment(\.isInList) private var isInList
     @Environment(\.isTabLabel) private var isTabLabel
+    @Environment(\.isInMenu) private var isInMenu
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
     public var body: some View {
         switch style.kind {
@@ -70,6 +71,7 @@ public struct Label<Title: View, Icon: View>: View {
                 icon.font(.system(size: 18, weight: .medium)).imageScale(.large).frame(height: 38).accessibilityHidden(true)
                 title.padding(.top, 36)
             }
+        case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon }
         case .both:
             HStack(spacing: isInList ? 16 : 8) {
                 if isInList { icon.foregroundStyle(.tint).frame(width: 28) } else { icon }
