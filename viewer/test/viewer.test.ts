@@ -2,6 +2,7 @@
 // Set CHROMIUM to its path if it is not found.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { connect, createServer } from "node:net";
 import { after, before, test } from "node:test";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { perform } from "../src/actions.ts";
@@ -43,10 +44,10 @@ async function at(x: number, y: number): Promise<[number, number]> {
 }
 
 /** The canvas must end up identical to the server's own framebuffer. */
-async function assertSamePixels(): Promise<void> {
+async function assertSamePixels(on = page): Promise<void> {
   await sim.settle();
   const expected = sim.framebuffer.pixels.reduce((h, b) => (Math.imul(h, 31) + b) | 0, 7);
-  await page.waitForFunction((want) => {
+  await on.waitForFunction((want) => {
     const c = document.querySelector("canvas")!;
     const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
     let h = 7;
@@ -98,6 +99,47 @@ test("inspecting selects an element without touching it", options, async () => {
   await page.locator("#details dd", { hasText: "item-1" }).waitFor();
   assert.equal(await screen(sim, "tree"), before);
   await page.getByRole("button", { name: "Inspect" }).click();
+});
+
+/** Passes connections on at `bitsPerSecond`, counted from the server to the browser. */
+async function slowProxy(port: number, bitsPerSecond: number) {
+  const proxy = createServer((browser) => {
+    const upstream = connect(port, "127.0.0.1");
+    browser.pipe(upstream);
+    browser.on("error", () => upstream.destroy()).on("close", () => upstream.destroy());
+    upstream.on("error", () => browser.destroy()).on("close", () => browser.destroy());
+    upstream.on("data", (data) => {
+      browser.write(data);
+      upstream.pause();
+      setTimeout(() => upstream.resume(), data.length * 8000 / bitsPerSecond);
+    });
+  });
+  await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+  return proxy;
+}
+
+test("a slow connection gets video while the screen moves, then the exact screen", options, async () => {
+  const link = new URL(server.viewerUrl);
+  const proxy = await slowProxy(Number(link.port), 5_000_000);
+  link.port = String((proxy.address() as { port: number }).port);
+  const slow = await browser.newPage();
+  const kinds: string[] = [];
+  slow.on("pageerror", (e) => problems.push(e.message));
+  slow.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => {
+    if (typeof payload === "string") return;
+    kinds.push(JSON.parse(payload.subarray(4, 4 + payload.readUInt32LE()).toString()).kind ?? "exact");
+  }));
+  try {
+    await slow.goto(link.href);
+    await slow.getByRole("treeitem", { name: "Apples" }).waitFor();
+    for (const direction of ["up", "down", "up", "down"]) await perform(sim, "swipe", { direction, duration: 800 });
+    await assertSamePixels(slow);
+    assert.ok(kinds.filter((k) => k === "video").length > 20, kinds.join(" "));
+    assert.equal(kinds.at(-1), "exact");
+  } finally {
+    await slow.close();
+    proxy.close();
+  }
 });
 
 test("simulated services work from the page", options, async () => {

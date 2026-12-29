@@ -1,0 +1,37 @@
+import Foundation
+import Testing
+@testable import SimBuildCore
+
+@Suite struct SimulatorModuleTests {
+    /// The app has to be compiled again when one of the simulator's modules changes. `struct Kit` grows here, which older code would not notice.
+    @Test func followsTheSimulatorsModules() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("modules-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        func run(_ arguments: [String]) throws -> String {
+            let result = try runProcess(arguments)
+            #expect(result.status == 0, "\(result.output)\(result.errors)")
+            return result.output
+        }
+        func module(_ name: String, _ source: String) throws {
+            try Files.writeIfChanged(source, to: "\(folder)/\(name).swift")
+            _ = try run(["swiftc", "-parse-as-library", "-emit-library", "-emit-module", "-module-name", name, "-module-link-name", name,
+                         "-emit-module-path", "\(folder)/sdk/\(name).swiftmodule", "-o", "\(folder)/sdk/lib\(name).so", "\(folder)/\(name).swift"])
+        }
+        try FileManager.default.createDirectory(atPath: folder + "/sdk", withIntermediateDirectories: true)
+        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "librarySearchPaths": ["sdk"] }"#,
+                                 to: folder + "/toolchain.json")
+        try Files.writeIfChanged("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"App\", targets: [.executableTarget(name: \"App\")])\n",
+                                 to: folder + "/App/Package.swift")
+        try Files.writeIfChanged("import Kit\nprint(MemoryLayout<Kit>.size)\n", to: folder + "/App/Sources/App/main.swift")
+        func app() throws -> String {
+            _ = try run([Bundle.main.bundlePath + "/simbuild", "build", folder + "/App", "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+            return try run(["env", "LD_LIBRARY_PATH=\(folder)/sdk", folder + "/out/Products/Debug-iphonesimulator/App"]).trimmed
+        }
+        try module("Kit", "public struct Kit { public var a = 1 }\n")
+        #expect(try app() == "8")
+        // Swift compares the times of modules in whole seconds.
+        Thread.sleep(forTimeInterval: 1.1)
+        try module("Kit", "public struct Kit { public var a = 1, b = 2 }\n")
+        #expect(try app() == "16")
+    }
+}

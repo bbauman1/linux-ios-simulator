@@ -65,6 +65,7 @@ shadow. Nothing else is needed on that layer; contents and sublayers go on top.
 | `UIGlassEffect(style: .regular)`, `.glassEffect(.regular)`, bars, buttons, search fields | `SR_GLASS_REGULAR` |
 | `.clear` | `SR_GLASS_CLEAR` |
 | Alerts | `SR_GLASS_FROSTED` |
+| What the selected tab turns into under a finger | `SR_GLASS_LENS` |
 | `tintColor`, `.tint()` | `SR_GLASS_TINT` |
 | Dark appearance | `SR_GLASS_DARK` |
 | `UIGlassContainerEffect`, `GlassEffectContainer(spacing:)` | `SR_GLASS_SPACING` on the layer around the pieces |
@@ -93,13 +94,17 @@ everything can take a quarter longer from run to run):
 | Six pieces: tab bar, search field, buttons | 4.4 ms |
 | Tab bar, changing size every frame | 3.1 ms |
 | Tab bar, nothing behind it moves | 0.2 ms |
+| Tab bar with the lens being dragged | 5.3 ms |
 
 A whole frame of a real app, `test-apps/06-store-swiftui`, takes 17 ms while its photos scroll behind a glass tab bar and a
 blurred navigation bar, or 15 ms with the iOS 18 bars: 4 ms for views and layout, 10 to 12 for drawing and 1.6 to read the
 pixels. To repeat it, run `swiftui/scripts/run-app.sh` with `CONFIGURATION=release SIM_FRAME_TIMES=200`. An image that is
 drawn at the same size again comes from a scaled copy; the copies take at most 64 MB.
 
-Not there yet: the colour fringes and the lifted lens while a tab is dragged, the stronger shadow over text, and glass on
+The lens is clear in the middle, bends what is near its rim and splits its colours there. It was fitted by eye and by
+number to `test-apps/06-store-uikit/reference/iphone17-ios27.2/tab-drag-light.mp4`, so only over that one page.
+
+Not there yet: the stronger shadow over text, and glass on
 rotated layers (a plain translucent fill). The neck between merging shapes is slightly thicker than Apple's.
 
 ## Fonts
@@ -129,6 +134,12 @@ them. `scripts/fit-font-widths.py` works the adjustments out from string widths 
 or glyph data is used. The average error is 0.3%, or about 0.4 to 0.5% on strings that were not part of the fit, and 2.3% at most, so a line that
 only just fits can still wrap differently.
 The adjusted copy of Inter exists only in memory; asking for "Inter" gives the original.
+
+## Picker wheels
+
+`sr_wheel_row` gives the transform, position and brightness of one row of a picker wheel, and `sr_wheel_rows_at` turns a tap
+back into a row. The drum was fitted to iOS 18.0's wheels, 216 and 172 points high, in `test-apps/10-calendar-uikit`; other heights
+are in between or extended from those. iOS cuts rows at the edges of the band while they move through it; that is up to the caller.
 
 ## Known gaps
 

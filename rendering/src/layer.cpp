@@ -441,6 +441,8 @@ struct Renderer {
             if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, f);
             paint.setImageFilter(std::move(f));
             SkRect b = extent(l, p);
+            // Skia takes a blender of its own kind to change everything it can reach.
+            if (!paint.asBlendMode()) canvas->clipRect(b);
             canvas->saveLayer(&b, &paint);
             opacity = 1;
         }
