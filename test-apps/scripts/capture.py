@@ -203,7 +203,7 @@ def main():
                     except StepFailed as e:
                         failures.append(f"{key} {app.name} {mode}: {e}")
                         print("FAILED", failures[-1], flush=True)
-                    r.stop_clip()
+                    finally: r.stop_clip()  # also when a command fails and ends the run
                     r.sim("terminate", r.udid, bundle, check=False)
             xcode = run("xcodebuild", "-version").split("\n")
             (out / "device.json").write_text(json.dumps({
