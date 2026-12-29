@@ -20,7 +20,9 @@
 #import <UIKit/UIButton.h>
 #import <UIKit/UIScrollView.h>
 #import <UIKit/UIViewController.h>
+#import <UIKit/UIBarItem.h>
 #import <UIKit/UINavigationController.h>
+#import <UIKit/UITabBarController.h>
 #import <UIKit/UIContentConfiguration.h>
 #import <UIKit/UITableView.h>
 #import <UIKit/UICollectionView.h>

@@ -323,10 +323,34 @@ typedef struct {
 } SrParagraphStyle;
 SR_API SrParagraphStyle sr_paragraph_style_default(void);
 
+// Settings for single paragraphs, as in NSParagraphStyle. A paragraph uses the
+// format that covers its first character, and nothing from SrParagraphStyle but
+// the limits and the line break mode. Without one it follows SrParagraphStyle.
+typedef struct {
+    double location;           // points from the leading edge
+    SrTextAlign align;         // LEFT or NATURAL: text starts there; CENTER; RIGHT: text ends there
+} SrTabStop;
+typedef struct {
+    SrTextAlign align;
+    SrTextDirection direction;
+    double line_spacing, line_height_multiple, min_line_height, max_line_height;
+    double paragraph_spacing, paragraph_spacing_before;
+    double first_line_indent, head_indent;  // from the leading edge
+    double tail_indent;        // above 0: from the leading edge; otherwise from the trailing edge
+    const SrTabStop *tabs;     // copied
+    int32_t tab_count;
+    double default_tab_interval;  // after the last stop; 0: every 28 points
+} SrParagraphFormat;
+SR_API SrParagraphFormat sr_paragraph_format_default(void);
+SR_API void sr_text_set_paragraph_format(SrText *, SrRange, const SrParagraphFormat *);  // UTF-16; a later call wins
+
 SR_API SrTextLayout *sr_text_layout_create(const SrText *, const SrParagraphStyle *);
 // Tight size: longest line and total height, not rounded. UILabel rounds this
 // up to whole pixels.
 SR_API SrSize sr_text_layout_size(const SrTextLayout *);
+// The same width, but counting the space at which a line wraps. SwiftUI's Text
+// reports this one.
+SR_API double sr_text_layout_width_with_spaces(const SrTextLayout *);
 SR_API double sr_text_layout_min_width(const SrTextLayout *);  // longest unbreakable piece
 SR_API double sr_text_layout_ideal_width(const SrTextLayout *);  // width without wrapping
 SR_API bool sr_text_layout_is_truncated(const SrTextLayout *);

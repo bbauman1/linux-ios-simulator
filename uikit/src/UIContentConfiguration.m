@@ -44,12 +44,21 @@ static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
   UIListContentConfiguration *c = [self new];
   c.secondaryTextProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
   c.secondaryTextProperties.color = UIColor.labelColor;
+  // Measured on iOS 18.0 and 27.2, in a table.
+  BOOL now = SIMSystemVersion() >= 26;
+  if (now) { c.secondaryTextProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]; c.secondaryTextProperties.color = UIColor.secondaryLabelColor; }
+  c.textToSecondaryTextVerticalPadding = 0;
+  c.directionalLayoutMargins = now ? NSDirectionalEdgeInsetsMake(46.0 / 3, 20, 46.0 / 3, 20) : NSDirectionalEdgeInsetsMake(8, 20, 8, 20);
   return c;
 }
 + (instancetype)valueCellConfiguration {
   UIListContentConfiguration *c = [self new];
   c.prefersSideBySideTextAndSecondaryText = YES;
   c.secondaryTextProperties.font = c.textProperties.font;
+  c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
+  NSDirectionalEdgeInsets m = c.directionalLayoutMargins;
+  m.leading = m.trailing = 20;
+  c.directionalLayoutMargins = m;
   return c;
 }
 + (instancetype)plainHeaderConfiguration {
@@ -145,7 +154,7 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
   if (!_config.attributedText && fabs(th - _text.font.lineHeight) < 0.4) th = _text.font.lineHeight;
   if (!_config.secondaryAttributedText && fabs(sh - _second.font.lineHeight) < 0.4) sh = _second.font.lineHeight;
   CGFloat block = side ? MAX(th, sh) : th + sh + (both ? _config.textToSecondaryTextVerticalPadding : 0);
-  CGFloat total = MAX(block + m.top + m.bottom, i.height + 8);
+  CGFloat total = MAX(block + m.top + m.bottom, i.height + (SIMSystemVersion() >= 26 && !symbol ? m.top + m.bottom : 8));
   if (!apply) return total;
   CGFloat scale = UIScreen.mainScreen.scale;
 #define PX(v) (round((v) * scale) / scale)

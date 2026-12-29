@@ -103,13 +103,20 @@ line can still wrap differently from iOS when it only just fits. `scripts/fit-fo
 Fonts are looked up in `/usr/share/fonts`, or in the directories in `SIMRENDER_FONT_PATH` (separated by colons).
 Apps add their own with `sr_fonts_register_*`.
 
+## Text widths
+
+The system font is Inter, with its letter widths and spacing adjusted so that whole strings come out as wide as iOS makes
+them. `scripts/fit-font-widths.py` works the adjustments out from string widths in `test-apps/reference-data`. No Apple font
+or glyph data is used. The average error is 0.3%, or about 0.4 to 0.5% on strings that were not part of the fit.
+The adjusted copy of Inter exists only in memory; asking for "Inter" gives the original.
+
 ## Known gaps
 
-- One paragraph style per layout: no indents or tab stops, and no breaking by character.
+- No breaking by character. Paragraph formats (indents, tab stops, alignment, spacing) are not compared with Apple's yet.
 - An underline and a strikethrough on the same run share one style and colour.
 - `plusDarker` blending is approximated.
 - Colour is sRGB only; Display P3 has to be converted first.
-- No SF Symbols replacement, no emitter, replicator or 3D transform layers.
+- No emitter, replicator or 3D transform layers.
 - CPU rendering only.
 
 ## Third-party code

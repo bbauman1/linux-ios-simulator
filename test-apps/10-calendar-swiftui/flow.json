@@ -1,0 +1,30 @@
+{
+  "scenarios": [
+    { "args": ["-page", "inline"], "steps": [
+      { "shot": "inline" },
+      { "record": "inline" },
+      { "tapLabel": "25" }, { "wait": 1 }, { "tapAt": [361, 160] }, { "wait": 1.5 }, { "tapAt": [70, 160] }, { "wait": 1.5 }, { "tapAt": [70, 160] }, { "wait": 1 },
+      { "stopRecord": true }, { "shot": "inline-april" },
+      { "tapAt": [70, 160] }, { "wait": 1 }, { "shot": "inline-year-picker" }
+    ] },
+    { "args": ["-page", "compact"], "steps": [
+      { "shot": "compact" },
+      { "record": "compact" },
+      { "tapLabel": "Mar 18, 2025" }, { "wait": 1.5 }, { "tapAt": [200, 760] }, { "wait": 1.5 },
+      { "stopRecord": true },
+      { "tapLabel": "Mar 18, 2025" }, { "wait": 1 }, { "shot": "compact-date" },
+      { "tapLabel": "26" }, { "wait": 1 }, { "shot": "compact-date-picked" }
+    ] },
+    { "args": ["-page", "compact"], "steps": [
+      { "tapLabel": "2:30\u202fPM" }, { "wait": 1 }, { "shot": "compact-time" }
+    ] },
+    { "args": ["-page", "wheels"], "steps": [
+      { "shot": "wheels" },
+      { "record": "wheels" }, { "drag": [90, 240, 90, 176] }, { "wait": 1.5 }, { "stopRecord": true },
+      { "shot": "wheels-moved" }
+    ] },
+    { "args": ["-page", "multiple"], "steps": [
+      { "shot": "multiple" }, { "tapLabel": "13" }, { "tapLabel": "20" }, { "wait": 1 }, { "shot": "multiple-changed" }
+    ] }
+  ]
+}

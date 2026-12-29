@@ -134,7 +134,13 @@ static CGFloat SeparatorRoom(void) { return Now() ? 1 : 1 / UIScreen.mainScreen.
 }
 - (UIListContentConfiguration *)defaultContentConfiguration {
   switch (_style) {
-    case UITableViewCellStyleSubtitle: return [UIListContentConfiguration subtitleCellConfiguration];
+    case UITableViewCellStyleSubtitle: {
+      // Measured: looser than a subtitle configuration that an app makes itself.
+      UIListContentConfiguration *c = [UIListContentConfiguration cellConfiguration];
+      c.secondaryTextProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
+      c.secondaryTextProperties.color = UIColor.labelColor;
+      return c;
+    }
     case UITableViewCellStyleValue1: case UITableViewCellStyleValue2: return [UIListContentConfiguration valueCellConfiguration];
     default: return [UIListContentConfiguration cellConfiguration];
   }

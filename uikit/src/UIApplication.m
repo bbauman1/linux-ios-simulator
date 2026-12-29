@@ -320,7 +320,10 @@ void SIMHostSetDarkMode(BOOL dark) {
 }
 
 static void Layout(void) { for (UIWindow *w in gApp.windows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+// GNUstep's run loop doesn't serve libdispatch's main queue; libdispatch offers this to run loops that do.
+extern void _dispatch_main_queue_callback_4CF(void *message);
 void SIMFrame(void) {
+  @autoreleasepool { _dispatch_main_queue_callback_4CF(NULL); }
   @autoreleasepool {
     double now = SIMNow();
     CALayer *root = gApp.simScreenLayer;
