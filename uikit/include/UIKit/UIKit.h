@@ -23,6 +23,9 @@
 #import <UIKit/UINavigationController.h>
 #import <UIKit/UIContentConfiguration.h>
 #import <UIKit/UITableView.h>
+#import <UIKit/UITextInput.h>
+#import <UIKit/UITextField.h>
+#import <UIKit/UISearchController.h>
 #import <UIKit/UIWindow.h>
 #import <UIKit/UIScene.h>
 #import <UIKit/UIApplication.h>

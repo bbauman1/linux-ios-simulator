@@ -40,6 +40,9 @@ Each of these has a test in `tests/main.m`:
 - `UIImage` from files, data, compiled asset catalogs and system symbols, resizable and template images, `UIImageView`,
   `UIGraphicsImageRenderer`; colours by name
 - Attributed text: fonts, designs, colours, kerning, underlines, paragraph style (one per text)
+- `UINavigationController` with large titles, bar buttons, edge swipe and search; `UITableView` with sections, self-sizing
+  cells, content configurations, reuse, batch updates and swipe actions (inset grouped looks are not measured yet)
+- `UITextField` with delegate, caret, selection, clear button and secure entry, typed into from the viewer
 - `UILabel`, `UIButton` (title only) and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
@@ -47,13 +50,13 @@ element of the accessibility trees agrees, except that the title of the "Tap me"
 because the open font is not Apple's. Outside text, at most 0.11% of a page's pixels differ visibly.
 Scroll physics follow published constants and have not been measured against Apple's simulator.
 
-`03-contacts-uikit` runs without its search field (navigation, large titles, table, detail page, swipe to delete). Its
-layout follows Apple's iOS 18.0 reference; the glass bars of iOS 27 are only approximated. Inset grouped tables, swipe
-buttons and push timing are not measured yet.
+`03-contacts-uikit` runs whole: navigation, large titles, table, search, detail page, swipe to delete. Its layout follows
+Apple's iOS 18.0 reference. On iOS 27 the glass bars are only approximated and the search field sits under the title, not
+at the bottom of the screen. Swipe buttons and push timing are not measured yet.
 
 ## Not yet
 
-Text input and search fields, form controls, collection views, table editing mode, diffable data sources, storyboards, `UIButton.Configuration`, visual format constraints, right-to-left
+`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, form controls, collection views, table editing mode, diffable data sources, storyboards, `UIButton.Configuration`, visual format constraints, right-to-left
 layout, pinch and rotation, implicit animations on bare layers, PDF and SVG images. No Swift app has been compiled against
 it yet.
 

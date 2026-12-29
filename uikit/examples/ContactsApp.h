@@ -1,4 +1,4 @@
-// test-apps/03-contacts-uikit in Objective-C, without its search controller.
+// test-apps/03-contacts-uikit in Objective-C.
 #pragma once
 #import <UIKit/UIKit.h>
 @interface Contact : NSObject
@@ -73,9 +73,9 @@ static UIView *Row(NSString *title, NSString *value) {
 }
 @end
 
-@interface ContactList : UITableViewController
+@interface ContactList : UITableViewController <UISearchResultsUpdating>
 @end
-@implementation ContactList { NSMutableArray<Contact *> *_contacts; NSArray<NSArray<Contact *> *> *_sections; BOOL _showsCity; }
+@implementation ContactList { NSMutableArray<Contact *> *_contacts; NSArray<NSArray<Contact *> *> *_sections; BOOL _showsCity; UISearchController *_search; }
 - (void)viewDidLoad {
   [super viewDidLoad];
   _contacts = [Samples() mutableCopy];
@@ -83,14 +83,21 @@ static UIView *Row(NSString *title, NSString *value) {
   self.title = @"Contacts";
   self.navigationController.navigationBar.prefersLargeTitles = YES;
   [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:@"contact"];
+  _search = [[UISearchController alloc] initWithSearchResultsController:nil];
+  _search.searchResultsUpdater = self;
+  _search.obscuresBackgroundDuringPresentation = NO;
+  self.navigationItem.searchController = _search;
+  self.navigationItem.hidesSearchBarWhenScrolling = NO;
   UIBarButtonItem *b = [[UIBarButtonItem alloc] initWithTitle:@"Hide Cities" style:UIBarButtonItemStylePlain target:self action:@selector(toggleCities:)];
   b.accessibilityIdentifier = @"toggleCities";
   self.navigationItem.rightBarButtonItem = b;
   [self group];
 }
+- (void)updateSearchResultsForSearchController:(UISearchController *)s { [self group]; [self.tableView reloadData]; }
 - (void)group {
   NSMutableDictionary<NSString *, NSMutableArray *> *d = [NSMutableDictionary new];
-  for (Contact *c in _contacts) { NSString *k = [c.last substringToIndex:1]; if (!d[k]) d[k] = [NSMutableArray new]; [d[k] addObject:c]; }
+  NSString *want = _search.searchBar.text;
+  for (Contact *c in _contacts) if (!want.length || [c.name rangeOfString:want options:NSCaseInsensitiveSearch].length) { NSString *k = [c.last substringToIndex:1]; if (!d[k]) d[k] = [NSMutableArray new]; [d[k] addObject:c]; }
   NSMutableArray *s = [NSMutableArray new];
   for (NSString *k in [d.allKeys sortedArrayUsingSelector:@selector(compare:)]) [s addObject:d[k]];
   _sections = s;

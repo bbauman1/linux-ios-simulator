@@ -54,6 +54,12 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
           SIMHostSetDarkMode(e.dark != 0);
           if (e.request_id) simlink_reply_ok(link, e.request_id);
           break;
+        case SIMLINK_TEXT: case SIMLINK_KEY: {
+          NSString *t = e.text ? @(e.text) : @"";
+          if (started) { if (e.type == SIMLINK_TEXT) SIMHostType(t); else SIMHostKey(t); }
+          if (e.request_id) simlink_reply_ok(link, e.request_id);
+          break;
+        }
         case SIMLINK_IDLE: [waiting addObject:@(e.request_id)]; break;
         default:
           if (e.request_id) simlink_reply_error(link, e.request_id, "not supported by UIKit yet");

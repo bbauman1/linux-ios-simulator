@@ -558,7 +558,7 @@ static void TestContacts(NSString *dir) {
   SIMHostAdvance(2);
   WriteOutput(dir, @"contacts-scrolled");
   NEAR(n.navigationBar.frame.size.height, bar - 52, 1e-9);
-  CHECK(t.contentOffset.y > 100);
+  CHECK(t.contentOffset.y > 50);
   SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 800), 0.1);
   SIMHostAdvance(3);
   NEAR(n.navigationBar.frame.size.height, bar, 1e-6);
@@ -603,6 +603,72 @@ static void TestContacts(NSString *dir) {
   SIMHostAdvance(0.8);
   CHECK(t.numberOfSections == 14 && !SIMHostFindElement(@"contact-abbott"));
   WriteOutput(dir, @"contacts-after-delete");
+
+  // Search: the bar takes the place of the titles, typing filters, Cancel brings everything back.
+  SIMHostTap(Center(@"Search"));
+  SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"toggleCities") && SIMHostFindElement(@"Cancel"));
+  SIMHostType(@"an");
+  SIMHostAdvance(0.1);
+  WriteOutput(dir, @"contacts-search");
+  CHECK([list.navigationItem.searchController.searchBar.text isEqual:@"An"]);  // sentences start with a capital
+  CHECK(t.numberOfSections == 4 && t.contentOffset.y == -t.adjustedContentInset.top);
+  SIMHostTap(Center(@"Clear text"));
+  CHECK(t.numberOfSections == 14);
+  SIMHostTap(Center(@"Cancel"));
+  SIMHostAdvance(0.5);
+  CHECK(SIMHostFindElement(@"toggleCities") && !SIMHostFindElement(@"Cancel"));
+  NEAR(n.navigationBar.frame.size.height, bar, 1e-6);
+  NEAR(t.contentOffset.y, -inset, 1e-6);
+}
+
+@interface FieldDelegate : NSObject <UITextFieldDelegate>
+@end
+@implementation FieldDelegate
+- (void)textFieldDidBeginEditing:(UITextField *)f { Log(@"begin"); }
+- (void)textFieldDidEndEditing:(UITextField *)f { Log(@"end"); }
+- (BOOL)textField:(UITextField *)f shouldChangeCharactersInRange:(NSRange)r replacementString:(NSString *)s {
+  return [s rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].length == 0;
+}
+- (BOOL)textFieldShouldReturn:(UITextField *)f { [f resignFirstResponder]; return YES; }
+@end
+static void TestTextField(void) {
+  UIViewController *vc = [UIViewController new];
+  gWindow.rootViewController = vc;
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(50, 200, 120, 34)];
+  f.borderStyle = UITextBorderStyleRoundedRect;
+  f.placeholder = @"Name";
+  f.accessibilityIdentifier = @"field";
+  FieldDelegate *d = [FieldDelegate new];
+  f.delegate = d;
+  [vc.view addSubview:f];
+  SIMHostAdvance(0);
+  [gLog removeAllObjects];
+  __block int changes = 0;
+  [f addAction:[UIAction actionWithHandler:^(UIAction *a) { changes++; }] forControlEvents:UIControlEventEditingChanged];
+  SIMHostType(@"lost");
+  CHECK(!f.hasText && [SIMHostFindElement(@"field")[@"value"] isEqual:@"Name"]);
+  SIMHostTap(Center(@"field"));
+  CHECK(f.isFirstResponder && f.editing && [gLog isEqualToArray:@[ @"begin" ]]);
+  SIMHostType(@"zoë 7is. ok 😀");
+  CHECK([f.text isEqual:@"Zoë is. Ok 😀"], "%@", f.text);
+  CHECK(changes == 12, "%d", changes);
+  SIMHostKey(@"delete"); SIMHostKey(@"delete");
+  CHECK([f.text isEqual:@"Zoë is. Ok"], "%@", f.text);
+  SIMHostKey(@"left"); SIMHostKey(@"left"); SIMHostType(@"x");
+  CHECK([f.text isEqual:@"Zoë is. XOk"], "%@", f.text);
+  // A tap puts the caret between letters, two taps pick a word.
+  SIMHostAdvance(1);
+  SIMHostTap(CGPointMake(58, 217));
+  CHECK([f offsetFromPosition:f.beginningOfDocument toPosition:f.selectedTextRange.start] == 0);
+  SIMHostTap(CGPointMake(62, 217));
+  CHECK([[f textInRange:f.selectedTextRange] isEqual:@"Zoë"], "%@", [f textInRange:f.selectedTextRange]);
+  SIMHostKey(@"delete");
+  CHECK([f.text isEqual:@" is. XOk"], "%@", f.text);
+  SIMHostType(@"\n");
+  CHECK(!f.isFirstResponder && [gLog.lastObject isEqual:@"end"]);
+  f.secureTextEntry = YES;
+  CHECK([SIMHostFindElement(@"field")[@"value"] isEqual:@"••••••••"]);
 }
 
 // 1,000 rows whose text wraps, changed in batches.
@@ -684,6 +750,7 @@ int main(int argc, char **argv) {
     TestNavigation();
     TestContacts(dir);
     TestTable();
+    TestTextField();
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

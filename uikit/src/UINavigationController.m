@@ -5,7 +5,7 @@
 // have not been measured against Apple's simulator yet.
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static CGFloat BarHeight(void) { return Glass() ? 54 : 44; }
-static const CGFloat kLargeHeight = 52, kPushTime = 0.35;
+static const CGFloat kLargeHeight = 52, kSearchHeight = 52, kPushTime = 0.35;
 CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 
 #pragma mark Items
@@ -17,6 +17,7 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 @property(nonatomic, weak) UINavigationController *simOwner;
 - (void)simShow:(NSArray<UINavigationItem *> *)items direction:(int)d animated:(BOOL)animated;
 - (BOOL)simWantsLarge;
+@property(nonatomic, readonly) CGFloat simFixedHeight;  // everything but the large title
 @end
 @interface UINavigationItem ()
 @property(nonatomic, weak) UINavigationBar *simBar;
@@ -236,7 +237,7 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
 UIColor *SIMBarColor(UITraitCollection *t) {
   return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.085 alpha:0.86] : [UIColor colorWithWhite:0.965 alpha:0.86];
 }
-@implementation UINavigationBar { _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; CAGradientLayer *_fade; }
+@implementation UINavigationBar { _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; CAGradientLayer *_fade; UISearchBar *_search; BOOL _searching; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _back = [_UIBarBackground new];
@@ -253,13 +254,20 @@ UIColor *SIMBarColor(UITraitCollection *t) {
 - (NSString *)accessibilityIdentifier { return super.accessibilityIdentifier ?: self.topItem.title; }
 - (NSArray *)simAccessibilityChildren {
   if (!_content) return @[];
+  if (_content.alpha == 0) return _search ? _search.simAccessibilityChildren : @[];
   [_content layoutIfNeeded];
   NSMutableArray *a = [NSMutableArray new];
   for (UIView *v in _content->_lefts) [a addObject:v];
   if (_simLarge < 10) { UIView *t = _content->_titleView ?: _content->_title; if (t) [a addObject:t]; }
   for (UIView *v in _content->_rights) [a addObject:v];
   if (_simLarge >= 10 && _content->_large) [a addObject:_content->_large];
+  if (_search) [a addObjectsFromArray:_search.simAccessibilityChildren];
   return a;
+}
+- (UISearchController *)simSearch { return self.topItem.searchController; }
+- (CGFloat)simFixedHeight {
+  UISearchController *s = self.simSearch;
+  return !s ? BarHeight() : s.active && s.hidesNavigationBarDuringPresentation ? kSearchHeight : BarHeight() + kSearchHeight;
 }
 - (UINavigationItem *)topItem { return _items.lastObject; }
 - (UINavigationItem *)backItem { return _items.count > 1 ? _items[_items.count - 2] : nil; }
@@ -343,10 +351,18 @@ UIColor *SIMBarColor(UITraitCollection *t) {
   _content = [self simBuild];
   [self addSubview:_content];
   [self simPlaceTitles];
+  UISearchController *sc = self.simSearch;
+  sc.simNav = _simOwner;
+  if (_searching) _content.alpha = 0;
+  if (sc.searchBar != _search) {
+    UISearchBar *gone = _search, *came = _search = sc.searchBar;
+    if (came) { [UIView performWithoutAnimation:^{ came.alpha = 0; [self addSubview:came]; }]; }
+    [UIView animateWithDuration:animated ? kPushTime : 0 animations:^{ came.alpha = 1; gone.alpha = 0; } completion:^(BOOL f) { if (gone != self->_search) [gone removeFromSuperview]; }];
+  } else if (_search) [self bringSubviewToFront:_search];
   if (!animated) { [old removeFromSuperview]; [self setNeedsLayout]; return; }
   CGFloat dx = d * self.bounds.size.width / 3;
   [UIView performWithoutAnimation:^{
-    self->_content.frame = self.bounds;
+    self->_content.frame = CGRectMake(0, 0, self.bounds.size.width, BarHeight() + self->_simLarge);
     [self->_content layoutIfNeeded];
     self->_content.alpha = 0;
     self->_content->_title.transform = self->_content->_large.transform = CGAffineTransformMakeTranslation(dx, 0);
@@ -365,11 +381,17 @@ UIColor *SIMBarColor(UITraitCollection *t) {
   _fade.frame = _back.bounds;
   CGFloat px = 1 / UIScreen.mainScreen.scale;
   _line.frame = CGRectMake(0, top + h, w, px);
-  _content.frame = self.bounds;
+  _content.frame = CGRectMake(0, 0, w, BarHeight() + _simLarge);
+  BOOL searching = _search && self.simSearch.active && self.simSearch.hidesNavigationBarDuringPresentation;
+  if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
+  _content.userInteractionEnabled = !searching;
+  // Measured on iOS 18.0: 1 point below the titles, 8 below the top while searching.
+  _search.frame = CGRectMake(0, searching ? 8 : h - kSearchHeight + 1, w, 36);
   [_content setNeedsLayout];
 }
 - (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e {
   if (!Glass()) return [super pointInside:p withEvent:e];
+  if (_search && CGRectContainsPoint(_search.frame, p)) return YES;
   UIView *v = [_content hitTest:[self convertPoint:p toView:_content] withEvent:e];  // glass bars let touches through between buttons
   return v != nil;
 }
@@ -532,7 +554,7 @@ UIColor *SIMBarColor(UITraitCollection *t) {
 }
 
 #pragma mark Bar layout
-- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] ? kLargeHeight : 0; }
+- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && _navigationBar.simFixedHeight != kSearchHeight ? kLargeHeight : 0; }
 - (void)simLayoutBarFor:(UIScrollView *)s fresh:(BOOL)fresh {
   if (!_wrapper) return;
   CGFloat top = self.view.safeAreaInsets.top, w = self.view.bounds.size.width;
@@ -540,7 +562,7 @@ UIColor *SIMBarColor(UITraitCollection *t) {
   // Under a tall status bar, iOS 18 starts the bar a little above the safe area.
   CGFloat lift = !Glass() && !_navigationBarHidden && top > 50 ? 16.0 / 3 : 0;
   top -= lift;
-  CGFloat h = _navigationBarHidden ? 0 : BarHeight(), large = self.simLargeHeight, shown = large, y = s ? s.contentOffset.y : 0;
+  CGFloat fixed = _navigationBar.simFixedHeight, h = _navigationBarHidden ? 0 : fixed, large = self.simLargeHeight, shown = large, y = s ? s.contentOffset.y : 0;
   // A scroll view that has been placed keeps its position; a new one starts at its top.
   BOOL placed = s && y != 0;
   if (placed) shown = MAX(0, -y - top - h);
@@ -549,9 +571,19 @@ UIColor *SIMBarColor(UITraitCollection *t) {
   s.simTopSlack = large - extra;
   _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, 0, 0);
   if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-  _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -BarHeight() : top, w, BarHeight() + shown);
+  _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -fixed : top, w, fixed + shown);
   _navigationBar.simLarge = shown;
   _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5;
+}
+- (void)simSearchChanged:(UISearchController *)search {
+  UIScrollView *s = [self simScrollOf:_shown];
+  BOOL resting = !s || s.contentOffset.y <= -s.adjustedContentInset.top + 0.5;
+  [UIView animateWithDuration:0.25 animations:^{
+    [self simLayoutBarFor:s fresh:NO];
+    if (resting && s) { [s setContentOffset:CGPointMake(s.contentOffset.x, -s.adjustedContentInset.top - s.simTopSlack)]; [self simLayoutBarFor:s fresh:NO]; }
+    [self->_navigationBar setNeedsLayout];
+    [self->_navigationBar layoutIfNeeded];
+  }];
 }
 - (void)simContentScrolled:(UIScrollView *)s { if (s == [self simScrollOf:_shown]) [self simLayoutBarFor:s fresh:NO]; }
 - (void)viewDidLayoutSubviews {

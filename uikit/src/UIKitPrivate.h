@@ -154,6 +154,27 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 @interface UIContextualAction ()
 @property(nonatomic, copy) void (^simHandler)(UIContextualAction *, UIView *, void (^)(BOOL));
 @end
+/// What the host's keyboard sends.
+@protocol SIMKeyboardClient
+- (void)simType:(NSString *)text;
+- (void)simKey:(NSString *)name;
+@end
+@interface UITextField () <SIMKeyboardClient>
+@property(nonatomic, readonly) UIColor *simPlaceholderColor;
+@end
+int64_t SIMByteIndex(NSString *s, NSUInteger i);
+NSUInteger SIMCharacterIndex(NSString *s, int64_t bytes);
+NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapitalizationType t);
+@interface UINavigationItem (SIMChange)
+- (void)simChanged;
+@end
+@interface UISearchController ()
+@property(nonatomic, weak) UINavigationController *simNav;
+@end
+@interface UINavigationController (SIMSearch)
+- (void)simSearchChanged:(UISearchController *)search;
+@end
+
 /// The system's side margin: 16 points, or 20 on the wider phones.
 UIColor *_Nonnull SIMBarColor(UITraitCollection *_Nonnull t);
 extern CGFloat SIMSideMargin(CGFloat width);

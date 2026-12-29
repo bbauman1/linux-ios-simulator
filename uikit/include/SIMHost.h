@@ -19,6 +19,10 @@ UIKIT_EXTERN void SIMHostTouch(UITouchPhase phase, NSInteger identifier, CGPoint
 UIKIT_EXTERN void SIMHostTap(CGPoint point);
 /// Moves in a straight line for `duration`, then lifts. For a flick, keep it short.
 UIKIT_EXTERN void SIMHostSwipe(CGPoint from, CGPoint to, NSTimeInterval duration);
+/// Types into the first responder, as a hardware keyboard would. "\n" is the return key.
+UIKIT_EXTERN void SIMHostType(NSString *text);
+/// "return", "delete", "left", "right", "up", "down".
+UIKIT_EXTERN void SIMHostKey(NSString *name);
 UIKIT_EXTERN BOOL SIMHostWritePNG(NSString *path);
 /// role, label, identifier, value, frame, children, and enabled: false when
 /// disabled: the format in contracts and test-apps/README.md.

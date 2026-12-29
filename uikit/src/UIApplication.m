@@ -368,6 +368,23 @@ BOOL SIMRender(void) {
   return sr_surface_render(gSurface, gApp.simScreenLayer.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
 }
 SrSurface *SIMScreenSurface(void) { return gSurface; }
+void SIMHostType(NSString *text) {
+  // One character at a time, so that delegates see each change.
+  for (NSUInteger i = 0; i < text.length;) {
+    NSRange r = [text rangeOfComposedCharacterSequenceAtIndex:i];
+    NSString *c = [text substringWithRange:r];
+    id f = gApp.simFirstResponder;
+    if ([c isEqualToString:@"\n"] && [f respondsToSelector:@selector(simKey:)]) [f simKey:@"return"];
+    else if ([f respondsToSelector:@selector(simKey:)]) [f simType:c];
+    else if ([f conformsToProtocol:@protocol(UIKeyInput)]) [f insertText:c];
+    i = NSMaxRange(r);
+  }
+}
+void SIMHostKey(NSString *k) {
+  id f = gApp.simFirstResponder;
+  if ([f respondsToSelector:@selector(simKey:)]) [f simKey:k];
+  else if ([f conformsToProtocol:@protocol(UIKeyInput)]) { if ([k isEqualToString:@"delete"]) [f deleteBackward]; if ([k isEqualToString:@"return"]) [f insertText:@"\n"]; }
+}
 BOOL SIMHostWritePNG(NSString *path) { SIMRender(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
 
 static NSNumber *Rounded(CGFloat v) { return @(round(v * 1000) / 1000); }
