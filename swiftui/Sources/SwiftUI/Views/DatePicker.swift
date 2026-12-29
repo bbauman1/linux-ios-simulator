@@ -20,6 +20,7 @@ public struct DatePicker<Label: View>: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.datePickerStyle) private var style
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
     private init(_ selection: Binding<Date>, _ range: ClosedRange<Date>, _ components: DatePickerComponents, _ label: Label) { (_selection, self.range, self.components, self.label) = (selection, range, components, label) }
     public init(selection: Binding<Date>, displayedComponents: DatePickerComponents = [.hourAndMinute, .date], @ViewBuilder label: () -> Label) {
         self.init(selection, .distantPast ... .distantFuture, displayedComponents, label())
@@ -36,7 +37,7 @@ public struct DatePicker<Label: View>: View {
     private var dates: DateFormats { DateFormats(calendar: calendar, locale: locale, timeZone: timeZone) }
     private func field(_ string: String, _ isOpen: Binding<Bool>) -> some View {
         Text(verbatim: string).foregroundStyle(!isEnabled ? AnyShapeStyle(Color.tertiary) : isOpen.wrappedValue ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(ForegroundStyle()))
-            .padding(.horizontal, 11).frame(height: 34).background(Color.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+            .lineLimit(1).fixedSize().padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 7 : 0, leading: 11, bottom: typeSize.isAccessibilitySize ? 7 : 0, trailing: 11)).frame(minHeight: 34).background(Color.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
             // Not a button, because only the field itself opens it, not the whole list row.
             .onTapGesture { isOpen.wrappedValue = true }
@@ -260,7 +261,7 @@ struct WheelColumn<Row: View>: View {
             }
         }
         .frame(height: Self.height).clipped().contentShape(Rectangle())
-        .interactive { $0.onScroll = { move(-$0.height / Self.step, isEnd: $1) } }
+        .interactive { $0.settlesOnTargets = true; $0.onScroll = { move(-$0.height / Self.step, isEnd: $1) } }
     }
 }
 /// The gray bar behind the selected rows.

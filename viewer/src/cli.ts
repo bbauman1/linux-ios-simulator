@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { actions } from "./actions.ts";
 import { devices } from "./devices.ts";
 import { serveMcp } from "./mcp.ts";
+import { play } from "./play.ts";
 import { serve } from "./server.ts";
 import { call, findSession, saveSession } from "./session.ts";
 import { Simulator } from "./simulator.ts";
@@ -11,11 +12,14 @@ const usage = `Usage:
   simview run [options] -- <app> [args]   Run an app and serve its API and viewer
   simview run [options]                   Wait for an app started elsewhere, such as in a debugger
   simview mcp [options] [-- <app>]        MCP server on stdio, for a running session or a new app
+  simview play <flow.json> --out <folder> [options] -- <app>
+                                          Play a test app's flow.json and save its screenshots and trees
   simview <action> [name=value ...]       Do one thing in the running app
 
 Options:
   --session <name>   Name this session, to run several (default: "default")
   --device <id>      ${Object.keys(devices).join(", ")}
+  --out <folder>     Where play saves its results
   --dark             Start in dark mode
   --port <n>         Port for the API and viewer (default: any free one)
   --host <address>   Address to listen on (default: 127.0.0.1)
@@ -40,6 +44,7 @@ async function main(): Promise<void> {
       device: { type: "string", default: "iphone-17" },
       dark: { type: "boolean", default: false },
       port: { type: "string", default: "0" },
+      out: { type: "string" },
       host: { type: "string", default: "127.0.0.1" },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -57,9 +62,14 @@ async function main(): Promise<void> {
     return session;
   };
 
-  const start = async () => {
+  const chosenDevice = () => {
     const device = Object.hasOwn(devices, options.device) ? devices[options.device] : undefined;
     if (!device) throw new Error(`Unknown device ${options.device}. Choose from ${Object.keys(devices).join(", ")}`);
+    return device;
+  };
+
+  const start = async () => {
+    const device = chosenDevice();
     if (findSession(options.session)) throw new Error(`Session "${options.session}" is already running. Use --session to name another`);
     const sim = new Simulator(app, device, options.dark);
     const server = await serve(sim, { host: options.host, port: Number(options.port) });
@@ -83,6 +93,14 @@ async function main(): Promise<void> {
     if (!app.length) console.log(`Start the app with: SIMLINK_SOCKET=${sim.socketPath}`);
     sim.on("log", (line) => console.log(line.text));
     return; // the server keeps the process running
+  }
+
+  if (command === "play") {
+    const [flow] = rest;
+    if (!flow || !options.out || !app.length) throw new Error("Usage: simview play <flow.json> --out <folder> -- <app>");
+    const failures = await play(flow, options.out, app, chosenDevice(), options.dark);
+    for (const failure of failures) console.error(failure);
+    process.exit(failures.length ? 1 : 0);
   }
 
   if (command === "mcp") {

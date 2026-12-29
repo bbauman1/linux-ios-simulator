@@ -7,9 +7,10 @@ import SimRender
 ///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_SCHEME (light or dark), SIM_ASSETS (an .xcassets
 ///   folder, for apps whose bundle has no compiled Assets.simassets),
 ///   SIM_DEVICE (iphone17 or iphone16), SIM_LABEL (app name)
+/// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
 @_cdecl("swiftui_sim_host_install")
 public func installHost() {
-    MainActor.assumeIsolated { AppHost.run = { FlowRunner(makeRootView: $0).run() } }
+    MainActor.assumeIsolated { AppHost.run = { ProcessInfo.processInfo.environment["SIMLINK_SOCKET"] == nil ? FlowRunner(makeRootView: $0).run() : LiveHost(makeRootView: $0).run() } }
 }
 
 private struct Flow: Decodable {
@@ -18,6 +19,28 @@ private struct Flow: Decodable {
         var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, swipe: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?
     }
     var scenarios: [Scenario]
+}
+
+/// What iOS does before an app's own code runs.
+@MainActor func prepareProcess() {
+    // Apps expect these folders to exist, as they do in an iOS app container.
+    if let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] {
+        for folder in ["Documents", "Library/Caches", "tmp"] { try? FileManager.default.createDirectory(atPath: home + "/" + folder, withIntermediateDirectories: true) }
+    }
+    // `-key value` arguments act as user defaults.
+    let arguments = CommandLine.arguments
+    for (key, value) in zip(arguments, arguments.dropFirst()) where key.hasPrefix("-") {
+        UserDefaults.standard.register(defaults: [String(key.dropFirst()): value])
+    }
+}
+@MainActor func launchValues(isDark: Bool) -> EnvironmentValues {
+    var values = EnvironmentValues()
+    values.colorScheme = isDark ? .dark : .light
+    if let category = UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") {
+        let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
+        if let index = names.firstIndex(of: String(category.dropFirst("UICTContentSizeCategory".count))) { values.dynamicTypeSize = DynamicTypeSize.allCases[index] }
+    }
+    return values
 }
 
 @MainActor private final class FlowRunner {
@@ -40,15 +63,11 @@ private struct Flow: Decodable {
         text = RenderTextEngine(scale: scale)
         assets = AssetCatalog(folder: environment["SIM_ASSETS"].map { URL(fileURLWithPath: $0) }, scale: scale, isDark: isDark)
         SwiftUI.Color.lookUp = { [assets] name, isDark in MainActor.assumeIsolated { assets.color(name, isDark: isDark) } }
-        // Apps expect these folders to exist, as they do in an iOS app container.
-        if let home = environment["CFFIXED_USER_HOME"] {
-            for folder in ["Documents", "Library/Caches", "tmp"] { try? FileManager.default.createDirectory(atPath: home + "/" + folder, withIntermediateDirectories: true) }
-        }
         drawing = Drawing(text: text, assets: assets)
     }
 
     func run() {
-        applyArguments()
+        prepareProcess()
         launch()
         let steps: [Flow.Step]
         if let path = environment["SIM_FLOW"], let data = FileManager.default.contents(atPath: path) {
@@ -62,23 +81,10 @@ private struct Flow: Decodable {
         for step in steps { perform(step) }
         exit(failures == 0 ? 0 : 1)
     }
-    /// `-key value` arguments act as user defaults, as on iOS.
-    private func applyArguments() {
-        let arguments = CommandLine.arguments
-        for (key, value) in zip(arguments, arguments.dropFirst()) where key.hasPrefix("-") {
-            UserDefaults.standard.register(defaults: [String(key.dropFirst()): value])
-        }
-    }
     private func launch() {
         host?.close()
         animator = Animator()
-        var values = EnvironmentValues()
-        values.colorScheme = isDark ? .dark : .light
-        if let category = UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") {
-            let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
-            if let index = names.firstIndex(of: String(category.dropFirst("UICTContentSizeCategory".count))) { values.dynamicTypeSize = DynamicTypeSize.allCases[index] }
-        }
-        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) }, 
+        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: launchValues(isDark: isDark), imageSize: { [assets] in assets.size($0) }, 
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         settle(0.2)
     }
