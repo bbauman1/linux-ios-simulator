@@ -224,7 +224,7 @@ public final class Planner {
         let resourceBundle = key.host || (target.resources.isEmpty && models.isEmpty) ? nil
             : target.package.map { "\($0.name)_\(target.name)" }
         if let resourceBundle, !swift.isEmpty {
-            swift.append(try write(Templates.bundleAccessor(resourceBundle),
+            swift.append(try write(Templates.bundleAccessor(resourceBundle, objcInterop: toolchain.objcInterop),
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
 
