@@ -45,7 +45,7 @@ NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer"
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
-NARROWED = {"UIScrollView": "delegate", "UIPresentationController": "delegate"}
+NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "UIPresentationController": "delegate"}
 CODER = {"UIView", "UIViewController"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
 
