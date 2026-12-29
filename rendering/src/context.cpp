@@ -5,6 +5,7 @@
 #include "include/core/SkBBHFactory.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkDrawable.h"
+#include "include/core/SkGraphics.h"
 #include "include/codec/SkCodec.h"
 #include "include/codec/SkJpegDecoder.h"
 #include "include/codec/SkPngDecoder.h"
@@ -15,6 +16,12 @@
 #include "include/encode/SkPngEncoder.h"
 
 #include <algorithm>
+#include <cmath>
+#include <list>
+#include <mutex>
+
+// Without this Skia draws with its slowest code, whatever the CPU can do.
+[[maybe_unused]] static const bool ready = (SkGraphics::Init(), true);
 
 static float deg(double r) { return (float)(r * 180 / 3.14159265358979323846); }
 
@@ -115,6 +122,93 @@ SkBlendMode blend_mode(int m) {
 SkSamplingOptions sampling(int f) {
     if (f == SR_FILTER_NONE) return SkSamplingOptions(SkFilterMode::kNearest);
     return SkSamplingOptions(SkFilterMode::kLinear, SkMipmapMode::kLinear);
+}
+
+// Images already scaled to the pixels they cover, most recently used first. Scaling a photo takes far longer than copying it,
+// and most images are drawn again at the same size in the next frame.
+namespace {
+class ScaledImages {
+public:
+    struct Key {
+        uint32_t image;
+        float x, y, w, h;  // the part of a pixel it is moved by, and its size in pixels
+        bool smooth;
+        bool operator==(const Key &o) const { return image == o.image && x == o.x && y == o.y && w == o.w && h == o.h && smooth == o.smooth; }
+    };
+    // The scaled image, or null the first time, so that images which change size in every frame leave no copies.
+    sk_sp<SkImage> find(const Key &key, const SkImage *full, const SkSamplingOptions &smp) {
+        {
+            std::lock_guard<std::mutex> hold(lock);
+            auto e = std::find_if(entries.begin(), entries.end(), [&](const Entry &e) { return e.key == key; });
+            if (e == entries.end()) {
+                entries.push_front({key, nullptr});
+                trim();
+                return nullptr;
+            }
+            entries.splice(entries.begin(), entries, e);
+            if (e->scaled) return e->scaled;
+        }
+        const int w = (int)std::ceil(key.x + key.w), h = (int)std::ceil(key.y + key.h);
+        const bool solid = full->isOpaque() && key.x + key.w == w && key.y + key.h == h && key.x == 0 && key.y == 0;
+        auto surface = SkSurfaces::Raster(solid ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h));
+        if (!surface) return nullptr;
+        SkPaint paint;
+        paint.setAntiAlias(key.smooth);
+        surface->getCanvas()->drawImageRect(full, SkRect::MakeXYWH(key.x, key.y, key.w, key.h), smp, &paint);
+        auto scaled = surface->makeImageSnapshot();
+        std::lock_guard<std::mutex> hold(lock);
+        for (auto &e : entries) if (e.key == key && !e.scaled) { e.scaled = scaled; bytes += size(e); break; }
+        trim();
+        return scaled;
+    }
+
+private:
+    struct Entry { Key key; sk_sp<SkImage> scaled; };
+    static size_t size(const Entry &e) { return e.scaled ? (size_t)4 * e.scaled->width() * e.scaled->height() : 0; }
+    void trim() {
+        while (entries.size() > 500 || (bytes > ((size_t)64 << 20) && entries.size() > 1)) {
+            bytes -= size(entries.back());
+            entries.pop_back();
+        }
+    }
+    std::mutex lock;
+    std::list<Entry> entries;
+    size_t bytes = 0;
+};
+}  // namespace
+
+void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels) {
+    static ScaledImages &cache = *new ScaledImages;
+    const SkMatrix m = canvas->getTotalMatrix();
+    const bool upright = m.isScaleTranslate() && m.getScaleX() > 0 && m.getScaleY() > 0;
+    // A recording can be drawn at any size later, so its own matrix says nothing about pixels.
+    in_pixels = in_pixels || canvas->imageInfo().colorType() != kUnknown_SkColorType;
+    if (in_pixels && upright && smp.filter == SkFilterMode::kLinear && paint.asBlendMode() == SkBlendMode::kSrcOver && !paint.getMaskFilter() && !paint.getImageFilter()) {
+        // To 1/256 of a pixel, since the same place comes out slightly different at another scroll position.
+        auto near = [](float v) { return std::round(v * 256) / 256; };
+        const SkRect d = m.mapRect(r);
+        const float x = near(d.fLeft), y = near(d.fTop), w = near(d.width()), h = near(d.height());
+        const bool resized = w != image->width() || h != image->height();
+        if (resized && w >= 1 && h >= 1 && w * h < 4e6f && !canvas->quickReject(r)) {
+            const float left = std::floor(x), top = std::floor(y);
+            if (auto scaled = cache.find({image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias()}, image, smp)) {
+                canvas->save();
+                canvas->setMatrix(SkMatrix::Translate(left, top));
+                SkPixmap all, part;
+                SkIRect seen = canvas->getDeviceClipBounds().makeOffset(-(int)left, -(int)top);
+                if (canvas->isClipRect() || !scaled->peekPixels(&all)) canvas->drawImage(scaled.get(), 0, 0, SkSamplingOptions(), &paint);
+                // Skia copies pixels much faster where no curved edge of the clip is near, which it finds out for each image.
+                else if (seen.intersect(all.bounds())) for (int at = seen.top(); at < seen.bottom(); at += 32) {
+                    if (!all.extractSubset(&part, SkIRect::MakeLTRB(seen.left(), at, seen.right(), std::min(seen.bottom(), at + 32)))) break;
+                    auto strip = SkImages::RasterFromPixmap(part, [](const void *, void *owner) { ((SkImage *)owner)->unref(); }, SkRef(scaled.get()));
+                    canvas->drawImage(strip, (float)seen.left(), (float)at, SkSamplingOptions(), &paint);
+                }
+                canvas->restore();
+                return;
+            }
+        }
+    }
+    canvas->drawImageRect(image, r, smp, &paint);
 }
 sk_sp<SkColorFilter> tint_filter(SkColor4f c) { return SkColorFilters::Blend(c, SkColorSpace::MakeSRGB(), SkBlendMode::kSrcIn); }
 sk_sp<SkColorFilter> matrix_filter(const double *m) {
@@ -422,14 +516,14 @@ void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
     SkPaint p = c->image_paint();
-    c->canvas->drawImageRect(i->image, sk(r), sampling(c->s().filter), &p);
+    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, !c->recorder);
 }
 void sr_context_draw_image_tinted(SrContext *c, const SrImage *i, SrRect r, SrColor tint) {
     NEED_CANVAS();
     if (!i) return;
     SkPaint p = c->image_paint();
     p.setColorFilter(tint_filter(sk(tint)));
-    c->canvas->drawImageRect(i->image, sk(r), sampling(c->s().filter), &p);
+    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, !c->recorder);
 }
 void sr_context_draw_image_nine(SrContext *c, const SrImage *i, double top, double left, double bottom, double right, SrRect r) {
     NEED_CANVAS();
