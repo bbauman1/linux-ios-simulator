@@ -348,6 +348,9 @@ SR_API SrTextLayout *sr_text_layout_create(const SrText *, const SrParagraphStyl
 // Tight size: longest line and total height, not rounded. UILabel rounds this
 // up to whole pixels.
 SR_API SrSize sr_text_layout_size(const SrTextLayout *);
+// The same width, but counting the space at which a line wraps. SwiftUI's Text
+// reports this one.
+SR_API double sr_text_layout_width_with_spaces(const SrTextLayout *);
 SR_API double sr_text_layout_min_width(const SrTextLayout *);  // longest unbreakable piece
 SR_API double sr_text_layout_ideal_width(const SrTextLayout *);  // width without wrapping
 SR_API bool sr_text_layout_is_truncated(const SrTextLayout *);
@@ -436,6 +439,12 @@ typedef enum {
     // On a plain layer around several glass layers: they are drawn as one, below all of this layer's sublayers, and those
     // closer than about half this distance flow together. UIGlassContainerEffect.spacing, GlassEffectContainer(spacing:).
     SR_GLASS_SPACING,       // 1: 0 (not a container)
+    // The layer's clock (CAMediaTiming). Its time is (parent's time - begin) * speed + offset, where the root's parent has
+    // the time passed to render, tick and the like. Animations on it and below run on that time. Not animatable.
+    // Speed 0 stops the clock; the offset then picks the moment to show.
+    SR_SPEED,               // 1: 1
+    SR_TIME_OFFSET,         // 1: 0
+    SR_BEGIN_TIME,          // 1: 0
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
@@ -481,6 +490,8 @@ SR_API SrLayer *sr_layer_child(const SrLayer *, int32_t index);  // not retained
 
 // Geometry. With `time`, uses presentation values; pass NAN for model values.
 SR_API bool sr_layer_convert_point(const SrLayer *from, const SrLayer *to, SrPoint, double time, SrPoint *out);  // NULL `to`/`from`: the root's superlayer space
+// The time on this layer's clock when the root is given `time`: CACurrentMediaTime() to convertTime(_:from: nil).
+SR_API double sr_layer_convert_time(const SrLayer *, double time);
 SR_API SrLayer *sr_layer_hit_test(SrLayer *, SrPoint in_superlayer, double time);  // deepest layer, not retained
 
 // Brightness behind a glass layer or container when it was last drawn, 0...1, or -1 if it never was. Small glass such as
@@ -515,7 +526,8 @@ SR_API void sr_animation_set_additive(SrAnimation *, bool);
 typedef void (*SrAnimationCompletion)(void *user, bool finished);
 SR_API void sr_animation_set_completion(SrAnimation *, SrAnimationCompletion, void *user);
 
-// Starts at `begin_time` (absolute, so now + delay). An animation belongs to
+// Starts at `begin_time` on the layer's clock, so sr_layer_convert_time(layer, now) + delay. That is now + delay unless
+// the layer or one above it has its own SR_SPEED, SR_TIME_OFFSET or SR_BEGIN_TIME. An animation belongs to
 // one layer; adding with a key already in use replaces that one. NULL key: anonymous.
 SR_API void sr_layer_add_animation(SrLayer *, SrAnimation *, const char *key, double begin_time);
 SR_API void sr_layer_remove_animation(SrLayer *, const char *key);

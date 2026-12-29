@@ -1,0 +1,106 @@
+import Foundation
+
+/// Pixels made while the app runs, in premultiplied RGBA with 8 bits per component.
+@_spi(Host) public final class PixelImage: Hashable, Sendable {
+    public let width: Int, height: Int, rgba: Data
+    init(width: Int, height: Int, rgba: Data) { (self.width, self.height, self.rgba) = (width, height, rgba) }
+    public static func == (a: PixelImage, b: PixelImage) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+
+// The shared Core Graphics types come from frameworks/. The core also builds without them, because
+// they need the rendering engine. Then it has only the two names that its own interface uses.
+#if canImport(CoreGraphics)
+@_exported import CoreGraphics
+
+extension Path {
+    public init(_ path: CGPath) {
+        self.init()
+        path.applyWithBlock {
+            let p = $0.pointee.points
+            switch $0.pointee.type {
+            case .moveToPoint: move(to: p[0])
+            case .addLineToPoint: addLine(to: p[0])
+            case .addQuadCurveToPoint: addQuadCurve(to: p[1], control: p[0])
+            case .addCurveToPoint: addCurve(to: p[2], control1: p[0], control2: p[1])
+            case .closeSubpath: closeSubpath()
+            }
+        }
+    }
+    public init(_ path: CGMutablePath) { self.init(path as CGPath) }
+    public var cgPath: CGPath {
+        let path = CGMutablePath()
+        for element in elements {
+            switch element {
+            case .move(let p): path.move(to: p)
+            case .line(let p): path.addLine(to: p)
+            case .quadCurve(let p, let c): path.addQuadCurve(to: p, control: c)
+            case .curve(let p, let a, let b): path.addCurve(to: p, control1: a, control2: b)
+            case .closeSubpath: path.closeSubpath()
+            }
+        }
+        return path
+    }
+    public func applying(_ transform: CGAffineTransform) -> Path { mapPoints { $0.applying(transform) } }
+    public mutating func addPath(_ path: Path, transform: CGAffineTransform) { addPath(path.applying(transform)) }
+    public func strokedPath(_ style: StrokeStyle) -> Path {
+        let path = style.dash.isEmpty ? cgPath : cgPath.copy(dashingWithPhase: style.dashPhase, lengths: style.dash)
+        return Path(path.copy(strokingWithWidth: style.lineWidth, lineCap: style.lineCap, lineJoin: style.lineJoin, miterLimit: style.miterLimit))
+    }
+    public func union(_ other: Path, eoFill: Bool = false) -> Path { Path(cgPath.union(other.cgPath, using: eoFill ? .evenOdd : .winding)) }
+    public func intersection(_ other: Path, eoFill: Bool = false) -> Path { Path(cgPath.intersection(other.cgPath, using: eoFill ? .evenOdd : .winding)) }
+    public func subtracting(_ other: Path, eoFill: Bool = false) -> Path { Path(cgPath.subtracting(other.cgPath, using: eoFill ? .evenOdd : .winding)) }
+    public func symmetricDifference(_ other: Path, eoFill: Bool = false) -> Path { Path(cgPath.symmetricDifference(other.cgPath, using: eoFill ? .evenOdd : .winding)) }
+}
+
+extension PixelImage {
+    convenience init?(_ image: CGImage) {
+        let format = CGImageAlphaInfo.premultipliedLast.rawValue
+        guard let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: format) else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        self.init(context)
+    }
+    convenience init?(_ context: CGContext) {
+        guard let data = context.data else { return nil }
+        self.init(width: context.width, height: context.height, rgba: Data(bytes: data, count: context.width * context.height * 4))
+    }
+}
+extension Image {
+    nonisolated public init(decorative image: CGImage, scale: CGFloat, orientation: Orientation = .up) { self.init(pixels: PixelImage(image), scale: scale, label: nil) }
+    nonisolated public init(_ image: CGImage, scale: CGFloat, orientation: Orientation = .up, label: Text) { self.init(pixels: PixelImage(image), scale: scale, label: label) }
+    /// Only `up` is drawn as asked. The others are shown as stored.
+    public enum Orientation: UInt8, CaseIterable, Hashable, Sendable { case up, upMirrored, down, downMirrored, leftMirrored, right, rightMirrored, left }
+}
+extension Color {
+    nonisolated public init(cgColor: CGColor) {
+        let c = (cgColor.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil) ?? cgColor).components ?? [0, 0, 0, 1]
+        if c.count >= 4 { self.init(red: c[0], green: c[1], blue: c[2], opacity: c[3]) } else { self.init(white: c[0], opacity: c.last ?? 1) }
+    }
+}
+extension Color.Resolved {
+    public var cgColor: CGColor { CGColor(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(opacity)) }
+}
+extension GraphicsContext {
+    public var transform: CGAffineTransform {
+        get { CGAffineTransform(a: matrix.a, b: matrix.b, c: matrix.c, d: matrix.d, tx: matrix.tx, ty: matrix.ty) }
+        set { matrix = (newValue.a, newValue.b, newValue.c, newValue.d, newValue.tx, newValue.ty) }
+    }
+    public mutating func concatenate(_ matrix: CGAffineTransform) { transform = matrix.concatenating(transform) }
+    /// Draws into a bitmap of the canvas' size, which then becomes one of its images.
+    public func withCGContext(content: (CGContext) throws -> Void) rethrows {
+        let scale = environment.displayScale, width = Int((bounds.width * scale).rounded(.up)), height = Int((bounds.height * scale).rounded(.up))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        // SwiftUI's y axis points down.
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: scale, y: -scale)
+        context.concatenate(transform)
+        try content(context)
+        guard let pixels = PixelImage(context) else { return }
+        add(.image(.pixels(pixels, label: nil), ImageDrawing()), frame: CGRect(x: 0, y: 0, width: CGFloat(width) / scale, height: CGFloat(height) / scale))
+    }
+}
+#else
+public enum CGLineCap: Int32, Sendable { case butt, round, square }
+public enum CGLineJoin: Int32, Sendable { case miter, round, bevel }
+public typealias CFTimeInterval = Double
+#endif

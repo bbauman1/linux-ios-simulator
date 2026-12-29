@@ -7,7 +7,37 @@ public struct InlinePresentationIntent: OptionSet, Hashable, Codable, Sendable {
   public static let softBreak = Self(rawValue: 64), lineBreak = Self(rawValue: 128), inlineHTML = Self(rawValue: 256), blockHTML = Self(rawValue: 512)
 }
 
+/// The blocks that a piece of Markdown text is in, the innermost first.
+public struct PresentationIntent: Hashable, Codable, Sendable, CustomDebugStringConvertible {
+  public struct TableColumn: Hashable, Codable, Sendable { public enum Alignment: Int, Codable, Sendable { case left, center, right }; public var alignment: Alignment }
+  public enum Kind: Hashable, Codable, Sendable, CustomDebugStringConvertible {
+    case paragraph, header(level: Int), orderedList, unorderedList, listItem(ordinal: Int), codeBlock(languageHint: String?), blockQuote, thematicBreak
+    case table(columns: [TableColumn]), tableHeaderRow, tableRow(rowIndex: Int), tableCell(columnIndex: Int)
+    public var debugDescription: String {
+      switch self {
+      case .paragraph: "paragraph"; case .header(let level): "header \(level)"; case .orderedList: "orderedList"; case .unorderedList: "unorderedList"
+      case .listItem(let ordinal): "listItem \(ordinal)"; case .codeBlock(let hint): "codeBlock '\(hint ?? "")'"; case .blockQuote: "blockQuote"; case .thematicBreak: "thematicBreak"
+      case .table(let columns): "table \(columns.count)"; case .tableHeaderRow: "tableHeaderRow"; case .tableRow(let index): "tableRow \(index)"; case .tableCell(let index): "tableCell \(index)"
+      }
+    }
+  }
+  public struct IntentType: Hashable, Codable, Sendable, CustomDebugStringConvertible {
+    public var kind: Kind, identity: Int
+    public init(kind: Kind, identity: Int) { self.kind = kind; self.identity = identity }
+    public var debugDescription: String { "\(kind.debugDescription) (id \(identity))" }
+  }
+  public var components: [IntentType]
+  public init(types: [IntentType]) { components = types }
+  public init(_ kind: Kind, identity: Int, parent: PresentationIntent? = nil) { components = [IntentType(kind: kind, identity: identity)] + (parent?.components ?? []) }
+  public var indentationLevel: Int { components.count { switch $0.kind { case .orderedList, .unorderedList, .blockQuote: true; default: false } } }
+  public var debugDescription: String { "[" + components.map(\.debugDescription).joined(separator: ", ") + "]" }
+}
+
 extension AttributeScopes.FoundationAttributes {
+  public enum PresentationIntentAttribute: CodableAttributedStringKey {
+    public typealias Value = PresentationIntent
+    public static let name = "NSPresentationIntent"
+  }
   public enum InlinePresentationIntentAttribute: CodableAttributedStringKey {
     public typealias Value = InlinePresentationIntent
     public static let name = "NSInlinePresentationIntent"
@@ -17,6 +47,7 @@ extension AttributeScopes {
   /// The part of Apple's Foundation attributes that Linux Foundation leaves out.
   public struct FoundationAdditionsAttributes: AttributeScope {
     public let inlinePresentationIntent: FoundationAttributes.InlinePresentationIntentAttribute
+    public let presentationIntent: FoundationAttributes.PresentationIntentAttribute
   }
 }
 extension AttributeDynamicLookup {
@@ -34,14 +65,15 @@ extension AttributedString {
       self.languageCode = languageCode; self.appliesSourcePositionAttributes = appliesSourcePositionAttributes
     }
   }
-  /// Emphasis, code, links and strikethrough. Of blocks, only paragraphs are told apart: headings and lists lose their marks but get no attributes.
+  /// Reads emphasis, code, links and strikethrough, and in full Markdown also paragraphs, headings, lists, quotes and code blocks.
+  /// Lists inside lists and tables are not told apart.
   public init(markdown: String, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-    switch options.interpretedSyntax {
-    case .inlineOnlyPreservingWhitespace: self = InlineMarkdown.parse(markdown, keepsWhitespace: true, baseURL)
-    case .inlineOnly: self = InlineMarkdown.parse(markdown, keepsWhitespace: false, baseURL)
-    case .full:
-      self.init()
-      for block in InlineMarkdown.blocks(markdown) { append(InlineMarkdown.parse(block, keepsWhitespace: false, baseURL)) }
+    guard case .full = options.interpretedSyntax else { self = InlineMarkdown.parse(markdown, keepsWhitespace: true, baseURL); return }
+    self.init()
+    for block in InlineMarkdown.blocks(markdown) {
+      var text = block.isCode ? AttributedString(block.text) : InlineMarkdown.parse(block.text, keepsWhitespace: false, baseURL)
+      text[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self] = block.intent
+      append(text)
     }
   }
   public init(markdown: Data, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
@@ -59,17 +91,42 @@ enum InlineMarkdown {
     init(_ text: String, _ intent: InlinePresentationIntent = []) { self.text = text; style = Style(intent: intent) }
   }
 
-  static func blocks(_ text: String) -> [String] {
-    var result: [String] = [], paragraph: [String] = []
-    func close() { if !paragraph.isEmpty { result.append(paragraph.joined(separator: "\n")); paragraph = [] } }
+  struct Block { var text: String, intent: PresentationIntent; var isCode = false }
+  static func blocks(_ text: String) -> [Block] {
+    var result: [Block] = [], paragraph: [String] = [], id = 0, fence: (mark: String, hint: String, lines: [String])?
+    var outer: PresentationIntent?, item = 0   // the list or quote that lines belong to
+    func made(_ kind: PresentationIntent.Kind, _ parent: PresentationIntent? = nil) -> PresentationIntent { id += 1; return PresentationIntent(kind, identity: id, parent: parent) }
+    var inside: PresentationIntent?
+    func close() { if !paragraph.isEmpty { result.append(Block(text: paragraph.joined(separator: "\n"), intent: made(.paragraph, inside))); paragraph = [] } }
+    func leave() { close(); outer = nil; inside = nil }
     for line in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
       let trimmed = line.drop { $0 == " " }
-      if trimmed.isEmpty { close(); continue }
-      if let heading = trimmed.firstMatch(of: /^#{1,6}(?: +(.*?))?(?: +#+)? *$/) { close(); if let text = heading.1 { result.append(String(text)) }; continue }
-      if let item = trimmed.firstMatch(of: /^(?:[-*+]|\d{1,9}[.)]) +(.*)$/) { close(); paragraph = [String(item.1)]; continue }
-      if let quote = trimmed.firstMatch(of: /^> ?(.*)$/) { paragraph.append(String(quote.1)); continue }
+      if let open = fence {
+        if trimmed.hasPrefix(open.mark) { result.append(Block(text: open.lines.map { $0 + "\n" }.joined(), intent: made(.codeBlock(languageHint: open.hint.isEmpty ? nil : open.hint), inside), isCode: true)); fence = nil }
+        else { fence!.lines.append(line) }
+        continue
+      }
+      if trimmed.isEmpty { close(); if case .blockQuote? = outer?.components.first?.kind { leave() }; continue }
+      if let start = trimmed.firstMatch(of: /^(```|~~~) *(\S*)/) { close(); fence = (String(start.1), String(start.2), []); continue }
+      if trimmed.wholeMatch(of: /(?:\* *){3,}|(?:- *){3,}|(?:_ *){3,}/) != nil { leave(); result.append(Block(text: "\u{2E3B}", intent: made(.thematicBreak), isCode: true)); continue }
+      if let heading = trimmed.firstMatch(of: /^(#{1,6})(?: +(.*?))?(?: +#+)? *$/) {
+        leave(); if let text = heading.2 { result.append(Block(text: String(text), intent: made(.header(level: heading.1.count)))) }; continue
+      }
+      if let entry = trimmed.firstMatch(of: /^(?:[-*+]|(\d{1,9})[.)]) +(.*)$/) {
+        close()
+        let kind: PresentationIntent.Kind = entry.1 == nil ? .unorderedList : .orderedList
+        if outer?.components.first?.kind != kind { outer = made(kind); item = entry.1.flatMap { Int($0) }.map { $0 - 1 } ?? 0 }
+        item += 1; inside = made(.listItem(ordinal: item), outer); paragraph = [String(entry.2)]; continue
+      }
+      if let quote = trimmed.firstMatch(of: /^> ?(.*)$/) {
+        if outer?.components.first?.kind != .blockQuote { leave(); outer = made(.blockQuote); inside = outer }
+        paragraph.append(String(quote.1)); continue
+      }
+      // A line after an empty one that is not indented ends the list.
+      if paragraph.isEmpty, !line.hasPrefix(" ") { leave() }
       paragraph.append(String(trimmed))
     }
+    if let open = fence { result.append(Block(text: open.lines.map { $0 + "\n" }.joined(), intent: made(.codeBlock(languageHint: open.hint.isEmpty ? nil : open.hint)), isCode: true)) }
     close()
     return result
   }
@@ -135,6 +192,13 @@ enum InlineMarkdown {
         while plain.last == " " { plain.removeLast() }
         flush(); nodes.append(hard ? Node("\n", .lineBreak) : Node(" ", .softBreak)); i += 1
         while i < text.count, text[i] == " " { i += 1 }
+      case "h" where i == 0 || !(text[i - 1].isLetter || text[i - 1].isNumber):
+        // A bare web address is a link too, without the punctuation at its end.
+        let rest = String(text[i...])
+        guard let match = rest.prefixMatch(of: /https?:\/\/[^\s<]+/) else { plain.append(c); i += 1; continue }
+        var address = String(match.0)
+        while let last = address.last, "?!.,:*_~'\"".contains(last) || (last == ")" && address.count(where: { $0 == ")" }) > address.count(where: { $0 == "(" })) { address.removeLast() }
+        flush(); let node = Node(address); node.style.link = URL(string: address); nodes.append(node); i += address.count
       default: plain.append(c); i += 1
       }
     }

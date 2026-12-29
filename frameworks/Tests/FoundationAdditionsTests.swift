@@ -74,8 +74,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     }
     same(try runs("**b** *i* `c*` ~~s~~"), "b:2| :0|i:1| :0|c*:4| :0|s:32", "kinds"); same(try runs("***x***"), "x:3", "both"); same(try runs("a_b_c 2 * 3 **open"), "a_b_c 2 * 3 **open:0", "not marks")
     same(try runs("see [the **site**](https://a.co/x_(y) \"T\")!"), "see :0|the :0→https://a.co/x_(y)|site:2→https://a.co/x_(y)|!:0", "link"); same(try runs("1 \\* 2"), "1 * 2:0", "escape")
-    same(try runs("<https://a.co> [x"), "https://a.co:0→https://a.co| [x:0", "autolink"); same(try runs("# Head\n\n- one\n- two", .full), "Headonetwo:0", "blocks")
-    same(try runs("*a **b** c*"), "a :1|b:3| c:1", "nested"); same(try runs("a\n b", .inlineOnlyPreservingWhitespace), "a\n b:0", "white space kept")
+    same(try runs("<https://a.co> [x"), "https://a.co:0→https://a.co| [x:0", "autolink"); same(try runs("# Head\n\n- one\n- two", .full), "Head:0|one:0|two:0", "blocks")
+    same(try runs("*a **b** c*"), "a :1|b:3| c:1", "nested"); same(try runs("a\n b", .full), "a:0| :64|b:0", "soft break"); same(try runs("a\n b", .inlineOnlyPreservingWhitespace), "a\n b:0", "white space kept")
   }
 
   static func detector() throws {
@@ -83,8 +83,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     func found(_ text: String) -> String {
       detector.matches(in: text, options: [], range: NSRange(text.startIndex..., in: text)).map { "\((text as NSString).substring(with: $0.range))=\($0.url?.absoluteString ?? $0.phoneNumber ?? "")" }.joined(separator: " ")
     }
-    same(found("See https://example.com/a?b=c."), "https://example.com/a?b=c=https://example.com/a?b=c", "address"); same(found("(www.example.com/x_(y))"), "www.example.com/x_(y)=http://www.example.com/x_(y)", "brackets")
-    same(found("mail bob@example.com now"), "bob@example.com=mailto:bob@example.com", "mail"); same(found("👍 example.org"), "example.org=http://example.org", "after an emoji")
+    same(found("See https://example.com/a?b=c."), "https://example.com/a?b=c=https://example.com/a?b=c", "address"); same(found("(www.example.com/x_(y))"), "www.example.com/x_(y)=https://www.example.com/x_(y)", "brackets")
+    same(found("mail bob@example.com now"), "bob@example.com=mailto:bob@example.com", "mail"); same(found("👍 example.org"), "example.org=https://example.org", "after an emoji")
     same(found("file.txt a.b 1.2.3 x@y https://"), "", "not links"); same(found("call (555) 123-4567 on 2024-01-02"), "(555) 123-4567=(555) 123-4567", "phone")
     check((try? NSDataDetector(types: 0)) == nil, "no types")
   }
