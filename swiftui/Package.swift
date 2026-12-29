@@ -18,7 +18,9 @@ var targets: [Target] = [
 if let engine = Context.environment["SIMRENDER_DIR"], let symbols = Context.environment["SIMSYMBOLS_DIR"] {
     let libraries = [engine, symbols].flatMap { ["-L", $0 + "/lib", "-Xlinker", "-rpath", "-Xlinker", $0 + "/lib"] }
     targets += [
-        .target(name: "SimRenderHost", dependencies: ["SwiftUI"], swiftSettings: settings + [.unsafeFlags(["-I", engine + "/include", "-I", symbols + "/include"])],
+        // A link to viewer/link: the connection to the viewer.
+        .target(name: "SimLink", publicHeadersPath: "."),
+        .target(name: "SimRenderHost", dependencies: ["SwiftUI", "SimLink"], swiftSettings: settings + [.unsafeFlags(["-I", engine + "/include", "-I", symbols + "/include"])],
                 linkerSettings: [.unsafeFlags(libraries), .linkedLibrary("simrender"), .linkedLibrary("simsymbols")]),
         .target(name: "HostAutostart", dependencies: ["SimRenderHost"]),
     ]

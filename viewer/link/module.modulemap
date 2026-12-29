@@ -1,0 +1,4 @@
+module SimLink {
+  header "simlink.h"
+  export *
+}
