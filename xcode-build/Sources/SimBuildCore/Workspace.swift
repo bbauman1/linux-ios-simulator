@@ -9,6 +9,8 @@ public struct LoadOptions {
     /// Reading a package runs its manifest, and may download other packages.
     public var readPackages: Bool
     public var updatePackages = false
+    /// The simbuild program. With it, manifests are read as they are on a Mac.
+    public var tool: String?
 
     public init(context: SettingsContext = SettingsContext(), locations: BuildLocations, toolchain: Toolchain = Toolchain(),
                 overrides: [String: String] = [:], readPackages: Bool = true) {

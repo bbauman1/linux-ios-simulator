@@ -53,6 +53,12 @@ Every action first resolves its target in the accessibility tree, sends real tou
 waits until the app is idle and returns the new tree. If an app stays busy, the result
 says it had not settled.
 
+## Playing test scripts
+
+`simview play <flow.json> --out <folder> -- <app>` plays a script from `test-apps/` with real touches. It saves every
+`shot` as `<name>-<light|dark>.png` and `.json`, named like the references there. Each scenario starts with an empty home
+folder. It exits with 1 if a step failed.
+
 ## HTTP
 
 `POST /api/<action>` with a JSON body and `Authorization: Bearer <token>`. The token is in
@@ -76,6 +82,7 @@ npm test        # needs Chromium for the viewer tests, which are skipped without
 | `link/simlink.[ch]` | App side of the link, plain C with no dependencies |
 | `src/link.ts`, `src/simulator.ts` | Server side of the link, and the app process |
 | `src/actions.ts` | The table of actions that HTTP, MCP and the command line share |
+| `src/play.ts` | Plays the `flow.json` scripts of `test-apps/` |
 | `src/tree.ts`, `src/framebuffer.ts` | Finding elements; PNG and stream encoding |
 | `src/server.ts`, `src/mcp.ts`, `src/cli.ts` | The three ways in |
 | `web/` | The viewer page, with no build step |

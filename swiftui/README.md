@@ -44,6 +44,7 @@ iOS 26 and later is not attempted yet. App 07 needs UIKit.
 | `SwiftUI/Views`, `Modifiers`, `Style` | The public API |
 | `SwiftUI/Host` | `ViewHost` and the boundary to the outside |
 | `SimRenderHost` | Text measuring, drawing and the `flow.json` player on the rendering engine. Built only when it is available |
+| `SimRenderHost/LiveHost.swift` | Runs an app live in the viewer when `SIMLINK_SOCKET` is set. `SimLink` is a link to `viewer/link` |
 | `HostAutostart` | Installs that host before an app's `main` |
 
 An update goes: a state change marks the nodes that read it, `ViewHost.render()` re-runs their bodies, layout items are
