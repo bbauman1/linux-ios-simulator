@@ -118,10 +118,35 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 
 @interface UICollectionViewListCell () <SIMSwipeCell>
 @end
+@implementation UICellAccessoryOutlineDisclosure
+@end
+// The arrow sits a little off the point it turns around.
+static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGAffineTransformMakeRotation(open ? M_PI_2 : 0), 0.83, 0); }
+/// The arrow of a branch, in a square that is easy to hit.
+@interface SIMOutlineArrow : UIControl
+@property(nonatomic, readonly) UIImageView *arrow;
+@end
+@implementation SIMOutlineArrow
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:CGRectMake(0, 0, 44, 44)])) {
+    _arrow = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.forward"]];
+    _arrow.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightBold];
+    [_arrow sizeToFit];
+    _arrow.center = CGPointMake(22, 22);
+    _arrow.accessibilityLabel = @"Forward";
+    [self addSubview:_arrow];
+  }
+  return self;
+}
+@end
 @implementation UICollectionViewListCell {
   UIView *_back, *_line;
   NSMutableArray<UIView *> *_extras;
   UISwipeActionPullView *_pull;
+  SIMOutlineArrow *_arrow;
+  UICellAccessoryOutlineDisclosure *_outline;
+  NSInteger _level;
+  BOOL _open;
 }
 @synthesize simSwipe = _simSwipe, simActions = _simActions;
 - (void)simSetUp {
@@ -147,17 +172,33 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
       : r.footer ? [UIListContentConfiguration groupedFooterConfiguration]
       : r.look == UICollectionLayoutListAppearancePlain ? [UIListContentConfiguration plainHeaderConfiguration] : [UIListContentConfiguration groupedHeaderConfiguration];
   NSDirectionalEdgeInsets m = c.directionalLayoutMargins;
-  m.leading = m.trailing = 16;
+  m.leading = m.trailing = r.on && r.look == UICollectionLayoutListAppearanceInsetGrouped && !Now() ? 20 : 16;
   if ((r.header || r.footer) && r.look == UICollectionLayoutListAppearanceInsetGrouped && !Now()) m.leading = m.trailing = 36;
   c.directionalLayoutMargins = m;
   return c;
 }
+- (BOOL)simTapToggles { return _outline && (_outline.style == UICellAccessoryOutlineDisclosureStyleHeader || (_outline.style == UICellAccessoryOutlineDisclosureStyleAutomatic && self.simRow.header)); }
+- (void)simToggle {
+  if (_outline.actionHandler) { _outline.actionHandler(); return; }
+  id d = self.simCollection.dataSource;
+  if ([d isKindOfClass:[UICollectionViewDiffableDataSource class]]) [d simToggleAt:[self.simCollection indexPathForCell:self]];
+}
+// The tree sets the level unless the app chose another.
+- (void)simShowLevel:(NSInteger)l open:(BOOL)open {
+  if (_indentationLevel == _level) self.indentationLevel = l;
+  _level = l;
+  if (open == _open) return;
+  _open = open;
+  _arrow.arrow.transform = Turn(open);
+}
+- (UIAccessibilityTraits)accessibilityTraits { return super.accessibilityTraits | (self.simTapToggles ? UIAccessibilityTraitButton : 0); }
 - (void)setIndentationLevel:(NSInteger)l { _indentationLevel = l; [self setNeedsLayout]; }
 - (void)setAccessories:(NSArray *)a animated:(BOOL)animated { self.accessories = a; }
 - (void)setAccessories:(NSArray<UICellAccessory *> *)a {
   _accessories = [a copy];
   for (UIView *v in _extras) [v removeFromSuperview];
   [_extras removeAllObjects];
+  _arrow = nil; _outline = nil;
   for (UICellAccessory *x in a) {
     UIView *v;
     if ([x isKindOfClass:[UICellAccessoryLabel class]]) {
@@ -165,7 +206,15 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
       l.text = ((UICellAccessoryLabel *)x).text; l.font = ((UICellAccessoryLabel *)x).font; l.textColor = x.tintColor ?: UIColor.secondaryLabelColor;
       v = l;
     } else if ([x isKindOfClass:[UICellAccessoryCustomView class]]) v = ((UICellAccessoryCustomView *)x).customView;
-    else {
+    else if ([x isKindOfClass:[UICellAccessoryOutlineDisclosure class]]) {
+      _outline = (UICellAccessoryOutlineDisclosure *)x;
+      _arrow = [SIMOutlineArrow new];
+      if (x.tintColor) _arrow.tintColor = x.tintColor;
+      _arrow.arrow.transform = Turn(_open);
+      _arrow.userInteractionEnabled = !self.simTapToggles;
+      [_arrow addTarget:self action:@selector(simToggle) forControlEvents:UIControlEventTouchUpInside];
+      v = _arrow;
+    } else {
       BOOL check = [x isKindOfClass:[UICellAccessoryCheckmark class]];
       UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:check ? @"checkmark" : @"chevron.right"]];
       i.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:check ? 17 : 14 weight:UIImageSymbolWeightSemibold];
@@ -180,7 +229,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   [self setNeedsLayout];
 }
 - (CGFloat)simContentWidth:(CGFloat)w {
-  for (UIView *v in _extras) w -= v.bounds.size.width + 10;
+  for (UIView *v in _extras) w -= v == _arrow ? 35 : v.bounds.size.width + 10;
   return _extras.count ? w - 10 : w;
 }
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)a {
@@ -220,6 +269,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   CGFloat x = b.size.width - 20 + dx;
   for (UIView *v in _extras.reverseObjectEnumerator) {
     CGSize s = v.bounds.size;
+    if (v == _arrow) { v.frame = CGRectMake(PX(x - 29), PX((b.size.height - 44) / 2), 44, 44); x -= 35; continue; }
     v.frame = CGRectMake(PX(x - s.width), PX((b.size.height - s.height) / 2), s.width, s.height);
     x -= s.width + 10;
   }

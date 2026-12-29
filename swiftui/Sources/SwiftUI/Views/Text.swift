@@ -292,7 +292,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         widths.append(line)
         var lines = widths.count
         if let max = text.lineLimit { lines = min(lines, Swift.max(max, 1)) }
-        if let height = proposal.height, height.isFinite { lines = min(lines, max(1, Int((height + text.lineSpacing + 0.5) / (lineHeight + text.lineSpacing)))) }
+        if let height = proposal.height, height.isFinite { lines = min(lines, max(1, Int(min((height + text.lineSpacing + 0.5) / max(lineHeight + text.lineSpacing, 0.01), 1e6)))) }
         // A truncated last line fills the width it was given.
         let width = lines < widths.count ? limit : widths.prefix(lines).max() ?? 0
         let last = CGFloat(lines - 1) * (lineHeight + text.lineSpacing)
