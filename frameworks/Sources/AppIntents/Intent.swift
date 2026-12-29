@@ -1,0 +1,204 @@
+@_exported import Foundation
+@_exported import FoundationAdditions
+import UniformTypeIdentifiers
+
+// Nothing here shows up in Shortcuts, Siri or Spotlight, because there are none. Intents compile, and an app or a test can run them
+// with perform().
+
+// MARK: Intents
+public protocol AppIntent: Sendable {
+  associatedtype PerformResult: IntentResult
+  associatedtype SummaryContent: ParameterSummary = EmptyParameterSummary
+  static var title: LocalizedStringResource { get }
+  static var description: IntentDescription? { get }
+  static var openAppWhenRun: Bool { get }
+  static var isDiscoverable: Bool { get }
+  static var authenticationPolicy: IntentAuthenticationPolicy { get }
+  static var parameterSummary: SummaryContent { get }
+  static var persistentIdentifier: String { get }
+  init()
+  func perform() async throws -> PerformResult
+}
+extension AppIntent {
+  public static var description: IntentDescription? { nil }
+  public static var openAppWhenRun: Bool { false }
+  public static var isDiscoverable: Bool { true }
+  public static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
+  public static var persistentIdentifier: String { String(describing: Self.self) }
+  public typealias Parameter = IntentParameter
+  public typealias Dependency = AppDependency
+  public typealias Summary = IntentParameterSummary<Self>
+  public typealias When = ParameterSummaryWhenCondition<Self>
+  public func callAsFunction(donate: Bool = false) async throws -> PerformResult { try await perform() }
+  @discardableResult public func donate() async throws -> IntentDonationIdentifier { IntentDonationIdentifier() }
+  @discardableResult public func donate(result: PerformResult) async throws -> IntentDonationIdentifier { IntentDonationIdentifier() }
+  /// The person agrees, always.
+  public func requestConfirmation() async throws {}
+  public func requestConfirmation(dialog: IntentDialog) async throws {}
+}
+extension AppIntent where SummaryContent == EmptyParameterSummary { public static var parameterSummary: EmptyParameterSummary { EmptyParameterSummary() } }
+public struct IntentDonationIdentifier: Hashable, Codable, Sendable { let id = UUID(); init() {}; enum CodingKeys: CodingKey {} }
+public enum IntentAuthenticationPolicy: Sendable { case alwaysAllowed, requiresAuthentication, requiresLocalDeviceAuthentication }
+
+public protocol SystemIntent: AppIntent {}
+public protocol WidgetConfigurationIntent: SystemIntent {}
+extension WidgetConfigurationIntent { public func perform() async throws -> some IntentResult { .result() } }
+public protocol ControlConfigurationIntent: SystemIntent {}
+extension ControlConfigurationIntent { public func perform() async throws -> some IntentResult { .result() } }
+public protocol LiveActivityIntent: SystemIntent {}
+public protocol AudioPlaybackIntent: SystemIntent {}
+public protocol AudioRecordingIntent: SystemIntent {}
+public protocol CameraCaptureIntent: SystemIntent {}
+public protocol ForegroundContinuableIntent: SystemIntent {}
+public protocol ProgressReportingIntent: AppIntent {}
+extension ProgressReportingIntent { public var progress: Progress { Progress.current() ?? Progress(totalUnitCount: 0) } }
+public protocol DeleteIntent: SystemIntent { associatedtype Entity: AppEntity; var entities: [Entity] { get set } }
+public protocol OpenIntent: SystemIntent { associatedtype Value; var target: Value { get set } }
+extension OpenIntent { public static var openAppWhenRun: Bool { true }; public func perform() async throws -> some IntentResult { .result() } }
+public protocol SetValueIntent: SystemIntent { associatedtype ValueType; var value: ValueType { get set } }
+public protocol ShowInAppSearchResultsIntent: SystemIntent { static var searchScopes: [StringSearchScope] { get }; var criteria: StringSearchCriteria { get set } }
+public struct StringSearchScope: Hashable, Sendable { let name: String; public static let general = Self(name: "general"), movies = Self(name: "movies"), tv = Self(name: "tv"), music = Self(name: "music") }
+public struct StringSearchCriteria: Hashable, Sendable { public var term: String; public init(term: String) { self.term = term } }
+public protocol AppIntentsPackage { static var includedPackages: [any AppIntentsPackage.Type] { get } }
+extension AppIntentsPackage { public static var includedPackages: [any AppIntentsPackage.Type] { [] } }
+
+public struct IntentDescription: ExpressibleByStringInterpolation, Sendable {
+  public let descriptionText: LocalizedStringResource, categoryName: LocalizedStringResource?, searchKeywords: [LocalizedStringResource], resultValueName: LocalizedStringResource?
+  public init(_ descriptionText: LocalizedStringResource, categoryName: LocalizedStringResource? = nil, searchKeywords: [LocalizedStringResource] = [], resultValueName: LocalizedStringResource? = nil) { self.descriptionText = descriptionText; self.categoryName = categoryName; self.searchKeywords = searchKeywords; self.resultValueName = resultValueName }
+  public init(stringLiteral value: String) { self.init(LocalizedStringResource(stringLiteral: value)) }
+}
+public struct IntentDialog: ExpressibleByStringInterpolation, Sendable {
+  public let full: LocalizedStringResource, supporting: LocalizedStringResource?, systemImageName: String?
+  public init(_ dialog: LocalizedStringResource) { full = dialog; supporting = nil; systemImageName = nil }
+  public init(full: LocalizedStringResource, supporting: LocalizedStringResource, systemImageName: String? = nil) { self.full = full; self.supporting = supporting; self.systemImageName = systemImageName }
+  public init(full: LocalizedStringResource, systemImageName: String?) { self.full = full; supporting = nil; self.systemImageName = systemImageName }
+  public init(stringLiteral value: String) { self.init(LocalizedStringResource(stringLiteral: value)) }
+  public init(stringInterpolation: LocalizedStringResource.StringInterpolation) { self.init(LocalizedStringResource(stringInterpolation: stringInterpolation)) }
+}
+
+// MARK: Results
+public protocol IntentResult: Sendable { associatedtype Value; var value: Value? { get } }
+public protocol ReturnsValue<Value>: IntentResult {}
+public protocol ProvidesDialog: IntentResult { var dialog: IntentDialog? { get } }
+public protocol ShowsSnippetView: IntentResult {}
+public protocol ShowsSnippetIntent: IntentResult {}
+public protocol OpensIntent: IntentResult {}
+public struct IntentResultContainer<Value>: ReturnsValue, ProvidesDialog, ShowsSnippetView, ShowsSnippetIntent, OpensIntent, @unchecked Sendable {
+  public let value: Value?, dialog: IntentDialog?, opensIntent: (any AppIntent)?
+  /// A SwiftUI view, or nil.
+  public let _view: Any?
+  public init(_value value: Value?, dialog: IntentDialog? = nil, opensIntent: (any AppIntent)? = nil, view: Any? = nil) { self.value = value; self.dialog = dialog; self.opensIntent = opensIntent; _view = view }
+}
+extension IntentResult where Self == IntentResultContainer<Never> {
+  public static func result() -> Self { Self(_value: nil) }
+  public static func result(dialog: IntentDialog) -> Self { Self(_value: nil, dialog: dialog) }
+  public static func result(opensIntent: some AppIntent) -> Self { Self(_value: nil, opensIntent: opensIntent) }
+  public static func result(opensIntent: some AppIntent, dialog: IntentDialog) -> Self { Self(_value: nil, dialog: dialog, opensIntent: opensIntent) }
+}
+extension IntentResult {
+  public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V> { Self(_value: value) }
+  public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog) }
+  public static func result<V>(value: V, opensIntent: some AppIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, opensIntent: opensIntent) }
+}
+
+public struct AppIntentError: Error, Sendable {
+  let name: String
+  public enum Unrecoverable: Error, Sendable { case entityNotFound, unsupportedOnDevice, featureCurrentlyRestricted, notAllowed, unknown }
+  public enum UserActionRequired: Error, Sendable { case accountSetup, confirmation, signin, subscriptionToAppIsRequired }
+  public enum PermissionRequired: Error, Sendable { case bluetooth, camera, location, microphone, photos, unknown }
+  public static let needsValue = Self(name: "needsValue"), restartPerform = Self(name: "restartPerform")
+}
+
+// MARK: Parameters
+/// The storage is shared by copies of an intent, which is why setters work on constants.
+@propertyWrapper public final class IntentParameter<Value>: @unchecked Sendable {
+  public typealias Options = String.IntentInputOptions
+  private let lock = NSLock()
+  private var stored: Value?
+  public let title: LocalizedStringResource?, description: LocalizedStringResource?, supportedContentTypes: [UTType]
+  private let options: (@Sendable () async throws -> Any)?
+  public var wrappedValue: Value {
+    get {
+      if let value = lock.withLock({ stored }) { return value }
+      if let optional = Value.self as? any ExpressibleByNilLiteral.Type { return (optional.init(nilLiteral: ()) as Any) as! Value }
+      fatalError("The parameter \(title.map { String(localized: $0) } ?? "") has no value yet.")
+    }
+    set { lock.withLock { stored = newValue } }
+  }
+  public var projectedValue: IntentParameter<Value> { self }
+  init(_ title: LocalizedStringResource?, _ description: LocalizedStringResource?, _ value: Value?, types: [UTType] = [], options: (@Sendable () async throws -> Any)? = nil) { self.title = title; self.description = description; stored = value; supportedContentTypes = types; self.options = options }
+  /// What the options provider offers, for tests and hosts.
+  public func _offered() async throws -> Any? { try await options?() }
+
+  public convenience init(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil) { self.init(nil, description, defaultValue) }
+  public convenience init(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, controlStyle: ControlStyle? = nil, inclusiveRange: (Value, Value)? = nil,
+    supportedContentTypes: [UTType] = [], supportedTypeIdentifiers: [String] = [], inputOptions: String.IntentInputOptions? = nil, kind: DateKind? = nil, size: IntentCollectionSize? = nil,
+    requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
+    self.init(title, description, defaultValue, types: supportedContentTypes + supportedTypeIdentifiers.compactMap { UTType($0) })
+  }
+  public convenience init<P: DynamicOptionsProvider>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, inputOptions: String.IntentInputOptions? = nil, requestValueDialog: IntentDialog? = nil,
+    requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default, optionsProvider: P) { self.init(title, description, defaultValue, options: { try await optionsProvider.results() }) }
+  public convenience init<Q: EntityQuery>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil,
+    inputConnectionBehavior: InputConnectionBehavior = .default, query: Q) { self.init(title, description, defaultValue, options: { try await query.suggestedEntities() }) }
+
+  public enum ControlStyle: Sendable { case field, slider, stepper }
+  public enum DateKind: Sendable { case date, time, dateTime }
+  public func needsValueError(_ dialog: IntentDialog? = nil) -> AppIntentError { .needsValue }
+  /// There is nobody to ask.
+  public func requestValue(_ dialog: IntentDialog? = nil) async throws -> Value { throw AppIntentError.needsValue }
+  public func requestDisambiguation(among items: [Value], dialog: IntentDialog? = nil) async throws -> Value { guard let first = items.first else { throw AppIntentError.needsValue }; return first }
+  public func requestConfirmation(for value: Value, dialog: IntentDialog? = nil) async throws -> Bool { true }
+}
+extension String {
+  public struct IntentInputOptions: Sendable {
+    public enum CapitalizationType: Sendable { case none, words, sentences, allCharacters }
+    public init(keyboardType: Int = 0, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) {}
+  }
+}
+public enum InputConnectionBehavior: Sendable { case `default`, never, connectToPreviousIntentResult }
+public struct IntentCollectionSize: ExpressibleByIntegerLiteral, Sendable { let count: Int; public init(integerLiteral value: Int) { count = value } }
+
+/// Always nil, because no intent is being filled in while a query runs.
+@propertyWrapper public struct IntentParameterDependency<Intent: AppIntent>: Sendable {
+  public init<each V>(_ keyPaths: repeat KeyPath<Intent, IntentParameter<each V>>) {}
+  public var wrappedValue: IntentProjection<Intent>? { nil }
+}
+@dynamicMemberLookup public struct IntentProjection<Intent: AppIntent>: Sendable {
+  let intent: Intent
+  public subscript<V>(dynamicMember path: KeyPath<Intent, V?>) -> V { intent[keyPath: path]! }
+  @_disfavoredOverload public subscript<V>(dynamicMember path: KeyPath<Intent, V>) -> V { intent[keyPath: path] }
+}
+
+public struct IntentFile: Hashable, Sendable {
+  private var contents: Data?
+  public var fileURL: URL?, filename: String, type: UTType?, removedOnCompletion = false
+  public init(data: Data, filename: String, type: UTType? = nil) { contents = data; self.filename = filename; self.type = type }
+  public init(fileURL: URL, filename: String? = nil, type: UTType? = nil) { self.fileURL = fileURL; self.filename = filename ?? fileURL.lastPathComponent; self.type = type ?? UTType(filenameExtension: fileURL.pathExtension) }
+  public var data: Data { contents ?? fileURL.flatMap { try? Data(contentsOf: $0) } ?? Data() }
+}
+
+// MARK: Dependencies
+public final class AppDependencyManager: @unchecked Sendable {
+  public static let shared = AppDependencyManager()
+  private let lock = NSLock()
+  private var makers: [String: () -> Any] = [:], values: [String: Any] = [:]
+  static func name(_ key: AnyHashable?, _ type: Any.Type) -> String { "\(key.map { "\($0)" } ?? "")|\(String(reflecting: type))" }
+  public func add<T: Sendable>(key: AnyHashable? = nil, dependency: @autoclosure @escaping @Sendable () -> T) { lock.withLock { makers[Self.name(key, T.self)] = dependency; values[Self.name(key, T.self)] = nil } }
+  public func add<T: Sendable>(key: AnyHashable? = nil, dependencyProvider: @escaping @Sendable () -> T) { lock.withLock { makers[Self.name(key, T.self)] = dependencyProvider; values[Self.name(key, T.self)] = nil } }
+  func get<T>(_ key: AnyHashable?) -> T? {
+    let name = Self.name(key, T.self)
+    let (value, maker) = lock.withLock { (values[name], makers[name]) }
+    if let value { return value as? T }
+    guard let made = maker?() as? T else { return nil }
+    lock.withLock { values[name] = made }; return made
+  }
+}
+@propertyWrapper public struct AppDependency<Value>: @unchecked Sendable {
+  let key: AnyHashable?, fallback: (() -> Value)?
+  public init(key: AnyHashable? = nil) { self.key = key; fallback = nil }
+  public init(key: AnyHashable? = nil, default value: @autoclosure @escaping () -> Value) { self.key = key; fallback = value }
+  public var wrappedValue: Value {
+    if let value: Value = AppDependencyManager.shared.get(key) ?? fallback?() { return value }
+    fatalError("No dependency of type \(Value.self) was added to AppDependencyManager.")
+  }
+}

@@ -2,6 +2,8 @@ import Darwin
 import Darwin.C
 import Darwin.POSIX.sys.time
 import Foundation
+import FoundationAdditions
+import MachO
 
 @main struct Main {
   static func text(_ name: String) -> String? {
@@ -101,6 +103,9 @@ import Foundation
     same(OSSwapInt32(0x01020304), 0x04030201, "swap bytes")
     "find me".withCString { text in check(strnstr(text, "me", 7) == text + 5 && strnstr(text, "me", 6) == nil, "strnstr") }
     check(malloc_size(malloc(100)) >= 100, "malloc_size")
+    var hits: Int32 = 1; same(OSAtomicIncrement32(&hits), 2, "atomic, with both modules"); same(NSEC_PER_SEC / 1000, 1_000_000, "nanoseconds")
+    let images = (0..<_dyld_image_count()).map { String(cString: _dyld_get_image_name($0)) }
+    check(images.first?.hasSuffix("/test") == true && images.contains { $0.contains("libDarwin.so") } && _dyld_get_image_name(100_000) == nil, "loaded images")
     finish("Darwin")
   }
 }

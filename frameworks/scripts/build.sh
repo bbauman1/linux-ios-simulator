@@ -7,6 +7,13 @@ set -euo pipefail
 mkdir -p "$1"; out=$(realpath "$1"); cd "$(dirname "$0")/.."
 crypto=$(scripts/crypto.sh)   # static BoringSSL and the patched swift-crypto sources
 cp -r modules/* "$out/"
+# libxml2 is the system's own. In a folder called libxml, its headers find each other, and C code finds them, with only -I out.
+if [ -d /usr/include/libxml2/libxml ]; then
+  cp /usr/include/libxml2/libxml/*.h "$out/libxml/"
+  echo "INPUT($(ldconfig -p | awk '/libxml2\.so\.2 /{print $NF; exit}'))" > "$out/libxml2.so"
+else
+  rm -r "$out/libxml"; echo "libxml2-dev is not installed: leaving out libxml2" >&2
+fi
 objects=$(mktemp -d); trap 'rm -r "$objects"' EXIT
 
 c_module() {  # name, extra flags
@@ -36,7 +43,9 @@ swift_module CoreFoundation Sources/CoreFoundation -swift-version 6
  swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin \
    -Xfrontend -disable-autolink-library -Xfrontend Darwin -emit-library -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" \
    -o "$out/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' \
-   Sources/Darwin/Darwin.swift "$objects/darwin.o") &
+   Sources/Darwin/Darwin.swift "$objects/darwin.o"
+ swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library -module-name MachO -module-link-name MachO -emit-library -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
+   -o "$out/libMachO.so" -Xlinker -soname=libMachO.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' Sources/MachO/MachO.swift) &
 swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-version 6 -import-underlying-module
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CNetwork/network.c -o "$objects/network.o"
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CLocalized/localized.c -o "$objects/localized.o"
@@ -48,6 +57,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
      -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -Xlinker -rpath -Xlinker "$(realpath "$host")" Sources/SwiftDataMacros/*.swift
  fi
  swift_module SwiftData Sources/SwiftData -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
+swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
@@ -65,3 +75,4 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -
 swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=Sources/CSecurity/module.modulemap "$objects/security.o" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 for job in $(jobs -p); do wait "$job"; done
+swift_module AppIntents Sources/AppIntents -swift-version 5
