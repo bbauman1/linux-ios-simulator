@@ -135,6 +135,12 @@ or glyph data is used. The average error is 0.31%, or about 0.4 to 0.5% on strin
 only just fits can still wrap differently.
 The adjusted copy of Inter exists only in memory; asking for "Inter" gives the original.
 
+## Glyphs of a layout
+
+`sr_text_layout_visit_glyphs` hands out each line's glyphs with their font, places, widths and characters, for code that
+draws or measures them itself. Core Text (`uikit/src/CoreText.m`) is built on it. `sr_text_break_flags` tells where lines
+and characters may begin.
+
 ## Picker wheels
 
 `sr_wheel_row` gives the transform, position and brightness of one row of a picker wheel, and `sr_wheel_rows_at` turns a tap

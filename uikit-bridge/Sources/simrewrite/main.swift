@@ -44,9 +44,9 @@ final class Collector: SyntaxVisitor {
     var types: [String: TypeInfo] = [:]
     var path: [String] = []
     var objcMembers: [Bool] = []
-    private func enter(_ name: String, _ attributes: AttributeListSyntax, isClass: Bool = false, generic: Bool = false, inherits: Bool = false) -> SyntaxVisitorContinueKind {
+    private func enter(_ name: String, _ attributes: AttributeListSyntax, isClass: Bool = false, isExtension: Bool = false, generic: Bool = false, inherits: Bool = false) -> SyntaxVisitorContinueKind {
         path.append(name)
-        objcMembers.append(argument(of: attributes, "objc") != nil && !isClass || argument(of: attributes, "objcMembers") != nil)
+        objcMembers.append(argument(of: attributes, "objc") != nil && isExtension || argument(of: attributes, "objcMembers") != nil)
         let key = path.joined(separator: ".")
         if isClass { types[key, default: TypeInfo()].isClass = true }
         if generic { types[key, default: TypeInfo()].isGeneric = true }
@@ -64,7 +64,7 @@ final class Collector: SyntaxVisitor {
     override func visitPost(_ n: EnumDeclSyntax) { leave() }
     override func visit(_ n: ActorDeclSyntax) -> SyntaxVisitorContinueKind { enter(n.name.text, n.attributes) }
     override func visitPost(_ n: ActorDeclSyntax) { leave() }
-    override func visit(_ n: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { enter(n.extendedType.trimmedDescription, n.attributes) }
+    override func visit(_ n: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { enter(n.extendedType.trimmedDescription, n.attributes, isExtension: true) }
     override func visitPost(_ n: ExtensionDeclSyntax) { leave() }
     override func visit(_ n: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
     override func visit(_ n: CodeBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }

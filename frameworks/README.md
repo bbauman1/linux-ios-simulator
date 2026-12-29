@@ -42,6 +42,7 @@ for another compiler.
 | GameplayKit | Random sources and distributions, state machines | Everything else. A seed gives the same numbers in every run, but not Apple's |
 | PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
 | WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
+| ObjectiveC | Associated objects, names and parents of classes | Methods: looking one up finds nothing, so apps that swap methods leave them alone |
 | MachO | The list of loaded images | Everything about the Mach-O file format |
 | SQLite3, zlib, libxml2 | The system's libraries under Apple's module names. libxml2 needs `libxml2-dev` when these are built | |
 
@@ -99,7 +100,7 @@ for another compiler.
   fetched results delegate gets is equal to yours but not identical (`===`), and `as! NSFetchRequest<NSFetchRequestResult>` fails.
   A fetch may show newer values than Apple's for objects that the context already holds.
 - **Darwin** is not in `out/` itself but in `out/darwin/include`. Packages that also support Linux ask `canImport(Darwin)` and would
-  take the code meant for Apple. Add `-I out/darwin/include` only for a target that imports Darwin or MachO. It also needs the `os` module of
+  take the code meant for Apple. Add `-I out/darwin/include` only for a target that imports Darwin or MachO, and `-I out/objectivec/include` for ObjectiveC. It also needs the `os` module of
   `xcode-build/runtime/os`; if you have no copy, use the one in `out/darwin/os`.
 - **sysctl.** `hw.machine` is this computer's own processor, as in Apple's simulator. The version comes from
   `SIMULATOR_RUNTIME_VERSION` and `SIMULATOR_RUNTIME_BUILD_VERSION`, or else is 18.0.

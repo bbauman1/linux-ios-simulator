@@ -56,3 +56,14 @@ extension NSMutableData {
   public func compress(using algorithm: CompressionAlgorithm) throws { setData(try compressed(using: algorithm) as Data) }
   public func decompress(using algorithm: CompressionAlgorithm) throws { setData(try decompressed(using: algorithm) as Data) }
 }
+
+// MARK: Names of classes and defaults by key
+
+/// For a generic type that Apple's Foundation knows to be a class, but that Linux can't tell apart from others.
+@_disfavoredOverload
+public func NSStringFromClass(_ type: Any.Type) -> String { (type as? AnyClass).map { Foundation.NSStringFromClass($0) } ?? String(reflecting: type) }
+
+extension UserDefaults {
+  public func value(forKey key: String) -> Any? { object(forKey: key) }
+  public func setValue(_ value: Any?, forKey key: String) { if let value { set(value, forKey: key) } else { removeObject(forKey: key) } }
+}
