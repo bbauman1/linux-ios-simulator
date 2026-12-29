@@ -397,7 +397,13 @@ final class XcodeProjectLoader {
 
     private func addMember(_ path: String, region: String?, flags: [String] = [], to target: BuildTarget) {
         switch fileRole(path) {
-        case .swift, .clang, .assembly, .metal, .model: target.sources.append(SourceFile(path: path, flags: flags))
+        case .swift, .clang, .assembly, .metal, .model:
+            // Xcode skips these too. Projects collect them in merges.
+            if target.sources.contains(where: { $0.path == path }) {
+                graph.diagnostics.warn("\(target.id) lists this file twice", path: path)
+            } else {
+                target.sources.append(SourceFile(path: path, flags: flags))
+            }
         case .header: target.headers.append(HeaderFile(path: path, visibility: .project))
         case .resource: target.resources.append(ResourceFile(path: path, region: region))
         case .ignored: break

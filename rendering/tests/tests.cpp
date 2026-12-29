@@ -907,6 +907,72 @@ static void animations() {
     sr_release(l);
 }
 
+// From the second time on, an image that keeps its size is drawn from a scaled copy. That must not show.
+static void repeated_images() {
+    const int n = 300;
+    std::vector<uint8_t> photo((size_t)n * n * 4);
+    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+        uint8_t *p = &photo[(size_t)(y * n + x) * 4];
+        p[0] = (uint8_t)(x * 255 / n), p[1] = (uint8_t)(y * 255 / n), p[2] = (x / 20 + y / 20) % 2 ? 255 : 0, p[3] = 255;
+    }
+    SrImage *image = sr_image_create_rgba(photo.data(), n, n, n * 4, true, 1);
+    const SrRect places[] = {sr_rect(10, 10, 80, 80), sr_rect(10.25, 9.5, 77.3, 61.7), sr_rect(-20, 60, 140, 70)};
+    // Straight into a bitmap, inside a group, and in a recording that is enlarged later.
+    for (int how = 0; how < 3; how++) for (const SrRect &place : places) for (int round = 0; round < 2; round++) for (double alpha : {1.0, 0.5}) {
+        Pixels frames[3];
+        for (Pixels &frame : frames) {
+            SrContext *bitmap = sr_context_create_bitmap(300, 300, 3), *c = how == 2 ? sr_context_create_recording({100, 100}) : bitmap;
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, sr_rect(0, 0, 100, 100));
+            if (round) {
+                SrPath *clip = sr_path_create();
+                sr_path_add_rounded_rect(clip, sr_rect(15, 15, 70, 70), 12, 12);
+                sr_context_clip_path(c, clip, false);
+                sr_release(clip);
+            }
+            sr_context_set_alpha(c, alpha);
+            if (how == 1) sr_context_begin_layer(c);
+            sr_context_draw_image(c, image, place);
+            if (how == 1) sr_context_end_layer(c);
+            if (how == 2) {
+                SrPicture *picture = sr_context_finish_recording(c);
+                sr_context_draw_picture(bitmap, picture);
+                sr_release(picture); sr_release(c);
+            }
+            SrImage *shot = sr_context_copy_image(bitmap);
+            frame = read(shot);
+            sr_release(shot); sr_release(bitmap);
+        }
+        for (int k = 1; k < 3; k++) {
+            int most = 0;
+            CHECK(frames[k].v.size() == frames[0].v.size());
+            for (size_t i = 0; i < frames[0].v.size(); i++) most = std::max(most, std::abs(frames[0].v[i] - frames[k].v[i]));
+            CHECK(most <= 2);
+        }
+    }
+    sr_release(image);
+}
+
+// Another font's letters keep their own width: Inter's spacing is not added.
+static void other_scripts() {
+    if (!sr_font_family_exists("noto sans cjk jp")) return;
+    auto width = [](const char *t, double size) {
+        SrText *x = sr_text_create();
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = sr_font_create("system", size, 400, false);
+        sr_text_append(x, t, strlen(t), &a);
+        SrParagraphStyle p = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(x, &p);
+        double w = sr_text_layout_size(l).width;
+        sr_release(l); sr_release(x); sr_release((void *)a.font);
+        return w;
+    };
+    for (double size : {13., 17., 28.}) {
+        NEAR(width("日本語", size), 3 * size, 0.01);
+        NEAR(width("A日本語", size), width("A", size) + 3 * size, 0.5);
+    }
+}
+
 // Groups are recorded, then drawn into a layer as large as their contents.
 static void groups() {
     SrColor blue = {0, 0, 1, 1}, red = {1, 0, 0, 1};
@@ -1004,7 +1070,7 @@ static void groups() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

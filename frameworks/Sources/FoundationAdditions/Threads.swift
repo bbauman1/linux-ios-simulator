@@ -13,3 +13,22 @@ public var PTHREAD_MUTEX_POLICY_FIRSTFIT_NP: Int32 { 3 }
 public func pthread_mutexattr_setpolicy_np(_ attributes: UnsafeMutablePointer<pthread_mutexattr_t>, _ policy: Int32) -> Int32 {
   policy == PTHREAD_MUTEX_POLICY_FAIRSHARE_NP || policy == PTHREAD_MUTEX_POLICY_FIRSTFIT_NP ? 0 : EINVAL
 }
+
+/// The label of a queue, or of the one that this code runs on.
+public func __dispatch_queue_get_label(_ queue: DispatchQueue?) -> UnsafePointer<CChar> {
+  let label = queue?.label ?? currentQueueLabel()
+  return labels.withLock { known in
+    if let old = known[label] { return UnsafePointer(old) }
+    let copy = strdup(label)!; known[label] = copy; return UnsafePointer(copy)
+  }
+}
+// The strings are kept, because callers do not free them.
+nonisolated(unsafe) private var labelStrings: [String: UnsafeMutablePointer<CChar>] = [:]
+private struct Labels: Sendable { let lock = NSLock(); func withLock<T>(_ work: (inout [String: UnsafeMutablePointer<CChar>]) -> T) -> T { lock.withLock { work(&labelStrings) } } }
+private let labels = Labels()
+private func currentQueueLabel() -> String {
+  // dispatch_queue_get_label(NULL) is not in Swift's Dispatch, but its library has it.
+  typealias Function = @convention(c) (OpaquePointer?) -> UnsafePointer<CChar>?
+  guard let symbol = dlsym(nil, "dispatch_queue_get_label") else { return Thread.isMainThread ? "com.apple.main-thread" : "" }
+  return unsafeBitCast(symbol, to: Function.self)(nil).map { String(cString: $0) } ?? ""
+}
