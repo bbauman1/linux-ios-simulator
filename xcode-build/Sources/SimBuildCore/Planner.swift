@@ -493,7 +493,7 @@ public final class Planner {
         flags.append("-I" + layout.derived)
         if !host {
             if target.package == nil { flags.append("-F" + layout.products) }
-            flags += toolchain.headerSearchPaths.map { "-I" + $0 }
+            if !isLinuxPackage(target) { flags += toolchain.headerSearchPaths.map { "-I" + $0 } }
             flags += toolchain.frameworkSearchPaths.map { "-F" + $0 }
         }
         return flags
