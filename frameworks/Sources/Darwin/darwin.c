@@ -1,0 +1,309 @@
+#define _GNU_SOURCE
+#include <sys/xattr.h>
+#include "darwin/include/Darwin.h"
+#include <limits.h>
+#include <malloc.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <sys/utsname.h>
+#include <unistd.h>
+
+mach_port_t mach_task_self_ = 0x103;
+enum { host_port = 0x203 };
+vm_size_t vm_page_size = 4096, vm_kernel_page_size = 4096;
+__attribute__((constructor)) static void set_up(void) { vm_page_size = vm_kernel_page_size = (vm_size_t)sysconf(_SC_PAGESIZE); }
+
+mach_port_t mach_task_self(void) { return mach_task_self_; }
+mach_port_t mach_host_self(void) { return host_port; }
+mach_port_t mach_thread_self(void) { return (mach_port_t)gettid(); }
+kern_return_t mach_port_deallocate(task_t task, mach_port_t name) { (void)task; (void)name; return KERN_SUCCESS; }
+
+char *mach_error_string(kern_return_t error) {
+  switch (error) {
+    case KERN_SUCCESS: return "(os/kern) successful";
+    case KERN_INVALID_ADDRESS: return "(os/kern) invalid address";
+    case KERN_NO_SPACE: return "(os/kern) no space available";
+    case KERN_INVALID_ARGUMENT: return "(os/kern) invalid argument";
+    case KERN_FAILURE: return "(os/kern) failure";
+    case KERN_NOT_SUPPORTED: return "(os/kern) not supported";
+    default: return "unknown error code";
+  }
+}
+
+// MARK: Time
+uint64_t clock_gettime_nsec_np(clockid_t clock) {
+  struct timespec now;
+  if (clock_gettime(clock, &now)) return 0;
+  return (uint64_t)now.tv_sec * 1000000000 + (uint64_t)now.tv_nsec;
+}
+kern_return_t mach_timebase_info(mach_timebase_info_t info) { info->numer = info->denom = 1; return KERN_SUCCESS; }
+uint64_t mach_absolute_time(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC); }
+uint64_t mach_approximate_time(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC_COARSE); }
+uint64_t mach_continuous_time(void) { return clock_gettime_nsec_np(CLOCK_BOOTTIME); }
+uint64_t mach_continuous_approximate_time(void) { return mach_continuous_time(); }
+kern_return_t mach_wait_until(uint64_t deadline) {
+  struct timespec until = { (time_t)(deadline / 1000000000), (long)(deadline % 1000000000) };
+  return clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, NULL) ? KERN_FAILURE : KERN_SUCCESS;
+}
+
+// MARK: Memory
+kern_return_t host_page_size(host_t host, vm_size_t *size) { (void)host; *size = vm_page_size; return KERN_SUCCESS; }
+size_t malloc_size(const void *pointer) { return malloc_usable_size((void *)pointer); }
+int memset_s(void *target, size_t target_size, int value, size_t count) {
+  if (!target) return EINVAL;
+  size_t length = count < target_size ? count : target_size;
+  memset(target, value, length);
+  __asm__ volatile("" : : "r"(target) : "memory");   // keeps the compiler from dropping the write
+  return count > target_size ? EOVERFLOW : 0;
+}
+
+// Reads "Name:   123 kB" lines, giving bytes.
+static uint64_t kilobytes(const char *text, const char *name) {
+  size_t length = strlen(name);
+  for (const char *line = text; line; line = strchr(line, '\n'), line = line ? line + 1 : NULL)
+    if (!strncmp(line, name, length) && line[length] == ':') return strtoull(line + length + 1, NULL, 10) * 1024;
+  return 0;
+}
+static bool read_file(const char *path, char *buffer, size_t size) {
+  FILE *file = fopen(path, "re");
+  if (!file) return false;
+  buffer[fread(buffer, 1, size - 1, file)] = 0;
+  fclose(file);
+  return true;
+}
+
+kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info, mach_msg_type_number_t *count) {
+  if (task != mach_task_self_ || !info || !count) return KERN_INVALID_ARGUMENT;
+  char status[8192];
+  struct rusage usage;
+  if (!read_file("/proc/self/status", status, sizeof status) || getrusage(RUSAGE_SELF, &usage)) return KERN_FAILURE;
+  uint64_t virtual_size = kilobytes(status, "VmSize"), resident = kilobytes(status, "VmRSS"), peak = kilobytes(status, "VmHWM");
+  time_value_t user = { (integer_t)usage.ru_utime.tv_sec, (integer_t)usage.ru_utime.tv_usec };
+  time_value_t system = { (integer_t)usage.ru_stime.tv_sec, (integer_t)usage.ru_stime.tv_usec };
+  union { struct task_basic_info_64 basic; struct mach_task_basic_info mach; struct task_vm_info vm; } result;
+  memset(&result, 0, sizeof result);
+  mach_msg_type_number_t full, least;
+  switch (flavor) {
+    case TASK_BASIC_INFO_64:
+      full = least = TASK_BASIC_INFO_64_COUNT;
+      result.basic = (struct task_basic_info_64){ .virtual_size = virtual_size, .resident_size = resident, .user_time = user, .system_time = system };
+      break;
+    case MACH_TASK_BASIC_INFO:
+      full = least = MACH_TASK_BASIC_INFO_COUNT;
+      result.mach = (struct mach_task_basic_info){ .virtual_size = virtual_size, .resident_size = resident, .resident_size_max = peak,
+                                                   .user_time = user, .system_time = system };
+      break;
+    case TASK_VM_INFO: {
+      full = TASK_VM_INFO_COUNT;
+      least = offsetof(struct task_vm_info, phys_footprint) / sizeof(natural_t);   // the first version of the structure
+      uint64_t own = kilobytes(status, "RssAnon") + kilobytes(status, "RssShmem"), swapped = kilobytes(status, "VmSwap");
+      result.vm = (struct task_vm_info){ .virtual_size = virtual_size, .page_size = (integer_t)vm_page_size, .resident_size = resident,
+        .resident_size_peak = peak, .internal = own, .internal_peak = own, .external = kilobytes(status, "RssFile"),
+        .compressed = swapped, .compressed_peak = swapped, .phys_footprint = own + swapped, .max_address = 0x7fffffffffff,
+        .ledger_phys_footprint_peak = (int64_t)(peak > own + swapped ? peak : own + swapped) };
+      break;
+    }
+    default: return KERN_INVALID_ARGUMENT;
+  }
+  if (*count < least) return KERN_INVALID_ARGUMENT;
+  if (*count > full) *count = full;
+  memcpy(info, &result, *count * sizeof(natural_t));
+  return KERN_SUCCESS;
+}
+
+kern_return_t host_statistics64(host_t host, host_flavor_t flavor, host_info64_t info, mach_msg_type_number_t *count) {
+  if (host != host_port || flavor != HOST_VM_INFO64 || !info || !count) return KERN_INVALID_ARGUMENT;
+  char memory[8192];
+  if (!read_file("/proc/meminfo", memory, sizeof memory)) return KERN_FAILURE;
+  struct vm_statistics64 result;
+  memset(&result, 0, sizeof result);
+#define PAGES(name) (natural_t)(kilobytes(memory, name) / vm_page_size)
+  result.free_count = PAGES("MemFree");
+  result.active_count = PAGES("Active");
+  result.inactive_count = PAGES("Inactive");
+  result.wire_count = PAGES("Unevictable") + PAGES("SUnreclaim") + PAGES("KernelStack") + PAGES("PageTables");
+  result.external_page_count = PAGES("Cached");
+  result.internal_page_count = PAGES("AnonPages");
+#undef PAGES
+  if (*count > HOST_VM_INFO64_COUNT) *count = HOST_VM_INFO64_COUNT;
+  memcpy(info, &result, *count * sizeof(integer_t));
+  return KERN_SUCCESS;
+}
+
+// MARK: sysctl
+static int give(const void *value, size_t size, void *old, size_t *old_length) {
+  if (!old) { if (old_length) *old_length = size; return 0; }
+  if (!old_length) { errno = EFAULT; return -1; }
+  size_t room = *old_length;
+  *old_length = room < size ? room : size;
+  memcpy(old, value, *old_length);
+  if (room < size) { errno = ENOMEM; return -1; }
+  return 0;
+}
+static int64_t boot_seconds(void) {
+  // The btime line comes after one line for each processor, so the file is read line by line.
+  FILE *file = fopen("/proc/stat", "re");
+  char line[4096]; long long seconds = 0;
+  while (file && fgets(line, sizeof line, file)) if (sscanf(line, "btime %lld", &seconds) == 1) break;
+  if (file) fclose(file);
+  return seconds;
+}
+static const char *setting(const char *name, const char *otherwise) { const char *value = getenv(name); return value && *value ? value : otherwise; }
+
+static const struct { const char *name; int group, item; } names[] = {
+  {"kern.ostype", CTL_KERN, KERN_OSTYPE}, {"kern.osrelease", CTL_KERN, KERN_OSRELEASE}, {"kern.version", CTL_KERN, KERN_VERSION},
+  {"kern.argmax", CTL_KERN, KERN_ARGMAX}, {"kern.hostname", CTL_KERN, KERN_HOSTNAME}, {"kern.boottime", CTL_KERN, KERN_BOOTTIME},
+  {"kern.osversion", CTL_KERN, KERN_OSVERSION}, {"hw.machine", CTL_HW, HW_MACHINE}, {"hw.model", CTL_HW, HW_MODEL},
+  {"hw.ncpu", CTL_HW, HW_NCPU}, {"hw.byteorder", CTL_HW, HW_BYTEORDER}, {"hw.physmem", CTL_HW, HW_PHYSMEM},
+  {"hw.memsize", CTL_HW, HW_MEMSIZE}, {"hw.availcpu", CTL_HW, HW_AVAILCPU},
+};
+static int by_name(const char *name, void *old, size_t *old_length) {
+  struct utsname system;
+  uname(&system);
+#define TEXT(value) do { const char *text = value; return give(text, strlen(text) + 1, old, old_length); } while (0)
+#define NUMBER(type, value) do { type number = (type)(value); return give(&number, sizeof number, old, old_length); } while (0)
+  if (!strcmp(name, "kern.ostype")) TEXT("Darwin");
+  if (!strcmp(name, "kern.osrelease")) TEXT(system.release);
+  if (!strcmp(name, "kern.version")) TEXT(system.version);
+  if (!strcmp(name, "kern.hostname")) TEXT(system.nodename);
+  if (!strcmp(name, "kern.osproductversion")) TEXT(setting("SIMULATOR_RUNTIME_VERSION", "18.0"));
+  if (!strcmp(name, "kern.osversion")) TEXT(setting("SIMULATOR_RUNTIME_BUILD_VERSION", "22A3351"));
+  if (!strcmp(name, "kern.argmax")) NUMBER(int, sysconf(_SC_ARG_MAX));
+  if (!strcmp(name, "kern.boottime")) { struct timeval boot = { .tv_sec = boot_seconds() }; return give(&boot, sizeof boot, old, old_length); }
+  // As in Apple's simulator, the machine is the computer's own. The model is in SIMULATOR_MODEL_IDENTIFIER.
+  if (!strcmp(name, "hw.machine")) TEXT(!strcmp(system.machine, "aarch64") ? "arm64" : system.machine);
+  if (!strcmp(name, "hw.model")) TEXT("Linux");
+  if (!strcmp(name, "hw.ncpu") || !strcmp(name, "hw.availcpu") || !strcmp(name, "hw.activecpu") || !strcmp(name, "hw.physicalcpu") ||
+      !strcmp(name, "hw.logicalcpu") || !strcmp(name, "hw.physicalcpu_max") || !strcmp(name, "hw.logicalcpu_max")) NUMBER(int, sysconf(_SC_NPROCESSORS_ONLN));
+  if (!strcmp(name, "hw.byteorder")) NUMBER(int, 1234);
+  uint64_t memory = (uint64_t)sysconf(_SC_PHYS_PAGES) * vm_page_size;
+  if (!strcmp(name, "hw.memsize")) NUMBER(uint64_t, memory);
+  if (!strcmp(name, "hw.physmem")) NUMBER(uint32_t, memory > UINT32_MAX ? UINT32_MAX : memory);
+  if (!strcmp(name, "hw.pagesize")) NUMBER(uint64_t, vm_page_size);
+  if (!strcmp(name, "hw.cputype")) NUMBER(int, !strcmp(system.machine, "aarch64") ? 0x0100000c : 0x01000007);
+  if (!strcmp(name, "sysctl.proc_translated")) NUMBER(int, 0);
+  errno = ENOENT;
+  return -1;
+}
+
+static int process(pid_t pid, void *old, size_t *old_length) {
+  char path[64], text[8192];
+  struct kinfo_proc result;
+  memset(&result, 0, sizeof result);
+  snprintf(path, sizeof path, "/proc/%d/status", pid);
+  if (!read_file(path, text, sizeof text)) return give(&result, 0, old, old_length);   // no such process: success with nothing in it
+  const char *tracer = strstr(text, "\nTracerPid:");
+  result.kp_proc.p_flag = tracer && atoi(tracer + 11) ? P_TRACED : 0;
+  result.kp_proc.p_pid = pid;
+  snprintf(path, sizeof path, "/proc/%d/stat", pid);
+  if (read_file(path, text, sizeof text)) {
+    // pid (name) state parent ... the 22nd field is the start, in clock ticks after boot. The name can contain anything.
+    char *open = strchr(text, '('), *close = strrchr(text, ')');
+    if (open && close && close > open) {
+      snprintf(result.kp_proc.p_comm, sizeof result.kp_proc.p_comm, "%.*s", (int)(close - open - 1), open + 1);
+      char state = 0; int parent = 0; unsigned long long start = 0;
+      sscanf(close + 1, " %c %d %*d %*d %*d %*d %*u %*u %*u %*u %*u %*u %*u %*d %*d %*d %*d %*d %*d %llu", &state, &parent, &start);
+      long ticks = sysconf(_SC_CLK_TCK);
+      result.kp_eproc.e_ppid = parent;
+      result.kp_proc.p_stat = state == 'T' || state == 't' ? 4 : state == 'Z' ? 5 : state == 'S' || state == 'D' ? 3 : 2;
+      result.kp_proc.p_un.__p_starttime.tv_sec = boot_seconds() + (time_t)(start / (unsigned long long)ticks);
+      result.kp_proc.p_un.__p_starttime.tv_usec = (suseconds_t)(start % (unsigned long long)ticks * 1000000 / (unsigned long long)ticks);
+    }
+  }
+  return give(&result, sizeof result, old, old_length);
+}
+
+int sysctlbyname(const char *name, void *old, size_t *old_length, void *new_value, size_t new_length) {
+  if (new_value || new_length) { errno = EPERM; return -1; }
+  return by_name(name, old, old_length);
+}
+int sysctl(int *name, unsigned int length, void *old, size_t *old_length, void *new_value, size_t new_length) {
+  if (new_value || new_length) { errno = EPERM; return -1; }
+  if (length == 4 && name[0] == CTL_KERN && name[1] == KERN_PROC && name[2] == KERN_PROC_PID) return process(name[3], old, old_length);
+  if (length == 2) {
+    // By number the page size is an int; by name it is 64 bits.
+    if (name[0] == CTL_HW && name[1] == HW_PAGESIZE) { int size = (int)vm_page_size; return give(&size, sizeof size, old, old_length); }
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++)
+      if (names[i].group == name[0] && names[i].item == name[1]) return by_name(names[i].name, old, old_length);
+  }
+  errno = ENOENT;
+  return -1;
+}
+
+// MARK: Processes and threads
+int _NSGetExecutablePath(char *buffer, uint32_t *size) {
+  char path[PATH_MAX];
+  ssize_t length = readlink("/proc/self/exe", path, sizeof path);
+  if (length < 0) return -1;
+  uint32_t needed = (uint32_t)length + 1;
+  if (*size < needed) { *size = needed; return -1; }
+  memcpy(buffer, path, (size_t)length);
+  buffer[length] = 0;
+  return 0;
+}
+const char *getprogname(void) { return program_invocation_short_name; }
+int pthread_main_np(void) { return gettid() == getpid(); }
+mach_port_t pthread_mach_thread_np(pthread_t thread) { return pthread_equal(thread, pthread_self()) ? (mach_port_t)gettid() : 0; }
+int pthread_threadid_np(const void *thread, uint64_t *identifier) {
+  if (!identifier) return EINVAL;
+  if (thread && !pthread_equal((pthread_t)thread, pthread_self())) return ESRCH;
+  *identifier = (uint64_t)gettid();
+  return 0;
+}
+int sim_setthreadname(const char *name) {
+  char cut[16];   // the longest name Linux takes
+  snprintf(cut, sizeof cut, "%s", name);
+  return pthread_setname_np(pthread_self(), cut);
+}
+
+char *strnstr(const char *text, const char *part, size_t length) {
+  size_t wanted = strlen(part), have = strnlen(text, length);
+  return wanted ? memmem(text, have, part, wanted) : (char *)text;
+}
+
+// MARK: Extended attributes. Linux lets apps use names that start with "user." only, so that is added and removed here.
+static const char prefix[] = "user.";
+static bool full_name(const char *name, char *full) {
+  if (!name) { errno = EFAULT; return false; }
+  if (strlen(name) > XATTR_MAXNAMELEN) { errno = ENAMETOOLONG; return false; }
+  strcpy(stpcpy(full, prefix), name);
+  return true;
+}
+#define FULL_NAME(failure) char full[sizeof prefix + XATTR_MAXNAMELEN]; if (!full_name(name, full)) return failure
+#define NO_POSITION if (position) { errno = EINVAL; return -1; }
+ssize_t sim_getxattr(const char *path, int file, const char *name, void *value, size_t size, uint32_t position, int options) {
+  NO_POSITION; FULL_NAME(-1);
+  if (!value) size = 0;
+  if (!path) return fgetxattr(file, full, value, size);
+  return options & XATTR_NOFOLLOW ? lgetxattr(path, full, value, size) : getxattr(path, full, value, size);
+}
+int sim_setxattr(const char *path, int file, const char *name, const void *value, size_t size, uint32_t position, int options) {
+  NO_POSITION; FULL_NAME(-1);
+  int flags = (options & 2 ? 1 : 0) | (options & 4 ? 2 : 0);   // Linux numbers "create" and "replace" 1 and 2
+  if (!path) return fsetxattr(file, full, value, size, flags);
+  return options & XATTR_NOFOLLOW ? lsetxattr(path, full, value, size, flags) : setxattr(path, full, value, size, flags);
+}
+int sim_removexattr(const char *path, int file, const char *name, int options) {
+  FULL_NAME(-1);
+  if (!path) return fremovexattr(file, full);
+  return options & XATTR_NOFOLLOW ? lremovexattr(path, full) : removexattr(path, full);
+}
+ssize_t sim_listxattr(const char *path, int file, char *names, size_t size, int options) {
+  char all[XATTR_LIST_MAX];
+  ssize_t length = !path ? flistxattr(file, all, sizeof all) : options & XATTR_NOFOLLOW ? llistxattr(path, all, sizeof all) : listxattr(path, all, sizeof all);
+  if (length < 0) return -1;
+  size_t used = 0;
+  for (char *name = all; name < all + length; name += strlen(name) + 1) {
+    if (strncmp(name, prefix, sizeof prefix - 1)) continue;
+    const char *shown = name + sizeof prefix - 1;
+    size_t bytes = strlen(shown) + 1;
+    if (names) {
+      if (used + bytes > size) { errno = ERANGE; return -1; }
+      memcpy(names + used, shown, bytes);
+    }
+    used += bytes;
+  }
+  return (ssize_t)used;
+}

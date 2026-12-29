@@ -1,0 +1,107 @@
+import Darwin
+import Darwin.C
+import Darwin.POSIX.sys.time
+import Foundation
+
+@main struct Main {
+  static func text(_ name: String) -> String? {
+    var size = 0
+    guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+    var value = [CChar](repeating: 0, count: size)
+    guard sysctlbyname(name, &value, &size, nil, 0) == 0 else { return nil }
+    return String(cString: value)
+  }
+  static func main() {
+    // sysctl
+    same(text("hw.machine"), "x86_64", "hw.machine")
+    same(text("kern.ostype"), "Darwin", "kern.ostype")
+    check(text("no.such.name") == nil && errno == ENOENT, "unknown name")
+    var boot = timeval(), size = MemoryLayout<timeval>.size
+    same(sysctlbyname("kern.boottime", &boot, &size, nil, 0), 0, "kern.boottime")
+    let up = Date().timeIntervalSince1970 - Double(boot.tv_sec)
+    check(abs(up - ProcessInfo.processInfo.systemUptime) < 5, "boot time agrees with uptime: \(up)")
+    var two = [CChar](repeating: 0, count: 2); size = 2
+    check(sysctlbyname("hw.machine", &two, &size, nil, 0) == -1 && errno == ENOMEM, "buffer too small")
+    var mib = [CTL_HW, HW_MEMSIZE], memory: UInt64 = 0; size = 8
+    same(Darwin.sysctl(&mib, 2, &memory, &size, nil, 0), 0, "hw.memsize by number")
+    same(memory, ProcessInfo.processInfo.physicalMemory, "hw.memsize")
+    var info = kinfo_proc(); size = MemoryLayout<kinfo_proc>.stride
+    var process = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+    same(sysctl(&process, 4, &info, &size, nil, 0), 0, "KERN_PROC_PID")
+    check(info.kp_proc.p_flag & P_TRACED == 0, "no debugger")
+    same(info.kp_proc.p_pid, getpid(), "pid"); same(info.kp_eproc.e_ppid, getppid(), "parent")
+    check(abs(Double(info.kp_proc.p_un.__p_starttime.tv_sec) - Date().timeIntervalSince1970) < 5, "process start")
+
+    // Memory use, written as apps write it
+    var vm = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info>.size) / 4
+    func footprint() -> UInt64 {
+      let result: kern_return_t = withUnsafeMutablePointer(to: &vm) {
+        $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+      }
+      same(result, KERN_SUCCESS, "task_info"); return vm.phys_footprint
+    }
+    let before = footprint(), block = UnsafeMutableRawPointer.allocate(byteCount: 50 << 20, alignment: 16)
+    memset(block, 1, 50 << 20)
+    let grown = Int64(footprint()) - Int64(before)
+    check(grown > 49 << 20 && grown < 60 << 20, "footprint grew by \(grown)")
+    block.deallocate()
+    var basic = mach_task_basic_info(); var small = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+    let kind = withUnsafeMutablePointer(to: &basic) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(small)) {
+      task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &small) } }
+    check(kind == KERN_SUCCESS && basic.resident_size > 1 << 20 && basic.resident_size_max >= basic.resident_size, "basic info")
+    small = 2
+    same(withUnsafeMutablePointer(to: &basic) { $0.withMemoryRebound(to: integer_t.self, capacity: 2) {
+      task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &small) } }, KERN_INVALID_ARGUMENT, "too little room")
+    var host = vm_statistics64(), hostCount = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / 4)
+    let hostResult = withUnsafeMutablePointer(to: &host) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(hostCount)) {
+      host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &hostCount) } }
+    check(hostResult == KERN_SUCCESS && UInt64(host.free_count) * UInt64(vm_page_size) < memory && host.active_count > 0, "host statistics")
+    same(String(cString: mach_error_string(KERN_INVALID_ARGUMENT)), "(os/kern) invalid argument", "mach_error_string")
+
+    // Time
+    var base = mach_timebase_info(); same(mach_timebase_info(&base), KERN_SUCCESS, "timebase")
+    let start = mach_absolute_time(); usleep(20_000)
+    let passed = (mach_absolute_time() - start) * UInt64(base.numer) / UInt64(base.denom)
+    check(passed >= 20_000_000 && passed < 2_000_000_000, "20 ms measured as \(passed)")
+    check(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= start, "clock_gettime_nsec_np")
+    mach_wait_until(mach_absolute_time() + 5_000_000)
+
+    // Files
+    let path = NSTemporaryDirectory() + "darwin-\(getpid())"; FileManager.default.createFile(atPath: path, contents: Data("x".utf8))
+    defer { unlink(path) }
+    var status = stat(); same(stat(path, &status), 0, "stat")
+    check(abs(status.st_mtimespec.tv_sec - time(nil)) < 5 && status.st_birthtimespec.tv_sec <= status.st_mtimespec.tv_sec, "st_mtimespec")
+    if setxattr(path, "com.example.a", "hello", 5, 0, 0) == 0 {
+      var value = [UInt8](repeating: 0, count: 10)
+      same(getxattr(path, "com.example.a", &value, 10, 0, 0), 5, "attribute size")
+      same(String(decoding: value.prefix(5), as: UTF8.self), "hello", "attribute value")
+      same(getxattr(path, "com.example.a", nil, 0, 0, 0), 5, "size alone")
+      check(setxattr(path, "com.example.a", "b", 1, 0, XATTR_CREATE) == -1 && errno == EEXIST, "XATTR_CREATE")
+      check(setxattr(path, "com.example.z", "b", 1, 0, XATTR_REPLACE) == -1 && errno == ENOATTR, "XATTR_REPLACE")
+      var names = [CChar](repeating: 0, count: 100)
+      same(listxattr(path, &names, 100, 0), 14, "list length"); same(String(cString: names), "com.example.a", "list")
+      check(removexattr(path, "com.example.a", 0) == 0 && getxattr(path, "com.example.a", nil, 0, 0, 0) == -1 && errno == ENOATTR, "removed")
+    } else { print("  extended attributes not checked: this file system has none") }
+    var executable = [CChar](repeating: 0, count: 4096), length = UInt32(4096)
+    same(_NSGetExecutablePath(&executable, &length), 0, "executable path")
+    check(String(cString: executable).hasSuffix("/test"), "executable path")
+
+    // Threads, atomics, the rest
+    same(pthread_main_np(), 1, "main thread")
+    var identifier: UInt64 = 0
+    same(pthread_threadid_np(nil, &identifier), 0, "thread id"); same(identifier, UInt64(getpid()), "the main thread's id is the process's here")
+    pthread_setname_np("a name longer than Linux takes")
+    var lock = os_unfair_lock_s(); os_unfair_lock_lock(&lock); os_unfair_lock_unlock(&lock)
+    var number: Int32 = 1
+    same(OSAtomicIncrement32Barrier(&number), 2, "increment")
+    check(OSAtomicCompareAndSwap32Barrier(2, 9, &number) && number == 9 && !OSAtomicCompareAndSwap32Barrier(2, 5, &number), "swap")
+    var secret: [UInt8] = [1, 2, 3]; check(memset_s(&secret, 3, 0, 3) == 0 && secret == [0, 0, 0], "memset_s")
+    check(arc4random_uniform(10) < 10 && Darwin.sqrt(4.0) == 2, "Glibc's own functions")
+    same(OSSwapInt32(0x01020304), 0x04030201, "swap bytes")
+    "find me".withCString { text in check(strnstr(text, "me", 7) == text + 5 && strnstr(text, "me", 6) == nil, "strnstr") }
+    check(malloc_size(malloc(100)) >= 100, "malloc_size")
+    same(autoreleasepool { 5 }, 5, "autoreleasepool")
+    finish("Darwin")
+  }
+}
