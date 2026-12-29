@@ -19,7 +19,7 @@ Apple's iOS Simulator.
 | 11 | `11-sheets-uikit`, `11-sheets-swiftui` | Sheet, sheet with three heights, full screen cover, alert, alert with a text field, action sheet, popover; closing by button and by dragging |
 | 12 | `12-text-uikit`, `12-text-swiftui` | Name, email, password and number keyboards, Return moving to the next field, a Done bar above the keyboard, text selection and edit menu, an editor that grows |
 | 13 | `13-grids-uikit`, `13-grids-swiftui` | `-page sections`: cards that snap sideways, grids, badges, pinned headers. `-page waterfall`: a custom layout. `-page outline`: a list with folders that open and close |
-| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. Still missing: `bars-library-light` for UIKit and `bars-library-dark` for SwiftUI. In those two runs the tab bar stayed small in `bars-scrolled-back`, after one swipe back; `flow.json` now swipes twice |
+| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -120,6 +120,7 @@ limits an app to those simulators. Steps run in order:
 | `wait` | Seconds |
 | `longPress` | Identifier, held for 1 second |
 | `drag` | [x0, y0, x1, y1] in points, with a short rest before moving |
+| `hold`, `lift` | A finger that comes down or moves to [x, y] and stays there, until `"lift": true`. Only the SwiftUI runner on Linux has them so far |
 | `record`, `stopRecord` | Name of a clip of the steps in between, light appearance only |
 | `copyFile` | File in the app's Documents folder to save with the reference output, light appearance only |
 | `relaunch` | Quit and start again, keeping saved data |

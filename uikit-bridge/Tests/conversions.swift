@@ -1,0 +1,32 @@
+// Checks the values that pass between SwiftUI and UIKit. Run with scripts/test.sh.
+import SwiftUI
+import UIKit
+
+@main struct Test {
+    @MainActor static func main() {
+        var failed = 0
+        func check(_ name: String, _ ok: Bool) { if !ok { failed += 1; print("FAILED \(name)") } }
+        func rgb(_ c: Color, _ scheme: ColorScheme) -> [Int] {
+            var env = EnvironmentValues(); env.colorScheme = scheme
+            let r = c.resolve(in: env); return [r.red, r.green, r.blue, r.opacity].map { Int(($0 * 255).rounded()) }
+        }
+        check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
+        check("dynamic color, light", rgb(Color(.systemGray6), .light) == [242, 242, 247, 255])
+        check("dynamic color, dark", rgb(Color(uiColor: .systemGray6), .dark) == [28, 28, 30, 255])
+        let back = UIColor(Color.primary)
+        var w = CGFloat(0), a = CGFloat(0), g = CGFloat(0), b = CGFloat(0)
+        _ = back.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getRed(&w, green: &g, blue: &b, alpha: &a)
+        check("SwiftUI color in dark", w == 1 && a == 1)
+        check("system font", Font(UIFont.systemFont(ofSize: 20, weight: .semibold)) == .system(size: 20, weight: .semibold, design: .default))
+        check("italic font", Font(UIFont.italicSystemFont(ofSize: 11)) == .system(size: 11, weight: .regular, design: .default).italic())
+        check("monospaced font", Font(UIFont.monospacedSystemFont(ofSize: 9, weight: .bold)) == .system(size: 9, weight: .bold, design: .monospaced))
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 8)).image { UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 5, height: 8)) }
+        check("same image twice", Image(uiImage: image) == Image(uiImage: image))
+        let host = UIHostingController(rootView: Image(uiImage: image))
+        check("image size", host.sizeThatFits(in: CGSize(width: 100, height: 100)) == CGSize(width: 10, height: 8))
+        check("text sizes", DynamicTypeSize(UIContentSizeCategory.accessibilityLarge) == .accessibility2 && UIContentSizeCategory(DynamicTypeSize.small) == .small)
+        check("color scheme", ColorScheme(UIUserInterfaceStyle.dark) == .dark && ColorScheme(.unspecified) == nil && UIUserInterfaceStyle(ColorScheme.light) == .light)
+        print(failed == 0 ? "conversions: all passed" : "conversions: \(failed) failed")
+        exit(failed == 0 ? 0 : 1)
+    }
+}

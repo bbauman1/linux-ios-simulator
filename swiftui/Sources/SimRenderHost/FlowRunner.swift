@@ -17,7 +17,7 @@ public func installHost() {
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?, copyFile: String?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
@@ -51,7 +51,7 @@ private struct Flow: Decodable {
     let isDark: Bool, size: CGSize, insets: EdgeInsets, scale: CGFloat = 3
     let text: RenderTextEngine, assets: AssetCatalog, drawing: Drawing
     var host: ViewHost!
-    var failures = 0
+    var failures = 0, held: CGPoint?
     var animator = Animator(), frames = 0
     static var recordingClock = 0.0
     var clock: Double { get { Self.recordingClock } set { Self.recordingClock = newValue } }
@@ -128,6 +128,7 @@ private struct Flow: Decodable {
     private func check(_ done: Bool, _ what: String) {
         if !done { print("FAILED \(what)"); failures += 1 }
     }
+    private var touchTime: Double { isRecording ? clock : ProcessInfo.processInfo.systemUptime }
     private func perform(_ step: Flow.Step) {
         if let name = step.shot { save(name) }
         if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }
@@ -143,6 +144,13 @@ private struct Flow: Decodable {
             host.touchMoved(at: b, time: now + 0.8)
             host.touchEnded(at: b, time: now + 0.8)
         }
+        // A finger that comes down or moves to a point and stays there, until `lift`.
+        if let p = step.hold {
+            let point = CGPoint(x: p[0], y: p[1]), now = touchTime
+            if held == nil { host.touchBegan(at: point, time: now) } else { host.touchMoved(at: point, time: now) }
+            held = point
+        }
+        if step.lift == true, let point = held { host.touchEnded(at: point, time: touchTime); held = nil }
         if let id = step.swipeLeft {
             let frame = host.element(identifier: id)?.frame
             check(frame.map { host.swipeToDelete(at: CGPoint(x: $0[0] + $0[2] / 2, y: $0[1] + $0[3] / 2)) } ?? false, "swipeLeft \(id)")

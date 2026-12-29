@@ -1,6 +1,6 @@
 # Third-party software
 
-Almost nothing from other projects is stored in this repository. `./sim setup` downloads the rest from its own source, or
+Almost nothing from other projects is stored in this repository. `./tapsim setup` downloads the rest from its own source, or
 installs it from Ubuntu, and builds it on your machine. Anyone who hands out built copies also has to pass on the licenses below.
 
 ## Stored in this repository
@@ -13,7 +13,7 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | `CGFloat.swift` from [swift-corelibs-foundation](https://github.com/swiftlang/swift-corelibs-foundation) | `compiler/overlay/CoreFoundation/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | Files that [CocoaPods](https://github.com/CocoaPods/CocoaPods) generates in a project, as a test fixture | `xcode-build/Tests/SimBuildCoreTests/Fixtures/Pods/` | MIT |
 
-## Downloaded by `./sim setup`
+## Downloaded by `./tapsim setup`
 
 libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject](https://github.com/OpenSwiftProject).
 
@@ -35,3 +35,24 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 HarfBuzz, FreeType, ICU, libpng, libjpeg-turbo, libwebp, zlib, Expat, libxml2, SQLite, curl and FFmpeg, and the fonts Inter,
 JetBrains Mono, Liberation, DejaVu, Noto and Noto Color Emoji. Each package has its license in `/usr/share/doc/<package>/copyright`.
 The English hyphenation patterns (`hyphen-en-us`) are read from their own file while an app runs.
+
+## In a ready-made package
+
+A package with built files has to carry the license texts. [`licenses/`](licenses) holds them; copy the whole folder and this file.
+
+| Part of the package | Texts in `licenses/` |
+| --- | --- |
+| `libsimrender` (Skia is built in) | `skia.txt`, `skia-skcms.txt` |
+| `libsimsymbols` | `phosphor-icons.txt` |
+| Noto Sans CJK font | `noto-cjk-OFL-1.1.txt` |
+| `libobjc`, `libgnustep-base`, `libdispatch` | `libobjc2.txt`, `gnustep-base-LGPL-2.1.txt`, `libdispatch-and-swift-argument-parser.txt` |
+| CryptoKit, CommonCrypto, Security | `swift-crypto.txt`, `swift-crypto-NOTICE.txt`, `boringssl.txt`, `xkcp.txt` |
+| Swift's compiler and libraries | `swift-toolchain.txt`, `llvm.txt`, `swift-foundation-icu.txt`, `icu.txt` |
+| `simbuild` | `libdispatch-and-swift-argument-parser.txt` |
+
+- **GNUstep Base is LGPL.** Keep `libgnustep-base.so` a separate file that users can replace, and publish the exact source it was
+  built from (OpenSwiftProject/libs-base at `base-1_31_1`) as an archive next to the package. Leave out GNUstep's
+  command line tools and GNUstep Make, which are GPL.
+- **npm packages:** keep the license file inside each folder of `node_modules`. All 99 packages used at run time have one.
+- **Ubuntu packages:** let the installer install them with apt. A library, font or program copied into the package needs its
+  `/usr/share/doc/<package>/copyright` too, and copyleft ones, such as FFmpeg and GnuTLS, need their source.

@@ -44,6 +44,7 @@ public final class Planner {
 
     private let graph: BuildGraph
     private let toolchain: Toolchain
+    private let simulatorModules: [String]
     private let options: PlanOptions
     private let configuration: String
     private let locations: BuildLocations
@@ -57,6 +58,7 @@ public final class Planner {
         self.graph = graph
         self.options = options
         toolchain = load.toolchain
+        simulatorModules = Self.swiftModules(in: load.toolchain.moduleSearchPaths)
         locations = load.locations
         configuration = load.context.configuration
         plan = BuildPlan(configuration: configuration, productsDirectory: load.locations.products(configuration))
@@ -483,6 +485,14 @@ public final class Planner {
 
     // MARK: Swift
 
+    /// The simulator's own modules. Code compiled against an older one can crash, so everything is compiled again when one changes.
+    private static func swiftModules(in folders: [String]) -> [String] {
+        folders.flatMap { folder in
+            ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".swiftmodule") }.sorted()
+                .map { folder.appending(path: $0) }
+        }
+    }
+
     private func isLinuxPackage(_ target: BuildTarget) -> Bool {
         target.package.map { toolchain.linuxPackages.contains($0.identity.lowercased()) } ?? false
     }
@@ -598,7 +608,7 @@ public final class Planner {
         let argumentFile = try responseFile(arguments, folder.appending(path: "arguments.rsp"))
         add("Compile Swift module \(target.moduleName)" + (host ? " (macro)" : ""),
             [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list],
-            inputs: sources + [argumentFile, list, outputMap] + prepared + bridgingInputs + inputs, outputs: outputs)
+            inputs: sources + [argumentFile, list, outputMap] + prepared + bridgingInputs + inputs + (simulated ? simulatorModules : []), outputs: outputs)
         return (objects, module, header)
     }
 

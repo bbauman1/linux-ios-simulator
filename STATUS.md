@@ -1,9 +1,9 @@
 # What works
 
-The test apps, each built from its Xcode project with `./sim`, played live with real touches, and compared with Apple's iOS 18.0
+The test apps, each built from its Xcode project with `./tapsim`, played live with real touches, and compared with Apple's iOS 18.0
 simulator in light mode.
 
-<!-- results: written by ./sim test --write -->
+<!-- results: written by ./tapsim test --write -->
 | App | Result | Details |
 | --- | --- | --- |
 | `01-hello-swiftui` | works | 0.4% of pixels differ in the middle one of 3 shots, 0.4% in the worst (tapped-once-light) |

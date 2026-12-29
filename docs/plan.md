@@ -1,4 +1,4 @@
-# Linux iOS simulator: parallel plan
+# tapsim: parallel plan
 
 Updated 2026-12-29 by the "Plan the Linux iOS simulator" thread, which owns this file. Other threads: read it, and ask that thread for changes.
 
@@ -66,7 +66,7 @@ The `Darwin` module moved to the frameworks thread (track I).
 - **Licensing:** GNUstep Foundation is LGPL. It is a separate shared library for now; decide before open sourcing whether to keep it.
 
 ## Where code lives
-Repository: https://github.com/bbauman1/linux-ios-simulator (private). One top-level folder per track; each thread edits only its own folder, plus `contracts/` by agreement.
+Repository: https://github.com/bbauman1/linux-ios-simulator. One top-level folder per track; each thread edits only its own folder, plus `contracts/` by agreement.
 
 | Folder | Track | Contents |
 | --- | --- | --- |
