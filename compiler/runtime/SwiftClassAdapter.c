@@ -42,7 +42,7 @@ static struct gs_ivar_list *convert_ivars(const apple_ivar_list *in, size_t slid
   for (uint32_t i = 0; i < in->count; i++) {
     const apple_ivar *v = &in->list[i];
     if (!v->offset) continue; // Swift fills these from the field offset vector.
-    *v->offset += slide;
+    if (slide) *v->offset += slide; // fixed offsets are read-only
     // Swift offsets are 64-bit and libobjc2's are 32-bit: same address on little endian.
     // flags: unsafe ownership (3), log2 alignment at bit 3; Swift manages the references.
     out->list[out->count++] = (struct gs_ivar){v->name, v->type, (int *)v->offset, v->size, 3 | v->log2align << 3};
@@ -83,13 +83,15 @@ static void add_methods(Class cls, const apple_method_list *in) {
                         in->list[i].imp, in->list[i].types);
 }
 
-static void convert(swift_gs_class *c, int meta) {
+static void convert(swift_gs_class *c, int meta, size_t swiftFields) {
   struct gs_class *g = (void *)c;
   const apple_class_ro *ro = ro_of(c);
   g->name = ro->name;
   g->info |= meta ? 1 : 0; // keeps the compiler's Swift bit
   g->methods = convert_methods(ro->methods, g);
-  if (meta) { g->instance_size = sizeof(struct gs_class); return; }
+  // A class object's size, Swift's fields included. libobjc2 keeps the
+  // associated objects of an instance's hidden class after that many bytes.
+  if (meta) { g->instance_size = sizeof(struct gs_class) + swiftFields; return; }
   // Slide fields if the Objective-C superclass is bigger than Swift assumed.
   size_t super = class_getInstanceSize((Class)c->superclass), slide = 0;
   if (super > ro->instanceStart) {
@@ -109,11 +111,13 @@ static int is_swift(swift_gs_class *c) { return (((struct gs_class *)c)->info & 
 static int is_loaded(swift_gs_class *c) { return (((struct gs_class *)c)->info & gs_flag_resolved) != 0; }
 
 __attribute__((visibility("default"))) void swift_gnustep_registerClass(swift_gs_class *cls) {
-  if (is_loaded(cls)) return;
+  if (!cls || !is_swift(cls) || is_loaded(cls)) return;
   // Swift superclasses may be later in the same image's list.
   if (cls->superclass && is_swift(cls->superclass)) swift_gnustep_registerClass(cls->superclass);
-  convert(cls->isa, 1);
-  convert(cls, 0);
+  // Flags, address point, instance size, alignment, class size, address point.
+  const uint32_t *fields = (const uint32_t *)((const uintptr_t *)cls + 18);
+  convert(cls->isa, 1, fields[4] - fields[5] - sizeof(struct gs_class));
+  convert(cls, 0, 0);
   void *list[1] = {cls};
   struct gs_init init = {.cls_begin = list, .cls_end = list + 1};
   __objc_load(&init);
@@ -138,3 +142,61 @@ __attribute__((visibility("default"))) void swift_gnustep_registerImage(void *ob
     add_protocols((*c)->cls, (*c)->protocols);
   }
 }
+
+// Swift calls super through objc_msgSendSuper2, which libobjc2 doesn't have.
+// The second field of the argument is the class whose superclass is searched.
+struct super2 { id receiver; Class current; };
+extern IMP objc_msg_lookup_super(struct objc_super *, SEL);
+
+__attribute__((used, visibility("hidden")))
+IMP swift_gnustep_lookupSuper2(struct super2 *s, SEL sel) {
+  struct objc_super up;
+  up.receiver = s->receiver;
+  ((Class *)&up)[1] = class_getSuperclass(s->current);
+  return objc_msg_lookup_super(&up, sel);
+}
+
+#if defined(__x86_64__) && defined(__ELF__)
+#define SUPER2(NAME, SUPER, SEL, SLOT)                                         \
+  __asm__(".text\n.globl " NAME "\n.type " NAME ",@function\n.p2align 4\n"     \
+          NAME ":\n.cfi_startproc\n"                                           \
+          "endbr64\npushq %rbp\n.cfi_def_cfa_offset 16\n"                      \
+          ".cfi_offset %rbp, -16\nmovq %rsp, %rbp\n"                           \
+          ".cfi_def_cfa_register %rbp\nsubq $192, %rsp\n"                      \
+          "movq %rdi, 0(%rsp)\nmovq %rsi, 8(%rsp)\nmovq %rdx, 16(%rsp)\n"      \
+          "movq %rcx, 24(%rsp)\nmovq %r8, 32(%rsp)\nmovq %r9, 40(%rsp)\n"      \
+          "movq %rax, 48(%rsp)\n"                                              \
+          "movaps %xmm0, 64(%rsp)\nmovaps %xmm1, 80(%rsp)\n"                   \
+          "movaps %xmm2, 96(%rsp)\nmovaps %xmm3, 112(%rsp)\n"                  \
+          "movaps %xmm4, 128(%rsp)\nmovaps %xmm5, 144(%rsp)\n"                 \
+          "movaps %xmm6, 160(%rsp)\nmovaps %xmm7, 176(%rsp)\n"                 \
+          "movq " SUPER ", %r10\nmovq " SEL ", %rsi\nmovq %r10, %rdi\n"        \
+          "movq (%r10), %r11\nmovq %r11, " SLOT "\n"                           \
+          "callq swift_gnustep_lookupSuper2\nmovq %rax, %r11\n"                \
+          "movaps 64(%rsp), %xmm0\nmovaps 80(%rsp), %xmm1\n"                   \
+          "movaps 96(%rsp), %xmm2\nmovaps 112(%rsp), %xmm3\n"                  \
+          "movaps 128(%rsp), %xmm4\nmovaps 144(%rsp), %xmm5\n"                 \
+          "movaps 160(%rsp), %xmm6\nmovaps 176(%rsp), %xmm7\n"                 \
+          "movq 0(%rsp), %rdi\nmovq 8(%rsp), %rsi\nmovq 16(%rsp), %rdx\n"      \
+          "movq 24(%rsp), %rcx\nmovq 32(%rsp), %r8\nmovq 40(%rsp), %r9\n"      \
+          "movq 48(%rsp), %rax\nleave\n.cfi_def_cfa %rsp, 8\n"                 \
+          "jmpq *%r11\n.cfi_endproc\n.size " NAME ", .-" NAME "\n")
+SUPER2("objc_msgSendSuper2", "%rdi", "%rsi", "0(%rsp)");
+SUPER2("objc_msgSendSuper2_stret", "%rsi", "%rdx", "8(%rsp)");
+#elif defined(__aarch64__) && defined(__ELF__)
+__asm__(".text\n.globl objc_msgSendSuper2\n.type objc_msgSendSuper2,%function\n"
+        ".p2align 4\nobjc_msgSendSuper2:\n.cfi_startproc\n"
+        "stp x29, x30, [sp, #-224]!\n.cfi_def_cfa_offset 224\n"
+        ".cfi_offset x29, -224\n.cfi_offset x30, -216\n"
+        "ldr x9, [x0]\nstp x9, x1, [sp, #16]\nstp x2, x3, [sp, #32]\n"
+        "stp x4, x5, [sp, #48]\nstp x6, x7, [sp, #64]\nstr x8, [sp, #80]\n"
+        "stp q0, q1, [sp, #96]\nstp q2, q3, [sp, #128]\n"
+        "stp q4, q5, [sp, #160]\nstp q6, q7, [sp, #192]\n"
+        "bl swift_gnustep_lookupSuper2\nmov x16, x0\n"
+        "ldp q0, q1, [sp, #96]\nldp q2, q3, [sp, #128]\n"
+        "ldp q4, q5, [sp, #160]\nldp q6, q7, [sp, #192]\n"
+        "ldp x0, x1, [sp, #16]\nldp x2, x3, [sp, #32]\n"
+        "ldp x4, x5, [sp, #48]\nldp x6, x7, [sp, #64]\nldr x8, [sp, #80]\n"
+        "ldp x29, x30, [sp], #224\n.cfi_def_cfa_offset 0\n"
+        "br x16\n.cfi_endproc\n");
+#endif

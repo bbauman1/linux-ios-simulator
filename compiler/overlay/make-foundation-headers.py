@@ -210,6 +210,8 @@ def main(src, dst):
         if not name.endswith('.h') or name == 'Foundation.h': continue
         s = open(p, encoding='utf-8', errors='replace').read()
         t = enums(convert(s))
+        # C functions that return a string or array never return nil.
+        t = re.sub(r'^(GS_EXPORT\s+NS(?:String|Array)\s*\*)\s*(?=\w+\s*\()', r'\1 _Nonnull ', t, flags=re.M)
         if name == 'NSValue.h': t = numbers(t)
         if name == 'NSObjCRuntime.h':
             t = re.sub(r'(^#define NS_ENUM\(\.\.\.\).*$)', lambda m: m[1] + ENUM_MACROS, t, count=1, flags=re.M)

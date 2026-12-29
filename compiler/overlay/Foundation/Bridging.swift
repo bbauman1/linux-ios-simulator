@@ -4,6 +4,7 @@
 // The standard library copies on the way to Objective-C (_bridgeToObjectiveCImpl)
 // and this file copies on the way back.
 @_exported import Foundation
+@_exported import CoreFoundation
 @_exported import ObjectiveC
 
 @inline(never)
@@ -179,4 +180,10 @@ extension AnyHashable: @retroactive _ObjectiveCBridgeable {
     // A boxed Swift value compares equal to the original value.
     return (source as Any as? any Hashable).map { AnyHashable($0) } ?? AnyHashable(source)
   }
+}
+
+// Printing an object asks it, so `override var description` works.
+extension NSObject: @retroactive CustomStringConvertible, @retroactive CustomDebugStringConvertible {
+  // GNUstep has no debugDescription in its headers.
+  public var debugDescription: String { description }
 }

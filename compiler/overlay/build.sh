@@ -16,4 +16,5 @@ build() { # module sources...
     -o "$out/lib/libswift$m.so" "$@"
 }
 build ObjectiveC "$here/ObjectiveC.swift"
+build CoreFoundation "$here"/CoreFoundation/*.swift
 build Foundation "$here"/Foundation/*.swift

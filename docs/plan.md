@@ -12,7 +12,7 @@ Background: `/mnt/project-files/linux-ios-simulator-brief.md`.
 
 | Track | Thread | Needs the custom compiler? | State | Waits for |
 | --- | --- | --- | --- | --- |
-| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Patched compiler built; standard library building with it. First targets are what K can't do: apps mixing Swift and Objective-C, Core Data managed classes, observing Swift properties, prebuilt frameworks | - |
+| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Works on x86_64: `@objc`, `#selector`, observing Swift properties, and apps mixing Swift and Objective-C. Test app 01 runs unmodified and matches Apple to 0.5%. Next: Core Data managed classes, prebuilt frameworks, Swift's Foundation value types, a prebuilt package | - |
 | B. Rendering engine | Build the simulator's rendering engine | No | In progress | - |
 | C. SwiftUI core | Build SwiftUI support for Linux | No, until UIKit hosting | In progress | A and E for UIHostingController / UIViewRepresentable |
 | D. Xcode project building | Build Xcode projects on Linux | For Swift UIKit apps | `simbuild` builds an Objective-C UIKit app from its project | A |

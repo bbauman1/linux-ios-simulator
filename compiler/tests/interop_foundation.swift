@@ -75,4 +75,12 @@ check(deinits == 1, "native object is released by NSArray")
 // Generic subclass of NSObject
 check(Box("s").value == "s" && Box(5).value == 5, "generic NSObject subclass")
 check(NSStringFromClass(Model.self).hasSuffix("Model"), "class name")
+// Errors
+enum Plainish: Error { case a, b(Int), c }
+enum Custom: Error, CustomNSError { case x, y }
+struct Told: LocalizedError { var errorDescription: String? { "told you" } }
+check((Plainish.c as NSError).code == (Plainish.c as NSError).code, "plain error as NSError")
+check((Custom.y as NSError).code == 1 && (Custom.y as NSError).domain.hasSuffix("Custom"), "default CustomNSError code and domain")
+check(Told().localizedDescription == "told you", "LocalizedError")
+check((Custom.y as NSError) as Error is Custom, "an error survives the trip through NSError")
 print(failures, "failures")

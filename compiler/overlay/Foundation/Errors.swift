@@ -22,9 +22,10 @@ public protocol CustomNSError: Error {
 }
 extension CustomNSError {
   public static var errorDomain: String { String(reflecting: self) }
-  public var errorCode: Int { _code }
+  public var errorCode: Int { _getDefaultErrorCode(self) }
   public var errorUserInfo: [String: Any] { [:] }
   public var _domain: String { Self.errorDomain }
+  public var _code: Int { errorCode }
 }
 
 extension Error {

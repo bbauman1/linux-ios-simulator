@@ -38,7 +38,8 @@ static ML(1) catM = {24, 1, {{"doubled", "q16@0:8", (IMP)doubled}}}, catC = {24,
 static apple_class_ro bRO = {0, 8, 16, 0, 0, "_TtC4Demo6Button", (void *)&bM, (void *)&bP, (void *)&bI},
   bMRO = {1, 40, 40, 0, 0, "_TtC4Demo6Button", (void *)&bC},
   sRO = {0, 16, 24, 0, 0, "_TtC4Demo3Sub", (void *)&sM, 0, (void *)&sI}, sMRO = {1, 40, 40, 0, 0, "_TtC4Demo3Sub"};
-struct full { swift_gs_class c; void *swiftFields[8]; };
+// Swift's own fields: flags, address point, size, alignment, class size, class address point, description.
+struct full { swift_gs_class c; uint32_t flags, addressPoint, size; uint16_t align, reserved; uint32_t classSize, classAddressPoint; void *swiftFields[5]; };
 static struct full B, S; static swift_gs_class BM, SM;
 @interface Watcher : NSObject @property int hits; @end
 @implementation Watcher
@@ -50,6 +51,7 @@ int main(void) { @autoreleasepool {
   S.c.isa = &SM; S.c.superclass = &B.c; S.c.data = (uintptr_t)&sRO | 2;
   B.swiftFields[0] = S.swiftFields[0] = (void *)0x5157;
   B.c.objc2[2] = S.c.objc2[2] = (void *)(1ul << 30);
+  B.classSize = S.classSize = sizeof(struct full);
   swift_gs_class *list[] = {&S.c, &B.c}; // subclass first, on purpose
   swift_gnustep_registerClasses(list, 2);
   Class b = NSClassFromString(@"_TtC4Demo6Button"), s = NSClassFromString(@"_TtC4Demo3Sub");
