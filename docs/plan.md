@@ -30,7 +30,11 @@ These keep the tracks independent. Raise objections with the planning thread.
 3. **UIKit (E)** public headers use Apple's documented names and signatures, written from public documentation, never copied from an SDK.
 4. **Project builder (D)** outputs a build plan as JSON (sources, flags, modules, resources) and takes the compiler path as a setting.
 5. **Test apps (F)** live in one folder per app, start with UIKit and SwiftUI in equal number, and store reference PNGs and accessibility trees as JSON beside them.
-6. **Accessibility tree JSON** is shared by E, C, F and G: `role`, `label`, `identifier`, `value`, `frame` [x, y, w, h] in points, `children`.
+6. **Accessibility tree JSON** is shared by E, C, F and G: `role`, `label`, `identifier`, `value`, `enabled`, `frame` [x, y, w, h], `children`.
+   - Only `role` and `frame` are required. Unknown extra fields are allowed and passed through.
+   - `frame` is in points, in screen coordinates, never relative to the parent. Mac reference trees use the same.
+   - The root's role is `application`. Scrolling containers have role `scrollView`.
+7. **App link protocol** (how a running app talks to the agent API and viewer): defined in `viewer/PROTOCOL.md` on branch `viewer/agent-api`. It moves to `contracts/` once UIKit agrees with it.
 
 Versions: Swift 6.3 (stock `swift:6.3.3-noble` Docker image for pure Swift), clang 18, `libobjc2` 2.3, Ubuntu 24.04 x86_64.
 
