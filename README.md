@@ -111,7 +111,7 @@ Widths are within 0.3% of Apple's on average.
 ## Build from source and contribute
 
 ```sh
-git clone https://github.com/bbauman1/tapsim && cd linux-ios-simulator
+git clone https://github.com/bbauman1/tapsim && cd tapsim
 ./tapsim setup      # 7 to 15 minutes the first time, and about 4 GB
 ```
 
