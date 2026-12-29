@@ -1,0 +1,67 @@
+#!/bin/bash
+# Installs tapsim, an iOS simulator for Linux, from a ready-made package.
+#   curl -fsSL https://github.com/bbauman1/linux-ios-simulator/releases/latest/download/install.sh | bash
+# TAPSIM_HOME is the folder to install to (~/.tapsim), and TAPSIM_PACKAGE a package that is already downloaded.
+set -euo pipefail
+repo=${TAPSIM_REPO:-bbauman1/linux-ios-simulator}
+# download <file> <to>: from the latest release. While the repo is private, this uses the machine's GitHub sign-in, if it has one.
+download() {
+  curl -fsSL --retry 3 "https://github.com/$repo/releases/latest/download/$1" -o "$2" 2> /dev/null && return
+  local id
+  id=$(gh api "repos/$repo/releases/latest" --jq ".assets[] | select(.name == \"$1\") | .id" 2> /dev/null) && [ -n "$id" ] \
+    && gh api "repos/$repo/releases/assets/$id" -H "Accept: application/octet-stream" > "$2" && return
+  echo "Could not download $1 from the latest release of github.com/$repo" >&2; return 1
+}
+main() {
+  local home=${TAPSIM_HOME:-$HOME/.tapsim} name=tapsim-linux-x86_64.tar.zst start=$SECONDS missing=() package job= sudo= work bin
+  [ "$(uname -sm)" = "Linux x86_64" ] || { echo "tapsim needs Linux on x86_64. This is $(uname -sm)"; exit 1; }
+  . /etc/os-release
+  [ "${ID:-} ${VERSION_ID:-}" = "ubuntu 24.04" ] || echo "Warning: tapsim is only tested on Ubuntu 24.04"
+  node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 || (a == 22 && b >= 18) ? 0 : 1)' 2> /dev/null \
+    || { echo "Node.js 22.18 or later is needed. See https://nodejs.org/en/download"; exit 1; }
+  if [ -e "$home" ] && [ ! -f "$home/VERSION" ]; then echo "$home exists and is not a tapsim install. Set TAPSIM_HOME to another folder"; exit 1; fi
+
+  mkdir -p "$(dirname "$home")"
+  work=$(mktemp -d "$home.new-XXXXXX"); trap "rm -rf '$work'" EXIT
+  package=${TAPSIM_PACKAGE:-$work/$name}
+  if [ -z "${TAPSIM_PACKAGE:-}" ]; then
+    echo "Downloading tapsim"
+    download "$name.sha256" "$work/sum" || exit 1
+    download "$name" "$package" & job=$!
+  fi
+
+  local packages=(ca-certificates curl git ninja-build libc6-dev libstdc++-13-dev zlib1g-dev libsqlite3-dev ffmpeg
+    libharfbuzz0b libicu74 libfreetype6 libpng16-16t64 libjpeg-turbo8 libwebp7 libwebpdemux2 libwebpmux3 libexpat1 libcurl4t64
+    libxml2 libxslt1.1 libgnutls30t64 libffi8 tzdata hyphen-en-us
+    fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji fonts-noto-core)
+  for p in "${packages[@]}"; do dpkg -s "$p" > /dev/null 2>&1 || missing+=("$p"); done
+  if [ ${#missing[@]} -gt 0 ]; then
+    echo "Installing ${#missing[@]} Ubuntu packages: ${missing[*]}"
+    [ "$(id -u)" = 0 ] || sudo=sudo
+    local install=($sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${missing[@]}")
+    # The package lists are often there already, and fetching them again takes a while.
+    "${install[@]}" > "$work/apt.log" 2>&1 || { $sudo apt-get update -q && "${install[@]}"; } > "$work/apt.log" 2>&1 \
+      || { tail -20 "$work/apt.log"; echo "Could not install the Ubuntu packages"; exit 1; }
+  fi
+
+  if [ -n "$job" ]; then
+    wait "$job" || exit 1
+    [ "$(sha256sum < "$package" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$work/sum")" ] || { echo "The download is damaged. Try again"; exit 1; }
+  fi
+  echo "Unpacking"
+  # Node can read zstd, which not every machine has a command for.
+  node -e '
+    const zlib = require("zlib"), window = { params: { [zlib.constants.ZSTD_d_windowLogMax]: 27 } };
+    require("stream").pipeline(require("fs").createReadStream(process.argv[1]), zlib.createZstdDecompress(window), process.stdout,
+      (error) => { if (error) { console.error(error.message); process.exit(1); } });' "$package" | tar -xf - -C "$work"
+  if [ -e "$home" ]; then "$home/tapsim" stop > /dev/null 2>&1 || true; mv "$home" "$work/old"; fi
+  mv "$work/tapsim" "$home"
+  "$home/scripts/write-toolchain.sh" "$home/.sim"
+
+  bin=/usr/local/bin; [ -w "$bin" ] || bin=$HOME/.local/bin
+  mkdir -p "$bin"; ln -sfn "$home/tapsim" "$bin/tapsim"
+  echo "Installed tapsim $(cat "$home/VERSION") in $((SECONDS - start)) s"
+  [[ :$PATH: == *":$bin:"* ]] || echo "Add $bin to your PATH to use the tapsim command"
+  echo "Try: tapsim run $home/examples/03-contacts-swiftui --background"
+}
+main
