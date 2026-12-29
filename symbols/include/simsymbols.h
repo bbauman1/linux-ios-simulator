@@ -55,6 +55,18 @@ typedef void (*SimSymbolVisitor)(void *user, int32_t element, const SimSymbolPoi
 // For hierarchical and palette colours draw layer_count - 1 (the back) first, down to 0 (the primary, in front).
 SIM_SYMBOL_API void sim_symbol_visit(const SimSymbol *, int32_t layer, SimSymbolVisitor, void *user);
 
+typedef struct {
+    // UIImage.alignmentRectInsets, before rounding. The rectangle is one text line high, so top and bottom are often negative.
+    // Left and right are nonzero where a badge sticks out.
+    double top, left, bottom, right;
+    // The drawn part, inside the image. Apple's accessibility frame for an image in SwiftUI is about this rectangle.
+    double ink_x, ink_y, ink_width, ink_height;
+} SimSymbolLayout;
+// SwiftUI's size for Image(systemName:) is (width - left - right) x height, measured on iOS 27.2. The image is drawn
+// `left` points before that rectangle's leading edge, and its text baseline is height - baseline below the top.
+// `point_size` is the one given to sim_symbol_lookup.
+SIM_SYMBOL_API SimSymbolLayout sim_symbol_layout(const SimSymbol *, double point_size);
+
 // Every listed name, in byte order; NULL past the end. Names ending in .circle and so on also work without being listed.
 SIM_SYMBOL_API const char *sim_symbol_name_at(int32_t index);
 

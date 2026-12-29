@@ -32,6 +32,14 @@ import SimSymbols
         drawContent(node, context)
     }
     private func drawContent(_ node: RenderNode, _ context: OpaquePointer) {
+        var node = node
+        // A material sees only its own layer, so it fades by itself instead of with one.
+        if node.opacity < 1, node.shadow == nil, node.mask == nil, hasMaterial(node) {
+            let opacity = node.opacity
+            node.opacity = 1
+            if case .shape(let path, let paint, let drawing) = node.content { node.content = .shape(path, paint.opacity(opacity), drawing) }
+            node.children = node.children.map { var child = $0; child.opacity *= opacity; return child }
+        }
         var layers = 0
         if node.opacity < 1 || node.shadow != nil {
             sr_context_set_alpha(context, node.opacity)
@@ -66,6 +74,10 @@ import SimSymbols
             sr_context_restore(context)
         }
         for _ in 0..<layers { sr_context_end_layer(context) }
+    }
+    private func hasMaterial(_ node: RenderNode) -> Bool {
+        if case .shape(_, .material, _) = node.content { return true }
+        return node.children.contains(where: hasMaterial)
     }
     private func apply(_ transform: RenderTransform, _ node: RenderNode, _ context: OpaquePointer) {
         func around(_ anchor: UnitPoint, _ change: () -> Void) {
@@ -154,6 +166,11 @@ import SimSymbols
                 stroked = sr_path_copy_stroked(dashed ?? path, Double(stroke.lineWidth), cap, join, Double(stroke.miterLimit))
                 sr_release(dashed.map { UnsafeMutableRawPointer($0) })
                 path = stroked!
+            }
+            if case .material(let level, let c) = paint {
+                var material = sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
+                sr_context_fill_material(context, path, drawing.evenOdd, &material, Double(c.opacity))
+                return
             }
             if let solid {
                 sr_context_set_fill_color(context, solid)

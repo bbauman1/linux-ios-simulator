@@ -60,12 +60,16 @@ private:
     T *p_ = nullptr;
 };
 
+// Skia fills a curve as a few straight lines, which can be a third of a pixel
+// off. Arcs become cubics here and cubics are cut into shorter ones, which gives
+// each its own lines.
+SkPath for_filling(const SkPath &);
 struct SrPath : SrObject {
     SkPathBuilder b;
     SkPath path(bool even_odd = false) const {
         SkPathBuilder copy = b;
         copy.setFillType(even_odd ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
-        return copy.detach();
+        return for_filling(copy.detach());
     }
 };
 struct SrImage : SrObject {
@@ -118,5 +122,7 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *, const double *locatio
 // Draws part of an image with fixed-size edges. `caps` is l, t, r, b in points.
 void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
                const SkSamplingOptions &, const SkPaint &, bool tiled = false);
+// What is on the canvas inside `area`, through a material. The caller clips.
+void draw_material(SkCanvas *, const SrMaterial &, const SkRect &area, float opacity);
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);

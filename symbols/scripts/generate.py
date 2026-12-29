@@ -30,6 +30,9 @@ BADGES = {  # name: (icon, on a disc?)
 }
 
 
+SHAPES = ["circle", "square", "rectangle", "rectangle.portrait", "app"]  # in the library's order
+
+
 def parse_svg_path(d):
     path, pos, start, last_control, previous = Path(), (0.0, 0.0), (0.0, 0.0), None, ""
     # Arc flags may be written without separators, so arcs are read character by character below.
@@ -360,19 +363,31 @@ def main():
         return glyph_ids[key]
 
     metrics_file = ROOT / "data/measurements.json"
-    measured = json.loads(metrics_file.read_text())["symbols"] if metrics_file.exists() else {}
+    measurements = json.loads(metrics_file.read_text()) if metrics_file.exists() else {}
+    measured = measurements.get("symbols", {})
+    enclosed = set(measurements.get("enclosed", []))
     names, table = bytearray(), bytearray()
     # Leave out names that iOS does not have, so that an app's typing mistakes still show.
-    missing = set(json.loads(metrics_file.read_text())["missing"]) if metrics_file.exists() else set()
+    # Some exist only inside a shape (slash.circle, not slash): "=" keeps those for the library's own use.
+    missing = set(measurements.get("missing", []))
     for name in missing & icons.keys():
-        del icons[name]
+        icon = icons.pop(name)
+        if any(f"{name}.{shape}" in enclosed for shape in SHAPES):
+            icons["=" + name] = icon
     ordered = sorted(icons.items(), key=lambda item: item[0].encode())
     for name, (key, _, inner, stand_in, _) in ordered:
         # At 100 pt, medium scale, regular weight. Solid and outlined versions have nearly the same size.
-        size = measured.get(name) or measured.get(name.removesuffix(".fill"))
-        width, height, baseline = size or (0, 0, -327.68)
-        table += struct.pack("<IHHHHHH", len(names), glyph(key), glyph(inner), stand_in,
-                             round(width * 100), round(height * 100), round(baseline * 100) + 32768)
+        size = measured.get(name) or measured.get(name.removesuffix(".fill")) or (0, 0, 0, 0, 0, 0, 0)
+        width, height, baseline, _, left, _, right = size
+        # Bit 0: stand-in. Then two bits per shape: does iOS have <name>.<shape>, and with .fill?
+        flags = int(stand_in)
+        plain = name.removeprefix("=")
+        checked = name in measured or name.startswith("=") and enclosed
+        for i, shape in enumerate(SHAPES):
+            for j, full in enumerate((f"{plain}.{shape}", f"{plain}.{shape}.fill")):
+                flags |= (not checked or full in enclosed) << (1 + 2 * i + j)
+        table += struct.pack("<IHHHHHhhh", len(names), glyph(key), glyph(inner), flags, round(width * 100),
+                             round(height * 100), round(baseline * 100), round(left * 100), round(right * 100))
         names += name.encode() + b"\0"
     names += b"\0" * (-len(names) % 4)
     glyph_table = b"".join(struct.pack("<4I", *entry) for entry in glyphs)

@@ -88,11 +88,18 @@ import Foundation
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
     var drag: DragHandler?
+    /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.
+    var pull: DragHandler?
+    /// Goes back, for a swipe that starts at the leading edge.
+    var goBack: (() -> Void)?
     /// Moves the content by a finger movement in points. The flag says that the finger let go, so
     /// that scrolling can settle on a target.
     public var onScroll: ((CGSize, _ isEnd: Bool) -> Void)?
     /// The directions `onScroll` moves in, and whether it stops only at certain places.
     public var scrollAxes = Axis.Set.vertical, settlesOnTargets = false
+    /// Moves the content past its end by some points, without changing the scroll position.
+    var onStretch: ((CGSize) -> Void)?
+    var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
     public var text: TextInput?

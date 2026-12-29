@@ -70,6 +70,7 @@ name	match	artwork	license
 =q	match	letters	this project
 =r	match	letters	this project
 =s	match	letters	this project
+=slash	match	slash	this project
 =t	match	letters	this project
 =u	match	letters	this project
 =v	match	letters	this project
@@ -305,8 +306,6 @@ book.pages	match	book-open-text	Phosphor Icons 2.1.1 (MIT)
 book.pages.fill	match	book-open-text	Phosphor Icons 2.1.1 (MIT)
 bookmark	match	bookmark-simple	Phosphor Icons 2.1.1 (MIT)
 bookmark.fill	match	bookmark-simple	Phosphor Icons 2.1.1 (MIT)
-bookmark.page	match	page, bookmark-simple	this project; Phosphor Icons 2.1.1 (MIT)
-bookmark.page.fill	match	page, bookmark-simple	this project; Phosphor Icons 2.1.1 (MIT)
 bookmark.slash	match	bookmark-simple, slash	Phosphor Icons 2.1.1 (MIT); this project
 bookmark.slash.fill	match	bookmark-simple, slash	Phosphor Icons 2.1.1 (MIT); this project
 books.vertical	match	books	Phosphor Icons 2.1.1 (MIT)
@@ -570,11 +569,9 @@ doc	match	file	Phosphor Icons 2.1.1 (MIT)
 doc.append	match	page_text	this project
 doc.append.fill	match	page_text	this project
 doc.badge.ellipsis	match	file, badge, dots-three	Phosphor Icons 2.1.1 (MIT); this project
-doc.badge.ellipsis.fill	match	file, badge, dots-three	Phosphor Icons 2.1.1 (MIT); this project
 doc.badge.gearshape	match	file, badge, gear	Phosphor Icons 2.1.1 (MIT); this project
 doc.badge.gearshape.fill	match	file, badge, gear	Phosphor Icons 2.1.1 (MIT); this project
 doc.badge.plus	match	file, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
-doc.badge.plus.fill	match	file, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 doc.fill	match	file	Phosphor Icons 2.1.1 (MIT)
 doc.fill.badge.ellipsis	match	file, badge, dots-three	Phosphor Icons 2.1.1 (MIT); this project
 doc.fill.badge.plus	match	file, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
@@ -660,9 +657,7 @@ exclamationmark.triangle	match	warning	Phosphor Icons 2.1.1 (MIT)
 exclamationmark.triangle.fill	match	warning	Phosphor Icons 2.1.1 (MIT)
 externaldrive	match	hard-drive	Phosphor Icons 2.1.1 (MIT)
 externaldrive.badge.checkmark	match	hard-drive, badge, check	Phosphor Icons 2.1.1 (MIT); this project
-externaldrive.badge.checkmark.fill	match	hard-drive, badge, check	Phosphor Icons 2.1.1 (MIT); this project
 externaldrive.badge.plus	match	hard-drive, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
-externaldrive.badge.plus.fill	match	hard-drive, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 externaldrive.fill	match	hard-drive	Phosphor Icons 2.1.1 (MIT)
 externaldrive.fill.badge.checkmark	match	hard-drive, badge, check	Phosphor Icons 2.1.1 (MIT); this project
 externaldrive.fill.badge.plus	match	hard-drive, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
@@ -729,7 +724,6 @@ flip.horizontal	match	flip-horizontal	Phosphor Icons 2.1.1 (MIT)
 flip.horizontal.fill	match	flip-horizontal	Phosphor Icons 2.1.1 (MIT)
 folder	match	folder-simple	Phosphor Icons 2.1.1 (MIT)
 folder.badge.gearshape	match	folder-simple, badge, gear	Phosphor Icons 2.1.1 (MIT); this project
-folder.badge.gearshape.fill	match	folder-simple, badge, gear	Phosphor Icons 2.1.1 (MIT); this project
 folder.badge.minus	match	folder-simple, badge, minus	Phosphor Icons 2.1.1 (MIT); this project
 folder.badge.minus.fill	match	folder-simple, badge, minus	Phosphor Icons 2.1.1 (MIT); this project
 folder.badge.person.crop	match	folder-simple, badge, user	Phosphor Icons 2.1.1 (MIT); this project
@@ -737,7 +731,6 @@ folder.badge.person.crop.fill	match	folder-simple, badge, user	Phosphor Icons 2.
 folder.badge.plus	match	folder-simple, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 folder.badge.plus.fill	match	folder-simple, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 folder.badge.questionmark	match	folder-simple, badge, question-mark	Phosphor Icons 2.1.1 (MIT); this project
-folder.badge.questionmark.fill	match	folder-simple, badge, question-mark	Phosphor Icons 2.1.1 (MIT); this project
 folder.fill	match	folder-simple	Phosphor Icons 2.1.1 (MIT)
 folder.fill.badge.gearshape	match	folder-simple, badge, gear	Phosphor Icons 2.1.1 (MIT); this project
 folder.fill.badge.minus	match	folder-simple, badge, minus	Phosphor Icons 2.1.1 (MIT); this project
@@ -878,8 +871,6 @@ house.and.flag.fill	match	house-simple, flag	Phosphor Icons 2.1.1 (MIT)
 house.fill	match	house-simple	Phosphor Icons 2.1.1 (MIT)
 house.lodge	match	lodge	this project
 house.lodge.fill	match	lodge	this project
-houses	match	house-simple	Phosphor Icons 2.1.1 (MIT)
-houses.fill	match	house-simple	Phosphor Icons 2.1.1 (MIT)
 humidity	stand-in	drop-half	Phosphor Icons 2.1.1 (MIT)
 humidity.fill	stand-in	drop-half	Phosphor Icons 2.1.1 (MIT)
 hurricane	match	hurricane	Phosphor Icons 2.1.1 (MIT)
@@ -1034,7 +1025,6 @@ metronome	match	metronome	Phosphor Icons 2.1.1 (MIT)
 metronome.fill	match	metronome	Phosphor Icons 2.1.1 (MIT)
 mic	match	microphone	Phosphor Icons 2.1.1 (MIT)
 mic.badge.plus	match	microphone, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
-mic.badge.plus.fill	match	microphone, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 mic.fill	match	microphone	Phosphor Icons 2.1.1 (MIT)
 mic.fill.badge.plus	match	microphone, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 mic.slash	match	microphone, slash	Phosphor Icons 2.1.1 (MIT); this project
@@ -1208,7 +1198,6 @@ phone.arrow.down.left.fill	match	phone-incoming	Phosphor Icons 2.1.1 (MIT)
 phone.arrow.up.right	match	phone-outgoing	Phosphor Icons 2.1.1 (MIT)
 phone.arrow.up.right.fill	match	phone-outgoing	Phosphor Icons 2.1.1 (MIT)
 phone.badge.checkmark	match	phone, badge, check	Phosphor Icons 2.1.1 (MIT); this project
-phone.badge.checkmark.fill	match	phone, badge, check	Phosphor Icons 2.1.1 (MIT); this project
 phone.badge.plus	match	phone, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 phone.badge.plus.fill	match	phone, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 phone.connection	match	phone-call	Phosphor Icons 2.1.1 (MIT)
@@ -1430,7 +1419,6 @@ sink	match	sink	this project
 sink.fill	match	sink	this project
 skateboard	match	skateboard	this project
 skateboard.fill	match	skateboard	this project
-slash	match	slash	this project
 slider.horizontal.3	match	sliders-horizontal	Phosphor Icons 2.1.1 (MIT)
 slider.horizontal.below.rectangle	match	slider_below	this project
 slider.vertical.3	match	sliders	Phosphor Icons 2.1.1 (MIT)
@@ -1514,7 +1502,6 @@ square.stack.3d.up	match	stack	Phosphor Icons 2.1.1 (MIT)
 square.stack.3d.up.fill	match	stack	Phosphor Icons 2.1.1 (MIT)
 square.stack.3d.up.slash	match	stack, slash	Phosphor Icons 2.1.1 (MIT); this project
 square.stack.3d.up.slash.fill	match	stack, slash	Phosphor Icons 2.1.1 (MIT); this project
-square.stack.badge.plus.fill	match	square_stack, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 square.stack.fill	match	square_stack	this project
 square.text.square	stand-in	square, text-t	Phosphor Icons 2.1.1 (MIT)
 square.text.square.fill	stand-in	square, text-t	Phosphor Icons 2.1.1 (MIT)
@@ -1678,7 +1665,6 @@ umbrella.fill	match	umbrella	Phosphor Icons 2.1.1 (MIT)
 underline	match	text-underline	Phosphor Icons 2.1.1 (MIT)
 video	match	video-camera	Phosphor Icons 2.1.1 (MIT)
 video.badge.checkmark	match	video-camera, badge, check	Phosphor Icons 2.1.1 (MIT); this project
-video.badge.checkmark.fill	match	video-camera, badge, check	Phosphor Icons 2.1.1 (MIT); this project
 video.badge.plus	match	video-camera, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 video.badge.plus.fill	match	video-camera, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 video.badge.waveform	match	video-camera, waveform	Phosphor Icons 2.1.1 (MIT)

@@ -1,6 +1,7 @@
 // Images and drawing contexts.
 #include "internal.h"
 
+#include "include/core/SkBitmap.h"
 #include "include/codec/SkCodec.h"
 #include "include/codec/SkJpegDecoder.h"
 #include "include/codec/SkPngDecoder.h"
@@ -36,14 +37,26 @@ SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stri
     if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * 4) return nullptr;
     return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(rgba_info(w, h, premul), px, (size_t)stride)), scale);
 }
-SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) {
+static std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
     static const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(), SkJpegDecoder::Decoder(), SkWebpDecoder::Decoder()};
-    auto codec = SkCodec::MakeFromData(SkData::MakeWithCopy(data, length), decoders);
+    return SkCodec::MakeFromData(SkData::MakeWithCopy(data, length), decoders);
+}
+SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) {
+    auto codec = open_codec(data, length);
     if (!codec) return nullptr;
     // Decode now, so that errors show here and drawing is cheap.
-    auto [img, result] = codec->getImage(rgba_info(codec->dimensions().width(), codec->dimensions().height()));
-    return result == SkCodec::kSuccess || result == SkCodec::kIncompleteInput ? wrap_image(std::move(img), scale) : nullptr;
+    // getPixels, unlike getImage, leaves the Exif orientation alone.
+    SkBitmap b;
+    if (!b.tryAllocPixels(rgba_info(codec->dimensions().width(), codec->dimensions().height()))) return nullptr;
+    auto result = codec->getPixels(b.pixmap());
+    if (result != SkCodec::kSuccess && result != SkCodec::kIncompleteInput) return nullptr;
+    b.setImmutable();
+    return wrap_image(b.asImage(), scale);
+}
+int32_t sr_image_encoded_orientation(const void *data, size_t length) {
+    auto codec = open_codec(data, length);
+    return codec ? (int32_t)codec->getOrigin() : 0;
 }
 SrImage *sr_image_create_subimage(const SrImage *i, SrRect r) {
     if (!i) return nullptr;
@@ -380,6 +393,15 @@ void sr_context_draw_glyphs(SrContext *c, const SrFont *f, const uint16_t *g, co
     std::vector<SkPoint> p(n);
     for (int i = 0; i < n; i++) p[i] = sk(pos[i]);
     c->canvas->drawGlyphs({g, (size_t)n}, p, {0, 0}, f->skfont(), c->paint());
+}
+void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, const SrMaterial *m, double opacity) {
+    NEED_CANVAS();
+    if (!p || !m) return;
+    SkPath path = p->path(even_odd);
+    c->canvas->save();
+    c->canvas->clipPath(path, c->s().aa);
+    draw_material(c->canvas, *m, path.getBounds(), (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha));
+    c->canvas->restore();
 }
 void sr_context_begin_layer(SrContext *c) { NEED_CANVAS(); c->begin_group(c->image_paint()); }
 void sr_context_end_layer(SrContext *c) { sr_context_restore(c); }
