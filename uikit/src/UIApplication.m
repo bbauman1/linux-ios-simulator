@@ -445,6 +445,7 @@ void SIMHostType(NSString *text) {
     if ([c isEqualToString:@"\n"] && [f respondsToSelector:@selector(simKey:)]) [f simKey:@"return"];
     else if ([f respondsToSelector:@selector(simKey:)]) [f simType:c];
     else if ([f conformsToProtocol:@protocol(UIKeyInput)]) [f insertText:c];
+    else SIMPressKey(c);
     i = NSMaxRange(r);
   }
 }
@@ -452,6 +453,7 @@ void SIMHostKey(NSString *k) {
   id f = gApp.simFirstResponder;
   if ([f respondsToSelector:@selector(simKey:)]) [f simKey:k];
   else if ([f conformsToProtocol:@protocol(UIKeyInput)]) { if ([k isEqualToString:@"delete"]) [f deleteBackward]; if ([k isEqualToString:@"return"]) [f insertText:@"\n"]; }
+  else SIMPressKey(k);
 }
 BOOL SIMHostWritePNG(NSString *path) { SIMRender(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
 

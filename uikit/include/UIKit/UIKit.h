@@ -49,3 +49,6 @@
 #import <UIKit/UIScene.h>
 #import <UIKit/UIApplication.h>
 #import <UIKit/UIDevice.h>
+#import <UIKit/UIFeedbackGenerator.h>
+#import <UIKit/UIKeyCommand.h>
+#import <UIKit/UIMenuBuilder.h>

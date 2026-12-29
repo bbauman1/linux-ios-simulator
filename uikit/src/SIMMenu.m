@@ -124,7 +124,14 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   for (UIMenuElement *e in m.children) {
     NSArray *es = @[ e ];
     if ([e isKindOfClass:[UIDeferredMenuElement class]]) es = [(UIDeferredMenuElement *)e simElements:_late] ?: @[ [UIAction actionWithTitle:@"Loading…" image:nil identifier:@"loading" handler:^(UIAction *a) {}] ];
-    for (UIMenuElement *x in es) {
+    for (UIMenuElement *each in es) {
+      UIMenuElement *x = each;
+      if ([x isKindOfClass:[UICommand class]]) {  // sends its action up the responder chain
+        UICommand *c = (UICommand *)x;
+        UIAction *a = [UIAction actionWithTitle:c.title image:c.image identifier:nil handler:^(UIAction *a) { SIMSendCommand(c, nil); }];
+        a.subtitle = c.subtitle; a.attributes = c.attributes; a.state = c.state;
+        x = a;
+      }
       UIMenu *sub = [x isKindOfClass:[UIMenu class]] ? (UIMenu *)x : nil;
       if (sub.options & UIMenuOptionsDisplayInline) {
         [groups addObject:[NSMutableArray new]];

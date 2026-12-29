@@ -45,6 +45,15 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 - (void)setTranslation:(CGPoint)translation inView:(nullable UIView *)view;
 - (CGPoint)velocityInView:(nullable UIView *)view;
 @end
+typedef NS_OPTIONS(NSUInteger, UISwipeGestureRecognizerDirection) {
+  UISwipeGestureRecognizerDirectionRight = 1 << 0, UISwipeGestureRecognizerDirectionLeft = 1 << 1,
+  UISwipeGestureRecognizerDirectionUp = 1 << 2, UISwipeGestureRecognizerDirectionDown = 1 << 3,
+};
+@interface UISwipeGestureRecognizer : UIGestureRecognizer
+@property(nonatomic) NSUInteger numberOfTouchesRequired;
+/// Right unless it is set.
+@property(nonatomic) UISwipeGestureRecognizerDirection direction;
+@end
 @interface UILongPressGestureRecognizer : UIGestureRecognizer
 @property(nonatomic) NSTimeInterval minimumPressDuration;
 @property(nonatomic) CGFloat allowableMovement;
