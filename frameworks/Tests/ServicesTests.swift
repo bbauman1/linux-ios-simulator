@@ -1,0 +1,51 @@
+import BackgroundTasks
+import Foundation
+import LocalAuthentication
+import MobileCoreServices
+import UserNotifications
+
+final class Delegate: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+  var shown: [String] = [], answers: [String] = []
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    shown.append(notification.request.identifier); completionHandler([.banner, .list, .badge])
+  }
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    let answer = response.actionIdentifier + ((response as? UNTextInputNotificationResponse).map { ":" + $0.userText } ?? "")
+    await MainActor.run { answers.append(answer) }
+  }
+}
+
+@main struct Main {
+  @MainActor static func notifications() async throws {
+    let center = UNUserNotificationCenter.current(), delegate = Delegate(); center.delegate = delegate
+    func request(_ id: String, _ trigger: UNNotificationTrigger?) -> UNNotificationRequest { let content = UNMutableNotificationContent(); content.title = "T " + id; content.badge = 3; return UNNotificationRequest(identifier: id, content: content, trigger: trigger) }
+    same(await center.notificationSettings().authorizationStatus, .notDetermined, "nobody asked")
+    do { try await center.add(request("early", nil)); check(false, "not allowed yet") } catch { same((error as? UNError)?.code, .notificationsNotAllowed, "not allowed yet") }
+    let granted = try await center.requestAuthorization(options: [.alert, .badge]); check(granted, "granted")
+    let settings = await center.notificationSettings(); check(settings.authorizationStatus == .authorized && settings.alertSetting == .enabled && settings.soundSetting == .disabled, "settings")
+    try await center.add(request("now", nil)); try await center.add(request("soon", UNTimeIntervalNotificationTrigger(timeInterval: 0.2, repeats: false)))
+    try await center.add(request("later", UNTimeIntervalNotificationTrigger(timeInterval: 100, repeats: false))); try await center.add(request("later", UNTimeIntervalNotificationTrigger(timeInterval: 200, repeats: false)))
+    same(await center.pendingNotificationRequests().map(\.identifier), ["soon", "later"], "waiting")
+    try await Task.sleep(for: .milliseconds(500)); same(delegate.shown, ["now", "soon"], "shown"); same(await center.deliveredNotifications().map(\.request.content.title), ["T now", "T soon"], "delivered")
+    same(await center.pendingNotificationRequests().map(\.identifier), ["later"], "still waiting"); center.removeAllPendingNotificationRequests(); same(await center.pendingNotificationRequests().count, 0, "removed")
+    NotificationCenter.default.post(name: .init("SimulatorNotificationTapped"), object: nil, userInfo: ["identifier": "now"])
+    NotificationCenter.default.post(name: .init("SimulatorNotificationTapped"), object: nil, userInfo: ["identifier": "soon", "action": "reply", "text": "hi"])
+    try await Task.sleep(for: .milliseconds(100)); same(Set(delegate.answers), [UNNotificationDefaultActionIdentifier, "reply:hi"], "answers"); same(await center.deliveredNotifications().count, 0, "none left")
+    var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "UTC")!
+    let daily = UNCalendarNotificationTrigger(dateMatching: DateComponents(calendar: calendar, timeZone: calendar.timeZone, hour: 9, minute: 30), repeats: true).nextTriggerDate()!
+    check(calendar.component(.hour, from: daily) == 9 && calendar.component(.minute, from: daily) == 30 && daily > Date() && daily.timeIntervalSinceNow <= 86_400, "next half past nine")
+    let copy = request("a", nil).content.mutableCopy() as! UNMutableNotificationContent; copy.body = "b"; same(copy.title, "T a", "copied")
+  }
+  static func main() async throws {
+    try await notifications()
+    let context = LAContext(); var problem: NSError?
+    check(context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &problem) && context.biometryType == .faceID, "Face ID"); let letIn = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "test"); check(letIn, "let in")
+    setenv("SIM_AUTHENTICATION", "cancel", 1)
+    do { try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "test"); check(false, "cancelled") } catch LAError.userCancel { check(true, "") } catch { check(false, "cancelled: \(error)") }
+    setenv("SIM_BIOMETRY", "none", 1); check(!context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &problem) && problem?.code == LAError.Code.biometryNotAvailable.rawValue, "no hardware")
+    check(!BGTaskScheduler.shared.register(forTaskWithIdentifier: "x", using: nil) { _ in }, "not in Info.plist"); do { try BGTaskScheduler.shared.submit(BGAppRefreshTaskRequest(identifier: "x")); check(false, "not permitted") } catch { same((error as? BGTaskScheduler.Error)?.code, .notPermitted, "not permitted") }
+    same(UTTypeCreatePreferredIdentifierForTag(kUTTagClassFilenameExtension, "png" as NSString, nil)?.takeRetainedValue() as String?, "public.png", "type of png")
+    same(UTTypeCopyPreferredTagWithClass(kUTTypeJPEG, kUTTagClassMIMEType)?.takeRetainedValue() as String?, "image/jpeg", "MIME type"); check(UTTypeConformsTo(kUTTypePNG, kUTTypeImage), "conforms")
+    finish("UserNotifications, LocalAuthentication, BackgroundTasks, CoreServices")
+  }
+}
