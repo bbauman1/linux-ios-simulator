@@ -23,6 +23,7 @@ Options of run:
   --background               Return once the app is on screen, and keep it running until ./sim stop
   --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-se, ipad-11
   --dark                     Start in dark mode
+  --ios <18 | 27>            Whose look to use. 18 is the default, and 27 has Liquid Glass
   --session <name>           Run several apps side by side. Pass it to the other commands too
   --port <n>, --host <address>
 TEXT

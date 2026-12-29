@@ -1,19 +1,23 @@
 #import <objc/runtime.h>
-#import "UIKitPrivate.h"
+#import "SIMMenu.h"
 #import "SIMNib.h"
 
 // Heights and looks follow published descriptions of iOS 18 and iOS 26. They
 // have not been measured against Apple's simulator yet.
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static CGFloat BarHeight(void) { return Glass() ? 54 : 44; }
-static const CGFloat kLargeHeight = 52, kSearchHeight = 52, kFloatingSearch = 50 /* a guess */, kPushTime = 0.35;
+static const CGFloat kSearchHeight = 52, kFloatingSearch = 50 /* a guess */, kPushTime = 0.35;
+// Measured at 34 and 48 points on iOS 18.0: the baseline stays 15.9 points above the bar's end, and the bar grows once the title needs it.
+static UIFont *LargeFont(void) { return [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleLargeTitle].pointSize weight:UIFontWeightBold]; }
+static CGFloat LargeBottom(void) { UIFont *f = LargeFont(); return f.pointSize == 34 ? 23.0 / 3 : MAX(0, round((15.9 + f.descender) * 3) / 3); }
+static CGFloat LargeHeight(void) { UIFont *f = LargeFont(); return f.pointSize == 34 ? 52 : MAX(52, SIMCeilToPixel(f.lineHeight) + LargeBottom()); }
 CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 
 #pragma mark Items
 
 @interface UINavigationBar ()
 - (void)simReload;
-@property(nonatomic) CGFloat simLarge;         // points of large title showing, more than kLargeHeight when pulled
+@property(nonatomic) CGFloat simLarge;         // points of large title showing, more than its usual height when pulled
 @property(nonatomic) CGFloat simPad;           // space above and below the items, in a sheet
 @property(nonatomic) BOOL simShowsBackground;  // content is under the bar
 @property(nonatomic, weak) UINavigationController *simOwner;
@@ -88,10 +92,17 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
   return self;
 }
 - (instancetype)initWithCustomView:(UIView *)v { if ((self = [self init])) _customView = v; return self; }
+- (instancetype)initWithTitle:(NSString *)t menu:(UIMenu *)m { if ((self = [self initWithTitle:t style:UIBarButtonItemStylePlain target:nil action:NULL])) _menu = [m copy]; return self; }
+- (instancetype)initWithImage:(UIImage *)i menu:(UIMenu *)m { if ((self = [self initWithImage:i style:UIBarButtonItemStylePlain target:nil action:NULL])) _menu = [m copy]; return self; }
+- (instancetype)initWithPrimaryAction:(UIAction *)a menu:(UIMenu *)m { if ((self = [self initWithPrimaryAction:a])) _menu = [m copy]; return self; }
+- (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)n menu:(UIMenu *)m { if ((self = [self initWithBarButtonSystemItem:n target:nil action:NULL])) _menu = [m copy]; return self; }
++ (instancetype)flexibleSpaceItem { return [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:NULL]; }
++ (instancetype)fixedSpaceItemOfWidth:(CGFloat)w { UIBarButtonItem *i = [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFixedSpace target:nil action:NULL]; i.width = w; return i; }
 - (void)simChanged { [_simItem.simBar simReload]; }
 #define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
 SETTER(UIBarButtonItemStyle, setStyle, _style, v)
 SETTER(UIView *, setCustomView, _customView, v)
+SETTER(UIMenu *, setMenu, _menu, [v copy])
 SETTER(BOOL, setHidden, _hidden, v)
 SETTER(CGFloat, setWidth, _width, v)
 SETTER(UIColor *, setTintColor, _tintColor, v)
@@ -124,7 +135,7 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
 @property(nonatomic) UIBarButtonItem *item;  // nil for the back button
 @property(nonatomic, copy) void (^tapped)(void);
 @end
-@implementation _UIButtonBarButton { UILabel *_label; UIImageView *_image; SIMGlassView *_glass; BOOL _back; }
+@implementation _UIButtonBarButton { _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; SIMGlassView *_glass; BOOL _back; }
 - (instancetype)initWithItem:(UIBarButtonItem *)item title:(NSString *)title image:(UIImage *)image back:(BOOL)back {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = item; _back = back;
@@ -152,11 +163,31 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
     self.accessibilityIdentifier = item.accessibilityIdentifier ?: (back && Glass() ? @"BackButton" : nil);
     self.accessibilityLabel = item.accessibilityLabel ?: title;
     [self addTarget:self action:@selector(simTap:event:) forControlEvents:UIControlEventTouchUpInside];
+    if (item.menu && !self.simMenuFirst) [self addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(simHeld:)]];
     [self simStateChanged];
   }
   return self;
 }
 - (BOOL)simBack { return _back; }
+- (void)simOpenMenu {
+  if (_shownMenu) return;
+  __weak _UIButtonBarButton *me = self;
+  UIBarButtonItem *item = _item;
+  _shownMenu = SIMShowMenu(item.menu, self, CGRectZero, YES, ^(UIAction *a) { [a simPerformFrom:item]; }, ^{ [me simMenuClosed]; });
+  [self simStateChanged];
+}
+- (void)simMenuClosed { _shownMenu = nil; [self simStateChanged]; }
+- (BOOL)simMenuFirst { return _item.menu && !_item.primaryAction && !_item.action; }
+- (void)simHeld:(UIGestureRecognizer *)g {
+  if (g.state == UIGestureRecognizerStateBegan) [self simOpenMenu];
+  else [_shownMenu trackTo:[g locationInView:nil] ended:g.state == UIGestureRecognizerStateEnded];
+}
+- (BOOL)beginTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
+  if (self.simMenuFirst) { [self simOpenMenu]; [_shownMenu trackTo:[t locationInView:nil] ended:NO]; }
+  return [super beginTrackingWithTouch:t withEvent:e];
+}
+- (BOOL)continueTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { [_shownMenu trackTo:[t locationInView:nil] ended:NO]; return [super continueTrackingWithTouch:t withEvent:e]; }
+- (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { [_shownMenu trackTo:[t locationInView:nil] ended:YES]; [super endTrackingWithTouch:t withEvent:e]; }
 - (void)simTap:(id)s event:(UIEvent *)e {
   if (_tapped) { _tapped(); return; }
   if (_item.primaryAction) [_item.primaryAction simPerformFrom:_item];
@@ -169,7 +200,7 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
   UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
   _label.textColor = c;
   _image.tintColor = c;
-  _label.alpha = _image.alpha = self.highlighted ? 0.3 : 1;
+  _label.alpha = _image.alpha = self.highlighted || _shownMenu ? 0.3 : 1;
 }
 - (CGSize)sizeThatFits:(CGSize)s {
   CGFloat w = _label.intrinsicContentSize.width + (_image ? _image.intrinsicContentSize.width : 0);
@@ -240,7 +271,7 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
   CGFloat shown = self.bounds.size.height - h;
   _largeClip.frame = CGRectMake(0, h, w, MAX(0, shown));
   CGSize g = _large.intrinsicContentSize;
-  _large.frame = CGRectMake(m, shown - 23.0 / 3 - g.height, MIN(g.width, w - 2 * m), g.height);
+  _large.frame = CGRectMake(m, shown - LargeBottom() - g.height, MIN(g.width, w - 2 * m), g.height);
 }
 @end
 
@@ -353,7 +384,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     c->_largeClip = [UIView new];
     c->_largeClip.clipsToBounds = YES;
     c->_large = [_UINavigationBarTitle new];
-    c->_large.font = _largeTitleTextAttributes[NSFontAttributeName] ?: [UIFont systemFontOfSize:34 weight:UIFontWeightBold];
+    c->_large.font = _largeTitleTextAttributes[NSFontAttributeName] ?: LargeFont();
     c->_large.textColor = _largeTitleTextAttributes[NSForegroundColorAttributeName] ?: UIColor.labelColor;
     c->_large.text = top.title;
     [c->_largeClip addSubview:c->_large];
@@ -591,7 +622,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 }
 
 #pragma mark Bar layout
-- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && !_navigationBar.simSearching ? kLargeHeight : 0; }
+- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && !_navigationBar.simSearching ? LargeHeight() : 0; }
 - (void)simLayoutBarFor:(UIScrollView *)s fresh:(BOOL)fresh {
   if (!_wrapper) return;
   [_navigationBar simHomeSearch];

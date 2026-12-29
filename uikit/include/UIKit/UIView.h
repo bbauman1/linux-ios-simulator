@@ -3,7 +3,13 @@
 #import <UIKit/UIGeometry.h>
 #import <UIKit/UITraitCollection.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIColor, UIWindow, UIViewController, UIGestureRecognizer;
+@class UIColor, UIWindow, UIViewController, UIGestureRecognizer, UIView;
+/// Behaviour that a view takes on, such as a menu that opens when it is held.
+@protocol UIInteraction <NSObject>
+@property(nonatomic, readonly, weak, nullable) UIView *view;
+- (void)willMoveToView:(nullable UIView *)view;
+- (void)didMoveToView:(nullable UIView *)view;
+@end
 typedef NS_ENUM(NSInteger, UIViewContentMode) {
   UIViewContentModeScaleToFill, UIViewContentModeScaleAspectFit, UIViewContentModeScaleAspectFill, UIViewContentModeRedraw,
   UIViewContentModeCenter, UIViewContentModeTop, UIViewContentModeBottom, UIViewContentModeLeft, UIViewContentModeRight,
@@ -89,6 +95,9 @@ typedef NS_ENUM(NSInteger, UIViewTintAdjustmentMode) { UIViewTintAdjustmentModeA
 - (void)willMoveToWindow:(nullable UIWindow *)newWindow;
 - (void)didMoveToWindow;
 
+- (void)addInteraction:(id<UIInteraction>)interaction;
+- (void)removeInteraction:(id<UIInteraction>)interaction;
+@property(nonatomic, copy) NSArray<id<UIInteraction>> *interactions;
 - (nullable UIView *)hitTest:(CGPoint)point withEvent:(nullable UIEvent *)event;
 - (BOOL)pointInside:(CGPoint)point withEvent:(nullable UIEvent *)event;
 - (CGPoint)convertPoint:(CGPoint)point toView:(nullable UIView *)view;

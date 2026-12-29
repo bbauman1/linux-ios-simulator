@@ -42,7 +42,7 @@ swift_module CoreFoundation Sources/CoreFoundation -swift-version 6
  clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Darwin/darwin.c -o "$objects/darwin.o"
  swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin \
    -Xfrontend -disable-autolink-library -Xfrontend Darwin -emit-library -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" \
-   -o "$out/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' \
+   -o "$out/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath -Xlinker '$ORIGIN/darwin/os' \
    Sources/Darwin/Darwin.swift "$objects/darwin.o"
  swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library -module-name MachO -module-link-name MachO -emit-library -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
    -o "$out/libMachO.so" -Xlinker -soname=libMachO.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' Sources/MachO/MachO.swift) &
@@ -50,14 +50,18 @@ swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-versio
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CNetwork/network.c -o "$objects/network.o"
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CLocalized/localized.c -o "$objects/localized.o"
 (swift_module FoundationAdditions Sources/FoundationAdditions -swift-version 6 -Xcc -fmodule-map-file=Sources/CLocalized/module.modulemap "$objects/localized.o" -l_FoundationICU
- # The macros of SwiftData run inside the compiler and use the compiler's own copy of swift-syntax.
- if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" SwiftData "* ]]; then
-   host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
-   swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-name SwiftDataMacros -emit-library -o "$out/plugins/libSwiftDataMacros.so" \
-     -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -Xlinker -rpath -Xlinker "$(realpath "$host")" Sources/SwiftDataMacros/*.swift
- fi
- swift_module SwiftData Sources/SwiftData -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
+ # Macros run inside the compiler, which has swift-syntax loaded already. So the plugins name no folder, and Swift can be anywhere.
+ host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
+ for name in SwiftData CoreData; do
+   [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $name "* ]] || continue
+   swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
+     -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
+     -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import Sources/${name}Macros/*.swift
+ done
+ swift_module CoreData Sources/CoreData:Sources/SQLiteFile -swift-version 5 -suppress-warnings
+ swift_module SwiftData Sources/SwiftData:Sources/SQLiteFile -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
+swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &

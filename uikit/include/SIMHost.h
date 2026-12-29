@@ -9,6 +9,8 @@ UIKIT_EXTERN const SIMDevice SIMDeviceIPhone17, SIMDeviceIPhone16;
 UIKIT_EXTERN void SIMHostSetDevice(SIMDevice device);
 /// Works before and after launching.
 UIKIT_EXTERN void SIMHostSetDarkMode(BOOL dark);
+/// The text size setting. Works before and after launching; -UIPreferredContentSizeCategoryName as a launch argument does the same.
+UIKIT_EXTERN void SIMHostSetContentSizeCategory(UIContentSizeCategory category);
 /// Launches the app without entering a run loop, and takes over the clock:
 /// time moves only in SIMHostAdvance, so runs are repeatable.
 UIKIT_EXTERN void SIMHostLaunch(NSString *_Nullable delegateClassName);

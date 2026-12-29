@@ -14,7 +14,7 @@ exec $S/swift/utils/build-script --workspace $S --build-subdir gnustep-x86_64 \
   --cmake /usr/bin/cmake --ninja-bin /usr/bin/ninja \
   --release --llvm-build-type Release --swift-build-type Release --swift-stdlib-build-type Release \
   --swift-enable-assertions true --swift-stdlib-enable-assertions false \
-  --swift-stdlib-enable-strict-availability false --jobs 4 \
+  --swift-stdlib-enable-strict-availability false --jobs 5 \
   --build-swift-libexec true --build-swift-examples false \
   --swift-include-tests false --llvm-include-tests false \
   --build-swift-clang-overlays true --swift-source-dirname swift \
@@ -22,6 +22,6 @@ exec $S/swift/utils/build-script --workspace $S --build-subdir gnustep-x86_64 \
   --skip-build-static-libdispatch --build-swift-dynamic-stdlib --build-swift-dynamic-sdk-overlay \
   --skip-build-android --skip-build-clang-tools-extra --skip-test-swift --skip-test-libdispatch \
   --skip-early-swift-driver --skip-build-lld \
-  "--extra-swift-cmake-options=-USWIFT_DARWIN_SUPPORTED_ARCHS -DSWIFT_STDLIB_ENABLE_OBJC_INTEROP:BOOL=TRUE -DSWIFT_EXPERIMENTAL_EXTRA_FLAGS:STRING=-Xllvm;-sil-disable-pass=code-sinking" \
+  "--extra-swift-cmake-options=-USWIFT_DARWIN_SUPPORTED_ARCHS -DSWIFT_STDLIB_ENABLE_OBJC_INTEROP:BOOL=TRUE -DSWIFT_BUILD_SOURCEKIT:BOOL=FALSE -DSWIFT_EXPERIMENTAL_EXTRA_FLAGS:STRING=-Xllvm;-sil-disable-pass=code-sinking" \
   "--extra-cmake-options=-DFETCHCONTENT_SOURCE_DIR_SWIFTSYNTAX:PATH=$S/swift-syntax" \
-  --swift-objc-interop=1 --install-llvm --install-swift --install-libdispatch --reconfigure
+  --swift-objc-interop=1 --install-llvm --install-swift --install-libdispatch --llvm-install-components=IndexStore

@@ -62,6 +62,8 @@
 @interface UICollectionView () <SIMSwipeOwner>
 @end
 @implementation UICollectionView {
+  UIContextMenuInteraction *_held;
+  NSIndexPath *_heldItem;
   NSMutableArray<NSNumber *> *_counts;  // nil: not loaded
   NSMutableDictionary<NSIndexPath *, UICollectionViewCell *> *_cells;
   NSMutableDictionary<NSArray *, UICollectionReusableView *> *_others;  // by kind and index path
@@ -102,7 +104,26 @@
   [self setNeedsLayout];
 }
 - (void)setDataSource:(id<UICollectionViewDataSource>)d { _dataSource = d; [self reloadData]; }
-- (void)setDelegate:(id<UICollectionViewDelegate>)d { [super setDelegate:d]; [_collectionViewLayout invalidateLayout]; }
+- (void)setDelegate:(id<UICollectionViewDelegate>)d {
+  [super setDelegate:d];
+  if (!_held && ([d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemsAtIndexPaths:point:)] || [d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemAtIndexPath:point:)]))
+    [self addInteraction:_held = [[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
+  [_collectionViewLayout invalidateLayout];
+}
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
+  id<UICollectionViewDelegate> d = self.delegate;
+  _heldItem = [self indexPathForItemAtPoint:p];
+  if ([d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemsAtIndexPaths:point:)]) return [d collectionView:self contextMenuConfigurationForItemsAtIndexPaths:_heldItem ? @[ _heldItem ] : @[] point:p];
+  return _heldItem && [d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemAtIndexPath:point:)] ? [d collectionView:self contextMenuConfigurationForItemAtIndexPath:_heldItem point:p] : nil;
+}
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c highlightPreviewForItemWithIdentifier:(id)n {
+  UIView *cell = _heldItem ? [self cellForItemAtIndexPath:_heldItem] : nil;
+  return cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UICollectionViewDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(collectionView:willPerformPreviewActionForMenuWithConfiguration:animator:)]) [d collectionView:self willPerformPreviewActionForMenuWithConfiguration:c animator:a];
+}
 - (void)setBackgroundView:(UIView *)v { if (v == _backgroundView) return; [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) { [self insertSubview:v atIndex:0]; v.frame = self.bounds; } [self setNeedsLayout]; }
 
 #pragma mark Reuse
@@ -163,6 +184,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 }
 - (NSInteger)numberOfSections { [self simCount]; return (NSInteger)_counts.count; }
 - (NSInteger)numberOfItemsInSection:(NSInteger)s { [self simCount]; return _counts[s].integerValue; }
+- (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
 - (void)reloadData {
   for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
   for (NSArray *k in _others) [self simRecycle:_others[k] at:nil];

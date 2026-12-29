@@ -19,7 +19,7 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 - (BOOL)textFieldShouldClear:(UITextField *)textField;
 - (BOOL)textFieldShouldReturn:(UITextField *)textField;
 @end
-@interface UITextField : UIControl <UITextInput>
+@interface UITextField : UIControl <UITextInput, UIContentSizeCategoryAdjusting>
 @property(nullable, nonatomic, copy) NSString *text;
 @property(nullable, nonatomic, copy) NSAttributedString *attributedText;
 @property(nullable, nonatomic, strong) UIColor *textColor;

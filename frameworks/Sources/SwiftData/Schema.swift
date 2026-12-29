@@ -82,7 +82,6 @@ public final class Schema: @unchecked Sendable, Hashable, CustomDebugStringConve
 
 // MARK: Values and columns
 
-enum Column: Equatable { case null, int(Int64), real(Double), text(String), blob(Data) }
 
 protocol AnyOptional { static var wrapped: Any.Type { get }; static func wrap(_ value: Any?) -> Any; var unwrapped: Any? { get } }
 extension Optional: AnyOptional {

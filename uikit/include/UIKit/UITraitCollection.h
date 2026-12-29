@@ -5,9 +5,20 @@ typedef NS_ENUM(NSInteger, UIUserInterfaceStyle) { UIUserInterfaceStyleUnspecifi
 typedef NS_ENUM(NSInteger, UIUserInterfaceSizeClass) { UIUserInterfaceSizeClassUnspecified, UIUserInterfaceSizeClassCompact, UIUserInterfaceSizeClassRegular };
 typedef NS_ENUM(NSInteger, UIUserInterfaceLevel) { UIUserInterfaceLevelUnspecified = -1, UIUserInterfaceLevelBase = 0, UIUserInterfaceLevelElevated = 1 };
 typedef NS_ENUM(NSInteger, UIUserInterfaceIdiom) { UIUserInterfaceIdiomUnspecified = -1, UIUserInterfaceIdiomPhone = 0, UIUserInterfaceIdiomPad = 1 };
+typedef NSString *UIContentSizeCategory NS_TYPED_ENUM;
+UIKIT_EXTERN UIContentSizeCategory const UIContentSizeCategoryUnspecified, UIContentSizeCategoryExtraSmall, UIContentSizeCategorySmall,
+    UIContentSizeCategoryMedium, UIContentSizeCategoryLarge, UIContentSizeCategoryExtraLarge, UIContentSizeCategoryExtraExtraLarge,
+    UIContentSizeCategoryExtraExtraExtraLarge, UIContentSizeCategoryAccessibilityMedium, UIContentSizeCategoryAccessibilityLarge,
+    UIContentSizeCategoryAccessibilityExtraLarge, UIContentSizeCategoryAccessibilityExtraExtraLarge,
+    UIContentSizeCategoryAccessibilityExtraExtraExtraLarge;
+UIKIT_EXTERN BOOL UIContentSizeCategoryIsAccessibilityCategory(UIContentSizeCategory category);
+UIKIT_EXTERN NSComparisonResult UIContentSizeCategoryCompareToCategory(UIContentSizeCategory lhs, UIContentSizeCategory rhs);
+UIKIT_EXTERN NSNotificationName const UIContentSizeCategoryDidChangeNotification;
+UIKIT_EXTERN NSString *const UIContentSizeCategoryNewValueKey;
 /// What a view needs to know about its surroundings. Immutable.
 @interface UITraitCollection : NSObject <NSCopying>
 + (UITraitCollection *)traitCollectionWithUserInterfaceStyle:(UIUserInterfaceStyle)style;
++ (UITraitCollection *)traitCollectionWithPreferredContentSizeCategory:(UIContentSizeCategory)category;
 /// Set while UIKit draws, lays out or updates a view; dynamic colours resolve against it.
 @property(class, nonatomic, strong) UITraitCollection *currentTraitCollection;
 - (void)performAsCurrentTraitCollection:(void (NS_NOESCAPE ^)(void))actions;
@@ -17,7 +28,12 @@ typedef NS_ENUM(NSInteger, UIUserInterfaceIdiom) { UIUserInterfaceIdiomUnspecifi
 @property(nonatomic, readonly) UIUserInterfaceIdiom userInterfaceIdiom;
 @property(nonatomic, readonly) UIUserInterfaceSizeClass horizontalSizeClass, verticalSizeClass;
 @property(nonatomic, readonly) CGFloat displayScale;
+@property(nonatomic, readonly) UIContentSizeCategory preferredContentSizeCategory;
 - (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(nullable UITraitCollection *)other;
+@end
+/// Anything that can follow the text size setting while the app runs.
+@protocol UIContentSizeCategoryAdjusting <NSObject>
+@property(nonatomic) BOOL adjustsFontForContentSizeCategory;
 @end
 @protocol UITraitEnvironment <NSObject>
 @property(nonatomic, readonly) UITraitCollection *traitCollection;

@@ -53,8 +53,12 @@ Each of these has a test in `tests/main.m`:
 - `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact with
   its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
   `UIActivityIndicatorView` (does not turn, no test)
-- Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet. Pop-up `UIMenu` on buttons,
-  with submenus shown inline. The looks of sheets, action sheets and open menus are not measured yet
+- Presenting: full screen, sheets that drag away, `UIAlertController` as alert and action sheet.
+- Menus, measured against test app 09 on iOS 18.0: `UIMenu` on buttons and bar buttons with sections, inline groups, states,
+  destructive and disabled rows, submenus that open over their parent, deferred elements and pop-up buttons that keep the choice;
+  `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
+  Palettes show as plain rows, subtitles and the order of a menu above its button are guesses, and iOS 27 glass menus are not done.
+  The looks of sheets and action sheets are not measured yet
 - `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
   updates and moves; `UICollectionViewDiffableDataSource` and its snapshots. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
@@ -103,9 +107,14 @@ What a view looks like halfway through a transition has not been compared.
 `06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
 visibly, mostly in text and in the tab icons, which are not Apple's drawings.
 
+Text sizes (Dynamic Type): fonts for text styles, `UIFontMetrics`, `adjustsFontForContentSizeCategory` and the traits follow the
+setting, before launch (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL`) or while running
+(`SIMHostSetContentSizeCategory`). Lists stack side-by-side text at the accessibility sizes. Only the second accessibility size is
+compared with Apple; spacing at the other four is scaled from it, and iOS 27 is unmeasured.
+
 ## Not yet
 
-the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, Dynamic Type sizes, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
+the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
 layout, pinch and rotation, PDF and SVG images. No Swift app has been compiled against
 it yet.
 

@@ -12,12 +12,15 @@ It is the second route to Swift UIKit apps. The first is the custom compiler in 
 sudo apt install clang lld cmake ninja-build python3 libicu-dev libxml2-dev    # and Swift 6.3.3
 uikit/scripts/setup-runtime.sh                       # the GNUstep runtime, once
 export SWIFT_USR=/opt/swift/usr GNUSTEP=/opt/openswift/gnustep
-export RENDERING=… SYMBOLS=… FRAMEWORKS=…            # built rendering/ and symbols/ (include/ and lib/), built frameworks/
+export RENDERING=… SYMBOLS=…                         # built rendering/ and symbols/, each with include/ and lib/
+export FRAMEWORKS=… SWIFTUI=…                        # built frameworks/, and swiftui/ built against it (SIMFRAMEWORKS_DIR)
 uikit-bridge/scripts/build.sh out                    # → out/lib, out/simrewrite, out/selectors.json, out/toolchain.json
 (cd xcode-build && swift build)                      # simbuild, which builds the apps
 uikit-bridge/scripts/run-app.sh out test-apps/03-contacts-uikit out/contacts iphone16
 swiftui/scripts/compare.py out/contacts test-apps/03-contacts-uikit/reference/iphone16-ios18.0
 ```
+
+Without `SWIFTUI` you get UIKit alone. `scripts/build-hosting.sh out` adds the part that joins the two later.
 
 `UIKIT_OPT=-Onone` builds the module faster. To build any Xcode project, give simbuild `--toolchain out/toolchain.json`.
 
@@ -31,12 +34,14 @@ visibly from Apple's iOS 18.0 screenshots:
 | 01 hello | 0.4% |
 | 02 canvas | under 0.1%, and 3.7% on the text page |
 | 03 contacts | 0.5 to 1%, scrolled 3.7% |
-| 04 settings | 1.8 to 2.1%. Large accessibility text is not in `uikit/` yet |
+| 04 settings | 1.2 to 2%, also with large accessibility text |
 | 05 tasks | 0.2 to 0.6%. Saves its data and reads it back after a relaunch |
 | 06 store | 0.3 to 1.1% |
+| 07 mixed | 0.4%, with either one outside |
 | 08 motion | 0.3% on still frames. The clips are not compared |
+| 10 calendar | 0.5 to 2% |
 
-App 07 needs SwiftUI inside UIKit. Apps 09 to 11 wait for context menus, calendars, sheets and popovers in `uikit/`.
+Apps 09 and 11 wait for context menus, sheets and popovers in `uikit/`.
 
 Objects are freed: 400 view controllers with tables, buttons and closures leave none behind. UIKit keeps the views that it last
 showed until something else replaces them.
@@ -59,6 +64,11 @@ showed until something else replaces them.
 generated classes with an underscore. `STRUCT_CLASSES` in `generate.py` lists the classes that become structs by themselves, such as
 `UIButton.Configuration`. They copy their object before a change when someone else may see it too.
 
+**SwiftUI.** `Sources/SwiftUIHosting` is a module named `_SwiftUI_UIKit`. The compiler brings it in by itself where a file imports both
+SwiftUI and UIKit (`-enable-cross-import-overlays`, set in `out/toolchain.json`). `UIHostingController` runs a SwiftUI `ViewHost` in a UIView and
+draws with SwiftUI's own drawing code. `UIViewRepresentable` leaves room in SwiftUI's picture and puts the real view there. A SwiftUI app
+that imports UIKit runs inside a UIKit app as a whole, as on iOS.
+
 `Conveniences.swift`, `Overlay.swift` and `Actions.swift` hold what Apple adds by hand for Swift, such as default arguments,
 `NotificationCenter.addObserver(_:selector:name:object:)` and `perform(_:with:)`.
 
@@ -69,7 +79,6 @@ generated classes with an underscore. `STRUCT_CLASSES` in `generate.py` lists th
 These need the custom compiler:
 
 - Apps and packages that mix Swift with Objective-C, including categories on Swift classes.
-- `@NSManaged` and Core Data's generated classes.
 - Key-value observing of a Swift property (`observe(\.name)`), and swizzling.
 - Prebuilt binary frameworks: every module has to be built from source.
 

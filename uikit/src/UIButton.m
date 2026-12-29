@@ -1,4 +1,4 @@
-#import "UIKitPrivate.h"
+#import "SIMMenu.h"
 #import "SIMNib.h"
 
 #pragma mark Configuration
@@ -35,7 +35,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
   c->_titleTextAttributesTransformer = _titleTextAttributesTransformer; c->_subtitleTextAttributesTransformer = _subtitleTextAttributesTransformer;
   c->_contentInsets = _contentInsets; c->_simOwnInsets = _simOwnInsets;
   c->_imagePlacement = _imagePlacement; c->_imagePadding = _imagePadding; c->_titlePadding = _titlePadding; c->_titleAlignment = _titleAlignment;
-  c->_automaticallyUpdateForSelection = _automaticallyUpdateForSelection;
+  c->_automaticallyUpdateForSelection = _automaticallyUpdateForSelection; c->_indicator = _indicator;
   return c;
 }
 - (void)setTitle:(NSString *)t { _title = [t copy]; _attributedTitle = nil; }
@@ -67,7 +67,8 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
 
 #pragma mark Button
 
-@implementation UIButton {
+static const CGFloat kMarkRoom = 49.0 / 3;
+@implementation UIButton { UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
   NSMutableDictionary<NSNumber *, NSString *> *_titles;
   NSMutableDictionary<NSNumber *, NSAttributedString *> *_rich;
   NSMutableDictionary<NSNumber *, UIColor *> *_colors;
@@ -182,8 +183,44 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
 }
 
 #pragma mark Menu
-- (void)setMenu:(UIMenu *)m { _menu = m; [self simPick:nil]; }
-- (void)setChangesSelectionAsPrimaryAction:(BOOL)c { _changesSelectionAsPrimaryAction = c; [self simPick:nil]; }
+- (void)setMenu:(UIMenu *)m {
+  _menu = [m copy];
+  [self simPick:nil];
+  if (_menu && _shownMenu) _shownMenu.menu = _menu;
+  if (_menu && !_hold) { _hold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(simHeld:)]; [self addGestureRecognizer:_hold]; }
+  [self simHoldNeeded];
+}
+- (void)setShowsMenuAsPrimaryAction:(BOOL)s { [super setShowsMenuAsPrimaryAction:s]; if (_configuration) [self simUpdate]; [self simHoldNeeded]; }
+- (void)simHoldNeeded { _hold.enabled = _menu != nil && !self.showsMenuAsPrimaryAction; }
+// Holding a button whose tap does something else opens its menu.
+- (void)simHeld:(UIGestureRecognizer *)g {
+  CGPoint p = [g locationInView:nil];
+  if (g.state == UIGestureRecognizerStateBegan) [self simOpenMenu];
+  else if (g.state == UIGestureRecognizerStateChanged) [_shownMenu trackTo:p ended:NO];
+  else if (g.state == UIGestureRecognizerStateEnded) [_shownMenu trackTo:p ended:YES];
+}
+- (void)simOpenMenu {
+  if (_shownMenu) return;
+  __weak UIButton *me = self;
+  [self layoutIfNeeded];
+  CGRect t = _label.superview == self ? _label.frame : CGRectZero;
+  _shownMenu = SIMShowMenu(_menu, self, t, !_changesSelectionAsPrimaryAction, ^(UIAction *a) { [me simPick:a]; [a simPerformFrom:me]; }, ^{ [me simMenuClosed]; });
+  [UIView animateWithDuration:0.1 animations:^{ [self simUpdate]; }];
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; if (_shownMenu) [self simUpdate]; }
+- (void)simMenuClosed { _shownMenu = nil; [self simUpdate]; }
+// Measured on iOS 18.0: while its menu is open, a button's colours are halfway to white, or a quarter of the way to grey in the dark.
+- (UIColor *)simFaded:(UIColor *)c {
+  if (!_shownMenu) return c;
+  UIColor *r = [c resolvedColorWithTraitCollection:self.traitCollection];
+  CGFloat v[4];
+  if (![r getRed:v green:v + 1 blue:v + 2 alpha:v + 3]) return c;
+  BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+  CGFloat k = dark ? 0.265 : 0.5, to = dark ? 0.655 : 1;
+  for (int i = 0; i < 3; i++) v[i] += (to - v[i]) * k;
+  return [UIColor colorWithRed:v[0] green:v[1] blue:v[2] alpha:v[3]];
+}
+- (void)setChangesSelectionAsPrimaryAction:(BOOL)c { _changesSelectionAsPrimaryAction = c; [self simPick:nil]; if (_configuration) [self simUpdate]; }
 // One item is always on: the picked one, else the one that was, else the first.
 - (void)simPick:(UIAction *)a {
   if (!_changesSelectionAsPrimaryAction || !_menu) return;
@@ -197,12 +234,14 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
 }
 - (BOOL)beginTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
   if (_menu && self.showsMenuAsPrimaryAction) {
-    __weak UIButton *me = self;
-    SIMShowMenu(_menu, self, ^(UIAction *a) { [me simPick:a]; [a simPerformFrom:me]; });
+    [self simOpenMenu];
+    [_shownMenu trackTo:[t locationInView:nil] ended:NO];
   }
   return YES;
 }
+- (BOOL)continueTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { [_shownMenu trackTo:[t locationInView:nil] ended:NO]; return [super continueTrackingWithTouch:t withEvent:e]; }
 - (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
+  [_shownMenu trackTo:[t locationInView:nil] ended:YES];
   [super endTrackingWithTouch:t withEvent:e];
   if (_changesSelectionAsPrimaryAction && !_menu && self.touchInside) self.selected = !self.selected;
 }
@@ -233,6 +272,11 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
   if (c.simLook == Tinted) return [base colorWithAlphaComponent:0.18];
   return c.baseBackgroundColor ?: UIColor.secondarySystemFillColor;
 }
+- (void)simTextSizeChanged { if (_configuration) { [self simUpdate]; [self invalidateIntrinsicContentSize]; } }
+// What a configuration leaves out comes from the older setters.
+- (NSString *)simTitle { return _configuration.title.length ? _configuration.title : self.currentAttributedTitle.string ?: self.currentTitle; }
+- (NSAttributedString *)simRich { return _configuration.title.length ? _configuration.attributedTitle : self.currentAttributedTitle; }
+- (UIImage *)simImage { return _configuration.image ?: self.currentImage; }
 - (void)simPut:(UIView *)v { if (v.superview != self) [self addSubview:v]; }
 - (NSAttributedString *)simText:(NSString *)t rich:(NSAttributedString *)rich font:(UIFont *)f color:(UIColor *)color transformer:(UIConfigurationTextAttributesTransformer)change {
   if (!t.length) return nil;
@@ -253,22 +297,25 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
   UIView *custom = b.customView;
   if (custom != _custom) { [_custom removeFromSuperview]; _custom = custom; if (custom) [_plate addSubview:custom]; }
   _plate.clipsToBounds = custom != nil;
-  _plate.backgroundColor = [self simFill];
+  // Grey plates stay as they are in the dark.
+  UIColor *fill = [self simFill];
+  _plate.backgroundColor = c.simLook == Filled || self.traitCollection.userInterfaceStyle != UIUserInterfaceStyleDark ? [self simFaded:fill] : fill;
   _plate.layer.borderWidth = b.strokeWidth;
   _plate.layer.borderColor = [b.strokeColor ?: self.tintColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
   BOOL small = c.buttonSize == UIButtonConfigurationSizeSmall || c.buttonSize == UIButtonConfigurationSizeMini;
   UIFont *f = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleSubheadline : UIFontTextStyleBody], *g = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleCaption2 : UIFontTextStyleCaption1];
   UIColor *color = [self simForeground];
+  if (_shownMenu) color = c.simLook == Filled ? [color colorWithAlphaComponent:0.44] : [self simFaded:color];
   _label.numberOfLines = 0;
   _label.lineBreakMode = NSLineBreakByWordWrapping;
-  _label.attributedText = [self simText:c.title rich:c.attributedTitle font:f color:color transformer:c.titleTextAttributesTransformer];
-  if (c.title.length) [self simPut:_label]; else [_label removeFromSuperview];
+  _label.attributedText = [self simText:self.simTitle rich:self.simRich font:f color:color transformer:c.titleTextAttributesTransformer];
+  if (self.simTitle.length) [self simPut:_label]; else [_label removeFromSuperview];
   if (c.subtitle.length) {
     if (!_sub) { _sub = [UILabel new]; _sub.isAccessibilityElement = NO; _sub.numberOfLines = 0; }
     _sub.attributedText = [self simText:c.subtitle rich:c.attributedSubtitle font:g color:color transformer:c.subtitleTextAttributesTransformer];
     [self simPut:_sub];
   } else { [_sub removeFromSuperview]; _sub = nil; }
-  NSTextAlignment side = c.titleAlignment == UIButtonConfigurationTitleAlignmentCenter || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && (!c.image || c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom))) ? NSTextAlignmentCenter
+  NSTextAlignment side = c.titleAlignment == UIButtonConfigurationTitleAlignmentCenter || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && (!self.simImage || c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom))) ? NSTextAlignmentCenter
       : c.titleAlignment == UIButtonConfigurationTitleAlignmentTrailing || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && c.imagePlacement & NSDirectionalRectEdgeTrailing) ? NSTextAlignmentRight : NSTextAlignmentLeft;
   _label.textAlignment = _sub.textAlignment = side;
   if (c.showsActivityIndicator) {
@@ -276,15 +323,25 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
     _spinner.color = color;
     [self simPut:_spinner];
   } else { [_spinner removeFromSuperview]; _spinner = nil; }
-  if (c.image && !c.showsActivityIndicator) {
+  if (self.simImage && !c.showsActivityIndicator) {
     self.imageView.preferredSymbolConfiguration = c.preferredSymbolConfigurationForImage ?: [UIImageSymbolConfiguration configurationWithFont:f];
-    _icon.image = c.image;
+    _icon.image = self.simImage;
     _icon.tintColor = c.imageColorTransformer ? c.imageColorTransformer(color) : color;
     [self simPut:_icon];
   } else [_icon removeFromSuperview];
+  // Measured on iOS 18.0: the pop-up mark takes 16.33 points after the title.
+  UIButtonConfigurationIndicator k = c.indicator;
+  if (k == UIButtonConfigurationIndicatorAutomatic) k = _menu && _changesSelectionAsPrimaryAction && self.showsMenuAsPrimaryAction ? UIButtonConfigurationIndicatorPopup : UIButtonConfigurationIndicatorNone;
+  if (k != UIButtonConfigurationIndicatorNone) {
+    if (!_mark) { _mark = [UIImageView new]; _mark.contentMode = UIViewContentModeCenter; _mark.isAccessibilityElement = NO; _mark.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium]; }
+    _mark.image = [UIImage systemImageNamed:k == UIButtonConfigurationIndicatorPopup ? @"chevron.up.chevron.down" : @"chevron.down"];
+    _mark.tintColor = color;
+    [self simPut:_mark];
+  } else { [_mark removeFromSuperview]; _mark = nil; }
   // Pressed: the whole button fades a little.
-  CGFloat a = self.highlighted ? (c.simLook == Plain ? 0.3 : 0.75) : 1;
-  _plate.alpha = _label.alpha = _sub.alpha = _icon.alpha = a;
+  CGFloat a = self.highlighted && !_shownMenu ? (c.simLook == Plain ? 0.3 : 0.75) : 1;
+  _plate.alpha = _label.alpha = _sub.alpha = _icon.alpha = _mark.alpha = a;
+  if (_marked != (_mark != nil)) { _marked = _mark != nil; [self invalidateIntrinsicContentSize]; }
 }
 - (void)simUpdate {
   [self setNeedsLayout];
@@ -295,10 +352,10 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
   if (rich) _label.attributedText = [self simText:rich.string rich:rich font:_label.font color:color transformer:nil];
   else {
     if (t != _label.text && ![t isEqualToString:_label.text]) _label.text = t;
-    _label.textColor = color;
+    _label.textColor = [self simFaded:color];
   }
   // A system button dims its title while pressed, unless it has a colour for that state.
-  BOOL dim = _buttonType != UIButtonTypeCustom && self.highlighted && !_colors[@(UIControlStateHighlighted)];
+  BOOL dim = !_shownMenu && _buttonType != UIButtonTypeCustom && self.highlighted && !_colors[@(UIControlStateHighlighted)];
   _label.alpha = dim ? 0.2 : 1;
   if ((t.length || rich.length) && !_label.superview) [self addSubview:_label];
   UIImage *i = self.currentImage, *back = self.currentBackgroundImage;
@@ -368,6 +425,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
 - (CGSize)simSizeFor:(CGFloat)w {
   if (_configuration) {
     NSDirectionalEdgeInsets e = _configuration.contentInsets;
+    if (_mark) e.trailing += kMarkRoom;
     CGSize s = [self simArrange:CGRectMake(0, 0, MAX(0, w - e.leading - e.trailing), 0) apply:NO];
     return CGSizeMake(SIMCeilToPixel(s.width + e.leading + e.trailing), SIMCeilToPixel(s.height + e.top + e.bottom));
   }
@@ -389,6 +447,10 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
     _plate.frame = UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
     _plate.layer.cornerRadius = [_configuration simRadiusFor:_plate.bounds.size.height];
     _custom.frame = _plate.bounds;
+    if (_mark) {
+      _mark.frame = CGRectMake(b.size.width - e.trailing - 11, 0, 11, b.size.height);
+      e.trailing += kMarkRoom;
+    }
     [self simArrange:UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(e.top, e.leading, e.bottom, e.trailing)) apply:YES];
   } else [self simArrange:UIEdgeInsetsInsetRect(b, _contentEdgeInsets) apply:YES];
 }
@@ -397,7 +459,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled };
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)accessibilityLabel {
   if (super.accessibilityLabel) return super.accessibilityLabel;
-  NSString *t = _configuration ? _configuration.title : self.currentAttributedTitle.string ?: self.currentTitle;
+  NSString *t = _configuration ? self.simTitle : self.currentAttributedTitle.string ?: self.currentTitle;
   return _configuration.subtitle.length ? [NSString stringWithFormat:@"%@, %@", t ?: @"", _configuration.subtitle] : t;
 }
 @end

@@ -1,6 +1,7 @@
 // Text layout. SkParagraph shapes, breaks and orders the text; vertical
 // placement is ours, because iOS line metrics and spacing differ from CSS.
 #include "font.h"
+#include "hyphen.h"
 
 #include "include/core/SkBlurTypes.h"
 #include "include/core/SkColorFilter.h"
@@ -146,6 +147,12 @@ struct Format {
     SrParagraphFormat f;
     std::vector<SrTabStop> tabs;
 };
+struct Hyphenation { int64_t start, end; double factor; };
+const char16_t kSoftHyphen = 0xAD;
+// What a line shows after its own text: a hyphen, or more text on a second
+// line that is never drawn, so that SkParagraph treats the first as one that
+// wraps (it doesn't stretch the last line of justified text).
+struct Tail { bool hyphen = false, wraps = false; };
 // Text laid out by one SkParagraph. Usually that is all of it. With paragraph
 // formats or tabs each paragraph has its own, and its first line another when
 // it is indented differently.
@@ -164,6 +171,7 @@ sk_sp<SkUnicode> unicode() {
 struct SrText : SrObject {
     std::vector<Run> runs;
     std::vector<Format> formats;
+    std::vector<Hyphenation> hyphens;
     int64_t length() const {
         int64_t n = 0;
         for (auto &r : runs) n += r.text.size();
@@ -176,6 +184,7 @@ struct SrTextLayout : SrObject {
     std::u16string text;
     SrParagraphStyle style{};
     std::vector<Format> formats;  // indices in the original text
+    std::vector<Hyphenation> hyphens;
     std::vector<Piece> pieces;
     std::vector<Line> lines;
     double width = 0, height = 0, min_width = 0, ideal_width = 0;
@@ -228,6 +237,12 @@ private:
         for (auto &f : formats) if (i >= f.start && i < f.end) found = &f;  // the latest wins
         return found;
     }
+    double hyphenation_at(int64_t i) const {
+        i = to_original(i);
+        double factor = 0;
+        for (auto &h : hyphens) if (i >= h.start && i < h.end) factor = h.factor;
+        return factor;
+    }
     SrParagraphFormat defaults() const {
         SrParagraphFormat f{};
         f.align = style.align; f.direction = style.direction;
@@ -236,8 +251,9 @@ private:
         f.paragraph_spacing = style.paragraph_spacing;
         return f;
     }
-    Piece build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs) const;
+    Piece build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs, Tail tail = {}) const;
     std::map<int64_t, double> tab_widths(int64_t from, int64_t to, const SrParagraphFormat &f, bool rtl, double indent, double room) const;
+    int64_t line_end(int64_t from, int64_t to, double room, bool rtl, const SrParagraphFormat &f, double indent, double factor, bool *hyphen) const;
     int64_t fitting(int64_t from, int64_t to, double room, bool rtl) const;
     void stack(int piece, const SrParagraphFormat &f, int64_t end, double &y);
     void arrange_paragraphs(int max_lines, double max_width, bool natural);
@@ -251,7 +267,7 @@ static bool is_rtl(const std::u16string &text, int64_t from, int64_t to, SrTextD
 // for that direction, not because its letters are Arabic or Hebrew.
 static SrTextAlign aligned(SrTextAlign a, SrTextDirection d) { return a == SR_ALIGN_NATURAL && d == SR_DIRECTION_NATURAL ? SR_ALIGN_LEFT : a; }
 
-Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs) const {
+Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs, Tail tail) const {
     Piece piece;
     piece.start = from; piece.end = to; piece.rtl = rtl;
     tl::ParagraphStyle ps;
@@ -346,6 +362,11 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
                 b->pop();
             }
         }
+        if (tail.hyphen && z == to - at && !runs[i].attachment) b->addText(std::u16string(u"-"));
+        if (tail.wraps && z == to - at) {
+            b->addText(std::u16string(u" "));
+            b->addPlaceholder({1e6f, 1, tl::PlaceholderAlignment::kBaseline, tl::TextBaseline::kAlphabetic, 0});
+        }
         b->pop();
     }
     piece.para = b->Build();
@@ -376,6 +397,48 @@ std::map<int64_t, double> SrTextLayout::tab_widths(int64_t from, int64_t to, con
         it->second = w;
     }
     return widths;
+}
+
+// Where a line that may be hyphenated ends, and whether it gets a hyphen there.
+int64_t SrTextLayout::line_end(int64_t from, int64_t to, double room, bool rtl, const SrParagraphFormat &f, double indent, double factor, bool *hyphen) const {
+    *hyphen = false;
+    // First as if there were no hyphens. Only enough text for the line is laid out.
+    int64_t end = to;
+    double filled = 0;
+    for (int64_t some = 256;; some *= 4) {
+        const int64_t stop = std::min(to, from + some);
+        Piece p = build(from, stop, SR_ALIGN_LEFT, rtl, 3, tab_widths(from, stop, f, rtl, indent, room));
+        p.para->layout((float)room);
+        std::vector<tl::LineMetrics> ms;
+        p.para->getLineMetrics(ms);
+        if (stop < to && ms.size() < 3) continue;
+        if (ms.size() > 1) { end = from + (int64_t)ms[1].fStartIndex; filled = ms[0].fWidth; }
+        break;
+    }
+    if (end >= to) return to;
+    // The word after the break, or the one it divides.
+    auto letter = [&](int64_t i) { return i >= from && i < to && (u_isalpha(text[i]) || text[i] == kSoftHyphen || (u_charType(text[i]) == U_NON_SPACING_MARK)); };
+    int64_t a = end;
+    const bool soft = text[end - 1] == kSoftHyphen;
+    const bool divided = letter(end - 1) && letter(end);
+    if (divided || soft) while (letter(a - 1)) a--;
+    else while (a < to && !letter(a) && !u_isUWhiteSpace(text[a])) a++;  // an opening quote or bracket
+    int64_t b = a;
+    while (letter(b)) b++;
+    const std::u16string word = text.substr((size_t)a, (size_t)(b - a));
+    std::vector<int64_t> points;
+    if (word.find(kSoftHyphen) != word.npos) {  // the author has said where
+        for (int64_t i = a + 1; i <= b; i++) if (text[i - 1] == kSoftHyphen && i < to) points.push_back(i);
+    } else if (factor > 0 && !rtl && (divided || filled < factor * room)) {
+        for (int i : hyphen::points(word)) points.push_back(a + i);
+    }
+    for (size_t i = points.size(); i-- > 0;) {
+        if (points[i] <= from) break;
+        Piece p = build(from, points[i], SR_ALIGN_LEFT, rtl, 0, tab_widths(from, points[i], f, rtl, indent, room), {true, false});
+        p.para->layout(SK_ScalarInfinity);
+        if (p.para->getMaxIntrinsicWidth() <= room + 0.01) { *hyphen = true; return points[i]; }
+    }
+    return soft && a > from ? a : end;  // no room for the hyphen
 }
 
 // Where a line has to end that breaks between any two characters.
@@ -416,7 +479,7 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
         l.piece = index;
         l.start = p.start + (int64_t)m.fStartIndex;
         l.end = i + 1 < ms.size() ? p.start + (int64_t)ms[i + 1].fStartIndex
-              : end > p.end ? end : p.start + std::max((int64_t)m.fEndIncludingNewline, (int64_t)m.fEndIndex);
+              : end > p.end ? end : std::min(p.end, p.start + std::max((int64_t)m.fEndIncludingNewline, (int64_t)m.fEndIndex));
         l.newline = l.end > l.start && l.end <= (int64_t)text.size() && text[l.end - 1] == u'\n';
         l.sk_baseline = m.fBaseline;
         if (p.end > p.start) {
@@ -462,7 +525,7 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
 }
 
 void SrTextLayout::arrange(int max_lines, double max_width) {
-    if (!formats.empty() || style.line_break == SR_BREAK_CHAR_WRAP || text.find(u'\t') != text.npos) {
+    if (!formats.empty() || !hyphens.empty() || text.find(kSoftHyphen) != text.npos || style.line_break == SR_BREAK_CHAR_WRAP || text.find(u'\t') != text.npos) {
         if (std::isfinite(max_width)) return arrange_paragraphs(max_lines, max_width + 0.01, false);
         // Alignment needs a real width.
         arrange_paragraphs(max_lines, 1e5, true);
@@ -514,9 +577,9 @@ void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natu
         const SrTextAlign align = natural ? rtl ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT : aligned(f.align, f.direction);
         const double trailing = f.tail_indent > 0 ? std::min(f.tail_indent, max_width) : max_width + f.tail_indent;
         if (start > 0) y += f.paragraph_spacing_before;
-        auto put = [&](int64_t a, int64_t b, double indent, int limit) -> Piece & {
+        auto put = [&](int64_t a, int64_t b, double indent, int limit, Tail tail = {}) -> Piece & {
             const double room = std::max(0.01, trailing - indent);
-            Piece p = build(a, b, align, rtl, limit, tab_widths(a, b, f, rtl, indent, room));
+            Piece p = build(a, b, align, rtl, limit, tab_widths(a, b, f, rtl, indent, room), tail);
             p.para->layout((float)room);
             p.x = rtl ? max_width - trailing : indent;
             pieces.push_back(std::move(p));
@@ -527,14 +590,27 @@ void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natu
             for (size_t i = first_line; i < lines.size(); i++) width = std::max(width, indent + lines[i].width + after);
         };
         size_t first_line = lines.size();
-        if (style.line_break == SR_BREAK_CHAR_WRAP && stop > start) {
+        const double factor = hyphenation_at(start);
+        const bool by_character = style.line_break == SR_BREAK_CHAR_WRAP;
+        const size_t soft = text.find(kSoftHyphen, (size_t)start);
+        if (stop > start && (by_character || factor > 0 || (soft != text.npos && (int64_t)soft < stop))) {
+            if (!by_character) {
+                Piece whole = build(start, stop, SR_ALIGN_LEFT, rtl, 0, {});
+                whole.para->layout(SK_ScalarInfinity);
+                min_width = std::max(min_width, std::max(f.first_line_indent, f.head_indent) + whole.para->getMinIntrinsicWidth());
+                ideal_width = std::max(ideal_width, f.first_line_indent + whole.para->getMaxIntrinsicWidth());
+            }
             double indent = f.first_line_indent;
             for (int64_t a = start; a < stop; indent = f.head_indent) {
                 if (max_lines > 0 && (int)lines.size() >= max_lines) { exceeded = true; return; }
-                const int64_t b = fitting(a, stop, std::max(0.01, trailing - indent), rtl);
-                Piece &p = put(a, b, indent, 1);
-                min_width = std::max(min_width, indent + p.para->getMinIntrinsicWidth());
-                ideal_width = std::max(ideal_width, indent + p.para->getMaxIntrinsicWidth());
+                const double room = std::max(0.01, trailing - indent);
+                bool hyphen = false;
+                const int64_t b = by_character ? fitting(a, stop, room, rtl) : line_end(a, stop, room, rtl, f, indent, factor, &hyphen);
+                Piece &p = put(a, b, indent, 1, {hyphen, b < stop && !(by_character && align != SR_ALIGN_JUSTIFIED)});
+                if (by_character) {
+                    min_width = std::max(min_width, indent + p.para->getMinIntrinsicWidth());
+                    if (align != SR_ALIGN_JUSTIFIED) ideal_width = std::max(ideal_width, indent + p.para->getMaxIntrinsicWidth());
+                }
                 const size_t line = lines.size();
                 stack((int)pieces.size() - 1, f, b < stop ? b : std::min(end, n), y);
                 measure(indent, line);
@@ -551,7 +627,7 @@ void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natu
         const int64_t rest = ms.size() > 1 ? start + (int64_t)ms[1].fStartIndex : stop;
         if (rest < stop) {
             pieces.pop_back();
-            put(start, rest, f.first_line_indent, 1);
+            put(start, rest, f.first_line_indent, 1, {false, true});
             stack((int)pieces.size() - 1, f, rest, y);
             measure(f.first_line_indent, first_line);
             if (left == 1) { exceeded = true; return; }
@@ -615,6 +691,9 @@ void sr_text_set_paragraph_format(SrText *t, SrRange r, const SrParagraphFormat 
     if (f->tabs && f->tab_count > 0) x.tabs.assign(f->tabs, f->tabs + f->tab_count);
     t->formats.push_back(std::move(x));
 }
+void sr_text_set_hyphenation(SrText *t, SrRange r, double factor) {
+    if (t && r.length > 0) t->hyphens.push_back({r.location, r.location + r.length, std::clamp(factor, 0.0, 1.0)});
+}
 SrParagraphStyle sr_paragraph_style_default(void) {
     SrParagraphStyle s{};
     s.align = SR_ALIGN_NATURAL;
@@ -654,6 +733,7 @@ SrTextLayout *sr_text_layout_create(const SrText *t, const SrParagraphStyle *sty
     if (t) {
         l->set_runs(t->runs);
         l->formats = t->formats;
+        l->hyphens = t->hyphens;
         for (auto &f : l->formats) { f.f.tabs = f.tabs.data(); f.f.tab_count = (int32_t)f.tabs.size(); }
     }
     l->original_length = (int64_t)l->text.size();
@@ -748,7 +828,7 @@ double sr_text_layout_width_with_spaces(const SrTextLayout *l) {
         while (at > line.start && l->text[at - 1] == u' ') at--;
         double spaces = 0;
         for (auto &b : l->boxes(l->piece(line), at, line.end)) spaces += b.rect.width();
-        widest = std::max(widest, line.width + spaces);
+        widest = std::max(widest, (l->piece(line).rtl ? 0 : l->piece(line).x) + line.width + spaces);
     }
     return widest;
 }

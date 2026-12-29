@@ -49,6 +49,19 @@ func _ns(_ l: Locale) -> _P { so_identified(SO_LOCALE, _ns(l.identifier)) }
 func _locale(_ p: _P) -> Locale { Locale(identifier: _string(so_identifier(SO_LOCALE, p))) }
 func _ns(_ c: Calendar) -> _P { so_identified(SO_CALENDAR, _ns("\(c.identifier)")) }
 func _calendar(_ p: _P) -> Calendar { Calendar.current }
+func _ns(_ c: DateComponents) -> _P {
+    let none = so_undefined_component()
+    let v = [c.era, c.year, c.month, c.day, c.hour, c.minute, c.second, c.nanosecond, c.weekday, c.weekdayOrdinal, c.quarter, c.weekOfMonth, c.weekOfYear, c.yearForWeekOfYear].map { $0 ?? none }
+    return so_date_components(v, c.calendar.map { _ns($0) }, c.timeZone.map { _ns($0) })
+}
+func _components(_ p: _P) -> DateComponents {
+    var v = [Int](repeating: 0, count: Int(SO_COMPONENTS)), calendar: _P?, zone: _P?
+    so_date_components_get(p, &v, &calendar, &zone)
+    let none = so_undefined_component(), x = v.map { $0 == none ? nil : $0 }
+    return DateComponents(calendar: calendar.map { _calendar($0) }, timeZone: zone.map { _timeZone($0) }, era: x[0], year: x[1], month: x[2], day: x[3], hour: x[4], minute: x[5], second: x[6], nanosecond: x[7], weekday: x[8], weekdayOrdinal: x[9], quarter: x[10], weekOfMonth: x[11], weekOfYear: x[12], yearForWeekOfYear: x[13])
+}
+func _ns(_ i: DateInterval) -> _P { so_date_interval(i.start.timeIntervalSinceReferenceDate, i.duration) }
+func _interval(_ p: _P) -> DateInterval { DateInterval(start: Date(timeIntervalSinceReferenceDate: so_date_interval_start(p)), duration: so_date_interval_duration(p)) }
 func _ns(_ b: Bundle) -> _P { so_identified(SO_BUNDLE, _ns(b.bundlePath)) }
 func _bundle(_ p: _P) -> Bundle { Bundle(path: _string(so_identifier(SO_BUNDLE, p))) ?? .main }
 func _ns(_ n: NSNumber) -> _P { so_number_double(n.doubleValue) }
@@ -106,6 +119,8 @@ func _any(_ v: Any?) -> _P? {
     case let v as IndexPath: return _ns(v)
     case let v as Date: return _ns(v)
     case let v as URL: return _ns(v)
+    case let v as DateComponents: return _ns(v)
+    case let v as DateInterval: return _ns(v)
     case let v as Data: return _ns(v)
     case let v as CGColor: return _ns(v)
     case let v as CGPath: return _ns(v)
@@ -144,6 +159,8 @@ func _fromAny(_ p: _P?) -> Any? {
     case SO_SET: return Set(_array(so_set_array(p)) { _fromAny($0) as! AnyHashable })
     case SO_DATE: return _date(p)
     case SO_URL: return _url(p)
+    case SO_DATE_COMPONENTS: return _components(p)
+    case SO_DATE_INTERVAL: return _interval(p)
     case SO_DATA: return _data(p)
     case SO_INDEX_PATH: return _indexPath(p)
     case SO_INDEX_SET: return _indexSet(p)
