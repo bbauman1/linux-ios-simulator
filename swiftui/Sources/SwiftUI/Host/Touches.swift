@@ -274,12 +274,17 @@ extension ViewHost {
             guard interaction.isEnabled else { return }
             // Letting go well outside the view is not a tap.
             if let (node, origin) = node(where: { $0.id == id }), !CGRect(origin: origin, size: node.frame.size).insetBy(dx: -30, dy: -30).contains(touch.location), touch.location != touch.start { return }
-            if let text = interaction.text { focus(text) }
+            if let text = interaction.text, let place = place(of: interaction) {
+                let count = lastTap.map { $0.node == id && time - $0.time < 0.35 ? $0.count + 1 : 1 } ?? 1
+                lastTap = (id, time, count)
+                editing.tap(text, at: CGPoint(x: touch.location.x - place.x, y: touch.location.y - place.y), count: count)
+            }
             if interaction.onSlide != nil { slide(id, touch.location) }
             interaction.onTap?()
             return
         }
     }
+    func place(of interaction: Interaction) -> CGPoint? { node(where: { $0.interaction === interaction })?.origin }
     /// The first node that matches, and its place in the window. Ignores rotation and scaling.
     private func node(where matches: (RenderNode) -> Bool) -> (node: RenderNode, origin: CGPoint)? {
         func search(_ node: RenderNode, _ origin: CGPoint) -> (RenderNode, CGPoint)? {

@@ -71,7 +71,8 @@ extension View {
     }
     public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
         let entries = content().entries
-        return transformPreference(BarKey.self) { $0.items += entries }
+        let bar = entries.filter { $0.placement.side != .keyboard }, keyboard = entries.filter { $0.placement.side == .keyboard }
+        return transformPreference(BarKey.self) { $0.items += bar }.transformPreference(KeyboardBarKey.self) { $0 += keyboard }
     }
     public func toolbar<C: View>(@ViewBuilder content: () -> C) -> some View {
         let entry = ToolbarEntry(placement: .automatic, content: AnyView(content()))
@@ -82,12 +83,12 @@ extension View {
 // MARK: - Toolbar
 
 public struct ToolbarItemPlacement: Equatable, Sendable {
-    enum Side { case leading, trailing, center, bottom }
+    enum Side { case leading, trailing, center, bottom, keyboard }
     let side: Side
     var isEmphasized = false
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
-    public static let principal = Self(side: .center), bottomBar = Self(side: .bottom)
+    public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom)
 }
 struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false }
 @MainActor @preconcurrency public protocol ToolbarContent { var _entries: _ToolbarEntries { get } }
@@ -167,9 +168,9 @@ public struct NavigationStack<Data, Root: View>: View {
     public var body: some View {
         let screens = screens
         ZStack {
-            screen(root, id: 0, previous: nil).screen(isCovered: !screens.isEmpty, by: Self.behind)
+            screen(root, id: 0, previous: nil).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind)
             ForEach(Array(screens.enumerated()), id: \.element.id) { index, entry in
-                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).screen(isCovered: index != screens.count - 1, by: Self.behind)
+                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).transformPreference(KeyboardBarKey.self) { if index != screens.count - 1 { $0 = [] } }.screen(isCovered: index != screens.count - 1, by: Self.behind)
                     .transition(.parts(insertion: [.window(.trailing, 1)], removal: [.window(.trailing, 1)]))
             }
         }
@@ -496,11 +497,12 @@ struct PresentationRoot<Content: View>: View {
     @State private var editMode = EditMode.inactive
     /// Sheets that leave part of the screen behind them uncovered.
     @State private var partial: Set<Int> = []
+    @Environment(\.editing) private var editing
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: content)
+            Single(content: content).avoidsKeyboard()
                 .environment(\.isTintDimmed, presented.contains { $0.kind != .floating })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }] in
                     // Changes of the content have their own animations.
@@ -520,12 +522,16 @@ struct PresentationRoot<Content: View>: View {
                     else if let closed = presented.first(where: { !ids.contains($0.id) }) { motion = closed.kind == .floating ? .menuClose : .present }
                     presented = new
                 }
+                .transformPreference(KeyboardBarKey.self) { [isBehind = presented.contains { $0.kind == .cover || $0.kind == .sheet }] in if isBehind { $0 = [] } }
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
             // Behind a held view.
             if holdsPreview { Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+            // A sheet or cover brings its own buttons for the keyboard.
             ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } }) }
+            KeyboardHost()
         }
         .animation(motion, value: presented.map(\.id))
+        .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
     }
 }
@@ -534,7 +540,7 @@ private struct PresentationView: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         switch item.kind {
-        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
+        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
         case .sheet:
             SheetView(item: item, setFull: setFull)
         case .popover:
@@ -542,7 +548,7 @@ private struct PresentationView: View {
         case .alert, .dialog:
             ZStack(alignment: item.kind == .alert ? .center : .bottom) {
                 Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea()
-                item.content.padding(.horizontal, item.kind == .alert ? 0 : 8)
+                item.content.padding(.horizontal, item.kind == .alert ? 0 : 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: item.kind == .alert ? .center : .bottom).avoidsKeyboard()
                     .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.window(.bottom, 0.6)], removal: [.window(.bottom, 0.6)]))
             }
         case .floating:
