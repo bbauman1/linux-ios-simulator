@@ -53,6 +53,18 @@ public struct AppLauncher {
         return result
     }
 
+    /// Runs the program and returns its exit code. A crash counts as 128 plus the signal, as in a shell.
+    public func wait(arguments: [String], extra: [String: String] = [:]) throws -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        process.environment = environment(ProcessInfo.processInfo.environment).merging(extra) { $1 }
+        process.currentDirectoryURL = URL(fileURLWithPath: "/")
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationReason == .uncaughtSignal ? 128 + process.terminationStatus : process.terminationStatus
+    }
+
     /// Replaces this process with the app, so that signals and the exit code are the app's own.
     public func start(arguments: [String]) throws -> Never {
         let variables = environment(ProcessInfo.processInfo.environment).map { "\($0.key)=\($0.value)" }

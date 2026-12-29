@@ -7,9 +7,13 @@ public struct PlanOptions: Sendable {
     /// The simbuild program, which the plan calls for copying, Info.plist files and similar steps.
     public var tool: String
 
-    public init(tool: String, scripts: Scripts = .auto) {
+    /// Make unit test targets into programs that run their tests.
+    public var runsTests: Bool
+
+    public init(tool: String, scripts: Scripts = .auto, runsTests: Bool = false) {
         self.tool = tool
         self.scripts = scripts
+        self.runsTests = runsTests
     }
 }
 
@@ -62,6 +66,10 @@ public final class Planner {
             try planOnce(target, host: false)
         }
         plan.diagnostics = diagnostics.all
+        // A newer simbuild may write something else, so its own steps run again.
+        for index in plan.tasks.indices where plan.tasks[index].command.first == options.tool {
+            plan.tasks[index].inputs.append(options.tool)
+        }
         return plan
     }
 
@@ -223,6 +231,19 @@ public final class Planner {
             swift.append(output)
         }
 
+        let isTestProgram = options.runsTests && target.kind == .unitTestBundle && !swift.isEmpty
+        if isTestProgram {
+            let runner = layout.derived.appending(path: "TestRunner.swift")
+            let list = try responseFile(swift, layout.intermediates.appending(path: "test-sources.rsp"))
+            add("Find tests in \(target.name)",
+                tool("find-tests", conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
+                inputs: swift + [list], outputs: [runner])
+            swift.append(runner)
+            if clang.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
+                diagnostics.warn("\(target.id): tests written in Objective-C are not run")
+            }
+        }
+
         let dependencyKeys = closure(of: key)
         let headers = try planHeaders(target, layout, hasSwift: !swift.isEmpty)
         output.interface = headers.outputs
@@ -309,7 +330,10 @@ public final class Planner {
                 executable: output.objects.isEmpty ? nil : layout.binary,
                 infoPlist: layout.wrapper?.appending(path: "Info.plist"),
                 bundleIdentifier: settings.string("PRODUCT_BUNDLE_IDENTIFIER"), moduleName: target.moduleName))
-            if target.package != nil || target.kind == .aggregate { plan.products.removeLast() }
+            if isTestProgram { plan.products[plan.products.count - 1].hostApp = hostApps(of: target).first.flatMap { host in
+                plan.products.first { $0.target == host.id }?.path
+            } }
+            if (target.package != nil && !isTestProgram) || target.kind == .aggregate { plan.products.removeLast() }
         }
         output.completion = completion
         return output
@@ -586,9 +610,21 @@ public final class Planner {
         return result.filter { !builtIn.contains($0) }
     }
 
+    private func hostApps(of target: BuildTarget) -> [Key] {
+        target.dependencies.filter { graph.targets[$0.id]?.kind == .application }.map { Key(id: $0.id, host: false) }
+    }
+
     private func planLink(_ target: BuildTarget, _ key: Key, _ layout: Layout, objects: [String], usesCxx: Bool) throws {
         let settings = target.settings
-        let links = linkClosure(of: key)
+        var links = linkClosure(of: key)
+        let isTestProgram = options.runsTests && target.kind == .unitTestBundle
+        // Tests of an app use its code, so the app goes into the program too.
+        for host in isTestProgram ? hostApps(of: target) : [] {
+            links.statics.append(host)
+            let more = linkClosure(of: host)
+            links.statics += more.statics.filter { !links.statics.contains($0) }
+            links.libraries += more.libraries.filter { !links.libraries.contains($0) }
+        }
         var allObjects = objects
         var flags: [String] = linkFlags(target)
         var needsCxx = usesCxx
@@ -602,10 +638,13 @@ public final class Planner {
             diagnostics.warn("\(target.id) links a prebuilt library that cannot run on Linux", path: library)
         }
         // Extensions and tests are loaded by a host process, so they are libraries here.
-        let isLibrary = target.kind.isDynamicCode || target.kind.isTest || target.kind == .appExtension
+        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || target.kind == .appExtension
         var arguments = ["-o", layout.binary, "-g"]
         if isLibrary { arguments += ["-emit-library", "-Xlinker", "-soname=" + settings.string("EXECUTABLE_NAME")] }
-        if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
+        if isTestProgram {
+            // The app has a main function as well. The first one is used, and the tests' objects come first.
+            arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
+        } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
         var inputs = allObjects
         var searched: Set<String> = []
         var allLibraries = links.libraries

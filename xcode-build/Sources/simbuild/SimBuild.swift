@@ -7,7 +7,7 @@ struct SimBuild: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "simbuild",
         abstract: "Reads Xcode projects, workspaces and Swift packages on Linux and builds them for the simulator.",
-        subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Run.self, Tool.self])
+        subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Run.self, Test.self, Tool.self])
 }
 
 struct ProjectOptions: ParsableArguments {
@@ -128,12 +128,12 @@ struct PlanningOptions: ParsableArguments {
     var scripts = PlanOptions.Scripts.auto
 
     /// Writes plan.json and build.ninja, and returns the folder they are in.
-    func makePlan() throws -> (plan: BuildPlan, folder: String) {
+    func makePlan(tests: Bool = false) throws -> (plan: BuildPlan, folder: String) {
         let options = try project.loadOptions()
         let graph = try Workspace.load(project.path, options: options)
-        let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts))
+        let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts, runsTests: tests))
         let plan: BuildPlan
-        do { plan = try planner.plan(targets: try roots(graph)) } catch {
+        do { plan = try planner.plan(targets: try tests ? testTargets(graph) : roots(graph)) } catch {
             report(graph.diagnostics)
             throw error
         }
@@ -143,6 +143,20 @@ struct PlanningOptions: ParsableArguments {
         try (jsonText(plan) + "\n").write(toFile: folder + "/plan.json", atomically: true, encoding: .utf8)
         try plan.ninjaFile().write(toFile: folder + "/build.ninja", atomically: true, encoding: .utf8)
         return (plan, folder)
+    }
+
+    private func testTargets(_ graph: BuildGraph) throws -> [String] {
+        if !target.isEmpty {
+            return try target.map { name in
+                let found = try graph.target(named: name)
+                guard found.kind == .unitTestBundle else { throw ValidationError("\(found.name) is not a unit test target") }
+                return found.id
+            }
+        }
+        let path = try Workspace.find(project.path)
+        let tests = graph.allTargets.filter { $0.kind == .unitTestBundle && ($0.package == nil || $0.container == path) }
+        if tests.isEmpty { throw ValidationError("there are no unit test targets") }
+        return tests.map(\.id)
     }
 
     private func roots(_ graph: BuildGraph) throws -> [String] {
@@ -190,8 +204,8 @@ struct BuildingOptions: ParsableArguments {
     @Flag(name: .shortAndLong, help: "Print each command.") var verbose = false
 
     /// `quiet` prints the build's output only if it fails.
-    func build(quiet: Bool = false) throws -> (plan: BuildPlan, folder: String) {
-        let (plan, folder) = try planning.makePlan()
+    func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String) {
+        let (plan, folder) = try planning.makePlan(tests: tests)
         if !keepGoing, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
         var arguments = ["ninja", "-f", folder + "/build.ninja", "-C", folder]
         if let jobs { arguments += ["-j", String(jobs)] }
@@ -250,10 +264,50 @@ struct Run: ParsableCommand {
     }
 }
 
+struct Test: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Build unit tests and run them.",
+        discussion: "Runs every unit test target, or those given with --target. The app itself is not started.")
+    @OptionGroup var options: BuildingOptions
+    @Option(help: "Only run tests whose name, such as CartTests/testTotal, contains this.") var filter: String?
+
+    func run() throws {
+        let load = try options.planning.project.loadOptions()
+        let (plan, folder) = try options.build(quiet: true, tests: true)
+        var failed: [String] = []
+        var ran = false
+        for product in plan.products where product.kind == .unitTestBundle && product.executable != nil {
+            let launcher = TestLauncher(product: product, productsFolder: plan.productsDirectory, hostApp: product.hostApp,
+                                        folder: "\(folder)/TestRuns/\(product.moduleName).app")
+            var run = product
+            run.kind = .application
+            run.executable = try launcher.prepare()
+            // Every run starts without saved data, so that results can be repeated.
+            let app = try AppLauncher(product: run, dataFolder: "\(folder)/TestRuns/\(product.moduleName)-data", toolchain: load.toolchain)
+            try app.prepareContainer(reset: true)
+            let nothingToRun: Int32 = 69
+            let first = try app.wait(arguments: ["--simbuild-xctest"], extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])
+            let report = "\(folder)/TestRuns/\(product.moduleName).xml"
+            try? FileManager.default.removeItem(atPath: report)
+            var second = try app.wait(arguments: ["--xunit-output", report]
+                + (filter.map { ["--filter", NSRegularExpression.escapedPattern(for: $0)] } ?? []))
+            // It also succeeds when the filter matches nothing.
+            if second == 0, let text = try? String(contentsOfFile: report, encoding: .utf8), text.contains("tests=\"0\"") { second = nothingToRun }
+            if first != nothingToRun || second != nothingToRun { ran = true }
+            if [first, second].contains(where: { $0 != 0 && $0 != nothingToRun }) { failed.append(product.target) }
+        }
+        if !ran { throw ValidationError(filter.map { "no test matches '\($0)'" } ?? "there are no tests to run") }
+        if !failed.isEmpty {
+            FileHandle.standardError.write(Data("Tests failed in \(failed.joined(separator: ", "))\n".utf8))
+            throw ExitCode.failure
+        }
+    }
+}
+
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self, FindTests.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -302,6 +356,13 @@ struct Tool: ParsableCommand {
         @Option var module: String
         @Argument var path: String
         func run() throws { try ToolSteps.nib(path, moduleName: module, output: output) }
+    }
+
+    struct FindTests: ParsableCommand {
+        @Option var sources: String
+        @Option var condition: [String] = []
+        @Option var output: String
+        func run() throws { try ToolSteps.findTests(list: sources, conditions: condition, output: output) }
     }
 
     struct PrepareSources: ParsableCommand {

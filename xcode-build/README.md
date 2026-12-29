@@ -39,6 +39,16 @@ for libraries that the simulator's own libraries load, and `environment`. Variab
 
 This is not a sandbox. The app can still read and write anything that you can.
 
+## Running tests
+
+`simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
+takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
+
+The app's code and the tests go into one program, so `@testable import` works, but the app itself is not started: there is no
+running `UIApplication`. `Bundle.main` shows the app's files, plus the tests' own. Each run starts with an empty home folder.
+XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. UI tests, and tests written in
+Objective-C, are not run.
+
 ## Compilers
 
 `--toolchain file.json` says which compilers to use and where the simulator's frameworks are. Every key is optional,
@@ -100,8 +110,7 @@ phase, xcconfig files and an Xcode 16 synchronized folder. The tests build it in
 ## Not done yet
 
 These are reported as warnings when a project uses them: Core Data models, Metal,
-custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks. Test bundles compile but
-have no runner. CocoaPods has not been tried.
+custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks. CocoaPods has not been tried.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.

@@ -15,11 +15,11 @@
 			packageReferences = (A00000000000000000000050 /* XCLocalSwiftPackageReference "Packages/Greeter" */, );
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (A00000000000000000000020 /* Sampler */, A00000000000000000000030 /* Kit */, );
+			targets = (A00000000000000000000020 /* Sampler */, A00000000000000000000030 /* Kit */, A00000000000000000000060 /* SamplerTests */, );
 		};
 		A00000000000000000000002 = {
 			isa = PBXGroup;
-			children = (A00000000000000000000003, A00000000000000000000004, A00000000000000000000005, A00000000000000000000006, A0000000000000000000002B, );
+			children = (A00000000000000000000003, A00000000000000000000004, A00000000000000000000005, A00000000000000000000006, A0000000000000000000002B, A00000000000000000000061, );
 			sourceTree = "<group>";
 		};
 		A00000000000000000000003 /* App */ = {
@@ -65,6 +65,7 @@
 		A00000000000000000000011 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_TESTABILITY = YES;
 				HEADER_SEARCH_PATHS = ("$(inherited)", "\"$(SRCROOT)/Kit/**\"", );
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				SDKROOT = iphoneos;
@@ -173,6 +174,31 @@
 
 		A00000000000000000000050 = {isa = XCLocalSwiftPackageReference; relativePath = Packages/Greeter; };
 		A00000000000000000000051 = {isa = XCSwiftPackageProductDependency; productName = Greeter; };
+
+		A00000000000000000000060 /* SamplerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000062;
+			buildPhases = (A00000000000000000000064, );
+			dependencies = (A00000000000000000000065, );
+			fileSystemSynchronizedGroups = (A00000000000000000000061, );
+			name = SamplerTests;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A00000000000000000000061 = {isa = PBXFileSystemSynchronizedRootGroup; path = SamplerTests; sourceTree = "<group>"; };
+		A00000000000000000000062 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000063, ); defaultConfigurationName = Debug; };
+		A00000000000000000000063 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.simulator.sampler.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sampler.app/Sampler";
+			};
+			name = Debug;
+		};
+		A00000000000000000000064 = {isa = PBXSourcesBuildPhase; files = (); };
+		A00000000000000000000065 = {isa = PBXTargetDependency; target = A00000000000000000000020; };
 	};
 	rootObject = A00000000000000000000001 /* Project object */;
 }

@@ -16,5 +16,6 @@ let package = Package(
             ]
         ),
         .target(name: "CGreeter"),
+        .testTarget(name: "GreeterTests", dependencies: ["Greeter"]),
     ]
 )
