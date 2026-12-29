@@ -14,4 +14,5 @@ Base (fetched, not vendored):
 - libobjc2 v2.3: 190 of 190 tests pass on Ubuntu 24.04 x86_64 with clang 18.
 - `tests/objc_runtime_smoke.m` (target-action, KVO, blocks, ARC): passes.
 - x86_64 Swift build: in progress, not yet verified.
+- `tests/class_adapter_test.m`: Swift-style classes load into libobjc2 and work from Objective-C (17 checks pass). See DESIGN.md.
 - The fork's docs say Swift-defined `@objc` metadata, subclassing and categories are not implemented.
