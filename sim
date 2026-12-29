@@ -3,19 +3,27 @@
 set -euo pipefail
 here=$(dirname "$(realpath "$0")"); sim=$here/.sim
 simview=$here/viewer/bin/simview
+export SIMVIEW_NAME=./sim
 
 usage() {
   cat <<'TEXT'
 usage: ./sim <command>
 
-  setup                               Install and build everything. Run again after pulling changes
-  run <app folder> [options] [-- args]  Build an app from its Xcode project and open it in the viewer
-  build <app folder>                  Only build it
-  test [app ...]                      Play the test apps' scripts and compare them with Apple's simulator
-  tree, tap, screenshot, ...          Use the running app. ./sim help lists all actions
-  mcp                                 MCP server for coding agents, for the running app
+  setup                      Install and build everything. Run again after pulling changes
+  run <app folder> [options] [-- args]
+                             Build an app from its Xcode project and open it in the viewer
+  stop                       Stop the running app
+  build <app folder>         Only build it
+  test [app ...]             Play the test apps' scripts and compare them with Apple's simulator
+  mcp                        MCP server for coding agents, for the running app
+  <action> [name=value ...]  Use the running app. ./sim help lists the actions
 
-Options of run: --device <id>, --dark, --port <n>, --host <address>, --session <name>
+Options of run:
+  --background               Return once the app is on screen, and keep it running until ./sim stop
+  --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-se, ipad-11
+  --dark                     Start in dark mode
+  --session <name>           Run several apps side by side. Pass it to the other commands too
+  --port <n>, --host <address>
 TEXT
 }
 need_setup() { [ -f "$sim/toolchain.json" ] || { echo "Run ./sim setup first"; exit 1; }; export PATH=$sim/swift/usr/bin:$PATH; }
@@ -28,7 +36,7 @@ simbuild() {  # command, app folder
 case ${1:-} in
   '') usage; exit 1 ;;
   -h|--help) usage ;;
-  help) usage; echo; exec "$simview" --help ;;
+  help) if [ $# = 1 ]; then usage; echo; set -- help actions; fi; need_setup; exec "$simview" "$@" ;;
   setup) exec "$here/scripts/setup.sh" ;;
   build) need_setup; app=$(app_folder "${2:-}"); simbuild build "$app"; exec "${command[@]}" ;;
   run)
@@ -42,5 +50,5 @@ case ${1:-} in
     if [ $# -gt 0 ]; then command+=(-- "$@"); fi
     exec "$simview" run "${options[@]}" -- "${command[@]}" ;;
   test) need_setup; shift; exec python3 "$here/scripts/test-apps.py" "$@" ;;
-  *) exec "$simview" "$@" ;;
+  *) need_setup; exec "$simview" "$@" ;;
 esac
