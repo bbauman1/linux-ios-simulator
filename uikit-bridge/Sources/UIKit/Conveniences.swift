@@ -16,3 +16,10 @@ extension UIButton {
         addAction(primaryAction, for: .primaryActionTriggered)
     }
 }
+// `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
+extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
+extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
+extension UIImage {
+    public func pngData() -> Data? { UIImagePNGRepresentation(self) }
+    public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
+}

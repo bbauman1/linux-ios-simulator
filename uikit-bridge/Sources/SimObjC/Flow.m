@@ -36,7 +36,7 @@ int SOPlayFlow(NSString *delegate) {
       } else if ([key isEqual:@"tapAt"]) {
         SIMHostTap(CGPointMake([v[0] doubleValue], [v[1] doubleValue]));
       } else if ([key isEqual:@"swipe"] || [key isEqual:@"drag"]) {
-        SIMHostSwipe(CGPointMake([v[0] doubleValue], [v[1] doubleValue]), CGPointMake([v[2] doubleValue], [v[3] doubleValue]), 0.2);
+        SIMHostSwipe(CGPointMake([v[0] doubleValue], [v[1] doubleValue]), CGPointMake([v[2] doubleValue], [v[3] doubleValue]), 0.25);
       } else if ([key isEqual:@"type"]) {
         SIMHostType(v);
       } else if ([key isEqual:@"wait"]) {
