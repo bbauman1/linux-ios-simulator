@@ -1,6 +1,6 @@
 # Third-party software
 
-Almost nothing from other projects is stored in this repository. `./tapsim setup` downloads the rest from its own source, or
+Little from other projects is stored in this repository. `./tapsim setup` downloads the rest from its own source, or
 installs it from Ubuntu, and builds it on your machine. Anyone who hands out built copies also has to pass on the licenses below.
 
 ## Stored in this repository
@@ -10,7 +10,10 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, converted to outlines | `symbols/data/symbols.bin` | MIT, [text](symbols/licenses/phosphor-icons-MIT.txt) |
 | Lines of the [Swift](https://github.com/swiftlang/swift) compiler and runtime, inside a patch that changes them | `compiler/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | Lines of [libobjc2](https://github.com/gnustep/libobjc2), inside a patch that changes them | `compiler/patches/` | MIT, [text](compiler/patches/LICENSE-libobjc2.txt) |
+| Lines of [swift-foundation](https://github.com/swiftlang/swift-foundation), inside a patch that changes them | `compiler/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | `CGFloat.swift` from [swift-corelibs-foundation](https://github.com/swiftlang/swift-corelibs-foundation) | `compiler/overlay/CoreFoundation/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
+| [OpenCombine](https://github.com/OpenCombine/OpenCombine), as one module | `swiftui/Sources/Combine/` | MIT, [text](swiftui/Sources/Combine/LICENSE-OpenCombine) |
+| Lines of [swift-foundation](https://github.com/swiftlang/swift-foundation), inside a patch that changes them | `frameworks/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | Files that [CocoaPods](https://github.com/CocoaPods/CocoaPods) generates in a project, as a test fixture | `xcode-build/Tests/SimBuildCoreTests/Fixtures/Pods/` | MIT |
 
 ## Downloaded by `./tapsim setup`
@@ -20,6 +23,7 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | What | Used for | License |
 | --- | --- | --- |
 | [Swift](https://swift.org) 6.3.3 toolchain | Compiler, standard library, Foundation, SwiftSyntax | Apache 2.0 with Runtime Library Exception |
+| [swift-foundation](https://github.com/swiftlang/swift-foundation) 6.3.3, changed by `frameworks/patches/` | One of Foundation's libraries | Apache 2.0 with Runtime Library Exception |
 | [Skia](https://github.com/google/skia), with one line removed by `rendering/scripts/build-skia.sh` | Drawing | BSD-3-Clause |
 | [libobjc2](https://github.com/gnustep/libobjc2) 2.3 | Objective-C runtime under UIKit | MIT |
 | [GNUstep Base](https://github.com/gnustep/libs-base) 1.31.1 | Foundation under UIKit, as a separate shared library | LGPL-2.1 |
@@ -34,6 +38,7 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 
 HarfBuzz, FreeType, ICU, libpng, libjpeg-turbo, libwebp, zlib, Expat, libxml2, SQLite, curl and FFmpeg, and the fonts Inter,
 JetBrains Mono, Liberation, DejaVu, Noto and Noto Color Emoji. Each package has its license in `/usr/share/doc/<package>/copyright`.
+`objc-frameworks/` draws OpenGL ES with [Mesa](https://www.mesa3d.org) (MIT), which `setup` does not install yet.
 The English hyphenation patterns (`hyphen-en-us`) are read from their own file while an app runs.
 
 ## In a ready-made package
@@ -44,6 +49,8 @@ A package with built files has to carry the license texts. [`licenses/`](license
 | --- | --- |
 | `libsimrender` (Skia is built in) | `skia.txt`, `skia-skcms.txt` |
 | `libsimsymbols` | `phosphor-icons.txt` |
+| `Combine` | `opencombine.txt` |
+| The changed `libFoundationEssentials` | `swift-toolchain.txt` |
 | Noto Sans CJK font | `noto-cjk-OFL-1.1.txt` |
 | `libobjc`, `libgnustep-base`, `libdispatch` | `libobjc2.txt`, `gnustep-base-LGPL-2.1.txt`, `libdispatch-and-swift-argument-parser.txt` |
 | CryptoKit, CommonCrypto, Security | `swift-crypto.txt`, `swift-crypto-NOTICE.txt`, `boringssl.txt`, `xkcp.txt` |

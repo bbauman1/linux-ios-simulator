@@ -214,7 +214,7 @@ final class DecorationItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let content = super.render(in: rect, p, context)
         guard let decoration else { return content }
-        let area = context.extended(rect, edges: ignoredEdges), offer = ProposedViewSize(area.size)
+        let area = context.extended(rect, edges: ignoredEdges, beyond: context.barArea), offer = ProposedViewSize(area.size)
         var origin = alignment.offset(of: decoration.dimensions(offer), in: ignoredEdges.isEmpty ? dimensions(p) : ViewDimensions(width: area.width, height: area.height) { _ in nil })
         let size = decoration.size(offer)
         if isRightToLeft { origin.x = area.width - origin.x - size.width }
@@ -225,7 +225,8 @@ final class DecorationItem: UnaryItem {
 extension RenderContext {
     /// Grows a rect in local coordinates to the window edge, on the given edges where it touches
     /// the edge of the safe area.
-    func extended(_ rect: CGRect, edges: Edge.Set) -> CGRect {
+    func extended(_ rect: CGRect, edges: Edge.Set, beyond safeArea: CGRect? = nil) -> CGRect {
+        let safeArea = safeArea ?? self.safeArea
         guard !edges.isEmpty else { return rect }
         var (minX, minY, maxX, maxY) = (rect.minX + origin.x, rect.minY + origin.y, rect.maxX + origin.x, rect.maxY + origin.y)
         let slack: CGFloat = 0.5
@@ -280,10 +281,12 @@ final class IgnoresSafeAreaItem: UnaryItem {
         // Compare the space on offer, not the child's size, with the safe area.
         let offered = p.replacingUnspecifiedDimensions(by: rect.size)
         let space = CGRect(x: rect.midX - offered.width / 2, y: rect.midY - offered.height / 2, width: offered.width, height: offered.height)
-        let area = context.extended(space, edges: edges), offer = ProposedViewSize(area.size), size = base.size(offer)
+        let area = context.extended(space, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size), size = base.size(offer)
         var inner = context
         inner.safeArea = context.safeArea.union(area.offsetBy(dx: context.origin.x, dy: context.origin.y))
-        return base.render(in: CGRect(x: area.midX - size.width / 2, y: area.midY - size.height / 2, width: size.width, height: size.height), offer, inner)
+        inner.barArea = context.barArea
+        // What does not fit starts at the top left.
+        return base.render(in: CGRect(x: max(area.midX - size.width / 2, area.minX), y: max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height), offer, inner)
     }
 }
 struct SafeAreaInsetLayout: Layout {

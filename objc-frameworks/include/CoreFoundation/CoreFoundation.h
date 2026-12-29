@@ -1,0 +1,212 @@
+// The part of Core Foundation that Objective-C apps use beside Foundation. Clean room, from public documentation.
+// Every CF object is the Foundation object of the same kind, so bridging casts cost nothing. Allocators are ignored.
+#pragma once
+#import <Foundation/Foundation.h>
+#include <CoreFoundation/CFCGTypes.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+#define CF_EXPORT extern "C"
+#else
+#define CF_EXPORT extern
+#endif
+#define CF_INLINE static inline
+#ifndef FOUNDATION_EXTERN
+#define FOUNDATION_EXTERN CF_EXPORT
+#endif
+#ifndef CF_RETURNS_RETAINED
+#define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
+#endif
+#ifndef CF_RETURNS_NOT_RETAINED
+#define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
+#endif
+#ifndef CF_CONSUMED
+#define CF_CONSUMED __attribute__((cf_consumed))
+#endif
+#ifndef CF_ENUM
+#define CF_ENUM(...) NS_ENUM(__VA_ARGS__)
+#define CF_OPTIONS(...) NS_OPTIONS(__VA_ARGS__)
+#endif
+#define SIM_CF(kind) __attribute__((objc_bridge(kind)))
+#define SIM_CF_MUTABLE(kind) __attribute__((objc_bridge_mutable(kind)))
+
+typedef signed long CFIndex;
+typedef unsigned long CFTypeID, CFHashCode, CFOptionFlags;
+typedef unsigned char Boolean;
+typedef uint8_t UInt8;
+typedef uint16_t UInt16, UniChar;
+typedef uint32_t UInt32;
+typedef uint64_t UInt64;
+typedef int8_t SInt8;
+typedef int16_t SInt16;
+typedef int32_t SInt32, OSStatus;
+typedef int64_t SInt64;
+typedef double CFTimeInterval, CFAbsoluteTime;
+typedef struct { CFIndex location, length; } CFRange;
+CF_INLINE CFRange CFRangeMake(CFIndex l, CFIndex n) { CFRange r = {l, n}; return r; }
+typedef CF_ENUM(CFIndex, CFComparisonResult) { kCFCompareLessThan = -1L, kCFCompareEqualTo = 0, kCFCompareGreaterThan = 1 };
+
+typedef const void SIM_CF(id) *CFTypeRef;
+typedef const struct SIM_CF(id) __CFAllocator *CFAllocatorRef;
+typedef const struct SIM_CF(NSString) __CFString *CFStringRef;
+typedef struct SIM_CF_MUTABLE(NSMutableString) __CFString *CFMutableStringRef;
+typedef const struct SIM_CF(NSData) __CFData *CFDataRef;
+typedef struct SIM_CF_MUTABLE(NSMutableData) __CFData *CFMutableDataRef;
+typedef const struct SIM_CF(NSArray) __CFArray *CFArrayRef;
+typedef struct SIM_CF_MUTABLE(NSMutableArray) __CFArray *CFMutableArrayRef;
+typedef const struct SIM_CF(NSDictionary) __CFDictionary *CFDictionaryRef;
+typedef struct SIM_CF_MUTABLE(NSMutableDictionary) __CFDictionary *CFMutableDictionaryRef;
+typedef const struct SIM_CF(NSSet) __CFSet *CFSetRef;
+typedef struct SIM_CF_MUTABLE(NSMutableSet) __CFSet *CFMutableSetRef;
+typedef const struct SIM_CF(NSNumber) __CFNumber *CFNumberRef;
+typedef const struct SIM_CF(NSNumber) __CFBoolean *CFBooleanRef;
+typedef const struct SIM_CF(NSNull) __CFNull *CFNullRef;
+typedef const struct SIM_CF(NSURL) __CFURL *CFURLRef;
+typedef const struct SIM_CF(NSDate) __CFDate *CFDateRef;
+typedef struct SIM_CF(NSError) __CFError *CFErrorRef;
+typedef const struct SIM_CF(NSAttributedString) __CFAttributedString *CFAttributedStringRef;
+typedef struct SIM_CF_MUTABLE(NSMutableAttributedString) __CFAttributedString *CFMutableAttributedStringRef;
+typedef const struct SIM_CF(id) __CFUUID *CFUUIDRef;
+
+CF_EXPORT const CFAllocatorRef kCFAllocatorDefault, kCFAllocatorSystemDefault, kCFAllocatorMalloc, kCFAllocatorNull;
+CF_EXPORT const CFNullRef kCFNull;
+CF_EXPORT const CFBooleanRef kCFBooleanTrue, kCFBooleanFalse;
+
+CF_EXPORT CFTypeRef CFRetain(CFTypeRef o);
+CF_EXPORT void CFRelease(CFTypeRef o);
+CF_EXPORT CFTypeRef CFAutorelease(CFTypeRef CF_CONSUMED o);
+CF_EXPORT CFIndex CFGetRetainCount(CFTypeRef o);
+CF_EXPORT Boolean CFEqual(CFTypeRef a, CFTypeRef b);
+CF_EXPORT CFHashCode CFHash(CFTypeRef o);
+CF_EXPORT CFTypeID CFGetTypeID(CFTypeRef o);
+CF_EXPORT CFStringRef CFCopyDescription(CFTypeRef o) CF_RETURNS_RETAINED;
+#if __has_feature(objc_arc)
+#define CFBridgingRetain(o) ((__bridge_retained CFTypeRef)(o))
+#define CFBridgingRelease(o) ((__bridge_transfer id)(CFTypeRef)(o))
+#else
+CF_INLINE CFTypeRef CFBridgingRetain(id o) { return (CFTypeRef)[o retain]; }
+CF_INLINE id CFBridgingRelease(CFTypeRef o) { return [(id)o autorelease]; }
+#endif
+
+CF_EXPORT const CFTimeInterval kCFAbsoluteTimeIntervalSince1970, kCFAbsoluteTimeIntervalSince1904;
+CF_EXPORT CFAbsoluteTime CFAbsoluteTimeGetCurrent(void);
+
+typedef uint32_t CFStringEncoding;
+enum { kCFStringEncodingMacRoman = 0, kCFStringEncodingWindowsLatin1 = 0x0500, kCFStringEncodingISOLatin1 = 0x0201,
+       kCFStringEncodingASCII = 0x0600, kCFStringEncodingUTF8 = 0x08000100, kCFStringEncodingUTF16 = 0x0100,
+       kCFStringEncodingUTF16BE = 0x10000100, kCFStringEncodingUTF16LE = 0x14000100, kCFStringEncodingInvalidId = 0xffffffffU };
+typedef CF_OPTIONS(CFOptionFlags, CFStringCompareFlags) { kCFCompareCaseInsensitive = 1, kCFCompareBackwards = 4, kCFCompareNumerically = 64 };
+#if __has_feature(objc_arc)
+#define CFSTR(s) ((__bridge CFStringRef)@"" s)
+#else
+#define CFSTR(s) ((CFStringRef)@"" s)
+#endif
+CF_EXPORT CFTypeID CFStringGetTypeID(void);
+CF_EXPORT CFStringRef CFStringCreateWithCString(CFAllocatorRef a, const char *s, CFStringEncoding e) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFStringCreateWithBytes(CFAllocatorRef a, const UInt8 *bytes, CFIndex n, CFStringEncoding e, Boolean hasBOM) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFStringCreateCopy(CFAllocatorRef a, CFStringRef s) CF_RETURNS_RETAINED;
+CF_EXPORT CFIndex CFStringGetLength(CFStringRef s);
+CF_EXPORT UniChar CFStringGetCharacterAtIndex(CFStringRef s, CFIndex i);
+CF_EXPORT Boolean CFStringGetCString(CFStringRef s, char *buffer, CFIndex size, CFStringEncoding e);
+CF_EXPORT CFComparisonResult CFStringCompare(CFStringRef a, CFStringRef b, CFStringCompareFlags flags);
+CF_EXPORT CFStringEncoding CFStringConvertNSStringEncodingToEncoding(unsigned long e);
+CF_EXPORT unsigned long CFStringConvertEncodingToNSStringEncoding(CFStringEncoding e);
+
+CF_EXPORT CFTypeID CFDataGetTypeID(void);
+CF_EXPORT CFDataRef CFDataCreate(CFAllocatorRef a, const UInt8 *bytes, CFIndex n) CF_RETURNS_RETAINED;
+CF_EXPORT CFMutableDataRef CFDataCreateMutable(CFAllocatorRef a, CFIndex capacity) CF_RETURNS_RETAINED;
+CF_EXPORT CFIndex CFDataGetLength(CFDataRef d);
+CF_EXPORT const UInt8 *CFDataGetBytePtr(CFDataRef d);
+CF_EXPORT UInt8 *CFDataGetMutableBytePtr(CFMutableDataRef d);
+CF_EXPORT void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *bytes, CFIndex n);
+
+typedef const void *(*CFAllocatorRetainCallBack)(const void *);
+typedef struct {
+  CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *);
+  void *(*allocate)(CFIndex, CFOptionFlags, void *); void *(*reallocate)(void *, CFIndex, CFOptionFlags, void *);
+  void (*deallocate)(void *, void *); CFIndex (*preferredSize)(CFIndex, CFOptionFlags, void *);
+} CFAllocatorContext;
+/// Allocators can be told apart, but memory always comes from malloc.
+CF_EXPORT CFAllocatorRef CFAllocatorCreate(CFAllocatorRef a, CFAllocatorContext *c) CF_RETURNS_RETAINED;
+CF_EXPORT void CFAllocatorGetContext(CFAllocatorRef a, CFAllocatorContext *c);
+
+/// Members must be objects. A CFArray's own `retain` callback is used when it is created. The other callbacks are ignored: collections
+/// release, compare and hash their members as objects.
+typedef struct {
+  CFIndex version; const void *(*retain)(CFAllocatorRef, const void *); void (*release)(CFAllocatorRef, const void *);
+  CFStringRef (*copyDescription)(const void *); Boolean (*equal)(const void *, const void *);
+} CFArrayCallBacks;
+typedef struct {
+  CFIndex version; const void *(*retain)(CFAllocatorRef, const void *); void (*release)(CFAllocatorRef, const void *);
+  CFStringRef (*copyDescription)(const void *); Boolean (*equal)(const void *, const void *); CFHashCode (*hash)(const void *);
+} CFDictionaryKeyCallBacks, CFSetCallBacks;
+typedef CFArrayCallBacks CFDictionaryValueCallBacks;
+CF_EXPORT const CFArrayCallBacks kCFTypeArrayCallBacks;
+CF_EXPORT const CFDictionaryKeyCallBacks kCFTypeDictionaryKeyCallBacks, kCFCopyStringDictionaryKeyCallBacks;
+CF_EXPORT const CFDictionaryValueCallBacks kCFTypeDictionaryValueCallBacks;
+CF_EXPORT const CFSetCallBacks kCFTypeSetCallBacks;
+CF_EXPORT CFTypeID CFArrayGetTypeID(void);
+CF_EXPORT CFArrayRef CFArrayCreate(CFAllocatorRef a, const void **values, CFIndex n, const CFArrayCallBacks *c) CF_RETURNS_RETAINED;
+CF_EXPORT CFMutableArrayRef CFArrayCreateMutable(CFAllocatorRef a, CFIndex capacity, const CFArrayCallBacks *c) CF_RETURNS_RETAINED;
+CF_EXPORT CFIndex CFArrayGetCount(CFArrayRef x);
+CF_EXPORT const void *CFArrayGetValueAtIndex(CFArrayRef x, CFIndex i);
+CF_EXPORT void CFArrayAppendValue(CFMutableArrayRef x, const void *v);
+CF_EXPORT CFTypeID CFDictionaryGetTypeID(void);
+CF_EXPORT CFDictionaryRef CFDictionaryCreate(CFAllocatorRef a, const void **keys, const void **values, CFIndex n, const CFDictionaryKeyCallBacks *k, const CFDictionaryValueCallBacks *v) CF_RETURNS_RETAINED;
+CF_EXPORT CFMutableDictionaryRef CFDictionaryCreateMutable(CFAllocatorRef a, CFIndex capacity, const CFDictionaryKeyCallBacks *k, const CFDictionaryValueCallBacks *v) CF_RETURNS_RETAINED;
+CF_EXPORT CFIndex CFDictionaryGetCount(CFDictionaryRef d);
+CF_EXPORT const void *CFDictionaryGetValue(CFDictionaryRef d, const void *key);
+CF_EXPORT Boolean CFDictionaryContainsKey(CFDictionaryRef d, const void *key);
+CF_EXPORT void CFDictionarySetValue(CFMutableDictionaryRef d, const void *key, const void *value);
+CF_EXPORT void CFDictionaryRemoveValue(CFMutableDictionaryRef d, const void *key);
+
+typedef CF_ENUM(CFIndex, CFNumberType) {
+  kCFNumberSInt8Type = 1, kCFNumberSInt16Type, kCFNumberSInt32Type, kCFNumberSInt64Type, kCFNumberFloat32Type, kCFNumberFloat64Type,
+  kCFNumberCharType, kCFNumberShortType, kCFNumberIntType, kCFNumberLongType, kCFNumberLongLongType, kCFNumberFloatType, kCFNumberDoubleType,
+  kCFNumberCFIndexType, kCFNumberNSIntegerType, kCFNumberCGFloatType,
+};
+CF_EXPORT CFTypeID CFNumberGetTypeID(void);
+CF_EXPORT CFTypeID CFBooleanGetTypeID(void);
+CF_EXPORT CFNumberRef CFNumberCreate(CFAllocatorRef a, CFNumberType t, const void *value) CF_RETURNS_RETAINED;
+CF_EXPORT Boolean CFNumberGetValue(CFNumberRef n, CFNumberType t, void *value);
+CF_EXPORT Boolean CFBooleanGetValue(CFBooleanRef b);
+
+CF_EXPORT CFAttributedStringRef CFAttributedStringCreate(CFAllocatorRef a, CFStringRef s, CFDictionaryRef attributes) CF_RETURNS_RETAINED;
+CF_EXPORT CFIndex CFAttributedStringGetLength(CFAttributedStringRef s);
+
+CF_EXPORT CFUUIDRef CFUUIDCreate(CFAllocatorRef a) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFUUIDCreateString(CFAllocatorRef a, CFUUIDRef u) CF_RETURNS_RETAINED;
+
+CF_INLINE uint32_t CFSwapInt32(uint32_t v) { return __builtin_bswap32(v); }
+CF_INLINE uint32_t CFSwapInt32HostToBig(uint32_t v) { return __builtin_bswap32(v); }
+CF_INLINE uint32_t CFSwapInt32BigToHost(uint32_t v) { return __builtin_bswap32(v); }
+CF_INLINE uint16_t CFSwapInt16HostToBig(uint16_t v) { return __builtin_bswap16(v); }
+CF_INLINE uint16_t CFSwapInt16BigToHost(uint16_t v) { return __builtin_bswap16(v); }
+
+// Run loops. Observers are called around each turn of the NSRunLoop.
+typedef struct SIM_CF(NSRunLoop) __CFRunLoop *CFRunLoopRef;
+typedef struct SIM_CF(id) __CFRunLoopObserver *CFRunLoopObserverRef;
+typedef CFStringRef CFRunLoopMode;
+typedef CF_OPTIONS(CFOptionFlags, CFRunLoopActivity) {
+  kCFRunLoopEntry = 1, kCFRunLoopBeforeTimers = 2, kCFRunLoopBeforeSources = 4, kCFRunLoopBeforeWaiting = 32, kCFRunLoopAfterWaiting = 64,
+  kCFRunLoopExit = 128, kCFRunLoopAllActivities = 0x0FFFFFFFU,
+};
+CF_EXPORT const CFRunLoopMode kCFRunLoopDefaultMode, kCFRunLoopCommonModes;
+CF_EXPORT CFRunLoopRef CFRunLoopGetMain(void);
+CF_EXPORT CFRunLoopRef CFRunLoopGetCurrent(void);
+CF_EXPORT void CFRunLoopWakeUp(CFRunLoopRef r);
+CF_EXPORT void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void));
+typedef struct { CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *); } CFRunLoopObserverContext;
+typedef void (*CFRunLoopObserverCallBack)(CFRunLoopObserverRef o, CFRunLoopActivity activity, void *info);
+CF_EXPORT CFRunLoopObserverRef CFRunLoopObserverCreate(CFAllocatorRef a, CFOptionFlags activities, Boolean repeats, CFIndex order, CFRunLoopObserverCallBack call, CFRunLoopObserverContext *context) CF_RETURNS_RETAINED;
+CF_EXPORT CFRunLoopObserverRef CFRunLoopObserverCreateWithHandler(CFAllocatorRef a, CFOptionFlags activities, Boolean repeats, CFIndex order, void (^block)(CFRunLoopObserverRef o, CFRunLoopActivity activity)) CF_RETURNS_RETAINED;
+/// The mode is ignored: observers run in every mode.
+CF_EXPORT void CFRunLoopAddObserver(CFRunLoopRef r, CFRunLoopObserverRef o, CFRunLoopMode mode);
+CF_EXPORT void CFRunLoopRemoveObserver(CFRunLoopRef r, CFRunLoopObserverRef o, CFRunLoopMode mode);
+CF_EXPORT void CFRunLoopObserverInvalidate(CFRunLoopObserverRef o);
+CF_EXPORT Boolean CFRunLoopObserverIsValid(CFRunLoopObserverRef o);
+
+// Core Graphics functions that take CF types. CoreGraphics.h itself only knows Foundation.
+#import <CoreGraphics/CoreGraphics.h>
+#define CGDataProviderCreateWithCFData(d) CGDataProviderCreateWithNSData((__bridge NSData *)(CFDataRef)(d))
+#define CGDataProviderCopyData(p) ((__bridge_retained CFDataRef)CGDataProviderCopyNSData(p))

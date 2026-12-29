@@ -11,21 +11,82 @@ for root, _, files in os.walk(os.path.join(out, 'Foundation')):
         if f.endswith('.h'): declared |= set(re.findall(r'@interface\s+(NS\w+)\s*(?:<\w[^>]*>)?\s*:', open(os.path.join(root, f), errors='replace').read()))
 # Classes that lose the NS prefix in Swift. Those with a Swift value type (NSURL, NSData, NSDate...) keep it.
 DROP = '''NSBlockOperation NSBundle NSByteCountFormatter NSCachedURLResponse NSDateComponentsFormatter NSDateFormatter
-NSDateIntervalFormatter NSDimension NSEnergyFormatter NSFileHandle NSFileManager NSFileWrapper NSFormatter
+NSDateIntervalFormatter NSDimension NSEnergyFormatter NSFileHandle NSFileWrapper NSFormatter
 NSHTTPCookie NSHTTPCookieStorage NSHTTPURLResponse NSHost NSInputStream NSISO8601DateFormatter NSJSONSerialization
 NSLengthFormatter NSMassFormatter NSMeasurementFormatter NSMessagePort NSNetService NSNetServiceBrowser
-NSNotificationCenter NSNotificationQueue NSNumberFormatter NSOperation NSOperationQueue NSOutputStream
-NSPersonNameComponentsFormatter NSPipe NSPort NSProcessInfo NSProgress NSPropertyListSerialization NSRunLoop NSScanner
+NSNotificationQueue NSNumberFormatter NSOperation NSOperationQueue NSOutputStream
+NSPersonNameComponentsFormatter NSPipe NSPort NSProgress NSPropertyListSerialization NSRunLoop NSScanner
 NSSocketPort NSStream NSThread NSTimer NSUndoManager NSUnit NSUnitAcceleration NSUnitAngle NSUnitArea
 NSUnitConcentrationMass NSUnitConverter NSUnitConverterLinear NSUnitDispersion NSUnitDuration NSUnitElectricCharge
 NSUnitElectricCurrent NSUnitElectricPotentialDifference NSUnitElectricResistance NSUnitEnergy NSUnitFrequency
 NSUnitFuelEfficiency NSUnitIlluminance NSUnitLength NSUnitMass NSUnitPower NSUnitPressure NSUnitSpeed
 NSUnitTemperature NSUnitVolume NSURLAuthenticationChallenge NSURLCache NSURLCredential NSURLCredentialStorage
 NSURLProtectionSpace NSURLProtocol NSURLResponse NSURLSession NSURLSessionConfiguration NSURLSessionDataTask
-NSURLSessionDownloadTask NSURLSessionStreamTask NSURLSessionTask NSURLSessionUploadTask NSUserDefaults
+NSURLSessionDownloadTask NSURLSessionStreamTask NSURLSessionTask NSURLSessionUploadTask
 NSValueTransformer NSXMLDTD NSXMLDTDNode NSXMLDocument NSXMLElement NSXMLNode NSXMLParser NSDirectoryEnumerator'''.split()
-SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'FileManager.DirectoryEnumerator'}
+SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'NSFileManager.DirectoryEnumerator'}
+# NSFileManager, NSNotificationCenter and NSProcessInfo get their names in Foundation/Names.swift instead, because
+# FoundationEssentials has classes with the short names and only a Swift declaration hides those.
+TAGS = '''NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
+NSPropertyListMutabilityOptions PropertyListSerialization.MutabilityOptions|NSRegularExpressionOptions NSRegularExpression.Options
+NSMatchingOptions NSRegularExpression.MatchingOptions|NSMatchingFlags NSRegularExpression.MatchingFlags
+NSSearchPathDirectory NSFileManager.SearchPathDirectory|NSSearchPathDomainMask NSFileManager.SearchPathDomainMask
+NSDirectoryEnumerationOptions NSFileManager.DirectoryEnumerationOptions|NSCalendarOptions NSCalendar.Options|NSCalendarUnit NSCalendar.Unit
+NSDateFormatterStyle DateFormatter.Style|NSDateFormatterBehavior DateFormatter.Behavior|NSNumberFormatterStyle NumberFormatter.Style
+NSNumberFormatterBehavior NumberFormatter.Behavior|NSNumberFormatterRoundingMode NumberFormatter.RoundingMode
+NSNumberFormatterPadPosition NumberFormatter.PadPosition|NSByteCountFormatterCountStyle ByteCountFormatter.CountStyle
+NSByteCountFormatterUnits ByteCountFormatter.Units|NSStringCompareOptions NSString.CompareOptions
+NSStringEnumerationOptions NSString.EnumerationOptions|NSDataSearchOptions NSData.SearchOptions
+NSDataBase64EncodingOptions NSData.Base64EncodingOptions|NSDataBase64DecodingOptions NSData.Base64DecodingOptions
+NSOperationQueuePriority Operation.QueuePriority|NSQualityOfService QualityOfService|NSURLSessionTaskState URLSessionTask.State
+NSURLSessionResponseDisposition URLSession.ResponseDisposition|NSURLSessionAuthChallengeDisposition URLSession.AuthChallengeDisposition
+NSURLCredentialPersistence URLCredential.Persistence|NSURLCacheStoragePolicy URLCache.StoragePolicy|NSStreamEvent Stream.Event
+NSStreamStatus Stream.Status|NSPostingStyle NotificationQueue.PostingStyle|NSNotificationCoalescing NotificationQueue.NotificationCoalescing
+NSFormattingUnitStyle Formatter.UnitStyle|NSFormattingContext Formatter.Context|NSDateComponentsFormatterUnitsStyle DateComponentsFormatter.UnitsStyle
+NSDateComponentsFormatterZeroFormattingBehavior DateComponentsFormatter.ZeroFormattingBehavior|NSDateIntervalFormatterStyle DateIntervalFormatter.Style
+NSPredicateOperatorType NSComparisonPredicate.Operator|NSComparisonPredicateModifier NSComparisonPredicate.Modifier
+NSComparisonPredicateOptions NSComparisonPredicate.Options|NSCompoundPredicateType NSCompoundPredicate.LogicalType
+NSExpressionType NSExpression.ExpressionType|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
+NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options'''
+TYPEDEFS = {'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key'}
+# Selectors whose documented Swift name isn't what the compiler would work out.
+METHODS = {'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
+postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
+addObserverForName:object:queue:usingBlock: addObserver(forName:object:queue:using:)''',
+'NSFileManager': '''URLsForDirectory:inDomains: urls(for:in:)|URLForDirectory:inDomain:appropriateForURL:create:error: url(for:in:appropriateFor:create:)
+contentsOfDirectoryAtURL:includingPropertiesForKeys:options:error: contentsOfDirectory(at:includingPropertiesForKeys:options:)
+enumeratorAtPath: enumerator(atPath:)|enumeratorAtURL:includingPropertiesForKeys:options:errorHandler: enumerator(at:includingPropertiesForKeys:options:errorHandler:)''',
+'NSBundle': '''URLForResource:withExtension: url(forResource:withExtension:)|URLForResource:withExtension:subdirectory: url(forResource:withExtension:subdirectory:)
+pathForResource:ofType: path(forResource:ofType:)|pathForResource:ofType:inDirectory: path(forResource:ofType:inDirectory:)
+objectForInfoDictionaryKey: object(forInfoDictionaryKey:)|localizedStringForKey:value:table: localizedString(forKey:value:table:)''',
+'NSRunLoop': 'addTimer:forMode: add(_:forMode:)|addPort:forMode: add(_:forMode:)|runMode:beforeDate: run(mode:before:)',
+'NSJSONSerialization': '''JSONObjectWithData:options:error: jsonObject(with:options:)|dataWithJSONObject:options:error: data(withJSONObject:options:)
+isValidJSONObject: isValidJSONObject(_:)''',
+'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)'}
+CLASS_LEVEL = {'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
+
+SET = 'Object Bool Double Float Integer'.split()
+def write_methods(f, c):
+    f.write('  Methods:\n')
+    for pair in re.split(r'[|\n]', METHODS[c]):
+        sel, swift = pair.split()
+        f.write(f"  - Selector: '{sel}'\n    MethodKind: {'Class' if sel in CLASS_LEVEL else 'Instance'}\n    SwiftName: '{swift}'\n")
+
 with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     f.write('---\nName: Foundation\nClasses:\n')
     for c in sorted((set(DROP) | set(SPECIAL)) & declared):
         f.write(f'- Name: {c}\n  SwiftName: {SPECIAL.get(c, c[2:])}\n')
+        if c in METHODS: write_methods(f, c)
+    for c in 'NSNotificationCenter', 'NSFileManager':
+        f.write(f'- Name: {c}\n'); write_methods(f, c)
+    # Without these the compiler drops "URL" from the end, because the class is a URL too.
+    f.write('- Name: NSURL\n  Properties:\n')
+    for p in 'baseURL', 'absoluteURL', 'filePathURL':
+        f.write(f'  - Name: {p}\n    PropertyKind: Instance\n    SwiftName: {p}\n')
+    f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
+    for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
+    f.write('Tags:\n')
+    for pair in re.split(r'[|\n]', TAGS):
+        f.write('- Name: {}\n  SwiftName: {}\n'.format(*pair.split()))
+    f.write('Typedefs:\n')
+    for c, n in TYPEDEFS.items(): f.write(f'- Name: {c}\n  SwiftName: {n}\n  SwiftWrapper: struct\n')

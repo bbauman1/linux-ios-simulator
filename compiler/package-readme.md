@@ -22,9 +22,16 @@ Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
   `SWIFTC=$S/bin/swiftc GNUSTEP_PREFIX=$S/gnustep UIKIT_LIB=<folder with libUIKit.so>`.
 - Load `$S/gnustep/lib/libobjc.so`, never another build of libobjc2: Swift classes need the changes in ours.
 
+- `import Foundation` brings `Data`, `Date`, `URL`, `UUID`, `IndexPath`, `Locale`, `Calendar`, `Notification`, JSON and property list
+  coding, `DispatchQueue` and the C library. They convert to and from `NSData`, `NSDate` and so on by copying.
+- Pass only `$S/overlay/include` to Swift, not `$S/gnustep/include` as well: both define the module Dispatch.
 - `Task`, actors and `async` work. In a command line tool, GNUstep's run loop doesn't serve the main queue;
   `compiler/tests/interop_async.swift` shows how to. UIKit apps already do it.
 
 ## Not there yet
-`import Dispatch` and `DispatchQueue`, and Swift's `Data`, `Date`, `URL`, `UUID`, `IndexPath` and JSON coding types. Core Data and prebuilt frameworks
-are untested. `os(iOS)` is false. The Swift package manager is not included.
+- `IndexSet`, `CharacterSet`, `URLRequest`, `Measurement` and `PersonNameComponents` as Swift values. The `NS` classes are there.
+- `Combine`, and attributed strings with typed keys.
+- A Swift method that takes a `DispatchQueue` can't be handed to an Objective-C one that takes `dispatch_queue_t`.
+- Without a locale set, `Locale.current` is `en_001`.
+- Core Data and prebuilt frameworks are untested. `os(iOS)` is false. The Swift package manager is not included.
+- The compiler uses its older built-in driver, which compiles a whole module after each change.

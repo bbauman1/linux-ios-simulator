@@ -44,6 +44,7 @@ import Foundation
     case scale(x: CGFloat, y: CGFloat, anchor: UnitPoint)
     case rotation(radians: Double, anchor: UnitPoint)
     case rotation3D(radians: Double, axis: [Double], anchor: UnitPoint, anchorZ: CGFloat, perspective: CGFloat)
+    case wheel(WheelPlace)
 }
 @_spi(Host) public struct ShadowEffect: Hashable, Sendable {
     public var color: Color.Resolved, radius: CGFloat, offset: CGSize
@@ -72,6 +73,10 @@ import Foundation
     public var blurRadius: CGFloat = 0
     /// How it mixes with the glass it sits on.
     public var glassBlend: GlassBlend?
+    /// Draws the glass of everything inside as one piece below the rest. Pieces closer than about half of this flow together.
+    public var glassSpacing: CGFloat?
+    /// How pieces of glass that are gone now leave, by the view they belonged to.
+    var glassRemovals: [Int: [TransitionPart]] = [:]
     /// Area that takes touches in addition to visible content.
     public var contentShape: Path?
     public var allowsHitTesting = true
@@ -262,6 +267,7 @@ extension RenderNode {
                     let k = 1 / max(1 - (depth + z) / distance, 1e-6)
                     return CGPoint(x: x * k, y: y * k)
                 }
+            case .wheel(let place): map(.center) { place.project($0) }
             }
         }
         return box.offsetBy(dx: frame.minX, dy: frame.minY)
@@ -312,6 +318,9 @@ extension RenderNode {
                 let d = point - c
                 return CGPoint(x: c.x + d.x * cos(angle) + d.y * sin(angle), y: c.y - d.x * sin(angle) + d.y * cos(angle))
             case .rotation3D: return point
+            case .wheel(let place):
+                let c = CGPoint(x: frame.midX, y: frame.midY)
+                return place.unproject(point - c) + c
             }
         }
     }

@@ -112,23 +112,5 @@ finish $a
 part uikit "$under_swiftui uikit/include uikit/src uikit/CMakeLists.txt uikit-bridge" uikit & a=$!
 finish $a
 
-python3 -I - "$sim" <<'PY'
-import json, sys
-sim = sys.argv[1]
-modules = [f"{sim}/modules/{name}" for name in ("uikit", "os")]  # the UIKit build has a copy of SwiftUI and the frameworks
-json.dump({
-    "swiftc": f"{sim}/swift/usr/bin/swiftc", "hostSwift": f"{sim}/swift/usr/bin/swift", "hostSwiftc": f"{sim}/swift/usr/bin/swiftc",
-    "moduleSearchPaths": modules, "librarySearchPaths": modules,
-    "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock", "FoundationAdditions", "Combine"],
-    # Working versions of what crashes in Linux Foundation, plurals first of all.
-    "foundationSources": [f"{sim}/modules/uikit/shadow/FoundationShadow.swift"], "pluralStrings": False,
-    "linuxPackages": ["swift-numerics", "xctest-dynamic-overlay", "zipfoundation"],
-    "runtimeLibraryPaths": [f"{sim}/foundation", f"{sim}/render/lib", f"{sim}/symbols/lib", f"{sim}/swift/usr/lib/swift/linux", f"{sim}/gnustep/lib"],
-    "modulePathsWhenImported": {"Darwin": [f"{sim}/modules/uikit/darwin/include"], "MachO": [f"{sim}/modules/uikit/darwin/include"],
-                                "ObjectiveC": [f"{sim}/modules/uikit/objectivec/include"]},
-    "swiftFlags": ["-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays", "-plugin-path", f"{sim}/modules/uikit/plugins"],
-    "sourceRewriter": [f"{sim}/modules/uikit/simrewrite", "--selectors", f"{sim}/modules/uikit/selectors.json"],
-    "environment": {"SWIFTUI_HOST": f"{sim}/modules/swiftui/libSimRenderHost.so"},
-}, open(f"{sim}/toolchain.json", "w"), indent=2)
-PY
+scripts/write-toolchain.sh "$sim"
 echo "Ready. Try: ./tapsim run test-apps/03-contacts-swiftui"

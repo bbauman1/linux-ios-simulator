@@ -42,6 +42,7 @@ public struct Animation: Hashable, Sendable {
 public struct Transaction: Sendable {
     public var animation: Animation?
     public var disablesAnimations = false
+    var values = Values()
     public init() {}
     public init(animation: Animation?) { self.animation = animation }
 
