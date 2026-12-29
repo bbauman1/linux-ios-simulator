@@ -19,11 +19,11 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   NSTextStorage *_storage; NSTextContainer *_container;
   NSMutableDictionary *_typing;
   _UITextCanvasView *_canvas; UIView *_caret;
-  NSRange _selection;
+  NSRange _selection, _marked;
   BOOL _editing, _quiet;
   CGFloat _upDownX, _layoutWidth;  // where up and down keep to; -1 when nothing is kept
 }
-@synthesize inputView = _inputView, inputAccessoryView = _inputAccessoryView;
+@synthesize markedTextStyle = _markedTextStyle, inputView = _inputView, inputAccessoryView = _inputAccessoryView;
 @dynamic delegate;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)u { return [self new]; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f textContainer:nil]; }
@@ -260,6 +260,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   _typing = d;
 }
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s {
+  _marked = NSMakeRange(0, 0);
   id<UITextViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] && ![d textView:self shouldChangeTextInRange:r replacementText:s]) return NO;
   NSDictionary *typing = [_typing copy];
@@ -273,8 +274,19 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
   return YES;
 }
-- (void)insertText:(NSString *)t { [self simReplace:_selection with:t]; }
+- (void)insertText:(NSString *)t { if (_marked.length) { _selection = _marked; _marked = NSMakeRange(0, 0); } [self simReplace:_selection with:t]; }
 - (void)simType:(NSString *)t { if (_editing) [self insertText:SIMCapitalizeTyped(t, [_storage.string substringToIndex:_selection.location], _autocapitalizationType)]; }
+- (UITextRange *)markedTextRange { return _marked.length ? SIMTextRange(_marked) : nil; }
+- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r {
+  NSRange old = _marked.length ? _marked : _selection;
+  _marked = NSMakeRange(0, 0);
+  if (![self simReplace:old with:t ?: @""]) return;
+  _marked = NSMakeRange(old.location, t.length);
+  self.selectedRange = NSMakeRange(old.location + MIN(r.location, t.length), MIN(r.length, t.length - MIN(r.location, t.length)));
+}
+- (void)unmarkText { _marked = NSMakeRange(0, 0); }
+- (BOOL)simWantsKeyboard { return _editing; }
+- (NSString *)simBeforeCaret { NSUInteger at = _selection.location, n = MIN(at, 60u); return [_storage.string substringWithRange:NSMakeRange(at - n, n)]; }
 - (void)deleteBackward {
   NSRange r = _selection;
   if (!r.length) { if (!r.location) return; r = [_storage.string rangeOfComposedCharacterSequenceAtIndex:r.location - 1]; }

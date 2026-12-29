@@ -242,6 +242,7 @@ extern id objc_retainAutorelease(id);
 - (UIImage *)imageWithTintColor:(UIColor *)c { return [self imageWithTintColor:c renderingMode:_renderingMode]; }
 - (UIImage *)imageWithTintColor:(UIColor *)c renderingMode:(UIImageRenderingMode)m { UIImage *v = [self simVariant]; v->_tint = c; v->_renderingMode = m; return v; }
 - (void)drawAtPoint:(CGPoint)p { CGSize s = self.size; [self drawInRect:CGRectMake(p.x, p.y, s.width, s.height)]; }
+- (void)drawAtPoint:(CGPoint)p blendMode:(CGBlendMode)m alpha:(CGFloat)a { CGSize s = self.size; [self drawInRect:CGRectMake(p.x, p.y, s.width, s.height) blendMode:m alpha:a]; }
 - (void)drawInRect:(CGRect)r { [self drawInRect:r blendMode:kCGBlendModeNormal alpha:1]; }
 - (void)drawInRect:(CGRect)r blendMode:(CGBlendMode)m alpha:(CGFloat)a {
   CGContextRef ref = UIGraphicsGetCurrentContext();
