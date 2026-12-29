@@ -1,0 +1,660 @@
+// CAAnimation classes, and running them on a layer through the renderer.
+#import "UIKitPrivate.h"
+
+CAAnimationCalculationMode const kCAAnimationLinear = @"linear", kCAAnimationDiscrete = @"discrete", kCAAnimationPaced = @"paced",
+    kCAAnimationCubic = @"cubic", kCAAnimationCubicPaced = @"cubicPaced";
+CATransitionType const kCATransitionFade = @"fade", kCATransitionMoveIn = @"moveIn", kCATransitionPush = @"push", kCATransitionReveal = @"reveal";
+CATransitionSubtype const kCATransitionFromRight = @"fromRight", kCATransitionFromLeft = @"fromLeft", kCATransitionFromTop = @"fromTop", kCATransitionFromBottom = @"fromBottom";
+
+@implementation NSNull (CAActionAdditions)
+- (void)runActionForKey:(NSString *)e object:(id)o arguments:(NSDictionary *)d {}
+@end
+
+#pragma mark Classes
+
+@implementation CAAnimation { NSMutableDictionary *_extra; }
+@synthesize beginTime = _beginTime, duration = _duration, speed = _speed, timeOffset = _timeOffset, repeatCount = _repeatCount,
+            repeatDuration = _repeatDuration, autoreverses = _autoreverses, fillMode = _fillMode;
++ (instancetype)animation { return [self new]; }
+- (instancetype)init {
+  if ((self = [super init])) { _speed = 1; _removedOnCompletion = YES; _fillMode = kCAFillModeRemoved; }
+  return self;
+}
+- (id)copyWithZone:(NSZone *)z {
+  CAAnimation *a = [[self class] new];
+  a.beginTime = _beginTime; a.duration = _duration; a.speed = _speed; a.timeOffset = _timeOffset; a.repeatCount = _repeatCount;
+  a.repeatDuration = _repeatDuration; a.autoreverses = _autoreverses; a.fillMode = _fillMode; a.timingFunction = _timingFunction;
+  a.delegate = _delegate; a.removedOnCompletion = _removedOnCompletion;
+  a->_extra = [_extra mutableCopy];
+  return a;
+}
+// Animations hold any value under any key, usually to tell them apart in the delegate.
+- (id)valueForUndefinedKey:(NSString *)k { return _extra[k]; }
+- (void)setValue:(id)v forUndefinedKey:(NSString *)k { if (!_extra) _extra = [NSMutableDictionary new]; [_extra setValue:v forKey:k]; }
+- (void)runActionForKey:(NSString *)e object:(id)o arguments:(NSDictionary *)d { if ([o isKindOfClass:[CALayer class]]) [o addAnimation:self forKey:e]; }
+@end
+
+@implementation CAPropertyAnimation
++ (instancetype)animationWithKeyPath:(NSString *)p { CAPropertyAnimation *a = [self new]; a.keyPath = p; return a; }
+- (id)copyWithZone:(NSZone *)z {
+  CAPropertyAnimation *a = [super copyWithZone:z];
+  a.keyPath = _keyPath; a.additive = _additive; a.cumulative = _cumulative;
+  return a;
+}
+@end
+@implementation CABasicAnimation
+- (id)copyWithZone:(NSZone *)z { CABasicAnimation *a = [super copyWithZone:z]; a.fromValue = _fromValue; a.toValue = _toValue; a.byValue = _byValue; return a; }
+@end
+@implementation CAKeyframeAnimation
+- (instancetype)init { if ((self = [super init])) _calculationMode = kCAAnimationLinear; return self; }
+- (void)dealloc { CGPathRelease(_path); }
+- (void)setPath:(CGPathRef)p { CGPathRef c = p ? CGPathCreateCopy(p) : NULL; CGPathRelease(_path); _path = c; }
+- (id)copyWithZone:(NSZone *)z {
+  CAKeyframeAnimation *a = [super copyWithZone:z];
+  a.values = _values; a.path = _path; a.keyTimes = _keyTimes; a.timingFunctions = _timingFunctions; a.calculationMode = _calculationMode;
+  return a;
+}
+@end
+
+void SIMSpringFor(double duration, double bounce, double *stiffness, double *damping) {
+  double w = 2 * M_PI / MAX(duration, 1e-3);
+  bounce = MAX(-0.99, MIN(1, bounce));
+  double ratio = bounce >= 0 ? 1 - bounce : 1 / (1 + bounce);
+  *stiffness = w * w;
+  *damping = 2 * ratio * w;
+}
+@implementation CASpringAnimation
+- (instancetype)init { if ((self = [super init])) { _mass = 1; _stiffness = 100; _damping = 10; } return self; }
+- (instancetype)initWithPerceptualDuration:(CFTimeInterval)d bounce:(CGFloat)b {
+  if ((self = [self init])) { double k, c; SIMSpringFor(d, b, &k, &c); _stiffness = k; _damping = c; _allowsOverdamping = b < 0; }
+  return self;
+}
+- (id)copyWithZone:(NSZone *)z {
+  CASpringAnimation *a = [super copyWithZone:z];
+  a.mass = _mass; a.stiffness = _stiffness; a.damping = _damping; a.initialVelocity = _initialVelocity; a.allowsOverdamping = _allowsOverdamping;
+  return a;
+}
+// Without allowsOverdamping, more damping than critical counts as critical.
+- (double)simDamping { return _allowsOverdamping ? _damping : MIN(_damping, 2 * sqrt(_stiffness * _mass)); }
+- (CFTimeInterval)settlingDuration { return sr_spring_settling_duration(_mass, _stiffness, self.simDamping, _initialVelocity); }
+- (CFTimeInterval)perceptualDuration { return 2 * M_PI / sqrt(_stiffness / _mass); }
+- (CGFloat)bounce { double r = self.simDamping / (2 * sqrt(_stiffness * _mass)); return r <= 1 ? 1 - r : 1 / r - 1; }
+@end
+@implementation CAAnimationGroup
+- (id)copyWithZone:(NSZone *)z { CAAnimationGroup *a = [super copyWithZone:z]; a.animations = [[NSArray alloc] initWithArray:_animations ?: @[] copyItems:YES]; return a; }
+@end
+@implementation CATransition
+- (instancetype)init { if ((self = [super init])) _type = kCATransitionFade; return self; }
+- (id)copyWithZone:(NSZone *)z { CATransition *a = [super copyWithZone:z]; a.type = _type; a.subtype = _subtype; return a; }
+@end
+
+#pragma mark Key paths and values
+
+// What the renderer calls the thing at a key path: a whole property, or one number of it.
+typedef struct { SrLayerProperty key; int count, part; } SIMKey;
+static const struct { const char *name; SIMKey key; } kKeys[] = {
+  {"bounds", {SR_BOUNDS, 4, -1}}, {"bounds.size", {SR_KEY_BOUNDS_SIZE, 2, -1}}, {"bounds.origin", {SR_KEY_BOUNDS_ORIGIN, 2, -1}},
+  {"bounds.size.width", {SR_KEY_BOUNDS_SIZE, 2, 0}}, {"bounds.size.height", {SR_KEY_BOUNDS_SIZE, 2, 1}},
+  {"bounds.origin.x", {SR_KEY_BOUNDS_ORIGIN, 2, 0}}, {"bounds.origin.y", {SR_KEY_BOUNDS_ORIGIN, 2, 1}},
+  {"position", {SR_POSITION, 2, -1}}, {"position.x", {SR_KEY_POSITION_X, 1, -1}}, {"position.y", {SR_KEY_POSITION_Y, 1, -1}},
+  {"anchorPoint", {SR_ANCHOR_POINT, 2, -1}}, {"zPosition", {SR_Z_POSITION, 1, -1}},
+  {"transform", {SR_TRANSFORM, 16, -1}}, {"sublayerTransform", {SR_SUBLAYER_TRANSFORM, 16, -1}},
+  {"transform.rotation", {SR_KEY_ROTATION_Z, 1, -1}}, {"transform.rotation.z", {SR_KEY_ROTATION_Z, 1, -1}},
+  {"transform.rotation.x", {SR_KEY_ROTATION_X, 1, -1}}, {"transform.rotation.y", {SR_KEY_ROTATION_Y, 1, -1}},
+  {"transform.scale", {SR_KEY_SCALE, 1, -1}}, {"transform.scale.x", {SR_KEY_SCALE_X, 1, -1}}, {"transform.scale.y", {SR_KEY_SCALE_Y, 1, -1}},
+  {"transform.translation.x", {SR_KEY_TRANSLATION_X, 1, -1}}, {"transform.translation.y", {SR_KEY_TRANSLATION_Y, 1, -1}},
+  {"opacity", {SR_OPACITY, 1, -1}}, {"hidden", {SR_HIDDEN, 1, -1}}, {"backgroundColor", {SR_BACKGROUND_COLOR, 4, -1}},
+  {"cornerRadius", {SR_CORNER_RADIUS, 1, -1}}, {"borderWidth", {SR_BORDER_WIDTH, 1, -1}}, {"borderColor", {SR_BORDER_COLOR, 4, -1}},
+  {"shadowColor", {SR_SHADOW_COLOR, 4, -1}}, {"shadowOpacity", {SR_SHADOW_OPACITY, 1, -1}}, {"shadowRadius", {SR_SHADOW_RADIUS, 1, -1}},
+  {"shadowOffset", {SR_SHADOW_OFFSET, 2, -1}}, {"shadowOffset.width", {SR_SHADOW_OFFSET, 2, 0}}, {"shadowOffset.height", {SR_SHADOW_OFFSET, 2, 1}},
+  {"contentsRect", {SR_CONTENTS_RECT, 4, -1}},
+  {"colors", {SR_GRADIENT_COLORS, 0, -1}}, {"locations", {SR_GRADIENT_LOCATIONS, 0, -1}}, {"startPoint", {SR_GRADIENT_START, 2, -1}}, {"endPoint", {SR_GRADIENT_END, 2, -1}},
+  {"fillColor", {SR_FILL_COLOR, 4, -1}}, {"strokeColor", {SR_STROKE_COLOR, 4, -1}}, {"strokeStart", {SR_STROKE_START, 1, -1}}, {"strokeEnd", {SR_STROKE_END, 1, -1}},
+  {"lineWidth", {SR_LINE_WIDTH, 1, -1}}, {"miterLimit", {SR_MITER_LIMIT, 1, -1}}, {"lineDashPhase", {SR_LINE_DASH_PHASE, 1, -1}},
+  {"path", {SR_KEY_PATH, 0, -1}},
+};
+enum { kMax = 64 };
+static BOOL KeyNamed(NSString *path, SIMKey *out) {
+  const char *s = path.UTF8String;
+  for (size_t i = 0; s && i < sizeof kKeys / sizeof *kKeys; i++) if (!strcmp(kKeys[i].name, s)) { *out = kKeys[i].key; return YES; }
+  return NO;
+}
+NSString *SIMNameOfProperty(SrLayerProperty p) {
+  for (size_t i = 0; i < sizeof kKeys / sizeof *kKeys; i++) if (kKeys[i].key.key == p && kKeys[i].key.part < 0) return @(kKeys[i].name);
+  return nil;
+}
+static SrLayerProperty Whole(SrLayerProperty k) {
+  switch ((int)k) {
+    case SR_KEY_POSITION_X: case SR_KEY_POSITION_Y: return SR_POSITION;
+    case SR_KEY_BOUNDS_ORIGIN: case SR_KEY_BOUNDS_SIZE: return SR_BOUNDS;
+    default: return k >= SR_KEY_ROTATION_X && k <= SR_KEY_TRANSLATION_Y ? SR_TRANSFORM : k;
+  }
+}
+// The value now: on screen if `time` isn't NAN, else the model's.
+static int Current(SrLayer *l, SrLayerProperty k, double time, double *out) {
+  double v[kMax] = {0};
+  int n = isnan(time) ? sr_layer_get(l, Whole(k), v, kMax) : sr_layer_get_presentation(l, Whole(k), time, v, kMax);
+  if (n > kMax) return 0;
+#define ONE(x) out[0] = (x); return 1
+#define TWO(x, y) out[0] = (x); out[1] = (y); return 2
+  switch ((int)k) {
+    case SR_KEY_POSITION_X: ONE(v[0]);
+    case SR_KEY_POSITION_Y: ONE(v[1]);
+    case SR_KEY_BOUNDS_ORIGIN: TWO(v[0], v[1]);
+    case SR_KEY_BOUNDS_SIZE: TWO(v[2], v[3]);
+    case SR_KEY_ROTATION_X: ONE(atan2(v[6], v[10]));
+    case SR_KEY_ROTATION_Y: ONE(atan2(-v[2], hypot(v[0], v[1])));
+    case SR_KEY_ROTATION_Z: ONE(atan2(v[1], v[0]));
+    case SR_KEY_SCALE: case SR_KEY_SCALE_X: ONE(sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+    case SR_KEY_SCALE_Y: ONE(sqrt(v[4] * v[4] + v[5] * v[5] + v[6] * v[6]));
+    case SR_KEY_TRANSLATION_X: ONE(v[12]);
+    case SR_KEY_TRANSLATION_Y: ONE(v[13]);
+  }
+  memcpy(out, v, sizeof(double) * n);
+  return n;
+}
+// The numbers in an NSNumber, an NSValue with a geometry type, a CGColor or an array of those.
+static int Numbers(id v, double *out, int room) {
+  if ([v isKindOfClass:[NSArray class]]) {
+    int n = 0;
+    for (id e in v) { int k = Numbers(e, out + n, room - n); if (!k) return 0; n += k; }
+    return n;
+  }
+  if ([v isKindOfClass:[NSNumber class]]) { if (room < 1) return 0; out[0] = [v doubleValue]; return 1; }
+  if ([v isKindOfClass:[NSValue class]]) {
+    NSUInteger size = 0;
+    NSGetSizeAndAlignment([v objCType], &size, NULL);
+    if (size % sizeof(double) || size / sizeof(double) > (NSUInteger)room) return 0;
+    [v getValue:out];
+    return (int)(size / sizeof(double));
+  }
+  if (!v || room < 4 || ![v isKindOfClass:[SIMCGColor class]]) return 0;
+  SrColor c = SIMColor((__bridge CGColorRef)v);
+  memcpy(out, &c, sizeof c);
+  return 4;
+}
+static BOOL Value(id v, SIMKey k, const double *base, double *out, int *count) {
+  double got[kMax];
+  int n = Numbers(v, got, kMax);
+  if (!n) return NO;
+  if (k.key == SR_TRANSFORM && n == 6) {
+    CGAffineTransform m; memcpy(&m, got, sizeof m);
+    CATransform3D t = CATransform3DMakeAffineTransform(m);
+    memcpy(got, &t, sizeof t); n = 16;
+  }
+  if (k.part >= 0) {
+    if (n != 1) return NO;
+    memcpy(out, base, sizeof(double) * k.count);
+    out[k.part] = got[0];
+    *count = k.count;
+    return YES;
+  }
+  if (k.count && n != k.count) return NO;
+  memcpy(out, got, sizeof(double) * n);
+  *count = n;
+  return YES;
+}
+static void SetCurve(SrAnimation *a, int segment, CAMediaTimingFunction *f) {
+  if (!f) return;
+  float p[2], q[2];
+  [f getControlPointAtIndex:1 values:p]; [f getControlPointAtIndex:2 values:q];
+  sr_animation_set_timing(a, segment, p[0], p[1], q[0], q[1]);
+}
+
+#pragma mark Building
+
+typedef struct { SrPoint at, start; SrPoint points[4096]; int count, segments, ends[512]; } Walk;
+static void AddPoint(Walk *w, SrPoint p) { if (w->count < 4096) w->points[w->count++] = p; w->at = p; }
+static void WalkPath(void *user, SrPathElement e, const SrPoint *p) {
+  Walk *w = user;
+  SrPoint a = w->at;
+  if (e == SR_PATH_MOVE) {
+    w->start = p[0];
+    if (!w->count) { AddPoint(w, p[0]); w->ends[0] = 0; w->segments = 0; } else w->at = p[0];
+    return;
+  }
+  if (w->segments >= 510) return;
+  SrPoint b = e == SR_PATH_CLOSE ? w->start : p[0], c = b, d = b;
+  if (e == SR_PATH_CLOSE && a.x == b.x && a.y == b.y) return;
+  if (e == SR_PATH_QUAD) {
+    d = p[1];
+    b = sr_point(a.x + (p[0].x - a.x) * 2 / 3, a.y + (p[0].y - a.y) * 2 / 3);
+    c = sr_point(d.x + (p[0].x - d.x) * 2 / 3, d.y + (p[0].y - d.y) * 2 / 3);
+  } else if (e == SR_PATH_CUBIC) { c = p[1]; d = p[2]; }
+  int steps = e == SR_PATH_QUAD || e == SR_PATH_CUBIC ? 24 : 1;
+  for (int i = 1; i <= steps; i++) {
+    double t = (double)i / steps, u = 1 - t;
+    if (steps == 1) { AddPoint(w, d); break; }
+    AddPoint(w, sr_point(u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
+                         u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y));
+  }
+  w->ends[++w->segments] = w->count - 1;
+}
+static void AddPathKeys(SrAnimation *a, CAKeyframeAnimation *k) {
+  Walk *w = calloc(1, sizeof *w);
+  sr_path_visit(SIMPath(k.path), WalkPath, w);
+  BOOL paced = [k.calculationMode isEqual:kCAAnimationPaced] || [k.calculationMode isEqual:kCAAnimationCubicPaced];
+  double total = 0, run = 0;
+  for (int i = 1; i < w->count; i++) total += hypot(w->points[i].x - w->points[i - 1].x, w->points[i].y - w->points[i - 1].y);
+  int seg = 0;
+  for (int i = 0; i < w->count; i++) {
+    double t;
+    if (paced) {
+      if (i) run += hypot(w->points[i].x - w->points[i - 1].x, w->points[i].y - w->points[i - 1].y);
+      t = total > 0 ? run / total : 0;
+    } else {
+      while (seg < w->segments - 1 && i > w->ends[seg + 1]) seg++;
+      double lo = w->ends[seg], hi = w->ends[seg + 1], f = hi > lo ? (i - lo) / (hi - lo) : 0;
+      NSArray *kt = k.keyTimes;
+      BOOL own = kt.count == (NSUInteger)w->segments + 1;
+      double t0 = own ? [kt[seg] doubleValue] : (double)seg / MAX(1, w->segments), t1 = own ? [kt[seg + 1] doubleValue] : (double)(seg + 1) / MAX(1, w->segments);
+      t = t0 + (t1 - t0) * f;
+    }
+    sr_animation_add_keyframe(a, MIN(1, t), &w->points[i].x, 2);
+  }
+  free(w);
+}
+static CFTimeInterval DurationOf(CAAnimation *a, CFTimeInterval inherited) {
+  if (a.duration > 0) return a.duration;
+  return inherited > 0 ? inherited : CATransaction.animationDuration;
+}
+static void SetTiming(SrAnimation *a, CAAnimation *from, CFTimeInterval d) {
+  if (from.speed != 1 || from.timeOffset != 0) sr_animation_set_speed(a, from.speed, from.timeOffset);
+  double n = from.repeatCount;
+  if (from.repeatDuration > 0) n = isinf(from.repeatDuration) ? INFINITY : from.repeatDuration / (d * (from.autoreverses ? 2 : 1));
+  if (n > 1e6) n = INFINITY;  // HUGE_VALF, FLT_MAX and the like
+  if (n > 0 || from.autoreverses) sr_animation_set_repeat(a, n > 0 ? n : 1, from.autoreverses);
+}
+static SrFillMode Fill(NSString *m) {
+  return [m isEqual:kCAFillModeForwards] ? SR_FILL_FORWARDS : [m isEqual:kCAFillModeBackwards] ? SR_FILL_BACKWARDS : [m isEqual:kCAFillModeBoth] ? SR_FILL_BOTH : SR_FILL_REMOVED;
+}
+// +1, or NULL if the key path or the values aren't ones we know.
+static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inherited) {
+  SIMKey k;
+  if (!KeyNamed(p.keyPath, &k)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); return NULL; }
+  CFTimeInterval d = DurationOf(p, inherited);
+  double shown[kMax] = {0}, model[kMax] = {0};
+  int n = 0;
+  if (k.key != SR_KEY_PATH) {
+    n = Current(l, k.key, NAN, model);
+    if (Current(l, k.key, SIMNow(), shown) != n) memcpy(shown, model, sizeof shown);
+    if (p.additive) { memset(shown, 0, sizeof shown); memset(model, 0, sizeof model); }
+  }
+  SrAnimation *a = sr_animation_create(k.key, d);
+  int keys = 0;
+  if ([p isKindOfClass:[CAKeyframeAnimation class]]) {
+    CAKeyframeAnimation *f = (id)p;
+    if (f.path && k.key == SR_POSITION) { AddPathKeys(a, f); keys = 2; }
+    else {
+      NSUInteger count = f.values.count;
+      BOOL discrete = [f.calculationMode isEqual:kCAAnimationDiscrete];
+      BOOL own = f.keyTimes.count >= count;
+      for (NSUInteger i = 0; i < count; i++) {
+        double t = own ? [f.keyTimes[i] doubleValue] : discrete ? (double)i / count : count > 1 ? (double)i / (count - 1) : 0;
+        double v[kMax]; int c = 0;
+        if (k.key == SR_KEY_PATH) { sr_animation_add_path(a, t, SIMPath((__bridge CGPathRef)f.values[i])); keys++; }
+        else if (Value(f.values[i], k, model, v, &c)) { sr_animation_add_keyframe(a, t, v, c); keys++; }
+        if (i < f.timingFunctions.count) SetCurve(a, (int)i, f.timingFunctions[i]);
+      }
+      if (discrete) sr_animation_set_calculation_mode(a, SR_CALC_DISCRETE);
+      else if ([f.calculationMode hasPrefix:@"cubic"]) sr_animation_set_calculation_mode(a, SR_CALC_CUBIC);
+    }
+  } else if ([p isKindOfClass:[CABasicAnimation class]]) {
+    CABasicAnimation *b = (id)p;
+    if (k.key == SR_KEY_PATH) {
+      CGPathRef now = (__bridge CGPathRef)b.simModelPath;
+      SrPath *from = SIMPath(b.fromValue ? (__bridge CGPathRef)b.fromValue : now), *to = SIMPath(b.toValue ? (__bridge CGPathRef)b.toValue : now);
+      if (from && to) { sr_animation_add_path(a, 0, from); sr_animation_add_path(a, 1, to); keys = 2; }
+    } else {
+      double from[kMax], to[kMax], by[kMax], zero[kMax] = {0};
+      int c = n;
+      BOOL f = Value(b.fromValue, k, model, from, &c), t = Value(b.toValue, k, model, to, &c), y = Value(b.byValue, k, zero, by, &c);
+      if (!f) for (int i = 0; i < c; i++) from[i] = t && y ? to[i] - by[i] : shown[i];
+      if (!t) for (int i = 0; i < c; i++) to[i] = y ? from[i] + by[i] : model[i];
+      if (c) { sr_animation_add_keyframe(a, 0, from, c); sr_animation_add_keyframe(a, 1, to, c); keys = 2; }
+    }
+    if ([p isKindOfClass:[CASpringAnimation class]]) {
+      CASpringAnimation *s = (id)p;
+      sr_animation_set_spring(a, s.mass, s.stiffness, s.simDamping, s.initialVelocity);
+    }
+  }
+  if (!keys) { sr_release(a); return NULL; }
+  SetCurve(a, -1, p.timingFunction);
+  SetTiming(a, p, d);
+  sr_animation_set_additive(a, p.additive);
+  return a;
+}
+
+#pragma mark Running
+
+// One animation added to a layer: the app's copy, and the renderer's animations that carry it out.
+@interface SIMRecord : NSObject { @public CAAnimation *_animation; NSMutableArray<NSString *> *_parts; NSInteger _left; BOOL _finished, _named; }
+@end
+@implementation SIMRecord
+@end
+
+@implementation CALayer (CALayerAnimations)
+- (void)simStart:(SrAnimation *)a part:(int)i of:(SIMRecord *)r key:(NSString *)key begin:(double)begin {
+  CAAnimation *owner = r->_animation;
+  BOOL finite = !isinf(owner.repeatCount) && owner.repeatCount < 1e6 && !isinf(owner.repeatDuration);
+  sr_animation_set_fill_mode(a, Fill(owner.fillMode), owner.removedOnCompletion);
+  NSString *part = [NSString stringWithFormat:@"ca.%@.%d", key, i];
+  [r->_parts addObject:part];
+  r->_left++;
+  __weak CALayer *weak = self;
+  [self simRun:a key:part.UTF8String begin:begin finite:finite states:SIMTransactionStates() done:^(BOOL finished) {
+    if (!finished) r->_finished = NO;
+    if (--r->_left > 0) return;
+    CALayer *me = weak;
+    if ((owner.removedOnCompletion || !r->_finished) && me.simRecords[key] == r) [me.simRecords removeObjectForKey:key];
+    if ([owner.delegate respondsToSelector:@selector(animationDidStop:finished:)]) [owner.delegate animationDidStop:owner finished:r->_finished];
+  }];
+}
+// A group whose members differ in length, start or repetition is played once on a spare layer and recorded.
+- (void)simRecordGroup:(CAAnimationGroup *)g into:(SIMRecord *)r key:(NSString *)key begin:(double)begin {
+  CFTimeInterval d = DurationOf(g, 0);
+  CALayer *spare = [[self class] new];
+  NSMutableOrderedSet *props = [NSMutableOrderedSet new];
+  int i = 0;
+  for (CAPropertyAnimation *p in g.animations) {
+    SIMKey k;
+    if (![p isKindOfClass:[CAPropertyAnimation class]] || !KeyNamed(p.keyPath, &k) || k.key == SR_KEY_PATH) continue;
+    SrLayerProperty whole = Whole(k.key);
+    double v[kMax];
+    int n = sr_layer_get(self.srLayer, whole, v, kMax);
+    if (n < 1 || n > kMax) continue;
+    sr_layer_set(spare.srLayer, whole, v, n);
+    SrAnimation *a = Build(p, self.srLayer, d);
+    if (!a) continue;
+    [props addObject:@(whole)];
+    sr_animation_set_fill_mode(a, Fill(p.fillMode), false);
+    sr_layer_add_animation(spare.srLayer, a, NULL, p.beginTime);
+    sr_release(a);
+  }
+  int steps = MAX(2, MIN(1200, (int)ceil(d * 60)));
+  for (NSNumber *prop in props) {
+    SrAnimation *a = sr_animation_create((SrLayerProperty)prop.intValue, d);
+    for (int s = 0; s <= steps; s++) {
+      double v[kMax];
+      int n = sr_layer_get_presentation(spare.srLayer, (SrLayerProperty)prop.intValue, MIN(d - 1e-6, d * s / steps), v, kMax);
+      sr_animation_add_keyframe(a, (double)s / steps, v, n);
+    }
+    SetCurve(a, -1, g.timingFunction);
+    SetTiming(a, g, d);
+    [self simStart:a part:i++ of:r key:key begin:begin];
+    sr_release(a);
+  }
+}
+static CAPropertyAnimation *Half(CABasicAnimation *b, NSString *path, int part) {
+  CABasicAnimation *h = [b copy];
+  h.keyPath = path;
+  id (^one)(id) = ^id(id v) { double n[kMax]; return Numbers(v, n, kMax) > part ? @(n[part]) : nil; };
+  h.fromValue = one(b.fromValue); h.toValue = one(b.toValue); h.byValue = one(b.byValue);
+  return h;
+}
+- (void)addAnimation:(CAAnimation *)anim forKey:(NSString *)name {
+  static int anonymous;
+  NSString *key = name ?: [NSString stringWithFormat:@"%d", ++anonymous];
+  if ([anim isKindOfClass:[CATransition class]]) { SIMRunTransition(self, (CATransition *)[anim copy]); return; }
+  [self removeAnimationForKey:key];
+  SIMRecord *r = [SIMRecord new];
+  r->_animation = anim = [anim copy];
+  if ([anim isKindOfClass:[CAPropertyAnimation class]] && !((CAPropertyAnimation *)anim).keyPath) ((CAPropertyAnimation *)anim).keyPath = name;
+  if ([anim isKindOfClass:[CABasicAnimation class]] && [self isKindOfClass:[CAShapeLayer class]]) ((CABasicAnimation *)anim).simModelPath = (__bridge id)((CAShapeLayer *)self).path;
+  if (!anim.timingFunction) anim.timingFunction = CATransaction.animationTimingFunction;
+  if (anim.duration <= 0) anim.duration = DurationOf(anim, 0);
+  r->_parts = [NSMutableArray new];
+  r->_finished = YES;
+  r->_named = name != nil;
+  r->_left = 1;  // until all parts are in
+  if (!self.simRecords) self.simRecords = [NSMutableDictionary new];
+  self.simRecords[key] = r;
+  double begin = anim.beginTime != 0 ? anim.beginTime : sr_layer_convert_time(self.srLayer, SIMNow());
+  if ([anim isKindOfClass:[CAAnimationGroup class]]) {
+    CAAnimationGroup *g = (id)anim;
+    CAAnimation *first = g.animations.firstObject;
+    BOOL plain = !g.timingFunction && g.speed == 1 && g.timeOffset == 0;
+    for (CAAnimation *c in g.animations)
+      if (![c isKindOfClass:[CAPropertyAnimation class]] || c.beginTime != 0 || c.repeatCount != 0 || c.repeatDuration != 0 || c.autoreverses || c.speed != 1 || c.timeOffset != 0 ||
+          (c.duration > 0 && c.duration != g.duration)) plain = NO;
+    if (!plain || !first) [self simRecordGroup:g into:r key:key begin:begin];
+    else {
+      int i = 0;
+      for (CAPropertyAnimation *p in g.animations) {
+        SrAnimation *a = Build(p, self.srLayer, g.duration);
+        if (!a) continue;
+        SetTiming(a, g, g.duration);
+        [self simStart:a part:i++ of:r key:key begin:begin];
+        sr_release(a);
+      }
+    }
+  } else if ([anim isKindOfClass:[CAPropertyAnimation class]]) {
+    NSArray *all = @[ anim ];
+    if ([anim isKindOfClass:[CABasicAnimation class]] && [((CABasicAnimation *)anim).keyPath isEqual:@"transform.translation"])
+      all = @[ Half((id)anim, @"transform.translation.x", 0), Half((id)anim, @"transform.translation.y", 1) ];
+    int i = 0;
+    for (CAPropertyAnimation *p in all) {
+      SrAnimation *a = Build(p, self.srLayer, 0);
+      if (!a) continue;
+      [self simStart:a part:i++ of:r key:key begin:begin];
+      sr_release(a);
+    }
+  }
+  r->_left--;
+  if (!r->_parts.count) { [self.simRecords removeObjectForKey:key]; return; }
+  __weak CALayer *weak = self;
+  SIMAfterLayout(^{
+    CALayer *me = weak;
+    if (!me || me.simRecords[key] != r) return;
+    if (!me.simOnScreen) { [me removeAnimationForKey:key]; return; }  // nothing would move it
+    if ([anim.delegate respondsToSelector:@selector(animationDidStart:)]) [anim.delegate animationDidStart:anim];
+  });
+}
+// Animations made by a UIView block are kept by property.
+static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
+  if (!KeyNamed(name, k) || k->key >= SR_LAYER_PROPERTY_COUNT || k->part >= 0) return NO;
+  snprintf(out, 16, "p%d", (int)k->key);
+  return sr_layer_has_animation(l.srLayer, out);
+}
+- (CAAnimation *)animationForKey:(NSString *)key {
+  SIMRecord *r = self.simRecords[key];
+  if (r) return r->_animation;
+  char view[16]; SIMKey k;
+  if (!ViewKey(self, key, view, &k)) return nil;
+  return [CABasicAnimation animationWithKeyPath:key];
+}
+- (NSArray *)animationKeys {
+  NSMutableArray *a = [NSMutableArray new];
+  [self.simRecords enumerateKeysAndObjectsUsingBlock:^(id k, id v, BOOL *stop) { SIMRecord *r = v; if (r->_named) [a addObject:k]; }];
+  for (size_t i = 0; i < sizeof kKeys / sizeof *kKeys; i++) {
+    char view[16]; SIMKey k;
+    NSString *name = @(kKeys[i].name);
+    if (ViewKey(self, name, view, &k) && ![a containsObject:name]) [a addObject:name];
+  }
+  return a.count ? a : nil;
+}
+- (void)removeAnimationForKey:(NSString *)key {
+  SIMRecord *r = self.simRecords[key];
+  for (NSString *p in r ? [r->_parts copy] : nil) sr_layer_remove_animation(self.srLayer, p.UTF8String);
+  if (r && self.simRecords[key] == r) [self.simRecords removeObjectForKey:key];  // one that had finished and stayed
+  char view[16]; SIMKey k;
+  if (!r && ViewKey(self, key, view, &k)) sr_layer_remove_animation(self.srLayer, view);
+}
+- (void)removeAllAnimations {
+  sr_layer_remove_all_animations(self.srLayer);
+  [self.simRecords removeAllObjects];
+}
+
+#pragma mark Actions
++ (id<CAAction>)defaultActionForKey:(NSString *)e { return nil; }
+- (id<CAAction>)actionForKey:(NSString *)e {
+  id a = nil;
+  id<CALayerDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(actionForLayer:forKey:)]) a = [d actionForLayer:self forKey:e];
+  if (!a) a = self.actions[e];
+  if (!a) a = [[self class] defaultActionForKey:e];
+  return a == (id)[NSNull null] ? nil : a ?: [self simDefaultActionForKey:e];
+}
+- (id<CAAction>)simDefaultActionForKey:(NSString *)e {
+  SIMKey k;
+  if (CATransaction.disableActions || !KeyNamed(e, &k) || k.part >= 0) return nil;
+  CABasicAnimation *b = [CABasicAnimation animationWithKeyPath:e];
+  b.duration = CATransaction.animationDuration;
+  b.timingFunction = CATransaction.animationTimingFunction ?: [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionDefault];
+  return b;
+}
+
+#pragma mark Values by key path
+// `transform.scale`, `position.x` and the like are not properties, but read and write as if they were.
+- (id)valueForKeyPath:(NSString *)p {
+  SIMKey k;
+  if ([p rangeOfString:@"."].length == 0 || !KeyNamed(p, &k)) return [super valueForKeyPath:p];
+  double v[kMax];
+  int n = Current(self.srLayer, k.key, NAN, v);
+  if (k.part >= 0) return @(v[k.part]);
+  return n == 1 ? @(v[0]) : [p isEqual:@"bounds.size"] ? [NSValue valueWithCGSize:CGSizeMake(v[0], v[1])] : [NSValue valueWithCGPoint:CGPointMake(v[0], v[1])];
+}
+- (void)setValue:(id)v forKeyPath:(NSString *)p {
+  SIMKey k;
+  double whole[kMax], old[kMax], x[kMax];
+  int c = 0;
+  if ([p rangeOfString:@"."].length == 0 || !KeyNamed(p, &k)) { [super setValue:v forKeyPath:p]; return; }
+  Current(self.srLayer, k.key, NAN, old);
+  if (!Value(v, k, old, x, &c)) [NSException raise:NSInvalidArgumentException format:@"%@ is not a value for %@", v, p];
+  // Let the renderer replace that part, as an animation of it would.
+  SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+  SrLayerProperty all = Whole(k.key);
+  int n = sr_layer_get(self.srLayer, all, whole, kMax);
+  sr_layer_set(l, all, whole, n);
+  SrAnimation *a = sr_animation_create(k.key, 1);
+  sr_animation_add_keyframe(a, 0, x, c); sr_animation_add_keyframe(a, 1, x, c);
+  sr_layer_add_animation(l, a, NULL, 0);
+  sr_layer_get_presentation(l, all, 0.5, whole, kMax);
+  sr_release(a); sr_release(l);
+  if (all == SR_BOUNDS) self.bounds = CGRectMake(whole[0], whole[1], whole[2], whole[3]);
+  else [self simSet:all values:whole count:n];
+}
+@end
+
+#pragma mark Snapshots and transitions
+
+SrImage *SIMCopyLayerImage(CALayer *layer) {
+  CGRect b = layer.bounds;
+  if (CGRectIsEmpty(b)) return NULL;
+  SrLayer *l = layer.srLayer;
+  static const SrLayerProperty props[] = {SR_POSITION, SR_ANCHOR_POINT, SR_TRANSFORM, SR_OPACITY, SR_HIDDEN};
+  static const double plain[][16] = {{0, 0}, {0, 0}, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, {1}, {0}};
+  double old[5][16];
+  int counts[5];
+  for (int i = 0; i < 5; i++) { counts[i] = sr_layer_get(l, props[i], old[i], 16); sr_layer_set(l, props[i], plain[i], counts[i]); }
+  SrSurface *s = sr_surface_create(b.size.width, b.size.height, UIScreen.mainScreen.scale);
+  sr_surface_render(s, l, SIMNow(), sr_rgba(0, 0, 0, 0));
+  SrImage *image = sr_surface_copy_image(s);
+  sr_release(s);
+  for (int i = 0; i < 5; i++) sr_layer_set(l, props[i], old[i], counts[i]);
+  return image;
+}
+static CALayer *Picture(CALayer *of, CGSize size) {
+  CALayer *l = [CALayer new];
+  l.simFollowsViews = YES;
+  l.frame = CGRectMake(0, 0, size.width, size.height);
+  SrImage *i = SIMCopyLayerImage(of);
+  sr_layer_set_image(l.srLayer, i);
+  if (i) sr_release(i);
+  return l;
+}
+void SIMTransitionLayer(CALayer *layer, SIMTransitionKind kind, SIMAnimationState *state, dispatch_block_t changes) {
+  CALayer *parent = layer.superlayer;
+  if (!parent || !layer.simOnScreen || state.duration <= 0 || CGRectIsEmpty(layer.bounds)) { changes(); return; }
+  CGSize size = layer.bounds.size;
+  CALayer *old = Picture(layer, size);
+  changes();
+  [state retainPending];
+  SIMAfterLayout(^{
+    if (!layer.simOnScreen) { [state releasePendingFinished:NO]; return; }
+    [layer layoutIfNeeded];
+    [layer simDisplayTree];
+    CGSize now = layer.bounds.size;
+    CALayer *new = Picture(layer, now), *stage = [CALayer new];
+    stage.simFollowsViews = stage.simIsScreenRoot = YES;
+    stage.bounds = CGRectMake(0, 0, now.width, now.height);
+    stage.anchorPoint = layer.anchorPoint; stage.position = layer.position; stage.transform = layer.transform;
+    stage.opacity = layer.opacity;
+    old.frame = CGRectMake(0, 0, now.width, now.height);
+    [stage addSublayer:old]; [stage addSublayer:new];
+    // Outside the tree that apps see, above the layer's siblings.
+    sr_layer_insert(parent.srLayer, stage.srLayer, -1);
+
+    SrAnimation *gone = sr_animation_create(SR_OPACITY, state.duration);
+    double zero = 0;
+    sr_animation_add_keyframe(gone, 0, &zero, 1); sr_animation_add_keyframe(gone, 1, &zero, 1);
+    [layer simRun:gone key:"transition" begin:sr_layer_convert_time(layer.srLayer, SIMNow()) finite:YES states:@[ state ] done:^(BOOL f) {
+      stage.simIsScreenRoot = NO;
+      sr_layer_remove_from_parent(stage.srLayer);
+    }];
+    sr_release(gone);
+    [state releasePendingFinished:YES];  // `gone` holds it from here on
+
+    CGFloat w = now.width, h = now.height;
+    [SIMAnimationState push:nil];
+    int half = kind >= SIMTransitionFlipFromLeft;
+    CGPoint from = CGPointZero;
+    if (kind == SIMTransitionFade) {
+      // Both add up inside a group of their own, so what doesn't change doesn't dip.
+      sr_layer_set_number(new.srLayer, SR_BLEND_MODE, SR_BLEND_PLUS_LIGHTER);
+      stage.opacity = MIN(stage.opacity, 0.9999);
+      new.opacity = 0;
+    } else if (half) {
+      CATransform3D eye = CATransform3DIdentity;
+      eye.m34 = -1.0 / 1000;
+      stage.sublayerTransform = eye;
+      sr_layer_set_number(old.srLayer, SR_DOUBLE_SIDED, 0); sr_layer_set_number(new.srLayer, SR_DOUBLE_SIDED, 0);
+    } else {
+      stage.masksToBounds = YES;
+      from = kind == SIMTransitionPushFromLeft || kind == SIMTransitionMoveInFromLeft || kind == SIMTransitionRevealFromLeft ? CGPointMake(-w, 0)
+           : kind == SIMTransitionPushFromTop || kind == SIMTransitionMoveInFromTop || kind == SIMTransitionRevealFromTop ? CGPointMake(0, -h)
+           : kind == SIMTransitionPushFromBottom || kind == SIMTransitionMoveInFromBottom || kind == SIMTransitionRevealFromBottom ? CGPointMake(0, h) : CGPointMake(w, 0);
+      if (kind < SIMTransitionRevealFromRight) new.affineTransform = CGAffineTransformMakeTranslation(from.x, from.y);
+      else [stage insertSublayer:old above:new];
+    }
+    [SIMAnimationState pop];
+    if (half) {
+      BOOL across = kind == SIMTransitionFlipFromLeft || kind == SIMTransitionFlipFromRight;
+      double turn = kind == SIMTransitionFlipFromLeft || kind == SIMTransitionFlipFromBottom ? M_PI : -M_PI;
+      for (CALayer *l in @[ old, new ]) {
+        SrAnimation *a = sr_animation_create(across ? SR_KEY_ROTATION_Y : SR_KEY_ROTATION_X, state.duration);
+        double v0 = l == old ? 0 : -turn, v1 = l == old ? turn : 0;
+        sr_animation_add_keyframe(a, 0, &v0, 1); sr_animation_add_keyframe(a, 1, &v1, 1);
+        sr_animation_set_timing(a, -1, state.c1x, state.c1y, state.c2x, state.c2y);
+        [l simRun:a key:"flip" begin:sr_layer_convert_time(l.srLayer, SIMNow()) finite:YES states:@[] done:nil];
+        sr_release(a);
+      }
+      return;
+    }
+    [SIMAnimationState push:state];
+    if (kind == SIMTransitionFade) { old.opacity = 0; new.opacity = 1; }
+    else {
+      if (kind < SIMTransitionRevealFromRight) new.affineTransform = CGAffineTransformIdentity;
+      if (kind < SIMTransitionMoveInFromRight) old.affineTransform = CGAffineTransformMakeTranslation(-from.x, -from.y);
+      if (kind >= SIMTransitionRevealFromRight) old.affineTransform = CGAffineTransformMakeTranslation(-from.x, -from.y);
+    }
+    [SIMAnimationState pop];
+  });
+}
+void SIMRunTransition(CALayer *layer, CATransition *t) {
+  SIMAnimationState *s = [SIMAnimationState new];
+  s.duration = DurationOf(t, 0);
+  CAMediaTimingFunction *f = t.timingFunction ?: CATransaction.animationTimingFunction ?: [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionDefault];
+  float p[2], q[2];
+  [f getControlPointAtIndex:1 values:p]; [f getControlPointAtIndex:2 values:q];
+  s.c1x = p[0]; s.c1y = p[1]; s.c2x = q[0]; s.c2y = q[1];
+  id<CAAnimationDelegate> d = t.delegate;
+  s.completion = ^(BOOL done) { if ([d respondsToSelector:@selector(animationDidStop:finished:)]) [d animationDidStop:t finished:done]; };
+  [s retainPending];
+  // Core Animation's "top" is the bottom of an iOS screen.
+  int side = [t.subtype isEqual:kCATransitionFromLeft] ? 1 : [t.subtype isEqual:kCATransitionFromTop] ? 3 : [t.subtype isEqual:kCATransitionFromBottom] ? 2 : 0;
+  int kind = [t.type isEqual:kCATransitionPush] ? SIMTransitionPushFromRight + side : [t.type isEqual:kCATransitionMoveIn] ? SIMTransitionMoveInFromRight + side
+           : [t.type isEqual:kCATransitionReveal] ? SIMTransitionRevealFromRight + side : SIMTransitionFade;
+  SIMTransitionLayer(layer, kind, s, ^{});
+  SIMAfterLayout(^{ [s releasePendingFinished:YES]; });
+}

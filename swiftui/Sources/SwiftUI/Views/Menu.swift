@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Floating content
 
 /// Where the control that opens a menu or popover is, in the window.
-final class FloatingAnchor { nonisolated(unsafe) var frame = CGRect.zero; nonisolated init() {} }
+final class FloatingAnchor { nonisolated(unsafe) var frame = CGRect.zero, gap: CGFloat = 6; nonisolated init() {} }
 private final class FloatingAnchorItem: UnaryItem {
     let anchor: FloatingAnchor
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) { self.anchor = anchor; super.init(base, id: id, env: env) }
@@ -17,12 +17,12 @@ final class FloatingItem: UnaryItem {
     let anchor: FloatingAnchor, shadow: ShadowEffect
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) {
         self.anchor = anchor
-        shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.22), radius: 30, offset: CGSize(width: 0, height: 8))
+        shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.16), radius: 80, offset: .zero)
         super.init(base, id: id, env: env)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let area = context.safeArea.insetBy(dx: 16, dy: 8), gap: CGFloat = 6, from = anchor.frame
+        let area = context.safeArea.insetBy(dx: 16, dy: 8), gap = anchor.gap, from = anchor.frame
         let proposal = ProposedViewSize(width: area.width, height: area.height), size = base.size(proposal)
         let isTrailing = from.midX > area.midX
         let x = min(max(isTrailing ? from.maxX - size.width : from.minX, area.minX), max(area.minX, area.maxX - size.width))
@@ -51,15 +51,15 @@ struct FloatingPanel<Content: View>: View {
 }
 extension View {
     /// Shows `content` floating next to this view.
-    func floating<V: View>(isPresented: Binding<Bool>, width: CGFloat?, @ViewBuilder content: @escaping () -> V) -> some View { FloatingSource(content: self, isPresented: isPresented, width: width, presented: content) }
+    func floating<V: View>(isPresented: Binding<Bool>, width: CGFloat?, gap: CGFloat = 6, @ViewBuilder content: @escaping () -> V) -> some View { FloatingSource(content: self, isPresented: isPresented, width: width, gap: gap, presented: content) }
 }
 private struct FloatingSource<Content: View, Presented: View>: View {
     let content: Content
     @Binding var isPresented: Bool
-    let width: CGFloat?, presented: () -> Presented
+    let width: CGFloat?, gap: CGFloat, presented: () -> Presented
     @State private var anchor = FloatingAnchor()
     var body: some View {
-        let binding = $isPresented
+        let binding = $isPresented, _ = anchor.gap = gap
         PresentationSource(content: content.modifyItems { [anchor] in FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor) }, isPresented: isPresented, kind: .floating, anchor: anchor,
                            dismiss: { binding.wrappedValue = false }, presented: { [width, presented] in FloatingPanel(width: width, content: presented()) })
     }

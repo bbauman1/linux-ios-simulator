@@ -1,0 +1,82 @@
+// Macros that Apple's Foundation, UIKit and system headers define and that Objective-C code for iOS uses in its own headers.
+// Each is left alone if something else already defined it.
+#pragma once
+#include <sys/stat.h>  // uses __unused as a name on some systems, so it goes first
+
+#define SIM_HAS_ATTRIBUTE(x) __has_attribute(x)
+#ifndef NS_SWIFT_NAME
+#define NS_SWIFT_NAME(...) __attribute__((swift_name(#__VA_ARGS__)))
+#endif
+#ifndef CF_SWIFT_NAME
+#define CF_SWIFT_NAME(...) NS_SWIFT_NAME(__VA_ARGS__)
+#endif
+#ifndef NS_SWIFT_UNAVAILABLE
+#define NS_SWIFT_UNAVAILABLE(msg) __attribute__((availability(swift, unavailable, message = msg)))
+#endif
+#ifndef NS_SWIFT_UI_ACTOR
+#define NS_SWIFT_UI_ACTOR
+#endif
+#ifndef NS_SWIFT_NONISOLATED
+#define NS_SWIFT_NONISOLATED
+#endif
+#ifndef NS_SWIFT_SENDABLE
+#define NS_SWIFT_SENDABLE
+#endif
+#ifndef NS_SWIFT_NOTHROW
+#define NS_SWIFT_NOTHROW
+#endif
+#ifndef NS_REFINED_FOR_SWIFT
+#if __has_attribute(swift_private)
+#define NS_REFINED_FOR_SWIFT __attribute__((swift_private))
+#else
+#define NS_REFINED_FOR_SWIFT
+#endif
+#endif
+#ifndef NS_TYPED_ENUM
+#define NS_TYPED_ENUM __attribute__((swift_newtype(enum)))
+#endif
+#ifndef NS_TYPED_EXTENSIBLE_ENUM
+#define NS_TYPED_EXTENSIBLE_ENUM __attribute__((swift_newtype(struct)))
+#endif
+#ifndef NS_STRING_ENUM
+#define NS_STRING_ENUM NS_TYPED_ENUM
+#endif
+#ifndef NS_EXTENSIBLE_STRING_ENUM
+#define NS_EXTENSIBLE_STRING_ENUM NS_TYPED_EXTENSIBLE_ENUM
+#endif
+#ifndef NS_CLOSED_ENUM
+#define NS_CLOSED_ENUM(type, name) enum name : type name; enum __attribute__((enum_extensibility(closed))) name : type
+#endif
+#ifndef NS_ERROR_ENUM
+#define SIM_ERROR_ENUM_1(domain) enum __attribute__((ns_error_domain(domain)))
+#define SIM_ERROR_ENUM_2(domain, name) enum name : NSInteger name; enum __attribute__((ns_error_domain(domain))) name : NSInteger
+#define SIM_ERROR_ENUM_PICK(a, b, pick, ...) pick
+#define NS_ERROR_ENUM(...) SIM_ERROR_ENUM_PICK(__VA_ARGS__, SIM_ERROR_ENUM_2, SIM_ERROR_ENUM_1)(__VA_ARGS__)
+#endif
+#ifndef NS_REQUIRES_SUPER
+#define NS_REQUIRES_SUPER __attribute__((objc_requires_super))
+#endif
+#ifndef NS_RETURNS_INNER_POINTER
+#define NS_RETURNS_INNER_POINTER __attribute__((objc_returns_inner_pointer))
+#endif
+#ifndef NS_FORMAT_ARGUMENT
+#define NS_FORMAT_ARGUMENT(n) __attribute__((format_arg(n)))
+#endif
+#ifndef FOUNDATION_STATIC_INLINE
+#define FOUNDATION_STATIC_INLINE static __inline__
+#endif
+#ifndef UIKIT_STATIC_INLINE
+#define UIKIT_STATIC_INLINE static inline
+#endif
+#ifndef CF_BRIDGED_TYPE
+#define CF_BRIDGED_TYPE(t) __attribute__((objc_bridge(t)))
+#endif
+#ifndef UI_APPEARANCE_SELECTOR
+#define UI_APPEARANCE_SELECTOR __attribute__((annotate("ui_appearance_selector")))
+#endif
+#ifndef __unused
+#define __unused __attribute__((__unused__))
+#endif
+#ifndef __used
+#define __used __attribute__((__used__))
+#endif

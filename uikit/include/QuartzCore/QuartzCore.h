@@ -1,6 +1,7 @@
 // Clean-room subset of QuartzCore, written from public documentation.
 #pragma once
 #import <CoreGraphics/CoreGraphics.h>
+#import <QuartzCore/CAAnimation.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -19,6 +20,11 @@ CG_EXTERN CATransform3D CATransform3DConcat(CATransform3D a, CATransform3D b);
 CG_EXTERN CATransform3D CATransform3DMakeAffineTransform(CGAffineTransform m);
 CG_EXTERN bool CATransform3DIsAffine(CATransform3D t);
 CG_EXTERN CGAffineTransform CATransform3DGetAffineTransform(CATransform3D t);
+
+@interface NSValue (CATransform3DAdditions)
++ (NSValue *)valueWithCATransform3D:(CATransform3D)t;
+@property(readonly) CATransform3D CATransform3DValue;
+@end
 
 CG_EXTERN CFTimeInterval CACurrentMediaTime(void);
 
@@ -40,10 +46,14 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 - (void)displayLayer:(CALayer *)layer;
 - (void)drawLayer:(CALayer *)layer inContext:(CGContextRef)ctx;
 - (void)layoutSublayersOfLayer:(CALayer *)layer;
+- (nullable id<CAAction>)actionForLayer:(CALayer *)layer forKey:(NSString *)event;
 @end
 
-@interface CALayer : NSObject
+@interface CALayer : NSObject <CAMediaTiming>
 + (instancetype)layer;
+- (instancetype)init;
+/// Makes the copies that presentationLayer returns. Override to copy your own properties.
+- (instancetype)initWithLayer:(id)layer;
 @property(nonatomic) CGRect bounds;
 @property(nonatomic) CGPoint position;
 @property(nonatomic) CGPoint anchorPoint;
@@ -68,6 +78,8 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 @property(nonatomic) CATransform3D sublayerTransform;
 /// Smooths the edges of rotated square layers.
 @property(nonatomic) BOOL allowsEdgeAntialiasing;
+/// Always in effect, as it is by default.
+@property(nonatomic) BOOL allowsGroupOpacity;
 @property(nonatomic, nullable) CGPathRef shadowPath;
 /// A CGImageRef.
 @property(nonatomic, strong, nullable) id contents;
@@ -92,6 +104,9 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 - (BOOL)containsPoint:(CGPoint)p;
 /// A copy holding the values on screen now, with animations applied.
 - (nullable instancetype)presentationLayer;
+- (instancetype)modelLayer;
+- (CFTimeInterval)convertTime:(CFTimeInterval)t fromLayer:(nullable CALayer *)l;
+- (CFTimeInterval)convertTime:(CFTimeInterval)t toLayer:(nullable CALayer *)l;
 
 - (void)setNeedsLayout;
 - (BOOL)needsLayout;
@@ -102,7 +117,20 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 - (void)displayIfNeeded;
 - (void)display;
 - (void)drawInContext:(CGContextRef)ctx;
+- (void)renderInContext:(CGContextRef)ctx;
+
+@property(nullable, nonatomic, copy) NSDictionary<NSString *, id<CAAction>> *actions;
+@end
+
+@interface CALayer (CALayerAnimations)
+- (void)addAnimation:(CAAnimation *)anim forKey:(nullable NSString *)key;
+- (nullable __kindof CAAnimation *)animationForKey:(NSString *)key;
+- (nullable NSArray<NSString *> *)animationKeys;
+- (void)removeAnimationForKey:(NSString *)key;
 - (void)removeAllAnimations;
+/// What happens when a property of a layer without a view changes: a quarter-second animation unless one of these says otherwise.
++ (nullable id<CAAction>)defaultActionForKey:(NSString *)event;
+- (nullable id<CAAction>)actionForKey:(NSString *)event;
 @end
 
 typedef NSString *CAGradientLayerType NS_TYPED_ENUM;
