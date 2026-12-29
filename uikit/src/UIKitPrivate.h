@@ -43,6 +43,10 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 @property(nonatomic, readonly) BOOL simResizable;
 @end
 
+@interface NSTextAttachment ()
+/// The image, coloured as the text around it if it is a template, and its box above the baseline.
+- (UIImage *)simImageWithFont:(UIFont *)font color:(UIColor *)color box:(CGRect *)box;
+@end
 @interface UIFont ()
 @property(nonatomic, readonly) SrFont *srFont;
 /// Text styles put more space between lines than the font itself does.
@@ -230,8 +234,27 @@ CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @interface UITextField () <SIMKeyboardClient>
 @property(nonatomic, readonly) UIColor *simPlaceholderColor;
 @end
-int64_t SIMByteIndex(NSString *s, NSUInteger i);
-NSUInteger SIMCharacterIndex(NSString *s, int64_t bytes);
+@interface UITextPosition () { @public NSInteger _at; }
+@end
+@interface UITextRange () <NSCopying>
+@property(nonatomic) NSRange simRange;
+@end
+UITextPosition *SIMPosition(NSInteger i);
+UITextRange *SIMTextRange(NSRange r);
+@interface NSTextContainer ()
+@property(nonatomic, weak) NSLayoutManager *layoutManager;
+@property(nonatomic, weak) UITextView *simView;
+@end
+@interface NSLayoutManager ()
+- (void)simStorageChanged;
+@property(nonatomic, weak) NSTextStorage *simStorage;
+/// Valid until the text or the container changes.
+- (SrTextLayout *)simLayoutFor:(NSTextContainer *)c;
+@end
+@interface UITextView () <SIMKeyboardClient>
+- (void)simTextChanged;
+- (NSAttributedString *)simShown:(NSAttributedString *)text;
+@end
 NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapitalizationType t);
 @interface UINavigationItem (SIMChange)
 - (void)simChanged;

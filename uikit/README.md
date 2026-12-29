@@ -83,6 +83,11 @@ materials are approximated.
 `05-tasks-uikit` runs whole: list, filter, add sheet, swipe to delete, tasks kept across launches. On iOS 18.0 at most 0.8%
 of a page's pixels differ visibly, in light and dark, mostly in text.
 
+Text: `UITextView` with editing, selection, links, attachments and `UITextInput` positions; TextKit 1 (`NSTextStorage`,
+`NSLayoutManager`, one `NSTextContainer`, a glyph for each UTF-16 unit); paragraph styles with indents, tab stops and
+spacing; `NSShadow`; `NSString` drawing and measuring; `UIPasteboard`. All 15 paragraph samples of `test-apps/text-probe` except the
+hyphenated one break at the same characters as on iOS 18. Editing itself has no Apple recording to compare with.
+
 `10-calendar-uikit` runs whole. On iOS 18 its element tree matches Apple's to within half a point and 0.3% to 1.5% of pixels
 differ visibly, mostly in digits. The month's slide and the pop-up's opening are not compared with Apple's recordings, and on
 iOS 27 the calendar still has its iOS 18 look.
@@ -96,7 +101,7 @@ visibly, mostly in text and in the tab icons, which are not Apple's drawings.
 
 ## Not yet
 
-`UITextView`, the text caret's blinking, copy and paste, an on-screen keyboard, Dynamic Type sizes, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
+the text caret's blinking, the edit menu over selected text, hyphenation, an on-screen keyboard, Dynamic Type sizes, sheet detents, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
 layout, pinch and rotation, PDF and SVG images. No Swift app has been compiled against
 it yet.
 

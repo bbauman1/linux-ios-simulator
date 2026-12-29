@@ -1132,6 +1132,182 @@ static void TestControls(void) {
 }
 
 // The steps of test-apps/08-motion-uikit/flow.json, and its curves against the recording from Apple's simulator.
+// test-apps/text-probe, page "paragraphs", in Objective-C.
+static void StyleLike(NSString *n, NSMutableParagraphStyle *p) {
+  if ([n isEqual:@"first line indent"]) p.firstLineHeadIndent = 30;
+  if ([n isEqual:@"hanging indent"]) p.headIndent = 30;
+  if ([n isEqual:@"tail inset"]) p.tailIndent = -60;
+  if ([n isEqual:@"tail from start"]) p.tailIndent = 250;
+  if ([n isEqual:@"line spacing"]) p.lineSpacing = 8;
+  if ([n isEqual:@"line height multiple"]) p.lineHeightMultiple = 1.5;
+  if ([n isEqual:@"fixed line height"]) p.minimumLineHeight = p.maximumLineHeight = 28;
+  if ([n isEqual:@"small line height"]) p.maximumLineHeight = 16;
+  if ([n isEqual:@"paragraph spacing"]) { p.paragraphSpacing = 10; p.paragraphSpacingBefore = 4; }
+  if ([n isEqual:@"tabs"]) p.tabStops = @[ [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentLeft location:100 options:@{}], [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentRight location:240 options:@{}] ];
+  if ([n isEqual:@"justified"] || [n hasSuffix:@" justified"]) p.alignment = NSTextAlignmentJustified;
+  if ([n hasSuffix:@" left"]) p.alignment = NSTextAlignmentLeft;
+  if ([n hasSuffix:@" center"]) p.alignment = NSTextAlignmentCenter;
+  if ([n isEqual:@"by character"]) p.lineBreakMode = NSLineBreakByCharWrapping;
+  if ([n isEqual:@"english forced rtl"]) p.baseWritingDirection = NSWritingDirectionRightToLeft;
+}
+static id JSONAt(NSString *path) { NSData *d = [NSData dataWithContentsOfFile:path]; return d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:NULL] : nil; }
+static void TestTextProbe(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"text"], *from = @TEXT_PROBE;
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  NSArray *pages = JSONAt([from stringByAppendingPathComponent:@"text-probe.json"])[@"pages"];
+  CHECK(pages.count == 5);
+  for (NSDictionary *page in pages) {
+    int same = 0, sized = 0;
+    NSMutableArray *off = [NSMutableArray new];
+    NSDictionary *frames = JSONAt([NSString stringWithFormat:@"%@/page-%@.json", from, page[@"page"]]);
+    UIViewController *c = [UIViewController new];
+    c.view.backgroundColor = UIColor.whiteColor;
+    for (NSDictionary *s in page[@"samples"]) {
+      NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+      StyleLike(s[@"name"], p);
+      double w = [s[@"available"] doubleValue];
+      NSInteger most = [s[@"maxLines"] integerValue];
+      NSAttributedString *a = [[NSAttributedString alloc] initWithString:s[@"text"] attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:[s[@"size"] doubleValue] weight:[s[@"weight"] doubleValue]], NSParagraphStyleAttributeName : p, NSForegroundColorAttributeName : UIColor.blackColor}];
+      UILabel *l = [UILabel new];
+      l.numberOfLines = most;
+      l.attributedText = a;
+      if (most) l.lineBreakMode = NSLineBreakByTruncatingTail;
+      l.backgroundColor = [UIColor colorWithWhite:0.94 alpha:1];
+      CGSize fit = [l sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)];
+      BOOL size = fabs(fit.width - [s[@"label"][0] doubleValue]) <= 1.5 && fabs(fit.height - [s[@"label"][1] doubleValue]) < 0.5;
+      sized += size;
+      NSTextStorage *storage = [[NSTextStorage alloc] initWithAttributedString:a];
+      NSLayoutManager *m = [NSLayoutManager new];
+      NSTextContainer *box = [[NSTextContainer alloc] initWithSize:CGSizeMake(w, 100000)];
+      box.lineFragmentPadding = 0;
+      box.maximumNumberOfLines = (NSUInteger)most;
+      if (most) box.lineBreakMode = NSLineBreakByTruncatingTail;
+      [m addTextContainer:box];
+      [storage addLayoutManager:m];
+      NSMutableArray *starts = [NSMutableArray new], *theirs = [NSMutableArray new];
+      [m enumerateLineFragmentsForGlyphRange:[m glyphRangeForTextContainer:box] usingBlock:^(CGRect r, CGRect u, NSTextContainer *t, NSRange g, BOOL *stop) { [starts addObject:@(g.location)]; }];
+      for (NSDictionary *line in s[@"lines"]) [theirs addObject:line[@"start"]];
+      BOOL breaks = [starts isEqual:theirs];
+      same += breaks;
+      if (!size || !breaks) [off addObject:[NSString stringWithFormat:@"%@ (%gx%g for %@x%@%@)", s[@"name"], fit.width, fit.height, s[@"label"][0], s[@"label"][1], breaks ? @"" : @", breaks elsewhere"]];
+      NSArray *f = frames[@"frames"][s[@"name"]];
+      l.frame = CGRectMake([f[1] doubleValue], [f[2] doubleValue], [f[3] doubleValue], [f[4] doubleValue]);
+      if ([f[0] intValue] == 1) [c.view addSubview:l];
+    }
+    gWindow.rootViewController = c;
+    SIMHostAdvance(0.1);
+    SIMHostWritePNG([NSString stringWithFormat:@"%@/%@-1.png", dir, page[@"page"]]);
+    int all = (int)[page[@"samples"] count];
+    printf("  text %s: at most %d of %d break elsewhere, %d differ in size: %s\n", [page[@"page"] UTF8String], all - same, all, all - sized, [off componentsJoinedByString:@"; "].UTF8String);
+    if ([page[@"page"] isEqual:@"paragraphs"]) CHECK(same >= all - 1 && sized >= all - 3, "%d %d", same, sized);
+  }
+}
+
+@interface TextSpy : NSObject <UITextViewDelegate, NSTextStorageDelegate>
+@property(nonatomic) NSMutableArray<NSString *> *log;
+@property(nonatomic) NSString *refused;
+@end
+@implementation TextSpy
+- (instancetype)init { if ((self = [super init])) _log = [NSMutableArray new]; return self; }
+- (void)textViewDidBeginEditing:(UITextView *)t { [_log addObject:@"begin"]; }
+- (void)textViewDidEndEditing:(UITextView *)t { [_log addObject:@"end"]; }
+- (void)textViewDidChange:(UITextView *)t { [_log addObject:[@"change " stringByAppendingString:t.text]]; }
+- (BOOL)textView:(UITextView *)t shouldChangeTextInRange:(NSRange)r replacementText:(NSString *)s { return ![s isEqual:_refused]; }
+- (BOOL)textView:(UITextView *)t shouldInteractWithURL:(NSURL *)u inRange:(NSRange)r interaction:(UITextItemInteraction)i { [_log addObject:[NSString stringWithFormat:@"link %@ %d %d", u, (int)r.location, (int)r.length]]; return YES; }
+- (void)textStorage:(NSTextStorage *)s didProcessEditing:(NSTextStorageEditActions)m range:(NSRange)r changeInLength:(NSInteger)d { [_log addObject:[NSString stringWithFormat:@"edited %d,%d %+d", (int)r.location, (int)r.length, (int)d]]; }
+@end
+static void TestTextView(NSString *root) {
+  NSString *dir = [root stringByAppendingPathComponent:@"text"];
+  UIViewController *c = [UIViewController new];
+  c.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+  gWindow.rootViewController = c;
+  TextSpy *spy = [TextSpy new];
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(16, 100, 300, 160)];
+  t.accessibilityIdentifier = @"notes";
+  t.font = [UIFont systemFontOfSize:17];
+  t.delegate = spy;
+  [c.view addSubview:t];
+  SIMHostAdvance(0.1);
+  CHECK(fabs([t sizeThatFits:CGSizeMake(300, CGFLOAT_MAX)].height - 36.33) < 0.4, "%g", [t sizeThatFits:CGSizeMake(300, CGFLOAT_MAX)].height);
+  SIMHostTap(CGPointMake(150, 180));
+  CHECK(t.isFirstResponder && [spy.log isEqual:@[ @"begin" ]]);
+  SIMHostType(@"hello\nsecond \U0001F389 line");
+  CHECK([t.text isEqual:@"Hello\nSecond \U0001F389 line"], "%@", t.text);
+  CHECK([spy.log.lastObject isEqual:[@"change " stringByAppendingString:t.text]]);
+  CHECK(t.selectedRange.location == t.text.length);
+  // Up from the end of the second line goes to the end of the shorter first one, and down comes back.
+  SIMHostKey(@"up"); CHECK(t.selectedRange.location == 5, "%d", (int)t.selectedRange.location);
+  SIMHostKey(@"down"); CHECK(t.selectedRange.location == t.text.length, "%d", (int)t.selectedRange.location);
+  for (int i = 0; i < 5; i++) SIMHostKey(@"left");
+  SIMHostKey(@"delete");  // the whole emoji
+  CHECK([t.text isEqual:@"Hello\nSecond  line"], "%@", t.text);
+  spy.refused = @"x";
+  SIMHostType(@"xy");
+  CHECK([t.text isEqual:@"Hello\nSecond y line"], "%@", t.text);
+  // Double tap picks a word; copy, then paste at the end.
+  CGPoint word = CGPointMake(16 + 5 + 20, 100 + 8 + 10);
+  SIMHostTap(word); SIMHostTap(word);
+  CHECK(NSEqualRanges(t.selectedRange, NSMakeRange(0, 5)), "%@", NSStringFromRange(t.selectedRange));
+  Both(dir, @"selected");
+  SIMHostKey(@"copy"); SIMHostKey(@"end"); SIMHostKey(@"paste");
+  CHECK([t.text hasSuffix:@"lineHello"] && [UIPasteboard.generalPasteboard.string isEqual:@"Hello"]);
+  // Long text scrolls so that the caret stays in view.
+  for (int i = 0; i < 12; i++) SIMHostType(@"\nmore");
+  SIMHostAdvance(0.5);
+  CGRect caret = [t caretRectForPosition:t.endOfDocument];
+  CHECK(t.contentSize.height > 300 && CGRectContainsRect(CGRectInset(t.bounds, -1, -1), caret), "%@ %@", NSStringFromRect(t.bounds), NSStringFromRect(caret));
+  CHECK([SIMHostFindElement(@"notes")[@"role"] isEqual:@"textView"] && [SIMHostFindElement(@"notes")[@"value"] isEqual:t.text]);
+  [t resignFirstResponder];
+  CHECK([spy.log.lastObject isEqual:@"end"]);
+
+  // Styled text with a link and pictures, as tall as its text in Auto Layout.
+  UITextView *r = [UITextView new];
+  r.translatesAutoresizingMaskIntoConstraints = NO;
+  r.editable = r.scrollEnabled = NO;
+  r.delegate = spy;
+  UIFont *body = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+  NSMutableAttributedString *a = [[NSMutableAttributedString alloc] initWithString:@"Read the manual " attributes:@{NSFontAttributeName : body}];
+  [a addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://example.com/manual"] range:NSMakeRange(9, 6)];
+  NSTextAttachment *star = [NSTextAttachment textAttachmentWithImage:[UIImage systemImageNamed:@"star.fill"]];
+  NSMutableAttributedString *s = [[NSAttributedString attributedStringWithAttachment:star] mutableCopy];
+  [s addAttributes:@{NSFontAttributeName : body, NSForegroundColorAttributeName : UIColor.systemOrangeColor} range:NSMakeRange(0, 1)];
+  [a appendAttributedString:s];
+  NSShadow *shadow = [NSShadow new];
+  shadow.shadowOffset = CGSizeMake(1, 2); shadow.shadowBlurRadius = 2; shadow.shadowColor = UIColor.systemGrayColor;
+  NSMutableParagraphStyle *indent = [NSMutableParagraphStyle new];
+  indent.headIndent = 24; indent.paragraphSpacingBefore = 12;
+  [a appendAttributedString:[[NSAttributedString alloc] initWithString:@"\nA second paragraph hangs from its first line, and is long enough to need three lines or more on a phone." attributes:@{NSFontAttributeName : body, NSParagraphStyleAttributeName : indent}]];
+  [a appendAttributedString:[[NSAttributedString alloc] initWithString:@"\nShadow" attributes:@{NSFontAttributeName : [UIFont boldSystemFontOfSize:28], NSShadowAttributeName : shadow}]];
+  r.attributedText = a;
+  [c.view addSubview:r];
+  [NSLayoutConstraint activateConstraints:@[ [r.topAnchor constraintEqualToAnchor:t.bottomAnchor constant:20], [r.leadingAnchor constraintEqualToAnchor:c.view.leadingAnchor constant:16], [r.trailingAnchor constraintEqualToAnchor:c.view.trailingAnchor constant:-16] ]];
+  SIMHostAdvance(0.3);
+  CHECK(fabs(r.frame.size.height - [r sizeThatFits:CGSizeMake(r.frame.size.width, CGFLOAT_MAX)].height) < 0.01 && r.frame.size.height > 130, "%g", r.frame.size.height);
+  Both(dir, @"rich");
+  CGRect link = [r.layoutManager boundingRectForGlyphRange:NSMakeRange(9, 6) inTextContainer:r.textContainer];
+  SIMHostTap([r convertPoint:CGPointMake(CGRectGetMidX(link), CGRectGetMidY(link) + 8) toView:nil]);
+  CHECK([spy.log.lastObject isEqual:@"link https://example.com/manual 9 6"], "%@", spy.log.lastObject);
+  CHECK([SIMHostOpenedURLs().lastObject.absoluteString isEqual:@"https://example.com/manual"]);
+  r.textStorage.delegate = spy;
+  [r.textStorage replaceCharactersInRange:NSMakeRange(0, 4) withString:@"Study"];
+  CHECK([spy.log.lastObject isEqual:@"edited 0,5 +1"] && [r.text hasPrefix:@"Study the manual"], "%@", spy.log.lastObject);
+
+  // Strings on their own.
+  NSDictionary *d = @{NSFontAttributeName : [UIFont systemFontOfSize:17]};
+  CGSize one = [@"Hello" sizeWithAttributes:d];
+  CHECK(fabs(one.height - 20.287) < 0.01, "%g", one.height);
+  CGRect two = [@"Hello Hello Hello" boundingRectWithSize:CGSizeMake(100, CGFLOAT_MAX) options:NSStringDrawingUsesLineFragmentOrigin attributes:d context:nil];
+  CHECK(fabs(two.size.height - 2 * one.height) < 0.01 && two.size.width <= 100);
+  // Emoji in a text field: positions count UTF-16 units.
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(16, 700, 300, 30)];
+  f.text = @"\U0001F389\U0001F389 ab";
+  [c.view addSubview:f];
+  [f becomeFirstResponder];
+  SIMHostAdvance(0.1);
+  CGRect k = [f caretRectForPosition:[f positionFromPosition:f.beginningOfDocument offset:4]];
+  CHECK([f offsetFromPosition:f.beginningOfDocument toPosition:[f closestPositionToPoint:CGPointMake(k.origin.x + 1, 15)]] == 4);
+}
+
 // Moves, then rests before it lifts, so that nothing keeps rolling.
 static void DragAndRest(CGPoint a, CGPoint b) {
   SIMHostTouch(UITouchPhaseBegan, 0, a);
@@ -1480,7 +1656,7 @@ int main(int argc, char **argv) {
       TestSettings(dir);
       TestTasks(dir);
       TestStore(dir);
-      TestMotion(dir); TestCalendar(dir);
+      TestMotion(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
@@ -1505,7 +1681,7 @@ int main(int argc, char **argv) {
     TestSettings(dir);
     TestTasks(dir);
     TestStore(dir);
-    TestMotion(dir); TestCalendar(dir);
+    TestMotion(dir); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();
     TestPods();

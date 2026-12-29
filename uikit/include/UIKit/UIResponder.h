@@ -1,8 +1,9 @@
 #pragma once
 #import <UIKit/UIKitDefines.h>
+#import <UIKit/UITextInput.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIEvent, UITouch;
-@interface UIResponder : NSObject
+@interface UIResponder : NSObject <UIResponderStandardEditActions>
 @property(nonatomic, readonly, nullable) UIResponder *nextResponder;
 @property(nonatomic, readonly) BOOL canBecomeFirstResponder, canResignFirstResponder, isFirstResponder;
 - (BOOL)becomeFirstResponder;
