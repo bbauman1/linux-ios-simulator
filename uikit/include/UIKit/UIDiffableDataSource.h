@@ -70,7 +70,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)applySnapshot:(NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> *)snapshot animatingDifferences:(BOOL)animate;
 - (void)applySnapshot:(NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> *)snapshot animatingDifferences:(BOOL)animate completion:(void (^_Nullable)(void))completion;
 - (void)applySnapshotUsingReloadData:(NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> *)snapshot;
-@property(nonatomic, copy) UICollectionViewDiffableDataSourceSectionSnapshotHandlers<ItemIdentifierType> *sectionSnapshotHandlers;
+@property(nonatomic, copy) UICollectionViewDiffableDataSourceSectionSnapshotHandlers *sectionSnapshotHandlers NS_REFINED_FOR_SWIFT;
 - (void)applySnapshot:(NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshot toSection:(SectionIdentifierType)section animatingDifferences:(BOOL)animate;
 - (void)applySnapshot:(NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshot toSection:(SectionIdentifierType)section animatingDifferences:(BOOL)animate completion:(void (^_Nullable)(void))completion;
 - (NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> *)snapshotForSection:(SectionIdentifierType)section;
