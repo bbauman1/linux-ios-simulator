@@ -41,6 +41,8 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 extern UIUserInterfaceStyle SIMSystemStyle(void);
 /// The iOS version being imitated: what SIM_IOS says, or else 18 on the iPhone 16 and 27 on others.
 extern int SIMSystemVersion(void);
+/// Whether a popover knows what it belongs to.
+extern BOOL SIMHasSource(UIPopoverPresentationController *p);
 /// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
 extern NSDictionary *SIMAssets(NSBundle *bundle);
 extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *traits, CGFloat scale);
@@ -58,6 +60,10 @@ extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 @property(nonatomic, strong) UIColor *glassTint;
 /// Below zero, the default, for a capsule.
 @property(nonatomic) CGFloat radius;
+/// Of the two bottom corners; below zero, the default, for the same as the others.
+@property(nonatomic) CGFloat bottomRadius;
+/// An arrow outside the bounds, with its tip at `along` on that side.
+- (void)pointTo:(UIPopoverArrowDirection)side along:(CGFloat)along height:(CGFloat)height;
 @end
 
 @interface UIImage ()
@@ -140,6 +146,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @interface UIView ()
 /// The contents of a sheet.
 @property(nonatomic) BOOL simElevated;
+/// How much of the background colour is left out, 0 to 1: a sheet that is not at full height shows its glass instead.
+@property(nonatomic) CGFloat simSheer;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
@@ -284,6 +292,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @end
 @interface UIAlertController ()
 - (void)simTappedOutside;
+/// Shown as a popover beside its source (action sheets on iOS 26 and later).
+@property(nonatomic, readonly) BOOL simInPopover;
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;
 @end
 /// What the host's keyboard sends.

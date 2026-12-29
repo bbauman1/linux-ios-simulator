@@ -672,7 +672,7 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
     std::vector<GlassShape> list;
     for (int32_t i = 0; i < count; i++) {
         SkRect r = m.mapRect(sk(shapes[i].rect));
-        if (!r.isEmpty()) list.push_back({r, (float)shapes[i].corner_radius * scale});
+        if (!r.isEmpty()) list.push_back({r, (float)shapes[i].corner_radius * scale, (float)shapes[i].corner_radius * scale});
     }
     if (m.isScaleTranslate()) {
         std::shared_ptr<SrGlassCache> cache(kept ? retained(kept) : new SrGlassCache, sr_release);

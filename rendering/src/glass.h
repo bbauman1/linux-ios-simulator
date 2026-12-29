@@ -7,6 +7,8 @@
 struct GlassShape {
     SkRect rect;       // device pixels
     float radius = 0;  // device pixels
+    float low = 0;     // the same for the bottom corners
+    bool turned = false;  // a square standing on its corner, inside rect
     bool operator==(const GlassShape &) const = default;
 };
 struct GlassStyle {

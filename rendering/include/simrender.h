@@ -493,6 +493,11 @@ typedef enum {
     SR_SPEED,               // 1: 1
     SR_TIME_OFFSET,         // 1: 0
     SR_BEGIN_TIME,          // 1: 0
+    // Glass that is not a plain rounded rectangle.
+    SR_GLASS_BOTTOM_RADIUS, // 1: -1 (as the others). Radius of the two bottom corners: sheets of iOS 26 and later
+    // A popover's arrow, outside the layer's bounds: side (as UIPopoverArrowDirection: 1 up, 2 down, 4 left, 8 right; 0 for
+    // none), where along that side its tip is, in the layer's coordinates, and how far it sticks out.
+    SR_GLASS_ARROW,         // 3: 0, 0, 0
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).

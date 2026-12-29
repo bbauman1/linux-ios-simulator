@@ -269,7 +269,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if (c.baseForegroundColor) return c.baseForegroundColor;
   if (c.simLook == GlassLook || c.simLook == GlassClear) return UIColor.labelColor;
   if (c.simLook > GlassLook) return UIColor.whiteColor;
-  return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : self.tintColor;
+  return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : c.simLook == Gray && SIMSystemVersion() >= 26 ? UIColor.labelColor : self.tintColor;
 }
 - (UIColor *)simFill {
   UIButtonConfiguration *c = _configuration;

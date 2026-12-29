@@ -124,18 +124,26 @@ struct Map {
 
 struct Prepared {
     float cx, cy, hx, hy, r, size, bend, zone;
+    bool turned;
+    float r2, ease2;  // for the lower half
     float ease;  // 0 for circular corners; more for corners that ease into the sides
 };
 Prepared prepare(const GlassShape &s, float scale, bool clear) {
     Prepared q;
     q.cx = s.rect.centerX(); q.cy = s.rect.centerY();
     q.hx = s.rect.width() / 2; q.hy = s.rect.height() / 2;
-    float half = std::min(q.hx, q.hy), r = std::min(s.radius, half);
+    q.turned = s.turned;
+    if (q.turned) q.hx = q.hy = q.hx * 0.70710678f;
+    float half = std::min(q.hx, q.hy);
     // Corners with room to spare start 7% earlier and are fuller in the middle.
-    float ease = r > 0 ? std::min(1.07f, half / r) : 1;
-    q.r = r * ease;
+    auto corner = [&](float radius, float &r_out, float &ease_out) {
+    float r = std::min(radius, half), ease = r > 0 ? std::min(1.07f, half / r) : 1;
+    r_out = r * ease;
     // With this much at 45 degrees, the outline is that of |x|^p + |y|^p = 1 for p = 2 + 3.5 (ease - 1), near enough.
-    q.ease = 1 - std::pow(2.f, 1 / (2 + (ease - 1) * 3.5f) - 0.5f);
+    ease_out = 1 - std::pow(2.f, 1 / (2 + (ease - 1) * 3.5f) - 0.5f);
+    };
+    corner(s.radius, q.r, q.ease);
+    corner(s.low, q.r2, q.ease2);
     q.size = 2 * half / scale;
     // Small regular glass bends less than clear glass, large glass the same.
     float big = clear ? 1 : largeness(q.size);
@@ -146,9 +154,24 @@ Prepared prepare(const GlassShape &s, float scale, bool clear) {
 struct Field { alignas(64) float d[kRun], nx[kRun], ny[kRun], bend[kRun], zone[kRun]; };
 
 // Signed distance, positive inside, and the unit direction out of the shape, for the pixels from (x, y) rightwards.
-SR_CLONES void distances(const Prepared &s, float x, float y, float step, Field &f) {
-    const float uy = y - s.cy, qy = std::fabs(uy) - (s.hy - s.r), sy = uy < 0 ? -1.f : 1.f, ix = s.hx - s.r, r = s.r, x0 = x - s.cx;
-    const float ay = std::max(qy, 0.f), ease = s.ease * 4, bend = s.bend, zone = s.zone;
+SR_CLONES void distances_turned(const Prepared &s, float x, float y, float step, Field &f) {
+    const float c = 0.70710678f, in = s.hx - s.r, r = s.r, uy = y - s.cy, x0 = x - s.cx, bend = s.bend, zone = s.zone;
+    for (int i = 0; i < kRun; i++) {
+        float ux = x0 + (float)i * step, a = (ux + uy) * c, b = (uy - ux) * c;  // along the sides of the square
+        float qa = std::fabs(a) - in, qb = std::fabs(b) - in, sa = a < 0 ? -1.f : 1.f, sb = b < 0 ? -1.f : 1.f;
+        float aa = std::max(qa, 0.f), ab = std::max(qb, 0.f), o = std::sqrt(aa * aa + ab * ab + 1e-9f), inv = 1 / o;
+        bool corner = qa > 0 && qb > 0, side = qa > qb;
+        f.d[i] = corner ? r - o : r - (side ? qa : qb);
+        float na = corner ? sa * aa * inv : side ? sa : 0.f, nb = corner ? sb * ab * inv : side ? 0.f : sb;
+        f.nx[i] = (na - nb) * c;
+        f.ny[i] = (na + nb) * c;
+        f.bend[i] = bend;
+        f.zone[i] = zone;
+    }
+}
+SR_CLONES void distances_upright(const Prepared &s, float x, float y, float step, Field &f) {
+    const float uy = y - s.cy, r = uy < 0 ? s.r : s.r2, qy = std::fabs(uy) - (s.hy - r), sy = uy < 0 ? -1.f : 1.f, ix = s.hx - r, x0 = x - s.cx;
+    const float ay = std::max(qy, 0.f), ease = (uy < 0 ? s.ease : s.ease2) * 4, bend = s.bend, zone = s.zone;
     for (int i = 0; i < kRun; i++) {
         float ux = x0 + (float)i * step, qx = std::fabs(ux) - ix, sx = ux < 0 ? -1.f : 1.f;
         float ax = std::max(qx, 0.f), o2 = ax * ax + ay * ay + 1e-9f, o = std::sqrt(o2), inv = 1 / o;
@@ -161,6 +184,7 @@ SR_CLONES void distances(const Prepared &s, float x, float y, float step, Field 
         f.zone[i] = zone;
     }
 }
+void distances(const Prepared &s, float x, float y, float step, Field &f) { s.turned ? distances_turned(s, x, y, step, f) : distances_upright(s, x, y, step, f); }
 // Joins shape e into d, flowing together over a distance of k.
 SR_CLONES void join(Field &d, const Field &e, float k) {
     const float inv = 1 / std::max(k, 1e-3f);
@@ -173,6 +197,18 @@ SR_CLONES void join(Field &d, const Field &e, float k) {
         d.ny[i] += (e.ny[i] - d.ny[i]) * t;
         d.bend[i] += (e.bend[i] - d.bend[i]) * t;
         d.zone[i] += (e.zone[i] - d.zone[i]) * t;
+    }
+}
+// Joins an arrow into d, with the two inner corners filled in.
+SR_CLONES void attach(Field &d, const Field &e, float k) {
+    const float inv = 1 / k;
+    for (int i = 0; i < kRun; i++) {
+        float t = std::min(std::max(0.5f + 0.5f * (e.d[i] - d.d[i]) * inv, 0.f), 1.f);
+        // Deep inside there is no seam.
+        float near = std::min(std::max(1 - std::max(d.d[i], e.d[i]) * inv, 0.f), 1.f);
+        d.d[i] += (e.d[i] - d.d[i]) * t + k * t * (1 - t) * near;
+        d.nx[i] += (e.nx[i] - d.nx[i]) * t;
+        d.ny[i] += (e.ny[i] - d.ny[i]) * t;
     }
 }
 // The lifted lens, fitted to a recording of the tab bar of iOS 27.2 (test-apps/06-store-uikit, tab-drag-light.mp4). It reads
@@ -269,11 +305,13 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     SkRect all = SkRect::MakeEmpty();
     float size = 0;
     for (auto &s : shapes) { p.push_back(prepare(s, px, clear)); all.join(s.rect); size = std::max(size, p.back().size); }
+    // An arrow is part of the shape before it and bends like it. Its foot is rounded, whatever is merged.
+    for (size_t i = 1; i < p.size(); i++) if (p[i].turned) { p[i].bend = p[i - 1].bend; p[i].zone = p[i - 1].zone; }
 
     alignas(64) Field f, g;
     auto field = [&](float x, float y, float step) {
         distances(p[0], x, y, step, f);
-        for (size_t i = 1; i < p.size(); i++) { distances(p[i], x, y, step, g); join(f, g, k); }
+        for (size_t i = 1; i < p.size(); i++) { distances(p[i], x, y, step, g); if (p[i].turned) attach(f, g, 4 * px); else join(f, g, k); }
     };
     // Rows are built in whole runs, so round the width up; the extra columns are empty.
     m.box = all.makeOutset(px, px).roundOut();
@@ -297,7 +335,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
             const size_t at = row + (size_t)x;
             const float X = (float)(m.box.fLeft + x) + 0.5f, Y = (float)(m.box.fTop + y) + 0.5f;
             // Between the corners of a single shape, everything depends on the row alone.
-            const float qy = std::fabs(Y - p[0].cy) - (p[0].hy - p[0].r), qx = std::max(std::fabs(X - p[0].cx), std::fabs(X + kRun - 1 - p[0].cx)) - (p[0].hx - p[0].r);
+            const float pr = std::max(p[0].r, p[0].r2), qy = std::fabs(Y - p[0].cy) - (p[0].hy - pr), qx = std::max(std::fabs(X - p[0].cx), std::fabs(X + kRun - 1 - p[0].cx)) - (p[0].hx - pr);
             const bool straight = p.size() == 1 && qx <= std::min(qy, 0.f);
             if (straight && before >= 0) {
                 for (auto *v : {&m.sx, &m.sy}) std::memcpy(&(*v)[at], &(*v)[row + (size_t)before], kRun * sizeof(int16_t));
@@ -809,7 +847,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
         my = std::round(shapes[0].rect.fTop - d.shapes[0].rect.fTop);
         for (size_t i = 0; same && i < shapes.size(); i++) {
             SkRect a = d.shapes[i].rect.makeOffset(mx, my), b = shapes[i].rect;
-            same = std::fabs(d.shapes[i].radius - shapes[i].radius) < 0.02f && std::fabs(a.fLeft - b.fLeft) < 0.02f && std::fabs(a.fTop - b.fTop) < 0.02f &&
+            same = std::fabs(d.shapes[i].radius - shapes[i].radius) < 0.02f && std::fabs(d.shapes[i].low - shapes[i].low) < 0.02f && d.shapes[i].turned == shapes[i].turned && std::fabs(a.fLeft - b.fLeft) < 0.02f && std::fabs(a.fTop - b.fTop) < 0.02f &&
                    std::fabs(a.fRight - b.fRight) < 0.02f && std::fabs(a.fBottom - b.fBottom) < 0.02f;
         }
     }

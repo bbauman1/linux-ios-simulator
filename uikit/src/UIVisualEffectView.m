@@ -35,12 +35,18 @@ void SIMBlendOnGlass(UIView *v, BOOL on, BOOL fill) {
 
 @implementation SIMGlassView
 - (instancetype)initWithKind:(SrGlass)k {
-  if ((self = [super initWithFrame:CGRectZero])) { _kind = k; _radius = -1; self.userInteractionEnabled = NO; self.layer.cornerCurve = kCACornerCurveContinuous; SIMSetGlass(self, k, nil); }
+  if ((self = [super initWithFrame:CGRectZero])) { _kind = k; _radius = _bottomRadius = -1; self.userInteractionEnabled = NO; self.layer.cornerCurve = kCACornerCurveContinuous; SIMSetGlass(self, k, nil); }
   return self;
+}
+- (void)setRadius:(CGFloat)r { _radius = r; [self setNeedsLayout]; }
+- (void)setBottomRadius:(CGFloat)r { _bottomRadius = r; [self.layer simSet:SR_GLASS_BOTTOM_RADIUS number:r]; }
+- (void)pointTo:(UIPopoverArrowDirection)side along:(CGFloat)along height:(CGFloat)height {
+  double v[3] = {side == UIPopoverArrowDirectionUnknown ? 0 : side, along, height};
+  [self.layer simSet:SR_GLASS_ARROW values:v count:3];
 }
 - (void)setGlassTint:(UIColor *)c { _glassTint = c; SIMSetGlass(self, _kind, c); }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; SIMSetGlass(self, _kind, _glassTint); }
-- (void)layoutSubviews { [super layoutSubviews]; if (_kind != SR_GLASS_FROSTED) self.layer.cornerRadius = _radius >= 0 ? _radius : MIN(self.bounds.size.width, self.bounds.size.height) / 2; }
+- (void)layoutSubviews { [super layoutSubviews]; if (_kind != SR_GLASS_FROSTED || _radius >= 0) self.layer.cornerRadius = _radius >= 0 ? _radius : MIN(self.bounds.size.width, self.bounds.size.height) / 2; }
 @end
 
 @implementation UICornerRadius

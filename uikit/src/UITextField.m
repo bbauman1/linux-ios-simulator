@@ -116,6 +116,14 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)setSecureTextEntry:(BOOL)s { _secureTextEntry = s; [self simChanged]; }
 - (void)setBorderStyle:(UITextBorderStyle)s {
   _borderStyle = s;
+  if (_simInAlert && SIMSystemVersion() >= 26) {  // a grey capsule
+    self.layer.cornerRadius = 24;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.borderWidth = 0;
+    self.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:0.12];
+    [self simChanged];
+    return;
+  }
   self.layer.cornerRadius = s == UITextBorderStyleRoundedRect ? (_simInAlert ? 7 : 5) : 0;
   self.layer.cornerCurve = _simInAlert ? kCACornerCurveContinuous : kCACornerCurveCircular;
   self.layer.borderWidth = s == UITextBorderStyleNone ? 0 : s == UITextBorderStyleRoundedRect ? 1 / UIScreen.mainScreen.scale : 1;
@@ -159,7 +167,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 #pragma mark Layout
 - (BOOL)simShows:(UITextFieldViewMode)m { return m == UITextFieldViewModeAlways || (m == UITextFieldViewModeWhileEditing && _editing) || (m == UITextFieldViewModeUnlessEditing && !_editing); }
 - (BOOL)simShowsClear { return _shown.length && [self simShows:_clearButtonMode]; }
-- (CGFloat)simInset { return _borderStyle == UITextBorderStyleRoundedRect ? 7 : _borderStyle == UITextBorderStyleNone ? 0 : 2; }
+- (CGFloat)simInset { return _borderStyle == UITextBorderStyleRoundedRect ? (_simInAlert && SIMSystemVersion() >= 26 ? 15 : 7) : _borderStyle == UITextBorderStyleNone ? 0 : 2; }
 - (CGRect)borderRectForBounds:(CGRect)b { return b; }
 - (CGRect)textRectForBounds:(CGRect)b {
   CGFloat i = self.simInset, l = i, r = i;

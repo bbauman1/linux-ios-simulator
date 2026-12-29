@@ -45,6 +45,8 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_EDGE_ANTIALIASING, {1});
         set(SR_MATERIAL, Values(sizeof(SrMaterial) / sizeof(double), 0));
         set(SR_GLASS_TINT, kClear);
+        set(SR_GLASS_BOTTOM_RADIUS, {-1});
+        set(SR_GLASS_ARROW, {0, 0, 0});
         for (int p : {SR_GRADIENT_COLORS, SR_GRADIENT_LOCATIONS, SR_LINE_DASH_PATTERN}) (*d)[p] = {0, {}};
         return d;
     }();
@@ -325,7 +327,16 @@ struct Renderer {
         Glass *g = nullptr;
         for (auto &x : groups) if (x.style == s && x.alpha == alpha) g = &x;
         if (!g) { groups.push_back({s, alpha, {}, {}}); g = &groups.back(); }
-        g->shapes.push_back({r, (float)p.num(SR_CORNER_RADIUS) * scale});
+        const float radius = (float)p.num(SR_CORNER_RADIUS) * scale, low = (float)p.num(SR_GLASS_BOTTOM_RADIUS) * scale;
+        g->shapes.push_back({r, radius, low < 0 ? radius : low});
+        if (auto &a = p.get(SR_GLASS_ARROW); a[0] > 0 && a[2] > 0) {
+            // A square on its corner. `turned` shapes are given by the box around them.
+            const int side = (int)a[0];
+            const SkPoint at = m.mapPoint({(float)a[1], (float)a[1]});
+            const float reach = ((float)a[2] + 0.8f) * scale;  // its tip is rounded off
+            const float x = side == 4 ? r.fLeft : side == 8 ? r.fRight : at.x(), y = side == 1 ? r.fTop : side == 2 ? r.fBottom : at.y();
+            g->shapes.push_back({SkRect::MakeLTRB(x - reach, y - reach, x + reach, y + reach), 3 * scale, 3 * scale, true});
+        }
     }
     void collect_glass(std::vector<Glass> &groups, const SrLayer *l, const Presentation &p, const SkMatrix &m, float spacing) {
         for (auto &c : l->children) {
