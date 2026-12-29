@@ -4,35 +4,19 @@ NSNotificationName const UITextFieldTextDidBeginEditingNotification = @"UITextFi
 NSNotificationName const UITextFieldTextDidEndEditingNotification = @"UITextFieldTextDidEndEditingNotification";
 NSNotificationName const UITextFieldTextDidChangeNotification = @"UITextFieldTextDidChangeNotification";
 
-@interface UITextPosition () { @public NSInteger _at; }
-@end
 @implementation UITextPosition
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UITextPosition class]] && ((UITextPosition *)o)->_at == _at; }
 - (NSUInteger)hash { return (NSUInteger)_at; }
 @end
-static UITextPosition *At(NSInteger i) { UITextPosition *p = [UITextPosition new]; p->_at = i; return p; }
-@interface UITextRange () <NSCopying>
-@property(nonatomic) NSRange simRange;
-@end
+UITextPosition *SIMPosition(NSInteger i) { UITextPosition *p = [UITextPosition new]; p->_at = i; return p; }
 @implementation UITextRange
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (BOOL)isEmpty { return _simRange.length == 0; }
-- (UITextPosition *)start { return At((NSInteger)_simRange.location); }
-- (UITextPosition *)end { return At((NSInteger)NSMaxRange(_simRange)); }
+- (UITextPosition *)start { return SIMPosition((NSInteger)_simRange.location); }
+- (UITextPosition *)end { return SIMPosition((NSInteger)NSMaxRange(_simRange)); }
 @end
-static UITextRange *Range(NSRange r) { UITextRange *x = [UITextRange new]; x.simRange = r; return x; }
+UITextRange *SIMTextRange(NSRange r) { UITextRange *x = [UITextRange new]; x.simRange = r; return x; }
 
-// The renderer counts bytes of UTF-8, NSString counts UTF-16 units.
-int64_t SIMByteIndex(NSString *s, NSUInteger i) { return (int64_t)[[s substringToIndex:MIN(i, s.length)] lengthOfBytesUsingEncoding:NSUTF8StringEncoding]; }
-NSUInteger SIMCharacterIndex(NSString *s, int64_t bytes) {
-  int64_t n = 0;
-  for (NSUInteger i = 0; i < s.length; i++) {
-    if (n >= bytes) return i;
-    unichar c = [s characterAtIndex:i];
-    if (c >= 0xD800 && c < 0xDC00) { n += 4; i++; } else n += c < 0x80 ? 1 : c < 0x800 ? 2 : 3;
-  }
-  return s.length;
-}
 NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapitalizationType t) {
   if (!typed.length || t == UITextAutocapitalizationTypeNone) return typed;
   if (t == UITextAutocapitalizationTypeAllCharacters) return typed.uppercaseString;
@@ -40,7 +24,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   BOOL gap = !before.length || [space characterIsMember:[before characterAtIndex:before.length - 1]];
   if (gap && t == UITextAutocapitalizationTypeSentences) {
     NSString *b = [before stringByTrimmingCharactersInSet:space];
-    gap = !b.length || [@".!?" rangeOfString:[b substringFromIndex:b.length - 1]].length > 0 || [before hasSuffix:@"\n"];
+    unichar last = b.length ? [b characterAtIndex:b.length - 1] : 0;
+    gap = !last || last == '.' || last == '!' || last == '?' || [before hasSuffix:@"\n"];
   }
   if (!gap) return typed;
   NSRange first = [typed rangeOfComposedCharacterSequenceAtIndex:0];
@@ -237,7 +222,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   _caret.backgroundColor = self.tintColor;
   SrTextLayout *l = [self simLayoutText];
   CGRect r = _editor.frame;
-  double x = _shown.length ? sr_text_layout_caret(l, [self simByte:NSMaxRange(_selection)]).origin.x : 0;
+  double x = _shown.length ? sr_text_layout_caret(l, (int64_t)NSMaxRange(_selection)).origin.x : 0;
   CGFloat was = _scroll, over = sr_text_layout_size(l).width + 2 - r.size.width;
   if (!_editing || over <= 0) _scroll = 0;
   else _scroll = MAX(0, MIN(over, MAX(x + 2 - r.size.width, MIN(_scroll, x))));
@@ -248,14 +233,13 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   CGFloat h = round(self.font.lineHeight) + 1;
   [UIView performWithoutAnimation:^{ self->_caret.frame = CGRectMake(r.origin.x + o.x + x, r.origin.y + (r.size.height - h) / 2, 2, h); }];
 }
-- (int64_t)simByte:(NSUInteger)i { return _secureTextEntry ? (int64_t)i * 3 : SIMByteIndex(_shown.string, i); }
 - (void)simDraw:(CGRect)r {
   SrTextLayout *l = [self simLayoutText];
   CGPoint o = [self simOrigin:l in:r];
   CGContextRef c = UIGraphicsGetCurrentContext();
   if (_editing && _selection.length) {
     SrRect box[8];
-    int64_t a = [self simByte:_selection.location], b = [self simByte:NSMaxRange(_selection)];
+    int64_t a = (int64_t)_selection.location, b = (int64_t)NSMaxRange(_selection);
     int32_t n = sr_text_layout_rects(l, (SrRange){a, b - a}, box, 8);
     [[self.tintColor colorWithAlphaComponent:0.2] setFill];
     for (int32_t i = 0; i < MIN(n, 8); i++) CGContextFillRect(c, CGRectMake(box[i].origin.x + o.x, box[i].origin.y + o.y, box[i].size.width, box[i].size.height));
@@ -336,6 +320,10 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   else if ([k isEqualToString:@"left"]) [self simSelect:NSMakeRange(_selection.length || !_selection.location ? _selection.location : [_shown.string rangeOfComposedCharacterSequenceAtIndex:_selection.location - 1].location, 0)];
   else if ([k isEqualToString:@"right"]) [self simSelect:NSMakeRange(_selection.length || NSMaxRange(_selection) >= n ? NSMaxRange(_selection) : NSMaxRange([_shown.string rangeOfComposedCharacterSequenceAtIndex:_selection.location]), 0)];
   else if ([k isEqualToString:@"up"] || [k isEqualToString:@"home"]) [self simSelect:NSMakeRange(0, 0)];
+  else if ([k isEqualToString:@"copy"]) [self copy:nil];
+  else if ([k isEqualToString:@"cut"]) [self cut:nil];
+  else if ([k isEqualToString:@"paste"]) [self paste:nil];
+  else if ([k isEqualToString:@"selectAll"]) [self selectAll:nil];
   else if ([k isEqualToString:@"down"] || [k isEqualToString:@"end"]) [self simSelect:NSMakeRange(n, 0)];
 }
 - (void)simSelect:(NSRange)r {
@@ -363,22 +351,50 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   int64_t at = sr_text_layout_index_at(l, sr_point(p.x - o.x, p.y - o.y));
   SrRange w = sr_text_layout_word_at(l, at);
   sr_release(l);
-  NSUInteger (^c)(int64_t) = ^NSUInteger(int64_t b) { return self->_secureTextEntry ? (NSUInteger)(b / 3) : SIMCharacterIndex(self->_shown.string, b); };
   if (n >= 3) [self simSelect:NSMakeRange(0, _shown.length)];
-  else if (n == 2) { NSUInteger a = c(w.location); [self simSelect:NSMakeRange(a, c(w.location + w.length) - a)]; }
-  else [self simSelect:NSMakeRange(c(at), 0)];
+  else if (n == 2) [self simSelect:NSMakeRange((NSUInteger)w.location, (NSUInteger)w.length)];
+  else [self simSelect:NSMakeRange((NSUInteger)at, 0)];
 }
 
 #pragma mark Positions
-- (UITextRange *)selectedTextRange { return _editing ? Range(_selection) : nil; }
+- (UITextRange *)selectedTextRange { return _editing ? SIMTextRange(_selection) : nil; }
 - (void)setSelectedTextRange:(UITextRange *)r { if (r) [self simSelect:r.simRange]; }
-- (UITextPosition *)beginningOfDocument { return At(0); }
-- (UITextPosition *)endOfDocument { return At((NSInteger)_shown.length); }
-- (UITextPosition *)positionFromPosition:(UITextPosition *)p offset:(NSInteger)o { NSInteger i = p->_at + o; return i < 0 || i > (NSInteger)_shown.length ? nil : At(i); }
-- (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return Range(NSMakeRange((NSUInteger)MIN(a->_at, b->_at), (NSUInteger)labs(a->_at - b->_at))); }
+- (UITextPosition *)beginningOfDocument { return SIMPosition(0); }
+- (UITextPosition *)endOfDocument { return SIMPosition((NSInteger)_shown.length); }
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p offset:(NSInteger)o { NSInteger i = p->_at + o; return i < 0 || i > (NSInteger)_shown.length ? nil : SIMPosition(i); }
+- (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return SIMTextRange(NSMakeRange((NSUInteger)MIN(a->_at, b->_at), (NSUInteger)labs(a->_at - b->_at))); }
 - (NSInteger)offsetFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return b->_at - a->_at; }
 - (NSString *)textInRange:(UITextRange *)r { return NSMaxRange(r.simRange) <= _shown.length ? [_shown.string substringWithRange:r.simRange] : nil; }
 - (void)replaceRange:(UITextRange *)r withText:(NSString *)t { [self simReplace:r.simRange with:t]; }
+- (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return a->_at < b->_at ? NSOrderedAscending : a->_at > b->_at ? NSOrderedDescending : NSOrderedSame; }
+- (CGRect)caretRectForPosition:(UITextPosition *)p {
+  SrTextLayout *l = [self simLayoutText];
+  CGPoint o = [self simOrigin:l in:_editor.bounds];
+  double x = _shown.length ? sr_text_layout_caret(l, p->_at).origin.x : 0;
+  sr_release(l);
+  CGFloat h = round(self.font.lineHeight) + 1;
+  return CGRectMake(_editor.frame.origin.x + o.x + x, _editor.frame.origin.y + (_editor.frame.size.height - h) / 2, 2, h);
+}
+- (CGRect)firstRectForRange:(UITextRange *)r {
+  CGRect a = [self caretRectForPosition:r.start], b = [self caretRectForPosition:r.end];
+  return CGRectMake(a.origin.x, a.origin.y, b.origin.x - a.origin.x, a.size.height);
+}
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p {
+  SrTextLayout *l = [self simLayoutText];
+  CGPoint o = [self simOrigin:l in:_editor.bounds];
+  int64_t at = _shown.length ? sr_text_layout_index_at(l, sr_point(p.x - _editor.frame.origin.x - o.x, p.y - _editor.frame.origin.y - o.y)) : 0;
+  sr_release(l);
+  return SIMPosition(at);
+}
+- (void)copy:(id)s { if (_selection.length && !_secureTextEntry) UIPasteboard.generalPasteboard.string = [_shown.string substringWithRange:_selection]; }
+- (void)cut:(id)s { if (_selection.length && !_secureTextEntry) { [self copy:s]; [self deleteBackward]; } }
+- (void)paste:(id)s { NSString *t = UIPasteboard.generalPasteboard.string; if (t.length) [self insertText:t]; }
+- (BOOL)canPerformAction:(SEL)a withSender:(id)s {
+  if (a == @selector(copy:) || a == @selector(cut:)) return _selection.length > 0 && !_secureTextEntry;
+  if (a == @selector(paste:)) return UIPasteboard.generalPasteboard.hasStrings;
+  if (a == @selector(selectAll:)) return _shown.length > _selection.length;
+  return [super canPerformAction:a withSender:s];
+}
 - (void)selectAll:(id)s { [self simSelect:NSMakeRange(0, _shown.length)]; }
 
 - (NSString *)simAccessibilityRole { return @"textField"; }
