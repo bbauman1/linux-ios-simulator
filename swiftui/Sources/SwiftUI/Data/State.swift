@@ -159,7 +159,7 @@ extension Binding: Collection where Value: MutableCollection {
         func isValid(_ value: Value) -> Bool { position >= value.startIndex && position < value.endIndex }
         // A row can be asked for its value while it is being removed, hence the checks.
         let step = (position as? any Hashable).map { AnyHashable($0) }
-        let binding = derived(step ?? 0, get: { isValid($0) ? $0[position] : last }, set: { if isValid($0) { $0[position] = $1 } })
+        let binding = derived(step ?? AnyHashable(0), get: { isValid($0) ? $0[position] : last }, set: { if isValid($0) { $0[position] = $1 } })
         if step != nil { return binding }
         return Binding<Value.Element>(identity: nil, get: { binding.wrappedValue }, set: { binding.setter($0, $1) })
     }

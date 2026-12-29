@@ -1,0 +1,81 @@
+import Foundation
+
+public struct Image: View, Equatable, Sendable {
+    public typealias Body = Never
+    public enum Scale: Hashable, Sendable { case small, medium, large }
+    public enum ResizingMode: Hashable, Sendable { case tile, stretch }
+    public enum TemplateRenderingMode: Hashable, Sendable { case template, original }
+    public enum Interpolation: Hashable, Sendable { case none, low, medium, high }
+    enum Source: Equatable, Sendable { case system(String), named(String) }
+    let source: Source
+    var isResizable = false
+    var renderingMode: TemplateRenderingMode?
+    nonisolated public init(systemName: String) { source = .system(systemName) }
+    nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(name) }
+    nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(name) }
+    nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; return copy }
+    nonisolated public func renderingMode(_ mode: TemplateRenderingMode?) -> Image { var copy = self; copy.renderingMode = mode; return copy }
+    nonisolated public func interpolation(_ interpolation: Interpolation) -> Image { self }
+}
+private struct ImageScaleKey: EnvironmentKey { static var defaultValue: Image.Scale { .medium } }
+extension EnvironmentValues { public var imageScale: Image.Scale { get { self[ImageScaleKey.self] } set { self[ImageScaleKey.self] = newValue } } }
+extension View { public func imageScale(_ scale: Image.Scale) -> some View { environment(\.imageScale, scale) } }
+
+extension Image: PrimitiveView {
+    func makeNode(_ context: NodeContext) -> Node {
+        LeafNode(context) { node, view in
+            let image = view as! Image, env = node.env
+            let natural: CGSize, content: RenderContent
+            switch image.source {
+            case .system(let name):
+                var font = env.font ?? .body
+                if let weight = env.fontWeight { font.weight = weight }
+                let resolved = font.resolve(in: env)
+                // Symbols differ in width. The real sizes need the replacement icon set.
+                let factor: CGFloat = env.imageScale == .small ? 0.8 : env.imageScale == .large ? 1.28 : 1
+                natural = CGSize(width: (resolved.size * 1.2 * factor).rounded(), height: (resolved.size * 1.2 * factor).rounded())
+                content = .image(.system(name, resolved), tint: ForegroundStyle().paint(in: env))
+            case .named(let name):
+                natural = node.host.imageSize(name) ?? CGSize(width: 100, height: 100)
+                content = .image(.named(name), tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil)
+            }
+            return ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : natural }, content: { _ in content })
+        }
+    }
+}
+
+public struct Label<Title: View, Icon: View>: View {
+    let title: Title, icon: Icon
+    @Environment(\.labelStyle) private var style
+    @Environment(\.isInList) private var isInList
+    @Environment(\.isTabLabel) private var isTabLabel
+    public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
+    public var body: some View {
+        switch style.kind {
+        case .iconOnly: icon
+        case .titleOnly: title
+        case .both where isTabLabel:
+            VStack(spacing: 2) { icon.font(.system(size: 20)).accessibilityHidden(true); title }
+        case .both:
+            HStack(spacing: isInList ? 16 : 8) {
+                if isInList { icon.foregroundStyle(.tint).frame(width: 28) } else { icon }
+                title
+            }
+        }
+    }
+}
+extension Label where Title == Text, Icon == Image {
+    public init(_ title: LocalizedStringKey, systemImage name: String) { self.init(title: { Text(title) }, icon: { Image(systemName: name) }) }
+    public init(_ title: LocalizedStringKey, image name: String) { self.init(title: { Text(title) }, icon: { Image(name) }) }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage name: String) { self.init(title: { Text(title) }, icon: { Image(systemName: name) }) }
+}
+public struct BuiltInLabelStyle: Equatable, Sendable { enum Kind { case both, iconOnly, titleOnly }; let kind: Kind }
+extension BuiltInLabelStyle {
+    public static let automatic = Self(kind: .both), titleAndIcon = Self(kind: .both), iconOnly = Self(kind: .iconOnly), titleOnly = Self(kind: .titleOnly)
+}
+private struct LabelStyleKey: EnvironmentKey { static var defaultValue: BuiltInLabelStyle { .automatic } }
+extension EnvironmentValues { var labelStyle: BuiltInLabelStyle { get { self[LabelStyleKey.self] } set { self[LabelStyleKey.self] = newValue } } }
+extension View {
+    /// Only the built-in styles so far.
+    public func labelStyle(_ style: BuiltInLabelStyle) -> some View { environment(\.labelStyle, style) }
+}

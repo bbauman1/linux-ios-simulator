@@ -1,0 +1,180 @@
+@testable @_spi(Host) import SwiftUI
+import Testing
+
+@MainActor @Suite struct StateTests {
+    @Test func stateUpdatesOnlyReaders() {
+        struct Child: View { let n: Int; var body: some View { Text("child \(n)") } }
+        struct Quiet: View { var body: some View { Text("quiet") } }
+        struct Parent: View {
+            @State var count = 0
+            var body: some View { VStack { Button("add") { count += 1 }; Child(n: count / 2); Quiet() } }
+        }
+        let h = host(Parent())
+        h.render()
+        h.tap(h.element(label: "add"))
+        #expect(h.bodyCount(Parent.self) == 2)
+        #expect(h.bodyCount(Child.self) == 1)
+        h.tap(h.element(label: "add"))
+        #expect(h.bodyCount(Child.self) == 2)
+        #expect(h.bodyCount(Quiet.self) == 1)
+        #expect(h.labels.contains("child 1"))
+    }
+    @Test func bindingUpdatesChildWithoutParent() {
+        struct Child: View { @Binding var on: Bool; var body: some View { Button(on ? "on" : "off") { on.toggle() } } }
+        struct Parent: View { @State var on = false; var body: some View { Child(on: $on) } }
+        let h = host(Parent())
+        h.tap(h.element(label: "off"))
+        #expect(h.labels == ["on"])
+        #expect(h.bodyCount(Parent.self) == 1)
+    }
+    @Test func equalStateDoesNothing() {
+        struct V: View { @State var s = "a"; var body: some View { Button(s) { s = "a" } } }
+        let h = host(V())
+        h.tap(h.element(label: "a"))
+        #expect(h.bodyCount(V.self) == 1)
+    }
+    @Test func structuralIdentity() {
+        struct Counter: View { @State var n = 0; let name: String; var body: some View { Button("\(name)\(n)") { n += 1 } } }
+        struct Root: View {
+            @State var flip = false
+            var body: some View { VStack { Button("flip") { flip.toggle() }; if flip { Counter(name: "x") } else { Counter(name: "x") } } }
+        }
+        let h = host(Root())
+        h.tap(h.element(label: "x0"))
+        #expect(h.labels.contains("x1"))
+        h.tap(h.element(label: "flip"))
+        #expect(h.labels.contains("x0"))
+    }
+    @Test func forEachKeepsStateWhenMoved() {
+        struct Row: View { let id: String; @State var n = 0; var body: some View { Button("\(id)\(n)") { n += 1 } } }
+        struct Root: View {
+            @State var ids = ["a", "b", "c"]
+            var body: some View { VStack { Button("move") { ids = ["c", "a"] }; ForEach(ids, id: \.self) { Row(id: $0) } } }
+        }
+        let h = host(Root())
+        h.tap(h.element(label: "a0"))
+        h.tap(h.element(label: "move"))
+        #expect(h.labels == ["move", "c0", "a1"])
+    }
+    @Test func idResetsState() {
+        struct Counter: View { @State var n = 0; var body: some View { Button("n\(n)") { n += 1 } } }
+        struct Root: View { @State var key = 0; var body: some View { VStack { Button("reset") { key += 1 }; Counter().id(key) } } }
+        let h = host(Root())
+        h.tap(h.element(label: "n0"))
+        h.tap(h.element(label: "reset"))
+        #expect(h.labels == ["reset", "n0"])
+    }
+    @Observable final class Model { var used = 0; var unused = 0 }
+    @Test func observationTracksProperties() {
+        struct V: View { let model: Model; var body: some View { Text("\(model.used)") } }
+        let model = Model(), h = host(V(model: model))
+        h.render()
+        model.unused = 1
+        h.render()
+        #expect(h.bodyCount(V.self) == 1)
+        model.used = 1234
+        #expect(h.labels == ["1,234"])
+    }
+    final class Legacy: ObservableObject { @Published var n = 0; nonisolated(unsafe) static var made = 0; init() { Self.made += 1 } }
+    @Test func stateObjectIsMadeOnce() {
+        struct V: View { @StateObject var model = Legacy(); let tag: Int; var body: some View { Button("n\(model.n)") { model.n += 1 } } }
+        struct Root: View { @State var t = 0; var body: some View { VStack { Button("parent") { t += 1 }; V(tag: t) } } }
+        Legacy.made = 0
+        let h = host(Root())
+        h.tap(h.element(label: "n0"))
+        h.tap(h.element(label: "parent"))
+        #expect(h.labels == ["parent", "n1"])
+        #expect(Legacy.made == 1)
+    }
+    @Test func environmentReachesOnlyReaders() {
+        struct Reader: View { @Environment(\.lineLimit) var limit; var body: some View { Text("limit \(limit ?? 0)") } }
+        struct Other: View { var body: some View { Text("other") } }
+        struct Pair: View { var body: some View { VStack { Reader(); Other() } } }
+        struct Root: View { @State var n = 1; var body: some View { VStack { Button("more") { n += 1 }; Pair().lineLimit(n) } } }
+        let h = host(Root())
+        h.tap(h.element(label: "more"))
+        #expect(h.labels == ["more", "limit 2", "other"])
+        #expect(h.bodyCount(Other.self) == 1)
+        #expect(h.bodyCount(Reader.self) == 2)
+    }
+    @Test func lifecycleOrder() async {
+        final class Log { var events: [String] = [] }
+        struct Root: View {
+            let log: Log
+            @State var shown = true
+            @State var n = 0
+            var body: some View {
+                VStack {
+                    Button("hide") { shown = false }
+                    Button("add") { n += 1 }
+                    if shown { Text("t").onAppear { log.events.append("appear") }.onDisappear { log.events.append("disappear") }.onChange(of: n) { log.events.append("\($0)->\($1)") } }
+                }
+            }
+        }
+        let log = Log(), h = host(Root(log: log))
+        h.render()
+        h.tap(h.element(label: "add"))
+        h.tap(h.element(label: "hide"))
+        #expect(log.events == ["appear", "0->1", "disappear"])
+    }
+    @Test func taskRunsAndIsCancelled() async throws {
+        final class Log: @unchecked Sendable { var events: [String] = [] }
+        struct Root: View {
+            let log: Log
+            var body: some View { Text("t").task { log.events.append("start"); try? await Task.sleep(for: .seconds(60)); log.events.append(Task.isCancelled ? "cancelled" : "done") } }
+        }
+        let log = Log(), h = host(Root(log: log))
+        h.render()
+        for _ in 0..<100 where log.events.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        h.close()
+        for _ in 0..<100 where log.events.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(log.events == ["start", "cancelled"])
+    }
+    struct Sum: PreferenceKey { static var defaultValue: Int { 0 }; static func reduce(value: inout Int, nextValue: () -> Int) { value += nextValue() } }
+    @Test func preferencesReduceUpwards() {
+        struct Root: View {
+            @State var total = 0
+            var body: some View {
+                VStack { Text("total \(total)"); Text("a").preference(key: Sum.self, value: 2); Text("b").preference(key: Sum.self, value: 3) }
+                    .onPreferenceChange(Sum.self) { total = $0 }
+            }
+        }
+        #expect(host(Root()).labels.contains("total 5"))
+    }
+    @Test func stylesReadTheirOwnEnvironment() {
+        struct Style: ButtonStyle {
+            @Environment(\.isEnabled) var isEnabled
+            func makeBody(configuration: Configuration) -> some View { HStack { configuration.label; Text(isEnabled ? "yes" : "no") } }
+        }
+        #expect(host(Button("b") {}.buttonStyle(Style()).disabled(true)).labels == ["b, no"])
+    }
+    @Test func modifiersKeepState() {
+        struct Tapper: ViewModifier { @State var n = 0; func body(content: Content) -> some View { VStack { content; Button("m\(n)") { n += 1 } } } }
+        let h = host(Text("x").modifier(Tapper()))
+        h.tap(h.element(label: "m0"))
+        #expect(h.labels == ["x", "m1"])
+    }
+    @Test func animationIsReported() {
+        struct Root: View { @State var on = false; var body: some View { Button(on ? "b" : "a") { withAnimation(.linear(duration: 2)) { on.toggle() } } } }
+        let h = host(Root())
+        var seen: Animation?
+        h.onNeedsUpdate = { seen = Transaction.current.animation ?? seen }
+        h.tap(h.element(label: "a"))
+        #expect(seen == .linear(duration: 2))
+    }
+    @Test func disabledButtonsIgnoreTaps() {
+        struct Root: View { @State var n = 0; var body: some View { Button("n\(n)") { n += 1 }.disabled(true) } }
+        let h = host(Root())
+        h.tap(h.element(label: "n0"))
+        #expect(h.labels == ["n0"])
+    }
+    @Test func scrolling() {
+        let h = host(100, 100, ScrollView { ForEach(0..<20) { Box("\($0)", 50, 20) } })
+        #expect(h.frame("0")?[1] == 0)
+        h.scroll(at: CGPoint(x: 50, y: 50), by: CGSize(width: 0, height: -30))
+        #expect(h.frame("0")?[1] == -30)
+        h.scroll(at: CGPoint(x: 50, y: 50), by: CGSize(width: 0, height: -9999))
+        #expect(h.frame("19")?[1] == 80)
+    }
+}
+@MainActor func host(_ view: some View) -> ViewHost { host(300, 400, view) }

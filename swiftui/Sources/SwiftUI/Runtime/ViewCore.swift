@@ -25,8 +25,8 @@ public struct EmptyView: View, PrimitiveView {
 
 public struct TupleView<T>: View, PrimitiveView {
     public typealias Body = Never
-    public var value: T
-    let views: [any View]
+    nonisolated(unsafe) public var value: T
+    nonisolated(unsafe) let views: [any View]
     nonisolated public init(_ value: T) {
         self.value = value
         views = Mirror(reflecting: value).children.compactMap { $0.value as? any View }

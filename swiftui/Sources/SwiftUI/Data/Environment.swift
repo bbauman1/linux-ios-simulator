@@ -228,3 +228,8 @@ extension View {
     public func accentColor(_ color: Color?) -> some View { tint(color) }
     public func dynamicTypeSize(_ size: DynamicTypeSize) -> some View { environment(\.dynamicTypeSize, size) }
 }
+
+// Lets `@Environment(\.self)` detect changes.
+extension EnvironmentValues: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { (other as? EnvironmentValues)?.id == id }
+}

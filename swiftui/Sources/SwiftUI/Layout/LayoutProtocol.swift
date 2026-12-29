@@ -1,0 +1,196 @@
+import Foundation
+
+public struct ViewSpacing: Sendable {
+    var isFlexibleGap = false
+    public static let zero = ViewSpacing()
+    public init() {}
+    public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat { isFlexibleGap || next.isFlexibleGap ? 0 : 8 }
+    public mutating func formUnion(_ other: ViewSpacing, edges: Edge.Set = .all) {}
+    public func union(_ other: ViewSpacing, edges: Edge.Set = .all) -> ViewSpacing { self }
+}
+
+public struct LayoutSubview: Equatable {
+    struct Placement { let position: CGPoint, anchor: UnitPoint, proposal: ProposedViewSize }
+    final class Recorder { var placements: [Int: Placement] = [:] }
+    let item: LayoutItem
+    let index: Int
+    let recorder: Recorder
+
+    public static func == (a: Self, b: Self) -> Bool { a.item === b.item }
+    public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { MainActor.assumeIsolated { item.size(proposal) } }
+    public func dimensions(in proposal: ProposedViewSize) -> ViewDimensions { MainActor.assumeIsolated { item.dimensions(proposal) } }
+    public var priority: Double { MainActor.assumeIsolated { item.traits.layoutPriority } }
+    public var spacing: ViewSpacing {
+        var spacing = ViewSpacing()
+        spacing.isFlexibleGap = MainActor.assumeIsolated { item.traits.isSpacer }
+        return spacing
+    }
+    public subscript<K: LayoutValueKey>(key: K.Type) -> K.Value {
+        MainActor.assumeIsolated { item.traits.layoutValues[ObjectIdentifier(key)] as? K.Value } ?? K.defaultValue
+    }
+    public func place(at position: CGPoint, anchor: UnitPoint = .topLeading, proposal: ProposedViewSize) {
+        recorder.placements[index] = Placement(position: position, anchor: anchor, proposal: proposal)
+    }
+}
+
+public struct LayoutSubviews: Equatable, RandomAccessCollection {
+    let elements: [LayoutSubview]
+    public var layoutDirection: LayoutDirection
+    public var startIndex: Int { 0 }
+    public var endIndex: Int { elements.count }
+    public subscript(index: Int) -> LayoutSubview { elements[index] }
+    public typealias SubSequence = Slice<LayoutSubviews>
+}
+
+public struct LayoutProperties: Sendable {
+    public var stackOrientation: Axis?
+    public init() {}
+}
+
+public protocol Layout {
+    typealias Subviews = LayoutSubviews
+    associatedtype Cache = Void
+    static var layoutProperties: LayoutProperties { get }
+    func makeCache(subviews: Subviews) -> Cache
+    func updateCache(_ cache: inout Cache, subviews: Subviews)
+    func spacing(subviews: Subviews, cache: inout Cache) -> ViewSpacing
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache)
+    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGFloat?
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGFloat?
+}
+extension Layout {
+    public static var layoutProperties: LayoutProperties { LayoutProperties() }
+    public func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = makeCache(subviews: subviews) }
+    public func spacing(subviews: Subviews, cache: inout Cache) -> ViewSpacing { ViewSpacing() }
+    public func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGFloat? { nil }
+    public func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGFloat? { nil }
+    @MainActor @preconcurrency
+    public func callAsFunction<V: View>(@ViewBuilder _ content: () -> V) -> some View {
+        LayoutView(layout: self, content: content())
+    }
+}
+extension Layout where Cache == Void {
+    public func makeCache(subviews: Subviews) {}
+}
+
+public struct AnyLayout: Layout {
+    private struct Run {
+        let size: (ProposedViewSize, LayoutSubviews) -> CGSize
+        let place: (CGRect, ProposedViewSize, LayoutSubviews) -> Void
+        let properties: LayoutProperties
+    }
+    private let run: Run
+    public init<L: Layout>(_ layout: L) {
+        run = Run(size: { proposal, subviews in
+            var cache = layout.makeCache(subviews: subviews)
+            return layout.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache)
+        }, place: { bounds, proposal, subviews in
+            var cache = layout.makeCache(subviews: subviews)
+            _ = layout.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache)
+            layout.placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+        }, properties: L.layoutProperties)
+    }
+    var orientation: Axis? { run.properties.stackOrientation }
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { run.size(proposal, subviews) }
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { run.place(bounds, proposal, subviews) }
+}
+
+/// Any `Layout` applied to content.
+struct LayoutView<L: Layout, Content: View>: View, PrimitiveView {
+    typealias Body = Never
+    let layout: L
+    let content: Content
+    func makeNode(_ context: NodeContext) -> Node { LayoutNode<L, Content>(context) }
+}
+final class LayoutNode<L: Layout, Content: View>: Node {
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        let view = view as! LayoutView<L, Content>
+        var childEnv = env
+        childEnv.stackAxis = (view.layout as? AnyLayout)?.orientation ?? L.layoutProperties.stackOrientation
+        // Reuse the previous child environment while nothing changed, to keep its identity.
+        if let known = childEnvironment, known.parent == env.id, known.axis == childEnv.stackAxis {
+            childEnv = known.env
+        } else {
+            childEnvironment = (env.id, childEnv.stackAxis, childEnv)
+        }
+        child = reconcile(child, view.content, childEnv)
+    }
+    private var childEnvironment: (parent: Int, axis: Axis?, env: EnvironmentValues)?
+    override func makeItems() -> [LayoutItem] {
+        [LayoutContainerItem(id: host.itemID(id, 0), layout: (view as! LayoutView<L, Content>).layout, items: super.makeItems(), env: env)]
+    }
+}
+
+final class LayoutContainerItem<L: Layout>: LayoutItem {
+    private let layout: L
+    private let items: [LayoutItem]
+    private let isRightToLeft: Bool
+    private let recorder = LayoutSubview.Recorder()
+    private let subviews: LayoutSubviews
+    private var cache: L.Cache
+    private var placed: (proposal: ProposedViewSize, frames: [(rect: CGRect, proposal: ProposedViewSize)])?
+
+    init(id: Int, layout: L, items: [LayoutItem], env: EnvironmentValues) {
+        self.layout = layout
+        self.items = items
+        isRightToLeft = env.layoutDirection == .rightToLeft
+        let recorder = recorder
+        subviews = LayoutSubviews(elements: items.enumerated().map { LayoutSubview(item: $1, index: $0, recorder: recorder) },
+                                  layoutDirection: env.layoutDirection)
+        cache = layout.makeCache(subviews: subviews)
+        super.init(id: id)
+    }
+
+    override func computeSize(_ proposal: ProposedViewSize) -> CGSize {
+        layout.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache)
+    }
+
+    /// Child frames relative to the container, before any right-to-left mirroring.
+    private func frames(_ proposal: ProposedViewSize) -> [(rect: CGRect, proposal: ProposedViewSize)] {
+        if let placed, placed.proposal == proposal { return placed.frames }
+        let bounds = CGRect(origin: .zero, size: size(proposal))
+        recorder.placements = [:]
+        layout.placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+        let placements = recorder.placements
+        let frames = items.enumerated().map { index, item -> (rect: CGRect, proposal: ProposedViewSize) in
+            // The documented fallback for a subview that was not placed is the center.
+            let placement = placements[index] ?? .init(position: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: proposal)
+            let size = item.size(placement.proposal)
+            let origin = CGPoint(x: placement.position.x - size.width * placement.anchor.x,
+                                 y: placement.position.y - size.height * placement.anchor.y)
+            return (CGRect(origin: origin, size: size), placement.proposal)
+        }
+        placed = (proposal, frames)
+        return frames
+    }
+
+    override func explicitGuide(_ key: AlignmentKey, _ proposal: ProposedViewSize) -> CGFloat? {
+        let bounds = CGRect(origin: .zero, size: size(proposal))
+        let own = key.axis == .horizontal
+            ? layout.explicitAlignment(of: HorizontalAlignment(key.id), in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+            : layout.explicitAlignment(of: VerticalAlignment(key.id), in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+        if let own { return own }
+        let values = zip(items, frames(proposal)).compactMap { item, frame in
+            item.explicitGuide(key, frame.proposal).map { $0 + (key.axis == .horizontal ? frame.rect.minX : frame.rect.minY) }
+        }
+        guard !values.isEmpty else { return nil }
+        if key == VerticalAlignment.firstTextBaseline.key { return values.min() }
+        if key == VerticalAlignment.lastTextBaseline.key { return values.max() }
+        return values.reduce(0, +) / CGFloat(values.count)
+    }
+
+    override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let frames = frames(proposal)
+        let order = items.indices.sorted { (items[$0].traits.zIndex, $0) < (items[$1].traits.zIndex, $1) }
+        return order.flatMap { index -> [RenderNode] in
+            var frame = frames[index].rect
+            if isRightToLeft { frame.origin.x = rect.width - frame.maxX }
+            frame.origin = frame.origin + rect.origin
+            return items[index].render(in: frame, frames[index].proposal, context)
+        }
+    }
+}

@@ -1,0 +1,362 @@
+import Foundation
+
+/// The stack algorithm Apple describes publicly: subtract the spacing, then offer the least
+/// flexible children an equal share of what is left, highest layout priority first.
+struct StackSolver {
+    let axis: Axis
+    let spacing: CGFloat?
+    let alignment: AlignmentKey
+
+    struct Result {
+        var size = CGSize.zero
+        var children: [(position: CGPoint, proposal: ProposedViewSize)] = []
+    }
+
+    func solve(_ proposal: ProposedViewSize, _ subviews: LayoutSubviews) -> Result {
+        guard !subviews.isEmpty else { return Result() }
+        let cross: Axis = axis == .horizontal ? .vertical : .horizontal
+        let gaps = subviews.indices.dropLast().map { spacing ?? subviews[$0].spacing.distance(to: subviews[$0 + 1].spacing, along: axis) }
+        let totalGap = gaps.reduce(0, +)
+        func offer(_ length: CGFloat?) -> ProposedViewSize {
+            var result = proposal
+            result[axis] = length
+            return result
+        }
+        var proposals = Array(repeating: offer(nil), count: subviews.count)
+
+        if let available = proposal[axis] {
+            var remaining = available - totalGap
+            let least = subviews.map { $0.sizeThatFits(offer(0))[axis] }
+            let groups = Dictionary(grouping: subviews.indices, by: { subviews[$0].priority }).sorted { $0.key > $1.key }
+            var reserved = least.reduce(0, +)
+            for (_, group) in groups {
+                reserved -= group.reduce(0) { $0 + least[$1] }
+                var budget = remaining - reserved
+                let flexibility = Dictionary(uniqueKeysWithValues: group.map {
+                    ($0, group.count == 1 ? 0 : subviews[$0].sizeThatFits(offer(.infinity))[axis] - least[$0])
+                })
+                let order = group.sorted { (flexibility[$0]!, $0) < (flexibility[$1]!, $1) }
+                for (position, index) in order.enumerated() {
+                    let share = max(0, budget / CGFloat(order.count - position))
+                    proposals[index] = offer(share)
+                    let taken = subviews[index].sizeThatFits(proposals[index])[axis]
+                    budget -= taken
+                    remaining -= taken
+                }
+            }
+        }
+
+        let dimensions = subviews.indices.map { subviews[$0].dimensions(in: proposals[$0]) }
+        var result = Result()
+        var crossMin = CGFloat.infinity, crossMax = -CGFloat.infinity
+        var position: CGFloat = 0
+        for index in subviews.indices {
+            let size = CGSize(width: dimensions[index].width, height: dimensions[index].height)
+            let start = -dimensions[index].value(alignment)
+            crossMin = min(crossMin, start)
+            crossMax = max(crossMax, start + size[cross])
+            result.children.append((axis == .horizontal ? CGPoint(x: position, y: start) : CGPoint(x: start, y: position), proposals[index]))
+            position += size[axis] + (index < gaps.count ? gaps[index] : 0)
+        }
+        for index in result.children.indices {
+            if axis == .horizontal { result.children[index].position.y -= crossMin } else { result.children[index].position.x -= crossMin }
+        }
+        result.size[axis] = position
+        result.size[cross] = crossMax - crossMin
+        return result
+    }
+
+    typealias Cache = [ProposedViewSize: Result]
+    func solve(_ proposal: ProposedViewSize, _ subviews: LayoutSubviews, _ cache: inout Cache) -> Result {
+        if let known = cache[proposal] { return known }
+        let result = solve(proposal, subviews)
+        cache[proposal] = result
+        return result
+    }
+    func place(in bounds: CGRect, _ proposal: ProposedViewSize, _ subviews: LayoutSubviews, _ cache: inout Cache) {
+        for (subview, child) in zip(subviews, solve(proposal, subviews, &cache).children) {
+            subview.place(at: bounds.origin + child.position, proposal: child.proposal)
+        }
+    }
+}
+
+public struct VStackLayout: Layout {
+    public struct Cache { var results: [ProposedViewSize: StackSolver.Result] = [:] }
+    public var alignment: HorizontalAlignment
+    public var spacing: CGFloat?
+    public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil) { (self.alignment, self.spacing) = (alignment, spacing) }
+    public static var layoutProperties: LayoutProperties { var p = LayoutProperties(); p.stackOrientation = .vertical; return p }
+    private var solver: StackSolver { .init(axis: .vertical, spacing: spacing, alignment: alignment.key) }
+    public func makeCache(subviews: Subviews) -> Cache { Cache() }
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize { solver.solve(proposal, subviews, &cache.results).size }
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) { solver.place(in: bounds, proposal, subviews, &cache.results) }
+}
+public struct HStackLayout: Layout {
+    public struct Cache { var results: [ProposedViewSize: StackSolver.Result] = [:] }
+    public var alignment: VerticalAlignment
+    public var spacing: CGFloat?
+    public init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil) { (self.alignment, self.spacing) = (alignment, spacing) }
+    public static var layoutProperties: LayoutProperties { var p = LayoutProperties(); p.stackOrientation = .horizontal; return p }
+    private var solver: StackSolver { .init(axis: .horizontal, spacing: spacing, alignment: alignment.key) }
+    public func makeCache(subviews: Subviews) -> Cache { Cache() }
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize { solver.solve(proposal, subviews, &cache.results).size }
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) { solver.place(in: bounds, proposal, subviews, &cache.results) }
+}
+public struct ZStackLayout: Layout {
+    public var alignment: Alignment
+    public init(alignment: Alignment = .center) { self.alignment = alignment }
+    /// Children around a shared alignment point, and the box that holds them.
+    private func box(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (box: CGRect, starts: [CGPoint]) {
+        var box = CGRect.null
+        let starts = subviews.map { subview -> CGPoint in
+            let d = subview.dimensions(in: proposal)
+            let start = CGPoint(x: -d[alignment.horizontal], y: -d[alignment.vertical])
+            box = box.union(CGRect(x: start.x, y: start.y, width: d.width, height: d.height))
+            return start
+        }
+        return (box.isNull ? .zero : box, starts)
+    }
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { box(proposal, subviews).box.size }
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (box, starts) = box(proposal, subviews)
+        for (subview, start) in zip(subviews, starts) {
+            subview.place(at: bounds.origin + (start - box.origin), proposal: proposal)
+        }
+    }
+}
+
+public struct VStack<Content: View>: View {
+    nonisolated(unsafe) let layout: VStackLayout, content: Content
+    nonisolated public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> Content) {
+        (layout, self.content) = (VStackLayout(alignment: alignment, spacing: spacing), content())
+    }
+    public var body: some View { LayoutView(layout: layout, content: content) }
+}
+public struct HStack<Content: View>: View {
+    nonisolated(unsafe) let layout: HStackLayout, content: Content
+    nonisolated public init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> Content) {
+        (layout, self.content) = (HStackLayout(alignment: alignment, spacing: spacing), content())
+    }
+    public var body: some View { LayoutView(layout: layout, content: content) }
+}
+public struct ZStack<Content: View>: View {
+    nonisolated(unsafe) let layout: ZStackLayout, content: Content
+    nonisolated public init(alignment: Alignment = .center, @ViewBuilder content: () -> Content) {
+        (layout, self.content) = (ZStackLayout(alignment: alignment), content())
+    }
+    public var body: some View { LayoutView(layout: layout, content: content) }
+}
+public struct PinnedScrollableViews: OptionSet, Sendable {
+    public let rawValue: UInt32
+    public init(rawValue: UInt32) { self.rawValue = rawValue }
+    public static let sectionHeaders = Self(rawValue: 1), sectionFooters = Self(rawValue: 2)
+}
+/// Lazy stacks currently build every child. They take the full cross-axis width, as on iOS.
+public struct LazyVStack<Content: View>: View {
+    let layout: VStackLayout, content: Content
+    public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, pinnedViews: PinnedScrollableViews = [], @ViewBuilder content: () -> Content) {
+        (layout, self.content) = (VStackLayout(alignment: alignment, spacing: spacing), content())
+    }
+    public var body: some View {
+        LayoutView(layout: layout, content: content).frame(maxWidth: .infinity, alignment: Alignment(horizontal: layout.alignment, vertical: .center))
+    }
+}
+public struct LazyHStack<Content: View>: View {
+    let layout: HStackLayout, content: Content
+    public init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, pinnedViews: PinnedScrollableViews = [], @ViewBuilder content: () -> Content) {
+        (layout, self.content) = (HStackLayout(alignment: alignment, spacing: spacing), content())
+    }
+    public var body: some View {
+        LayoutView(layout: layout, content: content).frame(maxHeight: .infinity, alignment: Alignment(horizontal: .center, vertical: layout.alignment))
+    }
+}
+
+// MARK: - Grids
+
+public struct GridItem: Sendable {
+    public enum Size: Sendable {
+        case fixed(CGFloat)
+        case flexible(minimum: CGFloat = 10, maximum: CGFloat = .infinity)
+        case adaptive(minimum: CGFloat, maximum: CGFloat = .infinity)
+    }
+    public var size: Size, spacing: CGFloat?, alignment: Alignment?
+    public init(_ size: Size = .flexible(), spacing: CGFloat? = nil, alignment: Alignment? = nil) { (self.size, self.spacing, self.alignment) = (size, spacing, alignment) }
+}
+struct GridLayout: Layout {
+    let axis: Axis  // the scrolling axis: lines fill the other one
+    let tracks: [GridItem]
+    let alignment: Alignment
+    let spacing: CGFloat?
+
+    /// Resolves the tracks to sizes and offsets across the grid.
+    private func resolve(_ available: CGFloat) -> [(start: CGFloat, length: CGFloat, alignment: Alignment)] {
+        let gapTotal = tracks.dropLast().reduce(0) { $0 + ($1.spacing ?? 8) }
+        var remaining = available - gapTotal
+        var flexible = 0
+        for track in tracks {
+            if case .fixed(let length) = track.size { remaining -= length } else { flexible += 1 }
+        }
+        var result: [(start: CGFloat, length: CGFloat, alignment: Alignment)] = []
+        var position: CGFloat = 0
+        for track in tracks {
+            let gap = track.spacing ?? 8, alignment = track.alignment ?? alignment
+            switch track.size {
+            case .fixed(let length):
+                result.append((position, length, alignment))
+                position += length + gap
+            case .flexible(let minimum, let maximum):
+                let length = min(max(remaining / CGFloat(flexible), minimum), maximum)
+                (remaining, flexible) = (remaining - length, flexible - 1)
+                result.append((position, length, alignment))
+                position += length + gap
+            case .adaptive(let minimum, let maximum):
+                let share = max(remaining / CGFloat(flexible), minimum)
+                let count = max(1, Int((share + gap) / (minimum + gap)))
+                let length = min(maximum, (share - gap * CGFloat(count - 1)) / CGFloat(count))
+                for _ in 0..<count {
+                    result.append((position, length, alignment))
+                    position += length + gap
+                }
+                (remaining, flexible) = (remaining - share, flexible - 1)
+            }
+        }
+        return result
+    }
+    private func solve(_ proposal: ProposedViewSize, _ subviews: Subviews) -> (size: CGSize, cells: [(CGPoint, ProposedViewSize)]) {
+        let cross: Axis = axis == .vertical ? .horizontal : .vertical
+        let tracks = resolve(proposal[cross] ?? 0)
+        guard !tracks.isEmpty else { return (.zero, []) }
+        var cells: [(CGPoint, ProposedViewSize)] = []
+        var position: CGFloat = 0
+        for start in stride(from: 0, to: subviews.count, by: tracks.count) {
+            let line = Array(start..<min(start + tracks.count, subviews.count))
+            var offers: [ProposedViewSize] = []
+            for (column, _) in line.enumerated() {
+                var offer = ProposedViewSize.unspecified
+                offer[cross] = tracks[column].length
+                offers.append(offer)
+            }
+            let extent = zip(line, offers).map { subviews[$0].sizeThatFits($1)[axis] }.max() ?? 0
+            for (column, index) in line.enumerated() {
+                let child = subviews[index].dimensions(in: offers[column])
+                var cell = CGSize.zero
+                cell[cross] = tracks[column].length
+                cell[axis] = extent
+                var origin = tracks[column].alignment.offset(of: child, in: ViewDimensions(width: cell.width, height: cell.height) { _ in nil })
+                if axis == .vertical { origin.x += tracks[column].start; origin.y += position } else { origin.y += tracks[column].start; origin.x += position }
+                cells.append((origin, offers[column]))
+            }
+            position += extent + (start + tracks.count < subviews.count ? spacing ?? 8 : 0)
+        }
+        var size = CGSize.zero
+        size[axis] = position
+        size[cross] = max(proposal[cross] ?? 0, tracks.last!.start + tracks.last!.length)
+        return (size, cells)
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { solve(proposal, subviews).size }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, cell) in zip(subviews, solve(proposal, subviews).cells) { subview.place(at: bounds.origin + cell.0, proposal: cell.1) }
+    }
+}
+public struct LazyVGrid<Content: View>: View {
+    let layout: GridLayout, content: Content
+    public init(columns: [GridItem], alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, pinnedViews: PinnedScrollableViews = [], @ViewBuilder content: () -> Content) {
+        layout = GridLayout(axis: .vertical, tracks: columns, alignment: Alignment(horizontal: alignment, vertical: .center), spacing: spacing)
+        self.content = content()
+    }
+    public var body: some View { LayoutView(layout: layout, content: content) }
+}
+public struct LazyHGrid<Content: View>: View {
+    let layout: GridLayout, content: Content
+    public init(rows: [GridItem], alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, pinnedViews: PinnedScrollableViews = [], @ViewBuilder content: () -> Content) {
+        layout = GridLayout(axis: .horizontal, tracks: rows, alignment: Alignment(horizontal: .center, vertical: alignment), spacing: spacing)
+        self.content = content()
+    }
+    public var body: some View { LayoutView(layout: layout, content: content) }
+}
+
+public struct ViewThatFits<Content: View>: View {
+    private struct Choice: Layout {
+        let axes: Axis.Set
+        func pick(_ proposal: ProposedViewSize, _ subviews: Subviews) -> LayoutSubview? {
+            subviews.first {
+                let ideal = $0.sizeThatFits(.unspecified)
+                return (!axes.contains(.horizontal) || ideal.width <= proposal.width ?? .infinity)
+                    && (!axes.contains(.vertical) || ideal.height <= proposal.height ?? .infinity)
+            } ?? subviews.last
+        }
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { pick(proposal, subviews)?.sizeThatFits(proposal) ?? .zero }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            guard let chosen = pick(proposal, subviews) else { return }
+            for subview in subviews {
+                // Views that were not chosen are kept out of the window.
+                subview.place(at: subview == chosen ? bounds.origin : CGPoint(x: -1e6, y: -1e6), proposal: proposal)
+            }
+        }
+    }
+    let axes: Axis.Set, content: Content
+    public init(in axes: Axis.Set = [.horizontal, .vertical], @ViewBuilder content: () -> Content) { (self.axes, self.content) = (axes, content()) }
+    public var body: some View { LayoutView(layout: Choice(axes: axes), content: content) }
+}
+
+// MARK: - Spacer and Divider
+
+public struct Spacer: View, PrimitiveView {
+    public typealias Body = Never
+    public var minLength: CGFloat?
+    nonisolated public init(minLength: CGFloat? = nil) { self.minLength = minLength }
+    func makeNode(_ context: NodeContext) -> Node {
+        LeafNode(context) { node, view in SpacerItem(id: node.host.itemID(node.id, 0), minLength: (view as! Spacer).minLength ?? 8, axis: node.env.stackAxis) }
+    }
+}
+final class SpacerItem: LayoutItem {
+    let minLength: CGFloat, axis: Axis?
+    init(id: Int, minLength: CGFloat, axis: Axis?) {
+        (self.minLength, self.axis) = (minLength, axis)
+        super.init(id: id)
+        traits.isSpacer = true
+        // Below every ordinary view, so a spacer only takes what the others leave.
+        traits.layoutPriority = -.infinity
+    }
+    override func computeSize(_ proposal: ProposedViewSize) -> CGSize {
+        CGSize(width: axis == .vertical ? 0 : max(minLength, proposal.width ?? minLength),
+               height: axis == .horizontal ? 0 : max(minLength, proposal.height ?? minLength))
+    }
+}
+
+public struct Divider: View, PrimitiveView {
+    public typealias Body = Never
+    nonisolated public init() {}
+    func makeNode(_ context: NodeContext) -> Node {
+        LeafNode(context) { node, _ in
+            let vertical = node.env.stackAxis == .horizontal, thickness = node.env.pixelLength
+            let color = Paint.color(Color.separator.resolve(in: node.env))
+            return ContentItem(id: node.host.itemID(node.id, 0), size: {
+                vertical ? CGSize(width: thickness, height: $0.height ?? 10) : CGSize(width: $0.width ?? 10, height: thickness)
+            }, content: { .shape(Path($0), color, .init()) })
+        }
+    }
+}
+
+/// A node with no children that contributes one item.
+final class LeafNode: Node {
+    private let makeItem: (LeafNode, any View) -> LayoutItem
+    init(_ context: NodeContext, makeItem: @escaping @MainActor (LeafNode, any View) -> LayoutItem) {
+        self.makeItem = makeItem
+        super.init(context)
+    }
+    override func makeItems() -> [LayoutItem] { view.map { [makeItem(self, $0)] } ?? [] }
+}
+/// An item that draws one thing. `content` receives the bounds, with the origin at zero.
+final class ContentItem: LayoutItem {
+    private let sizing: (ProposedViewSize) -> CGSize
+    private let content: (CGRect) -> RenderContent
+    init(id: Int, size: @escaping (ProposedViewSize) -> CGSize, content: @escaping (CGRect) -> RenderContent) {
+        (sizing, self.content) = (size, content)
+        super.init(id: id)
+    }
+    override func computeSize(_ proposal: ProposedViewSize) -> CGSize { sizing(proposal) }
+    override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        [RenderNode(id: id, frame: rect, content: content(CGRect(origin: .zero, size: rect.size)))]
+    }
+}

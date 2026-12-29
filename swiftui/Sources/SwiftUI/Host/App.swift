@@ -1,0 +1,67 @@
+import Foundation
+
+@MainActor @preconcurrency
+public protocol Scene {
+    associatedtype Body: Scene
+    @SceneBuilder var body: Body { get }
+}
+extension Never: Scene {}
+@resultBuilder
+public struct SceneBuilder {
+    public static func buildBlock<Content: Scene>(_ content: Content) -> Content { content }
+    public static func buildExpression<Content: Scene>(_ content: Content) -> Content { content }
+}
+protocol WindowScene { @MainActor var rootView: AnyView { get } }
+public struct WindowGroup<Content: View>: Scene, WindowScene {
+    let content: Content
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) { self.content = content() }
+    public init(id: String, @ViewBuilder content: () -> Content) { self.content = content() }
+    public var body: Never { fatalError() }
+    var rootView: AnyView { AnyView(content) }
+}
+struct EnvironmentScene<Base: Scene>: Scene, WindowScene {
+    let base: Base
+    let wrap: (AnyView) -> AnyView
+    var body: Never { fatalError() }
+    var rootView: AnyView { wrap(windowView(of: base)) }
+}
+extension Scene {
+    public func environment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, _ value: V) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(keyPath, value)) } }
+    public func environment<T: AnyObject & Observable>(_ object: T?) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(object)) } }
+    public func environmentObject<T: ObservableObject>(_ object: T) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environmentObject(object)) } }
+    public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> some Scene { EnvironmentScene(base: self) { AnyView($0.onChange(of: value, initial: initial, action)) } }
+}
+@MainActor private func windowView<S: Scene>(of scene: S) -> AnyView {
+    (scene as? any WindowScene)?.rootView ?? windowView(of: scene.body)
+}
+
+@MainActor @preconcurrency
+public protocol App {
+    associatedtype Body: Scene
+    @SceneBuilder var body: Body { get }
+    init()
+}
+extension App {
+    /// Starts the app on the platform host that was installed in `AppHost.run`.
+    public static func main() { AppHost.run(AnyView(rootView(of: Self()))) }
+}
+
+/// Lets `@State` and similar work in the app struct.
+struct AppBox<A: App>: DynamicPropertyBox { var app: A }
+struct AppView<A: App>: View {
+    var box: AppBox<A>
+    var body: some View { windowView(of: box.app.body) }
+}
+@_spi(Host) @MainActor public func rootView<A: App>(of app: A) -> some View { AppView(box: AppBox(app: app)) }
+
+/// How `App.main()` shows the app. The default prints the accessibility tree, so an app can run
+/// before there is a renderer.
+@_spi(Host) @MainActor public enum AppHost {
+    public static var run: (AnyView) -> Void = { view in
+        let host = ViewHost(size: CGSize(width: 402, height: 874), safeAreaInsets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0), rootView: view)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        print(String(decoding: (try? encoder.encode(host.accessibilityElements())) ?? Data(), as: UTF8.self))
+    }
+}

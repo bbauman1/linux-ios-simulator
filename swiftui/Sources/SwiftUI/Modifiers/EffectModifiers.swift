@@ -1,0 +1,207 @@
+import Foundation
+
+/// Puts the content in a render group of its own and configures the group.
+final class EffectItem: UnaryItem {
+    private let configure: (inout RenderNode) -> Void
+    private let space: AnyHashable?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, space: AnyHashable? = nil, configure: @escaping (inout RenderNode) -> Void) {
+        (self.configure, self.space) = (configure, space)
+        super.init(base, id: id, env: env)
+    }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var inner = context.moved(by: rect.origin)
+        if let space { inner.spaces[space] = inner.origin }
+        var node = RenderNode(id: id, frame: rect)
+        node.children = base.render(in: CGRect(origin: .zero, size: rect.size), p, inner)
+        configure(&node)
+        return [node]
+    }
+}
+extension RenderNode { var bounds: CGRect { CGRect(origin: .zero, size: frame.size) } }
+
+extension View {
+    func effect(_ configure: @escaping (inout RenderNode) -> Void) -> ItemModifierView<Self> { modifyItems { EffectItem($0, id: $1, env: $2, configure: configure) } }
+
+    public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity } }
+    /// Keeps the space but draws nothing and takes no input.
+    public func hidden() -> some View { effect { $0.opacity = 0; $0.accessibility = AccessibilityProperties(isHidden: true) } }
+    public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds) } }
+    public func clipped(antialiased: Bool = false) -> some View { clipShape(Rectangle()) }
+    public func cornerRadius(_ radius: CGFloat, antialiased: Bool = true) -> some View { clipShape(RoundedRectangle(cornerRadius: radius, style: .circular)) }
+    public func blur(radius: CGFloat, opaque: Bool = false) -> some View { effect { $0.blurRadius = radius } }
+    public func shadow(color: Color = Color(white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some View {
+        modifyItems { base, id, env in
+            let shadow = ShadowEffect(color: color.resolve(in: env), radius: radius, offset: CGSize(width: x, height: y))
+            return EffectItem(base, id: id, env: env) { $0.shadow = shadow }
+        }
+    }
+    public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }
+    public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s, y: s, anchor: anchor) }
+    public func scaleEffect(_ s: CGSize, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s.width, y: s.height, anchor: anchor) }
+    public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.rotation(radians: angle.radians, anchor: anchor)) } }
+
+    public func contentShape<S: Shape>(_ shape: S, eoFill: Bool = false) -> some View { effect { $0.contentShape = shape.path(in: $0.bounds) } }
+    public func allowsHitTesting(_ enabled: Bool) -> some View { effect { $0.allowsHitTesting = enabled } }
+    func interactive(_ configure: @escaping @MainActor (Interaction) -> Void) -> some View {
+        modifyItems { base, id, env in
+            let interaction = Interaction()
+            interaction.isEnabled = env.isEnabled
+            configure(interaction)
+            return EffectItem(base, id: id, env: env) { $0.interaction = interaction }
+        }
+    }
+    public func onTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View { interactive { $0.onTap = action; $0.tapCount = count } }
+    public func onLongPressGesture(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10, perform action: @escaping () -> Void, onPressingChanged: ((Bool) -> Void)? = nil) -> some View { interactive { $0.onLongPress = action; $0.onPress = onPressingChanged } }
+    public func coordinateSpace<T: Hashable>(name: T) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: AnyHashable(name)) { _ in } } }
+    public func coordinateSpace(_ name: NamedCoordinateSpace) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: name.name) { _ in } } }
+
+    // MARK: Accessibility
+
+    func accessible(_ change: @escaping (inout AccessibilityProperties) -> Void) -> some View {
+        effect { var properties = $0.accessibility ?? .init(); change(&properties); $0.accessibility = properties }
+    }
+    public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> some View { accessible { $0.element = children.element } }
+    public func accessibilityLabel(_ label: Text) -> some View { modifyItems { base, id, env in
+        let string = label.resolve(in: env).string
+        return EffectItem(base, id: id, env: env) { $0.accessibility = AccessibilityProperties(label: string) }
+    } }
+    public func accessibilityLabel(_ key: LocalizedStringKey) -> some View { accessibilityLabel(Text(key)) }
+    @_disfavoredOverload public func accessibilityLabel<S: StringProtocol>(_ label: S) -> some View { accessibilityLabel(Text(label)) }
+    public func accessibilityValue(_ value: Text) -> some View { modifyItems { base, id, env in
+        let string = value.resolve(in: env).string
+        return EffectItem(base, id: id, env: env) { $0.accessibility = AccessibilityProperties(value: string) }
+    } }
+    public func accessibilityValue(_ key: LocalizedStringKey) -> some View { accessibilityValue(Text(key)) }
+    @_disfavoredOverload public func accessibilityValue<S: StringProtocol>(_ value: S) -> some View { accessibilityValue(Text(value)) }
+    public func accessibilityHint(_ key: LocalizedStringKey) -> some View { self }
+    public func accessibilityIdentifier(_ identifier: String) -> some View { accessible { $0.identifier = identifier } }
+    public func accessibilityHidden(_ hidden: Bool) -> some View { accessible { $0.isHidden = hidden } }
+    public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> some View { accessible {
+        if traits.contains(.isButton) { $0.role = "Button" } else if traits.contains(.isHeader) { $0.role = "Heading" } else if traits.contains(.isImage) { $0.role = "Image" }
+    } }
+
+    // MARK: Animation
+
+    public func animation<V: Equatable>(_ animation: Animation?, value: V) -> some View { AnimatedView(content: self, animation: animation, value: value) }
+    public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View { self }
+}
+public struct AccessibilityChildBehavior: Hashable, Sendable {
+    let element: AccessibilityProperties.Element
+    public static let ignore = Self(element: .ignoreChildren), combine = Self(element: .combineChildren), contain = Self(element: .containChildren)
+}
+public struct AccessibilityTraits: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let isButton = Self(rawValue: 1), isHeader = Self(rawValue: 2), isSelected = Self(rawValue: 4), isImage = Self(rawValue: 8), isLink = Self(rawValue: 16), isStaticText = Self(rawValue: 32)
+}
+
+/// Tags the drawing with an animation on the updates in which `value` changes.
+struct AnimatedView<Content: View, V: Equatable>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, animation: Animation?, value: V
+    func makeNode(_ context: NodeContext) -> Node { AnimatedNode<Content, V>(context) }
+}
+final class AnimatedNode<Content: View, V: Equatable>: Node {
+    private var child: Node?
+    private var active: Animation?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        let old = self.view as! AnimatedView<Content, V>?
+        super.update(view, env)
+        let view = view as! AnimatedView<Content, V>
+        active = old.map { $0.value != view.value } == true ? view.animation : nil
+        child = reconcile(child, view.content, env)
+    }
+    override func makeItems() -> [LayoutItem] {
+        let animation = active
+        active = nil
+        return super.makeItems().map { EffectItem($0, id: host.itemID(id, $0.id), env: env) { $0.animation = animation } }
+    }
+}
+
+// MARK: - Geometry
+
+public struct NamedCoordinateSpace: Hashable { let name: AnyHashable }
+public struct LocalCoordinateSpace: Hashable { }
+public struct GlobalCoordinateSpace: Hashable { }
+public enum CoordinateSpace: Hashable { case global, local, named(AnyHashable) }
+public protocol CoordinateSpaceProtocol { var coordinateSpace: CoordinateSpace { get } }
+extension NamedCoordinateSpace: CoordinateSpaceProtocol { public var coordinateSpace: CoordinateSpace { .named(name) } }
+extension LocalCoordinateSpace: CoordinateSpaceProtocol { public var coordinateSpace: CoordinateSpace { .local } }
+extension GlobalCoordinateSpace: CoordinateSpaceProtocol { public var coordinateSpace: CoordinateSpace { .global } }
+extension CoordinateSpaceProtocol where Self == GlobalCoordinateSpace { public static var global: Self { .init() } }
+extension CoordinateSpaceProtocol where Self == LocalCoordinateSpace { public static var local: Self { .init() } }
+extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace { public static func named(_ name: some Hashable) -> Self { .init(name: AnyHashable(name)) } }
+
+public struct GeometryProxy: Equatable {
+    public let size: CGSize
+    public let safeAreaInsets: EdgeInsets
+    let origin: CGPoint
+    let spaces: [AnyHashable: CGPoint]
+    @_disfavoredOverload
+    public func frame(in space: CoordinateSpace) -> CGRect {
+        switch space {
+        case .local: return CGRect(origin: .zero, size: size)
+        case .global: return CGRect(origin: origin, size: size)
+        case .named(let name): return CGRect(origin: origin - (spaces[name] ?? .zero), size: size)
+        }
+    }
+    public func frame(in space: some CoordinateSpaceProtocol) -> CGRect { frame(in: space.coordinateSpace) }
+}
+public struct GeometryReader<Content: View>: View, PrimitiveView {
+    public typealias Body = Never
+    public var content: (GeometryProxy) -> Content
+    public init(@ViewBuilder content: @escaping (GeometryProxy) -> Content) { self.content = content }
+    func makeNode(_ context: NodeContext) -> Node { GeometryNode<Content>(context) }
+}
+/// Builds its content during layout, once the size is known.
+final class GeometryNode<Content: View>: EvaluatingNode {
+    private var child: Node?
+    private var proxy: GeometryProxy?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    private var isStale = true
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        isStale = true
+    }
+    override func reevaluate() {
+        guard let proxy else { return }
+        isStale = false
+        let content = (view as! GeometryReader<Content>).content
+        child = reconcile(child, evaluate { content(proxy) }, env)
+    }
+    func content(for proxy: GeometryProxy) -> [LayoutItem] {
+        if isStale || proxy != self.proxy {
+            self.proxy = proxy
+            reevaluate()
+        }
+        return child?.items ?? []
+    }
+    override func makeItems() -> [LayoutItem] { [GeometryItem(id: host.itemID(id, 0), env: env) { [unowned self] in content(for: $0) }] }
+}
+final class GeometryItem: LayoutItem {
+    let env: EnvironmentValues, content: (GeometryProxy) -> [LayoutItem]
+    init(id: Int, env: EnvironmentValues, content: @escaping (GeometryProxy) -> [LayoutItem]) {
+        (self.env, self.content) = (env, content)
+        super.init(id: id)
+    }
+    override func computeSize(_ p: ProposedViewSize) -> CGSize { p.replacingUnspecifiedDimensions() }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let origin = context.origin + rect.origin, safe = context.safeArea
+        let insets = EdgeInsets(top: origin.y <= safe.minY ? safe.minY - context.container.minY : 0, leading: origin.x <= safe.minX ? safe.minX - context.container.minX : 0,
+                                bottom: origin.y + rect.height >= safe.maxY ? context.container.maxY - safe.maxY : 0,
+                                trailing: origin.x + rect.width >= safe.maxX ? context.container.maxX - safe.maxX : 0)
+        let items = content(GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: context.spaces))
+        // Children go to the top leading corner, one over the other.
+        return items.flatMap { item -> [RenderNode] in
+            let offer = ProposedViewSize(rect.size), size = item.size(offer)
+            let x = env.layoutDirection == .rightToLeft ? rect.maxX - size.width : rect.minX
+            return item.render(in: CGRect(x: x, y: rect.minY, width: size.width, height: size.height), offer, context)
+        }
+    }
+}
+extension View {
+    public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View {
+        background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { _, new in action(new) } } }
+    }
+}

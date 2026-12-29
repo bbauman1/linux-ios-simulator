@@ -1,0 +1,159 @@
+import Foundation
+
+public struct ButtonRole: Equatable, Sendable {
+    let name: String
+    public static let destructive = Self(name: "destructive"), cancel = Self(name: "cancel")
+}
+/// Type-erased content that a style receives.
+public struct StyleContent: View {
+    let view: AnyView
+    public var body: some View { view }
+}
+public struct ButtonStyleConfiguration {
+    public typealias Label = StyleContent
+    public let role: ButtonRole?, label: Label, isPressed: Bool
+}
+public struct PrimitiveButtonStyleConfiguration {
+    public typealias Label = StyleContent
+    public let role: ButtonRole?, label: Label
+    let action: () -> Void
+    public func trigger() { action() }
+}
+@MainActor @preconcurrency
+public protocol ButtonStyle {
+    associatedtype Body: View
+    typealias Configuration = ButtonStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+@MainActor @preconcurrency
+public protocol PrimitiveButtonStyle {
+    associatedtype Body: View
+    typealias Configuration = PrimitiveButtonStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+
+/// Holds a style so that its own `@Environment` and `@State` properties work.
+struct StyleBox<Style>: DynamicPropertyBox { var style: Style }
+private struct PressStyleBody<S: ButtonStyle>: View {
+    var box: StyleBox<S>
+    let configuration: ButtonStyleConfiguration
+    var body: some View { box.style.makeBody(configuration: configuration) }
+}
+private struct PressStyleAdapter<S: ButtonStyle>: PrimitiveButtonStyle {
+    let style: S
+    func makeBody(configuration: Configuration) -> some View { PressableButton(style: style, configuration: configuration) }
+}
+private struct PressableButton<S: ButtonStyle>: View {
+    let style: S, configuration: PrimitiveButtonStyleConfiguration
+    @State private var isPressed = false
+    var body: some View {
+        PressStyleBody(box: StyleBox(style: style), configuration: .init(role: configuration.role, label: configuration.label, isPressed: isPressed))
+            .buttonBehavior(configuration.action) { isPressed = $0 }
+    }
+}
+private struct TriggerStyleBody<S: PrimitiveButtonStyle>: View {
+    var box: StyleBox<S>
+    let configuration: PrimitiveButtonStyleConfiguration
+    var body: some View { box.style.makeBody(configuration: configuration) }
+}
+extension View {
+    func buttonBehavior(_ action: @escaping () -> Void, onPress: ((Bool) -> Void)? = nil) -> some View {
+        modifyItems { base, id, env in
+            let interaction = Interaction()
+            interaction.isEnabled = env.isEnabled
+            interaction.onTap = action
+            interaction.onPress = onPress
+            interaction.fillsRow = true
+            return EffectItem(base, id: id, env: env) {
+                $0.interaction = interaction
+                $0.accessibility = AccessibilityProperties(element: .combineChildren, role: "Button", isDisabled: !env.isEnabled)
+            }
+        }
+    }
+}
+
+public struct PlainButtonStyle: ButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.75 : 1) }
+}
+public struct BorderlessButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(Color.tertiary))
+            .opacity(configuration.isPressed ? 0.2 : 1)
+    }
+}
+public typealias DefaultButtonStyle = BorderlessButtonStyle
+public enum ControlSize: Hashable, CaseIterable, Sendable { case mini, small, regular, large, extraLarge }
+private struct ControlSizeKey: EnvironmentKey { static var defaultValue: ControlSize { .regular } }
+extension EnvironmentValues { public var controlSize: ControlSize { get { self[ControlSizeKey.self] } set { self[ControlSizeKey.self] = newValue } } }
+extension View { public func controlSize(_ size: ControlSize) -> some View { environment(\.controlSize, size) } }
+
+struct FilledButtonBody: View {
+    let configuration: ButtonStyleConfiguration, isProminent: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var size
+    var body: some View {
+        let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
+        let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())
+        let label = isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(Color.tertiary)
+        let fill = !isEnabled ? AnyShapeStyle(Color.fill) : isProminent ? tint : AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15))
+        configuration.label
+            .foregroundStyle(label)
+            .padding(EdgeInsets(top: padding.v, leading: padding.h, bottom: padding.v, trailing: padding.h))
+            .background(fill, in: RoundedRectangle(cornerRadius: padding.radius))
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+public struct BorderedButtonStyle: ButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View { FilledButtonBody(configuration: configuration, isProminent: false) }
+}
+public struct BorderedProminentButtonStyle: ButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View { FilledButtonBody(configuration: configuration, isProminent: true) }
+}
+extension ButtonStyle where Self == PlainButtonStyle { public static var plain: Self { .init() } }
+extension ButtonStyle where Self == BorderlessButtonStyle {
+    public static var automatic: Self { .init() }
+    public static var borderless: Self { .init() }
+}
+extension ButtonStyle where Self == BorderedButtonStyle { public static var bordered: Self { .init() } }
+extension ButtonStyle where Self == BorderedProminentButtonStyle { public static var borderedProminent: Self { .init() } }
+
+struct AnyButtonStyle {
+    let make: @MainActor (PrimitiveButtonStyleConfiguration) -> AnyView
+    @MainActor init<S: PrimitiveButtonStyle>(_ style: S) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), configuration: $0)) } }
+    @MainActor init<S: ButtonStyle>(_ style: S) { self.init(PressStyleAdapter(style: style)) }
+}
+private struct ButtonStyleKey: EnvironmentKey { static var defaultValue: AnyButtonStyle? { nil } }
+extension EnvironmentValues { var buttonStyle: AnyButtonStyle? { get { self[ButtonStyleKey.self] } set { self[ButtonStyleKey.self] = newValue } } }
+extension View {
+    public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View { environment(\.buttonStyle, AnyButtonStyle(style)) }
+    public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View { environment(\.buttonStyle, AnyButtonStyle(style)) }
+}
+
+public struct Button<Label: View>: View {
+    let role: ButtonRole?, action: @MainActor () -> Void, label: Label
+    @Environment(\.buttonStyle) private var style
+    public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
+    public var body: some View {
+        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: AnyView(label)), action: action))
+    }
+}
+extension Button where Label == Text {
+    public init(_ title: LocalizedStringKey, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
+}
+extension Button where Label == SwiftUI.Label<Text, Image> {
+    public init(_ title: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
+}
+public struct Link<Label: View>: View {
+    let url: URL, label: Label
+    @Environment(\.openURL) private var openURL
+    public init(destination: URL, @ViewBuilder label: () -> Label) { (url, self.label) = (destination, label()) }
+    public var body: some View { Button(action: { openURL(url) }) { label } }
+}
+extension Link where Label == Text { public init(_ title: LocalizedStringKey, destination: URL) { self.init(destination: destination) { Text(title) } } }

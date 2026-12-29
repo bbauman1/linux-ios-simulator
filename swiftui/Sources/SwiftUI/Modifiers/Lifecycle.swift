@@ -1,0 +1,170 @@
+import Foundation
+
+/// Calls back as its content appears, disappears and gets a new `value`.
+struct LifecycleView<Content: View, V: Equatable>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, value: V
+    var appear: (@MainActor () -> Void)?
+    var disappear: (@MainActor () -> Void)?
+    var change: (@MainActor (V, V) -> Void)?
+    var isInitial = false
+    /// Runs for as long as the content is shown, and restarts when `value` changes.
+    var task: (@Sendable () async -> Void)?
+    var priority: TaskPriority?
+    func makeNode(_ context: NodeContext) -> Node { LifecycleNode<Content, V>(context) }
+}
+final class LifecycleNode<Content: View, V: Equatable>: Node {
+    private var child: Node?
+    private var task: Task<Void, Never>?
+    private var hasAppeared = false
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    private var current: LifecycleView<Content, V> { view as! LifecycleView<Content, V> }
+
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        let old = self.view as! LifecycleView<Content, V>?
+        super.update(view, env)
+        let new = current
+        child = reconcile(child, new.content, env)
+        if let old {
+            guard old.value != new.value else { return }
+            host.scheduleAfterLayout { [weak self] in
+                guard self?.isMounted == true else { return }
+                new.change?(old.value, new.value)
+                if new.task != nil { self?.startTask() }
+            }
+        } else {
+            host.scheduleAfterLayout { [weak self] in
+                guard let self, isMounted else { return }
+                hasAppeared = true
+                current.appear?()
+                if new.isInitial { new.change?(new.value, new.value) }
+                if new.task != nil { startTask() }
+            }
+        }
+    }
+    private func startTask() {
+        task?.cancel()
+        guard let work = current.task else { return }
+        task = Task(priority: current.priority) { await work() }
+    }
+    override func willUnmount() {
+        super.willUnmount()
+        task?.cancel()
+        if hasAppeared, let disappear = current.disappear { host.scheduleAfterLayout(disappear) }
+    }
+}
+extension View {
+    public func onAppear(perform action: (() -> Void)? = nil) -> some View { LifecycleView(content: self, value: 0, appear: action) }
+    public func onDisappear(perform action: (() -> Void)? = nil) -> some View { LifecycleView(content: self, value: 0, disappear: action) }
+    public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (_ oldValue: V, _ newValue: V) -> Void) -> some View {
+        LifecycleView(content: self, value: value, change: action, isInitial: initial)
+    }
+    public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some View {
+        LifecycleView(content: self, value: value, change: { _, _ in action() }, isInitial: initial)
+    }
+    public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some View {
+        LifecycleView(content: self, value: value, change: { _, new in action(new) })
+    }
+    public func task(priority: TaskPriority = .userInitiated, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
+        LifecycleView(content: self, value: 0, task: action, priority: priority)
+    }
+    public func task<T: Equatable>(id value: T, priority: TaskPriority = .userInitiated, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
+        LifecycleView(content: self, value: value, task: action, priority: priority)
+    }
+    public func onReceive<P: Publisher>(_ publisher: P, perform action: @escaping (P.Output) -> Void) -> some View where P.Failure == Never {
+        ReceiveView(content: self, publisher: publisher, action: action)
+    }
+    public func id<ID: Hashable>(_ id: ID) -> some View { IdentifiedView(content: self, id: id) }
+}
+struct ReceiveView<Content: View, P: Publisher>: View, PrimitiveView where P.Failure == Never {
+    typealias Body = Never
+    let content: Content, publisher: P, action: (P.Output) -> Void
+    func makeNode(_ context: NodeContext) -> Node { ReceiveNode<Content, P>(context) }
+}
+final class ReceiveNode<Content: View, P: Publisher>: Node where P.Failure == Never {
+    private var child: Node?
+    private var subscription: AnyCancellable?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        let view = view as! ReceiveView<Content, P>
+        child = reconcile(child, view.content, env)
+        // Subscribe once. The latest action is looked up for each value.
+        if subscription == nil {
+            subscription = view.publisher.sink { [weak self] value in
+                onMain { (self?.view as! ReceiveView<Content, P>?)?.action(value) }
+            }
+        }
+    }
+    override func willUnmount() { subscription = nil }
+}
+/// Replaces its content, and with it all state, when the id changes.
+struct IdentifiedView<Content: View, ID: Hashable>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, id: ID
+    func makeNode(_ context: NodeContext) -> Node { IdentifiedNode<Content, ID>(context) }
+}
+final class IdentifiedNode<Content: View, ID: Hashable>: Node {
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        let old = self.view as! IdentifiedView<Content, ID>?
+        super.update(view, env)
+        let view = view as! IdentifiedView<Content, ID>
+        if let old, old.id != view.id {
+            child?.unmount()
+            child = nil
+        }
+        child = reconcile(child, view.content, env)
+    }
+}
+
+// MARK: - Preferences
+
+public protocol PreferenceKey {
+    associatedtype Value
+    static var defaultValue: Value { get }
+    static func reduce(value: inout Value, nextValue: () -> Value)
+}
+extension PreferenceKey where Value: ExpressibleByNilLiteral { public static var defaultValue: Value { nil } }
+
+struct PreferenceView<Content: View, K: PreferenceKey>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content
+    /// Turns the content's own value into the value passed up.
+    let transform: (K.Value?) -> K.Value?
+    var observe: (@MainActor (K.Value) -> Void)?
+    var isSame: ((K.Value, K.Value) -> Bool)?
+    func makeNode(_ context: NodeContext) -> Node { PreferenceNode<Content, K>(context) }
+}
+final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
+    private var child: Node?
+    private var last: K.Value?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    private var current: PreferenceView<Content, K> { view as! PreferenceView<Content, K> }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        child = reconcile(child, current.content, env)
+        guard current.observe != nil else { return }
+        host.observePreferences(self) { [unowned self] in
+            let value = child?.preference(K.self) ?? K.defaultValue
+            if let last, current.isSame?(last, value) == true { return }
+            last = value
+            current.observe?(value)
+        }
+    }
+    override func preference<Other: PreferenceKey>(_ key: Other.Type) -> Other.Value? {
+        guard key == K.self else { return super.preference(key) }
+        return current.transform(super.preference(K.self)) as! Other.Value?
+    }
+    override func willUnmount() { host.stopObservingPreferences(self) }
+}
+extension View {
+    public func preference<K: PreferenceKey>(key: K.Type = K.self, value: K.Value) -> some View { PreferenceView<Self, K>(content: self, transform: { _ in value }) }
+    public func transformPreference<K: PreferenceKey>(_ key: K.Type = K.self, _ callback: @escaping (inout K.Value) -> Void) -> some View {
+        PreferenceView<Self, K>(content: self, transform: { var value = $0 ?? K.defaultValue; callback(&value); return value })
+    }
+    public func onPreferenceChange<K: PreferenceKey>(_ key: K.Type = K.self, perform action: @escaping (K.Value) -> Void) -> some View where K.Value: Equatable {
+        PreferenceView<Self, K>(content: self, transform: { $0 }, observe: action, isSame: ==)
+    }
+}

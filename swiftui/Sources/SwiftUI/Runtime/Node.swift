@@ -17,7 +17,7 @@ class Node {
     private(set) var view: (any View)?
     private(set) var env = EnvironmentValues()
     private(set) var isMounted = true
-    private var itemCache: (epoch: Int, items: [LayoutItem])?
+    private var itemCache: [LayoutItem]?
 
     init(_ context: NodeContext) {
         host = context.host
@@ -33,6 +33,7 @@ class Node {
     func update(_ view: any View, _ env: EnvironmentValues) {
         self.view = view
         self.env = env
+        itemCache = nil
     }
 
     func willUnmount() {}
@@ -60,10 +61,19 @@ class Node {
     /// The things this node contributes to the nearest layout container. A `Group` or `ForEach`
     /// contributes one item per child, an `EmptyView` none.
     final var items: [LayoutItem] {
-        if let itemCache, itemCache.epoch == host.epoch { return itemCache.items }
+        if let itemCache { return itemCache }
         let items = makeItems()
-        itemCache = (host.epoch, items)
+        itemCache = items
         return items
+    }
+    /// Drops the items built from this node, here and in every ancestor. An update that starts at
+    /// the parent does not need this, because `update` clears each node on its way down.
+    final func invalidateLayout() {
+        var node: Node? = self
+        while let current = node {
+            current.itemCache = nil
+            node = current.parent
+        }
     }
     func makeItems() -> [LayoutItem] { children.flatMap(\.items) }
 
