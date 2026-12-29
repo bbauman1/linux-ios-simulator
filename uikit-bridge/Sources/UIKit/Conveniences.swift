@@ -9,6 +9,13 @@ extension UIAction {
         if state != .off { self.state = state }
     }
 }
+extension UIBarButtonItem {
+    public convenience init(title: String? = nil, image: UIImage? = nil, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
+        self.init(primaryAction: primaryAction, menu: menu)
+        if let title { self.title = title }
+        if let image { self.image = image }
+    }
+}
 // `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
 extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
 extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
@@ -42,8 +49,9 @@ public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kS
 
 // UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
 extension UIView: UIAppearance, UIAppearanceContainer {}
+extension UIBarItem: UIAppearance {}
 extension UIViewController: UIAppearanceContainer {}
-extension UIAppearance where Self: UIView {
+extension UIAppearance where Self: _SIMObject {
     public static func appearance() -> Self { appearance(whenContainedInInstancesOf: []) }
     public static func appearance(whenContainedInInstancesOf containers: [any UIAppearanceContainer.Type]) -> Self {
         let c = _classes.objc(for: Self.self), s = so_sel("appearanceWhenContainedInInstancesOfClasses:")

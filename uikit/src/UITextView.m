@@ -23,6 +23,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   BOOL _editing, _quiet;
   CGFloat _upDownX, _layoutWidth;  // where up and down keep to; -1 when nothing is kept
 }
+@synthesize inputView = _inputView, inputAccessoryView = _inputAccessoryView;
 @dynamic delegate;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)u { return [self new]; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f textContainer:nil]; }
@@ -312,7 +313,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   if (![self becomeFirstResponder] || !_storage.length) return;
   NSInteger at = [self closestPositionToPoint:p]->_at;
   if (t.tapCount >= 3) self.selectedRange = [_storage.string paragraphRangeForRange:NSMakeRange((NSUInteger)at, 0)];
-  else if (t.tapCount == 2) { SrRange w = sr_text_layout_word_at([_layoutManager simLayoutFor:_container], at); self.selectedRange = NSMakeRange((NSUInteger)w.location, (NSUInteger)w.length); }
+  else if (t.tapCount == 2) self.selectedRange = [_layoutManager simWordAt:(NSUInteger)at];
   else self.selectedRange = NSMakeRange((NSUInteger)at, 0);
 }
 // Links and attachments, in text that can't be edited.
@@ -354,8 +355,8 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
     if (_textAlignment == NSTextAlignmentCenter) x += room / 2; else if (_textAlignment == NSTextAlignmentRight) x += room - 2;
     return CGRectMake(x, y, 2, h);
   }
-  SrRect c = sr_text_layout_caret([_layoutManager simLayoutFor:_container], p->_at);
-  return CGRectMake(round((x + c.origin.x) * k) / k, y + c.origin.y, 2, c.size.height > 0 ? c.size.height : h);
+  CGRect c = [_layoutManager simCaretAt:(NSUInteger)p->_at];
+  return CGRectMake(round((_textContainerInset.left + c.origin.x) * k) / k, y + c.origin.y, 2, c.size.height > 0 ? c.size.height : h);
 }
 - (CGRect)firstRectForRange:(UITextRange *)r {
   __block CGRect first = CGRectNull;
@@ -364,7 +365,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 }
 - (UITextPosition *)closestPositionToPoint:(CGPoint)p {
   if (!_storage.length) return SIMPosition(0);
-  return SIMPosition(sr_text_layout_index_at([_layoutManager simLayoutFor:_container], sr_point(p.x - _textContainerInset.left - _container.lineFragmentPadding, p.y - _textContainerInset.top)));
+  return SIMPosition((NSInteger)[_layoutManager simIndexAt:CGPointMake(p.x - _textContainerInset.left, p.y - _textContainerInset.top) in:_container]);
 }
 - (void)copy:(id)s { if (_selection.length && !_secureTextEntry) UIPasteboard.generalPasteboard.string = [_storage.string substringWithRange:_selection]; }
 - (void)cut:(id)s { if (_selection.length && _editing && !_secureTextEntry) { [self copy:s]; [self deleteBackward]; } }
