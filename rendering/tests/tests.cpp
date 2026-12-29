@@ -886,8 +886,45 @@ static void animations() {
     sr_release(l);
 }
 
+// From the second time on, an image that keeps its size is drawn from a scaled copy. That must not show.
+static void repeated_images() {
+    const int n = 300;
+    std::vector<uint8_t> photo((size_t)n * n * 4);
+    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+        uint8_t *p = &photo[(size_t)(y * n + x) * 4];
+        p[0] = (uint8_t)(x * 255 / n), p[1] = (uint8_t)(y * 255 / n), p[2] = (x / 20 + y / 20) % 2 ? 255 : 0, p[3] = 255;
+    }
+    SrImage *image = sr_image_create_rgba(photo.data(), n, n, n * 4, true, 1);
+    const SrRect places[] = {sr_rect(10, 10, 80, 80), sr_rect(10.25, 9.5, 77.3, 61.7), sr_rect(-20, 60, 140, 70)};
+    for (const SrRect &place : places) for (int round = 0; round < 2; round++) for (double alpha : {1.0, 0.5}) {
+        Pixels frames[3];
+        for (Pixels &frame : frames) {
+            SrContext *c = sr_context_create_bitmap(300, 300, 3);
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, sr_rect(0, 0, 100, 100));
+            if (round) {
+                SrPath *clip = sr_path_create();
+                sr_path_add_rounded_rect(clip, sr_rect(15, 15, 70, 70), 12, 12);
+                sr_context_clip_path(c, clip, false);
+                sr_release(clip);
+            }
+            sr_context_set_alpha(c, alpha);
+            sr_context_draw_image(c, image, place);
+            SrImage *shot = sr_context_copy_image(c);
+            frame = read(shot);
+            sr_release(shot); sr_release(c);
+        }
+        for (int k = 1; k < 3; k++) {
+            int most = 0;
+            for (size_t i = 0; i < frames[0].v.size(); i++) most = std::max(most, std::abs(frames[0].v[i] - frames[k].v[i]));
+            CHECK(most <= 2);
+        }
+    }
+    sr_release(image);
+}
+
 int main() {
-    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks();
+    paths(); corners(); texts(); contexts(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

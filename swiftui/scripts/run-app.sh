@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds a SwiftUI test app from its unmodified sources and plays its flow.json.
 # usage: SIMRENDER_DIR=<engine> SIMSYMBOLS_DIR=<icons> scripts/run-app.sh <app folder> <output folder> [light|dark] [iphone17|iphone16]
+# CONFIGURATION=release builds with optimization, and SIM_FRAME_TIMES=200 times frames of scrolling instead of playing the script.
 set -euo pipefail
 app=$(realpath "$1"); mkdir -p "$2"; out=$(realpath "$2"); scheme=${3:-light}; device=${4:-iphone17}
 : "${SIMRENDER_DIR:?folder with the include/ and lib/ of the rendering engine}" "${SIMSYMBOLS_DIR:?folder with the include/ and lib/ of the icon library}"
@@ -8,8 +9,8 @@ cd "$(dirname "$0")/.."
 name=App_$(basename "$app" | tr -c 'A-Za-z0-9\n' '_')
 rm -rf .apps && mkdir -p ".apps/$name"
 (cd "$app/Sources" && find . -name '*.swift' -print0 | xargs -0 cp --parents -t "$OLDPWD/.apps/$name")
-swift build --manifest-cache none --product "$name" 2>&1 | grep -E 'error:|Compiling|Build of' | sort -u && [ "${PIPESTATUS[0]}" = 0 ] || { echo "$name did not build"; exit 1; }
-bin=$(swift build --manifest-cache none --show-bin-path)/$name
+swift build -c "${CONFIGURATION:-debug}" --manifest-cache none --product "$name" 2>&1 | grep -E 'error:|Compiling|Build of' | sort -u && [ "${PIPESTATUS[0]}" = 0 ] || { echo "$name did not build"; exit 1; }
+bin=$(swift build -c "${CONFIGURATION:-debug}" --manifest-cache none --show-bin-path)/$name
 # Resources sit next to the binary, where Bundle.main looks for them.
 bundle=$(mktemp -d); trap 'rm -rf "$bundle"' EXIT
 cp "$bin" "$bundle/"; bin=$bundle/$name

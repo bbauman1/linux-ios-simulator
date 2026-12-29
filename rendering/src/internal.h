@@ -108,6 +108,8 @@ inline SrRect sr(const SkRect &r) { return {{r.x(), r.y()}, {r.width(), r.height
 
 SkBlendMode blend_mode(int mode);
 SkSamplingOptions sampling(int filter);
+// Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again.
+void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &);
 sk_sp<SkColorFilter> tint_filter(SkColor4f);
 sk_sp<SkColorFilter> matrix_filter(const double *matrix20);
 sk_sp<SkSurface> make_surface(int w, int h);
