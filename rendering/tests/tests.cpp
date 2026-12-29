@@ -326,6 +326,16 @@ static void apple_details() {
 }
 
 static void materials() {
+    // Thicker materials let less of the backdrop through.
+    for (bool dark : {false, true}) {
+        double before = 1;
+        for (int k = SR_MATERIAL_ULTRA_THIN; k <= SR_MATERIAL_THICK; k++) {
+            SrMaterial m = sr_material_system((SrMaterialKind)k, dark);
+            double range = m.curve[8] - m.curve[0];
+            CHECK(range < before && m.chroma > 0 && m.blur_radius > 20);
+            before = range;
+        }
+    }
     // Left half black, right half red, seen through the bar material.
     SrLayer *root = sr_layer_create(SR_LAYER_PLAIN), *red = sr_layer_create(SR_LAYER_PLAIN), *bar = sr_layer_create(SR_LAYER_PLAIN);
     sr_layer_set_frame(root, sr_rect(0, 0, 200, 60));
