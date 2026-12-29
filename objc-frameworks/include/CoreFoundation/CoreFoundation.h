@@ -238,3 +238,6 @@ CF_EXPORT const double kCFCoreFoundationVersionNumber;
 #import <CoreGraphics/CoreGraphics.h>
 #define CGDataProviderCreateWithCFData(d) CGDataProviderCreateWithNSData((__bridge NSData *)(CFDataRef)(d))
 #define CGDataProviderCopyData(p) ((__bridge_retained CFDataRef)CGDataProviderCopyNSData(p))
+#include <libkern/OSByteOrder.h>
+#include <CoreFoundation/CFSocket.h>
+#include <CoreFoundation/CFStream.h>
