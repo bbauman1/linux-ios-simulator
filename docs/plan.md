@@ -20,6 +20,7 @@ Background: `/mnt/project-files/linux-ios-simulator-brief.md`.
 | F. Test apps and references | Create iOS test apps | No | In progress | Brett's Mac |
 | G. Agent API and browser viewer | Build browser viewer and agent controls | No | First version done | - |
 | H. Icons | Build open replacements for SF Symbols | No | Started. Phosphor Icons (MIT) and our own drawings, used by UIKit and SwiftUI | - |
+| I. Apple non-UI modules | (frameworks thread) | No | Started. `os`, CommonCrypto, CryptoKit, Darwin and similar, first with stock Swift 6.3.3 | A for modules with `@objc` API |
 
 ## Why UIKit can start now
 Write UIKit in Objective-C / Objective-C++, with stock clang and `libobjc2`. Checked on 2026-12-29: subclassing `NSObject`, target-action, KVO, blocks and ARC all ran on Linux with GNUstep Foundation. Swift apps then see UIKit through its headers. The custom compiler is needed only when a Swift app subclasses or calls it.
@@ -43,12 +44,13 @@ Versions: Swift 6.3 (stock `swift:6.3.3-noble` Docker image for pure Swift), cla
 In this order:
 1. A `swiftc` that compiles `@objc` classes, for `simbuild`'s toolchain file (`objcInterop: true`).
 2. `test-apps/01-hello-uikit` compiled in Swift against `uikit/`. This is the first full proof.
-3. A `Darwin` module for packages that import it.
-4. `os(iOS)` and `targetEnvironment(simulator)` true, if cheap. Until then `simbuild` rewrites them in copied sources.
+3. `os(iOS)` and `targetEnvironment(simulator)` true, if cheap. Until then `simbuild` rewrites them in copied sources.
 
 The Swift half of UIKit (`UIApplicationDelegate.main()`, renames, closure conveniences) lives in `uikit/overlay/`. The UIKit thread writes it and the compiler thread compiles it.
 
-Open: Swift Foundation 6.3.3 crashed on a `.stringsdict` plural lookup in `simbuild`'s test. No owner yet; the choice of Foundation is decided after proof 2.
+Open: Swift Foundation 6.3.3 crashed on a `.stringsdict` plural lookup in `simbuild`'s test. The frameworks thread is looking for the cause, read-only. Which Foundation we use is decided after proof 2; until then nobody patches one.
+
+The `Darwin` module moved to the frameworks thread (track I).
 
 ## Order of joining up
 1. B draws a static layer tree to PNG.
@@ -74,6 +76,7 @@ Repository: https://github.com/bbauman1/linux-ios-simulator (private). One top-l
 | `uikit/` | E | Objective-C UIKit, public headers, tests |
 | `test-apps/` | F | One folder per app, with `reference/` screenshots and accessibility trees |
 | `symbols/` | H | Open icon set that replaces SF Symbols (branch `symbols/open-icons`) |
+| `frameworks/` | I | Clean-room versions of Apple's non-UI modules |
 | `viewer/` | G | Agent API server and browser viewer |
 | `contracts/` | shared | Renderer C header, build plan schema, accessibility tree schema |
 | `docs/` | plan | This plan and design notes |
