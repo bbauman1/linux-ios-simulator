@@ -122,6 +122,17 @@ before the swipe, which makes no clear difference. What the logs show:
 - With release speed v in points per second and k = -1000 ln(decelerationRate), the scroll goes on for about (v - 10) / k
   points, as if it stopped at 10 points per second.
 
+## Alignment guides
+
+`alignment-probe` shows whether an explicit alignment guide inside a SwiftUI stack moves the stack's own background and
+overlay on iOS 18.0. `scripts/capture_alignment.sh` writes `alignment-probe/reference/iphone16-ios18.0/<case>.png`, and
+`<case>-guide.png` and `.txt` with what the stack reports to its parent. The cases are in the Swift file.
+
+- Guides for `VerticalAlignment.center` and `HorizontalAlignment.leading` on a child do not pass up through the stacks: the
+  stack reports `nil`, and its background and overlay use its plain center or leading edge (cases A to D).
+- A guide for a custom alignment does pass up through the same `HStack` and `VStack`, and moves the overlay (case F).
+- A guide directly on the view that has the overlay moves it (case E).
+
 ## flow.json
 
 `scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,
