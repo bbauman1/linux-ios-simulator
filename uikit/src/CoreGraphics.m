@@ -21,7 +21,6 @@ CGFloat CGRectGetMidY(CGRect r) { return r.origin.y + r.size.height / 2; }
 CGFloat CGRectGetMaxY(CGRect r) { r = CGRectStandardize(r); return r.origin.y + r.size.height; }
 CGFloat CGRectGetWidth(CGRect r) { return fabs(r.size.width); }
 CGFloat CGRectGetHeight(CGRect r) { return fabs(r.size.height); }
-const CGRect CGRectInfinite = {{-DBL_MAX / 2, -DBL_MAX / 2}, {DBL_MAX, DBL_MAX}};
 bool CGRectIsInfinite(CGRect r) { return CGRectEqualToRect(r, CGRectInfinite); }
 bool CGRectIsNull(CGRect r) { return isinf(r.origin.x) || isinf(r.origin.y); }
 bool CGRectIsEmpty(CGRect r) { return CGRectIsNull(r) || r.size.width == 0 || r.size.height == 0; }

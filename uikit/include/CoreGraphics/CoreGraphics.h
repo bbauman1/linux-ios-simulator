@@ -60,7 +60,6 @@ CG_EXTERN CGFloat CGRectGetWidth(CGRect r);
 CG_EXTERN CGFloat CGRectGetHeight(CGRect r);
 CG_EXTERN bool CGRectIsNull(CGRect r);
 CG_EXTERN bool CGRectIsInfinite(CGRect r);
-CG_EXTERN const CGRect CGRectInfinite;
 CG_EXTERN bool CGRectIsEmpty(CGRect r);
 CG_EXTERN bool CGRectEqualToRect(CGRect a, CGRect b);
 CG_EXTERN bool CGRectContainsPoint(CGRect r, CGPoint p);
