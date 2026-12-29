@@ -1,4 +1,6 @@
 {
   "moduleSearchPaths": ["/mnt/project-files/swiftui/lib"],
-  "librarySearchPaths": ["/mnt/project-files/swiftui/lib"]
+  "librarySearchPaths": ["/mnt/project-files/swiftui/lib"],
+  "runtimeLibraryPaths": ["/mnt/project-files/rendering/lib", "/mnt/project-files/symbols/lib"],
+  "environment": { "SWIFTUI_HOST": "/mnt/project-files/swiftui/lib/libSimRenderHost.so" }
 }

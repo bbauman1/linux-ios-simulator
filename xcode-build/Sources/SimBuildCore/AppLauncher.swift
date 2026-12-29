@@ -1,0 +1,66 @@
+import Foundation
+
+/// Starts a built app with its own home folder, as iOS does.
+public struct AppLauncher {
+    public var executable: String
+    /// The app's home folder. Kept between runs, so that saved data is still there.
+    public var container: String
+    public var toolchain: Toolchain
+
+    private static let marker = ".simbuild-container"
+
+    public init(product: BuiltProduct, dataFolder: String, toolchain: Toolchain) throws {
+        guard product.kind == .application, let executable = product.executable else {
+            throw SimBuildError("\(product.target) is not an app that can be run")
+        }
+        self.executable = executable
+        container = dataFolder
+        self.toolchain = toolchain
+    }
+
+    /// Creates the folders that iOS promises. With `reset`, removes what earlier runs saved.
+    public func prepareContainer(reset: Bool = false) throws {
+        let files = FileManager.default
+        let marker = container.appending(path: Self.marker)
+        if reset, files.fileExists(atPath: container) {
+            // --data can name any folder, so only empty one that was made here.
+            guard files.fileExists(atPath: marker) else {
+                throw SimBuildError("not resetting \(container), because simbuild did not create it")
+            }
+            try files.removeItem(atPath: container)
+        }
+        let isNew = !files.fileExists(atPath: container)
+        for folder in ["Documents", "Library/Caches", "Library/Preferences", "tmp"] {
+            try files.createDirectory(atPath: container.appending(path: folder), withIntermediateDirectories: true)
+        }
+        if isNew { try Data().write(to: URL(fileURLWithPath: marker)) }
+    }
+
+    public func environment(_ inherited: [String: String]) -> [String: String] {
+        var result = inherited
+        // What the toolchain file says is a default, so that a single run can differ.
+        for (name, value) in toolchain.environment where result[name] == nil { result[name] = value }
+        let libraries = (inherited["LD_LIBRARY_PATH"] ?? "").split(separator: ":").map(String.init)
+            + toolchain.librarySearchPaths + toolchain.runtimeLibraryPaths
+        if !libraries.isEmpty { result["LD_LIBRARY_PATH"] = libraries.joined(separator: ":") }
+        result["HOME"] = container
+        result["CFFIXED_USER_HOME"] = container
+        result["TMPDIR"] = container.appending(path: "tmp")
+        // Where Foundation on Linux looks for Application Support, caches and preferences.
+        result["XDG_DATA_HOME"] = container.appending(path: "Library/Application Support")
+        result["XDG_CACHE_HOME"] = container.appending(path: "Library/Caches")
+        result["XDG_CONFIG_HOME"] = container.appending(path: "Library/Preferences")
+        return result
+    }
+
+    /// Replaces this process with the app, so that signals and the exit code are the app's own.
+    public func start(arguments: [String]) throws -> Never {
+        let variables = environment(ProcessInfo.processInfo.environment).map { "\($0.key)=\($0.value)" }
+        // As on iOS, where an app starts at the root of the file system.
+        _ = chdir("/")
+        var argv: [UnsafeMutablePointer<CChar>?] = ([executable] + arguments).map { strdup($0) } + [nil]
+        var envp: [UnsafeMutablePointer<CChar>?] = variables.map { strdup($0) } + [nil]
+        execve(executable, &argv, &envp)
+        throw SimBuildError("cannot start \(executable): \(String(cString: strerror(errno)))")
+    }
+}

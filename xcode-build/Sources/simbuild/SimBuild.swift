@@ -7,7 +7,7 @@ struct SimBuild: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "simbuild",
         abstract: "Reads Xcode projects, workspaces and Swift packages on Linux and builds them for the simulator.",
-        subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Tool.self])
+        subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Run.self, Tool.self])
 }
 
 struct ProjectOptions: ParsableArguments {
@@ -183,27 +183,70 @@ struct Plan: ParsableCommand {
     }
 }
 
-struct Build: ParsableCommand {
-    static let configuration = CommandConfiguration(abstract: "Plan and build.")
-    @OptionGroup var options: PlanningOptions
+struct BuildingOptions: ParsableArguments {
+    @OptionGroup var planning: PlanningOptions
     @Option(name: .shortAndLong, help: "How many steps to run at once.") var jobs: Int?
     @Flag(help: "Keep going after a step fails.") var keepGoing = false
     @Flag(name: .shortAndLong, help: "Print each command.") var verbose = false
 
-    func run() throws {
-        let (plan, folder) = try options.makePlan()
+    /// `quiet` prints the build's output only if it fails.
+    func build(quiet: Bool = false) throws -> (plan: BuildPlan, folder: String) {
+        let (plan, folder) = try planning.makePlan()
         if !keepGoing, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
         var arguments = ["ninja", "-f", folder + "/build.ninja", "-C", folder]
         if let jobs { arguments += ["-j", String(jobs)] }
         if keepGoing { arguments += ["-k", "0"] }
         if verbose { arguments.append("-v") }
+        if quiet, !verbose {
+            let result = try runProcess(arguments)
+            guard result.status == 0 else {
+                FileHandle.standardError.write(Data((result.output + result.errors).utf8))
+                throw ExitCode(result.status)
+            }
+            return (plan, folder)
+        }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = arguments
         try process.run()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw ExitCode(process.terminationStatus) }
+        return (plan, folder)
+    }
+}
+
+struct Build: ParsableCommand {
+    static let configuration = CommandConfiguration(abstract: "Plan and build.")
+    @OptionGroup var options: BuildingOptions
+
+    func run() throws {
+        let (plan, _) = try options.build()
         for product in plan.products { print("\(product.kind.rawValue) \(product.path)") }
+    }
+}
+
+struct Run: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Build an app and run it with its own home folder.",
+        discussion: "Everything after -- goes to the app. The app's data is kept in <output>/Data/<bundle identifier>.")
+    @OptionGroup var options: BuildingOptions
+    @Option(help: "Use this folder as the app's home instead.") var data: String?
+    @Flag(help: "Remove what the app saved in earlier runs.") var reset = false
+    @Argument(parsing: .postTerminator, help: "Arguments for the app.") var arguments: [String] = []
+
+    func run() throws {
+        let load = try options.planning.project.loadOptions()
+        let (plan, folder) = try options.build(quiet: true)
+        let apps = plan.products.filter { $0.kind == .application }
+        guard apps.count == 1, let app = apps.first else {
+            throw ValidationError(apps.isEmpty ? "there is no app to run" : "choose one app with --target")
+        }
+        let name = app.bundleIdentifier.isEmpty ? app.moduleName : app.bundleIdentifier
+        let current = FileManager.default.currentDirectoryPath
+        let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(folder)/Data/\(name)"
+        let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: load.toolchain)
+        try launcher.prepareContainer(reset: reset)
+        try launcher.start(arguments: arguments)
     }
 }
 

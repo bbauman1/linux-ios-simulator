@@ -26,6 +26,11 @@ public struct Toolchain: Codable, Sendable {
     public var headerSearchPaths: [String] = []
     public var librarySearchPaths: [String] = []
 
+    /// Folders with libraries that the simulator's own libraries load when an app runs.
+    public var runtimeLibraryPaths: [String] = []
+    /// Set when an app runs. `$(TOOLCHAIN_FILE_DIR)` stands for the folder this file is in.
+    public var environment: [String: String] = [:]
+
     /// The Swift compiler accepts `@objc` and can write Objective-C headers.
     public var objcInterop = false
     /// The Swift compiler itself treats `os(iOS)` and `targetEnvironment(simulator)` as true. When
@@ -47,6 +52,7 @@ public struct Toolchain: Codable, Sendable {
         try read(.objcFlags, \.objcFlags); try read(.linkFlags, \.linkFlags)
         try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
+        try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
         try read(.objcInterop, \.objcInterop); try read(.nativePlatformConditions, \.nativePlatformConditions)
     }
 
@@ -66,6 +72,8 @@ public struct Toolchain: Codable, Sendable {
         toolchain.frameworkSearchPaths = toolchain.frameworkSearchPaths.map { absolute($0, relativeTo: base) }
         toolchain.headerSearchPaths = toolchain.headerSearchPaths.map { absolute($0, relativeTo: base) }
         toolchain.librarySearchPaths = toolchain.librarySearchPaths.map { absolute($0, relativeTo: base) }
+        toolchain.runtimeLibraryPaths = toolchain.runtimeLibraryPaths.map { absolute($0, relativeTo: base) }
+        toolchain.environment = toolchain.environment.mapValues { $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base) }
         return toolchain
     }
 }

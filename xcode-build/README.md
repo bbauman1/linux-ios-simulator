@@ -16,12 +16,28 @@ swift build
 .build/debug/simbuild imports MyApp -t MyApp           # Apple modules the app and its packages need
 .build/debug/simbuild plan MyApp -t MyApp -o out       # writes out/plan.json and out/build.ninja
 .build/debug/simbuild build MyApp -t MyApp -o out      # and runs it
+.build/debug/simbuild run MyApp -t MyApp -o out        # builds, then starts the app
 ```
 
 The app is written to `out/Products/<Configuration>-iphonesimulator/<Name>.app`.
 
 `list`, `describe` and `settings` accept `--no-packages`, which only reads files. Without it, package manifests
 are run and packages may be downloaded.
+
+## Running
+
+`simbuild run` builds an app and starts it. What follows `--` goes to the app. The app replaces the `simbuild` process, so
+signals and the exit code are the app's own, and other tools can start it like any program:
+
+```sh
+viewer/bin/simview run -- xcode-build/.build/debug/simbuild run MyApp --toolchain toolchain.json
+```
+
+Each app gets its own home folder, `out/Data/<bundle identifier>`, with `Documents`, `Library` and `tmp`. It is kept between
+runs. `--reset` empties it, and `--data` uses another folder. Two keys of the toolchain file apply here: `runtimeLibraryPaths`,
+for libraries that the simulator's own libraries load, and `environment`. Variables that are already set win over `environment`.
+
+This is not a sandbox. The app can still read and write anything that you can.
 
 ## Compilers
 
