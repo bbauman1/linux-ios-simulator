@@ -348,6 +348,9 @@ SR_API SrTextLayout *sr_text_layout_create(const SrText *, const SrParagraphStyl
 // Tight size: longest line and total height, not rounded. UILabel rounds this
 // up to whole pixels.
 SR_API SrSize sr_text_layout_size(const SrTextLayout *);
+// The same width, but counting the space at which a line wraps. SwiftUI's Text
+// reports this one.
+SR_API double sr_text_layout_width_with_spaces(const SrTextLayout *);
 SR_API double sr_text_layout_min_width(const SrTextLayout *);  // longest unbreakable piece
 SR_API double sr_text_layout_ideal_width(const SrTextLayout *);  // width without wrapping
 SR_API bool sr_text_layout_is_truncated(const SrTextLayout *);

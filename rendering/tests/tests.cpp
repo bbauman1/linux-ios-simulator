@@ -299,6 +299,21 @@ static void texts() {
         }
         sr_release(f1); sr_release(f2);
     }
+    l = text("\xF0\x9F\x91\x8B", sr_paragraph_style_default(), 28);
+    NEAR(sr_text_layout_size(l).width, 32, 0.15);
+    sr_release(l);
+    l = text("Tap me", sr_paragraph_style_default(), 17, 600);
+    NEAR(std::ceil(sr_text_layout_size(l).width * 3 - 1e-6) / 3, 58, 0.34);  // one pixel
+    sr_release(l);
+    // The space where a line wraps counts only here.
+    st = sr_paragraph_style_default();
+    st.max_width = 150;
+    l = text(lorem, st);
+    CHECK(sr_text_layout_width_with_spaces(l) > sr_text_layout_size(l).width + 2 && sr_text_layout_width_with_spaces(l) < sr_text_layout_size(l).width + 8);
+    sr_release(l);
+    l = text("Tap me", sr_paragraph_style_default());
+    NEAR(sr_text_layout_width_with_spaces(l), sr_text_layout_size(l).width, 0.02);
+    sr_release(l);
     // Height limits drop lines.
     st = sr_paragraph_style_default();
     st.max_width = 150; st.max_height = 45; st.line_break = SR_BREAK_TRUNCATE_TAIL;
