@@ -33,7 +33,8 @@ MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIBarButtonItem UIMenuEl
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
 UISearchDisplayController UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource""".split())
 # Default arguments that Apple's Swift interface has and Swift's importer doesn't add
-DEFAULTS = {"menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
+DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"identifier": "nil", "previewProvider": "nil", "actionProvider": "nil"},
+            "menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
             "buttonWithType:primaryAction:": {"type": ".system"}, "decorationWithColor:size:": {"color": "nil", "size": ".medium"}, "decorationWithImage:color:size:": {"color": "nil", "size": ".medium"},
             "buttonWithConfiguration:primaryAction:": {"primaryAction": "nil"},
             "animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion:":
@@ -137,6 +138,7 @@ class World:
     def existential(self, text):
         if "&" in text: return T(f"any {text}", "_P?", lambda e: f"_object({e})", lambda e: f"_w(protocol: (any {text}).self, {e}) {{ _ in fatalError() }}!")
         if text == "UIContentConfiguration": return T("any UIContentConfiguration", "_P?", lambda e: f"_content({e})", lambda e: f"_contentValue({e}!)")
+        if text == "NSCopying": return T("any NSCopying", "_P?", lambda e: f"_any({e})!", lambda e: f"_copying({e}!)")
         if text not in self.protocols: raise Unsupported("protocol " + text)
         return T(f"any {text}", "_P?", lambda e: f"_object({e})", lambda e: f"_w(protocol: (any {text}).self, {e}) {{ _Proxy_{text}($0) }}!")
 

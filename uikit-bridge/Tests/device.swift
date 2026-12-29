@@ -42,6 +42,9 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         window.addSubview(table); window.addSubview(plain)
         check("appearance", table.backgroundColor == .red && plain.backgroundColor != .red)
 
+        func identifier(_ x: any NSCopying) -> any NSCopying { UIContextMenuConfiguration(identifier: x).identifier }
+        check("identifiers", identifier(IndexPath(row: 3, section: 1) as NSCopying) as? IndexPath == IndexPath(row: 3, section: 1) && identifier("a" as NSString) as? String == "a")
+
         let center = NotificationCenter.default
         _ = center.addObserver(forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: nil) { _ in MainActor.assumeIsolated { Delegate.heard.append("launched") } }
         _ = center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in MainActor.assumeIsolated {

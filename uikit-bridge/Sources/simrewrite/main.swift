@@ -147,6 +147,15 @@ final class Rewriter: SyntaxVisitor {
         if n.macroName.text == "Preview" { blank(n); return .skipChildren }
         return macro(n.macroName.text, n.arguments, n)
     }
+    // Linux has no bridging that turns values into NSCopying. See _asNSCopying in the UIKit module.
+    override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+        let e = Array(n.elements)
+        for i in e.indices.dropFirst().dropLast() {
+            guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["NSCopying", "any NSCopying"].contains(e[i + 1].trimmedDescription) else { continue }
+            edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._asNSCopying"))
+        }
+        return .visitChildren
+    }
     /// Apple's SwiftUI brings UIKit along, so apps use its names without importing it.
     var imports: Set<String> = [], usesUIKitNames = false
     override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
