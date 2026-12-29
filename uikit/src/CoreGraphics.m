@@ -109,6 +109,7 @@ CGRect CGRectApplyAffineTransform(CGRect r, CGAffineTransform t) {
 }
 
 @implementation SIMCGColor
+SIM_TYPE_ID(SIMTypeColor)
 @end
 static SIMCGColor *Obj(CGColorRef c) { return (__bridge SIMCGColor *)(void *)c; }
 
@@ -129,6 +130,7 @@ bool CGColorEqualToColor(CGColorRef a, CGColorRef b) {
 #pragma mark Paths
 
 @implementation SIMCGPath
+SIM_TYPE_ID(SIMTypePath)
 - (instancetype)initTaking:(SrPath *)p { if ((self = [super init])) _p = p; return self; }
 - (void)dealloc { sr_release(_p); }
 @end
@@ -196,6 +198,7 @@ bool CGPathContainsPoint(CGPathRef p, const CGAffineTransform *m, CGPoint q, boo
 #pragma mark Images
 
 @implementation SIMCGImage
+SIM_TYPE_ID(SIMTypeImage)
 - (instancetype)initTaking:(SrImage *)i { if ((self = [super init])) _i = i; return self; }
 - (void)dealloc { sr_release(_i); }
 @end
@@ -208,6 +211,7 @@ size_t CGImageGetHeight(CGImageRef i) { return i ? sr_image_pixel_height(SIMImag
 #pragma mark Contexts
 
 @implementation SIMCGContext
+SIM_TYPE_ID(SIMTypeContext)
 - (instancetype)initTaking:(SrContext *)c {
   if ((self = [super init])) { _c = c; _path = (__bridge_transfer SIMCGPath *)(void *)CGPathCreateMutable(); _text = CGAffineTransformIdentity; _textModes = [NSMutableArray arrayWithObject:@(kCGTextFill)]; }
   return self;

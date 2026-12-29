@@ -29,12 +29,15 @@ Boolean CFEqual(CFTypeRef a, CFTypeRef b) { return a == b || [(id)a isEqual:(id)
 CFHashCode CFHash(CFTypeRef o) { return [(id)o hash]; }
 CFStringRef CFCopyDescription(CFTypeRef o) { return (CFStringRef)[[(id)o description] copy]; }
 enum { TypeOther = 1, TypeString, TypeData, TypeArray, TypeDictionary, TypeNumber, TypeBoolean };
+@interface NSObject (SIMTypeID)
+- (unsigned long)sim_cfTypeID;  // Core Graphics objects have it (uikit/src/SIMBridge.h)
+@end
 CFTypeID CFGetTypeID(CFTypeRef ref) {
   id o = (id)ref;
   if (o == (id)kCFBooleanTrue || o == (id)kCFBooleanFalse) return TypeBoolean;
   Class classes[] = {NSString.class, NSData.class, NSArray.class, NSDictionary.class, NSNumber.class};
   for (int i = 0; i < 5; i++) if ([o isKindOfClass:classes[i]]) return TypeString + i;
-  return TypeOther;
+  return [o respondsToSelector:@selector(sim_cfTypeID)] ? [o sim_cfTypeID] : TypeOther;
 }
 CFTypeID CFStringGetTypeID(void) { return TypeString; }
 CFTypeID CFDataGetTypeID(void) { return TypeData; }
