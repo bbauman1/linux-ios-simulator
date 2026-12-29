@@ -1,6 +1,6 @@
 {
   "objcFlags": ["-fobjc-runtime=gnustep-2.0", "-fblocks", "-fexceptions", "-fconstant-string-class=NSConstantString",
-                "-DGNUSTEP", "-DGNUSTEP_BASE_LIBRARY=1", "-D_NATIVE_OBJC_EXCEPTIONS"],
+                "-DGNUSTEP", "-DGNUSTEP_BASE_LIBRARY=1", "-D_NATIVE_OBJC_EXCEPTIONS", "-DOS_OBJECT_HAVE_OBJC_SUPPORT=0"],
   "headerSearchPaths": ["../../uikit/include", "/opt/openswift/gnustep/include"],
   "librarySearchPaths": ["../../uikit/build", "/opt/openswift/gnustep/lib", "/mnt/project-files/rendering/lib"],
   "linkFlags": ["-use-ld=lld", "-lUIKit", "-lgnustep-base", "-lobjc", "-ldispatch", "-lBlocksRuntime", "-lsimrender"]
