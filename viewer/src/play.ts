@@ -12,8 +12,10 @@ import { type Element, findAll, type Query, visibleFrame } from "./tree.ts";
 const step = z.strictObject({
   tap: z.string(),
   tapLabel: z.string(),
+  longPress: z.string(),
   tapAt: z.tuple([z.number(), z.number()]),
   swipe: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  drag: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   swipeLeft: z.string(),
   type: z.string(),
   wait: z.number(),
@@ -21,7 +23,7 @@ const step = z.strictObject({
   record: z.string().regex(/^[\w-]+$/),
   stopRecord: z.boolean(),
   copyFile: z.string().refine((name) => name === basename(name)),
-  shot: z.string().regex(/^[\w-]+$/),
+  shot: z.string().regex(/^\w[\w.-]*$/),
 }).partial();
 
 const flow = z.object({
@@ -91,8 +93,16 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string): P
     const { element, frame } = await find(sim, { identifier: s.tap, label: s.tapLabel });
     await press(sim, tapPoint(element, frame), 50);
   }
+  if (s.longPress !== undefined) {
+    const { element, frame } = await find(sim, { identifier: s.longPress });
+    await press(sim, tapPoint(element, frame), 1000);
+  }
   if (s.tapAt) await press(sim, s.tapAt, 50);
   if (s.swipe) await drag(sim, line([s.swipe[0], s.swipe[1]], [s.swipe[2], s.swipe[3]], 16));
+  if (s.drag) {
+    const from: [number, number] = [s.drag[0], s.drag[1]];
+    await drag(sim, [...Array.from({ length: 12 }, () => from), ...line(from, [s.drag[2], s.drag[3]], 48)]);
+  }
   if (s.swipeLeft !== undefined) {
     const { frame: [x, y, w, h] } = await find(sim, { identifier: s.swipeLeft });
     await drag(sim, line([x + w * 0.95, y + h / 2], [x + w * 0.05, y + h / 2], 16));
