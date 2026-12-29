@@ -194,7 +194,7 @@ static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char 
 - (BOOL)isEqual:(id)o {
   if (![o isKindOfClass:[UIFont class]]) return NO;
   UIFont *f = o;
-  return f == self || (f.pointSize == self.pointSize && sr_font_weight(f->_font) == sr_font_weight(_font) &&
+  return f == self || (f.pointSize == self.pointSize && f.simLineGap == _simLineGap && sr_font_weight(f->_font) == sr_font_weight(_font) &&
                        [f.fontName isEqualToString:self.fontName]);
 }
 - (NSUInteger)hash { return self.fontName.hash ^ (NSUInteger)(self.pointSize * 100); }

@@ -38,7 +38,7 @@ typedef NSString *UITextContentType NS_TYPED_ENUM;
 @property(nonatomic, readonly, getter=isEmpty) BOOL empty;
 @property(nonatomic, readonly) UITextPosition *start, *end;
 @end
-/// The part of Apple's protocol that apps call. Text that an input method is still composing is not covered.
+/// The part of Apple's protocol that apps call. No input method composes text here, so only the app itself marks text, and the marks aren't drawn.
 @protocol UITextInput <UIKeyInput>
 @property(nullable, nonatomic, copy) UITextRange *selectedTextRange;
 @property(nonatomic, readonly) UITextPosition *beginningOfDocument, *endOfDocument;
@@ -48,6 +48,10 @@ typedef NSString *UITextContentType NS_TYPED_ENUM;
 - (nullable UITextPosition *)positionFromPosition:(UITextPosition *)position offset:(NSInteger)offset;
 - (NSComparisonResult)comparePosition:(UITextPosition *)position toPosition:(UITextPosition *)other;
 - (NSInteger)offsetFromPosition:(UITextPosition *)from toPosition:(UITextPosition *)toPosition;
+@property(nullable, nonatomic, readonly) UITextRange *markedTextRange;
+@property(nullable, nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *markedTextStyle;
+- (void)setMarkedText:(nullable NSString *)markedText selectedRange:(NSRange)selectedRange;
+- (void)unmarkText;
 - (CGRect)firstRectForRange:(UITextRange *)range;
 - (CGRect)caretRectForPosition:(UITextPosition *)position;
 - (nullable UITextPosition *)closestPositionToPoint:(CGPoint)point;
