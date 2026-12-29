@@ -62,6 +62,7 @@
 @interface UICollectionView () <SIMSwipeOwner>
 @end
 @implementation UICollectionView {
+  void (^_interactive)(BOOL, BOOL);
   UIContextMenuInteraction *_held;
   NSIndexPath *_heldItem;
   NSMutableArray<NSNumber *> *_counts;  // nil: not loaded
@@ -95,6 +96,28 @@
   return self;
 }
 - (void)setCollectionViewLayout:(UICollectionViewLayout *)l { [self setCollectionViewLayout:l animated:NO]; }
+- (void)setCollectionViewLayout:(UICollectionViewLayout *)l animated:(BOOL)a completion:(void (^)(BOOL))done {
+  [self setCollectionViewLayout:l animated:a];
+  if (done) [UIView animateWithDuration:a && self.window ? 0.3 : 0 animations:^{} completion:done];
+}
+- (UICollectionViewTransitionLayout *)startInteractiveTransitionToCollectionViewLayout:(UICollectionViewLayout *)l completion:(UICollectionViewLayoutInteractiveTransitionCompletion)done {
+  id<UICollectionViewDelegate> d = self.delegate;
+  UICollectionViewLayout *old = _collectionViewLayout;
+  UICollectionViewTransitionLayout *t = [d respondsToSelector:@selector(collectionView:transitionLayoutForOldLayout:newLayout:)] ? [d collectionView:self transitionLayoutForOldLayout:old newLayout:l] : nil;
+  if (!t) t = [[UICollectionViewTransitionLayout alloc] initWithCurrentLayout:old nextLayout:l];
+  _interactive = [done copy];
+  [self setCollectionViewLayout:t animated:NO];
+  return t;
+}
+- (void)simEndInteractive:(BOOL)completed {
+  UICollectionViewTransitionLayout *t = (id)_collectionViewLayout;
+  if (![t isKindOfClass:[UICollectionViewTransitionLayout class]]) return;
+  void (^done)(BOOL, BOOL) = _interactive;
+  _interactive = nil;
+  [self setCollectionViewLayout:completed ? t.nextLayout : t.currentLayout animated:YES completion:^(BOOL f) { if (done) done(completed, f); }];
+}
+- (void)finishInteractiveTransition { [self simEndInteractive:YES]; }
+- (void)cancelInteractiveTransition { [self simEndInteractive:NO]; }
 - (void)setCollectionViewLayout:(UICollectionViewLayout *)l animated:(BOOL)a {
   if (l == _collectionViewLayout) return;
   [_collectionViewLayout simAttach:nil];

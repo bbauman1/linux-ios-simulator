@@ -415,6 +415,20 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 - (UINavigationItem *)topItem { return _items.lastObject; }
 - (UINavigationItem *)backItem { return _items.count > 1 ? _items[_items.count - 2] : nil; }
 - (void)setItems:(NSArray *)i { [self simShow:i direction:0 animated:NO]; }
+- (void)setItems:(NSArray *)i animated:(BOOL)a { [self simShow:i direction:a ? (i.count < _items.count ? -1 : 1) : 0 animated:a]; }
+- (UIBarPosition)barPosition { return [_delegate respondsToSelector:@selector(positionForBar:)] ? [_delegate positionForBar:self] : UIBarPositionTop; }
+- (void)pushNavigationItem:(UINavigationItem *)i animated:(BOOL)a {
+  if ([_delegate respondsToSelector:@selector(navigationBar:shouldPushItem:)] && ![_delegate navigationBar:self shouldPushItem:i]) return;
+  [self simShow:[_items ?: @[] arrayByAddingObject:i] direction:1 animated:a];
+  if ([_delegate respondsToSelector:@selector(navigationBar:didPushItem:)]) [_delegate navigationBar:self didPushItem:i];
+}
+- (UINavigationItem *)popNavigationItemAnimated:(BOOL)a {
+  UINavigationItem *i = _items.count > 1 ? _items.lastObject : nil;
+  if (!i || ([_delegate respondsToSelector:@selector(navigationBar:shouldPopItem:)] && ![_delegate navigationBar:self shouldPopItem:i])) return nil;
+  [self simShow:[_items subarrayWithRange:NSMakeRange(0, _items.count - 1)] direction:-1 animated:a];
+  if ([_delegate respondsToSelector:@selector(navigationBar:didPopItem:)]) [_delegate navigationBar:self didPopItem:i];
+  return i;
+}
 - (void)setPrefersLargeTitles:(BOOL)p { _prefersLargeTitles = p; [self simReload]; }
 - (void)setTitleTextAttributes:(NSDictionary *)a { _titleTextAttributes = [a copy]; [self simReload]; }
 - (void)setLargeTitleTextAttributes:(NSDictionary *)a { _largeTitleTextAttributes = [a copy]; [self simReload]; }
@@ -452,7 +466,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     NSString *t = under.backBarButtonItem.title ?: under.backButtonTitle ?: under.title;
     _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:t.length ? t : @"Back" image:[UIImage systemImageNamed:@"chevron.backward"] back:YES];
     __weak UINavigationBar *me = self;
-    b.tapped = ^{ [me.simOwner popViewControllerAnimated:YES]; };
+    b.tapped = ^{ if (me.simOwner) [me.simOwner popViewControllerAnimated:YES]; else [me popNavigationItemAnimated:YES]; };
     [l addObject:b];
   }
   for (UIBarButtonItem *b in top.leftBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [l addObject:v]; }

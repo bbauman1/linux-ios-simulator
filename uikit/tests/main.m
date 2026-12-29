@@ -2545,6 +2545,50 @@ static void TestTransitions(void) {
   CHECK(!b.view.window && !a.presentedViewController && a.view.window);
   w.rootViewController = before; SIMHostAdvance(0.1);
 }
+static void TestMoreNames(NSString *root) {
+  UIView *r = FreshRoot();
+  UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
+  l.text = @"Shadow"; l.font = [UIFont boldSystemFontOfSize:30];
+  l.shadowColor = UIColor.redColor; l.shadowOffset = CGSizeMake(2, 2);
+  [r addSubview:l];
+  UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.blueColor setFill]; UIRectFill(CGRectMake(0, 0, 20, 20));
+    [UIColor.yellowColor setFill]; UIRectFill(CGRectMake(0, 0, 10, 10));
+  }];
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(20, 160, 100, 60)];
+  v.backgroundColor = [UIColor colorWithPatternImage:tile];
+  UIView *in = [[UIView alloc] initWithFrame:CGRectMake(40, 20, 20, 20)];
+  in.backgroundColor = UIColor.greenColor;
+  [v addSubview:in];
+  [r addSubview:v];
+  const CGFloat *k = CGColorGetComponents(v.backgroundColor.CGColor);
+  CHECK(fabs(k[0] - 0.25) < 0.05 && fabs(k[2] - 0.75) < 0.05, "%g %g", k[0], k[2]);
+  UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 300, r.bounds.size.width, 44)];
+  [r addSubview:bar];
+  [bar pushNavigationItem:[[UINavigationItem alloc] initWithTitle:@"First"] animated:NO];
+  [bar pushNavigationItem:[[UINavigationItem alloc] initWithTitle:@"Second"] animated:NO];
+  SIMHostAdvance(0.1);
+  WriteOutput(root, @"more-names");
+  CHECK(bar.items.count == 2 && [[bar popNavigationItemAnimated:NO].title isEqual:@"Second"] && [bar.topItem.title isEqual:@"First"] && ![bar popNavigationItemAnimated:NO]);
+  CHECK([[UIKeyCommand keyCommandWithInput:@"k" modifierFlags:0 action:@selector(copy:) discoverabilityTitle:@"Keep"].discoverabilityTitle isEqual:@"Keep"]);
+  // The old popover, and pickers that can only be cancelled.
+  UIViewController *c = [UIViewController new];
+  c.contentSizeForViewInPopover = CGSizeMake(200, 100);
+  UIPopoverController *p = [[UIPopoverController alloc] initWithContentViewController:c];
+  [p presentPopoverFromRect:l.bounds inView:l permittedArrowDirections:UIPopoverArrowDirectionAny animated:YES]; SIMHostAdvance(0.5);
+  CHECK(p.popoverVisible && c.view.window && p.popoverArrowDirection == UIPopoverArrowDirectionUp);
+  [p dismissPopoverAnimated:YES]; SIMHostAdvance(0.5);
+  CHECK(!p.popoverVisible && !c.view.window);
+  UIViewController *top = r.window.rootViewController;
+  [top presentViewController:[UIImagePickerController new] animated:YES completion:nil]; SIMHostAdvance(0.7);
+  CHECK(SIMHostFindElement(@"No Photos"));
+  SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
+  CHECK(!top.presentedViewController);
+  [top presentViewController:[[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeImport] animated:YES completion:nil]; SIMHostAdvance(0.7);
+  CHECK(SIMHostFindElement(@"No Files"));
+  SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
+  CHECK(!top.presentedViewController);
+}
 static void TestEditMenu(void) {
   UIView *root = FreshRoot();
   Bubble *b = [[Bubble alloc] initWithFrame:CGRectMake(50, 300, 200, 40)];
@@ -2781,7 +2825,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions();
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }

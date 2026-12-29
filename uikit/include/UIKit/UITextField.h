@@ -41,6 +41,7 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 - (CGRect)borderRectForBounds:(CGRect)bounds;
 - (CGRect)textRectForBounds:(CGRect)bounds;
 - (CGRect)placeholderRectForBounds:(CGRect)bounds;
+- (void)drawPlaceholderInRect:(CGRect)rect;
 - (CGRect)editingRectForBounds:(CGRect)bounds;
 - (CGRect)clearButtonRectForBounds:(CGRect)bounds;
 - (CGRect)leftViewRectForBounds:(CGRect)bounds;

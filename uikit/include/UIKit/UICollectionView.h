@@ -59,6 +59,7 @@ UIKIT_EXTERN const CGSize UICollectionViewFlowLayoutAutomaticSize;
 @property(nonatomic) BOOL sectionHeadersPinToVisibleBounds, sectionFootersPinToVisibleBounds;
 @end
 
+typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL completed, BOOL finished);
 /// Between two layouts, by its progress.
 @interface UICollectionViewTransitionLayout : UICollectionViewLayout
 - (instancetype)initWithCurrentLayout:(UICollectionViewLayout *)currentLayout nextLayout:(UICollectionViewLayout *)newLayout;
@@ -128,6 +129,7 @@ UIKIT_EXTERN const CGSize UICollectionViewFlowLayoutAutomaticSize;
 @end
 @protocol UICollectionViewDelegate <UIScrollViewDelegate>
 @optional
+- (UICollectionViewTransitionLayout *)collectionView:(UICollectionView *)collectionView transitionLayoutForOldLayout:(UICollectionViewLayout *)fromLayout newLayout:(UICollectionViewLayout *)toLayout;
 - (BOOL)collectionView:(UICollectionView *)collectionView shouldHighlightItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView didHighlightItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView didUnhighlightItemAtIndexPath:(NSIndexPath *)indexPath;
@@ -181,6 +183,11 @@ UIKIT_EXTERN const CGSize UICollectionViewFlowLayoutAutomaticSize;
 - (void)deselectItemAtIndexPath:(NSIndexPath *)indexPath animated:(BOOL)animated;
 - (void)scrollToItemAtIndexPath:(NSIndexPath *)indexPath atScrollPosition:(UICollectionViewScrollPosition)position animated:(BOOL)animated;
 - (void)setCollectionViewLayout:(UICollectionViewLayout *)layout animated:(BOOL)animated;
+- (void)setCollectionViewLayout:(UICollectionViewLayout *)layout animated:(BOOL)animated completion:(void (^_Nullable)(BOOL finished))completion;
+/// Set the returned layout's transitionProgress by hand, then finish or cancel.
+- (UICollectionViewTransitionLayout *)startInteractiveTransitionToCollectionViewLayout:(UICollectionViewLayout *)layout completion:(nullable UICollectionViewLayoutInteractiveTransitionCompletion)completion;
+- (void)finishInteractiveTransition;
+- (void)cancelInteractiveTransition;
 - (void)reloadData;
 - (void)insertSections:(NSIndexSet *)sections;
 - (void)deleteSections:(NSIndexSet *)sections;

@@ -1,11 +1,12 @@
 #import "UIKitPrivate.h"
 
-@implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; }
+@implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; BOOL _drawsShadow; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     self.userInteractionEnabled = NO;
     self.opaque = NO;
     _numberOfLines = 1;
+    _shadowOffset = CGSizeMake(0, -1);
     _enabled = YES;
     _lineBreakMode = NSLineBreakByTruncatingTail;
     _textAlignment = NSTextAlignmentNatural;
@@ -36,6 +37,8 @@
 }
 - (UIColor *)textColor { return _textColor ?: UIColor.labelColor; }
 - (void)setTextColor:(UIColor *)c { _textColor = c; [self setNeedsDisplay]; }
+- (void)setShadowColor:(UIColor *)c { _shadowColor = c; [self setNeedsDisplay]; }
+- (void)setShadowOffset:(CGSize)s { _shadowOffset = s; [self setNeedsDisplay]; }
 - (void)setHighlighted:(BOOL)h { _highlighted = h; [self setNeedsDisplay]; }
 - (void)setHighlightedTextColor:(UIColor *)c { _highlightedTextColor = c; [self setNeedsDisplay]; }
 - (void)setEnabled:(BOOL)e { _enabled = e; [self setNeedsDisplay]; }
@@ -46,7 +49,7 @@
 
 // The text with the label's font and colour wherever a run has none.
 - (NSAttributedString *)simStyled {
-  UIColor *color = _highlighted && _highlightedTextColor ? _highlightedTextColor : self.textColor;
+  UIColor *color = _drawsShadow ? _shadowColor : _highlighted && _highlightedTextColor ? _highlightedTextColor : self.textColor;
   if (!_enabled) color = [color colorWithAlphaComponent:CGColorGetAlpha(color.CGColor) * 0.4];
   NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:self.text ?: @""
       attributes:@{NSFontAttributeName : self.font, NSForegroundColorAttributeName : color}];
@@ -57,6 +60,7 @@
       if (d.count) [s addAttributes:d range:r];
       i = NSMaxRange(r);
     }
+  if (_drawsShadow) [s addAttribute:NSForegroundColorAttributeName value:color range:NSMakeRange(0, s.length)];
   return s;
 }
 - (SrTextLayout *)simLayout:(CGSize)limit lines:(NSInteger)n {
@@ -103,8 +107,14 @@
 }
 - (BOOL)simRedrawsOnResize { return YES; }
 - (void)drawRect:(CGRect)r { [self drawTextInRect:self.bounds]; }
+- (void)simDrawShadow:(CGRect)r {
+  _drawsShadow = YES;
+  [self drawTextInRect:CGRectOffset(r, _shadowOffset.width, _shadowOffset.height)];
+  _drawsShadow = NO;
+}
 - (void)drawTextInRect:(CGRect)r {
   if (!self.text.length || CGRectIsEmpty(r)) return;
+  if (_shadowColor && !_drawsShadow) [self simDrawShadow:r];
   SrTextLayout *l = nil;
   CGFloat scale = UIScreen.mainScreen.scale, k = 1, full = 0;
   if (_adjustsFontSizeToFitWidth && _numberOfLines == 1) {

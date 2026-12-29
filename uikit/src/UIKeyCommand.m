@@ -23,6 +23,11 @@ NSString *const UIKeyInputHome = @"UIKeyInputHome", *const UIKeyInputEnd = @"UIK
 @end
 @implementation UIKeyCommand
 + (instancetype)keyCommandWithInput:(NSString *)i modifierFlags:(UIKeyModifierFlags)m action:(SEL)a { return [self commandWithTitle:@"" image:nil action:a input:i modifierFlags:m propertyList:nil]; }
++ (instancetype)keyCommandWithInput:(NSString *)i modifierFlags:(UIKeyModifierFlags)m action:(SEL)a discoverabilityTitle:(NSString *)t {
+  UIKeyCommand *c = [self keyCommandWithInput:i modifierFlags:m action:a];
+  c.discoverabilityTitle = t;
+  return c;
+}
 + (instancetype)commandWithTitle:(NSString *)t image:(UIImage *)i action:(SEL)a input:(NSString *)k modifierFlags:(UIKeyModifierFlags)m propertyList:(id)p {
   UIKeyCommand *c = [self commandWithTitle:t image:i action:a propertyList:p];
   c->_input = [k copy]; c->_modifierFlags = m;
