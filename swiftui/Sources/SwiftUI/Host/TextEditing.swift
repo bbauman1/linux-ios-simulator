@@ -1,7 +1,7 @@
 import Foundation
 
 /// The keys a text field asks for.
-@_spi(Host) public enum KeyboardKind: Hashable, Sendable { case text, email, url, number, decimal, phone }
+@_spi(Host) public enum KeyboardKind: Hashable, Sendable { case text, email, url, number, decimal, phone, punctuation, twitter, web }
 /// What the focused field asks of a keyboard outside this host.
 @_spi(Host) public struct WantedKeyboard: Hashable, Sendable {
     public let kind: KeyboardKind
@@ -13,12 +13,18 @@ import Foundation
 }
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences
-    var isSecure = false, isMultiline = false
+    var isSecure = false, isMultiline = false, needsText = false
     /// The look of iOS 26 and later.
     var usesGlass = false
     /// While a menu is open on iOS 27, the suggestions are gone, the keyboard is lower and the letters are small.
     var isUnderMenu = false
-    var hasPad: Bool { [.number, .decimal, .phone].contains(kind) }
+    /// On an iPad, how wide the keyboard is.
+    var padWidth: CGFloat?
+    /// Only the small bar that an iPad shows while someone types on a keyboard of their own.
+    var isBarOnly = false
+    /// Whether it is a pad of digits. An iPad shows the page of numbers instead.
+    var hasPad: Bool { padWidth == nil && isNumeric }
+    var isNumeric: Bool { [.number, .decimal, .phone].contains(kind) }
 }
 /// Where the text of a field was last drawn. Offsets count characters.
 @MainActor final class TextGeometry {
@@ -79,6 +85,8 @@ struct KeyboardTraits: Hashable {
     /// The buttons above the keyboard, and whether they show anything.
     let bar = StateLocation<[ToolbarEntry]>([]), hasBar = StateLocation(false)
     var showsKeyboard = false { didSet { update() } }
+    /// Whether an iPad shows a small bar without the keyboard.
+    var showsTypingBar = false { didSet { update() } }
     /// The menus that are open, by the anchors they belong to.
     var openMenus: Set<ObjectIdentifier> = [] { didSet { if openMenus.isEmpty != oldValue.isEmpty { update() } } }
     /// Used for cut, copy and paste.
@@ -116,7 +124,11 @@ struct KeyboardTraits: Hashable {
     }
     /// The keyboard to show for the focused field.
     func update() {
-        var new = showsKeyboard ? input?.traits() : nil
+        let isOnPad = min(host.size.width, host.size.height) >= 700 || host.environment.horizontalSizeClass == .regular && host.environment.verticalSizeClass == .regular
+        var new = showsKeyboard || showsTypingBar && isOnPad ? input?.traits() : nil
+        if isOnPad { new?.padWidth = host.size.width; new?.isBarOnly = !showsKeyboard } else if let kind = new?.kind { new!.kind = kind == .web ? .url : [.punctuation, .twitter].contains(kind) ? .text : kind }
+        // iOS 27.2 shows nothing while someone types on a keyboard of their own.
+        if let bar = new, bar.isBarOnly, bar.usesGlass { new = nil }
         if new?.usesGlass == true { new!.isUnderMenu = !openMenus.isEmpty }
         if new != keyboard.current { withAnimation(.keyboard) { keyboard.set(new, transaction: .current) } }
         refresh()
@@ -148,7 +160,7 @@ struct KeyboardTraits: Hashable {
         if shift.current != .locked { shift.set(startsCapital(after: before, traits) ? .on : .off, transaction: .current) }
     }
     private func startsCapital(after before: String, _ traits: KeyboardTraits) -> Bool {
-        if traits.isSecure || traits.kind != .text || keyboard.current?.isUnderMenu == true { return false }
+        if traits.isSecure || keyboard.current?.isUnderMenu == true { return false }
         switch traits.capitalization {
         case .never: return false
         case .characters: return true

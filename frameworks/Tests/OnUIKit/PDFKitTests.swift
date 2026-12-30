@@ -92,6 +92,15 @@ final class Stamp: PDFAnnotation { override func draw(with box: PDFDisplayBox, i
     view.displayMode = .twoUp; view.go(to: first); same(view.visiblePages.count, 2, "two pages")
     view.currentSelection = document.findString("World").first; view.copy(nil); same(UIPasteboard.general.string, "World", "copy")
     let strip = PDFThumbnailView(frame: CGRect(x: 0, y: 0, width: 200, height: 60)); strip.layoutMode = .horizontal; strip.pdfView = view; strip.layoutIfNeeded(); same(strip.subviews.first?.subviews.filter { $0 is UIImageView && $0.frame.width >= 25 }.count, 3, "thumbnails")
+
+    // The bar that finds words
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 416, height: 800)), page = UIViewController(); window.rootViewController = page; page.view.addSubview(view); window.makeKeyAndVisible()
+    view.displayMode = .singlePageContinuous; view.goToFirstPage(nil); view.clearSelection(); check(view.findInteraction == nil, "off at first")
+    view.isFindInteractionEnabled = true; let find = view.findInteraction!; find.presentFindNavigator(showingReplace: true); check(find.isFindNavigatorVisible, "shown")
+    let session = find.activeFindSession!; check(!session.supportsReplacement, "nothing to replace"); session.performSearch(query: "world", options: nil)
+    let all = document.findString("world", withOptions: .caseInsensitive); same(session.resultCount, all.count, "found"); same(view.highlightedSelections?.count, all.count, "marked"); same(view.currentSelection?.string?.lowercased(), "world", "current one"); same(session.highlightedResultIndex, 0, "first")
+    session.highlightNextResult(in: .forward); same(session.highlightedResultIndex, 1 % all.count, "next"); session.performSearch(query: "orld", options: nil); same(session.resultCount, all.count, "inside words"); session.performSearch(query: "nowhere", options: nil); same(session.resultCount, 0, "nothing")
+    session.performSearch(query: "world", options: nil); find.dismissFindNavigator(); check(view.highlightedSelections == nil && view.currentSelection == nil, "gone with the bar"); view.isFindInteractionEnabled = false; check(view.findInteraction == nil, "off again")
   }
 }
 private extension CGRect { var center: CGPoint { CGPoint(x: midX, y: midY) } }

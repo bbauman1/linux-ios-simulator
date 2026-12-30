@@ -28,6 +28,7 @@ open class HKUnit: NSObject, @unchecked Sendable {
   private static func named(_ text: String) -> HKUnit? {
     switch text {
     case "count", "": return count()
+    case "1": return HKUnit("1", 1, [:])
     case "%": return percent()
     case "min": return minute(); case "hr": return hour(); case "d": return day()
     case "oz": return ounce(); case "lb": return pound(); case "st": return stone()
