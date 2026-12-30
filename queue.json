@@ -34,6 +34,13 @@
    "sha": "0273e57e64165fa8f488250f095e35e7dd7c39fb",
    "title": "Add time texts, tab types, the Animatable macro and concentric corners",
    "since": 1798636571.489024
+  },
+  {
+   "pr": 405,
+   "branch": "symbols/mark-layers",
+   "sha": "3623a1a1b73a40afafc76ca9fad0a6ad05ed7855",
+   "title": "Icons: color layers for about 350 more icons, badges in the right corner",
+   "since": 1798636667.1856275
   }
  ],
  "refused": {},
