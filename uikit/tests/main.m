@@ -5008,6 +5008,33 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
 @implementation Runs
 - (void)go:(id)s { got = s; }
 @end
+@interface UICalendarView (Test)
+- (void)simTap:(NSDate *)d;
+- (BOOL)simCan:(NSDate *)d;
+- (NSDateComponents *)simFind:(NSDate *)d;
+@end
+@interface Weeks : NSObject <UICalendarSelectionWeekOfYearDelegate> { @public NSDateComponents *got; int calls; } @end
+@implementation Weeks
+- (void)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s didSelectWeekOfYear:(NSDateComponents *)w { got = w; calls++; }
+- (BOOL)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s canSelectWeekOfYear:(NSDateComponents *)w { return w.weekOfYear != 2; }
+@end
+static void TestWeeks(void) {
+  UICalendarView *v = [[UICalendarView alloc] initWithFrame:CGRectMake(0, 0, 320, 400)];
+  NSCalendar *c = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
+  c.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0]; c.firstWeekday = 2; c.minimumDaysInFirstWeek = 4;
+  v.calendar = c; v.timeZone = c.timeZone;
+  Weeks *w = [Weeks new];
+  UICalendarSelectionWeekOfYear *s = [[UICalendarSelectionWeekOfYear alloc] initWithDelegate:w];
+  v.selectionBehavior = s;
+  NSDate *(^day)(NSInteger, NSInteger, NSInteger) = ^NSDate *(NSInteger y, NSInteger m, NSInteger d) { NSDateComponents *p = [NSDateComponents new]; p.year = y; p.month = m; p.day = d; return [c dateFromComponents:p]; };
+  [v simTap:day(2025, 12, 30)];  // week 1 of 2026 runs from 29 December to 4 January
+  CHECK(w->calls == 1 && w->got.weekOfYear == 1 && w->got.yearForWeekOfYear == 2026, "%@", w->got);
+  CHECK([v simFind:day(2025, 12, 29)] && [v simFind:day(2026, 1, 4)] && ![v simFind:day(2025, 12, 28)] && ![v simFind:day(2026, 1, 5)]);
+  [v simTap:day(2026, 1, 2)];
+  CHECK(w->calls == 1 && ![v simCan:day(2026, 1, 6)] && [v simCan:day(2026, 1, 13)]);
+  s.selectedWeekOfYear = nil;
+  CHECK(![v simFind:day(2026, 1, 1)]);
+}
 static void TestRareNames(void) {
   UIMutableApplicationShortcutItem *m = [[UIMutableApplicationShortcutItem alloc] initWithType:@"new" localizedTitle:@"New"];
   UIApplicationShortcutItem *was = [m copy];
@@ -7478,6 +7505,7 @@ int main(int argc, char **argv) {
     TestDrawingState();
     TestSeparators(dir);
     TestRareNames();
+    TestWeeks();
     TestPrinting();
     TestDocuments();
     TestTicksAndBadges(dir);
