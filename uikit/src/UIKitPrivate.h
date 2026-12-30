@@ -402,6 +402,10 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;
 @end
 /// What the host's keyboard sends.
+@interface UIBackgroundConfiguration ()
+/// The custom view, or a view with the image.
+@property(nullable, nonatomic, readonly) UIView *simContent;
+@end
 @protocol SIMKeyboardClient
 - (void)simType:(NSString *)text;
 - (void)simKey:(NSString *)name;

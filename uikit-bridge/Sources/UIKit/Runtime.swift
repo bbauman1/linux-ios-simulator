@@ -31,7 +31,8 @@ open class _SIMObject: NSObject, @unchecked Sendable {
         return self === other || (_p != nil && other._p != nil && so_equal(_o, other._o))
     }
     open override var hash: Int { _p == nil ? 0 : Int(bitPattern: UInt(so_hash(_o))) }
-    open override var description: String { _p.flatMap { so_description($0) }.map(_string) ?? "" }
+    open override var description: String { _ownDescription(self) ?? _frameworkDescription }
+    var _frameworkDescription: String { _p.flatMap { so_description($0) }.map(_string) ?? "" }
 }
 
 // MARK: Calls
@@ -270,6 +271,12 @@ final class _Classes: @unchecked Sendable {
         so_peer_ready(c)
         return c
     }
+    /// The selector of a method or property of a framework class, by its Swift name.
+    func selector(_ name: String, of t: AnyClass) -> _P? {
+        var c: AnyClass? = t
+        while let k = c { if let e = entries[ObjectIdentifier(k)]?.first(where: { $0.name == name && !$0.isClass }) { return _S[e.selector] }; c = _getSuperclass(k) }
+        return nil
+    }
     /// Storyboards and nib files name the app's classes, and Objective-C can only find those that exist already.
     func makeAll() {
         loadMembers()
@@ -333,6 +340,7 @@ final class _Classes: @unchecked Sendable {
     /// Frees the Objective-C halves of Swift objects that are gone. Runs once a frame.
     func purge() {
         _contexts.forget()
+        _forgetResults()
         lock.lock(); defer { lock.unlock() }
         for (id, p) in live {
             guard let s = so_swift(p), so_swift_is_dead(s) else { continue }

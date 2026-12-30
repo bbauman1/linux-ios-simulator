@@ -104,13 +104,25 @@ extension NSObjectProtocol where Self: NSObject {
     public func responds(to s: Selector!) -> Bool { _action(self, s.description) != nil || so_responds(_object(self), s.p) }
 }
 extension _SIMObject {
+    /// The class's own methods without arguments that return an object, such as `sharedApplication`.
+    @discardableResult public class func perform(_ s: Selector!) -> Unmanaged<AnyObject>! {
+        guard responds(to: s) else { fatalError("\(self) has no class method \(s.description) that can be called by name") }
+        return _result(_fromAny(unsafeBitCast(_metaFramework(_class(self), s.p), to: (@convention(c) (_P, _P) -> _P?).self)(_class(self), s.p)))
+    }
+    public class func responds(to s: Selector!) -> Bool { so_responds(_class(self), s.p) }
     public class func instancesRespond(to s: Selector!) -> Bool { so_instances_respond(_class(self), s.p) }
 }
 extension NSObject {
     public class func cancelPreviousPerformRequests(withTarget target: Any) { _Delayed.cancel { $0.target === target as AnyObject } }
     public class func cancelPreviousPerformRequests(withTarget target: Any, selector: Selector, object: Any?) { _Delayed.cancel { $0.target === target as AnyObject && $0.selector == selector } }
 }
-private func _result(_ v: Any?) -> Unmanaged<AnyObject>? { v.map { Unmanaged.passUnretained($0 as AnyObject) } }
+/// What `perform` returned lives until the end of the frame, as an autoreleased object does.
+nonisolated(unsafe) private var results: [AnyObject] = []
+private let resultsLock = NSLock()
+func _forgetResults() { resultsLock.withLock { results = [] } }
+private func _result(_ v: Any?) -> Unmanaged<AnyObject>? {
+    v.map { let o = $0 as AnyObject; resultsLock.withLock { results.append(o) }; return Unmanaged.passUnretained(o) }
+}
 private final class _Delayed {
     nonisolated(unsafe) static var all: [_Delayed] = []
     let target: AnyObject, selector: Selector
