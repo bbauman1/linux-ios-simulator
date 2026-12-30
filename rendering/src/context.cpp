@@ -5,6 +5,7 @@
 #include "glass.h"
 
 #include "include/utils/SkNWayCanvas.h"
+#include "include/utils/SkPaintFilterCanvas.h"
 #include "include/core/SkBBHFactory.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkDrawable.h"
@@ -56,7 +57,14 @@ SrImage *wrap_image(sk_sp<SkImage> i, double scale) {
 
 SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stride, bool premul, double scale) {
     if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * 4) return nullptr;
-    return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(rgba_info(w, h, premul), px, (size_t)stride)), scale);
+    // Solid pictures are drawn faster, once it is known that they are.
+    uint32_t all = ~0u;
+    for (int y = 0; y < h && all >> 24 == 255; y++) {
+        const uint32_t *row = (const uint32_t *)((const uint8_t *)px + y * stride);
+        for (int x = 0; x < w; x++) all &= row[x];
+    }
+    const SkImageInfo info = all >> 24 == 255 ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h, premul);
+    return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(info, px, (size_t)stride)), scale);
 }
 static const sk_sp<SkColorSpace> &display_p3() {
     static const sk_sp<SkColorSpace> *p3 = new sk_sp<SkColorSpace>(SkColorSpace::MakeRGB(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3));
@@ -271,23 +279,43 @@ void set_blend(SkPaint &p, int m) {
 }
 SkSamplingOptions sampling(int f) {
     if (f == SR_FILTER_NONE) return SkSamplingOptions(SkFilterMode::kNearest);
-    return SkSamplingOptions(SkFilterMode::kLinear, SkMipmapMode::kLinear);
+    return SkSamplingOptions(SkFilterMode::kLinear, f == SR_FILTER_BILINEAR ? SkMipmapMode::kNone : SkMipmapMode::kLinear);
 }
 
 // Images already scaled to the pixels they cover, most recently used first. Scaling a photo takes far longer than copying it,
 // and most images are drawn again at the same size in the next frame.
 namespace {
+// A part of an image scaled to `at`, on several cores where it is large. `area` counts as `at` does.
+sk_sp<SkImage> scaled_part(const SkImage *full, const SkRect &at, const SkIRect &area, const SkSamplingOptions &smp, bool solid, bool smooth) {
+    auto info = rgba_info(area.width(), area.height());
+    auto surface = SkSurfaces::Raster(solid ? info.makeAlphaType(kOpaque_SkAlphaType) : info);
+    SkPixmap all;
+    if (!surface || !surface->peekPixels(&all)) return nullptr;
+    SkPaint paint;
+    paint.setAntiAlias(smooth);
+    const int rows = (int64_t)area.width() * area.height() > 200000 ? 96 : area.height();
+    in_parallel((area.height() + rows - 1) / rows, [&](int i) {
+        SkPixmap band;
+        if (!all.extractSubset(&band, SkIRect::MakeXYWH(0, i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
+        auto s = SkSurfaces::WrapPixels(band);
+        s->getCanvas()->translate((float)-area.left(), (float)(-area.top() - i * rows));
+        s->getCanvas()->drawImageRect(full, at, smp, &paint);
+    });
+    return surface->makeImageSnapshot();
+}
 class ScaledImages {
 public:
     struct Key {
         uint32_t image;
         float x, y, w, h;  // the part of a pixel it is moved by, and its size in pixels
-        bool smooth;
-        bool operator==(const Key &o) const { return image == o.image && x == o.x && y == o.y && w == o.w && h == o.h && smooth == o.smooth; }
+        bool smooth, all;  // `all`: looks at all pixels
+        bool operator==(const Key &o) const { return image == o.image && x == o.x && y == o.y && w == o.w && h == o.h && smooth == o.smooth && all == o.all; }
     };
     // The scaled image, or null the first time, so that images which change size in every frame leave no copies.
-    // An image that moves is at another part of a pixel in every frame. It gets the nearest quarter, which changes `key`.
-    sk_sp<SkImage> find(Key &key, const SkImage *full, const SkSamplingOptions &smp) {
+    // An image that moves is at another part of a pixel in every frame. It gets the nearest quarter, which changes `key`, or for a
+    // large one the nearest pixel, which can also change `corner`, where the copy goes. Copies of those for each quarter would push
+    // each other out.
+    sk_sp<SkImage> find(Key &key, SkPoint &corner, const SkImage *full, const SkSamplingOptions &smp) {
         {
             std::lock_guard<std::mutex> hold(lock);
             const uint64_t now = frames_begun();
@@ -305,7 +333,8 @@ public:
             if (!still) {
                 auto quarter = [](float v) { return std::min(std::round(v * 4) / 4, 0.75f); };
                 const Key exactly = key;
-                key.x = quarter(key.x), key.y = quarter(key.y);
+                if (key.w * key.h > 5e5f) corner.offset(std::round(key.x), std::round(key.y)), key.x = key.y = 0;
+                else key.x = quarter(key.x), key.y = quarter(key.y);
                 const bool shifted = !(key == exactly);
                 const bool before = seen(key);
                 Entry &near = entries.front();
@@ -317,12 +346,8 @@ public:
         }
         const int w = (int)std::ceil(key.x + key.w), h = (int)std::ceil(key.y + key.h);
         const bool solid = full->isOpaque() && key.x + key.w == w && key.y + key.h == h && key.x == 0 && key.y == 0;
-        auto surface = SkSurfaces::Raster(solid ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h));
-        if (!surface) return nullptr;
-        SkPaint paint;
-        paint.setAntiAlias(key.smooth);
-        surface->getCanvas()->drawImageRect(full, SkRect::MakeXYWH(key.x, key.y, key.w, key.h), smp, &paint);
-        auto scaled = surface->makeImageSnapshot();
+        auto scaled = scaled_part(full, SkRect::MakeXYWH(key.x, key.y, key.w, key.h), SkIRect::MakeWH(w, h), smp, solid, key.smooth);
+        if (!scaled) return nullptr;
         std::lock_guard<std::mutex> hold(lock);
         for (auto &e : entries) if (e.key == key && !e.scaled) { e.scaled = scaled; bytes += size(e); break; }
         trim();
@@ -385,7 +410,7 @@ public:
             SkIRect area = want.makeOutset(160, 160);
             if (area.intersect(all) && (int64_t)area.width() * area.height() < 8000000) {
                 e.made = now;
-                e.part = {area, make(full, SkRect::MakeXYWH(x, y, e.w, e.h), area, smp)};
+                e.part = {area, scaled_part(full, SkRect::MakeXYWH(x, y, e.w, e.h), area, smp, full->isOpaque(), false)};
                 size_t bytes = 0;
                 for (auto &o : entries) if (o.part.pixels && (bytes += (size_t)o.part.area.width() * o.part.area.height() * 4) > (size_t)80 << 20) o.part = {};
             }
@@ -397,20 +422,6 @@ public:
 
 private:
     struct Entry { uint32_t id; float x, y, w, h; SkPoint place = {NAN, NAN}; uint64_t frame = 0, moved = 0, made = 0; Part part = {}; };
-    static sk_sp<SkImage> make(const SkImage *full, const SkRect &at, const SkIRect &area, const SkSamplingOptions &smp) {
-        auto surface = SkSurfaces::Raster(full->isOpaque() ? rgba_info(area.width(), area.height()).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(area.width(), area.height()));
-        SkPixmap all;
-        if (!surface || !surface->peekPixels(&all)) return nullptr;
-        constexpr int rows = 96;
-        in_parallel((area.height() + rows - 1) / rows, [&](int i) {
-            SkPixmap band;
-            if (!all.extractSubset(&band, SkIRect::MakeXYWH(0, i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
-            auto s = SkSurfaces::WrapPixels(band);
-            s->getCanvas()->translate((float)-area.left(), (float)(-area.top() - i * rows));
-            s->getCanvas()->drawImageRect(full, at, smp);
-        });
-        return surface->makeImageSnapshot();
-    }
     std::mutex lock;
     std::list<Entry> entries;
 };
@@ -525,6 +536,29 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
 std::atomic<uint64_t> g_moved_pictures{0};
 thread_local bool g_exact_pictures = false;
 uint64_t sr_moved_picture_count(void) { return g_moved_pictures; }
+// Skia copies pixels much faster where no curved or smoothed edge of the clip is near, which it finds out for each image. So under
+// such a clip, the image is drawn in pieces, with its outermost columns apart.
+void draw_pixels(SkCanvas *canvas, const SkImage *image, const SkPaint *paint, bool opaque) {
+    SkPixmap all, part;
+    if (canvas->isClipRect() || !image->peekPixels(&all)) { canvas->drawImage(image, 0, 0, SkSamplingOptions(), paint); return; }
+    const SkMatrix m = canvas->getLocalToDeviceAs3x3();
+    // What a recording knows of its clip can be too small, as a blur brings in what is outside. So this only says where to cut.
+    const SkIRect bounds = canvas->getDeviceClipBounds().makeOffset(-(int)m.getTranslateX(), -(int)m.getTranslateY());
+    const bool sure = canvas->imageInfo().colorType() != kUnknown_SkColorType;
+    SkIRect seen = all.bounds();
+    if (sure && !seen.intersect(bounds)) return;
+    const SkIRect inside = opaque ? all.bounds().makeInset(1, 1) : SkIRect::MakeEmpty();
+    const int edge = seen.width() > 100 ? 4 : 0;
+    const int left = std::clamp(bounds.left() + edge, seen.left(), seen.right()), right = std::clamp(bounds.right() - edge, left, seen.right());
+    const int columns[] = {seen.left(), left, right, seen.right()};
+    for (int top = seen.top(); top < seen.bottom(); top += 32) for (int k = 0; k < 3; k++) {
+        const SkIRect r = SkIRect::MakeLTRB(columns[k], top, columns[k + 1], std::min(seen.bottom(), top + 32));
+        if (r.isEmpty() || !all.extractSubset(&part, r)) continue;
+        if (inside.contains(r)) part.reset(part.info().makeAlphaType(kOpaque_SkAlphaType), part.addr(), part.rowBytes());
+        auto piece = SkImages::RasterFromPixmap(part, [](const void *, void *owner) { ((SkImage *)owner)->unref(); }, const_cast<SkImage *>(SkRef(image)));
+        canvas->drawImage(piece, (float)r.left(), (float)r.top(), SkSamplingOptions(), paint);
+    }
+}
 void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels, const SkIRect *screen) {
     struct Inside { bool before = std::exchange(in_draw_image, true); ~Inside() { in_draw_image = before; } } inside;
     static ScaledImages &cache = *new ScaledImages;
@@ -568,22 +602,14 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
             }
         }
         if (resized && w >= 1 && h >= 1 && w * h < 4e6f && !canvas->quickReject(r)) {
-            const float left = std::floor(x), top = std::floor(y);
-            ScaledImages::Key key{image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias()};
-            if (auto scaled = cache.find(key, image, smp)) {
+            float left = std::floor(x), top = std::floor(y);
+            SkPoint corner = {left, top};
+            ScaledImages::Key key{image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias(), smp.mipmap != SkMipmapMode::kNone};
+            if (auto scaled = cache.find(key, corner, image, smp)) {
+                left = corner.x(), top = corner.y();
                 canvas->save();
                 canvas->setMatrix(SkMatrix::Translate(left, top));
-                SkPixmap all, part;
-                SkIRect seen = canvas->getDeviceClipBounds().makeOffset(-(int)left, -(int)top);
-                const bool found = scaled->peekPixels(&all);
-                if (canvas->imageInfo().colorType() == kUnknown_SkColorType) seen = all.bounds();  // a recording can't be sure of its clip
-                if (canvas->isClipRect() || !found) canvas->drawImage(scaled.get(), 0, 0, SkSamplingOptions(), &paint);
-                // Skia copies pixels much faster where no curved edge of the clip is near, which it finds out for each image.
-                else if (seen.intersect(all.bounds())) for (int at = seen.top(); at < seen.bottom(); at += 32) {
-                    if (!all.extractSubset(&part, SkIRect::MakeLTRB(seen.left(), at, seen.right(), std::min(seen.bottom(), at + 32)))) break;
-                    auto strip = SkImages::RasterFromPixmap(part, [](const void *, void *owner) { ((SkImage *)owner)->unref(); }, SkRef(scaled.get()));
-                    canvas->drawImage(strip, (float)seen.left(), (float)at, SkSamplingOptions(), &paint);
-                }
+                draw_pixels(canvas, scaled.get(), &paint, image->isOpaque());
                 canvas->restore();
                 return;
             }
@@ -691,6 +717,50 @@ private:
     }
     SkCanvas *to_;
 };
+// Whether a recording draws only one shape or picture. Then its opacity can go into that, and no layer is needed.
+class OneDrawing final : public SkNWayCanvas {
+public:
+    static bool in(const SkPicture *p) { OneDrawing c; p->playback(&c); return c.count_ == 1; }
+
+private:
+    static constexpr int kMany = 100;
+    OneDrawing() : SkNWayCanvas(1 << 16, 1 << 16) {}
+    void add(const SkPaint *p) { count_ += !p || (p->isSrcOver() && !p->getImageFilter()) ? 1 : kMany; }
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { count_ += kMany; return SkNWayCanvas::getSaveLayerStrategy(rec); }
+    void onDrawPaint(const SkPaint &p) override { add(&p); }
+    void onDrawRect(const SkRect &, const SkPaint &p) override { add(&p); }
+    void onDrawOval(const SkRect &, const SkPaint &p) override { add(&p); }
+    void onDrawRRect(const SkRRect &, const SkPaint &p) override { add(&p); }
+    void onDrawDRRect(const SkRRect &, const SkRRect &, const SkPaint &p) override { add(&p); }
+    void onDrawPath(const SkPath &, const SkPaint &p) override { add(&p); }
+    void onDrawImage2(const SkImage *, SkScalar, SkScalar, const SkSamplingOptions &, const SkPaint *p) override { add(p); }
+    void onDrawImageRect2(const SkImage *, const SkRect &, const SkRect &, const SkSamplingOptions &, const SkPaint *p, SrcRectConstraint) override { add(p); }
+    // The rest draws several things, which may lie on each other, or isn't worth a look.
+    void onDrawBehind(const SkPaint &) override { count_ += kMany; }
+    void onDrawRegion(const SkRegion &, const SkPaint &) override { count_ += kMany; }
+    void onDrawArc(const SkRect &, SkScalar, SkScalar, bool, const SkPaint &) override { count_ += kMany; }
+    void onDrawPoints(PointMode, size_t, const SkPoint[], const SkPaint &) override { count_ += kMany; }
+    void onDrawImageLattice2(const SkImage *, const Lattice &, const SkRect &, SkFilterMode, const SkPaint *) override { count_ += kMany; }
+    void onDrawAtlas2(const SkImage *, const SkRSXform[], const SkRect[], const SkColor[], int, SkBlendMode, const SkSamplingOptions &, const SkRect *, const SkPaint *) override { count_ += kMany; }
+    void onDrawVerticesObject(const SkVertices *, SkBlendMode, const SkPaint &) override { count_ += kMany; }
+    void onDrawPatch(const SkPoint[], const SkColor[], const SkPoint[], SkBlendMode, const SkPaint &) override { count_ += kMany; }
+    void onDrawGlyphRunList(const sktext::GlyphRunList &, const SkPaint &) override { count_ += kMany; }
+    void onDrawShadowRec(const SkPath &, const SkDrawShadowRec &) override { count_ += kMany; }
+    void onDrawPicture(const SkPicture *, const SkMatrix *, const SkPaint *) override { count_ += kMany; }
+    void onDrawDrawable(SkDrawable *, const SkMatrix *) override { count_ += kMany; }
+    void onDrawEdgeAAQuad(const SkRect &, const SkPoint[4], QuadAAFlags, const SkColor4f &, SkBlendMode) override { count_ += kMany; }
+    void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { count_ += kMany; }
+    int count_ = 0;
+};
+class Fainter final : public SkPaintFilterCanvas {
+public:
+    Fainter(SkCanvas *c, float alpha) : SkPaintFilterCanvas(c), alpha_(alpha) {}
+
+private:
+    bool onFilter(SkPaint &p) const override { p.setAlphaf(p.getAlphaf() * alpha_); return true; }
+    float alpha_;
+};
+bool only_alpha(const SkPaint &p) { return p.isSrcOver() && !p.getImageFilter() && !p.getColorFilter() && !p.getShader() && !p.getMaskFilter(); }
 }  // namespace
 
 struct SrContext : SrObject {
@@ -824,6 +894,14 @@ struct SrContext : SrObject {
         if (g.shader && !box.isEmpty()) shader_filter_add(g.shader, inverse->mapRect(box));
         box.join(g.least);
         if (box.isEmpty()) return;
+        if (picture && picture->approximateOpCount() <= 12 && only_alpha(g.paint) && OneDrawing::in(picture.get())) {
+            canvas->save();
+            canvas->setMatrix(SkM44());
+            Fainter fainter(canvas, g.paint.getAlphaf());
+            picture->playback(&fainter);
+            canvas->restore();
+            return;
+        }
         SkRect local = inverse->mapRect(SkRect::Make(box.roundOut()).makeOutset(1, 1));
         // Skia takes a blender of its own kind to change everything it can reach.
         canvas->save();

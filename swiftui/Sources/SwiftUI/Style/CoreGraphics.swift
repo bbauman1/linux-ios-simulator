@@ -6,6 +6,22 @@ import Foundation
     public init(width: Int, height: Int, rgba: Data) { (self.width, self.height, self.rgba) = (width, height, rgba) }
     public static func == (a: PixelImage, b: PixelImage) -> Bool { a === b }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+
+    /// What a host made of the pixels to draw them. Kept here, as a new copy in every frame takes long, and the engine only
+    /// keeps scaled copies of images it knows.
+    public final class Made: @unchecked Sendable {
+        private let lock = NSLock()
+        private var object: AnyObject?
+        public func value<T: AnyObject>(_ make: () -> T) -> T {
+            lock.lock()
+            defer { lock.unlock() }
+            if let object = object as? T { return object }
+            let new = make()
+            object = new
+            return new
+        }
+    }
+    public let made = Made()
 }
 
 // The shared Core Graphics types come from frameworks/. The core also builds without them, because
