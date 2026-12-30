@@ -18,7 +18,7 @@ typedef NS_ENUM(NSInteger, UIGlassEffectStyle) { UIGlassEffectStyleRegular, UIGl
 @interface UIBlurEffect : UIVisualEffect
 + (UIBlurEffect *)effectWithStyle:(UIBlurEffectStyle)style;
 @end
-/// Content keeps its own colours: it does not blend with the blur yet.
+/// Everything in the content view takes the style's colour, laid over the blur. Apple also mixes it with what is behind.
 @interface UIVibrancyEffect : UIVisualEffect
 + (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)blurEffect NS_SWIFT_NAME(init(blurEffect:));
 + (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)blurEffect style:(UIVibrancyEffectStyle)style NS_SWIFT_NAME(init(blurEffect:style:));

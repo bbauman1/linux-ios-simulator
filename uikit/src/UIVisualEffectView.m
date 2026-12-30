@@ -9,9 +9,30 @@
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIBlurEffect class]] && ((UIBlurEffect *)o)->_style == _style; }
 - (NSUInteger)hash { return (NSUInteger)_style; }
 @end
-@implementation UIVibrancyEffect
-+ (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)b { return [self new]; }
-+ (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)b style:(UIVibrancyEffectStyle)s { return [self new]; }
+// The styles that are light or dark whatever is around them.
+static UITraitCollection *TraitsOf(UIBlurEffect *b, UITraitCollection *t) {
+  UIBlurEffectStyle s = b->_style;
+  BOOL light = s == UIBlurEffectStyleExtraLight || s == UIBlurEffectStyleLight || (s >= UIBlurEffectStyleSystemUltraThinMaterialLight && s <= UIBlurEffectStyleSystemChromeMaterialLight);
+  BOOL dark = s == UIBlurEffectStyleDark || s >= UIBlurEffectStyleSystemUltraThinMaterialDark;
+  return light || dark ? [UITraitCollection simStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight elevated:NO] : t;
+}
+@implementation UIVibrancyEffect { @package UIBlurEffect *_blur; UIVibrancyEffectStyle _style; }
++ (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)b { return [self effectForBlurEffect:b style:UIVibrancyEffectStyleLabel]; }
++ (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)b style:(UIVibrancyEffectStyle)s { UIVibrancyEffect *e = [self new]; e->_blur = b; e->_style = s; return e; }
+- (UIColor *)simColorIn:(UITraitCollection *)t {
+  UIColor *c = nil;
+  switch (_style) {
+    case UIVibrancyEffectStyleSecondaryLabel: c = UIColor.secondaryLabelColor; break;
+    case UIVibrancyEffectStyleTertiaryLabel: c = UIColor.tertiaryLabelColor; break;
+    case UIVibrancyEffectStyleQuaternaryLabel: c = UIColor.quaternaryLabelColor; break;
+    case UIVibrancyEffectStyleFill: c = UIColor.systemFillColor; break;
+    case UIVibrancyEffectStyleSecondaryFill: c = UIColor.secondarySystemFillColor; break;
+    case UIVibrancyEffectStyleTertiaryFill: c = UIColor.tertiarySystemFillColor; break;
+    case UIVibrancyEffectStyleSeparator: c = UIColor.separatorColor; break;
+    default: c = UIColor.labelColor;
+  }
+  return [c resolvedColorWithTraitCollection:_blur ? TraitsOf(_blur, t) : t];
+}
 @end
 @implementation UIGlassEffect { @package UIGlassEffectStyle _style; }
 + (UIGlassEffect *)effectWithStyle:(UIGlassEffectStyle)s { UIGlassEffect *e = [self new]; e->_style = s; return e; }
@@ -168,11 +189,18 @@ void SIMMovedCorners(UIView *v) { if (gCorners && objc_getAssociatedObject(v, &k
     if (s >= UIBlurEffectStyleSystemUltraThinMaterial) kind = kinds[(s - UIBlurEffectStyleSystemUltraThinMaterial) % 5];
     // The styles from before iOS 13 are not measured. They look roughly like these.
     else kind = s == UIBlurEffectStyleExtraLight || s == UIBlurEffectStyleProminent ? SR_MATERIAL_THICK : SR_MATERIAL_REGULAR;
-    BOOL light = s == UIBlurEffectStyleExtraLight || s == UIBlurEffectStyleLight || (s >= UIBlurEffectStyleSystemUltraThinMaterialLight && s <= UIBlurEffectStyleSystemChromeMaterialLight);
-    BOOL dark = s == UIBlurEffectStyleDark || s >= UIBlurEffectStyleSystemUltraThinMaterialDark;
-    if (light || dark) t = [UITraitCollection simStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight elevated:NO];
+    t = TraitsOf((UIBlurEffect *)_effect, t);
   }
   SIMSetMaterial(_back.layer, kind, t, blur && !((CABackdropLayer *)_back.layer).simOwnFilters);
+  // Vibrancy keeps only the shape of the content and gives it a colour of its own.
+  double m[20] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0};
+  if ([_effect isKindOfClass:[UIVibrancyEffect class]]) {
+    CGFloat c[4];
+    [[(UIVibrancyEffect *)_effect simColorIn:t] getRed:&c[0] green:&c[1] blue:&c[2] alpha:&c[3]];
+    m[0] = m[6] = m[12] = 0;
+    m[4] = c[0]; m[9] = c[1]; m[14] = c[2]; m[18] = c[3];
+  }
+  [_contentView.layer simSet:SR_COLOR_MATRIX values:m count:20];
   BOOL container = [_effect isKindOfClass:[UIGlassContainerEffect class]];
   // Zero would mean no container.
   [_contentView.layer simSet:SR_GLASS_SPACING number:container ? MAX(((UIGlassContainerEffect *)_effect).spacing, 0.01) : 0];

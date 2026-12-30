@@ -4995,6 +4995,27 @@ static void TestCorners(void) {
   CHECK([low effectiveRadiusForCorner:UIRectCornerTopRight] == 0);
   [card removeFromSuperview]; [low removeFromSuperview];
 }
+static void TestVibrancy(void) {
+  UIView *root = FreshRoot();
+  root.backgroundColor = UIColor.blueColor;
+  UIBlurEffect *dark = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterialDark];
+  UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:[UIVibrancyEffect effectForBlurEffect:dark]];
+  v.frame = CGRectMake(100, 100, 100, 100);
+  Block(v.contentView, 50, 50, 40).backgroundColor = UIColor.redColor;
+  [root addSubview:v];
+  uint32_t (^at)(int, int) = ^(int x, int y) {
+    SIMHostAdvance(0.05);
+    UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
+    UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:root.bounds.size format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { [root.layer renderInContext:c.CGContext]; }];
+    return PixelOf(i.CGImage, (size_t)x, (size_t)y) & 0xFFFFFF;
+  };
+  CHECK(at(150, 150) == 0xFFFFFF && at(110, 110) == 0xFF0000, "%06x %06x", at(150, 150), at(110, 110));
+  v.effect = [UIVibrancyEffect effectForBlurEffect:dark style:UIVibrancyEffectStyleSecondaryLabel];
+  uint32_t faint = at(150, 150);
+  CHECK((faint & 0xFF) > 100 && (faint & 0xFF) < 180, "%06x", faint);  // part white, over blue
+  v.effect = nil;
+  CHECK((at(150, 150) & 0xFF) == 0xFF && at(150, 150) != 0xFFFFFF);
+}
 static void TestDrawingExtras(void) {
   CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB(), gray = CGColorSpaceCreateDeviceGray();
   uint32_t red[4] = {0xff0000ff, 0xff0000ff, 0xff0000ff, 0xff0000ff};
@@ -6655,7 +6676,7 @@ int main(int argc, char **argv) {
     TestControlMenus();
     TestLayerKinds(dir);
     TestStatusBar(dir);
-    TestTextExtras(); TestCorners(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
+    TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
