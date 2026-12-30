@@ -181,9 +181,9 @@ static int Current(SrLayer *l, SrLayerProperty k, double time, double *out) {
     case SR_KEY_POSITION_Y: ONE(v[1]);
     case SR_KEY_BOUNDS_ORIGIN: TWO(v[0], v[1]);
     case SR_KEY_BOUNDS_SIZE: TWO(v[2], v[3]);
-    case SR_KEY_ROTATION_X: ONE(atan2(v[6], v[10]));
-    case SR_KEY_ROTATION_Y: ONE(atan2(-v[2], hypot(v[0], v[1])));
-    case SR_KEY_ROTATION_Z: ONE(atan2(v[1], v[0]));
+    case SR_KEY_ROTATION_X: ONE(sr_transform_angle(v, 0));
+    case SR_KEY_ROTATION_Y: ONE(sr_transform_angle(v, 1));
+    case SR_KEY_ROTATION_Z: ONE(sr_transform_angle(v, 2));
     case SR_KEY_SCALE: case SR_KEY_SCALE_X: ONE(sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
     case SR_KEY_SCALE_Y: ONE(sqrt(v[4] * v[4] + v[5] * v[5] + v[6] * v[6]));
     case SR_KEY_TRANSLATION_X: ONE(v[12]);

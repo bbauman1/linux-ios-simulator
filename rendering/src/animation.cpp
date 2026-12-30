@@ -241,18 +241,13 @@ Presentation::Presentation(const SrLayer *l, double time) : layer(l), path(l->pa
                 else r[row] = to;
             }
         } else {
-            double c = std::cos(x), s = std::sin(x);
+            // Replaces the turn around that axis rather than adding to it.
+            if (!a->additive) x -= sr_transform_angle(m.data(), k == SR_KEY_ROTATION_X ? 0 : k == SR_KEY_ROTATION_Y ? 1 : 2);
+            const double c = std::cos(x), s = std::sin(x);
             M16 r = identity();
             if (k == SR_KEY_ROTATION_X) { r[5] = c; r[6] = s; r[9] = -s; r[10] = c; }
             else if (k == SR_KEY_ROTATION_Y) { r[0] = c; r[2] = -s; r[8] = s; r[10] = c; }
-            else {
-                // Replace the turn in the plane rather than adding to it.
-                if (!a->additive) {
-                    double t = -std::atan2(m[1], m[0]);
-                    c = std::cos(x + t); s = std::sin(x + t);
-                }
-                r[0] = c; r[1] = s; r[4] = -s; r[5] = c;
-            }
+            else { r[0] = c; r[1] = s; r[4] = -s; r[5] = c; }
             m = mul(r, m);
         }
         changed[whole] = Values(m.begin(), m.end());
@@ -260,6 +255,13 @@ Presentation::Presentation(const SrLayer *l, double time) : layer(l), path(l->pa
 }
 
 // -------------------------------------------------------------------- API
+double sr_transform_angle(const double *m, int axis) {
+    if (axis == 2) return std::atan2(m[1], m[0]);
+    // Half a turn around y turns x and z over.
+    const bool over = m[0] < 0 && m[10] < 0;
+    if (axis == 0) return over ? std::atan2(-m[6], -m[10]) : std::atan2(m[6], m[10]);
+    return std::atan2(-m[2], over ? -std::hypot(m[0], m[1]) : std::hypot(m[0], m[1]));
+}
 SrAnimation *sr_animation_create(SrLayerProperty p, double duration) {
     auto *a = new SrAnimation;
     a->property = p;

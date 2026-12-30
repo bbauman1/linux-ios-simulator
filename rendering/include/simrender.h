@@ -647,6 +647,8 @@ typedef enum {
 } SrGravity;  // top is the top of the screen
 
 SR_API SrLayer *sr_layer_create(SrLayerKind);
+// How far a transform (16 numbers) turns around x, y or z (0, 1, 2), which is what the rotation keys replace.
+SR_API double sr_transform_angle(const double *transform, int axis);
 SR_API void sr_layer_set(SrLayer *, SrLayerProperty, const double *values, int32_t count);
 // Returns the property's component count and copies up to `capacity` of them.
 SR_API int32_t sr_layer_get(const SrLayer *, SrLayerProperty, double *out, int32_t capacity);

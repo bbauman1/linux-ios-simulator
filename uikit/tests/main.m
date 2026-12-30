@@ -3532,6 +3532,16 @@ static void TestTransformKeyPaths(void) {
   [l setValue:@7 forKeyPath:@"sublayerTransform.translation.x"]; CHECK(l.sublayerTransform.m41 == 7); CHECK(NUMBER(l, @"sublayerTransform.translation.x") == 7);
   CHECK(l.transform.m11 == 2);
   l.transform = l.sublayerTransform = CATransform3DIdentity;
+  // Setting a turn replaces the old one, around each axis and past a right angle.
+  for (NSString *whole in @[ @"transform", @"sublayerTransform" ]) for (NSString *axis in @[ @"x", @"y", @"z" ]) {
+    NSString *path = [NSString stringWithFormat:@"%@.rotation.%@", whole, axis];
+    for (NSNumber *turn in @[ @.5, @.5, @2, @-1, @2.5, @0 ]) {
+      [l setValue:turn forKeyPath:path];
+      CHECK(fabs(NUMBER(l, path) - turn.doubleValue) < 1e-9, "%@ %@: %g", path, turn, NUMBER(l, path));
+      CATransform3D is = [[l valueForKey:whole] CATransform3DValue], want = CATransform3DMakeRotation(turn.doubleValue, [axis isEqual:@"x"], [axis isEqual:@"y"], [axis isEqual:@"z"]);
+      for (int i = 0; i < 16; i++) CHECK(fabs((&is.m11)[i] - (&want.m11)[i]) < 1e-9);
+    }
+  }
   v.center = CGPointMake(33, 44);
   CHECK(NUMBER(v, @"center.x") == 33); CHECK(NUMBER(v, @"frame.size.width") == 100); CHECK(NUMBER(v, @"bounds.origin.y") == 0);
   CHECK([[@5 valueForKey:@"intValue"] intValue] == 5);

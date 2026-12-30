@@ -137,9 +137,9 @@ G(BottomLeft) = @"bottomLeft"; G(BottomRight) = @"bottomRight";
   if ([p isEqual:@"scale"] || [p isEqual:@"scale.x"]) return @(sqrt(t.m11 * t.m11 + t.m12 * t.m12 + t.m13 * t.m13));
   if ([p isEqual:@"scale.y"]) return @(sqrt(t.m21 * t.m21 + t.m22 * t.m22 + t.m23 * t.m23));
   if ([p isEqual:@"scale.z"]) return @(sqrt(t.m31 * t.m31 + t.m32 * t.m32 + t.m33 * t.m33));
-  if ([p isEqual:@"rotation"] || [p isEqual:@"rotation.z"]) return @(atan2(t.m12, t.m11));
-  if ([p isEqual:@"rotation.x"]) return @(atan2(t.m23, t.m33));
-  if ([p isEqual:@"rotation.y"]) return @(atan2(-t.m13, hypot(t.m11, t.m12)));
+  if ([p isEqual:@"rotation"] || [p isEqual:@"rotation.z"]) return @(sr_transform_angle(&t.m11, 2));
+  if ([p isEqual:@"rotation.x"]) return @(sr_transform_angle(&t.m11, 0));
+  if ([p isEqual:@"rotation.y"]) return @(sr_transform_angle(&t.m11, 1));
   return nil;
 }
 - (id)valueForKey:(NSString *)k { return [self simPart:k] ?: [super valueForKey:k]; }
