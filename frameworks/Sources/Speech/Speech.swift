@@ -1,0 +1,164 @@
+@_exported import AVFoundation
+@_exported import CoreMedia
+@_exported import Foundation
+
+// Nothing here understands speech. SIM_SPEECH="some words" is what a listener hears, word by word; without it speech recognition is not available.
+
+private var said: String? { ProcessInfo.processInfo.environment["SIM_SPEECH"].flatMap { $0.isEmpty ? nil : $0 } }
+private func parts(_ text: String) -> [String] { let words = text.split(separator: " "); return words.indices.map { words[...$0].joined(separator: " ") } }
+private func missing(_ text: String) -> NSError { NSError(domain: "kLSRErrorDomain", code: 201, userInfo: [NSLocalizedDescriptionKey: text]) }
+
+public enum SFSpeechRecognizerAuthorizationStatus: Int, Sendable { case notDetermined, denied, restricted, authorized }
+public enum SFSpeechRecognitionTaskHint: Int, Sendable { case unspecified, dictation, search, confirmation }
+public enum SFSpeechRecognitionTaskState: Int, Sendable { case starting, running, finishing, canceling, completed }
+
+public protocol SFSpeechRecognizerDelegate: NSObjectProtocol { func speechRecognizer(_ speechRecognizer: SFSpeechRecognizer, availabilityDidChange available: Bool) }
+extension SFSpeechRecognizerDelegate { public func speechRecognizer(_ speechRecognizer: SFSpeechRecognizer, availabilityDidChange available: Bool) {} }
+open class SFTranscriptionSegment: NSObject, @unchecked Sendable {
+  public let substring: String, substringRange: NSRange, timestamp: TimeInterval, duration: TimeInterval, confidence: Float, alternativeSubstrings: [String] = []
+  init(_ text: String, _ range: NSRange, _ index: Int) { substring = text; substringRange = range; timestamp = Double(index) * 0.2; duration = 0.2; confidence = 1 }
+}
+open class SFTranscription: NSObject, @unchecked Sendable {
+  public let formattedString: String, segments: [SFTranscriptionSegment]
+  init(_ text: String) {
+    formattedString = text; var all: [SFTranscriptionSegment] = []
+    for word in text.split(separator: " ") { all.append(SFTranscriptionSegment(String(word), NSRange(word.startIndex..<word.endIndex, in: text), all.count)) }
+    segments = all
+  }
+}
+open class SFSpeechRecognitionResult: NSObject, @unchecked Sendable {
+  public let bestTranscription: SFTranscription, isFinal: Bool
+  open var transcriptions: [SFTranscription] { [bestTranscription] }
+  init(_ text: String, _ final: Bool) { bestTranscription = SFTranscription(text); isFinal = final }
+}
+open class SFSpeechRecognitionRequest: NSObject, @unchecked Sendable {
+  open var taskHint = SFSpeechRecognitionTaskHint.unspecified, shouldReportPartialResults = true, contextualStrings: [String] = [], requiresOnDeviceRecognition = false, addsPunctuation = false
+  fileprivate let lock = NSLock()
+  fileprivate var ready = true, ended = true, changed: (() -> Void)?
+}
+open class SFSpeechURLRecognitionRequest: SFSpeechRecognitionRequest, @unchecked Sendable { public let url: URL; public init(url URL: URL) { url = URL } }
+open class SFSpeechAudioBufferRecognitionRequest: SFSpeechRecognitionRequest, @unchecked Sendable {
+  public override init() { super.init(); ready = false; ended = false }
+  open var nativeAudioFormat: AVAudioFormat { AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: false)! }
+  open func append(_ audioPCMBuffer: AVAudioPCMBuffer) { let first = lock.withLock { () -> (() -> Void)? in defer { ready = true }; return ready ? nil : changed }; first?() }
+  open func endAudio() { let changed = lock.withLock { ready = true; ended = true; return self.changed }; changed?() }
+}
+public protocol SFSpeechRecognitionTaskDelegate: NSObjectProtocol {
+  func speechRecognitionDidDetectSpeech(_ task: SFSpeechRecognitionTask)
+  func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didHypothesizeTranscription transcription: SFTranscription)
+  func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didFinishRecognition recognitionResult: SFSpeechRecognitionResult)
+  func speechRecognitionTaskFinishedReadingAudio(_ task: SFSpeechRecognitionTask)
+  func speechRecognitionTaskWasCancelled(_ task: SFSpeechRecognitionTask)
+  func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didFinishSuccessfully successfully: Bool)
+}
+extension SFSpeechRecognitionTaskDelegate {
+  public func speechRecognitionDidDetectSpeech(_ task: SFSpeechRecognitionTask) {}
+  public func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didHypothesizeTranscription transcription: SFTranscription) {}
+  public func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didFinishRecognition recognitionResult: SFSpeechRecognitionResult) {}
+  public func speechRecognitionTaskFinishedReadingAudio(_ task: SFSpeechRecognitionTask) {}
+  public func speechRecognitionTaskWasCancelled(_ task: SFSpeechRecognitionTask) {}
+  public func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didFinishSuccessfully successfully: Bool) {}
+}
+open class SFSpeechRecognitionTask: NSObject, @unchecked Sendable {
+  open private(set) var state = SFSpeechRecognitionTaskState.starting, error: (any Error)?
+  open var isFinishing: Bool { state == .finishing }
+  open var isCancelled: Bool { state == .canceling }
+  private let request: SFSpeechRecognitionRequest, queue: OperationQueue, tell: (SFSpeechRecognitionResult?, (any Error)?) -> Void
+  private var words: [String] = []
+  fileprivate init(_ request: SFSpeechRecognitionRequest, _ queue: OperationQueue, _ tell: @escaping (SFSpeechRecognitionResult?, (any Error)?) -> Void) {
+    self.request = request; self.queue = queue; self.tell = tell; super.init()
+    guard let said else { queue.addOperation { [self] in end(nil, missing("Speech recognition is not available. Set SIM_SPEECH to what it should hear")) }; return }
+    words = parts(said)
+    let ready = request.lock.withLock { request.changed = { [weak self] in self?.next() }; return request.ready }
+    if ready { next() }
+  }
+  private var going = false, index = 0
+  /// A word more, every fifth of a second. The whole counts as final once the sound has ended.
+  private func next() { queue.addOperation { [self] in guard !going, state.rawValue < 2 else { return }; going = true; state = .running; step() } }
+  private func step() {
+    guard state == .running || state == .finishing else { return }
+    if index < words.count, state == .running {
+      if request.shouldReportPartialResults { tell(SFSpeechRecognitionResult(words[index], false), nil) }
+      index += 1; queue.schedule(after: .init(Date(timeIntervalSinceNow: 0.2))) { [self] in step() }
+    } else if request.lock.withLock({ request.ended }) || state == .finishing { end(SFSpeechRecognitionResult(words.last ?? "", true), nil) } else { going = false }
+  }
+  private func end(_ result: SFSpeechRecognitionResult?, _ problem: (any Error)?) { guard state != .completed else { return }; let gone = state == .canceling; state = .completed; error = problem; if !gone { tell(result, problem) } }
+  open func finish() { queue.addOperation { [self] in guard state.rawValue < 2 else { return }; state = .finishing; if !going { going = true; step() } } }
+  open func cancel() { queue.addOperation { [self] in guard state.rawValue < 3 else { return }; tell(nil, NSError(domain: "kLSRErrorDomain", code: 301, userInfo: [NSLocalizedDescriptionKey: "Recognition request was canceled"])); state = .canceling } }
+}
+open class SFSpeechRecognizer: NSObject, @unchecked Sendable {
+  private static let key = "simulator.SpeechAsked"
+  open class func supportedLocales() -> Set<Locale> { Set(["en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "it-IT", "ja-JP", "ko-KR", "pt-BR", "zh-CN"].map(Locale.init(identifier:))) }
+  /// SIM_SPEECH=deny refuses.
+  open class func authorizationStatus() -> SFSpeechRecognizerAuthorizationStatus { !UserDefaults.standard.bool(forKey: key) ? .notDetermined : said == "deny" ? .denied : .authorized }
+  open class func requestAuthorization(_ handler: @escaping @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void) { UserDefaults.standard.set(true, forKey: key); DispatchQueue.global().async { handler(authorizationStatus()) } }
+  public let locale: Locale
+  open weak var delegate: (any SFSpeechRecognizerDelegate)?
+  open var defaultTaskHint = SFSpeechRecognitionTaskHint.unspecified, queue = OperationQueue.main
+  open var supportsOnDeviceRecognition: Bool { said != nil }
+  /// `SFSpeechRecognizer()` can fail too, which only works as a default, because NSObject's own `init()` cannot.
+  public init?(locale: Locale = Locale(identifier: "en-US")) { self.locale = locale }
+  open var isAvailable: Bool { said != nil }
+  @discardableResult open func recognitionTask(with request: SFSpeechRecognitionRequest, resultHandler: @escaping (SFSpeechRecognitionResult?, (any Error)?) -> Void) -> SFSpeechRecognitionTask { SFSpeechRecognitionTask(request, queue, resultHandler) }
+  @discardableResult open func recognitionTask(with request: SFSpeechRecognitionRequest, delegate: any SFSpeechRecognitionTaskDelegate) -> SFSpeechRecognitionTask {
+    var made: SFSpeechRecognitionTask!, first = true
+    made = SFSpeechRecognitionTask(request, queue) { [weak delegate] result, error in
+      guard let delegate, let made else { return }
+      if first, result != nil { first = false; delegate.speechRecognitionDidDetectSpeech(made) }
+      if let result, !result.isFinal { return delegate.speechRecognitionTask(made, didHypothesizeTranscription: result.bestTranscription) }
+      if let result { delegate.speechRecognitionTaskFinishedReadingAudio(made); delegate.speechRecognitionTask(made, didFinishRecognition: result) }
+      if (error as NSError?)?.code == 301 { delegate.speechRecognitionTaskWasCancelled(made) }
+      delegate.speechRecognitionTask(made, didFinishSuccessfully: result != nil)
+    }
+    return made
+  }
+}
+
+// MARK: iOS 26
+public protocol SpeechModule: AnyObject, Sendable { func _hear(_ sound: AsyncStream<Void>) async }
+public struct AnalyzerInput: @unchecked Sendable { public let buffer: AVAudioPCMBuffer, bufferStartTime: CMTime?; public init(buffer: AVAudioPCMBuffer, bufferStartTime: CMTime? = nil) { self.buffer = buffer; self.bufferStartTime = bufferStartTime } }
+public final class SpeechTranscriber: SpeechModule, @unchecked Sendable {
+  public enum TranscriptionOption: Hashable, Sendable { case etiquetteReplacements }
+  public enum ReportingOption: Hashable, Sendable { case volatileResults, alternativeTranscriptions, fastResults, frequentFinalization }
+  public enum ResultAttributeOption: Hashable, Sendable { case audioTimeRange, transcriptionConfidence }
+  public struct Preset: Sendable { let reporting: Set<ReportingOption>; public static let transcription = Self(reporting: []), progressiveTranscription = Self(reporting: [.volatileResults]) }
+  public struct Result: Sendable { public let text: AttributedString, isFinal: Bool; public var alternatives: [AttributedString] { [text] } }
+  public static var isAvailable: Bool { said != nil }
+  public static var supportedLocales: [Locale] { get async { said == nil ? [] : Array(SFSpeechRecognizer.supportedLocales()) } }
+  public static var installedLocales: [Locale] { get async { await supportedLocales } }
+  public static func supportedLocale(equivalentTo locale: Locale) async -> Locale? { let all = await supportedLocales; return all.first { $0.identifier(.bcp47) == locale.identifier(.bcp47) } ?? all.first { $0.language.languageCode == locale.language.languageCode } }
+  public let results: AsyncThrowingStream<Result, any Error>
+  private let out: AsyncThrowingStream<Result, any Error>.Continuation, partial: Bool
+  public init(locale: Locale, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) { (results, out) = AsyncThrowingStream.makeStream(); partial = reportingOptions.contains(.volatileResults) }
+  public convenience init(locale: Locale, preset: Preset) { self.init(locale: locale, transcriptionOptions: [], reportingOptions: preset.reporting, attributeOptions: []) }
+  public func _hear(_ sound: AsyncStream<Void>) async {
+    guard let said else { return out.finish(throwing: missing("Speech recognition is not available. Set SIM_SPEECH to what it should hear")) }
+    var words = parts(said).makeIterator(), any = false
+    for await _ in sound { any = true; if partial, let next = words.next() { out.yield(Result(text: AttributedString(next), isFinal: false)) } }
+    if any { out.yield(Result(text: AttributedString(said), isFinal: true)) }
+    out.finish()
+  }
+}
+public actor SpeechAnalyzer {
+  public struct Options: Sendable { public init(priority: TaskPriority, modelRetention: ModelRetention) {}; public enum ModelRetention: Sendable { case whileInUse, lingering, processLifetime } }
+  private let modules: [any SpeechModule], sound: [AsyncStream<Void>.Continuation]
+  private var work: Task<Void, Never>?
+  public init(modules: [any SpeechModule], options: Options? = nil) {
+    self.modules = modules; var sound: [AsyncStream<Void>.Continuation] = []
+    for module in modules { let (stream, one) = AsyncStream<Void>.makeStream(); sound.append(one); Task { await module._hear(stream) } }
+    self.sound = sound
+  }
+  public static func bestAvailableAudioFormat(compatibleWith modules: [any SpeechModule]) async -> AVAudioFormat? { said == nil ? nil : AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true) }
+  public func prepareToAnalyze(in audioFormat: AVAudioFormat?) async throws {}
+  public func start<S: AsyncSequence & Sendable>(inputSequence: S) async throws where S.Element == AnalyzerInput {
+    let sound = sound; work = Task { do { for try await _ in inputSequence { for one in sound { one.yield() } } } catch {} }
+  }
+  public func finalizeAndFinishThroughEndOfInput() async throws { await work?.value; for one in sound { one.finish() } }
+  public func cancelAndFinishNow() async { work?.cancel(); for one in sound { one.finish() } }
+}
+public final class AssetInstallationRequest: @unchecked Sendable { public let progress = Progress(totalUnitCount: 1); public func downloadAndInstall() async throws { progress.completedUnitCount = 1 } }
+public final class AssetInventory: @unchecked Sendable {
+  public enum Status: Int, Sendable { case unsupported, supported, downloading, installed }
+  public static func status(forModules modules: [any SpeechModule]) async -> Status { said == nil ? .unsupported : .installed }
+  public static func assetInstallationRequest(supporting modules: [any SpeechModule]) async throws -> AssetInstallationRequest? { nil }
+}

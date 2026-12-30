@@ -1,0 +1,4 @@
+module CJavaScript {
+  header "javascript.h"
+  export *
+}

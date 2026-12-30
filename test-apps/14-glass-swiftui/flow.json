@@ -33,12 +33,12 @@
     ] },
     { "args": ["-page", "expand"], "steps": [
       { "shot": "expand-home" },
-      { "record": "expand" }, { "tapAt": [287, 822] }, { "wait": 1 }, { "tapAt": [200, 137] }, { "wait": 1.5 }, { "tapAt": [364, 84] }, { "wait": 1.5 }, { "stopRecord": true },
-      { "shot": "expand-closed" }, { "tapAt": [200, 137] }, { "wait": 1.5 }, { "shot": "expand-active" },
+      { "record": "expand" }, { "tapAt": [350, 822] }, { "wait": 1.5 }, { "tapAt": [350, 822] }, { "wait": 1.5 }, { "stopRecord": true },
+      { "shot": "expand-closed" }, { "tapAt": [350, 822] }, { "wait": 1.5 }, { "shot": "expand-active" },
       { "type": "1" }, { "wait": 1 }, { "shot": "expand-typed" }
     ] },
-    { "args": ["-page", "expand"], "steps": [
-      { "record": "expand-keyboard" }, { "tapAt": [287, 822] }, { "wait": 1 }, { "tapAt": [200, 137] }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "expand-keyboard" }
+    { "args": ["-page", "expand"], "keyboard": true, "steps": [
+      { "record": "expand-keyboard" }, { "tapAt": [350, 822] }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "expand-keyboard" }
     ] },
     { "args": ["-page", "toolbar"], "steps": [
       { "shot": "toolbar" }, { "record": "toolbar" }, { "tapLabel": "Select" }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "toolbar-selecting" },

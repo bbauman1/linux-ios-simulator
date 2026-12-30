@@ -557,6 +557,14 @@ static void materials() {
     NEAR(far[0], m.curve[0] * 255, 3);      // too far away to see any red
     NEAR(corner[0], far[0], 1);             // and no darker at the edges
     CHECK(far[3] == 255 && middle[0] > far[0] + 30 && below[0] == 0);
+    // Under the bars of iOS 27 a color also shows far away from where it is.
+    m = sr_material_system(SR_MATERIAL_SCROLL_EDGE, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
+    auto away = at(70, 20), inside = at(195, 20);
+    CHECK(away[0] > m.curve[0] * 255 + 8 && away[0] < inside[0] - 30);
+    NEAR(at(5, 20)[0], m.curve[0] * 255, 4);
+    m = sr_material_system(SR_MATERIAL_BAR, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
     // Fading shows the scene through, even though the layer has contents of its own.
     sr_layer_set_number(bar, SR_OPACITY, 0.5);
     sr_layer_set_number(bar, SR_BORDER_WIDTH, 1);

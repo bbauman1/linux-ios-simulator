@@ -1,5 +1,5 @@
 import Dispatch
-import Foundation
+@_exported import Foundation
 
 public enum LAPolicy: Int, Sendable { case deviceOwnerAuthenticationWithBiometrics = 1, deviceOwnerAuthentication = 2 }
 public enum LABiometryType: Int, Sendable { case none, touchID, faceID, opticID

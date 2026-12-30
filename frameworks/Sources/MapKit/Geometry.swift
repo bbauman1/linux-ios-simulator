@@ -1,6 +1,6 @@
 @_exported import CoreLocation
 import CoreGraphics
-import Foundation
+@_exported import Foundation
 
 // Places on a map. Map points are the Mercator projection that Apple documents: the world is 2^28 points wide.
 
