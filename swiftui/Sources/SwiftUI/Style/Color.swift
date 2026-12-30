@@ -3,7 +3,7 @@ import Foundation
 public struct Color: Hashable, Sendable {
     public enum RGBColorSpace: Hashable, Sendable { case sRGB, sRGBLinear, displayP3 }
     /// Gamma-encoded sRGB components, 0...1.
-    public struct Resolved: Hashable, Sendable {
+    public struct Resolved: Hashable, Codable, Sendable {
         public var red: Float, green: Float, blue: Float, opacity: Float
         public init(red: Float, green: Float, blue: Float, opacity: Float = 1) { (self.red, self.green, self.blue, self.opacity) = (red, green, blue, opacity) }
     }

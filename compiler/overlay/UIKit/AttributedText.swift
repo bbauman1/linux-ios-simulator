@@ -77,3 +77,9 @@ extension AttributedString {
 }
 
 extension NSUnderlineStyle: @retroactive Hashable, @retroactive @unchecked Sendable {}
+// Our compiler doesn't find classes of Foundation as the outer type of a name in UIKit's headers, so uikit-names.py leaves these three alone.
+extension NSAttributedString {
+    public typealias DocumentType = NSAttributedStringDocumentType
+    public typealias DocumentAttributeKey = NSAttributedStringDocumentAttributeKey
+    public typealias DocumentReadingOptionKey = NSAttributedStringDocumentReadingOptionKey
+}

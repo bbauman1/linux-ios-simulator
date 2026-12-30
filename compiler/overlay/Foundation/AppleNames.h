@@ -139,9 +139,8 @@ typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #include <unistd.h>
 #include <utime.h>
 #include <wchar.h>
-#ifndef __swift__
+// For Swift, get-objc-compiler.sh gives glibc's macro on the command line, so that no module but this one exports it.
 #undef __nonnull
 #define __nonnull _Nonnull
-#endif
 #define __nullable _Nullable
 #define __null_unspecified _Null_unspecified
