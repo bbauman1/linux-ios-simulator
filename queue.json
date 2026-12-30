@@ -1,28 +1,12 @@
 {
  "waiting": [
   {
-   "pr": 461,
-   "branch": "telegram/lost-shadows",
-   "sha": "3010239f2aaeba6662544858354696c44c6884df",
-   "title": "Draw the shadows of menus, banners and popovers again",
-   "since": 1798649630.095895,
-   "ok": "3010239f2aaeba6662544858354696c44c6884df"
-  },
-  {
    "pr": 459,
    "branch": "simd/functions",
    "sha": "68953988d2c044dae88866471b139525ebb61bfb",
    "title": "simd: C's math functions for vectors, and quaternions changed in place",
    "since": 1798649358.235261,
    "ok": "68953988d2c044dae88866471b139525ebb61bfb"
-  },
-  {
-   "pr": 467,
-   "branch": "xcode-build/compiled-libraries",
-   "sha": "02dfd0304a991a95d6d977b4dba3320f5978973a",
-   "title": "Convert compiled C and Rust libraries of packages for Linux",
-   "since": 1798650168.5945547,
-   "ok": "02dfd0304a991a95d6d977b4dba3320f5978973a"
   },
   {
    "pr": 465,
@@ -39,14 +23,6 @@
    "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
    "since": 1798650087.7874675,
    "ok": "cf7d6518da49b57d6b271d531c9096f437260e62"
-  },
-  {
-   "pr": 469,
-   "branch": "symbols/text-pad",
-   "sha": "d2cec99f11baa03d1a224a53fbfc4adcb3528abe",
-   "title": "Add the text.pad.header icon",
-   "since": 1798651186.673253,
-   "ok": "d2cec99f11baa03d1a224a53fbfc4adcb3528abe"
   },
   {
    "pr": 453,
@@ -312,6 +288,11 @@
   471,
   471,
   463,
-  435
+  435,
+  463,
+  435,
+  461,
+  467,
+  469
  ]
 }
