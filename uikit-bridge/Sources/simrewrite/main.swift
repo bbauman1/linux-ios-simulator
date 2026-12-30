@@ -160,7 +160,8 @@ final class Collector: SyntaxVisitor {
         if let c = n.as(ClassDeclSyntax.self) {
             types[key, default: TypeInfo()].isPrivate = path.count > 1 && c.modifiers.contains { $0.name.text == "private" }
             types[key, default: TypeInfo()].body = c.memberBlock.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
-            if let p = c.inheritanceClause?.inheritedTypes.first?.type {
+            // Of two declarations, one for iOS and one for the Mac, the one for iOS counts
+            if let p = c.inheritanceClause?.inheritedTypes.first?.type, !types[key]!.parent.hasPrefix("UI") {
                 types[key]!.parent = p.trimmedDescription
                 types[key]!.parentRange = p.positionAfterSkippingLeadingTrivia.utf8Offset..<p.endPositionBeforeTrailingTrivia.utf8Offset
             }
@@ -657,10 +658,24 @@ final class Rewriter: SyntaxVisitor {
         }
         return nil
     }
+    /// Variables that hold a class of UIKit's or one derived from it, and lists of such.
+    var viewTypes: [String: String] = [:]
+    private func viewType(_ text: String, list: Bool = false) -> String? {
+        var t = Substring(text)
+        while t.hasSuffix("?") || t.hasSuffix("!") || t.hasSuffix(")") { t = t.dropLast() }
+        if list { guard t.hasPrefix("["), t.hasSuffix("]") else { return nil }; t = t.dropFirst().dropLast() }
+        guard t.hasSuffix(".Type") else { return nil }
+        t = t.dropLast(5)
+        if let space = t.lastIndex(of: " ") { t = t[t.index(after: space)...] }
+        guard t.hasPrefix("UI") || t == "CALayer", !t.contains(".") else { return nil }
+        return String(t)
+    }
     private func note(_ p: PatternSyntax, _ type: TypeAnnotationSyntax?, _ value: InitializerClauseSyntax?) {
         let name = p.trimmedDescription, t = type?.type.trimmedDescription ?? ""
         if ["AnyClass", "AnyClass!", "AnyObject.Type"].contains(t) { classes.insert(name) }
         if value?.value.trimmedDescription.hasSuffix(" NSObject.Type") == true { metatypes.insert(name) }
+        if let v = viewType(t) ?? value.flatMap({ $0.value.is(FunctionCallExprSyntax.self) || $0.value.is(ClosureExprSyntax.self) ? nil : viewType($0.value.trimmedDescription) }) { viewTypes[name] = v }
+        if let v = viewType(t, list: true) { viewTypes[name + "["] = v }
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
@@ -690,6 +705,19 @@ final class Rewriter: SyntaxVisitor {
         if name == "init", metatypes.contains(text), n.parent?.as(FunctionCallExprSyntax.self)?.arguments.isEmpty == true {
             edits.append((range(n), "_simMake")); let call = n.parent!.cast(FunctionCallExprSyntax.self)
             if let open = call.leftParen { edits.append((range(open), "(" + text)) }
+        }
+        // Swift would make an object of the variable's type here, not of the class that is in it. Objective-C asks the class.
+        if name == "init", let call = n.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
+           let type = viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? parameter(text, of: n).flatMap({ viewType($0) }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
+            if call.arguments.isEmpty {
+                edits.append((range(n.declName).upperBound..<range(call).upperBound, ") as! \(type))"))
+                edits.append((range(base).upperBound..<range(n.declName).upperBound, ""))
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "(_new("))
+            } else if call.arguments.count == 1, call.arguments.first?.label?.text == "frame", type != "CALayer" {
+                edits.append((range(base).upperBound..<range(call.arguments.first!.expression).lowerBound, ", frame: "))
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "_new("))
+                edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type)"))
+            }
         }
         if ["doubleValue", "floatValue", "intValue", "boolValue"].contains(name) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
@@ -1189,6 +1217,12 @@ for (name, t) in all where t.isClass && !t.overrides.isEmpty {
     }
     all[name]!.replaced.formUnion(moved); all[name]!.overrides.removeAll { moved.contains($0.name) }
 }
+/// Whether a class of the app comes from one of UIKit's in the end, also where only the file of its base class imports UIKit.
+func isFromUIKit(_ name: String) -> Bool {
+    var at = name, seen: Set<String> = []
+    while let next = all[at]?.parent, !next.isEmpty, seen.insert(at).inserted { at = next }
+    return at != name && at.hasPrefix("UI") && isFramework(at)
+}
 let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? in
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")
@@ -1198,7 +1232,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     let wantsUIKit = r.usesUIKitNames && !r.imports.isDisjoint(with: ["SwiftUI", "StoreKit"]) || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI", "StoreKit"])
     // These bring UIKit with them, so their delegates can be written without importing it
     let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "MetalKit", "Photos", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
-    let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) }
+    let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) || $0.value.isClass && isFromUIKit($0.key) }
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
             // See _SIMResponder. A subclass of it could not call its `super.init()`

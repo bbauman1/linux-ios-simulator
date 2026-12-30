@@ -34,6 +34,11 @@ SWIFT_MEMBERS = {"UIResponder": [
     "open var userActivity: NSUserActivity?",
     "open func restoreUserActivityState(_ activity: NSUserActivity) {}",
     "open func updateUserActivityState(_ activity: NSUserActivity) {}"]}
+# The same for protocols: the requirement and what happens in an app that leaves it out
+PROTOCOL_MEMBERS = {
+    "UISceneDelegate": [("func scene(_ scene: UIScene, continue userActivity: NSUserActivity)", "SIMIgnoreLink()"), ("func scene(_ scene: UIScene, didUpdate userActivity: NSUserActivity)", "")],
+    "UIApplicationDelegate": [("func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([any UIUserActivityRestoring]?) -> Void) -> Bool", "false"),
+        ("func application(_ application: UIApplication, didUpdate userActivity: NSUserActivity)", "")]}
 SWIFT_PROTOCOLS = {"UIResponder": ["UIUserActivityRestoring"], "UIFont": ["NSSecureCoding"], "UIColor": ["NSSecureCoding"], "UIFontDescriptor": ["NSSecureCoding"]}
 for name in ("UIFont", "UIColor"):  # Coding.swift has the values
     SWIFT_MEMBERS[name] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }",
@@ -645,12 +650,14 @@ class Generator:
         for d in decls:
             if d.kind == "var": self.line(f"  var {d.name}: {d.type.swift} {{ get{' set' if d.settable else ''} }}")
             else: self.line(f"  {'@MainActor ' if d.name in MAIN_METHODS else ''}func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift}")
+        for need, _ in PROTOCOL_MEMBERS.get(name, []): self.line("  " + need)
         self.line("}")
         self.line(f"extension {name} {{")
+        for need, body in PROTOCOL_MEMBERS.get(name, []): self.line(f"  public {need} {{ {body} }}")
         for d in decls:
             if not d.optional: continue
             if d.kind == "var": self.line(f"  public var {d.name}: {d.type.swift} {{ get {{ {self.zero(d.type)} }}{' set {}' if d.settable else ''} }}")
-            else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {self.zero(d.ret)} }}")
+            else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {'SIMIgnoreLink(); ' if any(p.name == 'URLContexts' for p in d.params) else ''}{self.zero(d.ret)} }}")
         self.line("}")
         self.protocol_decls.append((name, decls))
         entries = [x for d in decls for x in self.forwarder(name, d, True)]
@@ -682,9 +689,11 @@ class Generator:
         if outer: self.line(f"extension {outer} {{")
         # `extension` members can't be overridden in Swift, so categories are part of the class here.
         copies = "NSCopying" in self.conforms[name] and not name.startswith("_") and not any("NSCopying" in self.conforms[a] for a in chain)
-        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + [p for p in protocols if p not in ANY_THREAD.get(name, ())] + SWIFT_PROTOCOLS.get(name, []) + (['NSCopying'] if copies else []))}, @unchecked Sendable {{")
+        mutable = copies and "NSMutableCopying" in self.conforms[name]
+        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + [p for p in protocols if p not in ANY_THREAD.get(name, ())] + SWIFT_PROTOCOLS.get(name, []) + (['NSCopying'] if copies else []) + (['NSMutableCopying'] if mutable else []))}, @unchecked Sendable {{")
         for member in SWIFT_MEMBERS.get(name, []): self.line("  " + member)
         if copies: self.line("  nonisolated open func copy(with zone: NSZone? = nil) -> Any { _frameworkCopy() }")
+        if mutable: self.line("  nonisolated open func mutableCopy(with zone: NSZone? = nil) -> Any { _frameworkCopy(mutable: true) }")
         own = [d for d in self.class_decls[name]]
         members, seen = [], set()
         for d in own:
@@ -770,7 +779,7 @@ class Generator:
             plain = not d.convenience and d.inherited and not d.cls and (name, d.selector) not in CONVENIENCE and not d.failable
             (designated if plain else others).append(d)
         # Classes such as UIImage, whose initializers need values that can't be made up
-        if designated and name not in ("UIAccessibilityElement", "NSTextAttachmentViewProvider") and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
+        if designated and name not in ("UIAccessibilityElement", "UIAccessibilityCustomAction", "NSTextAttachmentViewProvider") and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
         parent = next((self.designated[a] for a in chain if a in self.designated), [])
         taken = {signature(d) for d in inits if not (d.name == "init()" and name in FORWARD_INHERITED)}
         empty = Decl(); empty.name, empty.selector, empty.params, empty.root = "init()", "init", [], True

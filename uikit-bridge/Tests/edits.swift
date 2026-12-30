@@ -27,7 +27,7 @@ import UIKit
   }
   static func clip(_ folder: URL, _ name: String, _ color: String, _ pitch: Int, _ size: String) throws -> AVURLAsset {
     let to = folder.appendingPathComponent(name + ".mp4"), p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    p.arguments = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=\(color):size=\(size):rate=30:duration=2", "-f", "lavfi", "-i", "aevalsrc=0.25*sin(2*PI*\(pitch)*t):s=44100:d=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", to.path]
+    p.arguments = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=\(color):size=\(size):rate=30:duration=2", "-f", "lavfi", "-i", "aevalsrc=0.25*sin(2*PI*\(pitch)*t):s=44100:d=2", "-vf", "scale=out_color_matrix=bt709", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", to.path]
     try p.run(); p.waitUntilExit(); return AVURLAsset(url: to)
   }
   static func loudness(_ asset: AVAsset, _ mix: AVAudioMix? = nil) async throws -> [Float] {

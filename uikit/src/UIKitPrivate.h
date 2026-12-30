@@ -236,6 +236,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
   UILayoutPriority _hugging[2], _compression[2];
   BOOL _translates, _used, _needsUpdate, _hasSolved;
   BOOL _dirty;  // on the root: solve again
+  NSUInteger _changes;  // on the root: how often it became dirty
   CGRect _solved;
 }
 @end
@@ -282,6 +283,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @interface UIView (SIMLayoutEngine)
 @property(nonatomic, readonly) SIMLayoutState *simLayout;
 - (void)simMarkLayoutDirty;
+- (NSUInteger)simLayoutChanges;  // grows with every change to the layout of its window
 - (void)simSolveIfNeeded;
 - (void)simApplySolvedFrames;
 - (void)simDropOutsideConstraints;
@@ -723,6 +725,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @interface UIControl ()
 - (void)simStateChanged;
 @property(nonatomic, readonly) BOOL simPrimaryOnTap;
+- (void)simPrimary:(UIAction *)action;
+- (void)simValueChanged;  // by the person, not by the app
 @end
 
 @interface UIApplication ()
