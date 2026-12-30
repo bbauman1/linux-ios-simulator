@@ -385,3 +385,9 @@ private struct Resizing: View {
         #expect(height(.accessibility1) > 1.8 * height(.large))
     }
 }
+
+/// System button styles go wherever a primitive style is asked for, as in Apple's SwiftUI.
+@MainActor private func styled(_ style: some PrimitiveButtonStyle) -> some View { Button("Go") {}.buttonStyle(style) }
+@MainActor @Test func systemButtonStylesArePrimitive() {
+    _ = [AnyView(styled(.glass)), AnyView(styled(.glassProminent)), AnyView(styled(.plain)), AnyView(styled(.borderless)), AnyView(styled(.bordered)), AnyView(styled(.borderedProminent)), AnyView(styled(.automatic))]
+}

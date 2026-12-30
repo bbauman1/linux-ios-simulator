@@ -17,6 +17,9 @@ import SwiftUI
             case "edge-bar": EdgePage(kind: "bar")
             case "edge-hard": EdgePage(kind: "hard")
             case "edge-top": EdgePage(kind: "top")
+            case "edge-soft": EdgeSoftPage()
+            case "limits": LimitsPage()
+            case "wrap-short": WrapShortPage()
             default: WrapPage()
             }
         }
@@ -196,5 +199,71 @@ struct EdgePage: View {
             default: rows.safeAreaBar(edge: .bottom) { bar }
             }
         } else { Text("Needs iOS 26") }
+    }
+}
+
+/// Light text on black shows how blurred it is at each height.
+struct EdgeSoftPage: View {
+    private var bar: some View { Text("Bar").foregroundStyle(.white).frame(width: 60, height: 160).border(Color.red) }
+    var body: some View {
+        if #available(iOS 26, *) {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(0..<60) { Text("Row \($0) of quite some text").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 24, alignment: .leading).padding(.leading, 8).background($0 % 6 == 0 ? Color.green : Color.black) }
+                }
+            }
+            .scrollEdgeEffectStyle(.soft, for: .all)
+            .safeAreaBar(edge: .bottom) { bar }
+            .safeAreaBar(edge: .top) { bar }
+            .background(.black)
+        } else { Text("Needs iOS 26") }
+    }
+}
+
+// MARK: Limits without a proposal, and rows with too little room
+
+struct LimitsPage: View {
+    private func count(_ symbol: String, _ number: String) -> some View {
+        Button { } label: {
+            HStack(spacing: 2) { Image(systemName: symbol); Text(number).font(.footnote).lineLimit(1).minimumScaleFactor(0.6) }.padding(.vertical, 6).padding(.horizontal, 8)
+        }
+        .buttonStyle(.plain).background(Color.yellow.opacity(0.4))
+    }
+    private func row(_ width: CGFloat) -> some View {
+        HStack {
+            count("star", "34"); count("heart", "8"); count("circle", "1500")
+            HStack { Image(systemName: "square").padding(.horizontal, 8); Spacer() }.background(Color.green.opacity(0.3))
+            Image(systemName: "ellipsis").background(Color.blue.opacity(0.3))
+        }
+        .frame(width: width).border(Color.gray)
+    }
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                Image(systemName: "square.fill").resizable().aspectRatio(contentMode: .fit).frame(maxHeight: 50).border(Color.red)
+                Image(systemName: "square.fill").resizable().frame(maxHeight: 30).border(Color.red)
+                Color.orange.frame(maxHeight: 40).border(Color.red)
+                Color.orange.frame(minHeight: 24, maxHeight: 40).border(Color.red)
+                Text("One two three four five six seven eight nine ten eleven twelve").frame(maxWidth: 140, maxHeight: 40).border(Color.red)
+                Text("One two three four five six seven eight nine ten").frame(maxWidth: 140).fixedSize().border(Color.red)
+                ForEach([230.0, 250, 270, 290, 320], id: \.self) { row($0) }
+            }
+            .padding(.top, 20)
+        }
+    }
+}
+
+// MARK: How short the line above may get when its last word moves down
+
+struct WrapShortPage: View {
+    private let starts = ["nnn", "nnnn", "nnnnn", "nnnnnn", "nnnnnnn", "nnnnnnnn", "nnnnnnnnn", "nnnnnnnnnn", "nnnnnnnnnnn", "nnnnnnnnnnnn"]
+    private func column(_ end: String, _ width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(starts, id: \.self) { Text($0 + " " + end).frame(width: width, alignment: .leading).background(Color.yellow.opacity(0.4)) }
+        }
+        .font(.system(size: 14))
+    }
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) { column("nnnnnnnn nnnnnn", 126); column("nnnnn nnnnnnnn", 126); column("nnnnnnnnnn nnn", 126) }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
