@@ -145,7 +145,7 @@ open class SHMediaLibrary: NSObject, @unchecked Sendable {
 public struct SHError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "SHErrorDomain" }
+  public static var errorDomain: String { "com.apple.ShazamKit" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var matchAttemptFailed: SHError.Code { .matchAttemptFailed }

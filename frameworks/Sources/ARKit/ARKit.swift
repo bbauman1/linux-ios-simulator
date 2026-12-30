@@ -1484,7 +1484,7 @@ open class ARWorldMap: NSObject, @unchecked Sendable {
 public struct ARError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "ARErrorDomain" }
+  public static var errorDomain: String { "com.apple.arkit.error" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var requestFailed: ARError.Code { .requestFailed }

@@ -324,7 +324,7 @@ open class TKTokenKeyExchangeParameters: NSObject, @unchecked Sendable {
 public struct TKError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "TKErrorDomain" }
+  public static var errorDomain: String { "CryptoTokenKit" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var notImplemented: TKError.Code { .notImplemented }

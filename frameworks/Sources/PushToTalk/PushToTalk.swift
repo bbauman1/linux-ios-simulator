@@ -105,7 +105,7 @@ open class PTPushResult: NSObject, @unchecked Sendable {
 public struct PTChannelError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "PTChannelErrorDomain" }
+  public static var errorDomain: String { "com.apple.pushtotalk.channel" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var unknown: PTChannelError.Code { .unknown }
@@ -134,7 +134,7 @@ extension PTChannelError { public enum Code: Int, Sendable {
 public struct PTInstantiationError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "PTInstantiationErrorDomain" }
+  public static var errorDomain: String { "com.apple.pushtotalk.instantiation" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var unknown: PTInstantiationError.Code { .unknown }

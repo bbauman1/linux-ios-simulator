@@ -13,7 +13,7 @@ public struct ResellerAccount: @unchecked Sendable {
 public struct RegistrationError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "RegistrationErrorDomain" }
+  public static var errorDomain: String { "SALRegistrationErrorDomain" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var failed: RegistrationError.Code { .failed }

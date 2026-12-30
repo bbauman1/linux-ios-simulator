@@ -162,7 +162,7 @@ extension NISessionDelegate {
 public struct NIError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "NIErrorDomain" }
+  public static var errorDomain: String { "com.apple.NearbyInteraction" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var activeSessionsLimitExceeded: NIError.Code { .activeSessionsLimitExceeded }

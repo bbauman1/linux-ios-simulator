@@ -42,7 +42,7 @@ public enum ILMessageFilterAction: Int, Sendable {
 public struct ILMessageFilterError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "ILMessageFilterErrorDomain" }
+  public static var errorDomain: String { "com.apple.IdentityLookup.error.messagefilter" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var invalidNetworkURL: ILMessageFilterError.Code { .invalidNetworkURL }

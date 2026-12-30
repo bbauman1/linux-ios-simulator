@@ -752,7 +752,7 @@ extension GKSessionError { public enum Code: Int32, Sendable {
 public struct GKSessionError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "GKSessionErrorDomain" }
+  public static var errorDomain: String { "com.apple.gamekit.GKSessionErrorDomain" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var cancelledError: GKSessionError.Code { .cancelledError }

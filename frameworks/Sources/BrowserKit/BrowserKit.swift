@@ -103,7 +103,7 @@ open class BEBrowserData: NSObject, @unchecked Sendable {
 public struct BEBrowserDataExchangeError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "BEBrowserDataExchangeErrorDomain" }
+  public static var errorDomain: String { "com.apple.BrowserKit.BrowserDataExchangeError" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var export: BEBrowserDataExchangeError.Code { .export }
