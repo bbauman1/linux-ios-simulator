@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 275,
-   "branch": "rendering/engine",
-   "sha": "196f1cce9b86c358b96d547b94e170fc55610716",
-   "title": "Give the rounded system font its own letters and widths",
-   "since": 1798610040.4434493
-  },
-  {
    "pr": 276,
    "branch": "glass/bottom-bar",
    "sha": "f45d151734f75d099d9b6df25ffc261b0292736d",
@@ -16,14 +9,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "f5cbfd49",
-  "prs": [
-   275,
-   276
-  ],
-  "since": 1798610314.319149,
-  "beat": 1798610591.8693564
- },
+ "test": null,
  "limit": null
 }
