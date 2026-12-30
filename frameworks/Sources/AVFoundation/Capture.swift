@@ -214,20 +214,26 @@ open class AVCaptureSession: _AVObject, @unchecked Sendable {
   var sinks: [any CameraSink] { sinkLock.withLock { feeds } }
   private func connect() {
     outputs.forEach { $0.join(self) }
-    let over = sinkLock.withLock { () -> CameraClock? in
+    let (gone, last, over) = sinkLock.withLock { () -> ([any CameraSink], CameraClock?, Bool) in
+      let before = feeds, running = clock
       previews.removeAll { $0.layer == nil }
       feeds = outputs.filter { $0.made != nil }.compactMap { $0 as? any CameraSink } + (camera == nil ? [] : previews)
-      if isRunning, !feeds.isEmpty { if clock == nil { clock = CameraClock(self) }; return nil }
-      defer { clock = nil }
-      return clock
+      if isRunning, !feeds.isEmpty {
+        if clock == nil { clock = CameraClock(self) }
+        return (before.filter { old in !feeds.contains { $0 === old } }, running, false)
+      }
+      clock = nil
+      return (before, running, true)
     }
-    over?.stop()
+    // What isn't fed any more ends its decoder, on the queue that fed it.
+    if over { last?.stop() }
+    last?.rest(gone)
   }
   func add(_ p: CameraPreview) { sinkLock.withLock { previews.append(p) }; connect() }
-  func remove(_ p: CameraPreview) { sinkLock.withLock { previews.removeAll { $0 === p } }; p.rest(); connect() }
+  func remove(_ p: CameraPreview) { sinkLock.withLock { previews.removeAll { $0 === p } }; connect() }
   open var connections: [AVCaptureConnection] { outputs.flatMap(\.connections) + (camera == nil ? [] : sinkLock.withLock { previews.map(\.connection) }) }
   open func startRunning() { Held.watch(); isRunning = true; connect(); NotificationCenter.default.post(name: Self.didStartRunningNotification, object: self) }
-  deinit { clock?.stop() }
+  deinit { clock?.stop(); clock?.rest(feeds) }
   open func stopRunning() { isRunning = false; connect(); NotificationCenter.default.post(name: Self.didStopRunningNotification, object: self) }
 }
 open class AVCaptureVideoPreviewLayer: CALayer, @unchecked Sendable {
