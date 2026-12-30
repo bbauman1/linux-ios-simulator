@@ -162,7 +162,7 @@ void SIMMovedCorners(UIView *v) {
 // What interactive glass does under a finger, as measured on test-apps/14-glass-uikit, `-page press`, on iOS 27.2: it grows and
 // lights up, with everything on it. The stretch towards a finger that moves away, a point or two, is left out.
 static char kLight;
-void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, BOOL tinted) {
+void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
   CALayer *l = v.layer;
   NSArray<CALayer *> *lights = objc_getAssociatedObject(v, &kLight);
   CGSize z = l.bounds.size;
@@ -182,9 +182,9 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, BOOL tinted) {
   a.removedOnCompletion = !down;
   a.fillMode = down ? kCAFillModeForwards : kCAFillModeRemoved;
   [l addAnimation:a forKey:@"simPress"];
-  // A white veil, which turns dark labels gray, most on small pieces, and light added on top. Tinted glass gets only the light.
+  // A white veil, which turns dark labels gray, most on small pieces, and light added on top. The stronger its tint, the more of it is light.
   CGFloat small = MIN(MAX((160 - longer) / 60, 0), 1), large = MIN(MAX((longer - 160) / 160, 0), 1);
-  CGFloat veil = tinted ? 0 : 0.093 + 0.294 * small - 0.033 * large, added = tinted ? 0.106 : 0.052 - 0.027 * small - 0.044 * large;
+  CGFloat veil = (1 - tint) * (0.093 + 0.294 * small - 0.033 * large), added = tint * 0.106 + (1 - tint) * (0.052 - 0.027 * small - 0.044 * large);
   [CATransaction begin];
   [CATransaction setDisableActions:YES];
   if (!lights) {
@@ -218,7 +218,7 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, BOOL tinted) {
 - (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)o { return NO; }
 - (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)o { return NO; }
 - (void)grow:(BOOL)up { UIVisualEffect *e = [self.view isKindOfClass:UIVisualEffectView.class] ? ((UIVisualEffectView *)self.view).effect : nil;
-  SIMReactToTouch(self.view, up, self.back.layer.cornerRadius, [e isKindOfClass:UIGlassEffect.class] && ((UIGlassEffect *)e).tintColor);  }
+  SIMReactToTouch(self.view, up, self.back.layer.cornerRadius, [e isKindOfClass:UIGlassEffect.class] && ((UIGlassEffect *)e).tintColor ? CGColorGetAlpha([((UIGlassEffect *)e).tintColor resolvedColorWithTraitCollection:self.view.traitCollection].CGColor) : 0);  }
 - (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { if (!_fingers) [self grow:YES]; _fingers += t.count; }
 - (void)simGone:(NSUInteger)n { if (!_fingers) return; _fingers -= MIN(n, _fingers); if (!_fingers) { [self grow:NO]; self.state = UIGestureRecognizerStateFailed; } }
 - (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { [self simGone:t.count]; }
@@ -259,7 +259,7 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, BOOL tinted) {
   SIMSetGlass(_back, !glass ? SR_GLASS_NONE : g->_style == UIGlassEffectStyleClear ? SR_GLASS_CLEAR : SR_GLASS_REGULAR, g.tintColor);
   BOOL presses = g.interactive && SIMSystemVersion() >= 26;
   if (presses && !_press) { _press = [SIMGlassPress new]; _press.back = _back; [self addGestureRecognizer:_press]; }
-  else if (!presses && _press) { [self removeGestureRecognizer:_press]; SIMReactToTouch(self, NO, 0, NO); _press = nil; }
+  else if (!presses && _press) { [self removeGestureRecognizer:_press]; SIMReactToTouch(self, NO, 0, 0); _press = nil; }
   UITraitCollection *t = self.traitCollection;
   SrMaterialKind kind = SR_MATERIAL_REGULAR;
   if (blur) {

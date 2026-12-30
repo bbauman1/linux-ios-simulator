@@ -24,7 +24,8 @@ open class _SIMObject: NSObject, @unchecked Sendable {
     final var _isShared = false  // see so_share
     @usableFromInline final var _o: _P { _p.unsafelyUnwrapped }
 
-    public override init() {
+    /// On the main actor, because a class that an app puts there may only override an `init()` that is there too, or one from Objective-C, as Apple's is.
+    @preconcurrency @MainActor public override init() {
         super.init()
         if _thread.c.depth == 0 { _construct(self, _sel_init) { o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P) -> _P?).self)(o, _S[_sel_init]!) } }
     }
@@ -52,6 +53,9 @@ open class _SIMObject: NSObject, @unchecked Sendable {
     open override var description: String { _ownDescription(self) ?? _frameworkDescription }
     var _frameworkDescription: String { _p.flatMap { so_description($0) }.map(_string) ?? "" }
 }
+
+/// Root of the classes that work on any thread.
+open class _SIMPlain: _SIMObject, @unchecked Sendable { public nonisolated override init() { super.init() } }
 
 // MARK: Calls
 

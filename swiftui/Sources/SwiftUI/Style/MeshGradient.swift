@@ -110,78 +110,11 @@ extension Paint {
                 return (x > 0 || p.x <= 0) && (x < width - 1 || p.x >= 1) && (y > 0 || p.y <= 0) && (y < height - 1 || p.y >= 1)
             }
         }
-        /// The mesh as an image of 8-bit RGBA, with the opacity multiplied in.
-        public func pixels(width w: Int, height h: Int) -> [UInt8] {
-            // Blended colors are kept until the end, since neighbouring triangles share them.
-            let back = ColorVector(background, space).v, values = colors.map { ColorVector($0, space).v }
-            var canvas = [SIMD4<Float>](repeating: back, count: w * h)
-            let size = SIMD2(Float(w), Float(h)), steps = 12, n = steps + 1
-            func hermite(_ t: Float) -> SIMD4<Float> { let a = t * t, b = a * t; return SIMD4(2 * b - 3 * a + 1, 3 * a - 2 * b, b - 2 * a + t, b - a) }
-            let weights = (0...steps).map { hermite(Float($0) / Float(steps)) }
-            /// How a color changes along one direction of the grid.
-            func slope(_ i: Int, _ step: Int, _ place: Int, _ count: Int) -> SIMD4<Float> {
-                let before = place > 0 ? i - step : i, after = place + 1 < count ? i + step : i
-                return (values[after] - values[before]) / (before != i && after != i ? 2 : 1)
-            }
-            var spots = [SIMD2<Float>](repeating: .zero, count: n * n), shades = [SIMD4<Float>](repeating: .zero, count: n * n)
-            for y in 0..<height - 1 {
-                for x in 0..<width - 1 {
-                    let ids = [y * width + x, y * width + x + 1, (y + 1) * width + x, (y + 1) * width + x + 1], c = ids.map { points[$0] }, k = ids.map { values[$0] }
-                    let across = [(c[0].trailingControlPoint - c[0].position) * 3, (c[1].position - c[1].leadingControlPoint) * 3, (c[2].trailingControlPoint - c[2].position) * 3, (c[3].position - c[3].leadingControlPoint) * 3]
-                    let down = [(c[0].bottomControlPoint - c[0].position) * 3, (c[1].bottomControlPoint - c[1].position) * 3, (c[2].position - c[2].topControlPoint) * 3, (c[3].position - c[3].topControlPoint) * 3]
-                    let kx = (0..<4).map { slope(ids[$0], 1, x + $0 % 2, width) }, ky = (0..<4).map { slope(ids[$0], width, y + $0 / 2, height) }
-                    for j in 0...steps {
-                        for i in 0...steps {
-                            let u = weights[i], v = weights[j], at = j * n + i
-                            var spot = SIMD2<Float>.zero, shade = SIMD4<Float>.zero
-                            for corner in 0..<4 {
-                                let a = corner % 2, b = corner / 2, flat = u[a] * v[b]
-                                spot += c[corner].position * flat + across[corner] * (u[a + 2] * v[b]) + down[corner] * (u[a] * v[b + 2])
-                                if smoothsColors {
-                                    shade += k[corner] * flat + kx[corner] * (u[a + 2] * v[b]) + ky[corner] * (u[a] * v[b + 2])
-                                } else {
-                                    let s = Float(i) / Float(steps), t = Float(j) / Float(steps)
-                                    shade += k[corner] * ((a == 0 ? 1 - s : s) * (b == 0 ? 1 - t : t))
-                                }
-                            }
-                            spots[at] = spot * size
-                            shades[at] = shade
-                        }
-                    }
-                    for j in 0..<steps {
-                        for i in 0..<steps {
-                            let a = j * n + i
-                            triangle((a, a + 1, a + n), spots, shades, &canvas, w, h)
-                            triangle((a + 1, a + n + 1, a + n), spots, shades, &canvas, w, h)
-                        }
-                    }
-                }
-            }
-            var result = [UInt8](repeating: 0, count: w * h * 4)
-            for (i, value) in canvas.enumerated() {
-                let c = ColorVector(value).resolved(space)
-                result[i * 4] = UInt8(c.red * c.opacity * 255 + 0.5)
-                result[i * 4 + 1] = UInt8(c.green * c.opacity * 255 + 0.5)
-                result[i * 4 + 2] = UInt8(c.blue * c.opacity * 255 + 0.5)
-                result[i * 4 + 3] = UInt8(c.opacity * 255 + 0.5)
-            }
-            return result
-        }
-        private func triangle(_ ids: (Int, Int, Int), _ spots: [SIMD2<Float>], _ shades: [SIMD4<Float>], _ canvas: inout [SIMD4<Float>], _ w: Int, _ h: Int) {
-            let a = spots[ids.0], b = spots[ids.1], c = spots[ids.2], ab = b - a, ac = c - a, area = ab.x * ac.y - ab.y * ac.x
-            guard abs(area) > 1e-6, area.isFinite else { return }
-            let low = pointwiseMin(a, pointwiseMin(b, c)), high = pointwiseMax(a, pointwiseMax(b, c)), edge = SIMD2(Float(w), Float(h))
-            guard high.x > 0, high.y > 0, low.x < edge.x, low.y < edge.y else { return }
-            let x0 = Int(max(low.x, 0)), x1 = Int(min(high.x, edge.x - 1)), y0 = Int(max(low.y, 0)), y1 = Int(min(high.y, edge.y - 1))
-            // A hair wider than the triangle, so that no pixel falls between two.
-            let slack: Float = -1e-4
-            for y in y0...max(y0, y1) {
-                for x in x0...max(x0, x1) {
-                    let p = SIMD2(Float(x) + 0.5, Float(y) + 0.5) - a
-                    let s = (p.x * ac.y - p.y * ac.x) / area, t = (ab.x * p.y - ab.y * p.x) / area
-                    if s >= slack, t >= slack, s + t <= 1 - slack { canvas[y * w + x] = shades[ids.0] * (1 - s - t) + shades[ids.1] * s + shades[ids.2] * t }
-                }
-            }
+        /// Gives the crossings (ten numbers each), the blended colors and the background (four each), as the engine takes them.
+        public func numbers<R>(_ body: (_ columns: Int32, _ rows: Int32, _ points: [Float], _ colors: [Float], _ background: [Float], _ smooth: Bool, _ perceptual: Bool) -> R) -> R {
+            func four(_ c: Color.Resolved) -> [Float] { let v = ColorVector(c, space).v; return [v.x, v.y, v.z, v.w] }
+            let places = points.flatMap { p in [p.position, p.leadingControlPoint, p.topControlPoint, p.trailingControlPoint, p.bottomControlPoint].flatMap { [$0.x, $0.y] } }
+            return body(Int32(width), Int32(height), places, colors.flatMap(four), four(background), smoothsColors, space.isPerceptual)
         }
     }
 }

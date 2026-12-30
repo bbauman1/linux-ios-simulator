@@ -106,4 +106,9 @@ group.set("in the group", forKey: "where")
 check(UserDefaults(suiteName: "group.test.\(getpid())")?.string(forKey: "where") == "in the group", "a suite's settings")
 check(UserDefaults.standard.string(forKey: "where") == nil, "a suite is apart from the standard settings")
 group.removePersistentDomain(forName: ProcessInfo.processInfo.processName)
+do { // A query or fragment straight after the host, as in the address that a sign-in sends back
+  let back = NSURL(string: "myapp://callback?code=1")
+  check(back?.host == "callback" && back?.query == "code=1" && back?.path == "" && back?.absoluteString == "myapp://callback?code=1", "a query after the host")
+  check((URL(string: "http://a.b#f")! as NSURL).fragment == "f" && ((URL(string: "http://a.b?u=http://c/d@e")! as NSURL) as URL).query == "u=http://c/d@e", "a fragment, and back from NSURL")
+}
 print(failures, "failures")

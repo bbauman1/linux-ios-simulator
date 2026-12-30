@@ -1,9 +1,10 @@
+@_spi(Simulator) import AudioToolbox
 import Combine
 import Foundation
 
 public protocol PlayableMusicItem: MusicItem { var playParameters: PlayParameters? { get } }
 
-/// Makes no sound. Without access play() throws; with SIM_MUSIC=authorized it keeps the queue, the state and the time as if it played.
+/// Plays songs from the library. Without access play() throws. Songs from the catalog need a subscription: with SIM_MUSIC=authorized the queue, the state and the time go on as if they played.
 public class MusicPlayer: @unchecked Sendable {
   public enum PlaybackStatus: Hashable, Sendable { case stopped, playing, paused, interrupted, seekingForward, seekingBackward }
   public enum RepeatMode: Hashable, Sendable { case none, one, all }
@@ -48,13 +49,17 @@ public class MusicPlayer: @unchecked Sendable {
     /// Nothing keeps a history here.
     public var affectsListeningHistory = true
     var all: [Entry] { willSet { objectWillChange.send() } }
-    public var currentEntry: Entry? { willSet { objectWillChange.send() } }
+    public var currentEntry: Entry? { willSet { objectWillChange.send() } didSet { if currentEntry?.id != oldValue?.id { moved?() } } }
+    /// Tells the player that has this queue.
+    var moved: (() -> Void)?
 
-    public required init(arrayLiteral elements: any PlayableMusicItem...) { all = elements.map { Entry($0) }; currentEntry = all.first }
+    public required init(arrayLiteral elements: any PlayableMusicItem...) { all = elements.flatMap { Self.entries($0) }; currentEntry = all.first }
+    /// An album from the library is its songs.
+    private static func entries(_ item: any PlayableMusicItem) -> [Entry] { if let album = item as? Album, let tracks = Shelf.shared.whole(album._json).flatMap({ Album(_json: $0).tracks }) { tracks.map { Entry($0) } } else { [Entry(item)] } }
     public required init<Items: Sequence>(for items: Items, startingAt start: Items.Element? = nil) where Items.Element: PlayableMusicItem {
       let items = Array(items)
-      all = items.map { Entry($0) }
-      currentEntry = start.flatMap { start in items.firstIndex { $0.id == start.id } }.map { all[$0] } ?? all.first
+      let parts = items.map { Self.entries($0) }; all = parts.flatMap { $0 }
+      currentEntry = start.flatMap { start in items.firstIndex { $0.id == start.id } }.flatMap { parts[$0].first } ?? all.first
     }
     public required init<Entries: Sequence>(_ entries: Entries, startingAt start: Entry? = nil) where Entries.Element == Entry { all = Array(entries); currentEntry = start ?? all.first }
     /// The tracks have to be loaded already, or the queue holds the album itself.
@@ -63,7 +68,7 @@ public class MusicPlayer: @unchecked Sendable {
     public func insert(_ item: some PlayableMusicItem, position: EntryInsertionPosition) async throws { try await insert([item], position: position) }
     public func insert<Items: Sequence>(_ items: Items, position: EntryInsertionPosition) async throws where Items.Element: PlayableMusicItem {
       let at = position == .tail ? nil : all.firstIndex { $0.id == currentEntry?.id }
-      all.insert(contentsOf: items.map { Entry($0) }, at: at.map { $0 + 1 } ?? all.endIndex)
+      all.insert(contentsOf: items.flatMap { Self.entries($0) }, at: at.map { $0 + 1 } ?? all.endIndex)
       if currentEntry == nil { currentEntry = all.first }
     }
   }
@@ -71,26 +76,46 @@ public class MusicPlayer: @unchecked Sendable {
   public let state = State()
   /// What had played until `since`, and when it went on.
   private var played: TimeInterval = 0, since: Date?
-  var current: Queue = []
+  private let deck = SimulatorDeck()
+  /// The file of what plays now, if it is in the library.
+  private var file: URL? {
+    guard let entry = current.currentEntry else { return nil }
+    switch entry.item { case .song(let song): return Shelf.shared.file(song.id); case .musicVideo, nil: return nil }
+  }
+  /// Makes what is heard fit the state.
+  private func sound() { if since != nil, let file { deck.play(file, at: played, rate: Double(state.playbackRate)) } else { deck.pause() } }
+  private func ended() {
+    guard let at = current.all.firstIndex(where: { $0.id == current.currentEntry?.id }) else { return stop() }
+    let next = state.repeatMode == .one ? at : at + 1
+    if current.all.indices.contains(next) { go(current.all[next]) } else { if state.repeatMode != .all { stop() }; go(current.all.first) }
+  }
+  private func go(_ entry: Queue.Entry?) { let stays = entry?.id == current.currentEntry?.id; current.currentEntry = entry; if stays { moved() } }
+  /// Another entry begins, or the same one again. One that can't be heard stops the player.
+  private func moved() { played = 0; if since != nil { since = Date(); if !canPlay { return stop() } }; sound() }
+  private var canPlay: Bool { file != nil || current.currentEntry != nil && SimulatorMusic.hasSubscription }
+  private func watch() { current.moved = { [weak self] in self?.moved() } }
+  var current: Queue = [] { didSet { oldValue.moved = nil; watch() } }
   public var playbackTime: TimeInterval {
-    get { min(played + (since.map { Date().timeIntervalSince($0) } ?? 0), current.currentEntry.flatMap { $0.endTime ?? $0.duration } ?? .infinity) }
-    set { played = newValue; if since != nil { since = Date() } }
+    get { min(played + (since.map { Date().timeIntervalSince($0) * Double(state.playbackRate) } ?? 0), current.currentEntry.flatMap { $0.endTime ?? $0.duration } ?? .infinity) }
+    set { played = max(0, newValue); if since != nil { since = Date(); sound() } }
   }
   public private(set) var isPreparedToPlay = false
-  fileprivate init() {}
+  fileprivate init() { watch(); deck.isOver = { [weak self] in self?.ended() } }
   func replace(_ queue: Queue) { stop(); current = queue; isPreparedToPlay = false }
 
   public func prepareToPlay() async throws {
     guard MusicAuthorization.currentStatus == .authorized else { throw MusicSubscription.Error.permissionDenied }
+    // What iOS says when there is nothing to play, or no subscription for it
+    guard canPlay else { throw NSError(domain: "MPMusicPlayerControllerErrorDomain", code: 6, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare to play", NSDebugDescriptionErrorKey: "Failed to prepare to play"]) }
     isPreparedToPlay = true
   }
   public func play() async throws {
     try await prepareToPlay()
-    if since == nil { since = Date() }
-    state.playbackStatus = .playing; state.playbackRate = 1
+    let starts = since == nil; if starts { since = Date() }
+    state.playbackStatus = .playing; state.playbackRate = 1; if starts { sound() }
   }
-  public func pause() { guard since != nil else { return }; played = playbackTime; since = nil; state.playbackStatus = .paused; state.playbackRate = 0 }
-  public func stop() { played = 0; since = nil; if state.playbackStatus != .stopped { state.playbackStatus = .stopped; state.playbackRate = 0 } }
+  public func pause() { guard since != nil else { return }; played = playbackTime; since = nil; sound(); state.playbackStatus = .paused; state.playbackRate = 0 }
+  public func stop() { played = 0; since = nil; sound(); if state.playbackStatus != .stopped { state.playbackStatus = .stopped; state.playbackRate = 0 } }
   public func beginSeekingForward() { if since != nil { state.playbackStatus = .seekingForward } }
   public func beginSeekingBackward() { if since != nil { state.playbackStatus = .seekingBackward } }
   public func endSeeking() { if since != nil { state.playbackStatus = .playing } }
@@ -99,8 +124,7 @@ public class MusicPlayer: @unchecked Sendable {
   public func skipToPreviousEntry() async throws { skip(-1) }
   private func skip(_ by: Int) {
     guard let at = current.all.firstIndex(where: { $0.id == current.currentEntry?.id }) else { return }
-    playbackTime = 0
-    if current.all.indices.contains(at + by) { current.currentEntry = current.all[at + by] } else if by > 0 { stop(); current.currentEntry = nil }
+    if current.all.indices.contains(at + by) { go(current.all[at + by]) } else if by > 0 { stop(); go(nil) } else { restartCurrentEntry() }
   }
 }
 

@@ -92,9 +92,16 @@ private final class Queue: @unchecked Sendable {
       let start = frames; frames += many
       if records {
         guard state != .stopped else { calls { [self] in give(buffer, 0, start) }; continue }
-        memset(buffer.pointee.mAudioData, 0, Int(buffer.pointee.mAudioDataBytesCapacity)); calls { [self] in give(buffer, UInt32(many), start) }
+        listen(buffer, Int(many), Int64(start)); if metering != 0 { measure(buffer) }; calls { [self] in give(buffer, UInt32(many), start) }
       } else { lock.unlock(); calls { [self] in played?(id, buffer) }; lock.lock() }
     }
+  }
+  /// Fills a buffer from the microphone.
+  private func listen(_ buffer: AudioQueueBufferRef, _ frames: Int, _ start: Int64) {
+    buffer.pointee.mAudioDataByteSize = UInt32(frames) * about.mBytesPerFrame; let list = AudioBufferList.allocate(maximumBuffers: 1); defer { free(list.unsafeMutablePointer) }
+    list[0] = .init(mNumberChannels: about.mChannelsPerFrame, mDataByteSize: buffer.pointee.mAudioDataByteSize, mData: buffer.pointee.mAudioData)
+    var heard = [Float](repeating: 0, count: frames); simsound_microphone_read(&heard, UInt32(frames), start, about.mSampleRate)
+    if let out = Channels(about, list) { for channel in out.starts.indices { for i in 0..<min(frames, out.frames) { out.write(Double(heard[i]), channel, i) } } }
   }
   private func give(_ buffer: AudioQueueBufferRef, _ frames: UInt32, _ start: Double) {
     buffer.pointee.mAudioDataByteSize = frames * about.mBytesPerFrame; var at = AudioTimeStamp(); at.mSampleTime = start; at.mHostTime = DispatchTime.now().uptimeNanoseconds; at.mFlags = [.sampleTimeValid, .hostTimeValid]
