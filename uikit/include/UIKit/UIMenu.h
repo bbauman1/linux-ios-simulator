@@ -30,6 +30,8 @@ typedef void (^UIActionHandler)(__kindof UIAction *action);
 @property(nonatomic, copy) NSString *title;
 @property(nullable, nonatomic, copy) UIImage *image;
 @property(nullable, nonatomic, copy) NSString *discoverabilityTitle;
+/// Shown in place of `image` while the state is on.
+@property(nullable, nonatomic, copy) UIImage *selectedImage;
 @property(nonatomic, readonly) UIActionIdentifier identifier;
 @property(nonatomic) UIMenuElementAttributes attributes;
 @property(nonatomic) UIMenuElementState state;
@@ -39,6 +41,11 @@ typedef void (^UIActionHandler)(__kindof UIAction *action);
 @end
 typedef NS_OPTIONS(NSUInteger, UIMenuOptions) { UIMenuOptionsDisplayInline = 1 << 0, UIMenuOptionsDestructive = 1 << 1, UIMenuOptionsSingleSelection = 1 << 5, UIMenuOptionsDisplayAsPalette = 1 << 7 };
 typedef NSString *UIMenuIdentifier NS_TYPED_EXTENSIBLE_ENUM;
+typedef NS_ENUM(NSInteger, UIMenuElementSize) { UIMenuElementSizeSmall, UIMenuElementSizeMedium, UIMenuElementSizeLarge, UIMenuElementSizeAutomatic = -1 };
+@interface UIMenuDisplayPreferences : NSObject <NSCopying>
+/// 0 leaves it to the system: two lines.
+@property(nonatomic) NSInteger maximumNumberOfTitleLines;
+@end
 /// The menus of an app's menu bar; see UIMenuBuilder.
 UIKIT_EXTERN UIMenuIdentifier const UIMenuApplication, UIMenuFile, UIMenuEdit, UIMenuView, UIMenuWindow, UIMenuHelp, UIMenuFormat;
 UIKIT_EXTERN UIMenuIdentifier const UIMenuAbout, UIMenuPreferences, UIMenuServices, UIMenuHide, UIMenuQuit, UIMenuNewScene, UIMenuOpen, UIMenuOpenRecent, UIMenuClose, UIMenuPrint, UIMenuDocument;
@@ -46,6 +53,9 @@ UIKIT_EXTERN UIMenuIdentifier const UIMenuUndoRedo, UIMenuStandardEdit, UIMenuFi
 UIKIT_EXTERN UIMenuIdentifier const UIMenuFont, UIMenuTextSize, UIMenuTextColor, UIMenuAlignment, UIMenuToolbar, UIMenuSidebar, UIMenuFullscreen, UIMenuMinimizeAndZoom, UIMenuBringAllToFront, UIMenuRoot;
 /// Palettes are shown as ordinary rows for now.
 @interface UIMenu : UIMenuElement
+/// Kept, but every item is drawn as a full row.
+@property(nonatomic) UIMenuElementSize preferredElementSize;
+@property(nullable, nonatomic, copy) UIMenuDisplayPreferences *displayPreferences;
 + (instancetype)menuWithChildren:(NSArray<UIMenuElement *> *)children;
 + (instancetype)menuWithTitle:(NSString *)title children:(NSArray<UIMenuElement *> *)children;
 + (instancetype)menuWithTitle:(NSString *)title subtitle:(nullable NSString *)subtitle image:(nullable UIImage *)image identifier:(nullable UIMenuIdentifier)identifier options:(UIMenuOptions)options children:(NSArray<UIMenuElement *> *)children;

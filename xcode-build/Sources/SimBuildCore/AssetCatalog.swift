@@ -54,11 +54,32 @@ public struct CompiledAssets: Codable, Equatable {
         public var traits: Traits
     }
 
+    /// One picture of a texture: the whole of a flat one, or a side of a cube, with its smaller copies.
+    public struct Texture: Codable, Equatable {
+        public struct Level: Codable, Equatable {
+            public var file: String
+            /// 0 for the full size, 1 for half of it, and so on.
+            public var level: Int
+        }
+        public var levels: [Level]
+        /// `all` (the default), `fixed` or `none`: which smaller copies are made from the full size.
+        public var mipmaps: String?
+        /// `x+`, `x-`, `y+`, `y-`, `z+` or `z-`, for the side of a cube.
+        public var face: String?
+        public var format: String?
+        /// `colors` (the default) or `data`.
+        public var interpretation: String?
+        public var origin: String?
+        public var scale: Double?
+        public var traits: Traits
+    }
+
     public var version = 1
     public var images: [String: Image] = [:]
     public var symbols: [String: Image] = [:]
     public var colors: [String: [ColorVariant]] = [:]
     public var data: [String: [DataItem]] = [:]
+    public var textures: [String: [Texture]] = [:]
     public var appIcons: [String: Image] = [:]
     /// Names from the build settings.
     public var appIcon: String?
@@ -110,6 +131,7 @@ final class AssetCatalogCompiler {
             case "appiconset": store(image(path, list: "images"), key, in: \.appIcons, path)
             case "colorset": store(colors(path), key, in: \.colors, path)
             case "dataset": store(data(path), key, in: \.data, path)
+            case "textureset", "cubetextureset": store(textures(path), key, in: \.textures, path)
             case "":
                 let properties = contents(path)["properties"] as? [String: Any]
                 visit(path, namespace: properties?["provides-namespace"] as? Bool == true ? namespace + name + "/" : namespace)
@@ -122,7 +144,7 @@ final class AssetCatalogCompiler {
     }
 
     private static let known: Set<String> = ["spriteatlas", "launchimage", "stickerpack", "sticker", "stickersequence",
-        "stickersiconset", "iconset", "cubetextureset", "textureset", "imagestack", "brandassets", "complicationset",
+        "stickersiconset", "iconset", "imagestack", "brandassets", "complicationset",
         "arresourcegroup", "arreferenceimage", "gcdashboardimage", "watchface"]
 
     private func store<T>(_ value: T, _ name: String, in table: WritableKeyPath<CompiledAssets, [String: T]>, _ path: String) {
@@ -182,6 +204,25 @@ final class AssetCatalogCompiler {
         return CompiledAssets.Image(rendering: properties["template-rendering-intent"] as? String,
                                     preservesVector: properties["preserves-vector-representation"] as? Bool ?? false,
                                     renditions: renditions)
+    }
+
+    private func textures(_ folder: String) -> [CompiledAssets.Texture] {
+        let json = contents(folder), properties = json["properties"] as? [String: Any] ?? [:]
+        return (json["textures"] as? [[String: Any]] ?? []).compactMap { item in
+            guard let name = item["filename"] as? String, !name.isEmpty else { return nil }
+            let mipmaps = folder.appending(path: name), set = contents(mipmaps)
+            let levels = (set["levels"] as? [[String: Any]] ?? []).compactMap { level -> CompiledAssets.Texture.Level? in
+                guard let file = file(level["filename"] as? String, in: mipmaps) else { return nil }
+                let place = level["mipmap-level"] as? String ?? "base"
+                return .init(file: file, level: place == "base" ? 0 : place.split(separator: "-").last.flatMap { Int($0) } ?? 0)
+            }
+            guard !levels.isEmpty else { return nil }
+            return CompiledAssets.Texture(
+                levels: levels.sorted { $0.level < $1.level }, mipmaps: (set["properties"] as? [String: Any])?["level-mode"] as? String,
+                face: item["cube-face"] as? String, format: item["pixel-format"] as? String,
+                interpretation: properties["interpretation"] as? String, origin: properties["origin"] as? String,
+                scale: (item["scale"] as? String).flatMap { Double($0.replacingOccurrences(of: "x", with: "")) }, traits: traits(item))
+        }
     }
 
     private func data(_ folder: String) -> [CompiledAssets.DataItem] {
