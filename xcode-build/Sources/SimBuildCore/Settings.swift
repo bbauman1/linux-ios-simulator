@@ -356,8 +356,15 @@ func joinWords(_ words: [String]) -> String {
 }
 
 public func shellQuote(_ text: String) -> String {
-    let safe = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./=:,+@%")
-    if !text.isEmpty, text.unicodeScalars.allSatisfy(safe.contains) { return text }
+    func isSafe(_ byte: UInt8) -> Bool {
+        switch byte {
+        case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "0")...UInt8(ascii: "9"),
+             UInt8(ascii: "_"), UInt8(ascii: "-"), UInt8(ascii: "."), UInt8(ascii: "/"), UInt8(ascii: "="), UInt8(ascii: ":"),
+             UInt8(ascii: ","), UInt8(ascii: "+"), UInt8(ascii: "@"), UInt8(ascii: "%"): true
+        default: false
+        }
+    }
+    if !text.isEmpty, text.utf8.allSatisfy(isSafe) { return text }
     return "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
 }
 
