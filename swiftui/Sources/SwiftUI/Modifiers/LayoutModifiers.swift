@@ -262,6 +262,7 @@ extension View {
     public func overlay<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: shape, style: style, fill: fillStyle), alignment: .center, isBehind: false)
     }
+    public func border<S: ShapeStyle>(_ content: S, width: CGFloat = 1) -> some View { overlay { Rectangle().strokeBorder(content, lineWidth: width) } }
 }
 
 // MARK: - Safe area
