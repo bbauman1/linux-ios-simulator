@@ -5230,6 +5230,32 @@ static void TestTextPlaceholder(void) {
   [v removeTextPlaceholder:p];
   CHECK(v.text.length == 16 && UITextAlignmentCenter == NSTextAlignmentCenter);
 }
+// Margins take in the bars only where a view lies under them, also in the first layout.
+static void TestMarginsAfterMoving(void) {
+  UIViewController *c = [UIViewController new];
+  UIWindow *was = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = c;
+  [w makeKeyAndVisible];
+  UIView *in = [UIView new], *space = [UIView new];
+  UIStackView *card = [[UIStackView alloc] initWithArrangedSubviews:@[ in ]], *page = [[UIStackView alloc] initWithArrangedSubviews:@[ space, card ]];
+  page.axis = card.axis = UILayoutConstraintAxisVertical;
+  card.layoutMarginsRelativeArrangement = YES;
+  card.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(12, 14, 13, 14);
+  page.translatesAutoresizingMaskIntoConstraints = NO;
+  [c.view addSubview:page];
+  [NSLayoutConstraint activateConstraints:@[ [page.topAnchor constraintEqualToAnchor:c.view.topAnchor], [page.leadingAnchor constraintEqualToAnchor:c.view.leadingAnchor], [page.trailingAnchor constraintEqualToAnchor:c.view.trailingAnchor],
+    [space.heightAnchor constraintEqualToConstant:200], [in.heightAnchor constraintEqualToConstant:50] ]];
+  [w layoutIfNeeded];
+  CHECK(card.frame.origin.y == 200 && in.frame.origin.y == 12 && card.bounds.size.height == 75);
+  CHECK(c.view.safeAreaInsets.top > 20 && c.view.safeAreaInsets.bottom > 10);
+  // Moved up under the status bar, it keeps clear of that.
+  space.hidden = YES;
+  [w layoutIfNeeded];
+  CHECK(card.frame.origin.y == 0);
+  NEAR(in.frame.origin.y, 12 + c.view.safeAreaInsets.top, 0.4);
+  w.hidden = YES;
+  [was makeKeyAndVisible];
+}
 static void TestLayerHits(void) {
   CALayer *root = [CALayer layer], *a = [CALayer layer], *b = [CALayer layer], *deep = [CALayer layer];
   root.frame = CGRectMake(10, 10, 200, 200); a.frame = CGRectMake(20, 20, 100, 100); b.frame = CGRectMake(60, 60, 100, 100); deep.frame = CGRectMake(90, 90, 40, 40);
@@ -7902,6 +7928,7 @@ int main(int argc, char **argv) {
     TestFontNames();
     TestEmptyImage();
     TestLayerHits();
+    TestMarginsAfterMoving();
     TestTextPlaceholder();
     TestSymbolValues();
     TestOlderNames();

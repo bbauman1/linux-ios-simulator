@@ -223,6 +223,9 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// Tells a label its width. YES when that changes its height.
 - (BOOL)simSetLayoutWidth:(CGFloat)w;
 @end
+@interface UIView (SIMSafeArea)
+- (UIEdgeInsets)simSafeAreaAt:(CGRect)frame in:(CGRect)bounds with:(UIEdgeInsets)parentSafeArea;
+@end
 @interface UIViewController ()
 /// Appearance callbacks, each sent once per change however often these are called.
 - (void)simBeginAppear:(BOOL)animated;
