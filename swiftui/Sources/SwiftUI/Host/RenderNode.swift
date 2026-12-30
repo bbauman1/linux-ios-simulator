@@ -114,6 +114,8 @@ import Foundation
     public var covered: [TransitionPart]?
     /// Set on a row that is too far from the visible part to be drawn.
     var isLeftOut = false
+    /// Where it was before, when it was too far away to be drawn.
+    var cameFrom: CGPoint?
     /// Draws the node's shape in states between two others.
     public var morph: ShapeMorph?
     public var children: [RenderNode] = []

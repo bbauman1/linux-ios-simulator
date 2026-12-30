@@ -356,7 +356,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
         for child in children {
-            let section = child.traits.section, id = section?.id ?? 0
+            let section = child.section, id = section?.id ?? 0
             if result.last?.id != id { result.append(Group(id: id)) }
             switch section?.role ?? .row {
             case .header: result[result.count - 1].headers.append(child)
@@ -382,9 +382,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
-                    VStack(spacing: 0) {
-                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, startsList: isPlain && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }
-                    }
+                    LayoutView(layout: VStackLayout(spacing: 0), content:
+                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, startsList: isPlain && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }.environment(\.appearsWhenDrawn, true), isLazy: true)
                     .clipShape(RoundedRectangle(cornerRadius: isInset ? (usesGlass ? 26 : 10) : 0))
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
                     ForEach(group.footers) { $0.padding(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20)) }

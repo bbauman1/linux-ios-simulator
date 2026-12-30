@@ -58,6 +58,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
             nodes = [(0, reconcile(nodes.first?.node, evaluate { deferred.rows { AnyView(view.content($0 as! Data.Element)) } }, env))]
             return
         }
+        if env.appearsWhenDrawn { return updateRows(view) }
         let contents = evaluate { view.data.map { (AnyHashable(view.id($0)), view.content($0)) } }
         var known = Dictionary(nodes.map { ($0.id, $0.node) }, uniquingKeysWith: { a, _ in a })
         var seen: [AnyHashable: Int] = [:]
@@ -70,25 +71,69 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
         }
         for node in known.values { node.unmount() }
     }
+    private typealias Row = RowNode<Data.Element, Content>
+    /// How many rows are built at once, needed or not.
+    private static var fewRows: Int { 20 }
+    /// Set when a row turns out to be several views, or none, or a section. Such rows can't be placed without building them.
+    private var hasIrregularRows = false
+    private var defersRows = false
+    private func updateRows(_ view: ForEach<Data, ID, Content>) {
+        let elements = evaluate { view.data.map { (AnyHashable(view.id($0)), $0) } }
+        var known = Dictionary(nodes.map { ($0.id, $0.node) }, uniquingKeysWith: { a, _ in a })
+        var seen: [AnyHashable: Int] = [:]
+        nodes = elements.map { id, element in
+            let count = seen[id, default: 0]
+            seen[id] = count + 1
+            let key = count == 0 ? id : AnyHashable(Repeated(id: id, count: count))
+            let row = known.removeValue(forKey: key) as? Row ?? Row(NodeContext(host: host, parent: self), element, view.content)
+            row.update(element, view.content, view, env)
+            return (key, row)
+        }
+        for node in known.values { node.unmount() }
+        defersRows = !hasIrregularRows && nodes.count > Self.fewRows
+        if defersRows, !Self.isRegular(nodes[0].node.items) { (hasIrregularRows, defersRows) = (true, false) }
+        if !defersRows { for entry in nodes { (entry.node as! Row).build() } }
+    }
+    private static func isRegular(_ items: [LayoutItem]) -> Bool { items.count == 1 && items[0].section == nil }
+    private func deferred(_ row: Node, _ key: AnyHashable, _ finish: @escaping (LayoutItem, Int) -> LayoutItem) -> DeferredItem {
+        let item = DeferredItem(id: row.id) { [weak self] in
+            let items = row.items
+            if Self.isRegular(items) { return finish(items[0], 0) }
+            // Shows for this one layout only.
+            self?.hasIrregularRows = true
+            self?.invalidate()
+            return items.first ?? LayoutItem(id: row.id)
+        }
+        item.key = key
+        return item
+    }
     override func makeItems() -> [LayoutItem] {
         let view = view as! ForEach<Data, ID, Content>
         if view.data is any DeferredElements { return nodes.flatMap(\.node.items) }
         var items: [LayoutItem] = []
+        let rows = Data.Element.self == ChildView.self ? Array(view.data) as? [ChildView] : nil, env = env, id = id
         for (index, entry) in nodes.enumerated() {
-            for (number, item) in entry.node.items.enumerated() {
+            func finish(_ item: LayoutItem, _ number: Int) -> LayoutItem {
                 var base = item
                 if number == 0, let places = env.scrollPlaces { base = ScrollPlaceItem(item, id: item.id, env: env, places: places, key: entry.id) }
-                items.append(TraitItem(base, id: base.id, env: env) { traits in
+                return TraitItem(base, id: base.id, env: env) { traits in
                     if traits.tag == nil { traits.tag = entry.id }
                     if let delete = view.delete { traits.delete = { delete(IndexSet(integer: index)) } }
                     if traits.isDeleteDisabled { traits.delete = nil }
-                    traits.rowDrop = rowDrop(index, view, canMove: !traits.isMoveDisabled)
-                })
+                    traits.rowDrop = Self.rowDrop(id, index, view, canMove: !traits.isMoveDisabled)
+                }
+            }
+            if defersRows {
+                // A list puts a row of its own around each of the app's rows, which is known by the app's id.
+                let key = rows.map { ($0[index].item as? DeferredItem)?.key ?? entry.id } ?? entry.id
+                items.append(deferred(entry.node, key, finish))
+            } else {
+                for (number, item) in entry.node.items.enumerated() { items += [item].wrapped { finish($0, number) } }
             }
         }
         return items
     }
-    private func rowDrop(_ index: Int, _ view: ForEach<Data, ID, Content>, canMove: Bool) -> RowDrop? {
+    private static func rowDrop(_ id: Int, _ index: Int, _ view: ForEach<Data, ID, Content>, canMove: Bool) -> RowDrop? {
         guard view.move != nil || view.insert != nil else { return nil }
         var drop = RowDrop(source: id, index: index)
         drop.insert = view.insert
@@ -140,7 +185,8 @@ final class SectionNode<Parent: View, Content: View, Footer: View>: Node {
     }
     override func makeItems() -> [LayoutItem] {
         func mark(_ node: Node?, _ role: SectionTrait.Role) -> [LayoutItem] {
-            (node?.items ?? []).map { base in TraitItem(base, id: base.id, env: env) { $0.section = SectionTrait(id: id, role: role) } }
+            let section = SectionTrait(id: id, role: role)
+            return (node?.items ?? []).wrapped { [env] base in TraitItem(base, id: base.id, env: env) { $0.section = section } }.map { ($0 as? DeferredItem)?.knownSection = section; return $0 }
         }
         return mark(header, .header) + mark(content, .row) + mark(footer, .footer)
     }
@@ -161,7 +207,10 @@ struct ChildView: View, PrimitiveView, Identifiable {
     typealias Body = Never
     let item: LayoutItem
     nonisolated var id: Int { item.id }
+    /// Builds the view.
     var traits: ItemTraits { item.traits }
+    /// Does not build the view.
+    var section: SectionTrait? { item.section }
     func makeNode(_ context: NodeContext) -> Node { LeafNode(context) { ($1 as! ChildView).item } }
 }
 final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
