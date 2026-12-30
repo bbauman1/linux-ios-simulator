@@ -25,8 +25,15 @@ struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
     var staysPrivate: Bool { isPrivate && actions.isEmpty && outlets.isEmpty }
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
+/// Core Location's delegate is a Swift protocol here, so its optional methods are named by hand.
+let locationMethods = [
+    "locationManagerDidChangeAuthorization(_:)", "locationManager(_:didChangeAuthorization:)", "locationManager(_:didUpdateLocations:)", "locationManager(_:didFailWithError:)",
+    "locationManager(_:didUpdateHeading:)", "locationManagerShouldDisplayHeadingCalibration(_:)", "locationManager(_:didDetermineState:for:)", "locationManager(_:didEnterRegion:)",
+    "locationManager(_:didExitRegion:)", "locationManager(_:didStartMonitoringFor:)", "locationManager(_:monitoringDidFailFor:withError:)", "locationManager(_:didRange:satisfying:)",
+    "locationManager(_:didVisit:)", "locationManagerDidPauseLocationUpdates(_:)", "locationManagerDidResumeLocationUpdates(_:)",
+]
 /// Optional members of @objc protocols: whether they return something, by their Swift name. Properties have no parentheses.
-var optionals: [String: Bool] = [:]
+var optionals = Dictionary(uniqueKeysWithValues: locationMethods.map { ($0, $0 == "locationManagerShouldDisplayHeadingCalibration(_:)") })
 /// Protocols that have nothing to do with UIKit. A class with only these needs no table.
 let valueProtocols: Set = ["Sendable", "Equatable", "Hashable", "Comparable", "Identifiable", "Codable", "Encodable", "Decodable", "Error", "CustomStringConvertible", "CustomDebugStringConvertible", "ObservableObject"]
 /// The name of an override that stands in an extension. A subclass can have one of the same name, so the class is part of it.
