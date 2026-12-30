@@ -54,7 +54,9 @@
    "sha": "38c3f29f0c46b86c15b6e70b64e066133e1310ed",
    "title": "Build more open source apps unedited",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nOpen source apps that nobody had tried here before were built unedited, and what stopped them is fixed.\n\n- **Core ML.** `MLTensor` and `MLShapedArray` calculate on the CPU, and a model can take and give tensors.\n- **What Apple's modules bring along.** Files that import only SwiftUI, or nothing, see UIKit's names where they would on Apple's systems. `<stdint.h>` brings `size_t` and `NULL`. Packages that ask `canImport(Darwin)` get the same answer in all files, which GRDB needs.\n- **Colors and views.** Named colors are equal to themselves, and a view that is replaced while on screen appears properly.\n- **Swift 5 apps.** Blocks of timers, notifications, operation queues and run loops that touch the main actor are warnings, as with Apple's Foundation, not errors.\n- **Vision's Swift requests**, such as `RecognizeTextRequest` and `DetectBarcodesRequest`.\n- **SwiftUI.** `reservedRegions` (always empty here), `toolbar(removing: .title)`, toolbar items with ids, row insets by edge, `lineHeight` (its sizes are guesses) and menus with a symbol.\n- **Language.** Apps start in the phone's language. Linux's Foundation always takes the first one in the bundle, so apps made in Japanese or Chinese came up in that, or without texts.\n- **Build settings.** Regular expressions between slashes work as in Xcode, `anyAppleOS` is known in version checks, and long expressions get more steps before the compiler gives up.\n- **App start.** A window counts as the key window while its first pages load, and scenes can keep activities to restore.\n- **Shapes** and drawn images can be made off the main thread.\n- **C++.** Projects that set `SWIFT_OBJC_INTEROP_MODE = objcxx` build with C++ interoperability.\n- **Names** in Foundation (searches by metadata, interface flags, error codes from numbers), file versions, class functions of the Objective-C runtime (which make nothing), MusicKit, FinanceKit, Core Haptics, AVKit, Security, UIKit and string catalogs.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798673682.6007533
+   "since": 1798673682.6007533,
+   "ok": "38c3f29f0c46b86c15b6e70b64e066133e1310ed",
+   "on": "677cd660285b2f64e06a3f16a83c47d4b4991bb5"
   },
   {
    "pr": 1000068,
@@ -91,23 +93,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798674508.2898383,
-  "beat": 1798674508.2898383
+  "since": 1798674511.5524526,
+  "beat": 1798674511.5524528
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "4b6ea388",
-   "kind": "check",
-   "prs": [
-    1000066
-   ],
-   "shas": [
-    "38c3f29f0c46b86c15b6e70b64e066133e1310ed"
-   ],
-   "since": 1798673693.1343675,
-   "beat": 1798674452.9999518
-  },
   {
    "by": "9824e210",
    "kind": "train",
