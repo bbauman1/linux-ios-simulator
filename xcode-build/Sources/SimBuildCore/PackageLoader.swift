@@ -54,6 +54,10 @@ final class PackageLoader {
         self.options = options
     }
 
+    /// The folders that SwiftPM reads instead of the packages themselves, by package folder.
+    private var standIns: [String: String] = [:]
+    private var installed: ToolsVersion?
+
     func load(local: [String], remote: [RemotePackage], resolvedFiles: [String]) throws {
         let local = Array(Set(local.map(standardize))).sorted()
         guard !local.isEmpty || !remote.isEmpty else { return }
@@ -70,10 +74,14 @@ final class PackageLoader {
             directories.append((packageIdentity(path), path))
         }
 
+        for package in directories { standIns[package.path] = try olderTools(for: package.path) }
+
         var manifests = try readManifests(directories)
         let needsResolution = !remote.isEmpty || manifests.contains { !(($0.json["dependencies"] as? [Any]) ?? []).isEmpty }
         if needsResolution {
-            let resolved = try resolve(local: directories.map(\.path), remote: remote, resolvedFiles: resolvedFiles)
+            let originals = Dictionary(standIns.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
+            let resolved = try resolve(local: directories.map { standIns[$0.path] ?? $0.path }, remote: remote, resolvedFiles: resolvedFiles)
+                .map { (identity: $0.identity, path: originals[$0.path] ?? $0.path) }
             let known = Set(directories.map(\.path))
             manifests += try readManifests(resolved.filter { !known.contains($0.path) })
         }
@@ -92,6 +100,60 @@ final class PackageLoader {
     }
 
     // MARK: Reading
+
+    /// A folder that stands in for a package written for newer Swift tools than the installed ones: links to everything in it and
+    /// beside it, and a manifest that asks for the installed version. Nil when the package can be read as it is.
+    private func olderTools(for path: String) throws -> String? {
+        let manager = FileManager.default
+        guard let text = try? String(contentsOfFile: path.appending(path: "Package.swift"), encoding: .utf8),
+              let wanted = Self.toolsVersion(text), let installed = try installedTools(), wanted > installed,
+              // SwiftPM finds a manifest for the installed version by itself.
+              try !manager.contentsOfDirectory(atPath: path).contains(where: { $0.hasPrefix("Package@swift-") }) else { return nil }
+        let name = (path as NSString).lastPathComponent, parent = (path as NSString).deletingLastPathComponent
+        let siblings = options.locations.packages.appending(path: "older-tools/\(stableHash(Data(path.utf8)))")
+        let folder = siblings.appending(path: name)
+        try manager.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (from, to, own) in [(parent, siblings, name), (path, folder, "Package.swift")] {
+            for entry in try manager.contentsOfDirectory(atPath: from) where entry != own && entry != ".build" {
+                let link = to.appending(path: entry)
+                if (try? manager.destinationOfSymbolicLink(atPath: link)) == nil {
+                    try manager.createSymbolicLink(atPath: link, withDestinationPath: from.appending(path: entry))
+                }
+            }
+        }
+        try Files.writeIfChanged(Self.withToolsVersion(installed, text), to: folder.appending(path: "Package.swift"))
+        graph.diagnostics.warn("the package asks for Swift tools \(wanted.major).\(wanted.minor); reading it with \(installed.major).\(installed.minor)", path: path)
+        return folder
+    }
+
+    struct ToolsVersion: Comparable {
+        var major: Int, minor: Int
+        static func < (a: Self, b: Self) -> Bool { (a.major, a.minor) < (b.major, b.minor) }
+    }
+
+    private static let toolsVersionLine = #"(?m)^//[ \t]*swift-tools-version[ \t]*:[ \t]*([0-9]+)(?:\.([0-9]+))?(?:\.[0-9]+)?"#
+
+    static func toolsVersion(_ manifest: String) -> ToolsVersion? {
+        guard let match = try? NSRegularExpression(pattern: toolsVersionLine)
+            .firstMatch(in: manifest, range: NSRange(manifest.startIndex..., in: manifest)),
+              let major = Range(match.range(at: 1), in: manifest).flatMap({ Int(manifest[$0]) }) else { return nil }
+        return ToolsVersion(major: major, minor: Range(match.range(at: 2), in: manifest).flatMap { Int(manifest[$0]) } ?? 0)
+    }
+
+    static func withToolsVersion(_ version: ToolsVersion, _ manifest: String) -> String {
+        guard let range = manifest.range(of: toolsVersionLine, options: .regularExpression) else { return manifest }
+        return manifest.replacingCharacters(in: range, with: "// swift-tools-version:\(version.major).\(version.minor)")
+    }
+
+    /// Asked for only once, and only when there are packages to read.
+    private func installedTools() throws -> ToolsVersion? {
+        if let installed { return installed }
+        let output = try runProcess([options.toolchain.hostSwiftc, "--version"]).output
+        guard let range = output.range(of: #"(?<=Swift version )[0-9]+\.[0-9]+"#, options: .regularExpression) else { return nil }
+        let parts = output[range].split(separator: ".").compactMap { Int($0) }
+        installed = ToolsVersion(major: parts[0], minor: parts[1])
+        return installed
+    }
 
     /// Asks SwiftPM to resolve everything together, through a package that depends on all of it.
     private func resolve(local: [String], remote: [RemotePackage],
@@ -223,7 +285,7 @@ final class PackageLoader {
         if let data = manager.contents(atPath: cache), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             return json
         }
-        let result = try runProcess(try swiftPackage + ["--package-path", path,
+        let result = try runProcess(try swiftPackage + ["--package-path", standIns[path] ?? path,
                                      "--scratch-path", options.locations.packages.appending(path: "scratch/\(stableHash(Data(path.utf8)))"),
                                      "dump-package"])
         let data = Data(result.output.utf8)

@@ -23,7 +23,13 @@ K(AVCaptureDeviceTypeBuiltInDualWideCamera) K(AVCaptureDeviceTypeBuiltInTripleCa
 K(AVMetadataObjectTypeFace) K(AVCaptureSessionRuntimeErrorNotification) K(AVCaptureSessionDidStartRunningNotification) K(AVCaptureSessionDidStopRunningNotification)
 K(AVCaptureSessionWasInterruptedNotification) K(AVCaptureSessionInterruptionEndedNotification) K(AVCaptureSessionInterruptionReasonKey) K(AVCaptureSessionErrorKey)
 K(AVCaptureDeviceSubjectAreaDidChangeNotification)
+K(AVAudioSessionCategoryMultiRoute) K(AVAudioSessionModeVideoChat) K(AVAudioSessionModeGameChat) K(AVAudioSessionModeMeasurement) K(AVAudioSessionModeSpokenAudio) K(AVAudioSessionModeVoicePrompt)
+K(AVAudioSessionMediaServicesWereLostNotification) K(AVAudioSessionMediaServicesWereResetNotification) K(AVAudioSessionSilenceSecondaryAudioHintNotification) K(AVAudioSessionInterruptionOptionKey) K(AVAudioSessionRouteChangePreviousRouteKey)
 #undef K
+#define P(name, value) AVAudioSessionPort const AVAudioSessionPort##name = value;
+P(BuiltInMic, @"MicrophoneBuiltIn") P(BuiltInSpeaker, @"Speaker") P(BuiltInReceiver, @"Receiver") P(Headphones, @"Headphones") P(HeadsetMic, @"MicrophoneWired") P(LineIn, @"LineIn") P(LineOut, @"LineOut")
+P(BluetoothA2DP, @"BluetoothA2DPOutput") P(BluetoothHFP, @"BluetoothHFP") P(BluetoothLE, @"BluetoothLE") P(USBAudio, @"USBAudio") P(CarAudio, @"CarAudio") P(AirPlay, @"AirPlay") P(HDMI, @"HDMIOutput")
+#undef P
 AVMediaType const AVMediaTypeVideo = @"vide", AVMediaTypeAudio = @"soun", AVMediaTypeText = @"text", AVMediaTypeMetadata = @"meta";
 AVFileType const AVFileTypeMPEG4 = @"public.mpeg-4", AVFileTypeQuickTimeMovie = @"com.apple.quicktime-movie", AVFileTypeAppleM4A = @"com.apple.m4a-audio", AVFileTypeAppleM4V = @"com.apple.m4v-video",
     AVFileTypeWAVE = @"com.microsoft.waveform-audio", AVFileTypeMPEGLayer3 = @"public.mp3", AVFileTypeJPEG = @"public.jpeg", AVFileTypeHEIC = @"public.heic";
@@ -459,7 +465,16 @@ SAME
 @end
 
 // MARK: Sound
-@implementation AVAudioSession
+@implementation AVAudioSessionDataSourceDescription
+@end
+@implementation AVAudioSessionPortDescription
+- (instancetype)initWithType:(AVAudioSessionPort)t name:(NSString *)n { if (self = [super init]) _portType = t, _portName = n, _UID = n; return self; }
+- (BOOL)setPreferredDataSource:(AVAudioSessionDataSourceDescription *)d error:(NSError **)e { return YES; }
+@end
+@implementation AVAudioSessionRouteDescription
+- (instancetype)initWithOutput:(AVAudioSessionPortDescription *)o { if (self = [super init]) _outputs = @[o], _inputs = @[]; return self; }
+@end
+@implementation AVAudioSession { BOOL _toSpeaker; }
 + (AVAudioSession *)sharedInstance {
   static AVAudioSession *s;
   static dispatch_once_t once;
@@ -474,6 +489,66 @@ SAME
 - (BOOL)setActive:(BOOL)a withOptions:(AVAudioSessionSetActiveOptions)o error:(NSError **)e { return YES; }
 - (AVAudioSessionRecordPermission)recordPermission { return AVAudioSessionRecordPermissionDenied; }
 - (void)requestRecordPermission:(void (^)(BOOL))r { later(^{ r(NO); }); }
+- (AVAudioSessionRouteDescription *)currentRoute {
+  BOOL ear = !_toSpeaker && [_category isEqual:AVAudioSessionCategoryPlayAndRecord] && !(_categoryOptions & AVAudioSessionCategoryOptionDefaultToSpeaker);
+  return [[AVAudioSessionRouteDescription alloc] initWithOutput:[[AVAudioSessionPortDescription alloc] initWithType:ear ? AVAudioSessionPortBuiltInReceiver : AVAudioSessionPortBuiltInSpeaker name:ear ? @"Receiver" : @"Speaker"]];
+}
+- (NSArray *)availableInputs { return @[]; }
+- (AVAudioSessionPortDescription *)preferredInput { return nil; }
+- (NSTimeInterval)IOBufferDuration { return _preferredIOBufferDuration ?: 0.01; }
+- (NSInteger)outputNumberOfChannels { return 2; }
+- (BOOL)overrideOutputAudioPort:(AVAudioSessionPortOverride)o error:(NSError **)e { return _toSpeaker = o == AVAudioSessionPortOverrideSpeaker, YES; }
+- (BOOL)setPreferredInput:(AVAudioSessionPortDescription *)i error:(NSError **)e { return YES; }
+- (BOOL)setInputDataSource:(AVAudioSessionDataSourceDescription *)d error:(NSError **)e { return YES; }
+- (BOOL)setPreferredSampleRate:(double)r error:(NSError **)e { return _preferredSampleRate = r, YES; }
+- (BOOL)setPreferredIOBufferDuration:(NSTimeInterval)d error:(NSError **)e { return _preferredIOBufferDuration = d, YES; }
+@end
+
+// MARK: Speech
+const float AVSpeechUtteranceMinimumSpeechRate = 0, AVSpeechUtteranceMaximumSpeechRate = 1, AVSpeechUtteranceDefaultSpeechRate = 0.5;
+@implementation AVSpeechSynthesisVoice
+- (instancetype)initWithLanguage:(NSString *)l { if (self = [super init]) _language = l, _identifier = [@"tapsim.voice." stringByAppendingString:l], _name = l; return self; }
++ (NSArray *)speechVoices {
+  static NSArray *all; static dispatch_once_t once;
+  dispatch_once(&once, ^{ NSMutableArray *a = [NSMutableArray new]; for (NSString *l in @[@"en-US", @"en-GB", @"de-DE", @"es-ES", @"fr-FR", @"it-IT", @"ja-JP", @"ko-KR", @"pt-BR", @"ru-RU", @"zh-CN"]) [a addObject:[[self alloc] initWithLanguage:l]]; all = a; });
+  return all;
+}
++ (NSString *)currentLanguageCode { return @"en-US"; }
++ (AVSpeechSynthesisVoice *)voiceWithLanguage:(NSString *)l {
+  l = l ?: self.currentLanguageCode;
+  for (AVSpeechSynthesisVoice *v in self.speechVoices) if ([v.language isEqual:l] || [v.language hasPrefix:[l stringByAppendingString:@"-"]]) return v;
+  return nil;
+}
+@end
+@implementation AVSpeechUtterance
++ (instancetype)speechUtteranceWithString:(NSString *)s { return [[self alloc] initWithString:s]; }
+- (instancetype)initWithString:(NSString *)s { if (self = [super init]) _speechString = [s copy], _rate = AVSpeechUtteranceDefaultSpeechRate, _pitchMultiplier = _volume = 1; return self; }
+@end
+@implementation AVSpeechSynthesizer { NSMutableArray<AVSpeechUtterance *> *_queue; NSUInteger _turn; }
+- (instancetype)init { if (self = [super init]) _queue = [NSMutableArray new]; return self; }
+- (BOOL)isSpeaking { return _queue.count > 0; }
+- (void)speakUtterance:(AVSpeechUtterance *)u { [_queue addObject:u]; if (_queue.count == 1) [self next]; }
+- (void)next {
+  AVSpeechUtterance *u = _queue.firstObject;
+  if (!u) return;
+  NSUInteger turn = ++_turn;
+  // 15 characters a second at the default rate
+  double seconds = u.preUtteranceDelay + u.speechString.length / (15 * MAX(u.rate, 0.1) / AVSpeechUtteranceDefaultSpeechRate) + u.postUtteranceDelay;
+  dispatch_async(dispatch_get_main_queue(), ^{ if (turn == self->_turn && [self.delegate respondsToSelector:@selector(speechSynthesizer:didStartSpeechUtterance:)]) [self.delegate speechSynthesizer:self didStartSpeechUtterance:u]; });
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+    if (turn != self->_turn) return;
+    [self->_queue removeObjectAtIndex:0];
+    if ([self.delegate respondsToSelector:@selector(speechSynthesizer:didFinishSpeechUtterance:)]) [self.delegate speechSynthesizer:self didFinishSpeechUtterance:u];
+    [self next];
+  });
+}
+- (BOOL)stopSpeakingAtBoundary:(AVSpeechBoundary)b {
+  if (!_queue.count) return NO;
+  NSArray *all = [_queue copy];
+  [_queue removeAllObjects]; _turn++;
+  dispatch_async(dispatch_get_main_queue(), ^{ if ([self.delegate respondsToSelector:@selector(speechSynthesizer:didCancelSpeechUtterance:)]) for (AVSpeechUtterance *u in all) [self.delegate speechSynthesizer:self didCancelSpeechUtterance:u]; });
+  return YES;
+}
 @end
 
 // MARK: Camera

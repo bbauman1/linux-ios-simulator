@@ -372,8 +372,9 @@ struct Tool: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "data-model-classes")
         @Option var output: String
         @Flag var macros = false
+        @Option var identifiable: [String] = []
         @Argument var path: String
-        func run() throws { try ToolSteps.dataModelClasses(path, output: output, macros: macros) }
+        func run() throws { try ToolSteps.dataModelClasses(path, output: output, macros: macros, identifiable: identifiable) }
     }
 
     struct CompileManifest: ParsableCommand {
@@ -396,10 +397,12 @@ struct Tool: ParsableCommand {
         @Option var overlay: String
         @Option var outputMap = ""
         @Flag var keepConditions = false
+        @Flag var separateNetworking = false
+        @Flag(name: .customLong("has-uikit")) var hasUIKit = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, separateNetworking: separateNetworking, hasUIKit: hasUIKit,
                                          module: module, rewriter: rewriter)
         }
     }
