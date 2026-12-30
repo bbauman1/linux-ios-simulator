@@ -1,0 +1,12 @@
+{
+  "texture to bitmap" : [
+    30,
+    20,
+    10
+  ],
+  "texture to texture" : [
+    10,
+    20,
+    30
+  ]
+}
