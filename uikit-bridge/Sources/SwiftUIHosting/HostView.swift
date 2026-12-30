@@ -311,7 +311,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         var order: [UIView] = []
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
-            placeViews[p.id] = view
+            if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral

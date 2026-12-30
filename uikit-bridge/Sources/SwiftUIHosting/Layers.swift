@@ -110,11 +110,12 @@ extension RenderNode {
         }
     }
     /// A video's first frame comes a moment after the view. Its shadow comes with it.
+    var shows: (() -> Void)?
     private var waits: Int?
     private func wait() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self, let n = waits else { return }
-            if covers { waits = nil; superview?.setNeedsLayout(); superview?.setNeedsDisplay() } else if n < 50 { waits = n + 1; wait() }
+            if covers { waits = nil; shows?() } else if n < 50 { waits = n + 1; wait() }
         }
     }
     private func show(_ s: ShadowEffect?, _ opacity: Double, on l: CALayer) {
