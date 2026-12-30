@@ -1,7 +1,8 @@
-// Metal's shading language with eight pixels in every number, for SwiftUI's shader effects. metalc compiles an effect a
-// second time with these types: `float` becomes F, `float3` becomes V<F, 3>, and so on.
-// Where these pixels want to go different ways in an if, a loop or ?:, the wide version gives up (tm_apart) and the
-// ordinary version draws them. What can't be written with these types doesn't compile, and metalc leaves it out.
+// Metal's shading language with eight pixels in every number, for SwiftUI's shader effects, and for fragment and compute
+// functions. metalc compiles each a second time with these types: `float` becomes F, `float3` becomes V<F, 3>, and so on.
+// Where the pixels go different ways, metalc writes masks: tm_on says which of the eight take part (class Branches). What it
+// can't write so stays an if, which gives up where the eight disagree (tm_apart): the ordinary version draws them then.
+// What can't be written with these types doesn't compile, and metalc leaves it out.
 #pragma once
 #include "tapsim_metal_runtime.h"
 #define TM_IN __attribute__((always_inline)) inline
