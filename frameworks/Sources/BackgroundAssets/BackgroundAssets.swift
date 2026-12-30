@@ -101,6 +101,7 @@ open class BADownloadManager: NSObject, @unchecked Sendable {
   open func withExclusiveControl(beforeDate: Date, perform: @escaping (Bool, (any Error)?) -> Void) {  }
   @discardableResult open func withExclusiveControl<ReturnType>(_ a: @escaping () throws -> ReturnType) async throws -> ReturnType { throw _unavailable() }
   @discardableResult open func withExclusiveControl<ReturnType>(before: Date, _ b: @escaping () throws -> ReturnType) async throws -> ReturnType { throw _unavailable() }
+  open func fetchCurrentDownloads() async throws -> [BADownload] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[BADownload], any Error>) in fetchCurrentDownloads(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 public protocol BADownloadManagerDelegate: NSObjectProtocol {
   func downloadDidBegin(_ a: BADownload)

@@ -119,6 +119,7 @@ SkSamplingOptions sampling(int filter);
 extern thread_local bool g_exact_pictures;  // pictures get their exact places right away
 extern std::atomic<uint64_t> g_moved_pictures;  // see sr_moved_picture_count
 // `screen` is the part of a recording canvas that will be seen, if the canvas itself doesn't end there.
+void draw_pixels(SkCanvas *, const SkImage *, const SkPaint *, bool opaque = false);  // at 0, 0, in whole pixels. `opaque`: all but the edges is
 void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false, const SkIRect *screen = nullptr);
 inline thread_local bool in_draw_image = false;  // what comes to the canvas now is from draw_image or draw_kept_gradient itself
 bool is_large_gradient(const SkPaint &, const SkRect &pixels);
@@ -173,6 +174,8 @@ bool casts_shadow(const SkImageFilter *);  // a soft_shadow, which leaves the pi
 bool is_shader(const SkImageFilter *);  // one of SwiftUI's shader effects, on what is drawn itself
 sk_sp<SkImage> shader_applied(const SkImageFilter *, const SkMatrix &, const SkImage *, SkIPoint at, SkIRect seen, SkIPoint *where);
 sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *, const SkMatrix &, sk_sp<SkImage>, SkIPoint at, SkIRect seen);
+// Draws a part of what soft_prepared made over what is there. False if it has to be drawn as a filter.
+bool draw_prepared(SkCanvas *, const SkImageFilter *, SkIRect);
 sk_sp<SkImageFilter> shader_filter(SrShader *, SrShaderEffect, const SkRect &bounds, SkSize reach);  // null if the function has other parameters
 void shader_filter_add(SkImageFilter *, const SkRect &content);  // only for one that shader_filter made, before it is used
 sk_sp<SkImageFilter> shader_style(SrShader *, const SkRect &bounds);

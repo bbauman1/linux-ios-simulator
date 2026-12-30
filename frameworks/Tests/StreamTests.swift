@@ -56,6 +56,12 @@ final class Receiver: NSObject, StreamDelegate, @unchecked Sendable {
     same(String(decoding: receiver.received, as: UTF8.self), (0..<50).map { "line \($0)\n" }.joined(), "events")
     check(receiver.events.contains("in open") && receiver.events.contains("out open") && receiver.events.contains("space") && receiver.events.last == "end", "kinds of events: \(receiver.events)")
 
+    // Values of Info.plist that a translation doesn't mention
+    let app = FileManager.default.temporaryDirectory.appendingPathComponent("T.app"), words = app.appendingPathComponent("en.lproj")
+    try! FileManager.default.createDirectory(at: words, withIntermediateDirectories: true); try! Data("NSCameraUsageDescription = \"Photos\";".utf8).write(to: words.appendingPathComponent("InfoPlist.strings"))
+    try! PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "a.b", "NSCameraUsageDescription": "x", "CFBundleDevelopmentRegion": "en"], format: .xml, options: 0).write(to: app.appendingPathComponent("Info.plist"))
+    let bundle = Bundle(url: app)!; same(bundle.object(forInfoDictionaryKey: "CFBundleIdentifier") as? String, "a.b", "not translated"); same(bundle.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String, "Photos", "translated"); check(bundle.object(forInfoDictionaryKey: "none") == nil, "neither")
+
     let memory = InputStream(data: Data([1])); memory.open(); check(memory.streamError == nil && (memory as Stream).streamError == nil, "no error")
     let missing = InputStream(fileAtPath: "/missing")!; missing.open(); same((missing.streamError as NSError?)?.code, 2, "an input stream's error")
     let nowhere = OutputStream(toFileAtPath: "/missing/file", append: false)!; check(nowhere.streamError == nil, "none before opening"); nowhere.open(); same((nowhere.streamError as NSError?)?.code, 2, "an output stream's error")

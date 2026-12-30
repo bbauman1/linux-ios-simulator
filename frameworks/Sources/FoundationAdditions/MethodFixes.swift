@@ -33,6 +33,11 @@ extension Progress {
   }
 }
 
+// With an InfoPlist.strings for the current language, Foundation looks only there, and every value that isn't translated is nil.
+extension Bundle {
+  @_silgen_name("tapsim_bundle_info") public func _infoValue(_ key: String) -> Any? { localizedInfoDictionary?[key] ?? infoDictionary?[key] }
+}
+
 @_cdecl("tapsim_fix_methods") func fixMethods() {
   let methods: [(type: AnyClass, old: String, new: String)] = [
     (InputStream.self, "$s10Foundation11InputStreamC11streamErrors0E0_pSgvg", "tapsim_input_stream_error"),
@@ -40,6 +45,7 @@ extension Progress {
     (NSNumber.self, "$s10Foundation8NSNumberC11descriptionSSvg", "tapsim_number_description"),
     (NSNumber.self, "$s10Foundation8NSNumberC11stringValueSSvg", "tapsim_number_string"),
     (Progress.self, "$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs", "tapsim_progress_total"),
+    (Bundle.self, "$s10Foundation6BundleC6object20forInfoDictionaryKeyypSgSS_tF", "tapsim_bundle_info"),
   ]
   for (type, old, new) in methods + socketMethods {
     guard let old = dlsym(nil, old), let new = dlsym(nil, new) else { continue }

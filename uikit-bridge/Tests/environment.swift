@@ -8,6 +8,19 @@ struct Page: View {
     let name: String
     var body: some View { seen[name] = count.n; return Text("\(count.n)") }
 }
+/// Follows a trait, and a view can still set it.
+struct IsPhoneKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension IsPhoneKey: UITraitBridgedEnvironmentKey {
+    static func read(from traits: UITraitCollection) -> Bool { traits.userInterfaceIdiom == .phone }
+    static func write(to traits: inout UIMutableTraits, value: Bool) {}
+}
+extension EnvironmentValues { var isPhone: Bool { get { self[IsPhoneKey.self] } set { self[IsPhoneKey.self] = newValue } } }
+@MainActor var phones: [String: Bool] = [:]
+struct Phone: View {
+    @Environment(\.isPhone) var isPhone
+    let name: String
+    var body: some View { phones[name] = isPhone; return Text("phone") }
+}
 struct Early: UIViewControllerRepresentable {
     let controller: UIHostingController<Page>
     func makeUIViewController(context: Context) -> UINavigationController { UINavigationController(rootViewController: controller) }
@@ -31,7 +44,7 @@ final class Presser: UIView { var count = 0; @objc func pressed() { count += 1 }
     let count = Count(), early = UIHostingController(rootView: Page(name: "early"))
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         window = UIWindow(frame: UIScreen.main.bounds)
-        window!.rootViewController = UIHostingController(rootView: VStack { Early(controller: early); Coordinated() }.environmentObject(count))
+        window!.rootViewController = UIHostingController(rootView: VStack { Early(controller: early); Coordinated(); Phone(name: "trait"); Phone(name: "set").environment(\.isPhone, false) }.environmentObject(count))
         window!.makeKeyAndVisible()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
             let first = seen
@@ -40,8 +53,8 @@ final class Presser: UIView { var count = 0; @objc func pressed() { count += 1 }
                 let bar = Bar(), taps = Presser()
                 taps.addSubview(bar)
                 bar.button.sendActions(for: .touchUpInside)
-                let ok = taps.count == 1 && first == ["early": 1, "coordinator": 1] && seen == ["early": 2, "coordinator": 2]
-                print(ok ? "environment: all passed" : "environment: FAILED \(first) \(seen) \(taps.count)")
+                let ok = taps.count == 1 && first == ["early": 1, "coordinator": 1] && seen == ["early": 2, "coordinator": 2] && phones == ["trait": true, "set": false]
+                print(ok ? "environment: all passed" : "environment: FAILED \(first) \(seen) \(taps.count) \(phones)")
                 exit(ok ? 0 : 1)
             }
         }

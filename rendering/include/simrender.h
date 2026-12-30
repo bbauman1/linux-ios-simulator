@@ -172,7 +172,10 @@ typedef enum {  // same numbering as CGBlendMode
     // "destOut"). SR_BLEND_DESTINATION_OUT cuts everything up to the next group, or the whole screen.
     SR_BLEND_CUT_SIBLINGS = 111
 } SrBlendMode;
-typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
+// How pictures are scaled. LINEAR and HIGH look at all pixels when they make a picture smaller. BILINEAR is what iOS does with a
+// layer's contents and with SwiftUI's images: it looks at the four nearest pixels at any size, which is sharper. For layers,
+// LINEAR means that too, and HIGH is the trilinear filter.
+typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2, SR_FILTER_BILINEAR = 3 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
 enum { SR_GRADIENT_DRAW_BEFORE = 1, SR_GRADIENT_DRAW_AFTER = 2 };  // = CGGradientDrawingOptions
 enum { SR_DRAW_FILL = 1, SR_DRAW_EVEN_ODD = 2, SR_DRAW_STROKE = 4 };

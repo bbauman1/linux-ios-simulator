@@ -3,6 +3,7 @@
 #pragma once
 #include "internal.h"
 
+#include <array>
 #include <optional>
 
 // What a recording draws, as a number: the same if it draws the same at another place. `from` is the layer's own origin in
@@ -19,6 +20,9 @@ struct KeptLayer {
     // The image's middle, if it is all solid or all clear
     bool looked = false, clear = false;
     SkIRect middle = SkIRect::MakeEmpty();
+    // Its shadow or blur, from the image's corner, and what that was made with
+    sk_sp<SkImageFilter> soft;
+    std::array<float, 11> made = {};
 };
 // The layer with this content, new or from the last frames. Good until the next call.
 KeptLayer &kept_layer(uint64_t what);
