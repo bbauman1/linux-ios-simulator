@@ -73,7 +73,7 @@ Each of these has a test in `tests/main.m`:
 - Tables: the letters down the side, prefetching, header and footer display calls, older row actions, moving whole sections,
   filling a row again in place. The index bar's look is from memory of iOS, not measured.
 - Collection views: prefetching, dragging an item to another place, invalidation contexts and update items for custom layouts, editing.
-  Lists can be edited: delete, insert, select, info and drag handle accessories, and `reorderingHandlers`. Not yet: index titles
+  Lists can be edited: delete, insert, select, info and drag handle accessories, and `reorderingHandlers`
 - Images: palette and hierarchical symbol colours, `UIImageAsset` with a light and a dark picture, flipping, thumbnails. Display P3 colours
   become the nearest sRGB ones, and font widths are ignored
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
