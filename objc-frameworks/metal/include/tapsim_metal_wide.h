@@ -308,6 +308,33 @@ template <class A, TM_WHEN(of<A>::wide)> TM_IN auto isnan(const A &a) { typename
 template <class A, TM_WHEN(of<A>::wide)> TM_IN auto isinf(const A &a) { typename sized<B, of<A>::N>::T o; for (int i = 0; i < of<A>::N; i++) put(o, i, B((i8)(((i8)at<F>(a, i).v & 0x7fffffff) == 0x7f800000))); return o; }
 template <class A, TM_WHEN(of<A>::wide)> TM_IN auto isfinite(const A &a) { typename sized<B, of<A>::N>::T o; for (int i = 0; i < of<A>::N; i++) put(o, i, B((i8)(((i8)at<F>(a, i).v & 0x7f800000) != 0x7f800000))); return o; }
 
+// Pixels that go different ways: metalc's Branches writes these.
+template <class A> TM_IN i8 tm_mask(const A &a) { return truth(a).v; }
+// `a` where the mask is set, `b` elsewhere. Structs and matrices consist of numbers with eight pixels each.
+template <class T, class A> TM_IN T tm_pick(const i8 &m, const A &a, const T &b) {
+  T o;
+  if constexpr (of<T>::any) { typedef typename of<T>::E E; for (int i = 0; i < of<T>::N; i++) put(o, i, pick(B(m), at<E>(a, i), at<E>(b, i))); }
+  else {
+    static_assert(__is_same(T, A) && sizeof(T) % sizeof(i8) == 0 && alignof(T) == alignof(i8), "this struct can't be split by pixels");
+    for (size_t i = 0; i < sizeof(T) / sizeof(i8); i++) ((i8 *)&o)[i] = (m & ((const i8 *)&a)[i]) | (~m & ((const i8 *)&b)[i]);
+  }
+  return o;
+}
+template <class M, class A, class C> TM_IN auto tm_choose(const M &m, const A &a, const C &b) {
+  if constexpr (of<A>::any && of<C>::any) { typedef typename both<A, C>::T T; typedef typename both<A, C>::E E; T x, y; for (int i = 0; i < of<T>::N; i++) put(x, i, at<E>(a, i)), put(y, i, at<E>(b, i)); return tm_pick(tm_mask(m), x, y); }
+  else return tm_pick(tm_mask(m), a, b);
+}
+// Pixels that aren't asked get the place of one that is, as theirs may be outside.
+template <class A> TM_IN auto tm_place(const i8 &m, const A &a) {
+  if constexpr (!of<A>::wide) return a;
+  else {
+    int k = 0;
+    for (int i = L - 1; i >= 0; i--) k = m[i] ? i : k;
+    typedef decltype(a.v) W;
+    return A((W)pick(m, (f8)a.v, (f8)(W)(a.v[k])));
+  }
+}
+
 // Textures: one pixel after the other
 using metal::sampler; using metal::coord; using metal::filter; using metal::min_filter; using metal::mag_filter; using metal::mip_filter; using metal::address; using metal::s_address;
 using metal::t_address; using metal::border_color; using metal::access;
