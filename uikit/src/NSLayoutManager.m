@@ -514,7 +514,8 @@ static NSAttributedString *Rest(NSAttributedString *s, NSUInteger from, NSRange 
   NSTextContainer *c = _containers.lastObject;
   if (!c || (length && (![NSCharacterSet.newlineCharacterSet characterIsMember:[_textStorage.string characterAtIndex:length - 1]] || !n || NSMaxRange(l[n - 1].range) < length))) return CGRectZero;
   CGFloat h = n ? l[n - 1].used.size.height : [(UIFont *)(c.simView.typingAttributes[NSFontAttributeName] ?: [UIFont systemFontOfSize:12]) lineHeight], y = length ? CGRectGetMaxY(l[n - 1].fragment) : 0;
-  return CGRectMake(0, y, Limit(c.size.width) ?: 2 * c.lineFragmentPadding, h);
+  CGRect line = CGRectMake(0, y, Limit(c.size.width) ?: 2 * c.lineFragmentPadding, h), rest;
+  return c.simpleRectangularTextContainer ? line : [c lineFragmentRectForProposedRect:line atIndex:length writingDirection:NSWritingDirectionNatural remainingRect:&rest];
 }
 - (CGRect)extraLineFragmentUsedRect { CGRect r = [self extraLineFragmentRect]; if (r.size.height > 0) r.size.width = 2 * _containers.lastObject.lineFragmentPadding; return r; }
 - (NSTextContainer *)extraLineFragmentTextContainer { return [self extraLineFragmentRect].size.height > 0 ? _containers.lastObject : nil; }

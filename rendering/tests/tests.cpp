@@ -1408,6 +1408,16 @@ static void groups() {
             sr_context_end_layer(c);
         });
         CHECK(is(p.at(20, 20), 255, 0, 0)); CHECK(is(p.at(60, 20), 0, 0, 0, 0)); CHECK(is(p.at(20, 40), 0, 0, 0, 0));
+        // Copying a clear colour takes the shape away and leaves its shadow, though the shadow is still set.
+        p = draw(recorded, [&](SrContext *c) {
+            sr_context_set_shadow(c, {20, 0}, 0, red);
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, sr_rect(5, 5, 10, 10));
+            sr_context_set_blend_mode(c, SR_BLEND_COPY);
+            sr_context_set_fill_color(c, none);
+            sr_context_fill_rect(c, sr_rect(5, 5, 10, 10));
+        });
+        CHECK(is(p.at(20, 20), 0, 0, 0, 0)); CHECK(is(p.at(60, 20), 255, 0, 0));
         // Groups in groups, moved, with a mask in the inner one, then drawing after them.
         p = draw(recorded, [&](SrContext *c) {
             sr_context_translate(c, 10, 10);
