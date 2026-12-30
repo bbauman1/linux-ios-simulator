@@ -145,6 +145,18 @@ static void Draw(id<MTLTexture> t, MTLRenderPipelineDescriptor *d, const In *in,
 static void Pixel(id<MTLTexture> t, int x, int y, float *c) { [t getBytes:c bytesPerRow:16 fromRegion:MTLRegionMake2D(x, y, 1, 1) mipmapLevel:0]; }
 static BOOL Near(float a, float b, float e) { return fabsf(a - b) <= e; }
 
+// Pictures as large as a screen, some of them soft, which the engine draws from some of their rows
+static NSString *const Soft = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+struct S { float4 position [[position]]; float2 uv; };\n\
+vertex S whole(uint id [[vertex_id]], constant float &tilt [[buffer(0)]]) { float2 c = float2(id & 1, id >> 1) * 2 - 1; c.x += c.y * tilt; S v; v.position = float4(c, 0, 1); v.uv = c; return v; }\n\
+fragment float4 cloud(S in [[stage_in]]) { float2 p = in.uv * 3; for (int i = 1; i < 5; i++) p += 0.6 / i * sin(p.yx * i + float2(1, 2)); return float4(0.5 + 0.5 * sin(p.xyx + float3(0, 1, 2)), 1); }\n\
+fragment float4 edges(S in [[stage_in]]) { float2 p = in.uv; return float4(p * 0.4 + 0.5, length(p) < 0.5 ? 1.0 : 0.0, 1); }\n\
+fragment float4 grain(S in [[stage_in]]) { return float4(fract(in.position.xy * float2(0.37, 0.61)), 0, 1); }\n\
+fragment float4 holed(S in [[stage_in]]) { if (length(in.uv - float2(0.3, 0.2)) < 0.02) discard_fragment(); return float4(in.uv * 0.5 + 0.5, 0.2, 1); }\n\
+fragment float4 marks(S in [[stage_in]], device uint *seen [[buffer(1)]]) { seen[uint(in.position.y) * 700 + uint(in.position.x)] = 1; return float4(in.uv * 0.5 + 0.5, 0.2, 1); }";
+
 int main(void) {
   @autoreleasepool {
     device = MTLCreateSystemDefaultDevice(); queue = [device newCommandQueue];
@@ -547,6 +559,41 @@ int main(void) {
     }
     [order[1] commit]; CHECK(*(uint8_t *)one.contents == 0);
     [order[0] commit]; [order[1] waitUntilCompleted]; CHECK(*(uint8_t *)one.contents == 2);
+  }
+  @autoreleasepool {
+    // Every pixel worked out, which blending asks for, against what the engine makes of pictures without sharp edges
+    NSError *error = nil;
+    id<MTLLibrary> soft = [device newLibraryWithSource:Soft options:nil error:&error];
+    if (!soft) printf("%s\n", error.localizedDescription.UTF8String);
+    enum { W = 700, H = 903 };
+    static uint8_t px[2][W * H * 4];
+    id<MTLBuffer> seen = [device newBufferWithLength:W * H * 4 options:0];
+    int wrong = 0;
+    for (int k = 0; k < 20; k++) {
+      const float tilt = k / 5 % 2 ? .3f : 0;
+      for (int each = 0; each < 2; each++) {
+        MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+        d.vertexFunction = [soft newFunctionWithName:@"whole"], d.fragmentFunction = [soft newFunctionWithName:@[@"cloud", @"edges", @"grain", @"holed", @"marks"][k % 5]];
+        d.colorAttachments[0].pixelFormat = k < 10 ? MTLPixelFormatBGRA8Unorm : MTLPixelFormatRGBA8Unorm;
+        d.colorAttachments[0].blendingEnabled = each, d.colorAttachments[0].destinationRGBBlendFactor = d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorZero;
+        id<MTLTexture> out = Target(d.colorAttachments[0].pixelFormat, W, H, 1);
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+        pass.colorAttachments[0].texture = out, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].storeAction = MTLStoreActionStore, pass.colorAttachments[0].clearColor = MTLClearColorMake(.2, .4, .6, 1);
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+        [e setRenderPipelineState:[device newRenderPipelineStateWithDescriptor:d error:NULL]];
+        [e setVertexBytes:&tilt length:4 atIndex:0]; [e setFragmentBuffer:seen offset:0 atIndex:1];
+        memset(seen.contents, 0, W * H * 4);
+        [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [out getBytes:px[each] bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+      }
+      int bad = 0, off = 0, missed = 0;
+      for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 2, off += px[0][i] != px[1][i];
+      if (k == 4) for (int i = 0; i < W * H; i++) missed += !((uint32_t *)seen.contents)[i];
+      if (getenv("SOFT")) printf("soft %d: %d of %d values differ, %d by more than two\n", k, off, W * H * 4, bad);
+      if (bad || missed) printf("soft %d: %d wrong, %d missed\n", k, bad, missed), wrong++;
+    }
+    CHECK(wrong == 0);
   }
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
