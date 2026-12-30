@@ -34,6 +34,13 @@
    "sha": "65a6394cc44f4ff6b47f558843e5179f431ffc58",
    "title": "Build projects in Xcode's new format, and add what they need",
    "since": 1798642011.0207155
+  },
+  {
+   "pr": 430,
+   "branch": "swiftui/merge",
+   "sha": "b6c5bad12926dd662f4fff30192ad8fa2968b248",
+   "title": "Name controls as Apple does, and look preferences up less often",
+   "since": 1798642078.0903342
   }
  ],
  "refused": {},
