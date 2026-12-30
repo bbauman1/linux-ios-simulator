@@ -190,7 +190,12 @@ final class ScrollItem: UnaryItem {
             // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
             inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
         }
+        let hidden = env.hiddenEdgeEffects, top = axes.contains(.vertical) && !hidden.contains(.top) ? context.fadeTop : nil, bottom = axes.contains(.vertical) && !hidden.contains(.bottom) ? context.fadeBottom : nil
+        (inner.fadeTop, inner.fadeBottom) = (nil, nil)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
+        if top != nil || bottom != nil {
+            node.children = EdgeFade.apply(node.children, in: area, top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y }, id: id)
+        }
         report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
         return [node]
     }

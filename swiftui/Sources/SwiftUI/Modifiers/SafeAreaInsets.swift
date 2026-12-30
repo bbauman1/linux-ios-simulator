@@ -1,0 +1,118 @@
+import Foundation
+
+// `safeAreaInset` and `safeAreaBar`, and how scrolled content fades out under a bar.
+
+struct SafeAreaInsetView<Content: View, Bar: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, bar: Bar, edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat, isBar: Bool
+    func makeNode(_ context: NodeContext) -> Node { SafeAreaInsetNode<Content, Bar>(context) }
+}
+final class SafeAreaInsetNode<Content: View, Bar: View>: Node {
+    private var content: Node?, bar: Node?
+    override var children: [Node] { [content, bar].compactMap { $0 } }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        let view = view as! SafeAreaInsetView<Content, Bar>
+        content = reconcile(content, view.content, env)
+        bar = reconcile(bar, view.bar, env)
+    }
+    override func makeItems() -> [LayoutItem] {
+        guard let content = content?.singleItem() else { return [] }
+        let view = view as! SafeAreaInsetView<Content, Bar>
+        return [SafeAreaInsetItem(content, id: host.itemID(id, 0), env: env, bar: bar?.singleItem(alignment: Alignment(horizontal: view.alignment, vertical: .center)), edge: view.edge, alignment: view.alignment, spacing: view.spacing,
+                                  fades: view.isBar && env.usesGlass)]
+    }
+}
+final class SafeAreaInsetItem: UnaryItem {
+    let bar: LayoutItem?, edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat, fades: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, bar: LayoutItem?, edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat, fades: Bool) {
+        (self.bar, self.edge, self.alignment, self.spacing, self.fades) = (bar, edge, alignment, spacing, fades)
+        super.init(base, id: id, env: env)
+    }
+    private func barSize(_ width: CGFloat?) -> CGSize { bar?.size(ProposedViewSize(width: width, height: nil)) ?? .zero }
+    private func inset(_ width: CGFloat?) -> CGFloat { barSize(width).height + spacing }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: p.width, height: p.height.map { max(0, $0 - inset(p.width)) }) }
+    override func childOrigin(_ p: ProposedViewSize) -> CGPoint { CGPoint(x: max(0, barSize(p.width).width - base.size(childProposal(p)).width) / 2, y: edge == .top ? inset(p.width) : 0) }
+    override func computeSize(_ p: ProposedViewSize) -> CGSize {
+        let size = base.size(childProposal(p)), bar = barSize(p.width)
+        return CGSize(width: max(size.width, bar.width), height: size.height + bar.height + spacing)
+    }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let room = barSize(p.width).height + spacing, safe = context.safeArea, origin = context.origin
+        var inner = context
+        // Beside the bar, not at the edge of the screen, content reaches no further than the bar does.
+        if edge == .bottom {
+            let end = origin.y + rect.maxY
+            if end < safe.maxY - 0.5 { inner.container.size.height = max(0, end - inner.container.minY) }
+            inner.safeArea.size.height = max(0, min(safe.maxY, end - room) - safe.minY)
+            if fades { inner.fadeBottom = end - room }
+        } else {
+            let start = origin.y + rect.minY, top = max(safe.minY, start + room)
+            if start > safe.minY + 0.5 { inner.container = CGRect(x: inner.container.minX, y: start, width: inner.container.width, height: max(0, inner.container.maxY - start)) }
+            inner.safeArea = CGRect(x: safe.minX, y: top, width: safe.width, height: max(0, safe.maxY - top))
+            if fades { inner.fadeTop = start + room }
+        }
+        let content = super.render(in: rect, p, inner)
+        guard let bar else { return content }
+        let offer = ProposedViewSize(width: rect.width, height: nil), size = bar.size(offer)
+        var x = ViewDimensions(width: rect.width, height: rect.height) { _ in nil }[alignment] - bar.dimensions(offer)[alignment]
+        if isRightToLeft { x = rect.width - x - size.width }
+        return content + bar.render(in: CGRect(x: rect.minX + x, y: edge == .top ? rect.minY : rect.maxY - size.height, width: size.width, height: size.height), offer, context)
+    }
+}
+
+private struct HidesEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
+extension EnvironmentValues { var hiddenEdgeEffects: Edge.Set { get { self[HidesEdgeEffectKey.self] } set { self[HidesEdgeEffectKey.self] = newValue } } }
+extension View {
+    nonisolated public func scrollEdgeEffectHidden(_ hidden: Bool = true, for edges: Edge.Set = .all) -> some View {
+        transformEnvironment(\.hiddenEdgeEffects) { if hidden { $0.formUnion(edges) } else { $0.subtract(edges) } }
+    }
+}
+
+extension RenderNode {
+    /// A second picture of the node that takes no part in touches or accessibility.
+    func echo(_ step: Int) -> RenderNode {
+        var copy = self
+        copy.id = -id - (step << 41)
+        (copy.interaction, copy.contentShape, copy.match, copy.transition) = (nil, nil, nil, nil)
+        copy.children = children.map { $0.echo(step) }
+        copy.mask = mask?.map { $0.echo(step) }
+        return copy
+    }
+}
+enum EdgeFade {
+    /// How far the blur reaches in each third of the way under the bar. Estimated from one picture of iOS 27.2.
+    static let blurs: [CGFloat] = [1, 2.5, 4]
+    /// Draws `children` sharp up to `limits`, and blurred and fading out from there to the ends of `area`.
+    static func apply(_ children: [RenderNode], in area: CGRect, top: CGFloat?, bottom: CGFloat?, id: Int) -> [RenderNode] {
+        let start = min(max(top ?? 0, 0), area.height), end = max(min(bottom ?? area.height, area.height), start)
+        guard start > 0.5 || end < area.height - 0.5 else { return children }
+        func reaches(_ node: RenderNode, _ from: CGFloat, _ to: CGFloat) -> Bool { node.frame.maxY > from - 40 && node.frame.minY < to + 40 || !node.children.isEmpty && node.clip == nil }
+        func strip(_ step: Int, _ from: CGFloat, _ to: CGFloat, towardsEnd: Bool) -> RenderNode {
+            var strip = RenderNode(id: -id - (step << 41), frame: CGRect(origin: .zero, size: area.size))
+            strip.allowsHitTesting = false
+            strip.accessibility = AccessibilityProperties(element: .ignoreChildren)
+            strip.accessibility?.isHidden = true
+            let height = (to - from) / CGFloat(blurs.count)
+            for (index, blur) in blurs.enumerated() {
+                let place = towardsEnd ? index : blurs.count - 1 - index, step = step + 1 + index
+                var band = RenderNode(id: -id - (step << 41) - 1, frame: strip.frame), blurred = RenderNode(id: -id - (step << 41) - 2, frame: strip.frame)
+                band.clip = Path(CGRect(x: 0, y: from + height * CGFloat(place), width: area.width, height: height))
+                blurred.blurRadius = blur
+                blurred.children = children.filter { reaches($0, from, to) }.map { $0.echo(step) }
+                band.children = [blurred]
+                strip.children.append(band)
+            }
+            let clear = Color.Resolved(red: 0, green: 0, blue: 0, opacity: 0), full = Color.Resolved(red: 0, green: 0, blue: 0)
+            let stops: [Paint.Stop] = [.init(color: towardsEnd ? full : clear, location: 0), .init(color: towardsEnd ? clear : full, location: 1)]
+            strip.mask = [RenderNode(id: -id - (step << 41) - 3, frame: CGRect(x: 0, y: from, width: area.width, height: to - from),
+                                     content: .shape(Path(CGRect(x: 0, y: 0, width: area.width, height: to - from)), .linear(stops, .top, .bottom), ShapeDrawing()))]
+            return strip
+        }
+        var sharp = RenderNode(id: -id - (30 << 41), frame: CGRect(origin: .zero, size: area.size))
+        sharp.children = children
+        sharp.clip = Path(CGRect(x: 0, y: start, width: area.width, height: end - start))
+        sharp.contentShape = Path(CGRect(origin: .zero, size: area.size))
+        return [sharp] + (start > 0.5 ? [strip(31, 0, start, towardsEnd: false)] : []) + (end < area.height - 0.5 ? [strip(35, end, area.height, towardsEnd: true)] : [])
+    }
+}
