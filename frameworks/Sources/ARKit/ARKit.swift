@@ -1076,7 +1076,8 @@ extension ARSCNViewDelegate {
   public func renderer(_ a: any SCNSceneRenderer, didUpdate: SCNNode, for c: ARAnchor) {  }
   public func renderer(_ a: any SCNSceneRenderer, didRemove: SCNNode, for c: ARAnchor) {  }
 }
-// typealias ARSCNDebugOptions
+public typealias ARSCNDebugOptions = SCNDebugOptions
+extension SCNDebugOptions { public static let showWorldOrigin = Self(rawValue: 1 << 32), showFeaturePoints = Self(rawValue: 1 << 30) }
 open class ARSKView: SKView {
   private var _session: ARSession?; open var session: ARSession { get { if let it = _session { return it }; let it: ARSession = ARSession(); _session = it; return it } set { _session = newValue } }
   open func hitTest(_ a: CGPoint, types: ARHitTestResult.ResultType) -> [ARHitTestResult] { [] }

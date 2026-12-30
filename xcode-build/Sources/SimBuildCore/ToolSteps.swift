@@ -84,6 +84,9 @@ public enum ToolSteps {
 
     /// Runs swiftc, which remembers only the second in which a file was changed. It would miss a change in the same second as the
     /// one before it, so the objects of files that changed since the last time are taken away: then it compiles them.
+    ///
+    /// Swift 6.3 gives up on some expressions that Xcode's newer compiler takes. It still has the shortcuts of earlier versions, which
+    /// solve those quickly, so a target where it gave up is compiled with them, from then on.
     public static func compileSwift(outputMap: String, command: [String]) throws -> Never {
         let stamp = outputMap + ".started"
         if let last = SourceNotes.lastChange(stamp) {
@@ -94,10 +97,31 @@ public enum ToolSteps {
             }
         }
         try touch(stamp)
-        var words: [UnsafeMutablePointer<CChar>?] = command.map { strdup($0) }
-        words.append(nil)
-        execvp(command[0], words)
-        throw CocoaError(.executableNotLoadable, userInfo: [NSFilePathErrorKey: command[0]])
+        let shortcuts = outputMap + ".shortcuts", shorter = command + ["-Xfrontend", "-enable-constraint-solver-performance-hacks"]
+        var (status, output) = try run(Files.exists(shortcuts) ? shorter : command)
+        if status != 0, !Files.exists(shortcuts), output.range(of: Data("unable to type-check this expression in reasonable time".utf8)) != nil {
+            let again = try run(shorter)
+            if again.output.range(of: Data("unknown argument".utf8)) == nil { (status, output) = again; try touch(shortcuts) }
+        }
+        FileHandle.standardOutput.write(output)
+        exit(status)
+    }
+
+    /// Runs a program in this process group, so that stopping the build stops it too. What it prints comes back in order.
+    private static func run(_ command: [String]) throws -> (status: Int32, output: Data) {
+        let pipe = Pipe(), end = pipe.fileHandleForWriting.fileDescriptor
+        var actions = posix_spawn_file_actions_t()
+        posix_spawn_file_actions_init(&actions); defer { posix_spawn_file_actions_destroy(&actions) }
+        for stream in [STDOUT_FILENO, STDERR_FILENO] { posix_spawn_file_actions_adddup2(&actions, end, stream) }
+        posix_spawn_file_actions_addclose(&actions, end); posix_spawn_file_actions_addclose(&actions, pipe.fileHandleForReading.fileDescriptor)
+        var words: [UnsafeMutablePointer<CChar>?] = command.map { strdup($0) }; words.append(nil); defer { words.forEach { free($0) } }
+        var child = pid_t()
+        guard posix_spawnp(&child, command[0], &actions, nil, words, environ) == 0 else { throw CocoaError(.executableNotLoadable, userInfo: [NSFilePathErrorKey: command[0]]) }
+        try pipe.fileHandleForWriting.close()
+        let output = pipe.fileHandleForReading.readDataToEndOfFile()
+        var status: Int32 = 0
+        while waitpid(child, &status, 0) < 0, errno == EINTR {}
+        return (status & 0x7f == 0 ? status >> 8 & 0xff : 128 + status & 0x7f, output)
     }
 
     public static func convertLibrary(_ library: String, to output: String, support: String, clang: String, archiver: String) throws {

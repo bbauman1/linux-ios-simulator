@@ -56,6 +56,28 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         }
     }
 
+    /// Swift 6.3 gives up on this. The second build knows that and says nothing of the first try either.
+    @Test func compilesLongExpressions() throws {
+        let folder = temporaryFolder(), tool = Bundle.main.bundlePath + "/simbuild"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        func build(_ text: String) throws -> ProcessResult {
+            try Files.writeIfChanged(text, to: folder + "/Grey.swift")
+            try JSONEncoder().encode([folder + "/Grey.swift": ["object": folder + "/Grey.o"]]).write(to: URL(fileURLWithPath: folder + "/map.json"))
+            return try runProcess([tool, "tool", "compile-swift", "--output-map", folder + "/map.json", "--", "swiftc", "-c", "-module-name", "Grey", "-parse-as-library",
+                                   "-output-file-map", folder + "/map.json", folder + "/Grey.swift"])
+        }
+        let long = """
+        func grey(_ p: [UInt8]) -> [Bool] {
+            stride(from: 0, to: p.count, by: 4).map { i in
+                [(43, 45, 47), (81, 81, 81)].contains { abs(Int(p[i]) - $0) < 4 && abs(Int(p[i + 1]) - $1) < 4 && abs(Int(p[i + 2]) - $2) < 4 }
+            }
+        }
+        """
+        for _ in 1...2 { let result = try build(long); #expect(result.status == 0 && result.output.isEmpty, "\(result.output)") }
+        let wrong = try build("let a: Int = \"text\"")
+        #expect(wrong.status == 1 && wrong.output.contains("cannot convert value"))
+    }
+
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
         let output = temporaryFolder()
         defer { try? FileManager.default.removeItem(atPath: output) }

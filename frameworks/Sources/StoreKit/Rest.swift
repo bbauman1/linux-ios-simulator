@@ -548,7 +548,14 @@ open class SKOverlay: NSObject, @unchecked Sendable {
   open weak var delegate: (any SKOverlayDelegate)? = nil
   public convenience init(configuration: SKOverlay.Configuration) { self.init(); self.configuration = configuration }
 }
-extension SKOverlay { open class AppConfiguration: NSObject, @unchecked Sendable {
+extension SKOverlay {
+  /// There is no App Store here to load the app's page from. The scene is a UIWindowScene.
+  @MainActor public func present<Scene: AnyObject>(in scene: Scene) {
+    DispatchQueue.main.async { [self] in delegate?.storeOverlayDidFailToLoad(self, error: SKError(.unknown)) }
+  }
+  @MainActor public class func dismiss<Scene: AnyObject>(in scene: Scene) {}
+}
+extension SKOverlay { open class AppConfiguration: SKOverlay.Configuration, @unchecked Sendable {
   open var appIdentifier: String = ""
   open var position: SKOverlay.Position = .bottom
   open var userDismissible: Bool = false
@@ -566,7 +573,7 @@ extension SKOverlay { public enum Position: Int, Sendable {
   case bottom
   case bottomRaised
 } }
-extension SKOverlay { open class AppClipConfiguration: NSObject, @unchecked Sendable {
+extension SKOverlay { open class AppClipConfiguration: SKOverlay.Configuration, @unchecked Sendable {
   open var position: SKOverlay.Position = .bottom
   open var campaignToken: String? = nil
   open var providerToken: String? = nil
