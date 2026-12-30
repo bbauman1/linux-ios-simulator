@@ -128,13 +128,13 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
         guard n > 0 else { continue }
         if let from = p.from, let url = from.source.location(), let t = p.track, p.source.duration.seconds > 0 {
           a += ["-noautorotate", "-ss", String(p.source.start.seconds), "-t", String(p.source.duration.seconds)] + Media.source(url)
-          chains.append("[\(inputs):\(t.stream)]setpts=(PTS-STARTPTS)*\(p.length / p.source.duration.seconds),fps=\(rate),scale=\(w):\(h):force_original_aspect_ratio=decrease,pad=\(w):\(h):-1:-1,setsar=1,tpad=stop=-1:stop_mode=clone,trim=end_frame=\(n),setpts=N/(\(rate)*TB),format=yuv420p[p\(i)]")
+          chains.append("[\(inputs):\(t.stream)]setpts=(PTS-STARTPTS)*\(p.length / p.source.duration.seconds),fps=\(rate),scale=\(w):\(h):force_original_aspect_ratio=decrease\(t.track.colors.scale(to: .hd)),pad=\(w):\(h):-1:-1,setsar=1,tpad=stop=-1:stop_mode=clone,trim=end_frame=\(n),setpts=N/(\(rate)*TB),format=yuv420p[p\(i)]")
           inputs += 1
         } else { chains.append("color=black:s=\(w)x\(h):r=\(rate),trim=end_frame=\(n),setsar=1,format=yuv420p[p\(i)]") }
       }
       let names = chains.map { "[" + $0.components(separatedBy: "[").last! }
       guard !names.isEmpty else { return nil }
-      a += ["-filter_complex", chains.joined(separator: ";") + ";" + names.joined() + "concat=n=\(names.count):v=1:a=0[out]", "-map", "[out]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-g", "15", "-bf", "0"]
+      a += ["-filter_complex", chains.joined(separator: ";") + ";" + names.joined() + "concat=n=\(names.count):v=1:a=0[out]", "-map", "[out]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-g", "15", "-bf", "0"] + VideoColors.hd.arguments
     } else {
       let f = first?.track, rate = Int(f.map { $0.sampleRate > 0 ? $0.sampleRate : 44100 } ?? 44100), layout = f?.channels == 1 ? "mono" : "stereo"
       var samples = 0

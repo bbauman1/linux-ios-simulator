@@ -261,7 +261,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
       if item.videoComposition != nil {
         guard let c = item.compose() else { return }
         frames = Frames(c.arguments(url, from: item.at), bytes: c.bytes, from: item.at, rate: c.rate) { (try? c.frame($0, at: $1))?._picture() }
-      } else { frames = Frames(url, from: item.at, w, h, rate: 30, PixelKind.of(kCVPixelFormatType_32RGBA)!, turned: true) { data, _ in Media.image(data, w, h) } }
+      } else { frames = Frames(url, from: item.at, w, h, rate: 30, PixelKind.of(kCVPixelFormatType_32RGBA)!, info.video!.colors, turned: true) { data, _ in Media.image(data, w, h) } }
       framesFor = (item, item.jumps)
     }
     if let new = frames?.take(item.at) { picture = new; for l in layers { l.layer?.show(new) } }

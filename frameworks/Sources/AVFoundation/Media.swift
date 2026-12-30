@@ -4,7 +4,10 @@ import Glibc
 // Reads media files with ffmpeg, which the setup installs. Without it, assets fail to load as unreadable files do.
 
 struct Probe: Sendable {
-  struct Track: Sendable { let id: Int32, kind: AVMediaType, codec: String, size: CGSize, turned: Int, rate: Double, bits: Double, duration: Double, language: String?, channels: Int, sampleRate: Double; var start = 0.0 }
+  struct Track: Sendable { let id: Int32, kind: AVMediaType, codec: String, size: CGSize, turned: Int, rate: Double, bits: Double, duration: Double, language: String?, channels: Int, sampleRate: Double; var start = 0.0, noted = VideoColors()
+    /// What the numbers stand for, with what the file leaves out
+    var colors: VideoColors { noted.filled(size, codec) }
+  }
   var duration = 0.0, tracks: [Track] = [], isLive = false, tags: [String: String] = [:]
   var video: Track? { tracks.first { $0.kind == .video } }
   /// The size as shown, with the camera's turn applied
@@ -47,7 +50,7 @@ enum Media {
       let rate = (s["avg_frame_rate"] as? String)?.split(separator: "/").compactMap { Double($0) } ?? []
       return Probe.Track(id: Int32(number(s["index"])) + 1, kind: kind, codec: s["codec_name"] as? String ?? "", size: CGSize(width: number(s["width"]), height: number(s["height"])),
         turned: ((-turn % 360) + 360) % 360, rate: rate.count == 2 && rate[1] > 0 ? rate[0] / rate[1] : 0, bits: number(s["bit_rate"]),
-        duration: number(s["duration"]) > 0 ? number(s["duration"]) : r.duration, language: (s["tags"] as? [String: String])?["language"], channels: Int(number(s["channels"])), sampleRate: number(s["sample_rate"]), start: number(s["start_time"]))
+        duration: number(s["duration"]) > 0 ? number(s["duration"]) : r.duration, language: (s["tags"] as? [String: String])?["language"], channels: Int(number(s["channels"])), sampleRate: number(s["sample_rate"]), start: number(s["start_time"]), noted: VideoColors(s))
     }
     return r.tracks.isEmpty ? nil : r
   }
@@ -69,9 +72,12 @@ enum Media {
     return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
   }
-  static func frame(_ url: URL, at seconds: Double, _ w: Int, _ h: Int) -> CGImage? {
-    guard let (p, out) = start("ffmpeg", ["-v", "error", "-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h)", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+  /// One frame as a picture in sRGB
+  static func frame(_ url: URL, at seconds: Double, _ w: Int, _ h: Int, _ colors: VideoColors) -> CGImage? {
+    guard let (p, out) = start("ffmpeg", ["-v", "error", "-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h)" + colors.scale(), "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { return nil }
+    var data = out.readDataToEndOfFile(); p.waitUntilExit()
+    guard data.count == w * h * 4 else { return nil }
+    data.withUnsafeMutableBytes { colors.toSRGB($0.baseAddress!.assumingMemoryBound(to: UInt8.self), count: w * h, red: 0, blue: 2) }
     return image(data, w, h)
   }
 }
@@ -86,8 +92,8 @@ final class Frames<Picture>: @unchecked Sendable {
   /// The frame that was taken last
   private(set) var last: (at: Double, picture: Picture)?
   /// `turned` applies the camera's turn. `kind` says how pixels lie in memory.
-  convenience init(_ url: URL, from start: Double, _ w: Int, _ h: Int, rate: Double, _ kind: PixelKind, turned: Bool, _ make: @escaping (Data, Double) -> Picture?) {
-    self.init(["-v", "error"] + (turned ? [] : ["-noautorotate"]) + ["-ss", String(max(0, start))] + Media.source(url) + ["-an", "-vf", "fps=\(rate),scale=\(w):\(h):out_range=\(kind.full ? "full" : "limited")", "-pix_fmt", kind.name, "-f", "rawvideo", "pipe:1"], bytes: kind.bytes(w, h), from: start, rate: rate, make)
+  convenience init(_ url: URL, from start: Double, _ w: Int, _ h: Int, rate: Double, _ kind: PixelKind, _ colors: VideoColors, turned: Bool, _ make: @escaping (Data, Double) -> Picture?) {
+    self.init(["-v", "error"] + (turned ? [] : ["-noautorotate"]) + ["-ss", String(max(0, start))] + Media.source(url) + ["-an", "-vf", "fps=\(rate),scale=\(w):\(h):out_range=\(kind.full ? "full" : "limited")" + colors.scale(), "-pix_fmt", kind.name, "-f", "rawvideo", "pipe:1"], bytes: kind.bytes(w, h), from: start, rate: rate, make)
   }
   /// `arguments` make ffmpeg write frames of so many bytes.
   init(_ arguments: [String], bytes: Int, from start: Double, rate: Double, _ make: @escaping (Data, Double) -> Picture?) {
