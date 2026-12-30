@@ -27,16 +27,6 @@
    "since": 1798673200.8911827
   },
   {
-   "pr": 1000056,
-   "branch": "uikit/core",
-   "sha": "62d893c817c700543768e22402aabcd8a010a40c",
-   "title": "Bars from storyboards, a bar button's view, and names that library examples use",
-   "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, TagListView, BottomPopup, JTAppleCalendar, Pastel, DropDown, NotificationBanner and DynamicButton now open and react to taps.\n\n**Fixes**\n- A navigation bar whose title colours come from a storyboard crashed the app at the start (DropDown, Cosmos).\n- `value(forKey: \"view\")` of a bar button gives its view. Many libraries point a pop-up at a button that way.\n- A page from a storyboard has the container's size when a custom presentation controller asks for it, so BottomPopup's card is as wide as the screen.\n- With stock Swift: an override in an extension with a nameless parameter (`forBoundsChange _: CGRect`) compiles, and so does `weak override var`.\n\n**New names**\n- `register(_: UINib?, forDecorationViewOfKind:)`, `UIApplication.supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`.\n\nTests cover each of them, except the card's width.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798671736.989031,
-   "ok": "62d893c817c700543768e22402aabcd8a010a40c",
-   "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
-  },
-  {
    "pr": 1000057,
    "branch": "frameworks/system-modules",
    "sha": "4eb7a21794267cf194e942c19e21358d551c4b12",
@@ -77,13 +67,14 @@
   "1000022": "setup or the test apps fail on your branch together with main at 2d7da95. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 8 s\nBuilt os in 7 s\nCould not build simbuild. The end of /home/claude/verify/.sim/merge/.sim/logs/simbuild.log:\nBuilding for production...\n[0/3] Write sources\n[1/3] Write swift-version--2FD67BC8594391F8.txt\n[3/4] Compiling SimBuildCore AppLauncher.swift\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/Planner.swift:698:20: error: cannot find 'texts' in scope\n 696 |                 }\n 697 |                 // And the notification center, in apps that forget the import in some files.\n 698 |                 if texts.contains(where: { $0.contains(\"UNUserNotificationCenter\") && !$0.contains(\"import UserNotifications\") && $0.contains(#/import (UIKit|SwiftUI)/#) }),\n     |                    `- error: cannot find 'texts' in scope\n 699 |                    simulatorModules.contains(where: { $0.contains(\"/UserNotifications.swiftmodule\") }) {\n 700 |                     arguments += [\"-Xfrontend\", \"-import-module\", \"-Xfrontend\", \"UserNotifications\"]\n\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/SourceNotes.swift:43:54: warning: result of 'try?' is unused [#no-usage]\n41 |         encoder.outputFormatting = .sortedKeys\n42 |         // Only a help for the next build.\n43 |         if let data = try? encoder.encode(current) { try? Files.writeIfChanged(data, to: file) }\n   |                                                      `- warning: result of 'try?' is unused [#no-usage]\n44 |     }\n45 | \nBuilt frameworks in 237 s",
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000047": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/src/UITableViewCell.m, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again"
+  "1000047": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/src/UITableViewCell.m, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
+  "1000056": "it conflicts with main in uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798673519.5136344,
-  "beat": 1798673519.513635
+  "since": 1798673522.054476,
+  "beat": 1798673522.054476
  },
  "limit": 8,
  "runs": [
@@ -172,18 +163,6 @@
    ],
    "since": 1798673515.4920597,
    "beat": 1798673515.4920597
-  },
-  {
-   "by": "f65f816c",
-   "kind": "train",
-   "prs": [
-    1000056
-   ],
-   "shas": [
-    "62d893c817c700543768e22402aabcd8a010a40c"
-   ],
-   "since": 1798673519.5136328,
-   "beat": 1798673519.513633
   }
  ],
  "failed": [],
@@ -433,6 +412,7 @@
   "1000044": 552
  },
  "clashed": [
-  "ipad/look-27"
+  "ipad/look-27",
+  "uikit/core"
  ]
 }
