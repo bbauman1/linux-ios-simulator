@@ -64,7 +64,7 @@ import Foundation
         }
         guard host != nil else { return }
         let time = now()
-        guard time - lastFrame >= 1 / 60 || !waitingForIdle.isEmpty else { return }
+        guard time - lastFrame >= 1 / 60 || !waitingForIdle.isEmpty && !isBusy else { return }
         host.advance(to: time)
         if needsRender || host.needsUpdate || animator.isAnimating {
             if needsRender || host.needsUpdate {

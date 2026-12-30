@@ -70,6 +70,8 @@ final class RowNode<Element, Content: View>: EvaluatingNode {
 @MainActor protocol LineLayout {
     /// How many children a line has.
     func columns(in width: CGFloat) -> Int
+    /// How wide it is when it may choose.
+    func idealWidth(_ items: [LayoutItem]) -> CGFloat
     /// Nil for the default distance, which depends on the children.
     var lineSpacing: CGFloat? { get }
     /// The size of one line, and where its children are in it.
@@ -77,6 +79,8 @@ final class RowNode<Element, Content: View>: EvaluatingNode {
 }
 extension VStackLayout: LineLayout {
     func columns(in width: CGFloat) -> Int { 1 }
+    /// That of the first ones, because the others may not be built.
+    func idealWidth(_ items: [LayoutItem]) -> CGFloat { items.prefix(20).reduce(0) { max($0, $1.size(.unspecified).width) } }
     var lineSpacing: CGFloat? { spacing }
     func line(_ items: [LayoutItem], in width: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)]) {
         let proposal = ProposedViewSize(width: width, height: nil), child = items[0].dimensions(proposal)
@@ -102,7 +106,7 @@ extension VStackLayout: LineLayout {
 /// A lazy stack or grid with rows that may not be built yet.
 final class LazyLinesItem: LayoutItem {
     private let layout: any LineLayout, items: [LayoutItem], env: EnvironmentValues, memory: LazyMemory
-    /// For offers in which every row counts, such as one with a limited height.
+    /// For offers of a height, which is shared between all rows.
     private lazy var complete = makeComplete()
     private let makeComplete: () -> LayoutItem
     private var plans: [CGFloat: Plan] = [:]
@@ -175,23 +179,25 @@ final class LazyLinesItem: LayoutItem {
         plan.arrange(layout.lineSpacing)
         return plan
     }
-    private func isLazy(_ proposal: ProposedViewSize) -> CGFloat? {
-        guard proposal.height == nil, let width = proposal.width, width.isFinite else { return nil }
-        return width
+    private lazy var idealWidth = layout.idealWidth(items)
+    /// The width of the lines.
+    private func lineWidth(_ proposal: ProposedViewSize) -> CGFloat? {
+        guard proposal.height == nil else { return nil }
+        return proposal.width ?? idealWidth
     }
 
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize {
-        guard let width = isLazy(proposal) else { return complete.size(proposal) }
+        guard let width = lineWidth(proposal) else { return complete.size(proposal) }
         LayoutItem.dependsOnRows = true
         let plan = plan(width)
         return CGSize(width: plan.fullWidth, height: plan.height)
     }
     override func explicitGuide(_ key: AlignmentKey, _ proposal: ProposedViewSize) -> CGFloat? {
-        isLazy(proposal) == nil ? complete.explicitGuide(key, proposal) : nil
+        lineWidth(proposal) == nil ? complete.explicitGuide(key, proposal) : nil
     }
 
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        guard let width = isLazy(proposal) else { return complete.render(in: rect, proposal, context) }
+        guard let width = lineWidth(proposal) else { return complete.render(in: rect, proposal, context) }
         let plan = plan(width), host = context.host, origin = context.origin + rect.origin
         let visible = context.viewport?.visible ?? context.container
         // The same distance at which `LazyCellItem` leaves rows out.

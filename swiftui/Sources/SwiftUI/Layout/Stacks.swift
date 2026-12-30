@@ -289,6 +289,7 @@ struct GridLayout: Layout, LineLayout {
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { solve(proposal, subviews).size }
     func columns(in width: CGFloat) -> Int { resolve(width).count }
+    func idealWidth(_ items: [LayoutItem]) -> CGFloat { 0 }
     var lineSpacing: CGFloat? { spacing ?? 8 }
     func line(_ items: [LayoutItem], in width: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)]) {
         let recorder = LayoutSubview.Recorder(), subviews = LayoutSubviews(elements: items.enumerated().map { LayoutSubview(item: $1, index: $0, recorder: recorder) }, layoutDirection: .leftToRight)

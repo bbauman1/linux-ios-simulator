@@ -100,6 +100,15 @@ import Testing
         @State var step = 0
         var body: some View { List { Button("Step \(step)") { step += 1 }; ForEach(0..<500) { Cell(i: $0) } } }
     }
+    /// Stacks ask their children for their smallest, largest and ideal size.
+    @Test func askingForSizesBuildsNothingMore() {
+        let log = Log()
+        let host = phone(VStack { HStack { Text("Title"); Spacer() }; HStack { Long(kind: .list, log: log); Text("Side") }; Long(kind: .stack, log: log) })
+        host.update()
+        _ = host.sizeThatFits()
+        _ = host.sizeThatFits(width: .infinity)
+        #expect(log.built.count < 60)
+    }
     @Test func stateAndUpdatesReachTheRows() {
         let host = phone(Counters())
         host.update()
