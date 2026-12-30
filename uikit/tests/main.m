@@ -2941,6 +2941,38 @@ static void TestEarlyBarLook(void) {
   CHECK([[add valueForKey:@"view"] isDescendantOfView:bar]);
   CHECK([UIApplication.sharedApplication supportedInterfaceOrientationsForWindow:nil] & UIInterfaceOrientationMaskPortrait);
 }
+// The first layout comes at the end of launching, before anything that a timer does. And a bar without a width doesn't spoil its title view.
+static int gFirstLayouts = 0;
+extern void SIMStartApp(NSString *principal, NSString *delegate);
+@interface FirstPage : UIViewController
+@end
+@implementation FirstPage
+- (void)viewDidLayoutSubviews { [super viewDidLayoutSubviews]; gFirstLayouts++; }
+@end
+@interface FirstDelegate : UIResponder <UIApplicationDelegate>
+@property(nonatomic) UIWindow *window;
+@end
+@implementation FirstDelegate
+- (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary *)o {
+  self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  self.window.rootViewController = [FirstPage new];
+  [self.window makeKeyAndVisible];
+  return YES;
+}
+@end
+static void TestFirstLayout(void) {
+  UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 0, 44)];
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"Top", @"Center", @"Bottom" ]];
+  UINavigationItem *i = [[UINavigationItem alloc] initWithTitle:@"Hidden"];
+  CGFloat wide = s.bounds.size.width;
+  i.titleView = s; bar.items = @[ i ];
+  [bar layoutIfNeeded];
+  bar.frame = CGRectMake(0, 0, 393, 44); [bar layoutIfNeeded];
+  CHECK(wide > 50 && s.bounds.size.width == wide);
+  s.bounds = CGRectMake(0, 0, 90, 31); [bar setNeedsLayout]; [bar layoutIfNeeded];
+  for (UIView *v in bar.subviews) { [v setNeedsLayout]; [v layoutIfNeeded]; }
+  CHECK(s.bounds.size.width == 90);
+}
 static void TestRefilling(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
   w.hidden = NO;
@@ -2994,7 +3026,7 @@ static void TestLongSubtitles(void) {
 static void TestLinks(void) {
   TestLongSubtitles();
     TestMovingMasks();
-    TestEarlyBarLook();
+    TestFirstLayout(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
   TestTimedPaths();
@@ -10007,6 +10039,7 @@ int main(int argc, char **argv) {
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
     }
+    if (argc > 2 && !strcmp(argv[2], "first")) { SIMStartApp(nil, @"FirstDelegate"); return gFirstLayouts ? 0 : 1; }
     if (argc > 2 && !strcmp(argv[2], "sideways")) {
       SIMHostSetDevice((SIMDevice){852, 393, 3, {0, 59, 21, 59}});
       SIMHostLaunch(@"AppDelegate");
@@ -10125,6 +10158,7 @@ int main(int argc, char **argv) {
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
+    CHECK(system([NSString stringWithFormat:@"'%s' '%@' first", argv[0], dir].UTF8String) == 0);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' windows", argv[0], dir].UTF8String) == 0);
     TestMoreTabs(dir);
     TestFinding(dir);

@@ -525,6 +525,12 @@ static CGSize SubSize(UIView *v, CGFloat room) {
   if (CGSizeEqualToSize(s, CGSizeZero)) s = [v sizeThatFits:CGSizeMake(room, 44)];
   return CGSizeMake(MIN(s.width, room), s.height);
 }
+/// The size that an app gave its title view. A bar that is too narrow for a while makes the view smaller, which must not stay.
+static char kFitted;
+static CGSize TitleViewSize(UIView *v) {
+  NSArray<NSValue *> *f = objc_getAssociatedObject(v, &kFitted);
+  return f && CGSizeEqualToSize(f[1].CGSizeValue, v.bounds.size) ? f[0].CGSizeValue : v.bounds.size;
+}
 @implementation _UINavigationBarContentView {
   @package
   UILabel *_title, *_large;
@@ -558,7 +564,7 @@ static CGSize SubSize(UIView *v, CGFloat room) {
   if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
   if (_taken > 0) r = m + _taken + kInlineGap;
   if (l == 0) {
-    CGFloat rest = _large ? 0 : _titleView ? _titleView.bounds.size.width : _title.intrinsicContentSize.width;
+    CGFloat rest = _large ? 0 : _titleView ? TitleViewSize(_titleView).width : _title.intrinsicContentSize.width;
     if (rest > 0) rest += 8;
     for (UIView *v in _rights) rest += [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero].width : v.bounds.size.width;
     [(_UIButtonBarButton *)_lefts.firstObject simFit:MIN(w / 2, w - r - rest)];
@@ -585,7 +591,7 @@ static CGSize SubSize(UIView *v, CGFloat room) {
   }
   for (NSUInteger i = 0; i < _groups.count; i++) _groupGlass[i].frame = CGRectUnion(_groups[i].firstObject.frame, _groups[i].lastObject.frame);
   // Centred, unless a button is in the way.
-  CGSize t = _titleView ? _titleView.bounds.size : _title.intrinsicContentSize;
+  CGSize given = _titleView ? TitleViewSize(_titleView) : _title.intrinsicContentSize, t = given;
   if (_titleView && CGSizeEqualToSize(t, CGSizeZero)) t = [_titleView sizeThatFits:CGSizeMake(w - l - r, 44)];
   CGFloat arrow = _opener ? kTitleArrow : 0;
   t.width += arrow;
@@ -605,6 +611,7 @@ static CGSize SubSize(UIView *v, CGFloat room) {
   _sub.frame = CGRectMake(PxRound(x + (blocked ? 0 : (t.width - u.width) / 2)), CGRectGetMaxY(place), MIN(u.width, t.width), u.height);
   if (_rename) { CGFloat fw = MIN(MAX(0, w - 2 * MAX(l, r)), 280); _rename.frame = CGRectMake(PxRound((w - fw) / 2), PxRound(((Glass() ? 44 : h) - 30) / 2), fw, 30); }
   (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, own - arrow), t.height);
+  if (_titleView) objc_setAssociatedObject(_titleView, &kFitted, @[ [NSValue valueWithCGSize:given], [NSValue valueWithCGSize:_titleView.bounds.size] ], OBJC_ASSOCIATION_RETAIN);
   CGFloat row = MAX(h, _row), shown = self.bounds.size.height - row;
   _largeClip.frame = CGRectMake(0, row, w, MAX(0, shown));
   CGSize g = _large.intrinsicContentSize;
