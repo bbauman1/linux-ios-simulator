@@ -61,3 +61,6 @@ public func OSSwapInt16(_ value: UInt16) -> UInt16 { value.byteSwapped }
 public func OSSwapInt32(_ value: UInt32) -> UInt32 { value.byteSwapped }
 public func OSSwapInt64(_ value: UInt64) -> UInt64 { value.byteSwapped }
 
+
+public var XATTR_CREATE: Int32 { 2 }
+public var XATTR_REPLACE: Int32 { 4 }

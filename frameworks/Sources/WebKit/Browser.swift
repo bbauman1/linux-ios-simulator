@@ -57,7 +57,10 @@ final class Browser: @unchecked Sendable {
     for fd in logs ? [Int32(1)] : [1, 2] { posix_spawn_file_actions_addopen(&actions, fd, "/dev/null", O_WRONLY, 0) }
     var pid: pid_t = 0
     var argv = arguments.map { strdup($0) } + [nil]; defer { argv.forEach { free($0) } }
-    let code = posix_spawn(&pid, path, &actions, nil, &argv, environ)
+    // Chromium makes a socket in TMPDIR, and Linux allows a socket's path about 107 characters. An app's own folder is often longer.
+    var environment = ProcessInfo.processInfo.environment; environment["TMPDIR"] = "/tmp"
+    var variables = environment.map { strdup("\($0)=\($1)") } + [nil]; defer { variables.forEach { free($0) } }
+    let code = posix_spawn(&pid, path, &actions, nil, &argv, &variables)
     close(toBrowser[0]); close(fromBrowser[1])
     guard code == 0 else { close(toBrowser[1]); close(fromBrowser[0]); return nil }
     signal(SIGPIPE, SIG_IGN)
