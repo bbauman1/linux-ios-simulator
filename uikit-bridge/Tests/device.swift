@@ -74,6 +74,10 @@ final class Delegate: UIResponder, UIApplicationDelegate {
             let app = UIApplication.shared, a = app.beginBackgroundTask(), b = app.beginBackgroundTask(withName: "save") {}
             check("background tasks", a != .invalid && b != .invalid && a != b)
             app.endBackgroundTask(a)
+            var edits: [String] = []; let storage = NSTextStorage(string: "a")
+            for name in [NSTextStorage.willProcessEditingNotification, NSTextStorage.didProcessEditingNotification] { _ = NotificationCenter.default.addObserver(forName: name, object: storage, queue: nil) { edits.append($0.name.rawValue) } }
+            storage.replaceCharacters(in: NSRange(location: 0, length: 1), with: "b")
+            check("notes of text storage", edits == ["NSTextStorageWillProcessEditingNotification", "NSTextStorageDidProcessEditingNotification"])
             check("application", app.userInterfaceLayoutDirection == .leftToRight && app.isProtectedDataAvailable && !app.isIdleTimerDisabled)
             print(failed == 0 ? "device: all passed" : "device: \(failed) failed")
             exit(failed == 0 ? 0 : 1)

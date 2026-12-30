@@ -9,6 +9,8 @@ import pathlib, sys
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
 UIVibrancyEffectStyle UIVibrancyEffectStyle
+UIMenuElementSize UIMenu.ElementSize
+UIMenuDisplayPreferences UIMenuDisplayPreferences
 UIContextMenuConfigurationElementOrder UIContextMenuConfiguration.ElementOrder
 UIImageReaderConfiguration UIImageReader.Configuration
 UISearchBarIcon UISearchBar.Icon
@@ -49,6 +51,9 @@ UITextFieldDidEndEditingReason UITextField.DidEndEditingReason
 UISceneConnectionOptions UIScene.ConnectionOptions
 UISceneSessionRole UISceneSession.Role
 UISceneOpenURLOptions UIScene.OpenURLOptions
+UISceneOpenExternalURLOptions UIScene.OpenExternalURLOptions
+UITabBarSystemItem UITabBarItem.SystemItem
+UITabBarItemPositioning UITabBar.ItemPositioning
 UILayoutConstraintAxis NSLayoutConstraint.Axis
 NSLayoutRelation NSLayoutConstraint.Relation
 NSLayoutAttribute NSLayoutConstraint.Attribute
@@ -151,6 +156,12 @@ UISearchControllerDelegate presentSearchController: presentSearchController(_:)
 UIControl beginTrackingWithTouch:withEvent: beginTracking(_:with:)
 UIControl continueTrackingWithTouch:withEvent: continueTracking(_:with:)
 UIControl endTrackingWithTouch:withEvent: endTracking(_:with:)
+UITraitCollection performAsCurrentTraitCollection: performAsCurrent(_:)
+UIView +setAnimationWillStartSelector: setAnimationWillStart(_:)
+UIView +setAnimationDidStopSelector: setAnimationDidStop(_:)
+UIView +setAnimationStartDate: setAnimationStart(_:)
+UIView +setAnimationTransition:forView:cache: setAnimationTransition(_:for:cache:)
+UIView +beginAnimations:context: beginAnimations(_:context:)
 UISegmentedControl insertSegmentWithAction:atIndex:animated: insertSegment(action:at:animated:)
 UISegmentedControl actionForSegmentAtIndex: actionForSegment(at:)
 UISegmentedControl segmentIndexForActionIdentifier: segmentIndex(identifiedBy:)
@@ -278,6 +289,11 @@ NSCollectionLayoutGroup +verticalGroupWithLayoutSize:subitems: vertical(layoutSi
 NSCollectionLayoutGroup +customGroupWithLayoutSize:itemProvider: custom(layoutSize:itemProvider:)
 NSCollectionLayoutDecorationItem +backgroundDecorationItemWithElementKind: background(elementKind:)
 UIListContentConfiguration +plainHeaderConfiguration plainHeader()
+UIListContentConfiguration +headerConfiguration header()
+UIListContentConfiguration +footerConfiguration footer()
+UIListContentConfiguration +plainFooterConfiguration plainFooter()
+UIListContentConfiguration +prominentInsetGroupedHeaderConfiguration prominentInsetGroupedHeader()
+UIListContentConfiguration +extraProminentInsetGroupedHeaderConfiguration extraProminentInsetGroupedHeader()
 UIListContentConfiguration +groupedHeaderConfiguration groupedHeader()
 UIListContentConfiguration +groupedFooterConfiguration groupedFooter()
 UIBackgroundConfiguration +clearConfiguration clear()
@@ -367,6 +383,15 @@ UIStoryboardSegue sourceViewController source
 UIStoryboardSegue destinationViewController destination
 """
 GLOBALS = """
+NSTextStorageWillProcessEditingNotification NSTextStorage.willProcessEditingNotification
+NSTextStorageDidProcessEditingNotification NSTextStorage.didProcessEditingNotification
+UIAccessibilityCustomActionCategoryEdit UIAccessibilityCustomAction.editCategory
+UIStackViewSpacingUseDefault UIStackView.spacingUseDefault
+UIStackViewSpacingUseSystem UIStackView.spacingUseSystem
+UIApplicationBackgroundFetchIntervalMinimum UIApplication.backgroundFetchIntervalMinimum
+UIApplicationBackgroundFetchIntervalNever UIApplication.backgroundFetchIntervalNever
+UIPageViewControllerOptionSpineLocationKey UIPageViewController.OptionsKey.spineLocation
+UIPageViewControllerOptionInterPageSpacingKey UIPageViewController.OptionsKey.interPageSpacing
 UITransitionContextFromViewControllerKey UITransitionContextViewControllerKey.from
 UITransitionContextToViewControllerKey UITransitionContextViewControllerKey.to
 UITransitionContextFromViewKey UITransitionContextViewKey.from
@@ -404,6 +429,10 @@ UIApplicationLaunchOptionsUserActivityTypeKey UIApplication.LaunchOptionsKey.use
 UIApplicationLaunchOptionsBluetoothCentralsKey UIApplication.LaunchOptionsKey.bluetoothCentrals
 UIApplicationLaunchOptionsBluetoothPeripheralsKey UIApplication.LaunchOptionsKey.bluetoothPeripherals
 UIApplicationLaunchOptionsShortcutItemKey UIApplication.LaunchOptionsKey.shortcutItem
+UIWindowDidBecomeVisibleNotification UIWindow.didBecomeVisibleNotification
+UIWindowDidBecomeHiddenNotification UIWindow.didBecomeHiddenNotification
+UIWindowDidBecomeKeyNotification UIWindow.didBecomeKeyNotification
+UIWindowDidResignKeyNotification UIWindow.didResignKeyNotification
 UISceneWillConnectNotification UIScene.willConnectNotification
 UISceneDidDisconnectNotification UIScene.didDisconnectNotification
 UISceneDidActivateNotification UIScene.didActivateNotification

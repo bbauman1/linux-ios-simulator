@@ -770,11 +770,24 @@ private:
         const bool known = !(outer_.flags & SkCanvas::kInitWithPrevious_SaveLayerFlag) && (alone_ || soft || shader || varies) && contents_area(matrix, *contents_.all, &area, &needed, &most);
         if (known) {
             if (area.isEmpty() && !shader) return;
-            const SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
+            SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
             bool still = false;
             if (!shader && flat.isScaleTranslate()) {
                 TRACE(looking, "look for its picture");
-                if (auto what = fingerprint([&](SkCanvas *c) { content->draw(c); }, from)) kept = &kept_layer(*what);
+                const auto contents = [&](SkCanvas *c) { content->draw(c); };
+                if (auto what = fingerprint(contents, from)) {
+                    kept = &kept_layer(*what);
+                    if (!kept->image && !from.isZero()) {
+                        // The layer may move while what it shows stays in place, as a header does that follows the scrolling.
+                        const bool first = !kept->frame || kept->frame + 3 < frames_begun();
+                        KeptLayer *fixed = nullptr;
+                        if (auto there = fingerprint(contents, {0, 0}, &area)) fixed = &kept_layer(live_key({1}, *there));
+                        if (fixed && (first || fixed->image)) {
+                            kept->last = from, kept->frame = frames_begun();
+                            kept = fixed, from = {0, 0}, most = area;
+                        }
+                    }
+                }
             }
             if (kept) {
                 const uint64_t now = frames_begun();

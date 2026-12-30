@@ -139,25 +139,11 @@ public let kFractionsType = 11, kNoFractionsSelector = 0, kVerticalFractionsSele
 public let kLowerCaseType = 37, kDefaultLowerCaseSelector = 0, kLowerCaseSmallCapsSelector = 1, kLowerCasePetiteCapsSelector = 2
 public let kUpperCaseType = 38, kDefaultUpperCaseSelector = 0, kUpperCaseSmallCapsSelector = 1, kUpperCasePetiteCapsSelector = 2
 
-extension UICommand {
-    public convenience init(title: String = "", image: UIImage? = nil, action: Selector, propertyList: Any? = nil, alternates: [UICommandAlternate] = [], discoverabilityTitle: String? = nil,
-                            attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off) {
-        self.init(title: title, image: image, action: action, propertyList: propertyList)
-        self.alternates = alternates; self.discoverabilityTitle = discoverabilityTitle; self.attributes = attributes; self.state = state
-    }
-}
-extension UIKeyCommand {
-    public convenience init(title: String = "", image: UIImage? = nil, action: Selector, input: String, modifierFlags: UIKeyModifierFlags = [], propertyList: Any? = nil,
-                            alternates: [UICommandAlternate] = [], discoverabilityTitle: String? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off) {
-        self.init(title: title, image: image, action: action, input: input, modifierFlags: modifierFlags, propertyList: propertyList)
-        self.alternates = alternates; self.discoverabilityTitle = discoverabilityTitle; self.attributes = attributes; self.state = state
-    }
-}
 extension UIStoryboard {
     /// The page's class follows from where it is used.
     @MainActor @preconcurrency public func instantiateViewController<Page: UIViewController>(identifier: String, creator: ((NSCoder) -> Page?)? = nil) -> Page {
         guard let creator else { return instantiateViewController(withIdentifier: identifier) as! Page }
-        return instantiateViewController(withIdentifier: identifier) { creator($0) } as! Page
+        return _instantiateViewController(identifier: identifier) { creator($0) } as! Page
     }
 }
 // Apple's module lets apps count with these, as in `.required - 1`
@@ -166,4 +152,76 @@ extension UILayoutPriority {
   nonisolated public static func - (a: Self, b: Float) -> Self { Self(rawValue: a.rawValue - b) }
   nonisolated public static func += (a: inout Self, b: Float) { a = a + b }
   nonisolated public static func -= (a: inout Self, b: Float) { a = a - b }
+}
+extension UISegmentedControl { nonisolated public static var noSegment: Int { -1 } }
+// Objective-C may let go of its block a little after the call, which `withoutActuallyEscaping` alone takes for an error. So the block
+// only knows where the closure is, and doesn't own it.
+@MainActor private func _borrowed(_ work: () -> Void, _ body: ((() -> Void)?) -> Void) {
+    struct Box { let work: () -> Void }
+    withoutActuallyEscaping(work) { work in
+        withUnsafePointer(to: Box(work: work)) { box in
+            var over = false
+            body { if !over { box.pointee.work() } }
+            over = true
+        }
+    }
+}
+// The closure runs before the call returns, so one that may not escape will do, and closures needn't write `self.`.
+extension UITableView {
+    public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
+        _borrowed(updates) { performBatchUpdates($0, completion: completion) }
+    }
+}
+extension UICollectionView {
+    public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
+        _borrowed(updates) { performBatchUpdates($0, completion: completion) }
+    }
+}
+// The longer initializers of menu items. The shorter ones have default arguments in the two routes' own files.
+extension UIAction {
+    public convenience init(title: String = "", subtitle: String?, image: UIImage? = nil, selectedImage: UIImage? = nil, identifier: UIAction.Identifier? = nil,
+                            discoverabilityTitle: String? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
+        self.init(title: title, image: image, identifier: identifier, discoverabilityTitle: discoverabilityTitle, attributes: attributes, state: state, handler: handler)
+        self.subtitle = subtitle
+        self.selectedImage = selectedImage
+    }
+}
+extension UIMenu {
+    public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, identifier: UIMenu.Identifier? = nil, options: UIMenu.Options = [],
+                            preferredElementSize: UIMenu.ElementSize, children: [UIMenuElement] = []) {
+        self.init(title: title, image: image, identifier: identifier, options: options, children: children)
+        self.subtitle = subtitle
+        self.preferredElementSize = preferredElementSize
+    }
+}
+extension UIFocusSystem {
+    public class func focusSystem(for environment: any UIFocusEnvironment) -> UIFocusSystem? { UIFocusSystem(for: environment) }
+}
+extension UINavigationItem {
+    public var attributedTitle: AttributedString? { get { _attributedTitle.map { AttributedString($0) } } set { _attributedTitle = newValue.map { NSAttributedString($0) } } }
+    public var attributedSubtitle: AttributedString? { get { _attributedSubtitle.map { AttributedString($0) } } set { _attributedSubtitle = newValue.map { NSAttributedString($0) } } }
+    public var largeAttributedSubtitle: AttributedString? { get { _largeAttributedSubtitle.map { AttributedString($0) } } set { _largeAttributedSubtitle = newValue.map { NSAttributedString($0) } } }
+}
+extension UICommand {
+    public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, selectedImage: UIImage? = nil, action: Selector, propertyList: Any? = nil,
+                            alternates: [UICommandAlternate] = [], discoverabilityTitle: String? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off) {
+        self.init(title: title, image: state == .on ? selectedImage ?? image : image, action: action, propertyList: propertyList)
+        self.subtitle = subtitle; self.discoverabilityTitle = discoverabilityTitle; self.attributes = attributes; self.state = state
+        simSetAlternates(alternates)
+    }
+}
+extension UIKeyCommand {
+    public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, selectedImage: UIImage? = nil, action: Selector, input: String, modifierFlags: UIKeyModifierFlags = [],
+                            propertyList: Any? = nil, alternates: [UICommandAlternate] = [], discoverabilityTitle: String? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off) {
+        self.init(title: title, image: state == .on ? selectedImage ?? image : image, action: action, input: input, modifierFlags: modifierFlags, propertyList: propertyList)
+        self.subtitle = subtitle; self.discoverabilityTitle = discoverabilityTitle; self.attributes = attributes; self.state = state
+        simSetAlternates(alternates)
+    }
+}
+extension UITextView {
+    /// Always one range here; of several, the first is selected.
+    public var selectedRanges: [NSRange] {
+        get { _selectedRanges.map { $0.rangeValue } }
+        set { _selectedRanges = newValue.map { NSValue(range: $0) } }
+    }
 }

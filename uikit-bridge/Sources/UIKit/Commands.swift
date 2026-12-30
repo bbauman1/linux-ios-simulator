@@ -1,4 +1,4 @@
-// Key commands and app extensions, in the forms Swift apps use.
+// App extensions, in the form Swift apps use. Commands are in MoreNames.swift.
 import Foundation
 import FoundationAdditions
 

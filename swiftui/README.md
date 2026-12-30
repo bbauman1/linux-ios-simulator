@@ -119,10 +119,11 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 
 ## Known gaps
 
-- These compile and change nothing: pointer and hover effects,
-  `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
+- `menuOrder` only works in the iOS 27 look, where menus open upwards from low buttons.
+- These compile and change nothing: pointer and hover effects and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`), and `writingDirection`.
 - `focusedValue` has a value only in commands and menus whose shortcut is pressed, and `focusedObject` never. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
+- Lines under and through text know solid, dotted and dashed. The two mixed patterns are drawn as dashes.
 - `ConcentricRectangle` follows shapes that the app names with `containerShape` and, with the iOS 27 look, the corners of the screen. Sheets don't count.
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`).
