@@ -108,7 +108,7 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
     if d.whole != sizes {
       let n = max(d.whole.count, sizes.count); func filled(_ a: [Int]) -> [Int] { a + Array(repeating: 1, count: n - a.count) }
       if filled(d.whole) == filled(sizes) { while steps.count < n { steps.append(steps.last! * (steps.count <= sizes.count ? sizes[steps.count - 1] : 1)) } } else {
-        guard d.whole.reduce(1, *) == sizes.reduce(1, *), strides == packed(sizes, dataType) else { return nil }
+        guard d.whole.reduce(1, *) == sizes.reduce(1, *), strides == packed(sizes, dataType), dataType.bits >= 8 || d.whole.first == sizes.first || (sizes[0] * dataType.bits % 8 == 0 && d.whole[0] * dataType.bits % 8 == 0) else { return nil }  // rows of small numbers end with whole bytes
         steps = packed(d.whole, dataType)
       }
     }

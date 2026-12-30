@@ -66,6 +66,25 @@ struct PixelFormat {
     func toRGBA(_ source: UnsafeRawPointer, width: Int, height: Int, bytesPerRow: Int) -> [UInt8] {
         let plain = bytes == 4 && isPremultiplied && !isOpaque && offsets.r == 0 && offsets.g == 1 && offsets.b == 2
         if plain, bytesPerRow == width * 4 { return [UInt8](UnsafeRawBufferPointer(start: source, count: width * height * 4)) }
+        // Four channels that need no counting are moved a pixel at a time, which the compiler does for many at once.
+        if !isGray, bytes == 4, isPremultiplied, offsets.g == 1, offsets.a == 3 {
+            let swap = offsets.r == 2, opaque: UInt32 = isOpaque ? 0xff00_0000 : 0
+            return [UInt8](unsafeUninitializedCapacity: width * height * 4) { out, count in
+                let to = UnsafeMutableRawPointer(out.baseAddress!)
+                for y in 0..<height {
+                    let row = source + y * bytesPerRow, line = to + y * width * 4
+                    if swap {
+                        for x in 0..<width {
+                            let p = row.loadUnaligned(fromByteOffset: x &* 4, as: UInt32.self)
+                            line.storeBytes(of: (p & 0xff00_ff00) | ((p &>> 16) & 0xff) | ((p & 0xff) &<< 16) | opaque, toByteOffset: x &* 4, as: UInt32.self)
+                        }
+                    } else {
+                        for x in 0..<width { line.storeBytes(of: row.loadUnaligned(fromByteOffset: x &* 4, as: UInt32.self) | opaque, toByteOffset: x &* 4, as: UInt32.self) }
+                    }
+                }
+                count = width * height * 4
+            }
+        }
         var out = [UInt8](repeating: 255, count: width * height * 4)
         out.withUnsafeMutableBufferPointer { out in
             for y in 0..<height {
