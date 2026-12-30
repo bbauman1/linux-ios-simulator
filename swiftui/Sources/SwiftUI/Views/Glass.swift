@@ -6,7 +6,7 @@ import Foundation
 
 /// Glass over whatever is drawn before it, in the node's own coordinates.
 @_spi(Host) public struct GlassDrawing: Hashable, Sendable {
-    public enum Kind: Int, Sendable { case regular = 1, clear, frosted, lens, keyboard }
+    public enum Kind: Int, Sendable { case regular = 1, clear, frosted, lens, keyboard, lensBelow }
     /// Of a popover. Its middle, from the left edge of the glass.
     public struct Arrow: Hashable, Sendable { public var x: CGFloat, height: CGFloat, pointsUp: Bool }
     public struct Shape: Hashable, Sendable {
@@ -35,7 +35,7 @@ extension EnvironmentValues {
 // MARK: - Public interface
 
 public struct Glass: Equatable, Sendable {
-    enum Kind { case regular, clear, frosted, lens, keyboard, identity }
+    enum Kind { case regular, clear, frosted, lens, keyboard, lensBelow, identity }
     var kind: Kind, tint: Color? = nil, isInteractive = false, isEased = false
     /// Below 1, it fades along with the button whose glass it is.
     var opacity = 1.0
@@ -44,7 +44,7 @@ public struct Glass: Equatable, Sendable {
     static let bar = Self(kind: .regular, isEased: true)
     /// No glass at all.
     public static let identity = Self(kind: .identity)
-    static let frosted = Self(kind: .frosted), lens = Self(kind: .lens), keyboard = Self(kind: .keyboard)
+    static let frosted = Self(kind: .frosted), lens = Self(kind: .lens), lensBelow = Self(kind: .lensBelow), keyboard = Self(kind: .keyboard)
     public func tint(_ color: Color?) -> Glass { var copy = self; copy.tint = color; return copy }
     /// Interactive glass grows and lights up under a finger.
     public func interactive(_ isEnabled: Bool = true) -> Glass { var copy = self; copy.isInteractive = isEnabled; return copy }
@@ -207,6 +207,7 @@ private final class GlassItem: UnaryItem {
         case .clear: kind = .clear
         case .frosted: kind = .frosted
         case .lens: kind = .lens
+        case .lensBelow: kind = .lensBelow
         case .keyboard: kind = .keyboard
         }
         let box = shape.path(in: node.bounds).boundingRect, half = min(box.width, box.height) / 2
@@ -306,7 +307,7 @@ extension RenderNode {
                 scale *= x
             }
             // A lens lies on top of what it magnifies.
-            if case .glass(let glass) = node.content, glass.kind != .lens {
+            if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow {
                 node.content = .group
                 let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased) }
                 var look = glass
@@ -435,6 +436,7 @@ struct GlassTabBar: View {
                 Capsule().fill(Color(white: isLifted ? 0.05 : 0)).glassGlow()
                 Capsule().fill(Color.black.opacity(isLifted || slot == nil ? 0 : 1)).glassBlend(isFill: true)
                     .frame(width: pill.width, height: pill.height).offset(x: pill.minX, y: pill.minY)
+                lens(.lensBelow, pill, isLifted)
                 HStack(spacing: 0) {
                     ForEach(tabs, id: \.offset) { offset, item in
                         tab(item, pitch, isSmall: isSmall).contentShape(Rectangle())
@@ -452,8 +454,7 @@ struct GlassTabBar: View {
                 .padding(.horizontal, extra / 2)
                 .clipShape(PillShape(pill: pill, isHole: false)).opacity(slot == nil && !isLifted ? 0 : 1)
                 .allowsHitTesting(false).accessibilityHidden(true)
-                Color.clear.frame(width: pill.width, height: pill.height).glassEffect(.lens).opacity(isLifted ? 1 : 0)
-                    .offset(x: pill.minX, y: pill.minY).allowsHitTesting(false).accessibilityHidden(true)
+                lens(.lens, pill, isLifted)
             }
             .frame(width: width, height: Self.height, alignment: .topLeading)
             .opacity(isSmall ? 0 : 1)
@@ -529,6 +530,10 @@ struct GlassTabBar: View {
     private func searchIcon(_ index: Int) -> some View {
         TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
             .foregroundStyle(Color.primary)
+    }
+    private func lens(_ part: Glass, _ pill: CGRect, _ isLifted: Bool) -> some View {
+        Color.clear.frame(width: pill.width, height: pill.height).glassEffect(part).opacity(isLifted ? 1 : 0)
+            .offset(x: pill.minX, y: pill.minY).allowsHitTesting(false).accessibilityHidden(true)
     }
     private var hasSmallSearch: Bool { labels.indices.contains { labels[$0].isSearch && $0 != current } }
     /// What is left of a tab in the small bar.

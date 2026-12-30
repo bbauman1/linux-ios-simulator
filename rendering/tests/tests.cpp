@@ -858,6 +858,20 @@ static void glass_layers() {
         Pixels r = render(root, 200, 200, 2);
         sr_layer_set_number(g, SR_GLASS, SR_GLASS_NONE);
         CHECK(r.v != render(root, 200, 200, 2).v);
+        // Contents drawn after SR_GLASS_LENS_BELOW stretch to the rim. Without it, a mark just inside is bent away from it.
+        SrLayer *page = box(sr_rect(0, 0, 200, 200), white), *below = glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_LENS_BELOW, page);
+        SrLayer *dot = box(sr_rect(90, 76, 20, 14), red, page), *lens = glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_LENS, page);
+        Pixels with = render(page, 200, 200, 2);
+        CHECK(with.at(200, 145)[0] > 200 && with.at(200, 145)[1] < 60);   // 2.5 points from the edge
+        CHECK(with.at(200, 170)[1] < 5 && with.at(200, 200)[1] > 250 && with.at(200, 130)[1] > 200);
+        sr_layer_set_number(below, SR_HIDDEN, 1);
+        CHECK(render(page, 200, 200, 2).at(200, 145)[1] > 200);
+        // The mark below the lens draws nothing itself.
+        sr_layer_set_number(below, SR_HIDDEN, 0);
+        sr_layer_set_number(lens, SR_HIDDEN, 1);
+        sr_layer_set_number(dot, SR_HIDDEN, 1);
+        CHECK(is(render(page, 200, 200, 2).at(200, 200), 255, 255, 255));
+        sr_release(page);
         sr_layer_set_frame(mark, sr_rect(99, 80, 2, 10));
     }
     sr_layer_remove_from_parent(mark);

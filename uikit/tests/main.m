@@ -1124,7 +1124,7 @@ static void TestLiquidLens(NSString *root) {
   lens.transform = CGAffineTransformMakeScale(1.3, 0.8);
   SIMHostAdvance(0.05);
   CGRect whole = [chosen convertRect:chosen.bounds toView:holder];
-  CHECK(fabs(whole.size.width - 360 * 1.15) < 0.1 && fabs(whole.size.height - 62 * 1.15) < 0.1);
+  CHECK(fabs(whole.size.width - 360) < 0.1 && fabs(whole.size.height - 62) < 0.1);
   lens.transform = CGAffineTransformIdentity;
   lift(NO, NO);
   int before = done;
