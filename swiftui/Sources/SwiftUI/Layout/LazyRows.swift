@@ -44,8 +44,9 @@ extension Array where Element == LayoutItem {
 /// One element of a `ForEach` in a lazy container. Its content is made when its items are first asked for.
 final class RowNode<Element, Content: View>: EvaluatingNode {
     private var element: Element, content: (Element) -> Content
-    private var child: Node?, isStale = true
+    private var child: Node?, isStale = true, hasNewSurroundings = false
     override var children: [Node] { child.map { [$0] } ?? [] }
+    override var runsAppCode: Bool { true }
     init(_ context: NodeContext, _ element: Element, _ content: @escaping (Element) -> Content) {
         (self.element, self.content) = (element, content)
         super.init(context)
@@ -54,12 +55,26 @@ final class RowNode<Element, Content: View>: EvaluatingNode {
         (self.element, self.content, isStale) = (element, content, true)
         super.update(view, env)
     }
+    /// The same element in a new environment
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        if !isStale { hasNewSurroundings = true }
+    }
     override func reevaluate() {
-        isStale = false
+        (isStale, hasNewSurroundings) = (false, false)
         let content = evaluate { self.content(element) }
         child = reconcile(child, content, env)
     }
-    func build() { if isStale { reevaluate() } }
+    func build() {
+        if isStale || (hasNewSurroundings && needsEvaluation) { return reevaluate() }
+        guard hasNewSurroundings, let child, let view = child.view else { return }
+        hasNewSurroundings = false
+        host.passesSameViews = true
+        let passesNewAppViews = host.passesNewAppViews
+        host.passesNewAppViews = false
+        defer { (host.passesSameViews, host.passesNewAppViews) = (false, passesNewAppViews) }
+        self.child = reconcile(child, view, env)
+    }
     override func makeItems() -> [LayoutItem] {
         build()
         return child?.items ?? []

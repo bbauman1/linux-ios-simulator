@@ -9,7 +9,10 @@ struct ChartOptions {
   enum AxisChoice { case automatic, hidden, sets([_AxisMarkSet]) }
   struct Legend { var visibility = Visibility.automatic, position = AnnotationPosition.automatic, alignment: Alignment?, spacing: CGFloat?, content: AnyView? }
   struct Selection { let set: @MainActor (CGPoint?, ChartProxy) -> Void }
-  var x = ScaleOptions(), y = ScaleOptions(), xAxis = AxisChoice.automatic, yAxis = AxisChoice.automatic
+  var x = ScaleOptions(), y = ScaleOptions(), xSets: [_AxisMarkSet]?, ySets: [_AxisMarkSet]?, hidesX = false, hidesY = false
+  /// `chartXAxis(.hidden)` hides the axis also when marks for it are given, inside or outside.
+  var xAxis: AxisChoice { hidesX ? .hidden : xSets.map { .sets($0) } ?? .automatic }
+  var yAxis: AxisChoice { hidesY ? .hidden : ySets.map { .sets($0) } ?? .automatic }
   var xTitle: Title?, yTitle: Title?, legend = Legend()
   var style = Style(), symbols = Symbols(), strokes: [_ChartValue: StrokeStyle] = [:], sizeRange: ClosedRange<CGFloat> = 20...400
   var overlays: [(Alignment, (ChartProxy) -> AnyView)] = [], backgrounds: [(Alignment, (ChartProxy) -> AnyView)] = [], plotStyle: ((ChartPlotContent) -> AnyView)?
@@ -97,10 +100,10 @@ extension View {
 
   // MARK: Axes, titles and the legend
 
-  public func chartXAxis(_ visibility: Visibility) -> some View { chartOption { $0.xAxis = visibility == .hidden ? .hidden : .automatic } }
-  public func chartYAxis(_ visibility: Visibility) -> some View { chartOption { $0.yAxis = visibility == .hidden ? .hidden : .automatic } }
-  public func chartXAxis<C: AxisContent>(@AxisContentBuilder content: () -> C) -> some View { let sets = content()._sets; return chartOption { $0.xAxis = .sets(sets) } }
-  public func chartYAxis<C: AxisContent>(@AxisContentBuilder content: () -> C) -> some View { let sets = content()._sets; return chartOption { $0.yAxis = .sets(sets) } }
+  public func chartXAxis(_ visibility: Visibility) -> some View { chartOption { if visibility != .automatic { $0.hidesX = visibility == .hidden } } }
+  public func chartYAxis(_ visibility: Visibility) -> some View { chartOption { if visibility != .automatic { $0.hidesY = visibility == .hidden } } }
+  public func chartXAxis<C: AxisContent>(@AxisContentBuilder content: () -> C) -> some View { let sets = content()._sets; return chartOption { $0.xSets = sets } }
+  public func chartYAxis<C: AxisContent>(@AxisContentBuilder content: () -> C) -> some View { let sets = content()._sets; return chartOption { $0.ySets = sets } }
   public func chartXAxisLabel<C: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> C) -> some View {
     let title = ChartOptions.Title(view: AnyView(content()), position: position, alignment: alignment, spacing: spacing)
     return chartOption { $0.xTitle = title }
