@@ -39,7 +39,12 @@
   m->_title = [t copy] ?: @""; m->_image = i; m->_identifier = [n copy] ?: NSUUID.UUID.UUIDString; m->_options = o; m->_children = [c copy];
   return m;
 }
-- (UIMenu *)menuByReplacingChildren:(NSArray *)c { return [UIMenu menuWithTitle:self.title image:self.image identifier:_identifier options:_options children:c]; }
++ (instancetype)menuWithTitle:(NSString *)t subtitle:(NSString *)s image:(UIImage *)i identifier:(NSString *)n options:(UIMenuOptions)o children:(NSArray *)c {
+  UIMenu *m = [self menuWithTitle:t image:i identifier:n options:o children:c];
+  m.subtitle = s;
+  return m;
+}
+- (UIMenu *)menuByReplacingChildren:(NSArray *)c { return [UIMenu menuWithTitle:self.title subtitle:self.subtitle image:self.image identifier:_identifier options:_options children:c]; }
 - (NSArray<UIMenuElement *> *)selectedElements {
   NSMutableArray *a = [NSMutableArray new];
   for (UIAction *x in self.simActions) if (x.state == UIMenuElementStateOn) [a addObject:x];

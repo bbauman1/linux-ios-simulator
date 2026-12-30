@@ -139,6 +139,8 @@ extension CGImage {
   public var dataProvider: CGDataProvider? { CGImageGetDataProvider(self) }
   public func copy() -> CGImage? { CGImageCreateCopy(self) }
   public func copy(colorSpace: CGColorSpace) -> CGImage? { CGImageCreateCopyWithColorSpace(self, colorSpace) }
+  public var isMask: Bool { CGImageIsMask(self) }
+  public func masking(_ mask: CGImage) -> CGImage? { CGImageCreateWithMask(self, mask) }
   public func cropping(to rect: CGRect) -> CGImage? { CGImageCreateWithImageInRect(self, rect) }
 }
 extension CGDataProvider: _CGDataProviderMaking { public var data: CFData? { CGDataProviderCopyNSData(self).map { $0 as NSData } } }
@@ -235,6 +237,9 @@ extension CGContext {
   public func strokeLineSegments(between points: [CGPoint]) { CGContextStrokeLineSegments(self, points, points.count) }
 
   public func draw(_ image: CGImage, in rect: CGRect) { CGContextDrawImage(self, rect, image) }
+  public func draw(_ image: CGImage, in rect: CGRect, byTiling: Bool) {
+    if byTiling { CGContextDrawTiledImage(self, rect, image) } else { CGContextDrawImage(self, rect, image) }
+  }
   public func drawLinearGradient(_ gradient: CGGradient, start: CGPoint, end: CGPoint, options: CGGradientDrawingOptions) {
     CGContextDrawLinearGradient(self, gradient, start, end, options)
   }
