@@ -2710,6 +2710,61 @@ static void TestRefresh(NSString *root) {
   }
   FreshRoot();
 }
+@interface NumberedPage : UIViewController
+@property(nonatomic) int number;
+@end
+static NSMutableString *gPages;
+@implementation NumberedPage
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.view.backgroundColor = @[ UIColor.systemRedColor, UIColor.systemGreenColor, UIColor.systemBlueColor ][_number];
+}
+- (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [gPages appendFormat:@"+%d", _number]; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [gPages appendFormat:@"-%d", _number]; }
+@end
+@interface PageMaker : NSObject <UIPageViewControllerDataSource, UIPageViewControllerDelegate>
+@end
+@implementation PageMaker
+- (UIViewController *)page:(int)n { if (n < 0 || n > 2) return nil; NumberedPage *p = [NumberedPage new]; p.number = n; return p; }
+- (UIViewController *)pageViewController:(UIPageViewController *)c viewControllerBeforeViewController:(NumberedPage *)p { return [self page:p.number - 1]; }
+- (UIViewController *)pageViewController:(UIPageViewController *)c viewControllerAfterViewController:(NumberedPage *)p { return [self page:p.number + 1]; }
+- (NSInteger)presentationCountForPageViewController:(UIPageViewController *)c { return 3; }
+- (NSInteger)presentationIndexForPageViewController:(UIPageViewController *)c { return ((NumberedPage *)c.viewControllers.firstObject).number; }
+- (void)pageViewController:(UIPageViewController *)c willTransitionToViewControllers:(NSArray *)p { [gPages appendFormat:@"w%d", ((NumberedPage *)p[0]).number]; }
+- (void)pageViewController:(UIPageViewController *)c didFinishAnimating:(BOOL)f previousViewControllers:(NSArray *)p transitionCompleted:(BOOL)d { [gPages appendFormat:@"%@%d", d ? @"d" : @"x", ((NumberedPage *)p[0]).number]; }
+@end
+static void TestPages(NSString *root) {
+  gPages = [NSMutableString new];
+  PageMaker *maker = [PageMaker new];
+  UIPageViewController *c = [[UIPageViewController alloc] initWithTransitionStyle:UIPageViewControllerTransitionStyleScroll navigationOrientation:UIPageViewControllerNavigationOrientationHorizontal options:@{UIPageViewControllerOptionInterPageSpacingKey : @20}];
+  c.dataSource = maker; c.delegate = maker;
+  [c setViewControllers:@[ [maker page:0] ] direction:UIPageViewControllerNavigationDirectionForward animated:NO completion:nil];
+  gWindow.rootViewController = c; SIMHostAdvance(0.3);
+#define PAGE ((NumberedPage *)c.viewControllers.firstObject)
+#define SAID(want) CHECK([gPages isEqual:want], "%@", gPages); [gPages setString:@""]
+  SAID(@"+0");
+  SIMHostSwipe(CGPointMake(300, 400), CGPointMake(60, 400), 0.2); SIMHostAdvance(2);
+  CHECK(PAGE.number == 1 && c.childViewControllers.count == 1);
+  CHECK([gPages hasPrefix:@"w1"] && [gPages containsString:@"+1"] && [gPages containsString:@"-0"] && [gPages containsString:@"d0"], "%@", gPages); [gPages setString:@""];
+  // Not far enough, so it goes back.
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(300, 400));
+  for (int i = 1; i <= 20; i++) { SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(300 - 4 * i, 400)); SIMHostAdvance(0.03); }
+  WriteOutput(root, @"pages-between");
+  SIMHostAdvance(0.3);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(220, 400)); SIMHostAdvance(2);
+  CHECK(PAGE.number == 1 && [gPages containsString:@"x1"] && ![gPages containsString:@"d"], "%@", gPages); [gPages setString:@""];
+  __block int done = 0;
+  [c setViewControllers:@[ [maker page:2] ] direction:UIPageViewControllerNavigationDirectionForward animated:YES completion:^(BOOL f) { done++; }];
+  CHECK(done == 0); SIMHostAdvance(1);
+  CHECK(done == 1 && PAGE.number == 2 && ![gPages containsString:@"w"] && ![gPages containsString:@"d"], "%@", gPages);
+  // Nothing after the last page.
+  SIMHostSwipe(CGPointMake(300, 400), CGPointMake(60, 400), 0.2); SIMHostAdvance(2);
+  CHECK(PAGE.number == 2);
+  SIMHostSwipe(CGPointMake(60, 400), CGPointMake(300, 400), 0.2); SIMHostAdvance(2);
+  CHECK(PAGE.number == 1);
+  CHECK(CGRectEqualToRect([PAGE.view convertRect:PAGE.view.bounds toView:nil], CGRectMake(0, 0, c.view.bounds.size.width, c.view.bounds.size.height - 37 - c.view.safeAreaInsets.bottom)));
+  FreshRoot();
+}
 static void TestTextInput(void) {
   UIView *root = FreshRoot();
   UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 200, 200)];
@@ -3056,7 +3111,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestTextInput(); TestMoreNames(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }
