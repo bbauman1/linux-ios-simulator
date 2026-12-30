@@ -504,6 +504,10 @@ extension simd_quatd: Equatable, Hashable, @unchecked Sendable, Codable, CustomD
   public static func / (a: Self, b: Self) -> Self { a * b.inverse }
   public static func / (a: Self, b: Double) -> Self { .init(vector: a.vector / b) }
   public static func *= (a: inout Self, b: Self) { a = a * b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func /= (a: inout Self, b: Double) { a = a / b }
+  public static func /= (a: inout Self, b: Self) { a = a / b }
+  public static func *= (a: inout Self, b: Double) { a = a * b }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public var debugDescription: String { "simd_quatd(real: \(real), imag: \(imag))" }
 }

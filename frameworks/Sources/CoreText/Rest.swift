@@ -657,7 +657,7 @@ public func CTFontCopyCharacterSet(_ a: CTFont) -> CFCharacterSet { _missing("CT
 public func CTFontGetStringEncoding(_ a: CTFont) -> CFStringEncoding { _missing("CTFontGetStringEncoding") }
 public func CTFontCopySupportedLanguages(_ a: CTFont) -> CFArray { _idle(); return NSArray() }
 public func CTFontGetBoundingBox(_ a: CTFont) -> CGRect { _idle(); return .zero }
-public func CTFontGetGlyphWithName(_ a: CTFont, _ b: CFString) -> CGGlyph { _missing("CTFontGetGlyphWithName") }
+public func CTFontGetGlyphWithName(_ font: CTFont, _ name: CFString) -> CGGlyph { CTFontCopyGraphicsFont(font, nil).getGlyphWithGlyphName(name: name) }
 public func CTFontGetOpticalBoundsForGlyphs(_ a: CTFont, _ b: UnsafePointer<CGGlyph>, _ c: UnsafeMutablePointer<CGRect>?, _ d: CFIndex, _ e: CFOptionFlags) -> CGRect { _idle(); return .zero }
 public func CTFontGetVerticalTranslationsForGlyphs(_ a: CTFont, _ b: UnsafePointer<CGGlyph>, _ c: UnsafeMutablePointer<CGSize>, _ d: CFIndex) { _idle() }
 public func CTFontCopyVariationAxes(_ a: CTFont) -> CFArray? { _idle(); return nil }
@@ -875,7 +875,7 @@ public func CTRubyAnnotationGetOverhang(_ a: CTRubyAnnotation) -> CTRubyOverhang
 public func CTRubyAnnotationGetSizeFactor(_ a: CTRubyAnnotation) -> CGFloat { _idle(); return 0 }
 public func CTRubyAnnotationGetTextForPosition(_ a: CTRubyAnnotation, _ b: CTRubyPosition) -> CFString? { _idle(); return nil }
 public func CTRubyAnnotationGetTypeID() -> CFTypeID { _missing("CTRubyAnnotationGetTypeID") }
-public func CTFontCopyNameForGlyph(_ a: CTFont, _ b: CGGlyph) -> CFString? { _idle(); return nil }
+public func CTFontCopyNameForGlyph(_ font: CTFont, _ glyph: CGGlyph) -> CFString? { CTFontCopyGraphicsFont(font, nil).name(for: glyph) }
 public func CTFontDrawImageFromAdaptiveImageProviderAtPoint(_ a: CTFont, _ b: any CTAdaptiveImageProviding, _ c: CGPoint, _ d: CGContext) { _idle() }
 public func CTFontGetTypographicBoundsForAdaptiveImageProvider(_ a: CTFont, _ b: (any CTAdaptiveImageProviding)?) -> CGRect { _idle(); return .zero }
 public let cmapFontTableTag: Int = 0

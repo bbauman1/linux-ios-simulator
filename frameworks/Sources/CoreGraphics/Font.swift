@@ -104,6 +104,7 @@ public final class CGFont: Hashable, @unchecked Sendable {
         for i in 0..<count { advances[i] = Int32(all[i].rounded()) }
         return true
     }
+    func glyph(for letter: UInt16) -> CGGlyph { var letter = letter, glyph: CGGlyph = 0; _ = sr_font_glyphs(ref, &letter, &glyph, 1); return glyph }
     public func table(for tag: UInt32) -> CFData? { file?.table(tag).map { $0 as NSData } }
 }
 
