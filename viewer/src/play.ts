@@ -17,6 +17,8 @@ const step = z.strictObject({
   /** instead of `tapAt` with the look of iOS 27; [] for no tap */
   tapAt27: z.array(z.number()).max(2),
   swipe: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  /** The width of an iPad's window after this step. Apple's gets it from the drag, so capture.py doesn't look at it. */
+  window: z.number(),
   /** from, to, and how many seconds the finger rests before it moves */
   drag: z.tuple([z.number(), z.number(), z.number(), z.number()]).or(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()])),
   /** x, y, scale and degrees (clockwise) */
@@ -144,7 +146,8 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rt
     await drag(sim, capturedSwipe(at(s.swipe[0], s.swipe[1]), at(s.swipe[2], s.swipe[3])));
     await sleep(600);  // the capture tool returns about this long after the finger lifts, and lists keep moving meanwhile
   }
-  if (s.drag) {
+  if (s.window) await sim.resizeWindow(s.window < (sim.state.device.screen ?? sim.state.device).width ? s.window : undefined);  // the drag of the window's corner did that on Apple's
+  else if (s.drag) {
     const from = at(s.drag[0], s.drag[1]);
     await drag(sim, [...Array.from({ length: Math.round((s.drag[4] ?? 0.2) * 60) }, () => from), ...line(from, at(s.drag[2], s.drag[3]), 62).slice(6)]);
   }

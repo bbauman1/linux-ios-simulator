@@ -109,7 +109,7 @@ final class FloatingItem: UnaryItem {
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let isMenu = anchor.style != .popover, isPreview = anchor.style == .preview
-        var area = context.safeArea.insetBy(dx: isPad && !usesGlass && anchor.style == .menu ? 24 : isMenu ? 8 : 16, dy: 8)
+        var area = context.safeArea.insetBy(dx: isPad && !usesGlass && anchor.style == .menu ? 24 : isMenu ? 8 : isPad && usesGlass ? 20 : 16, dy: 8)
         // A menu on glass may lie over a bar button, right below the safe area.
         if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += 8 }
         // A held view grows, as far as the screen has room for it.
@@ -229,7 +229,7 @@ private struct FloatingSource<Content: View, Presented: View>: View {
     @Environment(\.isWideWindow) private var isWide
     var body: some View {
         let binding = $isPresented, anchor = given ?? own, isLifted = isPresented && (style == .preview || usesGlass && style == .menu), previewShape = previewShape
-        let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : isWide && style == .popover && gap < 0 ? 9 : gap, style, isInBar ? 44 : style == .menu && !usesGlass ? 34 : 0)
+        let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : isWide && style == .popover && gap < 0 && (isInList || !usesGlass) ? 9 : gap, style, isInBar ? 44 : style == .menu && !usesGlass ? 34 : 0)
         let _ = anchor.barMargin = usesGlass && isInBar ? 10 : 0
         // A menu that shows the current choice keeps its order, and so does one among rows.
         let _ = anchor.isNearestFirst = style == .menu && (order == .priority || order == .automatic && !isInList && anchor.titleEnd == nil)
