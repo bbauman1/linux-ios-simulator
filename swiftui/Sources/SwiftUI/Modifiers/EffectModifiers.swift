@@ -108,7 +108,25 @@ extension View {
             }
         }
     }
+    /// Animates only what `body` adds to this view.
+    nonisolated public func animation<V: View>(_ animation: Animation?, @ViewBuilder body: (PlaceholderContentView<Self>) -> V) -> some View {
+        scoped({ _ in animation }, body)
+    }
+    nonisolated public func transaction<V: View>(_ transform: @escaping (inout Transaction) -> Void, @ViewBuilder body: (PlaceholderContentView<Self>) -> V) -> some View {
+        scoped({
+            var transaction = Transaction(animation: $0)
+            transform(&transaction)
+            return transaction.disablesAnimations ? nil : transaction.animation
+        }, body)
+    }
+    /// The animation around the body is kept, and the view inside goes on with it.
+    nonisolated private func scoped<V: View>(_ change: @escaping (Animation?) -> Animation?, _ body: (PlaceholderContentView<Self>) -> V) -> some View {
+        let outer = OuterAnimation()
+        let inside = effect { $0.animation = .transform { _ in outer.value } }
+        return body(PlaceholderContentView(view: AnyView(inside))).effect { $0.animation = .transform { outer.value = $0; return change($0) } }
+    }
 }
+private final class OuterAnimation { var value: Animation? }
 public struct AccessibilityChildBehavior: Hashable, Sendable {
     let element: AccessibilityProperties.Element
     public static let ignore = Self(element: .ignoreChildren), combine = Self(element: .combineChildren), contain = Self(element: .containChildren)
