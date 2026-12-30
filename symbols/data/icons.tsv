@@ -844,7 +844,7 @@ flip.horizontal.fill	match	flip-horizontal	Phosphor Icons 2.1.1 (MIT)
 flowchart	match	flowchart	this project
 flowchart.fill	match	flowchart	this project
 folder	match	folder	this project
-folder.badge.gear	match	folder, gear	this project; Phosphor Icons 2.1.1 (MIT)
+folder.badge.gear	match	folder, badge, gear	this project; Phosphor Icons 2.1.1 (MIT)
 folder.badge.gearshape	match	folder, badge, gear	this project; Phosphor Icons 2.1.1 (MIT)
 folder.badge.minus	match	folder, badge, minus	this project; Phosphor Icons 2.1.1 (MIT)
 folder.badge.minus.fill	match	folder, badge, minus	this project; Phosphor Icons 2.1.1 (MIT)
@@ -854,6 +854,7 @@ folder.badge.plus	match	folder, badge, plus	this project; Phosphor Icons 2.1.1 (
 folder.badge.plus.fill	match	folder, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 folder.badge.questionmark	match	folder, badge, question-mark	this project; Phosphor Icons 2.1.1 (MIT)
 folder.fill	match	folder	this project
+folder.fill.badge.gear	match	folder, badge, gear	this project; Phosphor Icons 2.1.1 (MIT)
 folder.fill.badge.gearshape	match	folder, badge, gear	this project; Phosphor Icons 2.1.1 (MIT)
 folder.fill.badge.minus	match	folder, badge, minus	this project; Phosphor Icons 2.1.1 (MIT)
 folder.fill.badge.person.crop	match	folder, badge, user	this project; Phosphor Icons 2.1.1 (MIT)
@@ -880,8 +881,8 @@ function	match	function	Phosphor Icons 2.1.1 (MIT)
 gamecontroller	match	game-controller	Phosphor Icons 2.1.1 (MIT)
 gamecontroller.fill	match	game-controller	Phosphor Icons 2.1.1 (MIT)
 gauge	match	gauge	Phosphor Icons 2.1.1 (MIT)
-gauge.badge.minus	match	gauge, minus	Phosphor Icons 2.1.1 (MIT)
-gauge.badge.plus	match	gauge, plus	Phosphor Icons 2.1.1 (MIT)
+gauge.badge.minus	match	gauge, badge, minus	Phosphor Icons 2.1.1 (MIT); this project
+gauge.badge.plus	match	gauge, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 gauge.high	match	dial_high	this project
 gauge.low	match	dial_low	this project
 gauge.medium	match	dial_medium	this project
@@ -1184,7 +1185,7 @@ macpro.gen1.fill	match	tower	this project
 macpro.gen3	match	tower	this project
 macpro.gen3.fill	match	tower	this project
 macwindow	match	app-window	Phosphor Icons 2.1.1 (MIT)
-macwindow.badge.plus	match	app-window, plus	Phosphor Icons 2.1.1 (MIT)
+macwindow.badge.plus	match	app-window, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 macwindow.on.rectangle	match	browsers	Phosphor Icons 2.1.1 (MIT)
 magazine	match	magazine	this project
 magazine.fill	match	magazine	this project
@@ -1550,13 +1551,13 @@ rectangle.and.hand.point.up.left.fill	match	rectangle, hand-pointing	this projec
 rectangle.and.paperclip	match	rectangle, paperclip	this project; Phosphor Icons 2.1.1 (MIT)
 rectangle.and.pencil.and.ellipsis	match	rectangle, ellipsis, pencil-simple	this project; Phosphor Icons 2.1.1 (MIT)
 rectangle.and.text.magnifyingglass	match	rectangle, two_lines, magnifying-glass	this project; Phosphor Icons 2.1.1 (MIT)
-rectangle.badge.checkmark	match	rectangle, check	this project; Phosphor Icons 2.1.1 (MIT)
-rectangle.badge.checkmark.fill	match	rectangle, check	this project; Phosphor Icons 2.1.1 (MIT)
-rectangle.badge.minus	match	rectangle, minus	this project; Phosphor Icons 2.1.1 (MIT)
-rectangle.badge.person.crop	match	rectangle, user	this project; Phosphor Icons 2.1.1 (MIT)
-rectangle.badge.plus	match	rectangle, plus	this project; Phosphor Icons 2.1.1 (MIT)
-rectangle.badge.xmark	match	rectangle, x	this project; Phosphor Icons 2.1.1 (MIT)
-rectangle.badge.xmark.fill	match	rectangle, x	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.badge.checkmark	match	rectangle, badge, check	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.badge.checkmark.fill	match	rectangle, badge, check	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.badge.minus	match	rectangle, badge, minus	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.badge.person.crop	match	rectangle, badge, user	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.badge.plus	match	rectangle, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.badge.xmark	match	rectangle, badge, x	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.badge.xmark.fill	match	rectangle, badge, x	this project; Phosphor Icons 2.1.1 (MIT)
 rectangle.bottomhalf.filled	match	rectangle	this project
 rectangle.bottomhalf.inset.filled	match	part_bottom	this project
 rectangle.bottomthird.inset.fill	match	part_bottom_third	this project
@@ -1567,6 +1568,11 @@ rectangle.compress.vertical	match	arrows-in-line-vertical	Phosphor Icons 2.1.1 (
 rectangle.dashed	match	rectangle-dashed	Phosphor Icons 2.1.1 (MIT)
 rectangle.expand.vertical	match	arrows-out-line-vertical	Phosphor Icons 2.1.1 (MIT)
 rectangle.fill	match	rectangle	this project
+rectangle.fill.badge.checkmark	match	rectangle, badge, check	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.fill.badge.minus	match	rectangle, badge, minus	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.fill.badge.person.crop	match	rectangle, badge, user	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.fill.badge.plus	match	rectangle, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
+rectangle.fill.badge.xmark	match	rectangle, badge, x	this project; Phosphor Icons 2.1.1 (MIT)
 rectangle.fill.on.rectangle.angled.fill	match	rectangle	this project
 rectangle.grid.1x2	match	rows	Phosphor Icons 2.1.1 (MIT)
 rectangle.grid.1x2.fill	match	rows	Phosphor Icons 2.1.1 (MIT)
@@ -2068,7 +2074,7 @@ waveform.slash	match	waveform, slash	Phosphor Icons 2.1.1 (MIT); this project
 widget.small	match	small_widget	this project
 widget.small.badge.plus	match	small_widget, badge, plus	this project; Phosphor Icons 2.1.1 (MIT)
 wifi	match	wifi-high	Phosphor Icons 2.1.1 (MIT)
-wifi.exclamationmark	match	wifi-high, exclamation-mark	Phosphor Icons 2.1.1 (MIT)
+wifi.exclamationmark	match	wifi_warning	this project
 wifi.router	match	router	this project
 wifi.router.fill	match	router	this project
 wifi.slash	match	wifi-high, slash	Phosphor Icons 2.1.1 (MIT); this project

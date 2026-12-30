@@ -258,6 +258,8 @@ struct DrawingStep {
     public var isDisabled = false
     /// List rows: a single button or text inside is reported with the row's frame.
     var givesFrameToContent = false
+    /// Where the app says that activating the element taps, for a view of a size.
+    var activation: ((CGSize) -> CGPoint)?
     /// Text fields: how much larger than the text the field looks. Nil reports what is drawn.
     var fieldMargins: EdgeInsets?
 }
@@ -342,6 +344,7 @@ extension RenderNode {
             container.children = result
             result = [container]
         }
+        if let place = properties.activation?(rect.size) { for i in result.indices { result[i].activationPoint = CGPoint(x: rect.minX + place.x, y: rect.minY + place.y) } }
         for index in result.indices {
             if properties.removedRoles.contains(result[index].role) { result[index].role = "staticText" }
             if properties.element == .inherit, let role = properties.role { result[index].role = role }
