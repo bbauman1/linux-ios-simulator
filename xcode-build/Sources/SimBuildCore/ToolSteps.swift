@@ -229,18 +229,24 @@ public enum ToolSteps {
         var copies: [String: String] = [:]
         // Each file by itself, so they are spread over the cores.
         let made = Mutex<[Result<(String, String), Error>]>([])
-        DispatchQueue.concurrentPerform(iterations: keepConditions ? 0 : paths.count) { index in
+        DispatchQueue.concurrentPerform(iterations: paths.count) { index in
             let path = paths[index]
             guard let text = readText(path) else { return }
+            let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
+            func keep(_ rewritten: String) {
+                let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
+                made.withLock { $0.append(result) }
+            }
+            // The compiler answers most questions like one for iOS.
+            if keepConditions { return adaptForInterop(text).map(keep) ?? () }
             let shown = showDarwin(text)
             let conditions = rewritePlatformConditions(shown ?? text) ?? shown
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
-            let networking = (separateNetworking ? qualifyNetworking(imports ?? text) : nil) ?? imports
+            let combine = publishCombine(imports ?? text) ?? imports
+            let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
             let versions = rewriteVersionChecks(networking ?? text) ?? networking
             guard let rewritten = (hasUIKit ? importUIKit(versions ?? text) : nil) ?? versions else { return }
-            let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
-            let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
-            made.withLock { $0.append(result) }
+            keep(rewritten)
         }
         for result in made.withLock({ $0 }) {
             let (path, copy) = try result.get()
@@ -345,6 +351,22 @@ public enum ToolSteps {
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+    }
+
+    /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
+    /// dependencies, needs Darwin, while code expects only one of them.
+    static func adaptForInterop(_ text: String) -> String? {
+        let linux = text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
+        let result = publishCombine(linux) ?? linux
+        return result == text ? nil : result
+    }
+
+    /// Apple's Dispatch and Foundation say that queues and run loops are Combine's schedulers. Here Combine does, so a file that uses
+    /// that in public code has to import Combine publicly too.
+    static func publishCombine(_ text: String) -> String? {
+        guard text.contains("import Combine"), text.contains(#/(?m)^\s*public import /#) else { return nil }
+        let result = text.replacing(#/(?m)^(\s*)import Combine\b/#) { "\($0.1)public import Combine" }
+        return result == text ? nil : result
     }
 
     /// On Linux `#available(iOS 26, *)` is always true. Checks for versions after the oldest one that tapsim shows also ask which

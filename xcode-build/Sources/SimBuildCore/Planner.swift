@@ -684,7 +684,10 @@ public final class Planner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
             }
-            if simulated, !toolchain.nativePlatformConditions || rewrites {
+            if simulated, !toolchain.nativePlatformConditions || rewrites || sources.contains(where: {
+                let text = readText($0) ?? ""
+                return extraModules.contains("Darwin") && text.contains("canImport(Darwin)") && ToolSteps.adaptForInterop(text) != nil || ToolSteps.publishCombine(text) != nil
+            }) {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
