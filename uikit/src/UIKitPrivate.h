@@ -426,6 +426,7 @@ extern CGFloat SIMKeyboardHeight(void), SIMKeyboardOverlap(UIView *view);
 /// The view is laid out again, animated, when the keyboard comes or goes. An object with simKeyboardChanged gets that instead.
 extern void SIMFollowKeyboard(id view);
 extern UIWindow *SIMKeyboardWindow(void);
+static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t == UIKeyboardTypePhonePad || t == UIKeyboardTypeDecimalPad || t == UIKeyboardTypeASCIICapableNumberPad; }
 @protocol SIMKeyboardFollower
 - (void)simKeyboardChanged;
 @end

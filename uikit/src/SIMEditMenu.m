@@ -165,12 +165,12 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
   UIImage *(^chevron)(NSString *) = ^(NSString *n) { return [[UIImage systemImageNamed:n] imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold]]; };
   [shown removeObjectsInRange:NSMakeRange(count, shown.count - count)];
   if (back) {
-    _UIEditMenuItem *b = [self simItem:nil image:chevron(@"chevron.left") label:@"Back"];
+    _UIEditMenuItem *b = [self simItem:nil image:chevron(@"chevron.backward") label:@"Back"];
     b.chosen = ^{ [me simPage:0]; };
     [shown insertObject:b atIndex:0]; [widths insertObject:@(kPageButton) atIndex:0];
   }
   if (next < _all.count) {
-    _UIEditMenuItem *f = [self simItem:nil image:chevron(@"chevron.right") label:@"Forward"];
+    _UIEditMenuItem *f = [self simItem:nil image:chevron(@"chevron.forward") label:@"Forward"];
     f.chosen = ^{ [me simPage:next]; };
     [widths removeObjectsInRange:NSMakeRange(shown.count, widths.count - shown.count)];
     [shown addObject:f]; [widths addObject:@(kPageButton)];
@@ -190,6 +190,10 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
     }
     [_items addSubview:i];
     x += w;
+  }
+  if (SIMAppIsRightToLeft()) for (_UIEditMenuItem *i in shown) {  // the lines are on the side of the item before
+    i.frame = CGRectMake(x - CGRectGetMaxX(i.frame), 0, i.frame.size.width, kHeight);
+    i.line.frame = CGRectMake(i.frame.size.width - px, 0, px, kHeight);
   }
   _items.layer.cornerRadius = 12;
   _items.clipsToBounds = YES;

@@ -307,6 +307,11 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   _marked = NSMakeRange(0, 0);
   id<UITextViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] && ![d textView:self shouldChangeTextInRange:r replacementText:s]) return NO;
+  if (_editing && self.simRTL && s.length && r.length == _storage.length && !SIMKeyboardIsNumeric(_keyboardType)) {
+    // Typed with the English keyboard, the new text runs from left to right.
+    NSMutableParagraphStyle *p = [_typing[NSParagraphStyleAttributeName] mutableCopy] ?: [NSMutableParagraphStyle new];
+    if (p.baseWritingDirection == NSWritingDirectionNatural) { p.baseWritingDirection = NSWritingDirectionLeftToRight; _typing[NSParagraphStyleAttributeName] = p; }
+  }
   NSDictionary *typing = [_typing copy];
   [_storage replaceCharactersInRange:r withAttributedString:[[NSAttributedString alloc] initWithString:s attributes:typing]];
   _selection = NSMakeRange(r.location + s.length, 0);

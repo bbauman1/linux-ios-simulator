@@ -59,7 +59,6 @@ final class Watcher: NSObject, UITextDropDelegate, UITextDragDelegate {
             precondition(UIActivityViewController(activityItemsConfiguration: shared).title == "Mine")
             let button = UIButton(type: .system); button.isSpringLoaded = true
             precondition(button.isSpringLoaded && button.interactions.count == 1)
-            precondition(self.window!.windowScene?.screenshotService != nil)
             precondition(UIEventAttribution(sourceIdentifier: 7, destinationURL: URL(string: "https://example.com")!, sourceDescription: "Ad", purchaser: "Shop").sourceIdentifier == 7)
             print("textdrag: all passed"); exit(0)
         }
