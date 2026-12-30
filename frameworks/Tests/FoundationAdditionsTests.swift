@@ -216,6 +216,9 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     observation?.invalidate(); observation = nil
     progress.completedUnitCount = 10; try await Task.sleep(nanoseconds: 300_000_000)
     same(seen.all, [0, 0.5], "invalidated")
+    let queue = OperationQueue(), counts = Seen(), gate = DispatchSemaphore(value: 0); queue.addOperation { gate.wait() }
+    let all = queue.observe(\.operations, options: [.new]) { queue, _ in counts.add(Double(queue.operationCount)) }
+    try await Task.sleep(nanoseconds: 200_000_000); gate.signal(); try await Task.sleep(nanoseconds: 300_000_000); same(counts.all, [0], "observe a queue's operations"); all.invalidate()
     let settings = URLSessionConfiguration.default; settings.waitsForConnectivity = true; same(settings.waitsForConnectivity, false, "waitsForConnectivity can be set")
     final class Four { var a = 1, b = 2 }; same(class_getInstanceSize(Four.self), 32, "size of an instance")
     let key: NSError.UserInfoKey = NSLocalizedDescriptionKey as NSString; same(NSError(domain: "a", code: 1, userInfo: [key as String: "x"]).localizedDescription, "x", "UserInfoKey")

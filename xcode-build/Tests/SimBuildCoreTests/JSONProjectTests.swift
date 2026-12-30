@@ -108,6 +108,7 @@ private let sampler = #"""
             encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
             return try ["Sampler", "Kit", "SamplerTests"].map { name in
                 let target = try graph.target(named: name)
+                #expect(SwiftFeatures.flags(target.settings).contains("-enable-bare-slash-regex"), "Xcode's default")
                 return try String(decoding: encoder.encode(TargetDescription(target)), as: UTF8.self)
                     + target.settings.names.map { "\n\($0) = \(target.settings.string($0))" }.joined()
             }
