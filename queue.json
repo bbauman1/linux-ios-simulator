@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000009,
+   "branch": "mixed-apps/stand-ins",
+   "sha": "bda382711f284a94173c8bf5423bc30f07a9aed7",
+   "title": "Objective-C code can use Core Data, WebKit, CoreLocation and notifications",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nObjective-C code can use the frameworks that tapsim has in Swift. Large apps that mix both languages need this; Wikipedia is the first one it is for.\n\n**Core Data from Objective-C**\n- Entities, contexts, fetch requests and stores have Apple's Objective-C names. An app's own subclasses of `NSManagedObject` may be written in either language.\n- Apple's settings for a fetch request have the types that Apple gives them.\n\n**Other frameworks from Objective-C**\n- CoreLocation, WebKit and UserNotifications: classes, structures, option sets, constants and delegates with optional methods. Objective-C classes can inherit from `WKWebView`.\n- `NSUserActivity` has its values in Objective-C, and both languages use the same class.\n- Swift can make objects of an Objective-C class that inherits from `WKWebView`.\n- ImageIO, Core Text and MobileCoreServices come from `objc-frameworks/`, also where Swift reads a header that mentions them.\n- WebKit no longer loads twice, in Swift and in Objective-C, when an app links the media frameworks.\n\n**Building projects**\n- A package library that exists only as an xcframework that can't be converted gets a stand-in: sources with the library's names that do nothing. simbuild warns about each one.\n\n**Fixes that don't need Objective-C**\n- WebKit: addresses with an app's own scheme also load inside pages that are https. A web view's copy of its configuration keeps every setting.\n- UIKit: `preferredSearchBarPlacement`, the ready-made pictures of `UIImage`, `openURL(_:)` for old apps.\n- PassKit's buttons in SwiftUI.\n\n**Tests**: `compiler/tests/swift.sh` has two new parts, Core Data in both languages and the Swift frameworks from Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
+   "since": 1798663520.8840935
+  },
+  {
    "pr": 504,
    "branch": "metal/camera",
    "sha": "6281fd889af66fdd244bbc98f9c3b110094896cd",
@@ -69,8 +77,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663518.2365243,
-  "beat": 1798663518.2365243
+  "since": 1798663522.6687336,
+  "beat": 1798663522.6687338
  },
  "limit": 8,
  "runs": [
@@ -277,14 +285,13 @@
   502,
   1000003
  ],
- "last": 1000008,
+ "last": 1000009,
  "pulls": {
   "1000002": 509,
   "1000003": 510
  },
  "clashed": [
   "uikit/core",
-  "swiftui/merge",
-  "mixed-apps/stand-ins"
+  "swiftui/merge"
  ]
 }
