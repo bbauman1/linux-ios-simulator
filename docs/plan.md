@@ -1,22 +1,23 @@
-# tapsim: parallel plan
+# Linux iOS simulator: parallel plan
 
-Updated 2026-12-29 by the "Plan the Linux iOS simulator" thread, which owns this file. Other threads: read it, and ask that thread for changes.
+Updated 2026-12-30 (evening, New York time) by the "Plan the Linux iOS simulator" thread, which owns this file. Other threads: read it, and ask that thread for changes.
+Background: `/mnt/project-files/linux-ios-simulator-brief.md`.
 
-## Goals
-- A tool for our own apps and an experiment; will probably be open sourced.
+## Goals from Brett
+- A tool for Brett's own apps and an experiment; will probably be open sourced.
 - UIKit and SwiftUI matter equally. React Native comes last.
-- Linux work runs on the cloud machine, Mac-only work on a Mac. We write our own test apps.
+- Linux work runs on the cloud machine, Mac-only work on Brett's Mac. We write our own test apps.
 
 ## Tracks
 
 | Track | Thread | Needs the custom compiler? | State | Waits for |
 | --- | --- | --- | --- | --- |
-| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Works on x86_64: `@objc`, `#selector`, observing Swift properties, and apps mixing Swift and Objective-C. Test app 01 runs unmodified and matches Apple to 0.5%. Swift's `Data`, `Date`, `URL` and `DispatchQueue` work too. Next: UIKit's Swift conveniences, Core Data managed classes, prebuilt frameworks. Prebuilt: `compiler/package.sh` | - |
+| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Works on x86_64: all 35 test apps play every step, and all 185 framework modules build with it (49 of 59 of their test programs pass). Package in /mnt/project-files/compiler. Not yet: arm64, web sockets, pattern fills | - |
 | B. Rendering engine | Build the simulator's rendering engine | No | In progress | - |
 | C. SwiftUI core | Build SwiftUI support for Linux | No, until UIKit hosting | In progress | A and E for UIHostingController / UIViewRepresentable |
 | D. Xcode project building | Build Xcode projects on Linux | For Swift UIKit apps | `simbuild` builds an Objective-C UIKit app from its project | A |
 | E. UIKit core | Build UIKit for Linux | Only for Swift apps to use it | Objective-C hello app runs in the viewer; Auto Layout and stack views done | A |
-| F. Test apps and references | Create iOS test apps | No | In progress | A Mac |
+| F. Test apps and references | Create iOS test apps | No | In progress | Brett's Mac |
 | G. Agent API and browser viewer | Build browser viewer and agent controls | No | First version done | - |
 | H. Icons | Build open replacements for SF Symbols | No | Started. Phosphor Icons (MIT) and our own drawings, used by UIKit and SwiftUI | - |
 | I. Apple non-UI modules | Add Apple's system frameworks on Linux | No | Started. `os`, CommonCrypto, CryptoKit, Darwin and similar, first with stock Swift 6.3.3 | A for modules with `@objc` API |
@@ -61,12 +62,15 @@ The `Darwin` module moved to the frameworks thread (track I).
 5. C and E join through UIHostingController and UIViewRepresentable.
 6. Widen coverage by what the test apps need. React Native last.
 
+## The combined setup
+The viewer thread (G) owns one setup that brings the pieces together on a clean cloud machine: fetch `main`, install, build a test app, open it in the browser. It starts with what already works (SwiftUI apps on stock Swift, Objective-C UIKit apps). Swift UIKit apps join when the compiler does. The compiler thread will supply a prebuilt toolchain so that a fresh machine doesn't spend hours compiling one.
+
 ## Main risks
-- **Compiler (A):** the fork's README says `#selector` and Swift classes that subclass Objective-C classes do not work yet. If A fails, B, C, D, F and G and an Objective-C UIKit still stand; only Swift apps using UIKit are blocked.
+- **Compiler (A):** the main risk is gone. What is left: arm64 is untested, large open source apps find gaps in Foundation, and the package is built by hand until the workflow of the Xcode track publishes it.
 - **Licensing:** GNUstep Foundation is LGPL. It is a separate shared library for now; decide before open sourcing whether to keep it.
 
 ## Where code lives
-Repository: https://github.com/bbauman1/tapsim. One top-level folder per track; each thread edits only its own folder, plus `contracts/` by agreement.
+Repository: https://github.com/bbauman1/linux-ios-simulator (private). One top-level folder per track; each thread edits only its own folder, plus `contracts/` by agreement.
 
 | Folder | Track | Contents |
 | --- | --- | --- |
@@ -84,7 +88,7 @@ Repository: https://github.com/bbauman1/tapsim. One top-level folder per track; 
 
 Working rules:
 - Branch per track (`compiler/...`, `rendering/...`), small commits, push often: cloud machine disks are temporary.
-- **How work lands (2026-12-29):** when a step is finished and tested, bring the latest `main` into your branch, open a pull request, and merge it right away. Nobody reviews it; the pull request is the paper trail, so say in it what was tested and what wasn't. Never force-push `main`.
+- **How work lands (Brett, 2026-12-29):** when a step is finished and tested, bring the latest `main` into your branch, open a pull request, and merge it right away. Nobody reviews it; the pull request is the paper trail, so say in it what was tested and what wasn't. Don't assign Brett, request their review or @mention them, because each of those sends an email. Never force-push `main`.
 - `main` is where tracks pick up each other's work. Don't build on another track's unmerged branch.
 - Don't commit build output, downloaded toolchains, or anything from Apple's SDK, fonts or SF Symbols.
 - Each folder has a README with how to build and test it on Ubuntu 24.04.

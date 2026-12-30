@@ -1,7 +1,7 @@
 @_exported import CoreFoundation
 import Foundation
 
-public struct CGVector: Hashable, Codable, Sendable {
+public struct CGVector: Hashable, Sendable {
     public var dx, dy: CGFloat
     public init() { dx = 0; dy = 0 }
     public init(dx: CGFloat, dy: CGFloat) { self.dx = dx; self.dy = dy }
@@ -10,7 +10,7 @@ public struct CGVector: Hashable, Codable, Sendable {
     public static let zero = CGVector()
 }
 
-public struct CGAffineTransform: Hashable, Codable, Sendable {
+public struct CGAffineTransform: Hashable, Sendable {
     public var a, b, c, d, tx, ty: CGFloat
     public init() { (a, b, c, d, tx, ty) = (0, 0, 0, 0, 0, 0) }
     public init(a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat) {
@@ -69,3 +69,19 @@ extension CGRect { public func equalTo(_ other: CGRect) -> Bool { self == other 
 extension CGPoint: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(x), \(y))" } }
 extension CGSize: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(width), \(height))" } }
 extension CGRect: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(origin.x), \(origin.y), \(size.width), \(size.height))" } }
+
+// Lists of numbers, as Apple writes them
+extension CGVector: Codable {
+    public init(from decoder: any Decoder) throws {
+        var list = try decoder.unkeyedContainer()
+        self.init(dx: try list.decode(CGFloat.self), dy: try list.decode(CGFloat.self))
+    }
+    public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(dx); try list.encode(dy) }
+}
+extension CGAffineTransform: Codable {
+    public init(from decoder: any Decoder) throws {
+        var list = try decoder.unkeyedContainer()
+        self.init(a: try list.decode(CGFloat.self), b: try list.decode(CGFloat.self), c: try list.decode(CGFloat.self), d: try list.decode(CGFloat.self), tx: try list.decode(CGFloat.self), ty: try list.decode(CGFloat.self))
+    }
+    public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(a); try list.encode(b); try list.encode(c); try list.encode(d); try list.encode(tx); try list.encode(ty) }
+}

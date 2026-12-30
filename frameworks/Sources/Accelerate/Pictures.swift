@@ -206,8 +206,12 @@ public struct vImage_CGImageFormat {
   let f = format.pointee, status = vImageBuffer_Init(buf, UInt(image.height), UInt(image.width), f.bitsPerPixel, flags); if status != 0 { return status }
   // Memory in the picture's own layout is copied. Everything else is drawn.
   if Int(f.bitsPerPixel) == image.bitsPerPixel, Int(f.bitsPerComponent) == image.bitsPerComponent, f.bitmapInfo == image.bitmapInfo, let data = image.dataProvider?.data as Data? { let row = min(image.bytesPerRow, buf.pointee.rowBytes); if data.count >= image.bytesPerRow * (image.height - 1) + row { data.withUnsafeBytes { raw in for y in 0..<image.height { (buf.pointee.data + y * buf.pointee.rowBytes).copyMemory(from: raw.baseAddress! + y * image.bytesPerRow, byteCount: row) } }; return kvImageNoError } }
-  guard let context = CGContext(data: buf.pointee.data, width: image.width, height: image.height, bitsPerComponent: Int(f.bitsPerComponent), bytesPerRow: buf.pointee.rowBytes, space: f.colorSpace?.takeUnretainedValue() ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: f.bitmapInfo.rawValue) else { free(buf.pointee.data); buf.pointee.data = nil; return kvImageInvalidParameter }
-  let box = CGRect(x: 0, y: 0, width: image.width, height: image.height); context.clear(box); context.draw(image, in: box); return kvImageNoError
+  // Where the alpha comes first in memory, it is drawn behind the colors and moved: not every Core Graphics here draws on such pixels.
+  let info = f.bitmapInfo.rawValue, alpha = info & 0x1f, little = info & 0x7000 == 0x2000, leads = f.bitsPerPixel == 32 && f.bitsPerComponent == 8 && (1...6).contains(alpha) && (alpha % 2 == 0) != little
+  guard let context = CGContext(data: buf.pointee.data, width: image.width, height: image.height, bitsPerComponent: Int(f.bitsPerComponent), bytesPerRow: buf.pointee.rowBytes, space: f.colorSpace?.takeUnretainedValue() ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: leads ? (alpha % 2 == 0 ? info - 1 : info + 1) : info) else { free(buf.pointee.data); buf.pointee.data = nil; return kvImageInvalidParameter }
+  let box = CGRect(x: 0, y: 0, width: image.width, height: image.height); context.clear(box); context.draw(image, in: box)
+  if leads { for y in 0..<image.height { let row = (buf.pointee.data + y * buf.pointee.rowBytes).assumingMemoryBound(to: UInt32.self); for x in 0..<image.width { row[x] = row[x] << 8 | row[x] >> 24 } } }
+  return kvImageNoError
 }
 /// `userData`'s callback is called at once, since the memory is copied.
 public func vImageCreateCGImageFromBuffer(_ buf: UnsafePointer<vImage_Buffer>, _ format: UnsafePointer<vImage_CGImageFormat>, _ callback: ((UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void)?, _ userData: UnsafeMutableRawPointer?, _ flags: vImage_Flags, _ error: UnsafeMutablePointer<vImage_Error>?) -> Unmanaged<CGImage>? {

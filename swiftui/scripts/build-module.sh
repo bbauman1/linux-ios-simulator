@@ -16,7 +16,7 @@ module() {  # name, extra flags
 }
 # The macros run inside the compiler, which has swift-syntax loaded already.
 host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
-swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -module-name SwiftUIMacros -emit-library -o "$out/plugins/libSwiftUIMacros.so" \
+swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-name SwiftUIMacros -emit-library -o "$out/plugins/libSwiftUIMacros.so" \
   -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
   -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import SwiftUIMacros/*.swift
 frameworks=(); [ -z "${SIMFRAMEWORKS_DIR:-}" ] || frameworks=(-I "$SIMFRAMEWORKS_DIR" -L "$SIMFRAMEWORKS_DIR" -Xlinker -rpath -Xlinker "$SIMFRAMEWORKS_DIR")
