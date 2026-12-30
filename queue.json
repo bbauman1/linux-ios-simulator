@@ -35,15 +35,6 @@
    "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
   },
   {
-   "pr": 507,
-   "branch": "telegram/even-clips",
-   "sha": "4aca0174b29476ee791d6bf4c892d85754db63e1",
-   "title": "Recordings show pictures evenly, as a device's screen does",
-   "since": 1798661826.1070776,
-   "ok": "4aca0174b29476ee791d6bf4c892d85754db63e1",
-   "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
-  },
-  {
    "pr": 502,
    "branch": "rendering/engine",
    "sha": "03b33bb2903306d14b756079a99beafee72c730a",
@@ -307,7 +298,10 @@
   503,
   500,
   462,
-  505
+  505,
+  462,
+  505,
+  507
  ],
  "last": 1000003
 }
