@@ -61,7 +61,7 @@ We checked most of them only on their first screen, and Ice Cubes without signin
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
 - Apps that mix Swift with Objective-C, or that use prebuilt binary frameworks
-- Sound. As in Apple's simulator, there is no camera
+- Sound that an app computes with `AVAudioEngine`, and speech. As in Apple's simulator, there is no camera
 - Widgets and other extensions, which are skipped
 
 Web views need Chromium on your machine. Maps have a world map built in and load closer views from open map servers, which see
@@ -105,7 +105,7 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
 | Liquid Glass (iOS 26 and later) | 🟡 Tab bars, toolbars, buttons, controls, alerts, menus, sheets, search, the keyboard and date pickers, in SwiftUI and UIKit |
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
-| Games | 🟡 SpriteKit and SceneKit, with physics. No sound |
+| Games | 🟡 SpriteKit and SceneKit, with physics and sound |
 | Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal 4, Metal Performance Shaders (filters, matrices, trained networks) and Model I/O, in Swift and Objective-C, all on the processor. Heavy scenes are slow. No ray tracing, tessellation or mesh shaders |
 | Third-party apps | 🟡 22 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see below](#telegram) |
 | Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Our shop app scrolls there at 43 to 52 new pictures a second, against 39 to 40 in Apple's simulator on an M1 Max. A full-screen shader runs at 30 to 40 frames a second there, against 60 on the Mac |
@@ -153,7 +153,7 @@ Everything below was drawn by tapsim on Linux.
 
 - [ ] Larger open source apps
 - [ ] Apps that mix Swift with Objective-C
-- [ ] Sound
+- [ ] Sound from `AVAudioEngine`
 - [ ] Speed: full-screen shaders and heavy Metal scenes
 - [ ] React Native
 

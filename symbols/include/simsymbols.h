@@ -42,7 +42,7 @@ typedef struct {
         const void *glyph;
         double glyph_scale, glyph_x, glyph_y;
         double scale, x, y, stroke;
-        int32_t enclosure, steps_on;
+        int32_t enclosure, steps_on, third;
     } impl;
 } SimSymbol;
 
@@ -68,6 +68,10 @@ SIM_SYMBOL_API void sim_symbol_visit(const SimSymbol *, int32_t layer, SimSymbol
 #define SIM_SYMBOL_OFF_OPACITY 0.3
 SIM_SYMBOL_API void sim_symbol_set_value(SimSymbol *, double value);
 SIM_SYMBOL_API void sim_symbol_visit_off(const SimSymbol *, int32_t layer, SimSymbolVisitor, void *user);
+
+// Which palette colour a layer takes: 0, 1 or 2 for the first, second or third. With two colours the third is the second.
+// Hierarchical rendering uses the tint at 100%, 50% and 25%. A solid shape behind a mark takes the third.
+SIM_SYMBOL_API int32_t sim_symbol_layer_level(const SimSymbol *, int32_t layer);
 
 typedef struct {
     // UIImage.alignmentRectInsets, before rounding. The rectangle is one text line high, so top and bottom are often negative.

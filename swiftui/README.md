@@ -121,7 +121,9 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 
 - These compile and change nothing: pointer and hover effects,
   `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
-  accessibility actions, focus and hints (`Modifiers/Accessibility.swift`).
+  accessibility actions, focus, hints, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`), and `writingDirection`.
+- `focusedObject` and `focusedValue` always read nil. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
+- `ConcentricRectangle` follows shapes that the app names with `containerShape`. The screen's own round corners, sheets and glass don't count. `listSectionMargins` was written from Apple's documentation, not measured.
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
 - An app with several windows opens the first one.

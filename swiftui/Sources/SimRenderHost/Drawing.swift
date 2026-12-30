@@ -689,7 +689,7 @@ import Foundation
             // The layer behind comes first.
             let count = drawing.layers.isEmpty ? 1 : Int(symbol.layer_count)
             for layer in (0..<count).reversed() {
-                let paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(layer, drawing.layers.count - 1)]
+                let paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(Int(sim_symbol_layer_level(&symbol, Int32(layer))), drawing.layers.count - 1)]
                 var color = paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1)
                 // The parts that a variable value leaves off stay visible faintly.
                 for isOff in request.value != nil && symbol.variable_steps > 0 ? [false, true] : [false] {

@@ -1,0 +1,136 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Plain",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              351.167,
+              36.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": null,
+             "identifier": null,
+             "value": 0.30000001192092896,
+             "frame": [
+              16,
+              395.667,
+              361,
+              31
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Step of a quarter",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              450.5,
+              128.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": null,
+             "identifier": null,
+             "value": 0.5,
+             "frame": [
+              16,
+              495,
+              361,
+              30.667
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
