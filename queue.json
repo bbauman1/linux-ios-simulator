@@ -67,6 +67,14 @@
    "title": "The folding iPhone's hinge, and pictures drawn from any thread",
    "body": "What swift-paperless, an open source client for Paperless, still needed:\n\n- `UIHingeInteraction`, `UIHinge` and SwiftUI's `onHingeChange`, from iOS 27.1. The devices here don't fold, so they say that there is no hinge.\n- `Image(size:label:renderer:)` works on any thread and draws on the main one.\n- `BGTaskScheduler.Error.Code.immediateRunIneligible`.\n\nAlso `XCTestCase.description`, written as Xcode does.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798663507.1355639
+  },
+  {
+   "pr": 1000010,
+   "branch": "compiler/interop",
+   "sha": "9d96682799056c827089414b1448758508449c1a",
+   "title": "Operations that say when they are ready, video and SwiftUI on the Objective-C compiler",
+   "body": "Repairs for the compiler that knows Objective-C, found by building everything on the newest main with it. Stock Swift isn't affected.\n\n- An `Operation` subclass that tells its queue `willChangeValue(for: \\.isReady)` never started, because the key path's name is \"ready\" and queues watch \"isReady\". Combine's delays on an `OperationQueue` hung the same way. The states are now named by their getters. `interop_names.swift` tests ready and finished, by key path and by name.\n- AVFoundation didn't compile, and 24 modules with it: Core Graphics lacked `flush()` and `synchronize()`.\n- SwiftUI's host module is built with `SIM_OBJC_RUNTIME`, which its picture check needs.\n- `XATTR_CREATE` and `XATTR_REPLACE` were there twice.\n- A line in `CoreImageTests` took this compiler too long to type-check, so it's two lines now.\n\nTested with this compiler before the last merge of main: all framework modules build, 434 language checks and all 38 test apps pass, and the framework tests pass except Music, which needs a host that isn't reachable here.",
+   "since": 1798663564.4342484
   }
  ],
  "refused": {
@@ -77,8 +85,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663547.335977,
-  "beat": 1798663547.3359773
+  "since": 1798663567.5133457,
+  "beat": 1798663567.513346
  },
  "limit": 8,
  "runs": [
@@ -297,7 +305,7 @@
   502,
   1000003
  ],
- "last": 1000009,
+ "last": 1000010,
  "pulls": {
   "1000002": 509,
   "1000003": 510
