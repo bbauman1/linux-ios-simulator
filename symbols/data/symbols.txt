@@ -1029,32 +1029,32 @@ laurel.trailing own:laurel|flipx
 square.and.arrow.up.trianglebadge.exclamationmark soft:box_arrow_up|front=-own:warning_badge!@200,200,104
 
 # Letters and numbers for enclosures are drawn in own_icons.py: a.circle ... z.circle, 0.circle ... 50.circle
-box.truck truck f size=truck.box
+box.truck truck f
 arrowtriangle.right.and.line.vertical.and.arrowtriangle.left soft:triangles_to_line f
-drop.triangle triangle|with=drop!@128,146,84 f size=exclamationmark.triangle
+drop.triangle triangle|with=drop!@128,146,84 f
 list.bullet.below.rectangle soft:bullets_below_rectangle
-person.3.sequence soft:people_in_line f size=person.3
+person.3.sequence soft:people_in_line f
 zzz own:zzz
 arrow.circlepath soft:circle_arrow
 leaf.arrow.circlepath soft:leaf_in_circle_arrow
 rectangle.and.hand.point.up.left soft:rectangle|over=hand-pointing^rot=-45@164,172,150 f
 memories soft:memories b=plus
-eyedropper.full eyedropper! size=eyedropper
+eyedropper.full eyedropper!
 tv.music.note television-simple|with=music-note!@128,140,68 f
-text.document soft:doc_text f size=doc.text
-star.leadinghalf.fill star|half=left size=star.leadinghalf.filled
-speaker.3 soft:speaker_3 f size=speaker.wave.3
-snow snowflake size=snowflake
+text.document soft:doc_text f
+star.leadinghalf.fill star|half=left
+speaker.3 soft:speaker_3 f
+snow snowflake
 scroll scroll f
 questionmark.diamond diamond|with=question-mark@128,128,100 f
-hourglass.tophalf.fill hourglass-high size=hourglass.tophalf.filled
-hourglass.bottomhalf.fill hourglass-low size=hourglass.bottomhalf.filled
+hourglass.tophalf.fill hourglass-high
+hourglass.bottomhalf.fill hourglass-low
 cloud.sun.rain cloud-sun|at=128,98,220|over=-soft:rain@140,226,124 f
-chevron.left.slash.chevron.right code size=chevron.left.forwardslash.chevron.right
+chevron.left.slash.chevron.right code
 arrow.swap swap
 fireworks soft:fireworks
 speedometer speedometer
-headphones.over.ear headphones size=headphones
+headphones.over.ear headphones
 square.on.square.intersection.dashed soft:squares_dashed_overlap
 selection.pin.in.out soft:selection_pins
-face.smiling.inverse smiley! size=face.smiling
+face.smiling.inverse smiley!
