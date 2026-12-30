@@ -12,6 +12,18 @@ open class BGProcessingTaskRequest: BGTaskRequest, @unchecked Sendable {
   open var requiresNetworkConnectivity = false, requiresExternalPower = false
   public init(identifier: String) { super.init(identifier) }
 }
+/// Work the user started that goes on after the app leaves the screen. It runs only when somebody asks, like the others.
+open class BGContinuedProcessingTaskRequest: BGTaskRequest, @unchecked Sendable {
+  public enum SubmissionStrategy: Int, Sendable { case fail, queue }
+  public struct Resources: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let gpu = Resources(rawValue: 1)
+  }
+  open var title: String, subtitle: String
+  open var strategy = SubmissionStrategy.queue, requiredResources: Resources = []
+  public init(identifier: String, title: String, subtitle: String) { self.title = title; self.subtitle = subtitle; super.init(identifier) }
+}
 open class BGTask: NSObject, @unchecked Sendable {
   public let identifier: String
   open var expirationHandler: (() -> Void)?
@@ -24,6 +36,12 @@ open class BGTask: NSObject, @unchecked Sendable {
 }
 open class BGAppRefreshTask: BGTask, @unchecked Sendable {}
 open class BGProcessingTask: BGTask, @unchecked Sendable {}
+open class BGContinuedProcessingTask: BGTask, ProgressReporting, @unchecked Sendable {
+  open private(set) var title: String, subtitle: String
+  public let progress = Progress()
+  init(_ request: BGContinuedProcessingTaskRequest) { title = request.title; subtitle = request.subtitle; super.init(request.identifier) }
+  open func updateTitle(_ title: String, subtitle: String) { self.title = title; self.subtitle = subtitle }
+}
 
 /// Tasks only run when somebody asks: post `SimulatorBackgroundTaskLaunch` to the default notification center with "identifier".
 /// `SimulatorBackgroundTaskExpire` calls the expiration handler of a running one.
@@ -57,6 +75,8 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
   }
   open func submit(_ request: BGTaskRequest) throws {
     guard isPermitted(request.identifier) else { throw Error(.notPermitted) }
+    // Nothing starts right away here, which is what this strategy insists on
+    if (request as? BGContinuedProcessingTaskRequest)?.strategy == .fail { throw Error(.unavailable) }
     try lock.withLock {
       requests.removeAll { $0.identifier == request.identifier }
       if requests.count(where: { type(of: $0) == type(of: request) }) >= (request is BGAppRefreshTaskRequest ? 1 : 10) { throw Error(.tooManyPendingTaskRequests) }
@@ -72,7 +92,9 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
     let ready = lock.withLock { () -> (DispatchQueue?, (BGTask) -> Void, BGTask)? in
       guard let (queue, handler) = handlers[identifier] else { return nil }
       let request = requests.firstIndex { $0.identifier == identifier }.map { requests.remove(at: $0) }
-      let task = request is BGProcessingTaskRequest ? BGProcessingTask(identifier) : BGAppRefreshTask(identifier)
+      let task: BGTask
+      if let request = request as? BGContinuedProcessingTaskRequest { task = BGContinuedProcessingTask(request) }
+      else { task = request is BGProcessingTaskRequest ? BGProcessingTask(identifier) : BGAppRefreshTask(identifier) }
       running[identifier] = task
       return (queue, handler, task)
     }

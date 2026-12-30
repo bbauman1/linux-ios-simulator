@@ -1,8 +1,9 @@
 #pragma once
 #import <UIKit/UIResponder.h>
 #import <UIKit/UIOrientation.h>
+@protocol UICoordinateSpace;
 NS_ASSUME_NONNULL_BEGIN
-@class UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
+@class NSUserActivity, UIApplicationShortcutItem, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
 UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication;
 typedef NS_ENUM(NSInteger, UISceneActivationState) {
@@ -36,6 +37,9 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 @end
 @interface UISceneConnectionOptions : NSObject
 @property(nonatomic, readonly, copy) NSSet<UIOpenURLContext *> *URLContexts;
+/// What the app was opened to go on with; nothing hands work over here, so the set is empty.
+@property(nonatomic, readonly, copy) NSSet<NSUserActivity *> *userActivities;
+@property(nonatomic, readonly, nullable) UIApplicationShortcutItem *shortcutItem;
 @end
 @protocol UISceneDelegate <NSObject>
 @optional

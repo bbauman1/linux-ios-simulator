@@ -1993,6 +1993,25 @@ static void rounded_font() {
     NEAR(width("system-rounded", 34, 800, "Personal Hotspot") / 285.63, 1, .015);
     CHECK(std::fabs(width("system-rounded", 11, 400, "Privacy & Security") - width("system", 11, 400, "Privacy & Security")) > .5);  // a font of its own
 }
+// A picture one point wide with a cap of one point leaves no middle: the pixel at the cap stretches.
+static void caps_without_middle() {
+    std::vector<uint8_t> px;
+    for (int y = 0; y < 8; y++) for (uint8_t v : y == 0 || y == 7 ? std::initializer_list<uint8_t>{0, 0, 255, 255} : std::initializer_list<uint8_t>{255, 0, 0, 255}) px.push_back(v);
+    SrImage *i = sr_image_create_rgba(px.data(), 1, 8, 4, true, 1);
+    SrLayer *l = box({{0, 0}, {40, 20}}, none);
+    sr_layer_set_image(l, i);
+    for (double left : {1.0, 1.49}) {
+        sr_layer_set_rect(l, SR_CONTENTS_CENTER, sr_rect(left, 4.0 / 8, 1 - 2 * left + 1, 1.0 / 8));
+        Pixels p = render(l, 40, 20, 1);
+        CHECK(is(p.at(2, 10), 255, 0, 0) && is(p.at(20, 10), 255, 0, 0) && is(p.at(38, 10), 255, 0, 0) && is(p.at(20, 0), 0, 0, 255) && is(p.at(20, 19), 0, 0, 255));
+    }
+    SrContext *c = sr_context_create_bitmap(40, 20, 1);
+    sr_context_draw_image_nine(c, i, 4, 1, 3, 0, sr_rect(0, 0, 40, 20));
+    SrImage *drawn = sr_context_copy_image(c);
+    Pixels p = read(drawn);
+    CHECK(is(p.at(20, 10), 255, 0, 0) && is(p.at(39, 10), 255, 0, 0) && is(p.at(20, 19), 0, 0, 255));
+    sr_release(drawn); sr_release(c); sr_release(l); sr_release(i);
+}
 static void copies_of_layers() {
     SrLayer *root = box({{0, 0}, {100, 100}}, {1, 1, 1, 1});
     SrLayer *many = box({{0, 0}, {100, 100}}, {0, 0, 0, 0}, root);
@@ -2041,7 +2060,7 @@ static void copies_of_layers() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -171,6 +171,7 @@ static void BandVisit(void *user, SrPathElement e, const SrPoint *q) {
   }
 }
 - (NSUInteger)numberOfGlyphs { return _textStorage.length; }
+- (BOOL)notShownAttributeForGlyphAtIndex:(NSUInteger)i { return NO; }
 - (BOOL)isValidGlyphIndex:(NSUInteger)i { return i < _textStorage.length; }
 - (CGGlyph)CGGlyphAtIndex:(NSUInteger)i { return [self CGGlyphAtIndex:i isValidIndex:NULL]; }
 - (CGGlyph)CGGlyphAtIndex:(NSUInteger)i isValidIndex:(BOOL *)v { [self makeGlyphs]; BOOL ok = i < _glyphCount; if (v) *v = ok; return ok ? _glyphs[i] : 0; }
