@@ -159,8 +159,8 @@ template <class A, TM_WHEN(of<A>::wide)> TM_IN A operator--(A &a, int) { A t = a
 template <class T, class... A> TM_IN T make(const A &...a) {
   typedef typename of<T>::E E;
   constexpr int N = of<T>::N, given = (0 + ... + (int)of<A>::N);
-  static_assert(given == N || (sizeof...(A) == 1 && given == 1), "wrong number of values for this vector");
-  E t[N + 1];
+  static_assert(given == N || (sizeof...(A) == 1 && (given == 1 || given > N)), "wrong number of values for this vector");
+  E t[(given > N ? given : N) + 1];
   int n = 0;
   ([&] { for (int i = 0; i < of<A>::N; i++) t[n++] = E(at<typename of<A>::E>(a, i)); }(), ...);
   T o;
@@ -319,6 +319,8 @@ template <class A, TM_WHEN(of<A>::wide)> TM_IN auto isfinite(const A &a) { typen
 
 // Pixels that go different ways: metalc's Branches writes these.
 template <class A> TM_IN i8 tm_mask(const A &a) { return truth(a).v; }
+// i++ and ++i in the middle of an expression
+template <class A> TM_IN A tm_count(const i8 &m, A &a, int by, bool after) { const A was = a, now = was + A(by); a = tm_pick(m, now, was); return after ? was : now; }
 // `a` where the mask is set, `b` elsewhere. Structs and matrices consist of numbers with eight pixels each.
 template <class T, class A> TM_IN T tm_pick(const i8 &m, const A &a, const T &b) {
   T o;

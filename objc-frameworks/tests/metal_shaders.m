@@ -128,6 +128,7 @@ constant float share [[function_constant(2)]];\n\
 constant bool striped = is_function_constant_defined(share) && !dim;\n\
 constant uint Kinds = 3;\n\
 constexpr sampler smooth_(filter::linear, address::repeat);\n\
+constant float2x2 turn = float2x2(0.6, -0.8, 0.8, 0.6);\n\
 enum Kind : uint { plain, dashed, dotted };\n\
 struct Style { packed_float3 tint; float width; float4 extra; uint kind; };\n\
 struct O { float4 position [[position]]; float2 uv; uint style [[flat]]; };\n\
@@ -141,7 +142,8 @@ static float4 work(O in, constant Style *styles, texture2d<float> t, texture2d_a
   else if (part == 1) { c = lines(in, styles); }\n\
   else if (part == 2) { if (in.uv.y > 0) c.rgb *= 0.5; c.rg += shade(in.uv, d); }\n\
   else if (part == 3) { c = float4(all.sample(smooth_, in.uv, uint(in.style))) * 0.5 + sky.sample(smooth_, normalize(float3(in.uv, 0.7))) * 0.5; if (in.uv.x > 1.5) return c * 0.3; }\n\
-  else { c = part == 4 ? t.sample(smooth_, in.uv) : styles[2].extra; if (length(in.uv) < 0.4) discard_fragment(); }\n\
+  else { float4 p = float4(in.uv, 0, 1); float2 q = in.uv; p.xy *= turn; q *= turn; c = part == 4 ? t.sample(smooth_, p.xy) * float4(half4(half3(half4(half2(q), 1, 1)), 1)) : styles[2].extra; if (length(in.uv) < 0.4) discard_fragment(); }\n\
+  vector_float2 V = in.uv; float F = 0; int n = 0; for (float k = 0; n++ < 9 && k < V.x * 2; k++) { F += float(k++) * 0.1; if (in.uv.y > 1) F += 0.05 * --k + 0.02 * k++; if (F > 1.5) break; } c.g = fract(c.g + F);\n\
   if (dim) c.rgb *= 0.5;\n\
   if (striped && fract(in.uv.y) < share) c.b = 1;\n\
   return c; }\n\

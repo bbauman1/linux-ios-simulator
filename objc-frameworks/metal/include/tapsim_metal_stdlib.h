@@ -96,9 +96,9 @@ template <class V, class... A> __attribute__((always_inline)) constexpr V tm_mak
   constexpr int given = (0 + ... + (int)tm_traits<A>::N);
   if constexpr (N == 1) return (V)(a, ...);
   else {
-    // Metal's compiler takes float4(two, 0.0f) as well: what is missing is 0.
-    static_assert(given == N || (sizeof...(A) == 1 && given == 1) || (sizeof...(A) > 1 && given < N), "wrong number of values for this vector");
-    T t[N + 1] = {};
+    // Metal's compiler takes float4(two, 0.0f) as well: what is missing is 0. float3(four) leaves the last one out.
+    static_assert(given == N || (sizeof...(A) == 1 && (given == 1 || given > N)) || (sizeof...(A) > 1 && given < N), "wrong number of values for this vector");
+    T t[(given > N ? given : N) + 1] = {};
     int n = 0;
     (tm_put(t, n, a), ...);
     V v{};
@@ -139,6 +139,8 @@ template <int C, int R> struct tm_matrix {
   friend tm_matrix operator-(const tm_matrix &a, const tm_matrix &b) { tm_matrix o; for (int c = 0; c < C; c++) o.columns[c] = a.columns[c] - b.columns[c]; return o; }
 };
 template <int C, int R, int K> tm_matrix<K, R> operator*(const tm_matrix<C, R> &a, const tm_matrix<K, C> &b) { tm_matrix<K, R> o; for (int k = 0; k < K; k++) o.columns[k] = a * b.columns[k]; return o; }
+// v *= m
+template <class A, int C> A &operator*=(A &a, const tm_matrix<C, C> &m) { return a = a * m; }
 template <class T, int C, int R> using matrix = tm_matrix<C, R>;
 #define TM_MATRIX(C, R) typedef tm_matrix<C, R> float##C##x##R, half##C##x##R, matrix_float##C##x##R, simd_float##C##x##R;
 TM_MATRIX(2, 2) TM_MATRIX(2, 3) TM_MATRIX(2, 4) TM_MATRIX(3, 2) TM_MATRIX(3, 3) TM_MATRIX(3, 4) TM_MATRIX(4, 2) TM_MATRIX(4, 3) TM_MATRIX(4, 4)
