@@ -23,6 +23,9 @@ Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
 - To add SwiftUI after that, run `compiler/overlay/build-swiftui.sh $S/overlay` the same way, with `RENDERING` and `SYMBOLS` set to folders
   with `include/` and `lib/` of the renderer and the icons. `import SwiftUI` brings UIKit too, as on iOS, and `@Entry` and `#Preview` work.
   `compiler/tests/apps.sh` shows how to build and run apps.
+- To add Apple's other frameworks after that (AVFoundation, CloudKit, CryptoKit, MapKit, SceneKit, StoreKit, SwiftData, WebKit and about 90 more), run
+  `compiler/overlay/build-frameworks.py $S/overlay` with the same variables. It takes about two minutes, plus the first download of the libraries inside.
+  Each is linked by its import. `compiler/tests/frameworks.sh` runs their tests.
 - Load `$S/gnustep/lib/libobjc.so`, never another build of libobjc2: Swift classes need the changes in ours.
 
 - `import Foundation` brings `Data`, `Date`, `URL`, `UUID`, `IndexPath`, `Locale`, `Calendar`, `Notification`, JSON and property list
@@ -36,7 +39,7 @@ Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
   `compiler/tests/interop_async.swift` shows how to. UIKit apps already do it.
 
 ## Not there yet
+- In the frameworks: web sockets in `URLSession`, `CGPattern` and image masks, and arithmetic inside `NSPredicate(format:)`.
 - `PersonNameComponents` as a Swift value. The `NS` class is there.
-- Without a locale set, `Locale.current` is `en_001`.
 - Frameworks must be built with this compiler; ones made for Apple's simulator do not load. The Swift package manager is not included.
 - The compiler uses its older built-in driver, which compiles a whole module after each change.

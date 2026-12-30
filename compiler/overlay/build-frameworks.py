@@ -6,7 +6,7 @@ Works out the order from the imports, builds four modules at a time (JOBS=n), an
 fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/frameworks. With module names, it builds those again.
 MACROS=dir says where the plugins with the macros of SwiftData, TipKit and FoundationModels are, if the compiler doesn't have them.
 """
-import concurrent.futures as cf, os, re, shutil, subprocess, sys
+import concurrent.futures as cf, os, re, shlex, shutil, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here)); fw = root + '/frameworks'
 out = os.path.realpath(sys.argv[1]); only = set(sys.argv[2:]); inc = out + '/include'; tmp = out + '/tmp/frameworks'; E = os.environ
 flags = open(out + '/flags').read().split('\n')[:-1]
@@ -44,18 +44,32 @@ def simd():
     for a, b in (('Double', 'Float'), ('double', 'float'), ('simd_quatd', 'simd_quatf')): s = s.replace(a, b)
     open(tmp + '/simd-float/Float.swift', 'w').write(s); return [tmp + '/simd-float/Float.swift']
 def box2d(): b = script('box2d'); return ['-I', b + '/CBox2D', '-L', b, '-lCBox2D', '-Xlinker', '--exclude-libs=ALL']
+def bullet():
+    b = script('bullet'); subprocess.run(['clang++', '-std=c++17', '-O2', '-DNDEBUG', '-fPIC', '-fvisibility=hidden', '-w', '-I', b + '/src/src', '-c',
+                                          f'{fw}/Sources/CBullet/bridge.cpp', '-o', f'{tmp}/bullet.o'], check=True)
+    return ['-I', f'{fw}/Sources/CBullet', f'{tmp}/bullet.o', '-L', b, '-lBullet', '-lstdc++', '-Xlinker', '--exclude-libs=ALL']
+def system():   # Apple's own package, with a script that builds it. It puts everything in one folder.
+    d = tmp + '/System-out'; os.makedirs(d, exist_ok=True); w = tmp + '/swiftc'
+    with open(w, 'w') as f: f.write('#!/bin/bash\nexec ' + ' '.join(map(shlex.quote, [E['SWIFTC'], *flags])) + ' "$@"\n')
+    os.chmod(w, 0o755)
+    for n in ('CSystemForSystem', 'CSystemStatFSForSystem'): shutil.rmtree(f'{inc}/{n}', ignore_errors=True)   # Or a second build finds both.
+    subprocess.run([f'{fw}/scripts/system.sh', d], check=True, capture_output=True, text=True, env={**E, 'SYSTEM_SWIFTC': w})
+    for n in os.listdir(d):
+        if n.endswith('.so'): shutil.copy(f'{d}/{n}', out + '/lib/')
+        elif os.path.isdir(f'{d}/{n}'): shutil.copytree(f'{d}/{n}', f'{inc}/{n}', dirs_exist_ok=True)
+        else: shutil.copy(f'{d}/{n}', inc)
 def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
     return f
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
 SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'simd': simd,
-           'SpriteKit': box2d, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'),
+           'SpriteKit': box2d, 'SceneKit': bullet, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
 
 names = {d for d in os.listdir(fw + '/Sources') if swift_files(f'{fw}/Sources/{d}')} - ELSEWHERE - {'SQLiteFile', 'simd-float'}
-names = {n for n in names if not n.endswith('Macros')} | {'MobileCoreServices'}
+names = {n for n in names if not n.endswith('Macros') and n != 'XCTestAdditions'} | {'MobileCoreServices'}
 folder = lambda n: f'{fw}/Sources/' + ('CoreServices' if n == 'MobileCoreServices' else n)
 def imports(n):
     text = '\n'.join(open(f).read() for f in swift_files(folder(n)))
@@ -72,6 +86,7 @@ def build(n):
     d = f'{tmp}/{n}'; shutil.rmtree(d, ignore_errors=True); shutil.copytree(folder(n), d); log = open(f'{tmp}/{n}.log', 'w')
     try: extra = SPECIAL.get(n, list)()
     except subprocess.CalledProcessError as e: log.write(f'{e}: error: {e.stderr or ""}'); return False
+    if extra is None: return True
     files = swift_files(d)
     for f in files:   # Our Foundation has all that stock Swift takes from these.
         s = open(f).read(); t = re.sub(r'^(\s*)(@_exported )?import (FoundationAdditions|FoundationNetworking)$', r'\1', s, flags=re.M)

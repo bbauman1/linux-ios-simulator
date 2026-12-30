@@ -454,7 +454,7 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
   [self simUpdatePopups];
   id<UIKeyInput> c = _client;
   switch (k.kind) {
-    case KeyText: [self simInsert:k.insert at:t.timestamp]; break;
+    case KeyText: [self simType:k.insert at:t.timestamp]; break;
     case KeyReturn:
       if ([(id)c respondsToSelector:@selector(simKey:)]) [(id)c simKey:@"return"]; else [c insertText:@"\n"];
       if (_page != PageLetters && _type != UIKeyboardTypeNumbersAndPunctuation) _page = PageLetters;
@@ -465,7 +465,7 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
   }
   if (_client) [self simShow:_client];
 }
-- (void)simInsert:(NSString *)s at:(NSTimeInterval)now {
+- (void)simType:(NSString *)s at:(NSTimeInterval)now {
   id<UIKeyInput> c = _client;
   NSString *before = self.simBefore;
   BOOL space = [s isEqualToString:@" "];

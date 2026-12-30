@@ -147,8 +147,8 @@ public class SCNTransaction: NSObject {
   public class var animationTimingFunction: CAMediaTimingFunction? { get { top.timing } set { top.timing = newValue } }
   public class var disableActions: Bool { get { top.off } set { top.off = newValue } }
   public class var completionBlock: (() -> Void)? { get { top.done } set { top.done = newValue } }
-  public class func value(forKey key: String) -> Any? { top.values[key] }
-  public class func setValue(_ value: Any?, forKey key: String) { top.values[key] = value }
+  /*override*/ public class func value(forKey key: String) -> Any? { top.values[key] }
+  /*override*/ public class func setValue(_ value: Any?, forKey key: String) { top.values[key] = value }
 }
 
 /// Values on their way from what was seen to what was set.
