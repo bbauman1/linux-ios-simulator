@@ -302,6 +302,19 @@ private struct Resizing: View {
         let done = host.control(label: "Done")?.frame ?? []
         #expect(host.element(label: "[] [7]") != nil && host.keyboardFrame.height == 350 && done.count == 4 && done[1] > 524 && done[1] < 572, "\(done)")
     }
+    @Test func aControlGroupIsARowInAMenu() {
+        let host = glassPhone(Menu("Edit") {
+            ControlGroup { Button("Cut", systemImage: "scissors") {}; Button("Copy", systemImage: "doc.on.doc") {} }
+            Button("Select all") {}
+        })
+        host.tap(host.element(label: "Edit"))
+        // The row takes the place of the margin at the top. The menu is in the middle, like its button.
+        let menu = panes(host.render()).first?.shapes.first?.rect ?? .zero
+        #expect(menu.size == CGSize(width: 250, height: 77 + 11 + 42 + 10), "\(menu)")
+        let rows = ["Cut", "Copy", "Select all"].compactMap { name in host.labels.first { $0.hasSuffix(name) }.flatMap { host.frame(label: $0) } }
+        #expect(rows.count == 3 && rows[0][1] == rows[1][1] && rows[0][2] == 117 && rows[1][0] == rows[0][0] + 117 && rows[2][1] == rows[0][1] + 88, "\(rows)")
+        #expect(abs(rows[0][0] + 117 - 201) < 1, "\(rows)")
+    }
     @Test func bottomBarGroupsItsButtons() {
         struct Page: View {
             @State private var isShown = true
