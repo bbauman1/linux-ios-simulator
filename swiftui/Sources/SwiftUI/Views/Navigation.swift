@@ -150,6 +150,8 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     var isSecondary = false
     public static let secondaryAction = Self(side: .trailing, isSecondary: true), largeTitle = Self(side: .center)
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
+    /// That it is on the trailing side is a guess.
+    public static let destructiveAction = Self(side: .trailing)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom)
 }
@@ -286,7 +288,8 @@ public struct NavigationStack<Data, Root: View>: View {
         let bar = store.bar(for: id), title = store.title(for: id)
         return VStack(spacing: 0) {
             NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in previousBar ?? bar }, floats: floats, back: leave ?? pop).zIndex(1)
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Content that is too large sticks out on both sides, and the bars stay.
+            content.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title)
                 .environment(\.outerSearch, nil)
@@ -549,7 +552,7 @@ struct NavigationBar: View {
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side && !$0.isSpacer }.enumerated()) }
     /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
     private var glassButtons: some View {
-        BarLayout {
+        GlassBarLayout {
             HStack(spacing: 12) {
                 if !isRoot, !bar.hidesBack {
                     Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
@@ -591,21 +594,25 @@ struct NavigationBar: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !isSearching { Group { if usesGlass { glassButtons } else { BarLayout(space: 8, followsLeading: false) {
+            if !isSearching { Group { if usesGlass { glassButtons.modifier(BarButtonLook()) } else { BarLayout {
                 HStack(spacing: 16) {
-                if !isRoot, !bar.hidesBack {
-                    Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
+                    if !isRoot, !bar.hidesBack {
+                        Button(action: back) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true)
+                                ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1); Color.clear.frame(width: 0, height: 20) }
+                            }
+                        }
+                        .accessibilityLabel(backTitle ?? Text("Back"))
                         .padding(.leading, -8)
+                    }
+                    ForEach(items(.leading), id: \.offset) { $0.element.content }
                 }
-                ForEach(items(.leading), id: \.offset) { $0.element.content }
-                }
-                HStack(spacing: 16) { ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) } }
+                .modifier(BarButtonLook())
+                BarButtons(content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }).modifier(BarButtonLook())
                 ZStack { titleView }
             }
             } }
-            .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .environment(\.isInBar, true)
-            .imageScale(.large)
             .padding(.horizontal, 16)
             .frame(height: isInSheet && !usesGlass ? 56 : 44)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? 16 : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
@@ -642,21 +649,63 @@ struct SharedBarGlass: View {
             .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
     }
 }
-/// The leading buttons, the trailing buttons and the title. The title is centred when there is room for that,
-/// and otherwise follows the leading buttons or moves only as far as it has to.
+private struct BarButtonLook: ViewModifier {
+    func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
+}
+/// Bar buttons next to each other without glass. Room measured on iOS 18.0 for a symbol before a text.
+private struct BarButtons<Content: View>: View {
+    let content: Content
+    var body: some View {
+        ChildrenReader(content) { children in
+            HStack(spacing: 8) {
+                ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+                    let isSymbol = child.traits.textLeading == nil && child.traits.isButton
+                    child.padding(EdgeInsets(top: 0, leading: index == 0 ? 0 : isSymbol ? 10.8 : 8, bottom: 0, trailing: isSymbol && index < children.count - 1 ? 10.8 : 0))
+                }
+            }
+        }
+    }
+}
+/// The same without glass. To keep the title in the middle, a long back button becomes "Back" and then only the arrow.
+/// A title that doesn't fit there even so moves aside.
+/// The distance between them is an estimate.
 struct BarLayout: Layout {
-    var space: CGFloat = 12, followsLeading = true
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: CGSize(width: 370, height: 44)) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let any = ProposedViewSize(width: nil, height: bounds.height), gap: CGFloat = 6
+        let title = subviews[2].sizeThatFits(any).width, trailing = subviews[1].sizeThatFits(any).width
+        var leading = subviews[0].sizeThatFits(any).width, offer = any
+        let end = trailing > 0 ? bounds.maxX - trailing - gap : bounds.maxX
+        if title > 0, leading > 0 {
+            let middle = bounds.midX - title / 2 - gap - bounds.minX, aside = end - title - gap - bounds.minX
+            for room in [middle, aside] where leading > room && (room == aside || bounds.midX + title / 2 <= end) {
+                let smaller = ProposedViewSize(width: max(room, 0), height: bounds.height), width = subviews[0].sizeThatFits(smaller).width
+                if width <= room || room == aside { (offer, leading) = (smaller, width); break }
+            }
+        }
+        let start = leading > 0 ? bounds.minX + leading + gap : bounds.minX
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: offer)
+        subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: any)
+        if bounds.midX - title / 2 >= start, bounds.midX + title / 2 <= end {
+            subviews[2].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(width: 2 * min(bounds.midX - start, end - bounds.midX), height: bounds.height))
+        } else {
+            let room = max(end - start, 0), isLeft = bounds.midX - title / 2 < start
+            subviews[2].place(at: CGPoint(x: isLeft ? start : end, y: bounds.midY), anchor: isLeft ? .leading : .trailing, proposal: ProposedViewSize(width: room, height: bounds.height))
+        }
+    }
+}
+/// The leading buttons, the trailing buttons and the title. The title is centred when there is room for that,
+/// and otherwise follows the leading buttons.
+struct GlassBarLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: CGSize(width: 370, height: 44)) }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 3 else { return }
         let any = ProposedViewSize(width: nil, height: bounds.height), widths = subviews.map { $0.sizeThatFits(any).width }
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: any)
         subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: any)
-        let start = widths[0] > 0 ? bounds.minX + widths[0] + space : bounds.minX, end = widths[1] > 0 ? bounds.maxX - widths[1] - space : bounds.maxX
-        if !followsLeading {
-            let room = ProposedViewSize(width: max(end - start, 0), height: bounds.height), half = subviews[2].sizeThatFits(room).width / 2
-            subviews[2].place(at: CGPoint(x: max(min(bounds.midX, end - half), start + half), y: bounds.midY), anchor: .center, proposal: room)
-        } else if bounds.midX - widths[2] / 2 >= start, bounds.midX + widths[2] / 2 <= end {
+        let start = widths[0] > 0 ? bounds.minX + widths[0] + 12 : bounds.minX, end = widths[1] > 0 ? bounds.maxX - widths[1] - 12 : bounds.maxX
+        if bounds.midX - widths[2] / 2 >= start, bounds.midX + widths[2] / 2 <= end {
             subviews[2].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: any)
         } else {
             subviews[2].place(at: CGPoint(x: start, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: max(end - start, 0), height: bounds.height))
@@ -1224,6 +1273,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         }
         // The keyboard covers the tab bar, and only the pages make room for it.
         .ignoresSafeArea(.keyboard)
+        .modifyItems { BarRoomItem($0, id: $1, env: $2) }
         .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
         .observePreference(TabBarLookKey.self) { look = $0 }
         .observePreference(TabItemKey.self) { labels = $0 }

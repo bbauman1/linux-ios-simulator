@@ -410,7 +410,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   if (l->_superlayer == self && [_subs indexOfObjectIdenticalTo:l] < i) i--;
   CALayer *keep = l;
   // Its animations go on if it only moves on the screen, for example when its order changes.
-  if (l->_superlayer && l.simOnScreen && self.simOnScreen) [l simDetach]; else [l removeFromSuperlayer];
+  [l removeFromSuperlayer];
   i = MIN(i, _subs.count);
   [_subs insertObject:keep atIndex:i];
   keep->_superlayer = self;
@@ -442,11 +442,8 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)removeFromSuperlayer {
   CALayer *parent = _superlayer;
   if (!parent) return;
-  if (self.simOnScreen) [self simCancelTree];
-  [self simDetach];
-}
-- (void)simDetach {
-  CALayer *parent = _superlayer;
+  // Measured: a layer that is put somewhere else before the next frame goes on with its animations.
+  if (self.simOnScreen) SIMAfterLayout(^{ if (!self.simOnScreen) [self simCancelTree]; });
   _superlayer = nil;
   sr_layer_remove_from_parent(_sr);
   [parent->_subs removeObjectIdenticalTo:self];

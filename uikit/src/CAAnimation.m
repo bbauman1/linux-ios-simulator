@@ -360,10 +360,20 @@ static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval
 #pragma mark Running
 
 // One animation added to a layer: the app's copy, and the renderer's animations that carry it out.
-@interface SIMRecord : NSObject { @public CAAnimation *_animation; NSMutableArray<NSString *> *_parts; NSInteger _left; BOOL _finished, _named; NSArray *_own; double _begin; }
+@interface SIMRecord : NSObject { @public CAAnimation *_animation; NSMutableArray<NSString *> *_parts; NSInteger _left; BOOL _finished, _named, _started; NSArray *_own; double _begin; }
 @end
 @implementation SIMRecord
 @end
+static void TellStart(SIMRecord *r) {
+  if (r->_started) return;
+  r->_started = YES;
+  CAAnimation *a = r->_animation;
+  if ([a.delegate respondsToSelector:@selector(animationDidStart:)]) [a.delegate animationDidStart:a];
+}
+static void TellStop(SIMRecord *r) {
+  CAAnimation *a = r->_animation;
+  if ([a.delegate respondsToSelector:@selector(animationDidStop:finished:)]) [a.delegate animationDidStop:a finished:r->_finished];
+}
 
 static CAPropertyAnimation *Half(CABasicAnimation *b, NSString *path, int part) {
   CABasicAnimation *h = [b copy];
@@ -589,7 +599,8 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
     if (--r->_left > 0) return;
     CALayer *me = weak;
     if ((owner.removedOnCompletion || !r->_finished) && me.simRecords[key] == r) [me.simRecords removeObjectForKey:key];
-    if ([owner.delegate respondsToSelector:@selector(animationDidStop:finished:)]) [owner.delegate animationDidStop:owner finished:r->_finished];
+    if (r->_finished) { TellStart(r); TellStop(r); }
+    else SIMAfterLayout(^{ TellStart(r); TellStop(r); });  // measured: one that is replaced or removed says so with the next frame, not at once
   }];
 }
 - (void)simPlay:(NSArray<SIMLeaf *> *)leaves of:(CAAnimationGroup *)g into:(SIMRecord *)r key:(NSString *)key begin:(double)begin part:(int)part {
@@ -736,7 +747,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
     CALayer *me = weak;
     if (!me || me.simRecords[key] != r) return;
     if (!me.simOnScreen) { [me removeAnimationForKey:key]; return; }  // nothing would move it
-    if ([anim.delegate respondsToSelector:@selector(animationDidStart:)]) [anim.delegate animationDidStart:anim];
+    TellStart(r);
   });
 }
 // Animations made by a UIView block are kept by property.
