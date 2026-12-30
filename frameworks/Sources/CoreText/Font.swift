@@ -336,7 +336,6 @@ public func CTFontDescriptorCopyAttribute(_ descriptor: CTFontDescriptor, _ attr
     if let own = descriptor.attributes[attribute as String] { return own as AnyObject }
     return descriptor.font(0, .identity).descriptor.attributes[attribute as String].map { $0 as AnyObject }
 }
-public enum CTFontDescriptorMatchingState: UInt32, Sendable { case didBegin, didFinish, willBeginQuerying, stalled, willBeginDownloading, downloading, didFinishDownloading, didMatch, didFailWithError }
 /// Fonts that iOS would download from Apple aren't here, so only those that are installed are found.
 @discardableResult public func CTFontDescriptorMatchFontDescriptorsWithProgressHandler(_ descriptors: CFArray, _ mandatory: CFSet?, _ progress: @escaping (CTFontDescriptorMatchingState, CFDictionary) -> Bool) -> Bool {
     nonisolated(unsafe) let progress = progress

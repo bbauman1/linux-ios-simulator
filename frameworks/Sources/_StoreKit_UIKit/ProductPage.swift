@@ -3,9 +3,6 @@
 
 // An app's page in the App Store. There is no store here, so it never loads, as in Apple's simulator, and says so if it is shown anyway.
 
-public let SKStoreProductParameterITunesItemIdentifier = "id", SKStoreProductParameterProductIdentifier = "productIdentifier"
-public let SKStoreProductParameterAffiliateToken = "at", SKStoreProductParameterCampaignToken = "ct", SKStoreProductParameterProviderToken = "pt"
-public let SKStoreProductParameterAdvertisingPartnerToken = "advp", SKStoreProductParameterCustomProductPageIdentifier = "ppid"
 
 @MainActor @preconcurrency public protocol SKStoreProductViewControllerDelegate: NSObjectProtocol {
   func productViewControllerDidFinish(_ viewController: SKStoreProductViewController)

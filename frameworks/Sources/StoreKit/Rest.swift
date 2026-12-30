@@ -541,8 +541,6 @@ extension SKError {
 extension Message { public struct Messages: @unchecked Sendable {
   init() {}
 } }
-public protocol SKStoreProductViewControllerDelegate: NSObjectProtocol {
-}
 open class SKOverlay: NSObject, @unchecked Sendable {
   private var _configuration: SKOverlay.Configuration?; open var configuration: SKOverlay.Configuration { get { if let it = _configuration { return it }; let it: SKOverlay.Configuration = SKOverlay.Configuration(); _configuration = it; return it } set { _configuration = newValue } }
   open weak var delegate: (any SKOverlayDelegate)? = nil

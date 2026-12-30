@@ -78,7 +78,7 @@ public func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) thr
 }
 
 extension StringProtocol {
-  @_disfavoredOverload public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { String(self).applyingTransform(transform, reverse: reverse) }
+  @_disfavoredOverload public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { NSString(string: String(self)).applyingTransform(transform, reverse: reverse) }
 }
 extension DispatchWorkItemFlags: @retroactive @unchecked Sendable {}
 
