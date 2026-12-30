@@ -17,15 +17,6 @@
    "on": "5931f3aa4bed53a32b1be99db482bd43a39e5dfb"
   },
   {
-   "pr": 474,
-   "branch": "uikit-bridge/objc-compiler",
-   "sha": "8cd1f06e3d4f5d202cd0a6636f61511ddc17d39c",
-   "title": "Apps with Objective-C from the ready-made install, and calls and names that packages need on stock Swift",
-   "since": 1798656137.473902,
-   "ok": "75d4964c6bb29c2d21967a6b2f98d7092b052895",
-   "on": "cbcdb2e474443063f2cd13c7bddaa1e57c8f0e7c"
-  },
-  {
    "pr": 490,
    "branch": "compiler/interop",
    "sha": "9f3e7f8bafdaf74346c312dda7c9b3af1e50df3e",
@@ -93,13 +84,13 @@
   }
  ],
  "refused": {
-  "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed."
+  "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed.",
+  "474": "setup or the test apps fail on your branch together with main at a2e5bb4. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt os in 3 s\nBuilt frameworks in 92 s\nBuilt simbuild in 111 s\nBuilt swiftui in 62 s\nCould not build uikit. The end of /root/work/next/.sim/merge/.sim/logs/uikit.log:\n    |                                                                               `- note: 'kStylisticAltSixOnSelector' previously declared here\n 88 | \n 89 | extension UIViewLayoutRegion {\n    :\n148 | public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1\n149 | public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6\n150 | public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14\n    |                                                                               `- error: invalid redeclaration of 'kStylisticAltSixOnSelector'\n151 | public let kVerticalPositionType = 10, kNormalPositionSelector = 0, kSuperiorsSelector = 1, kInferiorsSelector = 2, kOrdinalsSelector = 3, kScientificInferiorsSelector = 4\n152 | public let kFractionsType = 11, kNoFractionsSelector = 0, kVerticalFractionsSelector = 1, kDiagonalFractionsSelector = 2\n\n/root/work/next/.sim/merge/uikit-bridge/Sources/UIKit/MoreNames.swift:150:112: error: invalid redeclaration of 'kStylisticAltSevenOnSelector'\n 85 | public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1\n 86 | public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6\n 87 | public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14\n    |                                                                                                                `- note: 'kStylisticAltSevenOnSelector' previously declared here\n 88 | \n 89 | extension UIViewLayoutRegion {\n    :\n148 | public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1\n149 | public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6\n150 | public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14\n    |                                                                                                                `- error: invalid redeclaration of 'kStylisticAltSevenOnSelector'\n151 | public let kVerticalPositionType = 10, kNormalPositionSelector = 0, kSuperiorsSelector = 1, kInferiorsSelector = 2, kOrdinalsSelector = 3, kScientificInferiorsSelector = 4\n152 | public let kFractionsType = 11, kNoFractionsSelector = 0, kVerticalFractionsSelector = 1, kDiagonalFractionsSelector = 2"
  },
  "test": {
   "by": "several machines",
   "prs": [
    426,
-   474,
    480,
    484,
    486,
@@ -109,7 +100,7 @@
    493
   ],
   "since": 1798657418.4613607,
-  "beat": 1798657988.1558604
+  "beat": 1798657995.7641077
  },
  "limit": 8,
  "runs": [
@@ -211,18 +202,6 @@
    ],
    "since": 1798657713.7483943,
    "beat": 1798657932.314147
-  },
-  {
-   "by": "dac42976",
-   "kind": "check",
-   "prs": [
-    474
-   ],
-   "shas": [
-    "8cd1f06e3d4f5d202cd0a6636f61511ddc17d39c"
-   ],
-   "since": 1798657764.0346777,
-   "beat": 1798657984.9010868
   },
   {
    "by": "c04ff7e3",
