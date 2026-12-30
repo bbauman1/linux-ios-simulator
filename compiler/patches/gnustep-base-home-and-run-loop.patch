@@ -1,8 +1,389 @@
+diff --git a/Headers/Foundation/NSJSONSerialization.h b/Headers/Foundation/NSJSONSerialization.h
+index 7c78175..79b4893 100644
+--- a/Headers/Foundation/NSJSONSerialization.h
++++ b/Headers/Foundation/NSJSONSerialization.h
+@@ -50,7 +50,16 @@ enum
+    * If this is not set, then the writer will not generate any superfluous
+    * whitespace, producing space-efficient but not very human-friendly JSON.
+    */
+-  NSJSONWritingPrettyPrinted = (1UL << 0)
++  NSJSONWritingPrettyPrinted = (1UL << 0),
++
++  /** Write the keys of each dictionary in order. */
++  NSJSONWritingSortedKeys = (1UL << 1),
++
++  /** Allow a top level object that is neither an array nor a dictionary. */
++  NSJSONWritingFragmentsAllowed = (1UL << 2),
++
++  /** Write / as it is, instead of as \/. */
++  NSJSONWritingWithoutEscapingSlashes = (1UL << 3)
+ };
+ /**
+  * A bitmask containing flags from the NSJSONWriting* set, specifying options
+diff --git a/Source/NSJSONSerialization.m b/Source/NSJSONSerialization.m
+index 1507267..653ffa6 100644
+--- a/Source/NSJSONSerialization.m
++++ b/Source/NSJSONSerialization.m
+@@ -29,6 +29,7 @@
+ */
+ 
+ #import "common.h"
++#import "Foundation/NSDecimalNumber.h"
+ #import "Foundation/NSArray.h"
+ #import "Foundation/NSByteOrder.h"
+ #import "Foundation/NSCharacterSet.h"
+@@ -839,153 +840,157 @@ static Class NSStringClass;
+ 
+ static NSMutableCharacterSet *escapeSet;
+ 
+-static inline void
+-writeTabs(NSMutableString *output, NSInteger tabs)
++static void
++writeLine(NSMutableString *output, NSJSONWritingOptions opt, NSUInteger depth)
+ {
+-  NSInteger i;
+-
+-  for (i = 0 ; i < tabs ; i++)
++  if (opt & NSJSONWritingPrettyPrinted)
+     {
+-      [output appendString: @"\t"];
++      [output appendString: @"\n"];
++      while (depth-- > 0)
++        {
++          [output appendString: @"  "];
++        }
+     }
+ }
+ 
+-static inline void
+-writeNewline(NSMutableString *output, NSInteger tabs)
++static void
++writeString(NSString *str, NSMutableString *output, NSJSONWritingOptions opt)
+ {
+-  if (tabs >= 0)
++  NSUInteger    length = [str length];
++  NSUInteger    i;
++  NSUInteger    j = 0;
++  unichar       *from = NSZoneMalloc(NSDefaultMallocZone(),
++    sizeof(unichar) * (length * 7 + 2));
++  unichar       *to = from + length;
++
++  [str getCharacters: from range: NSMakeRange(0, length)];
++  to[j++] = '"';
++  for (i = 0; i < length; i++)
+     {
+-      [output appendString: @"\n"];
++      unichar   c = from[i];
++      char      e = 0;
++
++      switch (c)
++        {
++          case '"': case '\\': e = (char)c; break;
++          case '/': if (!(opt & NSJSONWritingWithoutEscapingSlashes)) e = '/'; break;
++          case '\b': e = 'b'; break;
++          case '\f': e = 'f'; break;
++          case '\n': e = 'n'; break;
++          case '\r': e = 'r'; break;
++          case '\t': e = 't'; break;
++        }
++      if (e)
++        {
++          to[j++] = '\\';
++          to[j++] = e;
++        }
++      else if (c < 0x20)
++        {
++          char  buf[7];
++          int   k;
++
++          snprintf(buf, sizeof(buf), "\\u%04x", c);
++          for (k = 0; k < 6; k++)
++            {
++              to[j++] = buf[k];
++            }
++        }
++      else
++        {
++          to[j++] = c;
++        }
+     }
++  to[j++] = '"';
++  str = [[NSStringClass alloc] initWithCharacters: to length: j];
++  [output appendString: str];
++  [str release];
++  NSZoneFree(NSDefaultMallocZone(), from);
++}
++
++static NSInteger
++compareKeys(id a, id b, void *context)
++{
++  return [(NSString*)a compare: b options: NSLiteralSearch];
+ }
+ 
++/* Writes the way Apple's does, so that the text itself can be compared.
++ * Returns NO if any object inside can't be written.
++ */
+ static BOOL
+-writeObject(id obj, NSMutableString *output, NSInteger tabs)
++writeObject(id obj, NSMutableString *output, NSJSONWritingOptions opt,
++  NSUInteger depth)
+ {
+   if ([obj isKindOfClass: NSArrayClass])
+     {
+-      BOOL writeComma = NO;
++      NSUInteger        count = [obj count];
++      NSUInteger        i;
++
+       [output appendString: @"["];
+-      FOR_IN(id, o, obj)
+-        if (writeComma)
+-          {
+-            [output appendString: @","];
+-          }
+-        writeComma = YES;
+-        writeNewline(output, tabs);
+-        writeTabs(output, tabs);
+-        writeObject(o, output, tabs + 1);
+-      END_FOR_IN(obj)
+-      writeNewline(output, tabs);
+-      writeTabs(output, tabs);
++      for (i = 0; i < count; i++)
++        {
++          if (i > 0)
++            {
++              [output appendString: @","];
++            }
++          writeLine(output, opt, depth + 1);
++          if (!writeObject([obj objectAtIndex: i], output, opt, depth + 1))
++            {
++              return NO;
++            }
++        }
++      if (count == 0)
++        {
++          writeLine(output, opt, 0);
++        }
++      writeLine(output, opt, depth);
+       [output appendString: @"]"];
+     }
+   else if ([obj isKindOfClass: NSDictionaryClass])
+     {
+-      BOOL writeComma = NO;
+-      [output appendString: @"{"];
+-      FOR_IN(id, o, obj)
+-        // Keys in dictionaries must be strings
+-        if (![o isKindOfClass: NSStringClass]) { return NO; }
+-        if (writeComma)
+-          {
+-            [output appendString: @","];
+-          }
+-        writeComma = YES;
+-        writeNewline(output, tabs);
+-        writeTabs(output, tabs);
+-        writeObject(o, output, tabs + 1);
+-        [output appendString: @": "];
+-        writeObject([obj objectForKey: o], output, tabs + 1);
+-      END_FOR_IN(obj)
+-      writeNewline(output, tabs);
+-      writeTabs(output, tabs);
+-      [output appendString: @"}"];
+-    }
+-  else if ([obj isKindOfClass: NSStringClass])
+-    {
+-      NSString  *str = (NSString*)obj;
+-      unsigned	length = [str length];
++      NSArray           *keys = [obj allKeys];
++      NSUInteger        count = [keys count];
++      NSUInteger        i;
+ 
+-      if (length == 0)
++      for (i = 0; i < count; i++)
++        {
++          if (![[keys objectAtIndex: i] isKindOfClass: NSStringClass])
++            {
++              return NO;
++            }
++        }
++      if (opt & NSJSONWritingSortedKeys)
+         {
+-          [output appendString: @"\"\""];
++          keys = [keys sortedArrayUsingFunction: compareKeys context: NULL];
+         }
+-      else
++      [output appendString: @"{"];
++      for (i = 0; i < count; i++)
+         {
+-          unsigned	size = 2;
+-          unichar	*from;
+-          unsigned	i = 0;
+-          unichar	*to;
+-          unsigned	j = 0;
+-
+-          from = NSZoneMalloc (NSDefaultMallocZone(), sizeof(unichar) * length);
+-          [str getCharacters: from];
++          id    key = [keys objectAtIndex: i];
+ 
+-          for (i = 0; i < length; i++)
++          if (i > 0)
+             {
+-              unichar	c = from[i];
+-
+-              if (c == '"' || c == '\\' || c == '\b'
+-                || c == '\f' || c == '\n' || c == '\r' || c == '\t')
+-                {
+-                  size += 2;
+-                }
+-              else if (c < 0x20 || c > 0x7f)
+-                {
+-                  size += 6;
+-                }
+-              else
+-                {
+-                  size++;
+-                }
++              [output appendString: @","];
+             }
+-
+-          to = NSZoneMalloc (NSDefaultMallocZone(), sizeof(unichar) * size);
+-          to[j++] = '"';
+-          for (i = 0; i < length; i++)
++          writeLine(output, opt, depth + 1);
++          writeString(key, output, opt);
++          [output appendString:
++            (opt & NSJSONWritingPrettyPrinted) ? @" : " : @":"];
++          if (!writeObject([obj objectForKey: key], output, opt, depth + 1))
+             {
+-              unichar	c = from[i];
+-
+-              if (c == '"' || c == '\\' || c == '\b'
+-                || c == '\f' || c == '\n' || c == '\r' || c == '\t')
+-                {
+-                  to[j++] = '\\';
+-                  switch (c)
+-                    {
+-                      case '\\': to[j++] = '\\'; break;
+-                      case '\b': to[j++] = 'b'; break;
+-                      case '\f': to[j++] = 'f'; break;
+-                      case '\n': to[j++] = 'n'; break;
+-                      case '\r': to[j++] = 'r'; break;
+-                      case '\t': to[j++] = 't'; break;
+-                      default: to[j++] = '"'; break;
+-                    }
+-                }
+-              else if (c < 0x20 || c > 0x7f)
+-                {
+-                  char	buf[5];
+-
+-                  to[j++] = '\\';
+-                  to[j++] = 'u';
+-                  sprintf(buf, "%04x", c);
+-                  to[j++] = buf[0];
+-                  to[j++] = buf[1];
+-                  to[j++] = buf[2];
+-                  to[j++] = buf[3];
+-                }
+-              else
+-                {
+-                  to[j++] = c;
+-                }
++              return NO;
+             }
+-          to[j] = '"';
+-          str = [[NSStringClass alloc] initWithCharacters: to length: size];
+-          NSZoneFree (NSDefaultMallocZone (), to);
+-          NSZoneFree (NSDefaultMallocZone (), from);
+-          [output appendString: str];
+-          [str release];
+         }
++      if (count == 0)
++        {
++          writeLine(output, opt, 0);
++        }
++      writeLine(output, opt, depth);
++      [output appendString: @"}"];
++    }
++  else if ([obj isKindOfClass: NSStringClass])
++    {
++      writeString(obj, output, opt);
+     }
+   else if (obj == boolN)
+     {
+@@ -1001,18 +1006,36 @@ writeObject(id obj, NSMutableString *output, NSInteger tabs)
+ 
+       if (strchr("csilq", *t) != 0)
+         {
+-          long long     i = [(NSNumber*)obj longLongValue];
+-
+-          [output appendFormat: @"%lld", i];
++          [output appendFormat: @"%lld", [(NSNumber*)obj longLongValue]];
+         }
+       else if (strchr("CSILQ", *t) != 0)
+-	{
+-	  unsigned long long u = [(NSNumber *)obj unsignedLongLongValue];
+-	  [output appendFormat: @"%llu", u];
+-	}
++        {
++          [output appendFormat: @"%llu", [(NSNumber*)obj unsignedLongLongValue]];
++        }
++      else if ([obj isKindOfClass: [NSDecimalNumber class]])
++        {
++          if ([obj isEqual: [NSDecimalNumber notANumber]])
++            {
++              return NO;
++            }
++          [output appendString: [obj descriptionWithLocale: nil]];
++        }
+       else
+         {
+-          [output appendFormat: @"%.17g", [(NSNumber*)obj doubleValue]];
++          double        d = [(NSNumber*)obj doubleValue];
++          int           digits = 15;
++          char          buf[40];
++
++          if (d != d || d - d != 0)
++            {
++              return NO;        // JSON has no infinity and no NaN.
++            }
++          do
++            {
++              snprintf(buf, sizeof(buf), "%.*g", digits, d);
++            }
++          while (strtod(buf, NULL) != d && ++digits <= 17);
++          [output appendFormat: @"%s", buf];
+         }
+     }
+   else if ([obj isKindOfClass: NSNullClass])
+@@ -1058,11 +1081,8 @@ writeObject(id obj, NSMutableString *output, NSInteger tabs)
+    */
+   NSMutableString *str = [[NSMutableString alloc] initWithCapacity: 4096];
+   NSData *data = nil;
+-  NSUInteger tabs;
+ 
+-  tabs = ((opt & NSJSONWritingPrettyPrinted) == NSJSONWritingPrettyPrinted) ?
+-    0 : NSIntegerMin;
+-  if (writeObject(obj, str, tabs))
++  if (writeObject(obj, str, opt, 0))
+     {
+       data = [str dataUsingEncoding: NSUTF8StringEncoding];
+       if (NULL != error)
+@@ -1089,7 +1109,9 @@ writeObject(id obj, NSMutableString *output, NSInteger tabs)
+ 
+ + (BOOL) isValidJSONObject: (id)obj
+ {
+-  return writeObject(obj, nil, NSIntegerMin);
++  return ([obj isKindOfClass: NSArrayClass]
++    || [obj isKindOfClass: NSDictionaryClass])
++    && writeObject(obj, nil, 0, 0);
+ }
+ 
+ + (id) JSONObjectWithData: (NSData *)data
 diff --git a/Source/NSPathUtilities.m b/Source/NSPathUtilities.m
 index 77f84ad..5dce813 100644
 --- a/Source/NSPathUtilities.m
 +++ b/Source/NSPathUtilities.m
-@@ -1742,2 +1742,8 @@ NSHomeDirectoryForUser(NSString *loginName)
+@@ -1740,6 +1740,12 @@ NSHomeDirectoryForUser(NSString *loginName)
+ #ifdef __ANDROID__
+   s = [[NSProcessInfo processInfo] androidFilesDir];
  #elif !defined(_WIN32)
 +  /* An app's home folder is its own, not the one of the user who runs it. */
 +  const char *own = getenv("HOME");
@@ -11,11 +392,15 @@ index 77f84ad..5dce813 100644
 +      return [[NSFileManager defaultManager] stringWithFileSystemRepresentation: own length: strlen(own)];
 +    }
  #if     defined(HAVE_GETPWNAM_R)
+   struct passwd pw;
+   struct passwd *p;
 diff --git a/Source/NSRunLoop.m b/Source/NSRunLoop.m
 index 9b13b56..04394ed 100644
 --- a/Source/NSRunLoop.m
 +++ b/Source/NSRunLoop.m
-@@ -78,2 +78,9 @@ NSRunLoopMode const NSRunLoopCommonModes = @"NSRunLoopCommonModes";
+@@ -76,6 +76,13 @@
+ NSRunLoopMode const NSDefaultRunLoopMode = @"NSDefaultRunLoopMode";
+ NSRunLoopMode const NSRunLoopCommonModes = @"NSRunLoopCommonModes";
  
 +/* Everything here runs in the default mode, so that is what the common modes stand for. */
 +static inline NSString *
@@ -25,39 +410,77 @@ index 9b13b56..04394ed 100644
 +}
 +
  static NSDate	*theFuture = nil;
-@@ -424,2 +431,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ 
+ @interface NSObject (OptionalPortRunLoop)
+@@ -422,6 +429,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ 		 extra: (void*)extra
+ 	       forMode: (NSString*)mode
  {
 +  mode = realMode(mode);
  #if HAVE_DISPATCH_MAIN_QUEUE_DRAIN_NP
-@@ -465,2 +473,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+   dispatch_main_queue_drain_np();
+ #elif HAVE__DISPATCH_MAIN_QUEUE_CALLBACK_4CF
+@@ -463,6 +471,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+    limit-date order. */
+ - (void) _addWatcher: (GSRunLoopWatcher*) item forMode: (NSString*)mode
  {
 +  mode = realMode(mode);
    GSRunLoopCtxt	*context;
-@@ -569,2 +578,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+   GSIArray	watchers;
+   unsigned	i;
+@@ -567,6 +576,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ 			     type: (RunLoopEventType)type
+ 			  forMode: (NSString*)mode
  {
 +  mode = realMode(mode);
    GSRunLoopCtxt	*context;
-@@ -626,2 +636,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ 
+   if (mode == nil)
+@@ -624,6 +634,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+                    type: (RunLoopEventType)type
+                 forMode: (NSString*)mode
  {
 +  mode = realMode(mode);
    GSRunLoopCtxt	*context;
-@@ -667,2 +678,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ 
+   if (mode == nil)
+@@ -665,6 +676,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+           watcher: (id<RunLoopEvents>)watcher
+           forMode: (NSString*)mode
  {
 +  mode = realMode(mode);
    GSRunLoopWatcher	*info;
-@@ -705,2 +717,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ 
+   if (mode == nil)
+@@ -703,6 +715,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+              forMode: (NSString*)mode
+ 		 all: (BOOL)removeAll
  {
 +  mode = realMode(mode);
    if (mode == nil)
-@@ -888,2 +901,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+     {
+       mode = [self currentMode];
+@@ -886,6 +899,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ - (void) addTimer: (NSTimer*)timer
+ 	  forMode: (NSString*)mode
  {
 +  mode = realMode(mode);
    GSRunLoopCtxt	*context;
-@@ -1398,2 +1412,3 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+   GSIArray	timers;
+   unsigned      i;
+@@ -1396,6 +1410,7 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+ - (void) addPort: (NSPort*)port
+          forMode: (NSString*)mode
  {
 +  mode = realMode(mode);
    [self addEvent: (void*)port
-@@ -1592,2 +1607,3 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+ 	    type: ET_RPORT
+ 	 watcher: (id<RunLoopEvents>)port
+@@ -1590,6 +1605,7 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+ - (void) removePort: (NSPort*)port
+             forMode: (NSString*)mode
  {
 +  mode = realMode(mode);
    [self removeEvent: (void*)port type: ET_RPORT forMode: mode all: NO];
+ }
+ 
