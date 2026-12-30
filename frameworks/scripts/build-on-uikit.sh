@@ -18,6 +18,7 @@ module() {  # name, extra flags
     -Xfrontend -disable-cross-import-overlays "$@" "${files[@]}"
 }
 # In order: a module comes after the ones that it imports. A file that needs SwiftUI and UIKit together imports _SwiftUI_UIKit itself.
+module WebKit
 module SafariServices
 module QuickLook
 module MessageUI
@@ -26,6 +27,8 @@ module AVFoundation
 module AVFAudio
 module Speech
 module AVKit
+module Photos
+module PhotosUI
 module MediaPlayer
 box2d=$(scripts/box2d.sh)
 module SpriteKit -I "$box2d/CBox2D" -L "$box2d" -lCBox2D -Xlinker --exclude-libs=ALL

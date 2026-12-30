@@ -6,7 +6,7 @@ import ImageIO
 @_exported import UniformTypeIdentifiers
 
 // What Photos and PhotosUI share: the pictures and films in one folder, which stands for the device's photo library.
-// It is the folder in SIM_PHOTOS. Without that, a few pictures are drawn into the app's caches, so that a picker is never empty.
+// It is the folder in SIM_PHOTOS. Without that, a few pictures are drawn into Photos in the app's home folder, so that a picker is never empty.
 
 /// A picture or film in the library.
 public struct _PhotoAsset: Hashable, Identifiable, Sendable {
@@ -47,7 +47,7 @@ public final class _PhotoLibrary: @unchecked Sendable {
       if let known { return known }
       let folder: URL
       if let path = ProcessInfo.processInfo.environment["SIM_PHOTOS"], !path.isEmpty { folder = URL(fileURLWithPath: path) } else {
-        folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("SimulatorPhotos")
+        folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Photos")  // UIImagePickerController looks here too
         if !FileManager.default.fileExists(atPath: folder.path) { SamplePictures.write(to: folder) }
       }
       known = folder
@@ -127,3 +127,6 @@ private enum SamplePictures {
     return context.makeImage()
   }
 }
+
+/// For UIImagePickerController, which finds this by name: makes the sample pictures if there is no library yet.
+@_cdecl("simPreparePhotos") public func _preparePhotos() { _ = _PhotoLibrary.shared.folder }

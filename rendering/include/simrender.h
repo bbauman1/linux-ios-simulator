@@ -275,6 +275,8 @@ typedef struct {
     double blur_radius;  // points, as in SR_BLUR_RADIUS
     double chroma;
     double curve[9];     // output luminance for inputs 0, 1/8 ... 1
+    double wide_radius;  // a second, wider blur mixed in by `wide_amount`; 0 for none. Only the mix is limited to 0 ... 1 then.
+    double wide_amount;
 } SrMaterial;
 typedef enum {
     SR_MATERIAL_ULTRA_THIN = 0, SR_MATERIAL_THIN, SR_MATERIAL_REGULAR, SR_MATERIAL_THICK, SR_MATERIAL_ULTRA_THICK,
@@ -293,7 +295,8 @@ SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd,
 // translucent fill. The layer tree has the same as SR_GLASS.
 typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                SR_GLASS_FROSTED = 3, /* alerts: like regular glass, but nothing behind it stays sharp */
-               SR_GLASS_LENS = 4     /* the lifted lens while a tab is dragged: bends its surroundings into the rim, with colour fringes */ } SrGlass;
+               SR_GLASS_LENS = 4     /* the lifted lens while a tab is dragged: bends its surroundings into the rim, with colour fringes */,
+               SR_GLASS_KEYBOARD = 5 /* behind the keys of the on-screen keyboard: frosted and nearly gray */ } SrGlass;
 typedef struct {
     SrRect rect;
     double corner_radius;
@@ -529,7 +532,7 @@ typedef enum {
     SR_LINE_DASH_PATTERN,   // n: none
     SR_EDGE_ANTIALIASING,   // 1: 1. CALayer.allowsEdgeAntialiasing, for square corners. UIKit's default is 0.
     SR_CONTENTS_TILED,      // 1: 0. SR_CONTENTS_CENTER repeats instead of stretching (UIImage.ResizingMode.tile)
-    SR_MATERIAL,            // 11: 0 (off). An SrMaterial, drawn below the background colour in the layer's rounded
+    SR_MATERIAL,            // 13: 0 (off). An SrMaterial, drawn below the background colour in the layer's rounded
                             // bounds. Fades with the layer's opacity, but not with a parent's.
     // Liquid Glass (UIGlassEffect, glassEffect(_:in:)), over whatever is behind this layer's rounded bounds. It draws its own
     // rim light, outline and shadow, and nothing else is needed on the layer. Contents and sublayers go on top.
@@ -552,6 +555,15 @@ typedef enum {
     // A popover's arrow, outside the layer's bounds: side (as UIPopoverArrowDirection: 1 up, 2 down, 4 left, 8 right; 0 for
     // none), where along that side its tip is, in the layer's coordinates, and how far it sticks out.
     SR_GLASS_ARROW,         // 3: 0, 0, 0
+    // Draws the sublayers several times, the first copy at the bottom (CAReplicatorLayer). Only the first copy is hit tested.
+    // Copy i (0, 1, ...) is moved by the transform i times, around the centre of the bounds, and shows
+    // its sublayers as they were i * delay seconds before, in the time of this layer. Its drawing is multiplied by the
+    // colour plus i times the offsets, each part kept within 0...1. The transform, colour, offsets and count animate.
+    SR_INSTANCE_COUNT,      // 1: 1
+    SR_INSTANCE_DELAY,      // 1: 0. Not animatable
+    SR_INSTANCE_TRANSFORM,  // 16: identity
+    SR_INSTANCE_COLOR,      // 4: opaque white
+    SR_INSTANCE_COLOR_OFFSETS, // 4: 0, for red, green, blue and alpha
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).

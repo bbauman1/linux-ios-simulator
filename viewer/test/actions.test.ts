@@ -157,3 +157,16 @@ test("an app that only runs sideways gets a turned device", async () => {
     await wide.close();
   }
 });
+
+test("a pinch is two fingers that end as far apart as asked", async () => {
+  const fingers: Record<number, [number, number][]> = {};
+  const note = ({ touchId, x, y }: { touchId: number; x: number; y: number }) => { (fingers[touchId] ??= []).push([x, y]); };
+  sim.on("agentTouch", note);
+  await perform(sim, "pinch", { x: 200, y: 400, scale: 2, rotation: 90, duration: 200 });
+  sim.off("agentTouch", note);
+  const [a, b] = Object.values(fingers) as [[number, number][], [number, number][]];
+  const line = (i: number) => [a.at(i)![0] - b.at(i)![0], a.at(i)![1] - b.at(i)![1]] as const;
+  const [start, end] = [line(0), line(-1)];
+  assert.ok(Math.abs(Math.hypot(...end) / Math.hypot(...start) - 2) < 0.001);
+  assert.ok(Math.abs(start[0] * end[0] + start[1] * end[1]) < 0.001, "turned by 90 degrees");
+});

@@ -557,6 +557,14 @@ static void materials() {
     NEAR(far[0], m.curve[0] * 255, 3);      // too far away to see any red
     NEAR(corner[0], far[0], 1);             // and no darker at the edges
     CHECK(far[3] == 255 && middle[0] > far[0] + 30 && below[0] == 0);
+    // Under the bars of iOS 27 a color also shows far away from where it is.
+    m = sr_material_system(SR_MATERIAL_SCROLL_EDGE, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
+    auto away = at(70, 20), inside = at(195, 20);
+    CHECK(away[0] > m.curve[0] * 255 + 8 && away[0] < inside[0] - 30);
+    NEAR(at(5, 20)[0], m.curve[0] * 255, 4);
+    m = sr_material_system(SR_MATERIAL_BAR, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
     // Fading shows the scene through, even though the layer has contents of its own.
     sr_layer_set_number(bar, SR_OPACITY, 0.5);
     sr_layer_set_number(bar, SR_BORDER_WIDTH, 1);
@@ -1734,8 +1742,140 @@ static void strips() {
     NEAR(most, 0, 3);
 }
 
+static void backdrop_places() {
+    // A backdrop filter away from the corner, at 3x: a frame has to draw what a plain canvas does.
+    std::vector<uint8_t> pixels[2];
+    SrLayer *root = box({{0, 0}, {200, 200}}, {1, 1, 1, 1});
+    for (int i = 0; i < 10; i++) box({{i * 20., 0}, {10, 200}}, {0, 0, 0, 1}, root);
+    SrLayer *bar = box({{70, 90}, {100, 60}}, {0, 0, 0, 0}, root);
+    sr_layer_set_number(bar, SR_BACKDROP_BLUR_RADIUS, 12);
+    for (int whole = 0; whole < 2; whole++) {
+        pixels[whole].resize(600 * 600 * 4);
+        SrContext *c = whole ? sr_context_create_bitmap_on(pixels[1].data(), 600, 600, 2400, SR_PIXELS_RGBA, 3) : sr_context_create_bitmap(600, 600, 3);
+        sr_layer_render(root, c, 0);
+        if (!whole) {
+            SrImage *i = sr_context_copy_image(c);
+            CHECK(sr_image_read_rgba(i, pixels[0].data(), 2400, true));
+            sr_release(i);
+        }
+        sr_release(c);
+    }
+    int worst = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) worst = std::max(worst, std::abs(pixels[0][i] - pixels[1][i]));
+    CHECK(worst <= 2);
+    auto at = [&](int x, int y) { return (int)pixels[0][(y * 3 * 600 + x * 3) * 4]; };
+    CHECK(at(125, 120) > 90 && at(125, 120) < 165);  // blurred
+    CHECK(at(25, 120) == 0 || at(25, 120) == 255); CHECK(at(125, 40) == 0 || at(125, 40) == 255);
+    sr_release(root);
+}
+static void moving_photos() {
+    // While a photo moves, copies at quarters of a pixel are drawn. Once it rests, it looks as if it had never moved.
+    std::vector<uint8_t> rgba(512 * 512 * 4);
+    for (int y = 0; y < 512; y++) for (int x = 0; x < 512; x++) {
+        uint8_t *p = &rgba[(y * 512 + x) * 4];
+        p[0] = (uint8_t)(x / 2), p[1] = (uint8_t)(y / 2), p[2] = (uint8_t)(127 + 120 * std::sin(x * .05) * std::sin(y * .05)), p[3] = 255;
+    }
+    auto photo = [&] { return sr_image_create_rgba(rgba.data(), 512, 512, 512 * 4, true, 1); };
+    auto shot = [&](SrImage *i, bool move) {
+        SrLayer *root = box({{0, 0}, {120, 120}}, {1, 1, 1, 1}), *l = box({{10, 10}, {90, 90}}, none, root);
+        sr_layer_set_image(l, i);
+        SrSurface *s = sr_surface_create(120, 120, 2);
+        double y = 40.37;
+        for (int k = move ? 0 : 20; k < 25; k++) {
+            y = k < 20 ? 60.37 - k * 1.013 : 40.37;
+            const double at[2] = {55, y};
+            sr_layer_set(l, SR_POSITION, at, 2);
+            sr_layer_set_number(root, SR_CORNER_RADIUS, k % 2 * .001);  // so that each frame is drawn
+            sr_surface_render(s, root, k, {1, 1, 1, 1});
+        }
+        SrImage *copy = sr_surface_copy_image(s);
+        Pixels p = read(copy);
+        sr_release(copy); sr_release(s); sr_release(root);
+        return p;
+    };
+    SrImage *a = photo(), *b = photo();
+    Pixels moved = shot(a, true), still = shot(b, false);
+    int worst = 0;
+    for (size_t i = 0; i < moved.v.size(); i++) worst = std::max(worst, std::abs(moved.v[i] - still.v[i]));
+    CHECK(worst <= 1);
+    sr_release(a); sr_release(b);
+
+    // One far larger than the screen, of which only a part is kept: at rest, moving slowly, and far away from what was kept.
+    for (const double step : {0., .33, 40.}) {
+        SrImage *big[2] = {photo(), photo()};
+        const double places = step ? 12 : 4;
+        Pixels last[2];
+        for (int fresh = 0; fresh < 2; fresh++) {
+            SrLayer *root = box({{0, 0}, {300, 300}}, {1, 1, 1, 1}), *l = box({{-500, -400}, {1500.5, 1300}}, none, root);
+            sr_layer_set_image(l, big[fresh]);
+            sr_layer_set_number(l, SR_CONTENTS_GRAVITY, SR_GRAVITY_RESIZE);
+            SrSurface *s = sr_surface_create(300, 300, 2);
+            for (int k = fresh ? (int)places - 1 : 0; k < places; k++) {
+                const double at[2] = {250.2 + k * step, 250 - k * step};
+                sr_layer_set(l, SR_POSITION, at, 2);
+                sr_layer_set_number(root, SR_CORNER_RADIUS, k % 2 * .001);
+                sr_surface_render(s, root, k, {1, 1, 1, 1});
+            }
+            SrImage *copy = sr_surface_copy_image(s);
+            last[fresh] = read(copy);
+            sr_release(copy); sr_release(s); sr_release(root);
+        }
+        worst = 0;
+        for (size_t i = 0; i < last[0].v.size(); i++) worst = std::max(worst, std::abs(last[0].v[i] - last[1].v[i]));
+        std::printf("large photo, step %g: at most %d apart\n", step, worst);
+        CHECK(worst <= (step ? 6 : 1));
+        sr_release(big[0]); sr_release(big[1]);
+    }
+}
+static void copies_of_layers() {
+    SrLayer *root = box({{0, 0}, {100, 100}}, {1, 1, 1, 1});
+    SrLayer *many = box({{0, 0}, {100, 100}}, {0, 0, 0, 0}, root);
+    SrLayer *dot = box({{45, 5}, {10, 10}}, {1, 1, 1, 1}, many);
+    // Four copies, each a quarter turn on around the centre.
+    const double turn[16] = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const double first[4] = {1, 0, 0, 1}, more[4] = {-.25, .25, 0, 0};
+    sr_layer_set_number(many, SR_INSTANCE_COUNT, 4);
+    sr_layer_set(many, SR_INSTANCE_TRANSFORM, turn, 16);
+    sr_layer_set(many, SR_INSTANCE_COLOR, first, 4);
+    sr_layer_set(many, SR_INSTANCE_COLOR_OFFSETS, more, 4);
+    Pixels p = render(root, 100, 100, 1);
+    CHECK(is(p.at(50, 10), 255, 0, 0)); CHECK(is(p.at(90, 50), 191, 64, 0)); CHECK(is(p.at(50, 90), 128, 128, 0)); CHECK(is(p.at(10, 50), 64, 191, 0));
+    CHECK(is(p.at(50, 50), 255, 255, 255));
+    CHECK(sr_layer_hit_test(root, sr_point(50, 10), NAN) == dot); CHECK(sr_layer_hit_test(root, sr_point(90, 50), NAN) == many);
+    // A shadow falls behind every copy, and fading is for all of them at once.
+    sr_layer_set_number(many, SR_OPACITY, .5);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(50, 10), 255, 127, 127)); CHECK(is(p.at(10, 50), 159, 223, 127));
+    sr_layer_set_number(many, SR_OPACITY, 1);
+    sr_layer_set_number(many, SR_SHADOW_OPACITY, 1); sr_layer_set_number(many, SR_SHADOW_RADIUS, 0);
+    const double down[2] = {0, 12};
+    sr_layer_set(many, SR_SHADOW_OFFSET, down, 2);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(50, 22), 0, 0, 0)); CHECK(is(p.at(90, 62), 0, 0, 0)); CHECK(is(p.at(10, 62), 0, 0, 0));
+    sr_layer_set_number(many, SR_SHADOW_OPACITY, 0);
+    sr_layer_set_number(many, SR_INSTANCE_COUNT, 0);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(50, 10), 255, 255, 255));
+    // Later copies run behind.
+    const double white[4] = {1, 1, 1, 1}, none[4] = {0, 0, 0, 0}, right[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 0, 0, 1};
+    sr_layer_set_number(many, SR_INSTANCE_COUNT, 3);
+    sr_layer_set_number(many, SR_INSTANCE_DELAY, .25);
+    sr_layer_set(many, SR_INSTANCE_TRANSFORM, right, 16);
+    sr_layer_set(many, SR_INSTANCE_COLOR, white, 4);
+    sr_layer_set(many, SR_INSTANCE_COLOR_OFFSETS, none, 4);
+    sr_layer_set_rect(dot, SR_BOUNDS, sr_rect(0, 0, 10, 10));
+    const double at[2] = {10, 10}, black[4] = {0, 0, 0, 1};
+    sr_layer_set(dot, SR_POSITION, at, 2);
+    sr_layer_set(dot, SR_BACKGROUND_COLOR, black, 4);
+    SrAnimation *fade = number(SR_OPACITY, 0, 1, 1);
+    sr_layer_add_animation(dot, fade, "fade", 0);
+    sr_release(fade);
+    p = render(root, 100, 100, 1, .5);
+    CHECK(is(p.at(10, 10), 128, 128, 128)); CHECK(is(p.at(30, 10), 191, 191, 191)); CHECK(is(p.at(50, 10), 255, 255, 255));
+    sr_release(root);
+}
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); copies_of_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

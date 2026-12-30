@@ -24,7 +24,7 @@ namespace {
 constexpr int kSteps = 256 * 4;
 
 // Adds the remapped colors of n pixels to three rows of sums.
-SR_CLONES void add_remapped(const uint32_t *__restrict row, int n, const float *__restrict curve, float chroma, int red, int blue,
+SR_CLONES void add_remapped(const uint32_t *__restrict row, int n, const float *__restrict curve, float chroma, float low, float high, int red, int blue,
                             float *__restrict sr, float *__restrict sg, float *__restrict sb) {
     constexpr int kRun = 64;
     int index[kRun];
@@ -39,7 +39,7 @@ SR_CLONES void add_remapped(const uint32_t *__restrict row, int n, const float *
             t[i] = -chroma * l;
         }
         for (int i = 0; i < m; i++) t[i] += curve[index[i]];
-        auto limit = [](float v) { v = v < 0 ? 0 : v; return v > 255 ? 255 : v; };
+        auto limit = [low, high](float v) { v = v < low ? low : v; return v > high ? high : v; };
         for (int i = 0; i < m; i++) {
             sr[from + i] += limit(t[i] + chroma * r[i]);
             sg[from + i] += limit(t[i] + chroma * g[i]);
@@ -90,10 +90,51 @@ Planes turned(Planes &p) {
     return out;
 }
 
+// Blurs by s of its own cells.
+void blur_planes(Planes &p, float s) {
+    std::vector<float> g((size_t)std::ceil(3 * s) + 1);
+    for (size_t i = 0; i < g.size(); i++) g[i] = std::exp(-0.5f * i * i / (s * s));
+    Planes side = turned(p), done(p.h, p.w);
+    blur_rows(side, done, g);
+    side = turned(done);
+    blur_rows(side, p, g);
+}
+// Where pixel i of a picture lies between cells of `cell` pixels.
+void place(int i, int cell, int cells, int &at, int &next, float &t) {
+    float p = std::clamp((i + 0.5f) / cell - 0.5f, 0.0f, (float)(cells - 1));
+    at = std::min((int)p, cells - 1), next = std::min(at + 1, cells - 1), t = p - at;
+}
+// The average of every n by n cells.
+Planes shrunk(Planes &p, int n) {
+    Planes out((p.w + n - 1) / n, (p.h + n - 1) / n);
+    for (int k = 0; k < 3; k++) for (int y = 0; y < p.h; y++) {
+        const float *from = p.row(k, y);
+        float *to = out.row(k, y / n);
+        const float rows = (float)(std::min(p.h, (y / n + 1) * n) - y / n * n);
+        for (int x = 0; x < p.w; x++) to[x / n] += from[x] / (rows * (float)(std::min(p.w, (x / n + 1) * n) - x / n * n));
+    }
+    return out;
+}
+void mix_in(Planes &p, Planes &wide, int cell, float amount) {
+    std::vector<int> at(p.w), next(p.w);
+    std::vector<float> t(p.w), a(p.w), b(p.w);
+    for (int x = 0; x < p.w; x++) place(x, cell, wide.w, at[x], next[x], t[x]);
+    for (int k = 0; k < 3; k++) for (int y = 0; y < p.h; y++) {
+        int above, below;
+        float ty;
+        place(y, cell, wide.h, above, below, ty);
+        widen_row(a.data(), p.w, wide.row(k, above), at.data(), next.data(), t.data());
+        widen_row(b.data(), p.w, wide.row(k, below), at.data(), next.data(), t.data());
+        float *to = p.row(k, y);
+        for (int x = 0; x < p.w; x++) to[x] = std::clamp((1 - amount) * to[x] + amount * (a[x] + ty * (b[x] - a[x])), 0.0f, 255.0f);
+    }
+}
+
 void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint origin, SkBitmap &out, float sigma) {
     const int red = out.colorType() == kRGBA_8888_SkColorType ? 0 : 16, blue = 16 - red;
     const int w = out.width(), h = out.height();
     const int cell = std::clamp((int)(sigma / 3), 1, 16), cw = (w + cell - 1) / cell, ch = (h + cell - 1) / cell;
+    const bool two = material.wide_amount > 0 && material.wide_radius > 0 && material.blur_radius > 0;
     float curve[kSteps + 2];
     for (int i = 0; i <= kSteps + 1; i++) {
         float x = std::min((float)i / kSteps, 1.0f) * 8;
@@ -115,7 +156,7 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
                 if (covered) std::copy_n(row, right - left, padded.begin() + left);
                 row = padded.data();
             }
-            add_remapped(row, w, curve, (float)material.chroma, red, blue, sums.row(0, 0), sums.row(1, 0), sums.row(2, 0));
+            add_remapped(row, w, curve, (float)material.chroma, two ? -1e6f : 0, two ? 1e6f : 255, red, blue, sums.row(0, 0), sums.row(1, 0), sums.row(2, 0));
         }
         for (int k = 0; k < 3; k++) {
             const float *from = sums.row(k, 0);
@@ -131,21 +172,20 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
     if (sigma > 0.3f) {
         // Averaging over cells and blending between them already blurs a little.
         const float s = std::sqrt(sigma * sigma - (cell * cell - 1) / 4.0f) / cell;
-        std::vector<float> g((size_t)std::ceil(3 * s) + 1);
-        for (size_t i = 0; i < g.size(); i++) g[i] = std::exp(-0.5f * i * i / (s * s));
-        Planes side = turned(small), done(ch, cw);
-        blur_rows(side, done, g);
-        side = turned(done);
-        blur_rows(side, small, g);
-    }
+        if (two) {
+            // From an even smaller copy.
+            const float reach = sigma * (float)(material.wide_radius / material.blur_radius) / cell;
+            const int n = std::clamp((int)(reach / 3), 1, 32);
+            Planes wide = shrunk(small, n);
+            blur_planes(wide, std::sqrt(reach * reach - (n * n - 1) / 4.0f) / n);
+            blur_planes(small, s);
+            mix_in(small, wide, n, (float)material.wide_amount);
+        } else blur_planes(small, s);
+    } else if (two) for (float &v : small.data) v = std::clamp(v, 0.0f, 255.0f);
     // Back to full size.
-    auto place = [cell](int i, int cells, int &at, int &next, float &t) {
-        float p = std::clamp((i + 0.5f) / cell - 0.5f, 0.0f, (float)(cells - 1));
-        at = std::min((int)p, cells - 1), next = std::min(at + 1, cells - 1), t = p - at;
-    };
     std::vector<int> at(w), next(w);
     std::vector<float> t(w);
-    for (int x = 0; x < w; x++) place(x, cw, at[x], next[x], t[x]);
+    for (int x = 0; x < w; x++) place(x, cell, cw, at[x], next[x], t[x]);
     // The two rows of cells around a row of pixels, at full width.
     Planes above(w, 1), below(w, 1);
     int have_above = -1, have_below = -1;
@@ -155,7 +195,7 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
     for (int y = 0; y < h; y++) {
         int a, b;
         float ty;
-        place(y, ch, a, b, ty);
+        place(y, cell, ch, a, b, ty);
         if (have_above != a) {
             if (have_below == a) std::swap(above.data, below.data), std::swap(have_above, have_below);
             else widen(above, a);
@@ -260,26 +300,26 @@ void draw_material(SkCanvas *canvas, const SrMaterial &m, const SkRect &area, fl
 SrMaterial sr_material_system(SrMaterialKind kind, bool dark) {
     static const SrMaterial table[][2] = {
         // ultra thin
-        {{22.5, 0.551, {0.3449, 0.4282, 0.5070, 0.5879, 0.6665, 0.7440, 0.8175, 0.8913, 0.9621}},
-         {22.5, 0.550, {0.1224, 0.1840, 0.2510, 0.3188, 0.3919, 0.4648, 0.5395, 0.6159, 0.6961}}},
+        {{22.5, 0.551, {0.3449, 0.4282, 0.5070, 0.5879, 0.6665, 0.7440, 0.8175, 0.8913, 0.9621}, 0, 0},
+         {22.5, 0.550, {0.1224, 0.1840, 0.2510, 0.3188, 0.3919, 0.4648, 0.5395, 0.6159, 0.6961}, 0, 0}},
         // thin
-        {{29.5, 0.541, {0.5549, 0.6223, 0.6837, 0.7382, 0.7846, 0.8325, 0.8732, 0.9135, 0.9593}},
-         {29.5, 0.540, {0.1230, 0.1689, 0.2131, 0.2554, 0.2962, 0.3372, 0.3834, 0.4323, 0.4881}}},
+        {{29.5, 0.541, {0.5549, 0.6223, 0.6837, 0.7382, 0.7846, 0.8325, 0.8732, 0.9135, 0.9593}, 0, 0},
+         {29.5, 0.540, {0.1230, 0.1689, 0.2131, 0.2554, 0.2962, 0.3372, 0.3834, 0.4323, 0.4881}, 0, 0}},
         // regular
-        {{29.5, 0.375, {0.7726, 0.7895, 0.8166, 0.8471, 0.8782, 0.9099, 0.9367, 0.9540, 0.9619}},
-         {29.5, 0.374, {0.1229, 0.1734, 0.2077, 0.2349, 0.2505, 0.2663, 0.2802, 0.2988, 0.3259}}},
+        {{29.5, 0.375, {0.7726, 0.7895, 0.8166, 0.8471, 0.8782, 0.9099, 0.9367, 0.9540, 0.9619}, 0, 0},
+         {29.5, 0.374, {0.1229, 0.1734, 0.2077, 0.2349, 0.2505, 0.2663, 0.2802, 0.2988, 0.3259}, 0, 0}},
         // thick
-        {{45, 0.178, {0.9142, 0.9176, 0.9287, 0.9374, 0.9501, 0.9569, 0.9650, 0.9661, 0.9591}},
-         {45, 0.180, {0.1190, 0.1437, 0.1553, 0.1620, 0.1656, 0.1639, 0.1614, 0.1538, 0.1474}}},
+        {{45, 0.178, {0.9142, 0.9176, 0.9287, 0.9374, 0.9501, 0.9569, 0.9650, 0.9661, 0.9591}, 0, 0},
+         {45, 0.180, {0.1190, 0.1437, 0.1553, 0.1620, 0.1656, 0.1639, 0.1614, 0.1538, 0.1474}, 0, 0}},
         // ultra thick: Apple draws it exactly like thick on iOS 18.0
-        {{45, 0.178, {0.9142, 0.9176, 0.9287, 0.9374, 0.9501, 0.9569, 0.9650, 0.9661, 0.9591}},
-         {45, 0.180, {0.1190, 0.1437, 0.1553, 0.1620, 0.1656, 0.1639, 0.1614, 0.1538, 0.1474}}},
+        {{45, 0.178, {0.9142, 0.9176, 0.9287, 0.9374, 0.9501, 0.9569, 0.9650, 0.9661, 0.9591}, 0, 0},
+         {45, 0.180, {0.1190, 0.1437, 0.1553, 0.1620, 0.1656, 0.1639, 0.1614, 0.1538, 0.1474}, 0, 0}},
         // bar and systemChromeMaterial
-        {{22.5, 0.275, {0.6984, 0.7628, 0.8267, 0.8879, 0.9417, 0.9816, 1.0018, 1.0008, 0.9724}},
-         {22.5, 0.500, {0.0762, 0.1713, 0.2339, 0.2727, 0.2939, 0.3042, 0.3111, 0.3203, 0.3425}}},
-        // scroll edge: fitted by eye to a few colors of test-apps/06-store-swiftui on iOS 27.2
-        {{4, 0.42, {0.58, 0.66, 0.74, 0.81, 0.875, 0.925, 0.955, 0.975, 1}},
-         {4, 0.42, {0.032, 0.085, 0.14, 0.195, 0.25, 0.29, 0.32, 0.34, 0.36}}},
+        {{22.5, 0.275, {0.6984, 0.7628, 0.8267, 0.8879, 0.9417, 0.9816, 1.0018, 1.0008, 0.9724}, 0, 0},
+         {22.5, 0.500, {0.0762, 0.1713, 0.2339, 0.2727, 0.2939, 0.3042, 0.3111, 0.3203, 0.3425}, 0, 0}},
+        // scroll edge: a straight line, fitted to test-apps/13-grids-swiftui and 14-glass on iOS 27.2 within 2 of 255
+        {{3, 0.619, {0.5300, 0.5934, 0.6568, 0.7201, 0.7835, 0.8469, 0.9103, 0.9736, 1.0370}, 30, 0.602},
+         {3, 0.501, {0.0190, 0.0705, 0.1220, 0.1735, 0.2250, 0.2765, 0.3280, 0.3795, 0.4310}, 30, 0.516}},
     };
     int k = (int)kind;
     return table[k < SR_MATERIAL_ULTRA_THIN || k > SR_MATERIAL_SCROLL_EDGE ? SR_MATERIAL_REGULAR : k][dark ? 1 : 0];

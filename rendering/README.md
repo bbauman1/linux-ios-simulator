@@ -65,6 +65,7 @@ shadow. Nothing else is needed on that layer; contents and sublayers go on top.
 | `UIGlassEffect(style: .regular)`, `.glassEffect(.regular)`, bars, buttons, search fields | `SR_GLASS_REGULAR` |
 | `.clear` | `SR_GLASS_CLEAR` |
 | Alerts, menus, sheets, popovers | `SR_GLASS_FROSTED` |
+| Behind the keys of the on-screen keyboard | `SR_GLASS_KEYBOARD` |
 | A sheet's rounder bottom corners | `SR_GLASS_BOTTOM_RADIUS` |
 | A popover's arrow | `SR_GLASS_ARROW` |
 | What the selected tab turns into under a finger | `SR_GLASS_LENS` |
