@@ -1,5 +1,6 @@
 #include "kept.h"
 #include "frame.h"
+#include "gradient_rows.h"
 
 #include "include/core/SkBlender.h"
 #include "include/core/SkColorFilter.h"
@@ -143,6 +144,10 @@ private:
             add('G', key, at);
         } else if (name && (!std::strcmp(name, "SkRecordedDrawable") || !std::strcmp(name, "SrWhole"))) {
             d->draw(this);
+        } else if (is_rows(d)) {
+            const SkRect r = this->getTotalMatrix().mapRect(d->getBounds()).makeOffset(-from_);
+            const int at[4] = {near(r.left()), near(r.top()), near(r.right()), near(r.bottom())};
+            add('g', rows_key(d), at);
         } else {
             known = false;
         }

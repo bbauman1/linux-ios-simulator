@@ -543,3 +543,105 @@ private func slerp(_ a: simd_quatd, _ b: simd_quatd, _ t: Double) -> simd_quatd 
   if Swift.abs(whole) < 1e-6 { return .init(vector: simd_normalize(simd_mix(a.vector, b.vector, t))) }
   return .init(vector: a.vector * (sin((1 - t) * angle) / whole) + b.vector * (sin(t * angle) / whole))
 }
+
+// The most used functions of Vectors.swift once more, for these types alone. An app built without optimization can't make a
+// generic function fit its types: each call then takes about half a microsecond, and a loop over pixels takes seconds.
+@inlinable public func simd_dot(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { (a * b).sum() }
+@inlinable public func simd_dot(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { (a * b).sum() }
+@inlinable public func simd_dot(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> Double { (a * b).sum() }
+@inlinable public func dot(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { (a * b).sum() }
+@inlinable public func dot(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { (a * b).sum() }
+@inlinable public func dot(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> Double { (a * b).sum() }
+@inlinable public func simd_length_squared(_ a: SIMD2<Double>) -> Double { (a * a).sum() }
+@inlinable public func simd_length_squared(_ a: SIMD3<Double>) -> Double { (a * a).sum() }
+@inlinable public func simd_length_squared(_ a: SIMD4<Double>) -> Double { (a * a).sum() }
+@inlinable public func length_squared(_ a: SIMD2<Double>) -> Double { (a * a).sum() }
+@inlinable public func length_squared(_ a: SIMD3<Double>) -> Double { (a * a).sum() }
+@inlinable public func length_squared(_ a: SIMD4<Double>) -> Double { (a * a).sum() }
+@inlinable public func simd_length(_ a: SIMD2<Double>) -> Double { (a * a).sum().squareRoot() }
+@inlinable public func simd_length(_ a: SIMD3<Double>) -> Double { (a * a).sum().squareRoot() }
+@inlinable public func simd_length(_ a: SIMD4<Double>) -> Double { (a * a).sum().squareRoot() }
+@inlinable public func length(_ a: SIMD2<Double>) -> Double { (a * a).sum().squareRoot() }
+@inlinable public func length(_ a: SIMD3<Double>) -> Double { (a * a).sum().squareRoot() }
+@inlinable public func length(_ a: SIMD4<Double>) -> Double { (a * a).sum().squareRoot() }
+@inlinable public func simd_distance_squared(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { simd_length_squared(a - b) }
+@inlinable public func simd_distance_squared(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { simd_length_squared(a - b) }
+@inlinable public func simd_distance_squared(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> Double { simd_length_squared(a - b) }
+@inlinable public func distance_squared(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { simd_length_squared(a - b) }
+@inlinable public func distance_squared(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { simd_length_squared(a - b) }
+@inlinable public func distance_squared(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> Double { simd_length_squared(a - b) }
+@inlinable public func simd_distance(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { simd_length(a - b) }
+@inlinable public func simd_distance(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { simd_length(a - b) }
+@inlinable public func simd_distance(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> Double { simd_length(a - b) }
+@inlinable public func distance(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { simd_length(a - b) }
+@inlinable public func distance(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { simd_length(a - b) }
+@inlinable public func distance(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> Double { simd_length(a - b) }
+@inlinable public func simd_normalize(_ a: SIMD2<Double>) -> SIMD2<Double> { a / simd_length(a) }
+@inlinable public func simd_normalize(_ a: SIMD3<Double>) -> SIMD3<Double> { a / simd_length(a) }
+@inlinable public func simd_normalize(_ a: SIMD4<Double>) -> SIMD4<Double> { a / simd_length(a) }
+@inlinable public func normalize(_ a: SIMD2<Double>) -> SIMD2<Double> { a / simd_length(a) }
+@inlinable public func normalize(_ a: SIMD3<Double>) -> SIMD3<Double> { a / simd_length(a) }
+@inlinable public func normalize(_ a: SIMD4<Double>) -> SIMD4<Double> { a / simd_length(a) }
+@inlinable public func simd_project(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { b * (simd_dot(a, b) / simd_dot(b, b)) }
+@inlinable public func simd_project(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { b * (simd_dot(a, b) / simd_dot(b, b)) }
+@inlinable public func simd_project(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { b * (simd_dot(a, b) / simd_dot(b, b)) }
+@inlinable public func project(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { b * (simd_dot(a, b) / simd_dot(b, b)) }
+@inlinable public func project(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { b * (simd_dot(a, b) / simd_dot(b, b)) }
+@inlinable public func project(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { b * (simd_dot(a, b) / simd_dot(b, b)) }
+@inlinable public func simd_reflect(_ a: SIMD2<Double>, _ n: SIMD2<Double>) -> SIMD2<Double> { a - n * (2 * simd_dot(a, n)) }
+@inlinable public func simd_reflect(_ a: SIMD3<Double>, _ n: SIMD3<Double>) -> SIMD3<Double> { a - n * (2 * simd_dot(a, n)) }
+@inlinable public func simd_reflect(_ a: SIMD4<Double>, _ n: SIMD4<Double>) -> SIMD4<Double> { a - n * (2 * simd_dot(a, n)) }
+@inlinable public func reflect(_ a: SIMD2<Double>, n: SIMD2<Double>) -> SIMD2<Double> { simd_reflect(a, n) }
+@inlinable public func reflect(_ a: SIMD3<Double>, n: SIMD3<Double>) -> SIMD3<Double> { simd_reflect(a, n) }
+@inlinable public func reflect(_ a: SIMD4<Double>, n: SIMD4<Double>) -> SIMD4<Double> { simd_reflect(a, n) }
+@inlinable public func simd_abs(_ a: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: -a, where: a .< 0) }
+@inlinable public func simd_abs(_ a: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: -a, where: a .< 0) }
+@inlinable public func simd_abs(_ a: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: -a, where: a .< 0) }
+@inlinable public func abs(_ a: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: -a, where: a .< 0) }
+@inlinable public func abs(_ a: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: -a, where: a .< 0) }
+@inlinable public func abs(_ a: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: -a, where: a .< 0) }
+@inlinable public func simd_sign(_ a: SIMD2<Double>) -> SIMD2<Double> { SIMD2<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
+@inlinable public func simd_sign(_ a: SIMD3<Double>) -> SIMD3<Double> { SIMD3<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
+@inlinable public func simd_sign(_ a: SIMD4<Double>) -> SIMD4<Double> { SIMD4<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
+@inlinable public func sign(_ a: SIMD2<Double>) -> SIMD2<Double> { SIMD2<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
+@inlinable public func sign(_ a: SIMD3<Double>) -> SIMD3<Double> { SIMD3<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
+@inlinable public func sign(_ a: SIMD4<Double>) -> SIMD4<Double> { SIMD4<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
+@inlinable public func simd_min(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .< a) }
+@inlinable public func simd_min(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .< a) }
+@inlinable public func simd_min(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .< a) }
+@inlinable public func min(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .< a) }
+@inlinable public func min(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .< a) }
+@inlinable public func min(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .< a) }
+@inlinable public func simd_max(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .> a) }
+@inlinable public func simd_max(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .> a) }
+@inlinable public func simd_max(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .> a) }
+@inlinable public func max(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .> a) }
+@inlinable public func max(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .> a) }
+@inlinable public func max(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .> a) }
+@inlinable public func simd_clamp(_ a: SIMD2<Double>, _ low: SIMD2<Double>, _ high: SIMD2<Double>) -> SIMD2<Double> { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_clamp(_ a: SIMD3<Double>, _ low: SIMD3<Double>, _ high: SIMD3<Double>) -> SIMD3<Double> { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_clamp(_ a: SIMD4<Double>, _ low: SIMD4<Double>, _ high: SIMD4<Double>) -> SIMD4<Double> { simd_min(simd_max(a, low), high) }
+@inlinable public func clamp(_ a: SIMD2<Double>, min: SIMD2<Double>, max: SIMD2<Double>) -> SIMD2<Double> { simd_clamp(a, min, max) }
+@inlinable public func clamp(_ a: SIMD3<Double>, min: SIMD3<Double>, max: SIMD3<Double>) -> SIMD3<Double> { simd_clamp(a, min, max) }
+@inlinable public func clamp(_ a: SIMD4<Double>, min: SIMD4<Double>, max: SIMD4<Double>) -> SIMD4<Double> { simd_clamp(a, min, max) }
+@inlinable public func clamp(_ a: SIMD2<Double>, min: Double, max: Double) -> SIMD2<Double> { simd_clamp(a, SIMD2<Double>(repeating: min), SIMD2<Double>(repeating: max)) }
+@inlinable public func clamp(_ a: SIMD3<Double>, min: Double, max: Double) -> SIMD3<Double> { simd_clamp(a, SIMD3<Double>(repeating: min), SIMD3<Double>(repeating: max)) }
+@inlinable public func clamp(_ a: SIMD4<Double>, min: Double, max: Double) -> SIMD4<Double> { simd_clamp(a, SIMD4<Double>(repeating: min), SIMD4<Double>(repeating: max)) }
+@inlinable public func simd_mix(_ a: SIMD2<Double>, _ b: SIMD2<Double>, _ t: SIMD2<Double>) -> SIMD2<Double> { a + (b - a) * t }
+@inlinable public func simd_mix(_ a: SIMD3<Double>, _ b: SIMD3<Double>, _ t: SIMD3<Double>) -> SIMD3<Double> { a + (b - a) * t }
+@inlinable public func simd_mix(_ a: SIMD4<Double>, _ b: SIMD4<Double>, _ t: SIMD4<Double>) -> SIMD4<Double> { a + (b - a) * t }
+@inlinable public func simd_mix(_ a: SIMD2<Double>, _ b: SIMD2<Double>, _ t: Double) -> SIMD2<Double> { a + (b - a) * t }
+@inlinable public func simd_mix(_ a: SIMD3<Double>, _ b: SIMD3<Double>, _ t: Double) -> SIMD3<Double> { a + (b - a) * t }
+@inlinable public func simd_mix(_ a: SIMD4<Double>, _ b: SIMD4<Double>, _ t: Double) -> SIMD4<Double> { a + (b - a) * t }
+@inlinable public func mix(_ a: SIMD2<Double>, _ b: SIMD2<Double>, t: SIMD2<Double>) -> SIMD2<Double> { simd_mix(a, b, t) }
+@inlinable public func mix(_ a: SIMD3<Double>, _ b: SIMD3<Double>, t: SIMD3<Double>) -> SIMD3<Double> { simd_mix(a, b, t) }
+@inlinable public func mix(_ a: SIMD4<Double>, _ b: SIMD4<Double>, t: SIMD4<Double>) -> SIMD4<Double> { simd_mix(a, b, t) }
+@inlinable public func mix(_ a: SIMD2<Double>, _ b: SIMD2<Double>, t: Double) -> SIMD2<Double> { simd_mix(a, b, t) }
+@inlinable public func mix(_ a: SIMD3<Double>, _ b: SIMD3<Double>, t: Double) -> SIMD3<Double> { simd_mix(a, b, t) }
+@inlinable public func mix(_ a: SIMD4<Double>, _ b: SIMD4<Double>, t: Double) -> SIMD4<Double> { simd_mix(a, b, t) }
+@inlinable public func simd_smoothstep(_ low: SIMD2<Double>, _ high: SIMD2<Double>, _ a: SIMD2<Double>) -> SIMD2<Double> { let t = simd_clamp((a - low) / (high - low), .zero, .one); return t * t * (SIMD2<Double>(repeating: 3) - 2 * t) }
+@inlinable public func simd_smoothstep(_ low: SIMD3<Double>, _ high: SIMD3<Double>, _ a: SIMD3<Double>) -> SIMD3<Double> { let t = simd_clamp((a - low) / (high - low), .zero, .one); return t * t * (SIMD3<Double>(repeating: 3) - 2 * t) }
+@inlinable public func simd_smoothstep(_ low: SIMD4<Double>, _ high: SIMD4<Double>, _ a: SIMD4<Double>) -> SIMD4<Double> { let t = simd_clamp((a - low) / (high - low), .zero, .one); return t * t * (SIMD4<Double>(repeating: 3) - 2 * t) }
+@inlinable public func smoothstep(_ a: SIMD2<Double>, edge0: SIMD2<Double>, edge1: SIMD2<Double>) -> SIMD2<Double> { simd_smoothstep(edge0, edge1, a) }
+@inlinable public func smoothstep(_ a: SIMD3<Double>, edge0: SIMD3<Double>, edge1: SIMD3<Double>) -> SIMD3<Double> { simd_smoothstep(edge0, edge1, a) }
+@inlinable public func smoothstep(_ a: SIMD4<Double>, edge0: SIMD4<Double>, edge1: SIMD4<Double>) -> SIMD4<Double> { simd_smoothstep(edge0, edge1, a) }

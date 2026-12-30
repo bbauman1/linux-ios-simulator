@@ -36,6 +36,8 @@ SrSurface *screen = sr_surface_create(402, 874, 3);
 // each frame:
 sr_layer_tick(root, now);                                  // ends animations, runs completions
 if (sr_surface_render(screen, root, now, white)) { ... }   // false: nothing changed
+// Or on the engine's own thread, while the app prepares the next frame:
+if (sr_surface_render_start(screen, root, now, white, done, user)) { ... }  // calls done(user) when the pixels are there
 sr_surface_write_png(screen, "frame.png");                 // or sr_surface_pixels() for streaming
 ```
 

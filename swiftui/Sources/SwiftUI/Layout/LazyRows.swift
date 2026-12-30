@@ -111,6 +111,25 @@ extension CGRect {
     fileprivate func end(_ axis: Axis) -> CGFloat { axis == .vertical ? maxY : maxX }
 }
 
+/// The lines of a grid with sections. A header or footer has a line of its own, and each section starts a new one.
+@MainActor struct SectionLines {
+    private(set) var ranges: [Range<Int>] = [], lines: [Int] = []
+    /// Nil where lines are simply full: with one column, or without sections.
+    init?(_ items: [LayoutItem], columns: Int) {
+        guard columns > 1, items.contains(where: { $0.section != nil }) else { return nil }
+        lines.reserveCapacity(items.count)
+        var last: SectionTrait?
+        for (index, item) in items.enumerated() {
+            let section = item.section
+            if let line = ranges.last, line.count < columns, section?.id == last?.id, section?.role ?? .row == .row, last?.role ?? .row == .row {
+                ranges[ranges.count - 1] = line.lowerBound..<index + 1
+            } else { ranges.append(index..<index + 1) }
+            lines.append(ranges.count - 1)
+            last = section
+        }
+    }
+}
+
 /// What a lazy container remembers while its content changes.
 @MainActor final class LazyMemory {
     /// The last known heights of lines, by the id of their first row.
@@ -127,7 +146,7 @@ extension CGRect {
         let rect: CGRect, drawing: Int, drawn: Set<Int>
         func origin(of id: Int, _ frame: CGRect) -> CGPoint? {
             guard let index = rows.indices[id] else { return nil }
-            let start = rect.start(plan.axis) + plan.tops[index / plan.columns]
+            let start = rect.start(plan.axis) + plan.tops[plan.line(of: index)]
             return plan.axis == .vertical ? CGPoint(x: frame.minX, y: start) : CGPoint(x: start, y: frame.minY)
         }
     }
@@ -150,15 +169,29 @@ final class LazyLinesItem: LayoutItem {
     @MainActor fileprivate final class Rows {
         private let items: [LayoutItem]
         private(set) lazy var indices = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
-        /// The last row of each section, by the section's id.
+        /// The first row of each section after its header, and its last one, by the section's id.
+        private(set) lazy var starts = Dictionary(items.enumerated().compactMap { index, item in item.section.flatMap { $0.role == .header ? nil : ($0.id, index) } }, uniquingKeysWith: { a, _ in a })
         private(set) lazy var ends = Dictionary(items.enumerated().compactMap { index, item in item.section.map { ($0.id, index) } }, uniquingKeysWith: { _, b in b })
         nonisolated init(_ items: [LayoutItem]) { self.items = items }
+        private var lines: [Int: SectionLines?] = [:]
+        func lines(_ columns: Int) -> SectionLines? {
+            if let known = lines[columns] { return known }
+            let new = SectionLines(items, columns: columns)
+            lines[columns] = .some(new)
+            return new
+        }
     }
     /// Where the lines are when they are offered one length. `width` is that length across, `heights` go along the axis.
     @MainActor fileprivate final class Plan {
         let width: CGFloat, offered: CGFloat?, columns: Int, axis: Axis
+        let sections: SectionLines?, items: Int
         var heights: [CGFloat] = [], isKnown: [Bool] = [], spacings: [ViewSpacing?] = [], tops: [CGFloat] = [], height: CGFloat = 0, fixed: [Int] = [], fullWidth: CGFloat
-        init(width: CGFloat, offered: CGFloat?, columns: Int, axis: Axis) { (self.width, self.offered, self.columns, self.axis, fullWidth) = (width, offered, columns, axis, width) }
+        init(width: CGFloat, offered: CGFloat?, columns: Int, axis: Axis, sections: SectionLines?, items: Int) {
+            (self.width, self.offered, self.columns, self.axis, self.sections, self.items, fullWidth) = (width, offered, columns, axis, sections, items, width)
+        }
+        var lineCount: Int { sections?.ranges.count ?? (items + columns - 1) / columns }
+        func line(of index: Int) -> Int { sections?.lines[index] ?? index / columns }
+        func range(_ line: Int) -> Range<Int> { sections?.ranges[line] ?? line * columns..<min((line + 1) * columns, items) }
         func arrange(_ spacing: CGFloat?) {
             tops.removeAll(keepingCapacity: true)
             let usual = spacing == nil ? spacings.first { $0 != nil } ?? nil : nil
@@ -183,7 +216,7 @@ final class LazyLinesItem: LayoutItem {
         super.init(id: id)
     }
 
-    private func range(_ line: Int, _ plan: Plan) -> Range<Int> { line * plan.columns..<min((line + 1) * plan.columns, items.count) }
+    private func range(_ line: Int, _ plan: Plan) -> Range<Int> { plan.range(line) }
     private func isDeferred(_ line: Int, _ plan: Plan) -> Bool { items[range(line, plan)].allSatisfy { $0 is DeferredItem } }
     /// Returns whether the line, or the space around it, is not as high as assumed.
     @discardableResult private func measure(_ line: Int, _ plan: Plan) -> Bool {
@@ -204,10 +237,11 @@ final class LazyLinesItem: LayoutItem {
     }
     private func plan(_ offered: CGFloat?) -> Plan {
         if let known = plans[offered] { return known }
-        let plan = Plan(width: layout.length(items, offered: offered), offered: offered, columns: max(1, layout.columns(in: offered)), axis: axis)
+        let columns = max(1, layout.columns(in: offered))
+        let plan = Plan(width: layout.length(items, offered: offered), offered: offered, columns: columns, axis: axis, sections: rows.lines(columns), items: items.count)
         let other = axis == .horizontal ? plans.values.first { $0.columns == plan.columns } : nil
         plans[offered] = plan
-        let count = (items.count + plan.columns - 1) / plan.columns
+        let count = plan.lineCount
         plan.heights = Array(repeating: 0, count: count)
         plan.isKnown = Array(repeating: false, count: count)
         plan.spacings = Array(repeating: nil, count: count)
@@ -219,7 +253,7 @@ final class LazyLinesItem: LayoutItem {
         var assumed = memory.estimate
         for line in 0..<count {
             if !isDeferred(line, plan) { plan.fixed.append(line); measure(line, plan) }
-            else if let height = memory.heights[items[line * plan.columns].id] { plan.heights[line] = height }
+            else if let height = memory.heights[items[plan.range(line).lowerBound].id] { plan.heights[line] = height }
             else {
                 if assumed == nil { measure(line, plan); assumed = plan.heights[line] } else { plan.heights[line] = assumed! }
             }
@@ -272,7 +306,7 @@ final class LazyLinesItem: LayoutItem {
             if !sample.isEmpty {
                 let estimate = sample.reduce(0) { $0 + plan.heights[$1] } / CGFloat(sample.count)
                 memory.estimate = estimate
-                for line in plan.heights.indices where !plan.isKnown[line] && memory.heights[items[line * plan.columns].id] == nil && plan.heights[line] != estimate {
+                for line in plan.heights.indices where !plan.isKnown[line] && memory.heights[items[plan.range(line).lowerBound].id] == nil && plan.heights[line] != estimate {
                     plan.heights[line] = estimate
                     hasChanged = true
                 }
@@ -300,13 +334,14 @@ final class LazyLinesItem: LayoutItem {
         var lines = Set(near).union(plan.fixed)
         let isMoving = host.isMoving
         // While things move, those that were there stay.
-        if isMoving { for id in memory.drawn { if let index = rows.indices[id] { lines.insert(index / plan.columns) } } }
+        if isMoving { for id in memory.drawn { if let index = rows.indices[id] { lines.insert(plan.line(of: index)) } } }
         var context = context
         let report = context.reportChild
         context.reportChild = nil
         if isVertical {
             let rows = rows
-            context.sectionEnd = { id in rows.ends[id].map { corner.y + plan.tops[$0 / plan.columns] + plan.heights[$0 / plan.columns] } }
+            context.sectionEnd = { id in rows.ends[id].map { corner.y + plan.tops[plan.line(of: $0)] + plan.heights[plan.line(of: $0)] } }
+            context.sectionStart = { id in rows.starts[id].map { corner.y + plan.tops[plan.line(of: $0)] } }
         }
         func place(_ cell: (origin: CGPoint, size: CGSize), _ line: Int) -> CGRect {
             if !isVertical { return CGRect(origin: rect.origin + CGPoint(x: plan.tops[line] + cell.origin.x, y: cell.origin.y), size: cell.size) }
@@ -348,7 +383,7 @@ final class LazyLinesItem: LayoutItem {
         guard let plan = plans.values.first(where: { abs($0.fullWidth - rect.size[cross]) < 0.01 }) else { return nil }
         let index = keys[key] ?? (building ? items.firstIndex { ($0 as? DeferredItem).map { Self.has(key, $0) } ?? false } : nil)
         guard let index else { return nil }
-        let line = index / plan.columns
+        let line = plan.line(of: index)
         if axis == .horizontal { return CGRect(x: rect.minX + plan.tops[line], y: rect.minY, width: plan.heights[line], height: rect.height) }
         return CGRect(x: rect.minX, y: rect.minY + plan.tops[line], width: rect.width, height: plan.heights[line])
     }

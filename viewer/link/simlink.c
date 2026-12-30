@@ -36,9 +36,10 @@ struct simlink {
     /* Frames are compared and sent on a thread of their own, so the app can draw the next one meanwhile. */
     pthread_t thread;
     pthread_mutex_t lock;
+    pthread_mutex_t writing; /* held for each whole message, as the app writes from its thread, too */
     pthread_cond_t moved;
     int has_thread, ending, waiting, sending; /* guarded by lock */
-    struct { uint32_t *pixels; int width, height; size_t at; } next, current; /* `at` is the place in `shared`, or 0 */
+    struct { uint32_t *pixels; int width, height; size_t at; } drawing, next, current; /* `at` is the place in `shared`, or 0 */
     /* Memory that the server reads too: two words, then a page further on room for two pictures. */
     uint8_t *shared;
     size_t shared_size, picture_size;
@@ -210,8 +211,10 @@ static int write_message(simlink *l, const char *json, const void *payload, size
     size_t n = strlen(json);
     put_u32(head, (uint32_t)n);
     put_u32(head + 4, (uint32_t)payload_len);
-    if (write_all(l, head, 8) || write_all(l, json, n)) return -1;
-    return write_all(l, payload, payload_len);
+    pthread_mutex_lock(&l->writing);
+    int failed = write_all(l, head, 8) || write_all(l, json, n) || write_all(l, payload, payload_len);
+    pthread_mutex_unlock(&l->writing);
+    return failed ? -1 : 0;
 }
 
 /* Frames that were presented before arrive before this. */
@@ -250,6 +253,7 @@ simlink *simlink_connect(const char *path) {
     }
     l->fd = fd;
     pthread_mutex_init(&l->lock, NULL);
+    pthread_mutex_init(&l->writing, NULL);
     pthread_cond_init(&l->moved, NULL);
     return l;
 }
@@ -266,9 +270,11 @@ void simlink_close(simlink *l) {
     }
     pthread_cond_destroy(&l->moved);
     pthread_mutex_destroy(&l->lock);
+    pthread_mutex_destroy(&l->writing);
     close(l->fd);
     free(l->in);
     free(l->text);
+    if (!l->drawing.at) free(l->drawing.pixels);
     if (!l->next.at) free(l->next.pixels);
     if (!l->current.at) free(l->current.pixels);
     if (l->shared) munmap(l->shared, l->shared_size);
@@ -599,7 +605,7 @@ static uint32_t *pack_rows(const uint32_t *pixels, int stride, const area *a, ui
  * It names the file in SIMLINK_FRAMES. The first word there is the number of the last picture it has read. The second
  * is 1 while whole pictures suit it, which is when no viewer is connected: those get the short form over the network. ---- */
 
-enum { PICTURES = 4096, OWN_WAIT = 2000 /* ms */ };
+enum { PICTURES = 4096 };
 
 /* Before the first frame. Without shared memory, all goes through the socket. */
 static void share_memory(simlink *l, size_t picture) {
@@ -607,7 +613,7 @@ static void share_memory(simlink *l, size_t picture) {
     int fd = path && *path ? open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW) : -1;
     if (fd < 0) return;
     picture = (picture + 4095) & ~(size_t)4095;
-    size_t size = PICTURES + picture * 2;
+    size_t size = PICTURES + picture * 3;
     /* Room is taken now, because running out of it later would end the app. */
     uint8_t *at = posix_fallocate(fd, 0, (off_t)size) ? MAP_FAILED : mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     close(fd);
@@ -620,6 +626,8 @@ static void share_memory(simlink *l, size_t picture) {
     l->next.pixels = (uint32_t *)(void *)(at + PICTURES);
     l->current.at = PICTURES + picture;
     l->current.pixels = (uint32_t *)(void *)(at + PICTURES + picture);
+    l->drawing.at = PICTURES + picture * 2;
+    l->drawing.pixels = (uint32_t *)(void *)(at + PICTURES + picture * 2);
 }
 
 static int takes_pictures(simlink *l) {
@@ -634,9 +642,11 @@ static void send_picture(simlink *l, int y0, int y1) {
              "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[0,%d,%d,%d],\"shared\":%zu,\"number\":%u}",
              w, l->current.height, y0, w, y1 - y0, l->current.at + (size_t)y0 * (size_t)w * 4, number);
     if (write_message(l, l->frame_json, NULL, 0)) return;
-    for (int waited = 0; !l->closed && atomic_load((_Atomic uint32_t *)(void *)l->shared) != number; waited++) {
-        /* A server that is stuck may still read this later, when it has changed. So start over with a whole frame. */
-        if (waited == OWN_WAIT * 10) { l->width = 0; return; }
+    /* However long that takes: a picture that is used again too early would arrive with parts of a later one. */
+    for (int waited = 1; !l->closed && atomic_load((_Atomic uint32_t *)(void *)l->shared) != number; waited++) {
+        /* The app may be waiting for this thread, so nobody else would notice that the server is gone. */
+        struct pollfd end = { .fd = l->fd };
+        if (waited % 1000 == 0 && poll(&end, 1, 0) > 0 && end.revents & (POLLHUP | POLLERR | POLLNVAL)) l->closed = 1;
         usleep(100);
     }
 }
@@ -645,7 +655,7 @@ static void compare_and_send(simlink *l) {
     area *areas = l->areas;
     char *json = l->frame_json;
     const size_t cap = sizeof l->frame_json;
-    const uint32_t *pixels = l->current.pixels;
+    uint32_t *pixels = l->current.pixels;
     int w = l->current.width, h = l->current.height, n, shift = 0;
     int fresh = !l->hashes || w != l->width || h != l->height;
     size_t hashes = (size_t)BLOCKS * (size_t)h * sizeof *l->hashes;
@@ -663,11 +673,16 @@ static void compare_and_send(simlink *l) {
     uint64_t *swap = l->old_hashes;
     l->old_hashes = l->hashes;
     l->hashes = swap;
-    for (int y = 0; y < h; y++)
+    for (int y = 0; y < h; y++) {
+        /* Drawing can leave an opaque pixel a step short of it. */
+        uint32_t *row = pixels + (size_t)y * (size_t)w, all = ~0u;
+        for (int x = 0; x < w; x++) all &= row[x];
+        if (all >> 24 != 0xFF) for (int x = 0; x < w; x++) row[x] |= 0xFF000000u;
         for (int b = 0; b < BLOCKS; b++) {
             int x = block_start(w, b);
-            l->hashes[(size_t)b * (size_t)h + (size_t)y] = hash_row(pixels + (size_t)y * (size_t)w + x, block_start(w, b + 1) - x);
+            l->hashes[(size_t)b * (size_t)h + (size_t)y] = hash_row(row + x, block_start(w, b + 1) - x);
         }
+    }
     if (fresh) n = -1;
     else {
         if (!memcmp(l->hashes, l->old_hashes, hashes)) return;
@@ -730,43 +745,53 @@ static void finish_sending(simlink *l) {
     pthread_mutex_unlock(&l->lock);
 }
 
-int simlink_send_frame(simlink *l, const void *pixels, int w, int h, size_t stride,
-                       simlink_pixel_format format) {
-    if (w <= 0 || h <= 0 || stride < (size_t)w * 4) return -1;
-    if (l->closed) return -1;
+void *simlink_begin_frame(simlink *l, int w, int h) {
+    if (w <= 0 || h <= 0 || l->closed) return NULL;
+    size_t size = (size_t)w * (size_t)h * 4;
     if (!l->has_thread) {
-        share_memory(l, (size_t)w * (size_t)h * 4);
-        if (pthread_create(&l->thread, NULL, send_frames, l)) return -1;
+        share_memory(l, size);
+        if (pthread_create(&l->thread, NULL, send_frames, l)) return NULL;
         l->has_thread = 1;
     }
+    /* The thread only knows `next` and `current`. */
+    if (!l->drawing.pixels || l->drawing.width != w || l->drawing.height != h) {
+        if (!l->drawing.at || size > l->picture_size) {
+            if (!l->drawing.at) free(l->drawing.pixels);
+            l->drawing.at = 0;
+            l->drawing.pixels = malloc(size);
+        }
+        l->drawing.width = w;
+        l->drawing.height = h;
+    }
+    return l->drawing.pixels;
+}
+
+int simlink_end_frame(simlink *l) {
+    if (!l->drawing.pixels || !l->has_thread) return -1;
     /* One frame may be on its way and one may wait. That paces the app to what the server can take. */
     pthread_mutex_lock(&l->lock);
     while (l->waiting) pthread_cond_wait(&l->moved, &l->lock);
-    pthread_mutex_unlock(&l->lock);
-    /* The thread only takes `next` while `waiting` is set. */
-    if (!l->next.pixels || l->next.width != w || l->next.height != h) {
-        size_t size = (size_t)w * (size_t)h * 4;
-        if (!l->next.at || size > l->picture_size) {
-            if (!l->next.at) free(l->next.pixels);
-            l->next.at = 0;
-            l->next.pixels = malloc(size);
-        }
-        l->next.width = w;
-        l->next.height = h;
-        if (!l->next.pixels) return -1;
-    }
-    for (int y = 0; y < h; y++) {
-        const uint32_t *from = (const uint32_t *)((const uint8_t *)pixels + (size_t)y * stride);
-        uint32_t *to = l->next.pixels + (size_t)y * (size_t)w;
-        if (format == SIMLINK_BGRA8)
-            for (int x = 0; x < w; x++) to[x] = (from[x] & 0x0000FF00u) | (from[x] & 0x00FF0000u) >> 16 | (from[x] & 0xFFu) << 16 | 0xFF000000u;
-        else for (int x = 0; x < w; x++) to[x] = from[x] | 0xFF000000u;
-    }
-    pthread_mutex_lock(&l->lock);
+    __typeof__(l->next) drawn = l->drawing;
+    l->drawing = l->next;
+    l->next = drawn;
     l->waiting = 1;
     pthread_cond_broadcast(&l->moved);
     pthread_mutex_unlock(&l->lock);
     return l->closed ? -1 : 0;
+}
+
+int simlink_send_frame(simlink *l, const void *pixels, int w, int h, size_t stride,
+                       simlink_pixel_format format) {
+    if (w <= 0 || h <= 0 || stride < (size_t)w * 4) return -1;
+    uint32_t *to = simlink_begin_frame(l, w, h);
+    if (!to) return -1;
+    for (int y = 0; y < h; y++, to += w) {
+        const uint32_t *from = (const uint32_t *)((const uint8_t *)pixels + (size_t)y * stride);
+        if (format == SIMLINK_BGRA8)
+            for (int x = 0; x < w; x++) to[x] = (from[x] & 0x0000FF00u) | (from[x] & 0x00FF0000u) >> 16 | (from[x] & 0xFFu) << 16 | 0xFF000000u;
+        else for (int x = 0; x < w; x++) to[x] = from[x] | 0xFF000000u;
+    }
+    return simlink_end_frame(l);
 }
 
 int simlink_serve(simlink *l, const simlink_event *e) {

@@ -38,6 +38,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     case "find": UINavigationController(rootViewController: SearchableStripesViewController(title: "Find"))
     case "expand": SearchTabsController(activatesSearch: true)
     case "toolbar": ToolbarController()
+    case "keyboard-menu": KeyboardMenuController(title: "Keyboard")
     case "flip": UINavigationController(rootViewController: FlipController())
     case "turned": TurnedController()
     case "faded": FadedController()

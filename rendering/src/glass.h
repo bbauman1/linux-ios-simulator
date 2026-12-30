@@ -1,6 +1,7 @@
 // Liquid Glass, drawn straight into pixels. See glass.cpp.
 #pragma once
 #include "internal.h"
+#include <atomic>
 
 #include "include/core/SkBitmap.h"
 
@@ -32,7 +33,7 @@ struct GlassStyle {
 struct GlassCache {
     struct Data;
     std::unique_ptr<Data> data;
-    float luminance = -1;  // average brightness behind the glass, 0...1; -1 before the first frame
+    std::atomic<float> luminance = -1;  // average brightness behind the glass, 0...1; -1 before the first frame
     GlassCache();
     ~GlassCache();
 };

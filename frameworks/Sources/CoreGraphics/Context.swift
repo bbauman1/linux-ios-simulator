@@ -189,9 +189,9 @@ public final class CGContext {
     public func setBlendMode(_ mode: CGBlendMode) { sr_context_set_blend_mode(ref, SrBlendMode(UInt32(mode.rawValue))) }
     public func setShouldAntialias(_ on: Bool) { sr_context_set_antialias(ref, on) }
     public func setAllowsAntialiasing(_ on: Bool) { if !on { sr_context_set_antialias(ref, false) } }
-    /// The offset is in base space, where y points up.
+    /// The offset is in base space, where y points up, and down in the contexts of UIKit.
     public func setShadow(offset: CGSize, blur: CGFloat, color shadow: CGColor?) {
-        sr_context_set_shadow(ref, SrSize(width: Double(offset.width), height: -Double(offset.height)), Double(blur), shadow.map(color) ?? SrColor())
+        sr_context_set_shadow(ref, SrSize(width: Double(offset.width), height: Double(_simOwner == nil ? -offset.height : offset.height)), Double(blur), shadow.map(color) ?? SrColor())
     }
     public func setShadow(offset: CGSize, blur: CGFloat) { setShadow(offset: offset, blur: blur, color: CGColor(gray: 0, alpha: 1.0 / 3)) }
 

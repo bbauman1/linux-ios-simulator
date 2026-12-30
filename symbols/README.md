@@ -3,11 +3,10 @@
 Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
 someone other than Apple.
 
-- 1,693 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- 1,788 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
 - `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
   listed name, and for `a` to `z` and `0` to `50`.
-- 15 of the names are stand-ins: a related picture, not what the name says (`humidity` is a half-filled drop).
-  Lookup reports them as `SIM_SYMBOL_STAND_IN`.
+- One name, `bonjour`, is a stand-in: a related picture, because the real one is a company mark. Lookup reports stand-ins as `SIM_SYMBOL_STAND_IN`.
 - Any other name gives a dashed box with a question mark, and `SIM_SYMBOL_MISSING`.
 
 ## Using it
@@ -23,8 +22,13 @@ sim_symbol_draw(context, &symbol, &tint, 1);
 ```
 
 Outlines are vectors and take any colour, so draw them at the final size instead of scaling a bitmap.
-Names ending in an enclosure and names with a badge have two layers, for palette and hierarchical colours. The badge is in front.
+Names ending in an enclosure, and names with a badge or a slash, have two layers for palette and hierarchical colours. The badge
+or slash is in front.
 For multicolour icons `SIM_SYMBOL_BADGE_SIGN` gives the sign on a badge by itself, to fill with white.
+
+For `Image(systemName: "wifi", variableValue: 0.5)` call `sim_symbol_set_value(&symbol, 0.5)` after the lookup. `sim_symbol_draw`
+then draws the parts that are off at 30% opacity. Without it, visit them with `sim_symbol_visit_off`. How many steps each name has, and
+the 30%, were measured on iOS 27.2 with `scripts/measure-layers.swift`; which parts belong to a step is our choice (`VARIABLE` in `scripts/generate.py`).
 
 ## Sizes
 
@@ -83,8 +87,9 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 
 - The drawings differ from Apple's on purpose. Style and size are close, details are not.
 - Solid icons without inner lines look the same at every weight.
-- Slashes are part of the main layer, so they take its colour in palette mode.
-  The colours of multicolour icons are up to the caller.
-- No variable values (`speaker.wave.3` at 50%), symbol effects, or mirroring for right-to-left languages.
+- About 280 of the 870 names with several palette layers on iOS have them here, namely badges, slashes and variable values. The colours of multicolour icons are up to the caller.
+- Variable values do nothing for the 21 names that iOS fills smoothly (`heart`, `thermometer`), for `ellipsis.bubble.fill` and two
+  like it, and for a few charts. `rainbow`, `humidity`, `wand.and.rays` and five others have fewer steps than on iOS.
+- No symbol effects, or mirroring for right-to-left languages.
 - Names were checked against iOS 27.2, including shapes such as `carrot.circle`, which iOS lacks. Those count as missing here too.
   Names that only other iOS versions have are not covered.

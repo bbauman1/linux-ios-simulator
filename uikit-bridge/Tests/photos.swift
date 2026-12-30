@@ -3,8 +3,11 @@ import PhotosUI
 import UIKit
 
 // The photo library and its pickers
+@_silgen_name("tapsim_on_question") func onQuestion(_ handler: (@convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void)?)
+@_silgen_name("tapsim_answer_question") func answerQuestion(_ identifier: UnsafePointer<CChar>, _ allowed: Int32)
 @main struct Test {
-    @MainActor static func main() { UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(App.self)) }
+    // Nobody is here to answer the question for access.
+    @MainActor static func main() { setenv("SIM_PHOTOS_ACCESS", "allow", 1); UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(App.self)) }
 }
 class App: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
@@ -28,6 +31,7 @@ class Page: UIViewController, PHPickerViewControllerDelegate, UIImagePickerContr
 
     func run() async {
         check("not asked", PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined && PHAsset.fetchAssets(with: nil).count == 0)
+        onQuestion { id, _, _, _, _ in answerQuestion(id, 1) }  // the user allows it
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite); check("asked", status == .authorized && PHPhotoLibrary.authorizationStatus() == .authorized, status)
 
         // Fetching

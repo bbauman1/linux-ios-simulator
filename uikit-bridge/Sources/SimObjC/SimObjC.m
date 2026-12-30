@@ -152,6 +152,16 @@ void so_add_protocol(void *c, const char *n) { Protocol *p = objc_getProtocol(n)
 bool so_is_peer(void *o) { return IsPeerClass(object_getClass((id)o)); }
 bool so_is_peer_class(void *c) { return IsPeerClass((Class)c); }
 so_ref so_swift(void *o) { return *Slot((id)o); }
+extern size_t object_getRetainCount_np(id);
+extern BOOL objc_release_fast_no_destroy_np(id);
+// One count is the Swift half's own. The others, such as that of a pool the object is still in, become counts on that half.
+static void MoveCounts(id o, void *swift, size_t n) {
+  for (size_t i = 1; i < n; i++) { swift_retain(swift); objc_release_fast_no_destroy_np(o); }
+}
+void so_move_counts(void *o, void *swift) {
+  size_t n = object_getRetainCount_np((id)o);
+  if (n <= 1 << 20) MoveCounts((id)o, swift, n);
+}
 // The runtime only clears weak references by itself for classes that count for themselves.
 extern BOOL objc_delete_weak_refs(id);
 void so_set_swift(void *o, so_ref s) { if (!s) objc_delete_weak_refs((id)o); *Slot((id)o) = s; }
@@ -204,15 +214,12 @@ static Class Shared(Class c) {
   objc_setAssociatedObject((id)c, &kShared, (id)(fits ? s : Root()), OBJC_ASSOCIATION_ASSIGN);
   return fits ? s : Nil;
 }
-extern size_t object_getRetainCount_np(id);
-extern BOOL objc_release_fast_no_destroy_np(id);
 bool so_share(void *p, void *swift) {
   id o = (id)p;
   Class c = [NSThread isMainThread] ? Shared(object_getClass(o)) : Nil;
   size_t n = object_getRetainCount_np(o);
   if (!c || n == 0 || n > 1 << 20) return false;
-  // One count is the Swift half's own. The others become counts on it.
-  for (size_t i = 1; i < n; i++) { swift_retain(swift); objc_release_fast_no_destroy_np(o); }
+  MoveCounts(o, swift, n);
   *Half(o) = swift;
   // An object with associated values, such as an accessibility label, has a hidden class of its own that holds them. It must stay.
   Class own = *(Class *)o;

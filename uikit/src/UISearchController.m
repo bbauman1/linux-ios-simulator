@@ -357,11 +357,13 @@
   CGFloat w = self.bounds.size.width, m = _simInBar ? 16 : 8, y = _simInBar ? 0 : 10 + (_prompt ? 18 : 0), c = ceil(_cancel.titleLabel.intrinsicContentSize.width);
   _inside.frame = self.bounds;
   _inside.clipsToBounds = NO;
-  _searchTextField.frame = CGRectMake(m, y, MAX(0, w - 2 * m - (_showsCancelButton ? c + 11 : 0)), _simInBar ? MIN(36, self.bounds.size.height) : 36);
+  const CGRect field = CGRectMake(m, y, MAX(0, w - 2 * m - (_showsCancelButton ? c + 11 : 0)), _simInBar ? MIN(36, self.bounds.size.height) : 36);
+  // Only the bar's own subviews are mirrored for it, and the field lies one deeper.
+  _searchTextField.frame = self.simRTL ? CGRectMake(w - CGRectGetMaxX(field), field.origin.y, field.size.width, field.size.height) : field;
   _behind.frame = self.bounds;
   _line.frame = CGRectMake(m, 6, w - 2 * m, 18);
   _scope.frame = CGRectMake(m, y + 36 + (_simInBar ? 10 : 8), MAX(0, w - 2 * m), 32);
-  _book.frame = CGRectMake(CGRectGetMaxX(_searchTextField.frame) - 34, y, 30, 36);
+  _book.frame = CGRectMake(CGRectGetMaxX(field) - 34, y, 30, 36);
   if (_cancel) _cancel.frame = CGRectMake(_showsCancelButton ? w - m - c : w, y + 2, c, 30);
 }
 - (NSArray *)simAccessibilityChildren {

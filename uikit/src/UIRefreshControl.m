@@ -2,7 +2,7 @@
 
 // Measured on iOS 18: the room it takes, how far the content has to come down, and where the spinner's middle is.
 // With a title there is more room, and everything takes longer in proportion.
-static const CGFloat kRoom = 60, kTitled = 244.0 / 3, kBeyond = 111, kPull = 170, kMiddle = 24.85, kTitledMiddle = 35.5;
+static const CGFloat kRoom = 181.0 / 3, kTitled = 244.0 / 3, kBeyond = 111, kPull = 170, kMiddle = 24.85, kTitledMiddle = 35.5;
 // How dark each spoke is after each pull, of 144.
 static const struct { CGFloat pull; unsigned char dark[8]; } kFill[] = {
   {28, {0, 0, 0, 0, 0, 0, 0, 0}}, {50, {16, 2, 0, 0, 0, 0, 0, 0}}, {69.1, {37, 9, 0, 0, 0, 0, 0, 0}}, {83.4, {56, 22, 0, 0, 0, 0, 0, 0}},
@@ -16,7 +16,7 @@ static const struct { CGFloat pull; unsigned char dark[8]; } kFill[] = {
 @end
 @implementation UIRefreshControl { __weak UIScrollView *_scroll; UILabel *_title; CGFloat _pulled; int _turn; BOOL _armed, _ending; NSTimeInterval _began; double _spun; }
 - (instancetype)initWithFrame:(CGRect)f {
-  if ((self = [super initWithFrame:CGRectMake(f.origin.x, f.origin.y, f.size.width, kRoom)])) { self.opaque = NO; _armed = YES; self.accessibilityLabel = @"Refresh"; }
+  if ((self = [super initWithFrame:CGRectMake(f.origin.x, f.origin.y, f.size.width, 60)])) { self.opaque = NO; _armed = YES; self.accessibilityLabel = @"Refresh"; }
   return self;
 }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, self.simWhole); }

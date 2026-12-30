@@ -487,6 +487,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 #pragma mark Host
 
 static SrSurface *gSurface;
+static BOOL gHasNewPixels;  // a started frame that the status bar hasn't looked at
 static double gTime;
 static NSMutableDictionary<NSNumber *, UITouch *> *gTouches;
 
@@ -548,6 +549,8 @@ static void Turn(SIMDevice d) {
   NSMutableArray<UIScrollView *> *resting = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) CollectResting(w, resting);
   gDevice = d;
+  sr_drawing_wait();
+  gHasNewPixels = NO;
   if (gSurface) { sr_release(gSurface); gSurface = NULL; }
   [UIView performWithoutAnimation:^{
     gApp.simScreenLayer.bounds = UIScreen.mainScreen.bounds;
@@ -695,8 +698,12 @@ void SIMHostSwipe(CGPoint a, CGPoint b, NSTimeInterval d) {
   SIMHostTouch(UITouchPhaseEnded, 0, b);
   SIMHostAdvance(0);
 }
-BOOL SIMRender(void) {
+SrSurface *SIMScreenSurface(void) {
   if (!gSurface) gSurface = sr_surface_create(gDevice.width, gDevice.height, gDevice.scale);
+  return gSurface;
+}
+BOOL SIMRender(void) {
+  SIMScreenSurface();
   CALayer *root = gApp.simScreenLayer;
   BOOL drew = sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   int64_t row = 0;
@@ -705,7 +712,25 @@ BOOL SIMRender(void) {
   sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   return YES;
 }
-SrSurface *SIMScreenSurface(void) { return gSurface; }
+BOOL SIMRenderStart(void *(*memory)(int32_t width, int32_t height), SrDone done, void *user) {
+  SrSurface *s = SIMScreenSurface();
+  CALayer *root = gApp.simScreenLayer;
+  sr_drawing_wait();
+  // The status bar follows the page of the frame before, because this one isn't drawn yet. It also looks at the last frame before
+  // things rest, since the host asks again after each one. If the bar itself ever made it change back and forth, that ends here.
+  static int again;
+  if (gHasNewPixels) {
+    gHasNewPixels = NO;
+    int64_t row = 0;
+    const void *pixels = sr_surface_pixels(s, &row);
+    if (again >= 3) again = 0;
+    else if (SIMStatusBarFollows(pixels, row)) { again++; [root simDisplayTree]; }
+    else again = 0;
+  }
+  int32_t width = sr_surface_pixel_width(s);
+  sr_surface_set_pixels(s, memory(width, sr_surface_pixel_height(s)), (int64_t)width * 4);
+  return gHasNewPixels = sr_surface_render_start(s, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1), done, user);
+}
 void SIMHostType(NSString *text) {
   if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
   // One character at a time, so that delegates see each change.

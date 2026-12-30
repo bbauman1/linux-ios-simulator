@@ -16,6 +16,9 @@ UIKIT_EXTERN void UIGraphicsAddPDFContextDestinationAtPoint(NSString *name, CGPo
 UIKIT_EXTERN void UIGraphicsSetPDFContextDestinationForRect(NSString *name, CGRect rect);
 
 @interface UIGraphicsPDFRendererFormat : UIGraphicsRendererFormat
+// Again, so that Swift knows them as formats of PDF files
++ (instancetype)defaultFormat;
++ (instancetype)preferredFormat;
 /// Title, Author, Subject, Keywords and Creator are written; passwords and permissions are not.
 @property(nonatomic, copy) NSDictionary<NSString *, id> *documentInfo;
 @end
