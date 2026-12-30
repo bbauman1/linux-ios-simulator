@@ -248,6 +248,10 @@ public struct MLTensor: Sendable, CustomStringConvertible, CustomReflectable {
     return picked(placesInOrder(shape, steps).map { $0 + start }, shape)
   }
 
+  /// `tensor[..., 0]`: all axes that the other ranges leave, then these.
+  public subscript(rest: UnboundedRange, ranges: any MLTensorRangeExpression...) -> MLTensor {
+    let (places, size) = selection([_MLTensorRangeValue(_range: .rest)] + ranges); return picked(places, size)
+  }
   public subscript(ranges: (any MLTensorRangeExpression)?...) -> MLTensor {
     get { let (places, size) = selection(ranges); return picked(places, size) }
     set {

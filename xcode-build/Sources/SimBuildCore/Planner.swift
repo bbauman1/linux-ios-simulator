@@ -639,6 +639,12 @@ public final class Planner {
                     .contains(where: { readText($0)?.contains(#/[#@]import\s+(<UIKit/|UIKit;)/#) == true }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
+                // SwiftUI brings UIKit along, and Swift finds members through the imports of a module's other files. So files without
+                // either import can use these.
+                if texts.contains(where: { $0.contains(#/\bui(Color|Image):|\bNSAttributedString\.DocumentType\b/#) && !ImportReport.imports("UIKit", $0) }),
+                   texts.contains(where: { ImportReport.imports("SwiftUI", $0) }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
+                }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
                 if texts.contains(where: { $0.contains("MTL") || $0.contains("CAMetal") }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
                     let needsLayer = texts.contains { $0.contains("CAMetal") }

@@ -52,7 +52,8 @@ enum StringSymbols {
     static func symbol(_ key: String) -> String {
         let plain = key.replacing(placeholder) { $0.0 == "%%" ? "%%" : " " }
         var words: [String] = [], last: Character = " "
-        for c in plain {
+        // "You've" is one word.
+        for c in plain where c != "'" && c != "’" {
             defer { last = c }
             guard c.isLetter || c.isNumber else { continue }
             let starts = !(last.isLetter || last.isNumber) || (last.isNumber != c.isNumber) || (last.isLowercase && c.isUppercase)

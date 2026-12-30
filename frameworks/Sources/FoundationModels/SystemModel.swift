@@ -9,7 +9,7 @@ import FoundationNetworking
 @Observable public final class SystemLanguageModel: LanguageModel, @unchecked Sendable {
   public struct UseCase: Equatable, Sendable { let name: String; public static let general = Self(name: "general"), contentTagging = Self(name: "contentTagging") }
   public struct Guardrails: Sendable { let name: String; public static let `default` = Self(name: "default"), permissiveContentTransformations = Self(name: "permissiveContentTransformations") }
-  public struct Adapter: Sendable { public init(name: String) throws { throw LanguageModelSession.GenerationError.assetsUnavailable(.init(debugDescription: "There are no adapters")) } }
+  public struct Adapter: Sendable { public init(name: String) throws { throw LanguageModelSession.GenerationError.assetsUnavailable(.init(debugDescription: "There are no adapters")) }; public init(fileURL: URL) throws { throw LanguageModelSession.GenerationError.assetsUnavailable(.init(debugDescription: "Adapters can't be loaded")) } }
   public struct Variant: Equatable, Sendable { public let displayName: String; public static var core3: Self { Self(displayName: "Core 3") }; public static var coreAdvanced3: Self { Self(displayName: "Core Advanced 3") } }
   @frozen public enum Availability: Equatable, Sendable {
     public enum UnavailableReason: Equatable, Sendable { case deviceNotEligible, appleIntelligenceNotEnabled, modelNotReady }
