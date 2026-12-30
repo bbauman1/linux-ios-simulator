@@ -45,7 +45,7 @@ public struct CIImageOption: RawRepresentable, Hashable, Sendable { public let r
   public static let applyOrientationProperty = Self(rawValue: "kCIImageApplyOrientationProperty"), colorSpace = Self(rawValue: "kCIImageColorSpace"), properties = Self(rawValue: "kCIImageProperties") }
 public struct CIFormat: RawRepresentable, Hashable, Sendable { public let rawValue: Int32; public init(rawValue: Int32) { self.rawValue = rawValue }
   public static let ARGB8 = Self(rawValue: 1), BGRA8 = Self(rawValue: 2), RGBA8 = Self(rawValue: 3), RGBAh = Self(rawValue: 4), RGBAf = Self(rawValue: 5), ABGR8 = Self(rawValue: 6), R8 = Self(rawValue: 7), Rh = Self(rawValue: 8), Rf = Self(rawValue: 9)
-  public static let RG8 = Self(rawValue: 10), RGh = Self(rawValue: 11), RGf = Self(rawValue: 12), A8 = Self(rawValue: 13), L8 = Self(rawValue: 14), R16 = Self(rawValue: 15) }
+  public static let RG8 = Self(rawValue: 10), RGh = Self(rawValue: 11), RGf = Self(rawValue: 12), A8 = Self(rawValue: 13), L8 = Self(rawValue: 14), R16 = Self(rawValue: 15), RGBA16 = Self(rawValue: 16) }
 
 public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   public let extent: CGRect

@@ -71,7 +71,7 @@ extension CIFormat {
     case .R8, .A8, .L8: 1
     case .Rh, .RG8, .R16: 2
     case .RGh, .Rf: 4
-    case .RGBAh, .RGf: 8
+    case .RGBAh, .RGf, .RGBA16: 8
     case .RGBAf: 16
     default: 4
     }
@@ -93,7 +93,7 @@ extension CIFormat {
     for (k, c) in channels.enumerated() {
       switch each {
       case 1: to.storeBytes(of: UInt8((min(max(v[c], 0), 1) * 255).rounded()), toByteOffset: k, as: UInt8.self)
-      case 2 where self == .R16: to.storeBytes(of: UInt16((min(max(v[c], 0), 1) * 65535).rounded()), as: UInt16.self)
+      case 2 where self == .R16 || self == .RGBA16: to.storeBytes(of: UInt16((min(max(v[c], 0), 1) * 65535).rounded()), toByteOffset: k * 2, as: UInt16.self)
       case 2: to.storeBytes(of: half(v[c]), toByteOffset: k * 2, as: UInt16.self)
       default: to.storeBytes(of: v[c], toByteOffset: k * 4, as: Float.self)
       }
@@ -104,7 +104,7 @@ extension CIFormat {
     for (k, c) in channels.enumerated() {
       v[c] = switch each {
       case 1: Float(from.load(fromByteOffset: k, as: UInt8.self)) / 255
-      case 2 where self == .R16: Float(from.loadUnaligned(as: UInt16.self)) / 65535
+      case 2 where self == .R16 || self == .RGBA16: Float(from.loadUnaligned(fromByteOffset: k * 2, as: UInt16.self)) / 65535
       case 2: whole(from.loadUnaligned(fromByteOffset: k * 2, as: UInt16.self))
       default: from.loadUnaligned(fromByteOffset: k * 4, as: Float.self)
       }

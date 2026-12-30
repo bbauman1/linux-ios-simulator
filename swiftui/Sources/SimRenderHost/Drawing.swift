@@ -473,9 +473,9 @@ import Foundation
             show(image)
         case .system(let request):
             var symbol = Symbols.lookup(request)
-            let path = sr_path_create()!
-            defer { sr_release(UnsafeMutableRawPointer(path)) }
-            sim_symbol_visit(&symbol, -1, { path, element, p in
+            func outline(_ layer: Int32) -> OpaquePointer {
+              let path = sr_path_create()!
+              sim_symbol_visit(&symbol, layer, { path, element, p in
                 let path = OpaquePointer(path)
                 switch element {
                 case 0: sr_path_move(path, p![0].x, p![0].y)
@@ -484,15 +484,23 @@ import Foundation
                 case 3: sr_path_cubic(path, p![0].x, p![0].y, p![1].x, p![1].y, p![2].x, p![2].y)
                 default: sr_path_close(path)
                 }
-            }, UnsafeMutableRawPointer(path))
+              }, UnsafeMutableRawPointer(path))
+              return path
+            }
             // Resizable symbols stretch to their frame.
             let ink = Symbols.vertical(&symbol)
             if symbol.width > 0, ink.height > 0 {
                 sr_context_scale(context, Double(rect.width) / symbol.width, Double(rect.height) / ink.height)
                 sr_context_translate(context, 0, -ink.top)
             }
-            sr_context_set_fill_color(context, drawing.tint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
-            sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
+            // The layer behind comes first.
+            let count = drawing.layers.isEmpty ? 1 : Int(symbol.layer_count)
+            for layer in (0..<count).reversed() {
+                let path = outline(count == 1 ? -1 : Int32(layer)), paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(layer, drawing.layers.count - 1)]
+                sr_context_set_fill_color(context, paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
+                sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
+                sr_release(UnsafeMutableRawPointer(path))
+            }
         }
     }
     /// Stands in for missing images.

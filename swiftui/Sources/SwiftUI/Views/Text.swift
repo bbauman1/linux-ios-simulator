@@ -158,7 +158,8 @@ extension View {
     nonisolated public func monospacedDigit() -> some View { texts(.monospacedDigit) }
     nonisolated public func monospaced(_ isActive: Bool = true) -> some View { texts(.design(isActive ? .monospaced : .default)) }
 }
-private struct OrphanKey: EnvironmentKey { static var defaultValue: Bool { false } }
+/// Whether a word is kept from standing alone on the last line.
+private struct OrphanKey: EnvironmentKey { static var defaultValue: Bool { true } }
 extension EnvironmentValues { var avoidsOrphans: Bool { get { self[OrphanKey.self] } set { self[OrphanKey.self] = newValue } } }
 extension Text: PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {

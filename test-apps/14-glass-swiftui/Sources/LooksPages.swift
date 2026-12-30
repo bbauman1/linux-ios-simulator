@@ -1,0 +1,99 @@
+import SwiftUI
+
+/// Small and large glass over one flat gray. A tap on the page goes to the next gray, dark and then bright again, to show where
+/// the glass turns from light to dark and back.
+struct FlipPage: View {
+    private static let grays = [1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1]
+    @State private var step = 0
+
+    var body: some View {
+        NavigationStack {
+            ZStack(alignment: .topLeading) {
+                Color(white: Self.grays[step % Self.grays.count])
+                    .onTapGesture { step += 1 }
+                    .accessibilityIdentifier("backdrop")
+                Text("Small").frame(width: 120, height: 44).glassEffect().offset(x: 40, y: 200)
+                Image(systemName: "heart").frame(width: 62, height: 62).glassEffect(in: .circle).offset(x: 240, y: 190)
+                Text("Clear").frame(width: 120, height: 44).glassEffect(.clear).offset(x: 40, y: 280)
+                Text("Large").frame(width: 320, height: 200).glassEffect(in: .rect(cornerRadius: 34)).offset(x: 40, y: 360)
+            }
+            .ignoresSafeArea()
+            .navigationTitle("Flip")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button("Share", systemImage: "square.and.arrow.up") {} }
+                ToolbarItem(placement: .bottomBar) { Button("Select") {} }
+            }
+        }
+    }
+}
+
+/// Glass that is turned, tilted or scaled as a whole.
+struct TurnedPage: View {
+    var body: some View {
+        StripedPage {
+            piece("15").rotationEffect(.degrees(15)).offset(x: 40, y: 110)
+            piece("45").rotationEffect(.degrees(45)).offset(x: 220, y: 110)
+            piece("90").rotationEffect(.degrees(90)).offset(x: 40, y: 310)
+            piece("Scaled").scaleEffect(1.4).offset(x: 220, y: 310)
+            piece("Tilted").rotation3DEffect(.degrees(40), axis: (x: 0, y: 1, z: 0)).offset(x: 40, y: 510)
+            piece("Faded").opacity(0.5).offset(x: 220, y: 510)
+        }
+    }
+
+    private func piece(_ title: String) -> some View {
+        Text(title).frame(width: 140, height: 60).glassEffect()
+    }
+}
+
+/// Glass at opacities of 1, 0.7, 0.4 and 0.1 on a flat dark green, to show how it fades: plain glass, and buttons that are on and off.
+struct FadedPage: View {
+    private static let opacities: [Double] = [1, 0.7, 0.4, 0.1]
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color(red: 0.1, green: 0.25, blue: 0.15)
+            ForEach(0..<4, id: \.self) { row(opacity: Self.opacities[$0], y: 110 + CGFloat($0) * 170) }
+        }
+        .ignoresSafeArea()
+    }
+
+    @ViewBuilder private func row(opacity: Double, y: CGFloat) -> some View {
+        Text("Glass").frame(width: 160, height: 50).glassEffect().opacity(opacity).offset(x: 25, y: y)
+        button("Off", .glassProminent).disabled(true).opacity(opacity).offset(x: 215, y: y)
+        button("Prominent", .glassProminent).opacity(opacity).offset(x: 25, y: y + 75)
+        button("Button", .glass).opacity(opacity).offset(x: 215, y: y + 75)
+    }
+
+    private func button(_ title: String, _ style: some PrimitiveButtonStyle) -> some View {
+        Button {} label: { Text(title).frame(width: 120) }.buttonStyle(style).controlSize(.large)
+    }
+}
+
+/// Tinted glass and controls with another accent than blue: `-accent orange|green|pink|yellow`.
+struct AccentPage: View {
+    private static let accents: [String: Color] = ["orange": .orange, "green": .green, "pink": .pink, "yellow": .yellow]
+    private let accent = accents[UserDefaults.standard.string(forKey: "accent") ?? ""] ?? .orange
+    @State private var isOn = true
+    @State private var amount = 0.5
+
+    var body: some View {
+        TabView {
+            Tab("Home", systemImage: "house") { page }
+            Tab("Library", systemImage: "books.vertical") { ScrollingStripes(title: "Library") }
+        }
+        .tint(accent)
+    }
+
+    private var page: some View {
+        StripedPage {
+            Button("Prominent") {}.buttonStyle(.glassProminent).offset(x: 40, y: 110)
+            Button("Glass") {}.buttonStyle(.glass).offset(x: 220, y: 110)
+            Text("Tinted").frame(width: 140, height: 60).glassEffect(.regular.tint(accent)).offset(x: 40, y: 190)
+            Text("Half").frame(width: 140, height: 60).glassEffect(.regular.tint(accent.opacity(0.5))).offset(x: 220, y: 190)
+            Text("Clear").frame(width: 140, height: 60).glassEffect(.clear.tint(accent)).offset(x: 40, y: 290)
+            Toggle("Switch", isOn: $isOn).labelsHidden().offset(x: 220, y: 300)
+            Slider(value: $amount).frame(width: 320).offset(x: 40, y: 390)
+        }
+    }
+}
