@@ -130,6 +130,8 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 + (instancetype)preferredFormat;
 @property(nonatomic) CGFloat scale;
 @property(nonatomic) BOOL opaque;
+/// The renderer's area, while it draws.
+@property(nonatomic, readonly) CGRect bounds;
 @end
 @interface UIGraphicsImageRendererContext : NSObject
 @property(nonatomic, readonly) CGContextRef CGContext;

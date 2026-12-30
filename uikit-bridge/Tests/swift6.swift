@@ -15,8 +15,8 @@ final class Screen: UIViewController {
         NotificationCenter.default.addObserver(self, selector: #selector(noted(_:)), name: .init("note"), object: nil)
     }
 }
-@main @MainActor struct Test {
-    static func main() {
+@main final class Test: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         let pager = Pager(), control = UIPageControl(); control.numberOfPages = 4; control.currentPage = 2
         control.addTarget(pager, action: #selector(Pager.turned(sender:)), for: .valueChanged)
         control.sendActions(for: .valueChanged)
@@ -24,6 +24,6 @@ final class Screen: UIViewController {
         button.addTarget(screen, action: #selector(Screen.tapped), for: .touchUpInside); button.sendActions(for: .touchUpInside)
         NotificationCenter.default.post(name: .init("note"), object: nil)
         guard pager.pages == [2], screen.taps == 11 else { print("swift6: \(pager.pages) \(screen.taps)"); exit(1) }
-        print("swift6: passed")
+        print("swift6: passed"); exit(0)
     }
 }

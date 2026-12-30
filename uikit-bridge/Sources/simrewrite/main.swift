@@ -15,11 +15,13 @@ import SwiftSyntax
 //  - adds, after the last line of a file, the table with which UIKit finds each class's methods
 
 struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "" }
-struct TypeInfo { var isClass = false, isGeneric = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
+struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
     var parent = "", body = 0
+    /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
+    var staysPrivate: Bool { isPrivate && actions.isEmpty && outlets.isEmpty }
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
 /// Optional members of @objc protocols: whether they return something, by their Swift name. Properties have no parentheses.
 var optionals: [String: Bool] = [:]
@@ -117,6 +119,7 @@ final class Collector: SyntaxVisitor {
         if generic { types[key, default: TypeInfo()].isGeneric = true }
         if inherits && isClass { types[key, default: TypeInfo()].inherits = true }
         if let c = n.as(ClassDeclSyntax.self) {
+            types[key, default: TypeInfo()].isPrivate = path.count > 1 && c.modifiers.contains { $0.name.text == "private" }
             types[key, default: TypeInfo()].body = c.memberBlock.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
             types[key]!.parent = c.inheritanceClause?.inheritedTypes.first?.type.trimmedDescription ?? ""
         }
@@ -233,7 +236,7 @@ final class Rewriter: SyntaxVisitor {
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), labels(i.signature.parameterClause) == ["entity", "insertInto"] { edits.append((range(n), "required")) }
         // The table at the end of the file has to name the class
-        if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1 { edits.append((range(n), "fileprivate")) }
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1, !(t.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
         return .visitChildren
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -506,7 +509,7 @@ func isGeneric(_ name: String, _ all: [String: TypeInfo]) -> Bool {
 }
 enum Tables { case none, first, override }
 func tables(_ name: String, _ all: [String: TypeInfo]) -> Tables {
-    guard let t = all[name], t.needsTable, isGeneric(name, all) else { return .none }
+    guard let t = all[name], t.needsTable, !t.staysPrivate, isGeneric(name, all) else { return .none }
     var parent = t.parent, seen: Set = [name]
     while !parent.isEmpty {
         let base = String(parent.prefix { $0 != "<" })
@@ -582,7 +585,7 @@ for f in files {
     declared.formUnion(c.declared)
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
-        m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.inherits = m.inherits || t.inherits
+        m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
         m.names.formUnion(t.names); m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }

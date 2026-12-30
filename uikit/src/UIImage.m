@@ -478,6 +478,9 @@ NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(
 
 #pragma mark Drawing into images
 
+@interface UIGraphicsImageRendererFormat ()
+@property(nonatomic, readwrite) CGRect bounds;
+@end
 @implementation UIGraphicsImageRendererFormat
 - (instancetype)init { if ((self = [super init])) _scale = UIScreen.mainScreen.scale; return self; }
 + (instancetype)defaultFormat { return [self new]; }
@@ -521,6 +524,7 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
   return YES;
 }
 - (UIImage *)imageWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions {
+  _format.bounds = _bounds;
   UIGraphicsImageRendererContext *c = [[UIGraphicsImageRendererContext alloc] initWithSize:_bounds.size format:_format];
   CGContextTranslateCTM(c.CGContext, -_bounds.origin.x, -_bounds.origin.y);
   UIGraphicsPushContext(c.CGContext);

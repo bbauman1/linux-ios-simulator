@@ -62,9 +62,9 @@ final class Game: SKScene, SKPhysicsContactDelegate {
 
     // A new scale alone reaches the body too, and pushes before the first frame are kept
     big.setScale(3); wait(1); near(big.position.y, 35, 1.5, "a body scaled later")
-    let top = SKNode(); top.position = CGPoint(x: 50, y: 300); top.physicsBody = SKPhysicsBody(circleOfRadius: 5); top.physicsBody!.affectedByGravity = false; top.physicsBody!.collisionBitMask = 0
-    scene.addChild(top); top.physicsBody!.applyForce(CGVector(dx: 1, dy: 0)); top.physicsBody!.applyAngularImpulse(0.001); wait(0.3)
-    check(top.physicsBody!.velocity.dx > 0, "a force before the first frame"); check(top.physicsBody!.angularVelocity > 0, "a spin before the first frame"); top.removeFromParent()
+    let pushed = SKNode(); pushed.position = CGPoint(x: 50, y: 300); pushed.physicsBody = SKPhysicsBody(circleOfRadius: 5); pushed.physicsBody!.affectedByGravity = false; pushed.physicsBody!.collisionBitMask = 0
+    scene.addChild(pushed); pushed.physicsBody!.applyForce(CGVector(dx: 1, dy: 0)); pushed.physicsBody!.applyAngularImpulse(0.001); wait(0.3)
+    check(pushed.physicsBody!.velocity.dx > 0, "a force before the first frame"); check(pushed.physicsBody!.angularVelocity > 0, "a spin before the first frame"); pushed.removeFromParent()
 
     // A scene file
     guard let loaded = SKScene(fileNamed: "Small"), let ship = loaded.childNode(withName: "ship") as? SKSpriteNode else { check(false, "no scene file"); finish("SpriteKit") }
