@@ -273,7 +273,8 @@ import Foundation
             (isActing, mergesPlainChanges) = (false, false)
             if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty { return tree }
         }
-        print("SwiftUI: the view tree did not settle after 32 updates in one frame")
+        let changing = dirty.prefix(4).map { String(describing: type(of: $0.view ?? EmptyView())).prefix(160) }.joined(separator: "; ")
+        print("SwiftUI: the view tree did not settle after 32 updates in one frame." + (changing.isEmpty ? "" : " Still changing: \(changing)"))
         unsettledUpdates += 1
         // Try again in the next frame rather than leave views stale.
         isUpdateRequested = false
