@@ -69,6 +69,22 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         #expect(abs(curve.duration - 1) < 0.01 && abs(curve.progress(0.5) - 0.25) < 0.001 && curve.progress(1.1) == 1)
         #expect(Animation(Half()) == Animation(Half()))
     }
+    @Test func listsOfNumbersAndBindings() {
+        struct Entry: Identifiable { let id: Int; var isOn: Bool }
+        struct Page: View {
+            @State var entries = [Entry(id: 1, isOn: false), Entry(id: 2, isOn: true)]
+            @State var picked: Int?
+            var body: some View {
+                VStack {
+                    List(0..<2) { Text("Number \($0)") }
+                    List(5..<7, selection: $picked) { Text("Choice \($0)") }
+                    List($entries) { $entry in Toggle("Entry \(entry.id)", isOn: $entry.isOn) }
+                }
+            }
+        }
+        let labels = phone(Page()).labels
+        for wanted in ["Number 1", "Choice 6", "Entry 2"] { #expect(labels.contains(wanted)) }
+    }
     @Test func buttonsInTheBottomBar() {
         struct Page: View {
             @State var isHidden = false
