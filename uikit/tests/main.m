@@ -3655,6 +3655,32 @@ static void TestOrderActions(void) {
   CHECK(!l.animationKeys.count && [f.log.lastObject isEqual:@"left cut"], "%@ %@", l.animationKeys, f.log);
   w.hidden = YES;
 }
+// An animation counts from the frame that shows it first, however long the app was busy after adding it. One with a time of its own doesn't.
+static void TestFreshAnimations(void) {
+  extern void SIMSetClockOverride(double), SIMStartFreshAnimations(void);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  w.hidden = NO;
+  SIMHostAdvance(0.1);
+  CALayer *l = [CALayer layer], *own = [CALayer layer];
+  [w.layer addSublayer:l]; [w.layer addSublayer:own];
+  SIMHostAdvance(0.1);
+  const double now = CACurrentMediaTime();
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+  a.fromValue = @1; a.toValue = @0; a.duration = 0.4; a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+  [l addAnimation:a forKey:@"a"];
+  a.beginTime = now;
+  [own addAnimation:a forKey:@"a"];
+  SIMSetClockOverride(now + 0.3);  // busy
+  SIMStartFreshAnimations();
+  NEAR(l.presentationLayer.opacity, 1, 0.01);
+  NEAR(own.presentationLayer.opacity, 0.25, 0.01);
+  SIMSetClockOverride(now + 0.5);
+  SIMStartFreshAnimations();  // only once
+  NEAR(l.presentationLayer.opacity, 0.5, 0.01);
+  SIMSetClockOverride(now);
+  [l removeAllAnimations]; [own removeAllAnimations];
+  w.hidden = YES;
+}
 static void TestMotion(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"motion"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -9245,6 +9271,7 @@ int main(int argc, char **argv) {
       TestReplacedAnimations();
       TestTransformKeyPaths();
       TestOrderActions();
+      TestFreshAnimations();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();

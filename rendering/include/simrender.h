@@ -381,6 +381,9 @@ SR_API int32_t sr_fonts_register_directory(const char *path);  // recursive
 // draw differently, get Japanese, Korean, traditional or simplified shapes (the default). It also decides how words are hyphenated.
 SR_API void sr_fonts_set_language(const char *bcp47);
 SR_API int32_t sr_fonts_register_data(const void *data, size_t length);
+// Looks through the installed fonts on another thread, which takes about 40 ms with many of them. The first use of a font does it
+// otherwise. For hosts, as early as possible.
+SR_API void sr_fonts_prepare(void);
 SR_API bool sr_font_family_exists(const char *family);
 SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family), void *user);
 
@@ -743,6 +746,9 @@ SR_API void sr_animation_set_completion(SrAnimation *, SrAnimationCompletion, vo
 // the layer or one above it has its own SR_SPEED, SR_TIME_OFFSET or SR_BEGIN_TIME. An animation belongs to
 // one layer; adding with a key already in use replaces that one. NULL key: anonymous.
 SR_API void sr_layer_add_animation(SrLayer *, SrAnimation *, const char *key, double begin_time);
+// Lets an animation that was added start later than it was told to. For hosts that, like Core Animation, count from the frame that
+// shows an animation first, not from when it was added. Before that frame is drawn.
+SR_API void sr_animation_delay(SrAnimation *, double seconds);
 SR_API void sr_layer_remove_animation(SrLayer *, const char *key);
 SR_API void sr_layer_remove_all_animations(SrLayer *);
 SR_API bool sr_layer_has_animation(const SrLayer *, const char *key);
