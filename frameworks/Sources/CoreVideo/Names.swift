@@ -117,14 +117,21 @@ public func CVYCbCrMatrixGetStringForIntegerCodePoint(_ yCbCrMatrixCodePoint: In
 /// Only for the pairs of primaries and transfer function that have a color space of their own here.
 public func CVImageBufferCreateColorSpaceFromAttachments(_ attachments: CFDictionary) -> Unmanaged<CGColorSpace>? {
   func text(_ k: CFString) -> String? { (attachments.object(forKey: k) as? NSString).map { $0 as String } }
-  if let own = attachments.object(forKey: kCVImageBufferCGColorSpaceKey) { return .passRetained(own as! CGColorSpace) }
+  #if SIM_OBJC_RUNTIME   // `as?` would take any object.
+  if let own = attachments.object(forKey: kCVImageBufferCGColorSpaceKey), CFGetTypeID(own as AnyObject) == CGColorSpace.typeID {
+    return .passRetained(unsafeDowncast(own as AnyObject, to: CGColorSpace.self))
+  }
+  #else
+  if let own = attachments.object(forKey: kCVImageBufferCGColorSpaceKey) as? CGColorSpace { return .passRetained(own) }
+  #endif
   guard let p = text(kCVImageBufferColorPrimariesKey), let t = text(kCVImageBufferTransferFunctionKey) else { return nil }
-  let linear = t == kCVImageBufferTransferFunction_Linear as String
+  let linear = t == kCVImageBufferTransferFunction_Linear as String, name: CFString
   switch p as CFString {
-  case kCVImageBufferColorPrimaries_ITU_R_709_2, kCVImageBufferColorPrimaries_SMPTE_C, kCVImageBufferColorPrimaries_EBU_3213: return CGColorSpace(name: linear ? CGColorSpace.linearSRGB : CGColorSpace.sRGB).map { .passRetained($0) }
-  case kCVImageBufferColorPrimaries_P3_D65, kCVImageBufferColorPrimaries_DCI_P3: return CGColorSpace(name: CGColorSpace.displayP3).map { .passRetained($0) }
+  case kCVImageBufferColorPrimaries_ITU_R_709_2, kCVImageBufferColorPrimaries_SMPTE_C, kCVImageBufferColorPrimaries_EBU_3213: name = linear ? CGColorSpace.linearSRGB : CGColorSpace.sRGB
+  case kCVImageBufferColorPrimaries_P3_D65, kCVImageBufferColorPrimaries_DCI_P3: name = CGColorSpace.displayP3
   default: return nil
   }
+  return CGColorSpace(name: name).map { .passRetained($0) }
 }
 
 // MARK: Time stamps of video

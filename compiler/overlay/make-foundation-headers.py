@@ -256,6 +256,10 @@ NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
 # GNUstep's are empty. Foundation takes the ones in frameworks/Sources/FoundationAdditions/Sharing.swift.
 SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h', 'NSUserActivity.h'}
 FIXES = {
+    'NSException.h': [(r'^@class\s+NSDictionary;', '\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
+                      (r'^\+ \(void\) raise: \(NSString\*\)', '+ (void) raise: (NSExceptionName)'), (r'nonnull\) NSString\* reason;', 'nullable) NSString *reason;'), (r'nonnull\) NSDictionary\* userInfo;', 'nullable) NSDictionary *userInfo;'),
+                      (r'nullable\) NSString\* name;', 'nonnull) NSExceptionName name;'),
+                      (r'^- \(nullable id\) initWithName: \(NSString\*\)name\s+reason: \(NSString\*\)reason\s+userInfo:', '- (instancetype) initWithName: (NSExceptionName)name reason: (nullable NSString *)reason userInfo:')],
     'NSNumberFormatter.h': [(r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)')],
     'NSDateComponentsFormatter.h': [(r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
     'NSDateIntervalFormatter.h': [(r'\(NSString \*\)(?=stringFromDateInterval)', '(nullable NSString *)')],
@@ -288,10 +292,6 @@ FIXES = {
         (r'(nanosecond: \(NSInteger\) nanosecond);', r'\1 __attribute__((swift_name("date(era:year:month:day:hour:minute:second:nanosecond:)")));'),
         (r'(BOOL \*stop\)\) ?block);', r'\1 __attribute__((swift_name("enumerateDates(startingAfter:matching:options:using:)")));')],
     'NSTimeZone.h': [(r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSString *name;')],
-    'NSException.h': [(r'(?=^GS_EXPORT_CLASS\s*\n@interface NSException\b)', 'typedef NSString *NSExceptionName;\n'), (r'(?<=ithName: \()NSString\s*\*(?=\))', 'NSExceptionName'), (r'(?<=raise: \()NSString\s*\*(?=\))', 'NSExceptionName'),
-                      (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSExceptionName name;'), (r'nonnull\)(?= NSString\s*\*\s*reason;| NSDictionary\s*\*\s*userInfo;)', 'nullable)'),
-                      (r'NSString\s*\*\s*const(?=\s+NS\w+Exception;)', 'NSExceptionName const'), (r'nullable id\)(?= initWithName:)', 'instancetype)'),
-                      (r'(?<=reason: \()(?=NSString)', 'nullable ')],
     'NSNotification.h': [(r'nonnull\) NSDictionary\s*\*\s*userInfo;', 'nullable) NSDictionary *userInfo;'), (r'^- \(id\)(?=\s*addObserverForName)', '- (id<NSObject>)'), (r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;'), (r'(?<=ForName: \()NSNotificationName', 'nullable NSNotificationName')],
     'NSAttributedString.h': [(r'(?<=setAttributes: \()(?=NSDictionary)', 'nullable '), (r'(ffectiveRange: \()NSRange ?\*', r'\1nullable NSRange *'), (r'NSDictionary\s*\*\)', 'NSDictionary<NSAttributedStringKey, id> *)'), (r'(?<=[aA]ttribute: \()NSString\s*\*', 'NSAttributedStringKey'),
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),

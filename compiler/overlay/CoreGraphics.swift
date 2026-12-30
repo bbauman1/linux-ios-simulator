@@ -38,13 +38,6 @@ private func with<T>(_ t: CGAffineTransform, _ body: (UnsafePointer<CGAffineTran
   return withUnsafePointer(to: t) { body($0) }
 }
 
-public enum CGImageByteOrderInfo: UInt32, Sendable {
-  case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000
-}
-extension CGBitmapInfo {
-  public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | byteOrder.rawValue) }
-}
-
 // MARK: Colours
 
 extension CGColor: _CGColorMaking {}
@@ -68,12 +61,13 @@ extension CGColor: Equatable, Hashable {
   public func hash(into h: inout Hasher) { h.combine(components) }
 }
 extension CGColorSpace {
-  public static var sRGB: String { kCGColorSpaceSRGB }
-  public static var extendedSRGB: String { kCGColorSpaceExtendedSRGB }
-  public static var extendedLinearSRGB: String { kCGColorSpaceExtendedLinearSRGB }
-  public static var linearSRGB: String { kCGColorSpaceLinearSRGB }
-  public static var displayP3: String { kCGColorSpaceDisplayP3 }
-  public static var genericGrayGamma2_2: String { kCGColorSpaceGenericGrayGamma2_2 }
+  public static var sRGB: CFString { kCGColorSpaceSRGB as NSString }
+  // Named, but there is no such space here yet: CGColorSpace(name:) gives nil.
+  public static var linearSRGB: CFString { "kCGColorSpaceLinearSRGB" as NSString }
+  public static var extendedSRGB: CFString { kCGColorSpaceExtendedSRGB as NSString }
+  public static var extendedLinearSRGB: CFString { kCGColorSpaceExtendedLinearSRGB as NSString }
+  public static var displayP3: CFString { kCGColorSpaceDisplayP3 as NSString }
+  public static var genericGrayGamma2_2: CFString { kCGColorSpaceGenericGrayGamma2_2 as NSString }
   public var numberOfComponents: Int { CGColorSpaceGetNumberOfComponents(self) }
   public var model: CGColorSpaceModel { CGColorSpaceGetModel(self) }
   public var name: CFString? { CGColorSpaceGetName(self) as NSString? }
@@ -345,4 +339,22 @@ extension CGAffineTransform: @retroactive Codable {
     self.init(a: try list.decode(CGFloat.self), b: try list.decode(CGFloat.self), c: try list.decode(CGFloat.self), d: try list.decode(CGFloat.self), tx: try list.decode(CGFloat.self), ty: try list.decode(CGFloat.self))
   }
   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(a); try list.encode(b); try list.encode(c); try list.encode(d); try list.encode(tx); try list.encode(ty) }
+}
+
+// MARK: Byte order
+public enum CGImageByteOrderInfo: UInt32, Sendable {
+  case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000
+}
+extension CGBitmapInfo {
+  public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | byteOrder.rawValue) }
+}
+
+// Core Graphics takes a CFString here; the C function's own form takes a String.
+extension CGColorSpace: _CGColorSpaceMaking {}
+public protocol _CGColorSpaceMaking {}
+extension _CGColorSpaceMaking where Self: CGColorSpace {
+  public init?(name: CFString) {
+    guard let made = CGColorSpace(name: name as String) else { return nil }
+    self = unsafeDowncast(made, to: Self.self)
+  }
 }
