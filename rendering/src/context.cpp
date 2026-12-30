@@ -248,6 +248,88 @@ private:
     std::list<Entry> entries;
     size_t bytes = 0;
 };
+
+// The same for images that are drawn much larger than the screen, such as a photo behind a page: only the part in sight is kept.
+class ScaledParts {
+public:
+    struct Part { SkIRect area; sk_sp<SkImage> pixels; };  // in pixels of the canvas, from the corner of the drawn image
+    // `at` is where the image is drawn, `seen` the pixels of the canvas in sight. While the image moves, `at` changes to
+    // whole pixels. The part doesn't always hold all of what is seen.
+    std::optional<Part> find(uint32_t id, SkRect &at, const SkIRect &seen, const SkImage *full, const SkSamplingOptions &smp) {
+        std::lock_guard<std::mutex> hold(lock);
+        const uint64_t now = frames_begun();
+        const SkPoint corner = {std::floor(at.fLeft), std::floor(at.fTop)};
+        auto look = [&](float x, float y) {
+            for (auto e = entries.begin(); e != entries.end(); e++) {
+                if (e->id != id || e->x != x || e->y != y || std::abs(e->w - at.width()) > .02f || std::abs(e->h - at.height()) > .02f) continue;
+                entries.splice(entries.begin(), entries, e);
+                return true;
+            }
+            entries.push_front({id, x, y, at.width(), at.height()});
+            if (entries.size() > 24) entries.pop_back();
+            return false;
+        };
+        float x = at.fLeft - corner.fX, y = at.fTop - corner.fY;
+        const SkRect exact = at;
+        look(x, y);
+        const bool still = entries.front().place == SkPoint{at.fLeft, at.fTop} && entries.front().frame + 3 >= now;
+        entries.front().place = {at.fLeft, at.fTop};
+        entries.front().frame = now;
+        if (!still && at.width() >= (float)full->width() && at.height() >= (float)full->height()) {
+            at = SkRect::MakeXYWH(std::round(at.fLeft), std::round(at.fTop), at.width(), at.height());
+            look(x = 0, y = 0);
+        }
+        Entry &e = entries.front();
+        const bool again = still || e.moved + 3 >= now;
+        e.moved = now;
+        const int left = (int)std::floor(at.fLeft), top = (int)std::floor(at.fTop);
+        const SkIRect all = SkIRect::MakeWH((int)std::ceil(x + e.w), (int)std::ceil(y + e.h));
+        SkIRect want = seen.makeOffset(-left, -top);
+        if (!want.intersect(all)) { at = exact; return {}; }
+        // Making a part costs about as much as drawing the image, so not for one that shows other parts of itself all the time.
+        if (!(e.part.pixels && e.part.area.contains(want)) && again && (!e.part.pixels || e.made + 8 < now)) {
+            SkIRect area = want.makeOutset(160, 160);
+            if (area.intersect(all) && (int64_t)area.width() * area.height() < 8000000) {
+                e.made = now;
+                e.part = {area, make(full, SkRect::MakeXYWH(x, y, e.w, e.h), area, smp)};
+                size_t bytes = 0;
+                for (auto &o : entries) if (o.part.pixels && (bytes += (size_t)o.part.area.width() * o.part.area.height() * 4) > (size_t)80 << 20) o.part = {};
+            }
+        }
+        if (!e.part.pixels || !SkIRect::Intersects(e.part.area, want)) { at = exact; return {}; }
+        return Part{e.part.area.makeOffset(left, top), e.part.pixels};
+    }
+
+private:
+    struct Entry { uint32_t id; float x, y, w, h; SkPoint place = {NAN, NAN}; uint64_t frame = 0, moved = 0, made = 0; Part part = {}; };
+    static sk_sp<SkImage> make(const SkImage *full, const SkRect &at, const SkIRect &area, const SkSamplingOptions &smp) {
+        auto surface = SkSurfaces::Raster(full->isOpaque() ? rgba_info(area.width(), area.height()).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(area.width(), area.height()));
+        SkPixmap all;
+        if (!surface || !surface->peekPixels(&all)) return nullptr;
+        constexpr int rows = 96;
+        in_parallel((area.height() + rows - 1) / rows, [&](int i) {
+            SkPixmap band;
+            if (!all.extractSubset(&band, SkIRect::MakeXYWH(0, i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
+            auto s = SkSurfaces::WrapPixels(band);
+            s->getCanvas()->translate((float)-area.left(), (float)(-area.top() - i * rows));
+            s->getCanvas()->drawImageRect(full, at, smp);
+        });
+        return surface->makeImageSnapshot();
+    }
+    std::mutex lock;
+    std::list<Entry> entries;
+};
+// Smaller copies of a large image take long to make, and only smaller drawings need them. Made here they are made once,
+// while several strips of a frame would each start to.
+SkSamplingOptions ready_to_scale(const SkImage *image, const SkRect &d, const SkSamplingOptions &smp) {
+    if (smp.mipmap == SkMipmapMode::kNone) return smp;
+    if (d.width() >= (float)image->width() && d.height() >= (float)image->height()) return SkSamplingOptions(smp.filter);
+    if (auto *base = as_IB(image); base->isRasterBacked() && !base->hasMipmaps()) {
+        const auto desc = SkBitmapCacheDesc::Make(image);
+        if (!sk_sp<const SkMipmap>(SkMipmapCache::FindAndRef(desc))) sk_sp<const SkMipmap>(SkMipmapCache::AddAndRef(base));
+    }
+    return smp;
+}
 }  // namespace
 
 void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels) {
@@ -262,6 +344,33 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
         const SkRect d = m.mapRect(r);
         const float x = near(d.fLeft), y = near(d.fTop), w = near(d.width()), h = near(d.height());
         const bool resized = w != image->width() || h != image->height();
+        if (resized && w * h >= 4e6f && w < 1e5f && h < 1e5f && !canvas->quickReject(r)) {
+            static ScaledParts &parts = *new ScaledParts;
+            SkRect at = SkRect::MakeXYWH(x, y, w, h);
+            const SkSamplingOptions how = ready_to_scale(image, d, smp);
+            if (auto part = parts.find(image->uniqueID(), at, canvas->getDeviceClipBounds(), image, how)) {
+                // The outermost pixels are only partly covered. They and what wasn't kept are drawn from the image itself.
+                SkIRect inner = part->area, whole;
+                at.roundIn(&whole);
+                if (inner.intersect(whole)) {
+                    canvas->save();
+                    canvas->setMatrix(SkMatrix::I());
+                    const SkRect in = SkRect::Make(inner);
+                    canvas->drawImageRect(part->pixels, in.makeOffset((float)-part->area.left(), (float)-part->area.top()), in, SkSamplingOptions(), &paint, SkCanvas::kStrict_SrcRectConstraint);
+                    const SkRect out = at.makeOutset(2, 2);
+                    for (const SkRect &rest : {SkRect{out.fLeft, out.fTop, out.fRight, in.fTop}, SkRect{out.fLeft, in.fBottom, out.fRight, out.fBottom},
+                                               SkRect{out.fLeft, in.fTop, in.fLeft, in.fBottom}, SkRect{in.fRight, in.fTop, out.fRight, in.fBottom}}) {
+                        if (rest.isEmpty() || canvas->quickReject(rest)) continue;
+                        canvas->save();
+                        canvas->clipRect(rest, false);
+                        canvas->drawImageRect(image, at, how, &paint);
+                        canvas->restore();
+                    }
+                    canvas->restore();
+                    return;
+                }
+            }
+        }
         if (resized && w >= 1 && h >= 1 && w * h < 4e6f && !canvas->quickReject(r)) {
             const float left = std::floor(x), top = std::floor(y);
             ScaledImages::Key key{image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias()};
@@ -284,17 +393,7 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
             }
         }
     }
-    SkSamplingOptions how = smp;
-    if (in_pixels && upright && smp.mipmap != SkMipmapMode::kNone) {
-        const SkRect d = m.mapRect(r);
-        // Smaller copies of a large image take long to make, and only smaller drawings need them. Made here they are made once,
-        // while several strips of a frame would each start to.
-        if (d.width() >= (float)image->width() && d.height() >= (float)image->height()) how = SkSamplingOptions(smp.filter);
-        else if (auto *base = as_IB(image); !canvas->quickReject(r) && base->isRasterBacked() && !base->hasMipmaps()) {
-            const auto desc = SkBitmapCacheDesc::Make(image);
-            if (!sk_sp<const SkMipmap>(SkMipmapCache::FindAndRef(desc))) sk_sp<const SkMipmap>(SkMipmapCache::AddAndRef(base));
-        }
-    }
+    const SkSamplingOptions how = in_pixels && upright && !canvas->quickReject(r) ? ready_to_scale(image, m.mapRect(r), smp) : smp;
     canvas->drawImageRect(image, r, how, &paint);
 }
 sk_sp<SkColorFilter> tint_filter(SkColor4f c) { return SkColorFilters::Blend(c, SkColorSpace::MakeSRGB(), SkBlendMode::kSrcIn); }

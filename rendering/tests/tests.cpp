@@ -1761,6 +1761,33 @@ static void moving_photos() {
     for (size_t i = 0; i < moved.v.size(); i++) worst = std::max(worst, std::abs(moved.v[i] - still.v[i]));
     CHECK(worst <= 1);
     sr_release(a); sr_release(b);
+
+    // One far larger than the screen, of which only a part is kept: at rest, moving slowly, and far away from what was kept.
+    for (const double step : {0., .33, 40.}) {
+        SrImage *big[2] = {photo(), photo()};
+        const double places = step ? 12 : 4;
+        Pixels last[2];
+        for (int fresh = 0; fresh < 2; fresh++) {
+            SrLayer *root = box({{0, 0}, {300, 300}}, {1, 1, 1, 1}), *l = box({{-500, -400}, {1500.5, 1300}}, none, root);
+            sr_layer_set_image(l, big[fresh]);
+            sr_layer_set_number(l, SR_CONTENTS_GRAVITY, SR_GRAVITY_RESIZE);
+            SrSurface *s = sr_surface_create(300, 300, 2);
+            for (int k = fresh ? (int)places - 1 : 0; k < places; k++) {
+                const double at[2] = {250.2 + k * step, 250 - k * step};
+                sr_layer_set(l, SR_POSITION, at, 2);
+                sr_layer_set_number(root, SR_CORNER_RADIUS, k % 2 * .001);
+                sr_surface_render(s, root, k, {1, 1, 1, 1});
+            }
+            SrImage *copy = sr_surface_copy_image(s);
+            last[fresh] = read(copy);
+            sr_release(copy); sr_release(s); sr_release(root);
+        }
+        worst = 0;
+        for (size_t i = 0; i < last[0].v.size(); i++) worst = std::max(worst, std::abs(last[0].v[i] - last[1].v[i]));
+        std::printf("large photo, step %g: at most %d apart\n", step, worst);
+        CHECK(worst <= (step ? 6 : 1));
+        sr_release(big[0]); sr_release(big[1]);
+    }
 }
 static void copies_of_layers() {
     SrLayer *root = box({{0, 0}, {100, 100}}, {1, 1, 1, 1});
