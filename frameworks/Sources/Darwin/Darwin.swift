@@ -43,6 +43,8 @@ public func pthread_threadid_np(_ thread: pthread_t, _ identifier: UnsafeMutable
 }
 
 // MARK: Structures
+/// A plain number on Apple's systems, as `funopen` has it.
+public typealias fpos_t = Int64
 extension stat {
   public var st_atimespec: timespec { get { st_atim } set { st_atim = newValue } }
   public var st_mtimespec: timespec { get { st_mtim } set { st_mtim = newValue } }

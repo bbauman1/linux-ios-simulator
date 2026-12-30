@@ -272,7 +272,12 @@ public enum ToolSteps {
 
     /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
     /// os_unfair_lock behind that question would lose the lock: we do have it, so the answer in such a file is yes.
+    ///
+    /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec"].contains(where: text.contains) {
+            return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+        }
         guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")

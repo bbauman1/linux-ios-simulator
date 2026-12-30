@@ -16,3 +16,7 @@ import Foundation
 @inlinable public func CGRectIntersectsRect(_ a: CGRect, _ b: CGRect) -> Bool { a.intersects(b) }
 @inlinable public func CGRectInset(_ rect: CGRect, _ dx: CGFloat, _ dy: CGFloat) -> CGRect { rect.insetBy(dx: dx, dy: dy) }
 @inlinable public func CGRectOffset(_ rect: CGRect, _ dx: CGFloat, _ dy: CGFloat) -> CGRect { rect.offsetBy(dx: dx, dy: dy) }
+
+/// Seconds between 1970 and 2001, where Apple's own time starts.
+public let kCFAbsoluteTimeIntervalSince1970: Double = 978307200
+public let kCFAbsoluteTimeIntervalSince1904: Double = 3061152000
