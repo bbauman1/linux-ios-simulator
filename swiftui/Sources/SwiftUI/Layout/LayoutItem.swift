@@ -17,6 +17,8 @@ struct ItemTraits {
     var container = ContainerValues()
     /// In a bar, it does not share the glass of its neighbours.
     var drawsOwnGlass = false
+    /// In a bar at the bottom: a button, and a fixed space between two pieces of glass.
+    var isButton = false, isBarGap = false
     /// In a bar, its glass is hidden while its menu lies there.
     var isUnderMenu = false
     var section: SectionTrait?
