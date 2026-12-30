@@ -338,7 +338,7 @@ FIXES = {
     'NSURLRequest.h': [(r'^- \(void\) set(?!Debug|Assumes|Value)([A-Z]\w*): \(([^)]*?)\s*\)\w+;',
                         lambda m: f"@property (readwrite, nonatomic{', copy, nullable' if '*' in m[2] else ''}) {m[2]} {m[1] if m[1][1].isupper() else m[1][0].lower() + m[1][1:]};"),
                        (r'^- \(NSString \*\)(?= valueForHTTPHeaderField)', '- (nullable NSString *)'), (r'(?<=setValue: \()NSString', 'nullable NSString')],
-    'NSData.h': [(r'nonnull\) const void\s*\*\s*bytes;', 'nullable) const void *bytes;')],
+    'NSData.h': [(r'- \(id\) initWithLength: \(NSUInteger\)length;', '- (nullable instancetype) initWithLength: (NSUInteger)length;'), (r'nonnull\) const void\s*\*\s*bytes;', 'nullable) const void *bytes;')],
 }
 
 def nonnull(m):

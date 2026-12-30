@@ -105,6 +105,9 @@ public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSett
         public override var hash: Int { recordName.hashValue }
         public override var description: String { "<CKRecordID: recordName=\(recordName), zoneID=\(zoneID.zoneName):\(zoneID.ownerName)>" }
         public var _predicateValue: AnyHashable { [recordName, zoneID.zoneName] }
+        #if SIM_OBJC_RUNTIME
+        @objc func simPredicateValue() -> Any { self }
+        #endif
     }
 
     public enum ReferenceAction: UInt, Codable, Sendable { case none, deleteSelf }
@@ -116,6 +119,9 @@ public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSett
         public override func isEqual(_ object: Any?) -> Bool { (object as? Reference)?.recordID == recordID }
         public override var hash: Int { recordID.hash }
         public var _predicateValue: AnyHashable { recordID._predicateValue }
+        #if SIM_OBJC_RUNTIME
+        @objc func simPredicateValue() -> Any { recordID }
+        #endif
     }
 
     public let recordType: RecordType, recordID: ID

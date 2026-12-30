@@ -633,6 +633,43 @@ index 0000000..9330d5a
 +SECURE(NSCharacterSet)
 +SECURE(NSURLResponse)
 +SECURE(NSPredicate)
+diff --git a/Source/GSString.m b/Source/GSString.m
+index c7c185e..82e5561 100644
+--- a/Source/GSString.m
++++ b/Source/GSString.m
+@@ -3656,6 +3656,10 @@ transmute(GSStr self, NSString *aString)
+ 		       options: (NSUInteger)mask
+ 			 range: (NSRange)aRange
+ {
++  if (mask & NSDiacriticInsensitiveSearch)
++    {
++      return [super compare: aString options: mask range: aRange locale: nil];
++    }
+   if (mask & NSNumericSearch)
+     {
+       return [super compare: aString options: mask range: aRange];
+@@ -4035,6 +4039,10 @@ agree, create a new GSCInlineString otherwise.
+ 		       options: (NSUInteger)mask
+ 			 range: (NSRange)aRange
+ {
++  if (mask & NSDiacriticInsensitiveSearch)
++    {
++      return [super compare: aString options: mask range: aRange locale: nil];
++    }
+   if (mask & NSNumericSearch)
+     {
+       return [super compare: aString options: mask range: aRange];
+@@ -4491,6 +4499,10 @@ agree, create a new GSUInlineString otherwise.
+ 		       options: (NSUInteger)mask
+ 			 range: (NSRange)aRange
+ {
++  if (mask & NSDiacriticInsensitiveSearch)
++    {
++      return [super compare: aString options: mask range: aRange locale: nil];
++    }
+   if (mask & NSNumericSearch)
+     {
+       return [super compare: aString options: mask range: aRange];
 diff --git a/Source/NSArray.m b/Source/NSArray.m
 index 465a814..fb9f654 100644
 --- a/Source/NSArray.m
@@ -1497,10 +1534,91 @@ index 77f84ad..5dce813 100644
    struct passwd pw;
    struct passwd *p;
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index d07557d..30c92d5 100644
+index d07557d..629b7b3 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -496,6 +496,15 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -25,6 +25,7 @@
+    Software Foundation, Inc., 31 Milk Street #960789 Boston, MA 02196 USA.
+    */ 
+ 
++#include <string.h>
+ #import "common.h"
+ 
+ #define	EXPOSE_NSComparisonPredicate_IVARS	1
+@@ -288,40 +289,38 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+                   va_arg(args, double)]];
+                 break;
+ 
+-              case 'h':
+-                ptr++;
+-                if (*ptr != 0)
+-                  {
+-                    c = *ptr;
+-                    if (c == 'i')
+-                      {
+-                        [arr addObject: [NSNumber numberWithShort:
+-                          (short)va_arg(args, NSInteger)]];
+-                      }
+-                    if (c == 'u')
+-                      {
+-                        [arr addObject: [NSNumber numberWithUnsignedShort:
+-                          (unsigned short)va_arg(args, NSInteger)]];
+-                      }
+-                  }
+-                break;
+-
+-              case 'q':
+-                ptr++;
+-                if (*ptr != 0)
+-                  {
+-                    c = *ptr;
+-                    if (c == 'i')
+-                      {
+-                        [arr addObject: [NSNumber numberWithLongLong:
+-                          va_arg(args, long long)]];
+-                      }
+-                    if (c == 'u' || c == 'x' || c == 'X')
+-                      {
+-                        [arr addObject: [NSNumber numberWithUnsignedLongLong:
+-                          va_arg(args, unsigned long long)]];
+-                      }
+-                  }
++              case 'h': case 'l': case 'q': case 'j': case 'z': case 't':
++                {
++                  int	wide = 0;
++
++                  /* On this machine a long has 64 bits, like the others. */
++                  while (*ptr != 0 && strchr("hlqjzt", *ptr) != NULL)
++                    {
++                      if (*ptr++ != 'h') wide = 1;
++                    }
++                  c = *ptr;
++                  if (c == 0) break;
++                  ptr++;
++                  if (c == 'd' || c == 'D' || c == 'i')
++                    {
++                      [arr addObject: wide
++                        ? [NSNumber numberWithLongLong: va_arg(args, long long)]
++                        : [NSNumber numberWithInt: va_arg(args, int)]];
++                    }
++                  else if (strchr("uUxXoO", c) != NULL)
++                    {
++                      [arr addObject: wide
++                        ? [NSNumber numberWithUnsignedLongLong:
++                            va_arg(args, unsigned long long)]
++                        : [NSNumber numberWithUnsignedInt:
++                            va_arg(args, unsigned)]];
++                    }
++                  else if (strchr("eEfgG", c) != NULL)
++                    {
++                      [arr addObject: [NSNumber numberWithDouble:
++                        va_arg(args, double)]];
++                    }
++                }
+                 break;
+             }
+         }
+@@ -496,6 +495,15 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  - (id) initWithType: (NSCompoundPredicateType)type
        subpredicates: (NSArray *)list
  {
@@ -1516,7 +1634,76 @@ index d07557d..30c92d5 100644
    if ((self = [super init]) != nil)
      {
        _type = type;
-@@ -1244,6 +1253,34 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -684,6 +692,28 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+ 
+ @end
+ 
++/* An object can say that it stands for another one, as a reference to a
++ * record does for the record's ID. */
++@interface NSObject (SimPredicateValue)
++- (id) simPredicateValue;
++@end
++
++@interface NSString (SimWithoutMarks)
++- (NSString *) simWithoutMarks;
++@end
++
++static BOOL
++sameValue(id left, id right)
++{
++  if ([left isEqual: right]) return YES;
++  if ([left respondsToSelector: @selector(simPredicateValue)]
++    && [right respondsToSelector: @selector(simPredicateValue)])
++    {
++      return [[left simPredicateValue] isEqual: [right simPredicateValue]];
++    }
++  return NO;
++}
++
+ @implementation NSComparisonPredicate
+ 
+ + (NSPredicate *) predicateWithLeftExpression: (NSExpression *)left
+@@ -1047,13 +1077,37 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+         }
+     }
+ 
++  if (_options & NSDiacriticInsensitivePredicateOption)
++    {
++      if ([leftResult isKindOfClass: [NSString class]])
++	leftResult = [leftResult simWithoutMarks];
++      if ([rightResult isKindOfClass: [NSString class]])
++	rightResult = [rightResult simWithoutMarks];
++    }
++
+   /* Handle remaining cases */
+   switch (_type)
+     {
+       case NSEqualToPredicateOperatorType:
+-	return [leftResult isEqual: rightResult];
+       case NSNotEqualToPredicateOperatorType:
+-	return ![leftResult isEqual: rightResult];
++	{
++	  Class	str = [NSString class];
++	  BOOL	same;
++
++	  if ((_options & (NSCaseInsensitivePredicateOption
++	    | NSDiacriticInsensitivePredicateOption)) != 0
++	    && [leftResult isKindOfClass: str]
++	    && [rightResult isKindOfClass: str])
++	    {
++	      same = [leftResult compare: rightResult options: compareOptions]
++		== NSOrderedSame;
++	    }
++	  else
++	    {
++	      same = sameValue(leftResult, rightResult);
++	    }
++	  return (_type == NSEqualToPredicateOperatorType) ? same : !same;
++	}
+       case NSMatchesPredicateOperatorType:
+ #if	GS_USE_ICU == 1
+ 	return GSICUStringMatchesRegex(leftResult, rightResult, compareOptions);
+@@ -1244,6 +1298,34 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return evaluatedObjectExpression;
  }
  
@@ -1551,7 +1738,7 @@ index d07557d..30c92d5 100644
  + (NSExpression *) expressionForFunction: (NSString *)name
                                 arguments: (NSArray *)args
  {
-@@ -1252,7 +1289,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1252,7 +1334,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  
    e = AUTORELEASE([[GSFunctionExpression alloc]
      initWithExpressionType: NSFunctionExpressionType]);
@@ -1560,7 +1747,7 @@ index d07557d..30c92d5 100644
    e->_selector = NSSelectorFromString(s);
    if (![e respondsToSelector: e->_selector])
      {
-@@ -1262,6 +1299,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1262,6 +1344,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    ASSIGN(e->_function, name);
    e->_argc = [args count];
    ASSIGN(e->_args, args);
@@ -1568,7 +1755,7 @@ index d07557d..30c92d5 100644
    if ([name isEqualToString: @"_add"]) e->_op = @"+";
    else if ([name isEqualToString: @"_sub"]) e->_op = @"-";
    else if ([name isEqualToString: @"_mul"]) e->_op = @"*";
-@@ -1981,8 +2019,20 @@ do { \
+@@ -1981,8 +2064,20 @@ do { \
  
    for (i = 0; i < _argc; i++)
      {
@@ -1591,7 +1778,7 @@ index d07557d..30c92d5 100644
      }
    // apply method selector
    return [self performSelector: _selector
-@@ -2132,40 +2182,105 @@ do { \
+@@ -2132,40 +2227,105 @@ do { \
    return [NSNumber numberWithDouble: sum / count];
  }
  
@@ -1718,7 +1905,7 @@ index d07557d..30c92d5 100644
  }
  
  - (id) _eval_sum: (NSArray *)expressions
-@@ -2196,7 +2311,7 @@ do { \
+@@ -2196,7 +2356,7 @@ do { \
    return nil;
  }
  
@@ -1727,6 +1914,110 @@ index d07557d..30c92d5 100644
  
  @end
  
+@@ -2427,8 +2587,56 @@ do { \
+   return l;
+ }
+ 
++/* Whether the parenthesis that opens here holds a value, as in (a + 1) * 2 == 16.
++ * What follows its other end tells: after a condition come only AND, OR, a
++ * comma, another closing parenthesis, or nothing. */
++- (BOOL) opensValue
++{
++  NSString	*str = [self string];
++  NSUInteger	len = [str length];
++  NSUInteger	i = [self scanLocation];
++  NSCharacterSet	*space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
++  int		depth = 0;
++  unichar	quote = 0;
++
++  while (i < len && [space characterIsMember: [str characterAtIndex: i]]) i++;
++  if (i >= len || [str characterAtIndex: i] != '(') return NO;
++  for (; i < len; i++)
++    {
++      unichar	c = [str characterAtIndex: i];
++
++      if (quote)
++	{
++	  if (c == '\\') i++;
++	  else if (c == quote) quote = 0;
++	}
++      else if (c == '"' || c == '\'') quote = c;
++      else if (c == '(') depth++;
++      else if (c == ')' && --depth == 0) break;
++    }
++  i++;
++  while (i < len && [space characterIsMember: [str characterAtIndex: i]]) i++;
++  if (i >= len) return NO;
++  switch ([str characterAtIndex: i])
++    {
++      case ')': case ',': case '&': case '|':
++	return NO;
++      default:
++	{
++	  NSString	*rest = [[str substringWithRange: NSMakeRange(i, MIN(3, len - i))] uppercaseString];
++
++	  return !([rest isEqualToString: @"AND"] || [rest hasPrefix: @"OR"]);
++	}
++    }
++}
++
+ - (NSPredicate *) parseNot
+ {
++  if ([self opensValue])
++    {
++      return [self parseComparison];
++    }
++
+   if ([self scanString: @"(" intoString: NULL])
+     {
+       NSPredicate *r = [self parsePredicate];
+@@ -2833,32 +3041,20 @@ do { \
+                 return [NSExpression expressionForConstantValue:
+                   [self nextArg]];
+ 
+-              case 'h':
+-                (void)[self scanString: @"h" intoString: NULL];
+-                if ([self isAtEnd] == NO)
+-                  {
+-                    c = [[self string] characterAtIndex: [self scanLocation]];
+-                    if (c == 'i' || c == 'u')
+-                      {
+-                        [self setScanLocation: [self scanLocation] + 1];
+-                        return [NSExpression expressionForConstantValue:
+-                          [self nextArg]];
+-                      }
+-                  }
+-                break;
+-
+-              case 'q':
+-                (void)[self scanString: @"q" intoString: NULL];
+-                if ([self isAtEnd] == NO)
+-                  {
+-                    c = [[self string] characterAtIndex: [self scanLocation]];
+-                    if (c == 'i' || c == 'u' || c == 'x' || c == 'X')
+-                      {
+-                        [self setScanLocation: [self scanLocation] + 1];
+-                        return [NSExpression expressionForConstantValue:
+-                          [self nextArg]];
+-                      }
+-                  }
++              case 'h': case 'l': case 'q': case 'j': case 'z': case 't':
++                {
++                  NSUInteger	at = [self scanLocation];
++                  NSUInteger	len = [[self string] length];
++
++                  while (at < len && (c = [[self string] characterAtIndex: at]) < 128
++                    && strchr("hlqjzt", c) != NULL) at++;
++                  if (at < len && c < 128 && strchr("dDiuUxXoOeEfgG", c) != NULL)
++                    {
++                      [self setScanLocation: at + 1];
++                      return [NSExpression expressionForConstantValue:
++                        [self nextArg]];
++                    }
++                }
+                 break;
+             }
+         }
 diff --git a/Source/NSProcessInfo.m b/Source/NSProcessInfo.m
 index ca33bdb..12d5dd8 100644
 --- a/Source/NSProcessInfo.m
@@ -2230,10 +2521,68 @@ index 7846133..726e7b8 100644
  }
  
 diff --git a/Source/NSString.m b/Source/NSString.m
-index 5d06cc0..15f9751 100644
+index 5d06cc0..2f3dd4d 100644
 --- a/Source/NSString.m
 +++ b/Source/NSString.m
-@@ -6720,7 +6720,7 @@ static NSFileManager *fm = nil;
+@@ -564,7 +564,8 @@ _GSICUCollatorCreate(NSStringCompareOptions mask, const char *localeCString)
+ 
+   if (U_SUCCESS(status))
+     {
+-      if (mask & (NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch))
++      if ((mask & NSCaseInsensitiveSearch)
++	&& (mask & NSDiacriticInsensitiveSearch))
+ 	{
+ 	  ucol_setStrength(coll, UCOL_PRIMARY);
+ 	}
+@@ -5879,6 +5880,31 @@ static NSFileManager *fm = nil;
+ 		 range: ((NSRange){0, [self length]})];
+ }
+ 
++/* The string without its accents and other marks. */
++static NSString *
++withoutMarks(NSString *s)
++{
++  static NSCharacterSet	*marks = nil;
++  NSMutableString	*m;
++  NSRange		r;
++
++  if (nil == marks)
++    {
++      marks = [[NSCharacterSet nonBaseCharacterSet] retain];
++    }
++  s = [s decomposedStringWithCanonicalMapping];
++  if ([s rangeOfCharacterFromSet: marks].length == 0)
++    {
++      return s;
++    }
++  m = [[s mutableCopy] autorelease];
++  while ((r = [m rangeOfCharacterFromSet: marks]).length > 0)
++    {
++      [m deleteCharactersInRange: r];
++    }
++  return m;
++}
++
+ /**
+  * <p>Compares this instance with string. If locale is an NSLocale
+  * instance and ICU is available, performs a comparison using the 
+@@ -5925,6 +5951,15 @@ static NSFileManager *fm = nil;
+    * comparison.) - so return NULL to indicate that the GNUstep
+    * comparison code should be used.
+    */
++  if (locale == nil && (mask & NSDiacriticInsensitiveSearch) != 0)
++    {
++      NSString	*own = withoutMarks([self substringWithRange: compareRange]);
++
++      return [own compare: withoutMarks(string)
++		  options: (mask & ~NSDiacriticInsensitiveSearch)
++		    range: NSMakeRange(0, [own length])
++		   locale: nil];
++    }
+   if (locale == nil && (mask & NSNumericSearch) == 0)
+     {
+       return strCompNsNs(self, string, mask, compareRange);
+@@ -6720,7 +6755,7 @@ static NSFileManager *fm = nil;
   */
  - (id) initWithCapacity: (NSUInteger)capacity
  {
@@ -2242,6 +2591,19 @@ index 5d06cc0..15f9751 100644
    return self;
  }
  
+@@ -6905,3 +6940,12 @@ static NSFileManager *fm = nil;
+ 
+ @end
+ 
++
++static NSString *withoutMarks(NSString *s);
++
++@implementation NSString (SimWithoutMarks)
++- (NSString *) simWithoutMarks
++{
++  return withoutMarks(self);
++}
++@end
 diff --git a/Source/NSURLSessionConfiguration.m b/Source/NSURLSessionConfiguration.m
 index 2f41722..fdfedaa 100644
 --- a/Source/NSURLSessionConfiguration.m
