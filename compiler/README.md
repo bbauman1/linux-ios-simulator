@@ -29,6 +29,8 @@ Frameworks built separately with library evolution work, from their `.swiftinter
 
 - The modules of `../frameworks`, 196 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). All of their 91 test programs
   pass (`tests/frameworks.sh`), but for one that needs Apple's music service. `tests/swift.sh` runs Core Data's.
+- Stand-ins for libraries that exist only as binaries for Apple's systems (`overlay/build-stand-ins.sh`). So far that is Firebase Analytics. They lie
+  in a folder of their own, so only apps that import them see them.
 
 The runtime finds methods by name alone, as Apple's does. `tests/tools/clash.m` lists methods that hide another one of the same name but other types.
 

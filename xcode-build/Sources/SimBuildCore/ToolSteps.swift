@@ -112,14 +112,24 @@ public enum ToolSteps {
     public static func link(_ command: [String]) throws -> Never {
         let compiler = command.first ?? "swiftc"
         let folders = compiler.contains("/") ? [compiler.deletingLastPathComponent] : (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
-        let tools = folders.filter { FileManager.default.isExecutableFile(atPath: $0.appending(path: compiler.lastPathComponent)) }.prefix(1)
-            .flatMap { [$0, URL(fileURLWithPath: $0.appending(path: compiler.lastPathComponent)).resolvingSymlinksInPath().path.deletingLastPathComponent] }
-            .map { $0.appending(path: "swift-autolink-extract") }
-        if let tool = tools.first(where: FileManager.default.isExecutableFile(atPath:)) {
+        var places: [String] = []
+        if let folder = folders.first(where: { FileManager.default.isExecutableFile(atPath: $0.appending(path: compiler.lastPathComponent)) }) {
+            let real = URL(fileURLWithPath: folder.appending(path: compiler.lastPathComponent)).resolvingSymlinksInPath().path
+            places = [folder, real.deletingLastPathComponent]
+            // Swiftly puts itself in place of every tool, and refuses to be started by a tool that it started. Its swiftc says where the real one is.
+            if real.lastPathComponent == "swiftly" { places = [try resourceFolder(of: compiler).deletingLastPathComponent.deletingLastPathComponent.appending(path: "bin")] }
+        }
+        if let tool = places.map({ $0.appending(path: "swift-autolink-extract") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
             setenv(autolinkVariable, tool, 1)
             setenv("SWIFT_DRIVER_SWIFT_AUTOLINK_EXTRACT_EXEC", try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), 1)
         }
         try replaceProcess(with: command)
+    }
+
+    /// `usr/lib/swift` of the toolchain.
+    private static func resourceFolder(of compiler: String) throws -> String {
+        struct Info: Decodable { struct Paths: Decodable { var runtimeResourcePath: String }; var paths: Paths }
+        return try JSONDecoder().decode(Info.self, from: Data(runProcess([compiler, "-print-target-info"]).output.utf8)).paths.runtimeResourcePath
     }
 
     public static func extractAutolink(with tool: String, _ arguments: [String]) throws -> Int32 {
@@ -202,7 +212,7 @@ public enum ToolSteps {
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "forResourcesWithExtension:"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg"].contains { text.contains($0) }
             || text.contains("#Predicate") && text.contains(".evaluate(")
             || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#)
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#)

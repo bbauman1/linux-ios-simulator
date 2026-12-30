@@ -97,5 +97,32 @@ extension Process { // macOS only, and what tools for it use
   }
 }
 
-/// Frameworks call it in the defaults of optional methods, for the source rewriter's sake. Objective-C asks whether a method is there.
-public func _simMissing(_ name: StaticString = #function) {}
+extension OperationQueue { public class var defaultMaxConcurrentOperationCount: Int { -1 } }
+
+extension NSURL {
+  @nonobjc public func startAccessingSecurityScopedResource() -> Bool { true }
+  @nonobjc public func stopAccessingSecurityScopedResource() {}
+}
+
+// These are in Apple's enums. FoundationEssentials has no DateFormatter, so it leaves them out.
+extension JSONDecoder.DateDecodingStrategy {
+  public static func formatted(_ formatter: DateFormatter) -> Self {
+    nonisolated(unsafe) let formatter = formatter
+    return .custom { decoder in
+      let container = try decoder.singleValueContainer(), text = try container.decode(String.self)
+      guard let date = formatter.date(from: text) else {
+        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Date string does not match format expected by formatter.")
+      }
+      return date
+    }
+  }
+}
+extension JSONEncoder.DateEncodingStrategy {
+  public static func formatted(_ formatter: DateFormatter) -> Self {
+    nonisolated(unsafe) let formatter = formatter
+    return .custom { date, encoder in
+      var container = encoder.singleValueContainer()
+      try container.encode(formatter.string(from: date))
+    }
+  }
+}

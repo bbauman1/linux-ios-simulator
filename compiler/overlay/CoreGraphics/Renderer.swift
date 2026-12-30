@@ -15,9 +15,6 @@ func cg(_ t: SrAffine) -> CGAffineTransform { CGAffineTransform(a: t.a, b: t.b, 
 func sr(_ t: CGAffineTransform) -> SrAffine { SrAffine(a: Double(t.a), b: Double(t.b), c: Double(t.c), d: Double(t.d), tx: Double(t.tx), ty: Double(t.ty)) }
 func release(_ object: OpaquePointer) { sr_release(UnsafeMutableRawPointer(object)) }
 
-/// Draws in the background of a thread that draws frames: the frames get most cores.
-public func _simYielding<T>(_ draw: () -> T) -> T { sr_thread_yields(true); defer { sr_thread_yields(false) }; return draw() }
-
 extension CGPath { public static func _sim(taking ref: UnsafeMutableRawPointer) -> CGPath { makePath(ref).takeRetainedValue() } }
 extension CGImage {
   var ref: OpaquePointer { OpaquePointer(renderer(of: self)) }

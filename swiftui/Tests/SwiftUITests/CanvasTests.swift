@@ -59,6 +59,20 @@ import Testing
         let filters = drawn(Canvas { c, _ in c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.fill(box, with: .foreground) }).children[0]
         #expect(filters.colors != nil && filters.blurRadius == 0 && filters.children[0].blurRadius == 3)
     }
+    @Test func colorsCanBeMixedByAMatrix() {
+        var matrix = ColorMatrix()
+        #expect(matrix.r1 == 1 && matrix.g2 == 1 && matrix.b3 == 1 && matrix.a4 == 1 && matrix.r2 == 0)
+        (matrix.r1, matrix.r2, matrix.g5) = (0, 1, 0.5)
+        let node = drawn(Canvas { c, _ in c.addFilter(.colorMatrix(matrix)); c.fill(box, with: .foreground) }).children[0]
+        #expect(node.colors?.values == [0, 1, 0, 0, 0, 0, 1, 0, 0, 0.5, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0])
+    }
+    @Test func shortcutsWorkInEveryLocalization() {
+        var count = 0
+        let h = host(200, 100, Button("Save") { count += 1 }.keyboardShortcut("s", modifiers: .command, localization: .withoutMirroring))
+        h.pressKey("command+s")
+        #expect(count == 1)
+        #expect(CoordinateSpace.global.isGlobal && !CoordinateSpace.local.isGlobal && CoordinateSpace.local.isLocal)
+    }
     @Test func layersStartAfreshAndCopiesKeepTheirState() {
         let node = drawn(Canvas { c, _ in
             c.opacity = 0.5

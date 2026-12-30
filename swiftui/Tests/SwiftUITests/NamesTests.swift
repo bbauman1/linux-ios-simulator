@@ -120,4 +120,9 @@ import Testing
         }
         #expect(texts(host.render()) == ["open"])
     }
+    @Test func looserAndTighterLines() {
+        let env = EnvironmentValues(), title = Font.title.resolve(in: env).leading
+        #expect(Font.title.leading(.loose).resolve(in: env).leading == title + 2 && Font.title.leading(.tight).resolve(in: env).leading == max(0, title - 2))
+        #expect(SwiftUICore.Font.system(size: 11).leading(.tight).resolve(in: env).leading == 0)
+    }
 }

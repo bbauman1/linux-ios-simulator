@@ -131,12 +131,23 @@ extension RenderNode {
     /// The shadows of a view that something cuts off, below it. HostView adds them.
     private(set) var shadowViews: [UIView] = []
     /// Whether the view hides everything behind it
-    private var covers: Bool { inner.layer.isOpaque && String(describing: type(of: inner.layer)) == "CAMetalLayer" || (inner.backgroundColor?.cgColor.alpha ?? 0) >= 1 }
+    private var covers: Bool {
+        let l = inner.layer
+        if l.isOpaque && String(describing: type(of: l)) == "CAMetalLayer" || (inner.backgroundColor?.cgColor.alpha ?? 0) >= 1 { return true }
+        // A picture without gaps, such as a video's frame, that fills the view
+        guard let i = l.contents as? CGImage else { return false }
+        let size = l.bounds.size
+        guard String(describing: type(of: l)) == "AVPlayerLayer" || [.none, .noneSkipLast, .noneSkipFirst].contains(i.alphaInfo), size.width > 0, size.height > 0 else { return false }
+        if l.contentsGravity == .resize || l.contentsGravity == .resizeAspectFill { return true }
+        let k = min(size.width / CGFloat(i.width), size.height / CGFloat(i.height))
+        return l.contentsGravity == .resizeAspect && size.width - CGFloat(i.width) * k < 1 && size.height - CGFloat(i.height) * k < 1
+    }
     private func cast(_ shadows: [(effect: ShadowEffect, within: CGRect)], _ cut: EmbeddedPlace?) {
         // A whole view's layer knows the outline of what it shows. That one can have a single shadow.
         let own = cut == nil ? shadows.last?.effect : nil
         if own != nil || layer.shadowOpacity > 0 { show(own, 1, on: layer) }
         let wanted = cut != nil && covers && !frame.isEmpty ? shadows : []
+        if cut != nil, !shadows.isEmpty, !covers { if waits == nil { waits = 0; wait() } } else { waits = nil }
         while shadowViews.count > wanted.count { shadowViews.removeLast().removeFromSuperview() }
         while shadowViews.count < wanted.count { let v = UIView(frame: .zero); v.isUserInteractionEnabled = false; v.isOpaque = false; v.clipsToBounds = true; v.addSubview(UIView(frame: .zero)); shadowViews.append(v) }
         for (v, s) in zip(shadowViews, wanted) {
@@ -146,6 +157,15 @@ extension RenderNode {
             let l = v.subviews[0].layer
             l.shadowPath = ((cut?.outline).map { $0.intersection(Path(frame)) } ?? Path(frame)).offsetBy(dx: -area.minX, dy: -area.minY).cgPath
             show(s.effect, cut?.opacity ?? 1, on: l)
+        }
+    }
+    /// A video's first frame comes a moment after the view. Its shadow comes with it.
+    var shows: (() -> Void)?
+    private var waits: Int?
+    private func wait() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self, let n = waits else { return }
+            if covers { waits = nil; shows?() } else if n < 50 { waits = n + 1; wait() }
         }
     }
     private func show(_ s: ShadowEffect?, _ opacity: Double, on l: CALayer) {
