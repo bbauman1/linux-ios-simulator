@@ -71,6 +71,14 @@
    "title": "Show every picture in the live view, also on a busy computer",
    "body": "Two changes to the live view in the browser:\n\n- Pictures come 60 a second, but a little unevenly, and of two between two refreshes of the browser only one was seen. The second now waits for the next refresh, unless more wait behind it. While scrolling, 0 to 1.5% of the pictures are lost on an idle machine, before 1.6 to 11%.\n- The server sends video when a connection is slow, and judged that by the time until a picture was drawn. On a busy computer that is mostly the browser's own work, so it fell back to a few blurred pictures a second over a fast connection. The page now says how long it needed itself, and that doesn't count. With six processes keeping all cores busy: no video in 16 runs, before in 3 of 12.\n\nThe browser tests pass, including the one for slow connections.",
    "since": 1798663347.3299148
+  },
+  {
+   "pr": 1000007,
+   "branch": "glass/speed",
+   "sha": "0241f88e4de4fa1824c858831acd1dd416d1e2ea",
+   "title": "Large dark glass keeps strong colors and is darker over black",
+   "body": "Large dark glass (panels, menus, alerts from about 62 points of height on, iOS 27 look) had a fit that was made without strong flat colors behind it. Next to Apple's simulator, iOS 27.2:\n\n- Over black it was gray 38 instead of 32. Now 33, and at most 2 levels off for eight grays from black to white.\n- Over saturated stripes (`-page glass-menus` in test app 14) blue and purple were up to 24 levels too dull. At most sampled points of the large panel the difference is now 3 levels or less.\n- A colored neighbor on a black page now lights the glass from about 30 points away instead of 15.\n\nHow: the tone is a curve of the luminance behind the glass, with the color on top (`kDeep`), and a fifth of the blur is a very wide one, worked out on coarse cells. It reads no more pixels than before.\n\n| pixels off by more than 16 levels | before | now |\n| --- | --- | --- |\n| glass-menus | 1.38% | 1.15% |\n| its bar menu | 2.47% | 1.71% |\n| pull-down menu | 1.09% | 0.72% |\n| submenu | 1.10% | 0.79% |\n\nThe other dark screens of the menus, sheets and glass apps change by at most 0.03 points. The mean error over glass-probe stays 2.14. Drawing a dark sheet costs the same within the usual swing (1.86 and 1.88 ms).\n\nLight glass and glass up to 62 points of height are unchanged. Still different: over a black stripe between bright ones, large dark glass is up to 20 levels too red.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798663431.256459
   }
  ],
  "refused": {
@@ -79,8 +87,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663418.1053498,
-  "beat": 1798663418.1053498
+  "since": 1798663434.017346,
+  "beat": 1798663434.0173461
  },
  "limit": 8,
  "runs": [
@@ -295,7 +303,7 @@
   502,
   1000003
  ],
- "last": 1000006,
+ "last": 1000007,
  "pulls": {
   "1000002": 509,
   "1000003": 510
