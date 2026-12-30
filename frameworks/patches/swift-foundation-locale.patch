@@ -44,3 +44,53 @@ index 96b8c36..f587f8b 100644
      }
  #endif
  
+diff --git a/Sources/FoundationEssentials/String/UnicodeScalar.swift b/Sources/FoundationEssentials/String/UnicodeScalar.swift
+index 1665b88..9ce7411 100644
+--- a/Sources/FoundationEssentials/String/UnicodeScalar.swift
++++ b/Sources/FoundationEssentials/String/UnicodeScalar.swift
+@@ -15,6 +15,10 @@
+ internal import CoreFoundation_Private.CFString
+ #endif // FOUNDATION_FRAMEWORK
+ 
++#if !FOUNDATION_FRAMEWORK
++@_spi(_Unicode) import Swift
++#endif
++
+ extension UnicodeScalar {
+     func _toHalfWidth() -> Self {
+ #if FOUNDATION_FRAMEWORK // TODO: Implement `CFUniCharCompatibilityDecompose` in Swift
+@@ -26,7 +30,14 @@ extension UnicodeScalar {
+             return self
+         }
+ #else
+-        fatalError("_toHalfWidth is not implemented yet")
++        // The letters, digits and signs. The narrow katakana, which Apple's makes wide here, stay as they are.
++        switch value {
++        case 0xFF01...0xFF5E: return UnicodeScalar(value - 0xFEE0)!
++        case 0xFFE0: return "\u{A2}"
++        case 0xFFE1: return "\u{A3}"
++        case 0xFFE5: return "\u{A5}"
++        default: return self
++        }
+ #endif
+     }
+ 
+@@ -59,7 +70,8 @@ extension UnicodeScalar {
+ 
+         return stripped != nil ? UnicodeScalar(stripped!)! : self
+ #else
+-        fatalError("_stripDiacritics is not implemented yet")
++        guard let stripped = String(self)._nfd.first(where: { _ in true }), stripped.value < 0x0510 else { return self }
++        return stripped
+ #endif // FOUNDATION_FRAMEWORK
+     }
+ 
+@@ -67,7 +79,7 @@ extension UnicodeScalar {
+ #if FOUNDATION_FRAMEWORK // TODO: Expose Case Mapping Data without @_spi(_Unicode)
+         return self.properties._caseFolded
+ #else
+-        fatalError("_caseFoldMapping is not implemented yet")
++        return self.properties._caseFolded
+ #endif
+     }
+ }

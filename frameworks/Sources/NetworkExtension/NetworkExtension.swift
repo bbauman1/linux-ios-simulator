@@ -15,6 +15,8 @@ open class NEHotspotConfigurationManager: NSObject, @unchecked Sendable {
   open func getConfiguredSSIDs(completionHandler: @escaping ([String]) -> Void) { completionHandler([]) }
   open func removeConfiguration(forHS20DomainName: String) {  }
   open func removeConfiguration(forSSID: String) {  }
+  open func apply(_ a: NEHotspotConfiguration) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in apply(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func getConfiguredSSIDs() async -> [String] { await withCheckedContinuation { (done: CheckedContinuation<[String], Never>) in getConfiguredSSIDs(completionHandler: { x in done.resume(returning: x) }) } }
 }
 public enum NEHotspotConfigurationError: Int, Swift.Error, Sendable {
   case invalid
@@ -137,6 +139,7 @@ open class NEHotspotNetwork: NSObject, @unchecked Sendable {
   open func setConfidence(_ a: NEHotspotHelperConfidence) {  }
   open func setPassword(_ a: String) {  }
   public static func fetchCurrent(completionHandler: @escaping (NEHotspotNetwork?) -> Void) { completionHandler(nil) }
+  public static func fetchCurrent() async -> NEHotspotNetwork? { await withCheckedContinuation { (done: CheckedContinuation<NEHotspotNetwork?, Never>) in fetchCurrent(completionHandler: { x in done.resume(returning: x) }) } }
 }
 public enum NEHotspotNetworkSecurityType: Int, Sendable {
   case open
@@ -167,6 +170,9 @@ open class NWTCPConnection: NSObject, @unchecked Sendable {
   open func write(_ a: Data, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func writeClose() {  }
   open func cancel() {  }
+  open func readMinimumLength(_ a: Int, maximumLength: Int) async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in readMinimumLength(a, maximumLength: maximumLength, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func readLength(_ a: Int) async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in readLength(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func write(_ a: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in write(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum NWTCPConnectionState: Int, Sendable {
   case invalid
@@ -209,6 +215,8 @@ open class NWUDPSession: NSObject, @unchecked Sendable {
   open func writeDatagram(_ a: Data, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func writeMultipleDatagrams(_ a: [Data], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func cancel() {  }
+  open func writeDatagram(_ a: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in writeDatagram(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func writeMultipleDatagrams(_ a: [Data]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in writeMultipleDatagrams(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum NWUDPSessionState: Int, Sendable {
   case invalid
@@ -317,6 +325,9 @@ open class NEVPNManager: NSObject, @unchecked Sendable {
   open func loadFromPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(nil) }  // settings are kept while the app runs; a tunnel can not be started
   open func saveToPreferences(completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(nil) }
   open func removeFromPreferences(completionHandler: (((any Error)?) -> Void)? = nil) { protocolConfiguration = nil; isEnabled = false; completionHandler?(nil) }
+  open func loadFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in loadFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func saveToPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in saveToPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 extension NEVPNError { public enum Code: Int, Sendable {
   case configurationDisabled
@@ -487,6 +498,7 @@ open class NEVPNConnection: NSObject, @unchecked Sendable {
   open func startVPNTunnel(options: [String : NSObject]? = nil) throws { throw _unavailable() }
   open func stopVPNTunnel() {  }
   open func fetchLastDisconnectError(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func fetchLastDisconnectError() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in fetchLastDisconnectError(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum NEVPNStatus: Int, Sendable {
   case disconnecting
@@ -525,6 +537,8 @@ open class NEPacketTunnelProvider: NETunnelProvider, @unchecked Sendable {
   open func cancelTunnelWithError(_ a: (any Error)?) {  }
   open func createTCPConnectionThroughTunnel(to: NWEndpoint, enableTLS: Bool, tlsParameters: NWTLSParameters? = nil, delegate: Any? = nil) -> NWTCPConnection { NWTCPConnection() }
   open func createUDPSessionThroughTunnel(to: NWEndpoint, from: NWHostEndpoint? = nil) -> NWUDPSession { NWUDPSession() }
+  open func startTunnel(options: [String : NSObject]? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startTunnel(options: options, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func stopTunnel(with: NEProviderStopReason) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in stopTunnel(with: with, completionHandler: { done.resume(returning: ()) }) } }
 }
 open class NETunnelProvider: NEProvider, @unchecked Sendable {
   private var _protocolConfiguration: NEVPNProtocol?; open var protocolConfiguration: NEVPNProtocol { get { if let it = _protocolConfiguration { return it }; let it: NEVPNProtocol = NEVPNProtocol(); _protocolConfiguration = it; return it } set { _protocolConfiguration = newValue } }
@@ -533,6 +547,8 @@ open class NETunnelProvider: NEProvider, @unchecked Sendable {
   open var reasserting: Bool = false
   open func setTunnelNetworkSettings(_ a: NETunnelNetworkSettings?, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
   open func handleAppMessage(_ a: Data, completionHandler: ((Data?) -> Void)? = nil) { completionHandler?(nil) }
+  open func setTunnelNetworkSettings(_ a: NETunnelNetworkSettings?) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in setTunnelNetworkSettings(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func handleAppMessage(_ a: Data) async -> Data? { await withCheckedContinuation { (done: CheckedContinuation<Data?, Never>) in handleAppMessage(a, completionHandler: { x in done.resume(returning: x) }) } }
 }
 extension NETunnelProviderError { public enum Code: Int, Sendable {
   case networkSettingsInvalid
@@ -547,6 +563,8 @@ open class NEProvider: NSObject, @unchecked Sendable {
   open func createUDPSession(to: NWEndpoint, from: NWHostEndpoint? = nil) -> NWUDPSession { NWUDPSession() }
   public static func startSystemExtensionMode() {  }
   open func displayMessage(_ a: String, completionHandler: @escaping (Bool) -> Void) { completionHandler(false) }
+  open func sleep() async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in sleep(completionHandler: { done.resume(returning: ()) }) } }
+  @discardableResult open func displayMessage(_ a: String) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in displayMessage(a, completionHandler: { x in done.resume(returning: x) }) } }
 }
 open class NEPacketTunnelNetworkSettings: NETunnelNetworkSettings, @unchecked Sendable {
   open var ipv4Settings: NEIPv4Settings? = nil
@@ -635,6 +653,8 @@ open class NEPacketTunnelFlow: NSObject, @unchecked Sendable {
   open func writePacketObjects(_ a: [NEPacket]) -> Bool { false }
   open func readPackets(completionHandler: @escaping ([Data], [NSNumber]) -> Void) { completionHandler([], []) }
   open func writePackets(_ a: [Data], withProtocols: [NSNumber]) -> Bool { false }
+  open func readPacketObjects() async -> [NEPacket] { await withCheckedContinuation { (done: CheckedContinuation<[NEPacket], Never>) in readPacketObjects(completionHandler: { x in done.resume(returning: x) }) } }
+  open func readPackets() async -> ([Data], [NSNumber]) { await withCheckedContinuation { (done: CheckedContinuation<([Data], [NSNumber]), Never>) in readPackets(completionHandler: { x, y in done.resume(returning: (x, y)) }) } }
 }
 open class NEPacket: NSObject, @unchecked Sendable {
   open var data: Data = Data()
@@ -660,6 +680,7 @@ open class NETunnelProviderManager: NEVPNManager, @unchecked Sendable {
   public static func loadAllFromPreferences(completionHandler: @escaping ([NETunnelProviderManager]?, (any Error)?) -> Void) { completionHandler([], nil) }
   open func copyAppRules() -> [NEAppRule]? { nil }
   public static func forPerAppVPN() -> Self { _missing("forPerAppVPN") }
+  public static func loadAllFromPreferences() async throws -> [NETunnelProviderManager] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[NETunnelProviderManager], any Error>) in loadAllFromPreferences(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public enum NETunnelProviderRoutingMethod: Int, Sendable {
   case destinationIP
@@ -690,12 +711,16 @@ open class NEAppProxyProvider: NETunnelProvider, @unchecked Sendable {
   open func cancelProxyWithError(_ a: (any Error)?) {  }
   open func handleNewFlow(_ a: NEAppProxyFlow) -> Bool { false }
   open func handleNewUDPFlow(_ a: NEAppProxyUDPFlow, initialRemoteEndpoint: NWEndpoint) -> Bool { false }
+  open func startProxy(options: [String : Any]? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startProxy(options: options, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func stopProxy(with: NEProviderStopReason) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in stopProxy(with: with, completionHandler: { done.resume(returning: ()) }) } }
 }
 open class NEAppProxyTCPFlow: NEAppProxyFlow, @unchecked Sendable {
   private var _remoteEndpoint: NWEndpoint?; open var remoteEndpoint: NWEndpoint { get { if let it = _remoteEndpoint { return it }; let it: NWEndpoint = NWEndpoint(); _remoteEndpoint = it; return it } set { _remoteEndpoint = newValue } }
   private var _remoteFlowEndpoint: NWEndpoint?; open var remoteFlowEndpoint: NWEndpoint { get { if let it = _remoteFlowEndpoint { return it }; let it: NWEndpoint = NWEndpoint(); _remoteFlowEndpoint = it; return it } set { _remoteFlowEndpoint = newValue } }
   open func write(_ a: Data, withCompletionHandler: @escaping ((any Error)?) -> Void) { withCompletionHandler(_unavailable()) }
   open func readData(completionHandler: @escaping (Data?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  open func write(_ a: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in write(a, withCompletionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func readData() async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in readData(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class NEAppProxyUDPFlow: NEAppProxyFlow, @unchecked Sendable {
   open var localEndpoint: NWEndpoint? = nil
@@ -706,6 +731,7 @@ open class NEAppProxyUDPFlow: NEAppProxyFlow, @unchecked Sendable {
   open func readDatagrams(completionHandler: @escaping ([(Data, NWEndpoint)]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func writeDatagrams(_ a: [(Data, NWEndpoint)]) async throws { throw _unavailable() }
   open func writeDatagrams(_ a: [(Data, NWEndpoint)], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func writeDatagrams(_ a: [Data], sentBy: [NWEndpoint]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in writeDatagrams(a, sentBy: sentBy, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class NEAppProxyFlow: NSObject, @unchecked Sendable {
   private var _metaData: NEFlowMetaData?; open var metaData: NEFlowMetaData { get { if let it = _metaData { return it }; let it: NEFlowMetaData = NEFlowMetaData(); _metaData = it; return it } set { _metaData = newValue } }
@@ -718,6 +744,7 @@ open class NEAppProxyFlow: NSObject, @unchecked Sendable {
   open func open(withLocalFlowEndpoint: NWEndpoint? = nil) async throws { throw _unavailable() }
   open func open(withLocalFlowEndpoint: NWEndpoint? = nil, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func setMetadata(on: NWParameters) {  }
+  open func open(withLocalEndpoint: NWHostEndpoint? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in open(withLocalEndpoint: withLocalEndpoint, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public struct NEAppProxyFlowError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
@@ -756,9 +783,11 @@ open class NEFlowMetaData: NSObject, @unchecked Sendable {
 }
 open class NEAppProxyProviderManager: NETunnelProviderManager, @unchecked Sendable {
   public static func loadAllFromPreferences(completionHandler: @escaping ([NEAppProxyProviderManager]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  public static func loadAllFromPreferences() async throws -> [NEAppProxyProviderManager] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[NEAppProxyProviderManager], any Error>) in loadAllFromPreferences(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class NETransparentProxyManager: NEVPNManager, @unchecked Sendable {
   public static func loadAllFromPreferences(completionHandler: @escaping ([NETransparentProxyManager]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  public static func loadAllFromPreferences() async throws -> [NETransparentProxyManager] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[NETransparentProxyManager], any Error>) in loadAllFromPreferences(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class NETransparentProxyProvider: NEAppProxyProvider, @unchecked Sendable {
 }
@@ -793,6 +822,11 @@ open class NERelayManager: NSObject, @unchecked Sendable {
   open func removeFromPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   public static func loadAllManagersFromPreferences(completionHandler: @escaping ([NERelayManager], (any Error)?) -> Void) { completionHandler([], _unavailable()) }
   open func getLastClientErrors(_ a: TimeInterval, completionHandler: @escaping ([any Error]?) -> Void) { completionHandler(nil) }
+  open func loadFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in loadFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func saveToPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in saveToPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  public static func loadAllManagersFromPreferences() async throws -> [NERelayManager] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[NERelayManager], any Error>) in loadAllManagersFromPreferences(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  open func getLastClientErrors(_ a: TimeInterval) async -> [any Error]? { await withCheckedContinuation { (done: CheckedContinuation<[any Error]?, Never>) in getLastClientErrors(a, completionHandler: { x in done.resume(returning: x) }) } }
 }
 public enum NERelayManagerError: Int, Swift.Error, Sendable {
   case configurationInvalid
@@ -822,6 +856,7 @@ open class NEFilterDataProvider: NEFilterProvider, @unchecked Sendable {
   open func apply(_ a: NEFilterSettings?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func resumeFlow(_ a: NEFilterFlow, with: NEFilterVerdict) {  }
   open func update(_ a: NEFilterSocketFlow, using: NEFilterDataVerdict, for c: NETrafficDirection) {  }
+  open func apply(_ a: NEFilterSettings?) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in apply(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum NEFilterDataAttribute: Int, Sendable {
   case hasIPHeader
@@ -842,6 +877,8 @@ open class NEFilterControlProvider: NEFilterProvider, @unchecked Sendable {
   open func handleNewFlow(_ a: NEFilterFlow, completionHandler: @escaping (NEFilterControlVerdict) -> Void) {  }
   open func notifyRulesChanged() {  }
   open func handleRemediation(for a: NEFilterFlow, completionHandler: @escaping (NEFilterControlVerdict) -> Void) {  }
+  open func handleNewFlow(_ a: NEFilterFlow) async -> NEFilterControlVerdict { await withCheckedContinuation { (done: CheckedContinuation<NEFilterControlVerdict, Never>) in handleNewFlow(a, completionHandler: { x in done.resume(returning: x) }) } }
+  open func handleRemediation(for a: NEFilterFlow) async -> NEFilterControlVerdict { await withCheckedContinuation { (done: CheckedContinuation<NEFilterControlVerdict, Never>) in handleRemediation(for: a, completionHandler: { x in done.resume(returning: x) }) } }
 }
 open class NEFilterPacketProvider: NEFilterProvider, @unchecked Sendable {
   open var handler: ((NEFilterPacketContext, NWInterface, NETrafficDirection, UnsafeRawBufferPointer) -> NEFilterPacketProvider.Verdict)? = nil
@@ -860,6 +897,8 @@ open class NEFilterProvider: NEProvider, @unchecked Sendable {
   open func startFilter(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func stopFilter(with: NEProviderStopReason, completionHandler: @escaping () -> Void) { completionHandler() }
   open func handle(_ a: NEFilterReport) {  }
+  open func startFilter() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startFilter(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func stopFilter(with: NEProviderStopReason) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in stopFilter(with: with, completionHandler: { done.resume(returning: ()) }) } }
 }
 public enum NEFilterManagerError: Int, Swift.Error, Sendable {
   case configurationInvalid
@@ -963,6 +1002,9 @@ open class NEFilterManager: NSObject, @unchecked Sendable {
   open func loadFromPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func saveToPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func removeFromPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func loadFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in loadFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func saveToPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in saveToPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 extension NEFilterManager { public enum Grade: Int, Sendable {
   case firewall
@@ -1111,6 +1153,9 @@ open class NEDNSSettingsManager: NSObject, @unchecked Sendable {
   open func loadFromPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func saveToPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func removeFromPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func loadFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in loadFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func saveToPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in saveToPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum NEDNSSettingsManagerError: Int, Swift.Error, Sendable {
   case configurationInvalid
@@ -1133,6 +1178,8 @@ open class NEDNSProxyProvider: NEProvider, @unchecked Sendable {
   open func cancelProxyWithError(_ a: (any Error)?) {  }
   open func handleNewFlow(_ a: NEAppProxyFlow) -> Bool { false }
   open func handleNewUDPFlow(_ a: NEAppProxyUDPFlow, initialRemoteEndpoint: NWEndpoint) -> Bool { false }
+  open func startProxy(options: [String : Any]? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startProxy(options: options, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func stopProxy(with: NEProviderStopReason) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in stopProxy(with: with, completionHandler: { done.resume(returning: ()) }) } }
 }
 open class NEDNSProxyManager: NSObject, @unchecked Sendable {
   open var isEnabled: Bool = false
@@ -1143,6 +1190,9 @@ open class NEDNSProxyManager: NSObject, @unchecked Sendable {
   open func loadFromPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func saveToPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func removeFromPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func loadFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in loadFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func saveToPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in saveToPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum NEDNSProxyManagerError: Int, Swift.Error, Sendable {
   case configurationInvalid
@@ -1169,6 +1219,10 @@ open class NEAppPushManager: NSObject, @unchecked Sendable {
   public static func loadAllFromPreferences(completionHandler: @escaping ([NEAppPushManager]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func saveToPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func removeFromPreferences(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func loadFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in loadFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  public static func loadAllFromPreferences() async throws -> [NEAppPushManager] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[NEAppPushManager], any Error>) in loadAllFromPreferences(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func saveToPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in saveToPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class NEPrivateLTENetwork: NSObject, @unchecked Sendable {
   open var mobileCountryCode: String = ""
@@ -1207,6 +1261,8 @@ open class NEAppPushProvider: NEProvider, @unchecked Sendable {
   open func reportIncomingCall(userInfo: [AnyHashable : Any]) {  }
   open func reportPushToTalkMessage(userInfo: [AnyHashable : Any]) {  }
   open func unmatchEthernet() {  }
+  open func start() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in start(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func stop(with: NEProviderStopReason) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in stop(with: with, completionHandler: { done.resume(returning: ()) }) } }
 }
 open class NEAppExtensionConfiguration: NSObject, @unchecked Sendable {
 }

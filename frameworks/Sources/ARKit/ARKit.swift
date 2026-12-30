@@ -776,6 +776,11 @@ open class ARSession: NSObject, @unchecked Sendable {
   open func captureHighResolutionFrame(completion: @escaping (ARFrame?, (any Error)?) -> Void) { completion(nil, _unavailable()) }
   open func update(with: ARSession.CollaborationData) {  }
   open func captureHighResolutionFrame(using: AVCapturePhotoSettings? = nil, completion: @escaping (ARFrame?, (any Error)?) -> Void) { completion(nil, _unavailable()) }
+  open func getCurrentWorldMap() async throws -> ARWorldMap { try await withCheckedThrowingContinuation { (done: CheckedContinuation<ARWorldMap, any Error>) in getCurrentWorldMap(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func createReferenceObject(transform: simd_float4x4, center: simd_float3, extent: simd_float3) async throws -> ARReferenceObject { try await withCheckedThrowingContinuation { (done: CheckedContinuation<ARReferenceObject, any Error>) in createReferenceObject(transform: transform, center: center, extent: extent, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func getGeoLocation(forPoint: simd_float3) async throws -> (CLLocationCoordinate2D, CLLocationDistance) { try await withCheckedThrowingContinuation { (done: CheckedContinuation<(CLLocationCoordinate2D, CLLocationDistance), any Error>) in getGeoLocation(forPoint: forPoint, completionHandler: { x, y, error in if let error { done.resume(throwing: error) } else { done.resume(returning: (x, y)) } }) } }
+  open func captureHighResolutionFrame() async throws -> ARFrame { try await withCheckedThrowingContinuation { (done: CheckedContinuation<ARFrame, any Error>) in captureHighResolutionFrame(completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func captureHighResolutionFrame(using: AVCapturePhotoSettings? = nil) async throws -> ARFrame { try await withCheckedThrowingContinuation { (done: CheckedContinuation<ARFrame, any Error>) in captureHighResolutionFrame(using: using, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 extension ARSession { public struct RunOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -1004,6 +1009,8 @@ open class ARGeoTrackingConfiguration: ARConfiguration, @unchecked Sendable {
   open var appClipCodeTrackingEnabled: Bool = false
   public static func checkAvailability(completionHandler: @escaping (Bool, (any Error)?) -> Void) { completionHandler(false, _unavailable()) }
   public static func checkAvailability(at: CLLocationCoordinate2D, completionHandler: @escaping (Bool, (any Error)?) -> Void) { completionHandler(false, _unavailable()) }
+  @discardableResult public static func checkAvailability() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in checkAvailability(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult public static func checkAvailability(at: CLLocationCoordinate2D) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in checkAvailability(at: at, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 open class AROrientationTrackingConfiguration: ARConfiguration, @unchecked Sendable {
   open var isAutoFocusEnabled: Bool = false
@@ -1208,6 +1215,7 @@ open class ARReferenceImage: NSObject, @unchecked Sendable {
   public convenience init(pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, physicalWidth: CGFloat) { self.init() }
   public static func referenceImages(inGroupNamed: String, bundle: Bundle? = nil) -> Set<ARReferenceImage>? { nil }
   open func validate(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func validate() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in validate(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class ARObjectAnchor: ARAnchor, @unchecked Sendable {
   open var isTracked: Bool = false

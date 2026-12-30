@@ -26,14 +26,14 @@ public struct Product: Identifiable, Hashable, Sendable {
     public static let consumable = Self(rawValue: "Consumable"), nonConsumable = Self(rawValue: "Non-Consumable"), nonRenewable = Self(rawValue: "Non-Renewing Subscription"), autoRenewable = Self(rawValue: "Auto-Renewable Subscription")
   }
   public struct SubscriptionPeriod: Hashable, Sendable {
-    public enum Unit: Hashable, Sendable {
+    public enum Unit: Hashable, Sendable, CustomDebugStringConvertible {
       case day, week, month, year
-      public var localizedDescription: String { switch self { case .day: "Day"; case .week: "Week"; case .month: "Month"; case .year: "Year" } }
-      public func formatted(_ style: FormatStyle) -> String { style.format(self) }
-      /// The unit's name for text such as "$2.99/month".
-      public struct FormatStyle: Foundation.FormatStyle, Sendable {
-        public func format(_ unit: Unit) -> String { unit.localizedDescription.lowercased() }
-      }
+      private var plain: String { switch self { case .day: "Day"; case .week: "Week"; case .month: "Month"; case .year: "Year" } }
+      /// English only
+      public var localizedDescription: String { plain }
+      public var debugDescription: String { plain }
+      public struct FormatStyle: Foundation.FormatStyle, Sendable { public var locale: Locale; public init(locale: Locale = .autoupdatingCurrent) { self.locale = locale }; public func locale(_ locale: Locale) -> Self { Self(locale: locale) }; public func format(_ value: Unit) -> String { value.plain.lowercased() } }
+      public func formatted(_ format: FormatStyle = FormatStyle()) -> String { format.format(self) }
     }
     public let unit: Unit, value: Int
     public static let weekly = Self(unit: .week, value: 1), monthly = Self(unit: .month, value: 1), yearly = Self(unit: .year, value: 1)
@@ -137,9 +137,9 @@ public struct Product: Identifiable, Hashable, Sendable {
   public let id: String, type: ProductType, displayName: String, description: String, price: Decimal, isFamilyShareable: Bool, subscription: SubscriptionInfo?
   let locale: Locale
   public var displayPrice: String { price.formatted(priceFormatStyle) }
+  public var subscriptionPeriodUnitFormatStyle: SubscriptionPeriod.Unit.FormatStyle { .init(locale: locale) }
   public var priceFormatStyle: Decimal.FormatStyle.Currency { .currency(code: locale.currency?.identifier ?? "USD").locale(locale) }
   public var jsonRepresentation: Data { json(["id": id, "attributes": ["name": displayName, "description": ["standard": description], "kind": type.rawValue, "isFamilyShareable": isFamilyShareable, "offers": [["price": "\(price)", "currencyCode": locale.currency?.identifier ?? "USD"]]]]) }
-  public var subscriptionPeriodUnitFormatStyle: SubscriptionPeriod.Unit.FormatStyle { .init() }
 
   public static func products<Identifiers: Collection>(for identifiers: Identifiers) async throws -> [Product] where Identifiers.Element == String {
     let wanted = Set(identifiers)

@@ -24,3 +24,22 @@ extension Button where Label == SwiftUI.Label<Text, Image> {
 extension Toggle {
   @preconcurrency @MainActor public init(isOn: Bool, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(isOn: Binding(get: { isOn }, set: { _ in run(intent) }), label: label) }
 }
+
+/// How to ask Siri for an intent. There is no Siri here, so the tip is only a picture of one.
+public struct SiriTipView<Intent: AppIntent>: View {
+  let intent: Intent; @Binding var isVisible: Bool
+  @Environment(\.siriTipViewStyle) private var style
+  public init(intent: Intent, isVisible: Binding<Bool> = .constant(true)) { self.intent = intent; _isVisible = isVisible }
+  public var body: some View {
+    if isVisible {
+      HStack(spacing: 10) { Image(systemName: "mic.circle.fill").font(.title2); Text(Intent.title).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading); Button { isVisible = false } label: { Image(systemName: "xmark").font(.footnote) }.buttonStyle(.plain).accessibilityLabel("Close") }
+        .padding(12).foregroundStyle(style == .dark ? Color.white : style == .light ? .black : .primary).background(style == .dark ? Color.black.opacity(0.85) : style == .light ? .white : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+    }
+  }
+}
+public struct SiriTipViewStyle: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), light = Self(name: "light"), dark = Self(name: "dark") }
+private struct SiriTipStyleKey: EnvironmentKey { static let defaultValue = SiriTipViewStyle.automatic }
+extension EnvironmentValues { public var siriTipViewStyle: SiriTipViewStyle { get { self[SiriTipStyleKey.self] } set { self[SiriTipStyleKey.self] = newValue } } }
+extension View { public func siriTipViewStyle(_ style: SiriTipViewStyle) -> some View { environment(\.siriTipViewStyle, style) } }
+/// Opens the app's page in Shortcuts, which isn't here
+public struct ShortcutsLink: View { let action: () -> Void; public init(action: @escaping () -> Void = {}) { self.action = action }; public var body: some View { Button(action: action) { Label("Shortcuts", systemImage: "square.2.layers.3d") }.buttonStyle(.bordered) } }

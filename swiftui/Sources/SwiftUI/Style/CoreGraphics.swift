@@ -6,6 +6,22 @@ import Foundation
     public init(width: Int, height: Int, rgba: Data) { (self.width, self.height, self.rgba) = (width, height, rgba) }
     public static func == (a: PixelImage, b: PixelImage) -> Bool { a === b }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+
+    /// What a host made of the pixels to draw them. Kept here, as a new copy in every frame takes long, and the engine only
+    /// keeps scaled copies of images it knows.
+    public final class Made: @unchecked Sendable {
+        private let lock = NSLock()
+        private var object: AnyObject?
+        public func value<T: AnyObject>(_ make: () -> T) -> T {
+            lock.lock()
+            defer { lock.unlock() }
+            if let object = object as? T { return object }
+            let new = make()
+            object = new
+            return new
+        }
+    }
+    public let made = Made()
 }
 
 // The shared Core Graphics types come from frameworks/. The core also builds without them, because
@@ -50,6 +66,16 @@ extension Path {
     }
     public func applying(_ transform: CGAffineTransform) -> Path { mapPoints { $0.applying(transform) } }
     public mutating func addPath(_ path: Path, transform: CGAffineTransform) { addPath(path.applying(transform)) }
+    private mutating func add(_ transform: CGAffineTransform, _ part: (inout Path) -> Void) {
+        var path = Path()
+        part(&path)
+        addPath(path.applying(transform))
+    }
+    public mutating func addRect(_ rect: CGRect, transform: CGAffineTransform) { add(transform) { $0.addRect(rect) } }
+    public mutating func addRects(_ rects: [CGRect], transform: CGAffineTransform = .identity) { add(transform) { path in rects.forEach { path.addRect($0) } } }
+    public mutating func addLines(_ points: [CGPoint], transform: CGAffineTransform) { add(transform) { $0.addLines(points) } }
+    public mutating func addEllipse(in rect: CGRect, transform: CGAffineTransform) { add(transform) { $0.addEllipse(in: rect) } }
+    public mutating func addRoundedRect(in rect: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous, transform: CGAffineTransform) { add(transform) { $0.addRoundedRect(in: rect, cornerSize: cornerSize, style: style) } }
     public func strokedPath(_ style: StrokeStyle) -> Path {
         let path = style.dash.isEmpty ? cgPath : cgPath.copy(dashingWithPhase: style.dashPhase, lengths: style.dash)
         return Path(path.copy(strokingWithWidth: style.lineWidth, lineCap: style.lineCap, lineJoin: style.lineJoin, miterLimit: style.miterLimit))
