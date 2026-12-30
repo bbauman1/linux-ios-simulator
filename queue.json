@@ -120,6 +120,13 @@
    "sha": "ce24f2860ee266b1e9b09f3a745fb94ebd6283b9",
    "title": "Members of common classes, subtitles, animated tab switches, and names that UIKit libraries use",
    "since": 1798652173.1322632
+  },
+  {
+   "pr": 472,
+   "branch": "swiftui/merge",
+   "sha": "aec702c36b0fefae97dcba47278770a07a41d27e",
+   "title": "Loading spinners that turn, colored lines under text, and sources that watch files",
+   "since": 1798652247.2694595
   }
  ],
  "refused": {
