@@ -351,7 +351,7 @@ final class TextInputNode: EvaluatingNode {
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
-        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView(Text(verbatim: shown))
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView(Text(verbatim: shown).environment(\.avoidsOrphans, false))
         child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, alignment: .leading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in

@@ -1,13 +1,15 @@
+import Combine
 import Foundation
 
 /// Draws a view into a picture, without showing it.
-@MainActor public final class ImageRenderer<Content: View> {
-    public var content: Content { didSet { changed() } }
+@MainActor public final class ImageRenderer<Content: View>: ObservableObject {
+    public var content: Content { willSet { objectWillChange.send() } didSet { changed() } }
     /// How much room the view is offered. By default it takes its ideal size.
-    public var proposedSize = ProposedViewSize.unspecified { didSet { changed() } }
-    public var scale: CGFloat = 1 { didSet { changed() } }
-    public var isOpaque = false { didSet { changed() } }
+    public var proposedSize = ProposedViewSize.unspecified { willSet { objectWillChange.send() } didSet { changed() } }
+    public var scale: CGFloat = 1 { willSet { objectWillChange.send() } didSet { changed() } }
+    public var isOpaque = false { willSet { objectWillChange.send() } didSet { changed() } }
     public var colorMode = ColorRenderingMode.nonLinear
+    public let objectWillChange = ObservableObjectPublisher()
     private func changed() { onChange?() }
     @_spi(Host) public var onChange: (() -> Void)?
     public init(content: Content) { self.content = content }

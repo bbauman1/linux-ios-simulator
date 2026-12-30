@@ -141,6 +141,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
 - In right-to-left layouts, only the arrow symbols turn around, not others such as lists and text symbols. The keyboard stays English.
+- When a lone last word takes another one along, and how strongly content fades under a `safeAreaBar`, are estimates from a few pictures. `scrollEdgeEffectStyle` is ignored: `.hard` looks like `.soft`.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
 - The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.

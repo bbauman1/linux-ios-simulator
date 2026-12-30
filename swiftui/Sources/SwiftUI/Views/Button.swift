@@ -74,8 +74,10 @@ extension View {
 }
 
 public struct PlainButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     public init() {}
-    public func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.75 : 1) }
+    /// Disabled, all of the label is at half strength, also colors that the app chose. Measured on iOS 27.2.
+    public func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.75 : 1) }
 }
 public struct BorderlessButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
