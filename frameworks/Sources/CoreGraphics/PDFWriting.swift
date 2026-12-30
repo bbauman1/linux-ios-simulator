@@ -27,7 +27,6 @@ public final class CGDataConsumer {
     public func _put(_ data: Data) -> Bool { put(data) }
 }
 
-#if !SIM_OBJC_RUNTIME  // The contexts for Objective-C are C's and can't write a PDF yet.
 /// A PDF that a context writes. Every page is one picture of what was drawn, at three pixels per point: it prints well, but its words can't be selected.
 final class PDFWriter {
     let consumer: CGDataConsumer, document: CGPDFDocument, box: CGRect
@@ -38,7 +37,36 @@ final class PDFWriter {
         self.consumer = consumer; self.document = document; self.box = box.map(\.standardized).flatMap { $0.isEmpty ? nil : $0 } ?? CGRect(x: 0, y: 0, width: 612, height: 792)
     }
     static func paper(_ box: CGRect) -> OpaquePointer { sr_context_create_recording(SrSize(width: Double(box.width), height: Double(box.height))) }
+    /// Adds the open page, with what was drawn on `paper`. Answers its size.
+    func finish(_ paper: OpaquePointer) -> CGRect? {
+        guard let box = page else { return nil }
+        page = nil
+        let scale = min(3, 8192 / Double(max(box.width, box.height)))
+        guard let drawn = sr_context_finish_recording(paper) else { return nil }
+        defer { sr_release(UnsafeMutableRawPointer(drawn)) }
+        let picture = sr_image_create_from_picture(drawn, SrSize(width: Double(box.width), height: Double(box.height)), scale, false)
+        defer { if let picture { sr_release(UnsafeMutableRawPointer(picture)) } }
+        let page = document._addPage(box.size, picture.map { CGImage._sim(retaining: UnsafeMutableRawPointer($0), alpha: .last, gray: false) })
+        for (rect, address) in links {
+            guard let page, let link = sim_pdf_annot_add(page._handle, 2) else { continue }
+            sim_pdf_annot_set_rect(link, [Double(rect.minX - box.minX), Double(rect.minY - box.minY), Double(rect.maxX - box.minX), Double(rect.maxY - box.minY)])
+            sim_pdf_annot_set_link(link, address); sim_pdf_annot_close(link)
+        }
+        links = []
+        return box
+    }
+    private var isSaved = false
+    func save() {
+        guard !isSaved else { return }
+        isSaved = true
+        var data = Data()
+        let isWritten = withUnsafeMutablePointer(to: &data) { place in
+            sim_pdf_save(document._handle, place) { context, bytes, count in context!.assumingMemoryBound(to: Data.self).pointee.append(bytes!.assumingMemoryBound(to: UInt8.self), count: count) }
+        }
+        if isWritten { _ = consumer._put(data) }
+    }
 }
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/CoreGraphics/PDFContext.swift has these for the contexts that are C's.
 extension CGContext {
     private convenience init?(_ consumer: CGDataConsumer, _ box: CGRect?) {
         guard let writer = PDFWriter(consumer, box) else { return nil }
@@ -50,6 +78,10 @@ extension CGContext {
         guard let consumer = CGDataConsumer(url: url) else { return nil }
         self.init(consumer, mediaBox?.pointee)
     }
+    func toPage(_ rect: CGRect, _ page: CGRect) -> CGRect { convertToDeviceSpace(rect) }
+}
+#endif
+extension CGContext {
     public func beginPage(mediaBox: UnsafePointer<CGRect>?) {
         guard let pdf else { return }
         endPDFPage()
@@ -65,39 +97,21 @@ extension CGContext {
         if box != nil { beginPage(mediaBox: &box!) } else { beginPage(mediaBox: nil) }
     }
     public func endPDFPage() {
-        guard let pdf, let box = pdf.page else { return }
-        pdf.page = nil
-        let scale = min(3, 8192 / Double(max(box.width, box.height)))
-        guard let drawn = sr_context_finish_recording(ref) else { return }
-        defer { sr_release(UnsafeMutableRawPointer(drawn)) }
-        let picture = sr_image_create_from_picture(drawn, SrSize(width: Double(box.width), height: Double(box.height)), scale, false)
-        defer { if let picture { sr_release(UnsafeMutableRawPointer(picture)) } }
-        let page = pdf.document._addPage(box.size, picture.map { CGImage._sim(retaining: UnsafeMutableRawPointer($0), alpha: .last, gray: false) })
-        for (rect, address) in pdf.links {
-            guard let page, let link = sim_pdf_annot_add(page._handle, 2) else { continue }
-            sim_pdf_annot_set_rect(link, [Double(rect.minX - box.minX), Double(rect.minY - box.minY), Double(rect.maxX - box.minX), Double(rect.maxY - box.minY)])
-            sim_pdf_annot_set_link(link, address); sim_pdf_annot_close(link)
-        }
-        pdf.links = []
+        guard let pdf, let box = pdf.finish(ref) else { return }
         turnPage(PDFWriter.paper(box), box)  // what comes before the next page is lost
     }
     /// Also happens when the context goes away.
     public func closePDF() {
         guard let pdf else { return }
         endPDFPage(); self.pdf = nil
-        var data = Data()
-        let isSaved = withUnsafeMutablePointer(to: &data) { place in
-            sim_pdf_save(pdf.document._handle, place) { context, bytes, count in context!.assumingMemoryBound(to: Data.self).pointee.append(bytes!.assumingMemoryBound(to: UInt8.self), count: count) }
-        }
-        if isSaved { _ = pdf.consumer._put(data) }
+        pdf.save()
     }
     /// A link on the page, in the coordinates of the drawing.
     public func setURL(_ url: CFURL, for rect: CGRect) {
-        guard let pdf, pdf.page != nil else { return }
-        pdf.links.append((convertToDeviceSpace(rect), (url as URL).absoluteString))
+        guard let pdf, let page = pdf.page else { return }
+        pdf.links.append((toPage(rect, page), (url as URL).absoluteString))
     }
     /// Links inside a document are left out.
     public func addDestination(_ name: CFString, at point: CGPoint) {}
     public func setDestination(_ name: CFString, for rect: CGRect) {}
 }
-#endif

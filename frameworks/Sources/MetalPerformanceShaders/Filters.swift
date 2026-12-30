@@ -14,18 +14,44 @@ private final class _SimColorMapping: Sendable { init?(_ a: Int, _ b: Int) { ret
 
 /// Runs `line` over the rows, then over the columns. A line comes with `pad` more pixels at both ends.
 private func twice(_ s: Pixels, _ j: Job, _ padX: Int, _ padY: Int, _ line: @escaping @Sendable (_ from: UnsafePointer<SIMD4<Float>>, _ to: UnsafeMutablePointer<SIMD4<Float>>, _ n: Int, _ vertical: Bool) -> Void) -> Pixels {
-  func pass(_ s: Pixels, _ start: Int, _ n: Int, _ pad: Int, _ vertical: Bool) -> Pixels {
-    var out = Pixels(n, s.height)
-    out.data.withUnsafeMutableBufferPointer { nonisolated(unsafe) let o = $0; parallel(s.height, n * 8) { y in
-      withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: n + 2 * pad) { t in
-        for i in 0..<n + 2 * pad { t[i] = s.at(start - pad + i, y, j.edge) }
-        line(t.baseAddress! + pad, o.baseAddress! + y * n, n, vertical)
+  let clear = j.edge == .zero || j.edge == .constant
+  /// Where each pixel of a line comes from, -1 for a clear one
+  func places(_ start: Int, _ n: Int, _ pad: Int, _ size: Int) -> [Int] { (start - pad..<start + n + pad).map { $0 >= 0 && $0 < size ? $0 : clear ? -1 : place($0, size, j.edge) } }
+  let w = j.width, h = j.height, xs = places(j.x, w, padX, s.width), ys = places(j.y, h, padY, s.height)
+  // Only the rows that the second pass reads
+  guard let top = ys.lazy.filter({ $0 >= 0 }).min(), let bottom = ys.max() else { return Pixels(w, h) }
+  var half = Pixels(w, bottom - top + 1), out = Pixels(w, h)
+  let first = min(max(padX - j.x, 0), xs.count), last = max(first, min(xs.count, s.width - j.x + padX))
+  half.data.withUnsafeMutableBufferPointer { o in s.data.withUnsafeBufferPointer { d in
+    nonisolated(unsafe) let o = o.baseAddress!, d = d.baseAddress!
+    parallel(half.height, w * 8) { y in
+      let row = d + (top + y) * s.width
+      withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: xs.count) { t in
+        let t = t.baseAddress!
+        for i in 0..<first { t[i] = xs[i] < 0 ? .zero : row[xs[i]] }
+        if last > first { (t + first).update(from: row + xs[first], count: last - first) }
+        for i in last..<xs.count { t[i] = xs[i] < 0 ? .zero : row[xs[i]] }
+        line(t + padX, o + y * w, w, false)
       }
-    } }
-    return out
-  }
-  // The rows above and below are needed too, but only those that exist: the second pass knows the edges itself.
-  return pass(pass(s, j.x, j.width, padX, false).turned, j.y, j.height, padY, true).turned
+    }
+  } }
+  // A few columns at a time, since those lie beside each other in memory
+  let some = 8
+  out.data.withUnsafeMutableBufferPointer { o in half.data.withUnsafeBufferPointer { d in
+    nonisolated(unsafe) let o = o.baseAddress!, d = d.baseAddress!
+    parallel((w + some - 1) / some, h * some * 8) { k in
+      let x = k * some, m = min(some, w - x), long = ys.count
+      withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: some * (long + h)) { t in
+        let t = t.baseAddress!, done = t + some * long
+        for i in 0..<long {
+          if ys[i] < 0 { for c in 0..<m { t[c * long + i] = .zero } } else { let row = d + (ys[i] - top) * w + x; for c in 0..<m { t[c * long + i] = row[c] } }
+        }
+        for c in 0..<m { line(t + c * long + padY, done + c * h, h, true) }
+        for y in 0..<h { let row = o + y * w + x; for c in 0..<m { row[c] = done[c * h + y] } }
+      }
+    }
+  } }
+  return out
 }
 private func weighted(_ x: [Float], _ y: [Float]) -> Work {
   { s, j in twice(s, j, x.count / 2, y.count / 2) { from, to, n, vertical in
