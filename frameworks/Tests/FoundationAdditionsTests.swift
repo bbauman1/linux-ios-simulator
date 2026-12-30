@@ -229,6 +229,9 @@ same(Measurement(value: 1500, unit: UnitLength.meters).formatted(.measurement(wi
 same(["b10", "b2", "a"].sorted(using: String.StandardComparator.localizedStandard), ["a", "b2", "b10"], "numbers by value")
 struct Bird { var name: String }
 same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDescriptor(\Bird.name, comparator: .localizedStandard, order: .reverse)).count, 3, "accents don't stop the app")
+    let byName = [NSSortDescriptor(key: "n", ascending: false)]
+    same((NSSet(array: [["n": 1], ["n": 3], ["n": 2]] as [NSDictionary]).sortedArray(using: byName) as? [NSDictionary])?.compactMap { $0["n"] as? Int }, [3, 2, 1], "a set sorted by name"); same((NSArray(array: [["n": 1], ["n": 3]] as [NSDictionary]).sortedArray(using: byName).first as? NSDictionary)?["n"] as? Int, 3, "an array sorted by name")
+
     // Bookmarks: found where they were, and after they were renamed
     let shelf = FileManager.default.temporaryDirectory.appendingPathComponent("bookmarks-\(UUID().uuidString)"); try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
     let book = shelf.appendingPathComponent("a.txt"), renamed = shelf.appendingPathComponent("b.txt"); try Data("x".utf8).write(to: book); let mark = try book.bookmarkData(options: .minimalBookmark)
