@@ -96,11 +96,12 @@
   if (p.backgroundColor && !p.visiblePath) copy.backgroundColor = p.backgroundColor;
   [self addSubview:copy];
   CGPathRef s = (p.shadowPath ?: p.visiblePath).CGPath;
-  if (s) self.layer.shadowPath = s;
+  UIBezierPath *all = [UIBezierPath bezierPathWithRect:self.bounds];
+  self.layer.shadowPath = s ?: all.CGPath;  // without one, the wide shadow would cast a shadow too
   self.layer.shadowColor = UIColor.blackColor.CGColor; self.layer.shadowOffset = CGSizeMake(0, 1); self.layer.shadowRadius = 3;
   if (!wide) { wide = [CALayer layer]; wide.simFollowsViews = YES; wide.shadowColor = UIColor.blackColor.CGColor; wide.shadowOffset = CGSizeZero; wide.shadowRadius = 25; }
   wide.frame = self.bounds;
-  wide.shadowPath = s ?: [UIBezierPath bezierPathWithRect:self.bounds].CGPath;
+  wide.shadowPath = self.layer.shadowPath;
   [self.layer insertSublayer:wide atIndex:0];
 }
 @end
