@@ -1,5 +1,6 @@
 #import "UIKitPrivate.h"
 #import "SIMHostPrivate.h"
+#include <dlfcn.h>
 
 #pragma mark Device and screen
 
@@ -844,6 +845,8 @@ void SIMHostLeave(void) {
   do [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
   while (!usleep(1000) && gApp.simHasTasks && NSDate.timeIntervalSinceReferenceDate < until);
   [NSUserDefaults.standardUserDefaults synchronize];
+  void (*save)(void) = dlsym(RTLD_DEFAULT, "sim_save_defaults");  // Swift apps have UserDefaults of their own
+  if (save) save();
 }
 void SIMHostKey(NSString *k) {
   if ([k isEqualToString:@"background"]) { SIMHostSetInBackground(YES); return; }
