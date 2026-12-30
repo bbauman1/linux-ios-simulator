@@ -56,9 +56,21 @@ extension View {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
     func _acted() { act() }
 }
+/// Takes a recognizer's view away with its keeper. The keeper is generic, and the compiler that knows Objective-C stops at an isolated deinit there.
+@MainActor private final class PlaceEnd {
+    let place: RecognizerPlace
+    init(_ place: RecognizerPlace) { self.place = place }
+    isolated deinit {
+        place.act = {}
+        place.host?.recognizerCount -= 1
+        // The views inside belong to other gesture recognizers, which put them in their places at the next touch.
+        for v in place.subviews { v.removeFromSuperview() }
+        place.removeFromSuperview()
+    }
+}
 /// Lives as long as the view is in the tree.
 @MainActor private final class RecognizerKeeper<R: UIGestureRecognizerRepresentable> {
-    private var made: (place: RecognizerPlace, recognizer: R.UIGestureRecognizerType, context: R.Context)?
+    private var made: (place: RecognizerPlace, recognizer: R.UIGestureRecognizerType, context: R.Context)?, end: PlaceEnd?
     func update(_ representable: R, _ host: HostView?) -> RecognizerPlace {
         let now = made ?? make(representable, host)
         made = now
@@ -75,15 +87,8 @@ extension View {
         place.recognizer = recognizer
         place.addGestureRecognizer(recognizer)
         host?.recognizerCount += 1
+        end = PlaceEnd(place)
         return (place, recognizer, context)
-    }
-    isolated deinit {
-        guard let place = made?.place else { return }
-        place.act = {}
-        place.host?.recognizerCount -= 1
-        // The views inside belong to other gesture recognizers, which put them in their places at the next touch.
-        for v in place.subviews { v.removeFromSuperview() }
-        place.removeFromSuperview()
     }
 }
 private struct RecognizerView<Content: View, R: UIGestureRecognizerRepresentable>: View {
