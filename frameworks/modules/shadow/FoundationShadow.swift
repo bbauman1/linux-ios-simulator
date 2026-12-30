@@ -27,6 +27,12 @@ extension String {
 extension Bundle {
   @usableFromInline
   nonisolated func localizedString(forKey key: String, value: String?, table: String?) -> String { simulatorLocalizedString(key, table, self, value ?? "") }
+  @usableFromInline
+  nonisolated var preferredLocalizations: [String] { simulatorLanguages(of: self) }
+  @usableFromInline
+  nonisolated static func preferredLocalizations(from available: [String]) -> [String] { simulatorLanguages(from: available, for: nil) }
+  @usableFromInline
+  nonisolated static func preferredLocalizations(from available: [String], forPreferences wanted: [String]?) -> [String] { simulatorLanguages(from: available, for: wanted) }
 }
 extension URL {
   @usableFromInline
