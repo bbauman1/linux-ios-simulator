@@ -24,5 +24,5 @@ t("a mark at the start of characters", NSString(characters: [0xFEFF, 0x61], leng
 parts = []; e.enumerateSubstrings(in: NSRange(location: 0, length: e.length), options: [.byComposedCharacterSequences, .reverse]) { s, _, _, _ in parts.append(s ?? "") }
 t("backwards \(parts)", parts == ["z", "e\u{301}", "👨‍👩‍👧", "a"])
 let numbered = Regex { "a"; Capture { OneOrMore(.digit) } }
-check("a42".firstMatch(of: numbered)?.1 == "42", "RegexBuilder")
+t("RegexBuilder", "a42".firstMatch(of: numbered)?.1 == "42")
 exit(failed ? 1 : 0)
