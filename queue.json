@@ -27,6 +27,13 @@
    "sha": "6bd635f93d3fc237c1974767759e3829f37a7474",
    "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
    "since": 1798660848.7818072
+  },
+  {
+   "pr": 426,
+   "branch": "frameworks/system-modules",
+   "sha": "ba5bc87a9ab10531a0c8f83b97e112226f243e88",
+   "title": "Every iOS framework has its names; widgets, CarPlay, NFC, migrations and Apple's true constants",
+   "since": 1798661116.1663535
   }
  ],
  "refused": {
