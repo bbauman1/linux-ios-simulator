@@ -9095,6 +9095,11 @@ static void TestPadWindows(void) {
   [detail.navigationController pushViewController:more animated:NO];
   UINavigationController *own = detail.navigationController;
   CHECK(!s.collapsed && own != list.navigationController && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+  s.preferredDisplayMode = UISplitViewControllerDisplayModeOneBesideSecondary;  // the button hasn't been used yet
+  CHECK(s.displayMode == UISplitViewControllerDisplayModeOneBesideSecondary && [list.view convertRect:list.view.bounds toView:nil].origin.x == 0);
+  s.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
+  CHECK([list.view convertRect:list.view.bounds toView:nil].origin.x < 0);
+  s.preferredDisplayMode = UISplitViewControllerDisplayModeAutomatic;
   Window(504);
   CHECK(w.bounds.size.width == 504 && UIScreen.mainScreen.bounds.size.width == 834 && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad);
   CHECK(more.widths == 1);  // the page on top hears of it once
@@ -9113,6 +9118,11 @@ static void TestPadWindows(void) {
   w.rootViewController = t;
   SIMHostAdvance(0.1);
   CHECK(t.tabBar.hidden);
+  home.tabBarItem.badgeValue = @"7";
+  BOOL badge = NO;
+  NSMutableArray<UIView *> *all = [NSMutableArray arrayWithObject:t.view];
+  for (NSUInteger i = 0; i < all.count; i++) { [all addObjectsFromArray:all[i].subviews]; UILabel *l = (UILabel *)all[i]; badge |= [l isKindOfClass:UILabel.class] && [l.text isEqual:@"7"] && ![l isDescendantOfView:t.tabBar]; }
+  CHECK(badge);
   note.modalPresentationStyle = UIModalPresentationPopover;
   note.preferredContentSize = CGSizeMake(200, 80);
   note.popoverPresentationController.sourceView = home.view;

@@ -340,6 +340,7 @@ public struct NavigationStack<Data, Root: View>: View {
             if !fillsTabBar { FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1) }
             BottomBar(bar: bar, title: title).zIndex(1)
         }
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
         .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat))
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
@@ -516,14 +517,22 @@ private struct NavigationBarHost: View {
         }
     }
 }
-/// The older form. Its views are columns, and a phone shows only the first until a link opens another.
+/// The older form. Its views are columns: beside each other in a wide window, unless the app asks for `.stack`. Then the last one is empty until a
+/// link opens something there, also if the app has only one view. A phone shows only the first until a link opens another.
 public struct NavigationView<Content: View>: View {
     private let content: Content
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.navigationViewIsStack) private var isStack
     public var body: some View {
-        NavigationStack { if let columns = content as? any ColumnsOfViews, let first = columns.views.first { AnyView(first) } else { content } }
+        let views = (content as? any ColumnsOfViews)?.views.map { AnyView($0) } ?? [AnyView(content)]
+        if sizeClass == .regular, !isStack {
+            SplitColumns(sidebar: views[0], content: views.count > 2 ? views[1] : nil, detail: views.count > 1 ? views[min(views.count, 3) - 1] : AnyView(EmptyView()), visibility: nil)
+        } else { NavigationStack { views.first } }
     }
 }
+private struct NavigationViewIsStackKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var navigationViewIsStack: Bool { get { self[NavigationViewIsStackKey.self] } set { self[NavigationViewIsStackKey.self] = newValue } } }
 private protocol ColumnsOfViews { var views: [any View] { get } }
 extension TupleView: ColumnsOfViews {}
 

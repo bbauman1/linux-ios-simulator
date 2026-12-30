@@ -127,6 +127,7 @@ extern CGFloat SIMTopRow(void);
 @property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
 @property(nonatomic, readonly) NSInteger mode, behavior;
 - (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
+- (void)setChosen:(NSInteger)mode from:(UISplitViewControllerDisplayMode)before animated:(BOOL)animated;
 @end
 /// Whether the view is in a column that lies over the last one. Lists are clear there, on the column's material.
 /// Of readableContentGuide at the usual text size.
