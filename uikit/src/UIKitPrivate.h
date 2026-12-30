@@ -177,7 +177,20 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simEndDisappear;
 /// A container is animating this controller and sends the End calls itself.
 @property(nonatomic) BOOL simInTransition;
+/// Each is cleared when the appearance change it describes ends.
+@property(nonatomic, getter=isBeingPresented) BOOL beingPresented;
+@property(nonatomic, getter=isBeingDismissed) BOOL beingDismissed;
+@property(nonatomic, getter=isMovingToParentViewController) BOOL movingToParentViewController;
+@property(nonatomic, getter=isMovingFromParentViewController) BOOL movingFromParentViewController;
+/// Just before the view of this controller lays out.
+- (void)simWillLayout;
 @end
+@interface UIViewController (SIMUnavailable)
+/// The "nothing here" page follows the size of the view.
+- (void)simPlaceUnavailable;
+@end
+/// Runs what was registered for the traits that differ.
+void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITraitCollection *now);
 /// A navigation or tab bar controller whose bars follow a scroll view.
 @protocol SIMBarOwner <NSObject>
 - (void)simContentScrolled:(UIScrollView *)s;

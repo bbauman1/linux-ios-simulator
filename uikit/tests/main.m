@@ -3090,6 +3090,95 @@ static void TestGlass(NSString *root) {
   CHECK(s.selectedSegmentIndex == 1);
 }
 
+
+#pragma mark Appearance, traits and "nothing here" pages
+static NSMutableArray<NSString *> *gLife;
+@interface LifePage : UIViewController
+@property(nonatomic) BOOL ownsChildren, hasSearch;
+@property(nonatomic) NSInteger asked;
+@end
+@implementation LifePage
+- (void)say:(NSString *)what {
+  NSString *how = self.isBeingPresented ? @"presented" : self.isBeingDismissed ? @"dismissed" : self.isMovingToParentViewController ? @"in" : self.isMovingFromParentViewController ? @"out" : @"-";
+  [gLife addObject:[NSString stringWithFormat:@"%@ %@ %@", self.title, what, how]];
+}
+- (BOOL)shouldAutomaticallyForwardAppearanceMethods { return !_ownsChildren; }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [self say:@"will"]; }
+- (void)viewIsAppearing:(BOOL)a { [super viewIsAppearing:a]; CHECK(self.view.window != nil && self.view.bounds.size.width > 0); [self say:@"is"]; }
+- (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [self say:@"did"]; }
+- (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [self say:@"leaves"]; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [self say:@"left"]; }
+- (void)updateContentUnavailableConfigurationUsingState:(UIContentUnavailableConfigurationState *)s { _asked++; if (_hasSearch) self.contentUnavailableConfiguration = [UIContentUnavailableConfiguration searchConfiguration]; }
+- (void)styleOf:(LifePage *)c was:(UITraitCollection *)old { [gLife addObject:[NSString stringWithFormat:@"action %d", (int)old.userInterfaceStyle]]; }
+@end
+static LifePage *Life(NSString *t) { LifePage *p = [LifePage new]; p.title = t; p.view.backgroundColor = UIColor.systemBackgroundColor; return p; }
+static void TestAppearing(NSString *dir) {
+#define LIFE(...) { NSArray *want = @[ __VA_ARGS__ ]; CHECK([gLife isEqual:want], "%@", [gLife componentsJoinedByString:@", "]); [gLife removeAllObjects]; }
+  gLife = [NSMutableArray new];
+  LifePage *a = Life(@"a"), *b = Life(@"b"), *c = Life(@"c");
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
+  gWindow.rootViewController = n; SIMHostAdvance(0.3);
+  LIFE(@"a will in", @"a is in", @"a did in");
+  [n pushViewController:b animated:YES]; SIMHostAdvance(1);
+  LIFE(@"a leaves -", @"b will in", @"b is in", @"a left -", @"b did in");
+  [n popViewControllerAnimated:YES]; SIMHostAdvance(1);
+  LIFE(@"b leaves out", @"a will -", @"a is -", @"b left out", @"a did -");
+  c.modalPresentationStyle = UIModalPresentationFullScreen;
+  [n presentViewController:c animated:YES completion:nil]; SIMHostAdvance(1);
+  LIFE(@"a leaves -", @"c will presented", @"c is presented", @"a left -", @"c did presented");
+  [c dismissViewControllerAnimated:YES completion:nil]; SIMHostAdvance(1);
+  LIFE(@"c leaves dismissed", @"a will -", @"a is -", @"c left dismissed", @"a did -");
+  // A container that tells its children itself.
+  LifePage *box = Life(@"box"), *x = Life(@"x"), *y = Life(@"y");
+  box.ownsChildren = YES;
+  [box addChildViewController:x]; [box.view addSubview:x.view]; [x didMoveToParentViewController:box];
+  gWindow.rootViewController = box; SIMHostAdvance(0.3);
+  CHECK(![[gLife componentsJoinedByString:@","] containsString:@",x "]); [gLife removeAllObjects];
+  [x beginAppearanceTransition:YES animated:NO]; [x endAppearanceTransition];
+  LIFE(@"x will in", @"x is in", @"x did in");
+  box.ownsChildren = NO;
+  [box addChildViewController:y];
+  __block BOOL done = NO;
+  [box transitionFromViewController:x toViewController:y duration:0.3 options:0 animations:nil completion:^(BOOL f) { done = f; }];
+  SIMHostAdvance(1);
+  CHECK(done && !x.view.superview && y.view.superview == box.view);
+  LIFE(@"x leaves -", @"y will in", @"y is in", @"x left -", @"y did in");
+  // Trait changes.
+  __block int told = 0;
+  id r = [box registerForTraitChanges:@[ [UITraitUserInterfaceStyle class] ] withHandler:^(LifePage *me, UITraitCollection *old) { told++; CHECK(me == box && old.userInterfaceStyle != me.traitCollection.userInterfaceStyle); }];
+  [box.view registerForTraitChanges:@[ [UITraitPreferredContentSizeCategory class] ] withHandler:^(UIView *me, UITraitCollection *old) { told += 100; }];
+  [box registerForTraitChanges:@[ [UITraitUserInterfaceStyle class] ] withTarget:y action:@selector(styleOf:was:)];
+  box.overrideUserInterfaceStyle = UIUserInterfaceStyleDark; SIMHostAdvance(0.1);
+  CHECK(told == 1, "%d", told); LIFE(@"action 1");
+  [box unregisterForTraitChanges:r];
+  box.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified; SIMHostAdvance(0.1);
+  CHECK(told == 1, "%d", told);
+  // Nothing here.
+  LifePage *e = Life(@"Inbox");
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:e]; SIMHostAdvance(0.3);
+  CHECK(e.asked == 1 && !e.contentUnavailableConfiguration, "%d", (int)e.asked);
+  UIContentUnavailableConfiguration *u = [UIContentUnavailableConfiguration emptyConfiguration];
+  u.image = [UIImage systemImageNamed:@"tray"]; u.text = @"No Mail"; u.secondaryText = @"New messages you receive will appear here.";
+  u.button.title = @"Check Now";
+  __block int pressed = 0;
+  u.buttonProperties.primaryAction = [UIAction actionWithHandler:^(UIAction *x) { pressed++; }];
+  e.contentUnavailableConfiguration = u; SIMHostAdvance(0.3);
+  WriteOutput(dir, @"unavailable-empty");
+  CGPoint p = Center(@"No Mail"); NEAR(p.x, gWindow.bounds.size.width / 2, 1);
+  SIMHostTap(Center(@"Check Now")); SIMHostAdvance(0.3);
+  CHECK(pressed == 1);
+  e.contentUnavailableConfiguration = [UIContentUnavailableConfiguration loadingConfiguration]; SIMHostAdvance(0.3);
+  CHECK(!SIMHostFindElement(@"No Mail") && SIMHostFindElement(@"Loading…"));
+  WriteOutput(dir, @"unavailable-loading");
+  UISearchController *find = [[UISearchController alloc] initWithSearchResultsController:nil];
+  find.searchBar.text = @"Zebra"; e.navigationItem.searchController = find; e.hasSearch = YES;
+  [e setNeedsUpdateContentUnavailableConfiguration]; SIMHostAdvance(0.3);
+  CHECK(e.asked == 2 && SIMHostFindElement(@"No Results for “Zebra”"));
+  WriteOutput(dir, @"unavailable-search");
+  e.contentUnavailableConfiguration = nil; SIMHostAdvance(0.3);
+  CHECK(!SIMHostFindElement(@"No Results for “Zebra”"));
+  FreshRoot();
+}
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -3111,7 +3200,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestTextInput(); TestMoreNames(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }

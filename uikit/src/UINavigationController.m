@@ -760,6 +760,7 @@ static const CGFloat kToolbar = 44;
   NSTimeInterval time = x ? [x.simAnimator transitionDuration:x] : kPushTime;
   BOOL visible = self.view.window != nil;
   if (a) to.simInTransition = from.simInTransition = YES;
+  if (d < 0) from.movingFromParentViewController = YES;
   if (visible) { [from simBeginDisappear:a]; }
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:_container from:from to:to animated:a duration:time];
   x.simCoordinator = k;
