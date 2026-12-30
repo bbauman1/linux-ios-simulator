@@ -131,6 +131,9 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *, const double *locatio
 void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
                const SkSamplingOptions &, const SkPaint &, bool tiled = false);
 // What is on the canvas inside `area`, through a material. The caller clips.
+sk_sp<SkImageFilter> shader_filter(SrShader *, SrShaderEffect, const SkRect &bounds, SkSize reach);  // null if the function has other parameters
+void shader_filter_add(SkImageFilter *, const SkRect &content);  // only for one that shader_filter made, before it is used
+sk_sp<SkImageFilter> shader_style(SrShader *, const SkRect &bounds);
 void draw_material(SkCanvas *, const SrMaterial &, const SkRect &area, float opacity);
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);

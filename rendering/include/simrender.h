@@ -243,6 +243,27 @@ SR_API void sr_context_end_layer(SrContext *);
 // (offsets 0...1) applied to the group. End it with sr_context_end_layer.
 SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const double *color_matrix);
 
+// SwiftUI's shader effects. The library is a default.metallib made by
+// objc-frameworks/metal/metalc. NULL if it or the function doesn't exist.
+// The arguments are those after the position, and after the color or layer
+// that the effect passes itself. They are copied, images included.
+typedef enum {
+    SR_SHADER_FLOATS,  // one number, a vector, or an array of numbers; count is how many
+    SR_SHADER_COLORS,  // four floats each, premultiplied sRGB; count is how many colors
+    SR_SHADER_DATA,    // count bytes
+    SR_SHADER_IMAGE,   // data is the SrImage
+} SrShaderArgumentType;
+typedef struct { SrShaderArgumentType type; const void *data; int32_t count; } SrShaderArgument;
+typedef struct SrShader SrShader;
+SR_API SrShader *sr_shader_create(const char *library_path, const char *name, const SrShaderArgument *arguments, int32_t count);
+// Runs the shader on everything until sr_context_end_layer. `bounds` is the
+// view, and positions are in user space. Without a fitting shader this is
+// sr_context_begin_layer.
+typedef enum { SR_SHADER_COLOR, SR_SHADER_DISTORTION, SR_SHADER_LAYER } SrShaderEffect;
+SR_API void sr_context_begin_shader_layer(SrContext *, SrShader *, SrShaderEffect, SrRect bounds, SrSize max_sample_offset);
+// Fills the current clip with a shader used as a style.
+SR_API void sr_context_fill_shader(SrContext *, SrShader *);
+
 // Materials: UIBlurEffect, SwiftUI's Material and the bars. The colours behind
 // are remapped, then blurred, using only what lies inside the material's own
 // bounds. Luminance goes through `curve`; the colour's distance from grey is

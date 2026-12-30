@@ -17,7 +17,7 @@ SCALARS = "float half int uint short ushort char uchar bool".split()
 VECTORS = {f"{p}{s}{n}" for p in ("", "packed_", "vector_", "simd_") for s in SCALARS for n in (2, 3, 4)}
 TOKEN = re.compile(r"""\s+|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\#[^\n]*|\[\[|\]\]
   |0[xX][0-9a-fA-F]+[uUlL]*|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?[fFhHuUlL]*|[A-Za-z_]\w*|::|->|[-+*/%&|^<>=!]=|<<|>>|&&|\|\||\+\+|--|.""", re.X | re.S)
-KEEP_STAGE = {"vertex": 1, "fragment": 2, "kernel": 3}
+KEEP_STAGE = {"vertex": 1, "fragment": 2, "kernel": 3, "stitchable": 4}
 
 
 class Problem(Exception):
@@ -110,7 +110,7 @@ class Library:
             elif t in KEEP_STAGE and depth == 0:
                 i = self.function(ts, i, KEEP_STAGE[t])
                 continue
-            elif t == "[[" and re.fullmatch(r"\s*(vertex|fragment|kernel|host_name.*)\s*", "".join(ts[i + 1:closing(ts, i)])):
+            elif t == "[[" and re.fullmatch(r"\s*(vertex|fragment|kernel|stitchable|host_name.*)\s*", "".join(ts[i + 1:closing(ts, i)])):
                 stage = "".join(ts[i + 1:closing(ts, i)]).strip()
                 i = closing(ts, i) + 1
                 if stage in KEEP_STAGE:
@@ -234,11 +234,12 @@ class Library:
         out, table = ["\n#pragma clang diagnostic pop\n"], []
         for stage, name, result, parameters, code in self.functions:
             try:
-                text, row = {1: self.vertex, 2: self.fragment, 3: self.kernel}[stage](name, result, parameters, name in derived)
+                text, row = {1: self.vertex, 2: self.fragment, 3: self.kernel, 4: self.effect}[stage](name, result, parameters, name in derived)
             except Problem as p:
                 raise Problem(f"{name}: {p}")
             out.append(text)
-            table.append(row)
+            if row:
+                table.append(row)
         out.append('extern "C" __attribute__((visibility("default"))) const TMFunction *tapsim_metal_functions(uint32_t version, uint32_t *count) {\n'
                    f"  static const TMFunction all[] = {{\n    {', '.join(table)}\n  }};\n"
                    f"  *count = version == TMVersion ? {len(table)} : 0;\n  return all;\n}}\n")
@@ -402,6 +403,48 @@ class Library:
         else:
             text += "  for (uint32_t i = 0; i < count; i++) run(i);\n}\n"
         return text, f'{{"{name}", TMKernel, 0, -1, -1, nullptr, 0, 0, nullptr, tm_k_{name}}}'
+
+    def effect(self, name, result, parameters, derived):
+        """A function for SwiftUI's colorEffect, distortionEffect, layerEffect or a shader used as a style."""
+        if result not in ("half4", "float4", "float2", "half2") or not parameters or not re.search(r"\bfloat2\b", join(parameters[0][1])):
+            return "", None  # called by other shaders only
+        args, k, pointer, layer, color = ["at"], 0, None, False, False
+        for i, (_, rest) in enumerate(parameters[1:]):
+            kind = [t for t in rest[:-1] if t not in ("const", "&", "thread")]
+            if "Layer" in kind:
+                args.append("SwiftUI::Layer{{s->layer}, {s->layerX, s->layerY}, s->scale}")
+                layer = layer or i == 0
+            elif any(t.startswith("texture") for t in kind):
+                args.append(f"tm_texture_argument{{s->values[{k}].texture}}")
+            elif "*" in kind or "]" in rest:
+                args.append(f"tm_pointer{{(void *)s->values[{k}].data}}")
+                pointer = k
+                k += 1
+                continue
+            elif kind and kind[-1] in ("int", "uint") and pointer is not None:
+                args.append(f"({kind[-1]})s->values[{pointer}].count")
+                pointer = None
+                continue
+            elif kind == ["half4"] and i == 0:
+                args.append("s->colors ? tm_value<half4>({s->colors + metal::clamp(X - s->x, 0, s->count - 1) * 4}) : tm_value<half4>(s->values[0])")
+                color = True
+            elif len(kind) == 1 and kind[0] in VECTORS | set(SCALARS):
+                args.append(f"tm_value<{kind[0]}>(s->values[{k}])")
+            else:
+                return "", None
+            pointer = None
+            k += 1
+        text = (f"static void tm_e_{name}(const TMEffectSpan *s, float *out) {{\n  auto run = [&](int X, int Y) __attribute__((always_inline)) {{\n"
+                f"    float2 at = {{s->originX + (X + .5f) / s->scale, s->originY + (Y + .5f) / s->scale}};\n    return {name}({', '.join(args)});\n  }};\n")
+        if derived:
+            text += ("  for (int i = 0, quad = -1; i < s->count; i++) {\n    int X = s->x + i, Y = s->y, left = X & ~1, top = Y & ~1;\n"
+                     "    if (!i || quad != left) {\n      quad = left;\n      tm_now.recording = true;\n"
+                     "      for (int k = 0; k < 4; k++) { tm_now.me = k, tm_now.calls = 0; run(left + (k & 1), top + (k >> 1)); }\n      tm_now.recording = false;\n    }\n"
+                     "    tm_now.me = (X & 1) | (Y & 1) << 1, tm_now.calls = 0;\n")
+        else:
+            text += "  for (int i = 0; i < s->count; i++) {\n    int X = s->x + i, Y = s->y;\n"
+        text += "    float4 c = tm_color(run(X, Y));\n    memcpy(out + i * 4, &c, 16);\n  }\n}\n"
+        return text, (f'{{"{name}", TMEffect, 0, -1, -1, nullptr, 0, 0, nullptr, nullptr, {k}, {int(layer)}, {int(color)}, {int(result in ("float2", "half2"))}, tm_e_{name}}}')
 
     def find_bodies(self, text):
         """Every function with a body, by name."""

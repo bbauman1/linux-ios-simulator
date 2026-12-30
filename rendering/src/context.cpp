@@ -382,6 +382,8 @@ struct SrContext : SrObject {
         SkCanvas *outer;
         SkPaint paint;
         std::unique_ptr<SkPictureRecorder> recorder;
+        SkRect least = SkRect::MakeEmpty();  // changes this much even if nothing is drawn there
+        SkImageFilter *shader = nullptr;     // held by the paint
         bool live = false;  // holds drawing that has to see the real pixels
     };
     std::vector<Group> groups;
@@ -431,8 +433,10 @@ struct SrContext : SrObject {
             picture = g.recorder->finishRecordingAsPicture();
             box = picture->cullRect();
         }
-        if (box.isEmpty()) return;
         auto inverse = canvas->getLocalToDeviceAs3x3().invert();
+        if (g.shader && !box.isEmpty()) shader_filter_add(g.shader, inverse->mapRect(box));
+        box.join(g.least);
+        if (box.isEmpty()) return;
         SkRect local = inverse->mapRect(SkRect::Make(box.roundOut()).makeOutset(1, 1));
         // Skia takes a blender of its own kind to change everything it can reach.
         canvas->save();
@@ -729,4 +733,30 @@ void sr_context_begin_filter_layer(SrContext *c, double blur, const double *matr
     if (auto shadow = p.refImageFilter()) f = f ? SkImageFilters::Compose(shadow, f) : shadow;
     p.setImageFilter(std::move(f));
     c->begin_group(p);
+}
+void sr_context_begin_shader_layer(SrContext *c, SrShader *shader, SrShaderEffect effect, SrRect bounds, SrSize reach) {
+    NEED_CANVAS();
+    SkPaint p = c->image_paint();
+    SkRect area = sk(bounds);
+    sk_sp<SkImageFilter> f = shader_filter(shader, effect, area, SkSize{std::max((float)reach.width, 0.f), std::max((float)reach.height, 0.f)});
+    SkImageFilter *mine = f.get();
+    if (auto shadow = p.refImageFilter()) f = f ? SkImageFilters::Compose(shadow, f) : shadow;
+    p.setImageFilter(std::move(f));
+    const size_t before = c->groups.size();
+    c->begin_group(p);
+    if (mine && c->groups.size() > before) {
+        c->groups.back().least = c->canvas->getTotalMatrix().mapRect(area);
+        c->groups.back().shader = mine;
+    }
+}
+void sr_context_fill_shader(SrContext *c, SrShader *shader) {
+    NEED_CANVAS();
+    SkRect area = c->canvas->getLocalClipBounds();
+    auto f = shader_style(shader, area);
+    if (!f || area.isEmpty()) return;
+    SkPaint p = c->image_paint();
+    if (auto shadow = p.refImageFilter()) f = SkImageFilters::Compose(shadow, f);
+    p.setImageFilter(std::move(f));
+    c->canvas->saveLayer(&area, &p);
+    c->canvas->restore();
 }

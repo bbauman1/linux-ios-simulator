@@ -462,6 +462,7 @@ extension Animator {
             self.code(&c.x); self.code(&c.y); self.code(&a); self.code(&b)
             paint = .angular(s, center: c, start: a, end: b)
         case .material(let level, var c): mark(5); mark(level); self.code(&c); paint = .material(level, c)
+        case .shader(let s, var o): mark(6); self.code(&o); paint = .shader(s, opacity: min(max(o, 0), 1))
         }
     }
     private mutating func code(_ path: inout Path) {
