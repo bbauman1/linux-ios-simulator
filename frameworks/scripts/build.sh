@@ -92,13 +92,14 @@ clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
-swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
+[ "${SIMRENDER_DIR:-}" ] || swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
 swift_module Metal Sources/Metal -swift-version 5
 swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
 if [ "${SIMRENDER_DIR:-}" ]; then
   (swift_module CoreGraphics Sources/CoreGraphics -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file=Sources/CPDF/module.modulemap -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib"
+   swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
    swift_module CoreText Sources/CoreText -swift-version 5 -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
@@ -110,7 +111,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module EventKit Sources/EventKit -swift-version 5
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module CoreML Sources/CoreML -swift-version 6
-   swift_module Vision Sources/Vision -swift-version 6) &
+   swift_module Vision Sources/Vision -swift-version 6; wait) &
 else
   echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2
 fi
