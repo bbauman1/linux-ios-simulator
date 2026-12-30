@@ -17,7 +17,8 @@ public struct _MapMark {
   var tag: AnyHashable? = nil
   var fill: AnyShapeStyle?, stroke: AnyShapeStyle?, strokeStyle = StrokeStyle(lineWidth: 2)
   var tint: Color?, hidesTitle = false
-  var title: Text?, level = MKOverlayLevel.aboveRoads
+  /// `words` are the title's, to find out how much room it takes.
+  var title: Text?, words = "", level = MKOverlayLevel.aboveRoads
   var bounds: MKMapRect {
     switch kind {
     case .view(let place, _, _): .init(origin: .init(place), size: .init())
@@ -87,7 +88,7 @@ extension Group where Content: MapContent {
 
 extension MapContent {
   private func changing(_ change: (inout _MapMark) -> Void) -> _MapMarks { .init(_marks.map { var mark = $0; change(&mark); return mark }) }
-  public func tag<V: Hashable>(_ tag: V) -> some MapContent { changing { $0.tag = $0.tag ?? AnyHashable(tag) } }
+  public func tag<V: Hashable>(_ tag: V) -> some MapContent { changing { $0.tag = $0.tag ?? _key(tag) } }
   public func tint(_ tint: Color?) -> some MapContent { changing { $0.tint = $0.tint ?? tint } }
   public func tint<S: ShapeStyle>(_ tint: S) -> some MapContent { changing { $0.tint = $0.tint ?? tint as? Color } }
   public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some MapContent { changing { $0.fill = $0.fill ?? AnyShapeStyle(style) } }
@@ -126,8 +127,13 @@ extension EnvironmentValues {
   var markColor: AnyShapeStyle { get { self[MarkColorKey.self] } set { self[MarkColorKey.self] = newValue } }
   var markIsSelected: Bool { get { self[MarkSelectedKey.self] } set { self[MarkSelectedKey.self] = newValue } }
 }
-private func mark(_ place: CLLocationCoordinate2D, _ anchor: UnitPoint, title: Text?, _ view: some View) -> [_MapMark] {
-  [.init(id: 0, kind: .view(place, anchor, AnyView(view)), title: title)]
+/// The key itself, which is about as long as its translation.
+private func words(_ key: LocalizedStringKey) -> String {
+  func all(_ value: Any) -> String { value as? String ?? Mirror(reflecting: value).children.filter { $0.label != "specifier" }.map { ($0.value as? any BinaryInteger).map { "\($0)" } ?? all($0.value) }.joined() }
+  return all(key)
+}
+private func mark(_ place: CLLocationCoordinate2D, _ anchor: UnitPoint, title: Text?, words: String = "", _ view: some View) -> [_MapMark] {
+  [.init(id: 0, kind: .view(place, anchor, AnyView(view)), title: title, words: words)]
 }
 
 public struct Marker<Label: View>: MapContent {
@@ -141,18 +147,18 @@ extension Marker {
   }
 }
 extension Marker where Label == SwiftUI.Label<Text, Image> {
-  private init(_ title: Text, _ image: Image, _ place: CLLocationCoordinate2D) { _marks = mark(place, .bottom, title: title, Balloon(glyph: image)) }
-  public init(_ title: LocalizedStringKey, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(systemName: "mappin"), coordinate) }
-  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(systemName: "mappin"), coordinate) }
-  public init(_ title: LocalizedStringKey, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(systemName: systemImage), coordinate) }
-  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(systemName: systemImage), coordinate) }
-  public init(_ title: LocalizedStringKey, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(image), coordinate) }
-  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(image), coordinate) }
-  public init(item: MKMapItem) { self.init(Text(verbatim: item.name ?? ""), Image(systemName: "mappin"), item.placemark.coordinate) }
+  private init(_ title: Text, _ words: String, _ image: Image, _ place: CLLocationCoordinate2D) { _marks = mark(place, .bottom, title: title, words: words, Balloon(glyph: image)) }
+  public init(_ title: LocalizedStringKey, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), Image(systemName: "mappin"), coordinate) }
+  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), Image(systemName: "mappin"), coordinate) }
+  public init(_ title: LocalizedStringKey, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), Image(systemName: systemImage), coordinate) }
+  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), Image(systemName: systemImage), coordinate) }
+  public init(_ title: LocalizedStringKey, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), Image(image), coordinate) }
+  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), Image(image), coordinate) }
+  public init(item: MKMapItem) { self.init(Text(verbatim: item.name ?? ""), item.name ?? "", Image(systemName: "mappin"), item.placemark.coordinate) }
 }
 extension Marker where Label == Text {
-  public init(_ title: LocalizedStringKey, monogram: Text, coordinate: CLLocationCoordinate2D) { _marks = mark(coordinate, .bottom, title: Text(title), Balloon(glyph: monogram)) }
-  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, monogram: Text, coordinate: CLLocationCoordinate2D) { _marks = mark(coordinate, .bottom, title: Text(title), Balloon(glyph: monogram)) }
+  public init(_ title: LocalizedStringKey, monogram: Text, coordinate: CLLocationCoordinate2D) { _marks = mark(coordinate, .bottom, title: Text(title), words: "\(title)", Balloon(glyph: monogram)) }
+  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, monogram: Text, coordinate: CLLocationCoordinate2D) { _marks = mark(coordinate, .bottom, title: Text(title), words: "\(title)", Balloon(glyph: monogram)) }
 }
 
 public struct Annotation<Label: View, Content: View>: MapContent {
