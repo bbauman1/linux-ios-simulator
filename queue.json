@@ -64,15 +64,6 @@
    "on": "301b43e1572f1969ffff2765739c58caa2e5f3a8"
   },
   {
-   "pr": 466,
-   "branch": "mixed-apps/netnewswire",
-   "sha": "ba0f504891de5e47b00d7ca8e09780060911183a",
-   "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
-   "since": 1798655299.3114858,
-   "ok": "ba0f504891de5e47b00d7ca8e09780060911183a",
-   "on": "c53624b650d107d21755f32ac45d7f1962595b53"
-  },
-  {
    "pr": 486,
    "branch": "telegram/key-paths",
    "sha": "d97c7f9d92420c8c44cb27df7d27ed320782be6c",
@@ -305,6 +296,9 @@
   446,
   453,
   481,
-  485
+  485,
+  481,
+  485,
+  466
  ]
 }
