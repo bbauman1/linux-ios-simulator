@@ -93,7 +93,7 @@ void SIMUpdateStatusBar(CALayer *screen) {
     [gBar setNeedsDisplay];
     gHome = [_UIHomeIndicatorLayer layer];
     gHome.anchorPoint = CGPointZero;
-    gHome.zPosition = UIWindowLevelStatusBar;
+    gHome.zPosition = 15000;  // Over the keyboard's window.
     gHome.contentsScale = UIScreen.mainScreen.scale;
   }
   CGRect place = CGRectMake(0, 0, screen.bounds.size.width, MAX(SIMScreenSafeArea().top, 20));
