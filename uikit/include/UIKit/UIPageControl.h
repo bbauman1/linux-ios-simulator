@@ -56,6 +56,6 @@ typedef NS_ENUM(NSInteger, UIPageControlDirection) {
 - (void)setIndicatorImage:(nullable UIImage *)image forPage:(NSInteger)page;
 - (nullable UIImage *)currentPageIndicatorImageForPage:(NSInteger)page;
 - (void)setCurrentPageIndicatorImage:(nullable UIImage *)image forPage:(NSInteger)page;
-- (CGSize)sizeForNumberOfPages:(NSInteger)pageCount;
+- (CGSize)sizeForNumberOfPages:(NSInteger)pageCount NS_SWIFT_NAME(size(forNumberOfPages:));
 @end
 NS_ASSUME_NONNULL_END

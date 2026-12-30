@@ -469,6 +469,8 @@ struct Renderer {
     bool draws(const SrLayer *l, const Presentation &p) const {
         if (l->image || l->picture || l->portal || l->kind != SR_LAYER_PLAIN || !clear(p.color(SR_BACKGROUND_COLOR)) || p.num(SR_BORDER_WIDTH) > 0 || p.num(SR_GLASS) ||
             p.num(SR_GLASS_SPACING) > 0 || has_backdrop(p)) return true;
+        // A shadow with a path of its own needs nothing that casts it.
+        if (l->has_shadow_path && p.num(SR_SHADOW_OPACITY) > 0 && !p.num(SR_MASKS_TO_BOUNDS) && !clear(p.color(SR_SHADOW_COLOR))) return true;
         for (auto &c : l->children) {
             const Presentation q(c.get(), time);
             if (!q.num(SR_HIDDEN) && q.num(SR_OPACITY) > 0 && draws(c.get(), q)) return true;

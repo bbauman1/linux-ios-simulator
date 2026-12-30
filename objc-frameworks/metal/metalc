@@ -1202,11 +1202,12 @@ class Library:
         slow = fast = ""
         levels = []
         if derived:
-            slow = ("  for (int i = 0, quad = -1; i < s->count; i++) {\n    int X = s->x + i, Y = s->y, left = X & ~1, top = Y & ~1;\n"
-                     "    if (quad != left) {\n      quad = left;\n      tm_now.recording = true;\n"
-                     "      for (int k = 0; k < 4; k++) { tm_now.me = k, tm_now.calls = 0; run(left + (k & 1), top + (k >> 1)); }\n      tm_now.recording = false;\n    }\n"
-                     "    if (!live[i]) continue;\n    tm_now.me = (X & 1) | (Y & 1) << 1, tm_now.calls = 0, tm_now.discarded = false;\n"
-                     f"    {result_is}run(X, Y);\n    if (tm_now.discarded) live[i] = 0;\n   {stores}\n  }}\n")
+            # A pixel runs by itself until one asks for its neighbours: derivatives often stand in a branch that isn't taken.
+            slow = ("  bool asks = false;\n  for (int i = 0, quad = -1; i < s->count; i++) {\n    if (!live[i]) continue;\n    int X = s->x + i, Y = s->y, left = X & ~1, top = Y & ~1;\n"
+                    "    for (;;) {\n    if (asks && quad != left) {\n      quad = left;\n      tm_now.recording = true;\n"
+                    "      for (int k = 0; k < 4; k++) { tm_now.me = k, tm_now.calls = 0; run(left + (k & 1), top + (k >> 1)); }\n      tm_now.recording = false;\n    }\n"
+                    "    tm_now.me = (X & 1) | (Y & 1) << 1, tm_now.calls = 0, tm_now.discarded = false;\n"
+                    f"    {result_is}run(X, Y);\n    if (!asks && tm_now.calls) {{ asks = true; continue; }}\n    if (tm_now.discarded) live[i] = 0;\n   {stores}\n    break;\n    }}\n  }}\n")
             # Textures with smaller levels need to know which one, so the pixel's neighbours run too.
             levels = [f"tm_leveled(a->textures[{number(f['texture'])}])" if "array" not in rest and "[" not in rest else "true" for f, rest in parameters if "texture" in f]
             levels += ["true" for f, rest in parameters if "buffer" in f and any(self.textured(w) for w in rest if w in self.structs)]
@@ -1408,6 +1409,9 @@ class Library:
                 words |= set(re.findall(r"[A-Za-z_]\w*", everything[k][1]))
         self.entry_name, self.single = name, set()
         texts = [self.followed(everything[k][1]) for k in sorted(wanted)]
+        ahead = {m[1] for t in texts for m in [re.match(r"[^={}();]*?(\w+)\s*\([^{}]*\)\s*;\s*$", t.strip())] if m}
+        for missing in ahead - {m[1] for t in texts for m in re.finditer(r"(\w+)\s*\([^{};]*\)\s*(?:const\s*)?\{", t)}:
+            raise Problem(f"{missing} is defined in another file")
         if branches:
             texts = self.branching(texts)
         body = "".join(texts)

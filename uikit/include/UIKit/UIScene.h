@@ -3,7 +3,7 @@
 #import <UIKit/UIOrientation.h>
 @protocol UICoordinateSpace;
 NS_ASSUME_NONNULL_BEGIN
-@class NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIWindowSceneWindowingControlStyle, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
+@class NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIWindowSceneGeometry, UIWindowSceneWindowingControlStyle, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
 UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication;
 typedef NS_ENUM(NSInteger, UISceneActivationState) {
@@ -14,6 +14,10 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 @property(nonatomic, readonly) UISceneSessionRole role;
 @property(nonatomic, readonly, copy) UISceneConfiguration *configuration;
 @property(nullable, nonatomic, readonly) UIScene *scene;
+/// The same on every launch, as long as the app has one window.
+@property(nonatomic, readonly) NSString *persistentIdentifier;
+@property(nullable, nonatomic, strong) NSUserActivity *stateRestorationActivity;
+@property(nullable, nonatomic, copy) NSDictionary<NSString *, id> *userInfo;
 @end
 @interface UISceneConfiguration : NSObject <NSCopying>
 + (instancetype)configurationWithName:(nullable NSString *)name sessionRole:(UISceneSessionRole)role;
@@ -52,13 +56,26 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 - (void)sceneWillEnterForeground:(UIScene *)scene;
 - (void)sceneDidEnterBackground:(UIScene *)scene;
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts;
+/// Never called so far: nothing hands work over here, and the app starts afresh each time.
+- (nullable NSUserActivity *)stateRestorationActivityForScene:(UIScene *)scene NS_SWIFT_NAME(stateRestorationActivity(for:));
+- (void)scene:(UIScene *)scene restoreInteractionStateWithUserActivity:(NSUserActivity *)stateRestorationActivity NS_SWIFT_NAME(scene(_:restoreInteractionStateWith:));
+- (void)scene:(UIScene *)scene willContinueUserActivityWithType:(NSString *)userActivityType;
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity NS_SWIFT_NAME(scene(_:continue:));
+- (void)scene:(UIScene *)scene didFailToContinueUserActivityWithType:(NSString *)userActivityType error:(NSError *)error;
+- (void)scene:(UIScene *)scene didUpdateUserActivity:(NSUserActivity *)userActivity NS_SWIFT_NAME(scene(_:didUpdate:));
 @end
 /// Posted at launch, in the order connect, enter foreground, activate. The others never happen here.
 UIKIT_EXTERN NSNotificationName const UISceneWillConnectNotification, UISceneDidDisconnectNotification, UISceneDidActivateNotification,
     UISceneWillDeactivateNotification, UISceneWillEnterForegroundNotification, UISceneDidEnterBackgroundNotification;
 UIKIT_EXTERN NSErrorDomain const UISceneErrorDomain;
 typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNotSupported, UISceneErrorCodeRequestDenied, UISceneErrorCodeGeometryRequestUnsupported = 100, UISceneErrorCodeGeometryRequestDenied };
+@interface UISceneOpenExternalURLOptions : NSObject
+/// Opens nothing but apps that own the link, which are never there.
+@property(nonatomic) BOOL universalLinksOnly;
+@end
 @interface UIScene : UIResponder
+/// As `UIApplication` does it.
+- (void)openURL:(NSURL *)url options:(nullable UISceneOpenExternalURLOptions *)options completionHandler:(void (^_Nullable)(BOOL success))completion NS_SWIFT_NAME(open(_:options:completionHandler:));
 @property(null_resettable, nonatomic, copy) NSString *title;
 @property(nonatomic, copy) NSString *subtitle;
 @property(nonatomic, readonly) UISceneSession *session;
@@ -69,6 +86,10 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @optional
 @property(nullable, nonatomic, strong) UIWindow *window;
 - (void)windowScene:(UIWindowScene *)windowScene didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation traitCollection:(UITraitCollection *)previousTraitCollection;
+/// Called when the screen turns, as the older method above.
+- (void)windowScene:(UIWindowScene *)windowScene didUpdateEffectiveGeometry:(UIWindowSceneGeometry *)previousEffectiveGeometry;
+/// Never called: the app's icon has no menu here.
+- (void)windowScene:(UIWindowScene *)windowScene performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem completionHandler:(void (^)(BOOL succeeded))completionHandler NS_SWIFT_NAME(windowScene(_:performActionFor:completionHandler:));
 - (UIWindowSceneWindowingControlStyle *)preferredWindowingControlStyleForScene:(UIWindowScene *)windowScene NS_SWIFT_NAME(preferredWindowingControlStyle(for:));
 @end
 /// What an app asks its window's shape to be.
@@ -92,6 +113,8 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @property(nonatomic) BOOL allowsFullScreen;
 @end
 @interface UIWindowScene : UIScene
+/// Always YES on a phone.
+@property(nonatomic, readonly, getter=isFullScreen) BOOL fullScreen;
 /// nil, as on a phone.
 @property(nonatomic, readonly, nullable) UISceneSizeRestrictions *sizeRestrictions;
 /// The screen stays upright.

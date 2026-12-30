@@ -194,6 +194,8 @@ static SrTextLayout *Lay(NSAttributedString *s, CGSize size, NSStringDrawingOpti
 @end
 
 #pragma mark Storage
+NSNotificationName const NSTextStorageWillProcessEditingNotification = @"NSTextStorageWillProcessEditingNotification";
+NSNotificationName const NSTextStorageDidProcessEditingNotification = @"NSTextStorageDidProcessEditingNotification";
 @implementation NSTextStorage { NSMutableAttributedString *_text; NSMutableArray<NSLayoutManager *> *_managers; int _nested; }
 - (instancetype)init { return [self initWithString:@"" attributes:nil]; }
 - (instancetype)initWithString:(NSString *)s { return [self initWithString:s attributes:nil]; }
@@ -227,6 +229,9 @@ static SrTextLayout *Lay(NSAttributedString *s, CGSize size, NSStringDrawingOpti
 - (void)setAttributes:(NSDictionary *)a range:(NSRange)r { [_text setAttributes:a range:r]; [self edited:NSTextStorageEditedAttributes range:r changeInLength:0]; }
 - (void)beginEditing { _nested++; }
 - (void)endEditing { if (_nested && !--_nested && _editedMask) [self simProcess]; }
+- (BOOL)fixesAttributesLazily { return NO; }
+- (void)invalidateAttributesInRange:(NSRange)r {}
+- (void)ensureAttributesAreFixedInRange:(NSRange)r {}
 // What a storage changes in its own processEditing, before super, belongs to the same edit
 - (void)simProcess { _nested++; [self processEditing]; _nested--; }
 - (void)edited:(NSTextStorageEditActions)m range:(NSRange)r changeInLength:(NSInteger)d {
@@ -238,8 +243,11 @@ static SrTextLayout *Lay(NSAttributedString *s, CGSize size, NSStringDrawingOpti
 - (void)processEditing {
   NSTextStorageEditActions m = _editedMask;
   _nested++;  // what the delegate changes belongs to the same edit
+  NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+  [center postNotificationName:NSTextStorageWillProcessEditingNotification object:self];
   if ([_delegate respondsToSelector:@selector(textStorage:willProcessEditing:range:changeInLength:)]) [_delegate textStorage:self willProcessEditing:m range:_editedRange changeInLength:_changeInLength];
   if ([_delegate respondsToSelector:@selector(textStorage:didProcessEditing:range:changeInLength:)]) [_delegate textStorage:self didProcessEditing:m range:_editedRange changeInLength:_changeInLength];
+  [center postNotificationName:NSTextStorageDidProcessEditingNotification object:self];
   _nested--;
   NSRange range = _editedRange;
   NSInteger change = _changeInLength;

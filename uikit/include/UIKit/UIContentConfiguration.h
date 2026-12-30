@@ -42,6 +42,12 @@ NS_SWIFT_UNAVAILABLE("written in Swift")
 + (instancetype)plainHeaderConfiguration;
 + (instancetype)groupedHeaderConfiguration;
 + (instancetype)groupedFooterConfiguration;
+/// These look like the nearest of the ones above. The larger headers are not measured yet.
++ (instancetype)headerConfiguration;
++ (instancetype)footerConfiguration;
++ (instancetype)plainFooterConfiguration;
++ (instancetype)prominentInsetGroupedHeaderConfiguration;
++ (instancetype)extraProminentInsetGroupedHeaderConfiguration;
 @property(nullable, nonatomic, strong) UIImage *image;
 @property(nonatomic, readonly) UIListContentImageProperties *imageProperties;
 @property(nullable, nonatomic, copy) NSString *text, *secondaryText;
@@ -50,6 +56,8 @@ NS_SWIFT_UNAVAILABLE("written in Swift")
 @property(nonatomic) BOOL prefersSideBySideTextAndSecondaryText;
 @property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
 @property(nonatomic) CGFloat imageToTextPadding, textToSecondaryTextHorizontalPadding, textToSecondaryTextVerticalPadding;
+/// Of the whole content, 1 unless set.
+@property(nonatomic) CGFloat alpha;
 @end
 @interface UIListContentView : UIView <UIContentView>
 - (instancetype)initWithConfiguration:(UIListContentConfiguration *)configuration;

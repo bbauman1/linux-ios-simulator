@@ -29,6 +29,9 @@ typedef void (^UIActivityViewControllerCompletionWithItemsHandler)(UIActivityTyp
 - (nullable id)activityViewController:(UIActivityViewController *)activityViewController itemForActivityType:(nullable UIActivityType)activityType;
 @optional
 - (NSString *)activityViewController:(UIActivityViewController *)activityViewController subjectForActivityType:(nullable UIActivityType)activityType;
+/// Not asked for: the share sheet shows what the placeholder is.
+- (NSString *)activityViewController:(UIActivityViewController *)activityViewController dataTypeIdentifierForActivityType:(nullable UIActivityType)activityType;
+- (nullable UIImage *)activityViewController:(UIActivityViewController *)activityViewController thumbnailImageForActivityType:(nullable UIActivityType)activityType suggestedSize:(CGSize)size;
 @end
 
 /// The share sheet: what is shared, Copy, Save Image, and the app's own activities. There are no other apps to share to.

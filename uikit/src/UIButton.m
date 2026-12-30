@@ -72,7 +72,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled, GlassLook, GlassPromin
 #pragma mark Button
 
 static const CGFloat kMarkRoom = 49.0 / 3;
-@implementation UIButton { BOOL _menuOff; UIContextMenuInteraction *_stand; UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
+@implementation UIButton { NSMutableDictionary<NSNumber *, UIColor *> *_shadows; BOOL _menuOff; UIContextMenuInteraction *_stand; UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
   NSMutableDictionary<NSNumber *, NSString *> *_titles;
   NSMutableDictionary<NSNumber *, NSAttributedString *> *_rich;
   NSMutableDictionary<NSNumber *, UIColor *> *_colors;
@@ -153,6 +153,11 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 - (void)setTitleColor:(UIColor *)c forState:(UIControlState)s { _colors[@(s)] = c; [self simUpdate]; }
 - (void)setImage:(UIImage *)i forState:(UIControlState)s { if (i && _images[@(s)] == i) return; _images[@(s)] = i; [self simNew]; }
 - (void)setBackgroundImage:(UIImage *)i forState:(UIControlState)s { _backs[@(s)] = i; [self simNew]; }
+- (UIImageSymbolConfiguration *)preferredSymbolConfigurationForImageInState:(UIControlState)s { return _symbols[@(s)]; }
+- (UIImageSymbolConfiguration *)currentPreferredSymbolConfiguration { return _symbols[@(self.state)] ?: _symbols[@0]; }
+- (UILabel *)subtitleLabel { return _configuration.subtitle.length ? _sub : nil; }
+- (BOOL)isHeld { return _shownMenu != nil; }
+- (BOOL)isHovered { return NO; }
 - (void)setPreferredSymbolConfiguration:(UIImageSymbolConfiguration *)c forImageInState:(UIControlState)s { _symbols[@(s)] = c; [self simNew]; }
 - (NSString *)titleForState:(UIControlState)s { return _titles[@(s)]; }
 - (NSAttributedString *)attributedTitleForState:(UIControlState)s { return _rich[@(s)]; }
@@ -163,6 +168,9 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 - (NSAttributedString *)currentAttributedTitle { return _configuration ? _configuration.attributedTitle : _rich[@(self.state)] ?: _rich[@0]; }
 - (UIImage *)currentImage { return _configuration.image ?: _images[@(self.state)] ?: _images[@0]; }
 - (UIImage *)currentBackgroundImage { return _backs[@(self.state)] ?: _backs[@0]; }
+- (void)setTitleShadowColor:(UIColor *)c forState:(UIControlState)s { if (!_shadows) _shadows = [NSMutableDictionary new]; _shadows[@(s)] = c; [self simUpdate]; }
+- (UIColor *)titleShadowColorForState:(UIControlState)s { return _shadows[@(s)] ?: _shadows[@0]; }
+- (UIColor *)currentTitleShadowColor { return [self titleShadowColorForState:self.state]; }
 - (UIColor *)currentTitleColor {
   if (_configuration) return [self simForeground];
   UIColor *c = _colors[@(self.state)] ?: _colors[@0];
@@ -403,6 +411,7 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   else {
     if (t != _label.text && ![t isEqualToString:_label.text]) _label.text = t;
     _label.textColor = [self simFaded:color];
+    if (_shadows) _label.shadowColor = self.currentTitleShadowColor;
   }
   // A system button dims its title while pressed, unless it has a colour for that state.
   BOOL dim = !_shownMenu && _buttonType != UIButtonTypeCustom && self.highlighted && !_colors[@(UIControlStateHighlighted)];

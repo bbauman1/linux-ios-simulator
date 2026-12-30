@@ -102,8 +102,8 @@ final class RenderTextEngine: TextEngine {
             attributes.color = run.paint.averageColor
             attributes.kern = Double(run.kerning)
             attributes.baseline_offset = Double(run.baselineOffset)
-            attributes.underline = run.underline ? 1 : 0
-            attributes.strikethrough = run.strikethrough ? 1 : 0
+            if let line = run.underline { (attributes.underline, attributes.underline_color) = (line.engineStyle, line.color.map(SrColor.init) ?? attributes.underline_color) }
+            if let line = run.strikethrough { (attributes.strikethrough, attributes.strikethrough_color) = (line.engineStyle, line.color.map(SrColor.init) ?? attributes.strikethrough_color) }
             if let image = run.image {
                 sr_text_append_attachment(string, SrRect(CGRect(x: 0, y: image.baseline - image.size.height - run.baselineOffset, width: image.size.width, height: image.size.height)), nil)
                 continue
@@ -254,6 +254,10 @@ final class RenderTextEngine: TextEngine {
 }
 
 extension CGRect { init(_ r: SrRect) { self.init(x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height) } }
+private extension ResolvedText.Run.Line {
+    /// The engine has no lines of dashes and dots together.
+    var engineStyle: Int32 { switch pattern { case .solid: 1; case .dot: 3; case .dash, .dashDot, .dashDotDot: 4 } }
+}
 extension SrColor {
     init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }
 }
