@@ -170,12 +170,14 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, BOOL tinted) {
   if (longer <= 0 || (!down && !lights)) return;
   // The longer side gains 16 points, a little less where it is long (14 on a tab bar), and 4 where the glass is large.
   CGFloat most = 16 - 0.0055 * longer, gain = (most + (4 - most) * MIN(MAX((shorter - 62) / (160 - 62), 0), 1)) / longer;
-  CGFloat now = [l animationForKey:@"simPress"] ? [[l.presentationLayer valueForKeyPath:@"transform.scale"] doubleValue] : 1;
+  // On top of the scale that the app gave it.
+  CGFloat own = [[l valueForKeyPath:@"transform.scale"] doubleValue], now = [l animationForKey:@"simPress"] ? [[l.presentationLayer valueForKeyPath:@"transform.scale"] doubleValue] - own : 0;
   // Released, small pieces swing further.
   CGFloat speed = down ? 25 : 21, damping = down ? 0.62 : 0.62 - 0.25 * MIN(MAX((gain - 0.095) / 0.175, 0), 1);
   CASpringAnimation *a = [CASpringAnimation animationWithKeyPath:@"transform.scale"];
   a.mass = 1; a.stiffness = speed * speed; a.damping = 2 * damping * speed;
-  a.fromValue = @(now); a.toValue = @(down ? 1 + gain : 1);
+  a.additive = YES;
+  a.fromValue = @(now); a.toValue = @(down ? own * gain : 0);
   a.duration = a.settlingDuration;
   a.removedOnCompletion = !down;
   a.fillMode = down ? kCAFillModeForwards : kCAFillModeRemoved;

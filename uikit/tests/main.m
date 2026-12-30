@@ -1136,6 +1136,15 @@ static void TestLiquidLens(NSString *root) {
   SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 771)); SIMHostAdvance(1);
   CHECK(fabs(wide() - 360) < 0.1);
   CHECK(bar.layer.sublayers.count == lit - 2, "%lu", (unsigned long)bar.layer.sublayers.count);  // the light is gone
+  // A scale and a turn of the app's own stay.
+  bar.transform = CGAffineTransformRotate(CGAffineTransformMakeScale(0.5, 0.5), 0.1);
+  CGFloat (^scale)(void) = ^{ CATransform3D t = bar.layer.presentationLayer.transform; return hypot(t.m11, t.m12); };
+  SIMHostTouch(UITouchPhaseBegan, 1, bar.center); SIMHostAdvance(0.4);
+  CHECK(fabs(scale() - 0.5 * 374 / 360) < 0.001, "%g", scale());
+  CHECK(fabs(atan2(bar.layer.presentationLayer.transform.m12, bar.layer.presentationLayer.transform.m11) - 0.1) < 0.001);
+  SIMHostTouch(UITouchPhaseEnded, 1, bar.center); SIMHostAdvance(1);
+  CHECK(fabs(scale() - 0.5) < 0.001, "%g", scale());
+  bar.transform = CGAffineTransformIdentity;
   // Taken away while it moves, it still reports back.
   lift(YES, YES);
   [lens removeFromSuperview];
