@@ -1,0 +1,1215 @@
+{
+ "role": "application",
+ "label": "PadSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  834,
+  1210
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    834,
+    1210
+   ],
+   "children": [
+    {
+     "role": "staticText",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": []
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        834,
+        1210
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          834,
+          1210
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            834,
+            1210
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              834,
+              1210
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Menus",
+               "value": null,
+               "frame": [
+                0,
+                32,
+                834,
+                54
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "Menus",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  390,
+                  43.5,
+                  53.5,
+                  21
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                834,
+                1210
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  834,
+                  1210
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    834,
+                    1210
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      834,
+                      1210
+                     ],
+                     "children": [
+                      {
+                       "role": "popUpButton",
+                       "label": "Menu 1",
+                       "identifier": "left-1",
+                       "value": null,
+                       "frame": [
+                        40,
+                        152,
+                        54.5,
+                        20.5
+                       ],
+                       "children": [
+                        {
+                         "role": "button",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          152,
+                          54.5,
+                          20.5
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Menu 1",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            40,
+                            151.75,
+                            54.5,
+                            20.5
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Order, Name",
+                       "identifier": "right-1",
+                       "value": null,
+                       "frame": [
+                        709,
+                        145,
+                        85,
+                        34.5
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": "Name",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          721,
+                          152,
+                          45,
+                          20.5
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Menu 2",
+                       "identifier": "left-2",
+                       "value": null,
+                       "frame": [
+                        40,
+                        492,
+                        57,
+                        20.5
+                       ],
+                       "children": [
+                        {
+                         "role": "button",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          492,
+                          57,
+                          20.5
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Menu 2",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            40,
+                            491.75,
+                            57,
+                            20.5
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Order, Name",
+                       "identifier": "right-2",
+                       "value": null,
+                       "frame": [
+                        709,
+                        485,
+                        85,
+                        34.5
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": "Name",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          721,
+                          492,
+                          45,
+                          20.5
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Menu 3",
+                       "identifier": "left-3",
+                       "value": null,
+                       "frame": [
+                        40,
+                        612,
+                        57.5,
+                        20.5
+                       ],
+                       "children": [
+                        {
+                         "role": "button",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          612,
+                          57.5,
+                          20.5
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Menu 3",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            40,
+                            611.75,
+                            57.5,
+                            20.5
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Order, Name",
+                       "identifier": "right-3",
+                       "value": null,
+                       "frame": [
+                        709,
+                        605,
+                        85,
+                        34.5
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": "Name",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          721,
+                          612,
+                          45,
+                          20.5
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Menu 4",
+                       "identifier": "left-4",
+                       "value": null,
+                       "frame": [
+                        40,
+                        732,
+                        58,
+                        20.5
+                       ],
+                       "children": [
+                        {
+                         "role": "button",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          732,
+                          58,
+                          20.5
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Menu 4",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            40,
+                            731.75,
+                            58,
+                            20.5
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Order, Name",
+                       "identifier": "right-4",
+                       "value": null,
+                       "frame": [
+                        709,
+                        725,
+                        85,
+                        34.5
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": "Name",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          721,
+                          732,
+                          45,
+                          20.5
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Menu 5",
+                       "identifier": "left-5",
+                       "value": null,
+                       "frame": [
+                        40,
+                        912,
+                        57.5,
+                        20.5
+                       ],
+                       "children": [
+                        {
+                         "role": "button",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          912,
+                          57.5,
+                          20.5
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Menu 5",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            40,
+                            911.75,
+                            57.5,
+                            20.5
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Order, Name",
+                       "identifier": "right-5",
+                       "value": null,
+                       "frame": [
+                        709,
+                        905,
+                        85,
+                        34.5
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": "Name",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          721,
+                          912,
+                          45,
+                          20.5
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Menu 6",
+                       "identifier": "left-6",
+                       "value": null,
+                       "frame": [
+                        40,
+                        1092,
+                        57.5,
+                        20.5
+                       ],
+                       "children": [
+                        {
+                         "role": "button",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          1092,
+                          57.5,
+                          20.5
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Menu 6",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            40,
+                            1091.75,
+                            57.5,
+                            20.5
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "popUpButton",
+                       "label": "Order, Name",
+                       "identifier": "right-6",
+                       "value": null,
+                       "frame": [
+                        709,
+                        1085,
+                        85,
+                        34.5
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": "Name",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          721,
+                          1092,
+                          45,
+                          20.5
+                         ],
+                         "children": []
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": "Toolbar",
+               "identifier": "Toolbar",
+               "value": null,
+               "frame": [
+                0,
+                0,
+                834,
+                1210
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  834,
+                  1210
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        834,
+        1210
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          40,
+          492,
+          236,
+          211.5
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            40,
+            492,
+            236,
+            211.5
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              40,
+              492,
+              236,
+              211.5
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                40,
+                492,
+                236,
+                211.5
+               ],
+               "children": []
+              },
+              {
+               "role": "scrollView",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                40,
+                492,
+                236,
+                1210
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  40,
+                  492,
+                  236,
+                  34.5
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    40,
+                    492,
+                    236,
+                    34.5
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "heading",
+                   "label": "Edit",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    506,
+                    184,
+                    14.5
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  40,
+                  526.5,
+                  236,
+                  38
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Copy",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    40,
+                    526.5,
+                    236,
+                    38
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "Document overlapping another document",
+                     "identifier": "document.on.document",
+                     "value": null,
+                     "frame": [
+                      63.5,
+                      535,
+                      19,
+                      21.5
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  40,
+                  564.5,
+                  236,
+                  38
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Share",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    40,
+                    564.5,
+                    236,
+                    38
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "Share",
+                     "identifier": "square.and.arrow.up",
+                     "value": null,
+                     "frame": [
+                      64.5,
+                      571.5,
+                      17,
+                      21
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  40,
+                  619.5,
+                  236,
+                  38
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Sort by",
+                   "identifier": "arrow.up.arrow.down",
+                   "value": null,
+                   "frame": [
+                    40,
+                    619.5,
+                    236,
+                    38
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "Forward",
+                     "identifier": "chevron.forward",
+                     "value": null,
+                     "frame": [
+                      247.5,
+                      632,
+                      9,
+                      13
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "image",
+                     "label": "sort",
+                     "identifier": "arrow.up.arrow.down",
+                     "value": null,
+                     "frame": [
+                      62.5,
+                      630,
+                      21.5,
+                      17.5
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "staticText",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  60,
+                  610.5,
+                  196,
+                  1
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  40,
+                  657.5,
+                  236,
+                  38
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Delete",
+                   "identifier": "trash",
+                   "value": null,
+                   "frame": [
+                    40,
+                    657.5,
+                    236,
+                    38
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "trash",
+                     "identifier": "trash",
+                     "value": null,
+                     "frame": [
+                      65,
+                      666,
+                      16.5,
+                      19.5
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  243,
+                  516,
+                  30,
+                  163.5
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    270,
+                    519,
+                    3,
+                    157.5
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  40,
+                  646.5,
+                  236,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    43,
+                    673.5,
+                    230,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  243,
+                  516,
+                  30,
+                  163.5
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    270,
+                    519,
+                    3,
+                    157.5
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  40,
+                  646.5,
+                  236,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    43,
+                    673.5,
+                    230,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              40,
+              492,
+              236,
+              211.5
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                40,
+                492,
+                236,
+                211.5
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  40,
+                  492,
+                  236,
+                  211.5
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    40,
+                    492,
+                    236,
+                    211.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      492,
+                      236,
+                      211.5
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        40,
+                        492,
+                        236,
+                        44
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    40,
+                    492,
+                    236,
+                    211.5
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      492,
+                      236,
+                      44
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    834,
+    1210
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        834,
+        1210
+       ],
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
