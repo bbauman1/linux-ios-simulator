@@ -638,6 +638,7 @@ private:
             return edge_->at(edge_->towards_bottom ? place - bounds_.top() : bounds_.bottom() - place);
         }, result);
         if (!r.intersect(behind_ ? source : m.spread(source, false))) return false;
+        if (behind_ && !mask_ && source == r && std::min(m.sx, m.sy) >= 24 && r.width() <= 1400 && r.height() <= 700) return blur_within(in, m.sx, m.sy, r, result);
         if (behind_) {
             // The mirror image, as far as a blur reaches with its cells
             const int rx = m.rx + 2 * Axis(m.sx).cell, ry = m.ry + 2 * Axis(m.sy).cell;
@@ -770,6 +771,75 @@ private:
                 for (int x = 0; x < rx; x++) to[x] = from[fold(x - rx, w)], to[rx + w + x] = from[fold(w + x, w)];
             }
         });
+    }
+    // A wide blur of a small area with a mirror at its edges: the mirror images are only in the weights, so that no pixels are needed for them.
+    static bool blur_within(const SkBitmap &in, float sx, float sy, const SkIRect &r, SkBitmap *result) {
+        SkBitmap out;
+        if (!target(*result, in, r, &out)) return false;
+        struct Side {
+            int size, n;  // in pixels, and in cells of about 8
+            std::vector<float> weights;  // n for each cell
+            std::vector<int> at;
+            std::vector<float> t;
+            Side(int size, float sigma) : size(size), n(std::max(1, (size + 4) / 8)), weights((size_t)n * n), at(size), t(size) {
+                const float cell = (float)size / n, s = std::sqrt(sigma * sigma - (cell * cell - 1) / 4) / cell;
+                const int reach = (int)std::ceil(3 * s);
+                for (int i = 0; i < n; i++) {
+                    float *w = &weights[(size_t)i * n], total = 0;
+                    for (int k = -reach; k <= reach; k++) {
+                        int j = (i + k) % (2 * n);
+                        if (j < 0) j += 2 * n;
+                        const float g = std::exp(-0.5f * k * k / (s * s));
+                        w[j < n ? j : 2 * n - 1 - j] += g, total += g;
+                    }
+                    for (int j = 0; j < n; j++) w[j] /= total;
+                }
+                for (int x = 0; x < size; x++) {
+                    const float p = std::clamp((x + 0.5f) / cell - 0.5f, 0.f, n - 1.f);
+                    at[x] = std::min((int)p, std::max(0, n - 2)), t[x] = p - at[x];
+                }
+            }
+            int start(int i) const { return (int)((int64_t)i * size / n); }
+        };
+        const int w = in.width(), h = in.height();
+        const Side across(w, sx), down(h, sy);
+        const int n = across.n, rows = down.n;
+        std::vector<float> cells((size_t)rows * n * 4), soft((size_t)rows * n * 4);
+        in_parallel(rows, [&](int j) {
+            const int y0 = down.start(j), y1 = down.start(j + 1);
+            std::vector<uint32_t> line((size_t)w * 4);
+            for (int y = y0; y < y1; y++) add_bytes(line.data(), (const uint8_t *)in.getAddr32(0, y), w * 4);
+            std::vector<float> even((size_t)n * 4);
+            for (int i = 0; i < n; i++) {
+                const int x0 = across.start(i), x1 = across.start(i + 1);
+                uint32_t sum[4] = {};
+                for (int x = x0; x < x1; x++) for (int k = 0; k < 4; k++) sum[k] += line[(size_t)x * 4 + k];
+                for (int k = 0; k < 4; k++) even[(size_t)i * 4 + k] = (float)sum[k] / (float)((x1 - x0) * (y1 - y0));
+            }
+            for (int i = 0; i < n; i++) for (int a = 0; a < n; a++) {
+                const float g = across.weights[(size_t)i * n + a];
+                for (int k = 0; k < 4; k++) cells[((size_t)j * n + i) * 4 + k] += g * even[(size_t)a * 4 + k];
+            }
+        });
+        for (int j = 0; j < rows; j++) for (int a = 0; a < rows; a++) add_scaled(&soft[(size_t)j * n * 4], &cells[(size_t)a * n * 4], down.weights[(size_t)j * rows + a], n * 4);
+        in_parallel((h + 31) / 32, [&](int part) {
+            std::vector<float> line((size_t)(n + 1) * 4), values((size_t)w * 4);
+            for (int y = part * 32; y < std::min(h, part * 32 + 32); y++) {
+                const float *a = &soft[(size_t)down.at[y] * n * 4], *b = &soft[(size_t)std::min(down.at[y] + 1, rows - 1) * n * 4];
+                std::fill(line.begin(), line.end(), 0.f);
+                add_scaled(line.data(), a, 1 - down.t[y], n * 4);
+                add_scaled(line.data(), b, down.t[y], n * 4);
+                for (int k = 0; k < 4; k++) line[(size_t)n * 4 + k] = line[(size_t)(n - 1) * 4 + k];
+                for (int k = 0; k < 4; k++) for (int x = 0; x < w; x++) {
+                    const float *c = &line[(size_t)across.at[x] * 4 + k];
+                    values[(size_t)k * w + x] = c[0] + across.t[x] * (c[4] - c[0]);
+                }
+                write_blurred(out.getAddr32(0, y), values.data(), w);
+            }
+        });
+        out.setImmutable();
+        *result = out;
+        return true;
     }
     static bool even_rows(const SkImage &mask) {
         SkPixmap p;
