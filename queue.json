@@ -16,7 +16,6 @@
   }
  ],
  "refused": {
-  "295": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
   "296": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
