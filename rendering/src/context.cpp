@@ -100,9 +100,15 @@ static void convert_row(const uint32_t *from, uint32_t *to, int n, bool to_p3, b
     static const float srgb[9] = {1.2249401f, -0.2249404f, 0, -0.0420569f, 1.0420571f, 0, -0.0196376f, -0.0786361f, 1.0982735f};
     static const float p3[9] = {0.8224620f, 0.1775380f, 0, 0.0331942f, 0.9668058f, 0, 0.0170826f, 0.0723974f, 0.9105200f};
     const float *m = to_p3 ? p3 : srgb;
-    uint32_t last = 0, made = 0;
+    uint32_t last = 0, made = 0, before = 0;
     for (int x = 0; x < n; x++) {
         uint32_t v = from[x];
+        if (v == before && x + 16 <= n) {  // plain areas
+            uint32_t other = 0;
+            for (int k = 0; k < 16; k++) other |= from[x + k] ^ before;
+            if (!other) { std::fill_n(to + x, 16, made); x += 15; continue; }
+        }
+        before = v;
         if (blue_first) v = (v & 0xff00ff00) | (v & 255) << 16 | (v >> 16 & 255);
         if (v != last) {
             const uint32_t r = v & 255, g = v >> 8 & 255, b = v >> 16 & 255, a = v >> 24;
