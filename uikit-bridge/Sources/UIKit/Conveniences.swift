@@ -153,9 +153,11 @@ extension UIColor {
 }
 
 extension UIStoryboard {
-    public func instantiateInitialViewController<ViewController: UIViewController>(creator: ((NSCoder) -> ViewController?)? = nil) -> ViewController? { instantiateInitialViewController(creator: creator.map { make in { make($0) } }) as? ViewController }
+    public func instantiateInitialViewController<ViewController: UIViewController>(creator: ((NSCoder) -> ViewController?)? = nil) -> ViewController? {
+        _instantiateInitialViewController(creator: creator.map { make in { make($0) } }) as? ViewController
+    }
     public func instantiateViewController<ViewController: UIViewController>(identifier: String, creator: ((NSCoder) -> ViewController?)? = nil) -> ViewController {
-        instantiateViewController(withIdentifier: identifier, creator: creator.map { make in { make($0) } }) as! ViewController
+        _instantiateViewController(identifier: identifier, creator: creator.map { make in { make($0) } }) as! ViewController
     }
 }
 extension UIDocumentPickerViewController {

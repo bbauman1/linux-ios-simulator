@@ -623,7 +623,11 @@ class Generator:
         result = []
         for usr, (e, text, sel) in self.members.get(owner, {}).items():
             if e["key.name"].startswith("init") or not e.get("key.kind", "").endswith("static"):
-                try: result.append(self.parse(e, text, owner))
+                try:
+                    d = self.parse(e, text, owner)
+                    # Conveniences.swift has these for any class of view controller, as Apple's Swift part of UIKit does
+                    if owner == "UIStoryboard" and d.kind == "func" and "creator:" in d.name: d.shown = "_" + d.shown
+                    result.append(d)
                 except Unsupported as x: self.skipped.append(f"{owner}.{e['key.name']}: {x}")
         return result
 
