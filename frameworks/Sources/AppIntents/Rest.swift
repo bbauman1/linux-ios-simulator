@@ -613,7 +613,7 @@ public protocol IntentValueQuery {
   func values(for a: Self.Input) async throws -> Self.Result
   static var allowedExecutionTargets: IntentExecutionTargets { get }
 }
-extension IntentValueQuery { public static var allowedExecutionTargets: IntentExecutionTargets { [] } }
+extension IntentValueQuery { public static var allowedExecutionTargets: IntentExecutionTargets { .default } }
 public struct IntentValueContainer: Equatable, @unchecked Sendable {
   init() {}
   public func makeExpression() -> IntentValueExpression { _idle(); return IntentValueExpression() }
