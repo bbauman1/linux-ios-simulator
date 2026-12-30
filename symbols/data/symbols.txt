@@ -206,8 +206,8 @@ ruler ruler f
 scissors scissors
 paperclip paperclip
 link link b=plus
-doc soft:doc f b=plus,ellipsis,gearshape
-document soft:doc f b=plus
+doc soft:doc f b=plus,ellipsis,gearshape,arrow.up,clock
+document soft:doc f b=plus,gearshape
 doc.text soft:doc_text f
 document.text soft:doc_text f
 doc.richtext soft:page_rich f
@@ -241,7 +241,7 @@ tray.full soft:tray_full f
 tray.and.arrow.down soft:tray_arrow_down f
 tray.and.arrow.up soft:tray_arrow_up f
 archivebox soft:archive_box f
-externaldrive soft:drive f b=plus,checkmark,exclamationmark
+externaldrive soft:drive f b=plus,checkmark,exclamationmark,xmark
 internaldrive soft:drive f
 opticaldiscdrive own:disc_drive f
 trash soft:trash f s
@@ -359,7 +359,7 @@ hexagon hexagon f
 octagon octagon f
 seal seal f
 rhombus diamond f
-app own:app f b=.
+app own:app f b=.,checkmark
 app.dashed own:app_dashed
 square.fill.on.square.fill soft:square!|at=100,100,152|over=soft:square!@156,156,152
 star star f s
@@ -404,7 +404,7 @@ tag tag f s
 pin push-pin|rot=-45 f s
 mappin map-pin-simple s
 mappin.and.ellipse map-pin-line
-bolt lightning f s
+bolt lightning f s b=clock
 bolt.horizontal lightning|rot=90 f
 bolt.badge.a lightning|at=112,120,208|front=-own:letter_a@196,196,84 f
 bolt.heart heart|with=lightning!@128,136,76 f
@@ -650,7 +650,7 @@ aspectratio frame-corners f
 circle.hexagongrid own:hexagon_grid f
 
 # --- time and calendar
-clock clock f b=checkmark,xmark,exclamationmark
+clock clock f b=checkmark,xmark,exclamationmark,questionmark
 alarm alarm f
 stopwatch timer f
 hourglass hourglass
@@ -1322,3 +1322,81 @@ align.horizontal.left align-left f size=text.alignleft
 align.horizontal.right align-right f size=text.alignleft
 align.vertical.top align-top f size=rectangle.portrait
 align.vertical.bottom align-bottom f size=rectangle.portrait
+point.3.filled.connected.trianglepath.dotted own:three_points
+point.topleft.down.curvedto.point.bottomright.up own:curved_route
+angle angle
+app.connected.to.app.below own:app|at=128,64,96|with=own:app@128,192,96|with=minus^rot=90@128,128,40 f=own:app!|at=128,60,92|over=own:app@128,196,92|over=-own:short_bar@128,128,40
+app.grid own:app|with=dots-nine!@128,128,112
+arrow.left.and.right.text.vertical own:text_between_arrows|rot=90
+arrow.right.arrow.left arrows-left-right|flipx
+arrow.triangle.swap swap
+arrow.triangle.turn.up.right arrow-elbow-up-right size=arrow.turn.up.right
+arrow.trianglehead.2.clockwise arrows-clockwise
+arrow.trianglehead.counterclockwise.rotate.90 arrow-counter-clockwise|rot=90
+arrow.up.backward.and.arrow.down.forward arrows-out-simple|flipx
+arrow.up.to.line.compact arrow-line-up|at=128,128,176
+arrow.up.trash trash-simple|with=arrow-up@128,144,88 f
+button.horizontal.top.press own:button_pressed f
+cable.connector own:wire_plugs
+cable.connector.horizontal own:wire_across
+calendar.day.timeline.leading own:day_timeline
+calendar.day.timeline.trailing own:day_timeline|flipx
+checkmark.rectangle.stack soft:rect_stack|with=soft:checkmark@128,162,84 f
+circle.grid.2x1 own:two_dots_across f
+circle.hexagonpath own:circle_in_hexagon_path f
+circles.hexagonpath own:hexagon_path f
+doc.questionmark soft:doc|with=question-mark@128,152,96 f
+doc.text.below.ecg soft:doc_text|at=128,152,192|with=pulse@128,32,104 f=soft:doc_text!|at=128,160,184|over=-pulse@128,34,112
+doc.text.image soft:doc|with=text-align-left@128,120,72|with=soft:photo!@128,184,72 f
+document.viewfinder own:corners|with=soft:doc@128,128,112 f=own:corners|with=soft:doc!@128,128,112
+exclamationmark.arrow.circlepath arrow-clockwise|with=exclamation-mark@128,128,88
+exclamationmark.arrow.trianglehead.2.clockwise.rotate.90 arrows-clockwise|rot=90|with=exclamation-mark@128,128,80
+exclamationmark.magnifyingglass magnifying-glass|with=exclamation-mark@116,116,88
+sparkle.magnifyingglass magnifying-glass|with=star-four!@116,116,88
+externaldrive.connected.to.line.below soft:drive|at=128,92,176|with=own:line_below f=soft:drive!|at=128,92,176|over=own:line_below@128,182,220
+externaldrive.trianglebadge.exclamationmark soft:drive|front=-own:warning_badge!@200,184,96
+eye.trianglebadge.exclamationmark eye|front=-own:warning_badge!@200,192,96 f
+lock.trianglebadge.exclamationmark soft:lock|front=-own:warning_badge!@196,196,104 f
+sun.max.trianglebadge.exclamationmark sun|front=-own:warning_badge!@196,196,104 f
+checkmark.circle.trianglebadge.exclamationmark check-circle|front=-own:warning_badge!@200,196,104 f
+figure.soccer own:figure_kick|with=own:kicked_ball
+film.stack own:film_pile f
+gauge.with.dots.needle.bottom.50percent own:needle_from_below
+grid.circle own:grid_circle f
+iphone.and.arrow.forward device-mobile-camera|round=38|at=96,128,224|over=-arrow-right@176,128,128
+iphone.gen3.radiowaves.left.and.right vibrate|round=34
+light.max own:most_light
+lightbulb.max lightbulb-filament|at=128,150,192|with=own:short_rays f=lightbulb!|at=128,150,192|over=own:short_rays@128,43,220
+macwindow.and.pointer.arrow app-window|round=38|over=cursor!@184,184,120
+microphone microphone f s b=plus,xmark
+moon.haze moon|at=128,96,168|with=own:low_haze f=moon!|at=128,96,168|over=own:low_haze@128,218,204
+moonphase.full.moon own:moon_full
+moonphase.waxing.crescent own:moon_crescent
+moonphase.waxing.gibbous own:moon_gibbous
+numbers.rectangle soft:rectangle|with=soft:digits_123@128,128,136 f
+person.crop.square.filled.and.at.rectangle soft:rectangle|with=soft:person!@84,128,88|with=at@176,128,76 f
+plus.square.dashed own:app_dashed|with=plus@128,128,104
+rectangle.grid.1x3 own:rows3 f
+rectangle.portrait.slash soft:portrait|with=own:slash f
+rectangle.stack.badge.play soft:rect_stack|front=-play!@204,196,84 f
+sensor own:dots_sensor f
+shadow own:cast_shadow
+shared.with.you own:two_heads_shared
+slider.horizontal.2.square.on.square soft:two_squares|with=own:two_sliders@165,157,84
+square.3.layers.3d.down.right stack|rot=-90
+square.stack.3d.up.badge.a stack|at=116,120,212|front=-own:letter_a@200,200,84 f
+sun.and.horizon sun-horizon f
+text.insert own:text_insert_line
+text.line.first.and.arrowtriangle.forward own:text_first_line
+text.line.last.and.arrowtriangle.forward own:text_last_line
+text.word.spacing own:word_gap
+textformat.abc.dottedunderline own:letters_abc|at=128,104,224|with=own:dotted_underline
+thermometer.variable own:thermometer_medium|at=164,128,232|with=own:variable_mark
+thermometer.variable.and.figure own:thermometer_medium|at=196,128,232|with=soft:person@80,128,152
+wand.and.rays.inverse soft:square!|over=-magic-wand@128,128,152
+waveform.and.magnifyingglass waveform|at=112,112,208|front=-magnifying-glass@184,184,128
+waveform.badge.magnifyingglass waveform|front=-magnifying-glass@200,196,96
+widget.medium own:wide_widget b=plus
+arrow.down.circle.badge.pause arrow-circle-down|badge=pause f
+arrow.down.circle.badge.xmark arrow-circle-down|badge=xmark f
+01.square soft:square|with=own:zero_one@128,128,112 f
