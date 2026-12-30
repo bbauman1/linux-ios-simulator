@@ -1,20 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 229,
-   "branch": "uikit-bridge/core",
-   "sha": "09a4fee419f096b5b0ba38fd9407069a1c34c6f4",
-   "title": "Show web pages, and add the photo library and its picker",
-   "since": 1798603984.493164
-  },
-  {
-   "pr": 246,
-   "branch": "viewer/pinch",
-   "sha": "35b9b2221281c1ba21692230970aab8b56761cd4",
-   "title": "Pinch and turn with two fingers",
-   "since": 1798604391.3903542
-  },
-  {
    "pr": 231,
    "branch": "glass/bottom-bar",
    "sha": "71855455526ab8ff61d59b72862800d2185adf3f",
@@ -37,14 +23,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "36fe18c2",
-  "prs": [
-   229,
-   246
-  ],
-  "since": 1798604573.6831698,
-  "beat": 1798604945.6118999
- },
+ "test": null,
  "limit": null
 }
