@@ -45,6 +45,39 @@ import Testing
         #expect(pad(NavigationView { list; Text("Choose") }.navigationViewStyle(.stack)).labels.contains("Folder 1"))
         #expect(phone(NavigationView { list; Text("Choose") }).labels.contains("Folder 1"))
     }
+    private struct SidebarTabs: View {
+        @State var tab = 1
+        var body: some View {
+            TabView(selection: $tab) {
+                Tab("Pinned", systemImage: "pin", value: 0) { Text("page 0") }.tabPlacement(.pinned)
+                Tab("One", systemImage: "circle", value: 1) { Text("page 1") }
+                Tab("Aside", systemImage: "circle", value: 2) { Text("page 2") }.tabPlacement(.sidebarOnly)
+                Tab("Top", systemImage: "circle", value: 3) { Text("page 3") }.defaultVisibility(.hidden, for: .sidebar)
+                TabSection("") { Tab("Loose", systemImage: "circle", value: 4) { Text("page 4") } }
+                TabSection("Group") { Tab("Inner", systemImage: "circle", value: 5) { Text("page 5") } }.sectionActions { Button("New") {} }
+                TabSection("Shut") { Tab("Within", systemImage: "circle", value: 6) { Text("page 6") } }.defaultSectionExpansion(.collapsed)
+            }
+            .tabViewStyle(.sidebarAdaptable)
+            .tabViewSidebarHeader { Text("Header") }.tabViewSidebarFooter { Text("Footer") }.tabViewSidebarBottomBar { Text("Low") }
+        }
+    }
+    @Test func tabsStandWhereTheAppWantsThemInAWideWindow() {
+        let view = SidebarTabs().environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular), pad = host(834, 1210, view)
+        func x(_ label: String) -> Double? { pad.control(label: label)?.frame[0] }
+        #expect(x("Aside") == nil && x("Inner") == nil && x("Within") == nil && x("Group") != nil && x("Shut") != nil)
+        #expect((x("One") ?? 999) < (x("Top") ?? 0) && (x("Top") ?? 999) < (x("Loose") ?? 0) && (x("Shut") ?? 999) < (x("Pinned") ?? 0))
+        pad.tap(pad.element(identifier: "ToggleSidebar")); pad.advance(to: 1)
+        for label in ["Pinned", "One", "Aside", "Loose", "Inner", "New"] { #expect(x(label) != nil, "\(label)") }
+        #expect(x("Top") == nil && x("Within") == nil && x("") == nil)
+        #expect(["Header", "Footer", "Low"].allSatisfy(pad.labels.contains))
+        pad.tap(pad.control(label: "Shut")); pad.advance(to: 2)
+        #expect(x("Within") != nil)
+        // A page that has no place in the bar shows there while it is open.
+        pad.tap(pad.control(label: "Aside")); pad.advance(to: 3)
+        #expect(pad.labels.contains("page 2") && x("Aside") != nil && x("Within") == nil)
+        // A phone shows all of them.
+        #expect(phone(SidebarTabs()).control(label: "Aside") != nil)
+    }
     private struct Columns: View {
         @State var top = NavigationSplitViewColumn.detail
         var body: some View {
