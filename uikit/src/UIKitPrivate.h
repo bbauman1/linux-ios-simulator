@@ -49,6 +49,7 @@ extern BOOL SIMUndo(UIResponder *r, SIMUndoStep step, NSString *name, dispatch_b
 - (void)simSetUndoText:(NSAttributedString *)text selection:(NSRange)selection;
 @end
 /// Makes what is typed into a text undoable.
+extern void SIMEndTypingSteps(void);
 @interface SIMTextUndo : NSObject
 @property(nonatomic, weak) UIResponder<SIMUndoableText> *text;
 @property(nonatomic) BOOL used;
@@ -295,6 +296,7 @@ void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int
 @class _UIContextMenuContainerView;
 _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect title, BOOL reversible, void (^chosen)(UIAction *action), void (^closing)(void));
 @interface UIContextMenuInteraction ()
+- (void)simStandFor:(UIView *)view;  // without a gesture of its own
 /// A menu that its control opened: tells the delegate, here and when it closes.
 - (void)simOpened:(_UIContextMenuContainerView *)menu;
 - (void)simClosed;

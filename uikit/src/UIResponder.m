@@ -62,11 +62,15 @@ BOOL SIMUndo(UIResponder *r, SIMUndoStep step, NSString *name, dispatch_block_t 
     case SIMUndoAgain: if (!m.canRedo) return NO; [m redo]; return YES;
   }
 }
-@implementation SIMTextUndo { NSUInteger _end; }
+// What is typed after a document was saved is a step, and so a change, of its own.
+static NSUInteger gSaves;
+void SIMEndTypingSteps(void) { gSaves++; }
+@implementation SIMTextUndo { NSUInteger _end, _saves; }
 - (instancetype)initWithText:(UIResponder<SIMUndoableText> *)t { if ((self = [super init])) { _text = t; _end = NSNotFound; } return self; }
 - (void)willReplace:(NSRange)r with:(NSString *)s {
   // Typing on where the last letter went belongs to the same step.
-  BOOL on = r.length == 0 && r.location == _end && s.length;
+  BOOL on = r.length == 0 && r.location == _end && s.length && _saves == gSaves;
+  _saves = gSaves;
   if (!on) [self keep:s.length ? @"Typing" : @"Delete"];
   _end = r.length || s.length ? (s.length ? r.location + s.length : NSNotFound) : _end;
 }

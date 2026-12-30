@@ -23,14 +23,15 @@ NSString *SIMFileType(NSString *k, BOOL back) {
 @implementation UIDocument {
   NSURL *_url; NSUndoManager *_undo;
   dispatch_queue_t _files;
-  NSInteger _changes;
+  // Every state that undo and redo can reach, by number, which of them is current, and which the file has.
+  NSMutableArray<NSNumber *> *_states; NSUInteger _at; NSInteger _saved, _made;
   NSUInteger _wait;
   UIDocumentState _state;
 }
 @synthesize fileModificationDate = _fileModificationDate;
 - (instancetype)initWithFileURL:(NSURL *)u {
   if ((self = [super init])) {
-    _url = u; _state = UIDocumentStateClosed;
+    _url = u; _state = UIDocumentStateClosed; _states = [NSMutableArray arrayWithObject:@0];
     _files = dispatch_queue_create("UIDocument File Access", DISPATCH_QUEUE_SERIAL);
     for (NSString *n in @[ UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationWillTerminateNotification ])
       [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(simLeaving) name:n object:nil];
@@ -66,15 +67,21 @@ NSString *SIMFileType(NSString *k, BOOL back) {
   if ([n.name isEqualToString:NSUndoManagerWillCloseUndoGroupNotification] && (_undo.isUndoing || _undo.isRedoing || _undo.groupingLevel > 1)) return;
   [self updateChangeCount:[n.name isEqualToString:NSUndoManagerDidUndoChangeNotification] ? UIDocumentChangeUndone : [n.name isEqualToString:NSUndoManagerDidRedoChangeNotification] ? UIDocumentChangeRedone : UIDocumentChangeDone];
 }
-- (BOOL)hasUnsavedChanges { return _changes != 0; }
+- (BOOL)hasUnsavedChanges { return _states[_at].integerValue != _saved; }
+- (void)simSaved { _saved = _states[_at].integerValue; SIMEndTypingSteps(); }
 - (void)updateChangeCount:(UIDocumentChangeKind)k {
-  if (k == UIDocumentChangeCleared) { _changes = 0; return; }
-  // Undoing what is already saved is a change as well.
-  _changes += k == UIDocumentChangeUndone ? -1 : 1;
+  switch (k) {
+    case UIDocumentChangeCleared: [self simSaved]; return;
+    case UIDocumentChangeUndone: if (_at) _at--; else [_states insertObject:@(++_made) atIndex:0]; break;
+    case UIDocumentChangeRedone: if (++_at == _states.count) [_states addObject:@(++_made)]; break;
+    case UIDocumentChangeDone:  // what was undone can't come back
+      [_states removeObjectsInRange:NSMakeRange(_at + 1, _states.count - _at - 1)];
+      [_states addObject:@(++_made)]; _at++;
+  }
   if (self.hasUnsavedChanges) [self simSaveSoon];
 }
-- (id)changeCountTokenForSaveOperation:(UIDocumentSaveOperation)o { return @(_changes); }
-- (void)updateChangeCountWithToken:(id)t forSaveOperation:(UIDocumentSaveOperation)o { _changes -= [t integerValue]; if (self.hasUnsavedChanges) [self simSaveSoon]; }
+- (id)changeCountTokenForSaveOperation:(UIDocumentSaveOperation)o { return _states[_at]; }
+- (void)updateChangeCountWithToken:(id)t forSaveOperation:(UIDocumentSaveOperation)o { if ([t isKindOfClass:[NSNumber class]]) _saved = [t integerValue]; if (self.hasUnsavedChanges) [self simSaveSoon]; }
 // The delay is from memory.
 - (void)simSaveSoon {
   NSUInteger turn = ++_wait;
@@ -118,7 +125,7 @@ NSString *SIMFileType(NSString *k, BOOL back) {
 }
 - (void)openWithCompletionHandler:(void (^)(BOOL))done {
   [self simRead:_url done:^(BOOL ok) {
-    if (ok) { self->_changes = 0; [self->_undo removeAllActions]; [self simState:UIDocumentStateNormal]; }
+    if (ok) { [self simSaved]; [self->_undo removeAllActions]; [self simState:UIDocumentStateNormal]; }
     if (done) done(ok);
   }];
 }
@@ -126,7 +133,7 @@ NSString *SIMFileType(NSString *k, BOOL back) {
   [self disableEditing];
   [self simState:_state | UIDocumentStateEditingDisabled];
   [self simRead:u done:^(BOOL ok) {
-    if (ok) { self->_changes = 0; [self->_undo removeAllActions]; }
+    if (ok) { [self simSaved]; [self->_undo removeAllActions]; }
     [self simState:self->_state & ~UIDocumentStateEditingDisabled];
     [self enableEditing];
     if (done) done(ok);
@@ -158,6 +165,7 @@ NSString *SIMFileType(NSString *k, BOOL back) {
   };
   if (!c) { dispatch_async(dispatch_get_main_queue(), ^{ finish(NO, x); }); return; }
   id token = [self changeCountTokenForSaveOperation:o];
+  SIMEndTypingSteps();
   NSDictionary *a = [self fileAttributesToWriteToURL:u forSaveOperation:o error:NULL];
   [self performAsynchronousFileAccessUsingBlock:^{
     NSError *x;

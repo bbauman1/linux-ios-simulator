@@ -4243,6 +4243,24 @@ static void TestDocuments(void) {
   opened = Finishes(^(void (^done)(BOOL)) { [n openWithCompletionHandler:done]; });
   CHECK(opened && [n->text isEqualToString:@"two"] && n.fileModificationDate);
 
+  // What counts as unsaved: any state but the one in the file
+  [n updateChangeCount:UIDocumentChangeDone];
+  id first = [n changeCountTokenForSaveOperation:UIDocumentSaveForOverwriting], again = [n changeCountTokenForSaveOperation:UIDocumentSaveForOverwriting];
+  [n updateChangeCountWithToken:first forSaveOperation:UIDocumentSaveForOverwriting];
+  [n updateChangeCountWithToken:again forSaveOperation:UIDocumentSaveForOverwriting];
+  CHECK(!n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeDone];
+  CHECK(n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeCleared];
+  [n updateChangeCount:UIDocumentChangeUndone];
+  CHECK(n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeRedone];
+  CHECK(!n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeUndone];
+  [n updateChangeCount:UIDocumentChangeDone];  // another change in place of the saved one
+  CHECK(n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeCleared];
+
   // Keys, and undo in texts
   UIWindow *w = FreshRoot().window;
   KeyPage *p = [KeyPage new];
@@ -4265,6 +4283,12 @@ static void TestDocuments(void) {
   CHECK(t.text.length == 0 && !w.undoManager.canUndo);
   SIMHostKey(@"cmd+shift+z");
   CHECK([t.text isEqualToString:@"One two"]);
+  // Typing on after a save is a step of its own.
+  SIMHostType(@"a"); SIMHostAdvance(0.05);
+  [n updateChangeCount:UIDocumentChangeCleared];
+  SIMHostType(@"b"); SIMHostAdvance(0.05);
+  SIMHostKey(@"cmd+z");
+  CHECK([t.text isEqualToString:@"One twoa"], "%@", t.text);
   t.text = @"New";
   CHECK(!w.undoManager.canUndo && !w.undoManager.canRedo);
   SIMHostAdvance(0.05);
@@ -4298,7 +4322,14 @@ static void TestControlMenus(void) {
   b.frame = CGRectMake(50, 200, 100, 44);
   [root addSubview:b];
   CHECK(!b.contextMenuInteraction && !b.contextMenuInteractionEnabled);
+  UINavigationBar *bar = [UINavigationBar new];
+  UINavigationItem *item = [[UINavigationItem alloc] initWithTitle:@"Title"];
+  item.prompt = @"Above";
+  CHECK(bar.intrinsicContentSize.height == 44);
+  bar.items = @[ item ];
+  CHECK(bar.intrinsicContentSize.height == 78 && [bar sizeThatFits:CGSizeMake(300, 0)].height == 78);
   b.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Pick" image:nil identifier:nil handler:^(UIAction *a) {}] ]];
+  CHECK(b.contextMenuInteraction.view == b);
   b.showsMenuAsPrimaryAction = YES;
   CHECK(b.contextMenuInteractionEnabled && b.contextMenuInteraction);
   SIMHostAdvance(0.1);
@@ -4340,10 +4371,12 @@ static void TestControlMenus(void) {
             [UIPreviewActionGroup actionGroupWithTitle:@"More" style:UIPreviewActionStyleDefault actions:@[]] ];
 }
 @end
-@interface PeekSource : NSObject <UIViewControllerPreviewingDelegate> @property(nonatomic) int kept, opened; @end
+@interface PeekSource : NSObject <UIViewControllerPreviewingDelegate> @property(nonatomic) int kept, opened; @property(nonatomic) CGRect part;
+@end
 @implementation PeekSource
 - (UIViewController *)previewingContext:(id<UIViewControllerPreviewing>)c viewControllerForLocation:(CGPoint)p {
   if (p.y > 50) return nil;
+  if (self.part.size.width) c.sourceRect = self.part;
   PeekPage *v = [PeekPage new];
   v.view.backgroundColor = UIColor.systemYellowColor;
   v.preferredContentSize = CGSizeMake(300, 200);
@@ -4378,6 +4411,16 @@ static void TestPeeking(NSString *dir) {
   [c unregisterForPreviewingWithContext:p];
   hold(520);
   CHECK(!SIMHostFindElement(@"Keep"));
+  // One row of a larger view is lifted, not all of it.
+  UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 20, 200, 30)];
+  row.backgroundColor = UIColor.redColor;
+  [v addSubview:row];
+  s.part = row.frame;
+  p = [c registerForPreviewingWithDelegate:s sourceView:v];
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 530)); SIMHostAdvance(0.4);
+  CHECK(v.transform.a == 1 && row.transform.a > 1, "%g %g", v.transform.a, row.transform.a);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 530)); SIMHostAdvance(0.6);
+  [c unregisterForPreviewingWithContext:p];
   __block int errors = 0;
   [UIApplication.sharedApplication activateSceneSessionForRequest:[UISceneSessionActivationRequest request] errorHandler:^(NSError *e) { errors++; }];
   SIMHostAdvance(0.1);
