@@ -116,7 +116,7 @@ extension MKMapViewDelegate {
 }
 
 @preconcurrency @MainActor open class MKMapView: UIView {
-  open weak var delegate: (any MKMapViewDelegate)?
+  @IBOutlet open weak var delegate: (any MKMapViewDelegate)?
   open var mapType = MKMapType.standard { didSet { refresh() } }
   open var preferredConfiguration: MKMapConfiguration = MKStandardMapConfiguration() {
     didSet {
@@ -142,6 +142,19 @@ extension MKMapViewDelegate {
   open private(set) var annotations: [any MKAnnotation] = [], selectedAnnotations: [any MKAnnotation] = []
   open var overlays: [any MKOverlay] { shapes.map(\.overlay) }
   open var annotationVisibleRect: CGRect { bounds }
+
+  // What a storyboard sets, under the names that it uses
+  @objc func setMapType(_ kind: Int) { mapType = MKMapType(rawValue: UInt(kind)) ?? .standard }
+  @objc func setZoomEnabled(_ on: Bool) { isZoomEnabled = on }
+  @objc func setScrollEnabled(_ on: Bool) { isScrollEnabled = on }
+  @objc func setRotateEnabled(_ on: Bool) { isRotateEnabled = on }
+  @objc func setPitchEnabled(_ on: Bool) { isPitchEnabled = on }
+  @objc func setShowsUserLocation(_ on: Bool) { showsUserLocation = on }
+  @objc func setShowsCompass(_ on: Bool) { showsCompass = on }
+  @objc func setShowsScale(_ on: Bool) { showsScale = on }
+  @objc func setShowsTraffic(_ on: Bool) { showsTraffic = on }
+  @objc func setShowsBuildings(_ on: Bool) { showsBuildings = on }
+  @objc func setShowsPointsOfInterest(_ on: Bool) { showsPointsOfInterest = on }
 
   /// What the app asked to see, until a finger moves the map. It is fitted again when the size changes.
   private enum Aim { case rect(MKMapRect, UIEdgeInsets), camera(MKMapCamera) }

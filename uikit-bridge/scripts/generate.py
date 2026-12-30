@@ -61,6 +61,8 @@ MAIN_METHODS = {"makeContentView()"}
 NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction"}
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
+# Classes whose init(coder:) never gives nil
+SURE_CODER = {"UIStackView", "UIActivityIndicatorView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
 # Methods that take a narrower type than the superclass's: for Swift another method of the same name, not an override.
 OVERLOADS = {("UITargetedDragPreview", "retargetedPreviewWithTarget:")}
@@ -760,7 +762,9 @@ class Generator:
         if coder and (designated or name in CODER):
             s = self.sel("initWithCoder:")
             start = "super.init(coder: coder)" if name not in CODER else "super.init()"
-            self.line(f"  public required init?(coder: NSCoder) {{ _begin(); {start}; if _end(), !_construct(self, {s}, {{ o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P, _P?) -> _P?).self)(o, _S[{s}]!, _ns(coder)) }}) {{ return nil }} }}")
+            made = f"_construct(self, {s}, {{ o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P, _P?) -> _P?).self)(o, _S[{s}]!, _ns(coder)) }})"
+            if name in SURE_CODER: self.line(f"  public required init(coder: NSCoder) {{ _begin(); {start}!; if _end() {{ _ = {made} }} }}")
+            else: self.line(f"  public required init?(coder: NSCoder) {{ _begin(); {start}; if _end(), !{made} {{ return nil }} }}")
         if designated and chain and coder and name not in CODER and "init()" not in taken and not any(signature(p) == "init()" for p in parent):
             a = ", ".join((f"{p.label}: " if p.label != '_' else '') + self.default(p) for p in primary.params)
             self.line(f"  public convenience init() {{ self.init({a}) }}")

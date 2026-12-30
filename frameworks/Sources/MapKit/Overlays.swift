@@ -145,7 +145,7 @@ public struct MKTileOverlayPath: Hashable, Sendable {
 open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
   public let urlTemplate: String?
   open var tileSize = CGSize(width: 256, height: 256), isGeometryFlipped = false, minimumZ = 0, maximumZ = 21, canReplaceMapContent = false
-  public init(urlTemplate: String?) { self.urlTemplate = urlTemplate }
+  public init(urlTemplate: String? = nil) { self.urlTemplate = urlTemplate }
   open var coordinate: CLLocationCoordinate2D { .init() }
   open var boundingMapRect: MKMapRect { .world }
   open func url(forTilePath path: MKTileOverlayPath) -> URL {

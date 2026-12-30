@@ -374,6 +374,19 @@ final class Rewriter: SyntaxVisitor {
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
+    /// An app delegate's window is optional twice on Apple's platforms, once because the delegate may not have the property.
+    private func isDelegatesWindow(_ e: ExprSyntax) -> Bool {
+        guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
+        return base.hasSuffix("delegate?") || base.hasSuffix("delegate!")
+    }
+    override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
+        if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
+        return .visitChildren
+    }
+    override func visit(_ n: ForceUnwrapExprSyntax) -> SyntaxVisitorContinueKind {
+        if let inner = n.expression.as(ForceUnwrapExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.exclamationMark), "")) }
+        return .visitChildren
+    }
     override func visit(_ n: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
         // This mode of the run loop is UIKit's, and apps use it with SwiftUI alone
         if n.declName.baseName.text == "tracking", n.base?.trimmedDescription == "RunLoop.Mode" || n.parent?.as(LabeledExprSyntax.self)?.label?.text == "in" { usesUIKitNames = true }

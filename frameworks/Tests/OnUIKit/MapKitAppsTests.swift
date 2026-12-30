@@ -88,7 +88,11 @@ func picture(_ done: @escaping (UIImage?) -> Void) {
   same(MKMapRect(x: -50, y: 0, width: 80, height: 10).remainder, MKMapRect(x: world - 50, y: 0, width: 50, height: 10), "to the west"); check(MKMapRect(x: 5, y: 5, width: 1, height: 1).remainder.isNull, "nothing")
   let halves = MKMapRect(x: 0, y: 0, width: 10, height: 4).divided(atDistance: 3, from: .maxXEdge); same(halves.slice, MKMapRect(x: 7, y: 0, width: 3, height: 4), "a slice"); same(halves.remainder, MKMapRect(x: 0, y: 0, width: 7, height: 4), "the rest")
 
+  check(MKTileOverlay().urlTemplate == nil, "tiles without an address")
+
   // SwiftUI
+  struct Wrapped: MapAnnotationProtocol { let _annotationData: _MapAnnotationData; init(_ one: some MapAnnotationProtocol) { _annotationData = one._annotationData } }
+  _ = Wrapped(MapPin(coordinate: .init()))
   struct Page: View {
     @State var feature: MapFeature?
     var body: some View {

@@ -517,19 +517,21 @@ extension Map where Content == EmptyView {
 // MARK: The interface before iOS 17
 
 public enum MapUserTrackingMode: Sendable { case none, follow }
-@MainActor @preconcurrency public protocol MapAnnotationProtocol { var _marks: [_MapMark] { get } }
+@MainActor @preconcurrency public protocol MapAnnotationProtocol { var _annotationData: _MapAnnotationData { get } }
+/// What an annotation puts on the map. Apps carry it over when they wrap annotations of several kinds in a type of their own.
+public struct _MapAnnotationData { let marks: [_MapMark] }
 public struct MapPin: MapAnnotationProtocol {
-  public let _marks: [_MapMark]
-  public init(coordinate: CLLocationCoordinate2D, tint: Color? = nil) { _marks = Marker(coordinate: coordinate) { Circle().fill(Color.white).frame(width: 9, height: 9) }.tint(tint)._marks }
+  public let _annotationData: _MapAnnotationData
+  public init(coordinate: CLLocationCoordinate2D, tint: Color? = nil) { _annotationData = .init(marks: Marker(coordinate: coordinate) { Circle().fill(Color.white).frame(width: 9, height: 9) }.tint(tint)._marks) }
 }
 public struct MapMarker: MapAnnotationProtocol {
-  public let _marks: [_MapMark]
-  public init(coordinate: CLLocationCoordinate2D, tint: Color? = nil) { _marks = Marker(coordinate: coordinate) { PinGlyph() }.tint(tint)._marks }
+  public let _annotationData: _MapAnnotationData
+  public init(coordinate: CLLocationCoordinate2D, tint: Color? = nil) { _annotationData = .init(marks: Marker(coordinate: coordinate) { PinGlyph() }.tint(tint)._marks) }
 }
 public struct MapAnnotation<Content: View>: MapAnnotationProtocol {
-  public let _marks: [_MapMark]
+  public let _annotationData: _MapAnnotationData
   public init(coordinate: CLLocationCoordinate2D, anchorPoint: CGPoint = CGPoint(x: 0.5, y: 0.5), @ViewBuilder content: () -> Content) {
-    _marks = Annotation(coordinate: coordinate, anchor: UnitPoint(x: anchorPoint.x, y: anchorPoint.y), content: content, label: { EmptyView() })._marks
+    _annotationData = .init(marks: Annotation(coordinate: coordinate, anchor: UnitPoint(x: anchorPoint.x, y: anchorPoint.y), content: content, label: { EmptyView() })._marks)
   }
 }
 extension Map where Content == EmptyView {
@@ -544,7 +546,7 @@ extension Map where Content == EmptyView {
     .init(get: { .rect(rect.wrappedValue) }, set: { if case .moved(let new) = $0.kind { rect.wrappedValue = new.mapRect } })
   }
   private static func marks<Items: RandomAccessCollection, A: MapAnnotationProtocol>(_ items: Items, _ content: (Items.Element) -> A) -> [_MapMark] where Items.Element: Identifiable {
-    items.flatMap { item in content(item)._marks.map { var mark = $0; mark.id = AnyHashable(item.id); return mark } }
+    items.flatMap { item in content(item)._annotationData.marks.map { var mark = $0; mark.id = AnyHashable(item.id); return mark } }
   }
   public init(coordinateRegion: Binding<MKCoordinateRegion>, interactionModes: MapInteractionModes = .all, showsUserLocation: Bool = false, userTrackingMode: Binding<MapUserTrackingMode>? = nil) {
     self.init(Self.position(coordinateRegion), interactionModes, showsUserLocation, [])

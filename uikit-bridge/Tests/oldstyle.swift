@@ -49,7 +49,9 @@ final class Page2: Page1 { override func words(_ a: String) -> String { "2 " + s
         observation = image.observe(\.image, options: [.new]) { [unowned self] _, change in if change.newValue is UIImage { changes += 1 } }
         let row = NSIndexPath(row: 3, section: 1), item = NSIndexPath(item: 2, section: 0)
         a.beginIgnoringInteractionEvents()
-        let ignored = a.isIgnoringInteractionEvents
+        let _: (NSCoder) -> UIStackView = { UIStackView(coder: $0) }, _: (NSCoder) -> UIActivityIndicatorView = { UIActivityIndicatorView(coder: $0) }  // These never give nil
+        let windows = UIApplication.shared.delegate?.window??.bounds == window!.bounds && UIApplication.shared.delegate!.window!!.isKeyWindow && !a.openURL(URL(string: "nothing-opens-this:x")!)
+        let ignored = a.isIgnoringInteractionEvents && windows
         a.endIgnoringInteractionEvents()
         let hosting = UIHostingController(rootView: Text("A"))
         hosting.safeAreaRegions = []
