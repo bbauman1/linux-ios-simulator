@@ -136,11 +136,14 @@ struct SheetView: View {
             item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
                 .background { if let background = settings.background { background.ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) { SheetGrabber() } }
+                .modifyItems { SheetTopItem($0, id: $1, env: $2) }
                 .clipShape(shape)
                 .background { if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) } }
                 .frame(height: height)
                 .scaleEffect(scale, anchor: .bottom)
-                .offset(y: below * scale + safe * (1 - scale) - 8 * float)
+                .offset(y: usesGlass ? 0 : below)
+                // Moved only after its layout, so that its content still reaches the lower edge.
+                .effect { [move = usesGlass ? below * scale + safe * (1 - scale) - 8 * float : 0] in $0.frame.origin.y += move }
                 .observePreference(PresentationSettingsKey.self) { settings = $0 }
                 .interactive {
                     $0.pullsBothWays = heights.count > 1 && settings.content != .scrolls
@@ -178,6 +181,15 @@ private struct SheetGrabber: View {
     }
 }
 /// Rounded at the top, and open at the bottom so that the sheet covers the home indicator area.
+/// Nothing in a sheet reaches above it, even where it touches the status bar.
+private final class SheetTopItem: UnaryItem {
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var context = context
+        let top = max(context.origin.y + rect.minY, context.container.minY)
+        context.container = CGRect(x: context.container.minX, y: top, width: context.container.width, height: max(context.container.maxY - top, 0))
+        return super.render(in: rect, p, context)
+    }
+}
 struct SheetShape: Shape {
     /// `extra` is how far it reaches beyond the content.
     var radius: CGFloat, bottomRadius: CGFloat, extra: CGFloat

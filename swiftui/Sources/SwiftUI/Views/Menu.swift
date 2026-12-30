@@ -114,7 +114,7 @@ final class FloatingItem: UnaryItem {
             // It comes out of a small round drop in what it covers, or in the held view.
             let drop = min(from.width, from.height, 44), middle = isPreview ? (isBelow ? from.maxY - drop / 2 : from.minY + drop / 2) : from.midY
             let grow = [TransitionPart.grow(from: CGRect(x: from.midX - x - drop / 2, y: middle - y - drop / 2, width: drop, height: drop), isCentred: true)]
-            node.transition = NodeTransition(insertion: grow, removal: isPreview ? grow + [.opacity] : grow)
+            node.transition = NodeTransition(insertion: grow, removal: grow + [.opacity])
         }
         guard isPreview else { return [node] }
         var held = RenderNode(id: -id - (1 << 41), frame: anchor.frame.offsetBy(dx: -context.origin.x, dy: -context.origin.y))
