@@ -172,7 +172,8 @@ public enum ToolSteps {
             let conditions = rewritePlatformConditions(text)
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let networking = (separateNetworking ? qualifyNetworking(imports ?? text) : nil) ?? imports
-            guard let rewritten = (hasUIKit ? importUIKit(networking ?? text) : nil) ?? networking else { return }
+            let versions = rewriteVersionChecks(networking ?? text) ?? networking
+            guard let rewritten = (hasUIKit ? importUIKit(versions ?? text) : nil) ?? versions else { return }
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
             let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
             made.withLock { $0.append(result) }
@@ -180,6 +181,12 @@ public enum ToolSteps {
         for result in made.withLock({ $0 }) {
             let (path, copy) = try result.get()
             copies[path] = copy
+        }
+        // One file of the module declares what the version checks of all of them ask.
+        if let first = paths.first(where: { copies[$0].flatMap(readText)?.contains("_SimIOS.runs(") == true }), let copy = copies[first], let text = readText(copy) {
+            let declared = folder.appending(path: "\(stableHash(Data(first.utf8)))-versions-\(first.lastPathComponent)")
+            try Files.writeIfChanged(text + versionDeclaration, to: declared)
+            copies[first] = declared
         }
         if !rewriter.isEmpty {
             let output = folder.appending(path: "rewritten")
@@ -260,6 +267,35 @@ public enum ToolSteps {
         }
         return changed ? lines.joined(separator: "\n") : nil
     }
+
+    /// On Linux `#available(iOS 26, *)` is always true. Checks for versions after the oldest one that tapsim shows also ask which
+    /// iOS the app runs as, so that an app with the look of iOS 18 takes the way that it takes there.
+    static func rewriteVersionChecks(_ text: String) -> String? {
+        guard text.contains("#available") || text.contains("#unavailable") else { return nil }
+        let result = text.replacing(#/#(un)?available\s*\(([^()]*)\)/#) { match -> String in
+            guard let version = match.2.firstMatch(of: #/\biOS\s+(\d+)(?:\.(\d+))?/#), let major = Int(version.1) else { return String(match.0) }
+            let minor = version.2.flatMap { Int($0) } ?? 0
+            guard (major, minor) > (18, 0) else { return String(match.0) }
+            let check = "_SimIOS.runs(\(major), \(minor))"
+            // The arguments of a check can be on several lines, which have to stay as many.
+            return match.1 == nil ? "\(match.0), \(check)" : "!\(check)" + String(repeating: "\n", count: match.0.count { $0 == "\n" })
+        }
+        return result == text ? nil : result
+    }
+    /// Follows `SIM_IOS`, as the hosts of SwiftUI and UIKit do: 18 stands for 18.0, and 27 for 27.2.
+    static let versionDeclaration = """
+
+        import func Glibc.getenv
+        @usableFromInline nonisolated internal enum _SimIOS {
+            private static let version: (Int, Int) = {
+                let parts = getenv("SIM_IOS").map { String(cString: $0).split(separator: ".").compactMap { Int($0) } } ?? []
+                guard let major = parts.first else { return (18, 0) }
+                return (major, parts.count > 1 ? parts[1] : major == 27 ? 2 : 0)
+            }()
+            @usableFromInline static func runs(_ major: Int, _ minor: Int) -> Bool { version >= (major, minor) }
+        }
+
+        """
 
     /// Apple's StoreKit and other frameworks with screens bring UIKit along. Ours don't, so files that rely on it get the import, on
     /// the same line.

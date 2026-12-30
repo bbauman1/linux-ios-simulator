@@ -147,6 +147,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
+        if isMade, previous != traitCollection { host.updateEnvironment { $0._traitChanges += 1 } }  // for keys that read traits
         readTraits()
     }
     private func readTraits() {

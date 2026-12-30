@@ -178,6 +178,55 @@ import Testing
         #expect(player.color(9).isEmpty)
     }
 
+    @Test func sheetsFromABarShowWholeLabels() {
+        struct Content: View {
+            @State var isShown = false
+            var body: some View {
+                NavigationStack {
+                    Text("Page").toolbar {
+                        Button("Show") { isShown = true }.sheet(isPresented: $isShown) { Label { Color.red.frame(width: 60, height: 60) } icon: { Color.clear.frame(width: 5, height: 5) } }
+                    }
+                }
+            }
+        }
+        let player = Player(phone(Content()))
+        player.host.tap(player.host.element(label: "Show"))
+        player.commit(at: 0)
+        #expect(player.color(5).count == 1)
+    }
+
+    @Test func sheetsWithABackgroundSettle() {
+        final class Counter { var updates = 0 }
+        struct Page: View {
+            let counter: Counter
+            // Everything in the environment, so any change around the page counts
+            @Environment(\.self) private var environment
+            var body: some View { let _ = counter.updates += 1; let _ = environment.isEnabled; Color.red.frame(width: 60, height: 60).presentationBackground(isBlue ? Color.blue : .green); Button("Blue") { isBlue = true } }
+            @State private var isBlue = false
+        }
+        struct Content: View {
+            let counter: Counter
+            @State var isShown = false
+            var body: some View { Button("Show") { isShown = true }.sheet(isPresented: $isShown) { VStack { Page(counter: counter) } } }
+        }
+        let counter = Counter(), player = Player(phone(Content(counter: counter)))
+        player.host.tap(player.host.element(label: "Show"))
+        player.commit(at: 0)
+        for _ in 0..<10 { _ = player.host.render() }
+        let before = counter.updates
+        for _ in 0..<10 { _ = player.host.render() }
+        #expect(counter.updates == before && before < 8)
+        func background() -> Bool {
+            var found = false
+            func walk(_ node: RenderNode) { if case .shape(_, .color(let color), _) = node.content, color.blue > 0.9, color.red < 0.2, node.frame.height > 400 { found = true }; node.children.forEach(walk) }
+            walk(player.host.render())
+            return found
+        }
+        #expect(!background())
+        player.host.tap(player.host.element(label: "Blue"))
+        #expect(background(), "a new background shows")
+    }
+
     @Test func sheetsRestAtTheirHeights() {
         struct Content: View {
             @State var isShown = false

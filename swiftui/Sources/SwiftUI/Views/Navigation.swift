@@ -526,6 +526,7 @@ struct NavigationBar: View {
             }
             } }
             .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
+            .environment(\.isInBar, true)
             .imageScale(.large)
             .padding(.horizontal, 16)
             .frame(height: isInSheet && !usesGlass ? 56 : 44)
@@ -819,6 +820,8 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.tabBarEdge = nil
                     $0.outerSearch = nil
                     if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false); if $0.usesGlass { $0.imageScale = .medium } } else { $0.isInSheet = kind == .sheet || kind == .popover }
+                    // What a bar sets for its buttons is not for the sheets that open from them.
+                    if $0.isInBar { ($0.labelStyle, $0.imageScale, $0.fontWeight) = (AnyLabelStyle(), .medium, nil) }
                     $0.isInMenu = false
                     $0.isInBar = false
                     $0.isTintDimmed = false
