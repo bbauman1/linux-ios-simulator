@@ -240,6 +240,37 @@ int main(void) {
     for (int i = 0; i < 17; i++) if (!Near(r[i], want[i], 1e-4)) { printf("math %d: %g, not %g\n", i, r[i], want[i]); wrong++; }
     CHECK(wrong == 0);
   }
+  @autoreleasepool {
+    // Clearing to a colour and reading it in a shader's terms, for every kind of format
+    const struct { MTLPixelFormat f; double c[4]; uint8_t want[8]; int n; } formats[] = {
+      {MTLPixelFormatRGBA16Unorm, {1, 0, .5, 1}, {255, 255, 0, 0, 0, 128, 255, 255}, 8}, {MTLPixelFormatRGBA8Uint, {7, 300, 0, 255}, {7, 255, 0, 255}, 4},
+      {MTLPixelFormatRGBA8Snorm, {-1, 1, 0, .5}, {129, 127, 0, 64}, 4}, {MTLPixelFormatRG16Sint, {-2, 300}, {254, 255, 44, 1}, 4},
+      {MTLPixelFormatRGB10A2Unorm, {1, 0, 1, 1}, {255, 3, 240, 255}, 4}, {MTLPixelFormatRG11B10Float, {1, 0, 1, 1}, {192, 3, 0, 120}, 4},
+      {MTLPixelFormatR16Float, {-2}, {0, 192}, 2}, {MTLPixelFormatR32Uint, {65536}, {0, 0, 1, 0}, 4}, {MTLPixelFormatRG8Unorm, {1, .2}, {255, 51}, 2},
+    };
+    for (size_t i = 0; i < sizeof formats / sizeof *formats; i++) {
+      id<MTLTexture> t = Target(formats[i].f, 3, 2, 1);
+      MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor renderPassDescriptor];
+      p.colorAttachments[0].texture = t; p.colorAttachments[0].loadAction = MTLLoadActionClear;
+      p.colorAttachments[0].clearColor = MTLClearColorMake(formats[i].c[0], formats[i].c[1], formats[i].c[2], formats[i].c[3]);
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      [[b renderCommandEncoderWithDescriptor:p] endEncoding]; [b commit]; [b waitUntilCompleted];
+      uint8_t got[8] = {0};
+      [t getBytes:got bytesPerRow:8 fromRegion:MTLRegionMake2D(2, 1, 1, 1) mipmapLevel:0];
+      if (memcmp(got, formats[i].want, formats[i].n)) printf("format %d: %d %d %d %d\n", (int)formats[i].f, got[0], got[1], got[2], got[3]);
+      CHECK(!memcmp(got, formats[i].want, formats[i].n));
+    }
+    // Buffers run in the order they were enqueued, not committed.
+    id<MTLBuffer> one = [device newBufferWithLength:4 options:0];
+    id<MTLCommandBuffer> order[2] = {[queue commandBuffer], [queue commandBuffer]};
+    for (int i = 0; i < 2; i++) {
+      [order[i] enqueue];
+      id<MTLBlitCommandEncoder> e = [order[i] blitCommandEncoder];
+      [e fillBuffer:one range:NSMakeRange(0, 4) value:i + 1]; [e endEncoding];
+    }
+    [order[1] commit]; CHECK(*(uint8_t *)one.contents == 0);
+    [order[0] commit]; [order[1] waitUntilCompleted]; CHECK(*(uint8_t *)one.contents == 2);
+  }
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
 }
