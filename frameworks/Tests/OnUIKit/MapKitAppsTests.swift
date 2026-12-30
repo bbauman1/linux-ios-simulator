@@ -57,6 +57,7 @@ func picture(_ done: @escaping (UIImage?) -> Void) {
 
 @main struct Tests {
  @MainActor static func main() {
+  setenv("SIM_MAPS", "none", 1)
   let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 400)), map = MKMapView(frame: window.bounds); window.addSubview(map); window.makeKeyAndVisible()
   map.register(PriceView.self, forAnnotationViewWithReuseIdentifier: "price"); map.register(BalloonView.self, forAnnotationViewWithReuseIdentifier: "balloon")
   let relay = Relay(), prices = Prices(), silent = Silent(); map.delegate = relay; relay.next = prices
