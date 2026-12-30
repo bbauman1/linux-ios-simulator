@@ -146,16 +146,47 @@ public final class SpeechTranscriber: SpeechModule, @unchecked Sendable {
   }
 }
 public actor SpeechAnalyzer {
-  public struct Options: Sendable { public init(priority: TaskPriority, modelRetention: ModelRetention) {}; public enum ModelRetention: Sendable { case whileInUse, lingering, processLifetime } }
-  private let modules: [any SpeechModule], sound: [AsyncStream<Void>.Continuation]
+  public struct Options: Sendable { public let priority: TaskPriority, modelRetention: ModelRetention, ignoresResourceLimits: Bool; public init(priority: TaskPriority, modelRetention: ModelRetention, ignoresResourceLimits: Bool = false) { self.priority = priority; self.modelRetention = modelRetention; self.ignoresResourceLimits = ignoresResourceLimits }; public enum ModelRetention: Sendable { case whileInUse, lingering, processLifetime } }
+  public private(set) var modules: [any SpeechModule], context = AnalysisContext(), volatileRange: CMTimeRange?
+  private var sound: [AsyncStream<Void>.Continuation]
   private var work: Task<Void, Never>?
   public init(modules: [any SpeechModule], options: Options? = nil) {
-    self.modules = modules; var sound: [AsyncStream<Void>.Continuation] = []
-    for module in modules { let (stream, one) = AsyncStream<Void>.makeStream(); sound.append(one); Task { await module._hear(stream) } }
-    self.sound = sound
+    self.modules = modules; sound = Self.connect(modules)
   }
-  public static func bestAvailableAudioFormat(compatibleWith modules: [any SpeechModule]) async -> AVAudioFormat? { said == nil ? nil : AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true) }
-  public func prepareToAnalyze(in audioFormat: AVAudioFormat?) async throws {}
+  private static func connect(_ modules: [any SpeechModule]) -> [AsyncStream<Void>.Continuation] {
+    modules.map { module in let (stream, one) = AsyncStream<Void>.makeStream(); Task { await module._hear(stream) }; return one }
+  }
+  public init<S: AsyncSequence & Sendable>(inputSequence: S, modules: [any SpeechModule], options: Options? = nil, analysisContext: AnalysisContext = AnalysisContext(), volatileRangeChangedHandler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)? = nil) where S.Element == AnalyzerInput {
+    self.modules = modules; sound = Self.connect(modules); context = analysisContext; let sound = sound; work = Task { do { for try await _ in inputSequence { for one in sound { one.yield() } } } catch {} }
+  }
+  public init(inputAudioFile: AVAudioFile, modules: [any SpeechModule], options: Options? = nil, analysisContext: AnalysisContext = AnalysisContext(), finishAfterFile: Bool = false, volatileRangeChangedHandler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)? = nil) async throws {
+    self.modules = modules; sound = Self.connect(modules); context = analysisContext; try await start(inputAudioFile: inputAudioFile, finishAfterFile: finishAfterFile)
+  }
+  /// Modules that were there already go on. Those that are gone end.
+  public func setModules(_ new: [any SpeechModule]) async throws {
+    for (old, one) in zip(modules, sound) where !new.contains(where: { $0 === old }) { one.finish() }
+    let kept = zip(modules, sound).map { ($0, $1) }; modules = new
+    sound = new.map { module in kept.first { $0.0 === module }?.1 ?? Self.connect([module])[0] }
+  }
+  public func setContext(_ context: AnalysisContext) async throws { self.context = context }
+  public func setVolatileRangeChangedHandler(_ handler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)?) {}
+  /// A tick for each half second of the file
+  public func analyzeSequence(from file: AVAudioFile) async throws -> CMTime? {
+    let seconds = Double(file.length) / file.fileFormat.sampleRate; guard seconds > 0 else { return nil }
+    for _ in 0..<Int((seconds * 2).rounded(.up)) { for one in sound { one.yield() } }
+    return CMTime(seconds: seconds, preferredTimescale: 600)
+  }
+  public func analyzeSequence<S: AsyncSequence & Sendable>(_ inputSequence: S) async throws -> CMTime? where S.Element == AnalyzerInput {
+    var seconds = 0.0; for try await input in inputSequence { seconds += Double(input.buffer.frameLength) / input.buffer.format.sampleRate; for one in sound { one.yield() } }
+    return seconds > 0 ? CMTime(seconds: seconds, preferredTimescale: 600) : nil
+  }
+  public func start(inputAudioFile: AVAudioFile, finishAfterFile: Bool = false) async throws { _ = try await analyzeSequence(from: inputAudioFile); if finishAfterFile { for one in sound { one.finish() } } }
+  public func cancelAnalysis(before: CMTime) {}
+  public func finalize(through: CMTime? = nil) async throws {}
+  public func finalizeAndFinish(through: CMTime) async throws { for one in sound { one.finish() } }
+  public func finish(after: CMTime) async throws { for one in sound { one.finish() } }
+  public static func bestAvailableAudioFormat(compatibleWith modules: [any SpeechModule], considering: AVAudioFormat? = nil) async -> AVAudioFormat? { said == nil ? nil : AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true) }
+  public func prepareToAnalyze(in audioFormat: AVAudioFormat? = nil, withProgressReadyHandler: (@Sendable (Progress) -> Void)? = nil) async throws {}
   public func start<S: AsyncSequence & Sendable>(inputSequence: S) async throws where S.Element == AnalyzerInput {
     let sound = sound; work = Task { do { for try await _ in inputSequence { for one in sound { one.yield() } } } catch {} }
   }
