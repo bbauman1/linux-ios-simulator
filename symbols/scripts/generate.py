@@ -189,7 +189,7 @@ def recipe(text, weight):
             mark = placed(icon, place, weight)
             shape = silhouette(mark)
             path = own.subtract(own.subtract(path, shape), own.stroke(shape, 24))
-            path = own.layered(mark, path) if key == "front" else own.union(path, mark)
+            path = own.layered(mark, path, sign=icon.startswith(("own:back_badge", "own:warning_badge"))) if key == "front" else own.union(path, mark)
             continue
         if key == "with":
             icon, _, place = value.partition("@")
@@ -258,9 +258,9 @@ def badged(path, badge, weight):
     x, y, radius, gap = r - 14, b - 18, 48, 13
     if on_disc:
         mark = fitted(phosphor(icon, 24 + weight / 2, False), x, y, 48)
-        return own.layered(own.subtract(own.disc(x, y, radius), mark), own.subtract(path, own.disc(x, y, radius + gap)))
+        return own.layered(own.subtract(own.disc(x, y, radius), mark), own.subtract(path, own.disc(x, y, radius + gap)), sign=True)
     mark = fitted(soft.person(weight, True) if icon == "user" else phosphor(icon, weight, True), x, y, 88)
-    return own.layered(mark, own.subtract(own.subtract(path, mark), own.stroke(mark, 2 * gap)))
+    return own.layered(mark, own.subtract(own.subtract(path, mark), own.stroke(mark, 2 * gap)), sign=badge in ("clock", "shield.checkmark"))
 
 
 def source_of(text):
@@ -352,7 +352,7 @@ def encode(path):
     assert points, "empty path"
     assert all(-32768 <= v <= 32767 for v in points)
     bounds = [round(v * UNITS) for v in path.bounds]
-    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), getattr(path, "front", 0)) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
+    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), getattr(path, "front", 0) | getattr(path, "sign", False) << 15) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
     return raw + b"\0" * (-len(raw) % 2)
 
 
