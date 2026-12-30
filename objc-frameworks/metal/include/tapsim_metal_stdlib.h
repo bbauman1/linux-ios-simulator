@@ -1,5 +1,5 @@
 // Metal's shading language on clang's C++, for the processor. Written from Apple's Metal Shading Language Specification.
-// `half` is a float here, so buffers can't hold it; metalc refuses those.
+// `half` is a float here. In structs and pointers that point into buffers, metalc writes tm_half instead, which has 16 bits.
 #pragma once
 #include "tapsim_shader.h"
 // No C or C++ library headers: their names, such as abs, would clash with Metal's.
@@ -20,6 +20,7 @@ typedef float2 half2; typedef float3 half3; typedef float4 half4;
 typedef int2 bool2; typedef int3 bool3; typedef int4 bool4;  // what comparing vectors gives
 #define TM_SIMD(N) typedef N##2 vector_##N##2; typedef N##3 vector_##N##3; typedef N##4 vector_##N##4; typedef N##2 simd_##N##2; typedef N##3 simd_##N##3; typedef N##4 simd_##N##4; typedef N simd_##N##1;
 TM_SIMD(float) TM_SIMD(int) TM_SIMD(uint) TM_SIMD(short) TM_SIMD(ushort) TM_SIMD(char) TM_SIMD(uchar)
+#define METAL_FUNC inline __attribute__((always_inline))
 #define M_PI_F 3.14159265358979323846f
 #define M_PI_2_F 1.57079632679489661923f
 #define M_PI_4_F 0.78539816339744830962f
@@ -130,7 +131,7 @@ TM_MATRIX(2, 2) TM_MATRIX(2, 3) TM_MATRIX(2, 4) TM_MATRIX(3, 2) TM_MATRIX(3, 3) 
 
 // A pixel that asks for derivatives is run with its three neighbours first, which record what they pass to dfdx and dfdy.
 struct tm_pixel {
-  bool recording, discarded;
+  bool recording, discarded, levels;  // levels: sampling works out its level of detail, which needs the neighbours too
   int me, calls;  // me: 1 is right in the pair, 2 is the lower row
   float4 seen[4][64];
 };
@@ -270,7 +271,7 @@ enum class r_address { clamp_to_edge, mirror_clamp_to_edge, repeat, mirrored_rep
 enum class border_color { transparent_black, opaque_black, opaque_white };
 enum class compare_func { never, less, equal, less_equal, greater, not_equal, greater_equal, always };
 struct max_anisotropy { constexpr max_anisotropy(int) {} };
-struct lod_clamp { constexpr lod_clamp(float, float) {} };
+struct lod_clamp { float a, b; constexpr lod_clamp(float a, float b) : a(a), b(b) {} };
 struct sampler {
   TMSampler v;
   template <class... A> constexpr sampler(A... a) : v{} { (set(a), ...); }
@@ -280,15 +281,22 @@ struct sampler {
   constexpr void set(min_filter f) { v.min = (uint8_t)f; }
   constexpr void set(mag_filter f) { v.mag = (uint8_t)f; }
   constexpr void set(mip_filter f) { v.mip = (uint8_t)f; }
-  constexpr void set(address a) { v.s = v.t = (uint8_t)a; }
+  constexpr void set(address a) { v.s = v.t = v.r = (uint8_t)a; }
   constexpr void set(s_address a) { v.s = (uint8_t)a; }
   constexpr void set(t_address a) { v.t = (uint8_t)a; }
+  constexpr void set(r_address a) { v.r = (uint8_t)a; }
   constexpr void set(border_color c) { v.border = (uint8_t)c; }
+  constexpr void set(compare_func c) { v.compare = (uint8_t)c; }
+  constexpr void set(lod_clamp c) { v.lodMin = (uint32_t)(c.a < 0 ? 0 : c.a > 31 ? 31 * 128 : c.a * 128); v.lodMax = c.b >= 31 ? 0 : (uint32_t)(c.b < 0 ? 0 : c.b * 128) + 1; }
   template <class T> constexpr void set(T) {}
 };
 struct level { float v; explicit level(float l) : v(l) {} };
 struct bias { float v; explicit bias(float b) : v(b) {} };
 struct gradient2d { float2 x, y; gradient2d(float2 a, float2 b) : x(a), y(b) {} };
+struct gradient3d { float3 x, y; gradient3d(float3 a, float3 b) : x(a), y(b) {} };
+struct gradientcube { float3 x, y; gradientcube(float3 a, float3 b) : x(a), y(b) {} };
+struct min_lod_clamp { float v; explicit min_lod_clamp(float l) : v(l) {} };
+enum class component { x, y, z, w };
 
 // Textures
 enum class access { sample, read, write, read_write };
@@ -344,6 +352,14 @@ template <typename T, int n> inline void tm_put(uint8_t *p, int x, float4 c, flo
 // 10 or 11 bits of a float without a sign: `bits` of them after 5 of exponent
 inline float tm_from_small(uint32_t v, int bits) { return tm_from_half((uint16_t)(v << (10 - bits))); }
 inline uint32_t tm_to_small(float f, int bits) { return f > 0 ? (uint32_t)tm_to_half(f) >> (10 - bits) : 0; }
+inline uint32_t tm_bits(float v, float most) { return (uint32_t)(__builtin_fminf(__builtin_fmaxf(v, 0), 1) * most + .5f); }
+inline float tm_from_srgb_wide(float v) { float a = __builtin_fabsf(v); a = a <= 0.04045f ? a / 12.92f : __builtin_powf((a + 0.055f) / 1.055f, 2.4f); return v < 0 ? -a : a; }
+inline float tm_to_srgb_wide(float v) { float a = tm_to_srgb(__builtin_fabsf(v)); return v < 0 ? -a : a; }
+inline float4 tm_swizzle(const TMTexture *t, float4 c) {
+  if (!t->swizzled) return c;
+  const float all[6] = {0, 1, c.x, c.y, c.z, c.w};
+  return {all[t->swizzle[0]], all[t->swizzle[1]], all[t->swizzle[2]], all[t->swizzle[3]]};
+}
 __attribute__((noinline)) static float4 tm_load_other(const uint8_t *p, uint32_t format, int x) {
   uint32_t v;
   switch (format) {
@@ -351,6 +367,20 @@ __attribute__((noinline)) static float4 tm_load_other(const uint8_t *p, uint32_t
     TM_FORMATS(TM_CASE)
 #undef TM_CASE
     case 90: v = ((const uint32_t *)p)[x]; return {(v & 1023) / 1023.f, (v >> 10 & 1023) / 1023.f, (v >> 20 & 1023) / 1023.f, (v >> 30) / 3.f};
+    case 31: p += x * 2; return {tm_from_srgb[p[0]], tm_from_srgb[p[1]], 0, 1};
+    case 40: v = ((const uint16_t *)p)[x]; return {(v >> 11) / 31.f, (v >> 5 & 63) / 63.f, (v & 31) / 31.f, 1};  // blue is lowest
+    case 41: v = ((const uint16_t *)p)[x]; return {(v >> 11) / 31.f, (v >> 6 & 31) / 31.f, (v >> 1 & 31) / 31.f, (float)(v & 1)};
+    case 42: v = ((const uint16_t *)p)[x]; return {(v >> 12) / 15.f, (v >> 8 & 15) / 15.f, (v >> 4 & 15) / 15.f, (v & 15) / 15.f};
+    case 43: v = ((const uint16_t *)p)[x]; return {(v >> 10 & 31) / 31.f, (v >> 5 & 31) / 31.f, (v & 31) / 31.f, (float)(v >> 15)};
+    case 91: v = ((const uint32_t *)p)[x]; return {(float)(v & 1023), (float)(v >> 10 & 1023), (float)(v >> 20 & 1023), (float)(v >> 30)};
+    case 93: v = ((const uint32_t *)p)[x]; { float k = __builtin_ldexpf(1, (int)(v >> 27) - 24); return {(v & 511) * k, (v >> 9 & 511) * k, (v >> 18 & 511) * k, 1}; }
+    case 94: v = ((const uint32_t *)p)[x]; return {(v >> 20 & 1023) / 1023.f, (v >> 10 & 1023) / 1023.f, (v & 1023) / 1023.f, (v >> 30) / 3.f};
+    case 260: return {((const float *)p)[x * 2], 0, 0, 1};
+    case 253: return {(float)p[x], 0, 0, 1};
+    case 261: return {(float)p[x * 8 + 4], 0, 0, 1};
+    // Extended range: 384 to 894 are 0 to 1.
+    case 554: case 555: { v = ((const uint32_t *)p)[x]; float4 c = {((v >> 20 & 1023) - 384.f) / 510, ((v >> 10 & 1023) - 384.f) / 510, ((v & 1023) - 384.f) / 510, 1}; if (format == 555) for (int i = 0; i < 3; i++) c[i] = tm_from_srgb_wide(c[i]); return c; }
+    case 552: case 553: { const uint16_t *h = (const uint16_t *)p + x * 4; float4 c = {((h[2] >> 6) - 384.f) / 510, ((h[1] >> 6) - 384.f) / 510, ((h[0] >> 6) - 384.f) / 510, ((h[3] >> 6) - 384.f) / 510}; if (format == 553) for (int i = 0; i < 3; i++) c[i] = tm_from_srgb_wide(c[i]); return c; }
     case 92: v = ((const uint32_t *)p)[x]; return {tm_from_small(v & 2047, 6), tm_from_small(v >> 11 & 2047, 6), tm_from_small(v >> 22, 5), 1};
   }
   return 0;
@@ -364,6 +394,32 @@ __attribute__((noinline)) static void tm_store_other(uint8_t *p, uint32_t format
       uint32_t v = 0;
       for (int i = 0; i < 4; i++) v |= (uint32_t)(__builtin_fminf(__builtin_fmaxf(c[i], 0), 1) * (i == 3 ? 3 : 1023) + .5f) << i * 10;
       ((uint32_t *)p)[x] = v;
+      break;
+    }
+    case 31: p += x * 2; p[0] = tm_to8(tm_to_srgb(c.x)), p[1] = tm_to8(tm_to_srgb(c.y)); break;
+    case 40: ((uint16_t *)p)[x] = (uint16_t)(tm_bits(c.x, 31) << 11 | tm_bits(c.y, 63) << 5 | tm_bits(c.z, 31)); break;
+    case 41: ((uint16_t *)p)[x] = (uint16_t)(tm_bits(c.x, 31) << 11 | tm_bits(c.y, 31) << 6 | tm_bits(c.z, 31) << 1 | tm_bits(c.w, 1)); break;
+    case 42: ((uint16_t *)p)[x] = (uint16_t)(tm_bits(c.x, 15) << 12 | tm_bits(c.y, 15) << 8 | tm_bits(c.z, 15) << 4 | tm_bits(c.w, 15)); break;
+    case 43: ((uint16_t *)p)[x] = (uint16_t)(tm_bits(c.w, 1) << 15 | tm_bits(c.x, 31) << 10 | tm_bits(c.y, 31) << 5 | tm_bits(c.z, 31)); break;
+    case 91: ((uint32_t *)p)[x] = (uint32_t)c.x | (uint32_t)c.y << 10 | (uint32_t)c.z << 20 | (uint32_t)c.w << 30; break;
+    case 93: {
+      float r = __builtin_fminf(__builtin_fmaxf(c.x, 0), 65408.f), g = __builtin_fminf(__builtin_fmaxf(c.y, 0), 65408.f), b = __builtin_fminf(__builtin_fmaxf(c.z, 0), 65408.f), most = __builtin_fmaxf(r, __builtin_fmaxf(g, b));
+      int e = 0;
+      if (most > 0) __builtin_frexpf(most, &e);
+      e = e < -15 ? -15 : e;
+      if ((int)(most * __builtin_ldexpf(1, 9 - e) + .5f) == 512) e++;
+      float k = __builtin_ldexpf(1, 9 - e);
+      ((uint32_t *)p)[x] = (uint32_t)(r * k + .5f) | (uint32_t)(g * k + .5f) << 9 | (uint32_t)(b * k + .5f) << 18 | (uint32_t)(e + 15) << 27;
+      break;
+    }
+    case 94: ((uint32_t *)p)[x] = tm_bits(c.z, 1023) | tm_bits(c.y, 1023) << 10 | tm_bits(c.x, 1023) << 20 | tm_bits(c.w, 3) << 30; break;
+    case 260: ((float *)p)[x * 2] = c.x; break;
+    case 253: p[x] = (uint8_t)c.x; break;
+    case 554: case 555: case 552: case 553: {
+      uint32_t v[4];
+      for (int i = 0; i < 4; i++) { float f = (format & 1) && i < 3 ? tm_to_srgb_wide(c[i]) : c[i]; v[i] = (uint32_t)__builtin_fminf(__builtin_fmaxf(f * 510 + 384.5f, 0), 1023); }
+      if (format >= 554) ((uint32_t *)p)[x] = v[2] | v[1] << 10 | v[0] << 20;
+      else { uint16_t *h = (uint16_t *)p + x * 4; h[0] = (uint16_t)(v[2] << 6), h[1] = (uint16_t)(v[1] << 6), h[2] = (uint16_t)(v[0] << 6), h[3] = (uint16_t)(v[3] << 6); }
       break;
     }
     case 92: ((uint32_t *)p)[x] = tm_to_small(c.x, 6) | tm_to_small(c.y, 6) << 11 | tm_to_small(c.z, 5) << 22; break;
@@ -421,28 +477,8 @@ inline int tm_wrap(int i, int n, uint8_t mode) {
 }
 static float4 tm_sample(const TMTexture *t, const TMSampler &s, float2 at, float lod);
 
-template <class T, access A = access::sample> struct texture2d {
-  typedef T T4 __attribute__((ext_vector_type(4)));
-  const TMTexture *t;
-  T4 convert(float4 c) const { return __builtin_convertvector(c, T4); }
-  template <class... O> T4 sample(const sampler &s, float2 at, O...) const { return convert(tm_sample(t, s.v, at, 0)); }
-  template <class... O> T4 sample(const sampler &s, float2 at, level l, O...) const { return convert(tm_sample(t, s.v, at, l.v)); }
-  T4 read(uint2 p, uint l = 0) const {
-    if (!t || l >= t->levels || p.x >= t->width[l] || p.y >= t->height[l]) return convert(0);
-    return convert(tm_load(t->bytes[l] + p.y * t->stride[l], t->format, (int)p.x));
-  }
-  T4 read(ushort2 p, ushort l = 0) const { return read(uint2{p.x, p.y}, l); }
-  void write(T4 c, uint2 p, uint l = 0) const {
-    if (!t || l >= t->levels || p.x >= t->width[l] || p.y >= t->height[l]) return;
-    tm_store(t->bytes[l] + p.y * t->stride[l], t->format, (int)p.x, __builtin_convertvector(c, float4));
-  }
-  void write(T4 c, ushort2 p, ushort l = 0) const { write(c, uint2{p.x, p.y}, l); }
-  uint get_width(uint l = 0) const { return t && l < t->levels ? t->width[l] : 0; }
-  uint get_height(uint l = 0) const { return t && l < t->levels ? t->height[l] : 0; }
-  uint get_num_mip_levels() const { return t ? t->levels : 0; }
-};
-template <class T, access A = access::sample> using depth2d = texture2d<T, A>;
-template <class T, access A> bool is_null_texture(const texture2d<T, A> &t) { return !t.t; }
+#include "tapsim_metal_textures.h"
+#include "tapsim_metal_more.h"
 namespace fast { using namespace metal; }
 namespace precise { using namespace metal; }
 }  // namespace metal
@@ -451,7 +487,7 @@ struct Layer {
   metal::texture2d<half> tex;
   float2 origin;
   float scale;
-  half4 sample(float2 p) const { return metal::tm_sample(tex.t, TMSampler{4, 4, 1, 1, 0, 1, 0}, p * scale + origin, 0); }
+  half4 sample(float2 p) const { return metal::tm_sample(tex.t, TMSampler{.s = 4, .t = 4, .mag = 1, .min = 1, .pixels = 1}, p * scale + origin, 0); }
 };
 }  // namespace SwiftUI
 
@@ -459,7 +495,9 @@ struct Layer {
 template <class T> inline T tm_value(const TMValue &v) { T o; __builtin_memcpy(&o, v.data, sizeof(T) < 16 ? sizeof(T) : 16); return o; }
 struct tm_reference { void *p; template <class T> operator T &() const { return *(T *)p; } };
 struct tm_pointer { void *p; template <class T> operator T *() const { return (T *)p; } };
-struct tm_texture_argument { const TMTexture *t; template <class T, metal::access A> operator metal::texture2d<T, A>() const { return {t}; } };
+struct tm_texture_argument { const TMTexture *t; template <class X, class = typename X::tm_is_texture> operator X() const { X x; x.t = t; return x; } };
+struct tm_textures_argument { const TMTexture *const *t; template <class X, size_t N> operator metal::array<X, N>() const { metal::array<X, N> all; for (size_t i = 0; i < N; i++) all[i].t = t[i]; return all; } };
+struct tm_samplers_argument { const TMSampler *const *s; template <size_t N> operator metal::array<metal::sampler, N>() const { metal::array<metal::sampler, N> all; for (size_t i = 0; i < N; i++) all[i] = s[i] ? metal::sampler(*s[i]) : metal::sampler(); return all; } };
 struct tm_index {
   uint32_t v[3];
   operator uint() const { return v[0]; }
@@ -477,7 +515,8 @@ template <class T> inline float4 tm_color(const T &v) {
   else for (int i = 0; i < tm_traits<T>::N; i++) c[i] = (float)v[i];
   return c;
 }
-template <class T> inline T tm_attribute(const float *v) { T o; if constexpr (tm_traits<T>::N == 1) o = (T)v[0]; else for (int i = 0; i < tm_traits<T>::N; i++) o[i] = (typename tm_traits<T>::T)v[i]; return o; }
+// Integers come as integers.
+template <class T> inline T tm_attribute(const float *f) { T o; typedef typename tm_traits<T>::T E; auto v = [f] { if constexpr ((E)0.5f == (E)0) return (const int *)f; else return f; }(); if constexpr (tm_traits<T>::N == 1) o = (T)v[0]; else for (int i = 0; i < tm_traits<T>::N; i++) o[i] = (typename tm_traits<T>::T)v[i]; return o; }
 alignas(16) static unsigned char tm_nothing[4096];  // stands for buffers that aren't set
 struct tm_memory {  // threadgroup memory given by the app
   void *p = nullptr;

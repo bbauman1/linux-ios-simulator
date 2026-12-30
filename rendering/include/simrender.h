@@ -381,6 +381,10 @@ typedef struct {
     SrSize shadow_offset;
     double shadow_blur;
     SrColor shadow_color;      // alpha 0: none
+    // NSAttributedString's strokeWidth, in percent of the font size, centred on the letters' edges. 0: none, above 0: only the
+    // outline, below 0: over the filled letters. Widths and lines stay the same.
+    double stroke_width;
+    SrColor stroke_color;      // alpha 0: use `color`
 } SrTextAttributes;
 SR_API SrTextAttributes sr_text_attributes_default(void);  // system 17, black
 
@@ -575,6 +579,7 @@ typedef enum {
     SR_INSTANCE_COLOR,      // 4: opaque white
     SR_INSTANCE_COLOR_OFFSETS, // 4: 0, for red, green, blue and alpha
     SR_BACKDROP_COLOR_MATRIX, // 20: identity, 4x5 row-major, on what is behind this layer's rounded bounds, after blur and saturation
+    SR_ANCHOR_Z,            // 1: 0. CALayer.anchorPointZ: transforms turn around a point this far in front of the layer
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
@@ -602,6 +607,9 @@ SR_API int32_t sr_layer_get_presentation(const SrLayer *, SrLayerProperty, doubl
 // to the bounds. Each replaces the other; NULL clears.
 SR_API void sr_layer_set_image(SrLayer *, const SrImage *);
 SR_API void sr_layer_set_picture(SrLayer *, const SrPicture *);
+// Makes SR_BLUR_RADIUS and SR_BACKDROP_BLUR_RADIUS follow this image's alpha, stretched over the bounds: 1 is the whole radius,
+// 0 is sharp (CAFilter's variableBlur). Past the bounds, the image's edges go on. NULL: the same blur everywhere.
+SR_API void sr_layer_set_blur_mask(SrLayer *, const SrImage *);
 SR_API void sr_layer_set_path(SrLayer *, const SrPath *);         // SR_LAYER_SHAPE; copied
 SR_API void sr_layer_set_shadow_path(SrLayer *, const SrPath *);  // copied
 SR_API void sr_layer_set_mask(SrLayer *, SrLayer *mask);          // mask is in this layer's coordinates

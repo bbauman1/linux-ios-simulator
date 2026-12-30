@@ -1562,6 +1562,27 @@ static void TestZoom(void) {
   SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(150, 240)); SIMHostAdvance(2);
   [f becomeFirstResponder];
   CHECK([c.view endEditing:YES] && !f.isFirstResponder);
+  // Asked before they are in a window, views take the keyboard once they get there, unless they are told to let go again.
+  UIView *page = [UIView new];
+  UITextField *early = [[UITextField alloc] initWithFrame:CGRectMake(0, 80, 200, 30)];
+  UITextView *text = [[UITextView alloc] initWithFrame:CGRectMake(0, 120, 200, 30)];
+  [page addSubview:early]; [page addSubview:text];
+  CHECK(![early becomeFirstResponder] && !early.isFirstResponder);
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(early.isFirstResponder && early.isEditing);
+  [page removeFromSuperview];
+  CHECK(!early.isFirstResponder);
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(!early.isFirstResponder, "only once");
+  [page removeFromSuperview];
+  [text becomeFirstResponder]; [text resignFirstResponder];
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(!text.isFirstResponder);
+  [page removeFromSuperview];
+  [text becomeFirstResponder];
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(text.isFirstResponder);
+  [page removeFromSuperview];
 }
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;

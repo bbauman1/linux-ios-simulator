@@ -84,6 +84,28 @@ import Testing
         #expect(!player.animator.isAnimating)
     }
 
+    /// animation(_:body:) moves what the body adds, and what is inside keeps the animation around it.
+    @Test func animationForOneModifier() {
+        let model = Model()
+        struct Content: View {
+            let model: Model
+            var body: some View {
+                Color.red.frame(width: model.isOn ? 100 : 50, height: 20)
+                    .animation(.linear(duration: 2)) { $0.opacity(model.isOn ? 0.5 : 1) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        let player = Player(host(300, 20, Content(model: model)))
+        model.isOn = true
+        player.commit(at: 10)
+        #expect(player.color(10)[0].frame.width == 100 && abs(player.color(10)[0].opacity - 1) < 1e-3)
+        #expect(abs(player.color(11)[0].opacity - 0.75) < 1e-3)
+        #expect(abs(player.color(12)[0].opacity - 0.5) < 1e-3)
+        withAnimation(.linear(duration: 1)) { model.isOn = false }
+        player.commit(at: 20)
+        #expect(abs(player.color(20.5)[0].frame.width - 75) < 1e-3 && abs(player.color(20.5)[0].opacity - 0.625) < 1e-3)
+    }
+
     @Test func transitions() {
         let model = Model()
         struct Content: View {
