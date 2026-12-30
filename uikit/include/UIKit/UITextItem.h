@@ -5,7 +5,7 @@
 #import <UIKit/UIContextMenuInteraction.h>
 NS_ASSUME_NONNULL_BEGIN
 /// Marks a part of the text as an item of its own. The value is a string.
-UIKIT_EXTERN NSAttributedStringKey const UITextItemTagAttributeName NS_SWIFT_NAME(NSAttributedStringKey.textItemTag);
+UIKIT_EXTERN NSAttributedStringKey const UITextItemTagAttributeName;
 typedef NS_ENUM(NSInteger, UITextItemContentType) { UITextItemContentTypeLink, UITextItemContentTypeTextAttachment, UITextItemContentTypeTag } NS_SWIFT_NAME(UITextItem.ContentType);
 @interface UITextItem : NSObject
 @property(nonatomic, readonly) UITextItemContentType contentType;

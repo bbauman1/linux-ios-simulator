@@ -799,7 +799,7 @@ class Generator:
                 else:
                     m = re.search(r"(?:let|var) ([\w`]+): ([^{]*)", text)
                     if "NSAttributedStringKey" in m[2]:
-                        short = re.sub(r"^NS(\w)(\w*?)(?:AttributeName|DocumentAttribute)?$", lambda k: k[1].lower() + k[2], m[1])
+                        short = re.sub(r"^(?:NS|UI)(\w)(\w*?)(?:AttributeName|DocumentAttribute)?$", lambda k: k[1].lower() + k[2], m[1])
                         self.line(f"extension NSAttributedString.Key {{ public static let {short} = {self.load(name, self.w.type(m[2]))} }}"); continue
                     if e["key.kind"].endswith("global") and "{" in text: raise Unsupported("enum constant")
                     self.line(f"public var {m[1]}: {self.w.type(m[2]).swift} {{ {self.load(name, self.w.type(m[2]))} }}")
