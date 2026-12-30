@@ -26,7 +26,16 @@ import zlib
         while let piece = try input.readData(ofLength: 1000) { check(piece.count <= 1000, "piece"); whole.append(piece) }
         same(whole, Data(text), "input filter")
         do { let broken = try InputFilter<Data>(.decompress, using: .zlib) { _ in Data([0xff, 0xff, 0xff]) }; _ = try broken.readData(ofLength: 5); check(false, "no data at all") } catch { check(error is FilterError, "broken data") }
-        do { _ = try OutputFilter(.compress, using: .brotli) { _ in }; check(false, "Brotli") } catch { check(error is FilterError, "Brotli is not supported") }
+        do { _ = try OutputFilter(.compress, using: .lzfse) { _ in }; check(false, "LZFSE") } catch { check(error is FilterError, "LZFSE is not supported") }
+        for (name, kind) in [("Brotli", COMPRESSION_BROTLI), ("LZMA", COMPRESSION_LZMA)] {
+            let n = compression_encode_buffer(&packed, packed.count, text, text.count, nil, kind)
+            check(n > 0 && n < text.count / 20, "\(name) compressed to \(n) bytes")
+            back = [UInt8](repeating: 0, count: text.count)
+            same(compression_decode_buffer(&back, back.count, packed, n, nil, kind), text.count, "\(name) decoded size"); check(back == text, "\(name) round trip")
+            same(compression_decode_buffer(&back, 100, packed, n, nil, kind), 100, "\(name), a short buffer is filled")
+            same(compression_decode_buffer(&back, back.count, packed, n / 2, nil, kind), 0, "\(name), truncated input")
+        }
+        same(compression_decode_buffer(&back, back.count, [0x0b, 0x02, 0x80, 0x68, 0x65, 0x6c, 0x6c, 0x6f, 0x03], 9, nil, COMPRESSION_BROTLI), 5, "Brotli from elsewhere"); same(Array(back[..<5]), Array("hello".utf8), "Brotli text")
         same(Algorithm(rawValue: COMPRESSION_LZFSE), .lzfse, "algorithm")
         var db: OpaquePointer?
         same(sqlite3_open(":memory:", &db), SQLITE_OK, "SQLite opens")
