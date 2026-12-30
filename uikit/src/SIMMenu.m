@@ -47,7 +47,8 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
     NSString *mark = m ? (header ? @"chevron.down" : @"chevron.forward") : a.state == UIMenuElementStateOn ? @"checkmark" : a.state == UIMenuElementStateMixed ? @"minus" : nil;
     if (glass && [mark isEqual:@"checkmark"]) _mark = [self image:[UIImage systemImageNamed:mark] tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightBlack]];
     else if (mark) _mark = [self image:[UIImage systemImageNamed:mark] tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:glass ? 12.5 : 14 weight:UIImageSymbolWeightSemibold]];
-    if (e.image) _icon = [self image:e.image tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:body.pointSize weight:header ? UIImageSymbolWeightSemibold : UIImageSymbolWeightRegular]];
+    UIImage *own = [e isKindOfClass:[UIAction class]] && ((UIAction *)e).state == UIMenuElementStateOn && ((UIAction *)e).selectedImage ? ((UIAction *)e).selectedImage : e.image;
+    if (own) _icon = [self image:own tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:body.pointSize weight:header ? UIImageSymbolWeightSemibold : UIImageSymbolWeightRegular]];
   }
   return self;
 }
@@ -173,7 +174,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
     for (UIMenuElement *each in es) {
       UIMenuElement *x = each;
       if ([x isKindOfClass:[UICommand class]]) {  // sends its action up the responder chain
-        UICommand *c = (UICommand *)x;
+        UICommand *c = SIMValidated((UICommand *)x);
         UIAction *a = [UIAction actionWithTitle:c.title image:c.image identifier:nil handler:^(UIAction *a) { SIMSendCommand(c, nil); }];
         a.subtitle = c.subtitle; a.attributes = c.attributes; a.state = c.state;
         x = a;
@@ -406,7 +407,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   CGRect r = [control convertRect:control.bounds toView:self.window], a = self.area;
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMinY(r), above = CGRectGetMaxY(r) - CGRectGetMinY(a);
-  BOOL down = v.wanted <= below || below >= above;
+  BOOL down = below >= above;  // even where there is room below: measured on iOS 27.2
   if (!down && reversible) { _reversed = YES; v = [self make:_menu submenu:NO]; }
   CGFloat h = MIN(v.wanted, down ? below : above), x = CGRectGetMidX(r) > CGRectGetMidX(a) ? CGRectGetMaxX(r) - kWidth : CGRectGetMinX(r);
   x = MAX(CGRectGetMinX(a), MIN(x, CGRectGetMaxX(a) - kWidth));

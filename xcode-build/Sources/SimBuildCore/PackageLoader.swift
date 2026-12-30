@@ -432,7 +432,13 @@ final class PackageLoader {
                                            defaultLocalization: package["defaultLocalization"] as? String)
         if kind == .binary {
             if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
-            graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
+            else {
+                // SwiftPM puts what it downloads beside the folder with the packages.
+                let folder = directory.deletingLastPathComponent.deletingLastPathComponent
+                    .appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
+                let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
+                target.prebuiltLibraries = names.filter { $0.pathExtension == "xcframework" }.prefix(1).map { folder.appending(path: $0) }
+            }
         } else if kind != .systemLibrary {
             addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
         }

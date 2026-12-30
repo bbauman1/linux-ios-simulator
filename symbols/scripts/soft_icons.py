@@ -275,6 +275,12 @@ def note(w, solid):
     return detail(shell(frame, w, solid), clip(crease, frame), solid)
 
 
+def writing_pad(w, solid):
+    frame = rect(-100, -104, 200, 208, 42)
+    lines = union(line(fine(w), (-52, 6), (52, 6)), line(fine(w), (-52, 52), (18, 52)))
+    return union(shell(frame, w, False), clip(frame, rect(-100, -104, 200, 58, 0.01)), lines)
+
+
 def newspaper(w, solid):
     front = rect(-124, -109, 200, 218, 36)
     back = polygon((40, -62, 1), (124, -62, 32), (124, 109, 42), (30, 109, 1))
