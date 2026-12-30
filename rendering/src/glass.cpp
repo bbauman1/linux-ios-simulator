@@ -328,8 +328,8 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     // An arrow is part of the shape before it and bends like it. Its foot is rounded, whatever is merged.
     for (size_t i = 1; i < p.size(); i++) if (p[i].turned) { p[i].bend = p[i - 1].bend; p[i].zone = p[i - 1].zone; }
 
-    alignas(64) Field f, g;
-    auto field = [&](float x, float y, float step) {
+    auto field = [&](float x, float y, float step, Field &f) {
+        alignas(64) Field g;
         distances(p[0], x, y, step, f);
         for (size_t i = 1; i < p.size(); i++) { distances(p[i], x, y, step, g); if (p[i].turned) attach(f, g, 4 * px); else join(f, g, k); }
     };
@@ -352,19 +352,22 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     for (auto *v : {&m.tx, &m.ty}) v->resize(lens ? stored : 0);
     m.dim.resize(m.tx.size());
     m.rows.assign((size_t)h, {w, 0, 0, 0, 0, 0});
-    std::vector<char> flat((size_t)w);
     static const Curve lens_rim([](float u) { float d = std::fabs(u * 7 - 1.25f); return 0.055f * unit(1.8f - 1.8f * d); });
     const Optics o{&(lens ? lens_rim : rims[clear ? 2 : st.dark ? 1 : 0]), 1 / px, lens ? 0.22f : clear || st.dark ? 0.f : 0.19f};
-    for (int y = 0; y < h; y++) {
+    const float pr = std::max(p[0].r, p[0].r2);
+    in_bands(h, 4 * w, [&, from = same_from, to = same_to](int first, int last) { for (int y = first; y < last; y++) {
         Map::Row &r = m.rows[(size_t)y];
-        if (y > same_from && y < same_to) { r = m.rows[(size_t)y - 1]; continue; }
+        if (y > from && y < to) continue;  // like the one above, see below
+        static thread_local std::vector<char> flat;
+        flat.resize((size_t)w);
+        alignas(64) Field f;
         const size_t row = (size_t)m.line[(size_t)y] * (size_t)w;
         int before = -1;
         for (int x = 0; x < w; x += kRun) {
             const size_t at = row + (size_t)x;
             const float X = (float)(m.box.fLeft + x) + 0.5f, Y = (float)(m.box.fTop + y) + 0.5f;
             // Between the corners of a single shape, everything depends on the row alone.
-            const float pr = std::max(p[0].r, p[0].r2), qy = std::fabs(Y - p[0].cy) - (p[0].hy - pr), qx = std::max(std::fabs(X - p[0].cx), std::fabs(X + kRun - 1 - p[0].cx)) - (p[0].hx - pr);
+            const float qy = std::fabs(Y - p[0].cy) - (p[0].hy - pr), qx = std::max(std::fabs(X - p[0].cx), std::fabs(X + kRun - 1 - p[0].cx)) - (p[0].hx - pr);
             const bool straight = p.size() == 1 && qx <= std::min(qy, 0.f);
             if (straight && before >= 0) {
                 for (auto *v : {&m.sx, &m.sy}) std::memcpy(&(*v)[at], &(*v)[row + (size_t)before], kRun * sizeof(int16_t));
@@ -377,7 +380,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
                 continue;
             }
             if (straight) before = x;
-            field(X, Y, 1);
+            field(X, Y, 1, f);
             bevel(f, o, &m.sx[at], &m.sy[at], &m.rim[at], &m.cover[at], &m.ink[at]);
             if (lens) lens_bevel(f, curves, lens_depth, bevels, &m.sx[at], &m.sy[at], &m.tx[at], &m.ty[at], &m.dim[at]);
             for (int i = 0; i < kRun; i++) flat[(size_t)(x + i)] = f.d[i] >= (lens ? lens_depth : f.zone[i]) && m.rim[at + (size_t)i] == 0;
@@ -389,7 +392,8 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
         while (r.last > r.first && !c[r.last - 1] && !ink[r.last - 1]) r.last--;
         std::tie(r.flat_first, r.flat_last) = longest(r.first, r.last, [&](int x) { return flat[(size_t)x] != 0; });
         std::tie(r.solid_first, r.solid_last) = longest(r.first, r.last, [&](int x) { return c[x] == 255; });
-    }
+    } });
+    for (int y = same_from + 1; y < same_to; y++) m.rows[(size_t)y] = m.rows[(size_t)y - 1];
 
     m.shade.clear();
     m.shade_rows.clear();
@@ -402,16 +406,14 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     // Smooth enough to compute at every fourth pixel.
     constexpr int kStep = 4;
     const int cw = (sw / kStep + 2 + kRun - 1) / kRun * kRun, ch = shh / kStep + 2;
-    std::vector<float> coarse((size_t)cw * (size_t)ch), line((size_t)sw);
+    std::vector<float> coarse((size_t)cw * (size_t)ch);
     // The shadow has its full strength 3 sigma inside the edge. One step of margin, because it is made at every fourth row.
     const auto [deep_from, deep_to] = alike(3 * sh.sigma + 2 * kStep, sh.dy, m.shadow_box.fTop, shh);
-    for (int y = 0; y < ch; y++)
-        for (int x = 0; x < cw; x += kRun) {
-            if (y * kStep > deep_from + kStep && y * kStep < deep_to - kStep) {
-                std::memcpy(&coarse[(size_t)y * (size_t)cw + (size_t)x], &coarse[(size_t)(y - 1) * (size_t)cw + (size_t)x], kRun * sizeof(float));
-                continue;
-            }
-            field((float)(m.shadow_box.fLeft + x * kStep) + 0.5f, (float)(m.shadow_box.fTop + y * kStep) + 0.5f - sh.dy, kStep);
+    const auto deep = [&, from = deep_from, to = deep_to](int y) { return y * kStep > from + kStep && y * kStep < to - kStep; };
+    in_bands(ch, 16 * cw, [&](int first, int last) { for (int y = first; y < last; y++)
+        for (int x = 0; !deep(y) && x < cw; x += kRun) {
+            alignas(64) Field f;
+            field((float)(m.shadow_box.fLeft + x * kStep) + 0.5f, (float)(m.shadow_box.fTop + y * kStep) + 0.5f - sh.dy, kStep, f);
             float *to = &coarse[(size_t)y * (size_t)cw + (size_t)x];
             for (int i = 0; i < kRun; i++) {
                 float at = unit(f.d[i] / (sh.sigma * 6) + 0.5f) * Curve::N;
@@ -419,12 +421,14 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
                 to[i] = mix(cdf.v[j], cdf.v[j + 1], at - (float)j) * sh.alpha * 255;
             }
         }
+    });
+    for (int y = 1; y < ch; y++) if (deep(y)) std::copy_n(&coarse[(size_t)(y - 1) * (size_t)cw], cw, &coarse[(size_t)y * (size_t)cw]);
     // Rows are alike where both the shadow and the glass that covers it are.
     const int to_glass = m.shadow_box.fTop - m.box.fTop, shade_from = std::max(deep_from, same_from - to_glass), shade_to = std::min(deep_to, same_to - to_glass);
     m.shade.resize((size_t)sw * (size_t)share_rows(m.shade_line, shh, shade_from, shade_to));
     m.shade_rows.assign((size_t)shh, {0, 0, 0, 0, 0, 0});
-    for (int y = 0; y < shh; y++) {
-        if (y > shade_from && y < shade_to) { m.shade_rows[(size_t)y] = m.shade_rows[(size_t)y - 1]; continue; }
+    in_bands(shh, 4 * sw, [&, from = shade_from, to = shade_to](int first, int last) { for (int y = first; y < last; y++) {
+        if (y > from && y < to) continue;
         uint8_t *row = &m.shade[(size_t)m.shade_line[(size_t)y] * (size_t)sw];
         const float *a = &coarse[(size_t)(y / kStep) * (size_t)cw];
         enlarge_row(a, a + cw, (float)(y % kStep) / kStep, row, sw);
@@ -444,7 +448,8 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
             if (x == g.solid_first && g.solid_last > x) x = g.solid_last;
             if (x < std::min(g.last, sw + shift)) row[x - shift] = (uint8_t)((row[x - shift] * (255 - c[x]) + 127) / 255);
         }
-    }
+    } });
+    for (int y = shade_from + 1; y < shade_to; y++) m.shade_rows[(size_t)y] = m.shade_rows[(size_t)y - 1];
 }
 
 // --------------------------------------------------------------- blurring
