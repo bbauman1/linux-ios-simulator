@@ -27,6 +27,13 @@
    "sha": "c1ccf7bdb7051feb38cca5ea369597b04a03273d",
    "title": "Faster blurs under bars, exact blur edges and two layout fixes",
    "since": 1798632305.7897208
+  },
+  {
+   "pr": 384,
+   "branch": "xcode-build/spritekit",
+   "sha": "ba9c93db49e8729ae04006beaf953cbeea7decd3",
+   "title": "Draw the symbols that apps bring again",
+   "since": 1798632360.0174787
   }
  ],
  "refused": {},
