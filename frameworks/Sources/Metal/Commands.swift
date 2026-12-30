@@ -577,9 +577,15 @@ final class IndirectBuffer: NSObject, MTLIndirectCommandBuffer, @unchecked Senda
   }
 }
 final class IndirectCommand: NSObject, MTLIndirectRenderCommand, MTLIndirectComputeCommand {
-  private var pipeline: RenderPipeline?, compute: ComputePipeline?, vertex = Stage(), fragment = Stage(), keep = Keeper(), what: Draw?, grid: (MTLSize, MTLSize, MTLSize?)?
-  func reset() { pipeline = nil; compute = nil; vertex = Stage(); fragment = Stage(); keep = Keeper(); what = nil; grid = nil }
-  func take(_ c: IndirectCommand) { (pipeline, compute, vertex, fragment, keep, what, grid) = (c.pipeline, c.compute, c.vertex, c.fragment, c.keep, c.what, c.grid); _ = vertex.keep(); _ = fragment.keep() }
+  private var pipeline: RenderPipeline?, compute: ComputePipeline?, vertex = Stage(), fragment = Stage(), keep = Keeper(), what: Draw?, grid: (MTLSize, MTLSize, MTLSize?)?, own = DrawState()
+  func reset() { pipeline = nil; compute = nil; vertex = Stage(); fragment = Stage(); keep = Keeper(); what = nil; grid = nil; own = DrawState() }
+  func take(_ c: IndirectCommand) { (pipeline, compute, vertex, fragment, keep, what, grid, own) = (c.pipeline, c.compute, c.vertex, c.fragment, c.keep, c.what, c.grid, c.own); _ = vertex.keep(); _ = fragment.keep() }
+  func setDepthStencilState(_ s: (any MTLDepthStencilState)?) { own.depth = s as? DepthState }
+  func setDepthBias(_ b: Float, slopeScale: Float, clamp: Float) { own.bias = b; own.slope = slopeScale; own.clamp = clamp }
+  func setDepthClipMode(_ m: MTLDepthClipMode) { own.clip = m }
+  func setCullMode(_ m: MTLCullMode) { own.cull = m }
+  func setFrontFacing(_ w: MTLWinding) { own.winding = w }
+  func setTriangleFillMode(_ m: MTLTriangleFillMode) { own.fill = m }
   func setBarrier() {}
   func clearBarrier() {}
   func setRenderPipelineState(_ p: any MTLRenderPipelineState) { pipeline = p as? RenderPipeline }
@@ -600,6 +606,12 @@ final class IndirectCommand: NSObject, MTLIndirectRenderCommand, MTLIndirectComp
   func draw(_ p: Pass, _ state: DrawState, _ strides: [Int: Int], _ v: Arguments, _ f: Arguments, _ d: MTLIndirectCommandBufferDescriptor) {
     var state = state
     if !d.inheritPipelineState { state.pipeline = pipeline }
+    if !d.inheritDepthStencilState { state.depth = own.depth }
+    if !d.inheritDepthBias { state.bias = own.bias; state.slope = own.slope; state.clamp = own.clamp }
+    if !d.inheritDepthClipMode { state.clip = own.clip }
+    if !d.inheritCullMode { state.cull = own.cull }
+    if !d.inheritFrontFacingWinding { state.winding = own.winding }
+    if !d.inheritTriangleFillMode { state.fill = own.fill }
     what?.run(p, state, strides, d.inheritBuffers ? v : own(vertex, v), d.inheritBuffers ? f : own(fragment, f))
   }
   func dispatch(_ p: ComputePipeline?, _ a: Arguments, _ d: MTLIndirectCommandBufferDescriptor) {

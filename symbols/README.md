@@ -22,6 +22,10 @@ sim_symbol_draw(context, &symbol, &tint, 1);
 ```
 
 Outlines are vectors and take any colour, so draw them at the final size instead of scaling a bitmap.
+`sim_symbols_set_ios_version` chooses the iOS to imitate. Before iOS 26, images of the default weight and scale are slightly lower. Since then
+a variable value fills circles, hearts and thermometers evenly instead of in steps: circles clockwise from the top, hearts from the right
+side, thermometers from the bulb. `scripts/measure-fill.swift` measured where the filling is at a few values.
+
 Many icons have two layers, for palette and hierarchical colours: a badge, slash or mark in front, and the rest. The mark on a solid
 icon (`exclamationmark.triangle.fill`) is a layer too, and shows as a hole when one colour is used. `sim_symbol_layer_level` tells
 which palette colour a layer takes. The generator splits a drawing where the front part has about the share of the ink that was
@@ -92,8 +96,10 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 - The drawings differ from Apple's on purpose. Style and size are close, details are not.
 - Solid icons without inner lines look the same at every weight.
 - About 920 of the 1,009 names with several palette layers on iOS have them here. The colours of multicolour icons are up to the caller.
-- Variable values do nothing for the 22 names that iOS fills smoothly (`heart`, `thermometer`), for `ellipsis.bubble.fill` and two
-  like it, and for a few charts. `rainbow`, `humidity`, `wand.and.rays` and five others have fewer steps than on iOS.
+- Variable values do nothing for `ellipsis.bubble.fill` and two like it, and for a few charts. `rainbow`, `humidity`,
+  `wand.and.rays` and five others have fewer steps than on iOS.
+- Sizes and colours follow iOS 27.2. For iOS 18 only the general rules are there (see `sim_symbols_set_ios_version`): about 25 icons
+  that Apple redrew in between, such as `gear` and `hammer`, keep their newer size.
 - No symbol effects, or mirroring for right-to-left languages.
 - Names were checked against iOS 27.2, including shapes such as `carrot.circle`, which iOS lacks. Those count as missing here too.
   Names that only other iOS versions have are not covered.

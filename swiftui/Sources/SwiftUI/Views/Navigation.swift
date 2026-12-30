@@ -491,16 +491,24 @@ struct PreferenceReporter<Content: View, K: PreferenceKey>: View, PrimitiveView 
 final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     private var child: Node?
     private var checked: [LayoutItem]?
-    private var reported: [Int]?
+    private var reported: [Int]?, checkedVersion: Int?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content as any View }, env)
         host.observePreferences(self) { [unowned self] in
+            let version = host.preferenceVersion(K.self)
+            if let version, version == checkedVersion { return }
+            checkedVersion = version
             // Items are rebuilt whenever something below changed, so equal ones settle it cheaply.
-            let new = child?.items ?? []
-            if let checked, checked.elementsEqual(new, by: ===) { return }
-            checked = new
+            if version == nil {
+                let new = child?.items ?? []
+                if let checked, checked.elementsEqual(new, by: ===) { return }
+                checked = new
+            } else {
+                // Some views make what is in them only now.
+                _ = child?.items
+            }
             let revisions = child?.preferenceRevisions(K.self) ?? []
             guard revisions != reported else { return }
             reported = revisions

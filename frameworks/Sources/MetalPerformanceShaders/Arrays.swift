@@ -136,8 +136,10 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   }
 
   private func steps(_ given: UnsafeMutablePointer<Int>?, _ t: MPSDataType) -> [Int] { given.map { Array(UnsafeBufferPointer(start: $0, count: sizes.count)) } ?? packed(sizes, t) }
-  open func readBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { move(sizes, start, strides, dataType, p, steps(strideBytes, dataType), dataType) }
-  open func writeBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { move(sizes, p, steps(strideBytes, dataType), dataType, start, strides, dataType) }
+  /// Numbers of 2 or 4 bits without strides follow each other without a gap, also from one row to the next.
+  private func loose(_ given: UnsafeMutablePointer<Int>?) -> Bool { given == nil && dataType.bytes == 0 && sizes[0] * dataType.bits % 8 != 0 }
+  open func readBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { if loose(strideBytes) { for (i, v) in numbers().enumerated() { small(p, i, dataType, v) }; return }; move(sizes, start, strides, dataType, p, steps(strideBytes, dataType), dataType) }
+  open func writeBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { if loose(strideBytes) { fill((0..<sizes.reduce(1, *)).map { small(p, $0, dataType) }); return }; move(sizes, p, steps(strideBytes, dataType), dataType, start, strides, dataType) }
   open func exportData(with b: any MTLCommandBuffer, to buffer: any MTLBuffer, destinationDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, start, strides, dataType, buffer.contents() + offset, s, t) } }
   open func importData(with b: any MTLCommandBuffer, from buffer: any MTLBuffer, sourceDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, buffer.contents() + offset, s, t, start, strides, dataType) } }
   /// Between images and an array of [images, height, width, channels]

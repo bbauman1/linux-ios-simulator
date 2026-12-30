@@ -61,6 +61,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
         }
         if env.appearsWhenDrawn { return updateRows(view) }
         let contents: [(AnyHashable, any View)] = apart { evaluate { view.data.map { (AnyHashable(view.id($0)), view.content($0)) } } }
+        let before = nodes
         var known = Dictionary(nodes.map { ($0.id, $0.node) }, uniquingKeysWith: { a, _ in a })
         var seen: [AnyHashable: Int] = [:]
         nodes = contents.map { id, content in
@@ -71,6 +72,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
             return (key, reconcile(known.removeValue(forKey: key), content, env))
         }
         for node in known.values { node.unmount() }
+        if !before.elementsEqual(nodes, by: { $0.node === $1.node }) { host.orderChanged() }
     }
     private typealias Row = RowNode<Data.Element, Content>
     /// How many rows are built at once, needed or not.
@@ -80,6 +82,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
     private var defersRows = false
     private func updateRows(_ view: ForEach<Data, ID, Content>) {
         let elements = evaluate { view.data.map { (AnyHashable(view.id($0)), $0) } }
+        let before = nodes
         var known = Dictionary(nodes.map { ($0.id, $0.node) }, uniquingKeysWith: { a, _ in a })
         var seen: [AnyHashable: Int] = [:]
         nodes = elements.map { id, element in
@@ -91,6 +94,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
             return (key, row)
         }
         for node in known.values { node.unmount() }
+        if !before.elementsEqual(nodes, by: { $0.node === $1.node }) { host.orderChanged() }
         defersRows = !hasIrregularRows && nodes.count > Self.fewRows
         if defersRows, !Self.isRegular(nodes[0].node.items) { (hasIrregularRows, defersRows) = (true, false) }
         if !defersRows { for entry in nodes { (entry.node as! Row).build() } }
