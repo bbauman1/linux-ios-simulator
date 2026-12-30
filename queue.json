@@ -1,6 +1,13 @@
 {
  "waiting": [
   {
+   "pr": 485,
+   "branch": "viewer/queue-suspect",
+   "sha": "62aedea425ebc45da9e84d4428d020437765d87a",
+   "title": "Keep the merge queue from getting stuck on the last suspect of a failed group",
+   "since": 1798655322.7752156
+  },
+  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "45f72857c8973a6a32c8916f41e71307a408690b",
@@ -106,13 +113,6 @@
    "sha": "ba0f504891de5e47b00d7ca8e09780060911183a",
    "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
    "since": 1798655299.3114858
-  },
-  {
-   "pr": 485,
-   "branch": "viewer/queue-suspect",
-   "sha": "62aedea425ebc45da9e84d4428d020437765d87a",
-   "title": "Keep the merge queue from getting stuck on the last suspect of a failed group",
-   "since": 1798655322.7752156
   }
  ],
  "refused": {
