@@ -1,11 +1,13 @@
 import Foundation
 import FoundationNetworking
 
+#if !SIM_OBJC_RUNTIME // GNUstep has no metrics
 /// Numbers on Apple's systems, text in the Foundation for Linux
 extension URLSessionTaskTransactionMetrics {
     public var localPort: Int? { (Mirror(reflecting: self).descendant("localPort") as? String).flatMap { Int($0) } }
     public var remotePort: Int? { (Mirror(reflecting: self).descendant("remotePort") as? String).flatMap { Int($0) } }
 }
+#endif
 
 // Settings that Linux Foundation lacks or only lets apps read. They change nothing here.
 extension URLSessionConfiguration {
