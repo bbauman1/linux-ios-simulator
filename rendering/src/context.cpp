@@ -213,12 +213,15 @@ public:
             if (exact.scaled) return exact.scaled;
             if (!still) {
                 auto quarter = [](float v) { return std::min(std::round(v * 4) / 4, 0.75f); };
+                const Key exactly = key;
                 key.x = quarter(key.x), key.y = quarter(key.y);
+                const bool shifted = !(key == exactly);
                 const bool before = seen(key);
                 Entry &near = entries.front();
                 near.frame = now;
-                if (near.scaled) return near.scaled;
+                if (near.scaled) { g_moved_pictures += shifted; return near.scaled; }
                 if (!before) { trim(); return nullptr; }
+                g_moved_pictures += shifted;
             }
         }
         const int w = (int)std::ceil(key.x + key.w), h = (int)std::ceil(key.y + key.h);
@@ -297,6 +300,7 @@ public:
             }
         }
         if (!e.part.pixels || !SkIRect::Intersects(e.part.area, want)) { at = exact; return {}; }
+        g_moved_pictures += at != exact;
         return Part{e.part.area.makeOffset(left, top), e.part.pixels};
     }
 
@@ -332,6 +336,8 @@ SkSamplingOptions ready_to_scale(const SkImage *image, const SkRect &d, const Sk
 }
 }  // namespace
 
+std::atomic<uint64_t> g_moved_pictures{0};
+uint64_t sr_moved_picture_count(void) { return g_moved_pictures; }
 void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels) {
     static ScaledImages &cache = *new ScaledImages;
     const SkMatrix m = canvas->getTotalMatrix();

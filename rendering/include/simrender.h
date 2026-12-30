@@ -677,6 +677,10 @@ SR_API SrSurface *sr_surface_create(double width, double height, double scale);
 // Draws the tree and returns true, or returns false and leaves the pixels when
 // nothing has changed since the last frame. `root` is positioned in points.
 SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor background);
+// Pictures that move are drawn at the nearest quarter of a pixel, or whole pixel if they are enlarged a lot. This counts how
+// often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
+// the exact places. sr_surface_render does so by itself, so keep calling it.
+SR_API uint64_t sr_moved_picture_count(void);
 SR_API int32_t sr_surface_pixel_width(const SrSurface *);
 SR_API int32_t sr_surface_pixel_height(const SrSurface *);
 // Premultiplied RGBA, valid until the next render. For streaming.

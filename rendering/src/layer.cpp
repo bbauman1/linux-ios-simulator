@@ -766,6 +766,7 @@ struct SrSurface : SrObject {
     const SrLayer *last_root = nullptr;
     uint64_t version = 0;
     bool animating = false;
+    bool settle = false;  // the last frame drew pictures near their places, so it is drawn again even if nothing changes
     double last_time = 0;
     SkColor4f background{};
 };
@@ -782,8 +783,10 @@ bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor backgro
     if (!s) return false;
     uint64_t version = g_tree_version;
     bool animating = root && tree_animating(root, true);
-    if (s->version == version && s->last_root == root && s->background == sk(background) &&
-        ((!animating && !s->animating) || s->last_time == time)) return false;
+    const bool same = s->version == version && s->last_root == root && s->background == sk(background) &&
+        ((!animating && !s->animating) || s->last_time == time);
+    if (same && !s->settle) return false;
+    const uint64_t moved = g_moved_pictures;
     auto trace = trace_frame(s->surface->width(), s->surface->height());
     auto frame = Frame::make(s->surface, true);
     SkCanvas *c = frame->canvas();
@@ -793,6 +796,7 @@ bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor backgro
     if (root) Renderer{c, time, frame.get()}.draw(root, nullptr);
     c->restore();
     frame->flush();
+    s->settle = !same && g_moved_pictures != moved;  // once is enough
     s->version = version;
     s->last_root = root;
     s->animating = animating;

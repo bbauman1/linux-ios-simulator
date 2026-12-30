@@ -13,6 +13,7 @@ import Foundation
     private let animator = Animator()
     private var pixels: [UInt8] = []
     private var needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
+    private var needsSettling = false
 
     /// The finger that is down, and what to add to its times to get ours.
     private var finger: (id: Int64, clockOffset: Double)?
@@ -49,7 +50,7 @@ import Foundation
     }
     private func now() -> Double { ProcessInfo.processInfo.systemUptime }
     /// Whether another frame is due without any new input. Endless animations count too.
-    private var isBusy: Bool { needsRender || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating }
+    private var isBusy: Bool { needsRender || needsSettling || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating }
 
     private func pass() {
         var event = simlink_event()
@@ -70,11 +71,17 @@ import Foundation
                 let tree = host.render(at: time)
                 animator.update(tree, animation: host.animation, at: time)
             }
+            let moved = sr_moved_picture_count()
+            present(animator.frame(at: time))
+            needsSettling = sr_moved_picture_count() != moved
+        } else if needsSettling {
+            // Pictures that moved were drawn near their places. Now that they rest, they get the exact ones.
+            needsSettling = false
             present(animator.frame(at: time))
         }
         lastFrame = time
         // Work that was queued on the main actor needs a turn of the run loop to show its effect.
-        if !needsRender, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
+        if !needsRender, !needsSettling, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
         if quietPasses > 2 {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []
