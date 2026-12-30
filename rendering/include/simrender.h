@@ -626,6 +626,7 @@ typedef enum {
     // With 1, SR_COLOR_MATRIX changes what is behind the layer instead: it shows through the layer and its sublayers, as much as
     // they cover, and their own colours aren't drawn. Nothing is behind the parts of a group that is faded, blurred or masked.
     SR_COLOR_MATRIX_BEHIND, // 1: 0. Not animatable
+    SR_BACKGROUND_BLEND_MODE, // 1: SR_BLEND_NORMAL. How the background colour alone mixes with what is behind it
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).

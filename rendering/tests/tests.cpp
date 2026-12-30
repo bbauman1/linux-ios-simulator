@@ -896,6 +896,26 @@ static void glass_layers() {
     CHECK(near4(on_grey(10 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 6, 151, 255));
     CHECK(near4(on_grey(130 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 78, 223, 255));
     CHECK(near4(on_grey(235 / 255.0, {0, 136 / 255.0, 1, 1}, SR_BLEND_GLASS_TINT_LIGHT), 0, 130, 249));
+    const SrColor system_red = {1, 56 / 255.0, 60 / 255.0, 1}, dark_red = {1, 66 / 255.0, 69 / 255.0, 1}, gray = {142 / 255.0, 142 / 255.0, 147 / 255.0, 1};
+    CHECK(near4(on_grey(158 / 255.0, system_red, SR_BLEND_GLASS_TINT_LIGHT), 215, 27, 31));
+    CHECK(near4(on_grey(158 / 255.0, gray, SR_BLEND_GLASS_TINT_LIGHT), 93, 93, 99));
+    CHECK(near4(on_grey(79 / 255.0, dark_red, SR_BLEND_GLASS_TINT_DARK), 255, 115, 118));
+    CHECK(near4(on_grey(79 / 255.0, gray, SR_BLEND_GLASS_TINT_DARK), 183, 183, 188));
+    // A layer's background can do that alone. What lies on it, and a layer that fades, keep their colours.
+    {
+        const double d = 158 / 255.0;
+        SrLayer *r = box(sr_rect(0, 0, 60, 60), {d, d, d, 1}), *fill = box(sr_rect(10, 10, 40, 40), system_red, r);
+        box(sr_rect(20, 20, 10, 10), dark_red, fill);
+        sr_layer_set_number(fill, SR_BACKGROUND_BLEND_MODE, SR_BLEND_GLASS_TINT_LIGHT);
+        sr_layer_set_number(fill, SR_CORNER_RADIUS, 8);
+        Pixels q = render(r, 60, 60, 1);
+        CHECK(is(q.at(5, 5), 158, 158, 158) && is(q.at(35, 35), 255, 66, 69));
+        CHECK(std::abs(q.at(45, 30)[0] - 215) < 4 && std::abs(q.at(45, 30)[1] - 27) < 3);
+        sr_layer_set_number(fill, SR_OPACITY, 0.5);
+        q = render(r, 60, 60, 1);
+        CHECK(std::abs(q.at(45, 30)[0] - (255 + 158) / 2) < 3 && std::abs(q.at(45, 30)[1] - (56 + 158) / 2) < 3);
+        sr_release(r);
+    }
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
     CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
     CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));

@@ -84,6 +84,8 @@ In SwiftUI the light along the edge lies over whatever fills the glass, in UIKit
 
 Coloured labels on glass, and the capsule that marks the selected tab, let the light behind through. Draw them with
 `SR_BLEND_GLASS_TINT_LIGHT`, `SR_BLEND_GLASS_FILL_LIGHT` or their dark counterparts, as a layer's `SR_BLEND_MODE` or in a context.
+On iOS 27.2 the system's own colours, such as system red, change like coloured labels wherever they lie on glass, and an app's own
+colours don't. `SR_BACKGROUND_BLEND_MODE` does that to a layer's background without its sublayers.
 
 iOS switches small glass between light and dark to suit what is behind it. `sr_layer_glass_luminance` gives that
 brightness as of the last frame; UIKit and SwiftUI decide when to switch, and animate it.

@@ -88,6 +88,14 @@ static void TestStatusBar(NSString *dir) {
   CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
   page.view.backgroundColor = [UIColor colorWithWhite:0.3 alpha:1];
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  // From iOS 26 on each side goes by what is under it.
+  UIView *left = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 852)];
+  left.backgroundColor = UIColor.blackColor; page.view.backgroundColor = UIColor.whiteColor;
+  [page.view addSubview:left];
+  if (SIMSystemVersion() >= 26) CHECK([BarNow() isEqual:@"split"], "%@", SIMHostStatusBar());
+  [left removeFromSuperview];
+  page.view.backgroundColor = UIColor.blackColor;
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
   // It never makes a frame of its own.
   SIMRender();
   int asked = page.asked;
@@ -1266,7 +1274,24 @@ static void TestEffects(void) {
   NEAR(back.layer.cornerRadius, 8, 0);
   CHECK(Read(back, SR_GLASS) == SR_GLASS_REGULAR && Read(back, SR_GLASS_DARK) == 1 && Read(back, SR_MATERIAL) == 0);
   gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  // The system's colours change on glass, an app's own don't.
+  UIView *fill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)], *inner = [[UIView alloc] initWithFrame:fill.bounds];
+  UILabel *word = [UILabel new];
+  word.text = @"Red"; word.textColor = UIColor.systemRedColor;
+  fill.backgroundColor = UIColor.systemRedColor; inner.backgroundColor = UIColor.systemBlueColor;
+  [fill addSubview:inner]; [fill addSubview:word];
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL);
+  [v.contentView addSubview:fill];
+  const double on = SIMSystemVersion() >= 26 ? SR_BLEND_GLASS_TINT_LIGHT : SR_BLEND_NORMAL, onDark = SIMSystemVersion() >= 26 ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_NORMAL;
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == on && Read(inner, SR_BACKGROUND_BLEND_MODE) == on && Read(word, SR_BLEND_MODE) == on && Read(fill, SR_BLEND_MODE) == SR_BLEND_NORMAL);
+  gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  SIMHostAdvance(0.05);
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == onDark && Read(word, SR_BLEND_MODE) == onDark);
+  gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  fill.backgroundColor = [UIColor.systemRedColor colorWithAlphaComponent:0.95]; word.textColor = UIColor.redColor;
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(word, SR_BLEND_MODE) == SR_BLEND_NORMAL);
   v.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial];
+  CHECK(Read(inner, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL);
   CHECK(Read(back, SR_GLASS) == SR_GLASS_NONE && Read(back, SR_MATERIAL) > 0);
   v.effect = nil;
   CHECK(Read(back, SR_MATERIAL) == 0);

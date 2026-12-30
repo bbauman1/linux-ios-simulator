@@ -318,7 +318,7 @@ static __weak UIView *gWantsFocus;
     gWantsFocus = nil;
     [self becomeFirstResponder];
   });
-  if (w) SIMApplyAppearance(self, self.nextResponder);
+  if (w) { SIMApplyAppearance(self, self.nextResponder); [self simPaintBackground]; [self simPaintColors]; }
   if (!w && self.isFirstResponder) [self resignFirstResponder];
   [self didMoveToWindow];
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
@@ -504,6 +504,19 @@ static __weak UIView *gWantsFocus;
   UIColor *c = [_backgroundColor resolvedColorWithTraitCollection:self.traitCollection];
   if (_simSheer > 0) c = [c colorWithAlphaComponent:CGColorGetAlpha(c.CGColor) * (1 - _simSheer)];
   _layer.backgroundColor = c.CGColor;
+  [self simPaintBackground];
+}
+- (void)simPaintBackground {
+  SrBlendMode mode = _simSheer > 0 ? SR_BLEND_NORMAL : SIMGlassBlend(self, _backgroundColor);
+  if (mode == SR_BLEND_NORMAL && !_simChangesOnGlass) return;
+  _simChangesOnGlass = mode != SR_BLEND_NORMAL;
+  [_layer simSet:SR_BACKGROUND_BLEND_MODE number:mode];
+}
+- (void)simPaintColors {}
+- (void)simPaintOnGlass {
+  [self simPaintBackground];
+  [self simPaintColors];
+  for (UIView *v in _subviews) [v simPaintOnGlass];
 }
 - (void)setSimSheer:(CGFloat)s { if (s != _simSheer) { _simSheer = s; [self simPaint]; } }
 - (CGFloat)alpha { return _layer.opacity; }
@@ -583,6 +596,7 @@ static __weak UIView *gWantsFocus;
   BOOL resized = SIMSizeIndex(now.preferredContentSizeCategory) != (old ? SIMSizeIndex(old.preferredContentSizeCategory) : SIMSystemSizeIndex());
   [now performAsCurrentTraitCollection:^{
     [self simPaint];
+    [self simPaintColors];
     [self setNeedsDisplay];
     if (resized) [self simTextSizeChanged];
     [self.simViewController traitCollectionDidChange:old];

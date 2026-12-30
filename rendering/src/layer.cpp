@@ -576,7 +576,15 @@ struct Renderer {
             c.a *= alpha;
             paint.setColor4f(sk(c));
             paint.setBlendMode(one_drawing);
+            const int own = (int)p.num(SR_BACKGROUND_BLEND_MODE);
+            if (own != SR_BLEND_NORMAL) {
+                // A blend of our own can take a layer as large as the clip.
+                canvas->save();
+                canvas->clipRect(p.bounds().makeOutset(1, 1));
+                set_blend(paint, own);
+            }
             fill_shape(p, paint);
+            if (own != SR_BLEND_NORMAL) canvas->restore();
         }
         bool clips = p.num(SR_MASKS_TO_BOUNDS) != 0;
         if (clips) { canvas->save(); clip_to_shape(p); }

@@ -44,6 +44,9 @@ into a lens that follows the finger, and so do the handles of sliders, switches 
 the panes after each step of an animation). `ToolbarSpacer` splits bar buttons, also in the bar at the bottom of a page (`.bottomBar`), and `tabBarMinimizeBehavior`,
 `tabViewBottomAccessory` and `Tab(role: .search)` give the tab bar that shrinks. With `tabViewSearchActivation(.searchTabSelection)`, the search tab gets its own button and the tab bar turns into the field. Not done yet: the effects of `glassEffectID` beyond a view's own identity.
 
+On `glassEffect`, fills, text and symbols in one of the system's colors, such as `.red`, change with what is behind the glass, as on
+iOS 27.2 (page `solid` of test app 14). An app's own colors, tints, gradients and colors with another opacity don't.
+
 Menus, context menus, sheets, detents, confirmation dialogs, popovers and alert text fields are measured on test apps 09 and 11:
 at most 2% of a screen's pixels differ visibly from iOS 27.2. Lists and forms have the roomier rows and sentence-case headers of iOS 26, and `searchable` a glass field:
 at the bottom of the screen or above the keyboard, or under the title in a tab, where it is gray until someone searches and folds away on scrolling;

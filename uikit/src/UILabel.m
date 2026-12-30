@@ -1,6 +1,6 @@
 #import "UIKitPrivate.h"
 
-@implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; BOOL _drawsShadow; }
+@implementation UILabel { NSAttributedString *_attributed; NSString *_text; UIFont *_font; UIColor *_textColor; CGFloat _layoutWidth; BOOL _drawsShadow, _onGlass; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     self.userInteractionEnabled = NO;
@@ -18,9 +18,9 @@
 - (void)setBaselineAdjustment:(UIBaselineAdjustment)b { _baselineAdjustment = b; [self setNeedsDisplay]; }
 - (void)simChanged { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
 - (NSString *)text { return _attributed ? _attributed.string : _text; }
-- (void)setText:(NSString *)t { _text = [t copy]; _attributed = nil; [self simChanged]; }
+- (void)setText:(NSString *)t { _text = [t copy]; _attributed = nil; [self simPaintColors]; [self simChanged]; }
 - (NSAttributedString *)attributedText { return _attributed ?: (_text ? [self simStyled] : nil); }
-- (void)setAttributedText:(NSAttributedString *)a { _attributed = [a copy]; _text = nil; [self simChanged]; }
+- (void)setAttributedText:(NSAttributedString *)a { _attributed = [a copy]; _text = nil; [self simPaintColors]; [self simChanged]; }
 - (UIFont *)font { return _font ?: (_font = [UIFont systemFontOfSize:UIFont.labelFontSize]); }
 - (void)setFont:(UIFont *)f { _font = f; [self simChanged]; }
 - (void)simTextSizeChanged {
@@ -36,7 +36,13 @@
   }
 }
 - (UIColor *)textColor { return _textColor ?: UIColor.labelColor; }
-- (void)setTextColor:(UIColor *)c { _textColor = c; [self setNeedsDisplay]; }
+- (void)setTextColor:(UIColor *)c { _textColor = c; [self simPaintColors]; [self setNeedsDisplay]; }
+- (void)simPaintColors {
+  SrBlendMode mode = _attributed ? SR_BLEND_NORMAL : SIMGlassBlend(self, _textColor);
+  if (mode == SR_BLEND_NORMAL && !_onGlass) return;
+  _onGlass = mode != SR_BLEND_NORMAL;
+  [self.layer simSet:SR_BLEND_MODE number:mode];
+}
 - (void)setShadowColor:(UIColor *)c { _shadowColor = c; [self setNeedsDisplay]; }
 - (void)setShadowOffset:(CGSize)s { _shadowOffset = s; [self setNeedsDisplay]; }
 - (void)setHighlighted:(BOOL)h { _highlighted = h; [self setNeedsDisplay]; }

@@ -662,7 +662,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 
 @interface UIImageView () <SIMFrameClient>
 @end
-@implementation UIImageView { SIMSymbolMotions *_motions; UIImage *_frame; NSTimeInterval _since; BOOL _running, _registered, _tinted; }
+@implementation UIImageView { SIMSymbolMotions *_motions; UIImage *_frame; NSTimeInterval _since; BOOL _running, _registered, _tinted, _onGlass; }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) self.userInteractionEnabled = NO; return self; }
 - (instancetype)initWithImage:(UIImage *)i { return [self initWithImage:i highlightedImage:nil]; }
 - (instancetype)initWithImage:(UIImage *)i highlightedImage:(UIImage *)h {
@@ -689,7 +689,14 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 - (void)setHighlighted:(BOOL)h { _highlighted = h; [self simShowImage]; }
 - (UIImageDynamicRange)imageDynamicRange { return self.image ? UIImageDynamicRangeStandard : UIImageDynamicRangeUnspecified; }
 - (void)setContentMode:(UIViewContentMode)m { [super setContentMode:m]; [self simShowImage]; }
-- (void)tintColorDidChange { [self simShowImage]; }
+- (void)tintColorDidChange { [self simShowImage]; [self simPaintColors]; }
+- (void)simPaintColors {
+  // Only a tint of its own counts, not one from further out.
+  SrBlendMode mode = SIMGlassBlend(self, self.simSetTint);
+  if (mode == SR_BLEND_NORMAL && !_onGlass) return;
+  _onGlass = mode != SR_BLEND_NORMAL;
+  [self.layer simSet:SR_BLEND_MODE number:mode];
+}
 - (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; [self simShowImage]; }
 - (void)simShowImage {
   UITraitCollection *t = self.traitCollection;

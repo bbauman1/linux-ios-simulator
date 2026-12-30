@@ -25,6 +25,7 @@ UIColor *SIMAccentColor(void) {
   CGColorRef _c;
   UIColor * (^_provider)(UITraitCollection *);
   UIImage *_pattern;
+  BOOL _followsGlass;
   UIColor *_resolved[6];  // last result for each style and level, which also keeps its CGColor alive
 }
 - (instancetype)initWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a {
@@ -37,6 +38,8 @@ UIColor *SIMAccentColor(void) {
   const CGFloat *k = CGColorGetComponents(c);
   return k ? [self initWithRed:k[0] green:k[1] blue:k[2] alpha:k[3]] : [self initWithWhite:0 alpha:0];
 }
+// On glass, iOS 27.2 changes the system's colours with what is behind. The lighter grays aren't measured.
+- (BOOL)simFollowsGlass { return _followsGlass && SIMSystemVersion() >= 26; }
 + (UIColor *)colorWithPatternImage:(UIImage *)i { return [[self alloc] initWithPatternImage:i]; }
 - (instancetype)initWithPatternImage:(UIImage *)i {
   // Drawn into one pixel, the image gives its average.
@@ -187,7 +190,7 @@ static UIColor *System(Variants v) {
   }];
 }
 #define SYSTEM(name, ...) + (UIColor *)name##Color { \
-  static UIColor *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = System((Variants){{__VA_ARGS__}}); }); return c; }
+  static UIColor *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = System((Variants){{__VA_ARGS__}}); c->_followsGlass = !strncmp(#name, "system", 6) && !strstr(#name, "Fill") && !isdigit(#name[sizeof #name - 2]); }); return c; }
 SYSTEM(systemRed, {255, 59, 48, 1}, {255, 69, 58, 1}, {255, 56, 60, 1}, {255, 66, 69, 1})
 SYSTEM(systemOrange, {255, 149, 0, 1}, {255, 159, 10, 1}, {255, 141, 40, 1}, {255, 146, 48, 1})
 SYSTEM(systemYellow, {255, 204, 0, 1}, {255, 214, 10, 1}, {255, 204, 0, 1}, {255, 214, 0, 1})

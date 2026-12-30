@@ -176,6 +176,26 @@ private struct Resizing: View {
         let joined = host(300, 200, GlassEffectContainer { Color.red.frame(width: 100, height: 40).glassEffect() }).render()
         #expect(lights(joined.collectedEverywhere) == [.included])
     }
+    @Test func onlyTheSystemsColorsFollowTheGlass() {
+        func follow(_ view: some View) -> Bool {
+            func paints(_ node: RenderNode) -> [Bool] {
+                var own: [Bool] = []
+                if case .shape(_, .color(let color), _) = node.content { own = [color.followsGlass] }
+                if case .text(let text) = node.content { own = text.runs.map { $0.paint.followsGlass } }
+                return own + node.children.flatMap(paints)
+            }
+            return paints(glassPhone(view).render()).contains(true)
+        }
+        #expect(follow(Color.red) && follow(Text("A").foregroundStyle(.blue)) && follow(Rectangle().fill(.gray)))
+        #expect(!follow(Color.red.opacity(0.95)) && !follow(Color(red: 1, green: 0, blue: 0)) && !follow(Color.white))
+        #expect(!follow(Text("A").foregroundStyle(.tint)) && !follow(Rectangle().fill(.tint).tint(.red)) && !follow(Color.accentColor))
+        func glassBelow(_ node: RenderNode) -> [Bool] { (node.glassBelow.map { [$0] } ?? []) + node.children.flatMap(glassBelow) }
+        #expect(glassBelow(glassPhone(Color.red.glassEffect().environment(\.colorScheme, .dark)).render()) == [true])
+        #expect(glassBelow(glassPhone(Color.red.glassEffect(.identity)).render()).isEmpty)
+        // It isn't part of what an app can see.
+        let env = glassPhone(Color.red).environment
+        #expect(Color.red.resolve(in: env) == Color.red.steady.resolve(in: env))
+    }
     @Test func menusOpenUpwardsFromLowButtons() {
         struct Page: View {
             let y: CGFloat, order: MenuOrder
