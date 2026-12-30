@@ -6,6 +6,13 @@
    "sha": "d18036df4477b8dbd7575893f835e6e58241d08d",
    "title": "Metal 4, arrays for Performance Shaders, and numbers from Apple's simulator",
    "since": 1798629548.1284318
+  },
+  {
+   "pr": 353,
+   "branch": "uikit/core",
+   "sha": "79cb1303daa28a74e603153bc2d4d2f39ce9f1b0",
+   "title": "Print pages, cells that follow their state, HTML and RTF, and iOS 18 looks",
+   "since": 1798629668.5478716
   }
  ],
  "refused": {},
