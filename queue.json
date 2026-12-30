@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000042,
+   "branch": "mapkit/more-apps",
+   "sha": "179d2cd77912e4bb361fb938e91e9c22658afab1",
+   "title": "Run more open source map and location apps",
+   "body": "Names and fixes that unedited open source map and location apps needed. PizzaShop, Fitness and Shuttle Tracker build from their own source with these changes and open.\n\n**A bug found on the way:** a running UIViewPropertyAnimator is kept alive now. Before, an animation stopped halfway if the app didn't hold on to its animator.\n\n**Swift and the source rewriter**\n- `override weak var`, and `override` of `responds(to:)` and `forwardingTarget(for:)`, which decide what UIKit asks a delegate\n- structs with private properties that have a value get their second memberwise init\n- `UIView.animate` with a SwiftUI animation, `Date.ComponentsFormatStyle`\n\n**Frameworks**\n- Vision's Swift requests, SceneKit scenes inside a Metal pass, scenes in ARSCNView, StoreKit product pages (a placeholder page), NSMetadataQuery, String transforms, beacon constraints, units by locale and use\n- MapKit's C-style rectangle and point functions, subclasses of MKMultiPoint, camera keyframes\n- several SwiftUI and UIKit names\n\n**Building:** `run` starts the app and not its App Clip.\n\n**Checked** on e406c71a, built from scratch: bridge tests answers, privates, weak, recognizers, services, objc, names, member-names; 120 of 120 MapKitTests; FoundationAdditions 191, CoreFoundation 127, App Intents 20; simbuild's NeedsRewriter, ObjCApp, Nib and BuildGraph tests. Then main was merged again, with small repairs in the build tool and Core Location; of that only simbuild was built by hand, and the merge queue tests the rest. The three apps were built and played on an earlier commit of this branch. The Vision requests, metadata query, beacon constraint and product page have no tests of their own yet.",
+   "since": 1798669084.2487977
+  },
+  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "3b761919d8e054461a0cfd50556f3d30dba7c8be",
@@ -125,8 +133,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798669081.806653,
-  "beat": 1798669081.806653
+  "since": 1798669086.2754128,
+  "beat": 1798669086.275413
  },
  "limit": 8,
  "runs": [
@@ -411,7 +419,7 @@
   1000030,
   482
  ],
- "last": 1000041,
+ "last": 1000042,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
@@ -435,7 +443,5 @@
   "1000028": 531,
   "1000030": 532
  },
- "clashed": [
-  "mapkit/more-apps"
- ]
+ "clashed": []
 }
