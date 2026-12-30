@@ -41,6 +41,13 @@
    "sha": "269775b7042a4023eb351ebb2354451bb0283a5b",
    "title": "Draw full-screen shader effects faster",
    "since": 1798615710.3263247
+  },
+  {
+   "pr": 298,
+   "branch": "uikit-bridge/core",
+   "sha": "7429d68abece90feed168f54fec33800e3da7c0d",
+   "title": "Run Ice Cubes from its unmodified project",
+   "since": 1798615752.9379652
   }
  ],
  "refused": {},
