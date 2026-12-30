@@ -1336,7 +1336,6 @@ nonisolated(unsafe) public let kCMSampleAttachmentKey_HEVCStepwiseTemporalSubLay
 nonisolated(unsafe) public let kCMSampleAttachmentKey_HEVCSyncSampleNALUnitType: CFString = "kCMSampleAttachmentKey_HEVCSyncSampleNALUnitType"
 nonisolated(unsafe) public let kCMSampleAttachmentKey_CryptorSubsampleAuxiliaryData: CFString = "kCMSampleAttachmentKey_CryptorSubsampleAuxiliaryData"
 nonisolated(unsafe) public let kCMSampleAttachmentKey_AudioIndependentSampleDecoderRefreshCount: CFString = "kCMSampleAttachmentKey_AudioIndependentSampleDecoderRefreshCount"
-public func CMTimeMakeWithEpoch(value: Int64, timescale: Int32, epoch: Int64) -> CMTime { _idle(); return .invalid }
 public func CMTimeMakeFromDictionary(_ a: CFDictionary?) -> CMTime { _idle(); return .invalid }
 public func CMTIME_IS_VALID(_ a: CMTime) -> Bool { _idle(); return false }
 public func CMTIME_IS_INVALID(_ a: CMTime) -> Bool { _idle(); return false }
