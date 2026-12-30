@@ -418,6 +418,10 @@ def main(src, dst):
     t, k = re.subn(r'^#define FOUNDATION_EXPORT GS_EXPORT$', '#ifdef __cplusplus\n#define FOUNDATION_EXPORT extern "C"\n#else\n#define FOUNDATION_EXPORT extern\n#endif', t, flags=re.M)
     if not k: sys.exit('FOUNDATION_EXPORT not found')
     open(p, 'w').write(t)
+    # They return an object and never return. The compiler can't import that.
+    p = os.path.join(dst, 'GNUstepBase', 'NSObject+GNUstepBase.h'); t, k = re.subn(r'^(- \(id\) \w+: \(SEL\)aSel) GS_NORETURN_METHOD;', r'\1;', open(p).read(), flags=re.M)
+    if k != 3: sys.exit(f'NSObject+GNUstepBase.h: {k} methods that never return, not 3')
+    open(p, 'w').write(t)
     f = os.path.join(dst, 'Foundation')
     n = 0
     for name in sorted(os.listdir(f)):
