@@ -62,6 +62,14 @@
    "title": "Plan large apps in a sixth of the time",
    "body": "Building an app again after a small change first plans the whole build. For an app with 13 packages (about 1,900 lines of build.ninja, 490 steps) that took 3.4 s, before anything compiled, and `tapsim run` plans twice.\n\n- Questions about a source file (does it name Core Text, Metal, UIKit, and what does it import) are now answered from source-notes.json, as the others already were, so only changed files are read.\n- Words are quoted and escaped for ninja byte by byte.\n\nPlanning now takes 0.6 s, and the plan is the same, compared line by line for that app. The first plan takes as long as before. Tests: all 98 of xcode-build pass, one is new.",
    "since": 1798663040.5472577
+  },
+  {
+   "pr": 1000005,
+   "branch": "rendering/engine",
+   "sha": "b3677a06120597d318075ad3f080bd0b7528c7be",
+   "title": "PNG files that say sRGB in the old way, and glass after a reset clip",
+   "body": "- Many PNG files say sRGB in an old way: a gamma of 1 / 2.2 (gAMA) with the primaries of sRGB (cHRM), and no sRGB chunk or profile. iOS draws those as they are, compared on a page with such a background. The renderer converted the gamma, so dark parts were too dark: 23 became 16. Another gamma still counts. That files with only the gamma are treated the same is a guess.\n- When a page had reset its clip, glass and see-through materials that are copied through a shaped clip were drawn several times over. Found by the review of #503. The test for round clips now resets the clip first.",
+   "since": 1798663317.8963542
   }
  ],
  "refused": {
@@ -70,8 +78,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663277.2766669,
-  "beat": 1798663277.2766669
+  "since": 1798663321.0312088,
+  "beat": 1798663321.031209
  },
  "limit": 8,
  "runs": [
@@ -276,7 +284,7 @@
   426,
   502
  ],
- "last": 1000004,
+ "last": 1000005,
  "pulls": {
   "1000002": 509
  }
