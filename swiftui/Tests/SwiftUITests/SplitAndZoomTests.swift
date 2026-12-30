@@ -1,0 +1,115 @@
+import Foundation
+@testable @_spi(Host) import SwiftUI
+import Testing
+
+@MainActor @Suite struct SplitAndZoomTests {
+    private struct Split: View {
+        @State var folder: String?
+        @State var note: Int?
+        var body: some View {
+            NavigationSplitView {
+                List(["Work", "Home"], id: \.self, selection: $folder) { NavigationLink($0, value: $0) }.navigationTitle("Folders")
+            } content: {
+                List(selection: $note) { ForEach(1..<4) { Text("\(folder ?? "none") \($0)").tag($0) } }.navigationTitle("Notes")
+            } detail: {
+                NavigationStack { Text("Note \(note ?? 0)").navigationTitle("Detail") }
+            }
+        }
+    }
+    @Test func columnsOpenOnTopOfEachOther() {
+        let host = phone(Split())
+        #expect(host.labels.contains("Folders") && !host.labels.contains("Notes"))
+        host.tap(host.control(label: "Home"))
+        #expect(host.labels.contains("Notes") && host.labels.contains("Home 2"))
+        host.tap(host.element(label: "Home 2"))
+        #expect(host.labels.contains("Note 2"))
+        #expect(host.labels.filter { $0 == "Detail" }.count == 1)
+        host.tap(host.control(label: "Notes"))
+        #expect(host.labels.contains("Home 2") && !host.labels.contains("Note 2"))
+        // Going back has cleared the selection, so the same row opens again.
+        host.tap(host.element(label: "Home 2"))
+        #expect(host.labels.contains("Note 2"))
+    }
+    private struct Columns: View {
+        @State var top = NavigationSplitViewColumn.detail
+        var body: some View {
+            NavigationSplitView(preferredCompactColumn: $top) { Button("Open") { top = .detail }.navigationTitle("Side") } detail: { Text("Main") }
+        }
+    }
+    @Test func theAppChoosesTheColumn() {
+        let host = phone(Columns())
+        #expect(host.labels.contains("Main"))
+        host.tap(host.control(label: "Side"))
+        #expect(!host.labels.contains("Main"))
+        host.tap(host.control(label: "Open"))
+        #expect(host.labels.contains("Main"))
+    }
+    private struct Zoom: View {
+        @Namespace var space
+        @State var path = [Int]()
+        var body: some View {
+            NavigationStack(path: $path) {
+                Button("Card") { path = [1] }.frame(width: 100, height: 80).matchedTransitionSource(id: 1, in: space)
+                    .navigationDestination(for: Int.self) { Text("Big \($0)").navigationTransition(.zoom(sourceID: $0, in: space)) }
+            }
+        }
+    }
+    private func node(_ root: RenderNode, _ test: (RenderNode) -> Bool) -> RenderNode? {
+        if test(root) { return root }
+        for child in root.children { if let found = node(child, test) { return found } }
+        return nil
+    }
+    @Test func aScreenGrowsOutOfItsSource() {
+        let host = phone(Zoom())
+        host.tap(host.control(label: "Card"))
+        #expect(host.labels.contains("Big 1"))
+        let screen = node(host.render()) { if case .zoom? = $0.transition?.insertion.first { return true }; return false }
+        guard case .zoom(let start, let full, _)? = screen?.transition?.insertion.first else { Issue.record("no zoom"); return }
+        #expect(start.size == CGSize(width: 100, height: 80) && full.size == host.size)
+        #expect(node(host.render()) { $0.covered == [.dim(0.1)] } != nil)
+    }
+    @Test func rowsChangeWhileTheyScrollIntoSight() {
+        let settings = ScrollTransitionConfiguration.interactive(timingCurve: .linear)
+        #expect(settings.distance(from: 100, 50, in: 0, 400).0 == 0)
+        #expect(settings.distance(from: 375, 50, in: 0, 400) == (0.5, .bottomTrailing))
+        #expect(settings.distance(from: -50, 50, in: 0, 400) == (1, .topLeading))
+        #expect(settings.threshold(.visible(0.5)).distance(from: 375, 50, in: 0, 400).0 == 0)
+        let host = phone(ScrollView { VStack(spacing: 0) { ForEach(0..<30) { row in Text("Row \(row)").frame(height: 100).scrollTransition(.interactive(timingCurve: .linear)) { $0.opacity($1.isIdentity ? 1 : 0) } } } })
+        var opacities: [Double] = []
+        func collect(_ node: RenderNode) { if node.frame.height == 100, node.opacity > 0, node.opacity < 1 { opacities.append(node.opacity) }; node.children.forEach(collect) }
+        collect(host.render())
+        #expect(opacities.count == 1)
+    }
+    private struct Commanded: App {
+        init() {}
+        var body: some Scene { WindowGroup { Text("Window") }.commands { CommandGroup(replacing: .newItem) { Button("New") {} }; CommandMenu("More") { Text("a") } } }
+    }
+    @Test func commandsAreNotShown() {
+        let host = phone(rootView(of: Commanded()))
+        #expect(host.labels == ["Window"])
+    }
+}
+@MainActor @Suite struct PushedScreenTests {
+    private struct Page: View {
+        @State var count = 0
+        @State var isOpen = false
+        var body: some View {
+            NavigationStack {
+                VStack {
+                    NavigationLink("Link") { VStack { Text("first \(count)"); Button("More") { count += 1 } } }
+                    Button("Open") { isOpen = true }
+                }
+                .navigationDestination(isPresented: $isOpen) { VStack { Text("second \(count)"); Button("Again") { count += 1 } } }
+            }
+        }
+    }
+    @Test func aPushedScreenFollowsTheStateOfItsOpener() {
+        let host = phone(Page())
+        host.tap(host.control(label: "Link"))
+        host.tap(host.control(label: "More")); host.tap(host.control(label: "More"))
+        #expect(host.labels.contains("first 2"))
+        host.tap(host.control(label: "Back"))
+        host.tap(host.control(label: "Open")); host.tap(host.control(label: "Again"))
+        #expect(host.labels.contains("second 3"))
+    }
+}

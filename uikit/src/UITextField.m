@@ -4,34 +4,19 @@ NSNotificationName const UITextFieldTextDidBeginEditingNotification = @"UITextFi
 NSNotificationName const UITextFieldTextDidEndEditingNotification = @"UITextFieldTextDidEndEditingNotification";
 NSNotificationName const UITextFieldTextDidChangeNotification = @"UITextFieldTextDidChangeNotification";
 
-#define CONTENT(n) UITextContentType const UITextContentType##n = @"UITextContentType" #n;
-CONTENT(Name)
-CONTENT(NamePrefix)
-CONTENT(GivenName)
-CONTENT(MiddleName)
-CONTENT(FamilyName)
-CONTENT(NameSuffix)
-CONTENT(Nickname)
-CONTENT(JobTitle)
-CONTENT(OrganizationName)
-CONTENT(Location)
-CONTENT(FullStreetAddress)
-CONTENT(StreetAddressLine1)
-CONTENT(StreetAddressLine2)
-CONTENT(AddressCity)
-CONTENT(AddressState)
-CONTENT(AddressCityAndState)
-CONTENT(Sublocality)
-CONTENT(CountryName)
-CONTENT(PostalCode)
-CONTENT(TelephoneNumber)
-CONTENT(EmailAddress)
-CONTENT(URL)
-CONTENT(CreditCardNumber)
-CONTENT(Username)
-CONTENT(Password)
-CONTENT(NewPassword)
-CONTENT(OneTimeCode)
+#define CONTENT(n, v) UITextContentType const UITextContentType##n = @v;
+CONTENT(Name, "name") CONTENT(NamePrefix, "name-prefix") CONTENT(GivenName, "given-name") CONTENT(MiddleName, "middle-name")
+CONTENT(FamilyName, "family-name") CONTENT(NameSuffix, "name-suffix") CONTENT(Nickname, "nickname") CONTENT(JobTitle, "organization-title")
+CONTENT(OrganizationName, "organization") CONTENT(Location, "location") CONTENT(FullStreetAddress, "street-address") CONTENT(StreetAddressLine1, "address-line1")
+CONTENT(StreetAddressLine2, "address-line2") CONTENT(AddressCity, "address-level2") CONTENT(AddressState, "address-level1") CONTENT(AddressCityAndState, "address-level1+2")
+CONTENT(Sublocality, "address-level3") CONTENT(CountryName, "country-name") CONTENT(PostalCode, "postal-code") CONTENT(TelephoneNumber, "tel")
+CONTENT(EmailAddress, "email") CONTENT(URL, "url") CONTENT(CreditCardNumber, "cc-number") CONTENT(CreditCardName, "cc-name")
+CONTENT(CreditCardGivenName, "cc-given-name") CONTENT(CreditCardMiddleName, "cc-middle-name") CONTENT(CreditCardFamilyName, "cc-family-name") CONTENT(CreditCardSecurityCode, "cc-csc")
+CONTENT(CreditCardExpiration, "cc-exp") CONTENT(CreditCardExpirationMonth, "cc-exp-month") CONTENT(CreditCardExpirationYear, "cc-exp-year") CONTENT(CreditCardType, "cc-type")
+CONTENT(Username, "username") CONTENT(Password, "password") CONTENT(NewPassword, "new-password") CONTENT(OneTimeCode, "one-time-code")
+CONTENT(DateTime, "DateTime") CONTENT(FlightNumber, "FlightNumber") CONTENT(ShipmentTrackingNumber, "ShipmentTrackingNumber") CONTENT(Birthdate, "bday")
+CONTENT(BirthdateDay, "bday-day") CONTENT(BirthdateMonth, "bday-month") CONTENT(BirthdateYear, "bday-year") CONTENT(CellularEID, "CellularEID")
+CONTENT(CellularIMEI, "CellularIMEI")
 
 @implementation UITextPosition
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UITextPosition class]] && ((UITextPosition *)o)->_at == _at; }

@@ -317,7 +317,8 @@ final class TextInputNode: EvaluatingNode {
         super.update(view, env)
         if input == nil {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
-                          submit: { [unowned self] in self.env.submit?() }, focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0 },
+                          submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
+                          focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
                           traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             // The first field of an alert is ready for typing.
@@ -377,10 +378,14 @@ final class TextInputNode: EvaluatingNode {
 }
 public struct TextField<Label: View>: View {
     let prompt: Text, text: Binding<String>
-    var isMultiline = false
+    var isMultiline = false, value: FieldValue?, events = FieldEvents()
     @Environment(\.textFieldStyle) private var style
     public var body: some View {
-        if let make = style.make { make(TextField<StyleContent>(prompt: prompt, text: text, isMultiline: isMultiline)) } else { TextFieldBody(prompt: prompt, isSecure: false, isMultiline: isMultiline, text: text) }
+        if let value {
+            ValueFieldBody(prompt: prompt, value: value, isMultiline: isMultiline).environment(\.fieldEvents, events)
+        } else if events.editingChanged != nil || events.commit != nil {
+            TextField(prompt: prompt, text: text, isMultiline: isMultiline).environment(\.fieldEvents, events)
+        } else if let make = style.make { make(TextField<StyleContent>(prompt: prompt, text: text, isMultiline: isMultiline)) } else { TextFieldBody(prompt: prompt, isSecure: false, isMultiline: isMultiline, text: text) }
     }
     init(prompt: Text, text: Binding<String>, isMultiline: Bool = false) { (self.prompt, self.text, self.isMultiline) = (prompt, text, isMultiline) }
 }
@@ -440,7 +445,11 @@ extension RenderNode {
 }
 public struct SecureField<Label: View>: View {
     let prompt: Text, text: Binding<String>
-    public var body: some View { TextFieldBody(prompt: prompt, isSecure: true, text: text) }
+    var onReturn: (() -> Void)?
+    public var body: some View {
+        let field = TextFieldBody(prompt: prompt, isSecure: true, text: text)
+        if let onReturn { field.environment(\.fieldEvents, FieldEvents(commit: onReturn)) } else { field }
+    }
 }
 extension SecureField {
     public init(text: Binding<String>, prompt: Text? = nil, @ViewBuilder label: () -> Label) { (self.prompt, self.text) = (prompt ?? label() as? Text ?? Text(verbatim: ""), text) }

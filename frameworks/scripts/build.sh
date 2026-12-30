@@ -34,7 +34,7 @@ swift_module() {  # name, source folders separated by colons, extra flags
 swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -suppress-warnings @"$crypto/swift-flags" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCryptoSupport.a" "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compression.c -o "$objects/compression.o"
-swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects/compression.o" -lz &
+swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects/compression.o" -lz -ldl &
 swift_module CoreFoundation Sources/CoreFoundation -swift-version 6
 # Darwin has a folder of its own, because packages that also support Linux ask whether Darwin exists. It is two levels down,
 # since clang also looks for modules one level below each search path.
@@ -95,3 +95,5 @@ swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=S
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 for job in $(jobs -p); do wait "$job"; done
 swift_module AppIntents Sources/AppIntents -swift-version 5
+swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
+swift_module PhotosUI Sources/PhotosUI -swift-version 6

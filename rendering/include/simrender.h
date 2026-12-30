@@ -67,7 +67,8 @@ typedef enum {
     SR_CORNER_CONTINUOUS = 1,  // .continuous in SwiftUI and CALayerCornerCurve
     SR_CORNER_UIKIT = 2,       // what a UIView's plain layer.cornerRadius draws on iOS 18
                                // and 27, measured from screenshots. It is not a circle.
-    SR_CORNER_BEZIER_PATH = 3  // UIBezierPath(roundedRect:cornerRadius:), slightly different again
+    SR_CORNER_BEZIER_PATH = 3  // UIBezierPath(roundedRect:cornerRadius:), with Apple's points in Apple's order. Turns into
+                               // half circles once the short side is under about three radii, as on iOS.
 } SrCornerCurve;
 enum {  // = CACornerMask / UIRectCorner
     SR_CORNER_TOP_LEFT = 1, SR_CORNER_TOP_RIGHT = 2,

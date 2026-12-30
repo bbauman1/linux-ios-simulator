@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "data": { "seed": [{ "file": "files/seed.json", "type": "public.json", "traits": {} }] },
   "images": {
     "Pattern": { "renditions": [
       { "file": "files/Pattern.png", "scale": 1, "traits": {} },

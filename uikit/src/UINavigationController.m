@@ -1,5 +1,6 @@
 #import <objc/runtime.h>
 #import "SIMTransition.h"
+#import "UIZoomTransition.h"
 #import "SIMMenu.h"
 #import "SIMNib.h"
 #import "UIBarAppearancePrivate.h"
@@ -818,6 +819,11 @@ static const CGFloat kToolbar = 44;
       if ([del respondsToSelector:@selector(navigationController:interactionControllerForAnimationController:)]) x.simInteractor = [del navigationController:self interactionControllerForAnimationController:own];
     }
   }
+  SIMZoom *zoom = a && !_under && !x ? [SIMZoom zoomFor:d < 0 ? from : to] : nil;
+  if (zoom) {
+    x = [SIMNavigationTransition new];
+    x.container = _container; x.from = from; x.to = to; x.simAnimator = zoom; x.simInteractor = zoom.interactor;
+  }
   NSTimeInterval time = x ? [x.simAnimator transitionDuration:x] : kPushTime;
   BOOL visible = self.view.window != nil;
   if (a) to.simInTransition = from.simInTransition = YES;
@@ -1065,6 +1071,7 @@ static const CGFloat kToolbar = 44;
   CGPoint v = [_edge velocityInView:self.view];
   // An app with its own animations brings its own gesture too.
   if ([self.delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
+  if ([SIMZoom zoomFor:self.topViewController]) return NO;
   return v.x > fabs(v.y) && !_navigationBarHidden && !self.topViewController.navigationItem.hidesBackButton;
 }
 - (void)simEdge:(UIPanGestureRecognizer *)g {

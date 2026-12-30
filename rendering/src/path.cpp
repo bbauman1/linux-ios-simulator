@@ -33,12 +33,6 @@ const Corner kContinuous = {{{1.52866f, 0},
     {0.648f, 0.0727f},
     {0.3812f, 0.1571f}, {0.1571f, 0.3812f}, {0.0727f, 0.648f},
     {0.0097f, 0.849f}, {0.0069f, 1.036f}, {0, 1.52866f}}};
-// The widely published measurements of UIBezierPath(roundedRect:cornerRadius:).
-const Corner kBezierPath = {{{1.52866471f, 0},
-    {1.08849323f, 0}, {0.86840689f, 0}, {0.66993427f, 0.06549600f},
-    {0.63149399f, 0.07491100f},
-    {0.37282392f, 0.16905899f}, {0.16906013f, 0.37282401f}, {0.07491176f, 0.63149399f},
-    {0, 0.86840701f}, {0, 1.08849299f}, {0, 1.52866483f}}};
 // Fitted to the antialiased edge of the square in test-apps/01-hello-uikit
 // (radius 24 at 3x, 0.02 px RMS error). It predicts the button's corners
 // (radius 12) in the same screenshot to 0.03 px.
@@ -101,14 +95,47 @@ SkPath for_filling(const SkPath &p) {
     return b.detach();
 }
 
+// UIBezierPath's rounded rect, point for point as test-apps/path-probe recorded it on iOS 18.0. It starts after the top
+// left corner, isn't closed, and jumps to half circles as soon as the short side has no space for the easing.
+static void add_bezier_path_rect(SkPathBuilder &b, const SkRect &r, double radius, uint32_t mask) {
+    const float half = std::min(r.width(), r.height()) / 2, given = std::min((float)radius, half), full = 1.528665f;
+    const bool short_x = r.width() / 2 < full * given, short_y = r.height() / 2 < full * given;
+    const float R = short_x || short_y ? half : given;
+    // Offsets from the corner in units of the radius, from the edge the corner starts on.
+    static const SkPoint usual[] = {{1.088493f, 0}, {0.868407f, 0}, {0.631494f, 0.074911f}, {0.372824f, 0.16906f}, {0.16906f, 0.372824f},
+                                    {0.074911f, 0.631494f}, {0, 0.868407f}, {0, 1.088493f}, {0, full}};
+    static const SkPoint from_long[] = {{1.069742f, 0}, {0.849656f, 0}, {0.612744f, 0.074912f}, {0.244858f, 0.20881f}, {0, 0.558504f}, {0, 0.95f}, {0, 1}, {0, 1}, {0, 1}};
+    static const SkPoint to_long[] = {{1, 0}, {1, 0}, {1, 0}, {0.558504f, 0}, {0.20881f, 0.244858f}, {0.074912f, 0.612744f}, {0, 0.849656f}, {0, 1.069742f}, {0, 1.509914f}};
+    const float w = 0.5522847f;
+    static const SkPoint circle[] = {{1, 0}, {1, 0}, {1, 0}, {1 - w, 0}, {0, 1 - w}, {0, 1}, {0, 1}, {0, 1}, {0, 1}};
+    auto corner = [&](SkPoint at, SkVector in, SkVector out, uint32_t bit) {  // `in` points back along the edge before, `out` along the next
+        if (!(mask & bit)) { b.lineTo(at); return; }
+        const bool from_x = in.y() == 0, both = short_x && short_y, starts_long = from_x ? short_y : short_x;
+        const SkPoint *t = both ? circle : !short_x && !short_y ? usual : starts_long ? from_long : to_long;
+        auto pt = [&](SkPoint o) { return at + in * (o.x() * R) + out * (o.y() * R); };
+        b.lineTo(both ? pt({1, 0}) : t == to_long ? pt({1, 0}) : at + in * (full * given));
+        b.cubicTo(pt(t[0]), pt(t[1]), pt(t[2]));
+        b.lineTo(pt(t == to_long ? SkPoint{0.95f, 0} : t[2]));
+        b.cubicTo(pt(t[3]), pt(t[4]), pt(t[5])).cubicTo(pt(t[6]), pt(t[7]), pt(t[8]));
+    };
+    const SkPoint start = {r.fLeft + (!(mask & SR_CORNER_TOP_LEFT) ? 0 : short_x ? R : full * given), r.fTop};
+    b.moveTo(start);
+    corner({r.fRight, r.fTop}, {-1, 0}, {0, 1}, SR_CORNER_TOP_RIGHT);
+    corner({r.fRight, r.fBottom}, {0, -1}, {-1, 0}, SR_CORNER_BOTTOM_RIGHT);
+    corner({r.fLeft, r.fBottom}, {1, 0}, {0, -1}, SR_CORNER_BOTTOM_LEFT);
+    corner({r.fLeft, r.fTop}, {0, 1}, {1, 0}, SR_CORNER_TOP_LEFT);
+    b.lineTo(start);
+}
+
 void add_corner_rect(SkPathBuilder &b, const SkRect &r, double radius, uint32_t mask, int curve) {
     double half = std::min(r.width(), r.height()) / 2;
     radius = std::min(radius, half);
     mask &= SR_CORNER_ALL;
     if (!(radius > 0) || !mask) { b.addRect(r); return; }
+    if (curve == SR_CORNER_BEZIER_PATH) { add_bezier_path_rect(b, r, radius, mask); return; }
     // How far each edge can ease into the curve. 1: a full semicircle, no space.
     const double along_x = r.width() / 2 / radius, along_y = r.height() / 2 / radius;
-    if ((curve != SR_CORNER_CONTINUOUS && curve != SR_CORNER_UIKIT && curve != SR_CORNER_BEZIER_PATH) || std::max(along_x, along_y) <= 1.0001) {
+    if ((curve != SR_CORNER_CONTINUOUS && curve != SR_CORNER_UIKIT) || std::max(along_x, along_y) <= 1.0001) {
         SkVector rad = {(float)radius, (float)radius}, none = {0, 0};
         SkVector radii[4] = {mask & SR_CORNER_TOP_LEFT ? rad : none, mask & SR_CORNER_TOP_RIGHT ? rad : none,
                              mask & SR_CORNER_BOTTOM_RIGHT ? rad : none, mask & SR_CORNER_BOTTOM_LEFT ? rad : none};
@@ -118,7 +145,7 @@ void add_corner_rect(SkPathBuilder &b, const SkRect &r, double radius, uint32_t 
         return;
     }
     static const Corner circle = circular_corner();
-    const Corner &smooth = curve == SR_CORNER_UIKIT ? kUIKit : curve == SR_CORNER_BEZIER_PATH ? kBezierPath : kContinuous;
+    const Corner &smooth = curve == SR_CORNER_UIKIT ? kUIKit : kContinuous;
     auto ease = [&](double room) { return (float)std::clamp((room - 1) / (smooth.p[0].x() - 1), 0.0, 1.0); };
     const float ux = ease(along_x), uy = ease(along_y);
     SkPoint c[11];

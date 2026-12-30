@@ -332,6 +332,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     let content: Content
     var selection: ListSelection?
     @Environment(\.editMode) private var editMode
+    @Environment(\.splitColumn) private var column
     @Environment(\.hidesScrollBackground) private var isBare
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
@@ -381,6 +382,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isBare ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)
         .transformPreference(BarKey.self) { $0.isGrouped = !isPlain }
+        .modifier(SplitSelection(selection: selection, column: isEditing ? nil : column))
     }
 }
 /// Where a section's rows end in the window. Set while placing them, before the header is placed.

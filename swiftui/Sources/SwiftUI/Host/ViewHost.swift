@@ -64,6 +64,8 @@ import Foundation
     var openRow: (node: Int, close: () -> Void)?
     var coasting: Coasting?
     var matchedFrames = MatchedFrames()
+    /// Where the views are that a screen can grow out of, and their corners.
+    var zoomSources: [MatchKey: (place: CGRect, radius: CGFloat)] = [:]
     var releasing: (interaction: Interaction, end: Double)?
     var lastTap: (node: Int, time: Double, count: Int)?
     /// Whether something changed that the next `render()` will show.
