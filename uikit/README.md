@@ -128,6 +128,12 @@ Each of these has a test in `tests/main.m`:
 - Keys: `UIPress.key`, key commands with modifiers, and the standard editing commands. The host sends them as `cmd+shift+z`
 - Badges on bar buttons and ticks on sliders. Their looks are from memory of iOS
 - `CATextLayer`, `CAScrollLayer`, and `CATiledLayer`, which draws only the tiles in view and draws them on the main thread
+- Phones on their side: bars, rows, inset groups and compositional layouts stay clear of the sides. Compared with
+  Apple's iOS 18
+- Menus on page titles, with renaming in place, and `UIDocumentProperties`. The title can't be dragged
+- `registerForPreviewing` opens on a hold, since there is no pressure
+- One window: asking for another reports an error. Nothing prints, and no program reads the tables of
+  `UIAccessibilityContainerDataTable`
 - `NSTextList` gives markers, but text views don't draw them. The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout

@@ -185,7 +185,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   CGFloat x = ceil((b.size.width - total) / 2), tallest = 32;
   for (NSInteger i = 0; i < n; i++) { _columns[i].frame = CGRectMake(x, 0, width[i], b.size.height); x += width[i] + 5; tallest = MAX(tallest, _columns[i].rowHeight); }
   _band.frame = CGRectMake(self.simBandInset, (b.size.height - tallest - 2) / 2, b.size.width - 2 * self.simBandInset, tallest + 2);
-  if (Now()) { _band.layer.cornerRadius = _band.bounds.size.height / 2; [self bringSubviewToFront:_band]; }  // a capsule over the text
+  if (Now()) { _band.layer.cornerRadius = _band.bounds.size.height / 2; if (self.subviews.lastObject != _band) [self bringSubviewToFront:_band]; }  // a capsule over the text
 }
 - (CGSize)intrinsicContentSize { return CGSizeMake(320, 216); }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }

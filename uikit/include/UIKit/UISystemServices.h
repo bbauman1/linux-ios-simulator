@@ -111,6 +111,11 @@ typedef NS_ENUM(NSInteger, UIPrintInfoDuplex) { UIPrintInfoDuplexNone, UIPrintIn
 @property(nonatomic) CGFloat maximumContentHeight, maximumContentWidth;
 @property(nonatomic) NSInteger startPage;
 @end
+/// Kept for the app: nothing prints.
+@interface UIMarkupTextPrintFormatter : UIPrintFormatter
+- (instancetype)initWithMarkupText:(NSString *)markupText;
+@property(nullable, nonatomic, copy) NSString *markupText;
+@end
 @interface UISimpleTextPrintFormatter : UIPrintFormatter
 - (instancetype)initWithText:(NSString *)text;
 - (instancetype)initWithAttributedText:(NSAttributedString *)attributedText;
@@ -179,5 +184,8 @@ typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgn
 @end
 @interface UILargeContentViewerInteraction : NSObject <UIInteraction>
 @property(class, nonatomic, readonly, getter=isEnabled) BOOL enabled;
+/// Never begins, because the viewer never opens.
+@property(nonatomic, readonly, strong) UIGestureRecognizer *gestureRecognizerForExclusionRelationship;
 @end
+UIKIT_EXTERN NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNotification NS_SWIFT_NAME(UILargeContentViewerInteraction.enabledStatusDidChangeNotification);
 NS_ASSUME_NONNULL_END
