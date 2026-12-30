@@ -53,8 +53,12 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
   NSMutableArray<NSNumber *> *waiting = [NSMutableArray new];
   BOOL started = NO;
   double clockOffset = NAN;  // from the viewer's touch clock to ours
+  double frameStart = 0;
   for (;;) @autoreleasepool {
-    double frameStart = SIMNow();
+    // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
+    double now = SIMNow();
+    double due = frameStart + 1 / 60.0;
+    frameStart = due <= now && now < due + 1 / 60.0 ? due : now;
     simlink_event e;
     int more;
     while ((more = simlink_next(link, &e)) == 1) {

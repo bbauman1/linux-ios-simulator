@@ -80,7 +80,9 @@ import Foundation
             needsSettling = false
             present(animator.frame(at: time))
         }
-        lastFrame = time
+        // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
+        let due = lastFrame + 1 / 60
+        lastFrame = due <= time && time < due + 1 / 60 ? due : time
         // Work that was queued on the main actor needs a turn of the run loop to show its effect.
         if !needsRender, !needsSettling, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
         if quietPasses > 2 {
