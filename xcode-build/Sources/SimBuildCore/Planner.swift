@@ -630,6 +630,13 @@ public final class Planner {
                         arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
                     }
                 }
+                // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
+                if target.kind.isFramework || target.podModuleMap != nil, texts.contains(where: { $0.contains(#/\bUI[A-Z]/#) }),
+                   simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
+                   ([target.podModuleMap?.umbrella].compactMap { $0 } + target.headers.filter { $0.visibility == .public }.map(\.path))
+                    .contains(where: { readText($0)?.contains(#/[#@]import\s+(<UIKit/|UIKit;)/#) == true }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
+                }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
                 if texts.contains(where: { $0.contains("MTL") || $0.contains("CAMetal") }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
                     let needsLayer = texts.contains { $0.contains("CAMetal") }
