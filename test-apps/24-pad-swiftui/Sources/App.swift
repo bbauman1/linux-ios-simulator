@@ -13,6 +13,7 @@ import SwiftUI
             case "tabs-sidebar": Tabs(isAdaptable: true)
             case "tabs-sections": TabSections()
             case "tabs-only-sidebar": OnlySidebarTabs()
+            case "tabs-many": ManyTabs()
             case "sheets": Sheets()
             case "inspector": InspectorPage()
             case "lists": Lists(isPlain: false)
@@ -214,6 +215,19 @@ struct OnlySidebarTabs: View {
             .tabPlacement(.sidebarOnly)
         }
         .tabViewStyle(.sidebarAdaptable)
+    }
+}
+
+/// More than fit at the top.
+struct ManyTabs: View {
+    private let names = ["Home", "Library", "Radio", "Podcasts", "Audiobooks", "Downloads", "Favorites", "Settings", "Account"]
+    @State private var tab = "Home"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            ForEach(names, id: \.self) { name in Tab(name, systemImage: "star", value: name) { TabPage(title: name) } }
+            Tab(value: "Search", role: .search) { TabPage(title: "Search") }
+        }
     }
 }
 

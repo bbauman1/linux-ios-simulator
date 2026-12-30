@@ -26,7 +26,8 @@ struct TopTabs<Pages: View>: View {
             // The page reaches under the sidebar, and keeps the room of the row with the tabs.
             pages.environment(\.tabSidebar, .init()).safeAreaPadding(EdgeInsets(top: isHidden ? 0 : look.rowHeight, leading: showsSidebar && !covers ? look.sidebarWidth : 0, bottom: 0, trailing: 0))
             if !isHidden, !showsSidebar {
-                bar.frame(maxWidth: .infinity).padding(.top, usesGlass ? 0 : 5).frame(height: look.rowHeight, alignment: .top).transition(.opacity)
+                // Names that don't fit scroll. The room for bar buttons at both sides is a guess.
+                ViewThatFits(in: .horizontal) { bar; scrollingBar }.padding(.horizontal, 84).frame(maxWidth: .infinity).padding(.top, usesGlass ? 0 : 5).frame(height: look.rowHeight, alignment: .top).transition(.opacity)
             }
             if showsSidebar, covers { ColumnShade { setSidebar?(false) } }
             if showsSidebar {
@@ -49,10 +50,28 @@ struct TopTabs<Pages: View>: View {
         return (0...2).flatMap { part in shown.filter { rank($0) == part } }
     }
     private func titled(_ item: TabItemKey.Item) -> TabItemKey.Section? { item.section.flatMap { $0.title == nil ? nil : $0 } }
-    private var bar: some View {
+    private var bar: some View { plate { tabs(shownTabs) } }
+    private var scrollingBar: some View {
+        let icons = shownTabs.filter { labels[$0].isSearch || labels[$0].isPinned }
+        return plate {
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 0) { tabs(shownTabs.filter { !icons.contains($0) }) } }
+                    .frame(height: look.height - 8).clipShape(Capsule())
+                    .onAppear { scroll.scrollTo(current) }.onChange(of: current) { scroll.scrollTo(current) }
+            }
+            tabs(icons)
+        }
+    }
+    private func plate(@ViewBuilder _ content: () -> some View) -> some View {
         HStack(spacing: 0) {
             if setSidebar != nil { openButton.buttonStyle(.plain).frame(width: 56, height: look.height - 8) }
-            ForEach(shownTabs, id: \.self) { offset in
+            content()
+        }
+        .font(.system(size: 17)).padding(4)
+        .background { if usesGlass { Color.clear.glassEffect(.regular, in: Capsule()) } else { Capsule().fill(Color.tertiaryFill) } }
+    }
+    private func tabs(_ shown: [Int]) -> some View {
+            ForEach(shown, id: \.self) { offset in
                 let item = labels[offset], section = item.isInBar ? titled(item) : nil, isIcon = section == nil && (item.isSearch || item.isPinned)
                 let isChosen = offset == current || section.map { $0.id == labels[current].section?.id } == true
                     Button { select(offset) } label: {
@@ -66,9 +85,6 @@ struct TopTabs<Pages: View>: View {
                     }
                     .buttonStyle(.plain).accessibilityValue(item.badge ?? Text(verbatim: ""))
             }
-        }
-        .font(.system(size: 17)).padding(4)
-        .background { if usesGlass { Color.clear.glassEffect(.regular, in: Capsule()) } else { Capsule().fill(Color.tertiaryFill) } }
     }
     private var sidebar: some View {
         let sections = labels.enumerated().reduce(into: [(id: Int, section: TabItemKey.Section?, rows: [Int])]()) { all, tab in

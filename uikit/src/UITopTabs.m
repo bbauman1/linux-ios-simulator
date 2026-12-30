@@ -1,8 +1,10 @@
 // The tabs of a wide window, as on an iPad: names in a capsule at the top, or a list in a sidebar.
 #import "UIKitPrivate.h"
+#import "UICollectionViewPrivate.h"
 
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static const CGFloat kInset = 4, kToggle = 56;
+static const CGFloat kBeside = 84;  // for the bar buttons at both sides; a guess
 #define kHeight (Glass() ? 44.0 : 40.5)
 #define kSidebar (Glass() ? 280.0 : 320.0)
 #define kBar (Glass() ? 54.0 : 50.0)  // of a navigation bar, which has its buttons beside the tabs
@@ -75,7 +77,7 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 }
 @end
 
-@implementation SIMTopTabs { UIView *_plate; SIMGlassView *_glass; NSArray<_UITopTab *> *_tabs; UIButton *_button; }
+@implementation SIMTopTabs { UIScrollView *_strip; UIView *_plate; SIMGlassView *_glass; BOOL _look; NSArray<_UITopTab *> *_tabs; UIButton *_button; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     [self addSubview:_plate = [UIView new]];
@@ -89,21 +91,21 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 - (void)simMaterial { if (!_glass) _plate.backgroundColor = UIColor.tertiarySystemFillColor; }
 - (void)didMoveToWindow { [super didMoveToWindow]; [self simMaterial]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
-- (void)showItems:(NSArray<UITabBarItem *> *)items search:(UITabBarItem *)search {
+- (void)showItems:(NSArray<UITabBarItem *> *)items icons:(NSArray<UITabBarItem *> *)icons {
   for (UIView *v in _tabs) [v removeFromSuperview];
   NSMutableArray *a = [NSMutableArray new];
-  if (search && [items containsObject:search]) { NSMutableArray *last = [items mutableCopy]; [last removeObject:search]; [last addObject:search]; items = last; }
   for (UITabBarItem *i in items) {
-    _UITopTab *t = [[_UITopTab alloc] initWithItem:i icon:i == search];
+    _UITopTab *t = [[_UITopTab alloc] initWithItem:i icon:[icons containsObject:i]];
     t.selected = i == _selectedItem;
     [t addTarget:self action:@selector(simTap:) forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:t];
     [a addObject:t];
   }
   _tabs = a;
+  _look = YES;
   [self setNeedsLayout];
 }
-- (void)setSelectedItem:(UITabBarItem *)i { _selectedItem = i; for (_UITopTab *t in _tabs) t.selected = t.item == i; }
+- (void)setSelectedItem:(UITabBarItem *)i { if (i != _selectedItem) { _look = YES; [self setNeedsLayout]; } _selectedItem = i; for (_UITopTab *t in _tabs) t.selected = t.item == i; }
 - (void)setToggle:(dispatch_block_t)t {
   _toggle = [t copy];
   [_button removeFromSuperview];
@@ -115,7 +117,14 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGFloat w = 2 * kInset + (_button ? kToggle : 0), W = self.bounds.size.width, y = Glass() ? 0 : 5;
-  for (_UITopTab *t in _tabs) w += t.simWidth;
+  CGFloat names = 0, icons = 0, most = MAX(200, W - 2 * kBeside);
+  for (_UITopTab *t in _tabs) { w += t.simWidth; if (t.icon) icons += t.simWidth; else names += t.simWidth; }
+  // Names that don't fit scroll between the button and the icons.
+  CGFloat room = w > most ? names - (w - most) : 0;
+  if (room > 0) w = most;
+  if (room > 0 && !_strip) { [self addSubview:_strip = [UIScrollView new]]; _strip.showsHorizontalScrollIndicator = NO; _strip.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever; _strip.layer.cornerRadius = kHeight / 2 - kInset; }
+  if (room <= 0) { [_strip removeFromSuperview]; _strip = nil; }
+  for (_UITopTab *t in _tabs) { UIView *in = _strip && !t.icon ? _strip : self; if (t.superview != in) [in addSubview:t]; }
   CGFloat k = Glass() ? UIScreen.mainScreen.scale : 1, x = round((W - w) / 2 * k) / k;
   _plate.frame = CGRectMake(x, y, w, kHeight);
   _glass.frame = _plate.bounds;
@@ -123,8 +132,17 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
   [self simMirrored:^{
     CGFloat at = x;
     if (self->_button) { self->_button.frame = CGRectMake(at, y + kInset, kToggle, kHeight - 2 * kInset); at += kToggle; }
-    for (_UITopTab *t in self->_tabs) { t.frame = CGRectMake(at, y + kInset, t.simWidth, kHeight - 2 * kInset); at += t.simWidth; }
+    CGFloat inside = 0, h = kHeight - 2 * kInset;
+    if (self->_strip) { self->_strip.frame = CGRectMake(at, y + kInset, room, h); at += room; }
+    for (_UITopTab *t in self->_tabs) {
+      if (t.superview == self) { t.frame = CGRectMake(at, y + kInset, t.simWidth, h); at += t.simWidth; continue; }
+      t.frame = CGRectMake(self.simRTL ? names - inside - t.simWidth : inside, 0, t.simWidth, h);
+      inside += t.simWidth;
+    }
   }];
+  _strip.contentSize = CGSizeMake(names, kHeight - 2 * kInset);
+  if (_look && _strip) for (_UITopTab *t in _tabs) if (t.selected && t.superview == _strip) [_strip scrollRectToVisible:CGRectInset(t.frame, -24, 0) animated:NO];
+  _look = NO;
 }
 // The bar of the page below gets the touches beside the tabs.
 - (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { return CGRectContainsPoint(_plate.frame, p); }
@@ -185,9 +203,101 @@ static const CGFloat kRow = 44, kSide = 16;
   if (self.simRTL) [self simMirrorParts:@[ _icon, _label, _badge ]];
 }
 @end
+@interface UITabSidebarItemRequest ()
+@property(nullable, nonatomic) UITab *tab;
+@property(nullable, nonatomic) UIAction *action;
+@end
+@implementation UITabSidebarItemRequest
+@end
+@interface UITabSidebarItem ()
+@property(nullable, nonatomic) UITab *tab;
+@property(nullable, nonatomic) UIAction *action;
+@property(nonatomic) UICellConfigurationState *configurationState;
+@end
+@implementation UITabSidebarItem
++ (instancetype)itemFromRequest:(UITabSidebarItemRequest *)r { UITabSidebarItem *i = [self new]; i.tab = r.tab; i.action = r.action; return i; }
+- (instancetype)init { if ((self = [super init])) { _accessories = @[]; _configurationState = [[UICellConfigurationState alloc] initWithTraitCollection:UITraitCollection.currentTraitCollection]; } return self; }
+- (id)copyWithZone:(NSZone *)z {
+  UITabSidebarItem *i = [[self class] new];
+  i.tab = _tab; i.action = _action; i.contentConfiguration = _contentConfiguration; i.backgroundConfiguration = _backgroundConfiguration; i.accessories = _accessories; i.configurationState = _configurationState;
+  return i;
+}
+- (UIListContentConfiguration *)defaultContentConfiguration {
+  UIListContentConfiguration *c = [UIListContentConfiguration sidebarCellConfiguration];
+  c.text = _tab ? _tab.title : _action.title; c.image = _tab ? _tab.image : _action.image;
+  if (_tab.subtitle.length) c.secondaryText = _tab.subtitle;
+  return c;
+}
+- (UIBackgroundConfiguration *)defaultBackgroundConfiguration { return [UIBackgroundConfiguration listSidebarCellConfiguration]; }
+@end
+// A row that the app gave a look of its own. A cell draws it.
+@interface _UITabSidebarOwnRow : UIControl
+@property(nonatomic, strong) UITabSidebarItem *item;
+@end
+@implementation _UITabSidebarOwnRow { @package UICollectionViewListCell *_cell; }
+- (instancetype)initWithItem:(UITabSidebarItem *)i selected:(BOOL)s {
+  if ((self = [super initWithFrame:CGRectZero])) {
+    _item = i;
+    [self addSubview:_cell = [[UICollectionViewListCell alloc] initWithFrame:CGRectMake(0, 0, kSidebar - 2 * kSide, kRow)]];
+    _cell.contentConfiguration = i.contentConfiguration ?: i.defaultContentConfiguration;
+    _cell.backgroundConfiguration = i.backgroundConfiguration ?: i.defaultBackgroundConfiguration;
+    _cell.accessories = i.accessories;
+    SIMListRow r = {0};
+    r.on = YES; r.look = UICollectionLayoutListAppearanceSidebar;
+    _cell.simRow = r;
+    _cell.selected = s;
+    self.selected = s;
+    self.accessibilityLabel = i.tab ? i.tab.title : i.action.title;
+    self.accessibilityIdentifier = i.tab.identifier;
+  }
+  return self;
+}
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (CGFloat)simHeightFor:(CGFloat)w {
+  UICollectionViewLayoutAttributes *a = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  a.size = CGSizeMake(w, kRow); a.simSelfHeight = YES;
+  return MAX(kRow, [_cell preferredLayoutAttributesFittingAttributes:a].size.height);
+}
+- (void)layoutSubviews { [super layoutSubviews]; _cell.frame = self.bounds; }
+// Buttons inside the row get their own touches.
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return !v || [v isKindOfClass:[UIControl class]] ? v : self; }
+@end
+// Below the tabs of a group.
+@interface _UITabSidebarAction : UIControl
+@property(nonatomic, strong) UIAction *action;
+@end
+@implementation _UITabSidebarAction { UILabel *_label; UIImageView *_icon; }
+- (instancetype)initWithAction:(UIAction *)a {
+  if ((self = [super initWithFrame:CGRectZero])) {
+    _action = a;
+    self.enabled = !(a.attributes & UIMenuElementAttributesDisabled);
+    [self addSubview:_icon = [[UIImageView alloc] initWithImage:a.image]];
+    _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightRegular scale:UIImageSymbolScaleLarge];
+    _icon.contentMode = UIViewContentModeCenter;
+    [self addSubview:_label = [UILabel new]];
+    _label.text = a.title; _label.font = [UIFont systemFontOfSize:17];
+    self.accessibilityLabel = a.title;
+    [self tintColorDidChange];
+  }
+  return self;
+}
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (void)tintColorDidChange { [super tintColorDidChange]; _label.textColor = self.enabled ? self.tintColor : UIColor.tertiaryLabelColor; _icon.tintColor = self.enabled ? nil : UIColor.tertiaryLabelColor; }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGSize z = self.bounds.size, l = _label.intrinsicContentSize;
+  CGFloat in = Glass() ? 8 : 0;
+  _icon.frame = CGRectMake(in, 0, 44, z.height);
+  _label.frame = CGRectMake((_action.image ? 46 : 8) + in, 12, MAX(0, MIN(l.width, z.width - 54 - in)), l.height);
+  if (self.simRTL) [self simMirrorParts:@[ _icon, _label ]];
+}
+@end
 // Above the tabs of a group. A tap folds them away.
 @interface _UITabSidebarHeader : UIControl
 @property(nonatomic) BOOL folded;
+@property(nonatomic, strong) UITabGroup *destination;  // chosen by a tap on the title
 @end
 @implementation _UITabSidebarHeader { UILabel *_label; UIImageView *_arrow; }
 - (instancetype)initWithTitle:(NSString *)t {
@@ -214,11 +324,11 @@ static const CGFloat kRow = 44, kSide = 16;
 @end
 
 // Measured on an 11-inch iPad with iOS 18.0 and 27.2. Over the page when the iPad is upright, beside it when it is on its side.
-@implementation SIMTabSidebar { UIScrollView *_list; UIButton *_button, *_edit; UIView *_line; NSArray<SIMGlassView *> *_glass; NSMutableArray<UIView *> *_parts; NSMutableSet<NSString *> *_folded; NSArray<UITab *> *_tabs; UITab *_selected; }
+@implementation SIMTabSidebar { UIScrollView *_list; UIButton *_button, *_edit; UIView *_line; NSArray<SIMGlassView *> *_glass; NSMutableArray<UIView *> *_parts; UIView *_above, *_below, *_bottom; NSMutableSet<NSString *> *_seen; NSMutableSet<NSString *> *_folded; NSArray<UITab *> *_tabs; UITab *_selected; }
 + (CGFloat)width { return kSidebar; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
-    _parts = [NSMutableArray new]; _folded = [NSMutableSet new];
+    _parts = [NSMutableArray new]; _folded = [NSMutableSet new]; _seen = [NSMutableSet new];
     [self addSubview:_list = [UIScrollView new]];
     _list.alwaysBounceVertical = YES;
     __weak SIMTabSidebar *me = self;
@@ -254,30 +364,105 @@ static const CGFloat kRow = 44, kSide = 16;
   NSMutableArray<UITabGroup *> *groups = [NSMutableArray new];
   for (UITab *t in tabs) {
     if (t.hidden) continue;
-    if ([t isKindOfClass:[UITabGroup class]]) [groups addObject:(UITabGroup *)t]; else [self simAdd:t];
+    UITabGroup *g = [t isKindOfClass:[UITabGroup class]] ? (UITabGroup *)t : nil;
+    if (!g) [self simAdd:t];
+    else if (g.sidebarAppearance == UITabGroupSidebarAppearanceInline) [self simAddChildren:g];
+    else [groups addObject:g];
   }
   for (UITabGroup *g in groups) {
+    if (![_seen containsObject:g.identifier]) { [_seen addObject:g.identifier]; if (g.collapsedByDefault) [_folded addObject:g.identifier]; }
     _UITabSidebarHeader *h = [[_UITabSidebarHeader alloc] initWithTitle:g.title];
     h.folded = [_folded containsObject:g.identifier];
-    [h addTarget:self action:@selector(simFold:) forControlEvents:UIControlEventTouchUpInside];
+    [h addTarget:self action:@selector(simHeader:event:) forControlEvents:UIControlEventTouchUpInside];
+    if (g.sidebarDestination) h.destination = g;
     h.accessibilityIdentifier = g.identifier;
     [_list addSubview:h]; [_parts addObject:h];
-    if (!h.folded) for (UITab *t in g.children) if (!t.hidden) [self simAdd:t];
+    if (!h.folded) [self simAddChildren:g];
   }
   [self setNeedsLayout];
 }
+- (void)simAddChildren:(UITabGroup *)g {
+  for (UITab *t in g.displayOrder) {
+    if (t.hidden) continue;
+    if ([t isKindOfClass:[UITabGroup class]] && ((UITabGroup *)t).sidebarAppearance == UITabGroupSidebarAppearanceInline) [self simAddChildren:(UITabGroup *)t];
+    else [self simAdd:t];
+  }
+  for (UIAction *a in g.sidebarActions) {
+    if (a.attributes & UIMenuElementAttributesHidden) continue;
+    UIControl *r = [self simOwn:nil action:a] ?: [[_UITabSidebarAction alloc] initWithAction:a];
+    [r addTarget:self action:@selector(simAct:) forControlEvents:UIControlEventTouchUpInside];
+    [_list addSubview:r]; [_parts addObject:r];
+  }
+}
+- (void)simAct:(UIControl *)r { UIAction *a = [r isKindOfClass:[_UITabSidebarAction class]] ? ((_UITabSidebarAction *)r).action : ((_UITabSidebarOwnRow *)r).item.action; [a performWithSender:r target:nil]; }
+// Nil where the app leaves the look to the system.
+- (_UITabSidebarOwnRow *)simOwn:(UITab *)t action:(UIAction *)a {
+  UITabBarControllerSidebar *s = _owner.sidebar;
+  id<UITabBarControllerSidebarDelegate> d = s.delegate;
+  BOOL makes = [d respondsToSelector:@selector(tabBarController:sidebar:itemForRequest:)], updates = [d respondsToSelector:@selector(tabBarController:sidebar:updateItem:)];
+  if (!makes && !updates) return nil;
+  UITabSidebarItemRequest *r = [UITabSidebarItemRequest new];
+  r.tab = t; r.action = a;
+  UITabSidebarItem *i = makes ? [d tabBarController:_owner sidebar:s itemForRequest:r] : [UITabSidebarItem itemFromRequest:r];
+  i.configurationState = [[UICellConfigurationState alloc] initWithTraitCollection:self.traitCollection];
+  i.configurationState.selected = t && t == _selected;
+  if (updates) [d tabBarController:_owner sidebar:s updateItem:i];
+  if (!i.contentConfiguration && !i.backgroundConfiguration && !i.accessories.count) return nil;
+  return [[_UITabSidebarOwnRow alloc] initWithItem:i selected:i.configurationState.selected];
+}
+- (UITab *)simTabOf:(UIView *)r { return [r isKindOfClass:[_UITabSidebarRow class]] ? ((_UITabSidebarRow *)r).tab : [r isKindOfClass:[_UITabSidebarOwnRow class]] ? ((_UITabSidebarOwnRow *)r).item.tab : nil; }
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
+  UITab *t = [self simTabOf:i.view];
+  return t ? [_owner.sidebar.delegate tabBarController:_owner sidebar:_owner.sidebar contextMenuConfigurationForTab:t] : nil;
+}
+// The app's views above and below the rows, and the one that stays at the bottom.
+- (void)simEnds {
+  [_above removeFromSuperview]; [_below removeFromSuperview]; [_bottom removeFromSuperview];
+  UITabBarControllerSidebar *s = _owner.sidebar;
+  _above = [s.headerContentConfiguration makeContentView]; _below = [s.footerContentConfiguration makeContentView]; _bottom = s.bottomBarView;
+  if (_above) [_list addSubview:_above];
+  if (_below) [_list addSubview:_below];
+  if (_bottom) [self addSubview:_bottom];
+  [self setNeedsLayout];
+}
+static CGFloat Fits(UIView *v, CGFloat w) {
+  if ([v isKindOfClass:[UIListContentView class]]) return ceil(SIMFitHeight(v, w));
+  return ceil([v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height);
+}
+- (void)simScrollTo:(CGFloat)y animated:(BOOL)a {
+  [self layoutIfNeeded];
+  UIEdgeInsets i = _list.adjustedContentInset;
+  CGFloat end = MAX(-i.top, _list.contentSize.height + i.bottom - _list.bounds.size.height);
+  [_list setContentOffset:CGPointMake(0, MIN(end, MAX(-i.top, y - i.top))) animated:a];
+}
+- (void)simScrollToTab:(UITab *)t animated:(BOOL)a {
+  [self layoutIfNeeded];
+  for (UIView *v in _parts) if ([self simTabOf:v] == t) [_list scrollRectToVisible:v.frame animated:a];
+}
 - (void)simAdd:(UITab *)t {
+  UIControl *own = [self simOwn:t action:nil];
+  if (own) [own addTarget:self action:@selector(simTap:) forControlEvents:UIControlEventTouchUpInside];
+  if (own) { [_list addSubview:own]; [_parts addObject:own]; [self simMenu:own]; return; }
   _UITabSidebarRow *r = [[_UITabSidebarRow alloc] initWithTab:t];
   r.selected = t == _selected;
   [r addTarget:self action:@selector(simTap:) forControlEvents:UIControlEventTouchUpInside];
   [_list addSubview:r]; [_parts addObject:r];
+  [self simMenu:r];
+}
+- (void)simMenu:(UIView *)r {
+  if ([_owner.sidebar.delegate respondsToSelector:@selector(tabBarController:sidebar:contextMenuConfigurationForTab:)]) [r addInteraction:[[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
+}
+- (void)simHeader:(_UITabSidebarHeader *)h event:(UIEvent *)e {
+  CGFloat x = [e.allTouches.anyObject locationInView:h].x, w = h.bounds.size.width;
+  BOOL arrow = self.simRTL ? x < kRow : x > w - kRow;
+  if (h.destination && !(e && arrow)) { if (_tapped) _tapped(h.destination); } else [self simFold:h];
 }
 - (void)simFold:(_UITabSidebarHeader *)h {
   NSString *n = h.accessibilityIdentifier;
   if ([_folded containsObject:n]) [_folded removeObject:n]; else [_folded addObject:n];
   [self showTabs:_tabs selected:_selected];
 }
-- (void)simTap:(_UITabSidebarRow *)r { if (_tapped) _tapped(r.tab); }
+- (void)simTap:(UIView *)r { if (_tapped) _tapped([self simTabOf:r]); }
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize z = self.bounds.size;
@@ -292,11 +477,19 @@ static const CGFloat kRow = 44, kSide = 16;
     y = 9;
   }
   _list.frame = CGRectMake(0, top + bar, z.width, MAX(0, z.height - top - bar));
+  if (_bottom) {
+    CGFloat h = Fits(_bottom, z.width), safe = self.safeAreaInsets.bottom;
+    _bottom.frame = CGRectMake(0, z.height - safe - h, z.width, h);
+    _list.contentInset = UIEdgeInsetsMake(0, 0, h, 0);
+  } else _list.contentInset = UIEdgeInsetsZero;
+  if (_above) { CGFloat w = z.width - 2 * kSide, h = Fits(_above, w); _above.frame = CGRectMake(kSide, y, w, h); y += h; }
   for (UIView *v in _parts) {
     if ([v isKindOfClass:[_UITabSidebarHeader class]]) y += 10;
-    v.frame = CGRectMake(kSide + (Glass() ? 4 : 0), y, z.width - 2 * kSide - (Glass() ? 4 : 0), kRow);
-    y += kRow;
+    CGFloat w = z.width - 2 * kSide - (Glass() ? 4 : 0), h = [v isKindOfClass:[_UITabSidebarOwnRow class]] ? [(_UITabSidebarOwnRow *)v simHeightFor:w] : kRow;
+    v.frame = CGRectMake(kSide + (Glass() ? 4 : 0), y, w, h);
+    y += h;
   }
+  if (_below) { CGFloat w = z.width - 2 * kSide, h = Fits(_below, w); _below.frame = CGRectMake(kSide, y, w, h); y += h; }
   _list.contentSize = CGSizeMake(z.width, y);
   _line.frame = CGRectMake(z.width - px, 0, px, z.height);
   _line.hidden = _covers || Glass();

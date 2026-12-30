@@ -9433,6 +9433,114 @@ static void Window(CGFloat width) {
   SIMHostAdvance(0.1);
 }
 // An app gets a narrower part of the screen, and all of it again.
+static UIView *Labelled(UIView *v, NSString *n, Class c) {
+  if ([v.accessibilityLabel isEqual:n] && [v isKindOfClass:c] && !v.hidden) return v;
+  for (UIView *s in v.subviews) { UIView *f = Labelled(s, n, c); if (f) return f; }
+  return nil;
+}
+@interface SidebarOwner : NSObject <UITabBarControllerSidebarDelegate, UITabBarControllerDelegate>
+@property(nonatomic) NSMutableArray<NSString *> *seen;
+@end
+@implementation SidebarOwner
+- (void)tabBarController:(UITabBarController *)t sidebarAvailabilityDidChange:(UITabBarControllerSidebar *)s { [_seen addObject:s.available ? @"there" : @"gone"]; }
+- (void)tabBarController:(UITabBarController *)t sidebarVisibilityWillChange:(UITabBarControllerSidebar *)s animator:(id<UITabBarControllerSidebarAnimating>)a {
+  [a addAnimations:^{ [self->_seen addObject:s.hidden ? @"closing" : @"opening"]; }];
+  [a addCompletion:^{ [self->_seen addObject:@"done"]; }];
+}
+- (UITabSidebarItem *)tabBarController:(UITabBarController *)t sidebar:(UITabBarControllerSidebar *)s itemForRequest:(UITabSidebarItemRequest *)r {
+  UITabSidebarItem *i = [UITabSidebarItem itemFromRequest:r];
+  if (![r.tab.identifier isEqual:@"own"]) return i;
+  UIListContentConfiguration *c = i.defaultContentConfiguration;
+  c.text = @"Changed"; c.secondaryText = @"Two lines";
+  i.contentConfiguration = c;
+  return i;
+}
+@end
+static void TestTabSidebar(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UITab *(^tab)(NSString *, UITabPlacement) = ^(NSString *n, UITabPlacement p) {
+    UITab *t = [[UITab alloc] initWithTitle:n.capitalizedString image:[UIImage systemImageNamed:@"star"] identifier:n viewControllerProvider:^UIViewController *(UITab *_) { return [UIViewController new]; }];
+    t.preferredPlacement = p;
+    return t;
+  };
+  UITab *home = tab(@"home", UITabPlacementAutomatic), *pinned = tab(@"pinned", UITabPlacementPinned), *fixed = tab(@"fixed", UITabPlacementFixed), *only = tab(@"only", UITabPlacementSidebarOnly), *own = tab(@"own", UITabPlacementOptional);
+  __block int added = 0;
+  UITabGroup *group = [[UITabGroup alloc] initWithTitle:@"Group" image:nil identifier:@"group" children:@[ tab(@"a", 0), tab(@"b", 0) ] viewControllerProvider:^UIViewController *(UITab *_) { return [UIViewController new]; }];
+  group.displayOrderIdentifiers = @[ @"b" ];
+  group.sidebarActions = @[ [UIAction actionWithTitle:@"Add" image:nil identifier:nil handler:^(UIAction *_) { added++; }] ];
+  group.sidebarDestination = YES;
+  UITabGroup *closed = [[UITabGroup alloc] initWithTitle:@"Closed" image:nil identifier:@"closed" children:@[ tab(@"c", 0) ] viewControllerProvider:nil];
+  closed.collapsedByDefault = YES;
+  UITabGroup *in = [[UITabGroup alloc] initWithTitle:@"Inline" image:nil identifier:@"inline" children:@[ tab(@"d", 0) ] viewControllerProvider:nil];
+  in.sidebarAppearance = UITabGroupSidebarAppearanceInline;
+  CHECK([group.displayOrder[0].identifier isEqual:@"b"] && group.displayOrder.count == 2);
+  UITabBarController *t = [[UITabBarController alloc] initWithTabs:@[ home, pinned, fixed, only, own, group, closed, in ]];
+  t.mode = UITabBarControllerModeTabSidebar;
+  SidebarOwner *owner = [SidebarOwner new];
+  owner.seen = [NSMutableArray new];
+  t.sidebar.delegate = owner;
+  UIListContentConfiguration *top = [UIListContentConfiguration sidebarHeaderConfiguration];
+  top.text = @"Above";
+  t.sidebar.headerContentConfiguration = top;
+  UILabel *bottom = [UILabel new];
+  bottom.text = @"Bottom"; bottom.accessibilityLabel = @"Bottom";
+  t.sidebar.bottomBarView = bottom;
+  CHECK(!t.sidebar.available);
+  w.rootViewController = t;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  CHECK(t.sidebar.available && t.sidebar.hidden && [owner.seen isEqual:@[ @"there" ]]);
+  // Told what to do only now
+  t.mode = UITabBarControllerModeTabBar;
+  CHECK(!t.sidebar.available && !Labelled(t.view, @"Toggle sidebar", UIButton.class));
+  t.mode = UITabBarControllerModeTabSidebar;
+  CHECK(t.sidebar.available && Labelled(t.view, @"Toggle sidebar", UIButton.class) && t.sidebar.hidden);
+  [owner.seen setArray:@[ @"there" ]];
+  SIMHostAdvance(0.1);
+  Class bar = NSClassFromString(@"_UITopTab"), row = NSClassFromString(@"_UITabSidebarRow"), head = NSClassFromString(@"_UITabSidebarHeader"), act = NSClassFromString(@"_UITabSidebarAction");
+  CGFloat (^at)(NSString *) = ^(NSString *n) { UIView *v = Labelled(t.view, n, bar); return v ? v.frame.origin.x : -1; };
+  CHECK(at(@"Fixed") > 0 && at(@"Fixed") < at(@"Home") && at(@"Home") < at(@"Group") && at(@"Group") < at(@"Pinned") && at(@"Only") < 0 && at(@"Own") < 0);
+  CHECK(Labelled(t.view, @"Pinned", bar).bounds.size.width < 50 && home.hasVisiblePlacement);
+  t.sidebar.hidden = NO;
+  SIMHostAdvance(1);
+  CHECK([owner.seen isEqual:(@[ @"there", @"opening", @"done" ])], "%s", [owner.seen componentsJoinedByString:@" "].UTF8String);
+  UIView *b = Labelled(t.view, @"B", row), *a = Labelled(t.view, @"A", row), *add = Labelled(t.view, @"Add", act);
+  CHECK(b && a && b.frame.origin.y < a.frame.origin.y && add.frame.origin.y > a.frame.origin.y);
+  CHECK(!Labelled(t.view, @"C", row) && Labelled(t.view, @"D", row) && !Labelled(t.view, @"Inline", head) && Labelled(t.view, @"Closed", head));
+  UIView *mine = Labelled(t.view, @"Own", NSClassFromString(@"_UITabSidebarOwnRow"));
+  CHECK(mine.bounds.size.height > 44 && !Labelled(t.view, @"Own", row), "%g", mine.bounds.size.height);
+  CHECK(Labelled(t.view, @"Home", row).frame.origin.y > 20 && CGRectGetMaxY([bottom convertRect:bottom.bounds toView:w]) == w.bounds.size.height - w.safeAreaInsets.bottom);
+  [(UIControl *)add sendActionsForControlEvents:UIControlEventTouchUpInside];
+  CHECK(added == 1);
+  [(UIControl *)Labelled(t.view, @"Closed", head) sendActionsForControlEvents:UIControlEventTouchUpInside];
+  CHECK(Labelled(t.view, @"C", row));
+  // The bar has the tab that is shown, whatever its placement.
+  [(UIControl *)Labelled(t.view, @"Only", row) sendActionsForControlEvents:UIControlEventTouchUpInside];
+  SIMHostAdvance(1);
+  CHECK(t.selectedTab == only && at(@"Only") > 0 && t.sidebar.hidden);
+  t.selectedTab = group.children[0];
+  [(UIControl *)Labelled(t.view, @"Group", head) sendActionsForControlEvents:UIControlEventTouchUpInside];
+  CHECK(t.selectedTab == group && at(@"Only") < 0);
+  [t performBatchUpdates:^{ home.hidden = YES; fixed.hidden = YES; CHECK(at(@"Home") >= 0); }];
+  CHECK(at(@"Home") < 0 && at(@"Fixed") < 0);
+  // Names that don't fit scroll, and the chosen one is in view.
+  NSMutableArray *many = [NSMutableArray new];
+  for (int i = 0; i < 12; i++) [many addObject:tab([NSString stringWithFormat:@"number %d", i], 0)];
+  [many addObject:pinned];
+  t.tabs = many;
+  t.selectedTab = many[11];
+  SIMHostAdvance(0.1);
+  UIView *last = Labelled(t.view, @"Number 11", bar), *icon = Labelled(t.view, @"Pinned", bar);
+  UIScrollView *strip = (UIScrollView *)last.superview;
+  CHECK([strip isKindOfClass:UIScrollView.class] && strip.contentOffset.x > 0 && CGRectContainsRect(strip.bounds, last.frame) && icon.superview == strip.superview && icon.frame.origin.x >= CGRectGetMaxX(strip.frame));
+  // Beside the page, also upright
+  t.sidebar.preferredLayout = UITabBarControllerSidebarLayoutTile;
+  t.sidebar.preferredPlacement = UITabBarControllerSidebarPlacementSidebar;
+  SIMHostAdvance(0.1);
+  CHECK(!t.sidebar.hidden && t.selectedViewController.view.safeAreaInsets.left >= 280, "%g", t.selectedViewController.view.safeAreaInsets.left);
+  [t.sidebar scrollToTab:many[11] animated:NO];
+  w.hidden = YES;
+}
 static void TestPadWindows(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
@@ -9806,6 +9914,7 @@ int main(int argc, char **argv) {
       SIMHostSetDevice(gPad);
       SIMHostLaunch(nil);
       TestPadWindows();
+      TestTabSidebar();
       printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
       return gFailures ? 1 : 0;
     }
