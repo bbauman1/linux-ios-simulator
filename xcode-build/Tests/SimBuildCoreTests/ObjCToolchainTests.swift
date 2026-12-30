@@ -23,10 +23,10 @@ import Testing
         #expect(!roots.isEmpty)
         #expect(throws: SimBuildError.self) { try toolchain().forObjectiveC(graph: graph, roots: roots) }
         #expect(throws: SimBuildError.self) { try toolchain(fetch: ["false"]).forObjectiveC(graph: graph, roots: roots) }
-        // Fetched once, and then used.
+        // The command may have a lot to say, but only its file counts.
         let fetch = ["sh", "-c", "mkdir -p \"$0\"; echo '{\"objcInterop\": true, \"swiftc\": \"other\"}' > \"$0/toolchain.json\"", folder]
         #expect(try toolchain(fetch: fetch).forObjectiveC(graph: graph, roots: roots)?.swiftc == "other")
-        let other = try #require(try toolchain(fetch: ["false"]).forObjectiveC(graph: graph, roots: roots))
+        let other = try #require(try toolchain().forObjectiveC(graph: graph, roots: roots))
         #expect(try other.forObjectiveC(graph: graph, roots: roots) == nil)
         #expect(try Toolchain().forObjectiveC(graph: graph, roots: roots) == nil)
     }
