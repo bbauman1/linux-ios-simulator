@@ -8,9 +8,9 @@
 // Heights and looks follow published descriptions of iOS 18 and iOS 26. They
 // have not been measured against Apple's simulator yet.
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
-// 32 points on a phone on its side, from memory.
+// A phone on its side, where titles are always small.
 static BOOL Low(void) { return SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
-static CGFloat BarHeight(void) { return Glass() ? 54 : Low() ? 32 : 44; }
+static CGFloat BarHeight(void) { return Glass() ? 54 : 44; }
 static const CGFloat kFloatingSearch = 42 /* as far as the top of the field */, kPushTime = 0.35;
 // The field itself, and with the space around it.
 static CGFloat FieldHeight(void) { return SIMSystemVersion() >= 26 ? 44 : 36; }

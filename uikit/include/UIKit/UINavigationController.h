@@ -75,11 +75,11 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @class UIDocumentProperties, UIActivityViewController, UINavigationItem;
 @protocol UIDragSession;
 @protocol UINavigationItemRenameDelegate <NSObject>
-- (void)navigationItem:(UINavigationItem *)navigationItem didEndRenamingWithTitle:(NSString *)title;
+- (void)navigationItem:(UINavigationItem *)navigationItem didEndRenamingWithTitle:(NSString *)title NS_SWIFT_NAME(navigationItem(_:didEndRenamingWith:));
 @optional
 - (BOOL)navigationItemShouldBeginRenaming:(UINavigationItem *)navigationItem;
 - (NSString *)navigationItem:(UINavigationItem *)navigationItem willBeginRenamingWithSuggestedTitle:(NSString *)title selectedRange:(inout NSRange *)selectedRange;
-- (BOOL)navigationItem:(UINavigationItem *)navigationItem shouldEndRenamingWithTitle:(NSString *)title;
+- (BOOL)navigationItem:(UINavigationItem *)navigationItem shouldEndRenamingWithTitle:(NSString *)title NS_SWIFT_NAME(navigationItem(_:shouldEndRenamingWith:));
 @end
 @interface UIDocumentProperties : NSObject
 - (instancetype)initWithURL:(NSURL *)url;

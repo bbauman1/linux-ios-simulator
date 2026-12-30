@@ -127,8 +127,8 @@ Each of these has a test in `tests/main.m`:
 - Keys: `UIPress.key`, key commands with modifiers, and the standard editing commands. The host sends them as `cmd+shift+z`
 - Badges on bar buttons and ticks on sliders. Their looks are from memory of iOS
 - `CATextLayer`, `CAScrollLayer`, and `CATiledLayer`, which draws only the tiles in view and draws them on the main thread
-- Phones on their side: bars, rows, inset groups and compositional layouts stay clear of the sides. The 32 point bar and
-  hidden large titles are from memory
+- Phones on their side: bars, rows, inset groups and compositional layouts stay clear of the sides. Compared with
+  Apple's iOS 18
 - `NSTextList` gives markers, but text views don't draw them. The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout

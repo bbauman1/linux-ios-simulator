@@ -5465,7 +5465,7 @@ static void TestSideways(NSString *dir) {
     CHECK(AtAbout(c.frame.size.width, grouped ? 694 : 852));
     CHECK(AtAbout(h.origin.x, 59));
     CHECK(AtAbout(s.origin.x, 59) && AtAbout(s.size.width, 734));
-    CHECK(AtAbout(n.navigationBar.bounds.size.height, 32 + 52));
+    CHECK(AtAbout(n.navigationBar.bounds.size.height, 44 + 52));
     CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:grouped ? @"sideways-grouped.png" : @"sideways-plain.png"]));
   }
   w.hidden = YES;

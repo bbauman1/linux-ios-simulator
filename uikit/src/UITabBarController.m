@@ -52,15 +52,18 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 
 @interface _UITabBarButton : UIControl
 @end
+// Measured on iOS 18.0 with the store on a phone on its side: a bar of 32 points, with each title beside its symbol.
+static BOOL Low(void) { return !Glass() && SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
+static CGFloat TabHeight(void) { return Low() ? 32 : 49; }
 @implementation _UITabBarButton { @package BOOL _folded, _gone; UITabBarItem *_item; UIImageView *_icon; UILabel *_label, *_badge; UIView *_dot; }
 - (instancetype)initWithItem:(UITabBarItem *)item {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = item;
     _icon = [UIImageView new];
-    _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
+    _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:Low() ? 13 : 18 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
     _label = [UILabel new];
     _label.text = item.title;
-    _label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
+    _label.font = Low() ? [UIFont systemFontOfSize:13] : [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
     _icon.contentMode = UIViewContentModeScaleAspectFit;  // imageInsets can make the frame another shape
     [self addSubview:_icon];
     [self addSubview:_label];
@@ -90,6 +93,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
   SIMBlendOnGlass(_icon, Glass() && on && self.enabled, NO);
   SIMBlendOnGlass(_label, Glass() && on && self.enabled, NO);
   _icon.image = on && _item.selectedImage ? _item.selectedImage : Glass() ? _item.image.simFilled : _item.image;
+  if (Low() && _item.landscapeImagePhone) _icon.image = _item.landscapeImagePhone;
   _icon.tintColor = _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : on ? tint : other;
   UIControlState state = !self.enabled ? UIControlStateDisabled : on ? UIControlStateSelected : UIControlStateNormal;
   UITabBarItemStateAppearance *part = [look simState:state];
@@ -113,6 +117,13 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
   _icon.frame = UIEdgeInsetsInsetRect(CGRectMake(x, round((y - i.height / 2) * k) / k, i.width, i.height), _item.imageInsets);
   t.width = MIN(t.width, self.bounds.size.width);
   _label.frame = CGRectMake(round((mid - t.width / 2) * k) / k, round(((Glass() ? 41 : 40.5) - t.height / 2) * k) / k, t.width, t.height);
+  if (Low()) {
+    CGFloat all = i.width + (i.width > 0 && t.width > 0 ? 6 : 0) + t.width, at = mid - all / 2;
+    _icon.frame = UIEdgeInsetsInsetRect(CGRectMake(round(at * k) / k, round((15 - i.height / 2) * k) / k, i.width, i.height), _item.landscapeImagePhoneInsets);
+    _label.frame = CGRectMake(round((mid + all / 2 - t.width) * k) / k, round((15 - t.height / 2) * k) / k, t.width, t.height);
+    if (self.simRTL) [self simMirrorParts:@[ _icon, _label ]];
+    mid = CGRectGetMaxX(_icon.frame) - 11;
+  }
   CGSize b = _badge.intrinsicContentSize;
   CGFloat w = MAX(18, b.width + 10);
   _dot.frame = CGRectMake(round((mid + 11) * k) / k, 2, w, 18);
@@ -391,8 +402,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     sr_layer_set_number(self->_bar.layer.srLayer, SR_GLASS_SPACING, 0);
   }];
 }
-- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 49 + (self.window ? self.window.safeAreaInsets.bottom : SIMScreenSafeArea().bottom)); }
-- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 49); }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, TabHeight() + (self.window ? self.window.safeAreaInsets.bottom : SIMScreenSafeArea().bottom)); }
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, TabHeight()); }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITabBar]; }]; }
 - (void)simPlaceUITabBar {
   [super layoutSubviews];
@@ -441,10 +452,11 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _line.frame = CGRectMake(0, -1 / UIScreen.mainScreen.scale, w, 1 / UIScreen.mainScreen.scale);
   UIEdgeInsets e = self.safeAreaInsets;
   w -= e.left + e.right;
-  CGFloat slot = n ? w / n : w;
+  CGFloat slot = n ? w / n : w, x = e.left;
+  if (Low() && slot > 300) { slot = 300; x = (self.bounds.size.width - slot * n) / 2; }  // seen with two tabs
   for (NSUInteger i = 0; i < n; i++) {
-    CGFloat a = e.left + round(slot * i + 2), b = e.left + round(slot * (i + 1) - 2);
-    _buttons[i].frame = CGRectMake(a, 1, b - a, MIN(48, h));
+    CGFloat a = x + round(slot * i + 2), b = x + round(slot * (i + 1) - 2);
+    _buttons[i].frame = CGRectMake(a, 1, b - a, MIN(TabHeight() - 1, h));
   }
 }
 - (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { 
@@ -604,7 +616,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   self.view = v;
   [self simShow];
 }
-- (CGFloat)simBarHeight { return _tabBarHidden ? 0 : 49 + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
+- (CGFloat)simBarHeight { return _tabBarHidden ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
 - (CGFloat)simSearchFold { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.simFront; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
@@ -817,7 +829,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 #pragma mark Bar
 - (void)simPlaceBar {
   UIView *in = _tabBar.superview;
-  CGFloat h = 49 + (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom);
+  CGFloat h = TabHeight() + (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom);
   _tabBar.frame = CGRectMake(0, in.bounds.size.height - h, in.bounds.size.width, h);
 }
 - (void)simCarryBar:(UIView *)page {
