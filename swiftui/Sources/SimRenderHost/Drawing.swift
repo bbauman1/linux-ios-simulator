@@ -117,7 +117,14 @@ import Foundation
             }
             layers += 1
         }
-        if node.mask != nil {
+        if let mask = node.mask {
+            // One plain shape clips the layer, which saves a second one for the mask.
+            if let (shape, at) = Self.plainShape(mask) {
+                sr_context_translate(context, Double(at.x), Double(at.y))
+                if case .shape(let path, _, let drawing) = shape.content { withPath(path) { sr_context_clip_path(context, $0, drawing.evenOdd) } }
+                sr_context_translate(context, -Double(at.x), -Double(at.y))
+                node.mask = nil
+            }
             sr_context_begin_layer(context)
             layers += 1
         }
@@ -190,6 +197,22 @@ import Foundation
         case .destinationAtop: SR_BLEND_DESTINATION_ATOP
         case .xor: SR_BLEND_XOR
         }
+    }
+    /// The only thing drawn, if that is one filled, opaque shape, and where it is.
+    private static func plainShape(_ nodes: [RenderNode]) -> (RenderNode, CGPoint)? {
+        var nodes = nodes, at = CGPoint.zero
+        while nodes.count == 1, let node = nodes.first {
+            guard node.opacity == 1, node.transforms.isEmpty, node.clip == nil, node.mask == nil, node.shadow == nil, node.blurRadius == 0, node.colors == nil,
+                  node.shaders.isEmpty, node.glassBlend == nil, node.compositing == nil, node.blendMode == nil || node.blendMode == .normal else { return nil }
+            at.x += node.frame.minX
+            at.y += node.frame.minY
+            switch node.content {
+            case .group: nodes = node.children
+            case .shape(_, .color(let c), let drawing): return c.opacity == 1 && drawing.stroke == nil && node.children.isEmpty ? (node, at) : nil
+            default: return nil
+            }
+        }
+        return nil
     }
     private func hasMaterial(_ node: RenderNode) -> Bool {
         if case .shape(_, .material, _) = node.content { return true }
@@ -357,7 +380,7 @@ import Foundation
         sr_context_save(context)
         sr_context_set_blend_mode(context, SR_BLEND_SOURCE_ATOP)
         sr_context_begin_layer(context)
-        gradient(paint, size, context)
+        gradient(paint.perceptual, size, context)
         sr_context_end_layer(context)
         sr_context_restore(context)
         sr_context_end_layer(context)
@@ -499,7 +522,7 @@ extension SrRect {
             var text: String?
             init(from decoder: Decoder) throws { text = try? decoder.singleValueContainer().decode(String.self) }
         }
-        var images: [String: ImageEntry]?, colors: [String: [ColorEntry]]?
+        var images: [String: ImageEntry]?, colors: [String: [ColorEntry]]?, accentColor: String?
     }
     private let compiled: Compiled?, compiledFolder: URL, isDark: Bool
     init(folder: URL?, scale: CGFloat, isDark: Bool) {
@@ -539,6 +562,7 @@ extension SrRect {
         return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.scale ?? 1) }
     }
     func color(_ name: String, isDark: Bool) -> SwiftUI.Color.Resolved? {
+        let name = name == SwiftUI.Color.accentName ? compiled?.accentColor ?? "" : name
         let choices = (compiled?.colors?[name] ?? []).compactMap { c in rank(c.traits, isDark: isDark).map { (c, $0) } }
         guard let entry = choices.max(by: { $0.1 < $1.1 })?.0, let c = entry.components, c.count == 4 else { return nil }
         let space: SwiftUI.Color.RGBColorSpace = entry.space == "display-p3" ? .displayP3 : entry.space == "extended-linear-srgb" ? .sRGBLinear : .sRGB
