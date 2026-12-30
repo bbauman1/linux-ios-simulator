@@ -17,7 +17,8 @@ struct TypeInfo { var isClass = false, isGeneric = false; var names: Set<String>
 
 let removed: Set<String> = ["objc", "objcMembers", "nonobjc", "IBAction", "IBOutlet", "IBInspectable", "IBDesignable", "IBSegueAction", "GKInspectable"]
 
-let uikitNames: Set<String> = ["NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow"]
+let uikitNames: Set<String> = ["NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow",
+  "keyboardType", "textContentType"]  // modifiers with types of UIKit
 
 func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 /// The name that Swift gives a method in Objective-C.
@@ -297,7 +298,7 @@ for (f, bytes, tree, types) in parsed {
     // Selector is in Foundation at Apple
     let wantsUIKit = r.usesUIKitNames && r.imports.contains("SwiftUI") || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI"])
     // These bring UIKit with them, so their delegates can be written without importing it
-    let bringUIKit: Set = ["AuthenticationServices", "AVKit", "MediaPlayer", "MessageUI", "PhotosUI", "QuickLook", "SafariServices", "WebKit"]
+    let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
     let usesUIKit = text.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.values.contains { !$0.actions.isEmpty }
     let importsIt = wantsUIKit && !r.imports.contains("UIKit") ? "\n\(r.access)import UIKit\n" : ""
     var more = usesUIKit ? table(types, all, file: name) : ""

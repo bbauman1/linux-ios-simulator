@@ -319,7 +319,7 @@ final class TextInputNode: EvaluatingNode {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
-                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline) }, geometry: TextGeometry())
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             // The first field of an alert is ready for typing.
             if env.isInAlert { host.scheduleAfterLayout { [weak self] in if let self, isMounted { host.focusFirst(input) } } }

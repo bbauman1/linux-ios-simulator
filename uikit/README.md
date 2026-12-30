@@ -100,6 +100,8 @@ Each of these has a test in `tests/main.m`:
 - The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged, and there is no sidebar
 - `UIFindInteraction` with find and replace in text views, `UIPasteControl`, `UIFontPickerViewController` (with this machine's fonts)
   and letters beside a collection view. The looks are from memory of iOS
+- `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without handles to drag or a loupe,
+  and `UIDocumentBrowserViewController` as a plain list. Hover styles, Scribble, canvas feedback and scene activation conditions are kept and do nothing
 - `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
   `UIPageControlProgress`, `UIImageReader`, unwinding through containers, and symbol effects on image views (in Swift, moving the
   whole symbol). The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service
@@ -145,7 +147,7 @@ accessory and input views, `UIToolbar`, the keyboard notifications and `keyboard
 `12-text-uikit` about 1% of a page's pixels differ visibly from iOS 18.0. Text has the edit menu, selection
 handles that drag, and holding to place the caret; the menu leaves out Apple's AutoFill, Look Up and Translate, and there is no
 magnifier. The emoji and dictation keys do nothing, the suggestion
-bar suggests nothing, letters don't pop up under the finger, and iOS 27 gets the same keyboard. Typing on a hardware keyboard
+bar suggests nothing, letters don't pop up under the finger. On iOS 27 it is a piece of glass; how a held key looks there is a guess. Typing on a hardware keyboard
 hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches.
 
 `06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ

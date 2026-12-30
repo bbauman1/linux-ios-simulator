@@ -178,6 +178,14 @@ func _fromAny(_ p: _P?) -> Any? {
     case SO_ATTRIBUTED: return _attributed(p)
     case SO_BOX: return Unmanaged<_Box>.fromOpaque(so_box_context(p)).takeUnretainedValue().value
     case SO_NULL: return NSNull()
+    case SO_VALUE:
+        var n = [Double](repeating: 0, count: 4)
+        switch so_value_geometry(p, &n) {
+        case 4: return NSValue(rect: CGRect(x: n[0], y: n[1], width: n[2], height: n[3]))
+        case 3: return NSValue(size: CGSize(width: n[0], height: n[1]))
+        case 2: return NSValue(point: CGPoint(x: n[0], y: n[1]))
+        default: return _values[so_object_class(p)]?(p) ?? _wrap(p)
+        }
     case SO_NSERROR: return _error(p)
     case SO_TIME_ZONE: return _timeZone(p)
     case SO_LOCALE: return _locale(p)

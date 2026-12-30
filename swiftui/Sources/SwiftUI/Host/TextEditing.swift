@@ -5,6 +5,8 @@ import Foundation
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences
     var isSecure = false, isMultiline = false
+    /// The look of iOS 26 and later.
+    var usesGlass = false
     var hasPad: Bool { [.number, .decimal, .phone].contains(kind) }
 }
 /// Where the text of a field was last drawn. Offsets count characters.
@@ -49,6 +51,7 @@ struct KeyboardTraits: Hashable {
     let shift = StateLocation(Shift.off), showsMenu = StateLocation(false)
     /// What the suggestions are for.
     let word = StateLocation("")
+    let hasText = StateLocation(false)
     /// The buttons above the keyboard, and whether they show anything.
     let bar = StateLocation<[ToolbarEntry]>([]), hasBar = StateLocation(false)
     var showsKeyboard = false { didSet { update() } }
@@ -102,11 +105,13 @@ struct KeyboardTraits: Hashable {
             withAnimation(.keyboard) { viewport.show(place, at: nil) }
         }
     }
+    var textBeforeCaret: String { input == nil ? "" : String(string.prefix(range.lowerBound)) }
     private func refresh() {
         guard let input else { return }
         reveal()
         let before = String(string.prefix(range.lowerBound)), traits = input.traits()
         word.set(traits.isSecure ? "" : String(before.reversed().prefix { $0.isLetter || $0.isNumber || "'’-".contains($0) }.reversed()), transaction: .current)
+        hasText.set(!string.isEmpty, transaction: .current)
         if shift.current != .locked { shift.set(startsCapital(after: before, traits) ? .on : .off, transaction: .current) }
     }
     private func startsCapital(after before: String, _ traits: KeyboardTraits) -> Bool {
@@ -221,7 +226,7 @@ struct KeyboardTraits: Hashable {
     /// How much of the window the keyboard and its bar cover, from the bottom.
     var coveredHeight: CGFloat {
         guard let traits = keyboard.get() else { return 0 }
-        return KeyboardMetrics.height(traits, bottomInset: host.safeAreaInsets.bottom) + (hasBar.get() ? KeyboardMetrics.barHeight : 0)
+        return KeyboardMetrics.height(traits, bottomInset: host.safeAreaInsets.bottom) + (hasBar.get() ? KeyboardMetrics.barHeight(traits) : 0)
     }
 }
 /// Notes where a field is before the menu is placed next to it.

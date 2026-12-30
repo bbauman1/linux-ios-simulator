@@ -19,7 +19,11 @@ for another compiler.
 | CommonCrypto | MD5, SHA-1, SHA-2, HMAC, PBKDF2, random; AES, DES, 3DES (ECB, CBC, CTR, OFB) and RC4 | CAST, RC2, Blowfish, CFB, and XTS return `kCCUnimplemented`. No MD2 or MD4 |
 | CryptoKit | Everything in swift-crypto 5.4.0 | `SecureEnclave.isAvailable` is false and its keys are not declared |
 | Security | Keychain items, certificates, trust, RSA and EC keys, PKCS #12, random | Identities in the keychain, Secure Enclave keys, revocation, encryption with EC keys |
-| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets | TLS (such a connection fails, it never sends in the clear), Bonjour, WebSocket and custom framers, choosing an interface, TCP fast open |
+| LinkPresentation | `LPMetadataProvider` (title, picture and icon of a page), `LPLinkMetadata`, `LPLinkView` in one layout | Layouts for videos and music |
+| CoreSpotlight | The index is kept in the app's folder, `CSSearchQuery` finds an app's own items with simple queries | A search page that shows them |
+| CoreMotion | Every type. As in Apple's simulator, no sensor is available | |
+| Vision | The older `VN` types, so that apps open. Requests end without results, and standard error says so | Recognizing anything, the newer Swift API |
+| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets, TLS for connections through the system's OpenSSL 3 | TLS for listeners and UDP (such a connection fails, it never sends in the clear), client certificates, Bonjour, WebSocket and custom framers, choosing an interface, TCP fast open |
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
 | CoreTransferable | `Transferable`, the Codable, Data, File and Proxy representations, `NSItemProvider` loading | Encoders other than JSON, history between apps. `AttributedString` travels as plain text |
@@ -55,6 +59,9 @@ for another compiler.
 | SafariServices | `SFSafariViewController` with its bars, colors, delegate and Done; the page shows its address | Web pages. Reading List forgets, content blockers are off |
 | QuickLook | `QLPreviewController` and `.quickLookPreview` for images and plain text; other files show name and size | PDF and Office files, editing |
 | MessageUI | `canSendMail()` and `canSendText()` are false, as on a new simulator. Shown anyway, the pages list the draft and can be cancelled | Sending |
+| CoreMedia | `CMTime`, `CMTimeRange` and their functions, names of formats | Sample buffers |
+| AVFoundation | Players, queues and loopers that show real frames in `AVPlayerLayer`, assets with tracks and metadata, resource loaders, thumbnails, export, audio sessions, audio players that keep time, speech that goes through the words. Files are read with `ffmpeg` | Sound, cameras and microphones (as in Apple's simulator, apps find no camera), compositions, `AVAudioEngine`, readers and writers |
+| AVKit | `AVPlayerViewController` with simple controls, SwiftUI's `VideoPlayer`, `AVRoutePickerView` | Picture in picture, which apps are told isn't supported |
 | MediaPlayer | An empty music library, players that keep queue, state and time without sound (they need `SIM_MUSIC=authorized`), now playing info, remote commands, `MPVolumeView` | Sound, sending remote commands |
 | CoreText | Fonts, descriptors, the font manager, lines, runs, truncation, justification, typesetters and frames, on the renderer | Vertical text, font features and variations, cascade lists. Tables, glyph counts and units per em are only known for fonts that the app brings along. Run delegates are never freed, because Linux Foundation leaks the attributes of attributed strings |
 | NaturalLanguage | `NLLanguageRecognizer` for 58 languages, `NLTokenizer`, token types, language and script from `NLTagger` | Word classes, names, lemmas, sentiment, embeddings. The language is guessed from scripts, letters and common words, not by a trained model: short texts go wrong more often than Apple's, and the probabilities are different |
@@ -79,6 +86,15 @@ for another compiler.
   `NSDataDetector`; `NSItemProvider`; `NSUserActivity`; `NSFileCoordinator`; shared app folders; weak collections; associated objects;
   memory pressure and more. Import it in every file with `-Xfrontend -import-module -Xfrontend FoundationAdditions`, so that code that only
   says `import Foundation` compiles. It uses public Foundation API and ICU only.
+- **Changed methods.** `FoundationAdditions/MethodFixes.swift` replaces a few methods of Linux Foundation's classes when it is loaded:
+  reading `streamError` without an error and setting `Progress.totalUnitCount` back to 0 stopped the program, and whole numbers in
+  `NSNumber` were written as "1.0". Subclasses that an app defines keep the original methods.
+- **Web sockets.** Linux's libcurl has none, so `URLSessionWebSocketTask` always failed. `FoundationAdditions/WebSocket.swift` replaces the task's
+  methods and speaks the protocol over the Network module, for `ws://` and `wss://`, with the proxy that `https_proxy` or `http_proxy` names.
+  `libNetwork.so` has to lie next to `libFoundationAdditions.so`. Errors carry Apple's numbers: 57 after the close, 40 for a message above
+  `maximumMessageSize`. Redirects, authentication challenges and compression are missing.
+- **URLSession** is Linux Foundation's. It doesn't report metrics or resume data, doesn't ask the app about a server's certificate, and
+  asks for a new body stream on the wrong queue. Alamofire's tests against its own server show these gaps and few others.
 - **Predicates.** `NSPredicate(format:)`, `NSExpression` and `NSSortDescriptor(key:ascending:)` work on dictionaries, on managed
   objects, and on Swift objects by the names of their stored properties, computed properties excepted. Linux Foundation does not show
   the format of a predicate, so use `_format` where Apple's code reads `predicateFormat`.
@@ -111,7 +127,7 @@ for another compiler.
 - **SwiftData** needs two more flags: `-plugin-path out/plugins` for its macros, and `-Xfrontend -enable-cross-import-overlays`, so that
   a file that imports SwiftUI too gets `@Query` and `.modelContainer`. The second flag also gives AppIntents `Button(intent:)`. Those are in modules of their own, made by
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
-- Modules that need UIKit (MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
+- Modules that need UIKit (MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
   which `uikit-bridge/scripts/build.sh` runs at its end. `scripts/test-on-uikit.sh` with the same folder tests them.
 - **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch
   reads the whole table and applies the predicate in memory. A model's identifier is final when it is inserted, not when it is saved.

@@ -4239,6 +4239,148 @@ static void TestFinding(NSString *dir) {
   SIMHostAdvance(0.3);
 }
 
+// A view that lays out its own text, one line of ten-point-wide letters, with positions of its own.
+@interface OwnPosition : UITextPosition
+@property(nonatomic) NSInteger i;
+@end
+@implementation OwnPosition
+@end
+@interface OwnRange : UITextRange
+@property(nonatomic) NSInteger a, b;
+@end
+static OwnPosition *At(NSInteger i) { OwnPosition *p = [OwnPosition new]; p.i = i; return p; }
+@implementation OwnRange
+- (UITextPosition *)start { return At(_a); }
+- (UITextPosition *)end { return At(_b); }
+- (BOOL)isEmpty { return _a == _b; }
+@end
+static OwnRange *Span(NSInteger a, NSInteger b) { OwnRange *r = [OwnRange new]; r.a = MIN(a, b); r.b = MAX(a, b); return r; }
+@interface OwnRect : UITextSelectionRect { @public CGRect at; }
+@end
+@implementation OwnRect
+- (CGRect)rect { return at; }
+@end
+@interface OwnText : UIView <UITextInput>
+@property(nonatomic, strong) NSMutableString *text;
+@end
+@implementation OwnText { UITextInputStringTokenizer *_tokenizer; }
+@synthesize selectedTextRange = _selectedTextRange, markedTextStyle, inputDelegate;
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (BOOL)hasText { return _text.length > 0; }
+- (void)insertText:(NSString *)t { OwnRange *r = (OwnRange *)self.selectedTextRange; [_text replaceCharactersInRange:NSMakeRange(r.a, r.b - r.a) withString:t]; self.selectedTextRange = Span(r.a + t.length, r.a + t.length); }
+- (void)deleteBackward {}
+- (UITextPosition *)beginningOfDocument { return At(0); }
+- (UITextPosition *)endOfDocument { return At(_text.length); }
+- (NSString *)textInRange:(UITextRange *)r { OwnRange *o = (OwnRange *)r; return [_text substringWithRange:NSMakeRange(o.a, o.b - o.a)]; }
+- (void)replaceRange:(UITextRange *)r withText:(NSString *)t {}
+- (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return Span([(OwnPosition *)a i], [(OwnPosition *)b i]); }
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p offset:(NSInteger)o { NSInteger i = [(OwnPosition *)p i] + o; return i < 0 || i > (NSInteger)_text.length ? nil : At(i); }
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p inDirection:(UITextLayoutDirection)d offset:(NSInteger)o { return [self positionFromPosition:p offset:d == UITextLayoutDirectionLeft ? -o : o]; }
+- (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b { NSInteger x = [(OwnPosition *)a i], y = [(OwnPosition *)b i]; return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame; }
+- (NSInteger)offsetFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return [(OwnPosition *)b i] - [(OwnPosition *)a i]; }
+- (UITextRange *)markedTextRange { return nil; }
+- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r {}
+- (void)unmarkText {}
+- (CGRect)caretRectForPosition:(UITextPosition *)p { return CGRectMake([(OwnPosition *)p i] * 10, 0, 2, 20); }
+- (CGRect)firstRectForRange:(UITextRange *)r { OwnRange *o = (OwnRange *)r; return CGRectMake(o.a * 10, 0, (o.b - o.a) * 10, 20); }
+- (NSArray *)selectionRectsForRange:(UITextRange *)r { OwnRect *o = [OwnRect new]; o->at = [self firstRectForRange:r]; return @[ o ]; }
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p { return At(MAX(0, MIN((NSInteger)_text.length, (NSInteger)round(p.x / 10)))); }
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p withinRange:(UITextRange *)r { return [self closestPositionToPoint:p]; }
+- (UITextRange *)characterRangeAtPoint:(CGPoint)p { return nil; }
+- (id<UITextInputTokenizer>)tokenizer { if (!_tokenizer) _tokenizer = [[UITextInputStringTokenizer alloc] initWithTextInput:self]; return _tokenizer; }
+@end
+@interface BrowserWatcher : NSObject <UIDocumentBrowserViewControllerDelegate, UITextInteractionDelegate>
+@property(nonatomic) NSURL *picked, *made, *landed;
+@property(nonatomic) NSInteger begun, ended;
+@end
+@implementation BrowserWatcher
+- (void)documentBrowser:(UIDocumentBrowserViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)u { _picked = u.firstObject; }
+- (void)documentBrowser:(UIDocumentBrowserViewController *)c didRequestDocumentCreationWithHandler:(void (^)(NSURL *, UIDocumentBrowserImportMode))h { h(_made, UIDocumentBrowserImportModeMove); }
+- (void)documentBrowser:(UIDocumentBrowserViewController *)c didImportDocumentAtURL:(NSURL *)a toDestinationURL:(NSURL *)b { _landed = b; }
+- (void)interactionWillBegin:(UITextInteraction *)i { _begun++; }
+- (void)interactionDidEnd:(UITextInteraction *)i { _ended++; }
+@end
+static void TestOwnText(NSString *dir) {
+  UIViewController *was = gWindow.rootViewController, *c = [UIViewController new];
+  c.view.backgroundColor = UIColor.systemBackgroundColor;
+  gWindow.rootViewController = c;
+  BrowserWatcher *w = [BrowserWatcher new];
+  OwnText *t = [[OwnText alloc] initWithFrame:CGRectMake(40, 200, 300, 20)];
+  t.text = [@"hello brave world" mutableCopy];
+  [c.view addSubview:t];
+  UITextInteraction *i = [UITextInteraction textInteractionForMode:UITextInteractionModeEditable];
+  i.textInput = t;
+  i.delegate = w;
+  [t addInteraction:i];
+  SIMHostAdvance(0.3);
+  CHECK(t.subviews.count == 0 && i.gesturesForFailureRequirements.count > 0);
+  SIMHostTap(CGPointMake(40 + 71, 210));
+  SIMHostAdvance(0.8);
+  OwnRange *r = (OwnRange *)t.selectedTextRange;
+  CHECK(t.isFirstResponder && r.a == 7 && r.b == 7 && w.begun == 1 && w.ended == 1);
+  CHECK(t.subviews.count == 1);
+  NEAR(t.subviews.firstObject.frame.origin.x, 70, 0.1);
+  SIMHostType(@"xy");
+  SIMHostAdvance(0.3);
+  CHECK([t.text isEqualToString:@"hello bxyrave world"]);
+  NEAR(t.subviews.firstObject.frame.origin.x, 90, 0.1);
+  SIMHostTap(CGPointMake(40 + 81, 210));
+  SIMHostTap(CGPointMake(40 + 81, 210));
+  SIMHostAdvance(0.5);
+  r = (OwnRange *)t.selectedTextRange;
+  CHECK(r.a == 6 && r.b == 13 && t.subviews.count == 1);
+  NEAR(t.subviews.firstObject.subviews.firstObject.frame.size.width, 70, 0.1);
+  WriteOutput(dir, @"own-text");
+  [t removeInteraction:i];
+  [t resignFirstResponder];
+  [t removeFromSuperview];
+  SIMHostAdvance(0.8);
+
+  NSFileManager *m = NSFileManager.defaultManager;
+  w.made = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"Fresh note.txt"]];
+  [@"hi" writeToURL:w.made atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  UIDocumentBrowserViewController *b = [[UIDocumentBrowserViewController alloc] initForOpeningContentTypes:nil];
+  b.delegate = w;
+  gWindow.rootViewController = b;
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(365, 81));
+  SIMHostAdvance(0.5);
+  CHECK(w.landed && [m fileExistsAtPath:w.landed.path] && ![m fileExistsAtPath:w.made.path] && SIMHostFindElement(@"Fresh note"));
+  WriteOutput(dir, @"document-browser");
+  [m removeItemAtURL:w.landed error:NULL];
+  UIView *v = [UIView new];
+  v.hoverStyle = [UIHoverStyle styleWithShape:UIShape.capsuleShape];
+  CHECK(v.hoverStyle.shape && v.hoverStyle.enabled);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.3);
+}
+
+// An animation of a name that only the app knows moves nothing, and still ends.
+@interface EndWatcher : NSObject <CAAnimationDelegate>
+@property(nonatomic) int begun, ended, finished;
+@end
+@implementation EndWatcher
+- (void)animationDidStart:(CAAnimation *)a { _begun++; }
+- (void)animationDidStop:(CAAnimation *)a finished:(BOOL)f { _ended++; _finished += f; }
+@end
+static void TestOwnAnimationName(void) {
+  UIView *v = Block(gWindow.rootViewController.view, 100, 100, 50);
+  EndWatcher *w = [EndWatcher new];
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"myOwnThing"];
+  a.fromValue = @0; a.toValue = @1; a.duration = 0.4; a.delegate = w;
+  [v.layer addAnimation:a forKey:@"own"];
+  SIMHostAdvance(0.2);
+  CHECK(w.begun == 1 && w.ended == 0 && [v.layer animationForKey:@"own"] && v.layer.presentationLayer.opacity == 1);
+  SIMHostAdvance(0.4);
+  CHECK(w.ended == 1 && w.finished == 1 && ![v.layer animationForKey:@"own"]);
+  [v.layer addAnimation:a forKey:@"own"];
+  SIMHostAdvance(0.1);
+  [v.layer removeAnimationForKey:@"own"];
+  SIMHostAdvance(0.1);
+  CHECK(w.ended == 2 && w.finished == 1);
+  [v removeFromSuperview];
+}
+
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4452,6 +4594,12 @@ static void TestNewSearch(NSString *dir) {
   CGRect f = [find.searchBar convertRect:find.searchBar.bounds toView:nil];
   CHECK(find.active && f.origin.x == 8 && CGRectGetMaxY(f) < 600, "%@", NSStringFromCGRect(f));
   WriteOutput(dir, @"search-over-keyboard");
+  // The keyboard of iOS 27.2: 328 points high, its keys in areas without gaps.
+  CHECK(fabs(Center(@"more").x - 54) < 0.1 && Center(@"more").y == 786, "%@", NSStringFromCGPoint(Center(@"more")));
+  CHECK(fabs(Center(@"shift").x - 30.33) < 0.1 && Center(@"shift").y == 732, "%@", NSStringFromCGPoint(Center(@"shift")));
+  // Nothing to search for yet.
+  SIMHostTap(CGPointMake(350, 786)); SIMHostAdvance(1);
+  CHECK(find.active && CGRectGetMaxY([find.searchBar convertRect:find.searchBar.bounds toView:nil]) < 600);
   SIMHostTap(Center(@"close")); SIMHostAdvance(1);
   CHECK(!find.active);
   CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));
@@ -4480,6 +4628,8 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "pages")) TestPages(dir);
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
+        if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
+        if (!strcmp(argv[3], "owntext")) TestOwnText(dir);
         if (!strcmp(argv[3], "finding")) TestFinding(dir);
         if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
@@ -4500,11 +4650,13 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
+    TestOwnAnimationName();
     TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestDynamics();
     TestDragging(dir);
     TestMoreTabs(dir);
     TestFinding(dir);
+    TestOwnText(dir);
     TestServices(dir);
     TestZoomPages(dir);
     TestTextInput(); TestMoreNames(dir);

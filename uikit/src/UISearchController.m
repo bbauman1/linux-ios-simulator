@@ -96,6 +96,7 @@
     self.clearButtonMode = UITextFieldViewModeWhileEditing;
     self.placeholder = @"Search";
     self.returnKeyType = UIReturnKeySearch;
+    self.enablesReturnKeyAutomatically = YES;
     self.backgroundColor = UIColor.tertiarySystemFillColor;
     self.layer.cornerRadius = 10;
     self.layer.cornerCurve = kCACornerCurveContinuous;
