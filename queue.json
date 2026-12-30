@@ -13,6 +13,13 @@
    "sha": "0a4828f6261670145105c863b0625f89bb562271",
    "title": "Draw real maps in MapKit",
    "since": 1798614780.0729835
+  },
+  {
+   "pr": 289,
+   "branch": "viewer/turning",
+   "sha": "0350e25487730f6067b0f8c2df757bff0605ff82",
+   "title": "Turn a running device, and never miss a quick edit",
+   "since": 1798614859.1194494
   }
  ],
  "refused": {},
