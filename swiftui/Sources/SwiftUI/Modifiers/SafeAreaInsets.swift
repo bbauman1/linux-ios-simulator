@@ -127,8 +127,11 @@ enum EdgeFade {
     }
     /// For `.soft`, every 15 points from where the fade begins: how far the blur reaches, how strong the content still is, and how
     /// much of a very wide blur is added. Fitted to the pages edge-heights and edge-chips in test app 18 on iOS 27.2.
-    static let blurs = [0, 0.3, 0.55, 0.85, 1.4, 1.6, 2, 2.5, 2.5, 2.5, 2.5, 2.5], strengths = [1, 0.95, 0.81, 0.64, 0.47, 0.305, 0.205, 0.17, 0.14, 0.1, 0.07, 0.05]
-    static let glows = [0, 0.035, 0.12, 0.2, 0.265, 0.34, 0.38, 0.365, 0.365, 0.385, 0.41, 0.43], glowRadius: CGFloat = 25, step: CGFloat = 15
+    /// Behind the status bar it fades further than at the bottom.
+    static let blurs = [0, 0.3, 0.55, 0.85, 1.4, 1.6, 2, 2.5, 2.5, 2.5, 2.5, 2.5], glowRadius: CGFloat = 25, step: CGFloat = 15
+    static let strengths = (top: start + [0.17, 0.14, 0.1, 0.07, 0.05], bottom: start + [0.17, 0.15, 0.13, 0.12, 0.12])
+    static let glows = (top: startGlows + [0.365, 0.365, 0.385, 0.41, 0.43], bottom: startGlows + [0.36, 0.36, 0.345, 0.34, 0.34])
+    private static let start = [1, 0.95, 0.81, 0.64, 0.47, 0.305, 0.205], startGlows = [0, 0.035, 0.12, 0.2, 0.265, 0.34, 0.38]
     /// How far a fade reaches from the end of the scroll view, and how much it is compressed.
     struct Reach { var length: CGFloat, scale: CGFloat = 1 }
     /// The fade keeps its place at the edge of the screen under bars of any height. Only low bars compress it, and what is in a
@@ -178,7 +181,7 @@ enum EdgeFade {
             }
             strip.clip = Path(CGRect(x: 0, y: from, width: area.width, height: to - from))
             var faded = RenderNode(id: -id - (step << 41) - 1, frame: strip.frame)
-            faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: towardsEnd, fade: fade, blurs: values(blurs), strengths: values(strengths), glows: values(glows), glowRadius: glowRadius)
+            faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: towardsEnd, fade: fade, blurs: values(blurs), strengths: values(towardsEnd ? strengths.bottom : strengths.top), glows: values(towardsEnd ? glows.bottom : glows.top), glowRadius: glowRadius)
             faded.children = children.compactMap { $0.echo(step + 1, from: towardsEnd ? from - 2 * glowRadius : from, to: towardsEnd ? to : to + 2 * glowRadius) }
             strip.children = [faded]
             return strip
