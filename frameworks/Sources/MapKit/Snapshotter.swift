@@ -3,7 +3,7 @@ import CoreLocation
 import UIKit
 
 /// Pictures of a map without a view.
-@preconcurrency @MainActor open class MKMapSnapshotter: NSObject {
+open class MKMapSnapshotter: NSObject, @unchecked Sendable {
   open class Options: NSObject, @unchecked Sendable {
     open var camera = MKMapCamera(), mapRect = MKMapRect.null
     open var region: MKCoordinateRegion { get { .init(mapRect) } set { mapRect = Projection.rect(around: newValue) } }
@@ -19,27 +19,39 @@ import UIKit
     open func point(for coordinate: CLLocationCoordinate2D) -> CGPoint { projection.point(coordinate) }
   }
   public typealias CompletionHandler = (Snapshot?, (any Error)?) -> Void
-  open private(set) var isLoading = false
+  open var isLoading: Bool { lock.withLock { loading } }
+  private let lock = NSLock()
+  private var loading = false
   private let options: Options
-  private var feed: PictureFeed?, run = 0
+  @MainActor private var feed: PictureFeed?
+  private var run = 0
   public override init() { options = Options() }
   public init(options: Options) { self.options = options }
   open func start(completionHandler: @escaping CompletionHandler) { start(with: .main, completionHandler: completionHandler) }
   open func start(with queue: DispatchQueue, completionHandler: @escaping CompletionHandler) {
     nonisolated(unsafe) let done = completionHandler
+    // From any thread. Drawing begins on the main one.
+    let mine: Int? = lock.withLock { if loading { return nil }; loading = true; run += 1; return run }
+    guard let mine else { return queue.async { done(nil, MKError(.unknown)) } }
+    if Thread.isMainThread { MainActor.assumeIsolated { draw(mine, queue, done) } } else { DispatchQueue.main.async { MainActor.assumeIsolated { self.draw(mine, queue, done) } } }
+  }
+  /// Whether this run goes on, which ends it.
+  private func ends(_ mine: Int) -> Bool { lock.withLock { guard loading, run == mine else { return false }; loading = false; return true } }
+  @MainActor private func draw(_ mine: Int, _ queue: DispatchQueue, _ completionHandler: @escaping CompletionHandler) {
+    nonisolated(unsafe) let done = completionHandler
     let traits = options.traitCollection ?? UITraitCollection.current, size = options.size
-    guard !isLoading, size.width > 0, size.height > 0 else { return queue.async { done(nil, MKError(.unknown)) } }
+    guard size.width > 0, size.height > 0 else { if ends(mine) { queue.async { done(nil, MKError(.unknown)) } }; return }
     let camera = options.camera
     let projection = options.mapRect.isNull ? Projection(lookingAt: camera.centerCoordinate, from: camera.centerCoordinateDistance > 0 ? camera.centerCoordinateDistance : 1000, in: size, heading: camera.heading, pitch: camera.pitch)
       : Projection(options.mapRect, in: size)
     let type: MKMapType = options.preferredConfiguration is MKImageryMapConfiguration ? .satellite : options.preferredConfiguration is MKHybridMapConfiguration ? .hybrid : options.mapType
     let pixels = options.scale > 0 ? options.scale : traits.displayScale > 0 ? traits.displayScale : UIScreen.main.scale
     let feed = PictureFeed()
-    isLoading = true; run += 1; self.feed = feed
-    let mine = run
+    guard lock.withLock({ loading && run == mine }) else { return }
+    self.feed = feed
     func finish() {
-      guard isLoading, run == mine, let picture = feed.picture else { return }
-      isLoading = false; self.feed = nil; feed.onChange = nil
+      guard let picture = feed.picture, ends(mine) else { return }
+      self.feed = nil; feed.onChange = nil
       let format = UIGraphicsImageRendererFormat(); format.scale = pixels; format.opaque = true
       let place = CGRect(origin: CGPoint(x: (size.width - picture.scene.projection.size.width) / 2, y: (size.height - picture.scene.projection.size.height) / 2), size: picture.scene.projection.size)
       let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
@@ -59,5 +71,8 @@ import UIKit
   open func start() async throws -> Snapshot {
     try await withCheckedThrowingContinuation { next in start { snapshot, error in if let snapshot { next.resume(returning: snapshot) } else { next.resume(throwing: error ?? MKError(.unknown)) } } }
   }
-  open func cancel() { isLoading = false; run += 1; feed?.onChange = nil; feed = nil }
+  open func cancel() {
+    lock.withLock { loading = false; run += 1 }
+    DispatchQueue.main.async { MainActor.assumeIsolated { if !self.isLoading { self.feed?.onChange = nil; self.feed = nil } } }
+  }
 }

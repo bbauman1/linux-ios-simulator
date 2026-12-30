@@ -112,6 +112,27 @@ public struct MKMapRect: Hashable, Sendable {
   public func offsetBy(dx: Double, dy: Double) -> MKMapRect { .init(x: minX + dx, y: minY + dy, width: width, height: height) }
   public func contains(_ point: MKMapPoint) -> Bool { point.x >= minX && point.x < maxX && point.y >= minY && point.y < maxY }
   public func contains(_ rect: MKMapRect) -> Bool { !rect.isNull && union(rect) == self }
+  /// Whether it reaches over the edge of the world, where the other side begins.
+  public var spans180thMeridian: Bool { !isNull && (minX < 0 || maxX > MKMapSize.world.width) }
+  /// What reaches over the edge, moved to the other side of the world.
+  public var remainder: MKMapRect {
+    let world = MKMapSize.world.width
+    if isNull { return .null }
+    if minX < 0 { return .init(x: minX + world, y: minY, width: min(maxX, 0) - minX, height: height) }
+    if maxX > world { let x = max(minX, world); return .init(x: x - world, y: minY, width: maxX - x, height: height) }
+    return .null
+  }
+  public func divided(atDistance distance: Double, from edge: CGRectEdge) -> (slice: MKMapRect, remainder: MKMapRect) {
+    let x = min(max(distance, 0), width), y = min(max(distance, 0), height)
+    let left = MKMapRect(x: minX, y: minY, width: edge == .maxXEdge ? width - x : x, height: height), right = MKMapRect(x: left.maxX, y: minY, width: width - left.width, height: height)
+    let top = MKMapRect(x: minX, y: minY, width: width, height: edge == .maxYEdge ? height - y : y), bottom = MKMapRect(x: minX, y: top.maxY, width: width, height: height - top.height)
+    switch edge {
+    case .minXEdge: return (left, right)
+    case .maxXEdge: return (right, left)
+    case .minYEdge: return (top, bottom)
+    case .maxYEdge: return (bottom, top)
+    }
+  }
 
   /// Around these places, with some room, and never closer than a few streets.
   @_spi(SwiftUI) public static func around(_ places: [CLLocationCoordinate2D], room share: Double = 0.25) -> MKMapRect {
@@ -248,8 +269,12 @@ public struct MKMapRect: Hashable, Sendable {
     return new.holding(fixed, at: p)
   }
   /// What a picture that was made for another projection has to go through to fit this one. Exact when neither leans back.
-  public func transform(from old: Projection) -> CGAffineTransform {
+  /// A picture that is only moved goes to whole pixels: it stays sharp, and copying it takes half the time.
+  public func transform(from old: Projection, pixels: CGFloat = 0) -> CGAffineTransform {
     let c = point(old.center), k = old.scale / scale
+    if pixels > 0, abs(k - 1) < 1e-6, old.heading == heading, pitch == 0, old.pitch == 0 {
+      return CGAffineTransform(translationX: ((c.x - size.width / 2) * pixels).rounded() / pixels, y: ((c.y - size.height / 2) * pixels).rounded() / pixels)
+    }
     // Around the middle of the view
     return CGAffineTransform(translationX: c.x - size.width / 2, y: c.y - size.height / 2).rotated(by: (old.heading - heading) * .pi / 180).scaledBy(x: k, y: k)
   }

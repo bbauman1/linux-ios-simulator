@@ -19,6 +19,11 @@ public protocol MKAnnotation: NSObjectProtocol, _MKTitled {
   var coordinate: CLLocationCoordinate2D { get }
 }
 extension MKAnnotation {
+  /// Every object has this at Apple. On Linux only NSObject does, not its protocol.
+  public func isKind(of type: AnyClass) -> Bool { (self as? NSObject)?.isKind(of: type) ?? false }
+  public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
+}
+extension MKAnnotation {
   public var title: String?? { .some((self as any _MKTitled).title) }
   public var subtitle: String?? { .some((self as any _MKTitled).subtitle) }
   var heading: String? { (self as any _MKTitled).title }
@@ -43,10 +48,9 @@ open class MKPointAnnotation: MKShape, MKAnnotation, @unchecked Sendable {
   /// The maps that it is on, which move its view along.
   var listeners: [ObjectIdentifier: () -> Void] = [:]
   public override init() { coordinate = .init() }
-  public init(coordinate: CLLocationCoordinate2D) { self.coordinate = coordinate }
-  public init(coordinate: CLLocationCoordinate2D, title: String?, subtitle: String?) {
-    self.coordinate = coordinate
-    super.init()
+  public convenience init(coordinate: CLLocationCoordinate2D) { self.init(); self.coordinate = coordinate }
+  public convenience init(coordinate: CLLocationCoordinate2D, title: String?, subtitle: String?) {
+    self.init(coordinate: coordinate)
     self.title = title; self.subtitle = subtitle
   }
 }
@@ -141,7 +145,7 @@ public struct MKTileOverlayPath: Hashable, Sendable {
 open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
   public let urlTemplate: String?
   open var tileSize = CGSize(width: 256, height: 256), isGeometryFlipped = false, minimumZ = 0, maximumZ = 21, canReplaceMapContent = false
-  public init(urlTemplate: String?) { self.urlTemplate = urlTemplate }
+  public init(urlTemplate: String? = nil) { self.urlTemplate = urlTemplate }
   open var coordinate: CLLocationCoordinate2D { .init() }
   open var boundingMapRect: MKMapRect { .world }
   open func url(forTilePath path: MKTileOverlayPath) -> URL {
@@ -171,6 +175,8 @@ open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
   open private(set) var contentScaleFactor: CGFloat = 3
   weak var map: MKMapView?
   public nonisolated init(overlay: any MKOverlay) { self.overlay = overlay }
+  /// Draws nothing. Apps return it where they have no other answer.
+  public nonisolated convenience override init() { self.init(overlay: MKPolyline(coordinates: [], count: 0)) }
   open func setNeedsDisplay() { map?.redrawShapes() }
   open func setNeedsDisplay(_ mapRect: MKMapRect) { setNeedsDisplay() }
   open func setNeedsDisplay(_ mapRect: MKMapRect, zoomScale: MKZoomScale) { setNeedsDisplay() }
@@ -429,6 +435,8 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
   public static let max = Self(rawValue: 1000), defaultSelected = Self(rawValue: 1000), defaultUnselected = Self(rawValue: 500), min = Self(rawValue: 0)
 }
 
+/// `type.init(annotation:reuseIdentifier:)` in an app. simrewrite puts this there.
+@MainActor public func _simMake<T: MKAnnotationView>(_ type: T.Type, annotation: (any MKAnnotation)?, reuseIdentifier: String?) -> T { type.init(annotation: annotation, reuseIdentifier: reuseIdentifier) }
 @preconcurrency @MainActor open class MKAnnotationView: UIView {
   public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
   public enum CollisionMode: Int, Sendable { case rectangle, circle, none }
@@ -443,6 +451,7 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
   open var leftCalloutAccessoryView: UIView?, rightCalloutAccessoryView: UIView?, detailCalloutAccessoryView: UIView?
   open var clusteringIdentifier: String?, displayPriority = MKFeatureDisplayPriority.required, collisionMode = CollisionMode.rectangle, dragState = DragState.none
   private let picture = UIImageView()
+  /// In UIKit any class can make its objects, in Swift only `required` allows it. Apps must not be asked for that word, so what they see of this module leaves it out: scripts/mapkit-interface.sh.
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     self.annotation = annotation; self.reuseIdentifier = reuseIdentifier
     super.init(frame: .zero)
