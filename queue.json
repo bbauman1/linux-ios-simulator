@@ -119,6 +119,14 @@
    "title": "Run more open source map and location apps",
    "body": "Names and fixes that unedited open source map and location apps needed. PizzaShop, Fitness and Shuttle Tracker build from their own source with these changes and open.\n\n**A bug found on the way:** a running UIViewPropertyAnimator is kept alive now. Before, an animation stopped halfway if the app didn't hold on to its animator.\n\n**Swift and the source rewriter**\n- `override weak var`, and `override` of `responds(to:)` and `forwardingTarget(for:)`, which decide what UIKit asks a delegate\n- structs with private properties that have a value get their second memberwise init\n- `UIView.animate` with a SwiftUI animation, `Date.ComponentsFormatStyle`\n\n**Frameworks**\n- Vision's Swift requests, SceneKit scenes inside a Metal pass, scenes in ARSCNView, StoreKit product pages (a placeholder page), NSMetadataQuery, String transforms, beacon constraints, units by locale and use\n- MapKit's C-style rectangle and point functions, subclasses of MKMultiPoint, camera keyframes\n- several SwiftUI and UIKit names\n\n**Building:** `run` starts the app and not its App Clip.\n\n**Checked** on e406c71a, built from scratch: bridge tests answers, privates, weak, recognizers, services, objc, names, member-names; 120 of 120 MapKitTests; FoundationAdditions 191, CoreFoundation 127, App Intents 20; simbuild's NeedsRewriter, ObjCApp, Nib and BuildGraph tests. Then main was merged again, with small repairs in the build tool and Core Location; of that only simbuild was built by hand, and the merge queue tests the rest. The three apps were built and played on an earlier commit of this branch. The Vision requests, metadata query, beacon constraint and product page have no tests of their own yet.",
    "since": 1798667366.759542
+  },
+  {
+   "pr": 1000034,
+   "branch": "xcode-build/libraries",
+   "sha": "4fde094e3a26af24fcafd09120b8a450c5e3207e",
+   "title": "Regex literals, controls with an action, watching stored objects, and Swiftly plugins",
+   "body": "Two small fixes that let more open source apps build:\n\n- Build tool plugins also work when `swiftc` is a launcher, as with Swiftly. simbuild then asks it where its toolchain is.\n- `UIBarButtonItem(title:image:target:action:)` works without a menu, as in Apple's declaration, on both Swift routes.\n\nTests: `PluginTests.findsTheToolchainBehindALauncher` and a line in `member-names.swift`.\n- `/regex/` literals work in projects with Swift 5, as Xcode turns them on there. Packages still ask for them.\n- `UIControl(frame:primaryAction:)` for all controls, and value controls send `primaryActionTriggered`.\n- The guides for the safe area, margins and readable width know their frame before the first layout.\n- Core Data objects can be watched with `observe` and `publisher(for:)`, and operation queues with `observe`.\n- `CHHapticPattern` reads files and dictionaries, `QuickLook` brings `QuickLookThumbnailing` along, `EdgeInsets` can be added, and `sensoryFeedback` takes a closure without arguments.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798667436.7085032
   }
  ],
  "refused": {
@@ -129,8 +137,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798667428.2623239,
-  "beat": 1798667428.2623243
+  "since": 1798667440.1400049,
+  "beat": 1798667440.140005
  },
  "limit": 8,
  "runs": [
@@ -424,7 +432,7 @@
   1000017,
   504
  ],
- "last": 1000033,
+ "last": 1000034,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
