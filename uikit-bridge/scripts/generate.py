@@ -76,7 +76,7 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
 CODER = {"UIView", "UIViewController", "UICollectionViewLayout"}
-ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
+ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
 STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "UIFloatRange": "2", "UIPointerAccessoryPosition": "2", "UIPointerAccessory.Position": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
            "CGAffineTransform": "6", "CATransform3D": "16"}

@@ -35,6 +35,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)set;
 - (void)setFill;
 - (void)setStroke;
+/// For text on light and on dark backgrounds, whatever the appearance.
+@property(class, nonatomic, readonly) UIColor *darkTextColor, *lightTextColor;
 @property(class, nonatomic, readonly) UIColor *blackColor, *whiteColor, *clearColor, *grayColor, *darkGrayColor, *lightGrayColor;
 @property(class, nonatomic, readonly) UIColor *redColor, *greenColor, *blueColor, *cyanColor, *yellowColor, *magentaColor, *orangeColor, *purpleColor, *brownColor;
 @property(class, nonatomic, readonly) UIColor *systemRedColor, *systemGreenColor, *systemBlueColor, *systemOrangeColor, *systemYellowColor, *systemPinkColor, *systemPurpleColor, *systemTealColor, *systemIndigoColor, *systemMintColor, *systemCyanColor, *systemBrownColor;

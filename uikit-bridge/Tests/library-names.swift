@@ -17,6 +17,9 @@ final class Card: UIPresentationController {
   }
 }
 final class List: UIView { override func index(ofAccessibilityElement element: Any) -> Int { 5 } }
+protocol Labelled: AnyObject { var accessibilityLabel: String? { get set } }
+extension Labelled where Self: UINavigationItem { var accessibilityLabel: String? { get { "no" } set {} } }
+extension UINavigationItem: Labelled {}
 final class Owner: NSObject { @objc func stopped() {} }
 @main @MainActor struct Main {
   static var failed = 0
@@ -39,6 +42,11 @@ final class Owner: NSObject { @objc func stopped() {} }
     let t = CATransition(); t.startProgress = 0.2; check(t.endProgress == 1, "progress")
     _ = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 10])
     check(UIColor.groupTableViewBackground == .systemGroupedBackground, "colors")
+    check(UIColor.darkText == .black && UIColor.lightText != .white, "text colors")
+    UIMenuController.shared.arrowDirection = .up; check(UIMenuController.shared.arrowDirection == .up, "arrows")
+    var style = UIUserInterfaceStyle.unspecified; UITraitCollection(userInterfaceStyle: .dark).performAsCurrent { style = UITraitCollection.current.userInterfaceStyle }; check(style == .dark, "performAsCurrent")
+    let item: any Labelled = UINavigationItem(title: "a"); check(item.accessibilityLabel == nil, "navigation items")
+    UINavigationController(rootViewController: UIViewController()).toolbar?.isTranslucent = true
     let h: UITableViewHeaderFooterView? = UITableView().headerView(forSection: 0); check(h == nil, "headerView")
     check(List().index(ofAccessibilityElement: 1) == 5, "index")
     print(failed == 0 ? "library names: passed" : "library names: \(failed) failed"); exit(failed == 0 ? 0 : 1)

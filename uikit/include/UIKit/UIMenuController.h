@@ -6,6 +6,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSString *title;
 @property(nonatomic) SEL action;
 @end
+typedef NS_ENUM(NSInteger, UIMenuControllerArrowDirection) {
+  UIMenuControllerArrowDefault, UIMenuControllerArrowUp, UIMenuControllerArrowDown, UIMenuControllerArrowLeft, UIMenuControllerArrowRight,
+};
 /// The old Copy and Paste bubble. UIEditMenuInteraction is the newer way.
 @interface UIMenuController : NSObject
 @property(class, nonatomic, readonly) UIMenuController *sharedMenuController;
@@ -17,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)hideMenu;
 - (void)update;
 @property(nullable, nonatomic, copy) NSArray<UIMenuItem *> *menuItems;
+@property(nonatomic) UIMenuControllerArrowDirection arrowDirection;
 @property(nonatomic, readonly) CGRect menuFrame;
 @end
 UIKIT_EXTERN NSNotificationName const UIMenuControllerWillShowMenuNotification, UIMenuControllerDidShowMenuNotification, UIMenuControllerWillHideMenuNotification,

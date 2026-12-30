@@ -183,7 +183,7 @@ UIKIT_EXTERN const CGFloat UINavigationControllerHideShowBarDuration;
 @property(nonatomic, getter=isNavigationBarHidden) BOOL navigationBarHidden;
 - (void)setNavigationBarHidden:(BOOL)hidden animated:(BOOL)animated;
 /// The bar at the bottom, with the shown controller's `toolbarItems`. Hidden until asked for.
-@property(nonatomic, readonly) UIToolbar *toolbar;
+@property(null_unspecified, nonatomic, readonly) UIToolbar *toolbar;
 @property(nonatomic, getter=isToolbarHidden) BOOL toolbarHidden;
 - (void)setToolbarHidden:(BOOL)hidden animated:(BOOL)animated;
 @property(nullable, nonatomic, readonly) UIGestureRecognizer *interactivePopGestureRecognizer;
