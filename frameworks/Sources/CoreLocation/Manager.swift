@@ -190,37 +190,3 @@ public struct CLLocationUpdate: Sendable {
     public func makeAsyncIterator() -> AsyncIterator { AsyncIterator() }
   }
 }
-
-open class CLPlacemark: NSObject, @unchecked Sendable {
-  public let location: CLLocation?
-  public init(placemark: CLPlacemark) { location = placemark.location }
-  @_spi(MapKit) public init(location: CLLocation?) { self.location = location }
-  open var region: CLRegion? { nil }
-  open var timeZone: TimeZone? { nil }
-  open var name: String? { nil }
-  open var thoroughfare: String? { nil }
-  open var subThoroughfare: String? { nil }
-  open var locality: String? { nil }
-  open var subLocality: String? { nil }
-  open var administrativeArea: String? { nil }
-  open var subAdministrativeArea: String? { nil }
-  open var postalCode: String? { nil }
-  open var isoCountryCode: String? { nil }
-  open var country: String? { nil }
-  open var inlandWater: String? { nil }
-  open var ocean: String? { nil }
-  open var areasOfInterest: [String]? { nil }
-}
-/// Apple's servers know the names of places. Without them every question ends in CLError.network.
-open class CLGeocoder: NSObject, @unchecked Sendable {
-  public typealias CompletionHandler = ([CLPlacemark]?, (any Error)?) -> Void
-  open var isGeocoding: Bool { false }
-  private func fail(_ done: @escaping CompletionHandler) { nonisolated(unsafe) let done = done; DispatchQueue.main.async { done(nil, CLError(.network)) } }
-  open func reverseGeocodeLocation(_ location: CLLocation, completionHandler: @escaping CompletionHandler) { fail(completionHandler) }
-  open func reverseGeocodeLocation(_ location: CLLocation, preferredLocale: Locale?, completionHandler: @escaping CompletionHandler) { fail(completionHandler) }
-  open func reverseGeocodeLocation(_ location: CLLocation, preferredLocale: Locale? = nil) async throws -> [CLPlacemark] { throw CLError(.network) }
-  open func geocodeAddressString(_ addressString: String, completionHandler: @escaping CompletionHandler) { fail(completionHandler) }
-  open func geocodeAddressString(_ addressString: String, in region: CLRegion?, completionHandler: @escaping CompletionHandler) { fail(completionHandler) }
-  open func geocodeAddressString(_ addressString: String, in region: CLRegion? = nil, preferredLocale: Locale? = nil) async throws -> [CLPlacemark] { throw CLError(.network) }
-  open func cancelGeocode() {}
-}
