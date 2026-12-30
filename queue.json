@@ -34,6 +34,13 @@
    "sha": "6bd635f93d3fc237c1974767759e3829f37a7474",
    "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
    "since": 1798660848.7818072
+  },
+  {
+   "pr": 500,
+   "branch": "viewer/late-pulls",
+   "sha": "58e7c1a8f558a976d4912cfc9906df48c9666d48",
+   "title": "Open pull requests only when they land",
+   "since": 1798661010.9152026
   }
  ],
  "refused": {
