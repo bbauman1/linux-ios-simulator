@@ -185,6 +185,8 @@ the build. These modules are compiled whole after a change, because one file's r
   [`contracts/compiled-data-models.md`](../contracts/compiled-data-models.md). The Swift classes that Xcode would generate are
   generated and compiled too. They use `@objc` and `@NSManaged`, so they need a `CoreData` module and a Swift compiler with
   Objective-C interop. All 32 model versions in the test apps compile.
+- Core ML models (`.mlmodel`, `.mlpackage`) go into the app as `<name>.mlmodelc`, and the Swift class that Xcode writes for them is
+  generated, unless `COREML_CODEGEN_LANGUAGE` is `None`. Inputs and outputs that are pictures have the type `Any`, because there is no `CVPixelBuffer`.
 - Metal shaders become one `default.metallib` for each target, made by the toolchain file's `metalCompiler`, which `./tapsim setup`
   sets to [`objc-frameworks/metal/metalc`](../objc-frameworks/metal). For packages it goes into the resource bundle.
 - String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux

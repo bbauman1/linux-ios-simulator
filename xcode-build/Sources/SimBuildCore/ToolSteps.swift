@@ -63,6 +63,10 @@ public enum ToolSteps {
         try Files.writeIfChanged(AssetSymbols.swiftSource(compiler.assets, extensions: extensions, isPackage: isPackage), to: output)
     }
 
+    public static func modelClass(_ path: String, output: String, isPackage: Bool) throws {
+        try Files.writeIfChanged(MachineLearningModel(path).swiftSource(name: path.lastPathComponent.deletingPathExtension, isPackage: isPackage), to: output)
+    }
+
     public static func strings(_ path: String, output: String, stamp: String, plurals: Bool = true) throws {
         let files = try StringCatalog.compile(path, plurals: plurals)
         // Languages that have been taken out of the catalog since the last build.
