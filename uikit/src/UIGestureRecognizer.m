@@ -334,3 +334,8 @@ static const NSTimeInterval kSwipeTime = 0.5;
   if (self.state == UIGestureRecognizerStatePossible && now - _downAt >= _minimumPressDuration) self.state = UIGestureRecognizerStateBegan;
 }
 @end
+
+@implementation UIHoverGestureRecognizer
+- (CGFloat)zOffset { return 0; }
+- (CGFloat)altitudeAngle { return M_PI_2; }
+@end

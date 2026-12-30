@@ -4,7 +4,8 @@ Written by `xcode-build`, read by UIKit (`UIImage(named:)`, `UIColor(named:)`, `
 
 Each app, framework or package resource bundle that has asset catalogs contains one folder, `Assets.simassets`, in place of
 Apple's `Assets.car`. It holds `index.json` and a `files` folder. Paths in the index are relative to `Assets.simassets`.
-The source files (PNG, JPEG, PDF, SVG and so on) are copied unchanged.
+PNG, JPEG and other bitmap files are copied unchanged. PDF and SVG images are drawn as PNG files at 3 pixels per point, so
+readers never have to open them. Where the catalog says to preserve vector data, `vector` names the original file.
 
 ```json
 {
@@ -35,6 +36,7 @@ The source files (PNG, JPEG, PDF, SVG and so on) are copied unchanged.
 
 - Absent keys mean "any" or "not set". Readers must ignore keys that they do not know.
 - Names in a folder that provides a namespace include it: `Icons/star`.
+- `vector`: beside `file`, the PDF or SVG that it was made from. App icons and symbols keep their source files as `file`.
 - `rendering`: `original`, `template` or absent for automatic.
 - `renditions`: `scale` is absent for a single-scale file. App icons have `size` in points. Stretchable images have
   `capInsets` (`left`, `right`, `top`, `bottom`, in pixels) and `centerMode`.

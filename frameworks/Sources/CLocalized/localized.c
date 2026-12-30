@@ -114,3 +114,8 @@ int32_t sim_text_breaks(bool words, const uint16_t *text, int32_t length, int32_
   ubrk_close(breaks);
   return count;
 }
+
+// DefaultsChanges.swift
+extern void sim_watch_defaults(void);
+__attribute__((constructor)) static void loaded(void) { sim_watch_defaults(); }
+int sim_quiet(int change) { static _Thread_local int depth; return depth += change; }

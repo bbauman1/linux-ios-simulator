@@ -109,6 +109,8 @@ SIM_ANCHORS
 /// Auto Layout works on the frame less these insets.
 @property(nonatomic, readonly) UIEdgeInsets alignmentRectInsets;
 @property(nonatomic, readonly, strong) UILayoutGuide *safeAreaLayoutGuide, *layoutMarginsGuide;
+/// The margins: an iPhone held upright is never too wide to read across.
+@property(nonatomic, readonly, strong) UILayoutGuide *readableContentGuide;
 SIM_ANCHORS
 @property(nonatomic, readonly, strong) NSLayoutYAxisAnchor *firstBaselineAnchor, *lastBaselineAnchor;
 @end

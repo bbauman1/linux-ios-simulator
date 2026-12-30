@@ -24,9 +24,10 @@ import Testing
         public struct ImageResource { public init(name: String, bundle: Bundle) {} }
         """, to: folder + "/DeveloperToolsSupport.swift")
         try Files.writeIfChanged("""
-        import DeveloperToolsSupport
-        public class UIColor { public init(resource: ColorResource) {} }
-        public class UIImage { public init(resource: ImageResource) {} }
+        import Foundation
+        public class UITraitCollection {}
+        public class UIColor { public init() {}; public init?(named: String, in: Bundle?, compatibleWith: UITraitCollection?) {} }
+        public class UIImage { public init() {}; public init?(named: String, in: Bundle?, compatibleWith: UITraitCollection?) {} }
         """, to: folder + "/UIKit.swift")
         try Files.writeIfChanged("""
         import DeveloperToolsSupport
@@ -55,6 +56,34 @@ import Testing
         }
         let result = try runProcess(["swiftc", "-typecheck", "-I", folder, folder + "/Symbols.swift", folder + "/Use.swift"])
         #expect(result.status == 0, "\(result.errors)")
+    }
+
+    /// SVG and PDF images become PNG files at three pixels per point.
+    @Test func vectorImagesAreDrawn() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("vector-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for (name, file, vector) in [("dot", "dot.svg", true), ("broken", "broken.svg", false)] {
+            try Files.writeIfChanged("""
+            {"images": [{"idiom": "universal", "filename": "\(file)"}], "properties": {"preserves-vector-representation": \(vector)}}
+            """, to: "\(folder)/A.xcassets/\(name).imageset/Contents.json")
+        }
+        try Files.writeIfChanged(#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="20"><rect width="10" height="20"/></svg>"#,
+                                 to: folder + "/A.xcassets/dot.imageset/dot.svg")
+        try Files.writeIfChanged("not a picture", to: folder + "/A.xcassets/broken.imageset/broken.svg")
+        let spec = AssetSpec(catalogs: [folder + "/A.xcassets"])
+        try Files.writeIfChanged(jsonText(spec), to: folder + "/spec.json")
+        for _ in 1...2 {
+            try ToolSteps.assets(spec: folder + "/spec.json", output: folder + "/out")
+            let index = try #require(FileManager.default.contents(atPath: folder + "/out/index.json"))
+            let images = try JSONDecoder().decode(CompiledAssets.self, from: index).images
+            let dot = try #require(images["dot"]?.renditions.first)
+            #expect(dot.scale == 3 && dot.file.hasSuffix(".svg.png") && dot.vector?.hasSuffix("dot.svg") == true)
+            let png = try #require(FileManager.default.contents(atPath: folder + "/out/" + dot.file))
+            #expect([png[19], png[23]] == [30, 60])  // width and height
+            // What can't be drawn stays as it was.
+            #expect(images["broken"]?.renditions.first?.file.hasSuffix("broken.svg") == true)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder + "/out/files").count == 3)
+        }
     }
 
     @Test func importsAreRecognised() {

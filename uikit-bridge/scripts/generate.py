@@ -13,11 +13,13 @@ from sourcekit import module_info
 
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
-SKIP = set("""UIEdgeInsets NSDirectionalEdgeInsets UIOffset NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
+SKIP = set("""UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast
+UIEdgeInsets NSDirectionalEdgeInsets UIOffset NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
 UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
 STRUCT_CLASSES = """UIButton.Configuration UIListContentConfiguration UIListContentConfiguration.TextProperties UIListContentConfiguration.ImageProperties
-UIBackgroundConfiguration UICollectionLayoutListConfiguration UICellConfigurationState""".split()
+UIBackgroundConfiguration UICollectionLayoutListConfiguration UICellConfigurationState
+UIContentUnavailableConfiguration UIContentUnavailableConfiguration.ButtonProperties UIContentUnavailableConfigurationState""".split()
 # Types whose Swift form is written by hand in Sources/UIKit, on top of a generated class or protocol with an underscore
 HAND = """UICellAccessory UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView UICellAccessoryDelete
 UICellAccessoryReorder UICellAccessoryOutlineDisclosure NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot
@@ -790,7 +792,7 @@ class Generator:
     def run(self):
         self.collect()
         for n in SKIP:
-            self.w.classes.pop(n, None)
+            self.w.classes.pop(n, None); self.w.protocols.pop(n, None)
         self.constants()
         self.class_decls, self.designated, self.primary = {}, {}, {}
         self.class_tables, self.protocol_tables, self.makers, self.pending = [], [], set(), []
