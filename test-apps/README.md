@@ -101,6 +101,10 @@ does not exist, on purpose.
 - `page-<page>.json`: the part and frame of each sample, in points.
 - `text-probe.json`: size, line breaks, line widths and baselines of each sample.
 
+`metal-probe` writes down numbers from Metal, Metal Performance Shaders, Core Image, Core Video and Model I/O on iOS 18.0.
+`scripts/capture_metal.sh` writes `metal-probe/reference/iphone16-ios18.0/<section>.json`, and names sections that stop the app in
+`stopped.txt`. `scripts/compare_metal.py <reference folder> <Documents folder>` compares them with what the app wrote elsewhere.
+
 ## Calendars
 
 - `multiple` in SwiftUI opens at the last month of its range (June), not at the selected dates, on both iOS versions.

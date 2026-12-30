@@ -294,6 +294,66 @@ open class MPSCNNFullyConnected: MPSCNNConvolution {
   override func settle() { super.settle(); offset = MPSOffset(x: kernelWidth / 2, y: kernelHeight / 2, z: 0); padding = MPSNNDefaultPadding(method: .validOnly) }
 }
 
+/// Training isn't here, so nobody can have one of these. Layers take nil.
+open class MPSCNNConvolutionGradientState: MPSState {}
+/// The way back of a convolution: every source pixel adds its kernel, times its value, to the result. The kernels lie as in MPSCNNConvolution and aren't turned.
+open class MPSCNNConvolutionTranspose: MPSCNNKernel {
+  let descriptor: MPSCNNConvolutionDescriptor
+  private var weights: Weights
+  public let dataSource: any MPSCNNConvolutionDataSource
+  open var accumulatorPrecisionOption = MPSNNConvolutionAccumulatorPrecisionOption.float
+  /// 0 puts the middle of the kernel, at width / 2, on the source pixel. More moves the result to the left.
+  open var kernelOffsetX = 0, kernelOffsetY = 0
+  open var inputFeatureChannels: Int { descriptor.inputFeatureChannels }
+  open var outputFeatureChannels: Int { descriptor.outputFeatureChannels }
+  open var groups: Int { descriptor.groups }
+  public init(device: any MTLDevice, weights s: any MPSCNNConvolutionDataSource) {
+    descriptor = s.descriptor().copy() as! MPSCNNConvolutionDescriptor; weights = Weights(s, descriptor); dataSource = s; super.init(device: device)
+    (kernelWidth, kernelHeight, strideInPixelsX, strideInPixelsY, dilationRateX, dilationRateY) = (descriptor.kernelWidth, descriptor.kernelHeight, descriptor.strideInPixelsX, descriptor.strideInPixelsY, descriptor.dilationRateX, descriptor.dilationRateY)
+  }
+  open func reloadWeightsAndBiasesFromDataSource() { weights = Weights(dataSource, descriptor) }
+  override func resultChannels(_ source: Int) -> Int { outputFeatureChannels }
+  override open func destinationImageDescriptor(sourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor {
+    let s = all[0], m = padding.paddingMethod()
+    func size(_ n: Int, _ step: Int, _ k: Int) -> Int { m.contains(.sizeSame) ? n * step : (n - 1) * step + (m.contains(.sizeFull) ? 2 * k - 1 : k) }
+    func start(_ k: Int) -> Int { m.contains(.sizeSame) ? 0 : k / 2 - k + 1 - (m.contains(.sizeFull) ? k - 1 : 0) }
+    let across = (kernelWidth - 1) * dilationRateX + 1, down = (kernelHeight - 1) * dilationRateY + 1
+    (kernelOffsetX, kernelOffsetY) = (start(across), start(down)); offset = MPSOffset()
+    let d = MPSImageDescriptor(channelFormat: s.featureChannelFormat == .none ? .float16 : s.featureChannelFormat, width: size(s.width, strideInPixelsX, across), height: size(s.height, strideInPixelsY, down), featureChannels: outputFeatureChannels, numberOfImages: s.numberOfImages, usage: [.shaderRead, .shaderWrite])
+    return m.contains(.custom) || type(of: padding) != MPSNNDefaultPadding.self ? padding.destinationImageDescriptor(forSourceImages: all, sourceStates: sourceStates, for: self, suggestedDescriptor: d) : d
+  }
+  open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, convolutionGradientState: MPSCNNConvolutionGradientState?) -> MPSImage { encode(commandBuffer: b, sourceImage: s) }
+  open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, convolutionGradientState: MPSCNNConvolutionGradientState?, destinationImage d: MPSImage) { encode(commandBuffer: b, sourceImage: s, destinationImage: d) }
+  open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages: [MPSImage], convolutionGradientStates: [MPSCNNConvolutionGradientState]?) -> [MPSImage] { encodeBatch(commandBuffer: b, sourceImages: sourceImages) }
+  open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages: [MPSImage], convolutionGradientStates: [MPSCNNConvolutionGradientState]?, destinationImages: [MPSImage]) { encodeBatch(commandBuffer: b, sourceImages: sourceImages, destinationImages: destinationImages) }
+
+  override var layer: Layer {
+    let w = weights, out = outputFeatureChannels, split = descriptor.split, each = inputFeatureChannels / split, made = out / split, f = descriptor.neuronType() == .none ? nil : descriptor.fusedNeuronDescriptor.function
+    let across = (kernelWidth - 1) * dilationRateX + 1, down = (kernelHeight - 1) * dilationRateY + 1, x0 = kernelOffsetX - (across / 2 - across + 1), y0 = kernelOffsetY - (down / 2 - down + 1)
+    return { s, q in
+      let n = q.windowX * q.windowY * each
+      return s.data.withUnsafeBufferPointer { from in w.kernel.withUnsafeBufferPointer { kernel in
+        nonisolated(unsafe) let from = from, kernel = kernel
+        return Tensor(q.width, q.height, out, cost: n) { y, to in
+          for x in 0..<q.width {
+            let row = to + x * out
+            for j in 0..<q.windowY {
+              // The source pixel that this place of the kernel reaches the result from
+              let v = y + q.y + y0 - j * q.spreadY; guard v >= 0, v % q.stepY == 0, v / q.stepY < s.height else { continue }
+              for i in 0..<q.windowX {
+                let u = x + q.x + x0 - i * q.spreadX; guard u >= 0, u % q.stepX == 0, u / q.stepX < s.width else { continue }
+                let p = from.baseAddress! + (v / q.stepY * s.width + u / q.stepX) * s.channels
+                for o in 0..<out { row[o] += dot(p + o / made * each, kernel.baseAddress! + o * n + (j * q.windowX + i) * each, each) }
+              }
+            }
+            for o in 0..<out { let v = row[o] + (w.bias?[o] ?? 0); row[o] = f.map { $0(v, o) } ?? v }
+          }
+        }
+      } }
+    }
+  }
+}
+
 // MARK: Pooling
 
 open class MPSCNNPooling: MPSCNNKernel {
