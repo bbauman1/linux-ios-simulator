@@ -1,0 +1,363 @@
+{
+ "role": "application",
+ "label": "ControlsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "genericElement",
+             "label": "Fuel",
+             "identifier": null,
+             "value": "40%",
+             "frame": [
+              16,
+              235.269,
+              370,
+              47.064
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "Fuel, 40%",
+             "identifier": null,
+             "value": "40%",
+             "frame": [
+              16,
+              306.245,
+              370,
+              78.076
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "Fuel",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "40%",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "Fuel, 40%",
+             "identifier": null,
+             "value": "40%",
+             "frame": [
+              16,
+              408.321,
+              370,
+              73.743
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "Fuel",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "40%",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "Fuel, 40",
+             "identifier": null,
+             "value": "40%",
+             "frame": [
+              16,
+              499.898,
+              370,
+              20.333
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "Fuel",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "40",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "Fuel, Progress, 40",
+             "identifier": null,
+             "value": "40%",
+             "frame": [
+              16,
+              538.064,
+              370,
+              46.667
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "40%",
+               "frame": [
+                16,
+                552.333,
+                370,
+                24
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Fuel",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "40",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "km, 70",
+             "identifier": null,
+             "value": "70%",
+             "frame": [
+              90,
+              608.667,
+              58,
+              57.198
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "km",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "70",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "F, 62",
+             "identifier": null,
+             "value": "40%",
+             "frame": [
+              171.995,
+              608.662,
+              58.005,
+              57.202
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "F",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "62",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "70",
+             "identifier": null,
+             "value": "70%",
+             "frame": [
+              254,
+              608.667,
+              58,
+              58
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
