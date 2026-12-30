@@ -1,7 +1,7 @@
 import CoreNFC
 import Foundation
 
-@MainActor final class Ear: NSObject, @preconcurrency NFCNDEFReaderSessionDelegate {
+@MainActor final class Hearer: NSObject, @preconcurrency NFCNDEFReaderSessionDelegate {
   var log: [String] = [], messages: [NFCNDEFMessage] = []
   func readerSessionDidBecomeActive(_ session: NFCNDEFReaderSession) { log.append("active") }
   func readerSession(_ session: NFCNDEFReaderSession, didDetectNDEFs found: [NFCNDEFMessage]) { log.append("found"); messages += found }
@@ -26,10 +26,10 @@ import Foundation
     check(NFCNDEFMessage(data: Data([1, 2, 3])) == nil && NFCNDEFMessage(data: all._bytes.dropLast()) == nil, "not a message")
     // A phone without a reader
     if ProcessInfo.processInfo.environment["SIM_NFC"] == nil {
-      check(!NFCNDEFReaderSession.readingAvailable, "no reader"); let ear = Ear(), session = NFCNDEFReaderSession(delegate: ear, queue: nil, invalidateAfterFirstRead: true); session.begin(); await wait { !ear.log.isEmpty }; same(ear.log, ["over 1"], "it says so")
+      check(!NFCNDEFReaderSession.readingAvailable, "no reader"); let ear = Hearer(), session = NFCNDEFReaderSession(delegate: ear, queue: nil, invalidateAfterFirstRead: true); session.begin(); await wait { !ear.log.isEmpty }; same(ear.log, ["over 1"], "it says so")
       finish("NFC without a reader"); return
     }
-    let ear = Ear(), session = NFCNDEFReaderSession(delegate: ear, queue: nil, invalidateAfterFirstRead: true); check(NFCNDEFReaderSession.readingAvailable, "a reader")
+    let ear = Hearer(), session = NFCNDEFReaderSession(delegate: ear, queue: nil, invalidateAfterFirstRead: true); check(NFCNDEFReaderSession.readingAvailable, "a reader")
     session.begin(); check(session.isReady, "ready"); await wait { ear.log.count == 3 }; same(ear.log, ["active", "found", "over 204"], "reads once and ends"); check(!session.isReady, "over"); same(ear.messages.first?.records.first?.wellKnownTypeURIPayload()?.absoluteString, "https://example.com/tag", "what SIM_NFC says")
     // Tags
     let hand = Hand(), tags = NFCTagReaderSession(pollingOption: [.iso14443], delegate: hand)!; tags.begin(); await wait { hand.tag != nil }; same(hand.log, ["active", "found"], "found")
