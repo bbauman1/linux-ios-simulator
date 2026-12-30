@@ -382,7 +382,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
     if (_detail) [parts addObject:_detail];
     [_contentView simMirrorParts:parts];
   }
-  if (left == m) left = SIMIsPad() && Now() ? _simTextMargin : 20;
+  if (left == m) left = SIMIsPad() ? _simTextMargin : 20;
   left += ind;
   if (_control || _grip) [self simPlaceEditing:dx + (_editing ? 0 : -kEditIndent)];
   NSValue *every = _hasInset ? nil : self.simTable.simSeparatorInset;  // the table's, for cells without their own
