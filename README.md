@@ -45,10 +45,11 @@ The install downloads about 250 MB and usually takes about a minute. Run the sam
 ### Will my app run?
 
 Small apps that use common parts of SwiftUI or UIKit have the best chance. We opened 21 open source apps without changing them, among them
-[Ice Cubes](https://github.com/Dimillian/IceCubesApp), a large Mastodon app, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
+Apple's [Food Truck](https://github.com/apple/sample-food-truck) sample, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
 [ExpenseTracker](https://github.com/alfianlosari/SwiftUICDExpenseTrackerCompleted), [clean-architecture-swiftui](https://github.com/nalexn/clean-architecture-swiftui) and
 [swift-2048](https://github.com/austinzheng/swift-2048), and all the sample projects of [Hacking with Swift](https://github.com/twostraws/HackingWithSwift), games included.
-We checked most of them only on their first screen, and Ice Cubes without signing in.
+The demo apps of six SwiftUI libraries open too, such as [ScrollKit](https://github.com/danielsaidi/ScrollKit) and [SwiftUIPager](https://github.com/fermoya/SwiftUIPager).
+We checked most of them only on their first screen. The weather and sign-in in Food Truck are stand-ins.
 
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
@@ -85,7 +86,7 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 | | Status |
 | --- | --- |
 | SwiftUI apps | ✅ All 18 test apps play their whole script: lists, forms, navigation, tabs, menus, sheets, grids, text editing, date pickers, gauges, charts, animations, saved data |
-| UIKit apps | ✅ All 17 test apps play their whole script: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, text editing, calendars, notifications |
+| UIKit apps | ✅ All 18 test apps play their whole script: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, text editing, calendars, notifications |
 | SwiftUI and UIKit in one app | ✅ Works in both directions |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
@@ -95,14 +96,20 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
 | Games | 🟡 SpriteKit and SceneKit, with physics. No sound |
 | Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal 4, Metal Performance Shaders (filters, matrices, trained networks) and Model I/O, in Swift and Objective-C, all on the processor. Heavy scenes are slow. No ray tracing, tessellation or mesh shaders |
-| Third-party apps | 🟡 21 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet |
-| Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Scrolling in our shop app is about as smooth there as in Apple's simulator on an M1 Max. A full-screen shader runs at about 30 frames a second there, against 60 on the Mac |
+| Third-party apps | 🟡 21 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see the pictures](#pictures) |
+| Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Scrolling in our shop app is about as smooth there as in Apple's simulator on an M1 Max. A full-screen shader runs at 30 to 40 frames a second there, against 60 on the Mac |
 
 [STATUS.md](STATUS.md) shows how closely each test app matches Apple's simulator.
 Text uses the open font Inter in place of Apple's San Francisco.
 Widths are within 0.3% of Apple's on average.
 
 ## Pictures
+
+**Telegram's open source iOS app**, in Apple's simulator and in tapsim, with made-up chats:
+
+![Telegram's chat list, a chat and its settings, each in Apple's simulator and in tapsim on Linux, looking nearly the same](docs/images/telegram.png)
+
+It isn't part of the normal install yet. It needs our own Swift compiler, because it mixes Swift with Objective-C, and small stand-ins for a few parts. It ran offline, so nobody has signed in.
 
 **SwiftUI**, our test apps, built from unmodified source:
 
@@ -167,7 +174,8 @@ The simulator contains no Apple code, fonts or icons. `test-apps/` also holds sc
 ## License and legal
 
 This project's own work is under the [Apache License 2.0](LICENSE). [THIRD_PARTY.md](THIRD_PARTY.md) lists the other software it uses, with licenses.
-The license does not cover the screenshots and clips of Apple's simulator in `test-apps/`, which show Apple's fonts, icons and emoji.
+The license does not cover the screenshots and clips of Apple's simulator in `test-apps/` and `docs/images/telegram.png`, which show Apple's fonts, icons and emoji.
+It doesn't cover Telegram's design in that picture either. [Telegram's app](https://github.com/TelegramMessenger/Telegram-iOS) has its own license, and this project is not affiliated with Telegram.
 
 This is an independent project. It is not affiliated with, authorized, sponsored or otherwise approved by Apple Inc.
 Apple, iPhone, iPad, Mac, SF Symbols, Swift, SwiftUI and Xcode are trademarks of Apple Inc. IOS is a trademark or
