@@ -139,7 +139,8 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
   eyedropper, hex field or saved colors.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
-- Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
+- Symbol effects and `.contentTransition(.symbolEffect)` move the parts of a symbol (`Host/SymbolPlay.swift`; the motion is in
+  `symbols/src/effects.c`, measured on iOS 18.0 and 27.2). `.appear` with `isActive` is a guess. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
 - Animations play through `Animator`, which also handles transitions. Views with the same `matchedGeometryEffect` turn into each
   other if they hold the same kind of content, and otherwise scale and fade across. Phase animations wait on the system clock, so

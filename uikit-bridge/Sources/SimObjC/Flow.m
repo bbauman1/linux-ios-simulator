@@ -8,6 +8,13 @@ static CGPoint Center(NSDictionary *e) {
   NSArray *f = e[@"frame"];
   return CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2);
 }
+// A label also matches a part of a joined one, such as "Copies: 1, Increment", when nothing has exactly this label.
+static NSDictionary *PartLabeled(NSDictionary *e, NSString *want) {
+  id label = e[@"label"];
+  if (![e[@"role"] isEqual:@"staticText"] && [label isKindOfClass:NSString.class] && [[label componentsSeparatedByString:@", "] containsObject:want]) return e;
+  for (NSDictionary *k in e[@"children"]) { NSDictionary *hit = PartLabeled(k, want); if (hit) return hit; }
+  return nil;
+}
 // Swift's own timers and queues follow the real clock, so waiting takes real time here.
 static void Wait(double seconds) {
   for (double t = 0; t < seconds; t += 1 / 60.0) { SIMHostAdvance(1 / 60.0); usleep(16667); }
@@ -44,7 +51,7 @@ int SOPlayFlow(NSString *delegate) {
     for (NSString *key in step) {
       id v = step[key];
       if ([key isEqual:@"tap"] || [key isEqual:@"tapLabel"] || [key isEqual:@"swipeLeft"] || [key isEqual:@"longPress"]) {
-        NSDictionary *e = SIMHostFindElement(v);
+        NSDictionary *e = SIMHostFindElement(v) ?: [key isEqual:@"tapLabel"] ? PartLabeled(SIMHostAccessibilityTree(), v) : nil;
         if (!e) { printf("FAILED %s %s: not found\n", key.UTF8String, [v UTF8String]); failures++; continue; }
         CGPoint p = Center(e);
         if ([key isEqual:@"swipeLeft"]) SIMHostSwipe(CGPointMake([e[@"frame"][0] doubleValue] + [e[@"frame"][2] doubleValue] - 20, p.y), CGPointMake(10, p.y), 0.3);

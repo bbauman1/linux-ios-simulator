@@ -122,8 +122,9 @@ Each of these has a test in `tests/main.m`:
 - `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without a loupe,
   and `UIDocumentBrowserViewController` as a plain list. Hover styles, Scribble, canvas feedback and scene activation conditions are kept and do nothing
 - `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
-  `UIPageControlProgress`, `UIImageReader`, unwinding through containers, and symbol effects on image views (in Swift, moving the
-  whole symbol). The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service
+  `UIPageControlProgress`, `UIImageReader`, unwinding through containers. The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service
+- Symbol effects on image views, in Swift and with `NSSymbolEffect` in Objective-C: all of iOS 26, moving the parts of a symbol, and
+  `setSymbolImage` with its replace transitions (`SIMSymbolMotions.m`; the motion itself is in `symbols/src/effects.c`)
 - Drag and drop within the app: `UIDragInteraction`, `UIDropInteraction`, and the drag and drop delegates of tables and collection
   views, with rows making way for one that moves inside its list. A line shows where something from elsewhere would go, where iOS
   opens a gap. A carried row looks as on iOS 18 (size, shadows, see-through); the rest is from memory of iOS. A second finger adds
