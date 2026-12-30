@@ -48,6 +48,13 @@
    "sha": "8faeb20ceb795639290f2957d301222e11a417b4",
    "title": "Faster soft circles, gradient titles, mesh gradients and small shadows",
    "since": 1798643410.7725222
+  },
+  {
+   "pr": 437,
+   "branch": "swiftui/merge",
+   "sha": "b549593435f8c23c083e8ff4259426c0d47c7bf0",
+   "title": "Show scroll bars, join glass, limit text formatting, and more names",
+   "since": 1798643614.7498574
   }
  ],
  "refused": {},
