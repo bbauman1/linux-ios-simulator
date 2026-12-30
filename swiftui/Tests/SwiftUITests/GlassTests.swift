@@ -307,6 +307,40 @@ private struct Resizing: View {
         let done = host.control(label: "Done")?.frame ?? []
         #expect(host.element(label: "[] [7]") != nil && host.keyboardFrame.height == 350 && done.count == 4 && done[1] > 524 && done[1] < 572, "\(done)")
     }
+    @Test func whatIsPresentedBringsNoKeyboardOfItsOwn() {
+        struct Page: View {
+            @State private var text = ""
+            @State private var showsSheet = false
+            var body: some View {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Menu { Button("First") {}; Button("Second") {} } label: { Image(systemName: "plus").frame(width: 44, height: 44) }.accessibilityIdentifier("more")
+                        TextField("Message", text: $text).accessibilityIdentifier("field")
+                        Button("Open") { showsSheet = true }
+                    }
+                }
+                .sheet(isPresented: $showsSheet) { TextField("In the sheet", text: $text).accessibilityIdentifier("inner") }
+            }
+        }
+        let host = glassPhone(Page())
+        host.showsKeyboard = true
+        host.render()
+        func keyboards(_ nodes: [AccessibilityElement]) -> Int { nodes.reduce(0) { $0 + ($1.label == "Q" ? 1 : 0) + keyboards($1.children ?? []) } }
+        host.tap(host.element(identifier: "field"))
+        #expect(keyboards([host.accessibilityTree()]) == 1)
+        host.tap(host.element(identifier: "more"))
+        host.render()
+        let first = host.control(label: "First")?.frame ?? []
+        #expect(first.first == 16, "\(first)")
+        #expect(keyboards([host.accessibilityTree()]) == 1)
+        host.tap(host.control(label: "First"))
+        host.render()
+        host.tap(host.control(label: "Open"))
+        host.render()
+        host.tap(host.element(identifier: "inner"))
+        #expect(host.keyboardFrame.height > 200 && keyboards([host.accessibilityTree()]) == 1)
+    }
     @Test func aControlGroupIsARowInAMenu() {
         let host = glassPhone(Menu("Edit") {
             ControlGroup { Button("Cut", systemImage: "scissors") {}; Button("Copy", systemImage: "doc.on.doc") {} }

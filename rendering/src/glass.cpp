@@ -900,9 +900,11 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     }
     float size = 0;
     for (auto &s : d.shapes) size = std::max(size, std::min(s.rect.width(), s.rect.height()) / style.scale);
+    // Dark glass takes the tone of large glass much earlier than light glass: 80 points are half way in the "merge" page.
+    const float big = style.dark && tint[3] == 0 ? unit((size - 62) / 36) : largeness(size);
     auto &table = kResponse[style.dark ? 1 : 0];
     for (int i = 0; i < 11; i++)
-        f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : mix(table[1][i], table[2][i], largeness(size));
+        f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : mix(table[1][i], table[2][i], big);
     if (f.frosted && f.dark) f.k[0] -= 0.031f;  // dark alerts are a little darker
     return f;
 }
