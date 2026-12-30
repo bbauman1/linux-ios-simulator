@@ -1,14 +1,9 @@
 // Made by scripts/coremidi-packets.py: packets of bytes (MIDI 1.0) and of 32-bit words (universal MIDI packets) work the same way.
-// The layouts are those of Apple's C structures, which pack a 64-bit time on a multiple of 4.
+// The structures are in modules/CoreMIDITypes.
+@_exported import CoreMIDITypes
 import Foundation
 
-public struct MIDIPacket: @unchecked Sendable {
-  var low: UInt32 = 0, high: UInt32 = 0
-  public var length: UInt16 = 0
-  public var data: (UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-  public var timeStamp: MIDITimeStamp { get { UInt64(high) << 32 | UInt64(low) } set { low = UInt32(truncatingIfNeeded: newValue); high = UInt32(newValue >> 32) } }
-  public init() {}
-  public init(timeStamp: MIDITimeStamp, length: UInt16, data: (UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8)) { self.length = length; self.data = data; self.timeStamp = timeStamp }
+extension MIDIPacket: @unchecked @retroactive Sendable {
   static let start = MemoryLayout<MIDIPacket>.offset(of: \.data)!
 
   /// The part of a packet that is in use
@@ -63,11 +58,7 @@ extension UnsafePointer where Pointee == MIDIPacket {
 /// The next packet starts right after the used part, on a multiple of 4 as on Apple's ARM devices
 public func MIDIPacketNext(_ packet: UnsafePointer<MIDIPacket>) -> UnsafeMutablePointer<MIDIPacket> { UnsafeMutableRawPointer(mutating: UnsafeRawPointer(packet) + (MIDIPacket.start + Int(packet.pointee.length) * MemoryLayout<UInt8>.stride + 3) & ~3).assumingMemoryBound(to: MIDIPacket.self) }
 
-public struct MIDIPacketList: @unchecked Sendable {
-  public var numPackets: UInt32 = 0
-  public var packet = MIDIPacket()
-  public init() {}
-  public init(numPackets: UInt32, packet: MIDIPacket) { self.numPackets = numPackets; self.packet = packet }
+extension MIDIPacketList: @unchecked @retroactive Sendable {
   static let start = MemoryLayout<MIDIPacketList>.offset(of: \.packet)!
   public static func sizeInBytes(pktList: UnsafePointer<MIDIPacketList>) -> Int { var at = pktList.first; for _ in 0..<pktList.pointee.numPackets { at = MIDIPacketNext(at) }; return UnsafeRawPointer(pktList).distance(to: at) }
   public struct UnsafeSequence: Sequence, IteratorProtocol, @unchecked Sendable {
@@ -108,18 +99,12 @@ public func MIDIPacketListAdd(_ list: UnsafeMutablePointer<MIDIPacketList>, _ si
   func fits(_ packet: UnsafeMutablePointer<MIDIPacket>, _ total: Int) -> Bool { UnsafeRawPointer(list).distance(to: UnsafeRawPointer(packet)) + MIDIPacket.start + total * unit <= size }
   if some, current.pointee.timeStamp == time, current.contents[0] != 0xF0, count > 0, values[0] != 0xF0, values[0] >= 0x80 { guard fits(current, old + count) else { return full }; memcpy(current.contents + old, values, count * unit); current.pointee.length = UInt16(old + count); return current }
   let packet = some ? MIDIPacketNext(current) : UnsafePointer(list).first; guard count <= 65535, fits(packet, count) else { return full }
-  packet.pointee.low = UInt32(truncatingIfNeeded: time); packet.pointee.high = UInt32(time >> 32); packet.pointee.length = UInt16(count); memcpy(packet.contents, values, count * unit); list.pointee.numPackets += 1; return packet
+  packet.pointee.timeStamp = time; packet.pointee.length = UInt16(count); memcpy(packet.contents, values, count * unit); list.pointee.numPackets += 1; return packet
 }
 public func MIDIPacketListInit(_ list: UnsafeMutablePointer<MIDIPacketList>) -> UnsafeMutablePointer<MIDIPacket> { list.pointee.numPackets = 0; return UnsafePointer(list).first }
-public func MIDIEventListInit(_ list: UnsafeMutablePointer<MIDIEventList>, _ kind: MIDIProtocolID) -> UnsafeMutablePointer<MIDIEventPacket> { list.pointee.kind = kind.rawValue; list.pointee.numPackets = 0; return UnsafePointer(list).first }
+public func MIDIEventListInit(_ list: UnsafeMutablePointer<MIDIEventList>, _ kind: MIDIProtocolID) -> UnsafeMutablePointer<MIDIEventPacket> { list.pointee.protocol = kind; list.pointee.numPackets = 0; return UnsafePointer(list).first }
 
-public struct MIDIEventPacket: @unchecked Sendable {
-  var low: UInt32 = 0, high: UInt32 = 0
-  public var wordCount: UInt32 = 0
-  public var words: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-  public var timeStamp: MIDITimeStamp { get { UInt64(high) << 32 | UInt64(low) } set { low = UInt32(truncatingIfNeeded: newValue); high = UInt32(newValue >> 32) } }
-  public init() {}
-  public init(timeStamp: MIDITimeStamp, wordCount: UInt32, words: (UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32)) { self.wordCount = wordCount; self.words = words; self.timeStamp = timeStamp }
+extension MIDIEventPacket: @unchecked @retroactive Sendable {
   static let start = MemoryLayout<MIDIEventPacket>.offset(of: \.words)!
 
   /// The part of a packet that is in use
@@ -174,13 +159,7 @@ extension UnsafePointer where Pointee == MIDIEventPacket {
 /// The next packet starts right after the used part, on a multiple of 4 as on Apple's ARM devices
 public func MIDIEventPacketNext(_ packet: UnsafePointer<MIDIEventPacket>) -> UnsafeMutablePointer<MIDIEventPacket> { UnsafeMutableRawPointer(mutating: UnsafeRawPointer(packet) + (MIDIEventPacket.start + Int(packet.pointee.wordCount) * MemoryLayout<UInt32>.stride + 3) & ~3).assumingMemoryBound(to: MIDIEventPacket.self) }
 
-public struct MIDIEventList: @unchecked Sendable {
-  var kind: Int32 = 1
-  public var numPackets: UInt32 = 0
-  public var packet = MIDIEventPacket()
-  public var `protocol`: MIDIProtocolID { get { MIDIProtocolID(rawValue: kind) ?? ._1_0 } set { kind = newValue.rawValue } }
-  public init() {}
-  public init(protocol: MIDIProtocolID, numPackets: UInt32, packet: MIDIEventPacket) { self.numPackets = numPackets; self.packet = packet; self.protocol = `protocol` }
+extension MIDIEventList: @unchecked @retroactive Sendable {
   static let start = MemoryLayout<MIDIEventList>.offset(of: \.packet)!
   public static func sizeInBytes(pktList: UnsafePointer<MIDIEventList>) -> Int { var at = pktList.first; for _ in 0..<pktList.pointee.numPackets { at = MIDIEventPacketNext(at) }; return UnsafeRawPointer(pktList).distance(to: at) }
   public struct UnsafeSequence: Sequence, IteratorProtocol, @unchecked Sendable {
@@ -222,5 +201,5 @@ public func MIDIEventListAdd(_ list: UnsafeMutablePointer<MIDIEventList>, _ size
   func fits(_ packet: UnsafeMutablePointer<MIDIEventPacket>, _ total: Int) -> Bool { UnsafeRawPointer(list).distance(to: UnsafeRawPointer(packet)) + MIDIEventPacket.start + total * unit <= size }
   if some, current.pointee.timeStamp == time, old + count <= 64 { guard fits(current, old + count) else { return full }; memcpy(current.contents + old, values, count * unit); current.pointee.wordCount = UInt32(old + count); return current }
   let packet = some ? MIDIEventPacketNext(current) : UnsafePointer(list).first; guard count <= 64, fits(packet, count) else { return full }
-  packet.pointee.low = UInt32(truncatingIfNeeded: time); packet.pointee.high = UInt32(time >> 32); packet.pointee.wordCount = UInt32(count); memcpy(packet.contents, values, count * unit); list.pointee.numPackets += 1; return packet
+  packet.pointee.timeStamp = time; packet.pointee.wordCount = UInt32(count); memcpy(packet.contents, values, count * unit); list.pointee.numPackets += 1; return packet
 }

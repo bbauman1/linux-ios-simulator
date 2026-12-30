@@ -11,7 +11,6 @@ public typealias MIDIThruConnectionRef = MIDIObjectRef
 public typealias MIDIDeviceListRef = MIDIObjectRef
 public typealias MIDISetupRef = MIDIObjectRef
 public typealias MIDIUniqueID = Int32
-public typealias MIDITimeStamp = UInt64
 public typealias MIDIMessage_32 = UInt32
 public typealias MIDIChannelNumber = UInt8
 public typealias MIDIUInteger2 = UInt8
@@ -40,7 +39,6 @@ public typealias MIDIEventVisitor = (UnsafeMutableRawPointer?, MIDITimeStamp, MI
 
 public let kMIDIInvalidClient: OSStatus = -10830, kMIDIInvalidPort: OSStatus = -10831, kMIDIWrongEndpointType: OSStatus = -10832, kMIDINoConnection: OSStatus = -10833, kMIDIUnknownEndpoint: OSStatus = -10834, kMIDIUnknownProperty: OSStatus = -10835, kMIDIWrongPropertyType: OSStatus = -10836, kMIDINoCurrentSetup: OSStatus = -10837, kMIDIMessageSendErr: OSStatus = -10838, kMIDIServerStartErr: OSStatus = -10839, kMIDISetupFormatErr: OSStatus = -10840, kMIDIWrongThread: OSStatus = -10841, kMIDIObjectNotFound: OSStatus = -10842, kMIDIIDNotUnique: OSStatus = -10843, kMIDINotPermitted: OSStatus = -10844, kMIDIUnknownError: OSStatus = -10845
 
-public enum MIDIProtocolID: Int32, Sendable { case _1_0 = 1, _2_0 = 2 }
 public enum MIDIObjectType: Int32, Sendable { case other = -1, device = 0, entity, source, destination, externalDevice = 0x10, externalEntity, externalSource, externalDestination }
 public enum MIDINotificationMessageID: Int32, Sendable { case msgSetupChanged = 1, msgObjectAdded, msgObjectRemoved, msgPropertyChanged, msgThruConnectionsChanged, msgSerialPortOwnerChanged, msgIOError, msgInternalStart = 0x1000 }
 public enum MIDIMessageType: UInt32, Sendable { case utility = 0, system, channelVoice1, sysEx, channelVoice2, data128, flexData = 0xD, unknownF = 0xF, invalid = 0xFF; public static var stream: MIDIMessageType { .unknownF } }
