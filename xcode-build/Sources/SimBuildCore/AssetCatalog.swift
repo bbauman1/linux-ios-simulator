@@ -26,6 +26,8 @@ public struct CompiledAssets: Codable, Equatable {
         public var capInsets: [String: Double]?
         public var centerMode: String?
         public var role: String?
+        /// The PDF or SVG file that `file` was made from, when the catalog says to keep it.
+        public var vector: String?
     }
 
     public struct Image: Codable, Equatable {
@@ -68,7 +70,7 @@ struct AssetSpec: Codable {
 }
 
 final class AssetCatalogCompiler {
-    private(set) var assets = CompiledAssets()
+    var assets = CompiledAssets()
     /// Destination file to source file.
     private(set) var files: [String: String] = [:]
     private(set) var warnings: [Diagnostic] = []
@@ -253,12 +255,12 @@ enum AssetSymbols {
         }
         if extensions {
             text += "#if canImport(UIKit)\n"
-            text += declare("UIKit.UIColor", colors) { name, _ in "static var \(name): UIKit.UIColor { .init(resource: .\(name)) }" }
-            text += declare("UIKit.UIImage", images) { name, _ in "static var \(name): UIKit.UIImage { .init(resource: .\(name)) }" }
+            text += declare("UIKit.UIColor", colors) { name, asset in "static var \(name): UIKit.UIColor { .init(named: \(swiftLiteral(asset)), in: resourceBundle, compatibleWith: nil) ?? .init() }" }
+            text += declare("UIKit.UIImage", images) { name, asset in "static var \(name): UIKit.UIImage { .init(named: \(swiftLiteral(asset)), in: resourceBundle, compatibleWith: nil) ?? .init() }" }
             text += "#endif\n#if canImport(SwiftUI)\n"
-            text += declare("SwiftUI.Color", colors) { name, _ in "static var \(name): SwiftUI.Color { .init(.\(name)) }" }
+            text += declare("SwiftUI.Color", colors) { name, _ in "static var \(name): SwiftUI.Color { .init(DeveloperToolsSupport.ColorResource.\(name)) }" }
             text += declare("SwiftUI.ShapeStyle where Self == SwiftUI.Color", colors) { name, _ in
-                "static var \(name): SwiftUI.Color { .init(.\(name)) }"
+                "static var \(name): SwiftUI.Color { .init(DeveloperToolsSupport.ColorResource.\(name)) }"
             }
             text += "#endif\n"
         }

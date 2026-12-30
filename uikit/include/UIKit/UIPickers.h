@@ -11,7 +11,10 @@ typedef NS_ENUM(NSUInteger, UIDocumentPickerMode) { UIDocumentPickerModeImport, 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller;
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentAtURL:(NSURL *)url;
 @end
+@class UTType;
 @interface UIDocumentPickerViewController : UIViewController
+- (instancetype)initForOpeningContentTypes:(NSArray<UTType *> *)contentTypes;
+- (instancetype)initForOpeningContentTypes:(NSArray<UTType *> *)contentTypes asCopy:(BOOL)asCopy;
 - (instancetype)initWithDocumentTypes:(NSArray<NSString *> *)allowedUTIs inMode:(UIDocumentPickerMode)mode;
 - (instancetype)initWithURL:(NSURL *)url inMode:(UIDocumentPickerMode)mode;
 - (instancetype)initWithURLs:(NSArray<NSURL *> *)urls inMode:(UIDocumentPickerMode)mode;

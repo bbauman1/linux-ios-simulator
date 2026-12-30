@@ -185,11 +185,26 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simEndDisappear;
 /// A container is animating this controller and sends the End calls itself.
 @property(nonatomic) BOOL simInTransition;
+/// Each is cleared when the appearance change it describes ends.
+@property(nonatomic, getter=isBeingPresented) BOOL beingPresented;
+@property(nonatomic, getter=isBeingDismissed) BOOL beingDismissed;
+@property(nonatomic, getter=isMovingToParentViewController) BOOL movingToParentViewController;
+@property(nonatomic, getter=isMovingFromParentViewController) BOOL movingFromParentViewController;
+/// Just before the view of this controller lays out.
+- (void)simWillLayout;
 @end
+@interface UIViewController (SIMUnavailable)
+/// The "nothing here" page follows the size of the view.
+- (void)simPlaceUnavailable;
+@end
+/// Runs what was registered for the traits that differ.
+void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITraitCollection *now);
 /// A navigation or tab bar controller whose bars follow a scroll view.
 @protocol SIMBarOwner <NSObject>
 - (void)simContentScrolled:(UIScrollView *)s;
 @property(nonatomic, readonly) CGFloat simLargeHeight;
+/// The search field above the content that folds away before the large title does.
+@property(nonatomic, readonly) CGFloat simSearchFold;
 @end
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
@@ -202,7 +217,21 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic) CGFloat simTopSlack;
 /// What the keyboard covers, in a table controller's table.
 @property(nonatomic) CGFloat simKeyboardInset;
+@property(nonatomic, strong) UIRefreshControl *simRefresh;
+/// Changes the insets without the content jumping under the finger.
+- (void)simKeepPlace:(void (^)(void))change;
+- (void)simRefreshRoomChanged:(BOOL)back;
 @end
+@interface UIRefreshControl ()
+@property(nonatomic, readonly) CGFloat simRoom;
+- (void)simFollow;
+- (void)simDragged;
+@end
+@interface UIView (SIMTint)
+@property(nonatomic, readonly) UIColor *simSetTint;  // nil when it comes from above
+@end
+/// `count` of 8 spokes in a circle; turning ones fade away behind the one at `turn`.
+void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int count, BOOL turning);
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
 - (BOOL)simHidesTabs:(UIViewController *)c;
@@ -356,6 +385,10 @@ extern UIWindow *SIMKeyboardWindow(void);
 @interface UISearchBar ()
 /// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.
 @property(nonatomic) BOOL simFloats;
+/// Fading in with its page.
+@property(nonatomic) BOOL simComing;
+/// Room for the scope buttons, 0 without.
+@property(nonatomic, readonly) CGFloat simScopeHeight;
 @end
 @interface UITextPosition () { @public NSInteger _at; }
 @end
@@ -395,6 +428,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 @end
 @interface UINavigationController (SIMSearch)
 - (void)simSearchChanged:(UISearchController *)search;
+/// Shows, hides or dims for the text there is now.
+- (void)simUpdateResults:(UISearchController *)search;
 @end
 
 /// The system's side margin: 16 points, or 20 on the wider phones.

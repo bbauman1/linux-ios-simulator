@@ -10,9 +10,15 @@ static NSMutableArray<SIMAppearanceProxy *> *gProxies;
 - (BOOL)respondsToSelector:(SEL)s { return [_class instancesRespondToSelector:s]; }
 - (void)forwardInvocation:(NSInvocation *)i {
   NSMethodSignature *m = i.methodSignature;
-  if (m.methodReturnType[0] != 'v') {  // a getter: the last value set isn't kept in a readable form, so answer nothing
-    char nothing[256] = {0};
-    if (m.methodReturnLength && m.methodReturnLength <= sizeof nothing) [i setReturnValue:nothing];
+  if (m.methodReturnType[0] != 'v') {  // a getter: the value set last, or nothing
+    char value[256] = {0};
+    if (!m.methodReturnLength || m.methodReturnLength > sizeof value) return;
+    NSString *name = NSStringFromSelector(i.selector);
+    if ([name hasPrefix:@"is"] && name.length > 2) name = [name substringFromIndex:2];
+    NSString *setter = [NSString stringWithFormat:@"set%@%@:", [name substringToIndex:1].uppercaseString, [name substringFromIndex:1]];
+    for (NSInvocation *call in _calls)
+      if (m.numberOfArguments == 2 && call.methodSignature.numberOfArguments == 3 && [NSStringFromSelector(call.selector) isEqualToString:setter]) [call getArgument:value atIndex:2];
+    [i setReturnValue:value];
     return;
   }
   [i setTarget:nil];

@@ -6,11 +6,12 @@ import UIKit
 
 /// SwiftUI looks up named colors when it draws, with the appearance at that moment. UIKit's dynamic colors pass through there
 /// under a name that spells out both of their values.
-private enum DynamicColor {
+enum DynamicColor {
     static let prefix = "_UIColor:"
     static let install: Void = {
-        let others = SwiftUI.Color.lookUp
-        SwiftUI.Color.lookUp = { name, isDark in name.hasPrefix(prefix) ? parse(name, isDark) : others(name, isDark) }
+        SwiftUI.Color.lookUp = { name, isDark in
+            name.hasPrefix(prefix) ? parse(name, isDark) : MainActor.assumeIsolated { Shared.drawing(isDark: isDark).assets.color(name, isDark: isDark) }
+        }
     }()
     static func parse(_ name: String, _ isDark: Bool) -> SwiftUI.Color.Resolved? {
         let v = name.dropFirst(prefix.count).split(separator: ",").compactMap { Float($0) }, i = isDark ? 4 : 0

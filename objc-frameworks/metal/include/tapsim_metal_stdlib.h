@@ -296,6 +296,55 @@ static const float tm_from_srgb[256] = {
 static float tm_to_srgb(float v);
 inline float tm_un8(uint8_t v) { return v * (1 / 255.f); }
 inline uint8_t tm_to8(float v) { return (uint8_t)(__builtin_fminf(__builtin_fmaxf(v, 0), 1) * 255 + 0.5f); }
+// The less common formats. A type T of n numbers a pixel, which stand for fractions of `most` if that isn't 0.
+template <typename T, int n> inline float4 tm_get(const uint8_t *p, int x, float most) {
+  const T *t = (const T *)p + x * n;
+  float4 c = {0, 0, 0, 1};
+  for (int i = 0; i < n; i++) c[i] = most ? __builtin_fmaxf(t[i] / most, -1) : (float)t[i];
+  return c;
+}
+template <typename T, int n> inline void tm_put(uint8_t *p, int x, float4 c, float most) {
+  T *t = (T *)p + x * n;
+  constexpr bool negative = (T)-1 < (T)0;
+  constexpr double top = (double)(T)(negative ? ((T)1 << (sizeof(T) * 8 - 2)) - 1 + ((T)1 << (sizeof(T) * 8 - 2)) : (T)-1);
+  for (int i = 0; i < n; i++) {
+    double v = most ? __builtin_rint((double)__builtin_fminf(__builtin_fmaxf(c[i], negative ? -1 : 0), 1) * most) : (double)c[i];
+    const double low = negative ? -top - 1 : 0;
+    t[i] = v <= low ? (T)low : v >= top ? (T)top : (T)v;
+  }
+}
+#define TM_FORMATS(DO) DO(12, int8_t, 1, 127) DO(13, uint8_t, 1, 0) DO(14, int8_t, 1, 0) DO(20, uint16_t, 1, 65535) DO(22, int16_t, 1, 32767) DO(23, uint16_t, 1, 0) DO(24, int16_t, 1, 0) \
+  DO(32, int8_t, 2, 127) DO(33, uint8_t, 2, 0) DO(34, int8_t, 2, 0) DO(53, uint32_t, 1, 0) DO(54, int32_t, 1, 0) DO(60, uint16_t, 2, 65535) DO(62, int16_t, 2, 32767) DO(63, uint16_t, 2, 0) DO(64, int16_t, 2, 0) \
+  DO(72, int8_t, 4, 127) DO(73, uint8_t, 4, 0) DO(74, int8_t, 4, 0) DO(103, uint32_t, 2, 0) DO(104, int32_t, 2, 0) DO(110, uint16_t, 4, 65535) DO(112, int16_t, 4, 32767) DO(113, uint16_t, 4, 0) DO(114, int16_t, 4, 0) \
+  DO(123, uint32_t, 4, 0) DO(124, int32_t, 4, 0) DO(250, uint16_t, 1, 65535)
+// 10 or 11 bits of a float without a sign: `bits` of them after 5 of exponent
+inline float tm_from_small(uint32_t v, int bits) { return tm_from_half((uint16_t)(v << (10 - bits))); }
+inline uint32_t tm_to_small(float f, int bits) { return f > 0 ? (uint32_t)tm_to_half(f) >> (10 - bits) : 0; }
+__attribute__((noinline)) static float4 tm_load_other(const uint8_t *p, uint32_t format, int x) {
+  uint32_t v;
+  switch (format) {
+#define TM_CASE(f, T, n, most) case f: return tm_get<T, n>(p, x, most);
+    TM_FORMATS(TM_CASE)
+#undef TM_CASE
+    case 90: v = ((const uint32_t *)p)[x]; return {(v & 1023) / 1023.f, (v >> 10 & 1023) / 1023.f, (v >> 20 & 1023) / 1023.f, (v >> 30) / 3.f};
+    case 92: v = ((const uint32_t *)p)[x]; return {tm_from_small(v & 2047, 6), tm_from_small(v >> 11 & 2047, 6), tm_from_small(v >> 22, 5), 1};
+  }
+  return 0;
+}
+__attribute__((noinline)) static void tm_store_other(uint8_t *p, uint32_t format, int x, float4 c) {
+  switch (format) {
+#define TM_CASE(f, T, n, most) case f: tm_put<T, n>(p, x, c, most); break;
+    TM_FORMATS(TM_CASE)
+#undef TM_CASE
+    case 90: {
+      uint32_t v = 0;
+      for (int i = 0; i < 4; i++) v |= (uint32_t)(__builtin_fminf(__builtin_fmaxf(c[i], 0), 1) * (i == 3 ? 3 : 1023) + .5f) << i * 10;
+      ((uint32_t *)p)[x] = v;
+      break;
+    }
+    case 92: ((uint32_t *)p)[x] = tm_to_small(c.x, 6) | tm_to_small(c.y, 6) << 11 | tm_to_small(c.z, 5) << 22; break;
+  }
+}
 // A pixel as four numbers. Formats are MTLPixelFormat.
 __attribute__((always_inline)) inline float4 tm_load(const uint8_t *p, uint32_t format, int x) {
   switch (format) {
@@ -307,17 +356,13 @@ __attribute__((always_inline)) inline float4 tm_load(const uint8_t *p, uint32_t 
     case 10: return {tm_un8(p[x]), 0, 0, 1};
     case 11: return {tm_from_srgb[p[x]], 0, 0, 1};
     case 30: p += x * 2; return {tm_un8(p[0]), tm_un8(p[1]), 0, 1};
-    case 20: return {((const uint16_t *)p)[x] * (1 / 65535.f), 0, 0, 1};
     case 25: return {tm_from_half(((const uint16_t *)p)[x]), 0, 0, 1};
     case 65: { const uint16_t *h = (const uint16_t *)p + x * 2; return {tm_from_half(h[0]), tm_from_half(h[1]), 0, 1}; }
     case 115: { const uint16_t *h = (const uint16_t *)p + x * 4; return {tm_from_half(h[0]), tm_from_half(h[1]), tm_from_half(h[2]), tm_from_half(h[3])}; }
     case 55: case 252: return {((const float *)p)[x], 0, 0, 1};
     case 105: { const float *f = (const float *)p + x * 2; return {f[0], f[1], 0, 1}; }
     case 125: { const float *f = (const float *)p + x * 4; return {f[0], f[1], f[2], f[3]}; }
-    case 13: return {(float)p[x], 0, 0, 1};
-    case 53: return {(float)((const uint32_t *)p)[x], 0, 0, 1};
-    case 73: p += x * 4; return {(float)p[0], (float)p[1], (float)p[2], (float)p[3]};
-    default: return 0;
+    default: return tm_load_other(p, format, x);
   }
 }
 __attribute__((always_inline)) inline void tm_store(uint8_t *p, uint32_t format, int x, float4 c) {
@@ -330,16 +375,13 @@ __attribute__((always_inline)) inline void tm_store(uint8_t *p, uint32_t format,
     case 10: p[x] = tm_to8(c.x); break;
     case 11: p[x] = tm_to8(tm_to_srgb(c.x)); break;
     case 30: p += x * 2; p[0] = tm_to8(c.x), p[1] = tm_to8(c.y); break;
-    case 20: ((uint16_t *)p)[x] = (uint16_t)(__builtin_fminf(__builtin_fmaxf(c.x, 0), 1) * 65535 + 0.5f); break;
     case 25: ((uint16_t *)p)[x] = tm_to_half(c.x); break;
     case 65: { uint16_t *h = (uint16_t *)p + x * 2; h[0] = tm_to_half(c.x), h[1] = tm_to_half(c.y); break; }
     case 115: { uint16_t *h = (uint16_t *)p + x * 4; h[0] = tm_to_half(c.x), h[1] = tm_to_half(c.y), h[2] = tm_to_half(c.z), h[3] = tm_to_half(c.w); break; }
     case 55: case 252: ((float *)p)[x] = c.x; break;
     case 105: { float *f = (float *)p + x * 2; f[0] = c.x, f[1] = c.y; break; }
     case 125: { float *f = (float *)p + x * 4; f[0] = c.x, f[1] = c.y, f[2] = c.z, f[3] = c.w; break; }
-    case 13: p[x] = (uint8_t)c.x; break;
-    case 53: ((uint32_t *)p)[x] = (uint32_t)c.x; break;
-    case 73: p += x * 4; p[0] = (uint8_t)c.x, p[1] = (uint8_t)c.y, p[2] = (uint8_t)c.z, p[3] = (uint8_t)c.w; break;
+    default: tm_store_other(p, format, x, c);
   }
 }
 // The row or column that an address mode picks, or -1 for the border.
