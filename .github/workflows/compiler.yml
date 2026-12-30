@@ -84,9 +84,8 @@ jobs:
         run: |
           tag=${TAG:-$(cat compiler/RELEASE)}
           [[ $tag =~ ^compiler-[0-9]+$ ]]
-          # GNUstep's libraries are LGPL, so their sources go next to the package. Our changes are in compiler/patches.
+          # GNUstep Base is LGPL, so its source goes next to the package. Our changes are in compiler/patches.
           curl -fsSL --retry 3 https://github.com/OpenSwiftProject/libs-base/archive/refs/tags/base-1_31_1.tar.gz -o dist/gnustep-base-1.31.1-source.tar.gz
-          curl -fsSL --retry 3 https://github.com/OpenSwiftProject/libs-corebase/archive/openswift/corebase-0_1_1.tar.gz -o dist/gnustep-corebase-0.1.1-source.tar.gz
           tar -C compiler -czf dist/changes.tar.gz patches
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest=false --title "Swift compiler with Objective-C, $tag" \
             --notes "Built from ${GITHUB_SHA::7} by compiler.yml. tapsim downloads it by itself when an app contains Objective-C."

@@ -81,6 +81,7 @@ import Testing
     #expect(metrics.size == CGSize(width: 24, height: 22.4) && abs(metrics.baseline - 5.2) < 0.01)
     let h = phone(Image("flavors/box", bundle: Bundle(path: folder.path)))
     #expect(h.labels == ["flavors/box"])
+    #expect(phone(Image("flavors/box", bundle: Bundle(path: folder.path), label: Text("A box"))).labels == ["A box"])
 }
 
 @MainActor @Suite struct SampleAppTests {

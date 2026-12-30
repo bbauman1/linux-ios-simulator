@@ -201,6 +201,10 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   return [self animatedImageWithImages:a duration:d];
 }
 + (UIImage *)imageNamed:(NSString *)n { return [self imageNamed:n inBundle:nil compatibleWithTraitCollection:nil]; }
++ (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b withConfiguration:(UIImageConfiguration *)c {
+  UIImage *i = [self imageNamed:n inBundle:b compatibleWithTraitCollection:nil];
+  return c ? [i imageWithConfiguration:c] : i;
+}
 + (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b compatibleWithTraitCollection:(UITraitCollection *)t {
   if (!n.length) return nil;
   b = b ?: NSBundle.mainBundle;
