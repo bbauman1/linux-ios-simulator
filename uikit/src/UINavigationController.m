@@ -562,8 +562,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 - (BOOL)simSearchFloats { return Glass() && _simOwner && self.simSearch && (!_simOwner.tabBarController || self.simSearchInTabs); }
 // The tab bar turns into the field.
 - (BOOL)simSearchInTabs { return [_simOwner.tabBarController simFieldIn:_simOwner]; }
-// A line of small text above the titles. Its height is from memory of iOS 18; a phone on its side has no room for it.
-- (CGFloat)simPrompt { return self.topItem.prompt.length && !Low() ? 30 : 0; }
+// A line of small text above the titles, measured on iOS 18.0; a phone on its side has no room for it.
+- (CGFloat)simPrompt { return self.topItem.prompt.length && !Low() ? 34 : 0; }
 - (void)simPlacePrompt {
   CGFloat tall = self.simPrompt;
   if (tall > 0 && !_prompt) {
@@ -576,7 +576,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   _prompt.text = self.topItem.prompt;
   _prompt.textColor = _barStyle != UIBarStyleDefault ? UIColor.whiteColor : UIColor.labelColor;
   UIEdgeInsets e = self.safeAreaInsets;
-  _prompt.frame = CGRectMake(e.left + 16, _simPad + 9, MAX(0, self.bounds.size.width - e.left - e.right - 32), 16);
+  _prompt.frame = CGRectMake(e.left + 16, _simPad + 29.0 / 3, MAX(0, self.bounds.size.width - e.left - e.right - 32), 47.0 / 3);
 }
 - (CGFloat)simFixedHeight {
   UISearchController *sc = self.simSearch;

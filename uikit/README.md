@@ -135,8 +135,8 @@ Each of these has a test in `tests/main.m`:
 - One window: asking for another reports an error. Nothing prints, and no program reads the tables of
   `UIAccessibilityContainerDataTable`
 - Notification banners over the app, for `UserNotifications`: tap to answer, swipe up to dismiss, gone after five seconds.
-  Their look is from memory. No pictures or actions in them
-- `prompt` above a page's title, its height from memory, and popover bubbles that apps draw with `UIPopoverBackgroundView`
+  Compared with Apple's iOS 18. No pictures or actions in them, and the permission question isn't asked
+- `prompt` above a page's title, compared with Apple's iOS 18, and popover bubbles that apps draw with `UIPopoverBackgroundView`
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored

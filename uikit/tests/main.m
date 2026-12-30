@@ -4421,8 +4421,8 @@ static void TestPromptAndBubble(NSString *dir) {
   CGFloat plain = n.navigationBar.bounds.size.height, safe = page.view.safeAreaInsets.top;
   page.navigationItem.prompt = @"Choose a message to forward";
   SIMHostAdvance(0.2);
-  CHECK(n.navigationBar.bounds.size.height == plain + 30);
-  CHECK(fabs(page.view.safeAreaInsets.top - safe - 30) < 0.01);
+  CHECK(n.navigationBar.bounds.size.height == plain + 34);  // 78 for 44 on iOS 18.0
+  CHECK(fabs(page.view.safeAreaInsets.top - safe - 34) < 0.01);
   NSDictionary *line = SIMHostFindElement(@"Choose a message to forward");
   CHECK(line != nil);
   CHECK(Center(@"Choose a message to forward").y < Center(@"Inbox").y);
@@ -4490,7 +4490,7 @@ static void TestBanners(NSString *dir) {
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
   // One leaves by itself, and one leaves when it is swiped up.
   SIMShowBanner(@"b", @"", @"Kitchen", @"Done", answer);
-  SIMHostAdvance(4);
+  SIMHostAdvance(5);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") != nil);
   SIMHostAdvance(2);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
