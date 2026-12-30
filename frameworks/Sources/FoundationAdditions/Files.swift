@@ -66,6 +66,11 @@ open class NSFileAccessIntent: NSObject, @unchecked Sendable {
   open class func writingIntent(with url: URL, options: NSFileCoordinator.WritingOptions = []) -> Self { unsafeDowncast(NSFileAccessIntent(url, writes: true), to: Self.self) }
 }
 
+#if SIM_OBJC_RUNTIME
+public typealias _ErrorPlace = NSErrorPointer
+#else
+public typealias _ErrorPlace = UnsafeMutablePointer<NSError?>?
+#endif
 /// Lets one part of an app at a time change a file, and tells the others. It works within one process: an app and its extension
 /// do not wait for each other.
 open class NSFileCoordinator: NSObject, @unchecked Sendable {
@@ -97,7 +102,7 @@ open class NSFileCoordinator: NSObject, @unchecked Sendable {
   public override convenience init() { self.init(filePresenter: nil) }
   open func cancel() { cancelled.withLock { state.cancelled = true } }
 
-  private func run(_ error: UnsafeMutablePointer<NSError?>?, _ body: () -> Void) -> Bool {
+  private func run(_ error: _ErrorPlace, _ body: () -> Void) -> Bool {
     if cancelled.withLock({ state.cancelled }) { error?.pointee = CocoaError(.userCancelled) as NSError; return false }
     Self.access.lock()
     defer { Self.access.unlock() }
@@ -114,18 +119,18 @@ open class NSFileCoordinator: NSObject, @unchecked Sendable {
     }
   }
 
-  open func coordinate(readingItemAt url: URL, options: ReadingOptions = [], error: UnsafeMutablePointer<NSError?>?, byAccessor reader: (URL) -> Void) {
+  open func coordinate(readingItemAt url: URL, options: ReadingOptions = [], error: _ErrorPlace, byAccessor reader: (URL) -> Void) {
     _ = run(error) { reader(options.contains(.resolvesSymbolicLink) ? url.resolvingSymlinksInPath() : url) }
   }
-  open func coordinate(writingItemAt url: URL, options: WritingOptions = [], error: UnsafeMutablePointer<NSError?>?, byAccessor writer: (URL) -> Void) {
+  open func coordinate(writingItemAt url: URL, options: WritingOptions = [], error: _ErrorPlace, byAccessor writer: (URL) -> Void) {
     if run(error, { writer(url) }) { tell(url) { $0.presentedItemDidChange() } }
   }
   open func coordinate(readingItemAt reading: URL, options: ReadingOptions = [], writingItemAt writing: URL, options writingOptions: WritingOptions = [],
-                       error: UnsafeMutablePointer<NSError?>?, byAccessor body: (URL, URL) -> Void) {
+                       error: _ErrorPlace, byAccessor body: (URL, URL) -> Void) {
     if run(error, { body(reading, writing) }) { tell(writing) { $0.presentedItemDidChange() } }
   }
   open func coordinate(writingItemAt first: URL, options: WritingOptions = [], writingItemAt second: URL, options secondOptions: WritingOptions = [],
-                       error: UnsafeMutablePointer<NSError?>?, byAccessor body: (URL, URL) -> Void) {
+                       error: _ErrorPlace, byAccessor body: (URL, URL) -> Void) {
     if run(error, { body(first, second) }) { tell(first) { $0.presentedItemDidChange() }; tell(second) { $0.presentedItemDidChange() } }
   }
   open func coordinate(with intents: [NSFileAccessIntent], queue: OperationQueue, byAccessor accessor: @escaping @Sendable (Error?) -> Void) {

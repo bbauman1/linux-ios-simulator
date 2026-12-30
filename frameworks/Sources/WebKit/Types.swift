@@ -135,7 +135,13 @@ extension WKDownloadDelegate {
 // MARK: What a page asks the app to show
 
 @MainActor @preconcurrency open class WKWindowFeatures: NSObject { public var menuBarVisibility: NSNumber?, statusBarVisibility: NSNumber?, toolbarsVisibility: NSNumber?, allowsResizing: NSNumber?, x: NSNumber?, y: NSNumber?, width: NSNumber?, height: NSNumber? }
+/// The link under a finger. Nothing here shows a page's own menus yet, so the methods about them aren't called.
+@MainActor @preconcurrency open class WKContextMenuElementInfo: NSObject { public internal(set) var linkURL: URL? }
 @MainActor @preconcurrency public protocol WKUIDelegate: NSObjectProtocol {
+  func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void)
+  func webView(_ webView: WKWebView, contextMenuWillPresentForElement elementInfo: WKContextMenuElementInfo)
+  func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo, willCommitWithAnimator animator: any UIContextMenuInteractionCommitAnimating)
+  func webView(_ webView: WKWebView, contextMenuDidEndForElement elementInfo: WKContextMenuElementInfo)
   func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView?
   func webViewDidClose(_ webView: WKWebView)
   func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable () -> Void)
@@ -147,6 +153,10 @@ extension WKDownloadDelegate {
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void)
 }
 extension WKUIDelegate {
+  public func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void) { completionHandler(nil) }
+  public func webView(_ webView: WKWebView, contextMenuWillPresentForElement elementInfo: WKContextMenuElementInfo) {}
+  public func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo, willCommitWithAnimator animator: any UIContextMenuInteractionCommitAnimating) {}
+  public func webView(_ webView: WKWebView, contextMenuDidEndForElement elementInfo: WKContextMenuElementInfo) {}
   public func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
   public func webViewDidClose(_ webView: WKWebView) {}
   public func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable () -> Void) {
@@ -295,6 +305,13 @@ extension WKScriptMessageHandlerWithReply {
     guard (try? JSONSerialization.jsonObject(with: Data(encodedContentRuleList.utf8))) is [Any] else { completionHandler(nil, WKError(.contentRuleListStoreCompileFailed, "The rules are not a JSON list.")); return }
     let l = WKContentRuleList(identifier); lists[identifier] = l; completionHandler(l, nil)
   }
+  @discardableResult open func compileContentRuleList(forIdentifier identifier: String!, encodedContentRuleList: String!) async throws -> WKContentRuleList? {
+    try await withCheckedThrowingContinuation { c in compileContentRuleList(forIdentifier: identifier, encodedContentRuleList: encodedContentRuleList) { list, error in if let error { c.resume(throwing: error) } else { c.resume(returning: list) } } }
+  }
+  open func contentRuleList(forIdentifier identifier: String!) async throws -> WKContentRuleList? {
+    try await withCheckedThrowingContinuation { c in lookUpContentRuleList(forIdentifier: identifier) { list, error in if let error { c.resume(throwing: error) } else { c.resume(returning: list) } } }
+  }
+  open func removeContentRuleList(forIdentifier identifier: String!) async throws { lists[identifier] = nil }
   open func lookUpContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable (WKContentRuleList?, (any Error)?) -> Void)!) { let l = lists[identifier]; completionHandler(l, l == nil ? WKError(.contentRuleListStoreLookUpFailed, "Not found") : nil) }
   open func removeContentRuleList(forIdentifier identifier: String!, completionHandler: (@MainActor @Sendable ((any Error)?) -> Void)!) { lists[identifier] = nil; completionHandler(nil) }
 }

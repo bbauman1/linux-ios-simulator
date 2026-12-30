@@ -181,6 +181,8 @@ extension EnvironmentValues {
     public var openURL: OpenURLAction { get { self[Keys.OpenURL.self] } set { self[Keys.OpenURL.self] = newValue } }
     public internal(set) var dismiss: DismissAction { get { self[Keys.Dismiss.self] } set { self[Keys.Dismiss.self] = newValue } }
     public internal(set) var isPresented: Bool { get { self[Keys.Presented.self] } set { self[Keys.Presented.self] = newValue } }
+    /// For a page that UIKit presents or pushes: `dismiss` takes it away.
+    public mutating func _useDismiss(isPresented: Bool, _ action: @escaping @MainActor () -> Void) { self.isPresented = isPresented; dismiss = DismissAction(action: action) }
     public var defaultMinListRowHeight: CGFloat { get { self[Keys.RowHeight.self] } set { self[Keys.RowHeight.self] = newValue } }
     /// The axis of the nearest stack, which Spacer and Divider follow.
     var stackAxis: Axis? { get { self[Keys.StackAxis.self] } set { self[Keys.StackAxis.self] = newValue } }
