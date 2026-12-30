@@ -48,6 +48,13 @@
    "sha": "3fb20bd5b384ad67d2ddcd7e610fefb1fd18283a",
    "title": "Fix quick swipes on rows and bottom sheets, and add Core Image filters and QR codes for Objective-C",
    "since": 1798621932.4948952
+  },
+  {
+   "pr": 337,
+   "branch": "symbols/measured-2",
+   "sha": "e0578bc46e9756e761679e6c3d9be6889a003d24",
+   "title": "Fit the newest icons to measured sizes",
+   "since": 1798621982.723463
   }
  ],
  "refused": {},
