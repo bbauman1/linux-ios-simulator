@@ -79,6 +79,14 @@
    "title": "Plan large apps in a sixth of the time",
    "body": "Building an app again after a small change first plans the whole build. For an app with 13 packages (about 1,900 lines of build.ninja, 490 steps) that took 3.4 s, before anything compiled, and `tapsim run` plans twice.\n\n- Questions about a source file (does it name Core Text, Metal, UIKit, and what does it import) are now answered from source-notes.json, as the others already were, so only changed files are read.\n- Words are quoted and escaped for ninja byte by byte.\n\nPlanning now takes 0.6 s, and the plan is the same, compared line by line for that app. The first plan takes as long as before. Tests: all 98 of xcode-build pass, one is new.",
    "since": 1798663040.5472577
+  },
+  {
+   "pr": 475,
+   "branch": "apps/untried-swiftui",
+   "sha": "4e30071682432355ebf6a793da5121864d85324f",
+   "title": "Run more untried SwiftUI apps: button taps, spinner size, older packages, names, icons, Charts",
+   "body": "Seventeen open source SwiftUI apps that nobody here had tried were built unedited and opened without a network. Six opened as they were, and eight do now. This fixes what small, general gaps they showed.\n\n- **Buttons:** a tap in the gap between the icon and the text of a default or borderless button did nothing. The whole label now takes it, unless the app gave the label its own shape. Plain and custom styles stay as they were.\n- **Spinner:** `UIActivityIndicatorView` was drawn as large as its view. It now keeps its natural size, in the middle.\n- **Packages:** modules of packages below tools version 5.9 no longer get `-package-name`, as in SwiftPM. swift-syntax 600 needs that. swift-nio, swift-atomics and swift-system build as on Linux, as the Objective-C route already does.\n- **SwiftUI names:** `listRowInsets(_:_:)` for single edges, `textInputFormattingControlVisibility`, and the attributed text rules are no longer tied to the main actor.\n- **SystemConfiguration:** `SCError`, `SCErrorString` and `kSCStatusOK`.\n- **Icons:** 27 more names, drawn here or from Phosphor, plus `text.pad.header`. Their sizes are borrowed from similar icons until they are measured.\n- **Stacks and lists:** a background that fills its stack or list row now gets the size Apple's simulator gives it. Three new test pages (`offers`, `offers-lazy`, `offers-list`) have all of Apple's sizes. ForEach rows aren't made again when only the environment or library views around them change.\n- **UIKit in sheets:** a UIKit page inside a SwiftUI sheet is laid out for where it ends up, so web pages in `SFSafariViewController` are no longer white. A view that no constraint places lies in its superview's corner.\n- **Menus and buttons:** a menu row takes a title, an icon and a smaller text below. A button's color no longer reaches the sheet attached to its label.\n- **Charts:** many fixes to axes, legends, scales and marks, from an app with 25 kinds of charts.\n- **Renderer:** shadows and backdrops of clipped groups, and `ImageRenderer` with UIKit views inside.\n- **Debugging:** `View._printChanges()` and `_logChanges()`.\n\nTests: SwiftUI 487, UIKit, renderer, Charts (28 checks), package manifests and symbols pass. Each fix has a check.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
+   "since": 1798663052.1851504
   }
  ],
  "refused": {
@@ -87,8 +95,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663046.3585045,
-  "beat": 1798663046.3585048
+  "since": 1798663057.4485788,
+  "beat": 1798663057.448579
  },
  "limit": 8,
  "runs": [
