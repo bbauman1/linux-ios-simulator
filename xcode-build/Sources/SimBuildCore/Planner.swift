@@ -702,6 +702,20 @@ public final class Planner {
         if target.kind.isFramework, hasClang || target.headers.contains(where: { $0.visibility == .public }),
            settings.bool("DEFINES_MODULE"), toolchain.objcInterop || (onlyC && hasModule) {
             arguments.append("-import-underlying-module")
+            // The module that others see includes the header that this very step writes. While compiling the
+            // framework itself, its module is read without that part, also when an older header is still there.
+            if toolchain.objcInterop, let wrapper = layout.wrapper,
+               let umbrella = target.headers.first(where: { $0.visibility == .public && $0.path.lastPathComponent == target.moduleName + ".h" }),
+               settings.string("MODULEMAP_FILE").isEmpty {
+                let own = try write(Templates.moduleMap(target.moduleName, umbrella: umbrella.path.lastPathComponent,
+                                                        isFolder: false, framework: true, swiftHeader: nil),
+                                    layout.intermediates.appending(path: "own.modulemap"))
+                let entry = "{\"type\": \"file\", \"name\": \(jsonString(wrapper.appending(path: "Modules/module.modulemap"))), \"external-contents\": \(jsonString(own))}"
+                let overlay = try write("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entry)]}\n",
+                                        layout.intermediates.appending(path: "own-module.yaml"))
+                // The definition keeps clang's cache of this version apart from the one that others use.
+                for flag in ["-ivfsoverlay", overlay, "-DSIMBUILD_OWN_MODULE_\(target.moduleName)=1"] { arguments += ["-Xcc", flag] }
+            }
         }
         var header: String?
         var moduleArguments = needsModule ? ["-emit-module", "-emit-module-path", module] : []

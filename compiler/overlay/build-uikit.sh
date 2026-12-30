@@ -39,6 +39,6 @@ clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGN
 build _CombineNames "$root/swiftui/Sources/_CombineNames/Names.swift" # what apps see without importing Combine
 sed 's/_SIMObject/NSObject/; s/_tellObserver(observer, path, object, change, context)/observer.observeValue(forKeyPath: path, of: object, change: change, context: context)/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
 sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Traits.swift" > "$out/maps/Traits.swift"
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames}.swift "$out"/maps/{Observing,Traits}.swift "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,TextItem}.swift "$out"/maps/{Observing,Traits}.swift "$out/maps/Flow.o"
 # The compiler leaves a module's file alone when only the C headers behind it changed. Its date tells simbuild to build apps again.
 touch "$inc/UIKit.swiftmodule"

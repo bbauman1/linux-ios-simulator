@@ -181,3 +181,7 @@ extension UIContentSizeCategory {
     /// The new category's place in the user info of `didChangeNotification`
     public static var newValueUserInfoKey: String { "UIContentSizeCategoryNewValueKey" }
 }
+extension UICalendarView.Decoration {
+    public class func image(_ image: UIImage?, color: UIColor? = nil) -> Self { self.image(image, color: color, size: .medium) }
+    public class func `default`(color: UIColor? = nil) -> Self { self.default(color: color, size: .medium) }
+}
