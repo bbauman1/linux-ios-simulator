@@ -48,6 +48,13 @@
    "sha": "9bb9d09312e3ecfc81b12fc03db7f4a6852ca994",
    "title": "Keep touches inside navigation stacks, and shape backgrounds like their container",
    "since": 1798622060.3421898
+  },
+  {
+   "pr": 332,
+   "branch": "metal/networks",
+   "sha": "020cd601c7cec085b42dff7c9111d9f8e617ead4",
+   "title": "Neural network layers in Metal Performance Shaders",
+   "since": 1798622459.698638
   }
  ],
  "refused": {},
