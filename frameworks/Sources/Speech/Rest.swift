@@ -13,37 +13,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class SpeechAnalyzer: NSObject, @unchecked Sendable {
-  open var modules: [any SpeechModule] = []
-  open var volatileRange: CMTimeRange? = nil
-  private var _context: AnalysisContext?; open var context: AnalysisContext { get { if let it = _context { return it }; let it: AnalysisContext = AnalysisContext(); _context = it; return it } set { _context = newValue } }
-  public convenience init<InputSequence>(inputSequence: InputSequence, modules: [any SpeechModule], options: SpeechAnalyzer.Options? = nil, analysisContext: AnalysisContext, volatileRangeChangedHandler: ((CMTimeRange, Bool, Bool) -> Void)? = nil) { self.init(); self.modules = modules }
-  public convenience init(inputAudioFile: AVAudioFile, modules: [any SpeechModule], options: SpeechAnalyzer.Options? = nil, analysisContext: AnalysisContext, finishAfterFile: Bool, volatileRangeChangedHandler: ((CMTimeRange, Bool, Bool) -> Void)? = nil) async throws { self.init(); self.modules = modules }
-  open func setModules(_ a: [any SpeechModule]) async throws { throw _unavailable() }
-  open func analyzeSequence<InputSequence>(_ a: InputSequence) async throws -> CMTime? { throw _unavailable() }
-  open func analyzeSequence(from: AVAudioFile) async throws -> CMTime? { throw _unavailable() }
-  open func start(inputAudioFile: AVAudioFile, finishAfterFile: Bool) async throws { throw _unavailable() }
-  open func cancelAnalysis(before: CMTime) { _idle() }
-  open func finalize(through: CMTime? = nil) async throws { throw _unavailable() }
-  open func finalizeAndFinish(through: CMTime) async throws { throw _unavailable() }
-  open func finish(after: CMTime) async throws { throw _unavailable() }
-  public static func bestAvailableAudioFormat(compatibleWith: [any SpeechModule], considering: AVAudioFormat? = nil) async -> AVAudioFormat? { _idle(); return nil }
-  open func prepareToAnalyze(in a: AVAudioFormat? = nil, withProgressReadyHandler: ((Progress) -> Void)? = nil) async throws { throw _unavailable() }
-  open func setVolatileRangeChangedHandler(_ a: ((CMTimeRange, Bool, Bool) -> Void)?) { _idle() }
-  open func setContext(_ a: AnalysisContext) async throws { throw _unavailable() }
-}
-extension SpeechAnalyzer { public struct Options: @unchecked Sendable {
-  public var ignoresResourceLimits: Bool = false
-  public var modelRetention: SpeechAnalyzer.Options.ModelRetention = .lingering
-  private var _priority: TaskPriority?; public var priority: TaskPriority { get { _priority ?? _missing() } set { _priority = newValue } }
-  public init(priority: TaskPriority, modelRetention: SpeechAnalyzer.Options.ModelRetention, ignoresResourceLimits: Bool) { self.priority = priority; self.modelRetention = modelRetention; self.ignoresResourceLimits = ignoresResourceLimits }
-  init() {}
-} }
-extension SpeechAnalyzer.Options { public enum ModelRetention: Sendable {
-  case lingering
-  case processLifetime
-  case whileInUse
-} }
 extension AssetInventory {
   public static var reservedLocales: [Locale] { [] }
   public static var maximumReservedLocales: Int { 0 }
