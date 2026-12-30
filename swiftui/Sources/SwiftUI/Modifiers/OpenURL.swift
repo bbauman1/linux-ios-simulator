@@ -20,6 +20,19 @@ import FoundationAdditions
     }
 }
 extension ViewHost {
+    /// Info.plist says that the app opens links of this kind.
+    @_spi(Host) nonisolated public static func opensLinks(like url: URL) -> Bool {
+        let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return types.contains { ($0["CFBundleURLSchemes"] as? [String] ?? []).contains { $0.lowercased() == scheme } }
+    }
+    /// Gives a link from outside to the app. Returns why the app didn't take it, or nil.
+    @_spi(Host) public static func takeLink(_ text: String) -> String? {
+        guard let url = URL(string: text), let scheme = url.scheme else { return "this is not a link: it needs a scheme, as in myapp://page" }
+        let isWeb = ["http", "https"].contains(scheme.lowercased())
+        guard isWeb || url.isFileURL || opensLinks(like: url) else { return "the app doesn't open \(scheme): links; its Info.plist lists the schemes it opens under CFBundleURLTypes" }
+        return open(url) ? nil : isWeb ? "nothing in the app takes links to web pages" : "the app has no handler for links"
+    }
     /// Gives a link to the app, as when another app opens it. False when no view takes links.
     @_spi(Host) @discardableResult public static func open(_ url: URL) -> Bool {
         let isWeb = ["http", "https"].contains(url.scheme?.lowercased() ?? ""), continued = isWeb && OpenURLHandlers.web.open(url)

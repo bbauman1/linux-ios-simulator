@@ -238,6 +238,9 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         case SIMLINK_APPEARANCE:
             setAppearance(isDark: appLook(isDark: event.dark != 0))
             simlink_reply_ok(link, id)
+        case SIMLINK_OPEN_URL:
+            if let problem = ViewHost.takeLink(event.text.map { String(cString: $0) } ?? "") { simlink_reply_error(link, id, problem) } else { simlink_reply_ok(link, id) }
+            needsRender = true
         default:
             var event = event
             if simlink_serve(link, &event) == 0 { simlink_reply_error(link, id, "not supported by SwiftUI yet") }

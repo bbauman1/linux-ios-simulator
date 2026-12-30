@@ -110,6 +110,10 @@ public struct OpenURLAction {
     }
     /// Leaves the app for a link. There is no other app here, so it says where the link leads. Hosts can put their own way in.
     @_spi(Host) nonisolated(unsafe) public static var system: (URL) -> Bool = { url in
+        if ViewHost.opensLinks(like: url) {  // a link to the app itself
+            Task { @MainActor in _ = ViewHost.open(url) }
+            return true
+        }
         FileHandle.standardError.write(Data("[SwiftUI] The app opens \(url.absoluteString)\n".utf8))
         return true
     }

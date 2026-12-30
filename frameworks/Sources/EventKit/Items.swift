@@ -1,4 +1,5 @@
 @_exported import CoreGraphics
+@_exported import CoreLocation
 @_exported import Foundation
 
 public let EKErrorDomain = "EKErrorDomain"
@@ -163,7 +164,11 @@ open class EKRecurrenceRule: EKObject, @unchecked Sendable {
   }
 }
 open class EKParticipant: EKObject, @unchecked Sendable {}
-open class EKStructuredLocation: EKObject, @unchecked Sendable { open var title: String?, radius = 0.0; public convenience init(title: String) { self.init(); self.title = title } }
+open class EKStructuredLocation: EKObject, @unchecked Sendable {
+  open var title: String?, geoLocation: CLLocation?, radius = 0.0
+  public convenience init(title: String) { self.init(); self.title = title }
+  struct Place: Codable { var latitude, longitude, radius: Double }
+}
 
 open class EKCalendarItem: EKObject, @unchecked Sendable {
   struct Saved: Codable {
@@ -171,6 +176,7 @@ open class EKCalendarItem: EKObject, @unchecked Sendable {
     // Events
     var start: Date?, end: Date?, allDay = false, availability = EKEventAvailability.busy, dropped: [Date] = []
     // Reminders
+    var place: EKStructuredLocation.Place?
     var from: DateComponents?, due: DateComponents?, done: Date?, priority = 0, isReminder = false
   }
   var saved = Saved(), kept: Data?, book: EKEventStore?
@@ -217,7 +223,18 @@ open class EKEvent: EKCalendarItem, @unchecked Sendable {
   open var status: EKEventStatus { .none }
   open var organizer: EKParticipant? { nil }
   open var birthdayContactIdentifier: String? { nil }
-  open var structuredLocation: EKStructuredLocation? { get { saved.location.map { EKStructuredLocation(title: $0) } } set { saved.location = newValue?.title } }
+  open var structuredLocation: EKStructuredLocation? {
+    get {
+      guard let title = saved.location else { return nil }
+      let location = EKStructuredLocation(title: title)
+      if let place = saved.place { location.geoLocation = CLLocation(latitude: place.latitude, longitude: place.longitude); location.radius = place.radius }
+      return location
+    }
+    set {
+      saved.location = newValue?.title
+      saved.place = newValue?.geoLocation.map { .init(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude, radius: newValue?.radius ?? 0) }
+    }
+  }
   open func compareStartDate(with other: EKEvent) -> ComparisonResult { (startDate ?? .distantPast).compare(other.startDate ?? .distantPast) }
 }
 open class EKReminder: EKCalendarItem, @unchecked Sendable {
