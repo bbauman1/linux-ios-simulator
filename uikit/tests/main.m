@@ -3950,6 +3950,105 @@ static void TestPlaceholders(NSString *dir) {
   CHECK([c numberOfItemsInSection:0] == 6 && !c.hasUncommittedUpdates && at == 2, "%d", (int)at);
   CHECK([[c cellForItemAtIndexPath:AT(2, 0)].backgroundColor isEqual:[c cellForItemAtIndexPath:AT(0, 0)].backgroundColor]);
 }
+// Links, attachments and tags in a text view: what a tap does, and the menu of one that is held.
+@interface Linker : NSObject <UITextViewDelegate> { @public NSMutableArray *log; BOOL own; }
+@end
+@implementation Linker
+- (UIAction *)textView:(UITextView *)v primaryActionForTextItem:(UITextItem *)i defaultAction:(UIAction *)a {
+  if (!log) log = [NSMutableArray new];
+  NSString *x = i.link.absoluteString ?: i.tagIdentifier ?: @"picture";
+  [log addObject:[NSString stringWithFormat:@"%d %@ %d+%d", (int)i.contentType, x, (int)i.range.location, (int)i.range.length]];
+  return [UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(UIAction *b) { [self->log addObject:@"ran"]; }];
+}
+- (UITextItemMenuConfiguration *)textView:(UITextView *)v menuConfigurationForTextItem:(UITextItem *)i defaultMenu:(UIMenu *)m {
+  if (i.contentType == UITextItemContentTypeTag) return nil;
+  if (!own) return [UITextItemMenuConfiguration configurationWithMenu:m];
+  return [UITextItemMenuConfiguration configurationWithPreview:nil menu:[UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Mine" image:nil identifier:nil handler:^(UIAction *b) { [self->log addObject:@"mine"]; }] ]]];
+}
+- (void)textView:(UITextView *)v textItemMenuWillDisplayForTextItem:(UITextItem *)i animator:(id)a { [log addObject:@"shows"]; }
+- (void)textView:(UITextView *)v textItemMenuWillEndForTextItem:(UITextItem *)i animator:(id)a { [log addObject:@"ends"]; }
+@end
+static CGPoint CenterOf(NSString *name) { NSArray *f = SIMHostFindElement(name)[@"frame"]; return f.count == 4 ? CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2) : CGPointZero; }
+static CGPoint MiddleOf(UITextView *v, NSRange r) {
+  CGRect b = [v.layoutManager boundingRectForGlyphRange:r inTextContainer:v.textContainer];
+  return [v convertPoint:CGPointMake(CGRectGetMidX(b) + v.textContainerInset.left, CGRectGetMidY(b) + v.textContainerInset.top) toView:nil];
+}
+static void TestTextItems(NSString *dir) {
+  UIView *root = FreshRoot();
+  Linker *d = [Linker new]; d->log = [NSMutableArray new];
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 150, 340, 200)];
+  UIFont *f = [UIFont systemFontOfSize:20];
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:@"Read the manual, or ask the team for help." attributes:@{NSFontAttributeName : f}];
+  [s addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://example.com/manual"] range:NSMakeRange(9, 6)];
+  [s addAttribute:UITextItemTagAttributeName value:@"team" range:NSMakeRange(28, 4)];
+  v.editable = NO; v.attributedText = s; v.delegate = d;
+  [root addSubview:v]; SIMHostAdvance(0.1);
+  NSUInteger most = v.interactions.count;
+  SIMHostTap(MiddleOf(v, NSMakeRange(9, 6))); SIMHostAdvance(0.5);
+  SIMHostTap(MiddleOf(v, NSMakeRange(28, 4))); SIMHostAdvance(0.5);
+  SIMHostTap(MiddleOf(v, NSMakeRange(0, 4))); SIMHostAdvance(0.5);
+  NSArray *want = @[ @"0 https://example.com/manual 9+6", @"ran", @"2 team 28+4", @"ran" ];
+  CHECK([d->log isEqual:want], "%@", d->log);
+  // Held, the link lifts and shows its menu.
+  [d->log removeAllObjects];
+  CGPoint p = MiddleOf(v, NSMakeRange(9, 6));
+  SIMHostTouch(UITouchPhaseBegan, 1, p); SIMHostAdvance(1); SIMHostTouch(UITouchPhaseEnded, 1, p); SIMHostAdvance(0.6);
+  WriteOutput(dir, @"link-menu");
+  CHECK([d->log isEqual:@[ @"shows" ]] && SIMHostFindElement(@"Copy Link") && SIMHostFindElement(@"Open Link"), "%@", d->log);
+  SIMHostTap(CenterOf(@"Copy Link")); SIMHostAdvance(1);
+  CHECK([UIPasteboard.generalPasteboard.URL.absoluteString isEqual:@"https://example.com/manual"]);
+  want = @[ @"shows", @"ends" ];
+  CHECK([d->log isEqual:want] && v.selectedRange.length == 0, "%@", d->log);
+  NSUInteger parts = v.subviews.count;
+  d->own = YES;
+  SIMHostTouch(UITouchPhaseBegan, 1, p); SIMHostAdvance(1); SIMHostTouch(UITouchPhaseEnded, 1, p); SIMHostAdvance(0.6);
+  CHECK(SIMHostFindElement(@"Mine") && !SIMHostFindElement(@"Copy Link"));
+  SIMHostTap(CenterOf(@"Mine")); SIMHostAdvance(1);
+  CHECK([d->log.lastObject isEqual:@"mine"] || [d->log containsObject:@"mine"], "%@", d->log);
+  CHECK(v.subviews.count == parts);
+  // Text that is edited has no such items.
+  v.editable = YES;
+  CHECK(v.interactions.count == most - 1);
+}
+// Which separators a list shows, where they start and in which colour.
+@interface Lines : NSObject <UICollectionViewDataSource> @end
+@implementation Lines
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 5; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewListCell *x = [c dequeueReusableCellWithReuseIdentifier:@"r" forIndexPath:p];
+  UIListContentConfiguration *k = x.defaultContentConfiguration; k.text = [NSString stringWithFormat:@"Row %d", (int)p.item]; x.contentConfiguration = k;
+  if (p.item == 4) [x.separatorLayoutGuide.leadingAnchor constraintEqualToAnchor:x.leadingAnchor constant:100].active = YES;
+  return x;
+}
+@end
+static void TestSeparators(NSString *dir) {
+  UIView *root = FreshRoot();
+  UICollectionLayoutListConfiguration *k = [[UICollectionLayoutListConfiguration alloc] initWithAppearance:UICollectionLayoutListAppearancePlain];
+  UIListSeparatorConfiguration *q = k.separatorConfiguration;
+  CHECK(q.bottomSeparatorVisibility == UIListSeparatorVisibilityAutomatic && q.topSeparatorInsets.leading == UIListSeparatorAutomaticInsets.leading);
+  q.color = UIColor.systemRedColor; k.separatorConfiguration = q;
+  k.itemSeparatorHandler = ^(NSIndexPath *p, UIListSeparatorConfiguration *c) {
+    if (p.item == 0) c.topSeparatorVisibility = UIListSeparatorVisibilityVisible;
+    if (p.item == 1) c.bottomSeparatorVisibility = UIListSeparatorVisibilityHidden;
+    if (p.item == 2) c.bottomSeparatorInsets = NSDirectionalEdgeInsetsMake(0, 60, 0, 40);
+    return c;
+  };
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, root.bounds.size.width, 400) collectionViewLayout:[UICollectionViewCompositionalLayout layoutWithListConfiguration:[k copy]]];
+  [c registerClass:[UICollectionViewListCell class] forCellWithReuseIdentifier:@"r"];
+  Lines *l = [Lines new]; c.dataSource = l;
+  [root addSubview:c]; SIMHostAdvance(0.2);
+  WriteOutput(dir, @"separators");
+  UIView *(^line)(int, BOOL) = ^UIView *(int i, BOOL top) {
+    UIView *x = [c cellForItemAtIndexPath:AT(i, 0)];
+    for (UIView *s in x.subviews) if (!s.hidden && s.frame.size.height <= 1 && s.frame.size.height > 0 && (s.frame.origin.y < 5) == top) return s;
+    return nil;
+  };
+  CGFloat w = c.bounds.size.width;
+  CHECK(line(0, YES) && line(0, NO) && !line(1, YES) && !line(1, NO) && [line(0, NO).backgroundColor isEqual:UIColor.systemRedColor]);
+  NEAR(line(2, NO).frame.origin.x, 60, 0.1); NEAR(CGRectGetMaxX(line(2, NO).frame), w - 40, 0.1);
+  NEAR(line(3, NO).frame.origin.x, 16, 5);
+  NEAR(line(4, NO).frame.origin.x, 100, 0.1); NEAR(CGRectGetMaxX(line(4, NO).frame), w, 0.1);
+}
 // The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
 @interface PlainPage : UIViewController
 @end
@@ -5029,6 +5128,8 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
         if (!strcmp(argv[3], "places")) TestPlaceholders(dir);
+        if (!strcmp(argv[3], "links")) TestTextItems(dir);
+        if (!strcmp(argv[3], "lines")) TestSeparators(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -5055,6 +5156,8 @@ int main(int argc, char **argv) {
     TestDynamics();
     TestDragging(dir);
     TestPlaceholders(dir);
+    TestTextItems(dir);
+    TestSeparators(dir);
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);

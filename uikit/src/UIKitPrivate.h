@@ -280,6 +280,9 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 - (void)deletes:(NSMutableSet *)del inserts:(NSMutableSet *)ins reloads:(NSMutableSet *)reload moves:(NSMutableArray *)moves sections:(BOOL)sections;
 @end
 extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDragItem *item, id placeholder, id<UIDragAnimating> (^land)(NSIndexPath *shown, UIDragPreviewParameters *(^look)(id)));
+@interface UITextView ()
+- (BOOL)simHoldsItemAt:(CGPoint)point;
+@end
 @interface UITableView ()
 /// Placeholders for what was dropped; nil unless there are some. See UIDropPlaceholder.m.
 @property(nonatomic, strong, nullable) SIMPlaceholders *simPlaceholders;
