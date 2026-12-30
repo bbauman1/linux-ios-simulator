@@ -73,7 +73,7 @@ static void timing(const char *only) {
         if (c != NOTHING && only && !strstr(names[c], only)) continue;
         SrLayer *root = sr_layer_create(SR_LAYER_PLAIN);
         sr_layer_set_frame(root, sr_rect(0, 0, 402, 874));
-        SrLayer *list = content(root), *bar = NULL, *lens = NULL, *ticker = sr_layer_create(SR_LAYER_PLAIN);
+        SrLayer *list = content(root), *bar = NULL, *lens = NULL, *below = NULL, *ticker = sr_layer_create(SR_LAYER_PLAIN);
         sr_layer_set_frame(ticker, sr_rect(20, 100, 40, 40));
         sr_layer_set_color(ticker, SR_BACKGROUND_COLOR, sr_rgba(1, 0, 0, 1));
         sr_layer_insert(root, ticker, -1);
@@ -108,7 +108,11 @@ static void timing(const char *only) {
                 sr_layer_insert(bar, pill, -1);
                 sr_release(pill);
             }
-            if (c == GLASS_LENS) lens = glass(root, sr_rect(100, 783, 119.3, 77), 38.5, "lens");
+            if (c == GLASS_LENS) {
+                below = glass(root, sr_rect(100, 783, 119.3, 77), 38.5, "lens");
+                sr_layer_set_number(below, SR_GLASS, SR_GLASS_LENS_BELOW);
+                lens = glass(root, sr_rect(100, 783, 119.3, 77), 38.5, "lens");
+            }
             if (c == GLASS_SIX) {
                 glass(root, sr_rect(16, 62, 44, 44), 22, "regular");
                 glass(root, sr_rect(342, 62, 44, 44), 22, "regular");
@@ -124,7 +128,7 @@ static void timing(const char *only) {
             else sr_layer_set_rect(list, SR_BOUNDS, sr_rect(0, 5 * f, 402, 874));
             if (c == GLASS_RESIZED) sr_layer_set_frame(bar, sr_rect(106.667 - f * 0.2, 791, 188.667 + f * 0.4, 62));
             if (c == GLASS_SHEET_RESIZED) sr_layer_set_frame(bar, sr_rect(8, 446 - f * 2.3, 386, 420 + f * 2.3));
-            if (lens) sr_layer_set_frame(lens, sr_rect(100 + f * 0.7, 783, 119.3, 77));
+            if (lens) sr_layer_set_frame(lens, sr_rect(100 + f * 0.7, 783, 119.3, 77)), sr_layer_set_frame(below, sr_rect(100 + f * 0.7, 783, 119.3, 77));
             double a = now_ms(), b = cpu_ms();
             sr_surface_render(s, root, f / 60.0, sr_rgba(1, 1, 1, 1));
             t[f] = now_ms() - a;

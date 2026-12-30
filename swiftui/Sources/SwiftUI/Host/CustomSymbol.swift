@@ -64,13 +64,15 @@ import Foundation
 
     private static func read(_ svg: String) -> Template? {
         var template = Template(), open: [(id: String, transform: SymbolTransform)] = [], lines: [String: CGPoint] = [:], parts: [String: [Part]] = [:], origins: [String: CGPoint] = [:]
+        // Some editors put each attribute on a line of its own.
+        let svg = String(svg.map { $0.isNewline || $0 == "\t" ? " " : $0 })
         for piece in svg.split(separator: "<").dropFirst() {
             guard let end = piece.lastIndex(of: ">") else { continue }
             let tag = piece[..<end]
             if tag.hasPrefix("/g") { _ = open.popLast(); continue }
             func value(_ name: String) -> Substring? {
                 for quote in ["\"", "'"] {
-                    if let start = tag.range(of: " \(name)=\(quote)") ?? tag.range(of: "\n\(name)=\(quote)") ?? tag.range(of: "\t\(name)=\(quote)"), let stop = tag[start.upperBound...].firstIndex(of: Character(quote)) { return tag[start.upperBound..<stop] }
+                    if let start = tag.range(of: " \(name)=\(quote)"), let stop = tag[start.upperBound...].firstIndex(of: Character(quote)) { return tag[start.upperBound..<stop] }
                 }
                 return nil
             }

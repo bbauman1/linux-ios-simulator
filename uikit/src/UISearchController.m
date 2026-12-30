@@ -145,7 +145,7 @@
 @property(nonatomic, copy) void (^simEvent)(int);  // 0 began, 1 text changed, 2 cancel
 @property(nonatomic) BOOL simInBar;
 @end
-@implementation UISearchBar { UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray; NSMutableDictionary *_icons; }
+@implementation UISearchBar { UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray, *_inside; NSMutableDictionary *_icons; }
 @synthesize inputAccessoryView = _inputAccessoryView;
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -153,7 +153,9 @@
     _searchTextField = [UISearchTextField new];
     _searchTextField.delegate = self;
     [_searchTextField addTarget:self action:@selector(simEdited) forControlEvents:UIControlEventEditingChanged];
-    [self addSubview:_searchTextField];
+    _inside = [UIView new];  // cuts the text off at the end of the glass while the field grows
+    [self addSubview:_inside];
+    [_inside addSubview:_searchTextField];
     // SwiftUI apps that wrap one get a bar of its own height, not one that fills the screen
     [self setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
   }
@@ -316,7 +318,7 @@
 // The whole capsule starts a search, not only the text.
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
   UIView *v = [super hitTest:p withEvent:e];
-  return v == self && self.simIsNew && CGRectContainsPoint(_glass.frame, p) ? _searchTextField : v;
+  return (v == self || v == _inside) && self.simIsNew && CGRectContainsPoint(_glass.frame, p) ? _searchTextField : v;
 }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUISearchBar]; }]; }
 - (void)simPlaceUISearchBar {
@@ -337,7 +339,11 @@
     _searchTextField.simBlends = !gray;
     // As a button, the field keeps its size, so that its magnifier lies in the middle and its text beyond the glass.
     if (button) to = CGRectMake(CGRectGetMidX(f) - 12 - 61.0 / 6, CGRectGetMidY(f) - h / 2, to.size.width, h);
-    _searchTextField.frame = CGRectOffset(CGRectInset(to, 0, h / 2 - 14), 0, (shown - h) / 2);
+    CGRect field = CGRectOffset(CGRectInset(to, 0, h / 2 - 14), -f.origin.x, (shown - h) / 2);
+    if (self.simRTL) field.origin.x = f.size.width - CGRectGetMaxX(field);
+    _inside.frame = CGRectMake(f.origin.x, 0, f.size.width, MAX(h, CGRectGetMaxY(f)));
+    _inside.clipsToBounds = !gray;
+    _searchTextField.frame = field;
     _searchTextField.simEditor.alpha = button ? 0 : 1;
     _searchTextField.alpha = gray ? MAX(0, 1 - (h - shown) / 9) : 1;
     // The close button comes out of the field's end.
@@ -349,6 +355,8 @@
     return;
   }
   CGFloat w = self.bounds.size.width, m = _simInBar ? 16 : 8, y = _simInBar ? 0 : 10 + (_prompt ? 18 : 0), c = ceil(_cancel.titleLabel.intrinsicContentSize.width);
+  _inside.frame = self.bounds;
+  _inside.clipsToBounds = NO;
   _searchTextField.frame = CGRectMake(m, y, MAX(0, w - 2 * m - (_showsCancelButton ? c + 11 : 0)), _simInBar ? MIN(36, self.bounds.size.height) : 36);
   _behind.frame = self.bounds;
   _line.frame = CGRectMake(m, 6, w - 2 * m, 18);

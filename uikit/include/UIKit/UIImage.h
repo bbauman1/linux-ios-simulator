@@ -41,6 +41,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 @interface UIImage : NSObject <NSCopying>
 /// From the app's asset catalog, else a file in the bundle.
 + (nullable UIImage *)imageNamed:(NSString *)name;
++ (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle withConfiguration:(nullable UIImageConfiguration *)configuration;
 + (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 /// Open artwork under SF Symbols names. A name without artwork gives a dashed box and a log line, not nil.
 + (nullable UIImage *)systemImageNamed:(NSString *)name;
