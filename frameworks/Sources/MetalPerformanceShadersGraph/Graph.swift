@@ -95,7 +95,9 @@ open class MPSGraph: MPSGraphObject, @unchecked Sendable {
   private let lock = NSRecursiveLock(); private var count = 0
   var next: Int { count += 1; return count }
   public override init() { super.init() }
+  #if !SIM_OBJC_RUNTIME // where NSObject has it
   public class func new() -> MPSGraph { MPSGraph() }
+  #endif
   deinit { for o in operations { o.outputTensors = []; o.inputTensors = []; o.captured = []; o.controlDependencies = []; o.gradient = nil } }
 
   // MARK: Adding operations

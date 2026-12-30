@@ -145,7 +145,7 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
 }
-@synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords;
+@synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
 @synthesize duration = _duration, repeatCount = _repeatCount, repeatDuration = _repeatDuration, autoreverses = _autoreverses, fillMode = _fillMode;
 + (instancetype)layer { return [self new]; }
 + (SrLayerKind)simLayerKind { return SR_LAYER_PLAIN; }
@@ -516,6 +516,7 @@ static id OwnInit(CALayer *l) {
   sr_layer_get(copy->_sr, SR_BORDER_COLOR, &c.r, 4); copy->_border = CGColorCreateSRGB(c.r, c.g, c.b, c.a);
   sr_layer_get(copy->_sr, SR_SHADOW_COLOR, &c.r, 4); copy->_shadow = CGColorCreateSRGB(c.r, c.g, c.b, c.a);
   copy->_model = self;
+  [self simPutOwnInto:copy at:now];
   return copy;
 }
 - (instancetype)modelLayer { return _model ?: self; }
@@ -538,8 +539,21 @@ static double Unconvert(CALayer *l, double t) {
 
 #pragma mark Other values
 // Layers hold any value under any key.
-- (id)valueForUndefinedKey:(NSString *)k { return _extra[k]; }
+// Colors and paths come here too, because GNUstep's key-value coding doesn't know properties of Core Graphics types.
+static SEL GraphicsAccessor(Class c, NSString *k, BOOL sets) {
+  objc_property_t p = class_getProperty(c, k.UTF8String);
+  const char *type = p ? property_getAttributes(p) : NULL;
+  if (!type || strncmp(type, "T^{CG", 5)) return NULL;
+  return sets ? NSSelectorFromString([NSString stringWithFormat:@"set%@%@:", [k substringToIndex:1].uppercaseString, [k substringFromIndex:1]]) : NSSelectorFromString(k);
+}
+- (id)valueForUndefinedKey:(NSString *)k {
+  SEL get = GraphicsAccessor(self.class, k, NO);
+  return get && [self respondsToSelector:get] ? (__bridge id)((void *(*)(id, SEL))[self methodForSelector:get])(self, get) : _extra[k];
+}
+- (void)setNilValueForKey:(NSString *)k { if (GraphicsAccessor(self.class, k, YES)) [self setValue:nil forUndefinedKey:k]; else [super setNilValueForKey:k]; }
 - (void)setValue:(id)v forUndefinedKey:(NSString *)k {
+  SEL set = GraphicsAccessor(self.class, k, YES);
+  if (set && [self respondsToSelector:set]) { ((void (*)(id, SEL, void *))[self methodForSelector:set])(self, set, v == NSNull.null ? NULL : (__bridge void *)v); return; }
   if (!_extra) _extra = [NSMutableDictionary new];
   [_extra setValue:v forKey:k];
   // Has no property on iOS either: apps recolour text and pictures with it through key-value coding.
@@ -584,13 +598,14 @@ NSUInteger SIMLayoutStamp;
   CGRect b = self.bounds;
   if (CGRectIsEmpty(b)) { sr_layer_set_picture(_sr, NULL); return; }
   SIMCGContext *c = [[SIMCGContext alloc] initTaking:sr_context_create_recording_rect(SIMRect(b))];
-  [self drawInContext:c.ref];
+  // As it looks now, if it draws from properties that are moving.
+  [_simRedraw && self.simOwnMoves ? self.presentationLayer : self drawInContext:c.ref];
   SrPicture *p = sr_context_finish_recording(c->_c);
   sr_layer_set_picture(_sr, p);
   sr_release(p);
 }
 - (void)drawInContext:(CGContextRef)c {
-  id<CALayerDelegate> d = self.delegate;
+  id<CALayerDelegate> d = self.delegate ?: _model.delegate;
   if ([d respondsToSelector:@selector(drawLayer:inContext:)]) [d drawLayer:self inContext:c];
 }
 - (void)renderInContext:(CGContextRef)c {

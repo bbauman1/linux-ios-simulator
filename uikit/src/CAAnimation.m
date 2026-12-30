@@ -360,7 +360,7 @@ static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval
 #pragma mark Running
 
 // One animation added to a layer: the app's copy, and the renderer's animations that carry it out.
-@interface SIMRecord : NSObject { @public CAAnimation *_animation; NSMutableArray<NSString *> *_parts; NSInteger _left; BOOL _finished, _named; }
+@interface SIMRecord : NSObject { @public CAAnimation *_animation; NSMutableArray<NSString *> *_parts; NSInteger _left; BOOL _finished, _named; NSArray *_own; double _begin; }
 @end
 @implementation SIMRecord
 @end
@@ -394,8 +394,15 @@ static BOOL Inside(Level l, double t, double *out) {
   *out = l.back && c > l.duration ? once - c : c;
   return YES;
 }
+static BOOL OfItsOwn(CAAnimation *a, CALayer *layer) {
+  if ([a isKindOfClass:[CAAnimationGroup class]]) { for (CAAnimation *c in ((CAAnimationGroup *)a).animations) if (OfItsOwn(c, layer)) return YES; return NO; }
+  SIMKey k;
+  if (![a isKindOfClass:[CAPropertyAnimation class]] || !((CAPropertyAnimation *)a).keyPath) return NO;
+  NSString *p = PathOf((CAPropertyAnimation *)a);
+  return ![p hasPrefix:@"transform.translation"] && !KeyNamed(p, &k) && !FilterKey(layer, p, &k);
+}
 // One property animation somewhere in a group.
-@interface SIMLeaf : NSObject { @public CAPropertyAnimation *_animation; SIMKey _key; Level _levels[kLevels]; int _depth; SrLayer *_spare; NSArray *_paths; BOOL _scalar; } @end
+@interface SIMLeaf : NSObject { @public CAPropertyAnimation *_animation; SIMKey _key; Level _levels[kLevels]; int _depth; SrLayer *_spare; NSArray *_values; NSString *_name; BOOL _scalar; } @end
 @implementation SIMLeaf
 - (void)dealloc { sr_release(_spare); }
 - (BOOL)takes:(double)d {
@@ -407,23 +414,25 @@ static BOOL Inside(Level l, double t, double *out) {
 }
 - (BOOL)at:(double)t gives:(double *)own { for (int i = 0; i < _depth; i++) if (!Inside(_levels[i], t, &t)) return NO; *own = t; return YES; }
 @end
-static void Leaves(CAAnimation *a, CFTimeInterval inherited, const Level *around, int depth, NSMutableArray<SIMLeaf *> *into, CALayer *layer) {
+// With `own`, only animations of names that the app made up; without, only the others.
+static void Leaves(CAAnimation *a, CFTimeInterval inherited, const Level *around, int depth, NSMutableArray<SIMLeaf *> *into, CALayer *layer, BOOL own) {
   if (depth >= kLevels) return;
   Level l[kLevels];
   memcpy(l, around, sizeof(Level) * depth);
   l[depth] = LevelOf(a, inherited);
-  if ([a isKindOfClass:[CAAnimationGroup class]]) { for (CAAnimation *c in ((CAAnimationGroup *)a).animations) Leaves(c, l[depth].duration, l, depth + 1, into, layer); return; }
+  if ([a isKindOfClass:[CAAnimationGroup class]]) { for (CAAnimation *c in ((CAAnimationGroup *)a).animations) Leaves(c, l[depth].duration, l, depth + 1, into, layer, own); return; }
   if (![a isKindOfClass:[CAPropertyAnimation class]]) return;
   NSArray *all = @[ a ];
   if ([a isKindOfClass:[CABasicAnimation class]] && [((CABasicAnimation *)a).keyPath isEqual:@"transform.translation"])
     all = @[ Half((id)a, @"transform.translation.x", 0), Half((id)a, @"transform.translation.y", 1) ];
   for (CAPropertyAnimation *p in all) {
     SIMLeaf *f = [SIMLeaf new];
-    if (!KeyNamed(PathOf(p), &f->_key) && !FilterKey(layer, PathOf(p), &f->_key)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); continue; }
-    CAPropertyAnimation *own = [p copy];
-    if ([own isKindOfClass:[CABasicAnimation class]] && [layer isKindOfClass:[CAShapeLayer class]]) ((CABasicAnimation *)own).simModelPath = (__bridge id)((CAShapeLayer *)layer).path;
-    own.beginTime = 0; own.speed = 1; own.timeOffset = 0; own.repeatCount = 0; own.repeatDuration = 0; own.autoreverses = NO; own.duration = l[depth].duration;
-    f->_animation = own; f->_depth = depth + 1;
+    if (!p.keyPath || (!KeyNamed(PathOf(p), &f->_key) && !FilterKey(layer, PathOf(p), &f->_key)) != own) continue;
+    if (own) f->_name = p.keyPath;
+    CAPropertyAnimation *c = [p copy];
+    if ([c isKindOfClass:[CABasicAnimation class]] && [layer isKindOfClass:[CAShapeLayer class]]) ((CABasicAnimation *)c).simModelPath = (__bridge id)((CAShapeLayer *)layer).path;
+    c.beginTime = 0; c.speed = 1; c.timeOffset = 0; c.repeatCount = 0; c.repeatDuration = 0; c.autoreverses = NO; c.duration = l[depth].duration;
+    f->_animation = c; f->_depth = depth + 1;
     memcpy(f->_levels, l, sizeof(Level) * (depth + 1));
     [into addObject:f];
   }
@@ -468,29 +477,50 @@ static SrPath *Between(SrPath *a, SrPath *b, double f) {
   free(x.elements); free(x.points); free(y.elements); free(y.points);
   return out;
 }
+static id Like(id v, const double *n) {
+  if ([v isKindOfClass:[NSNumber class]]) return @(*n);
+  if ([v isKindOfClass:[NSValue class]]) return [NSValue valueWithBytes:n objCType:[v objCType]];
+  return (__bridge_transfer id)CGColorCreateSRGB(n[0], n[1], n[2], n[3]);
+}
+static id Mixed(id a, id b, double f) {
+  double x[16], y[16];
+  int n = Numbers(a, x, 16);
+  if (!n || Numbers(b, y, 16) != n) return f < 1 ? a : b;
+  for (int i = 0; i < n; i++) x[i] += (y[i] - x[i]) * f;
+  return Like(a, x);
+}
+static id Sum(id a, id b) {
+  double x[16], y[16];
+  int n = Numbers(a, x, 16);
+  if (!n || Numbers(b, y, 16) != n) return a;
+  for (int i = 0; i < n; i++) x[i] += y[i];
+  return Like(a, x);
+}
 // Runs a member on a layer of its own, so that its value can be asked for at any time. One number moves as a position, which has no limits.
 static BOOL Prepare(SIMLeaf *f, CALayer *layer) {
   CAPropertyAnimation *p = f->_animation;
   double base[kMax];
-  f->_scalar = f->_key.key == SR_KEY_PATH || (f->_key.count == 1 && f->_key.part < 0);
-  if (f->_key.key == SR_KEY_PATH) {  // which of the paths it is at
+  f->_scalar = f->_name || f->_key.key == SR_KEY_PATH || (f->_key.count == 1 && f->_key.part < 0);
+  if (f->_name || f->_key.key == SR_KEY_PATH) {  // which of the values it is at
     CAPropertyAnimation *i;
     if ([p isKindOfClass:[CAKeyframeAnimation class]]) {
       CAKeyframeAnimation *k = [p copy];
-      f->_paths = k.values;
+      f->_values = k.values;
       NSMutableArray *n = [NSMutableArray new];
       for (NSUInteger j = 0; j < k.values.count; j++) [n addObject:@(j)];
       k.values = n;
       i = k;
     } else if ([p isKindOfClass:[CABasicAnimation class]]) {
       CABasicAnimation *b = [p copy];
-      id now = b.simModelPath, from = b.fromValue ?: now, to = b.toValue ?: now;
+      id now = f->_name ? [layer valueForKeyPath:f->_name] : b.simModelPath, from = b.fromValue ?: now, to = b.toValue ?: now;
+      if (b.byValue && !b.toValue) to = Sum(from, b.byValue);
+      else if (b.byValue && !b.fromValue) from = Mixed(to, Sum(to, b.byValue), -1);
       if (!from || !to) return NO;
-      f->_paths = @[ from, to ];
+      f->_values = @[ from, to ];
       b.fromValue = @0; b.toValue = @1; b.byValue = nil;
       i = b;
     } else return NO;
-    if (!f->_paths.count) return NO;
+    if (!f->_values.count) return NO;
     i.keyPath = @"position.x"; i.valueFunction = nil; i.additive = NO;
     p = i;
   }
@@ -510,8 +540,42 @@ static BOOL Prepare(SIMLeaf *f, CALayer *layer) {
 }
 static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f->_scalar ? SR_KEY_POSITION_X : f->_key.key, MIN(t, f->_animation.duration - 1e-6), out); }
 
+// Draws a layer again in every frame while a property of the app's own moves that the layer draws from.
+@interface SIMRedraw : NSObject <SIMFrameClient> { @public __weak CALayer *_layer; double _last; } @end
+@implementation SIMRedraw
+- (BOOL)simFrameAtTime:(NSTimeInterval)now {
+  CALayer *l = _layer;
+  if (!l) return NO;
+  double t = sr_layer_convert_time(l.srLayer, now);
+  if (t != _last) [l setNeedsDisplay];
+  _last = t;
+  if (l.simOwnMoves) return YES;
+  [l setNeedsDisplay];
+  l.simRedraw = nil;
+  return NO;
+}
+- (BOOL)simNeverSettles { return YES; }  // the animation itself is waited for
+@end
 
 @implementation CALayer (CALayerAnimations)
+- (BOOL)simOwnMoves {
+  for (SIMRecord *r in self.simRecords.allValues) for (SIMLeaf *f in r->_own) if ([[self class] needsDisplayForKey:f->_name]) return YES;
+  return NO;
+}
+- (void)simPutOwnInto:(CALayer *)shown at:(double)now {
+  if (!self.simRecords.count) return;
+  double t = sr_layer_convert_time(self.srLayer, now);
+  for (SIMRecord *r in self.simRecords.allValues)
+    for (SIMLeaf *f in r->_own) {
+      double own, at = 0;
+      if (![f at:t - r->_begin gives:&own]) continue;
+      Ask(f, own, &at);
+      at = MAX(0, MIN(at, f->_values.count - 1.0));
+      NSUInteger i = (NSUInteger)at;
+      id v = Mixed(f->_values[i], f->_values[MIN(i + 1, f->_values.count - 1)], at - i);
+      [shown setValue:f->_animation.additive ? Sum(v, [self valueForKeyPath:f->_name]) : v forKeyPath:f->_name];
+    }
+}
 - (void)simStart:(SrAnimation *)a part:(int)i of:(SIMRecord *)r key:(NSString *)key begin:(double)begin {
   CAAnimation *owner = r->_animation;
   BOOL finite = !isinf(owner.repeatCount) && owner.repeatCount < 1e6 && !isinf(owner.repeatDuration);
@@ -558,9 +622,9 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
       for (SIMLeaf *f in leaves.reverseObjectEnumerator)
         if ([f at:d * s / steps gives:&own]) {
           Ask(f, own, &t);
-          t = MAX(0, MIN(t, f->_paths.count - 1.0));
+          t = MAX(0, MIN(t, f->_values.count - 1.0));
           NSUInteger i = (NSUInteger)t;
-          from = SIMPath((__bridge CGPathRef)f->_paths[i]); to = SIMPath((__bridge CGPathRef)f->_paths[MIN(i + 1, f->_paths.count - 1)]);
+          from = SIMPath((__bridge CGPathRef)f->_values[i]); to = SIMPath((__bridge CGPathRef)f->_values[MIN(i + 1, f->_values.count - 1)]);
           at = [leaves indexOfObject:f] * 1e6 + t; t -= i;
           break;
         }
@@ -604,7 +668,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
 }
 - (void)simAddGroup:(CAAnimationGroup *)g into:(SIMRecord *)r key:(NSString *)key begin:(double)begin {
   NSMutableArray<SIMLeaf *> *leaves = [NSMutableArray new];
-  for (CAAnimation *c in g.animations) Leaves(c, g.duration, NULL, 0, leaves, self);
+  for (CAAnimation *c in g.animations) Leaves(c, g.duration, NULL, 0, leaves, self, NO);
   int part = 0;
   while (leaves.count) {
     SIMKey k = leaves.firstObject->_key;
@@ -645,17 +709,25 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
       [self simStart:a part:i++ of:r key:key begin:begin];
       sr_release(a);
     }
-    if (!i) {
-      // A name of the app's own, with nothing to show: it still takes its time, and the delegate hears when it is over.
-      SrAnimation *a = sr_animation_create(SR_OPACITY, anim.duration);
-      sr_animation_set_additive(a, true);
-      double none = 0;
-      sr_animation_add_keyframe(a, 0, &none, 1);
-      sr_animation_add_keyframe(a, 1, &none, 1);
-      SetTiming(a, anim, anim.duration);
-      [self simStart:a part:0 of:r key:key begin:begin];
-      sr_release(a);
-    }
+  }
+  if (OfItsOwn(anim, self)) {
+    NSMutableArray<SIMLeaf *> *own = [NSMutableArray new];
+    Leaves(anim, anim.duration, NULL, 0, own, self, YES);
+    for (NSInteger i = own.count - 1; i >= 0; i--) { own[i]->_levels[0].begin = 0; if (!Prepare(own[i], self)) [own removeObjectAtIndex:i]; }
+    r->_own = own;
+    r->_begin = begin;
+    if (self.simOwnMoves && !self.simRedraw) { SIMRedraw *d = [SIMRedraw new]; d->_layer = self; d->_last = NAN; self.simRedraw = d; SIMAddFrameClient(d); }
+  }
+  if (!r->_parts.count) {
+    // Nothing for the renderer to show: it still takes its time, and the delegate hears when it is over.
+    SrAnimation *a = sr_animation_create(SR_OPACITY, anim.duration);
+    sr_animation_set_additive(a, true);
+    double none = 0;
+    sr_animation_add_keyframe(a, 0, &none, 1);
+    sr_animation_add_keyframe(a, 1, &none, 1);
+    SetTiming(a, anim, anim.duration);
+    [self simStart:a part:0 of:r key:key begin:begin];
+    sr_release(a);
   }
   r->_left--;
   if (!r->_parts.count) { [self.simRecords removeObjectForKey:key]; return; }

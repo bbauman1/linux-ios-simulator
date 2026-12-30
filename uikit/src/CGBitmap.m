@@ -146,23 +146,27 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
   if (!provider || !w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight, &alphaLeads)) return NULL;
   SIMCGDataProvider *p = Retain(provider);
   if (stride < w * bpp / 8 || p->_size < stride * (h - 1) + w * bpp / 8) return NULL;
-  uint8_t *rgba = malloc(w * h * 4), *turned = alphaLeads ? malloc(w * 4) : NULL;
-  for (size_t y = 0; y < h; y++) {
-    const uint8_t *in = (const uint8_t *)p->_bytes + y * stride;
-    if (turned) {
-      for (size_t x = 0; x < w * 4; x += 4) { turned[x] = in[x + 1]; turned[x + 1] = in[x + 2]; turned[x + 2] = in[x + 3]; turned[x + 3] = in[x]; }
-      in = turned;
+  SrImage *made;
+  if (f == SR_PIXELS_RGBA && !alphaLeads) made = sr_image_create_rgba(p->_bytes, (int32_t)w, (int32_t)h, (int64_t)stride, !straight, 1);
+  else {
+    uint8_t *rgba = malloc(w * h * 4);
+    for (size_t y = 0; y < h; y++) {
+      const uint8_t *in = (const uint8_t *)p->_bytes + y * stride;
+      uint32_t *out = (uint32_t *)(void *)(rgba + y * w * 4), v;
+      // One loop for each kind, so that the compiler can do many pixels at once.
+      #define EACH(to) for (size_t x = 0; x < w; x++) { memcpy(&v, in + x * 4, 4); out[x] = (to); }
+      if (f == SR_PIXELS_ALPHA) for (size_t x = 0; x < w; x++) out[x] = (uint32_t)in[x] << 24;
+      else if (f == SR_PIXELS_GRAY) for (size_t x = 0; x < w; x++) out[x] = in[x] * 0x010101u | 0xff000000u;
+      else {
+        if (alphaLeads) EACH(v >> 8 | v << 24) else EACH(v)
+        if (f == SR_PIXELS_BGRA || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] = (out[x] & 0xff00ff00) | (out[x] & 255) << 16 | (out[x] >> 16 & 255);
+        if (f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX) for (size_t x = 0; x < w; x++) out[x] |= 0xff000000u;
+      }
+      #undef EACH
     }
-    uint8_t *out = rgba + y * w * 4;
-    for (size_t x = 0; x < w; x++, out += 4) switch (f) {
-      case SR_PIXELS_ALPHA: out[0] = out[1] = out[2] = 0; out[3] = in[x]; break;
-      case SR_PIXELS_GRAY: out[0] = out[1] = out[2] = in[x]; out[3] = 255; break;
-      case SR_PIXELS_RGBA: case SR_PIXELS_RGBX: memcpy(out, in + x * 4, 4); if (f == SR_PIXELS_RGBX) out[3] = 255; break;
-      default: out[0] = in[x * 4 + 2]; out[1] = in[x * 4 + 1]; out[2] = in[x * 4]; out[3] = f == SR_PIXELS_BGRX ? 255 : in[x * 4 + 3];
-    }
+    made = sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, !straight, 1);
+    free(rgba);
   }
-  SrImage *made = sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, !straight, 1);
-  free(rgba); free(turned);
   if (IsP3(s) && f <= SR_PIXELS_BGRX) { SrImage *p3 = made; made = sr_image_copy_from_display_p3(p3); sr_release(p3); }
   CGImageRef i = Image(made);
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
