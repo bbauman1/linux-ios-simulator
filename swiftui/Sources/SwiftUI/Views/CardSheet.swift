@@ -18,7 +18,7 @@ struct CardSheet: View {
     private func size(in window: CGSize) -> CGSize? {
         switch settings.sizing {
         case .fitted: nil
-        case .page: CGSize(width: min(704, window.width - 40), height: min(995.5, window.height - 40))
+        case .page: CGSize(width: min(704, window.width - 40), height: min(995.5, window.height - 41))
         default: CGSize(width: min(580, window.width - 40), height: min(640, window.height - 20))
         }
     }

@@ -636,11 +636,14 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 @end
 @interface UITabBarControllerSidebar ()
 @property(nonatomic, weak) UITabBarController *simOwner;
+@property(nonatomic) BOOL simQuiet;  // hidden, without telling the owner
 @end
 @interface UITabBarController (SIMWide)
 - (void)simSidebar:(BOOL)on;
 @end
 @implementation UITabBarControllerSidebar
+- (BOOL)simQuiet { return _hidden; }
+- (void)setSimQuiet:(BOOL)h { _hidden = h; }
 - (void)setHidden:(BOOL)h { if (h == _hidden) return; _hidden = h; [_simOwner simSidebar:!h]; }
 @end
 @implementation UISearchTab
@@ -675,7 +678,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
-@implementation UITabBarController { UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; }
+@implementation UITabBarController { UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
 @synthesize viewControllers = _viewControllers;
@@ -713,12 +716,20 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   for (UITab *t in _tabs) groups |= [t isKindOfClass:[UITabGroup class]];
   if (_mode == UITabBarControllerModeTabBar || (_mode != UITabBarControllerModeTabSidebar && !groups)) return;
   (void)self.sidebar;
+  _shade = [UIControl new];
+  _shade.backgroundColor = [UIColor colorWithWhite:0 alpha:0.2];
+  _shade.accessibilityLabel = @"dismiss popup"; _shade.accessibilityIdentifier = @"PopoverDismissRegion";
+  [_shade addTarget:self action:@selector(simCloseSidebar) forControlEvents:UIControlEventTouchUpInside];
+  [self.view addSubview:_shade];
   _side = [SIMTabSidebar new];
   _side.tapped = ^(UITab *t) { [me simPick:t]; };
-  _side.toggle = ^{ me.sidebar.hidden = YES; };
+  _side.toggle = ^{ [me simCloseSidebar]; };
   _top.toggle = ^{ me.sidebar.hidden = NO; };
   [self.view addSubview:_side];
 }
+- (void)simCloseSidebar { self.sidebar.hidden = YES; }
+// Upright there is no room beside the page.
+- (BOOL)simCovers { CGSize z = self.view.bounds.size; return z.width < z.height; }
 - (BOOL)simSideShows { return _side && !_sidebar.hidden && !_tabBarHidden; }
 - (BOOL)simTopShows { return _top && !_tabBarHidden && !self.simSideShows; }
 - (void)simSidebar:(BOOL)on {
@@ -731,13 +742,30 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   if ([_delegate respondsToSelector:@selector(tabBarController:shouldSelectTab:)] && ![_delegate tabBarController:self shouldSelectTab:t]) return;
   self.selectedTab = t;
   if ([_delegate respondsToSelector:@selector(tabBarController:didSelectTab:previousTab:)]) [_delegate tabBarController:self didSelectTab:t previousTab:was];
+  if (self.simCovers) [self simCloseSidebar];
+}
+// On its side the sidebar is open at first, upright it isn't.
+- (void)simTurned {
+  int turn = self.simCovers ? 1 : 2;
+  if (!_side || turn == _turn) return;
+  _turn = turn;
+  _sidebar.simQuiet = turn == 1;
+  [self simInsetAll];
 }
 - (void)simPlaceWide {
   if (!_top) return;
+  [self simTurned];
   CGRect b = self.view.bounds;
   CGFloat w = SIMTabSidebar.width, x = self.simSideShows ? w : 0;
   BOOL rtl = self.view.simRTL;
-  _container.frame = CGRectMake(rtl ? 0 : x, 0, b.size.width - x, b.size.height);
+  // The page goes on behind the sidebar, and keeps its content beside it.
+  CGFloat beside = self.simCovers ? 0 : x;
+  _container.frame = b;
+  _container.simBarInsets = UIEdgeInsetsMake(0, rtl ? 0 : beside, 0, rtl ? beside : 0);
+  _side.covers = self.simCovers;
+  _shade.frame = b;
+  _shade.alpha = x && self.simCovers ? 1 : 0;
+  _shade.accessibilityElementsHidden = !_shade.alpha;
   _top.frame = CGRectMake(0, self.view.safeAreaInsets.top, b.size.width, SIMTopTabsRow);
   _top.alpha = self.simTopShows ? 1 : 0;
   _side.accessibilityElementsHidden = !self.simSideShows;
@@ -992,8 +1020,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 // A navigation controller gives each of its pages the bar's space by itself.
 - (void)simInset:(UIViewController *)c {
-  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(self.simTopShows ? SIMTopTabsRow : 0, 0, self.simBarHeight, 0);
-  else { ((UINavigationController *)c).navigationBar.simUnderTabs = self.simTopShows; [c.viewIfLoaded setNeedsLayout]; }
+  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(self.simTopShows || self.simSideShows ? SIMTopTabsRow : 0, 0, self.simBarHeight, 0);
+  else { ((UINavigationController *)c).navigationBar.simUnderTabs = self.simTopShows; ((UINavigationController *)c).navigationBar.simTallRow = _top && !_tabBarHidden; [c.viewIfLoaded setNeedsLayout]; }
 }
 - (void)simTap:(UITabBarItem *)i {
   UITab *was = self.selectedTab;

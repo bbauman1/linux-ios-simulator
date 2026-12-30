@@ -36,6 +36,7 @@ BOOL SIMInFloatingColumn(UIView *v) {
 - (instancetype)initWithOwner:(UISplitViewController *)o {
   if ((self = [super initWithFrame:CGRectZero])) {
     _owner = o;
+    self.backgroundColor = UIColor.systemBackgroundColor;  // seen through the lines
     _shown = [NSMutableDictionary new];
     _dim = [UIControl new];
     _dim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.2];
@@ -50,7 +51,7 @@ BOOL SIMInFloatingColumn(UIView *v) {
       _lines[c] = [UIView new];
       _lines[c].backgroundColor = UIColor.separatorColor;
       _lines[c].userInteractionEnabled = NO;
-      [_holders[c] addSubview:_lines[c]];
+      [self addSubview:_lines[c]];
     }
     _edge = [[UIScreenEdgePanGestureRecognizer alloc] initWithTarget:self action:@selector(simEdge:)];
     _edge.edges = UIRectEdgeLeft;
@@ -85,7 +86,7 @@ BOOL SIMInFloatingColumn(UIView *v) {
   if (b == UISplitViewControllerSplitBehaviorDisplace && !self.three) b = UISplitViewControllerSplitBehaviorTile;
   if (b) return b;
   if (!self.sideways) return UISplitViewControllerSplitBehaviorOverlay;
-  return self.three ? UISplitViewControllerSplitBehaviorDisplace : UISplitViewControllerSplitBehaviorTile;
+  return UISplitViewControllerSplitBehaviorTile;  // on an 11-inch iPad that leaves 514 points for the last of three
 }
 - (UISplitViewControllerDisplayMode)simOne { return self.behavior == UISplitViewControllerSplitBehaviorOverlay ? UISplitViewControllerDisplayModeOneOverSecondary : UISplitViewControllerDisplayModeOneBesideSecondary; }
 - (UISplitViewControllerDisplayMode)simTwo {
@@ -143,7 +144,7 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
   if (!_shown[@(c)]) return 0;
   UISplitViewController *o = _owner;
   CGFloat f = o.preferredPrimaryColumnWidthFraction, all = self.bounds.size.width;
-  if (c == 0) return MIN(all, Width(o.preferredPrimaryColumnWidth != UISplitViewControllerAutomaticDimension || f == UISplitViewControllerAutomaticDimension ? o.preferredPrimaryColumnWidth : f * all, o.minimumPrimaryColumnWidth, o.maximumPrimaryColumnWidth, kWidth));
+  if (c == 0) return MIN(all, Width(o.preferredPrimaryColumnWidth != UISplitViewControllerAutomaticDimension || f == UISplitViewControllerAutomaticDimension ? o.preferredPrimaryColumnWidth : f * all, o.minimumPrimaryColumnWidth, o.maximumPrimaryColumnWidth, self.classic && self.sideways ? kSecond : kWidth));
   return MIN(all, Width(o.preferredSupplementaryColumnWidth, o.minimumSupplementaryColumnWidth, o.maximumSupplementaryColumnWidth, kSecond));
 }
 - (void)simPlace {
@@ -151,8 +152,9 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
   BOOL first = [self shows:0], second = [self shows:1];
   UISplitViewControllerDisplayMode m = self.mode;
   BOOL over = m == UISplitViewControllerDisplayModeOneOverSecondary || m == UISplitViewControllerDisplayModeTwoOverSecondary, displaced = m == UISplitViewControllerDisplayModeTwoDisplaceSecondary;
-  CGFloat taken = (first ? a : 0) + (second ? b : 0), start = over ? 0 : taken, wide = over ? W : displaced ? W - b : W - taken;
-  CGRect r[3] = {CGRectMake(first ? 0 : -a, 0, a, H), CGRectMake(second ? (first ? a : 0) : -b, 0, b, H), CGRectMake(start, 0, MAX(wide, 0), H)};
+  // Between columns beside each other is a line.
+  CGFloat gap = over || SIMSystemVersion() >= 26 ? 0 : px, taken = (first ? a + gap : 0) + (second ? b + gap : 0), start = over ? 0 : taken, wide = over ? W : displaced ? W - b : W - taken;
+  CGRect r[3] = {CGRectMake(first ? 0 : -a, 0, a, H), CGRectMake(second ? (first ? a + gap : 0) : -b, 0, b, H), CGRectMake(start, 0, MAX(wide, 0), H)};
   _dim.frame = CGRectMake(taken, 0, W, H);  // not behind the columns, whose material would show it
   _dim.alpha = (over && !self.classic) || displaced ? 1 : 0;
   _dim.hidden = self.classic && !over;
@@ -166,7 +168,7 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
     _holders[c].accessibilityElementsHidden = ![self shows:c];
     _holders[c].floats = c < 2 && over && !self.classic && SIMSystemVersion() < 26;
     [_holders[c] layoutIfNeeded];
-    if (c < 2) { _lines[c].frame = CGRectMake(self.simRTL ? 0 : f.size.width - px, 0, px, H); [_holders[c] bringSubviewToFront:_lines[c]]; }
+    if (c < 2) { _lines[c].frame = CGRectMake(self.simRTL ? f.origin.x - gap : CGRectGetMaxX(f) - px + gap, 0, px, H); _lines[c].alpha = [self shows:c] ? 1 : 0; }
   }
 }
 - (void)layoutSubviews {
@@ -181,7 +183,7 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
   if (self.classic) return;
   UISplitViewControllerDisplayMode m = self.mode;
   BOOL over = m == UISplitViewControllerDisplayModeOneOverSecondary || m == UISplitViewControllerDisplayModeTwoOverSecondary, first = [self shows:0], second = [self shows:1];
-  int holder = over ? 2 : first ? 0 : second ? 1 : 2;
+  int holder = over && !(first && self.sideways) ? 2 : first ? 0 : second ? 1 : 2;
   __weak SIMSplitColumns *me = self;
   for (int c = 0; c < 3; c++) {
     UINavigationController *v = (id)_shown[@(c)];

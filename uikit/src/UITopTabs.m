@@ -119,62 +119,160 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 - (BOOL)pointInside:(CGPoint)p withEvent:(UIEvent *)e { return CGRectContainsPoint(_plate.frame, p); }
 @end
 
-@interface _UITabSidebarCell : UITableViewCell
+// Shown beside a sidebar's bar button: a window with its tabs at the top.
+static UIImage *TabsImage(void) {
+  UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(25, 19.5)];
+  return [[r imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0.75, 0.75, 23.5, 18) cornerRadius:2.5];
+    [p moveToPoint:CGPointMake(7.75, 3.75)]; [p addLineToPoint:CGPointMake(17.25, 3.75)];
+    p.lineWidth = 1.5; p.lineCapStyle = kCGLineCapRound;
+    [UIColor.blackColor setStroke];
+    [p stroke];
+  }] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+}
+static const CGFloat kRow = 44, kSide = 16;
+@interface _UITabSidebarRow : UIControl
+@property(nonatomic, strong) UITab *tab;
 @end
-@implementation _UITabSidebarCell
-@end
-@interface SIMTabSidebar () <UITableViewDataSource, UITableViewDelegate>
-@end
-@implementation SIMTabSidebar { UITableView *_list; UIButton *_button; UIView *_line; NSArray<NSArray<UITab *> *> *_rows; NSArray<NSString *> *_titles; }
-+ (CGFloat)width { return kSidebar; }
-- (instancetype)initWithFrame:(CGRect)f {
-  if ((self = [super initWithFrame:f])) {
-    self.backgroundColor = UIColor.systemGroupedBackgroundColor;
-    [self addSubview:_list = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped]];
-    _list.dataSource = self; _list.delegate = self;
-    _list.separatorStyle = UITableViewCellSeparatorStyleNone;
-    __weak SIMTabSidebar *me = self;
-    [self addSubview:_button = SidebarButton(^{ if (me.toggle) me.toggle(); })];
-    [self addSubview:_line = [UIView new]];
-    _line.backgroundColor = UIColor.separatorColor;
+@implementation _UITabSidebarRow { UIView *_box; UIImageView *_icon; UILabel *_label, *_badge; }
+- (instancetype)initWithTab:(UITab *)t {
+  if ((self = [super initWithFrame:CGRectZero])) {
+    _tab = t;
+    [self addSubview:_box = [UIView new]];
+    _box.layer.cornerRadius = 10; _box.userInteractionEnabled = NO;
+    _box.backgroundColor = Pair(UIColor.whiteColor, [UIColor colorWithWhite:1 alpha:0.1]);
+    _box.layer.shadowOpacity = 0.1; _box.layer.shadowRadius = 12; _box.layer.shadowOffset = CGSizeMake(0, 3);
+    [self addSubview:_icon = [[UIImageView alloc] initWithImage:t.image]];
+    _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightRegular scale:UIImageSymbolScaleLarge];
+    _icon.contentMode = UIViewContentModeCenter;
+    [self addSubview:_label = [UILabel new]];
+    _label.text = t.title; _label.font = [UIFont systemFontOfSize:17];
+    [self addSubview:_badge = [UILabel new]];
+    _badge.text = t.badgeValue; _badge.font = _label.font; _badge.textColor = UIColor.secondaryLabelColor;
+    self.accessibilityLabel = t.badgeValue.length ? [NSString stringWithFormat:@"%@, %@", t.title, t.badgeValue] : t.title;
+    self.accessibilityIdentifier = t.identifier;
+    self.selected = NO;
   }
   return self;
 }
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (void)setSelected:(BOOL)s { [super setSelected:s]; _box.hidden = !s; _label.textColor = s ? self.tintColor : UIColor.labelColor; }
+- (void)tintColorDidChange { [super tintColorDidChange]; self.selected = self.selected; }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGSize z = self.bounds.size, n = _badge.intrinsicContentSize, l = _label.intrinsicContentSize;
+  _box.frame = self.bounds;
+  _box.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:10].CGPath;
+  _icon.frame = CGRectMake(0, 0, 44, z.height);
+  _badge.frame = CGRectMake(z.width - 8 - n.width, 12, n.width, n.height);
+  _label.frame = CGRectMake(46, 12, MAX(0, MIN(l.width, _badge.frame.origin.x - 54)), l.height);
+  if (self.simRTL) [self simMirrorParts:@[ _icon, _label, _badge ]];
+}
+@end
+// Above the tabs of a group. A tap folds them away.
+@interface _UITabSidebarHeader : UIControl
+@property(nonatomic) BOOL folded;
+@end
+@implementation _UITabSidebarHeader { UILabel *_label; UIImageView *_arrow; }
+- (instancetype)initWithTitle:(NSString *)t {
+  if ((self = [super initWithFrame:CGRectZero])) {
+    [self addSubview:_label = [UILabel new]];
+    _label.text = t; _label.font = [UIFont systemFontOfSize:17 weight:UIFontWeightMedium]; _label.textColor = UIColor.secondaryLabelColor;
+    [self addSubview:_arrow = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right"]]];
+    _arrow.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold];
+    _arrow.contentMode = UIViewContentModeCenter;
+    self.accessibilityLabel = t; self.accessibilityTraits = UIAccessibilityTraitHeader | UIAccessibilityTraitButton;
+  }
+  return self;
+}
+- (BOOL)isAccessibilityElement { return YES; }
+- (void)setFolded:(BOOL)f { _folded = f; _arrow.transform = f ? (self.simRTL ? CGAffineTransformMakeScale(-1, 1) : CGAffineTransformIdentity) : CGAffineTransformMakeRotation(M_PI_2); }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGSize l = _label.intrinsicContentSize;
+  _label.frame = CGRectMake(8, 12, l.width, l.height);
+  _arrow.bounds = CGRectMake(0, 0, 14, 14);
+  _arrow.center = CGPointMake(self.bounds.size.width - 14.75, self.bounds.size.height / 2);
+  if (self.simRTL) [self simMirrorParts:@[ _label, _arrow ]];
+}
+@end
+
+// Measured on an 11-inch iPad with iOS 18.0. Over the page when the iPad is upright, beside it when it is on its side.
+@implementation SIMTabSidebar { UIScrollView *_list; UIButton *_button, *_edit; UIView *_line; NSMutableArray<UIView *> *_parts; NSMutableSet<NSString *> *_folded; NSArray<UITab *> *_tabs; UITab *_selected; }
++ (CGFloat)width { return kSidebar; }
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    _parts = [NSMutableArray new]; _folded = [NSMutableSet new];
+    [self addSubview:_list = [UIScrollView new]];
+    _list.alwaysBounceVertical = YES;
+    __weak SIMTabSidebar *me = self;
+    _button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_button setImage:TabsImage() forState:UIControlStateNormal];
+    _button.accessibilityLabel = @"Hide Sidebar"; _button.accessibilityIdentifier = @"ToggleSidebar";
+    [_button addAction:[UIAction actionWithHandler:^(UIAction *a) { if (me.toggle) me.toggle(); }] forControlEvents:UIControlEventTouchUpInside];
+    [self addSubview:_button];
+    // Apple's lets people hide and move tabs. Here it does nothing yet.
+    _edit = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_edit setTitle:@"Edit" forState:UIControlStateNormal];
+    _edit.titleLabel.font = [UIFont systemFontOfSize:17];
+    [self addSubview:_edit];
+    [self addSubview:_line = [UIView new]];
+    _line.backgroundColor = UIColor.separatorColor;
+    [self simMaterial];
+  }
+  return self;
+}
+- (void)simMaterial { SIMSetMaterial(self.layer, SR_MATERIAL_THICK, self.traitCollection, YES); }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
+- (void)setCovers:(BOOL)c { if (c != _covers) { _covers = c; [self setNeedsLayout]; } }
 // A group is a section of its own, with its tabs.
 - (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected {
-  NSMutableArray *rows = [NSMutableArray arrayWithObject:[NSMutableArray new]], *titles = [NSMutableArray arrayWithObject:@""];
+  _tabs = [tabs copy]; _selected = selected;
+  for (UIView *v in _parts) [v removeFromSuperview];
+  [_parts removeAllObjects];
+  NSMutableArray<UITabGroup *> *groups = [NSMutableArray new];
   for (UITab *t in tabs) {
     if (t.hidden) continue;
-    if ([t isKindOfClass:[UITabGroup class]]) { [rows addObject:[((UITabGroup *)t).children mutableCopy]]; [titles addObject:t.title ?: @""]; }
-    else [rows[0] addObject:t];
+    if ([t isKindOfClass:[UITabGroup class]]) [groups addObject:(UITabGroup *)t]; else [self simAdd:t];
   }
-  _rows = rows; _titles = titles;
-  [_list reloadData];
-  for (NSUInteger s = 0; s < _rows.count; s++) {
-    NSUInteger i = [_rows[s] indexOfObjectIdenticalTo:selected];
-    if (selected && i != NSNotFound) [_list selectRowAtIndexPath:[NSIndexPath indexPathForRow:(NSInteger)i inSection:(NSInteger)s] animated:NO scrollPosition:UITableViewScrollPositionNone];
+  for (UITabGroup *g in groups) {
+    _UITabSidebarHeader *h = [[_UITabSidebarHeader alloc] initWithTitle:g.title];
+    h.folded = [_folded containsObject:g.identifier];
+    [h addTarget:self action:@selector(simFold:) forControlEvents:UIControlEventTouchUpInside];
+    h.accessibilityIdentifier = g.identifier;
+    [_list addSubview:h]; [_parts addObject:h];
+    if (!h.folded) for (UITab *t in g.children) if (!t.hidden) [self simAdd:t];
   }
+  [self setNeedsLayout];
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return (NSInteger)_rows.count; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)_rows[(NSUInteger)s].count; }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return s ? _titles[(NSUInteger)s] : nil; }
-- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
-  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"tab"] ?: [[_UITabSidebarCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"tab"];
-  UITab *tab = _rows[(NSUInteger)p.section][(NSUInteger)p.row];
-  UIListContentConfiguration *n = [UIListContentConfiguration sidebarCellConfiguration];
-  n.text = tab.title; n.image = tab.image; n.secondaryText = tab.badgeValue;
-  n.prefersSideBySideTextAndSecondaryText = YES;
-  c.contentConfiguration = n;
-  c.backgroundConfiguration = [UIBackgroundConfiguration listSidebarCellConfiguration];
-  return c;
+- (void)simAdd:(UITab *)t {
+  _UITabSidebarRow *r = [[_UITabSidebarRow alloc] initWithTab:t];
+  r.selected = t == _selected;
+  [r addTarget:self action:@selector(simTap:) forControlEvents:UIControlEventTouchUpInside];
+  [_list addSubview:r]; [_parts addObject:r];
 }
-- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p { if (_tapped) _tapped(_rows[(NSUInteger)p.section][(NSUInteger)p.row]); }
+- (void)simFold:(_UITabSidebarHeader *)h {
+  NSString *n = h.accessibilityIdentifier;
+  if ([_folded containsObject:n]) [_folded removeObject:n]; else [_folded addObject:n];
+  [self showTabs:_tabs selected:_selected];
+}
+- (void)simTap:(_UITabSidebarRow *)r { if (_tapped) _tapped(r.tab); }
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize z = self.bounds.size;
-  CGFloat top = self.safeAreaInsets.top, px = 1 / UIScreen.mainScreen.scale;
-  _button.frame = CGRectMake(self.simRTL ? z.width - 60 : 8, top + (kBar - 44) / 2, 52, 44);
-  _list.frame = CGRectMake(0, top + kBar, z.width, MAX(0, z.height - top - kBar));
-  _line.frame = CGRectMake(self.simRTL ? 0 : z.width - px, 0, px, z.height);
+  CGFloat top = self.safeAreaInsets.top, px = 1 / UIScreen.mainScreen.scale, bar = _covers ? kBar : SIMTopTabsRow, y = 0;
+  _button.frame = CGRectMake(12, top + 3, 49.5, 44);
+  _edit.frame = CGRectMake(z.width - 49.5, top + 3, 37.5, 44);
+  _list.frame = CGRectMake(0, top + bar, z.width, MAX(0, z.height - top - bar));
+  for (UIView *v in _parts) {
+    if ([v isKindOfClass:[_UITabSidebarHeader class]]) y += 10;
+    v.frame = CGRectMake(kSide, y, z.width - 2 * kSide, kRow);
+    y += kRow;
+  }
+  _list.contentSize = CGSizeMake(z.width, y);
+  _line.frame = CGRectMake(z.width - px, 0, px, z.height);
+  _line.hidden = _covers;
+  if (self.simRTL) [self simMirrorParts:@[ _button, _edit, _line ]];
 }
 @end

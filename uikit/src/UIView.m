@@ -152,9 +152,9 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if ([self isKindOfClass:[UIScrollView class]]) return;  // its content does not sit under the bars
   for (UIView *v in [_subviews copy]) [v simSafeAreaChanged];
 }
-// A page's margins, unless the app set others, are wider in a wide window. Measured on an 11-inch iPad with iOS 18.0.
+// A page's margins, unless the app set others, are wider in a wide window, and in a card of 580 points but not in one of 400. Measured on an 11-inch iPad with iOS 18.0.
 - (UIEdgeInsets)layoutMargins {
-  if (self.simViewController && SIMIsPad() && UIEdgeInsetsEqualToEdgeInsets(_layoutMargins, UIEdgeInsetsMake(0, 16, 0, 16)) && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact) return UIEdgeInsetsMake(0, 20, 0, 20);
+  if (self.simViewController && SIMIsPad() && UIEdgeInsetsEqualToEdgeInsets(_layoutMargins, UIEdgeInsetsMake(0, 16, 0, 16)) && (self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact || self.bounds.size.width >= 414)) return UIEdgeInsetsMake(0, 20, 0, 20);
   return _layoutMargins;
 }
 - (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = self.layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }

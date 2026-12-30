@@ -102,6 +102,7 @@ extern const CGFloat SIMTopTabsRow;
 @end
 @interface SIMTabSidebar : UIView
 @property(class, nonatomic, readonly) CGFloat width;
+@property(nonatomic) BOOL covers;  // lies over the page
 - (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
 @property(nonatomic, copy) void (^tapped)(UITab *tab);
 @property(nonatomic, copy) dispatch_block_t toggle;
@@ -133,6 +134,7 @@ extern BOOL SIMInFloatingColumn(UIView *view);
 @property(nonatomic, copy) NSString *simToggleTitle;   // the button looks like one that goes back to this page
 @property(nonatomic) CGFloat simMargin;                // of titles and buttons; 0 for the usual one
 @property(nonatomic, copy) void (^simToggle)(void);  // shows and hides the columns of a split view
+@property(nonatomic) BOOL simTallRow;                  // as high as the row of the tabs, which are in a sidebar now
 @property(nonatomic) BOOL simUnderTabs;                // tabs are in the middle of its row, instead of the title
 @end
 @interface SIMGlassView : UIView

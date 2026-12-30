@@ -309,7 +309,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 // gets, has one size. Heights of a sheet's own make it a page. An app can ask for another size.
 - (BOOL)page { return _shown.modalPresentationStyle == UIModalPresentationPageSheet; }
 - (CGSize)cardSize {
-  CGSize all = _stage.bounds.size, z = _shown.preferredContentSize, most = CGSizeMake(all.width - 40, all.height - 40);
+  CGSize all = _stage.bounds.size, z = _shown.preferredContentSize, most = CGSizeMake(all.width - 40, all.height - 90);
   if (z.height > 0) z.height += SIMBarsAround(_shown);
   if (z.width <= 0 || z.height <= 0) z = self.page ? CGSizeMake(704, 995.5) : CGSizeMake(580, 640);
   return CGSizeMake(MIN(z.width, most.width), MIN(z.height, most.height));
@@ -318,7 +318,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   CGSize all = _stage.bounds.size;
   CGFloat w = self.cardSize.width, tall = MAX(h, low), px = 1 / UIScreen.mainScreen.scale,
       y = floor((all.height - self.full) / 2 / px) * px + self.full - tall /* a lower one keeps its bottom edge */, kb = SIMKeyboardHeight();
-  if (kb > 0) y = MAX(MIN(y, floor((all.height - kb - tall) / 2 / px) * px), _stage.window.safeAreaInsets.top);  // in the middle of what is left
+  if (kb > 0) y = MAX(MIN(y, floor((all.height - kb - tall) / 2 / px) * px), 45);  // in the middle of what is left; where it doesn't fit, it goes on behind the keyboard
   CGFloat r = self.sheet.preferredCornerRadius;
   if (r == UISheetPresentationControllerAutomaticDimension) r = Glass() ? 38 : 10;
   _card.frame = CGRectMake(floor((all.width - w) / 2 / px) * px, y + MAX(0, low - h), w, tall);
