@@ -48,6 +48,13 @@
    "sha": "d318afa6b8678302eff30bec5279b48d65e79c95",
    "title": "Whole weeks in calendars, pictures that fill their line, and fonts that keep their names",
    "since": 1798631626.9286177
+  },
+  {
+   "pr": 380,
+   "branch": "symbols/more-apps",
+   "sha": "450a1ce9d2fe7b472ccc573e097da62ce25e9ff5",
+   "title": "Add 87 symbol names that open source apps use",
+   "since": 1798632055.1384509
   }
  ],
  "refused": {},
