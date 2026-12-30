@@ -62,6 +62,13 @@
    "sha": "a6490a2009b96a9026d5b4421be2c62cf95a9200",
    "title": "Metal tensors, typed Core Video buffers, and numbers measured on Apple's simulator",
    "since": 1798639343.8954308
+  },
+  {
+   "pr": 422,
+   "branch": "viewer/stack",
+   "sha": "7e74ec8fc97982ab8369bd273816ed71a887f14b",
+   "title": "Give apps enough stack for deep views",
+   "since": 1798639501.8141925
   }
  ],
  "refused": {},
