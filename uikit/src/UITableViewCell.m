@@ -328,6 +328,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   if (!_content && (_text || _detail || _image)) {
     CGSize i = _image ? _image.intrinsicContentSize : CGSizeZero, t = _text ? _text.intrinsicContentSize : CGSizeZero, d = _detail ? _detail.intrinsicContentSize : CGSizeZero;
     left += level;
+    if (i.height > h && h > 0) i = CGSizeMake(PX(i.width * h / i.height), h);  // a larger picture shrinks to the row
     if (i.width > 0) { _image.frame = CGRectMake(left, PX((h - i.height) / 2), i.width, i.height); left += i.width + 16; }
     CGFloat room = MAX(0, cw - left - m);
     if (SIMAccessibilitySizes()) {  // one under the other, over as many lines as they need
