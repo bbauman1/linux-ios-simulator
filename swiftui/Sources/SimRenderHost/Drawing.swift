@@ -28,26 +28,22 @@ import Foundation
         pixels.withUnsafeMutableBytes { _ = sr_image_read_rgba(image, $0.baseAddress, Int64(width) * 4, true) }
         return PixelImage(width: width, height: height, rgba: pixels)
     }
-    private var canvas: (context: OpaquePointer, size: CGSize, scale: CGFloat)?
+    private var memory: [UInt8] = []
     deinit {
-        if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
         for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
     }
 
+    /// A picture of one frame, drawn the way a running app draws it.
     func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor, over: ((OpaquePointer) -> Void)? = nil) -> OpaquePointer {
+        let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         // Kept between frames, since getting this much memory from the system takes a while.
-        if canvas?.size != size || canvas?.scale != scale {
-            if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
-            canvas = (sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!, size, scale)
+        if memory.count != width * height * 4 { memory = [UInt8](repeating: 0, count: width * height * 4) }
+        return memory.withUnsafeMutableBytes { bytes in
+            draw(root, into: bytes.baseAddress!, width: width, height: height, size: size, scale: scale, background: background) { over?($0) }
+            return sr_image_create_rgba(bytes.bindMemory(to: UInt8.self).baseAddress!, Int32(width), Int32(height), Int64(width * 4), true, Double(scale))!
         }
-        let context = canvas!.context
-        sr_context_set_fill_color(context, background)
-        sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
-        draw(root.withoutHidden(in: CGRect(origin: .zero, size: size)), in: context)
-        over?(context)
-        return sr_context_copy_image(context)!
     }
-    /// The same on memory of the caller, red, green, blue and alpha in each row without gaps.
+    /// On memory of the caller, red, green, blue and alpha in each row without gaps.
     func draw(_ root: RenderNode, into pixels: UnsafeMutableRawPointer, width: Int, height: Int, size: CGSize, scale: CGFloat, background: SrColor, over: (OpaquePointer) -> Void) {
         guard let context = sr_context_create_frame_on(pixels, Int32(width), Int32(height), Int64(width) * 4, Double(scale)) else { return }
         defer { sr_release(UnsafeMutableRawPointer(context)) }
