@@ -1,32 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 389,
-   "branch": "glass/speed",
-   "sha": "51e2cde937aaafccf2667c776f0c6cb4a350ae33",
-   "title": "Switches show their knob again, and controls turn gray behind alerts",
-   "since": 1798633712.9693782
-  },
-  {
    "pr": 390,
    "branch": "rendering/engine",
    "sha": "398b560bf15e69badf85498dea5ef6b2026c7140",
    "title": "Faster soft light and masks, and blend modes without a layer",
    "since": 1798633763.1920035
-  },
-  {
-   "pr": 391,
-   "branch": "symbols/values-and-slashes",
-   "sha": "0406811b885a4fa61333d3549f8d784484a51b7d",
-   "title": "Icons: variable values, slash layers and softer corners",
-   "since": 1798633969.50307
-  },
-  {
-   "pr": 379,
-   "branch": "uikit/core",
-   "sha": "1ff4a957fc99bdc7a5d7b359193eceb875e48668",
-   "title": "UIImage on any thread again in Swift, whole weeks in calendars, sliding physics and margins",
-   "since": 1798634027.5885317
   },
   {
    "pr": 392,
@@ -51,16 +30,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "1b3c3da1",
-  "prs": [
-   389,
-   390,
-   391,
-   379
-  ],
-  "since": 1798634050.261654,
-  "beat": 1798634422.9234872
- },
+ "test": null,
  "limit": null
 }
