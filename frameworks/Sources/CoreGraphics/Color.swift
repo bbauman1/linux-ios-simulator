@@ -20,7 +20,7 @@ public final class CGColorSpace: Hashable, Sendable {
     public convenience init?(name: CFString) {
         let name = name as String
         guard name.hasPrefix("kCGColorSpace") else { return nil }
-        self.init(name, name.contains("Gray") ? .monochrome : name.contains("CMYK") ? .cmyk : .rgb)
+        self.init(name, name.contains("Gray") ? .monochrome : name.contains("XYZ") ? .XYZ : name.contains("CMYK") ? .cmyk : .rgb)
     }
     public static func == (a: CGColorSpace, b: CGColorSpace) -> Bool { a.identifier == b.identifier && a.baseColorSpace == b.baseColorSpace }
     public func hash(into hasher: inout Hasher) { hasher.combine(identifier) }
@@ -34,6 +34,15 @@ public final class CGColorSpace: Hashable, Sendable {
     nonisolated(unsafe) public static let genericRGBLinear: CFString = "kCGColorSpaceGenericRGBLinear"
     nonisolated(unsafe) public static let genericGrayGamma2_2: CFString = "kCGColorSpaceGenericGrayGamma2_2"
     nonisolated(unsafe) public static let linearGray: CFString = "kCGColorSpaceLinearGray"
+    nonisolated(unsafe) public static let extendedGray: CFString = "kCGColorSpaceExtendedGray"
+    nonisolated(unsafe) public static let extendedLinearGray: CFString = "kCGColorSpaceExtendedLinearGray"
+    nonisolated(unsafe) public static let extendedDisplayP3: CFString = "kCGColorSpaceExtendedDisplayP3"
+    nonisolated(unsafe) public static let linearDisplayP3: CFString = "kCGColorSpaceLinearDisplayP3"
+    nonisolated(unsafe) public static let extendedLinearDisplayP3: CFString = "kCGColorSpaceExtendedLinearDisplayP3"
+    nonisolated(unsafe) public static let itur_2020: CFString = "kCGColorSpaceITUR_2020"
+    nonisolated(unsafe) public static let itur_709: CFString = "kCGColorSpaceITUR_709"
+    nonisolated(unsafe) public static let dcip3: CFString = "kCGColorSpaceDCIP3"
+    nonisolated(unsafe) public static let genericXYZ: CFString = "kCGColorSpaceGenericXYZ"
     nonisolated(unsafe) public static let genericCMYK: CFString = "kCGColorSpaceGenericCMYK"
 }
 public func CGColorSpaceCreateDeviceRGB() -> CGColorSpace { CGColorSpace("kCGColorSpaceDeviceRGB", .rgb) }

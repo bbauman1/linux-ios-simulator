@@ -160,6 +160,9 @@ extension CGContext {
         let stamp = context(2, 1); stamp.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1)); stamp.draw(stencil, in: CGRect(x: 0, y: 0, width: 2, height: 1))
         same([stamp.pixel(0, 0), stamp.pixel(1, 0)], [[0, 0, 255, 255], [0, 0, 0, 0]], "image mask")
         let cut = context(2, 1); cut.draw(stamp.makeImage()!.masking(stencil)!, in: CGRect(x: 0, y: 0, width: 2, height: 1)); same(cut.pixel(0, 0), [0, 0, 255, 255], "masked image")
+        let sheet = context(4, 4), layer = CGLayer(sheet, size: CGSize(width: 2, height: 2), auxiliaryInfo: nil)!
+        layer.context!.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); layer.context!.fill(CGRect(x: 0, y: 0, width: 1, height: 1)); sheet.draw(layer, at: CGPoint(x: 2, y: 2))
+        same([sheet.pixel(2, 1), sheet.pixel(3, 1), sheet.pixel(0, 3)], [[255, 0, 0, 255], [0, 0, 0, 0], [0, 0, 0, 0]], "CGLayer")
         same("\(cut)".contains("(kCGContextTypeBitmap)"), true, "description")
         finish("CoreGraphics, ImageIO")
     }
