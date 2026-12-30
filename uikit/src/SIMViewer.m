@@ -44,6 +44,9 @@ static BOOL LandscapeOnly(NSString *device) {
   return YES;
 }
 
+// While the app's own libraries still load, another core can look through the fonts.
+__attribute__((constructor)) static void PrepareFonts(void) { if (getenv("SIMLINK_SOCKET")) sr_fonts_prepare(); }
+
 static simlink *gLink;
 static _Atomic BOOL gDrawing;     // from the start of a frame until the viewer has it
 static _Atomic double gLastFrame;  // when the main thread last began one, or 0 while it hasn't

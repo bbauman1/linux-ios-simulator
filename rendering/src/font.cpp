@@ -14,7 +14,9 @@
 #include <cstring>
 #include <filesystem>
 #include <map>
+#include <mutex>
 #include <set>
+#include <thread>
 
 std::recursive_mutex &text_mutex() {
     static auto *m = new std::recursive_mutex;  // never destroyed: used at exit
@@ -300,8 +302,11 @@ struct Registry {
     }
 };
 Registry &registry() {
-    static auto *r = new Registry;
-    r->scan();
+    static auto *r = [] {
+        auto *made = new Registry;
+        made->scan();
+        return made;
+    }();
     return *r;
 }
 
@@ -511,6 +516,10 @@ void sr_fonts_set_language(const char *tag) {
 }
 int32_t sr_fonts_register_data(const void *d, size_t n) { Lock l(text_mutex()); return d && n ? registry().add(SkData::MakeWithCopy(d, n)) : 0; }
 bool sr_font_family_exists(const char *family) { Lock l(text_mutex()); return !registry().resolve(lower(family)).empty(); }
+void sr_fonts_prepare(void) {
+    static std::once_flag once;
+    std::call_once(once, [] { std::thread([] { registry(); }).detach(); });  // whoever needs a font meanwhile waits for it
+}
 void sr_fonts_visit_families(void (*visit)(void *, const char *), void *user) {
     std::set<std::string> names;
     {
