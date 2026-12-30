@@ -56,28 +56,6 @@ extension CGColor {
   public static var conversionTRCSize: CFString { "conversionTRCSize" as NSString }
   public static var conversionBlackPointCompensation: CFString { "conversionBlackPointCompensation" as NSString }
 }
-extension CGColorSpace {
-  public static var displayP3_HLG: CFString { "kCGColorSpaceDisplayP3_HLG" as NSString }
-  public static var displayP3_PQ_EOTF: CFString { "kCGColorSpaceDisplayP3_PQ_EOTF" as NSString }
-  public static var genericLab: CFString { "kCGColorSpaceGenericLab" as NSString }
-  public static var acescgLinear: CFString { "kCGColorSpaceAcescgLinear" as NSString }
-  public static var rommrgb: CFString { "kCGColorSpaceRommrgb" as NSString }
-  public static var itur_2020_HLG: CFString { "kCGColorSpaceItur_2020_HLG" as NSString }
-  public static var itur_2020_PQ_EOTF: CFString { "kCGColorSpaceItur_2020_PQ_EOTF" as NSString }
-  public static var extendedLinearITUR_2020: CFString { "kCGColorSpaceExtendedLinearITUR_2020" as NSString }
-  public static var coreMedia709: CFString { "kCGColorSpaceCoreMedia709" as NSString }
-  public static var displayP3_PQ: CFString { "kCGColorSpaceDisplayP3_PQ" as NSString }
-  public static var extendedITUR_2020: CFString { "kCGColorSpaceExtendedITUR_2020" as NSString }
-  public static var itur_2020_PQ: CFString { "kCGColorSpaceItur_2020_PQ" as NSString }
-  public static var itur_2020_sRGBGamma: CFString { "kCGColorSpaceItur_2020_sRGBGamma" as NSString }
-  public static var itur_2100_HLG: CFString { "kCGColorSpaceItur_2100_HLG" as NSString }
-  public static var itur_2100_PQ: CFString { "kCGColorSpaceItur_2100_PQ" as NSString }
-  public static var itur_709_HLG: CFString { "kCGColorSpaceItur_709_HLG" as NSString }
-  public static var itur_709_PQ: CFString { "kCGColorSpaceItur_709_PQ" as NSString }
-  public static var linearITUR_2020: CFString { "kCGColorSpaceLinearITUR_2020" as NSString }
-  public func copyICCData() -> CFData? { _idle(); return nil }
-  public func copyPropertyList() -> CFPropertyList? { _idle(); return nil }
-}
 extension CGFont {
   public static var variationAxisName: CFString { "variationAxisName" as NSString }
   public static var variationAxisMinValue: CFString { "variationAxisMinValue" as NSString }
