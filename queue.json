@@ -8,24 +8,6 @@
    "since": 1798657307.6317804
   },
   {
-   "pr": 486,
-   "branch": "telegram/key-paths",
-   "sha": "1349e4e47a094f1cb81b70df435bcea6524c2518",
-   "title": "Animate and read every part of a transform by key path, sublayerTransform included",
-   "since": 1798656035.0179744,
-   "ok": "1349e4e47a094f1cb81b70df435bcea6524c2518",
-   "on": "5931f3aa4bed53a32b1be99db482bd43a39e5dfb"
-  },
-  {
-   "pr": 490,
-   "branch": "compiler/interop",
-   "sha": "9f3e7f8bafdaf74346c312dda7c9b3af1e50df3e",
-   "title": "Fix MapKit, symbol effects and four runtime faults with the Objective-C compiler",
-   "since": 1798656778.3404868,
-   "ok": "9f3e7f8bafdaf74346c312dda7c9b3af1e50df3e",
-   "on": "5931f3aa4bed53a32b1be99db482bd43a39e5dfb"
-  },
-  {
    "pr": 480,
    "branch": "swiftui/merge",
    "sha": "a58a0b6f4bffdf5b9d4b3f9de20a705c4d83bdd5",
@@ -291,6 +273,8 @@
   466,
   466,
   487,
-  488
+  488,
+  486,
+  490
  ]
 }
