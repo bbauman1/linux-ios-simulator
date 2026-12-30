@@ -284,6 +284,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   BOOL _tracking, _moved, _shut, _reversed;
   UIView *_backdrop, *_dim, *_held, *_copyOf, *_covered;  // _covered: what the menu grew out of and lies over
   CGRect _anchor;
+  CGSize _screen;
 }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _open = [NSMutableArray new]; self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; }
@@ -294,6 +295,16 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   CGPoint p = [[t anyObject] locationInView:self];
   if (_held && _previewTapped && CGRectContainsPoint(_held.frame, p)) { _previewTapped(); return; }
   if (_open.count > 1 && CGRectContainsPoint(_open[_open.count - 2].frame, p)) [self closeSubmenu]; else [self closeWith:nil];
+}
+// A menu closes when the device turns.
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGSize s = self.bounds.size;
+  if (_screen.width && !CGSizeEqualToSize(s, _screen) && self.window) {
+    self.hidden = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{ [self closeWith:nil]; });
+  }
+  _screen = s;
 }
 - (CGRect)area { return CGRectInset(UIEdgeInsetsInsetRect(self.bounds, self.window.safeAreaInsets), kEdge, 0); }
 - (_UIContextMenuView *)make:(UIMenu *)m submenu:(BOOL)sub {
