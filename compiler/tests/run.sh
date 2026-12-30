@@ -8,3 +8,4 @@ clang -c -Wall -g -I"$G/include" ../runtime/SwiftClassAdapter.c -o "$O/adapter.o
 for t in objc_runtime_smoke class_adapter_test; do
   echo "== $t"; clang $F -c $t.m -o "$O/$t.o"; clang "$O/$t.o" "$O/adapter.o" $L -o "$O/$t"; "$O/$t"
 done
+echo "== forwarding"; clang $F -c forwarding.m -o "$O/forwarding.o"; clang "$O/forwarding.o" ../overlay/Foundation/forwarding.S $L -o "$O/forwarding"; "$O/forwarding"
