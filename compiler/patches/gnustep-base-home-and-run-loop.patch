@@ -3306,6 +3306,111 @@ index 77f84ad..a800135 100644
  #if     defined(HAVE_GETPWNAM_R)
    struct passwd pw;
    struct passwd *p;
+diff --git a/Source/NSPersonNameComponents.m b/Source/NSPersonNameComponents.m
+index 0d18261..3a801ea 100644
+--- a/Source/NSPersonNameComponents.m
++++ b/Source/NSPersonNameComponents.m
+@@ -43,29 +43,34 @@
+   return self;
+ }
+ 
+++ (BOOL) supportsSecureCoding
++{
++  return YES;
++}
++
+ - (instancetype) initWithCoder: (NSCoder *)aCoder
+ {
+   if((self = [self init]) != nil)
+     {
+       if([aCoder allowsKeyedCoding])
+         {
+-          _namePrefix = [aCoder decodeObjectForKey: @"namePrefix"];
+-          _givenName =  [aCoder decodeObjectForKey: @"givenName"];
+-          _middleName = [aCoder decodeObjectForKey: @"middleName"];
+-          _familyName = [aCoder decodeObjectForKey: @"familyName"];
+-          _nameSuffix = [aCoder decodeObjectForKey: @"nameSuffix"];
+-          _nickname =   [aCoder decodeObjectForKey: @"nickname"];
+-          _phoneticRepresentation = [aCoder decodeObjectForKey: @"phoneticRepresentation"];
++          ASSIGN(_namePrefix, [aCoder decodeObjectForKey: @"namePrefix"]);
++          ASSIGN(_givenName, [aCoder decodeObjectForKey: @"givenName"]);
++          ASSIGN(_middleName, [aCoder decodeObjectForKey: @"middleName"]);
++          ASSIGN(_familyName, [aCoder decodeObjectForKey: @"familyName"]);
++          ASSIGN(_nameSuffix, [aCoder decodeObjectForKey: @"nameSuffix"]);
++          ASSIGN(_nickname, [aCoder decodeObjectForKey: @"nickname"]);
++          ASSIGN(_phoneticRepresentation, [aCoder decodeObjectForKey: @"phoneticRepresentation"]);
+         }
+       else
+         {
+-          _namePrefix = [aCoder decodeObject];
+-          _givenName =  [aCoder decodeObject];
+-          _middleName = [aCoder decodeObject];
+-          _familyName = [aCoder decodeObject];
+-          _nameSuffix = [aCoder decodeObject];
+-          _nickname =   [aCoder decodeObject];
+-          _phoneticRepresentation = [aCoder decodeObject];
++          ASSIGN(_namePrefix, [aCoder decodeObject]);
++          ASSIGN(_givenName, [aCoder decodeObject]);
++          ASSIGN(_middleName, [aCoder decodeObject]);
++          ASSIGN(_familyName, [aCoder decodeObject]);
++          ASSIGN(_nameSuffix, [aCoder decodeObject]);
++          ASSIGN(_nickname, [aCoder decodeObject]);
++          ASSIGN(_phoneticRepresentation, [aCoder decodeObject]);
+         }
+     }
+   return self;
+@@ -85,8 +90,8 @@
+                     forKey: @"familyName"];
+       [aCoder encodeObject: _nameSuffix
+                     forKey: @"nameSuffix"];
+-      [aCoder encodeObject: _nameSuffix
+-                    forKey: @"nameSuffix"];
++      [aCoder encodeObject: _nickname
++                    forKey: @"nickname"];
+       [aCoder encodeObject: _phoneticRepresentation
+                     forKey: @"phoneticRepresentation"];
+     }
+@@ -97,7 +102,7 @@
+       [aCoder encodeObject: _middleName];
+       [aCoder encodeObject: _familyName];
+       [aCoder encodeObject: _nameSuffix];
+-      [aCoder encodeObject: _nameSuffix];
++      [aCoder encodeObject: _nickname];
+       [aCoder encodeObject: _phoneticRepresentation];
+     }
+ }
+@@ -200,6 +205,31 @@
+   ASSIGNCOPY(_phoneticRepresentation, pr);
+ }
+ 
++static BOOL
++sameOrNil(id a, id b)
++{
++  return a == b || [a isEqual: b];
++}
++
++- (BOOL) isEqual: (id)other
++{
++  if (other == self) return YES;
++  if (NO == [other isKindOfClass: [NSPersonNameComponents class]]) return NO;
++  return sameOrNil([self namePrefix], [other namePrefix])
++    && sameOrNil([self givenName], [other givenName])
++    && sameOrNil([self middleName], [other middleName])
++    && sameOrNil([self familyName], [other familyName])
++    && sameOrNil([self nameSuffix], [other nameSuffix])
++    && sameOrNil([self nickname], [other nickname])
++    && sameOrNil([self phoneticRepresentation],
++      [other phoneticRepresentation]);
++}
++
++- (NSUInteger) hash
++{
++  return [[self givenName] hash] ^ ([[self familyName] hash] << 1);
++}
++
+ @end
+ 
+ 
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
 index d07557d..8aabdc6 100644
 --- a/Source/NSPredicate.m

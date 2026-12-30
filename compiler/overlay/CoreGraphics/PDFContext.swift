@@ -9,8 +9,8 @@ import Foundation
 private final class OpenPDF: NSObject {
   let writer: PDFWriter; var paper: OpaquePointer
   init(_ writer: PDFWriter, _ paper: OpaquePointer) { self.writer = writer; self.paper = paper; sr_retain(UnsafeMutableRawPointer(paper)) }
-  func turn(to new: OpaquePointer) { sr_retain(UnsafeMutableRawPointer(new)); release(paper); paper = new }
-  deinit { _ = writer.finish(paper); writer.save(); release(paper) }
+  func turn(to new: OpaquePointer) { sr_retain(UnsafeMutableRawPointer(new)); sr_release(UnsafeMutableRawPointer(paper)); paper = new }
+  deinit { _ = writer.finish(paper); writer.save(); sr_release(UnsafeMutableRawPointer(paper)) }
 }
 nonisolated(unsafe) private var place: UInt8 = 0
 
