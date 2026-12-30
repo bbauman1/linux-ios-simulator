@@ -91,6 +91,14 @@
    "title": "Long arithmetic compiles in apps that import Metal or simd",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\n`simd` had a plus, minus and scaling operator for each of its matrix types, and `import Metal`, `import CoreVideo` and others bring `simd` along. An expression such as `exp(-Float(x * x) / (2 * s * s))` in a closure then took 4 to 6 seconds to type-check, or was refused as too complex.\n\n- The matrix and quaternion types share one operator each, and five instead of 108 for the products of matrices and vectors, in `simd/Shared.swift`. The products of 3 x 3 and 4 x 4 matrices also keep direct versions, for speed in debug builds.\n- These operators, and `abs`, `min`, `max`, `sin`, `exp` and 43 other functions for vectors, are second choice for the compiler, so it tries plain numbers first.\n\nType-checking on one machine, before and now: `Float(sin(Double(k * 4410 + $0) * 441 * 2 * .pi / 44100) * 0.5)` refused after 5 s, now under 0.3 s; the slowest of ten formulas in SceneKit and AVFoundation 5 s, now 1.3 s.\n\nTests: `SimdTests` has the operators, all shapes of products and several such formulas.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798669262.3791926
+  },
+  {
+   "pr": 1000044,
+   "branch": "rendering/engine",
+   "sha": "66fe5b933a654311be7bc346125dcb161a5b220a",
+   "title": "Solve cells alone in Auto Layout, and blur many small pieces side by side",
+   "body": "Views with a frame of their own, such as the cells of a list or a grid, are now solved alone. Before, each new cell had the constraints of the whole window solved again, twice.\n\nSlowest layout of a picture on my test pages, iPhone 17, iOS 27, four cores:\n\n| | before | now |\n| --- | --- | --- |\n| Table of cards with stack views that jumps 6,000 points | 2,488 ms | 6 ms |\n| Compositional grid with badges | 530 ms | 9 ms |\n\n- `UIAutoLayout.m`: a view that isn't placed by constraints is solved with all that is in it, up to the next such views. It isn't when a constraint from further up reaches into it, or when it grows with a superview that is placed by constraints. What was solved stays when a cell moves to another place. Solutions that depend on the safe area or on margins are checked again when views move.\n- `SIMSolver.cpp`: rows are flat arrays instead of maps, and each symbol knows the rows it is in. The answers are the same to the last digit in 3,000 random problems, in a sixth of the time.\n- Cells that place their content view in each layout no longer ask for another layout each time. Some were laid out 100 times for one picture.\n- A blur whose content view has constraints gets its size from them, as on iOS. A small badge used to have no size and didn't show.\n- A new test compares 60 random windows, with 40 changes each, with solving the whole window. I ran it with 1,500 windows too.\n- Renderer: many small blurs that change with each picture, such as rolling numbers, are worked out side by side. The slowest picture of such a page takes 28 ms, down from 67 to 119.",
+   "since": 1798669291.9900732
   }
  ],
  "refused": {
@@ -101,8 +109,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798669288.9980178,
-  "beat": 1798669288.998018
+  "since": 1798669296.0888085,
+  "beat": 1798669296.0888088
  },
  "limit": 8,
  "runs": [
@@ -387,7 +395,7 @@
   1000034,
   1000023
  ],
- "last": 1000043,
+ "last": 1000044,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
