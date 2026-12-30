@@ -67,6 +67,14 @@
    "title": "Operations that say when they are ready, video and SwiftUI on the Objective-C compiler",
    "body": "Repairs for the compiler that knows Objective-C, found by building everything on the newest main with it. Stock Swift isn't affected.\n\n- An `Operation` subclass that tells its queue `willChangeValue(for: \\.isReady)` never started, because the key path's name is \"ready\" and queues watch \"isReady\". Combine's delays on an `OperationQueue` hung the same way. The states are now named by their getters. `interop_names.swift` tests ready and finished, by key path and by name.\n- AVFoundation didn't compile, and 24 modules with it: Core Graphics lacked `flush()` and `synchronize()`.\n- SwiftUI's host module is built with `SIM_OBJC_RUNTIME`, which its picture check needs.\n- `XATTR_CREATE` and `XATTR_REPLACE` were there twice.\n- A line in `CoreImageTests` took this compiler too long to type-check, so it's two lines now.\n\nTested with this compiler before the last merge of main: all framework modules build, 434 language checks and all 38 test apps pass, and the framework tests pass except Music, which needs a host that isn't reachable here.",
    "since": 1798663564.4342484
+  },
+  {
+   "pr": 1000011,
+   "branch": "uikit-bridge/quick-start",
+   "sha": "3ea8dac1d887713e1a1cc35cd8535c1d4f387a8a",
+   "title": "Start apps with many classes seconds sooner",
+   "body": "At launch, every class of the app and its packages gets an Objective-C counterpart, and was asked with `is` whether it conforms to each of UIKit's 168 delegate protocols. Swift answers \"no\" only after looking through every conformance of every loaded library.\n\nNow one pass over the compiler's own list of conformances (Conformances.swift) finds which protocols a class can have, and Swift is only asked about those. Libraries that load later are noticed.\n\nAn app with 13 packages, from its process to its first picture, in turns on a busy four-core machine: 8.7 and 8.8 s before, 1.2 and 1.9 s now.\n\nNew test conformances.swift: conformances in an extension, of a superclass, with a condition, and through a protocol of the app. The bridge's other tests give the same results as before; web.swift needs example.org, which my machine can't reach, and objc-calls.swift fails with the old library too.",
+   "since": 1798663975.3822834
   }
  ],
  "refused": {
@@ -76,8 +84,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663968.0678124,
-  "beat": 1798663968.0678124
+  "since": 1798663977.8282146,
+  "beat": 1798663977.828215
  },
  "limit": 8,
  "runs": [
@@ -296,7 +304,7 @@
   502,
   1000003
  ],
- "last": 1000010,
+ "last": 1000011,
  "pulls": {
   "1000002": 509,
   "1000003": 510
