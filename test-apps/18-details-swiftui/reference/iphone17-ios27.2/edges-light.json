@@ -1,0 +1,318 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "genericElement",
+             "label": "scene",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              195,
+              370,
+              24
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "scene minimum",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              229,
+              370,
+              24
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "scene vertical",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              279,
+              402,
+              24
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "padding",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              329,
+              370,
+              24
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "safe area",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              363,
+              370,
+              24
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Accent",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              72,
+              405,
+              77.333,
+              34.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Green",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              157.333,
+              405,
+              70.333,
+              34.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Bordered",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              235.667,
+              405,
+              94.667,
+              34.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Plain",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              60.667,
+              500.179,
+              36.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Clip",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              186.333,
+              500.179,
+              29.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "In",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              316.167,
+              500.179,
+              13.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Person With A Plus Badge",
+             "identifier": "person.badge.plus",
+             "value": null,
+             "frame": [
+              54,
+              575.667,
+              32.667,
+              32
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Person With A Minus Badge",
+             "identifier": "person.badge.minus",
+             "value": null,
+             "frame": [
+              105.0,
+              575.667,
+              32.667,
+              32
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "New Folder",
+             "identifier": "folder.badge.plus",
+             "value": null,
+             "frame": [
+              156,
+              578,
+              38.667,
+              27.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Wi-Fi Error",
+             "identifier": "wifi.exclamationmark",
+             "value": null,
+             "frame": [
+              213.667,
+              577.667,
+              31,
+              28.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Bell With A Notification Badge, Filled",
+             "identifier": "bell.badge.fill",
+             "value": null,
+             "frame": [
+              270.667,
+              576.333,
+              26.667,
+              31
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.square.fill",
+             "value": null,
+             "frame": [
+              322.667,
+              579,
+              25.333,
+              25.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "Supply",
+             "identifier": null,
+             "value": "60%",
+             "frame": [
+              16,
+              660.012,
+              370,
+              46.988
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
