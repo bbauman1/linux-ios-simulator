@@ -1,7 +1,7 @@
 From 9c106b9326b12acd05c00196165fae67a418ef58 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 20:30:25 +0000
-Subject: [PATCH 2/4] Build the runtime and standard library with Objective-C
+Subject: [PATCH 2/5] Build the runtime and standard library with Objective-C
  interop on GNUstep
 
 The standard library keeps native strings and collections and copies them into

@@ -221,6 +221,19 @@ static void Gestures(void) {
 + (id)defaultValueForKey:(NSString *)k { return [k isEqual:@"turn"] ? @0.25 : [super defaultValueForKey:k]; }
 + (BOOL)needsDisplayForKey:(NSString *)k { return [k isEqual:@"turn"] || [super needsDisplayForKey:k]; }
 @end
+static void AttributeRuns(void) {
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:@"abcdefgh"];
+  [s addAttribute:@"a" value:@1 range:NSMakeRange(2, 3)];
+  [s addAttribute:@"b" value:@2 range:NSMakeRange(4, 2)];
+  NSMutableString *seen = [NSMutableString new];
+  [s enumerateAttributesInRange:NSMakeRange(1, 6) options:0 usingBlock:^(NSDictionary *d, NSRange r, BOOL *stop) { [seen appendFormat:@"%lu+%lu:%lu ", r.location, r.length, d.count]; }];
+  CHECK([seen isEqual:@"1+1:0 2+2:1 4+1:2 5+1:1 6+1:0 "]);
+  seen.string = @"";
+  [s enumerateAttribute:@"a" inRange:NSMakeRange(0, 8) options:NSAttributedStringEnumerationReverse usingBlock:^(id v, NSRange r, BOOL *stop) { [seen appendFormat:@"%lu+%lu:%@ ", r.location, r.length, v ?: @"-"]; *stop = v != nil; }];
+  CHECK([seen isEqual:@"5+3:- 2+3:1 "]);
+  [s enumerateAttribute:@"a" inRange:NSMakeRange(0, 8) options:0 usingBlock:^(id v, NSRange r, BOOL *stop) { if (v) [s replaceCharactersInRange:r withString:@"X"]; }];
+  CHECK([s.string isEqual:@"abXfgh"]);
+}
 static void WeakTables(void) {
   NSHashTable *t = [NSHashTable weakObjectsHashTable];
   CHECK(t.anyObject == nil);
@@ -324,7 +337,7 @@ static void Crypto(void) {
 }
 
 int main(void) {
-  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); Network(); Crypto(); }
+  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); Network(); Crypto(); }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }
