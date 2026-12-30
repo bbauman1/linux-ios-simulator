@@ -615,7 +615,7 @@ struct NavigationBar: View {
     /// The measures of an iPad's bar on iOS 18.
     @Environment(\.hasWindowButtons) private var hasWindowButtons
     private var isPad: Bool { isWide && !usesGlass }
-    private var margin: CGFloat { isWide && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
+    private var margin: CGFloat { (isWide || hasWindowButtons) && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
     private var isEditor: Bool { isWide && sizeClass == .regular && bar.isEditor }
     private var shownItems: [ToolbarEntry] { isEditor ? entries.filter { !$0.placement.isSecondary } : entries.withOverflowMenu(isWide: isWide && !isInSheet, usesGlass: usesGlass) }
     /// In a wide window the buttons that a view gets from the outside come before its own.
@@ -719,7 +719,7 @@ struct NavigationBar: View {
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
                 title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
                     .padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 0 : 3 + 2 / 3, leading: margin, bottom: typeSize.isAccessibilitySize ? 4 + 1 / 3 : 7 + 2 / 3, trailing: margin)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
-                    .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : isWide && !typeSize.isAccessibilitySize ? TitleCollapse.height : nil, alignment: .bottom).clipped()
+                    .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? TitleCollapse.height : nil, alignment: .bottom).clipped()
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < TitleCollapse.searchHeight {
                 // Searching replaces the title and buttons until Cancel.

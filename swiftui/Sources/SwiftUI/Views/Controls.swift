@@ -752,7 +752,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                             Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
-                        .padding(.vertical, isInList ? (typeSize.isAccessibilitySize ? 14 : 0) : standsBare ? 7 : 0).padding(.horizontal, standsBare ? 12 : 0)
+                        .padding(.vertical, isInList ? (typeSize.isAccessibilitySize ? usesGlass ? 7 : 14 : 0) : standsBare ? 7 : 0).padding(.horizontal, standsBare ? 12 : 0)
                         .opacity(isOpen && standsBare ? 0.5 : 1)
                     }
                     .environment(\.showsMenu, isOpen && !standsBare)

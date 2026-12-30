@@ -26,7 +26,6 @@ static NSString *AppName(void) {
 }
 @end
 
-// Three dots on a piece of glass, measured on iOS 27.2 in a window 504 points wide.
 BOOL SIMHasWindowButtons(void) { return SIMOnPad() && SIMSystemVersion() >= 26 && SIMWindowBounds().size.width < UIScreen.mainScreen.bounds.size.width - 0.5; }
 static CALayer *gButtons;
 static void PlaceWindowButtons(CALayer *screen) {
@@ -36,21 +35,23 @@ static void PlaceWindowButtons(CALayer *screen) {
     gButtons = [CALayer layer];
     gButtons.simFollowsViews = YES;
     gButtons.zPosition = UIWindowLevelStatusBar;
-    gButtons.cornerRadius = 11.375;
-    static const unsigned kColors[] = {0xE07366, 0xEEC261, 0x7AC361};
+    SrRect place = sim_window_buttons_place();
+    gButtons.frame = CGRectMake(place.origin.x, place.origin.y, place.size.width, place.size.height);
+    gButtons.cornerRadius = place.size.height / 2;
     for (int i = 0; i < 3; i++) {
+      SrColor c;
+      SrRect r = sim_window_button(i, &c);
       CALayer *dot = [CALayer layer];
       dot.simFollowsViews = YES;
-      dot.frame = CGRectMake(7.65 + 10.25 * i, 8.275, 6.2, 6.2);
-      dot.cornerRadius = 3.1;
-      dot.backgroundColor = [UIColor colorWithRed:(kColors[i] >> 16) / 255.0 green:(kColors[i] >> 8 & 255) / 255.0 blue:(kColors[i] & 255) / 255.0 alpha:1].CGColor;
+      dot.frame = CGRectMake(r.origin.x - place.origin.x, r.origin.y - place.origin.y, r.size.width, r.size.height);
+      dot.cornerRadius = r.size.height / 2;
+      dot.backgroundColor = [UIColor colorWithRed:c.r green:c.g blue:c.b alpha:1].CGColor;
       [gButtons addSublayer:dot];
     }
     sr_layer_set_number(gButtons.srLayer, SR_GLASS, SR_GLASS_REGULAR);
   }
   if (gButtons.superlayer != screen) [screen addSublayer:gButtons];
   gButtons.hidden = !shows;
-  gButtons.frame = CGRectMake(20.5, 42.625, 42, 22.75);
   sr_layer_set_number(gButtons.srLayer, SR_GLASS_DARK, UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
 }
 static _UIStatusBarLayer *gBar;

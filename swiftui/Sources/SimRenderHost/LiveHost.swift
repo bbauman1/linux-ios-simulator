@@ -231,8 +231,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
             size = CGSize(width: event.width, height: event.height)
             host.size = size
             host.safeAreaInsets = insets(event)
-            host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size, onPad: Self.isPad(event)) }
-            statusBar = StatusBar(size: size, insets: insets(event), version: host.environment.systemVersion, isDark: isDark)
+            host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size, onPad: Self.isPad(event), screen: event.screen_width) }
+            statusBar = StatusBar(size: size, insets: insets(event), version: host.environment.systemVersion, isDark: isDark, hasWindowButtons: host.environment.hasWindowButtons)
             needsRender = true
             simlink_reply_ok(link, id)
         case SIMLINK_APPEARANCE:
@@ -253,9 +253,9 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
-        Self.setSizeClasses(&values, size, onPad: Self.isPad(event))
+        Self.setSizeClasses(&values, size, onPad: Self.isPad(event), screen: event.screen_width)
         values.scenePhase = .inactive
-        statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark)
+        statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark, hasWindowButtons: values.hasWindowButtons)
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
@@ -270,7 +270,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     private static func isPad(_ event: simlink_event) -> Bool { min(event.screen_width, event.screen_height) >= 700 }
     /// A window that is only a part of an iPad's screen is compact up to 639 points and regular from 678 on, by the table of
     /// sizes in Apple's Human Interface Guidelines.
-    static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize, onPad isPad: Bool) {
+    static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize, onPad isPad: Bool, screen: CGFloat = 0) {
+        values.hasWindowButtons = isPad && values.systemVersion >= 26 && size.width < screen - 0.5
         let isWide = size.width > size.height
         values.horizontalSizeClass = isPad ? size.width >= 660 ? .regular : .compact : isWide && size.width > 900 ? .regular : .compact  // the largest iPhones are regular too
         values.verticalSizeClass = isWide && !isPad ? .compact : .regular
@@ -287,6 +288,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     }
     private func setAppearance(isDark: Bool) {
         self.isDark = isDark
+        statusBar?.isDark = isDark
         loadAssets(drawing.text)
         host.updateEnvironment { $0.colorScheme = isDark ? .dark : .light }
         needsRender = true
