@@ -233,7 +233,9 @@ open class CLKTimeTextProvider: CLKTextProvider, @unchecked Sendable {
 }
 open class CLKTextProvider: NSObject, @unchecked Sendable {
   open var tintColor: UIColor = .clear
+#if !SIM_OBJC_RUNTIME // every object has it
   open var accessibilityLabel: String? = nil
+#endif
   public convenience init(format: String, _ b: any CVarArg...) { self.init() }
   public static func localizableTextProvider(withStringsFileTextKey: String) -> Self { _missing("localizableTextProvider") }
   public static func localizableTextProvider(withStringsFileTextKey: String, shortTextKey: String? = nil) -> Self { _missing("localizableTextProvider") }
@@ -245,7 +247,9 @@ open class CLKImageProvider: NSObject, @unchecked Sendable {
   open var tintColor: UIColor? = nil
   open var twoPieceImageBackground: UIImage? = nil
   open var twoPieceImageForeground: UIImage? = nil
+#if !SIM_OBJC_RUNTIME // every object has it
   open var accessibilityLabel: String? = nil
+#endif
   public convenience init(onePieceImage: UIImage) { self.init(); self.onePieceImage = onePieceImage }
   public convenience init(onePieceImage: UIImage, twoPieceImageBackground: UIImage? = nil, twoPieceImageForeground: UIImage? = nil) { self.init(); self.onePieceImage = onePieceImage; self.twoPieceImageBackground = twoPieceImageBackground; self.twoPieceImageForeground = twoPieceImageForeground }
   public static func new() -> Self { _missing("new") }
@@ -253,7 +257,9 @@ open class CLKImageProvider: NSObject, @unchecked Sendable {
 open class CLKFullColorImageProvider: NSObject, @unchecked Sendable {
   open var image: UIImage = UIImage()
   open var tintedImageProvider: CLKImageProvider? = nil
+#if !SIM_OBJC_RUNTIME // every object has it
   open var accessibilityLabel: String? = nil
+#endif
   public convenience init(fullColorImage: UIImage) { self.init() }
   public convenience init(fullColorImage: UIImage, tintedImageProvider: CLKImageProvider? = nil) { self.init(); self.tintedImageProvider = tintedImageProvider }
   public static func new() -> Self { _missing("new") }
@@ -277,7 +283,9 @@ open class CLKGaugeProvider: NSObject, @unchecked Sendable {
   open var gaugeColors: [UIColor]? = nil
   open var gaugeColorLocations: [NSNumber]? = nil
   open var style: CLKGaugeProviderStyle = .fill
+#if !SIM_OBJC_RUNTIME // every object has it
   open var accessibilityLabel: String? = nil
+#endif
 }
 public enum CLKGaugeProviderStyle: Int, Sendable {
   case fill

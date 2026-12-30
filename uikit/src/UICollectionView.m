@@ -81,6 +81,7 @@
   NSMutableDictionary<NSNumber *, _UICollectionViewOrthogonalScrollView *> *_scrollers;
   NSMutableSet<NSIndexPath *> *_selected;
   NSIndexPath *_pressed, *_making;
+  UICollectionViewLayoutAttributes *_makingAs;
   CGSize _placedSize;
   NSIndexPath *_dragFrom, *_dragTo; CGPoint _dragAt; CGFloat _dragLast; BOOL _gapOnly;  // the item being moved
   NSMutableSet<NSIndexPath *> *_ahead; CGPoint _lastAt; BOOL _backward;  // items told to the prefetcher
@@ -204,6 +205,11 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   if (!v) [NSException raise:NSInternalInconsistencyException format:@"could not dequeue a view of kind: %@ with identifier %@ - must register a nib or a class for the identifier or connect a prototype cell in a storyboard", kind ?: @"UICollectionElementKindCell", name];
   v.simReuse = name; v.simKind = kind; v.simCollection = self;
   if ([p isEqual:_making]) v.simRow = _makingRow;
+  // The view gets its place before the app fills it, as apps shape a mask by the sizes of the views inside.
+  if ([p isEqual:_makingAs.indexPath] && (kind ? [kind isEqual:_makingAs.representedElementKind] : _makingAs.representedElementCategory == UICollectionElementCategoryCell)) {
+    UICollectionViewLayoutAttributes *a = _makingAs;
+    [UIView performWithoutAnimation:^{ [self simApply:a to:v]; }];
+  }
   return v;
 }
 - (UICollectionViewCell *)dequeueReusableCellWithReuseIdentifier:(NSString *)i forIndexPath:(NSIndexPath *)p { return [self simDequeue:i kind:nil at:p]; }
@@ -318,7 +324,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 }
 - (UICollectionReusableView *)simMake:(UICollectionViewLayoutAttributes *)a {
   NSIndexPath *p = a.indexPath;
-  _making = p; _makingRow = a.simRow;
+  _making = p; _makingAs = a; _makingRow = a.simRow;
   UICollectionReusableView *v = nil;
   switch (a.representedElementCategory) {
     case UICollectionElementCategoryCell: {
@@ -341,7 +347,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
       v.simKind = a.representedElementKind;
     }
   }
-  _making = nil;
+  _making = nil; _makingAs = nil;
   v.simCollection = self;
   return v;
 }
