@@ -33,7 +33,7 @@ static UIColor *GridColor(int column, int row) {
   _row = MAX(0, MIN(kRows - 1, (int)(p.y / self.bounds.size.height * kRows)));
   _color = GridColor(_column, _row);
   [self setNeedsDisplay];
-  [self sendActionsForControlEvents:UIControlEventValueChanged];
+  [self simValueChanged];
 }
 - (BOOL)beginTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { [self simPick:t]; return YES; }
 - (BOOL)continueTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { [self simPick:t]; return YES; }
@@ -135,5 +135,5 @@ static UIColor *GridColor(int column, int row) {
   p.delegate = self;
   [(UIViewController *)r ?: self.window.rootViewController presentViewController:p animated:YES completion:nil];
 }
-- (void)colorPickerViewController:(UIColorPickerViewController *)v didSelectColor:(UIColor *)c continuously:(BOOL)k { self.selectedColor = c; [self sendActionsForControlEvents:UIControlEventValueChanged]; }
+- (void)colorPickerViewController:(UIColorPickerViewController *)v didSelectColor:(UIColor *)c continuously:(BOOL)k { self.selectedColor = c; [self simValueChanged]; }
 @end

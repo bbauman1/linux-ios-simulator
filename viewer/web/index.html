@@ -18,6 +18,7 @@
     <div class="tools">
       <button id="inspect" aria-pressed="false" title="Point at the screen to see elements instead of touching it">Inspect</button>
       <button id="appearance">Dark mode</button>
+      <button id="home" title="Leave the app, which goes on in the background">Home</button>
       <button id="rotate" title="Turn the device on its side or upright">Rotate</button>
       <button id="simulate" aria-expanded="false" aria-controls="simulate-panel">Simulate</button>
       <button id="mute" title="Turn the app's sound off or on">Mute</button>
@@ -53,7 +54,11 @@
           <canvas id="canvas" width="1" height="1"></canvas>
           <div id="highlight" hidden></div>
           <div class="finger" hidden></div>
-          <div id="stopped" hidden>
+          <div id="away" class="over" hidden>
+            <strong>The app is in the background</strong>
+            <button id="return">Return to app</button>
+          </div>
+          <div id="stopped" class="over" hidden>
             <strong>The app stopped</strong>
             <p id="stop-reason"></p>
             <button id="restart-stopped">Restart app</button>

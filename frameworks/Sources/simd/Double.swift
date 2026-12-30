@@ -12,7 +12,11 @@ public func cross(_ a: simd_double3, _ b: simd_double3) -> simd_double3 { simd_c
 public func cross(_ a: simd_double2, _ b: simd_double2) -> simd_double3 { simd_cross(a, b) }
 
 /// 2 columns of 2
-extension simd_double2x2: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+extension simd_double2x2: _SimGrid, _Sim2Columns, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public typealias _By2 = simd_double2x2; public typealias _By3 = simd_double3x2; public typealias _By4 = simd_double4x2
+  public static func _two(_ a: simd_double2, _ b: simd_double2) -> _By2 { .init(a, b) }
+  public static func _three(_ a: simd_double2, _ b: simd_double2, _ c: simd_double2) -> _By3 { .init(a, b, c) }
+  public static func _four(_ a: simd_double2, _ b: simd_double2, _ c: simd_double2, _ d: simd_double2) -> _By4 { .init(a, b, c, d) }
   public init(_ c0: simd_double2, _ c1: simd_double2) { self.init(columns: (c0, c1)) }
   public init(_ columns: [simd_double2]) { precondition(columns.count == 2); self.init(columns: (columns[0], columns[1])) }
   public init(rows: [simd_double2]) { precondition(rows.count == 2); self.init(simd_double2(rows[0].x, rows[1].x), simd_double2(rows[0].y, rows[1].y)) }
@@ -31,15 +35,13 @@ extension simd_double2x2: _SimMatrix, Equatable, Hashable, @unchecked Sendable, 
   public var debugDescription: String { "simd_double2x2([\((0..<2).map { "\(self[$0])" }.joined(separator: ", "))])" }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1) }
+  public static func _minus(_ a: Self) -> Self { -1 * a }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public static func -= (a: inout Self, b: Self) { a = a - b }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1) }
   public static func *= (a: inout Self, b: Double) { a = b * a }
-  public static func * (a: Self, b: simd_double2) -> simd_double2 { var sum: simd_double2 = a.columns.0 * b.x; sum += a.columns.1 * b.y; return sum }
-  public static func * (a: simd_double2, b: Self) -> simd_double2 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1)) }
-  public static func * (a: Self, b: simd_double2x2) -> simd_double2x2 { .init(a * b.columns.0, a * b.columns.1) }
-  public static func * (a: Self, b: simd_double3x2) -> simd_double3x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
-  public static func * (a: Self, b: simd_double4x2) -> simd_double4x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func _applied(_ a: Self, _ b: simd_double2) -> simd_double2 { var sum: simd_double2 = a.columns.0 * b.x; sum += a.columns.1 * b.y; return sum }
+  public static func _applied(_ a: simd_double2, _ b: Self) -> simd_double2 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1)) }
   public static func *= (a: inout Self, b: Self) { a = a * b }
   /// Its numbers are infinite or not numbers when there is no inverse.
   public var inverse: Self { solve().inverse }
@@ -74,7 +76,11 @@ public func simd_determinant(_ a: simd_double2x2) -> Double { a.determinant }
 public let matrix_identity_double2x2 = simd_double2x2(1)
 
 /// 2 columns of 3
-extension simd_double2x3: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+extension simd_double2x3: _SimGrid, _Sim2Columns, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public typealias _By2 = simd_double2x3; public typealias _By3 = simd_double3x3; public typealias _By4 = simd_double4x3
+  public static func _two(_ a: simd_double3, _ b: simd_double3) -> _By2 { .init(a, b) }
+  public static func _three(_ a: simd_double3, _ b: simd_double3, _ c: simd_double3) -> _By3 { .init(a, b, c) }
+  public static func _four(_ a: simd_double3, _ b: simd_double3, _ c: simd_double3, _ d: simd_double3) -> _By4 { .init(a, b, c, d) }
   public init(_ c0: simd_double3, _ c1: simd_double3) { self.init(columns: (c0, c1)) }
   public init(_ columns: [simd_double3]) { precondition(columns.count == 2); self.init(columns: (columns[0], columns[1])) }
   public init(rows: [simd_double2]) { precondition(rows.count == 3); self.init(simd_double3(rows[0].x, rows[1].x, rows[2].x), simd_double3(rows[0].y, rows[1].y, rows[2].y)) }
@@ -93,15 +99,13 @@ extension simd_double2x3: _SimMatrix, Equatable, Hashable, @unchecked Sendable, 
   public var debugDescription: String { "simd_double2x3([\((0..<2).map { "\(self[$0])" }.joined(separator: ", "))])" }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1) }
+  public static func _minus(_ a: Self) -> Self { -1 * a }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public static func -= (a: inout Self, b: Self) { a = a - b }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1) }
   public static func *= (a: inout Self, b: Double) { a = b * a }
-  public static func * (a: Self, b: simd_double2) -> simd_double3 { var sum: simd_double3 = a.columns.0 * b.x; sum += a.columns.1 * b.y; return sum }
-  public static func * (a: simd_double3, b: Self) -> simd_double2 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1)) }
-  public static func * (a: Self, b: simd_double2x2) -> simd_double2x3 { .init(a * b.columns.0, a * b.columns.1) }
-  public static func * (a: Self, b: simd_double3x2) -> simd_double3x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
-  public static func * (a: Self, b: simd_double4x2) -> simd_double4x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func _applied(_ a: Self, _ b: simd_double2) -> simd_double3 { var sum: simd_double3 = a.columns.0 * b.x; sum += a.columns.1 * b.y; return sum }
+  public static func _applied(_ a: simd_double3, _ b: Self) -> simd_double2 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1)) }
 }
 public typealias double2x3 = simd_double2x3
 public typealias matrix_double2x3 = simd_double2x3
@@ -115,7 +119,11 @@ public func simd_mul(_ a: simd_double2x3, _ b: simd_double4x2) -> simd_double4x3
 public func simd_almost_equal_elements(_ a: simd_double2x3, _ b: simd_double2x3, _ tolerance: Double) -> Bool { (0..<2).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 2 columns of 4
-extension simd_double2x4: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+extension simd_double2x4: _SimGrid, _Sim2Columns, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public typealias _By2 = simd_double2x4; public typealias _By3 = simd_double3x4; public typealias _By4 = simd_double4x4
+  public static func _two(_ a: simd_double4, _ b: simd_double4) -> _By2 { .init(a, b) }
+  public static func _three(_ a: simd_double4, _ b: simd_double4, _ c: simd_double4) -> _By3 { .init(a, b, c) }
+  public static func _four(_ a: simd_double4, _ b: simd_double4, _ c: simd_double4, _ d: simd_double4) -> _By4 { .init(a, b, c, d) }
   public init(_ c0: simd_double4, _ c1: simd_double4) { self.init(columns: (c0, c1)) }
   public init(_ columns: [simd_double4]) { precondition(columns.count == 2); self.init(columns: (columns[0], columns[1])) }
   public init(rows: [simd_double2]) { precondition(rows.count == 4); self.init(simd_double4(rows[0].x, rows[1].x, rows[2].x, rows[3].x), simd_double4(rows[0].y, rows[1].y, rows[2].y, rows[3].y)) }
@@ -134,15 +142,13 @@ extension simd_double2x4: _SimMatrix, Equatable, Hashable, @unchecked Sendable, 
   public var debugDescription: String { "simd_double2x4([\((0..<2).map { "\(self[$0])" }.joined(separator: ", "))])" }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1) }
+  public static func _minus(_ a: Self) -> Self { -1 * a }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public static func -= (a: inout Self, b: Self) { a = a - b }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1) }
   public static func *= (a: inout Self, b: Double) { a = b * a }
-  public static func * (a: Self, b: simd_double2) -> simd_double4 { var sum: simd_double4 = a.columns.0 * b.x; sum += a.columns.1 * b.y; return sum }
-  public static func * (a: simd_double4, b: Self) -> simd_double2 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1)) }
-  public static func * (a: Self, b: simd_double2x2) -> simd_double2x4 { .init(a * b.columns.0, a * b.columns.1) }
-  public static func * (a: Self, b: simd_double3x2) -> simd_double3x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
-  public static func * (a: Self, b: simd_double4x2) -> simd_double4x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func _applied(_ a: Self, _ b: simd_double2) -> simd_double4 { var sum: simd_double4 = a.columns.0 * b.x; sum += a.columns.1 * b.y; return sum }
+  public static func _applied(_ a: simd_double4, _ b: Self) -> simd_double2 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1)) }
 }
 public typealias double2x4 = simd_double2x4
 public typealias matrix_double2x4 = simd_double2x4
@@ -156,7 +162,11 @@ public func simd_mul(_ a: simd_double2x4, _ b: simd_double4x2) -> simd_double4x4
 public func simd_almost_equal_elements(_ a: simd_double2x4, _ b: simd_double2x4, _ tolerance: Double) -> Bool { (0..<2).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 3 columns of 2
-extension simd_double3x2: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+extension simd_double3x2: _SimGrid, _Sim3Columns, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public typealias _By2 = simd_double2x2; public typealias _By3 = simd_double3x2; public typealias _By4 = simd_double4x2
+  public static func _two(_ a: simd_double2, _ b: simd_double2) -> _By2 { .init(a, b) }
+  public static func _three(_ a: simd_double2, _ b: simd_double2, _ c: simd_double2) -> _By3 { .init(a, b, c) }
+  public static func _four(_ a: simd_double2, _ b: simd_double2, _ c: simd_double2, _ d: simd_double2) -> _By4 { .init(a, b, c, d) }
   public init(_ c0: simd_double2, _ c1: simd_double2, _ c2: simd_double2) { self.init(columns: (c0, c1, c2)) }
   public init(_ columns: [simd_double2]) { precondition(columns.count == 3); self.init(columns: (columns[0], columns[1], columns[2])) }
   public init(rows: [simd_double3]) { precondition(rows.count == 2); self.init(simd_double2(rows[0].x, rows[1].x), simd_double2(rows[0].y, rows[1].y), simd_double2(rows[0].z, rows[1].z)) }
@@ -175,15 +185,13 @@ extension simd_double3x2: _SimMatrix, Equatable, Hashable, @unchecked Sendable, 
   public var debugDescription: String { "simd_double3x2([\((0..<3).map { "\(self[$0])" }.joined(separator: ", "))])" }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2) }
+  public static func _minus(_ a: Self) -> Self { -1 * a }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public static func -= (a: inout Self, b: Self) { a = a - b }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
   public static func *= (a: inout Self, b: Double) { a = b * a }
-  public static func * (a: Self, b: simd_double3) -> simd_double2 { var sum: simd_double2 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; return sum }
-  public static func * (a: simd_double2, b: Self) -> simd_double3 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2)) }
-  public static func * (a: Self, b: simd_double2x3) -> simd_double2x2 { .init(a * b.columns.0, a * b.columns.1) }
-  public static func * (a: Self, b: simd_double3x3) -> simd_double3x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
-  public static func * (a: Self, b: simd_double4x3) -> simd_double4x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func _applied(_ a: Self, _ b: simd_double3) -> simd_double2 { var sum: simd_double2 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; return sum }
+  public static func _applied(_ a: simd_double2, _ b: Self) -> simd_double3 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2)) }
 }
 public typealias double3x2 = simd_double3x2
 public typealias matrix_double3x2 = simd_double3x2
@@ -197,7 +205,14 @@ public func simd_mul(_ a: simd_double3x2, _ b: simd_double4x3) -> simd_double4x2
 public func simd_almost_equal_elements(_ a: simd_double3x2, _ b: simd_double3x2, _ tolerance: Double) -> Bool { (0..<3).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 3 columns of 3
-extension simd_double3x3: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+extension simd_double3x3: _SimGrid, _Sim3Columns, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  // Also by themselves, since a shared operator is slower in debug builds.
+  @_disfavoredOverload public static func * (a: Self, b: Self) -> Self { .init(_applied(a, b.columns.0), _applied(a, b.columns.1), _applied(a, b.columns.2)) }
+  @_disfavoredOverload public static func * (a: Self, b: simd_double3) -> simd_double3 { _applied(a, b) }
+  public typealias _By2 = simd_double2x3; public typealias _By3 = simd_double3x3; public typealias _By4 = simd_double4x3
+  public static func _two(_ a: simd_double3, _ b: simd_double3) -> _By2 { .init(a, b) }
+  public static func _three(_ a: simd_double3, _ b: simd_double3, _ c: simd_double3) -> _By3 { .init(a, b, c) }
+  public static func _four(_ a: simd_double3, _ b: simd_double3, _ c: simd_double3, _ d: simd_double3) -> _By4 { .init(a, b, c, d) }
   public init(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) { self.init(columns: (c0, c1, c2)) }
   public init(_ columns: [simd_double3]) { precondition(columns.count == 3); self.init(columns: (columns[0], columns[1], columns[2])) }
   public init(rows: [simd_double3]) { precondition(rows.count == 3); self.init(simd_double3(rows[0].x, rows[1].x, rows[2].x), simd_double3(rows[0].y, rows[1].y, rows[2].y), simd_double3(rows[0].z, rows[1].z, rows[2].z)) }
@@ -216,15 +231,13 @@ extension simd_double3x3: _SimMatrix, Equatable, Hashable, @unchecked Sendable, 
   public var debugDescription: String { "simd_double3x3([\((0..<3).map { "\(self[$0])" }.joined(separator: ", "))])" }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2) }
+  public static func _minus(_ a: Self) -> Self { -1 * a }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public static func -= (a: inout Self, b: Self) { a = a - b }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
   public static func *= (a: inout Self, b: Double) { a = b * a }
-  public static func * (a: Self, b: simd_double3) -> simd_double3 { var sum: simd_double3 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; return sum }
-  public static func * (a: simd_double3, b: Self) -> simd_double3 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2)) }
-  public static func * (a: Self, b: simd_double2x3) -> simd_double2x3 { .init(a * b.columns.0, a * b.columns.1) }
-  public static func * (a: Self, b: simd_double3x3) -> simd_double3x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
-  public static func * (a: Self, b: simd_double4x3) -> simd_double4x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func _applied(_ a: Self, _ b: simd_double3) -> simd_double3 { var sum: simd_double3 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; return sum }
+  public static func _applied(_ a: simd_double3, _ b: Self) -> simd_double3 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2)) }
   public static func *= (a: inout Self, b: Self) { a = a * b }
   /// Its numbers are infinite or not numbers when there is no inverse.
   public var inverse: Self { solve().inverse }
@@ -259,7 +272,11 @@ public func simd_determinant(_ a: simd_double3x3) -> Double { a.determinant }
 public let matrix_identity_double3x3 = simd_double3x3(1)
 
 /// 3 columns of 4
-extension simd_double3x4: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+extension simd_double3x4: _SimGrid, _Sim3Columns, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public typealias _By2 = simd_double2x4; public typealias _By3 = simd_double3x4; public typealias _By4 = simd_double4x4
+  public static func _two(_ a: simd_double4, _ b: simd_double4) -> _By2 { .init(a, b) }
+  public static func _three(_ a: simd_double4, _ b: simd_double4, _ c: simd_double4) -> _By3 { .init(a, b, c) }
+  public static func _four(_ a: simd_double4, _ b: simd_double4, _ c: simd_double4, _ d: simd_double4) -> _By4 { .init(a, b, c, d) }
   public init(_ c0: simd_double4, _ c1: simd_double4, _ c2: simd_double4) { self.init(columns: (c0, c1, c2)) }
   public init(_ columns: [simd_double4]) { precondition(columns.count == 3); self.init(columns: (columns[0], columns[1], columns[2])) }
   public init(rows: [simd_double3]) { precondition(rows.count == 4); self.init(simd_double4(rows[0].x, rows[1].x, rows[2].x, rows[3].x), simd_double4(rows[0].y, rows[1].y, rows[2].y, rows[3].y), simd_double4(rows[0].z, rows[1].z, rows[2].z, rows[3].z)) }
@@ -278,15 +295,13 @@ extension simd_double3x4: _SimMatrix, Equatable, Hashable, @unchecked Sendable, 
   public var debugDescription: String { "simd_double3x4([\((0..<3).map { "\(self[$0])" }.joined(separator: ", "))])" }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2) }
+  public static func _minus(_ a: Self) -> Self { -1 * a }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public static func -= (a: inout Self, b: Self) { a = a - b }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
   public static func *= (a: inout Self, b: Double) { a = b * a }
-  public static func * (a: Self, b: simd_double3) -> simd_double4 { var sum: simd_double4 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; return sum }
-  public static func * (a: simd_double4, b: Self) -> simd_double3 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2)) }
-  public static func * (a: Self, b: simd_double2x3) -> simd_double2x4 { .init(a * b.columns.0, a * b.columns.1) }
-  public static func * (a: Self, b: simd_double3x3) -> simd_double3x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
-  public static func * (a: Self, b: simd_double4x3) -> simd_double4x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func _applied(_ a: Self, _ b: simd_double3) -> simd_double4 { var sum: simd_double4 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; return sum }
+  public static func _applied(_ a: simd_double4, _ b: Self) -> simd_double3 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2)) }
 }
 public typealias double3x4 = simd_double3x4
 public typealias matrix_double3x4 = simd_double3x4
@@ -300,7 +315,11 @@ public func simd_mul(_ a: simd_double3x4, _ b: simd_double4x3) -> simd_double4x4
 public func simd_almost_equal_elements(_ a: simd_double3x4, _ b: simd_double3x4, _ tolerance: Double) -> Bool { (0..<3).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 4 columns of 2
-extension simd_double4x2: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+extension simd_double4x2: _SimGrid, _Sim4Columns, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public typealias _By2 = simd_double2x2; public typealias _By3 = simd_double3x2; public typealias _By4 = simd_double4x2
+  public static func _two(_ a: simd_double2, _ b: simd_double2) -> _By2 { .init(a, b) }
+  public static func _three(_ a: simd_double2, _ b: simd_double2, _ c: simd_double2) -> _By3 { .init(a, b, c) }
+  public static func _four(_ a: simd_double2, _ b: simd_double2, _ c: simd_double2, _ d: simd_double2) -> _By4 { .init(a, b, c, d) }
   public init(_ c0: simd_double2, _ c1: simd_double2, _ c2: simd_double2, _ c3: simd_double2) { self.init(columns: (c0, c1, c2, c3)) }
   public init(_ columns: [simd_double2]) { precondition(columns.count == 4); self.init(columns: (columns[0], columns[1], columns[2], columns[3])) }
   public init(rows: [simd_double4]) { precondition(rows.count == 2); self.init(simd_double2(rows[0].x, rows[1].x), simd_double2(rows[0].y, rows[1].y), simd_double2(rows[0].z, rows[1].z), simd_double2(rows[0].w, rows[1].w)) }
@@ -319,15 +338,13 @@ extension simd_double4x2: _SimMatrix, Equatable, Hashable, @unchecked Sendable, 
   public var debugDescription: String { "simd_double4x2([\((0..<4).map { "\(self[$0])" }.joined(separator: ", "))])" }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2, a.columns.3 + b.columns.3) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2, a.columns.3 - b.columns.3) }
+  public static func _minus(_ a: Self) -> Self { -1 * a }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public static func -= (a: inout Self, b: Self) { a = a - b }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
   public static func *= (a: inout Self, b: Double) { a = b * a }
-  public static func * (a: Self, b: simd_double4) -> simd_double2 { var sum: simd_double2 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; sum += a.columns.3 * b.w; return sum }
-  public static func * (a: simd_double2, b: Self) -> simd_double4 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2), simd_dot(a, b.columns.3)) }
-  public static func * (a: Self, b: simd_double2x4) -> simd_double2x2 { .init(a * b.columns.0, a * b.columns.1) }
-  public static func * (a: Self, b: simd_double3x4) -> simd_double3x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
-  public static func * (a: Self, b: simd_double4x4) -> simd_double4x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func _applied(_ a: Self, _ b: simd_double4) -> simd_double2 { var sum: simd_double2 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; sum += a.columns.3 * b.w; return sum }
+  public static func _applied(_ a: simd_double2, _ b: Self) -> simd_double4 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2), simd_dot(a, b.columns.3)) }
 }
 public typealias double4x2 = simd_double4x2
 public typealias matrix_double4x2 = simd_double4x2
@@ -341,7 +358,11 @@ public func simd_mul(_ a: simd_double4x2, _ b: simd_double4x4) -> simd_double4x2
 public func simd_almost_equal_elements(_ a: simd_double4x2, _ b: simd_double4x2, _ tolerance: Double) -> Bool { (0..<4).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 4 columns of 3
-extension simd_double4x3: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+extension simd_double4x3: _SimGrid, _Sim4Columns, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public typealias _By2 = simd_double2x3; public typealias _By3 = simd_double3x3; public typealias _By4 = simd_double4x3
+  public static func _two(_ a: simd_double3, _ b: simd_double3) -> _By2 { .init(a, b) }
+  public static func _three(_ a: simd_double3, _ b: simd_double3, _ c: simd_double3) -> _By3 { .init(a, b, c) }
+  public static func _four(_ a: simd_double3, _ b: simd_double3, _ c: simd_double3, _ d: simd_double3) -> _By4 { .init(a, b, c, d) }
   public init(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ c3: simd_double3) { self.init(columns: (c0, c1, c2, c3)) }
   public init(_ columns: [simd_double3]) { precondition(columns.count == 4); self.init(columns: (columns[0], columns[1], columns[2], columns[3])) }
   public init(rows: [simd_double4]) { precondition(rows.count == 3); self.init(simd_double3(rows[0].x, rows[1].x, rows[2].x), simd_double3(rows[0].y, rows[1].y, rows[2].y), simd_double3(rows[0].z, rows[1].z, rows[2].z), simd_double3(rows[0].w, rows[1].w, rows[2].w)) }
@@ -360,15 +381,13 @@ extension simd_double4x3: _SimMatrix, Equatable, Hashable, @unchecked Sendable, 
   public var debugDescription: String { "simd_double4x3([\((0..<4).map { "\(self[$0])" }.joined(separator: ", "))])" }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2, a.columns.3 + b.columns.3) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2, a.columns.3 - b.columns.3) }
+  public static func _minus(_ a: Self) -> Self { -1 * a }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public static func -= (a: inout Self, b: Self) { a = a - b }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
   public static func *= (a: inout Self, b: Double) { a = b * a }
-  public static func * (a: Self, b: simd_double4) -> simd_double3 { var sum: simd_double3 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; sum += a.columns.3 * b.w; return sum }
-  public static func * (a: simd_double3, b: Self) -> simd_double4 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2), simd_dot(a, b.columns.3)) }
-  public static func * (a: Self, b: simd_double2x4) -> simd_double2x3 { .init(a * b.columns.0, a * b.columns.1) }
-  public static func * (a: Self, b: simd_double3x4) -> simd_double3x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
-  public static func * (a: Self, b: simd_double4x4) -> simd_double4x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func _applied(_ a: Self, _ b: simd_double4) -> simd_double3 { var sum: simd_double3 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; sum += a.columns.3 * b.w; return sum }
+  public static func _applied(_ a: simd_double3, _ b: Self) -> simd_double4 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2), simd_dot(a, b.columns.3)) }
 }
 public typealias double4x3 = simd_double4x3
 public typealias matrix_double4x3 = simd_double4x3
@@ -382,11 +401,14 @@ public func simd_mul(_ a: simd_double4x3, _ b: simd_double4x4) -> simd_double4x3
 public func simd_almost_equal_elements(_ a: simd_double4x3, _ b: simd_double4x3, _ tolerance: Double) -> Bool { (0..<4).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 4 columns of 4
-extension simd_double4x4: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
-  // Also by themselves, since a shared operator is slower in debug builds, and these are the ones apps use in loops.
-  public static func + (a: Self, b: Self) -> Self { _sum(a, b) }
-  public static func * (a: Double, b: Self) -> Self { _scaled(a, b) }
-  public static func * (a: Self, b: Double) -> Self { _scaled(b, a) }
+extension simd_double4x4: _SimGrid, _Sim4Columns, Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  // Also by themselves, since a shared operator is slower in debug builds.
+  @_disfavoredOverload public static func * (a: Self, b: Self) -> Self { .init(_applied(a, b.columns.0), _applied(a, b.columns.1), _applied(a, b.columns.2), _applied(a, b.columns.3)) }
+  @_disfavoredOverload public static func * (a: Self, b: simd_double4) -> simd_double4 { _applied(a, b) }
+  public typealias _By2 = simd_double2x4; public typealias _By3 = simd_double3x4; public typealias _By4 = simd_double4x4
+  public static func _two(_ a: simd_double4, _ b: simd_double4) -> _By2 { .init(a, b) }
+  public static func _three(_ a: simd_double4, _ b: simd_double4, _ c: simd_double4) -> _By3 { .init(a, b, c) }
+  public static func _four(_ a: simd_double4, _ b: simd_double4, _ c: simd_double4, _ d: simd_double4) -> _By4 { .init(a, b, c, d) }
   public init(_ c0: simd_double4, _ c1: simd_double4, _ c2: simd_double4, _ c3: simd_double4) { self.init(columns: (c0, c1, c2, c3)) }
   public init(_ columns: [simd_double4]) { precondition(columns.count == 4); self.init(columns: (columns[0], columns[1], columns[2], columns[3])) }
   public init(rows: [simd_double4]) { precondition(rows.count == 4); self.init(simd_double4(rows[0].x, rows[1].x, rows[2].x, rows[3].x), simd_double4(rows[0].y, rows[1].y, rows[2].y, rows[3].y), simd_double4(rows[0].z, rows[1].z, rows[2].z, rows[3].z), simd_double4(rows[0].w, rows[1].w, rows[2].w, rows[3].w)) }
@@ -405,15 +427,13 @@ extension simd_double4x4: _SimMatrix, Equatable, Hashable, @unchecked Sendable, 
   public var debugDescription: String { "simd_double4x4([\((0..<4).map { "\(self[$0])" }.joined(separator: ", "))])" }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2, a.columns.3 + b.columns.3) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2, a.columns.3 - b.columns.3) }
+  public static func _minus(_ a: Self) -> Self { -1 * a }
   public static func += (a: inout Self, b: Self) { a = a + b }
   public static func -= (a: inout Self, b: Self) { a = a - b }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
   public static func *= (a: inout Self, b: Double) { a = b * a }
-  public static func * (a: Self, b: simd_double4) -> simd_double4 { var sum: simd_double4 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; sum += a.columns.3 * b.w; return sum }
-  public static func * (a: simd_double4, b: Self) -> simd_double4 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2), simd_dot(a, b.columns.3)) }
-  public static func * (a: Self, b: simd_double2x4) -> simd_double2x4 { .init(a * b.columns.0, a * b.columns.1) }
-  public static func * (a: Self, b: simd_double3x4) -> simd_double3x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
-  public static func * (a: Self, b: simd_double4x4) -> simd_double4x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func _applied(_ a: Self, _ b: simd_double4) -> simd_double4 { var sum: simd_double4 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; sum += a.columns.3 * b.w; return sum }
+  public static func _applied(_ a: simd_double4, _ b: Self) -> simd_double4 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2), simd_dot(a, b.columns.3)) }
   public static func *= (a: inout Self, b: Self) { a = a * b }
   /// Its numbers are infinite or not numbers when there is no inverse.
   public var inverse: Self { solve().inverse }
@@ -483,6 +503,7 @@ extension simd_quatd: _SimMatrix, Equatable, Hashable, @unchecked Sendable, Coda
   public func act(_ v: simd_double3) -> simd_double3 { let t = 2 * simd_cross(imag, v); return v + real * t + simd_cross(imag, t) }
   public static func _sum(_ a: Self, _ b: Self) -> Self { .init(vector: a.vector + b.vector) }
   public static func _difference(_ a: Self, _ b: Self) -> Self { .init(vector: a.vector - b.vector) }
+  public static func _minus(_ a: Self) -> Self { .init(vector: -a.vector) }
   public static func * (a: Self, b: Self) -> Self { .init(real: a.real * b.real - simd_dot(a.imag, b.imag), imag: a.real * b.imag + b.real * a.imag + simd_cross(a.imag, b.imag)) }
   public static func _scaled(_ a: Double, _ b: Self) -> Self { .init(vector: a * b.vector) }
   public static func / (a: Self, b: Self) -> Self { a * b.inverse }

@@ -22,6 +22,7 @@ build() {  # name, extra flags
 module XCTestAdditions
 module WebKit
 module SafariServices
+module QuickLookThumbnailing
 module QuickLook
 module MessageUI
 module _Metal_UIKit
