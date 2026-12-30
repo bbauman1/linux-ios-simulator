@@ -642,7 +642,7 @@ wand.and.stars magic-wand
 wand.and.rays magic-wand
 wand.and.sparkles magic-wand
 crop crop
-crop.rotate crop ~
+crop.rotate soft:crop_rotate
 perspective perspective
 flip.horizontal flip-horizontal f
 aspectratio frame-corners f
@@ -762,7 +762,7 @@ cursorarrow.click.2 cursor-click
 computermouse mouse f
 printer printer f
 scanner own:flat_scanner f
-faxmachine printer f ~
+faxmachine soft:fax f
 
 # --- devices
 iphone device-mobile-camera s
@@ -1021,9 +1021,9 @@ platter.filled.top.iphone own:phone_platter_top
 poweroutlet.type.b own:outlet_b f
 slash own:slash
 sparkles.2 sparkle
-square.text.square soft:square|with=text-t@128,128,100 f ~
+square.text.square soft:square_in_text f
 triangle.inset.filled own:triangle_inset
-widget.small own:app|with=squares-four!@128,128,104 b=plus ~
+widget.small soft:small_widget b=plus
 
 laurel.trailing own:laurel|flipx
 square.and.arrow.up.trianglebadge.exclamationmark soft:box_arrow_up|front=-own:warning_badge!@200,200,104
@@ -1035,3 +1035,26 @@ drop.triangle triangle|with=drop!@128,146,84 f size=exclamationmark.triangle
 list.bullet.below.rectangle soft:bullets_below_rectangle
 person.3.sequence soft:people_in_line f size=person.3
 zzz own:zzz
+arrow.circlepath soft:circle_arrow
+leaf.arrow.circlepath soft:leaf_in_circle_arrow
+rectangle.and.hand.point.up.left soft:rectangle|over=hand-pointing^rot=-45@164,172,150 f
+memories soft:memories b=plus
+eyedropper.full eyedropper! size=eyedropper
+tv.music.note television-simple|with=music-note!@128,140,68 f
+text.document soft:doc_text f size=doc.text
+star.leadinghalf.fill star|half=left size=star.leadinghalf.filled
+speaker.3 soft:speaker_3 f size=speaker.wave.3
+snow snowflake size=snowflake
+scroll scroll f
+questionmark.diamond diamond|with=question-mark@128,128,100 f
+hourglass.tophalf.fill hourglass-high size=hourglass.tophalf.filled
+hourglass.bottomhalf.fill hourglass-low size=hourglass.bottomhalf.filled
+cloud.sun.rain cloud-sun|at=128,98,220|over=-soft:rain@140,226,124 f
+chevron.left.slash.chevron.right code size=chevron.left.forwardslash.chevron.right
+arrow.swap swap
+fireworks soft:fireworks
+speedometer speedometer
+headphones.over.ear headphones size=headphones
+square.on.square.intersection.dashed soft:squares_dashed_overlap
+selection.pin.in.out soft:selection_pins
+face.smiling.inverse smiley! size=face.smiling
