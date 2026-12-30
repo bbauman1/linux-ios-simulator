@@ -109,6 +109,13 @@
    "sha": "45f72857c8973a6a32c8916f41e71307a408690b",
    "title": "Run more untried SwiftUI apps: button taps, spinner size, older packages, names, icons",
    "since": 1798654109.2860198
+  },
+  {
+   "pr": 476,
+   "branch": "telegram/pinned",
+   "sha": "177b54403d25f25a537f11a0cbdefb5ae1bdb86f",
+   "title": "Keep the picture of a layer whose visible part stays in place while the layer moves",
+   "since": 1798654143.4756944
   }
  ],
  "refused": {
