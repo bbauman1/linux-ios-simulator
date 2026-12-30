@@ -61,6 +61,18 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 @property(nullable, nonatomic, strong) UIColor *barTintColor;
 @property(nullable, nonatomic, strong) UIImage *backgroundImage;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
+/// How the choices under the field look, as on a segmented control. They count for choices set later too.
+- (void)setScopeBarButtonTitleTextAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes forState:(UIControlState)state;
+- (nullable NSDictionary<NSAttributedStringKey, id> *)scopeBarButtonTitleTextAttributesForState:(UIControlState)state;
+- (void)setScopeBarButtonBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state;
+- (nullable UIImage *)scopeBarButtonBackgroundImageForState:(UIControlState)state;
+/// A picture in place of the field's own shape.
+- (void)setSearchFieldBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state;
+- (nullable UIImage *)searchFieldBackgroundImageForState:(UIControlState)state;
+/// Kept only.
+- (void)setPositionAdjustment:(UIOffset)adjustment forSearchBarIcon:(UISearchBarIcon)icon;
+- (UIOffset)positionAdjustmentForSearchBarIcon:(UISearchBarIcon)icon;
+@property(nullable, nonatomic, strong) UIImage *scopeBarBackgroundImage;
 /// Kept for the app; they change nothing.
 @property(nonatomic) UIBarStyle barStyle;
 @property(nonatomic) UISearchBarStyle searchBarStyle;

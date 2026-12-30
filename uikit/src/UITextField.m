@@ -153,6 +153,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   UIButton *_clear;
   CGFloat _scroll;  // how far the text has moved left to keep the caret in view
   BOOL _editing;
+  UIImageView *_behind;
   SIMTextSelection *_marks;
   BOOL _leftward;  // typed from left to right in an app that goes from right to left
 }
@@ -213,6 +214,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)setSecureTextEntry:(BOOL)s { _secureTextEntry = s; [self simChanged]; }
 - (void)setBorderStyle:(UITextBorderStyle)s {
   _borderStyle = s;
+  [self simShowBackground];
   if (_simInAlert && SIMSystemVersion() >= 26) {  // a grey capsule
     self.layer.cornerRadius = 24;
     self.layer.cornerCurve = kCACornerCurveContinuous;
@@ -227,6 +229,18 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   [self simBorderColor];
   [self simChanged];
 }
+- (void)setBackground:(UIImage *)i { _background = i; [self simShowBackground]; }
+- (void)setDisabledBackground:(UIImage *)i { _disabledBackground = i; [self simShowBackground]; }
+- (void)simShowBackground {
+  UIImage *i = _borderStyle == UITextBorderStyleRoundedRect ? nil : !self.enabled && _disabledBackground ? _disabledBackground : _background;
+  if (i && !_behind) {
+    _behind = [[UIImageView alloc] initWithFrame:self.bounds];
+    _behind.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self insertSubview:_behind atIndex:0];
+  }
+  _behind.image = i;
+  _behind.hidden = !i;
+}
 - (void)simBorderColor {
   if (_borderStyle == UITextBorderStyleNone) return;
   BOOL inAlert = _simInAlert;
@@ -239,6 +253,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = SIMCaretColor(self); }
 - (void)setEnabled:(BOOL)e {
   [super setEnabled:e];
+  [self simShowBackground];
   if (!e) [self resignFirstResponder];
   // Only a trace of gray shows that it is off (iOS 18).
   if (!e && !_shade && SIMSystemVersion() < 26) {
@@ -425,6 +440,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 // `looks` is laid over the attributes that typed text has.
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s looks:(NSAttributedString *)looks {
   _marked = NSMakeRange(0, 0);
+  if (_clearsOnInsertion && _editing && s.length) { _clearsOnInsertion = NO; r = NSMakeRange(0, _shown.length); }
   BOOL whole = _editing && r.length == _shown.length && s.length;
   id<UITextFieldDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textField:shouldChangeCharactersInRange:replacementString:)] && ![d textField:self shouldChangeCharactersInRange:r replacementString:s]) return NO;

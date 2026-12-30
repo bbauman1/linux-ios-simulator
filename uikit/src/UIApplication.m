@@ -273,8 +273,8 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (instancetype)init { return [self initWithInterfaceOrientations:UIInterfaceOrientationMaskAllButUpsideDown]; }
 - (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
 @end
-@implementation UIWindowSceneGeometry
-- (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
+@implementation UIWindowSceneGeometry { @package UIInterfaceOrientation _was; }
+- (UIInterfaceOrientation)interfaceOrientation { return _was ?: SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
 @implementation UIScene
@@ -285,7 +285,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 @end
 @implementation UIWindowScene
 - (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
-- (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
+- (UIWindowSceneGeometry *)effectiveGeometry { UIWindowSceneGeometry *g = [UIWindowSceneGeometry new]; g->_was = SIMOrientation(); return g; }
 - (UITraitCollection *)traitCollection {
   UITraitCollection *t = self.screen.traitCollection;
   return SIMAnyOverrides ? [t simWith:SIMOverridesOf(self, NO).simValues] : t;
@@ -582,6 +582,10 @@ static void Turn(SIMDevice d) {
   [center postNotificationName:UIApplicationDidChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(before)}];
   for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateCoordinateSpace:interfaceOrientation:traitCollection:)])
     [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateCoordinateSpace:[[UIView alloc] initWithFrame:whole] interfaceOrientation:before traitCollection:traits];
+  UIWindowSceneGeometry *old = [UIWindowSceneGeometry new];
+  old->_was = before;
+  for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateEffectiveGeometry:)])
+    [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateEffectiveGeometry:old];
 }
 static BOOL Allows(UIInterfaceOrientationMask m, BOOL sideways) { return (m & (sideways ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait)) != 0; }
 NSString *SIMHostTurn(SIMDevice d, BOOL byApp) {

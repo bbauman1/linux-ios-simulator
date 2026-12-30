@@ -61,6 +61,9 @@ typedef NS_ENUM(NSInteger, UISliderStyle) { UISliderStyleDefault, UISliderStyleT
 enum { UISegmentedControlNoSegment = -1 };
 @interface UISegmentedControl : UIControl
 - (instancetype)initWithItems:(nullable NSArray *)items;
+/// Moves what a segment shows.
+- (void)setContentOffset:(CGSize)offset forSegmentAtIndex:(NSUInteger)segment;
+- (CGSize)contentOffsetForSegmentAtIndex:(NSUInteger)segment;
 - (instancetype)initWithFrame:(CGRect)frame actions:(NSArray<UIAction *> *)actions;
 @property(nonatomic) NSInteger selectedSegmentIndex;
 @property(nonatomic, readonly) NSUInteger numberOfSegments;

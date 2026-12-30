@@ -29,7 +29,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 @property(nonatomic, weak) UITabBar *simBar;
 @end
 
-@implementation UITabBarItem
+@implementation UITabBarItem { NSMutableDictionary<NSNumber *, NSDictionary *> *_badgeLooks; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i tag:(NSInteger)n { if ((self = [self init])) { self.title = t; self.image = i; self.tag = n; } return self; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i selectedImage:(UIImage *)s { if ((self = [self initWithTitle:t image:i tag:0])) self.selectedImage = s; return self; }
 - (instancetype)initWithTabBarSystemItem:(UITabBarSystemItem)n tag:(NSInteger)tag {
@@ -50,6 +50,8 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 - (void)setBadgeValue:(NSString *)v { _badgeValue = [v copy]; [self simChanged]; }
 - (void)simAppearanceChanged { if ([_simBar respondsToSelector:@selector(simAppearanceChanged)]) [(id<SIMAppearanceOwner>)_simBar simAppearanceChanged]; }
 - (void)setImageInsets:(UIEdgeInsets)i { _imageInsets = i; [self simChanged]; }
+- (void)setBadgeTextAttributes:(NSDictionary *)a forState:(UIControlState)s { if (!_badgeLooks) _badgeLooks = [NSMutableDictionary new]; _badgeLooks[@(s)] = [a copy]; [self simChanged]; }
+- (NSDictionary *)badgeTextAttributesForState:(UIControlState)s { return _badgeLooks[@(s)]; }
 - (void)setBadgeColor:(UIColor *)c { _badgeColor = c; [self simChanged]; }
 - (void)setAccessibilityIdentifier:(NSString *)i { [super setAccessibilityIdentifier:i]; [self simChanged]; }
 - (void)setAccessibilityLabel:(NSString *)l { [super setAccessibilityLabel:l]; [self simChanged]; }
@@ -119,7 +121,9 @@ static void Appear(UIView *v, BOOL on) {
   UITabBarItemStateAppearance *part = [look simState:state];
   if (part.iconColor) _icon.tintColor = part.iconColor;
   _dot.backgroundColor = _item.badgeColor ?: part.badgeBackgroundColor ?: UIColor.systemRedColor;
-  _badge.textColor = part.badgeTextAttributes[NSForegroundColorAttributeName] ?: UIColor.whiteColor;
+  NSDictionary *number = [_item badgeTextAttributesForState:state] ?: [_item badgeTextAttributesForState:UIControlStateNormal] ?: part.badgeTextAttributes;
+  _badge.textColor = number[NSForegroundColorAttributeName] ?: UIColor.whiteColor;
+  _badge.font = number[NSFontAttributeName] ?: [UIFont systemFontOfSize:13];
   NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:[look simAttributesFor:state] ?: @{}];
   [a addEntriesFromDictionary:[_item simTitleAttributesFor:state in:self.superview] ?: @{}];
   if (a[NSFontAttributeName]) { _label.font = a[NSFontAttributeName]; [self setNeedsLayout]; }

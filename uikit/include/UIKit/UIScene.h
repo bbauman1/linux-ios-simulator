@@ -3,7 +3,7 @@
 #import <UIKit/UIOrientation.h>
 @protocol UICoordinateSpace;
 NS_ASSUME_NONNULL_BEGIN
-@class NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIWindowSceneWindowingControlStyle, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
+@class NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIWindowSceneGeometry, UIWindowSceneWindowingControlStyle, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
 UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication;
 typedef NS_ENUM(NSInteger, UISceneActivationState) {
@@ -56,6 +56,13 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 - (void)sceneWillEnterForeground:(UIScene *)scene;
 - (void)sceneDidEnterBackground:(UIScene *)scene;
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts;
+/// Never called so far: nothing hands work over here, and the app starts afresh each time.
+- (nullable NSUserActivity *)stateRestorationActivityForScene:(UIScene *)scene;
+- (void)scene:(UIScene *)scene restoreInteractionStateWithUserActivity:(NSUserActivity *)stateRestorationActivity NS_SWIFT_NAME(scene(_:restoreInteractionStateWith:));
+- (void)scene:(UIScene *)scene willContinueUserActivityWithType:(NSString *)userActivityType;
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity;
+- (void)scene:(UIScene *)scene didFailToContinueUserActivityWithType:(NSString *)userActivityType error:(NSError *)error;
+- (void)scene:(UIScene *)scene didUpdateUserActivity:(NSUserActivity *)userActivity;
 @end
 /// Posted at launch, in the order connect, enter foreground, activate. The others never happen here.
 UIKIT_EXTERN NSNotificationName const UISceneWillConnectNotification, UISceneDidDisconnectNotification, UISceneDidActivateNotification,
@@ -73,6 +80,10 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @optional
 @property(nullable, nonatomic, strong) UIWindow *window;
 - (void)windowScene:(UIWindowScene *)windowScene didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation traitCollection:(UITraitCollection *)previousTraitCollection;
+/// Called when the screen turns, as the older method above.
+- (void)windowScene:(UIWindowScene *)windowScene didUpdateEffectiveGeometry:(UIWindowSceneGeometry *)previousEffectiveGeometry;
+/// Never called: the app's icon has no menu here.
+- (void)windowScene:(UIWindowScene *)windowScene performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem completionHandler:(void (^)(BOOL succeeded))completionHandler NS_SWIFT_NAME(windowScene(_:performActionFor:completionHandler:));
 - (UIWindowSceneWindowingControlStyle *)preferredWindowingControlStyleForScene:(UIWindowScene *)windowScene NS_SWIFT_NAME(preferredWindowingControlStyle(for:));
 @end
 /// What an app asks its window's shape to be.

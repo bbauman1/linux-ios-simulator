@@ -35,6 +35,12 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 @property(nonatomic) CGFloat minimumFontSize;
 @property(nullable, nonatomic, weak) id<UITextFieldDelegate> delegate;
 @property(nonatomic, readonly, getter=isEditing) BOOL editing;
+/// Pictures behind the text, stretched as the image says. A field with a rounded border shows none.
+@property(nullable, nonatomic, strong) UIImage *background, *disabledBackground;
+/// The next text typed replaces everything, once.
+@property(nonatomic) BOOL clearsOnInsertion;
+/// Kept: the menu over a field offers no styles.
+@property(nonatomic) BOOL allowsEditingTextAttributes;
 @property(nonatomic) UITextFieldViewMode clearButtonMode, leftViewMode, rightViewMode;
 @property(nullable, nonatomic, strong) UIView *leftView, *rightView;
 @property(nullable, nonatomic, strong) UIView *inputView, *inputAccessoryView;

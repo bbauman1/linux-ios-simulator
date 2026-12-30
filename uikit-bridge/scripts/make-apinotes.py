@@ -366,6 +366,8 @@ UIStoryboardSegue sourceViewController source
 UIStoryboardSegue destinationViewController destination
 """
 GLOBALS = """
+UIStackViewSpacingUseDefault UIStackView.spacingUseDefault
+UIStackViewSpacingUseSystem UIStackView.spacingUseSystem
 UIApplicationBackgroundFetchIntervalMinimum UIApplication.backgroundFetchIntervalMinimum
 UIApplicationBackgroundFetchIntervalNever UIApplication.backgroundFetchIntervalNever
 UIPageViewControllerOptionSpineLocationKey UIPageViewController.OptionsKey.spineLocation

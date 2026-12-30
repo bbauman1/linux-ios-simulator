@@ -193,6 +193,7 @@ static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char 
 - (NSString *)fontName { return FontString(_font, sr_font_postscript_name); }
 - (UIFont *)fontWithSize:(CGFloat)s { return [UIFont fontWithDescriptor:self.fontDescriptor size:s]; }
 + (CGFloat)labelFontSize { return 17; }
++ (CGFloat)smallSystemFontSize { return 12; }
 + (CGFloat)buttonFontSize { return 18; }
 + (CGFloat)systemFontSize { return 14; }
 - (CGFloat)pointSize { return _m.size; }

@@ -32,6 +32,8 @@ typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
 @property(nonatomic) UIControlContentHorizontalAlignment contentHorizontalAlignment;
 /// Only buttons follow this so far.
 @property(nonatomic) UIControlContentVerticalAlignment contentVerticalAlignment;
+/// Left or right, center or fill: what leading and trailing come to in the direction of reading.
+@property(nonatomic, readonly) UIControlContentHorizontalAlignment effectiveContentHorizontalAlignment;
 @property(nonatomic, readonly) UIControlState state;
 @property(nonatomic, readonly, getter=isTracking) BOOL tracking;
 @property(nonatomic, readonly, getter=isTouchInside) BOOL touchInside;

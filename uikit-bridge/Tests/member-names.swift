@@ -49,6 +49,22 @@ final class Page: UIViewController {
 }
 final class Panel: UIWindow { override var canBecomeKey: Bool { false } }
 
+final class Scenes: UIResponder, UIWindowSceneDelegate {
+  var window: UIWindow?
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {}
+  func scene(_ scene: UIScene, willContinueUserActivityWithType userActivityType: String) {}
+  func scene(_ scene: UIScene, didFailToContinueUserActivityWithType userActivityType: String, error: any Error) {}
+  func scene(_ scene: UIScene, didUpdate userActivity: NSUserActivity) {}
+  func scene(_ scene: UIScene, restoreInteractionStateWith stateRestorationActivity: NSUserActivity) {}
+  func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? { nil }
+  func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) { completionHandler(true) }
+  func windowScene(_ windowScene: UIWindowScene, didUpdateEffectiveGeometry previousEffectiveGeometry: UIWindowScene.Geometry) {}
+}
+// Each of these must be the protocol's own method, not one that only looks like it.
+@MainActor func answers(_ d: any UIWindowSceneDelegate, _ s: UIScene, _ a: NSUserActivity) -> Bool {
+  d.scene?(s, continue: a) != nil && d.scene?(s, didUpdate: a) != nil && d.scene?(s, restoreInteractionStateWith: a) != nil && d.stateRestorationActivity?(for: s) != nil
+}
+
 @main struct Main {
   @MainActor static func main() {
     var failed = 0
@@ -97,7 +113,17 @@ final class Panel: UIWindow { override var canBecomeKey: Bool { false } }
     let line: NSUnderlineStyle = [.single, .patternDashDot, .byWord]; check(line.contains(.byWord), "underlines")
     let app: ((UIApplication) -> Void) = { $0.beginReceivingRemoteControlEvents(); $0.setMinimumBackgroundFetchInterval(UIApplication.backgroundFetchIntervalMinimum) }; _ = app
     let touch: ((UITouch) -> UITouch.Properties) = { $0.estimatedPropertiesExpectingUpdates }; _ = touch
+    let field = UITextField(); field.background = UIImage(); field.disabledBackground = nil; field.clearsOnInsertion = true
+    let stack = UIStackView(arrangedSubviews: [x]); stack.setCustomSpacing(UIStackView.spacingUseSystem, after: x); stack.isBaselineRelativeArrangement = true
+    check(stack.customSpacing(after: x) == UIStackView.spacingUseSystem && stack.customSpacing(after: y) == UIStackView.spacingUseDefault, "stack spacing")
+    check(x.constraintsAffectingLayout(for: .horizontal).count >= 0 && UIFont.smallSystemFontSize == 12, "constraints and sizes")
+    let segments = UISegmentedControl(items: ["A"]); segments.setContentOffset(CGSize(width: 1, height: 2), forSegmentAt: 0); check(segments.contentOffsetForSegment(at: 0).height == 2, "segments")
+    let tab = UITabBarItem(title: "T", image: nil, tag: 0); tab.setBadgeTextAttributes([.foregroundColor: UIColor.red], for: .normal); check(tab.badgeTextAttributes(for: .normal)?.count == 1, "badges")
+    let search = UISearchBar(); search.setScopeBarButtonTitleTextAttributes([.foregroundColor: UIColor.red], for: .normal); search.setSearchFieldBackgroundImage(UIImage(), for: .normal)
+    search.setPositionAdjustment(UIOffset(horizontal: 1, vertical: 0), for: .search); check(search.positionAdjustment(for: .search).horizontal == 1, "search bars")
+    check(button.effectiveContentHorizontalAlignment == .center, "alignment of content")
     check(!Panel(frame: .zero).canBecomeKey, "windows")
+    check(answers(Scenes(), UIScene(), NSUserActivity(activityType: "a")) == false, "scene delegates")  // the last answers nil
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

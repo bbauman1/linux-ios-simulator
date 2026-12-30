@@ -108,6 +108,8 @@ SIM_ANCHORS
 @interface UIView (UIViewAutoLayout)
 @property(nonatomic) BOOL translatesAutoresizingMaskIntoConstraints;
 @property(nonatomic, readonly) NSArray<__kindof NSLayoutConstraint *> *constraints;
+/// For debugging: the active constraints that name the view, here or further up. Those that act on it through other views aren't found.
+- (NSArray<__kindof NSLayoutConstraint *> *)constraintsAffectingLayoutForAxis:(UILayoutConstraintAxis)axis NS_SWIFT_NAME(constraintsAffectingLayout(for:));
 - (void)addConstraint:(NSLayoutConstraint *)constraint;
 - (void)addConstraints:(NSArray<__kindof NSLayoutConstraint *> *)constraints;
 - (void)removeConstraint:(NSLayoutConstraint *)constraint;
@@ -146,6 +148,8 @@ typedef NS_ENUM(NSInteger, UIStackViewAlignment) {
   UIStackViewAlignmentFirstBaseline, UIStackViewAlignmentCenter, UIStackViewAlignmentTrailing,
   UIStackViewAlignmentBottom = UIStackViewAlignmentTrailing, UIStackViewAlignmentLastBaseline,
 };
+/// For custom spacing: as elsewhere in the stack, or the 8 points of the system.
+UIKIT_EXTERN const CGFloat UIStackViewSpacingUseDefault, UIStackViewSpacingUseSystem;
 @interface UIStackView : UIView
 - (instancetype)initWithArrangedSubviews:(NSArray<__kindof UIView *> *)views;
 - (instancetype)initWithCoder:(NSCoder *)coder;
@@ -157,6 +161,8 @@ typedef NS_ENUM(NSInteger, UIStackViewAlignment) {
 @property(nonatomic) UIStackViewDistribution distribution;
 @property(nonatomic) UIStackViewAlignment alignment;
 @property(nonatomic) CGFloat spacing;
+/// In a column: from the last baseline of a view to the first of the next, not from edge to edge.
+@property(nonatomic, getter=isBaselineRelativeArrangement) BOOL baselineRelativeArrangement;
 @property(nonatomic, getter=isLayoutMarginsRelativeArrangement) BOOL layoutMarginsRelativeArrangement;
 - (void)setCustomSpacing:(CGFloat)spacing afterView:(UIView *)view;
 - (CGFloat)customSpacingAfterView:(UIView *)view;

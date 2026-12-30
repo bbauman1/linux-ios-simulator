@@ -409,6 +409,7 @@ NSString *SIMFirstText(UIView *v) {
 
 @interface UISegment : UIView
 @property(nonatomic) CGFloat width;  // 0 shares what is left
+@property(nonatomic) CGSize shift;
 @property(nonatomic, weak) UISegmentedControl *owner;
 @property(nonatomic) UILabel *label;
 @property(nonatomic) UIImageView *image;
@@ -422,6 +423,7 @@ NSString *SIMFirstText(UIView *v) {
   CGFloat k = UIScreen.mainScreen.scale, w = MIN(s.width, b.width);
   _label.frame = CGRectMake(round((b.width - w) / 2 * k) / k, round((b.height - s.height) / 2 * k) / k, w, s.height);
   _image.frame = self.bounds;
+  if (_shift.width || _shift.height) { _label.frame = CGRectOffset(_label.frame, _shift.width, _shift.height); _image.frame = CGRectOffset(_image.frame, _shift.width, _shift.height); }
 }
 - (void)simUpdate {
   _label.font = [UIFont systemFontOfSize:13 weight:_on && !Now() ? UIFontWeightSemibold : UIFontWeightMedium];
@@ -524,6 +526,8 @@ NSString *SIMFirstText(UIView *v) {
 }
 - (UIImage *)imageForSegmentAtIndex:(NSUInteger)i { return _segments[i].image.image; }
 - (void)setWidth:(CGFloat)w forSegmentAtIndex:(NSUInteger)i { _segments[i].width = w; [self invalidateIntrinsicContentSize]; [self setNeedsLayout]; }
+- (void)setContentOffset:(CGSize)o forSegmentAtIndex:(NSUInteger)i { _segments[i].shift = o; [_segments[i] setNeedsLayout]; }
+- (CGSize)contentOffsetForSegmentAtIndex:(NSUInteger)i { return _segments[i].shift; }
 - (CGFloat)widthForSegmentAtIndex:(NSUInteger)i { return _segments[i].width; }
 - (void)setApportionsSegmentWidthsByContent:(BOOL)a { _apportionsSegmentWidthsByContent = a; [self setNeedsLayout]; }
 - (void)insertSegmentWithAction:(UIAction *)a atIndex:(NSUInteger)i animated:(BOOL)animated {

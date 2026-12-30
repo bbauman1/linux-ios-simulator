@@ -2092,6 +2092,68 @@ static void TestSizesForOwnLayouts(void) {
   CHECK([UIFontTextStyleLargeTitle isEqual:@"UICTFontTextStyleTitle0"] && [UIFont preferredFontForTextStyle:@"UICTFontTextStyleTitle0"].pointSize == 34);
 }
 static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
+static void TestSmallLooks(void) {
+  UIWindow *was = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UIView *root = w.rootViewController.view;
+  UIImage *(^plain)(UIColor *) = ^(UIColor *c) { return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(8, 8)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [c setFill]; [x fillRect:CGRectMake(0, 0, 8, 8)]; }]; };
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
+  f.background = plain(UIColor.redColor); f.disabledBackground = plain(UIColor.blueColor); f.text = @"old";
+  [root addSubview:f];
+  CGFloat (^at)(CGPoint, int) = ^(CGPoint p, int channel) {
+    SIMHostAdvance(0.1);
+    UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithBounds:w.bounds] imageWithActions:^(UIGraphicsImageRendererContext *x) { [w drawViewHierarchyInRect:w.bounds afterScreenUpdates:YES]; }];
+    CGFloat s = CGImageGetWidth(i.CGImage) / w.bounds.size.width;
+    return PixelAt(i, p.x * s, p.y * s, channel);
+  };
+  CHECK(at(CGPointMake(180, 120), 0) > 0.9 && at(CGPointMake(180, 120), 2) < 0.2);
+  f.enabled = NO;
+  CHECK(at(CGPointMake(180, 120), 2) > 0.9 && at(CGPointMake(180, 120), 0) < 0.2);
+  f.enabled = YES;
+  [f becomeFirstResponder];
+  f.clearsOnInsertion = YES;
+  [f insertText:@"n"]; [f insertText:@"ew"];
+  CHECK([f.text isEqual:@"new"] && !f.clearsOnInsertion);
+  [f resignFirstResponder];
+
+  UILabel *a = [UILabel new], *b = [UILabel new], *c = [UILabel new];
+  a.text = b.text = c.text = @"Line";
+  UIStackView *s = [[UIStackView alloc] initWithArrangedSubviews:@[ a, b, c ]];
+  s.axis = UILayoutConstraintAxisVertical; s.spacing = 30;
+  s.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:s];
+  NSLayoutConstraint *top = [s.topAnchor constraintEqualToAnchor:root.topAnchor constant:200], *left = [s.leftAnchor constraintEqualToAnchor:root.leftAnchor];
+  [NSLayoutConstraint activateConstraints:(@[ top, left ])];
+  [s setCustomSpacing:UIStackViewSpacingUseSystem afterView:b];
+  CHECK([s customSpacingAfterView:a] == UIStackViewSpacingUseDefault);
+  [root layoutIfNeeded];
+  CHECK(fabs(b.frame.origin.y - CGRectGetMaxY(a.frame) - 30) < 0.4 && fabs(c.frame.origin.y - CGRectGetMaxY(b.frame) - 8) < 0.4, "%g %g", b.frame.origin.y - CGRectGetMaxY(a.frame), c.frame.origin.y - CGRectGetMaxY(b.frame));
+  s.baselineRelativeArrangement = YES;
+  [root layoutIfNeeded];
+  CHECK(fabs(b.frame.origin.y - a.frame.origin.y - 30) < 0.4, "from line to line: %g", b.frame.origin.y - a.frame.origin.y);
+  CHECK([[s constraintsAffectingLayoutForAxis:UILayoutConstraintAxisVertical] containsObject:top] && ![[s constraintsAffectingLayoutForAxis:UILayoutConstraintAxisVertical] containsObject:left]);
+
+  UISearchBar *bar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 400, 300, 56)];
+  [bar setScopeBarButtonTitleTextAttributes:(@{NSForegroundColorAttributeName : UIColor.redColor}) forState:UIControlStateNormal];
+  bar.scopeButtonTitles = @[ @"One", @"Two" ];
+  CHECK([[bar scopeBarButtonTitleTextAttributesForState:UIControlStateNormal][NSForegroundColorAttributeName] isEqual:UIColor.redColor]);
+  [bar setPositionAdjustment:UIOffsetMake(3, 0) forSearchBarIcon:UISearchBarIconSearch];
+  CHECK([bar positionAdjustmentForSearchBarIcon:UISearchBarIconSearch].horizontal == 3);
+  UISegmentedControl *g = [[UISegmentedControl alloc] initWithItems:(@[ @"A", @"B" ])];
+  [g setContentOffset:CGSizeMake(4, 2) forSegmentAtIndex:1];
+  CHECK([g contentOffsetForSegmentAtIndex:1].width == 4 && [g contentOffsetForSegmentAtIndex:0].width == 0);
+  UITabBarItem *t = [[UITabBarItem alloc] initWithTitle:@"T" image:nil tag:0];
+  [t setBadgeTextAttributes:(@{NSForegroundColorAttributeName : UIColor.blackColor}) forState:UIControlStateNormal];
+  CHECK([[t badgeTextAttributesForState:UIControlStateNormal][NSForegroundColorAttributeName] isEqual:UIColor.blackColor]);
+  UIControl *k = [UIControl new];
+  k.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
+  CHECK(k.effectiveContentHorizontalAlignment == UIControlContentHorizontalAlignmentLeft);
+  k.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+  CHECK(k.effectiveContentHorizontalAlignment == UIControlContentHorizontalAlignmentRight);
+  w.hidden = YES;
+  [was makeKeyWindow];
+}
 static void TestOldAnimations(void) {
   UIWindow *was = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   w.rootViewController = [UIViewController new];
@@ -8305,7 +8367,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();

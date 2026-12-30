@@ -543,6 +543,17 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   for (UIView *v in @[ ViewOf(c.firstItem) ?: self, ViewOf(c.secondItem) ?: self ]) v.simLayout->_used = YES;
   [self simMarkLayoutDirty];
 }
+- (NSArray *)constraintsAffectingLayoutForAxis:(UILayoutConstraintAxis)axis {
+  NSMutableArray *found = [NSMutableArray new];
+  for (UIView *v = self; v; v = v.superview) for (NSLayoutConstraint *c in v.constraints) {
+    if (!c.active || (c.firstItem != self && c.secondItem != self)) continue;
+    NSLayoutAttribute a = c.firstItem == self ? c.firstAttribute : c.secondAttribute;
+    BOOL up = a == NSLayoutAttributeTop || a == NSLayoutAttributeBottom || a == NSLayoutAttributeHeight || a == NSLayoutAttributeCenterY || a == NSLayoutAttributeFirstBaseline || a == NSLayoutAttributeLastBaseline
+        || a == NSLayoutAttributeTopMargin || a == NSLayoutAttributeBottomMargin || a == NSLayoutAttributeCenterYWithinMargins;
+    if (up == (axis == UILayoutConstraintAxisVertical)) [found addObject:c];
+  }
+  return found;
+}
 - (void)addConstraints:(NSArray *)cs { for (id c in cs) [self addConstraint:c]; }
 - (void)removeConstraint:(NSLayoutConstraint *)c {
   if (c->_holder != self) return;
@@ -630,6 +641,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 
 #pragma mark Stack view
 
+const CGFloat UIStackViewSpacingUseDefault = FLT_MAX, UIStackViewSpacingUseSystem = FLT_MIN;
 @implementation UIStackView {
   NSMutableArray<UIView *> *_arranged;
   NSMutableArray<NSLayoutConstraint *> *_mine;
@@ -664,10 +676,11 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (void)setAxis:(UILayoutConstraintAxis)a { _axis = a; [self setNeedsUpdateConstraints]; }
 - (void)setDistribution:(UIStackViewDistribution)d { _distribution = d; [self setNeedsUpdateConstraints]; }
 - (void)setAlignment:(UIStackViewAlignment)a { _alignment = a; [self setNeedsUpdateConstraints]; }
+- (void)setBaselineRelativeArrangement:(BOOL)b { _baselineRelativeArrangement = b; [self setNeedsUpdateConstraints]; }
 - (void)setSpacing:(CGFloat)s { _spacing = s; [self setNeedsUpdateConstraints]; }
 - (void)setLayoutMarginsRelativeArrangement:(BOOL)m { _layoutMarginsRelativeArrangement = m; [self setNeedsUpdateConstraints]; }
 - (void)setCustomSpacing:(CGFloat)s afterView:(UIView *)v { [_custom setObject:@(s) forKey:v]; [self setNeedsUpdateConstraints]; }
-- (CGFloat)customSpacingAfterView:(UIView *)v { NSNumber *n = [_custom objectForKey:v]; return n ? n.doubleValue : CGFLOAT_MAX; }
+- (CGFloat)customSpacingAfterView:(UIView *)v { NSNumber *n = [_custom objectForKey:v]; return n ? n.doubleValue : UIStackViewSpacingUseDefault; }
 - (void)simSubviewHiddenChanged { [self setNeedsUpdateConstraints]; }
 
 - (void)add:(id)a attr:(NSLayoutAttribute)aa rel:(NSLayoutRelation)r to:(id)b attr:(NSLayoutAttribute)ba m:(CGFloat)m c:(CGFloat)c priority:(UILayoutPriority)p {
@@ -706,7 +719,8 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
     if (i == vs.count - 1) [self add:box attr:end rel:eq to:v attr:end m:1 c:0 priority:1000];
     if (i + 1 < vs.count) {
       UIView *next = vs[i + 1];
-      CGFloat custom = [self customSpacingAfterView:v], gap = custom == CGFLOAT_MAX ? _spacing : custom;
+      CGFloat custom = [self customSpacingAfterView:v], gap = custom >= FLT_MAX ? _spacing : custom;
+      if (gap == UIStackViewSpacingUseSystem) gap = 8;
       if (_distribution == UIStackViewDistributionEqualSpacing || _distribution == UIStackViewDistributionEqualCentering) {
         BOOL centers = _distribution == UIStackViewDistributionEqualCentering;
         UILayoutGuide *g = [UILayoutGuide new];
@@ -718,7 +732,8 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
         if (firstGap) [self add:g attr:size rel:eq to:firstGap attr:size m:1 c:0 priority:centers ? 149 : 1000];
         else firstGap = g;
       } else {
-        [self add:next attr:start rel:eq to:v attr:end m:1 c:gap priority:1000];
+        if (col && _baselineRelativeArrangement) [self add:next attr:NSLayoutAttributeFirstBaseline rel:eq to:v attr:NSLayoutAttributeLastBaseline m:1 c:gap priority:1000];
+        else [self add:next attr:start rel:eq to:v attr:end m:1 c:gap priority:1000];
       }
     }
     if (_distribution == UIStackViewDistributionFillEqually && i > 0) [self add:v attr:size rel:eq to:vs[0] attr:size m:1 c:0 priority:1000];
