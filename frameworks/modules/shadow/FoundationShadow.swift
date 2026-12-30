@@ -28,6 +28,10 @@ extension Bundle {
   @usableFromInline
   nonisolated func localizedString(forKey key: String, value: String?, table: String?) -> String { simulatorLocalizedString(key, table, self, value ?? "") }
 }
+extension URL {
+  @usableFromInline
+  nonisolated func resourceValues(forKeys keys: Set<URLResourceKey>) throws -> URLResourceValues { try simulatorResourceValues(self, keys) }
+}
 
 // A number on Apple, a structure on Linux. For code that makes its own files with funopen.
 typealias fpos_t = Int64

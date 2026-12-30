@@ -20,7 +20,7 @@ private struct ChartOptionsKey: EnvironmentKey { static var defaultValue: ChartO
 extension EnvironmentValues { var chartOptions: ChartOptions { get { self[ChartOptionsKey.self] } set { self[ChartOptionsKey.self] = newValue } } }
 
 /// Finds values for places in a chart, and places for values. Places are in the plot's own coordinates.
-@MainActor public struct ChartProxy {
+@preconcurrency @MainActor public struct ChartProxy {
   let model: ChartModel, frame: Anchor<CGRect>?
   public let plotSize: CGSize
   public var plotAreaSize: CGSize { plotSize }

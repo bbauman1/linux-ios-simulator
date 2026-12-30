@@ -1,7 +1,7 @@
 import CoreGraphics
 import UIKit
 
-@MainActor public protocol SKSceneDelegate: AnyObject {
+@preconcurrency @MainActor public protocol SKSceneDelegate: AnyObject {
   func update(_ currentTime: TimeInterval, for scene: SKScene)
   func didEvaluateActions(for scene: SKScene)
   func didSimulatePhysics(for scene: SKScene)
@@ -196,7 +196,7 @@ open class SKTransition: NSObject, NSCopying {
   }
 }
 
-@MainActor public protocol SKViewDelegate: NSObjectProtocol { func view(_ view: SKView, shouldRenderAtTime time: TimeInterval) -> Bool }
+@preconcurrency @MainActor public protocol SKViewDelegate: NSObjectProtocol { func view(_ view: SKView, shouldRenderAtTime time: TimeInterval) -> Bool }
 
 open class SKView: UIView {
   open private(set) var scene: SKScene?

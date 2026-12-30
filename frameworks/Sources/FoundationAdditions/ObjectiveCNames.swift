@@ -69,3 +69,10 @@ extension Formatter {
     range?.pointee = NSRange(location: 0, length: text.utf16.count)
   }
 }
+
+/// Linux Foundation doesn't know what kind of file one is. UniformTypeIdentifiers tells it from the name, so that is read too.
+public func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) throws -> URLResourceValues {
+  var keys = keys
+  if keys.remove(URLResourceKey(rawValue: "NSURLContentTypeKey")) != nil { keys.formUnion([.nameKey, .isDirectoryKey]) }
+  return try url.resourceValues(forKeys: keys)
+}

@@ -244,7 +244,11 @@ public final class Planner {
             var source = source
             source.path = settings.expand(source.path)
             if Files.exists(source.path) || generated.contains(source.path) { sources.append(source) }
-            else { diagnostics.error("\(target.id): source file is missing", path: source.path) }
+            else {
+                // Files with keys are often left out of a repository, with a template that says what to put in them.
+                let template = ["template", "example", "sample", "dist"].map { source.path + "." + $0 }.first(where: Files.exists)
+                diagnostics.error("\(target.id): source file is missing" + (template.map { ". Make it from \($0.lastPathComponent)" } ?? ""), path: source.path)
+            }
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
         let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
@@ -707,6 +711,8 @@ public final class Planner {
             diagnostics.warn("\(target.id) mixes Swift with other languages; Objective-C cannot see its Swift code without a compiler that has interop")
         }
         arguments += clangFlags.flatMap { ["-Xcc", $0] }
+        // Newer C libraries say which arguments can't be null, and older versions of packages such as swift-log pass an optional there.
+        if !host, isLinuxPackage(target), !usesFoundation(sources) { arguments += ["-Xcc", "-D__attribute_nonnull__(x)="] }
 
         let argumentFile = try responseFile(arguments, folder.appending(path: "arguments.rsp"))
         let compile = [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list]
@@ -719,7 +725,7 @@ public final class Planner {
     /// Whether a target imports Foundation, itself or through one of Apple's frameworks. The modules that stand in for parts
     /// of Foundation are not shown to other code, because they can clash with it.
     private func usesFoundation(_ sources: [String]) -> Bool {
-        let independent: Set = ["Swift", "Builtin", "SwiftShims", "Synchronization", "Darwin", "Glibc", "Dispatch", "RegexBuilder", "Observation", "Distributed", "simd", "Testing"]
+        let independent: Set = ["Swift", "CRT", "ucrt", "WinSDK", "WASILibc", "Musl", "Android", "Bionic", "Builtin", "SwiftShims", "Synchronization", "Darwin", "Glibc", "Dispatch", "RegexBuilder", "Observation", "Distributed", "simd", "Testing"]
         let provided = Set(graph.allTargets.map(\.moduleName))
         return sources.contains { path in
             // Generated files do not exist yet.

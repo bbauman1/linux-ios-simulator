@@ -59,7 +59,7 @@ open class MKMapCameraBoundary: NSObject, @unchecked Sendable {
   public convenience init?(coordinateRegion region: MKCoordinateRegion) { self.init(mapRect: region.mapRect) }
 }
 
-@MainActor public protocol MKMapViewDelegate: AnyObject {
+@preconcurrency @MainActor public protocol MKMapViewDelegate: AnyObject {
   func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView?
   func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer
   func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView])
@@ -108,7 +108,7 @@ extension MKMapViewDelegate {
   public func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation { .init(memberAnnotations: memberAnnotations) }
 }
 
-@MainActor open class MKMapView: UIView {
+@preconcurrency @MainActor open class MKMapView: UIView {
   open weak var delegate: (any MKMapViewDelegate)?
   open var mapType = MKMapType.standard { didSet { refresh() } }
   open var preferredConfiguration: MKMapConfiguration = MKStandardMapConfiguration() {

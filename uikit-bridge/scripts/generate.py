@@ -762,7 +762,7 @@ class Generator:
             plain = not d.convenience and d.inherited and not d.cls and (name, d.selector) not in CONVENIENCE and not d.failable
             (designated if plain else others).append(d)
         # Classes such as UIImage, whose initializers need values that can't be made up
-        if designated and name != "UIAccessibilityElement" and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
+        if designated and name not in ("UIAccessibilityElement", "NSTextAttachmentViewProvider") and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
         parent = next((self.designated[a] for a in chain if a in self.designated), [])
         taken = {signature(d) for d in inits if not (d.name == "init()" and name in FORWARD_INHERITED)}
         empty = Decl(); empty.name, empty.selector, empty.params, empty.root = "init()", "init", [], True
@@ -771,7 +771,7 @@ class Generator:
         if not designated:
             self.designated[name] = parent
             primary = parent[0]
-            if name in NEVER_NIL:  # with an init(coder:) of its own it inherits none
+            if name in NEVER_NIL or name in CODER:  # with an init(coder:) of its own it inherits none
                 for d in parent: self.designated_init(name, d, d, override=True)
         else:
             primary = designated[0]

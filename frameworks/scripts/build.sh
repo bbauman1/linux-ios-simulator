@@ -122,7 +122,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module ModelIO Sources/ModelIO -swift-version 5 -suppress-warnings
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
-   after FoundationAdditions; swift_module EventKit Sources/EventKit -swift-version 5
+   after FoundationAdditions; after CoreLocation; swift_module EventKit Sources/EventKit -swift-version 5
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module CoreML Sources/CoreML -swift-version 6
    swift_module Vision Sources/Vision -swift-version 6; wait) &

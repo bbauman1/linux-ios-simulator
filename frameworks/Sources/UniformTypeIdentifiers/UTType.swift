@@ -216,3 +216,17 @@ private func extensionToAdd(for type: UTType, current: String) -> String? {
     if type.tags[.filenameExtension]?.contains(current.lowercased()) == true { return nil }
     return type.preferredFilenameExtension
 }
+
+extension URLResourceKey {
+  /// The value is a UTType.
+  public static let contentTypeKey = URLResourceKey(rawValue: "NSURLContentTypeKey")
+}
+extension URLResourceValues {
+  /// What `contentTypeKey` asked for: a folder, a package, or what the name's ending says
+  public var contentType: UTType? {
+    guard let name else { return nil }
+    let ending = (name as NSString).pathExtension
+    if isDirectory == true { return ending.isEmpty ? .folder : UTType(filenameExtension: ending, conformingTo: .directory).flatMap { $0.isDynamic ? nil : $0 } ?? .folder }
+    return ending.isEmpty ? .data : UTType(filenameExtension: ending) ?? .data
+  }
+}

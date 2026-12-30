@@ -709,7 +709,7 @@ public struct MapUserLocationButton: View {
 
 /// Lets a proxy ask the map around it, or inside it, about places.
 final class MapLink { weak var model: MapModel? }
-@MainActor public struct MapProxy {
+@preconcurrency @MainActor public struct MapProxy {
   let link: MapLink, frame: (CoordinateSpace) -> CGRect
   /// The map can begin outside of the proxy's own frame, below a bar.
   private func origin(_ space: some CoordinateSpaceProtocol) -> CGPoint {

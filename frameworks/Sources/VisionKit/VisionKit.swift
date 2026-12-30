@@ -21,7 +21,7 @@ open class VNDocumentCameraScan: NSObject {
   open var title: String { "" }
   open func imageOfPage(at index: Int) -> UIImage { pages[index] }
 }
-@MainActor open class VNDocumentCameraViewController: UIViewController {
+@preconcurrency @MainActor open class VNDocumentCameraViewController: UIViewController {
   open class var isSupported: Bool { false }
   open weak var delegate: (any VNDocumentCameraViewControllerDelegate)?
   open override func viewDidAppear(_ animated: Bool) {
@@ -38,7 +38,7 @@ public enum RecognizedItem: Identifiable, Sendable {
   public var id: UUID { switch self { case .text(let one): one.id; case .barcode(let one): one.id } }
   public var bounds: Bounds { switch self { case .text(let one): one.bounds; case .barcode(let one): one.bounds } }
 }
-@MainActor public protocol DataScannerViewControllerDelegate: AnyObject {
+@preconcurrency @MainActor public protocol DataScannerViewControllerDelegate: AnyObject {
   func dataScannerDidZoom(_ dataScanner: DataScannerViewController)
   func dataScanner(_ dataScanner: DataScannerViewController, didTapOn item: RecognizedItem)
   func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem])
@@ -54,7 +54,7 @@ extension DataScannerViewControllerDelegate {
   public func dataScanner(_ dataScanner: DataScannerViewController, didRemove removedItems: [RecognizedItem], allItems: [RecognizedItem]) {}
   public func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {}
 }
-@MainActor open class DataScannerViewController: UIViewController {
+@preconcurrency @MainActor open class DataScannerViewController: UIViewController {
   public enum ScanningUnavailable: Error, Sendable { case unsupported, cameraRestricted }
   public enum QualityLevel: Sendable { case balanced, fast, accurate }
   public enum TextContentType: Hashable, Sendable { case dateTimeDuration, emailAddress, flightNumber, fullStreetAddress, shipmentTrackingNumber, telephoneNumber, URL, currency }

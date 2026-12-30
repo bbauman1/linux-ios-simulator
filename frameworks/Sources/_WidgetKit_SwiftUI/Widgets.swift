@@ -73,6 +73,13 @@ public struct WidgetLocation: Hashable, Sendable {
 
 // MARK: - Views in widgets
 
+/// A preview at the size of a widget. Previews aren't shown here.
+public struct WidgetPreviewContext: PreviewContext, Sendable {
+  let family: WidgetFamily
+  public init(family: WidgetFamily) { self.family = family }
+  public subscript<Key: PreviewContextKey>(key: Key.Type) -> Key.Value { Key.defaultValue }
+}
+
 private struct FamilyKey: EnvironmentKey { static var defaultValue: WidgetFamily { .systemMedium } }
 private struct RenderingKey: EnvironmentKey { static var defaultValue: WidgetRenderingMode { .fullColor } }
 private struct ContainerKey: EnvironmentKey { static var defaultValue: Bool { true } }

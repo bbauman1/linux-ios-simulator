@@ -15,6 +15,11 @@ final class Phone: NSObject, CXProviderDelegate, CXCallObserverDelegate {
   func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) { log.append("sound off") }
   func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) { log.append(call.hasEnded ? "over" : call.hasConnected ? "connected" : "new") }
 }
+final class Presenter: NSObject, INUIAddVoiceShortcutButtonDelegate {
+  var log: [String] = []
+  func present(_ controller: INUIAddVoiceShortcutViewController, for button: INUIAddVoiceShortcutButton) { log.append("add") }
+  func present(_ controller: INUIEditVoiceShortcutViewController, for button: INUIAddVoiceShortcutButton) { log.append("edit Open mail") }
+}
 final class Chooser: NSObject, CNContactPickerDelegate, CNContactViewControllerDelegate, INUIAddVoiceShortcutViewControllerDelegate, VNDocumentCameraViewControllerDelegate {
   var log: [String] = []
   func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) { log.append(contact.givenName) }
@@ -65,6 +70,8 @@ final class Box: @unchecked Sendable { var errors: [Int?] = [] }
     let siri = INUIAddVoiceShortcutViewController(shortcut: INShortcut(userActivity: activity)); siri.delegate = chooser; window.rootViewController = siri; window.layoutIfNeeded(); run()
     for button in all(UIButton.self, in: siri.view) where button.title(for: .normal) != "Delete Shortcut" { send(button, .touchUpInside) }
     same(chooser.log, ["cancelled", "Open mail"], "shortcut"); chooser.log = []
+    let add = INUIAddVoiceShortcutButton(style: .blackOutline), added = Presenter(); add.shortcut = INShortcut(userActivity: activity); add.delegate = added; send(add, .touchUpInside); run()
+    same(added.log, ["edit Open mail"], "the button knows it was added"); add.shortcut = INShortcut(userActivity: NSUserActivity(activityType: "b")); send(add, .touchUpInside); run(); same(added.log.last, "add", "a new one")
     check(!DataScannerViewController.isSupported && !VNDocumentCameraViewController.isSupported, "no camera"); let camera = VNDocumentCameraViewController(); camera.delegate = chooser; window.rootViewController = camera; run(); if chooser.log.isEmpty { camera.viewDidAppear(false) }
     same(chooser.log, ["no camera"], "says so")
     finish("Calls, contacts, shortcuts and scanners")

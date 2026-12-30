@@ -18,6 +18,8 @@ final class Found: @unchecked Sendable { var reminders: [EKReminder] = [] }
 
     let lunch = EKEvent(eventStore: store); lunch.title = "Lunch"
     fails(.noCalendar, "no calendar") { try store.save(lunch, span: .thisEvent) }; lunch.calendar = store.defaultCalendarForNewEvents
+    let place = EKStructuredLocation(title: "Cafe"); place.geoLocation = CLLocation(latitude: 1.5, longitude: 2.5); place.radius = 30; lunch.structuredLocation = place
+    same([lunch.location, lunch.structuredLocation?.title], ["Cafe", "Cafe"], "place"); same([lunch.structuredLocation?.geoLocation?.coordinate.longitude, lunch.structuredLocation?.radius], [2.5, 30], "where it is")
     fails(.noStartDate, "no start") { try store.save(lunch, span: .thisEvent) }; lunch.startDate = date(3, 2, 12); lunch.endDate = date(3, 2, 11)
     fails(.datesInverted, "backwards") { try store.save(lunch, span: .thisEvent) }; lunch.endDate = date(3, 2, 13); lunch.addAlarm(EKAlarm(relativeOffset: -600)); check(lunch.eventIdentifier == nil && lunch.isNew, "new")
     try store.save(lunch, span: .thisEvent); same(list(date(3, 2, 0), date(3, 3, 0)).map(\.title), ["Lunch"], "found"); check(!lunch.hasChanges, "saved")

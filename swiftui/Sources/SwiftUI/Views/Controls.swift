@@ -347,6 +347,8 @@ private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)
 private struct FocusKey: EnvironmentKey { static var defaultValue: Binding<Bool>? { nil } }
 extension EnvironmentValues {
     var submit: (() -> Void)? { get { self[SubmitKey.self] } set { self[SubmitKey.self] = newValue } }
+    /// Whether the view that `focused` stands on, or the nearest one around this, takes the keyboard's keys
+    public var isFocused: Bool { focusBinding?.wrappedValue ?? false }
     /// What `focused` says of the view inside
     @_spi(Host) public var focusBinding: Binding<Bool>? { get { self[FocusKey.self] } set { self[FocusKey.self] = newValue } }
 }

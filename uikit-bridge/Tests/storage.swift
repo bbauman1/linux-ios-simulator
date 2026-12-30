@@ -57,6 +57,22 @@ final class Listener: NSObject, NSTextStorageDelegate {
         let plain = NSTextStorage(string: "abc"), listener = Listener(); plain.delegate = listener
         plain.replaceCharacters(in: NSRange(location: 1, length: 1), with: "xyz"); plain.addAttribute(.kern, value: 2, range: NSRange(location: 0, length: 2))
         check("delegate", listener.told == ["true 1 3 2", "false 0 2 0"], listener.told); check("plain", plain.string == "axyzc" && plain.length == 5)
+        let made = Box().viewProvider(for: view, location: NSTextContentStorage().documentRange.location, textContainer: nil) as? BoxProvider
+        check("a view in a text", made?.parent === view && made?.view?.frame.width == 7, made as Any)
         print(failures == 0 ? "storage: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
+    }
+}
+/// A view inside a text, made with TextKit 2
+final class BoxProvider: NSTextAttachmentViewProvider {
+    let parent: UIView?
+    override init(textAttachment: NSTextAttachment, parentView: UIView?, textLayoutManager: NSTextLayoutManager?, location: any NSTextLocation) {
+        parent = parentView
+        super.init(textAttachment: textAttachment, parentView: parentView, textLayoutManager: textLayoutManager, location: location)
+    }
+    override func loadView() { view = UIView(frame: CGRect(x: 0, y: 0, width: 7, height: 7)) }
+}
+final class Box: NSTextAttachment {
+    override func viewProvider(for parentView: UIView?, location: any NSTextLocation, textContainer: NSTextContainer?) -> NSTextAttachmentViewProvider? {
+        BoxProvider(textAttachment: self, parentView: parentView, textLayoutManager: textContainer?.textLayoutManager, location: location)
     }
 }
