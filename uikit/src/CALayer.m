@@ -169,7 +169,8 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
 - (void)simRefresh;
 - (void)simShowPicture:(id)c;
 @end
-@implementation CALayer { BOOL _live; CGRect _liveRect; uint64_t _liveSeen;  SIM_SWIFT_HALF
+@implementation CALayer { SIM_SWIFT_HALF  // must stay the first
+  BOOL _live; CGRect _liveRect; uint64_t _liveSeen;
   SrLayer *_sr;
   NSMutableArray<CALayer *> *_subs;
   CGColorRef _background, _border, _shadow;
