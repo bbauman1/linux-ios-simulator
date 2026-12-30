@@ -126,9 +126,10 @@ public final class CGImage: Hashable, @unchecked Sendable {
     public let colorSpace: CGColorSpace?
     public let shouldInterpolate: Bool
     public let renderingIntent: CGColorRenderingIntent = .defaultIntent
-    public let isMask = false
+    public let isMask: Bool
 
-    init(taking ref: OpaquePointer, format: PixelFormat, space: CGColorSpace?, bytesPerRow: Int? = nil, shouldInterpolate: Bool = true) {
+    init(taking ref: OpaquePointer, format: PixelFormat, space: CGColorSpace?, bytesPerRow: Int? = nil, shouldInterpolate: Bool = true, isMask: Bool = false) {
+        self.isMask = isMask
         self.ref = ref; self.format = format; self.colorSpace = space; self.shouldInterpolate = shouldInterpolate
         width = Int(sr_image_pixel_width(ref)); height = Int(sr_image_pixel_height(ref))
         self.bytesPerRow = bytesPerRow ?? width * format.bytes
@@ -223,6 +224,45 @@ public final class CGImage: Hashable, @unchecked Sendable {
         let part = rect.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
         guard !part.isNull, part.width >= 1, part.height >= 1, let ref = sr_image_create_subimage(ref, sr(part)) else { return nil }
         return CGImage(taking: ref, format: format, space: colorSpace)
+    }
+    // MARK: Masks
+
+    /// An image mask, with 1 or 8 bits per pixel, where 0 paints and the highest value doesn't. `decode` [1, 0] turns that around.
+    public convenience init?(maskWidth width: Int, height: Int, bitsPerComponent: Int, bitsPerPixel: Int, bytesPerRow: Int, provider: CGDataProvider, decode: UnsafePointer<CGFloat>?, shouldInterpolate: Bool) {
+        guard width > 0, height > 0, bitsPerComponent == bitsPerPixel, bitsPerPixel == 1 || bitsPerPixel == 8, let data = provider.data,
+              bytesPerRow >= (width * bitsPerPixel + 7) / 8, data.length >= bytesPerRow * (height - 1) + (width * bitsPerPixel + 7) / 8 else { return nil }
+        let bytes = data.bytes.assumingMemoryBound(to: UInt8.self), turned = decode.map { $0[0] > $0[1] } ?? false
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        for y in 0..<height { for x in 0..<width {
+            let value = bitsPerPixel == 8 ? bytes[y * bytesPerRow + x] : bytes[y * bytesPerRow + x / 8] >> (7 - x % 8) & 1 == 1 ? 255 : 0
+            rgba[(y * width + x) * 4 + 3] = turned ? value : 255 - value
+        } }
+        guard let ref = makeImageRef(rgba, width, height) else { return nil }
+        self.init(taking: ref, format: PixelFormat(space: nil, info: CGBitmapInfo(rawValue: CGImageAlphaInfo.alphaOnly.rawValue), bitsPerPixel: nil)!, space: nil, shouldInterpolate: shouldInterpolate, isMask: true)
+    }
+    /// The image with the alpha that it has as a mask: its own, or its brightness if it is opaque.
+    func withAlphaOnly(_ body: (OpaquePointer) -> Void) {
+        guard !isMask, format.isOpaque, let mask = makeImageRef(Self.brightness(readRGBA(ref)), width, height) else { return body(ref) }
+        body(mask)
+        release(mask)
+    }
+    private static func brightness(_ rgba: [UInt8]) -> [UInt8] {
+        var out = [UInt8](repeating: 0, count: rgba.count)
+        for i in stride(from: 0, to: rgba.count, by: 4) { out[i + 3] = UInt8((Int(rgba[i]) * 54 + Int(rgba[i + 1]) * 183 + Int(rgba[i + 2]) * 19) >> 8) }
+        return out
+    }
+    /// Hides what `mask` hides. The mask is stretched over the image.
+    public func masking(_ mask: CGImage) -> CGImage? {
+        guard !isMask else { return nil }
+        var pixels = readRGBA(ref), alpha: [UInt8] = []
+        mask.withAlphaOnly { alpha = readRGBA($0) }
+        for y in 0..<height { for x in 0..<width {
+            let a = Int(alpha[(y * mask.height / height * mask.width + x * mask.width / width) * 4 + 3]), at = (y * width + x) * 4
+            for i in 0..<4 { pixels[at + i] = UInt8((Int(pixels[at + i]) * a + 127) / 255) }
+        } }
+        guard let ref = makeImageRef(pixels, width, height) else { return nil }
+        let space = colorSpace?.model == .rgb ? colorSpace! : CGColorSpaceCreateDeviceRGB()
+        return CGImage(taking: ref, format: PixelFormat(space: space, info: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), bitsPerPixel: nil)!, space: space, shouldInterpolate: shouldInterpolate)
     }
     public static func == (a: CGImage, b: CGImage) -> Bool { a === b }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
