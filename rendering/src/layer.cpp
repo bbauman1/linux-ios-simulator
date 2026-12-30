@@ -234,7 +234,7 @@ struct Renderer {
         if (cc != kUnit) {
             double pw = src.width() / l->image->scale, ph = src.height() / l->image->scale;
             double caps[4] = {cc[0] * pw, cc[1] * ph, (1 - cc[0] - cc[2]) * pw, (1 - cc[1] - cc[3]) * ph};
-            draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint, p.num(SR_CONTENTS_TILED) != 0);
+            draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint, p.num(SR_CONTENTS_TILED) != 0, frame != nullptr);
         } else if (src == SkRect::Make(img->bounds())) {
             draw_image(canvas, img, dst, smp, paint, frame != nullptr);
         } else {
