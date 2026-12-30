@@ -19,15 +19,6 @@
    "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
   },
   {
-   "pr": 505,
-   "branch": "viewer/lazy-pictures",
-   "sha": "5e2ff927f1853e23fd402c31ce1034091207eac9",
-   "title": "Leave an app's pictures in shared memory until somebody looks at them",
-   "since": 1798661557.7302413,
-   "ok": "5e2ff927f1853e23fd402c31ce1034091207eac9",
-   "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
-  },
-  {
    "pr": 506,
    "branch": "swiftui/merge",
    "sha": "1eb479aee9126efe8fdff6f6d9e65dc7174e82d3",
@@ -300,7 +291,11 @@
   500,
   503,
   500,
-  462
+  462,
+  503,
+  500,
+  462,
+  505
  ],
  "last": 1000002
 }
