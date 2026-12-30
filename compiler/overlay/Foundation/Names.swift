@@ -33,10 +33,6 @@ extension NSProcessInfo {
   }
 }
 
-extension NSUbiquitousKeyValueStore {
-  @discardableResult public func synchronize() -> Bool { __synchronize(); return true }
-}
-
 extension NSPointerFunctions.Options { // Options of value 0, which the compiler leaves out.
   public static var strongMemory: Self { [] }
   public static var objectPersonality: Self { [] }
@@ -53,5 +49,37 @@ extension NSNotification.Name {
   public static let NSProcessInfoPowerStateDidChange = Self("NSProcessInfoPowerStateDidChangeNotification")
   public static let NSSystemClockDidChange = Self("NSSystemClockDidChangeNotification"), NSCalendarDayChanged = Self("NSCalendarDayChangedNotification")
 }
-public let NSUbiquitousKeyValueStoreChangedKeysKey = "NSUbiquitousKeyValueStoreChangedKeysKey", NSUbiquitousKeyValueStoreChangeReasonKey = "NSUbiquitousKeyValueStoreChangeReasonKey"
-public let NSUbiquitousKeyValueStoreServerChange = 0, NSUbiquitousKeyValueStoreInitialSyncChange = 1, NSUbiquitousKeyValueStoreQuotaViolationChange = 2, NSUbiquitousKeyValueStoreAccountChange = 3
+
+public typealias Comparator = (Any, Any) -> ComparisonResult
+
+extension NSTextCheckingKey {
+  public static let name = Self("Name"), jobTitle = Self("JobTitle"), organization = Self("Organization"), street = Self("Street"), city = Self("City"), state = Self("State")
+  public static let zip = Self("ZIP"), country = Self("Country"), phone = Self("Phone"), airline = Self("Airline"), flight = Self("Flight")
+}
+extension NSTextCheckingResult {
+  /// The range of a group that the pattern names, as in `(?<year>\d+)`.
+  public func range(withName name: String) -> NSRange {
+    let missing = NSRange(location: NSNotFound, length: 0)
+    guard let pattern = regularExpression?.pattern else { return missing }
+    var group = 0, escaped = false, set = false, rest = Substring(pattern)
+    while let c = rest.popFirst() {
+      if escaped { escaped = false; continue }
+      switch c {
+      case "\\": escaped = true
+      case "[": set = true
+      case "]": set = false
+      case "(" where !set:
+        if !rest.hasPrefix("?") { group += 1 }
+        else if rest.hasPrefix("?<"), !rest.hasPrefix("?<="), !rest.hasPrefix("?<!") {
+          group += 1
+          if rest.dropFirst(2).hasPrefix(name + ">") { return group < numberOfRanges ? range(at: group) : missing }
+        }
+      default: break
+      }
+    }
+    return missing
+  }
+}
+extension NSFileManager.SearchPathDirectory { // GNUstep has no such folder, so asking for its place finds nothing.
+  public static var sharedPublicDirectory: Self { Self(rawValue: 21)! }
+}

@@ -172,7 +172,7 @@ extension WKUIDelegate {
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any { self }
   /// Settings that Apple doesn't document, such as developerExtrasEnabled, are accepted.
-  open func setValue(_ value: Any?, forKey key: String) {}
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) {}
 }
 @MainActor @preconcurrency open class WKWebpagePreferences: NSObject {
   public enum ContentMode: Int, Sendable { case recommended = 0, mobile, desktop }
@@ -212,7 +212,7 @@ public enum WKUserInterfaceDirectionPolicy: Int, Sendable { case content = 0, sy
   }
   open func setURLSchemeHandler(_ handler: (any WKURLSchemeHandler)?, forURLScheme scheme: String) { schemes[scheme.lowercased()] = handler }
   open func urlSchemeHandler(forURLScheme scheme: String) -> (any WKURLSchemeHandler)? { schemes[scheme.lowercased()] }
-  open func setValue(_ value: Any?, forKey key: String) {}
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) {}
 }
 
 /// Answers for addresses with a scheme of the app's own.

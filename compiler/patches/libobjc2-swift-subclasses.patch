@@ -246,6 +246,44 @@ index a6f1641..8a3f57a 100644
  		}
  	}
  
+diff --git a/gc_none.c b/gc_none.c
+index f263f37..1433b22 100644
+--- a/gc_none.c
++++ b/gc_none.c
+@@ -6,9 +6,13 @@
+ #include <stdio.h>
+ #include <string.h>
+ 
++// The reference count is the word before the object. Objects start on a 16-byte
++// boundary, as Swift expects for instance variables that hold vectors.
++#define HEADER 16
++
+ static id allocate_class(Class cls, size_t extraBytes)
+ {
+-	size_t size = cls->instance_size + extraBytes + sizeof(intptr_t);
++	size_t size = cls->instance_size + extraBytes + HEADER;
+ 	intptr_t *addr =
+ #ifdef _WIN32
+ 	// Malloc on Windows doesn't guarantee 32-byte alignment, but we
+@@ -18,15 +22,15 @@ static id allocate_class(Class cls, size_t extraBytes)
+ #else
+ 		calloc(size, 1);
+ #endif
+-	return (id)(addr + 1);
++	return (id)((char*)addr + HEADER);
+ }
+ 
+ static void free_object(id obj)
+ {
+ #ifdef _WIN32
+-	_aligned_free((void*)(((intptr_t*)obj) - 1));
++	_aligned_free((char*)obj - HEADER);
+ #else
+-	free((void*)(((intptr_t*)obj) - 1));
++	free((char*)obj - HEADER);
+ #endif
+ }
+ 
 diff --git a/runtime.c b/runtime.c
 index be03c3f..dff5ea1 100644
 --- a/runtime.c
@@ -287,6 +325,32 @@ index be03c3f..dff5ea1 100644
  	newClass->dtable = uninstalled_dtable;
  
  	newClass->abi_version = 2;
+diff --git a/selector_table.cc b/selector_table.cc
+index 3723ad5..e1d51ee 100644
+--- a/selector_table.cc
++++ b/selector_table.cc
+@@ -418,14 +418,13 @@ static inline void register_selector_locked(SEL aSel)
+ 		// Make sure we only store one copy of the name
+ 		aSel->name = sel_getNameNonUnique(untyped);
+ 	}
+-	add_selector_to_table(aSel);
+-
+-	// Add this set of types to the list.
+-	if (aSel->types)
+-	{
+-		(*selector_list)[aSel->index].add_types(aSel->types);
+-		TDD((*selector_list)[untyped->index].add_types(aSel->types));
+-	}
++	// A selector with types has the number of its plain name, so methods are found
++	// by name alone, as on Apple's systems.  Types can't take part: compilers write
++	// them differently (Swift has q where clang has Q), and then an override would
++	// silently not be found.
++	aSel->index = untyped->index;
++	selector_table->insert(aSel);
++	(*selector_list)[untyped->index].add_types(aSel->types);
+ 	objc_resize_dtables(selector_list->size());
+ }
+ /**
 diff --git a/sendmsg2.c b/sendmsg2.c
 index 4ffdebd..32ffddd 100644
 --- a/sendmsg2.c

@@ -83,3 +83,11 @@ private func name(of path: AnyKeyPath) -> String {
   guard let name = path._kvcKeyPathString else { fatalError("\(path) has no name, because it goes through properties that aren't @objc") }
   return name
 }
+
+extension Process { // macOS only, and what tools for it use
+  public var executableURL: URL? { get { launchPath.map { URL(fileURLWithPath: $0) } } set { launchPath = newValue?.path } }
+  public func run() throws {
+    guard let path = launchPath, FileManager.default.isExecutableFile(atPath: path) else { throw CocoaError(.fileNoSuchFile) }
+    launch()
+  }
+}
