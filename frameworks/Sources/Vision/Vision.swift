@@ -36,6 +36,8 @@ public struct VNBarcodeSymbology: RawRepresentable, Hashable, Sendable {
   public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
   private static func named(_ name: String) -> Self { Self(rawValue: "VNBarcodeSymbology" + name) }
   public static let aztec = named("Aztec"), code39 = named("Code39"), code93 = named("Code93"), code128 = named("Code128"), dataMatrix = named("DataMatrix"), ean8 = named("EAN8"), ean13 = named("EAN13"), i2of5 = named("I2of5"), itf14 = named("ITF14"), pdf417 = named("PDF417"), qr = named("QR"), upce = named("UPCE"), codabar = named("Codabar"), microQR = named("MicroQR")
+  public static let code39Checksum = named("Code39Checksum"), code39FullASCII = named("Code39FullASCII"), code39FullASCIIChecksum = named("Code39FullASCIIChecksum"), code93i = named("Code93i"), i2of5Checksum = named("I2of5Checksum")
+  public static let gs1DataBar = named("GS1DataBar"), gs1DataBarExpanded = named("GS1DataBarExpanded"), gs1DataBarLimited = named("GS1DataBarLimited"), microPDF417 = named("MicroPDF417"), msiPlessey = named("MSIPlessey")
   @available(*, deprecated, renamed: "qr") public static var QR: Self { qr }
 }
 open class VNBarcodeObservation: VNRectangleObservation, @unchecked Sendable {

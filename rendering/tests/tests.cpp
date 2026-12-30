@@ -2328,8 +2328,9 @@ static void faint_groups() {
 }
 static void faint_parts_anywhere() {
     // The same drawing with opacity, directly and in recordings that lie elsewhere, and moved. All look the same.
-    // `nested` 1: inside another faint layer, 2: faint through a mask that is one rectangle.
-    for (int nested = 0; nested < 3; nested++) {
+    // `nested` 1: inside another faint layer, 2: faint through a mask that is one rectangle, 3: which is in a
+    // recording of its own.
+    for (int nested = 0; nested < 4; nested++) {
         Pixels got[5];
         for (int kind = 0; kind < 5; kind++) {
             SrContext *c = sr_context_create_bitmap(200, 200, 1), *to = c;
@@ -2346,11 +2347,20 @@ static void faint_parts_anywhere() {
             sr_path_add_ellipse(p, {{at, at}, {40, 40}});
             sr_context_draw_path(to, p, SR_DRAW_FILL);
             sr_release(p);
-            if (nested == 2) {
+            if (nested >= 2) {
                 sr_context_set_blend_mode(to, SR_BLEND_DESTINATION_IN);
                 sr_context_begin_layer(to);
-                sr_context_set_fill_color(to, {0, 0, 0, .5});
-                sr_context_fill_rect(to, {{at - 200, at - 200}, {500, 500}});
+                SrContext *mask = nested == 3 ? sr_context_create_recording_rect({{at - 200, at - 200}, {500, 500}}) : to;
+                sr_context_save(mask);
+                sr_context_translate(mask, 5, 5);
+                sr_context_set_fill_color(mask, {0, 0, 0, .5});
+                sr_context_fill_rect(mask, {{at - 200, at - 200}, {500, 500}});
+                sr_context_restore(mask);
+                if (nested == 3) {
+                    SrPicture *r = sr_context_finish_recording(mask);
+                    sr_context_draw_picture(to, r);
+                    sr_release(r); sr_release(mask);
+                }
                 sr_context_end_layer(to);
             }
             sr_context_end_layer(to);
@@ -2663,6 +2673,27 @@ static void soft_edges() {
         });
         const int left = glows ? 51 : 128;
         CHECK(is(even.at(200, 300), left, left, 255)); CHECK(is(even.at(0, 0), left, left, 255)); CHECK(is(even.at(399, 599), left, left, 255));
+    }
+    // Glass that lies half in the edge looks the same on both sides of the line where the edge begins.
+    for (const bool frame : {false, true}) for (const bool down : {true, false}) {
+        const SrRect whole = {{0, 0}, {200, 300}}, sharp = {{0, down ? 0. : 150}, {200, 150}}, soft = {{0, down ? 150. : 0}, {200, 150}};
+        const double blurs[] = {0, 3}, strengths[] = {1, .5}, glows[] = {0, .3};
+        auto pane = [&](SrContext *c) {
+            const SrGlassShape shape = {sr_rect(20, 60, 160, 180), 24};
+            const SrGlassStyle style = {SR_GLASS_REGULAR, true, none, 0};
+            sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+        };
+        const Pixels got = shot(frame, 2, [&](SrContext *c) {
+            sr_context_set_fill_color(c, {.3, .3, .3, 1}); sr_context_fill_rect(c, whole);
+            sr_context_save(c); sr_context_clip_rect(c, sharp); pane(c); sr_context_restore(c);
+            sr_context_save(c); sr_context_clip_rect(c, soft);
+            sr_context_begin_edge_layer(c, soft, down, 100, blurs, strengths, glows, 25, 2); pane(c); sr_context_end_layer(c);
+            sr_context_restore(c);
+        });
+        const int above = got.at(200, 296)[0], below = got.at(200, 303)[0];
+        std::printf("glass across a soft edge, frame %d, down %d: %d %d\n", frame, down, above, below);
+        CHECK(std::abs(above - below) <= 1); CHECK(above > 85);
+        CHECK(is(got.at(10, down ? 590 : 10), 77, 77, 77, 255, 1));  // the page itself stays
     }
     // A glow of the upper half: half as strong at its end, and nothing far away
     const Pixels far = shot(true, 2, [&](SrContext *c) {
@@ -3246,6 +3277,37 @@ static void own_memory() {
     sr_release(plain);
     sr_release(root);
 }
+// A soft mask over the whole of a page that is mostly empty: only what is there gets masked, copied and cleared.
+static void masked_parts() {
+    const int w = 600, h = 1600;
+    int most = 0, drawn = 0;
+    for (int step = 0; step < 12; step++) {  // the buffers of one step hold what the last one left
+        std::vector<uint8_t> pixels[2] = {std::vector<uint8_t>(w * h * 4), std::vector<uint8_t>(w * h * 4)};
+        SrLayer *root = box({{0, 0}, {300, 800}}, {1, 1, 1, 1}), *page = box({{0, 0}, {300, 800}}, none, root);
+        box({{10, 60. * step}, {120, 90}}, {.1, .4, .8, 1}, page);
+        SrLayer *bar = box({{40, 60. * step + 20}, {200, 40}}, none, page);
+        sr_layer_set_number(bar, SR_BACKDROP_BLUR_RADIUS, 8);
+        if (step % 4 == 3) box({{200, 700}, {60, 80}}, {.8, .4, .1, .5}, page);
+        SrLayer *mask = sr_layer_create(SR_LAYER_GRADIENT);
+        sr_layer_set_frame(mask, {{0, 0}, {300, 800}});
+        const double colors[12] = {0, 0, 0, .2, 0, 0, 0, 1, 0, 0, 0, .3};
+        sr_layer_set(mask, SR_GRADIENT_COLORS, colors, 12);
+        box({{0, 0}, {0, 0}}, none, mask);  // or it would need no layer
+        sr_layer_set_mask(page, mask);
+        if (step % 2) sr_layer_set_number(page, SR_OPACITY, .7);
+        for (int direct = 0; direct < 2; direct++) {
+            SrContext *c = direct ? sr_context_create_bitmap_on(pixels[1].data(), w, h, w * 4, SR_PIXELS_RGBA, 2) : sr_context_create_frame_on(pixels[0].data(), w, h, w * 4, 2);
+            sr_layer_render(root, c, 0);
+            sr_context_flush(c);
+            sr_release(c);
+        }
+        for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i])), drawn += pixels[0][i] < 200;
+        sr_release(mask), sr_release(root);
+    }
+    if (most > 2) std::printf("masked parts: %d\n", most);
+    CHECK(most <= 2);
+    CHECK(drawn > 100000);
+}
 // The straight sides of a tall frame are worked out once and repeated. A short one, where they aren't, has the same corners.
 static void tall_frames() {
     uint32_t seed = 11;
@@ -3314,8 +3376,68 @@ static void backdrop_in_a_fade() {
 int main() {
     ios_font_names();
     display_p3();
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    tall_frames(); plus_darker(); smaller_pictures(); faint_groups(); faint_parts_anywhere(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); pictures_by_rows(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks(); blended_rows(); blending_layers();
+    paths();
+    corners();
+    texts();
+    contexts();
+    groups();
+    other_scripts();
+    hyphenation();
+    glyph_runs();
+    menu_shadow();
+    image_files();
+    heic_files();
+    rounded_rect_order();
+    two_lines_of_a_run();
+    wheels();
+    paragraph_formats();
+    apple_details();
+    materials();
+    orientation();
+    layers();
+    glass_layers();
+    glass_text();
+    animations();
+    clocks();
+    repeated_images();
+    shaders();
+    soft_effects();
+    strips();
+    wide_clips();
+    erasing();
+    backdrop_places();
+    moving_photos();
+    rounded_font();
+    still_gradients();
+    copies_of_layers();
+    caps_without_middle();
+    tall_frames();
+    masked_parts();
+    plus_darker();
+    smaller_pictures();
+    faint_groups();
+    faint_parts_anywhere();
+    direct_shadows();
+    kept_layers();
+    steady_shadows();
+    blur_masks();
+    faded_blur();
+    shadow_around_solid();
+    soft_edges();
+    outlined_text();
+    far_corners();
+    anchors_in_front();
+    own_memory();
+    covered();
+    pictures_by_rows();
+    backdrop_in_a_fade();
+    drawn_later();
+    gradient_rows();
+    sliding_glass();
+    shared_backgrounds();
+    simple_masks();
+    blended_rows();
+    blending_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

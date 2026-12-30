@@ -46,3 +46,24 @@ public func CVMetalTextureIsFlipped(_ image: CVMetalTexture) -> Bool { true }
 public func CVMetalTextureGetCleanTexCoords(_ image: CVMetalTexture, _ lowerLeft: UnsafeMutablePointer<Float>, _ lowerRight: UnsafeMutablePointer<Float>, _ upperRight: UnsafeMutablePointer<Float>, _ upperLeft: UnsafeMutablePointer<Float>) {
   for (p, x, y) in [(lowerLeft, 0, 1), (lowerRight, 1, 1), (upperRight, 1, 0), (upperLeft, 0, 0)] as [(UnsafeMutablePointer<Float>, Float, Float)] { p[0] = x; p[1] = y }
 }
+
+// MARK: The same as a plain buffer
+
+public typealias CVMetalBuffer = CVBuffer
+public nonisolated(unsafe) let kCVMetalBufferCacheMaximumBufferAgeKey = "CVMetalBufferCacheMaximumBufferAge" as CFString
+public final class CVMetalBufferCache: @unchecked Sendable { fileprivate let device: any MTLDevice; fileprivate init(_ d: any MTLDevice) { device = d } }
+final class MetalMemory: CVBuffer, @unchecked Sendable {
+  let buffer: any MTLBuffer
+  init(_ b: any MTLBuffer) { buffer = b; super.init(width: b.length, height: 1, format: 0, planes: [], isPlanar: false, size: b.length) {} }
+}
+public func CVMetalBufferCacheGetTypeID() -> CFTypeID { 0x4356_4243 }
+public func CVMetalBufferGetTypeID() -> CFTypeID { 0x4356_4d42 }
+@discardableResult public func CVMetalBufferCacheCreate(_ allocator: CFAllocator?, _ cacheAttributes: CFDictionary?, _ metalDevice: any MTLDevice, _ cacheOut: UnsafeMutablePointer<CVMetalBufferCache?>) -> CVReturn { cacheOut.pointee = CVMetalBufferCache(metalDevice); return kCVReturnSuccess }
+/// The buffer covers all planes, in the memory of the picture.
+@discardableResult public func CVMetalBufferCacheCreateBufferFromImage(_ allocator: CFAllocator?, _ bufferCache: CVMetalBufferCache, _ imageBuffer: CVImageBuffer, _ bufferOut: UnsafeMutablePointer<CVMetalBuffer?>) -> CVReturn {
+  bufferOut.pointee = nil; let planes = imageBuffer.planes; guard let start = planes.map(\.start).min(), let end = planes.map({ $0.start + $0.rowBytes * $0.height }).max() else { return kCVReturnInvalidArgument }
+  guard let b = bufferCache.device.makeBuffer(bytesNoCopy: start, length: end - start, options: .storageModeShared, deallocator: { _, _ in withExtendedLifetime(imageBuffer) {} }) else { return kCVReturnPixelBufferNotMetalCompatible }
+  bufferOut.pointee = MetalMemory(b); return kCVReturnSuccess
+}
+public func CVMetalBufferCacheFlush(_ bufferCache: CVMetalBufferCache, _ options: CVOptionFlags) {}
+public func CVMetalBufferGetBuffer(_ buffer: CVMetalBuffer) -> (any MTLBuffer)? { (buffer as? MetalMemory)?.buffer }

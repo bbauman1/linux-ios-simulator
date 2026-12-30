@@ -36,13 +36,13 @@ public struct DatePicker<Label: View>: View {
         self.init(selection, min(range.upperBound, .distantPast) ... range.upperBound, displayedComponents, label())
     }
     private var dates: DateFormats { DateFormats(calendar: calendar, locale: locale, timeZone: timeZone) }
-    private func field(_ string: String, _ isOpen: Binding<Bool>) -> some View {
+    private func field(_ string: String, _ isOpen: Binding<Bool>, name: String? = nil) -> some View {
         Text(verbatim: string).foregroundStyle(!isEnabled ? AnyShapeStyle(Color.tertiary) : isOpen.wrappedValue ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(ForegroundStyle()))
             .lineLimit(1).fixedSize().padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 7 : 0, leading: 12, bottom: typeSize.isAccessibilitySize ? 7 : 0, trailing: 12)).frame(minHeight: isInList ? 34.67 : 36).background(Color.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: usesGlass ? 17 : 6))
             .contentShape(Rectangle())
             // Not a button, because only the field itself opens it, not the whole list row.
             .onTapGesture { isOpen.wrappedValue = true }
-            .accessible { $0.element = .combineChildren; $0.role = "button" }
+            .accessible { $0.element = .combineChildren; $0.role = "button"; if let name { ($0.label, $0.value) = (name, string) } }
     }
     @ViewBuilder private var content: some View {
         let dates = dates, limited = Binding(get: { selection }, set: { selection = min(max($0, range.lowerBound), range.upperBound) })
@@ -50,7 +50,7 @@ public struct DatePicker<Label: View>: View {
         case .automatic, .compact:
             LabeledRow(title: label, control: HStack(spacing: 4) {
                 if components.contains(.date) {
-                    field(dates.string(selection, date: .medium), $showsDate)
+                    field(dates.string(selection, date: .medium), $showsDate, name: components.contains(.hourAndMinute) ? nil : "Date Picker")
                 }
                 if components.contains(.hourAndMinute) {
                     field(dates.string(selection, time: .short), $showsTime)
@@ -358,13 +358,14 @@ struct WheelColumn<Row: View>: View {
                 if let value = value(position) {
                     row(value).font(.system(size: isChosen ? 23.5 : 21.15)).lineLimit(1).fixedSize().padding(.trailing, isChosen ? 0 : shift)
                         .frame(maxWidth: .infinity, minHeight: Self.step, alignment: alignment).contentShape(Rectangle())
-                        .onTapGesture { move(CGFloat(offset), isEnd: true) }
+                        .onTapGesture { move(CGFloat(offset), isEnd: true) }.testDetails(.init(selected: isChosen))
                         .modifyItems { WheelRowItem($0, id: $1, env: $2, rows: distance, rowHeight: Self.step, opacity: isChosen ? (usesGlass ? 1 : 0.79) : isAllowed(value) ? 0.36 : 0.12) }
                 }
             }
         }
         .frame(maxHeight: .infinity).clipped().contentShape(Rectangle())
         .interactive { $0.settlesOnTargets = true; $0.onScroll = { move(-$0.height / Self.step, isEnd: $1) } }
+        .testContainer("pickerWheel")
     }
 }
 /// The gray bar behind the selected rows. On iOS 27 it is a capsule in front of them.

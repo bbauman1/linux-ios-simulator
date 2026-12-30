@@ -163,6 +163,8 @@ extension EnvironmentValues {
     public var horizontalSizeClass: UserInterfaceSizeClass? { get { self[Keys.Horizontal.self] } set { self[Keys.Horizontal.self] = newValue } }
     public var verticalSizeClass: UserInterfaceSizeClass? { get { self[Keys.Vertical.self] } set { self[Keys.Vertical.self] = newValue } }
     public var scenePhase: ScenePhase { get { self[Keys.Phase.self] } set { self[Keys.Phase.self] = newValue } }
+    /// Whether the app is in front and its controls look active.
+    public var appearsActive: Bool { get { self[AppearsActiveKey.self] ?? (scenePhase == .active) } set { self[AppearsActiveKey.self] = newValue } }
     public var dynamicTypeSize: DynamicTypeSize { get { self[Keys.TypeSize.self] } set { self[Keys.TypeSize.self] = newValue } }
     public var displayScale: CGFloat { get { self[Keys.Scale.self] } set { self[Keys.Scale.self] = newValue } }
     public var pixelLength: CGFloat { 1 / displayScale }
@@ -214,6 +216,9 @@ final class EnvironmentNode<Content: View>: Node {
     private var derived: EnvironmentValues?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
+        child = reconcile(child, apart { take(view, env) }, derived!)
+    }
+    private func take(_ view: any View, _ env: EnvironmentValues) -> any View {
         let old = self.view as! EnvironmentModifierView<Content>?
         let oldID = self.env.id
         super.update(view, env)
@@ -225,7 +230,7 @@ final class EnvironmentNode<Content: View>: Node {
             new.apply(&next)
             derived = next
         }
-        child = reconcile(child, new.content, derived!)
+        return new.content
     }
 }
 
@@ -280,3 +285,4 @@ extension View {
 extension EnvironmentValues: ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool { (other as? EnvironmentValues)?.id == id }
 }
+private struct AppearsActiveKey: EnvironmentKey { static var defaultValue: Bool? { nil } }

@@ -5,12 +5,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { actions } from "./actions.ts";
+import { explain } from "./crash.ts";
 import { devices } from "./devices.ts";
 import { serveMcp } from "./mcp.ts";
 import { play } from "./play.ts";
 import { serve } from "./server.ts";
 import { alive, call, findSession, logFile, saveSession, type Session } from "./session.ts";
 import { Simulator } from "./simulator.ts";
+import { runTests } from "./uitest.ts";
 
 // ./tapsim at the top of the repository wraps this command and sets the name.
 const me = process.env.SIMVIEW_NAME ?? "simview";
@@ -34,6 +36,7 @@ const usage = `Usage:
   simview mcp [options] [-- <app>]        MCP server on stdio, for a running session or a new app
   simview play <flow.json> --out <folder> [options] -- <app>
                                           Play a test app's flow.json and save its screenshots and trees
+  simview uitest [options] -- <tests>     Run a program of UI tests, which starts its app by itself
   simview <action> [name=value ...]       Do one thing in the running app
 
 Options:
@@ -100,6 +103,7 @@ async function main(): Promise<void> {
     return session;
   };
 
+  const forTests = command === "uitest";
   const alreadyRunning = () => new Error(`Session "${options.session}" is already running an app. Stop it with "${me} stop${sessionOption}", or use --session <name> to run another beside it`);
 
   const end = async ({ pid }: Session) => {
@@ -113,10 +117,10 @@ async function main(): Promise<void> {
     return device;
   };
 
-  const start = async () => {
+  const start = async (command = app) => {
     const device = chosenDevice();
     if (findSession(options.session)) throw alreadyRunning();
-    const sim = new Simulator(app, device, options.dark, look);
+    const sim = new Simulator(command, device, options.dark, look);
     const server = await serve(sim, { host: options.host, port: Number(options.port) });
     const forget = saveSession(options.session, { url: server.url, token: server.token, viewerUrl: server.viewerUrl, pid: process.pid, app: app.join(" ") });
     let stopping: Promise<void> | undefined;
@@ -128,7 +132,7 @@ async function main(): Promise<void> {
     for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
       process.once(signal, () => void stop().then(() => process.exit(0)));
     }
-    await sim.start();
+    if (command.length || !forTests) await sim.start();
     return { sim, server, stop };
   };
 
@@ -157,6 +161,15 @@ async function main(): Promise<void> {
     if (!app.length) console.log(`Start the app with: SIMLINK_SOCKET=${sim.socketPath}`);
     sim.on("log", (line) => console.log(line.text));
     return; // the server keeps the process running
+  }
+
+  if (forTests) {
+    if (!app.length) throw new Error("Usage: simview uitest [options] -- <program of tests>");
+    const { sim, server, stop } = await start([]);
+    console.log(`Watch the tests: ${server.viewerUrl}`);
+    const code = await runTests(sim, app);
+    await stop();
+    process.exit(code);
   }
 
   if (command === "play") {
@@ -211,7 +224,7 @@ async function runInBackground(args: string[], name: string): Promise<Session> {
     if (json.data.status === "exited") break;
   }
   if (!ended) child.kill("SIGTERM");
-  throw new Error(`The app did not start. Its output:\n${readFileSync(logFile(name), "utf8").trim().split("\n").slice(-20).join("\n")}`);
+  throw new Error(`The app did not start. Its output:\n${explain(readFileSync(logFile(name), "utf8").trim().split("\n")).join("\n")}`);
 }
 
 /** Command line values are strings. Turn them into what each input expects. */

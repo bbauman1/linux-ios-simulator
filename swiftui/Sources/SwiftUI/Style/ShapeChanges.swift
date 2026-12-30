@@ -131,7 +131,7 @@ public struct ContainerRelativeShape: InsettableShape {
     nonisolated public func path(in rect: CGRect) -> Path {
         let rect = rect.insetBy(dx: amount, dy: amount)
         guard !rect.isNull else { return Path() }
-        return ContainerArea.current?.path(in: rect) ?? Path(rect)
+        return ContainerArea.current.flatMap { $0.isScreen ? nil : $0.path(in: rect) } ?? Path(rect)
     }
     nonisolated public func inset(by amount: CGFloat) -> some InsettableShape { var new = self; new.amount += amount; return new }
 }
@@ -140,6 +140,19 @@ extension Shape where Self == ContainerRelativeShape { nonisolated public static
 struct ContainerArea {
     let shape: any InsettableShape, frame: CGRect
     var origin = CGPoint.zero
+    /// The whole screen, whose corners only concentric shapes follow.
+    var isScreen = false
+    /// How round the corners of the phone's screen are, on iOS 27. Told by its size.
+    static func screen(_ size: CGSize) -> ContainerArea? {
+        let radius: CGFloat? = switch (min(size.width, size.height), max(size.width, size.height)) {
+        case (402, 874), (440, 956), (420, 912): 62
+        case (393, 852), (430, 932): 55
+        case (390, 844): 47 + 1 / 3
+        case (428, 926): 53 + 1 / 3
+        default: nil
+        }
+        return radius.map { ContainerArea(shape: RoundedRectangle(cornerRadius: $0), frame: CGRect(origin: .zero, size: size), isScreen: true) }
+    }
     /// Shapes are only given their own rectangle, so this is set around drawing them. Drawing happens on one thread.
     nonisolated(unsafe) static var current: ContainerArea?
 

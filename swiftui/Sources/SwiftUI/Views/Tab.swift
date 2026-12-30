@@ -3,13 +3,13 @@ import Foundation
 /// One tab of a `TabView`.
 public struct Tab<Value: Hashable, Content: View, Label: View>: View {
     let value: Value?, content: Content, label: Label
-    var role: TabRole?, badge: Text?
+    var role: TabRole?, badge: Text?, isHidden = false
     nonisolated init(_ value: Value?, _ content: Content, _ label: Label, _ role: TabRole?) { (self.value, self.content, self.label, self.role) = (value, content, label, role) }
     nonisolated public init(value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.init(value, content(), label(), role) }
     nonisolated public init<T: Hashable>(value: T, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) where Value == T? { self.init(.some(value), content(), label(), role) }
     public var body: some View {
         let item = content.environment(\.isInSearchTab, role == .search).tabItem { label }.transformPreference(TabItemKey.self) { items in if role == .search { for i in items.indices { items[i].isSearch = true } }; if let badge { for i in items.indices { items[i].badge = badge } } }
-        if let value { item.tag(value) } else { item }
+        if isHidden { EmptyView() } else if let value { item.tag(value) } else { item }
     }
 }
 extension Tab where Value == Never {
@@ -20,6 +20,8 @@ extension Tab {
     nonisolated public func badge(_ count: Int) -> Self { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
     nonisolated public func badge(_ label: LocalizedStringKey?) -> Self { badge(label.map { Text($0) }) }
     nonisolated public func badge(_ label: Text?) -> Self { var tab = self; tab.badge = label; return tab }
+    /// Leaves the tab out.
+    nonisolated public func hidden(_ hidden: Bool = true) -> Self { var tab = self; tab.isHidden = hidden; return tab }
 }
 /// Builds the tabs of a `TabView`. A tab's value has the type of the selection, so `value: .home` needs no type.
 @resultBuilder
@@ -119,8 +121,12 @@ extension View {
 }
 public struct TabPlacement: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), pinned = Self(name: "pinned"), sidebarOnly = Self(name: "sidebarOnly") }
 extension Tab {
-    public func tabPlacement(_ placement: TabPlacement) -> Self { self }
-    public func customizationID(_ id: String) -> Self { self }
+    nonisolated public func tabPlacement(_ placement: TabPlacement) -> Self { self }
+    nonisolated public func customizationID(_ id: String) -> Self { self }
+    /// Leaves the tab out of the bar at the bottom. There is no sidebar.
+    nonisolated public func defaultVisibility(_ visibility: Visibility, for placements: AdaptableTabBarPlacement...) -> Self {
+        placements.contains(.tabBar) || placements.contains(.automatic) ? hidden(visibility == .hidden) : self
+    }
 }
 extension View {
     nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
@@ -223,11 +229,15 @@ public struct TabSection<Header: View, Content: View>: View {
     nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { self.content = content() }
     @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { self.content = content() }
     public var body: some View { content }
-    public func customizationID(_ id: String) -> Self { self }
-    public func tabPlacement(_ placement: TabPlacement) -> Self { self }
+    nonisolated public func customizationID(_ id: String) -> Self { self }
+    nonisolated public func tabPlacement(_ placement: TabPlacement) -> Self { self }
 }
 /// Where the tabs would be after someone rearranged them, which is not possible here.
 public struct TabViewCustomization: Equatable, Codable, Sendable { public init() {}; public mutating func resetSectionOrder() {}; public mutating func resetVisibility() {} }
+extension AppStorage where Value == TabViewCustomization {
+    /// Nobody can rearrange the tabs of a phone, so there is nothing to keep.
+    public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil) { self.init(key: key, store: store, read: { _, _ in wrappedValue }, write: { _, _, _ in }) }
+}
 extension View {
     nonisolated public func tabViewCustomization(_ customization: Binding<TabViewCustomization>?) -> some View { self }
     nonisolated public func tabViewSidebarHeader<V: View>(@ViewBuilder content: () -> V) -> some View { self }

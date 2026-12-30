@@ -157,18 +157,30 @@ struct PlanningOptions: ParsableArguments {
         return (plan, folder, options.toolchain)
     }
 
+    /// UI tests are among them only when simview runs simbuild, because they need a simulator.
     private func testTargets(_ graph: BuildGraph) throws -> [String] {
+        let hasSimulator = Test.driver != nil
+        var tests: [BuildTarget]
         if !target.isEmpty {
-            return try target.map { name in
+            tests = try target.map { name in
                 let found = try graph.target(named: name)
-                guard found.kind == .unitTestBundle else { throw ValidationError("\(found.name) is not a unit test target") }
-                return found.id
+                guard found.kind.isTest else { throw ValidationError("\(found.name) is not a test target") }
+                if found.kind == .uiTestBundle, !hasSimulator { throw ValidationError("\(found.name) has UI tests, which need a simulator. Run them with: tapsim test <project>") }
+                return found
             }
+        } else {
+            let path = try Workspace.find(project.path)
+            tests = graph.allTargets.filter { ($0.kind == .unitTestBundle || $0.kind == .uiTestBundle) && ($0.package == nil || $0.container == path) }
+            if tests.isEmpty { throw ValidationError("there are no test targets") }
+            let left = tests.filter { $0.kind == .uiTestBundle && !hasSimulator }
+            tests.removeAll { $0.kind == .uiTestBundle && !hasSimulator }
+            if tests.isEmpty { throw ValidationError("there are only UI tests, which need a simulator. Run them with: tapsim test <project>") }
+            if !left.isEmpty { FileHandle.standardError.write(Data("Leaving out the UI tests in \(left.map(\.name).joined(separator: ", ")). They need a simulator: tapsim test <project>\n".utf8)) }
         }
-        let path = try Workspace.find(project.path)
-        let tests = graph.allTargets.filter { $0.kind == .unitTestBundle && ($0.package == nil || $0.container == path) }
-        if tests.isEmpty { throw ValidationError("there are no unit test targets") }
-        return tests.map(\.id)
+        // First the apps that UI tests start, which need not be among their dependencies.
+        let apps = tests.filter { $0.kind == .uiTestBundle }.compactMap { graph.testedApp(of: $0)?.id }
+        var seen: Set<String> = []
+        return (apps + tests.map(\.id)).filter { seen.insert($0).inserted }
     }
 
     private func roots(_ graph: BuildGraph) throws -> [String] {
@@ -273,15 +285,41 @@ struct Run: ParsableCommand {
 
 struct Test: ParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Build unit tests and run them.",
-        discussion: "Runs every unit test target, or those given with --target. The app itself is not started.")
+        abstract: "Build tests and run them.",
+        discussion: "Runs every test target, or those given with --target. Unit tests run without starting the app. UI tests start it, in the simulator of 'simview uitest -- simbuild test ...'.")
+    /// Where simview takes requests from UI tests.
+    static var driver: String? { ProcessInfo.processInfo.environment["SIMVIEW_DRIVER"].flatMap { $0.isEmpty ? nil : $0 } }
     @OptionGroup var options: BuildingOptions
     @Option(help: "Only run tests whose name, such as CartTests/testTotal, contains this.") var filter: String?
 
     func run() throws {
+        print("Building the tests")
+        fflush(stdout)
         let (plan, folder, toolchain) = try options.build(quiet: true, tests: true)
         var failed: [String] = []
         var ran = false
+        for product in plan.products where product.kind == .uiTestBundle && product.executable != nil && Self.driver != nil {
+            let folder = "\(folder)/TestRuns/\(product.moduleName)"
+            var run = product
+            run.kind = .application
+            run.executable = try TestLauncher(product: product, productsFolder: plan.productsDirectory, hostApp: nil, folder: folder + ".app").prepare()
+            let program = try AppLauncher(product: run, dataFolder: folder + "-data", toolchain: toolchain)
+            try program.prepareContainer(reset: true)
+            let pictures = folder + "-attachments"
+            try? FileManager.default.removeItem(atPath: pictures)
+            // The app keeps its data from one test to the next, as on a device, but not from one run to the next.
+            let apps = try TestedApps(plan.products, target: product.hostApp, data: folder + "-apps", toolchain: toolchain)
+            let list = folder + "-apps.json"
+            try jsonText(apps).write(toFile: list, atomically: true, encoding: .utf8)
+            var extra = ["SIMBUILD_TEST_APPS": list, "SIM_TEST_ATTACHMENTS": pictures]
+            extra["SIMBUILD_TEST_FILTER"] = filter
+            print("UI tests of \(product.target)")
+            fflush(stdout)
+            let code = try program.wait(arguments: ["--simbuild-xctest"], extra: extra)
+            if code != 69 { ran = true }
+            if code != 0, code != 69 { failed.append(product.target) }
+            if FileManager.default.fileExists(atPath: pictures) { print("Screenshots and other attachments: \(pictures)") }
+        }
         for product in plan.products where product.kind == .unitTestBundle && product.executable != nil {
             let launcher = TestLauncher(product: product, productsFolder: plan.productsDirectory, hostApp: product.hostApp,
                                         folder: "\(folder)/TestRuns/\(product.moduleName).app")
@@ -313,7 +351,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -348,6 +386,14 @@ struct Tool: ParsableCommand {
         @Flag var package = false
         @Argument var catalogs: [String]
         func run() throws { try ToolSteps.assetSymbols(catalogs: catalogs, output: output, extensions: extensions, isPackage: package) }
+    }
+
+    struct StringSymbolNames: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "string-symbols")
+        @Option var output: String
+        @Flag var package = false
+        @Argument var catalogs: [String]
+        func run() throws { try ToolSteps.stringSymbols(catalogs: catalogs, output: output, isPackage: package) }
     }
 
     struct Strings: ParsableCommand {
@@ -408,8 +454,9 @@ struct Tool: ParsableCommand {
     struct FindTests: ParsableCommand {
         @Option var sources: String
         @Option var condition: [String] = []
+        @Flag var ui = false
         @Option var output: String
-        func run() throws { try ToolSteps.findTests(list: sources, conditions: condition, output: output) }
+        func run() throws { try ToolSteps.findTests(list: sources, conditions: condition, ui: ui, output: output) }
     }
 
     struct PrepareSources: ParsableCommand {

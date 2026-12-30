@@ -434,10 +434,135 @@ def split(path, rule):
     return own.assembled([(front, 0, 0), (rest, 1, 0)])
 
 
+# Drawings whose layers the rules above can't find. The shapes of the regular weight are numbered by size, the biggest is 0:
+# "front" or "front;middle;rest", and the shapes not named are the last layer. "|2" fills the holes of shape 2:
+# iOS shows a screen or a face as a pale area, but only when an icon has more than one colour.
+# "mark" is what is cut out of the biggest shape.
+PICKED = {name: spec for spec, names in (line.split(": ") for line in """
+0: dial.high dial.max dial.medium dial.min cloud.rain
+0: cloud.drizzle cloud.heavyrain cloud.sleet cloud.sleet.fill cup.and.heat.waves cup.and.heat.waves.fill hand.draw hand.draw.fill
+0: hand.point.up.braille hand.rays level light.beacon.max.fill party.popper party.popper.fill book.pages dice banknote banknote.fill
+0: balloon.2.fill bubble.left.and.bubble.right bubble.left.and.bubble.right.fill bubble.left.and.exclamationmark.bubble.right.fill
+0: bubble.left.and.text.bubble.right.fill car.2.fill cursorarrow.click cursorarrow.rays doc.on.clipboard.fill document.on.clipboard.fill
+0: doc.on.doc.fill document.on.document.fill photo.on.rectangle.fill rectangle.fill.on.rectangle.angled.fill square.on.circle.fill
+0: rectangle.on.rectangle.angled.fill rectangle.on.rectangle.fill rectangle.portrait.on.rectangle.portrait.angled.fill sun.dust.fill
+0: rectangle.portrait.on.rectangle.portrait.fill simcard.2.fill speaker.minus speaker.plus speaker.plus.fill speaker.zzz speaker.zzz.fill
+0: square.2.layers.3d square.2.layers.3d.fill square.2.stack.3d square.on.square.fill square.on.square.intersection.dashed
+0: text.magnifyingglass list.star theatermasks.fill trapezoid.and.line.horizontal trapezoid.and.line.vertical wand.and.sparkles
+0: wand.and.stars wand.and.stars.inverse wrench.and.screwdriver wrench.and.screwdriver.fill hifispeaker.fill
+0 1: airpodspro light.beacon.max person.2 person.2.fill person.3 person.3.fill person.and.background.dotted person.fill.viewfinder
+0 1: dial.low simcard.2 square.and.line.vertical.and.square.fill wind.snow hifispeaker.2.fill
+0 1 2: bubbles.and.sparkles.fill checklist.checked checklist.unchecked
+0 1 3: bubbles.and.sparkles
+0 1 2 3: person.line.dotted.person person.line.dotted.person.fill barcode.viewfinder
+0 1 2 7 8: qrcode.viewfinder
+0 2: balloon.2 battery.25 battery.25percent bubble.left.and.exclamationmark.bubble.right photo.on.rectangle play.rectangle.on.rectangle
+0 2: plus.rectangle.on.rectangle plus.square.on.square star.square.on.square lightbulb.2.fill
+0 2 3 4: hands.sparkles hands.sparkles.fill
+0 2 4: lightbulb.2
+0 3: battery.50 battery.50percent
+0 3 4 5 6 7 8 9 10: sun.haze sun.haze.fill
+0 4: battery.75 battery.75percent
+0 5 6 7: faceid
+1: airplayvideo appletv applewatch.watchface arrow.up.forward.app arrow.up.forward.app.fill barometer bold.underline bolt.car
+1: bolt.car.fill bubble.and.pencil character.cursor.ibeam circle.circle.fill circle.grid.cross.left.fill circle.grid.cross.left.filled
+1: contextualmenu.and.cursorarrow cross.case decrease.indent increase.indent dock.rectangle heart.text.square
+1: gauge.with.dots.needle.33percent gauge.with.dots.needle.67percent inset.filled.bottomthird.rectangle inset.filled.leftthird.rectangle
+1: inset.filled.rightthird.rectangle rectangle.bottomthird.inset.fill rectangle.bottomthird.inset.filled rectangle.leftthird.inset.fill
+1: rectangle.leftthird.inset.filled rectangle.rightthird.inset.fill rectangle.rightthird.inset.filled lasso.and.sparkles lasso.sparkles
+1: lock.desktopcomputer lock.doc lock.doc.fill lock.square.stack pencil.and.list.clipboard phone.arrow.down.left.fill
+1: phone.arrow.up.right.fill platter.filled.bottom.iphone platter.filled.top.iphone play.tv record.circle record.circle.fill
+1: rectangle.and.hand.point.up.left.fill rectangle.portrait.and.arrow.forward.fill rectangle.portrait.and.arrow.right.fill
+1: rotate.left rotate.left.fill rotate.right rotate.right.fill smallcircle.fill.circle square.and.arrow.down square.and.arrow.down.fill
+1: square.and.arrow.up.fill square.and.pencil textformat.subscript textformat.superscript triangle.inset.filled underline x.squareroot
+1: arrow.down.heart arrow.up.heart bolt.heart chart.line.uptrend.xyaxis chart.line.downtrend.xyaxis chart.xyaxis.line
+1 2: crop.rotate gamecontroller phone.connection.fill text.bubble video.bubble.left
+1 2 3: note.text
+1 2 3 4: apps.ipad apps.ipad.landscape apps.iphone die.face.4
+1 2 3 4 5: die.face.5
+1 2 3 4 5 6: die.face.6
+2: character.text.justify clock.arrow.2.circlepath clock.arrow.trianglehead.2.counterclockwise.rotate.90 cross.vial l.joystick r.joystick
+2: laptopcomputer.and.arrow.down person.and.arrow.left.and.arrow.right play.square.stack repeat.1 speedometer
+2: square.and.arrow.down.on.square square.and.arrow.up.on.square square.and.arrow.up.on.square.fill textbox tray.and.arrow.up.fill
+2 3: exclamationmark.arrow.triangle.2.circlepath text.quote
+2 3 4 5 6: calendar.day.timeline.left calendar.day.timeline.right
+3 4 5: checklist list.bullet list.bullet.indent list.dash list.triangle
+4 5 6 7: text.viewfinder
+1: thermometer thermometer.low thermometer.medium thermometer.high
+2;1: thermometer.snowflake
+1;2 3 4 5 6: thermometer.sun
+1;2 3 4 5 6 7 8 9 10: thermometer.sun.fill
+0;1 5 6 7 8 9 10: cloud.sun.rain cloud.sun.rain.fill
+mark: appletv.fill bolt.shield.fill building.2.crop.circle.fill die.face.5.fill die.face.6.fill face.smiling.fill face.smiling.inverse
+mark: smiley.fill lock.shield.fill lock.square.stack.fill person.2.crop.square.stack.fill person.crop.circle.fill
+mark: person.crop.rectangle.stack.fill person.crop.square.fill person.icloud.fill rectangle.stack.person.crop.fill
+mark: smallcircle.fill.circle.fill square.text.square.fill video.bubble.left.fill
+0|0: desktopcomputer display tv sunglasses
+0 1|0: ipad ipad.landscape iphone iphone.gen2 iphone.gen3 iphone.landscape laptopcomputer macbook
+0 1 2|0: iphone.gen1 ipodtouch laptopcomputer.and.iphone macbook.and.iphone ipad.and.iphone
+0 1|0 1: display.2
+0|1: pc
+1 2 3|0: face.smiling smiley
+""".strip().splitlines()) for name in names.split()}
+
+
+def picked(path, spec, model):
+    """The layers of PICKED. Another weight can put the shapes in another order, so compare where they are in `model`."""
+    if spec == "mark":
+        return split(path, spec)
+    spec, _, screens = spec.partition("|")
+    groups = [set(map(int, group.split())) for group in spec.split(";")]
+    layer_of = lambda i: next((n for n, group in enumerate(groups) if i in group), len(groups))
+    places = [shape[0].bounds for shape in separate(model)]
+    layers, screen = [own.Path() for _ in range(len(groups) + 1)], own.Path()
+    shapes = separate(path)
+    pairs = sorted((sum(abs(a - b) for a, b in zip(shape[0].bounds, place)), n, i)
+                   for n, shape in enumerate(shapes) for i, place in enumerate(places))
+    found = {}  # each shape has a place of its own, as far as there are enough
+    for _, n, i in pairs:
+        if n not in found and i not in found.values():
+            found[n] = i
+    for _, n, i in pairs:
+        found.setdefault(n, i)
+    for n, shape in enumerate(shapes):
+        i = found[n]
+        for contour in shape:
+            layers[layer_of(i)].addPath(contour)
+        if str(i) in screens.split():
+            for hole in shape[1:]:
+                screen.addPath(hole)
+    parts = [(layer, n, 0) for n, layer in enumerate(layers) if list(layer)]
+    if list(screen):
+        parts.append((screen, len(groups) | PART_SCREEN, 0))
+    return own.assembled(parts) if len(parts) > 1 else path
+
+
+# iOS 26 and later fill these evenly by a variable value, see simsymbols.c: from the top, from the side, and up.
+FILLED_EVENLY = {
+    250: ["accessibility", "circle", "circle.circle", "circle.inset.filled", "largecircle.fill.circle", "record.circle",
+          "smallcircle.fill.circle", "smallcircle.filled.circle"],
+    251: ["heart", "bolt.heart"],
+    252: ["thermometer", "thermometer.low", "thermometer.medium", "thermometer.high", "thermometer.sun", "thermometer.sun.fill",
+          "thermometer.snowflake"],
+}
+
+
+def evenly(path, kind):
+    parts = list(getattr(path, "parts", None) or [(path, 0, 0)])
+    at = 0 if kind == 252 else len(parts) - 1
+    part, layer, _ = parts[at]
+    if len(list(part.contours)) != (1 if kind == 252 else 2):
+        return path  # the parts touch: only at widths that are tried and not used, which the tests check
+    parts[at] = (part, layer, kind)
+    return own.assembled(parts)
+
+
 def source_of(text):
     base = text.split("|")[0].rstrip("!")
     return ("this project", base.split(":")[1]) if base.startswith(("own:", "soft:")) else ("Phosphor Icons 2.1.1 (MIT)", base)
 
+
+PART_SCREEN = 0x40  # only drawn when the layers have colours of their own
 
 # The share of the ink fits, but the parts are the wrong ones.
 WHOLE = {"list.dash", "list.triangle", "text.append", "character.text.justify", "person.2", "person.2.fill", "entry.lever.keypad",
@@ -518,11 +643,18 @@ def read_table():
                 art, draw, *rest = icons[full]
                 icons[full] = (f"{art}#{name}", lambda w, draw=draw, key=key, fixed=fixed, full=full: varied(draw(w), key, fixed, full), *rest)
     for name, share in LAYERS.items():
-        if name in icons and name not in WHOLE:
+        if name in icons and name in PICKED:
+            art, draw, *rest = icons[name]
+            icons[name] = (f"{art}/{PICKED[name]}", lambda w, draw=draw, spec=PICKED[name]: picked(draw(w), spec, draw(16)), *rest)
+        elif name in icons and name not in WHOLE:
             art, draw, *rest = icons[name]
             rule = split_rule(draw(16), share)
             if rule:
                 icons[name] = (f"{art}/{rule}", lambda w, draw=draw, rule=rule, model=split(draw(16), rule): split_like(draw(w), rule, model), *rest)
+    for kind, names in FILLED_EVENLY.items():
+        for name in names:
+            art, draw, *rest = icons[name]
+            icons[name] = (f"{art}~{kind}", lambda w, draw=draw, kind=kind: evenly(draw(w), kind), *rest)
     # Names starting with "=" are only used inside .circle and .square, and for the missing-icon picture.
     for letter in own.LETTERS:
         add("=" + letter, "=" + letter, lambda w, x=letter: own.letter(x, w), "=" + letter, False, ["own:letters"])
@@ -545,8 +677,8 @@ def encode(path):
     parts = getattr(path, "parts", None) or [(path, 0, 0)]
     lengths = [sum(1 for _ in part) for part, _, _ in parts]
     assert sum(lengths) == len(verbs)
-    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), len(parts) if len(parts) > 1 else 0) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
-    if len(parts) > 1:
+    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), len(parts) if len(parts) > 1 or parts[0][2] else 0) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
+    if len(parts) > 1 or parts[0][2]:
         for i, (length, (_, layer, step)) in enumerate(zip(lengths, parts)):
             raw += struct.pack("<HBB", length, layer | (0x80 if i == 0 and path.sign else 0), step)
     return raw + b"\0" * (-len(raw) % 2)
@@ -629,6 +761,7 @@ def main():
         flags = int(stand_in)
         share = LAYERS.get(name, (1, 0, 0))
         flags |= (share[2] > share[1]) << 15  # the layer behind takes the third colour
+        flags |= name.startswith(("battery.25", "battery.50", "battery.75")) << 14  # colours the other way round before iOS 26
         plain = name.removeprefix("=")
         checked = name in measured or name.startswith("=") and enclosed
         for i, shape in enumerate(SHAPES):

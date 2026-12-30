@@ -28,8 +28,9 @@ final class GridRowNode<Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, (view as! GridRow<Content>).content, env)
+        child = reconcile(child, apart { (view as! GridRow<Content>).content as any View }, env)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         let alignment = (view as! GridRow<Content>).alignment
         return super.makeItems().map { [id, host, env] in TraitItem($0, id: host.itemID(id, $0.id), env: env) { $0.grid.row = id; $0.grid.alignment = alignment } }
