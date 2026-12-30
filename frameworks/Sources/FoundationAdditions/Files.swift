@@ -184,6 +184,7 @@ extension Bundle {
     }
 }
 
+#if !SIM_OBJC_RUNTIME // GNUstep's has it
 extension NSCalendar {
     /// The start and length of the day, week or other unit around a date.
     @discardableResult
@@ -194,3 +195,4 @@ extension NSCalendar {
         return true
     }
 }
+#endif
