@@ -466,6 +466,18 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (CGRect)convertRect:(CGRect)r fromLayer:(CALayer *)l { return ConvertRect(r, ^(CGPoint p) { return [self convertPoint:p fromLayer:l]; }); }
 - (CGRect)convertRect:(CGRect)r toLayer:(CALayer *)l { return ConvertRect(r, ^(CGPoint p) { return [self convertPoint:p toLayer:l]; }); }
 - (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
+- (CALayer *)hitTest:(CGPoint)p {
+  if (self.hidden) return nil;
+  CGPoint q = [self convertPoint:p fromLayer:_superlayer];
+  BOOL inside = [self containsPoint:q];
+  if (!inside && self.masksToBounds) return nil;
+  NSArray<CALayer *> *all = [(_model ?: self).sublayers sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(CALayer *a, CALayer *b) { return a.zPosition < b.zPosition ? NSOrderedAscending : a.zPosition > b.zPosition ? NSOrderedDescending : NSOrderedSame; }];
+  for (CALayer *l in all.reverseObjectEnumerator) {
+    CALayer *hit = [_model ? l.presentationLayer : l hitTest:q];
+    if (hit) return hit;
+  }
+  return inside ? self : nil;
+}
 
 // Subclasses in apps needn't have a plain init, and one in Swift that lacks it stops the app. So this runs the init of the
 // closest class of ours.

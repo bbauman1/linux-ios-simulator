@@ -7,7 +7,7 @@ public struct PlanOptions: Sendable {
     /// The simbuild program, which the plan calls for copying, Info.plist files and similar steps.
     public var tool: String
 
-    /// Make unit test targets into programs that run their tests.
+    /// Make test targets into programs that run their tests.
     public var runsTests: Bool
 
     /// Build the widgets and other extensions inside an app too. The simulator can't start them, so an app is
@@ -299,12 +299,12 @@ public final class Planner {
 
         if !key.host, !isLinuxPackage(target), !toolchain.foundationSources.isEmpty, usesFoundation(swift) { swift += toolchain.foundationSources }
 
-        let isTestProgram = options.runsTests && target.kind == .unitTestBundle && !swift.isEmpty
+        let isTestProgram = options.runsTests && target.kind.isTest && !swift.isEmpty
         if isTestProgram {
             let runner = layout.derived.appending(path: "TestRunner.swift")
             let list = try responseFile(swift, layout.intermediates.appending(path: "test-sources.rsp"))
             add("Find tests in \(target.name)",
-                tool("find-tests", conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
+                tool("find-tests", (target.kind == .uiTestBundle ? ["--ui"] : []) + conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
                 inputs: swift + [list], outputs: [runner])
             swift.append(runner)
             if clang.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
@@ -409,9 +409,9 @@ public final class Planner {
                 executable: output.objects.isEmpty ? nil : layout.binary,
                 infoPlist: layout.wrapper?.appending(path: "Info.plist"),
                 bundleIdentifier: settings.string("PRODUCT_BUNDLE_IDENTIFIER"), moduleName: target.moduleName))
-            if isTestProgram { plan.products[plan.products.count - 1].hostApp = hostApps(of: target).first.flatMap { host in
-                plan.products.first { $0.target == host.id }?.path
-            } }
+            if isTestProgram { plan.products[plan.products.count - 1].hostApp = hostApps(of: target).lazy.compactMap { host in
+                self.plan.products.first { $0.target == host.id }?.path
+            }.first }
             if (target.package != nil && !isTestProgram) || target.kind == .aggregate { plan.products.removeLast() }
         }
         output.completion = completion
@@ -796,15 +796,18 @@ public final class Planner {
     }
 
     private func hostApps(of target: BuildTarget) -> [Key] {
-        target.dependencies.filter { graph.targets[$0.id]?.kind == .application }.map { Key(id: $0.id, host: false) }
+        let apps = target.dependencies.map(\.id).filter { graph.targets[$0]?.kind == .application }
+        // UI tests can name another one than the first that they depend on.
+        let named = target.kind == .uiTestBundle ? graph.testedApp(of: target)?.id : nil
+        return ([named].compactMap { $0 } + apps.filter { $0 != named }).map { Key(id: $0, host: false) }
     }
 
     private func planLink(_ target: BuildTarget, _ key: Key, _ layout: Layout, objects: [String], usesCxx: Bool) throws {
         let settings = target.settings
         var links = linkClosure(of: key)
-        let isTestProgram = options.runsTests && target.kind == .unitTestBundle
-        // Tests of an app use its code, so the app goes into the program too.
-        for host in isTestProgram ? hostApps(of: target) : [] {
+        let isTestProgram = options.runsTests && target.kind.isTest
+        // Unit tests of an app use its code, so the app goes into the program too. UI tests start the app.
+        for host in isTestProgram && target.kind == .unitTestBundle ? hostApps(of: target) : [] {
             links.statics.append(host)
             let more = linkClosure(of: host)
             links.statics += more.statics.filter { !links.statics.contains($0) }

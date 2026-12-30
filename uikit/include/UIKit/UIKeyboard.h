@@ -5,6 +5,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Sent when the on-screen keyboard, or a view above it, comes, goes or changes its height. The object is nil.
 UIKIT_EXTERN NSNotificationName const UIKeyboardWillShowNotification, UIKeyboardDidShowNotification, UIKeyboardWillHideNotification, UIKeyboardDidHideNotification;
 UIKIT_EXTERN NSNotificationName const UIKeyboardWillChangeFrameNotification, UIKeyboardDidChangeFrameNotification;
+// NSValue of CGPoint and of CGRect, from before the frames.
+UIKIT_EXTERN NSString *const UIKeyboardCenterBeginUserInfoKey, *const UIKeyboardCenterEndUserInfoKey, *const UIKeyboardBoundsUserInfoKey;
 UIKIT_EXTERN NSString *const UIKeyboardFrameBeginUserInfoKey, *const UIKeyboardFrameEndUserInfoKey;  // NSValue of CGRect, in screen coordinates
 UIKIT_EXTERN NSString *const UIKeyboardAnimationDurationUserInfoKey, *const UIKeyboardAnimationCurveUserInfoKey, *const UIKeyboardIsLocalUserInfoKey;
 /// Constraints that hold only while the guide is near an edge of its view, or away from it.

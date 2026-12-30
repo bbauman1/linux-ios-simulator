@@ -119,6 +119,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
 @interface _UIContextMenuView : UIView
 @property(nonatomic, readonly) UIView *card;
 @property(nonatomic, readonly) UIScrollView *list;
+@property(nonatomic, readonly) UIView *shadow;
 @property(nonatomic, readonly) NSArray<_UIContextMenuCell *> *cells;
 @property(nonatomic, readonly) CGFloat wanted;  // height of all rows
 @property(nonatomic) BOOL shaded;
@@ -163,6 +164,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)simMaterial { if (!_glass)  SIMSetMaterial(_card.layer, SR_MATERIAL_REGULAR, self.traitCollection, YES); }
+- (UIView *)shadow { return _shadow; }
 - (void)setShaded:(BOOL)s { _shaded = s; _shadow.hidden = !s; }
 - (void)collect:(UIMenu *)m into:(NSMutableArray<NSMutableArray *> *)groups {
   for (UIMenuElement *e in m.children) {
@@ -525,7 +527,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   Spring(^{
     v.frame = CGRectMake(row.origin.x, y, kWidth, h);
     [v layoutIfNeeded];
-    under.list.alpha = 0.5;
+    under.list.alpha = 0.5; under.shadow.alpha = 0.5;  // measured
     [self sink:under to:Glass() ? 0.97 : 0.967];
   }, nil);
 }
@@ -545,7 +547,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   under.userInteractionEnabled = YES;
   v.userInteractionEnabled = NO;
   [UIView animateWithDuration:0.25 animations:^{
-    under.list.alpha = 1;
+    under.list.alpha = 1; under.shadow.alpha = 1;
     [self sink:under to:1];
     v.frame = [c convertRect:c.bounds toView:self];
     [v layoutIfNeeded];
