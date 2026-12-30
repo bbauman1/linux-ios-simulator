@@ -17,13 +17,15 @@ static void ReplyTree(simlink *link, int64_t id) {
 }
 
 // With SIM_FRAME_TIMES set to a number, prints medians and the slowest frame after every so many drawn frames, in milliseconds.
+// Drawing goes on beside the layout of the next frame. "send" is how long the app then still waited for it, and "whole" is layout
+// and that wait, which is how soon one frame can follow the other.
 static int CompareTimes(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return d < 0 ? -1 : d > 0; }
 static void FrameTimes(double layout, double draw, double send) {
   static int every = -1, n;
   static double t[4][1000];
   if (every < 0) { const char *e = getenv("SIM_FRAME_TIMES"); every = e ? MIN(MAX(atoi(e), 0), 1000) : 0; }
   if (!every) return;
-  double v[4] = {layout, draw, send, layout + draw + send};
+  double v[4] = {layout, draw, send, layout + send};
   for (int i = 0; i < 4; i++) t[i][n] = v[i] * 1000;
   if (++n < every) return;
   for (int i = 0; i < 4; i++) qsort(t[i], (size_t)n, sizeof(double), CompareTimes);
@@ -41,6 +43,12 @@ static BOOL LandscapeOnly(NSString *device) {
 }
 
 static simlink *gLink;
+static void *Memory(int32_t width, int32_t height) { return simlink_begin_frame(gLink, width, height); }
+static double gDrawStart, gDrawTime;  // of the last frame; the main thread looks after waiting for it
+static void Drawn(void *link) {
+  gDrawTime = SIMNow() - gDrawStart;
+  simlink_end_frame(link);
+}
 static void AskToTurn(BOOL landscape) { simlink_ask_to_turn(gLink, landscape); }
 
 int SIMRunWithViewer(NSString *principal, NSString *delegate) {
@@ -64,6 +72,7 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
     int more;
     while ((more = simlink_next(link, &e)) == 1) {
       quiet = 0;
+      if (e.request_id) sr_drawing_wait();  // an answer comes after the frames before it
       switch (e.type) {
         case SIMLINK_CONFIGURE:
           if (started) break;
@@ -105,21 +114,17 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
           if (e.request_id && !simlink_serve(link, &e)) simlink_reply_error(link, e.request_id, "not supported by UIKit yet");
       }
     }
-    if (more < 0) return 0;
+    if (more < 0) { sr_drawing_wait(); return 0; }
     if (started) {
       double t0 = SIMNow();
       SIMFrame();
       double t1 = SIMNow();
       // Straight into the memory that the viewer reads.
-      SrSurface *s = SIMScreenSurface();
-      int32_t width = sr_surface_pixel_width(s), height = sr_surface_pixel_height(s);
-      sr_surface_set_pixels(s, simlink_begin_frame(link, width, height), (int64_t)width * 4);
-      BOOL drew = SIMRender();
-      if (drew) {
-        double t2 = SIMNow();
-        simlink_end_frame(link);
-        FrameTimes(t1 - t0, t2 - t1, SIMNow() - t2);
-      }
+      sr_drawing_wait();
+      double t2 = SIMNow(), drawTime = gDrawTime;
+      gDrawStart = t2;
+      BOOL drew = SIMRenderStart(Memory, Drawn, link);
+      if (drew) FrameTimes(t1 - t0, drawTime, SIMNow() - t1);
       quiet = drew || SIMFiniteAnimations > 0 || !SIMFrameWorkIsIdle() ? 0 : quiet + 1;
       // The second one also has what the main queue and timers did after the first.
       if (quiet > 1) {

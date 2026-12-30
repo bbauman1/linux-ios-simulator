@@ -96,7 +96,7 @@ template <class T, access A = access::sample> struct texture2d : tm_texture<T> {
   using typename B::T4;
   T4 sample(const sampler &s, float2 at) const { return tm_now.levels || (this->t && this->t->swizzled) ? B::look(s, {at.x, at.y, 0}, 0, {}) : B::convert(tm_sample(this->t, s.v, at, 0)); }
   template <class O, class... More> T4 sample(const sampler &s, float2 at, O o, More... more) const { return B::look(s, {at.x, at.y, 0}, 0, {o, more...}); }
-  T4 gather(const sampler &s, float2 at, int2 offset = 0, component c = component::x) const { return B::convert(tm_look_gather(this->t, s.v, at, 0, {offset.x, offset.y, 0}, (int)c)); }
+  T4 gather(const sampler &s, float2 at, int2 offset = 0, component c = component::x) const { return B::convert(tm_look_gather(this->t, s.v, at, 0, int3{offset.x, offset.y, 0}, (int)c)); }
   T4 read(uint2 p, uint l = 0) const { return B::load(p.x, p.y, 0, 0, l); }
   T4 read(ushort2 p, ushort l = 0) const { return B::load(p.x, p.y, 0, 0, l); }
   void write(T4 c, uint2 p, uint l = 0) const { B::store(c, p.x, p.y, 0, 0, l); }
@@ -108,7 +108,7 @@ template <class T, access A = access::sample> struct texture2d_array : tm_textur
   using B = tm_texture<T>;
   using typename B::T4;
   template <class... O> T4 sample(const sampler &s, float2 at, uint slice, O... o) const { return B::look(s, {at.x, at.y, 0}, slice, {o...}); }
-  T4 gather(const sampler &s, float2 at, uint slice, int2 offset = 0, component c = component::x) const { return B::convert(tm_look_gather(this->t, s.v, at, slice, {offset.x, offset.y, 0}, (int)c)); }
+  T4 gather(const sampler &s, float2 at, uint slice, int2 offset = 0, component c = component::x) const { return B::convert(tm_look_gather(this->t, s.v, at, slice, int3{offset.x, offset.y, 0}, (int)c)); }
   T4 read(uint2 p, uint slice, uint l = 0) const { return B::load(p.x, p.y, 0, slice, l); }
   T4 read(ushort2 p, ushort slice, ushort l = 0) const { return B::load(p.x, p.y, 0, slice, l); }
   void write(T4 c, uint2 p, uint slice, uint l = 0) const { B::store(c, p.x, p.y, 0, slice, l); }
@@ -189,7 +189,7 @@ template <class T, access A = access::sample> struct depth2d : tm_texture<T> {
   using typename B::T4;
   template <class... O> T sample(const sampler &s, float2 at, O... o) const { return B::look(s, {at.x, at.y, 0}, 0, {o...}).x; }
   template <class... O> T sample_compare(const sampler &s, float2 at, float reference, O... o) const { return B::compare(s, at, 0, reference, {o...}); }
-  T4 gather(const sampler &s, float2 at, int2 offset = 0) const { return B::convert(tm_look_gather(this->t, s.v, at, 0, {offset.x, offset.y, 0}, 0)); }
+  T4 gather(const sampler &s, float2 at, int2 offset = 0) const { return B::convert(tm_look_gather(this->t, s.v, at, 0, int3{offset.x, offset.y, 0}, 0)); }
   T read(uint2 p, uint l = 0) const { return B::load(p.x, p.y, 0, 0, l).x; }
   T read(ushort2 p, ushort l = 0) const { return B::load(p.x, p.y, 0, 0, l).x; }
   uint get_width(uint l = 0) const { return B::width(l); }

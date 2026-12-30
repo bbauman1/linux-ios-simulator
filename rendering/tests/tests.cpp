@@ -2326,6 +2326,53 @@ static void faint_groups() {
         CHECK(worst <= 2 && got[0].at(100, 90)[3] > 90);
     }
 }
+static void faint_parts_anywhere() {
+    // The same drawing with opacity, directly and in recordings that lie elsewhere, and moved. All look the same.
+    // `nested` 1: inside another faint layer, 2: faint through a mask that is one rectangle.
+    for (int nested = 0; nested < 3; nested++) {
+        Pixels got[5];
+        for (int kind = 0; kind < 5; kind++) {
+            SrContext *c = sr_context_create_bitmap(200, 200, 1), *to = c;
+            sr_context_set_fill_color(c, {.2, .2, .2, 1});
+            sr_context_fill_rect(c, {{0, 0}, {200, 200}});
+            const double x = kind == 1 ? 120 : kind == 2 ? -20 : kind == 3 ? -300 : 0;  // where the recording has it
+            if (kind) to = sr_context_create_recording_rect({{x, x}, {40, 40}});
+            if (nested == 1) sr_context_set_alpha(to, .8), sr_context_begin_layer(to);
+            if (nested < 2) sr_context_set_alpha(to, .5);
+            sr_context_begin_layer(to);
+            sr_context_set_fill_color(to, {1, 1, 1, 1});
+            SrPath *p = sr_path_create();
+            const double at = kind ? x : 120;
+            sr_path_add_ellipse(p, {{at, at}, {40, 40}});
+            sr_context_draw_path(to, p, SR_DRAW_FILL);
+            sr_release(p);
+            if (nested == 2) {
+                sr_context_set_blend_mode(to, SR_BLEND_DESTINATION_IN);
+                sr_context_begin_layer(to);
+                sr_context_set_fill_color(to, {0, 0, 0, .5});
+                sr_context_fill_rect(to, {{at - 200, at - 200}, {500, 500}});
+                sr_context_end_layer(to);
+            }
+            sr_context_end_layer(to);
+            if (nested == 1) sr_context_end_layer(to);
+            if (kind) {
+                SrPicture *r = sr_context_finish_recording(to);
+                sr_context_translate(c, 120 - x, 120 - x);
+                sr_context_draw_picture(c, r);
+                sr_release(r); sr_release(to);
+            }
+            SrImage *copy = sr_context_copy_image(c);
+            got[kind] = read(copy);
+            sr_release(copy); sr_release(c);
+        }
+        for (int kind = 0; kind < 5; kind++) {
+            int worst = 0;
+            for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[kind].v[i]));
+            if (worst > 12) printf("faint_parts_anywhere %d %d: %d\n", nested, kind, worst);  // a smoothed edge may differ a little
+            CHECK(worst <= 12 && got[kind].at(140, 140)[0] > 100 && got[kind].at(140, 140)[0] < 200);
+        }
+    }
+}
 static void direct_shadows() {
     // A soft shadow or blur goes straight into the picture's pixels. Under a round clip it goes through a layer. Both look the same.
     // `kind` 0: a solid card, 1: a frame, 2: a half clear card, 3: a blurred layer. All of them cross strips and the screen's edge.
@@ -3029,6 +3076,76 @@ static void simple_masks() {
     }
     sr_release(soft);
 }
+// Pictures in soft light, and as masks, against the formulas. In a layer that isn't solid, Skia itself draws.
+static void blended_rows() {
+    const int w = 131, h = 60;
+    std::vector<uint8_t> below(w * h * 4), above(w * h * 4);
+    uint32_t seed = 5;
+    auto any = [&](int n) { seed = seed * 1664525 + 1013904223; return (int)((seed >> 8) % n); };
+    for (int solid = 0; solid < 2; solid++) for (int mode : {SR_BLEND_SOFT_LIGHT, SR_BLEND_DESTINATION_IN}) for (double alpha : {1.0, 0.6}) {
+        for (int i = 0; i < w * h; i++) {
+            const int a = any(3) ? any(256) : any(2) * 255, b = solid || i / w % 3 ? 255 : any(256);
+            for (int k = 0; k < 3; k++) above[i * 4 + k] = any(a + 1), below[i * 4 + k] = any(b + 1);
+            above[i * 4 + 3] = a, below[i * 4 + 3] = b;
+        }
+        if (mode == SR_BLEND_SOFT_LIGHT) std::fill_n(above.begin(), w * 20 * 4, 0);
+        SrImage *images[2] = {sr_image_create_rgba(below.data(), w, h, w * 4, true, 1), sr_image_create_rgba(above.data(), w, h, w * 4, true, 1)};
+        SrContext *c = sr_context_create_bitmap(w, h, 1);
+        sr_context_draw_image(c, images[0], sr_rect(0, 0, w, h));
+        sr_context_set_blend_mode(c, (SrBlendMode)mode);
+        sr_context_set_alpha(c, alpha);
+        sr_context_draw_image(c, images[1], sr_rect(0, 0, w, h));
+        SrImage *got = sr_context_copy_image(c);
+        std::vector<uint8_t> v(w * h * 4);
+        sr_image_read_rgba(got, v.data(), w * 4, true);
+        double most = 0;
+        for (int i = 0; i < w * h; i++) for (int k = 0; k < 4; k++) {
+            const double sa = above[i * 4 + 3] / 255. * alpha, s = above[i * 4 + k] / 255. * alpha, da = below[i * 4 + 3] / 255., d = below[i * 4 + k] / 255.;
+            double want = d * sa;
+            if (mode == SR_BLEND_SOFT_LIGHT) {
+                const double m = da > 0 ? d / da : 0, up = 2 * s - sa, light = 4 * d <= da ? (16 * m * m + 4 * m) * (m - 1) + 7 * m : std::sqrt(m) - m;
+                want = k == 3 ? sa + da * (1 - sa) : s * (1 - da) + d * (1 - sa) + (up <= 0 ? d * (sa + up * (1 - m)) : d * sa + da * up * light);
+            }
+            most = std::max(most, std::abs(want * 255 - v[i * 4 + k]));
+        }
+        CHECK(most <= 1.7);
+        if (most > 1.7) std::printf("blended_rows: mode %d solid %d alpha %g: %g\n", mode, solid, alpha, most);
+        for (void *o : {(void *)images[0], (void *)images[1], (void *)got, (void *)c}) sr_release(o);
+    }
+}
+// A layer with one drawing blends without a layer around it. One with an empty sublayer goes the long way, and looks the same.
+static void blending_layers() {
+    std::vector<uint8_t> v(40 * 30 * 4);
+    for (int i = 0; i < 40 * 30; i++) v[i * 4 + 3] = (i % 40) * 6, v[i * 4] = v[i * 4 + 3] / 2, v[i * 4 + 1] = v[i * 4 + 3] * (i / 40) / 30;
+    SrImage *soft = sr_image_create_rgba(v.data(), 40, 30, 160, true, 1);
+    for (int mode = SR_BLEND_MULTIPLY; mode <= SR_BLEND_EXCLUSION; mode++) for (int kind = 0; kind < 3; kind++) for (double fade : {1.0, 0.4}) {
+        SrImage *a[2];
+        for (int k = 0; k < 2; k++) {
+            SrLayer *root = box(sr_rect(0, 0, 120, 100), sr_rgba(.9, .7, .2, 1));
+            for (int i = 0; i < 6; i++) box(sr_rect(i * 20, 10, 20, 60), sr_rgba(i / 5., .3, 1 - i / 5., 1), root);
+            SrLayer *l = sr_layer_create(kind == 2 ? SR_LAYER_GRADIENT : SR_LAYER_PLAIN);
+            sr_layer_set_frame(l, sr_rect(10.3, 5.6, 90, 80));
+            sr_layer_set_number(l, SR_BLEND_MODE, mode), sr_layer_set_number(l, SR_OPACITY, fade), sr_layer_set_number(l, SR_CORNER_RADIUS, 12);
+            const double c[8] = {.2, .8, .4, 1, .9, .1, .5, .3};
+            if (kind == 0) sr_layer_set_color(l, SR_BACKGROUND_COLOR, sr_rgba(.3, .8, .6, .7));
+            if (kind == 1) sr_layer_set_image(l, soft);
+            if (kind == 2) sr_layer_set(l, SR_GRADIENT_COLORS, c, 8);
+            if (k) box(sr_rect(0, 0, 0, 0), none, l);
+            sr_layer_insert(root, l, -1);
+            SrSurface *s = sr_surface_create(120, 100, 2);
+            sr_surface_render(s, root, 0, sr_rgba(1, 1, 1, 1));
+            a[k] = sr_surface_copy_image(s);
+            for (void *o : {(void *)l, (void *)root, (void *)s}) sr_release(o);
+        }
+        const auto p = read(a[0]).v, q = read(a[1]).v;
+        int most = 0;
+        for (size_t i = 0; i < p.size(); i++) most = std::max(most, std::abs(p[i] - q[i]));
+        CHECK(most <= 4);
+        if (most > 4) std::printf("blending_layers: mode %d kind %d fade %g: %d\n", mode, kind, fade, most);
+        sr_release(a[0]), sr_release(a[1]);
+    }
+    sr_release(soft);
+}
 static void own_memory() {
     const SrColor white = sr_rgba(1, 1, 1, 1);
     const int w = 600, h = 800, stride = w * 4 + 64;
@@ -3076,6 +3193,46 @@ static void own_memory() {
     sr_release(plain);
     sr_release(root);
 }
+// The straight sides of a tall frame are worked out once and repeated. A short one, where they aren't, has the same corners.
+static void tall_frames() {
+    uint32_t seed = 11;
+    auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
+    int wrong = 0, empty = 0;
+    for (int scene = 0; scene < 60; scene++) {
+        const int w = 200, h = 1300, more = 1 + (int)any(100, 1100), low = 62;
+        const double x = any(-20, 60), y = any(0, 4), width = any(40, 180), height = any(50, 57), corner = any(3, 20), line = any(1.5, 6), solid = any(0, 1) < .5 ? 1 : .6;
+        std::vector<uint8_t> pixels[2] = {std::vector<uint8_t>(w * h * 4), std::vector<uint8_t>(w * h * 4)};
+        for (int tall = 0; tall < 2; tall++) {
+            SrContext *c = scene % 2 ? sr_context_create_frame_on(pixels[tall].data(), w, h, w * 4, 1) : sr_context_create_bitmap_on(pixels[tall].data(), w, h, w * 4, SR_PIXELS_RGBA, 1);
+            SrPath *p = sr_path_create();
+            const SrRect r = sr_rect(x, y, width, height + (tall ? more : 0));
+            sr_path_add_rounded_rect(p, r, corner, corner);
+            sr_context_set_fill_color(c, sr_rgba(.8, .3, .1, solid));
+            sr_context_set_stroke_color(c, sr_rgba(.1, .3, .8, solid));
+            sr_context_set_line_width(c, line);
+            if (scene % 3 == 0) sr_context_draw_path(c, p, SR_DRAW_STROKE);
+            else {
+                sr_path_add_rounded_rect(p, sr_rect(x + line, y + line, width - 2 * line, r.size.height - 2 * line), corner / 2, corner / 2);
+                if (scene % 3 == 1) sr_context_draw_path(c, p, SR_DRAW_EVEN_ODD);
+                else sr_context_clip_path(c, p, true), sr_context_fill_rect(c, sr_rect(0, 0, w, h));
+            }
+            sr_context_flush(c);
+            sr_release(c);
+            sr_release(p);
+        }
+        // Down to the middle of the short one, its middle row again and again, and the rest
+        bool any_pixel = false;
+        for (int i = 0; i < low + more; i++) {
+            const uint8_t *a = &pixels[1][i * w * 4], *b = &pixels[0][(i < 27 ? i : i < 27 + more ? 27 : i - more) * w * 4];
+            for (int k = 0; k < w * 4; k++) wrong += std::abs(a[k] - b[k]) > 4, any_pixel |= b[k] != 0;
+        }
+        empty += !any_pixel;
+    }
+    // Skia itself is off in a pixel here and there.
+    if (wrong > 30) std::printf("tall frames: %d wrong\n", wrong);
+    CHECK(wrong <= 30);
+    CHECK(empty == 0);
+}
 // What is blurred or recolored behind a layer, inside something that fades: half of it, mixed with what is there.
 static void backdrop_in_a_fade() {
     const double grey[20] = {0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 1, 0};
@@ -3105,7 +3262,7 @@ int main() {
     ios_font_names();
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks();
+    tall_frames(); plus_darker(); smaller_pictures(); faint_groups(); faint_parts_anywhere(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks(); blended_rows(); blending_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

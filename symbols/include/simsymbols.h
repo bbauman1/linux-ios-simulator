@@ -34,14 +34,15 @@ typedef struct {
     double width, height;    // UIImage.size, before rounding to whole pixels
     double baseline;         // from the bottom edge up to the text baseline; UIImage.baselineOffsetFromBottom
     SimSymbolMatch match;
-    int32_t layer_count;     // 2 for names ending in .circle, .square and so on (the shape is behind) and for names with a
-                             // badge (the badge is in front), otherwise 1
+    int32_t layer_count;     // 2 for names ending in .circle, .square and so on (the shape is behind), for names with a badge
+                             // or a slash (in front), and for some with a variable value. person.3.sequence has 3, others 1
+    int32_t variable_steps;  // how many parts a variable value turns on one by one, or 0 if it changes nothing
     bool nonzero;            // fill with the nonzero rule: an app's own symbol
     struct {                 // private
         const void *glyph;
         double glyph_scale, glyph_x, glyph_y;
         double scale, x, y, stroke;
-        int32_t enclosure;
+        int32_t enclosure, steps_on, third;
     } impl;
 } SimSymbol;
 
@@ -61,6 +62,16 @@ typedef void (*SimSymbolVisitor)(void *user, int32_t element, const SimSymbolPoi
 // with white. Nothing is visited for a badge without a sign, such as a dot or a key, or without a badge.
 enum { SIM_SYMBOL_BADGE_SIGN = -2 };
 SIM_SYMBOL_API void sim_symbol_visit(const SimSymbol *, int32_t layer, SimSymbolVisitor, void *user);
+
+// A variable value from 0 to 1, as in Image(systemName: "wifi", variableValue: 0.5). Afterwards sim_symbol_visit leaves out the
+// parts that are off, and sim_symbol_visit_off visits only those: draw them in the same colour at SIM_SYMBOL_OFF_OPACITY.
+#define SIM_SYMBOL_OFF_OPACITY 0.3
+SIM_SYMBOL_API void sim_symbol_set_value(SimSymbol *, double value);
+SIM_SYMBOL_API void sim_symbol_visit_off(const SimSymbol *, int32_t layer, SimSymbolVisitor, void *user);
+
+// Which palette colour a layer takes: 0, 1 or 2 for the first, second or third. With two colours the third is the second.
+// Hierarchical rendering uses the tint at 100%, 50% and 25%. A solid shape behind a mark takes the third.
+SIM_SYMBOL_API int32_t sim_symbol_layer_level(const SimSymbol *, int32_t layer);
 
 typedef struct {
     // UIImage.alignmentRectInsets, before rounding. The rectangle is one text line high, so top and bottom are often negative.

@@ -57,6 +57,7 @@ function connect(delay = 500) {
   };
   current.onmessage = ({ data }) => {
     if (typeof data !== "string") {
+      if (isSound(data)) return playSound(data);
       drawing = drawing.then(() => drawFrame(data)).catch(console.error).then(() => {
         if (current === socket) send({ type: "ack" });
       });
@@ -94,10 +95,14 @@ function decodeVideo(data, key) {
   });
 }
 
-async function drawFrame(buffer) {
+/** What a binary message says about itself, and where the rest of it begins. */
+function readHead(buffer) {
   const length = new DataView(buffer).getUint32(0, true);
-  const { kind, key, width, height, steps } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)));
-  let offset = 4 + length;
+  return [JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length))), 4 + length];
+}
+
+async function drawFrame(buffer) {
+  let [{ kind, key, width, height, steps }, offset] = readHead(buffer);
   if (kind === "video") {
     const frame = await decodeVideo(new Uint8Array(buffer, offset), key);
     context.drawImage(frame, 0, 0, canvas.width, canvas.height);
@@ -139,6 +144,74 @@ async function drawFrame(buffer) {
   });
   refreshTreeSoon();
 }
+
+// ---- Sound ----
+
+/** In seconds. Sound waits this long, so that a block that comes a little late still fits. */
+const SOUND_DELAY = 0.08;
+let audio = null;
+let volume = null;
+let soundOffset = null; // from the app's clock to the page's
+let soundEnd = 0;
+let muted = localStorage.getItem("muted") === "true";
+
+/** Browsers only allow sound after the first click on a page. */
+const blocked = () => audio !== null && audio.state !== "running";
+function showMuted() {
+  $("mute").textContent = muted || blocked() ? "Unmute" : "Mute";
+}
+function setMuted(next) {
+  muted = next;
+  localStorage.setItem("muted", muted);
+  if (volume) volume.gain.value = muted ? 0 : 1;
+  showMuted();
+}
+$("mute").addEventListener("click", () => {
+  setMuted(!muted && !blocked());
+  audio?.resume();
+});
+showMuted();
+
+// Sound goes on while pictures are being drawn, so these messages don't wait for them.
+const isSound = (buffer) => readHead(buffer)[0].kind === "sound";
+
+function playSound(buffer) {
+  const [{ time, rate }, start] = readHead(buffer);
+  if (!audio) {
+    audio = new AudioContext({ sampleRate: rate, latencyHint: "interactive" });
+    volume = audio.createGain();
+    volume.connect(audio.destination);
+    volume.gain.value = muted ? 0 : 1;
+    audio.onstatechange = showMuted;
+    showMuted();
+  }
+  if (blocked()) {
+    audio.resume();
+    if (!muted && !navigator.userActivation?.hasBeenActive) notice("This app plays sound. Click anywhere to hear it.");
+    soundOffset = null;
+    return;
+  }
+  const samples = new Int16Array(buffer.slice(start));
+  const block = audio.createBuffer(2, samples.length / 2, rate);
+  for (const channel of [0, 1]) {
+    const to = block.getChannelData(channel);
+    for (let i = 0; i < to.length; i++) to[i] = samples[i * 2 + channel] / 32768;
+  }
+  const now = audio.currentTime;
+  let at = time / 1000 + soundOffset;
+  if (soundOffset === null || at < now || at > now + 0.5) {
+    soundOffset = now + SOUND_DELAY - time / 1000;
+    at = now + SOUND_DELAY;
+  }
+  // Blocks that follow each other are joined exactly.
+  if (Math.abs(at - soundEnd) < 0.002) at = soundEnd;
+  const source = audio.createBufferSource();
+  source.buffer = block;
+  source.connect(volume);
+  source.start(at);
+  soundEnd = at + block.duration;
+}
+for (const name of ["pointerdown", "keydown"]) document.addEventListener(name, (event) => { if (event.target !== $("mute")) audio?.resume(); }, true);
 
 function setStatus(text, bad = false) {
   $("status").textContent = text;

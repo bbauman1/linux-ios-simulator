@@ -32,7 +32,7 @@ BADGES = {  # name: (icon, on a disc?)
     "plus": ("plus", True), "minus": ("minus", True), "checkmark": ("check", True), "xmark": ("x", True),
     "questionmark": ("question-mark", True), "exclamationmark": ("exclamation-mark", True),
     "ellipsis": ("dots-three", True), "clock": ("clock", False), "key": ("key", False), "moon": ("moon", False),
-    "gearshape": ("gear", False), "shield.checkmark": ("shield-check", False), "mic": ("microphone", False),
+    "gearshape": ("gear", False), "gear": ("gear", False), "shield.checkmark": ("shield-check", False), "mic": ("microphone", False),
     "person.crop": ("user", False), ".": (None, True),
 }
 
@@ -182,7 +182,7 @@ def recipe(text, weight):
             path = fitted(path, *map(float, value.split(",")))
             continue
         if key in ("over", "front"):
-            icon, _, place = value.partition("@")
+            icon, _, place = value.rpartition("@") if "@" in value else (value, "", "")
             # Solid icons get a solid second icon, unless it is marked "-".
             icon = icon[1:] if icon.startswith("-") else icon.replace("^", "!^", 1) if solid and "^" in icon else \
                 icon + "!" if solid else icon
@@ -192,14 +192,17 @@ def recipe(text, weight):
             path = own.layered(mark, path, sign=icon.startswith(("own:back_badge", "own:warning_badge"))) if key == "front" else own.union(path, mark)
             continue
         if key == "with":
-            icon, _, place = value.partition("@")
+            icon, _, place = value.rpartition("@") if "@" in value else (value, "", "")
             mark = placed(icon, place, weight)
             path = (own.subtract if solid else own.union)(path, mark)
+            continue
+        if key == "round":
+            path = own.rounded(path, float(value), weight)
             continue
         if key == "half":
             x, y, w, h = {"left": (0, 0, 128, 256), "right": (128, 0, 128, 256),
                           "top": (0, 0, 256, 128), "bottom": (0, 128, 256, 128)}[value]
-            half = own.combine(recipe(base + "!", weight), own.round_rect(x, y, w, h, 0.01), PathOp.INTERSECTION)
+            half = own.combine(recipe("|".join([base + "!", *(c for c in changes if c.startswith("round="))]), weight), own.round_rect(x, y, w, h, 0.01), PathOp.INTERSECTION)
             path = own.union(path, half)
             continue
         if key == "badge":
@@ -239,7 +242,7 @@ def slashed(path, w):
     clear = min(0.8 * w, 13)  # the gap on one side of the line
     move = (w + clear) / 2 / math.sqrt(2)
     gap = own.polyline((x - h + move, y - h - move), (x + h + move, y + h - move))
-    return own.union(own.subtract(own.subtract(path, own.stroke(line, w)), own.stroke(gap, clear)), own.stroke(line, w))
+    return own.layered(own.stroke(line, w), own.subtract(own.subtract(path, own.stroke(line, w)), own.stroke(gap, clear)))
 
 
 def fitted(path, cx, cy, size):
@@ -248,14 +251,26 @@ def fitted(path, cx, cy, size):
     return path.transform(k, 0, 0, k, cx - k * (l + r) / 2, cy - k * (t + b) / 2)
 
 
-def badged(path, badge, weight):
+def corner_of(name):
+    """Which corner a badge is in on iOS: the alignment insets leave out the side where it sticks out."""
+    plain = name.replace(".fill", "")
+    _, _, _, top, left, bottom, right = MEASURED.get(plain) or MEASURED.get(plain.replace(".badge", ".fill.badge")) or [0] * 7
+    return ("left" if left > right + 1 else "right") + ("top" if right > left + 1 and top > bottom + 3 else "")
+
+
+def badged(path, badge, weight, corner="right"):
+    if corner == "left":  # the badge itself is not mirrored
+        whole = badged(path.transform(-1, 0, 0, 1, 256, 0), badge, weight, "low")
+        mark, rest = (part.transform(-1, 0, 0, 1, 256, 0) for part, _, _ in whole.parts)
+        l, _, rt, _ = mark.bounds
+        return own.layered(mark.transform(-1, 0, 0, 1, l + rt, 0), rest, whole.sign)
     icon, on_disc = BADGES[badge]
     if badge == ".":
         l, t, r, b = path.bounds
-        x, y = min(r - 20, 208), max(t + 20, 48)
+        x, y = min(r - 20, 208), b - 20 if corner == "low" else max(t + 20, 48)
         return own.layered(own.disc(x, y, 34), own.subtract(path, own.disc(x, y, 50)))
     l, t, r, b = path.bounds
-    x, y, radius, gap = r - 14, b - 18, 48, 13
+    x, y, radius, gap = r - 14, t + 18 if corner == "righttop" else b - 18, 48, 13
     if on_disc:
         mark = fitted(phosphor(icon, 24 + weight / 2, False), x, y, 48)
         return own.layered(own.subtract(own.disc(x, y, radius), mark), own.subtract(path, own.disc(x, y, radius + gap)), sign=True)
@@ -263,9 +278,172 @@ def badged(path, badge, weight):
     return own.layered(mark, own.subtract(own.subtract(path, mark), own.stroke(mark, 2 * gap)), sign=badge in ("clock", "shield.checkmark"))
 
 
+def across(b): return b[2] - b[0]
+def middle(b): return (b[0] + b[2]) / 2
+def height(b): return (b[1] + b[3]) / 2
+def beside(b): return abs(middle(b))
+def turn(b): return math.atan2(middle(b), -height(b)) % math.tau * 57 // 1  # clockwise from the top
+def then(first, key): return lambda b: -999 if first(b) else key(b)
+wide = lambda b: across(b) > 180
+
+# Icons that a variable value fills step by step. name -> (key, fixed): the separate shapes of the drawing are ordered by
+# key(bounds from the centre), shapes with nearly the same key belong together, and the first `fixed` groups never change.
+# The names and the opacity were measured on iOS (measure-layers.swift). Which end starts is our guess.
+VARIABLE = {
+    "airplayaudio": (lambda b: -b[1], 1), "antenna.radiowaves.left.and.right": (beside, 1),
+    "applewatch.radiowaves.left.and.right": (beside, 2), "badge.plus.radiowaves.forward": (middle, 0),
+    "badge.plus.radiowaves.right": (middle, 0), "bell.and.waves.left.and.right": (beside, 1),
+    "camera.metering.center.weighted": (then(wide, beside), 1), "cellularbars": (middle, 0), "chart.bar": (middle, 0),
+    "chart.dots.scatter": (then(wide, middle), 1), "cursorarrow.click.2": (lambda b: abs(middle(b) + height(b)), 1),
+    "dot.radiowaves.left.and.right": (beside, 0), "dot.radiowaves.right": (middle, 0), "dot.radiowaves.up.forward": (across, 0),
+    "ellipsis": (middle, 0), "ellipsis.bubble": (then(wide, middle), 1), "ellipsis.message": (then(wide, middle), 1),
+    "ellipsis.rectangle": (then(wide, middle), 1), "humidity": (lambda b: b[1], 1), "iphone.radiowaves.left.and.right": (beside, 1),
+    "livephoto": (lambda b: max(math.hypot(middle(b), height(b)), 0 if math.hypot(middle(b), height(b)) > 5 else across(b) / 2), 0),
+    "person.3.sequence": (lambda b: (middle(b) > -40) * 50 + (middle(b) > 80) * 50, 0), "person.wave.2": (lambda b: b[2], 1),
+    "rainbow": (across, 0), "rays": (turn, 0), "slowmo": (turn, 0),
+    "rectangle.and.pencil.and.ellipsis": (then(lambda b: across(b) > 60, middle), 1), "shareplay": (beside, 1),
+    "shower": (then(wide, height), 1), "speaker.3": (lambda b: b[2], 1), "speaker.wave.1": (lambda b: b[2], 1),
+    "speaker.wave.2": (lambda b: b[2], 1), "speaker.wave.3": (lambda b: b[2], 1),
+    "square.3.layers.3d": (lambda b: -height(b), 0), "square.stack.3d.up": (lambda b: -height(b), 0),
+    "square.3.stack.3d": (lambda b: -height(b), 0),
+    "square.stack.3d.down.dottedline": (lambda b: -50 * ((middle(b) > 0) + (middle(b) > 50)), 0),
+    "square.stack.3d.down.right": (lambda b: -middle(b), 0),
+    "square.stack.3d.forward.dottedline": (lambda b: -50 * ((middle(b) > 0) + (middle(b) > 50)), 0),
+    "touchid": (lambda b: across(b) * (b[3] - b[1]) / 99, 0), "video.badge.waveform": (middle, 0), "wand.and.rays": (then(wide, middle), 1),
+    "water.waves": (lambda b: -height(b), 0), "wave.3.left": (lambda b: b[3] - b[1], 0), "wave.3.right": (lambda b: b[3] - b[1], 0),
+    "waveform": (middle, 0), "waveform.badge.mic": (middle, 0), "waveform.badge.plus": (middle, 0),
+    "wifi": (lambda b: max(-height(b), -30), 0), "wifi.router": (then(lambda b: height(b) > 40, lambda b: -height(b)), 1),
+}
+# iOS has fewer steps than our drawing has groups: some turn on together.
+STEPS = {"chart.dots.scatter": 4, "slowmo": 12, "touchid": 6}
+# The dots are holes in these, and holes can't be dimmed.
+NOT_VARIABLE = {"ellipsis.bubble.fill", "ellipsis.message.fill", "ellipsis.rectangle.fill"}
+
+
+def separate(path):
+    """The shapes that don't touch each other, each with its holes."""
+    contours = []
+    for contour in path.contours:
+        shape = own.Path()
+        shape.addPath(contour)
+        contours.append(shape)
+    shapes = []
+    for contour in sorted(contours, key=lambda c: -abs(c.area)):
+        point = next(iter(contour))[1][0]
+        home = [s for s in shapes if s[0].contains(point) and not any(hole.contains(point) for hole in s[1:])]
+        home[-1].append(contour) if home else shapes.append([contour])
+    return shapes
+
+
+def varied(path, key, fixed, name):
+    parts = list(getattr(path, "parts", None) or [(path, 0, 0)])
+    # With a badge, the waves are either the badge itself or everything else.
+    at = 0 if name.startswith("video.badge") else len(parts) - 1
+    whole, layer, _ = parts[at]
+    keyed = sorted(((key([v - 128 for v in s[0].bounds]), i, s) for i, s in enumerate(separate(whole))), key=lambda k: k[:2])
+    groups, last = [], None
+    for value, _, shape in keyed:
+        if last is None or value - last > 6:
+            groups.append(own.Path())
+        last = value
+        for contour in shape:
+            groups[-1].addPath(contour)
+    share = LAYERS.get(name, [1, 0, 0])
+    made = []
+    for i, group in enumerate(groups):
+        step = max(0, i + 1 - fixed)
+        if name in STEPS:
+            step = math.ceil(step * STEPS[name] / (len(groups) - fixed))
+        made.append((group, layer, step))
+    if len(parts) == 1 and share[0] < 1:
+        if share[2] and name.startswith("person.3"):
+            made = [(g, step - 1, step) for g, _, step in made]
+        else:
+            # Which of the two is the front layer on iOS: compare how much ink each has.
+            ink = lambda p: sum(abs(own.union(q).area) for q in p)
+            still = ink(g for g, _, step in made if not step)
+            part = still / (still + ink(g for g, _, step in made if step))
+            first = abs(part - share[0]) <= abs(1 - part - share[0])
+            made = [(g, int(bool(step) == first), step) for g, _, step in made]
+    return own.assembled(parts[:at] + made + parts[at + 1:], getattr(path, "sign", False))
+
+
+def nets(shapes):
+    """How much ink each shape has."""
+    return [abs(s[0].area) - sum(abs(c.area) for c in s[1:]) for s in shapes]
+
+
+def split_rule(path, share):
+    """How to split a drawing in two layers so that the front one has the share of the ink it has on iOS, or None."""
+    if getattr(path, "parts", None):
+        return None
+    shapes = separate(path)
+    ink = nets(shapes)
+    if share[2] > share[1]:
+        # The mark on a solid shape: its holes, and what is in them.
+        marks = sum(abs(c.area) for c in shapes[0][1:])
+        whole = sum(ink) + marks
+        inner = sum(ink[i] for i in in_holes(shapes))
+        return "mark" if marks and abs((marks - inner) / whole - share[0]) < 0.06 else None
+    fits = []
+    for rule in ("inside", "small", "big"):
+        front = front_shapes(shapes, rule)
+        if front and len(front) < len(shapes):
+            fits.append((abs(sum(ink[i] for i in front) / sum(ink) - share[0]), rule))
+    return min(fits)[1] if fits and min(fits)[0] < 0.07 else None
+
+
+def in_holes(shapes):
+    return [i for i, s in enumerate(shapes) if i and any(hole.contains(next(iter(s[0]))[1][0]) for hole in shapes[0][1:])]
+
+
+def front_shapes(shapes, rule):
+    if rule == "big":
+        return [0]
+    if rule == "small":
+        return list(range(1, len(shapes)))
+    l, t, rt, b = shapes[0][0].bounds
+    return [i for i, s in enumerate(shapes) if i and s[0].bounds[0] >= l - 1 and s[0].bounds[1] >= t - 1
+            and s[0].bounds[2] <= rt + 1 and s[0].bounds[3] <= b + 1]
+
+
+def split_like(path, rule, model):
+    """Split at another weight, where another shape can be the biggest: take the front that is where it is in `model`."""
+    if rule == "mark":
+        return split(path, rule)
+    want = model.parts[0][0].bounds
+    options = [s for s in (split(path, r) for r in (rule, "inside", "small", "big")) if getattr(s, "parts", None)]
+    return min(options, key=lambda s: sum(abs(a - b) for a, b in zip(s.parts[0][0].bounds, want)), default=path)
+
+
+def split(path, rule):
+    shapes = separate(path)
+    front, rest = own.Path(), own.Path()
+    if rule == "mark":
+        chosen = in_holes(shapes)
+        for hole in shapes[0][1:]:
+            front.addPath(hole)
+        shapes[0] = shapes[0][:1]  # solid, with the mark on top; together, even-odd, they are the drawing with its holes
+    else:
+        chosen = front_shapes(shapes, rule)
+    for i, shape in enumerate(shapes):
+        for contour in shape:
+            (front if i in chosen else rest).addPath(contour)
+    if not list(front) or not list(rest):
+        return path
+    return own.assembled([(front, 0, 0), (rest, 1, 0)])
+
+
 def source_of(text):
     base = text.split("|")[0].rstrip("!")
     return ("this project", base.split(":")[1]) if base.startswith(("own:", "soft:")) else ("Phosphor Icons 2.1.1 (MIT)", base)
+
+
+# The share of the ink fits, but the parts are the wrong ones.
+WHOLE = {"list.dash", "list.triangle", "text.append", "character.text.justify", "person.2", "person.2.fill", "entry.lever.keypad",
+         "switch.2", "person.and.background.dotted", "sun.haze.fill", "lightbulb.2", "sunrise", "sunset", "battery.75", "battery.75percent", "play.tv"}
+MEASURED = json.loads((ROOT / "data/measurements.json").read_text())["symbols"]
+LAYERS = json.loads((ROOT / "data/layers.json").read_text())
 
 
 def read_table():
@@ -328,11 +506,23 @@ def read_table():
                     aliases = [f"{name}.badge.{badge}.fill"] if variant != name else []
                 if badge == ".":
                     aliases = []
-                key = f"badge({art},{badge})"
+                corner = corner_of(badge_name)
+                key = f"badge({art},{badge},{corner})"
                 extra = [BADGES[badge][0]] if BADGES[badge][0] else []
                 for made in (badge_name, *aliases):  # Apple uses both orders
-                    add(made, key, lambda w, art=art, badge=badge: badged(recipe(art, w), badge, w), key, stand_in,
+                    add(made, key, lambda w, art=art, badge=badge, corner=corner: badged(recipe(art, w), badge, w, corner), key, stand_in,
                         [art, "own:badge", *extra])
+    for name, (key, fixed) in VARIABLE.items():
+        for full in (name, name + ".fill"):
+            if full in icons and full not in NOT_VARIABLE:
+                art, draw, *rest = icons[full]
+                icons[full] = (f"{art}#{name}", lambda w, draw=draw, key=key, fixed=fixed, full=full: varied(draw(w), key, fixed, full), *rest)
+    for name, share in LAYERS.items():
+        if name in icons and name not in WHOLE:
+            art, draw, *rest = icons[name]
+            rule = split_rule(draw(16), share)
+            if rule:
+                icons[name] = (f"{art}/{rule}", lambda w, draw=draw, rule=rule, model=split(draw(16), rule): split_like(draw(w), rule, model), *rest)
     # Names starting with "=" are only used inside .circle and .square, and for the missing-icon picture.
     for letter in own.LETTERS:
         add("=" + letter, "=" + letter, lambda w, x=letter: own.letter(x, w), "=" + letter, False, ["own:letters"])
@@ -352,7 +542,13 @@ def encode(path):
     assert points, "empty path"
     assert all(-32768 <= v <= 32767 for v in points)
     bounds = [round(v * UNITS) for v in path.bounds]
-    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), getattr(path, "front", 0) | getattr(path, "sign", False) << 15) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
+    parts = getattr(path, "parts", None) or [(path, 0, 0)]
+    lengths = [sum(1 for _ in part) for part, _, _ in parts]
+    assert sum(lengths) == len(verbs)
+    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), len(parts) if len(parts) > 1 else 0) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
+    if len(parts) > 1:
+        for i, (length, (_, layer, step)) in enumerate(zip(lengths, parts)):
+            raw += struct.pack("<HBB", length, layer | (0x80 if i == 0 and path.sign else 0), step)
     return raw + b"\0" * (-len(raw) % 2)
 
 
@@ -431,6 +627,8 @@ def main():
         width, height, baseline, _, left, _, right = size
         # Bit 0: stand-in. Then two bits per shape: does iOS have <name>.<shape>, and with .fill?
         flags = int(stand_in)
+        share = LAYERS.get(name, (1, 0, 0))
+        flags |= (share[2] > share[1]) << 15  # the layer behind takes the third colour
         plain = name.removeprefix("=")
         checked = name in measured or name.startswith("=") and enclosed
         for i, shape in enumerate(SHAPES):
@@ -438,13 +636,13 @@ def main():
                 flags |= (not checked or full in enclosed) << (1 + 2 * i + j)
         outer = glyph(key, strokes_for(drawing(key), size))
         # Names that never appear in a shape need no second drawing.
-        inside = glyph(inner, strokes_inside(drawing(inner))) if flags >> 1 else outer
+        inside = glyph(inner, strokes_inside(drawing(inner))) if flags >> 1 & 1023 else outer
         table += struct.pack("<IHHHHHhhh", len(names), outer, inside, flags, round(width * 100),
                              round(height * 100), round(baseline * 100), round(left * 100), round(right * 100))
         names += name.encode() + b"\0"
     names += b"\0" * (-len(names) % 4)
     glyph_table = b"".join(struct.pack("<9I", *entry) for entry in glyphs)
-    header = struct.pack("<4sIII", b"SYM3", len(ordered), len(glyphs), len(names))
+    header = struct.pack("<4sIII", b"SYM4", len(ordered), len(glyphs), len(names))
     (ROOT / "data/symbols.bin").write_bytes(header + table + glyph_table + names + blob)
 
     with open(ROOT / "data/icons.tsv", "w") as out:
@@ -453,7 +651,7 @@ def main():
             extra = [i.lstrip("-").split("^")[0] for s in sources for i in re.findall(r"\|(?:with|over|front)=([^|@]+)", s)
                      if not i.isdigit()]
             extra += ["own:digits" for s in sources if re.search(r"\|with=\d", s)]
-            extra += [BADGES[b][0] for s in sources for b in re.findall(r"\|badge=([^|]+)", s)]
+            extra += [BADGES[b][0] for s in sources for b in re.findall(r"\|badge=([^|]+)", s) if BADGES[b][0]]
             seen = list(dict.fromkeys(source_of(s) for s in sources + extra))
             out.write(f"{name}\t{'stand-in' if stand_in else 'match'}\t{', '.join(s[1] for s in seen)}\t"
                       f"{'; '.join(dict.fromkeys(s[0] for s in seen))}\n")

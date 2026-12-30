@@ -46,5 +46,41 @@
 + (instancetype)styleWithShape:(UIPointerShape *)s constrainedAxes:(UIAxis)a { return [self new]; }
 + (instancetype)hiddenPointerStyle { return [self new]; }
 + (instancetype)systemPointerStyle { return [self new]; }
-- (id)copyWithZone:(NSZone *)z { return self; }
+- (instancetype)init { if ((self = [super init])) _accessories = @[]; return self; }
+- (id)copyWithZone:(NSZone *)z { UIPointerStyle *s = [[self class] new]; s.accessories = _accessories; return s; }
+@end
+#define PLACE(name, turns) const UIPointerAccessoryPosition UIPointerAccessoryPosition##name = {21, turns * M_PI_4}
+PLACE(Top, 0); PLACE(TopRight, 1); PLACE(Right, 2); PLACE(BottomRight, 3); PLACE(Bottom, 4); PLACE(BottomLeft, 5); PLACE(Left, 6); PLACE(TopLeft, 7);
+@implementation UIPointerAccessory
++ (instancetype)accessoryWithShape:(UIPointerShape *)s position:(UIPointerAccessoryPosition)p { UIPointerAccessory *a = [self new]; a->_shape = s; a->_position = p; return a; }
++ (instancetype)arrowAccessoryWithPosition:(UIPointerAccessoryPosition)p {
+  UIBezierPath *arrow = [UIBezierPath bezierPath];
+  [arrow moveToPoint:CGPointMake(0, -4)]; [arrow addLineToPoint:CGPointMake(5, 4)]; [arrow addLineToPoint:CGPointMake(-5, 4)]; [arrow closePath];
+  UIPointerAccessory *a = [self accessoryWithShape:[UIPointerShape shapeWithPath:arrow] position:p];
+  a.orientationMatchesAngle = YES;
+  return a;
+}
+- (id)copyWithZone:(NSZone *)z { UIPointerAccessory *a = [[self class] accessoryWithShape:_shape position:_position]; a.orientationMatchesAngle = _orientationMatchesAngle; return a; }
+@end
+
+@implementation UIToolTipConfiguration
++ (instancetype)configurationWithToolTip:(NSString *)t { return [self configurationWithToolTip:t inRect:CGRectNull]; }
++ (instancetype)configurationWithToolTip:(NSString *)t inRect:(CGRect)r { UIToolTipConfiguration *c = [self new]; c->_toolTip = [t copy]; c->_sourceRect = r; return c; }
+@end
+@implementation UIToolTipInteraction
+@synthesize view = _view;
+- (instancetype)init { if ((self = [super init])) _enabled = YES; return self; }
+- (instancetype)initWithDefaultToolTip:(NSString *)t { if ((self = [self init])) _defaultToolTip = [t copy]; return self; }
+- (void)willMoveToView:(UIView *)v { _view = v; }
+- (void)didMoveToView:(UIView *)v {}
+@end
+@implementation UIControl (UIToolTip)
+- (UIToolTipInteraction *)toolTipInteraction { for (id i in self.interactions) if ([i isKindOfClass:[UIToolTipInteraction class]]) return i; return nil; }
+- (NSString *)toolTip { return self.toolTipInteraction.defaultToolTip; }
+- (void)setToolTip:(NSString *)t {
+  UIToolTipInteraction *i = self.toolTipInteraction;
+  if (i && t) i.defaultToolTip = t;
+  else if (i) [self removeInteraction:i];
+  else if (t) [self addInteraction:[[UIToolTipInteraction alloc] initWithDefaultToolTip:t]];
+}
 @end

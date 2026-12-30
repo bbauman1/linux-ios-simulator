@@ -1,15 +1,21 @@
 import Foundation
 
-public struct NavigationTransitionKind: Sendable {
-    let make: @MainActor @Sendable () -> MatchKey?
-    public static var automatic: Self { Self { nil } }
-    /// The screen grows out of the view with this `matchedTransitionSource`, and goes back into it.
-    public static func zoom<ID: Hashable>(sourceID: ID, in namespace: Namespace.ID) -> Self {
-        let id = UncheckedID(value: AnyHashable(sourceID))
-        return Self { MatchKey(id: id.value, namespace: namespace) }
-    }
+public protocol NavigationTransition { @MainActor var _source: _TransitionSource? { get } }
+public struct _TransitionSource { let key: MatchKey }
+public struct AutomaticNavigationTransition: NavigationTransition, Sendable { public init() {}; public var _source: _TransitionSource? { nil } }
+/// Drawn as the usual push.
+public struct CrossFadeNavigationTransition: NavigationTransition, Sendable { public init() {}; public var _source: _TransitionSource? { nil } }
+public struct ZoomNavigationTransition: NavigationTransition, Sendable {
+    let id: UncheckedID, namespace: Namespace.ID
+    public var _source: _TransitionSource? { _TransitionSource(key: MatchKey(id: id.value, namespace: namespace)) }
 }
-private struct UncheckedID: @unchecked Sendable { let value: AnyHashable }
+extension NavigationTransition where Self == AutomaticNavigationTransition { public static var automatic: Self { .init() } }
+extension NavigationTransition where Self == CrossFadeNavigationTransition { public static var crossFade: Self { .init() } }
+extension NavigationTransition where Self == ZoomNavigationTransition {
+    /// The screen grows out of the view with this `matchedTransitionSource`, and goes back into it.
+    public static func zoom<ID: Hashable>(sourceID: ID, in namespace: Namespace.ID) -> Self { Self(id: UncheckedID(value: AnyHashable(sourceID)), namespace: namespace) }
+}
+struct UncheckedID: @unchecked Sendable { let value: AnyHashable }
 /// Where a screen says which view it grows out of. Filled while the screen is placed.
 @MainActor final class ZoomBox { var key: MatchKey?; nonisolated init() {} }
 
@@ -22,8 +28,8 @@ public struct EmptyMatchedTransitionSourceConfiguration: MatchedTransitionSource
     public func shadow(color: Color = .black.opacity(0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> Self { self }
 }
 extension View {
-    nonisolated public func navigationTransition(_ transition: NavigationTransitionKind) -> some View {
-        modifyItems { ZoomKeyItem($0, id: $1, env: $2, key: transition.make()) }
+    nonisolated public func navigationTransition<T: NavigationTransition>(_ transition: T) -> some View {
+        modifyItems { ZoomKeyItem($0, id: $1, env: $2, key: transition._source?.key) }
     }
     nonisolated public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View { zoomSource(id, namespace, 0) }
     nonisolated public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID, configuration: (EmptyMatchedTransitionSourceConfiguration) -> EmptyMatchedTransitionSourceConfiguration) -> some View {

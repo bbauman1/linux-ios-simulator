@@ -177,4 +177,83 @@ typedef void (^UITableViewCellConfigurationUpdateHandler)(__kindof UITableViewCe
 /// Copies the file into the app's own Photos folder, as UIImageWriteToSavedPhotosAlbum does with pictures.
 UIKIT_EXTERN BOOL UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(NSString *videoPath);
 UIKIT_EXTERN void UISaveVideoAtPathToSavedPhotosAlbum(NSString *videoPath, id _Nullable completionTarget, SEL _Nullable completionSelector, void *_Nullable contextInfo);
+
+#pragma mark Parts of a view to lay out in
+typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegionAdaptivityAxisNone, UIViewLayoutRegionAdaptivityAxisHorizontal, UIViewLayoutRegionAdaptivityAxisVertical } NS_SWIFT_NAME(UIViewLayoutRegion.AdaptivityAxis);
+/// The safe area, the margins or the readable width. A phone has no window buttons in its corners, so staying clear of corners changes nothing.
+@interface UIViewLayoutRegion : NSObject <NSCopying>
++ (instancetype)safeAreaLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)adaptivityAxis NS_SWIFT_NAME(safeArea(cornerAdaptation:));
++ (instancetype)marginsLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)adaptivityAxis NS_SWIFT_NAME(margins(cornerAdaptation:));
++ (instancetype)readableContentLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)adaptivityAxis NS_SWIFT_NAME(readableContent(cornerAdaptation:));
+@end
+@interface UIView (UIViewLayoutRegion)
+- (UILayoutGuide *)layoutGuideForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
+- (UIEdgeInsets)edgeInsetsForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
+- (NSDirectionalEdgeInsets)directionalEdgeInsetsForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
+@end
+
+#pragma mark Notification settings before UserNotifications
+typedef NS_OPTIONS(NSUInteger, UIUserNotificationType) { UIUserNotificationTypeNone = 0, UIUserNotificationTypeBadge = 1 << 0, UIUserNotificationTypeSound = 1 << 1, UIUserNotificationTypeAlert = 1 << 2 };
+typedef NS_ENUM(NSUInteger, UIUserNotificationActivationMode) { UIUserNotificationActivationModeForeground, UIUserNotificationActivationModeBackground };
+typedef NS_ENUM(NSUInteger, UIUserNotificationActionContext) { UIUserNotificationActionContextDefault, UIUserNotificationActionContextMinimal };
+@interface UIUserNotificationAction : NSObject <NSCopying, NSMutableCopying>
+@property(nullable, nonatomic, copy, readonly) NSString *identifier, *title;
+@property(nonatomic, readonly) UIUserNotificationActivationMode activationMode;
+@property(nonatomic, readonly, getter=isAuthenticationRequired) BOOL authenticationRequired;
+@property(nonatomic, readonly, getter=isDestructive) BOOL destructive;
+@end
+@interface UIMutableUserNotificationAction : UIUserNotificationAction
+@property(nullable, nonatomic, copy) NSString *identifier, *title;
+@property(nonatomic) UIUserNotificationActivationMode activationMode;
+@property(nonatomic, getter=isAuthenticationRequired) BOOL authenticationRequired;
+@property(nonatomic, getter=isDestructive) BOOL destructive;
+@end
+@interface UIUserNotificationCategory : NSObject <NSCopying, NSMutableCopying>
+@property(nullable, nonatomic, copy, readonly) NSString *identifier;
+- (nullable NSArray<UIUserNotificationAction *> *)actionsForContext:(UIUserNotificationActionContext)context;
+@end
+@interface UIMutableUserNotificationCategory : UIUserNotificationCategory
+@property(nullable, nonatomic, copy) NSString *identifier;
+- (void)setActions:(nullable NSArray<UIUserNotificationAction *> *)actions forContext:(UIUserNotificationActionContext)context;
+@end
+@interface UIUserNotificationSettings : NSObject
++ (instancetype)settingsForTypes:(UIUserNotificationType)types categories:(nullable NSSet<UIUserNotificationCategory *> *)categories;
+@property(nonatomic, readonly) UIUserNotificationType types;
+@property(nullable, nonatomic, copy, readonly) NSSet<UIUserNotificationCategory *> *categories;
+@end
+@interface UIApplication (UIUserNotificationSettings)
+/// Granted without a question; the app delegate hears of it in application:didRegisterUserNotificationSettings:.
+- (void)registerUserNotificationSettings:(UIUserNotificationSettings *)notificationSettings;
+@property(nullable, nonatomic, readonly) UIUserNotificationSettings *currentUserNotificationSettings;
+@end
+
+#pragma mark Old action sheets
+@class UIActionSheet;
+typedef NS_ENUM(NSInteger, UIActionSheetStyle) { UIActionSheetStyleAutomatic = -1, UIActionSheetStyleDefault = 0, UIActionSheetStyleBlackTranslucent = 1, UIActionSheetStyleBlackOpaque = 2 };
+@protocol UIActionSheetDelegate <NSObject>
+@optional
+- (void)actionSheet:(UIActionSheet *)actionSheet clickedButtonAtIndex:(NSInteger)buttonIndex;
+- (void)actionSheetCancel:(UIActionSheet *)actionSheet;
+- (void)willPresentActionSheet:(UIActionSheet *)actionSheet;
+- (void)didPresentActionSheet:(UIActionSheet *)actionSheet;
+- (void)actionSheet:(UIActionSheet *)actionSheet willDismissWithButtonIndex:(NSInteger)buttonIndex;
+- (void)actionSheet:(UIActionSheet *)actionSheet didDismissWithButtonIndex:(NSInteger)buttonIndex;
+@end
+/// From before UIAlertController, which shows it.
+@interface UIActionSheet : UIView
+- (instancetype)initWithTitle:(nullable NSString *)title delegate:(nullable id<UIActionSheetDelegate>)delegate cancelButtonTitle:(nullable NSString *)cancelButtonTitle destructiveButtonTitle:(nullable NSString *)destructiveButtonTitle otherButtonTitles:(nullable NSString *)otherButtonTitles, ... NS_REQUIRES_NIL_TERMINATION;
+@property(nullable, nonatomic, weak) id<UIActionSheetDelegate> delegate;
+@property(nonatomic, copy) NSString *title;
+@property(nonatomic) UIActionSheetStyle actionSheetStyle;
+- (NSInteger)addButtonWithTitle:(nullable NSString *)title;
+- (nullable NSString *)buttonTitleAtIndex:(NSInteger)buttonIndex;
+@property(nonatomic, readonly) NSInteger numberOfButtons;
+/// -1 when there is none.
+@property(nonatomic) NSInteger cancelButtonIndex, destructiveButtonIndex;
+@property(nonatomic, readonly) NSInteger firstOtherButtonIndex;
+@property(nonatomic, readonly, getter=isVisible) BOOL visible;
+- (void)showInView:(UIView *)view;
+- (void)showFromRect:(CGRect)rect inView:(UIView *)view animated:(BOOL)animated;
+- (void)dismissWithClickedButtonIndex:(NSInteger)buttonIndex animated:(BOOL)animated;
+@end
 NS_ASSUME_NONNULL_END

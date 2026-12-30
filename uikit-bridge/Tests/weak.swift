@@ -17,6 +17,13 @@ final class Page: UIViewController {
         view.addSubview(b)
     }
 }
+final class Tracker: UIButton {
+    static var alive = 0
+    var note = [1]
+    override init(frame: CGRect) { super.init(frame: frame); Tracker.alive += 1 }
+    required init?(coder: NSCoder) { fatalError() }
+    deinit { Tracker.alive -= 1 }
+}
 @main struct Test {
     @MainActor static func main() {
         var failed = 0
@@ -65,6 +72,14 @@ final class Page: UIViewController {
         autoreleasepool { inside?.removeFromSuperview() }
         check("gone once removed", inside == nil && shown.subviews.isEmpty)
         autoreleasepool { let l = UILabel(); made = l; check("alive", made != nil); withExtendedLifetime(l) {} }
+        // The factory method hands out an object that a pool releases later. The app's half must outlive that.
+        var tracker: Tracker? = Tracker(frame: .zero)
+        autoreleasepool { tracker = Tracker(type: .system); shown.addSubview(tracker!) }
+        check("made by a factory method", Tracker.alive == 1 && tracker?.note == [1] && tracker?.superview === shown)
+        autoreleasepool { tracker?.removeFromSuperview() }
+        check("still held", Tracker.alive == 1)
+        autoreleasepool { tracker = nil }
+        check("then freed", Tracker.alive == 0)
         check("all freed", seen == nil && page == nil && row == nil && made == nil)
         print(failed == 0 ? "weak: all passed" : "\(failed) failed")
         exit(failed == 0 ? 0 : 1)

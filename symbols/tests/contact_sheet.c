@@ -1,5 +1,5 @@
 // Draws icons to PNG sheets with the renderer, for checking by eye.
-//   contact_sheet <out.png> <columns> <weight> <mode: mono|palette|hierarchical> <name>...   ("-" reads names from stdin)
+//   contact_sheet <out.png> <columns> <weight> <mode: mono|palette|hierarchical|a variable value, such as 0.5> <name>...   ("-" reads names from stdin)
 #include "simsymbols_simrender.h"
 
 #include <stdio.h>
@@ -23,12 +23,14 @@ int main(int argc, char **argv) {
         double x = (i % columns) * cell_w, y = (i / columns) * cell_h;
         SimSymbol s;
         SimSymbolMatch match = sim_symbol_lookup(names[i], 30, atoi(argv[3]), SIM_SYMBOL_MEDIUM, &s);
+        bool valued = argv[4][0] >= '0' && argv[4][0] <= '9';
+        if (valued) sim_symbol_set_value(&s, atof(argv[4]));
         SrColor blue = sr_rgba(0, 0.45, 1, 1), ink = sr_rgba(0.1, 0.1, 0.12, 1), red = sr_rgba(0.9, 0.2, 0.2, 1);
-        SrColor palette[2] = {sr_rgba(1, 1, 1, 1), blue}, faded[2] = {blue, sr_rgba(0, 0.45, 1, 0.3)};
+        SrColor palette[3] = {sr_rgba(0.95, 0.5, 0, 1), blue, sr_rgba(0.1, 0.6, 0.3, 1)}, faded[3] = {blue, sr_rgba(0, 0.45, 1, 0.5), sr_rgba(0, 0.45, 1, 0.25)};
         const SrColor *colors = argv[4][0] == 'p' ? palette : argv[4][0] == 'h' ? faded : match == SIM_SYMBOL_MISSING ? &red : &ink;
         sr_context_save(context);
         sr_context_translate(context, x + (cell_w - s.width) / 2, y + 26 - s.height / 2);
-        sim_symbol_draw(context, &s, colors, argv[4][0] == 'm' ? 1 : 2);
+        sim_symbol_draw(context, &s, colors, argv[4][0] == 'm' || valued ? 1 : 3);
         sr_context_restore(context);
 
         SrTextAttributes attributes = sr_text_attributes_default();

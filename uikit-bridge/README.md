@@ -74,7 +74,9 @@ generated classes with an underscore. `STRUCT_CLASSES` in `generate.py` lists th
 
 **SwiftUI.** `Sources/SwiftUIHosting` is a module named `_SwiftUI_UIKit`. The compiler brings it in by itself where a file imports both
 SwiftUI and UIKit (`-enable-cross-import-overlays`, set in `out/toolchain.json`). `UIHostingController` runs a SwiftUI `ViewHost` in a UIView and
-draws with SwiftUI's own drawing code. `UIViewRepresentable` leaves room in SwiftUI's picture and puts the real view there. A SwiftUI app
+draws with SwiftUI's own drawing code. `UIViewRepresentable` leaves room in SwiftUI's picture and puts the real view there. 
+A `UIGestureRecognizerRepresentable` sits on an invisible view, which UIKit finds when a finger comes down on the SwiftUI view (`Recognizers.swift`).
+A SwiftUI app
 that imports UIKit runs inside a UIKit app as a whole, as on iOS.
 
 **Older apps.** `OldNames.swift` has the names from before Swift 4.2, which the compiler offers only to targets that build as Swift 4.
