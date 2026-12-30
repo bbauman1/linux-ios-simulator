@@ -39,7 +39,9 @@
    "branch": "swiftui/merge",
    "sha": "a58a0b6f4bffdf5b9d4b3f9de20a705c4d83bdd5",
    "title": "SwiftUI animations that start on appearing, views tilted in 3D, scenePhase, and measured controls",
-   "since": 1798656979.090324
+   "since": 1798656979.090324,
+   "ok": "a58a0b6f4bffdf5b9d4b3f9de20a705c4d83bdd5",
+   "on": "e845014e7749a87f53c9ca5a621a2ba9bf2356ff"
   },
   {
    "pr": 489,
@@ -70,7 +72,6 @@
   "by": "several machines",
   "prs": [
    460,
-   480,
    486,
    488,
    489,
@@ -79,7 +80,7 @@
    492
   ],
   "since": 1798657037.0426285,
-  "beat": 1798657582.3887908
+  "beat": 1798657591.157406
  },
  "limit": 8,
  "runs": [
@@ -94,18 +95,6 @@
    ],
    "since": 1798657037.0426285,
    "beat": 1798657575.6359925
-  },
-  {
-   "by": "236827e8",
-   "kind": "check",
-   "prs": [
-    480
-   ],
-   "shas": [
-    "a58a0b6f4bffdf5b9d4b3f9de20a705c4d83bdd5"
-   ],
-   "since": 1798657047.5223303,
-   "beat": 1798657582.388769
   },
   {
    "by": "4f6741bf",
