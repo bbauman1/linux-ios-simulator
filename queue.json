@@ -62,6 +62,13 @@
    "sha": "5c45506cf1d45068f18122ff848d411139784841",
    "title": "Add variable blurs, emitter behaviors and iOS font names, and convert Display P3 pictures faster",
    "since": 1798623815.4352522
+  },
+  {
+   "pr": 350,
+   "branch": "mapkit/imagery",
+   "sha": "a897f0103c32a80760cac9d958e15d2b3aab2cab",
+   "title": "Satellite pictures and faster maps in MapKit",
+   "since": 1798623883.2740464
   }
  ],
  "refused": {},
