@@ -8,6 +8,26 @@ public protocol _KeyValueReadable: AnyObject { func value(forKey key: String) ->
 /// An object that stands for something else in comparisons.
 public protocol _PredicateComparable { var _predicateValue: AnyHashable { get } }
 
+/// Many objects that answer as one
+public protocol _KeyValueGroup: _KeyValueReadable { var _members: [Any] { get } }
+
+/// Names for key paths. Swift knows the names of stored properties only, so each other path gets a number.
+enum KeyPathNames {
+  nonisolated(unsafe) private static var paths: [AnyKeyPath] = []
+  private static let lock = NSLock()
+  static func name(_ path: AnyKeyPath) -> String {
+    let parts = "\(path)".split(separator: ".").dropFirst()
+    if !"\(path)".contains("<"), !parts.isEmpty { return parts.map { $0.trimmingCharacters(in: ["?", "!"]) }.joined(separator: ".") }
+    return lock.withLock {
+      let i = paths.firstIndex(of: path) ?? { paths.append(path); return paths.count - 1 }()
+      return "\u{1}\(i)"
+    }
+  }
+  static func path(_ name: String) -> AnyKeyPath? { name.hasPrefix("\u{1}") ? lock.withLock { paths[Int(name.dropFirst())!] } : nil }
+}
+/// The outer value is nil if the object is of another type.
+private func _read(_ object: Any, _ path: AnyKeyPath) -> Any? { object[keyPath: path] }
+
 enum KeyValue {
   static func unwrap(_ value: Any?) -> Any? {
     guard let value, !(value is NSNull) else { return nil }
@@ -27,6 +47,11 @@ enum KeyValue {
   }
   static func value(_ object: Any?, _ key: String) -> Any? {
     guard let object = unwrap(object) else { return nil }
+    if let path = KeyPathNames.path(key) {
+      if let one = _read(object, path) { return unwrap(one) }
+      if let many = items((object as? any _KeyValueGroup)?._members ?? object) { return many.compactMap { unwrap(_read($0, path)) } }
+      return nil
+    }
     if key.lowercased() == "self" { return object }
     if let object = object as? any _KeyValueReadable { return unwrap(object.value(forKey: key)) }
     if let object = object as? [String: Any] { return unwrap(object[key]) }
@@ -132,6 +157,8 @@ open class NSExpression: NSObject, @unchecked Sendable {
   init(_ node: Node) { self.node = node }
   public init(forConstantValue value: Any?) { node = .constant(KeyValue.unwrap(value)) }
   public init(forKeyPath path: String) { node = .path(NSExpression(.object), path.split(separator: ".").map(String.init)) }
+  /// The property's name when Swift tells it, which it does for stored properties. Others are read through the key path itself.
+  public init<Root, Value>(forKeyPath path: KeyPath<Root, Value>) { node = .path(NSExpression(.object), [KeyPathNames.name(path)]) }
   public init(forVariable name: String) { node = .variable(name) }
   public init(forFunction name: String, arguments: [Any]) { node = .function(name, arguments.map { $0 as? NSExpression ?? NSExpression(forConstantValue: $0) }) }
   public init(forAggregate items: [Any]) { node = .list(items.map { $0 as? NSExpression ?? NSExpression(forConstantValue: $0) }) }
@@ -518,6 +545,10 @@ struct PredicateParser {
 
 // MARK: Sorting by name
 extension NSSortDescriptor {
+  /// For values that are not Comparable, such as optional ones and Objective-C's own. Nil comes first.
+  @_disfavoredOverload public convenience init<Root, Value>(keyPath: KeyPath<Root, Value>, ascending: Bool) {
+    self.init(keyPath: keyPath, ascending: ascending, comparator: { Operand.sortOrder(KeyValue.unwrap($0), KeyValue.unwrap($1)) })
+  }
   nonisolated(unsafe) private static let nameKey = UnsafeRawPointer(UnsafeMutablePointer<UInt8>.allocate(capacity: 1))
   private struct Box { let value: Any }
   /// The name of the property. Only for descriptors that were made with one.

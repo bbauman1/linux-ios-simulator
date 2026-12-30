@@ -1,4 +1,6 @@
 import AuthenticationServices
+import FoundationAdditions
+import LinkPresentation
 import MediaPlayer
 import UIKit
 
@@ -60,6 +62,14 @@ final class Waiter: NSObject, ASAuthorizationControllerDelegate, ASAuthorization
     let command = MPRemoteCommandCenter.shared().playCommand; let target = command.addTarget { _ in .success }; command.removeTarget(target)
     MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: "Song", MPMediaItemPropertyArtwork: MPMediaItemArtwork(boundsSize: CGSize(width: 1, height: 1)) { _ in UIImage() }]
     same(MPNowPlayingInfoCenter.default().nowPlayingInfo?.count, 2, "now playing")
-    finish("Sign in and media")
+    // A link's view, whose picture arrives later
+    let metadata = LPLinkMetadata(); metadata.url = URL(string: "https://www.example.com/a"); metadata.title = "A page"
+    let link = LPLinkView(metadata: metadata), small = link.sizeThatFits(CGSize(width: 200, height: 0))
+    check(small.width == 200 && small.height > 30 && small.height < 100, "link without a picture: \(small)")
+    let drawn = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 20)).image { UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 40, height: 20)) }
+    metadata.imageProvider = NSItemProvider(); metadata.imageProvider?.registerDataRepresentation(forTypeIdentifier: "public.png", visibility: .all) { $0(drawn.pngData(), nil); return nil }
+    link.metadata = metadata; turn(); turn()
+    check(abs(link.sizeThatFits(CGSize(width: 200, height: 0)).height - small.height - 100) < 1, "link with a picture")
+    finish("Sign in, media and links")
   }
 }

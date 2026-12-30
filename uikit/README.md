@@ -100,6 +100,12 @@ Each of these has a test in `tests/main.m`:
 - The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged, and there is no sidebar
 - `UIFindInteraction` with find and replace in text views, `UIPasteControl`, `UIFontPickerViewController` (with this machine's fonts)
   and letters beside a collection view. The looks are from memory of iOS
+- PDF files: `UIGraphicsPDFRenderer` and the `UIGraphicsBeginPDFContext…` functions, with links and document info. Each page is one
+  picture, so its text can't be selected
+- TextKit 2 (`NSTextLayoutManager`, `NSTextContentStorage`, viewport layout, selection navigation) on top of the TextKit 1 layout, all
+  text at once. Text views use TextKit 1, so their `textLayoutManager` is nil; attachments shown by a view work in both
+- `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without handles to drag or a loupe,
+  and `UIDocumentBrowserViewController` as a plain list. Hover styles, Scribble, canvas feedback and scene activation conditions are kept and do nothing
 - `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
   `UIPageControlProgress`, `UIImageReader`, unwinding through containers, and symbol effects on image views (in Swift, moving the
   whole symbol). The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service
@@ -163,7 +169,7 @@ page control and "nothing here" parts are from memory of iOS, not measured.
 ## Not yet
 
 the text caret's blinking, right-to-left
-layout, PDF and SVG images. The custom Swift compiler runs
+layout, reading PDF and SVG images. The custom Swift compiler runs
 only `01-hello-uikit` against it so far.
 
 ## Licences of what it links

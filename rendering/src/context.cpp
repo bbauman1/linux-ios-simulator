@@ -1,6 +1,7 @@
 // Images and drawing contexts.
 #include "internal.h"
 #include "heif.h"
+#include "frame.h"
 #include "glass.h"
 
 #include "include/core/SkBBHFactory.h"
@@ -251,7 +252,9 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
                 canvas->setMatrix(SkMatrix::Translate(left, top));
                 SkPixmap all, part;
                 SkIRect seen = canvas->getDeviceClipBounds().makeOffset(-(int)left, -(int)top);
-                if (canvas->isClipRect() || !scaled->peekPixels(&all)) canvas->drawImage(scaled.get(), 0, 0, SkSamplingOptions(), &paint);
+                const bool found = scaled->peekPixels(&all);
+                if (canvas->imageInfo().colorType() == kUnknown_SkColorType) seen = all.bounds();  // a recording can't be sure of its clip
+                if (canvas->isClipRect() || !found) canvas->drawImage(scaled.get(), 0, 0, SkSamplingOptions(), &paint);
                 // Skia copies pixels much faster where no curved edge of the clip is near, which it finds out for each image.
                 else if (seen.intersect(all.bounds())) for (int at = seen.top(); at < seen.bottom(); at += 32) {
                     if (!all.extractSubset(&part, SkIRect::MakeLTRB(seen.left(), at, seen.right(), std::min(seen.bottom(), at + 32)))) break;
@@ -342,12 +345,13 @@ struct SrContext : SrObject {
     };
     std::unique_ptr<SkPictureRecorder> recorder;
     sk_sp<SkSurface> surface;
+    std::unique_ptr<Frame> frame;  // for large pictures: draws on several cores, once somebody looks
     SkCanvas *canvas = nullptr;
     double scale = 1;
     std::vector<State> stack{State{}};
     State &s() { return stack.back(); }
 
-    bool turns() const { return !recorder && canvas->getLocalToDeviceAs3x3().isSimilarity(); }
+    bool turns() const { return canvas->getLocalToDeviceAs3x3().isSimilarity(); }
     sk_sp<SkImageFilter> shadow() {
         State &st = s();
         if (st.shadow.fA <= 0) return nullptr;
@@ -363,7 +367,9 @@ struct SrContext : SrObject {
         float sigma = (float)st.shadow_blur / 2 * k;
         return soft_shadow(off, sigma, st.shadow, turns());
     }
+    bool on_frame() const { return frame && canvas == frame->canvas(); }
     SkPaint paint(bool stroke = false) {
+        if (on_frame()) frame->count();
         State &st = s();
         SkPaint p;
         SkColor4f c = stroke ? st.stroke : st.fill;
@@ -454,12 +460,14 @@ struct SrContext : SrObject {
         canvas->saveLayer(&local, &g.paint);
         canvas->setMatrix(SkM44());
         if (drawable) canvas->drawDrawable(drawable.get());
+        else if (on_frame()) draw_whole(canvas, picture);
         else canvas->drawPicture(picture);
         canvas->restore();
         canvas->restore();
     }
     // Drawing that reads the pixels under it waits until the group is drawn.
     bool draw_live(std::function<void(SkCanvas *)> draw) {
+        if (on_frame()) { draw_reading(canvas, std::move(draw)); return true; }
         if (groups.empty() && !recorder) return false;
         struct Live : SkDrawable {
             std::function<void(SkCanvas *)> draw;
@@ -477,6 +485,7 @@ struct SrContext : SrObject {
 };
 bool context_draw_live(SrContext *c, std::function<void(SkCanvas *)> draw) { return c && c->draw_live(std::move(draw)); }
 SkCanvas *context_canvas(SrContext *c) { return c ? c->canvas : nullptr; }
+const Frame *context_frame(SrContext *c) { return c && c->on_frame() ? c->frame.get() : nullptr; }
 #define NEED_CANVAS(...) if (!c || !c->canvas) return __VA_ARGS__
 
 SrContext *sr_context_create_recording(SrSize size) { return sr_context_create_recording_rect({{0, 0}, size}); }
@@ -500,16 +509,18 @@ SrPicture *sr_context_finish_recording(SrContext *c) {
     c->recorder.reset();
     return p;
 }
-static SrContext *context_on(sk_sp<SkSurface> s, double scale) {
+// `own`: nobody else sees the pixels.
+static SrContext *context_on(sk_sp<SkSurface> s, double scale, bool own) {
     if (!s || !(scale > 0)) return nullptr;
     auto *c = new SrContext;
     c->surface = s;
-    c->canvas = s->getCanvas();
+    if (own && s->width() * s->height() > 250000) c->frame = Frame::make(s);
+    c->canvas = c->frame ? c->frame->canvas() : s->getCanvas();
     c->scale = scale;
     c->canvas->scale((float)scale, (float)scale);
     return c;
 }
-SrContext *sr_context_create_bitmap(int32_t w, int32_t h, double scale) { return context_on(make_surface(w, h), scale); }
+SrContext *sr_context_create_bitmap(int32_t w, int32_t h, double scale) { return context_on(make_surface(w, h), scale, true); }
 SrContext *sr_context_create_bitmap_on(void *pixels, int32_t w, int32_t h, int64_t stride, SrPixelFormat format, double scale) {
     if (!pixels || w <= 0 || h <= 0 || w > 32767 || h > 32767) return nullptr;
     SkColorType type; SkAlphaType alpha = kPremul_SkAlphaType;
@@ -526,9 +537,12 @@ SrContext *sr_context_create_bitmap_on(void *pixels, int32_t w, int32_t h, int64
     auto info = SkImageInfo::Make(w, h, type, alpha, SkColorSpace::MakeSRGB());
     if (stride < (int64_t)info.minRowBytes()) return nullptr;
     SkSurfaceProps props(0, kUnknown_SkPixelGeometry, 0.0f, 1.0f);
-    return context_on(SkSurfaces::WrapPixels(info, pixels, (size_t)stride, &props), scale);
+    return context_on(SkSurfaces::WrapPixels(info, pixels, (size_t)stride, &props), scale, false);
 }
-SrImage *sr_context_copy_image(SrContext *c) { return c && c->surface ? wrap_image(c->surface->makeImageSnapshot(), c->scale) : nullptr; }
+SrImage *sr_context_copy_image(SrContext *c) {
+    if (c && c->frame) c->frame->flush();
+    return c && c->surface ? wrap_image(c->surface->makeImageSnapshot(), c->scale) : nullptr;
+}
 
 void sr_context_save(SrContext *c) { NEED_CANVAS(); c->canvas->save(); c->stack.push_back(SrContext::State(c->s())); }
 void sr_context_restore(SrContext *c) {
@@ -738,7 +752,9 @@ void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, cons
     SkPath path = p->drawn(even_odd);
     c->canvas->save();
     c->canvas->clipPath(path, c->s().aa);
-    draw_material(c->canvas, *m, path.getBounds(), (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha));
+    const float alpha = (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha);
+    auto draw = [m = *m, area = path.getBounds(), alpha](SkCanvas *canvas) { draw_material(canvas, m, area, alpha); };
+    if (!c->draw_live(draw)) draw(c->canvas);
     c->canvas->restore();
 }
 void sr_context_begin_layer(SrContext *c) { NEED_CANVAS(); c->begin_group(c->image_paint()); }

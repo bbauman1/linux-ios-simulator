@@ -62,6 +62,8 @@ void so_safe_area_changed(void *view);
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *));
 // The view takes typed text, but does without UIKit's keyboard on the screen.
 void so_keep_keyboard_away(void *view);
+/// The numbers in an NSValue: 4 for a rectangle, 3 for a size, 2 for a point, 0 for anything else
+int so_value_geometry(void *value, double *out);
 bool so_share(void *object, void *swift);
 bool so_is_shared(void *object);
 void *_Nullable so_shared_swift(void *object);
@@ -124,6 +126,14 @@ void *so_index_set(const long *_Nullable indexes, long count);
 void so_index_set_get(void *set, long *out);
 void *so_attributed(void *string);                 // mutable
 void so_attributed_set(void *attributed, void *dictionary, SORange range);
+void so_attributed_replace(void *attributed, SORange range, void *string);
+void so_attributed_replace_attributed(void *attributed, SORange range, void *other);
+void so_attributed_add(void *attributed, void *dictionary, SORange range);
+void so_attributed_remove(void *attributed, void *name, SORange range);
+void so_attributed_editing(void *attributed, int begins);
+/// Opens a PDF context that hands the file to `done` when it ends.
+void so_begin_pdf(void *data, void (*done)(void *data, const void *_Nullable bytes, long length), SO4 bounds, void *_Nullable info);
+long so_attributed_length(void *attributed);
 void *so_attributed_string(void *attributed);
 void *so_attributed_at(void *attributed, long i, SORange *range);
 void *so_box(void *context, void (*release)(void *context));

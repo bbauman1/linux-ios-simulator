@@ -45,4 +45,52 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try plannedDependencies([app.id, "HelloObjC/Widget"]).contains("HelloObjC/Widget"))
         #expect(try plannedDependencies([app.id]).contains("HelloObjC/Widget") == extensions)
     }
+
+    @Test func compilesAllShadersOfATargetTogether() throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("metal-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+        let shaders = ["A.metal", "B.metal"].map { output + "/" + $0 }
+        for shader in shaders { try "".write(toFile: shader, atomically: true, encoding: .utf8) }
+        var toolchain = Toolchain()
+        func plan() throws -> BuildPlan {
+            let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output), toolchain: toolchain)
+            let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+            graph.targets["HelloObjC/HelloObjC"]?.sources += shaders.map { SourceFile(path: $0) }
+            return try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: ["HelloObjC/HelloObjC"])
+        }
+        #expect(try plan().diagnostics.count == 1)  // no compiler for them
+        toolchain.metalCompiler = ["metalc", "--quiet"]
+        let task = try #require(try plan().tasks.first { $0.command.first == "metalc" })
+        #expect(task.command.suffix(2) == shaders[...])
+        #expect(task.outputs.count == 1 && task.outputs[0].hasSuffix("HelloObjC.app/default.metallib"))
+    }
+
+    /// The app lists only Outer, which uses Inner. Xcode links what is imported.
+    @Test(arguments: [false, true]) func linksFrameworksThatAreOnlyImported(imports: Bool) throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("link-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+        try "int a;".write(toFile: output + "/Part.m", atomically: true, encoding: .utf8)
+        try (imports ? "#import <Inner/Inner.h>" : "int b;").write(toFile: output + "/Use.m", atomically: true, encoding: .utf8)
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output))
+        func project() throws -> BuildGraph { try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load) }
+        let graph = try project()
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"])
+        for name in ["Inner", "Outer"] {
+            let settings = try #require(try project().targets[app.id]).settings  // a copy, because settings are shared
+            for (key, value) in ["PRODUCT_NAME": name, "PRODUCT_MODULE_NAME": name, "EXECUTABLE_NAME": name, "EXECUTABLE_PATH": "\(name).framework/\(name)", "WRAPPER_NAME": "\(name).framework"] { settings.set(key, value) }
+            let target = BuildTarget(id: "HelloObjC/\(name)", name: name, kind: .framework, container: app.container, settings: settings)
+            target.sources = [SourceFile(path: output + "/Part.m")]
+            graph.add(target)
+        }
+        graph.targets["HelloObjC/Outer"]?.addDependency("HelloObjC/Inner", link: true)
+        app.addDependency("HelloObjC/Outer", link: true)
+        app.sources.append(SourceFile(path: output + "/Use.m"))
+        let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [app.id])
+        let link = try #require(plan.tasks.first { $0.description == "Link HelloObjC" }).command
+        let arguments = try String(contentsOfFile: String(try #require(link.first { $0.hasSuffix("link-arguments.rsp") }).dropFirst()), encoding: .utf8)
+        #expect(arguments.contains("Outer.framework/Outer"))
+        #expect(arguments.contains("Inner.framework/Inner") == imports)
+    }
 }

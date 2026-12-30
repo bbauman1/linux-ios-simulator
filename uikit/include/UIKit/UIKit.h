@@ -85,5 +85,10 @@
 #import <UIKit/UISystemServices.h>
 #import <UIKit/UIZoomTransition.h>
 #import <UIKit/UIFindInteraction.h>
+#import <UIKit/UITextInteraction.h>
+#import <UIKit/UIHover.h>
+#import <UIKit/UISystemExtras.h>
 #import <UIKit/UIPasteControl.h>
 #import <UIKit/UIFontPickerViewController.h>
+#import <UIKit/UIGraphicsPDF.h>
+#import <UIKit/NSTextLayoutManager.h>

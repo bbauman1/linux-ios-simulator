@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Build the test apps, run each flow.json in Apple's iOS Simulator, and save reference output.
 
-Usage: scripts/capture.py [--device ios27|ios18] [--app SUBSTRING] [--no-build] [--shot NAME]...
+Usage: scripts/capture.py [--device ios27|ios18] [--app SUBSTRING] [--no-build] [--shot NAME]... [--rtl]
 
 With --shot, only the scenarios that take one of the named shots run, and other captures are kept.
+
+With --rtl, the apps run mirrored, as in a right-to-left language but untranslated, in light appearance and without clips.
+The output goes to <app>/reference/<device>-rtl. Fixed positions are mirrored too. After a failed step the next shot is left out.
 
 Each "shot" writes <app>/reference/<device>/<shot>-<light|dark>.png and a matching .json with the
 accessibility tree: role, label, identifier, value, frame [x, y, w, h] in points, children.
@@ -48,18 +51,23 @@ def tree(node):
 
 class StepFailed(Exception): pass
 
+RTL_ARGS = ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
+
 class Runner:
-    def __init__(self, udid): self.udid, self.clip = udid, None
+    def __init__(self, udid, rtl=False): self.udid, self.clip, self.rtl = udid, None, rtl
     def sim(self, *a, check=True): return run("xcrun", "simctl", *a, check=check)
     def axe(self, *a): return run("axe", *a, "--udid", self.udid)
 
     def launch(self, bundle, args):
         self.bundle, self.args = bundle, args
-        self.sim("launch", self.udid, bundle, "-AppleLanguages", "(en)", "-AppleLocale", "en_US", *args)
+        self.sim("launch", self.udid, bundle, "-AppleLanguages", "(en)", "-AppleLocale", "en_US", *(RTL_ARGS if self.rtl else []), *args)
         time.sleep(1.5)
         for _ in range(20):  # the first screen is ready once an element with an identifier exists
             if '"AXUniqueId" : "' in self.axe("describe-ui"): break
             time.sleep(0.3)
+        self.width = json.loads(self.axe("describe-ui"))[0]["frame"]["width"]
+
+    def x(self, x): return self.width - x if self.rtl else x
 
     def shot(self, path):
         tmp, last, same = path.with_suffix(".tmp.png"), None, 0
@@ -100,7 +108,7 @@ class Runner:
         f = n["frame"]
         # A SwiftUI toggle's frame is the whole row, but only the switch at its trailing end reacts.
         toggle = n["type"] in ("CheckBox", "Switch")
-        x = f["x"] + (f["width"] - 32 if toggle else f["width"] / 2)
+        x = f["x"] + ((32 if self.rtl else f["width"] - 32) if toggle else f["width"] / 2)
         self.axe("tap", "-x", round(x, 1), "-y", round(f["y"] + f["height"] / 2, 1),
                  "--tap-style", "physical" if toggle else "automatic")
 
@@ -117,15 +125,16 @@ class Runner:
         elif kind == "swipeLeft":  # a full swipe across a list row, which triggers its delete action
             f = self.find("AXUniqueId", value)["frame"]
             y = f["y"] + f["height"] / 2
-            self.axe("drag", "--start-x", f["x"] + f["width"] - 30, "--start-y", y, "--end-x", f["x"] + 10, "--end-y", y, "--duration", "0.8")
+            ends = [f["x"] + f["width"] - 30, f["x"] + 10] if not self.rtl else [f["x"] + 30, f["x"] + f["width"] - 10]
+            self.axe("drag", "--start-x", ends[0], "--start-y", y, "--end-x", ends[1], "--end-y", y, "--duration", "0.8")
         elif kind == "longPress":
             f = self.find("AXUniqueId", value)["frame"]
             self.axe("tap", "-x", round(f["x"] + f["width"] / 2, 1), "-y", round(f["y"] + f["height"] / 2, 1), "--hold", 1)
         elif kind == "drag":
             x0, y0, x1, y1 = value
-            self.axe("drag", "--start-x", x0, "--start-y", y0, "--end-x", x1, "--end-y", y1, "--duration", "1", "--hold", "0.2")
+            self.axe("drag", "--start-x", self.x(x0), "--start-y", y0, "--end-x", self.x(x1), "--end-y", y1, "--duration", "1", "--hold", "0.2")
         elif kind == "record":  # a clip of the steps up to "stopRecord"; light appearance only
-            if mode == "light":
+            if mode == "light" and not self.rtl:
                 path = out / f"{value}-light.mp4"
                 self.clip = subprocess.Popen(["xcrun", "simctl", "io", self.udid, "recordVideo", "--codec=h264", "--mask=ignored",
                                               "--force", str(path)], stderr=subprocess.PIPE, text=True)
@@ -136,13 +145,13 @@ class Runner:
             if mode == "light":
                 data = pathlib.Path(self.sim("get_app_container", self.udid, self.bundle, "data").strip())
                 (out / value).write_bytes((data / "Documents" / value).read_bytes())
-        elif kind == "tapAt": self.axe("tap", "-x", value[0], "-y", value[1])
+        elif kind == "tapAt": self.axe("tap", "-x", self.x(value[0]), "-y", value[1])
         elif kind == "type": self.axe("type", value)
         elif kind == "keys":  # taps the on-screen keyboard, which "type" would hide
             for key in value: self.tap("AXLabel", {" ": "space", "\n": "return"}.get(key, key))
         elif kind == "swipe":
             x0, y0, x1, y1 = value
-            self.axe("swipe", "--start-x", x0, "--start-y", y0, "--end-x", x1, "--end-y", y1, "--duration", "0.6")
+            self.axe("swipe", "--start-x", self.x(x0), "--start-y", y0, "--end-x", self.x(x1), "--end-y", y1, "--duration", "0.6")
         elif kind == "relaunch":  # keeps the app's saved data
             self.sim("terminate", self.udid, self.bundle)
             self.launch(self.bundle, self.args)
@@ -159,6 +168,7 @@ def main():
     ap.add_argument("--app", default="")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--shot", action="append", default=[])
+    ap.add_argument("--rtl", action="store_true")
     args = ap.parse_args()
     apps = [p.parent for p in sorted(ROOT.glob("*/flow.json")) if args.app in p.parent.name]
     if not args.no_build:
@@ -172,13 +182,14 @@ def main():
     keys = args.device or list(DEVICES)
     if len(keys) > 1:  # one process per simulator
         procs = [subprocess.Popen([sys.executable, __file__, "--no-build", "--app", args.app, "--device", k,
-                                   *(a for s in args.shot for a in ("--shot", s))]) for k in keys]
+                                   *(a for s in args.shot for a in ("--shot", s)), *(["--rtl"] if args.rtl else [])]) for k in keys]
         sys.exit(max(p.wait() for p in procs))
     failures = []
     for key in keys:
         name, folder = DEVICES[key]
         dev, rt = find_device(name)
-        r = Runner(dev["udid"])
+        r = Runner(dev["udid"], args.rtl)
+        if args.rtl: folder += "-rtl"
         if dev["state"] != "Booted": r.sim("boot", r.udid)
         r.sim("bootstatus", r.udid, "-b")
         for line in r.sim("spawn", r.udid, "launchctl", "list").splitlines():
@@ -199,24 +210,31 @@ def main():
             if not args.shot:
                 for old in out.iterdir(): old.unlink()
             print(key, app.name, flush=True)
-            for mode in ("light", "dark"):
+            for mode in ("light",) if args.rtl else ("light", "dark"):
                 r.sim("ui", r.udid, "appearance", mode)
                 for scenario in scenarios:
                     r.sim("uninstall", r.udid, bundle, check=False)  # fresh state every time
                     r.sim("install", r.udid, product)
                     r.launch(bundle, scenario.get("args", []))
                     try:
-                        for s in scenario["steps"]: r.step(s, out, mode)
-                    except StepFailed as e:
-                        failures.append(f"{key} {app.name} {mode}: {e}")
-                        print("FAILED", failures[-1], flush=True)
+                        skip = False
+                        for s in scenario["steps"]:
+                            if skip:
+                                skip = "shot" not in s
+                                continue
+                            try: r.step(s, out, mode)
+                            except StepFailed as e:
+                                failures.append(f"{key} {app.name} {mode}: {e}")
+                                print("FAILED", failures[-1], flush=True)
+                                if not args.rtl: break
+                                skip = True
                     finally: r.stop_clip()  # also when a command fails and ends the run
                     r.sim("terminate", r.udid, bundle, check=False)
             xcode = run("xcodebuild", "-version").split("\n")
             (out / "device.json").write_text(json.dumps({
                 "device": dev["deviceTypeIdentifier"].split(".")[-1], "iOS": rt["version"], "iOSBuild": rt["buildversion"],
                 "xcode": xcode[0], "xcodeBuild": xcode[1].split()[-1], "sizePoints": r.size, "scale": 3,
-                "locale": "en_US", "contentSize": "large",
+                "locale": "en_US", **({"launchArguments": RTL_ARGS} if args.rtl else {}), "contentSize": "large",
                 "statusBar": "9:41, wifi 3 bars, cellular 4 bars, battery 100% charged",
                 "screenshotMask": "ignored (square corners)"}, indent=2) + "\n")
     if failures: sys.exit("\n".join(failures))

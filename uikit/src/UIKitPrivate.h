@@ -433,6 +433,8 @@ UITextRange *SIMTextRange(NSRange r);
 @property(nonatomic, weak) NSTextStorage *simStorage;
 // In the container's coordinates
 - (CGRect)simCaretAt:(NSUInteger)index;
+/// Where the attachment at an index is shown, in its container.
+- (CGRect)simAttachmentFrame:(NSUInteger)index room:(NSTextAttachment *)attachment;
 - (NSRange)simWordAt:(NSUInteger)index;
 - (NSUInteger)simIndexAt:(CGPoint)point in:(NSTextContainer *)container;
 @end
@@ -504,3 +506,6 @@ static const CGFloat kIndexWidth = 15;
 @property(nonatomic, strong) UIColor *rest, *touched;
 - (void)remake;
 @end
+@class NSTextAttachmentViewProvider;
+/// An empty attachment that takes the place of one that a view shows.
+extern NSTextAttachment *SIMRoomForView(NSTextAttachmentViewProvider *provider, NSDictionary *attributes, NSTextContainer *_Nullable container);

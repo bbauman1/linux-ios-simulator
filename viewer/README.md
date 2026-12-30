@@ -92,7 +92,7 @@ npm test        # needs Chromium for the viewer tests, which are skipped without
 | `src/server.ts`, `src/mcp.ts`, `src/cli.ts` | The three ways in |
 | `web/` | The viewer page, with no build step |
 
-The viewer gets lossless screen changes, compressed with deflate, over a WebSocket. When a connection takes too long to
+The viewer gets lossless screen changes, compressed with deflate, over a WebSocket. Scrolled parts are sent as moves, so only new pixels travel. When a connection takes too long to
 deliver them, the viewer gets VP8 video of the whole screen while it moves, and the exact screen again once it is still for
 0.2 s. That needs `ffmpeg`, and a page opened from the same computer, through a tunnel to it, or over HTTPS, because browsers
 decode video only there. Otherwise a slow connection skips frames instead of lagging.
@@ -101,9 +101,9 @@ Scrolling the UIKit store app (`06-store-uikit`), middle time between two frames
 
 | Connection | Lossless only | With video |
 | --- | --- | --- |
-| Local | 23 ms | not used |
-| 10 Mbit/s | 166 ms | 27 ms |
-| 3 Mbit/s | 594 ms | 37 ms |
+| Local | 17 ms | not used |
+| 10 Mbit/s | 179 ms | 28 ms |
+| 3 Mbit/s | 597 ms | 36 ms |
 
 ## Not done yet
 

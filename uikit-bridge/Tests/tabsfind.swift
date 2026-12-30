@@ -38,9 +38,9 @@ final class Finder: NSObject, UIFindInteractionDelegate {
   check(session.highlightedResultIndex == 1)
   text.findInteraction?.presentFindNavigator(showingReplace: true)
   check(text.findInteraction?.isFindNavigatorVisible == false)  // it isn't in a window
-  let own = UIFindInteraction(sessionDelegate: Finder())
-  own.searchText = "x"
-  own.optionsMenuProvider = { UIMenu(children: $0) }
+  let finder = UIFindInteraction(sessionDelegate: Finder())
+  finder.searchText = "x"
+  finder.optionsMenuProvider = { UIMenu(children: $0) }
 
   let paste = UIPasteControl.Configuration()
   paste.displayMode = .iconOnly
@@ -50,6 +50,18 @@ final class Finder: NSObject, UIFindInteractionDelegate {
   fonts.includeFaces = true
   fonts.filteredTraits = [.traitBold]
   check(UIFontPickerViewController(configuration: fonts).configuration.includeFaces)
+  let own = UITextInteraction(for: .editable)
+  own.textInput = text
+  check(own.textInteractionMode == .editable)
+  let shown = UITextSelectionDisplayInteraction(textInput: text, delegate: nil)
+  shown.isActivated = true
+  shown.setNeedsSelectionUpdate()
+  let hovered = UIView()
+  hovered.hoverStyle = .init(effect: UIHoverHighlightEffect(), shape: .rect(cornerRadius: 8))
+  hovered.hoverStyle = .init(shape: .capsule)
+  check(hovered.hoverStyle?.isEnabled == true)
+  check(UIDocumentBrowserViewController(forOpening: nil).allowsDocumentCreation)
+  check(!UIScribbleInteraction.isPencilInputExpected)
   let grid = Grid()
   check((grid as UICollectionViewDataSource).indexTitles(for: UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout())) == ["A", "B"])
   print(bad == 0 ? "tabsfind: all passed" : "tabsfind: \(bad) failed")

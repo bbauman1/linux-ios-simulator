@@ -1,0 +1,117 @@
+import CoreGraphics
+import CoreImage
+import Foundation
+import ImageIO
+
+// Vision's types, so that apps compile and open. Nothing is recognized: a request ends without an error and without results,
+// as if the picture had no text, face or barcode, and a line on standard error says so once for each kind of request.
+
+public let VNErrorDomain = "com.apple.vis"
+public enum VNErrorCode: Int, Error, Sendable { case ok = 0, requestCancelled, invalidFormat, operationFailed, outOfBoundsError, invalidOption, ioError, missingOption, notImplemented, internalError, outOfMemory, unknownError, invalidOperation, invalidImage, invalidArgument, invalidModel, unsupportedRevision, dataUnavailable, timeStampNotFound, unsupportedRequest, timeout }
+public typealias VNConfidence = Float
+public typealias VNRequestCompletionHandler = (VNRequest, (any Error)?) -> Void
+public struct VNImageOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let properties = Self(rawValue: "VNImageOptionProperties"), cameraIntrinsics = Self(rawValue: "VNImageOptionCameraIntrinsics"), ciContext = Self(rawValue: "VNImageOptionCIContext") }
+public let VNNormalizedIdentityRect = CGRect(x: 0, y: 0, width: 1, height: 1)
+public func VNImageRectForNormalizedRect(_ rect: CGRect, _ width: Int, _ height: Int) -> CGRect { CGRect(x: rect.origin.x * CGFloat(width), y: rect.origin.y * CGFloat(height), width: rect.width * CGFloat(width), height: rect.height * CGFloat(height)) }
+public func VNNormalizedRectForImageRect(_ rect: CGRect, _ width: Int, _ height: Int) -> CGRect { CGRect(x: rect.origin.x / CGFloat(width), y: rect.origin.y / CGFloat(height), width: rect.width / CGFloat(width), height: rect.height / CGFloat(height)) }
+public func VNImagePointForNormalizedPoint(_ point: CGPoint, _ width: Int, _ height: Int) -> CGPoint { CGPoint(x: point.x * CGFloat(width), y: point.y * CGFloat(height)) }
+
+// MARK: Observations
+open class VNObservation: NSObject, @unchecked Sendable { public let uuid = UUID(); open var confidence: VNConfidence { 0 } }
+open class VNDetectedObjectObservation: VNObservation, @unchecked Sendable { open private(set) var boundingBox: CGRect; public init(boundingBox: CGRect) { self.boundingBox = boundingBox } }
+open class VNRectangleObservation: VNDetectedObjectObservation, @unchecked Sendable {
+  open var topLeft: CGPoint { CGPoint(x: boundingBox.minX, y: boundingBox.maxY) }; open var topRight: CGPoint { CGPoint(x: boundingBox.maxX, y: boundingBox.maxY) }
+  open var bottomLeft: CGPoint { CGPoint(x: boundingBox.minX, y: boundingBox.minY) }; open var bottomRight: CGPoint { CGPoint(x: boundingBox.maxX, y: boundingBox.minY) }
+}
+open class VNFaceObservation: VNDetectedObjectObservation, @unchecked Sendable { open var roll: NSNumber? { nil }; open var yaw: NSNumber? { nil }; open var pitch: NSNumber? { nil }; open var faceCaptureQuality: Float? { nil } }
+open class VNTextObservation: VNRectangleObservation, @unchecked Sendable { open var characterBoxes: [VNRectangleObservation]? { nil } }
+open class VNRecognizedText: NSObject, @unchecked Sendable { open var string: String { "" }; open var confidence: VNConfidence { 0 }; open func boundingBox(for range: Range<String.Index>) throws -> VNRectangleObservation? { nil } }
+open class VNRecognizedTextObservation: VNRectangleObservation, @unchecked Sendable { open func topCandidates(_ maxCandidateCount: Int) -> [VNRecognizedText] { [] } }
+open class VNClassificationObservation: VNObservation, @unchecked Sendable { open var identifier: String { "" }; open func hasMinimumPrecision(_ precision: Float, forRecall recall: Float) -> Bool { false }; open func hasMinimumRecall(_ recall: Float, forPrecision precision: Float) -> Bool { false } }
+open class VNRecognizedObjectObservation: VNDetectedObjectObservation, @unchecked Sendable { open var labels: [VNClassificationObservation] { [] } }
+open class VNSaliencyImageObservation: VNObservation, @unchecked Sendable { open var salientObjects: [VNRectangleObservation]? { nil } }
+public struct VNBarcodeSymbology: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+  private static func named(_ name: String) -> Self { Self(rawValue: "VNBarcodeSymbology" + name) }
+  public static let aztec = named("Aztec"), code39 = named("Code39"), code93 = named("Code93"), code128 = named("Code128"), dataMatrix = named("DataMatrix"), ean8 = named("EAN8"), ean13 = named("EAN13"), i2of5 = named("I2of5"), itf14 = named("ITF14"), pdf417 = named("PDF417"), qr = named("QR"), upce = named("UPCE"), codabar = named("Codabar"), microQR = named("MicroQR")
+  @available(*, deprecated, renamed: "qr") public static var QR: Self { qr }
+}
+open class VNBarcodeObservation: VNRectangleObservation, @unchecked Sendable { open var symbology: VNBarcodeSymbology { .qr }; open var payloadStringValue: String? { nil }; open var payloadData: Data? { nil } }
+
+// MARK: Requests
+open class VNRequest: NSObject, @unchecked Sendable {
+  open var preferBackgroundProcessing = false, usesCPUOnly = false, revision: Int
+  open var completionHandler: VNRequestCompletionHandler?
+  fileprivate(set) var found: [VNObservation]?
+  fileprivate var isCancelled = false
+  public override convenience init() { self.init(completionHandler: nil) }
+  public required init(completionHandler: VNRequestCompletionHandler? = nil) { revision = Self.currentRevision; self.completionHandler = completionHandler }
+  open func cancel() { isCancelled = true }
+  open class var supportedRevisions: IndexSet { [1] }
+  open class var defaultRevision: Int { supportedRevisions.last! }
+  open class var currentRevision: Int { supportedRevisions.last! }
+}
+/// Each kind of request has results of its own type. In a protocol's extension this one is there for the rest, and overrides nothing.
+public protocol _Request: VNRequest {}
+extension VNRequest: _Request {}
+extension _Request { public var results: [VNObservation]? { found } }
+open class VNImageBasedRequest: VNRequest, @unchecked Sendable { open var regionOfInterest = VNNormalizedIdentityRect }
+public enum VNRequestTextRecognitionLevel: Int, Sendable { case accurate, fast }
+public let VNRecognizeTextRequestRevision1 = 1, VNRecognizeTextRequestRevision2 = 2, VNRecognizeTextRequestRevision3 = 3
+public let VNDetectFaceRectanglesRequestRevision1 = 1, VNDetectFaceRectanglesRequestRevision2 = 2, VNDetectFaceRectanglesRequestRevision3 = 3
+public let VNDetectBarcodesRequestRevision1 = 1, VNDetectBarcodesRequestRevision2 = 2, VNDetectBarcodesRequestRevision3 = 3, VNDetectBarcodesRequestRevision4 = 4
+open class VNRecognizeTextRequest: VNImageBasedRequest, @unchecked Sendable {
+  open override class var supportedRevisions: IndexSet { [1, 2, 3] }
+  open var recognitionLanguages = ["en-US"], customWords: [String] = [], recognitionLevel = VNRequestTextRecognitionLevel.accurate, usesLanguageCorrection = true, automaticallyDetectsLanguage = false, minimumTextHeight: Float = 0
+  open func supportedRecognitionLanguages() throws -> [String] { ["en-US"] }
+}
+extension VNRecognizeTextRequest { public var results: [VNRecognizedTextObservation]? { found as? [VNRecognizedTextObservation] } }
+open class VNDetectTextRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open var reportCharacterBoxes = false }
+open class VNDetectFaceRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open override class var supportedRevisions: IndexSet { [2, 3] } }
+extension VNDetectFaceRectanglesRequest { public var results: [VNFaceObservation]? { found as? [VNFaceObservation] } }
+open class VNDetectFaceLandmarksRequest: VNImageBasedRequest, @unchecked Sendable { open var inputFaceObservations: [VNFaceObservation]? }
+open class VNDetectBarcodesRequest: VNImageBasedRequest, @unchecked Sendable {
+  open override class var supportedRevisions: IndexSet { [1, 2, 3, 4] }
+  open var symbologies: [VNBarcodeSymbology] = [.aztec, .code39, .code93, .code128, .dataMatrix, .ean8, .ean13, .i2of5, .itf14, .pdf417, .qr, .upce]
+  open class var supportedSymbologies: [VNBarcodeSymbology] { [.aztec, .code39, .code93, .code128, .dataMatrix, .ean8, .ean13, .i2of5, .itf14, .pdf417, .qr, .upce] }
+  open func supportedSymbologies() throws -> [VNBarcodeSymbology] { Self.supportedSymbologies }
+}
+extension VNDetectBarcodesRequest { public var results: [VNBarcodeObservation]? { found as? [VNBarcodeObservation] } }
+open class VNDetectRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open var minimumAspectRatio: Float = 0.5, maximumAspectRatio: Float = 1, quadratureTolerance: Float = 30, minimumSize: Float = 0.2, minimumConfidence: Float = 0, maximumObservations = 1 }
+extension VNDetectRectanglesRequest { public var results: [VNRectangleObservation]? { found as? [VNRectangleObservation] } }
+open class VNDetectDocumentSegmentationRequest: VNImageBasedRequest, @unchecked Sendable {}
+open class VNClassifyImageRequest: VNImageBasedRequest, @unchecked Sendable {}
+extension VNClassifyImageRequest { public var results: [VNClassificationObservation]? { found as? [VNClassificationObservation] } }
+open class VNGenerateAttentionBasedSaliencyImageRequest: VNImageBasedRequest, @unchecked Sendable {}
+open class VNGenerateObjectnessBasedSaliencyImageRequest: VNImageBasedRequest, @unchecked Sendable {}
+
+// MARK: Handlers
+private let noted = NSLock()
+nonisolated(unsafe) private var kinds: Set<String> = []
+private func perform(_ requests: [VNRequest]) {
+  for request in requests {
+    let kind = "\(type(of: request))"
+    if noted.withLock({ kinds.insert(kind).inserted }) { FileHandle.standardError.write(Data("Vision: \(kind) finds nothing, because recognition is not available on Linux.\n".utf8)) }
+    guard !request.isCancelled else { request.completionHandler?(request, NSError(domain: VNErrorDomain, code: VNErrorCode.requestCancelled.rawValue)); continue }
+    request.found = []
+    request.completionHandler?(request, nil)
+  }
+}
+open class VNImageRequestHandler: NSObject, @unchecked Sendable {
+  public init(cgImage: CGImage, options: [VNImageOption: Any] = [:]) {}
+  public init(cgImage: CGImage, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) {}
+  public init(ciImage: CIImage, options: [VNImageOption: Any] = [:]) {}
+  public init(ciImage: CIImage, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) {}
+  public init(url: URL, options: [VNImageOption: Any] = [:]) {}
+  public init(url: URL, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) {}
+  public init(data: Data, options: [VNImageOption: Any] = [:]) {}
+  public init(data: Data, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) {}
+  open func perform(_ requests: [VNRequest]) throws { Vision.perform(requests) }
+}
+open class VNSequenceRequestHandler: NSObject, @unchecked Sendable {
+  public override init() {}
+  open func perform(_ requests: [VNRequest], on image: CGImage) throws { Vision.perform(requests) }
+  open func perform(_ requests: [VNRequest], on image: CGImage, orientation: CGImagePropertyOrientation) throws { Vision.perform(requests) }
+  open func perform(_ requests: [VNRequest], on image: CIImage) throws { Vision.perform(requests) }
+  open func perform(_ requests: [VNRequest], onImageData data: Data) throws { Vision.perform(requests) }
+}

@@ -130,6 +130,11 @@ final class Watcher: NSFetchedResultsControllerDelegate {
     let sum = NSExpressionDescription(); sum.name = "sum"; sum.expression = NSExpression(forFunction: "sum:", arguments: [NSExpression(forKeyPath: "pageCount")]); sum.expressionResultType = .integer32AttributeType
     let rows = NSFetchRequest<NSFetchRequestResult>(entityName: "Book"); rows.resultType = .dictionaryResultType; rows.propertiesToGroupBy = ["isRead"]; rows.propertiesToFetch = ["isRead", count, sum]; rows.sortDescriptors = [NSSortDescriptor(key: "isRead", ascending: true)]
     let groups = try context.fetch(rows) as? [[String: Any]]; same(groups?.map { $0["count"] as? Int }, [4, 3], "groups"); same(groups?.map { $0["sum"] as? Int }, [95, 120], "sums")
+    let typed = NSExpressionDescription(); typed.name = "sum"; typed.expression = NSExpression(forFunction: "sum:", arguments: [NSExpression(forKeyPath: \Book.pageCount)]); typed.expressionResultType = .integer64AttributeType
+    rows.propertiesToFetch = ["isRead", typed]; same((try context.fetch(rows) as? [[String: Any]])?.map { $0["sum"] as? Int }, [95, 120], "sums through a key path")
+    let byName = Book.fetchRequest(); byName.sortDescriptors = [NSSortDescriptor(keyPath: \Book.title, ascending: false)]
+    let byText = Book.fetchRequest(); byText.sortDescriptors = [NSSortDescriptor(key: "title", ascending: false)]
+    same(titles(try context.fetch(byName)), titles(try context.fetch(byText)), "sorted by an optional property")
     rows.propertiesToGroupBy = nil; rows.propertiesToFetch = [sum]; same((try context.fetch(rows) as? [[String: Any]])?.first?["sum"] as? Int, 215, "one sum"); rows.propertiesToFetch = ["language"]; rows.returnsDistinctResults = true; rows.sortDescriptors = nil; same((try context.fetch(rows) as? [[String: Any]])?.count, 1, "distinct")
     let dictionaries = NSFetchRequest<NSDictionary>(entityName: "Author"); dictionaries.resultType = .dictionaryResultType; same(try context.fetch(dictionaries).first?["name"] as? String, "Ann", "NSDictionary")
     let ids = NSFetchRequest<NSManagedObjectID>(entityName: "Author"); ids.resultType = .managedObjectIDResultType; same(try context.fetch(ids), [a.objectID], "ids")

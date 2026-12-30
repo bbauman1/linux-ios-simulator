@@ -451,6 +451,17 @@ static CAPropertyAnimation *Half(CABasicAnimation *b, NSString *path, int part) 
       [self simStart:a part:i++ of:r key:key begin:begin];
       sr_release(a);
     }
+    if (!i) {
+      // A name of the app's own, with nothing to show: it still takes its time, and the delegate hears when it is over.
+      SrAnimation *a = sr_animation_create(SR_OPACITY, anim.duration);
+      sr_animation_set_additive(a, true);
+      double none = 0;
+      sr_animation_add_keyframe(a, 0, &none, 1);
+      sr_animation_add_keyframe(a, 1, &none, 1);
+      SetTiming(a, anim, anim.duration);
+      [self simStart:a part:0 of:r key:key begin:begin];
+      sr_release(a);
+    }
   }
   r->_left--;
   if (!r->_parts.count) { [self.simRecords removeObjectForKey:key]; return; }
