@@ -34,6 +34,13 @@
    "sha": "865b86e34b7e7594bf2ea9e6517ef5065d0f3c42",
    "title": "Search places, addresses and routes in MapKit",
    "since": 1798615969.1369832
+  },
+  {
+   "pr": 296,
+   "branch": "glass/bottom-bar",
+   "sha": "e4f59b91e4b1df8041fefa94e7f3e6f7b5492754",
+   "title": "Faster see-through pages and small blurs",
+   "since": 1798616007.4676743
   }
  ],
  "refused": {},
