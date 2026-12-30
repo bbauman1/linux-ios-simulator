@@ -98,6 +98,8 @@ import Foundation
     var keyFocus: KeyFocus?
     var coasting: Coasting?
     var scrollBars = ScrollBars()
+    /// For screenshots after a wait that is played shorter than it is.
+    @_spi(Host) public func hideScrollBars() { if scrollBars.isShown { scrollBars = ScrollBars(); layoutAgain() } }
     var matchedFrames = MatchedFrames()
     /// Where the views are that a screen can grow out of, and their corners.
     var zoomSources: [MatchKey: (place: CGRect, radius: CGFloat)] = [:]

@@ -38,6 +38,16 @@ extension Bundle {
   @_silgen_name("tapsim_bundle_info") public func _infoValue(_ key: String) -> Any? { localizedInfoDictionary?[key] ?? infoDictionary?[key] }
 }
 
+// Linux has no Library folder, so apps that take the first of these found an empty list. The app's home has one, as on iOS.
+extension FileManager {
+  @_silgen_name("$s20FoundationEssentials11FileManagerC4urls3for2inSayAA3URLVGAC19SearchPathDirectoryO_AC0iJ10DomainMaskVtF")
+  private func foundationsFolders(_ kind: SearchPathDirectory, _ domains: SearchPathDomainMask) -> [URL]
+  @_silgen_name("tapsim_file_folders") public func _folders(_ kind: SearchPathDirectory, _ domains: SearchPathDomainMask) -> [URL] {
+    if kind == .libraryDirectory, domains.contains(.userDomainMask) { return [URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library", isDirectory: true)] }
+    return foundationsFolders(kind, domains)
+  }
+}
+
 @_cdecl("tapsim_fix_methods") func fixMethods() {
   let methods: [(type: AnyClass, old: String, new: String)] = [
     (InputStream.self, "$s10Foundation11InputStreamC11streamErrors0E0_pSgvg", "tapsim_input_stream_error"),
@@ -46,6 +56,7 @@ extension Bundle {
     (NSNumber.self, "$s10Foundation8NSNumberC11stringValueSSvg", "tapsim_number_string"),
     (Progress.self, "$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs", "tapsim_progress_total"),
     (Bundle.self, "$s10Foundation6BundleC6object20forInfoDictionaryKeyypSgSS_tF", "tapsim_bundle_info"),
+    (FileManager.self, "$s20FoundationEssentials11FileManagerC4urls3for2inSayAA3URLVGAC19SearchPathDirectoryO_AC0iJ10DomainMaskVtF", "tapsim_file_folders"),
   ]
   for (type, old, new) in methods + socketMethods {
     guard let old = dlsym(nil, old), let new = dlsym(nil, new) else { continue }
@@ -59,3 +70,9 @@ extension Bundle {
     }
   }
 }
+#if !SIM_OBJC_RUNTIME
+extension NSValue {
+  /// The return addresses of a call stack are numbers that apps read as pointers.
+  public var pointerValue: UnsafeMutableRawPointer? { (self as? NSNumber).flatMap { UnsafeMutableRawPointer(bitPattern: $0.uintValue) } }
+}
+#endif
