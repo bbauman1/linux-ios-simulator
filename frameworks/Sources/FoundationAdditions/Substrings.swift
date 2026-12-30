@@ -38,7 +38,3 @@ extension NSString {
     walk(text[range], options) { part, a, b, stop in var end = ObjCBool(false); block(part, NSRange(a, in: text), NSRange(b, in: text), &end); stop = end.boolValue }
   }
 }
-extension StringProtocol {
-  /// Linux has this for String only.
-  public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { NSString(string: String(self)).applyingTransform(transform, reverse: reverse) }
-}

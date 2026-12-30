@@ -14,17 +14,6 @@ extension URLSessionConfiguration {
   /// It never waits, so a request without a network fails at once.
   @_disfavoredOverload public var waitsForConnectivity: Bool { get { false } set {} }
 }
-extension URLSessionConfiguration {
-  /// Transfers end with the app here, so nothing starts it again.
-  @_disfavoredOverload public var sessionSendsLaunchEvents: Bool { get { false } set {} }
-}
-extension URLSessionConfiguration {
-  /// Transfers go on only as long as the app runs.
-  public static func background(withIdentifier identifier: String) -> URLSessionConfiguration { .default }
-}
-extension URLSession {
-  @_disfavoredOverload public var allTasks: [URLSessionTask] { get async { await withCheckedContinuation { done in getAllTasks { done.resume(returning: $0) } } } }
-}
 extension URLSessionTask {
   @_disfavoredOverload public var prefersIncrementalDelivery: Bool { get { true } set {} }
 }

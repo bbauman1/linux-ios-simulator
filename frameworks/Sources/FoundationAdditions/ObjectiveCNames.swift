@@ -29,11 +29,6 @@ extension URLError {
   public var networkUnavailableReason: NetworkUnavailableReason? { nil }
 }
 
-extension URLError.Code {
-  /// Every number makes a code on Apple's systems. Foundation for Linux knows only some, and gives nil for others.
-  public init(rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
-}
-
 extension Scanner {
   /// Swift for Linux has this only for a String.
   @available(*, deprecated, renamed: "scanUpToString(_:)")
