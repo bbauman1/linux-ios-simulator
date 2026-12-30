@@ -251,7 +251,16 @@ struct Run: ParsableCommand {
     func run() throws {
         let load = try options.planning.project.loadOptions()
         let (plan, folder) = try options.build(quiet: true)
-        let apps = plan.products.filter { $0.kind == .application }
+        var apps = plan.products.filter { $0.kind == .application }
+        // --target can name an app's widgets. They run with the app's home folder: its identifier is the first part of theirs.
+        if apps.isEmpty {
+            apps = plan.products.filter { $0.kind == .appExtension && $0.isForWidgets == true }.map {
+                var widgets = $0
+                widgets.kind = .application
+                widgets.bundleIdentifier = $0.bundleIdentifier.split(separator: ".").dropLast().joined(separator: ".")
+                return widgets
+            }
+        }
         guard apps.count == 1, let app = apps.first else {
             throw ValidationError(apps.isEmpty ? "there is no app to run" : "choose one app with --target")
         }

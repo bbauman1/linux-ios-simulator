@@ -66,14 +66,14 @@ struct GalleryPage: View {
           ForEach(Array(WidgetGallery.items.enumerated()), id: \.offset) { _, item in
             VStack(spacing: 14) {
               if item.kind != .activity {
-                VStack(spacing: 2) { (item.name ?? Text(verbatim: item.id)).font(.headline); if let details = item.details { details.font(.footnote).opacity(0.8).multilineTextAlignment(.center) } }.padding(.horizontal, 24)
+                VStack(spacing: 2) { (item.name ?? Text(verbatim: item.id)).font(.headline); if let details = item.details { details.font(.footnote).opacity(0.8).multilineTextAlignment(.center) } }.foregroundStyle(.white).padding(.horizontal, 24)
               }
               ForEach(item.families, id: \.self) { WidgetView(item: item, family: $0, size: WidgetGallery.size($0, room.size.width)) }
             }
           }
-          if WidgetGallery.items.isEmpty { Text(verbatim: "This program has no widgets to show").padding(.top, 80) }
+          if WidgetGallery.items.isEmpty { Text(verbatim: "This program has no widgets to show").foregroundStyle(.white).padding(.top, 80) }
         }.padding(.vertical, 24).frame(maxWidth: .infinity)
-      }.foregroundStyle(.white).background { LinearGradient(colors: [Color(red: 0.25, green: 0.38, blue: 0.62), Color(red: 0.45, green: 0.33, blue: 0.55)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+      }.background { LinearGradient(colors: [Color(red: 0.25, green: 0.38, blue: 0.62), Color(red: 0.45, green: 0.33, blue: 0.55)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
     }.task { if let folder = WidgetGallery.settings["SIM_WIDGETS_OUT"] { await WidgetGallery.write(folder) } }
   }
 }
@@ -125,7 +125,7 @@ struct WidgetFace: View {
         content.foregroundStyle(.white).frame(width: size.width, height: size.height).clipShape(shape).grayscale(1)
           .environment(\.colorScheme, .dark).environment(\.widgetRenderingMode, .vibrant).environment(\.showsWidgetContainerBackground, false)
       } else {
-        content.foregroundStyle(.primary).padding(margins).frame(width: size.width, height: size.height).backgroundPreferenceValue(ContainerBackgroundKey.self) { $0 ?? AnyView(Color.white) }.clipShape(shape)
+        content.padding(margins).frame(width: size.width, height: size.height).backgroundPreferenceValue(ContainerBackgroundKey.self) { $0 ?? AnyView(Color.white) }.clipShape(shape)
       }
     }
     .containerShape(RoundedRectangle(cornerRadius: family == .accessoryCircular ? 36 : 22, style: .continuous))

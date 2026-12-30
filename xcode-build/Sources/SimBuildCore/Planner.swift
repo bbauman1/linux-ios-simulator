@@ -409,6 +409,7 @@ public final class Planner {
                 executable: output.objects.isEmpty ? nil : layout.binary,
                 infoPlist: layout.wrapper?.appending(path: "Info.plist"),
                 bundleIdentifier: settings.string("PRODUCT_BUNDLE_IDENTIFIER"), moduleName: target.moduleName))
+            if target.kind == .appExtension, InfoPlistSpec(target: target).isForWidgets { plan.products[plan.products.count - 1].isForWidgets = true }
             if isTestProgram { plan.products[plan.products.count - 1].hostApp = hostApps(of: target).first.flatMap { host in
                 plan.products.first { $0.target == host.id }?.path
             } }
@@ -830,8 +831,8 @@ public final class Planner {
         for library in target.prebuiltLibraries {
             diagnostics.warn("\(target.id) links a prebuilt library that cannot run on Linux", path: library)
         }
-        // Extensions and tests are loaded by a host process, so they are libraries here.
-        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || target.kind == .appExtension
+        // Extensions and tests are loaded by a host process, so they are libraries here. Widgets show themselves: see WidgetKit in frameworks/README.md.
+        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || (target.kind == .appExtension && !InfoPlistSpec(target: target).isForWidgets)
         var arguments = ["-o", layout.binary, "-g"]
         if isLibrary { arguments += ["-emit-library", "-Xlinker", "-soname=" + settings.string("EXECUTABLE_NAME")] }
         if isTestProgram {

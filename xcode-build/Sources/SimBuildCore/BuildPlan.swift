@@ -23,6 +23,8 @@ public struct BuiltProduct: Codable, Sendable {
     public var moduleName: String
     /// The app whose code these tests use.
     public var hostApp: String?
+    /// An extension with widgets, which can be run by itself.
+    public var isForWidgets: Bool?
 }
 
 public struct BuildPlan: Codable, Sendable {

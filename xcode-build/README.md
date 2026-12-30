@@ -203,6 +203,8 @@ script and `--scripts none` runs none.
 
 An app is built without its widgets, other extensions and watch app, because the simulator can't start those.
 `--extensions` builds the extensions too, and `--target <name>` builds one by itself.
+`simbuild run --target <name>` with an extension that brings widgets opens a page that shows them, with the app's home folder. See Widgets in
+[frameworks/README.md](../frameworks/README.md#widgets).
 
 ## Comparing with Xcode
 
