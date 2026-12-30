@@ -45,11 +45,22 @@ for another compiler.
 | AppIntents | Declaring intents, entities, queries, shortcuts and summaries, running an intent with `perform()`, `Button(intent:)` | Siri, Shortcuts and Spotlight. Questions to the person throw `needsValue`; confirmations are always given |
 | DeviceCheck | Reports that it is not supported, as Apple's simulator does | |
 | AudioToolbox | System sounds, which are silent | Everything else |
-| Contacts | The contact store, fetching, saving, vCards, name and address formatters | Groups, change history, `CNContactViewController` and the picker |
+| Contacts | The contact store, fetching, saving, vCards, name and address formatters | Groups, change history |
 | GameplayKit | Random sources and distributions, state machines, minmax and Monte Carlo opponents, graphs with path finding, entities and components | Agents, obstacle graphs, rule systems, decision trees, noise. A seed gives the same numbers in every run, but not Apple's |
 | CloudKit | Containers, records, assets, zones, queries, changes with tokens, the operations, conflicts and partial errors, on a store in a file. See `SIM_ICLOUD` below | Sharing, `CKSyncEngine`, pushes for subscriptions, syncing between machines, searching a record's text (`self CONTAINS`), distances in queries |
 | MultipeerConnectivity | Apps on one machine find each other, connect in groups, and send messages and files. `MCBrowserViewController` and `MCAdvertiserAssistant` | Streams between peers, encryption, certificates, other machines |
 | CoreML | `MLMultiArray`, feature values and providers | Models: loading one throws. `VNCoreMLRequest` in Vision is there in name |
+| TipKit | Tips with rules, parameters and events, how often and how long they show, what a store on disk remembers, `TipView`, `.popoverTip`, `TipGroup`, `TipUIPopoverViewController`, `TipUIView` | Sharing between devices. `MiniTipViewStyle`'s look is from memory |
+| ActivityKit | Starting, changing and ending Live Activities, their updates | Showing them, pushes |
+| CallKit | Providers, transactions, call observers and the audio session's turns | The system's call screen: nothing rings, the app answers from its own screen |
+| Intents, IntentsUI | Messages and calls as intents, people, images, shortcuts, the sheets that add and edit a voice shortcut | Siri: donations are forgotten |
+| ContactsUI | A contact's card, the form for a new contact, `CNContactPickerViewController` for one person | Choosing several people or one of their numbers, editing a saved contact |
+| FoundationModels | Sessions, prompts, options and errors. The model says that this device isn't eligible, and a session throws | A model, `@Generable`, `@Guide` |
+| VisionKit | Both scanners say that they are not supported, as in Apple's simulator | Live Text |
+| CoreBluetooth | Managers report `.unsupported`, as in Apple's simulator | Everything after that |
+| WatchConnectivity | A session that activates without a paired watch | Messages: they fail with `deviceNotPaired` |
+| AppTrackingTransparency, AdSupport | The answer to the question is yes, or no with `SIM_TRACKING=deny`. The identifier is all zeros, as in Apple's simulator | |
+| CoreTelephony, MetricKit | A device without a SIM card; reports that never come | |
 | PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
 | WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
 | Accelerate | The common vector arithmetic of vDSP, box and tent blur and channel order of vImage. Plain loops, not tuned for speed | Everything else: FFT, BLAS, vForce, image scaling and conversion |
