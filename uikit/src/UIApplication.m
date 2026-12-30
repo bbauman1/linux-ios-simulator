@@ -362,7 +362,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidFinishLaunchingNotification object:self];
   [w makeKeyAndVisible];
-  if (scenes) [self simConnectScene:d];
+  // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
+  if (scenes || gLaunched) [self simConnectScene:d];
   if (gLaunched) { gLaunched(); gLaunched = nil; }
   self.applicationState = UIApplicationStateActive;
   if (_session) {
