@@ -226,6 +226,28 @@ public struct HierarchicalShapeStyle: PaintableStyle {
     public static let primary = Self(level: 0), secondary = Self(level: 1), tertiary = Self(level: 2), quaternary = Self(level: 3)
     func paint(in env: EnvironmentValues) -> Paint { .color(Color(.hierarchical(level)).resolve(in: env)) }
 }
+/// The gray of controls, which lets a little of the background through.
+public struct FillShapeStyle: PaintableStyle {
+    public init() {}
+    func paint(in env: EnvironmentValues) -> Paint { .color(Color.fill.resolve(in: env)) }
+}
+extension ShapeStyle where Self == FillShapeStyle { public static var fill: FillShapeStyle { .init() } }
+/// A weaker form of another style, such as `.fill.tertiary`.
+public struct _LevelShapeStyle<Base: ShapeStyle>: PaintableStyle {
+    let base: Base, level: Int
+    func paint(in env: EnvironmentValues) -> Paint {
+        func color(_ list: [Color]) -> Paint { .color(list[min(level, list.count) - 1].resolve(in: env)) }
+        if base is FillShapeStyle { return color([.secondaryFill, .tertiaryFill, .adaptive(0x747480, 0x767680, 0.08, 0.18)]) }
+        if base is BackgroundStyle { return color([Color.SystemColor.secondarySystemBackground.color, Color.SystemColor.tertiarySystemBackground.color]) }
+        return AnyShapeStyle(base).paint(in: env).opacity([0.5, 0.25, 0.18, 0.1][min(level, 4) - 1])
+    }
+}
+extension ShapeStyle {
+    public var secondary: some ShapeStyle { _LevelShapeStyle(base: self, level: 1) }
+    public var tertiary: some ShapeStyle { _LevelShapeStyle(base: self, level: 2) }
+    public var quaternary: some ShapeStyle { _LevelShapeStyle(base: self, level: 3) }
+    public var quinary: some ShapeStyle { _LevelShapeStyle(base: self, level: 4) }
+}
 public struct _OpacityShapeStyle<S: ShapeStyle>: PaintableStyle {
     let base: S, value: Double
     func paint(in env: EnvironmentValues) -> Paint { AnyShapeStyle(base).paint(in: env).opacity(value) }

@@ -1,0 +1,108 @@
+@testable @_spi(Host) import SwiftUI
+import Testing
+
+@MainActor @Suite struct LazyTests {
+    final class Log { var appeared: [Int] = [], left: [Int] = [], started: [Int] = [], initial: [Int] = [] }
+    enum Kind: CaseIterable { case list, stack, grid }
+    private struct Rows: View {
+        let kind: Kind, log: Log
+        var rows: some View {
+            ForEach(0..<100) { i in
+                Text("Row \(i)").frame(height: 44)
+                    .onAppear { log.appeared.append(i) }
+                    .onDisappear { log.left.append(i) }
+                    .onChange(of: i, initial: true) { log.initial.append(i) }
+            }
+        }
+        var body: some View {
+            switch kind {
+            case .list: List { rows }
+            case .stack: ScrollView { LazyVStack { rows } }
+            case .grid: ScrollView { LazyVGrid(columns: [GridItem()]) { rows } }
+            }
+        }
+    }
+    @Test(arguments: Kind.allCases) func rowsAppearWhenTheyComeNear(kind: Kind) {
+        let log = Log(), host = phone(Rows(kind: kind, log: log))
+        host.update()
+        #expect(log.appeared.contains(0) && !log.appeared.contains(60) && !log.appeared.contains(99))
+        #expect(Set(log.initial) == Set(log.appeared))
+        #expect(host.labels.contains("Row 0") && !host.labels.contains("Row 99"))
+        for _ in 0..<20 { host.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: -400)) }
+        #expect(log.appeared.contains(99) && log.left.contains(0) && !log.left.contains(99))
+        #expect(host.labels.contains("Row 99") && !host.labels.contains("Row 0"))
+        let initial = log.initial.count
+        for _ in 0..<20 { host.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: 400)) }
+        #expect(log.appeared.filter { $0 == 0 }.count == 2)
+        #expect(log.initial.count == initial)
+    }
+    private struct Plain: View {
+        let log: Log
+        var body: some View { ScrollView { VStack { ForEach(0..<100) { i in Text("Row \(i)").frame(height: 44).onAppear { log.appeared.append(i) } } } } }
+    }
+    @Test func rowsOfAPlainStackAllAppear() {
+        let log = Log(), host = phone(Plain(log: log))
+        host.update()
+        #expect(log.appeared.count == 100 && host.labels.contains("Row 99"))
+    }
+    private struct Pages: View {
+        @State var count = 30
+        let log: Log
+        var body: some View {
+            List(0..<count, id: \.self) { i in Text("Row \(i)").onAppear { if i == count - 1 { log.started.append(count); count += 30 } } }
+        }
+    }
+    @Test func pagesLoadOneAtATime() {
+        let log = Log(), host = phone(Pages(log: log))
+        host.update()
+        #expect(log.started.isEmpty)
+        for _ in 0..<2 { host.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: -400)) }
+        #expect(log.started == [30])
+    }
+    private struct Kept: View {
+        struct Row: View { @State var n = 0; let i: Int; var body: some View { Button("Row \(i) is \(n)") { n += 1 }.frame(height: 44) } }
+        var body: some View { ScrollView { LazyVStack { ForEach(0..<100) { Row(i: $0) } } } }
+    }
+    @Test func stateOutlivesLeaving() {
+        let host = phone(Kept())
+        host.update()
+        host.tap(host.control(label: "Row 0 is 0"))
+        for step in [-400.0, 400] { for _ in 0..<20 { host.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: step)) } }
+        #expect(host.labels.contains("Row 0 is 1"))
+    }
+    private struct Shuffled: View {
+        @State var isFlipped = false
+        var body: some View {
+            VStack {
+                Button("Flip") { withAnimation { isFlipped.toggle() } }
+                ScrollView { LazyVStack(spacing: 0) { ForEach(isFlipped ? Array((0..<100).reversed()) : Array(0..<100), id: \.self) { Text("Row \($0)").frame(height: 44) } } }
+            }
+        }
+    }
+    @Test func rowsThatMoveAwayStayWhileTheyMove() {
+        let host = phone(Shuffled())
+        host.update()
+        host.tap(host.control(label: "Flip"))
+        #expect(host.labels.contains("Row 0") && host.labels.contains("Row 99"))
+    }
+    private struct Titled: View {
+        struct Rows: View { static var count = 0; var body: some View { let _ = (Rows.count += 1); ForEach(0..<50) { Text("Row \($0)").frame(height: 44) } } }
+        var body: some View {
+            NavigationStack {
+                ScrollView {
+                    GeometryReader { proxy in Color.red.navigationTitle(proxy.frame(in: .global).minY < 0 ? "Past" : "Top") }.frame(height: 50)
+                    VStack { Rows() }
+                }.navigationBarTitleDisplayMode(.inline)
+            }
+        }
+    }
+    @Test func scrollingOnlyMovesThings() {
+        let host = phone(Titled())
+        host.update()
+        let count = Titled.Rows.count
+        #expect(host.labels.contains("Top"))
+        host.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: -400))
+        #expect(host.labels.contains("Past") && !host.labels.contains("Top"))
+        #expect(Titled.Rows.count == count)
+    }
+}

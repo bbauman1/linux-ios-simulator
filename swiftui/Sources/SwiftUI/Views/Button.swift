@@ -2,7 +2,7 @@ import Foundation
 
 public struct ButtonRole: Equatable, Sendable {
     let name: String
-    public static let destructive = Self(name: "destructive"), cancel = Self(name: "cancel")
+    public static let destructive = Self(name: "destructive"), cancel = Self(name: "cancel"), close = Self(name: "close"), confirm = Self(name: "confirm")
 }
 /// Type-erased content that a style receives.
 public struct StyleContent: View {

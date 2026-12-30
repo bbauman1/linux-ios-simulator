@@ -75,6 +75,9 @@ import Foundation
     public var transforms: [RenderTransform] = []
     public var shadow: ShadowEffect?
     public var blurRadius: CGFloat = 0
+    public var colors: ColorMatrix?
+    /// How it mixes with what is behind it.
+    public var blendMode: BlendMode?
     /// How it mixes with the glass it sits on.
     public var glassBlend: GlassBlend?
     /// Draws the glass of everything inside as one piece below the rest. Pieces closer than about half of this flow together.
@@ -97,6 +100,8 @@ import Foundation
     /// Set on a node that something else has fully covered, and which therefore has no children.
     /// Says how it moved out of the way.
     public var covered: [TransitionPart]?
+    /// Set on a row that is too far from the visible part to be drawn.
+    var isLeftOut = false
     /// Draws the node's shape in states between two others.
     public var morph: ShapeMorph?
     public var children: [RenderNode] = []

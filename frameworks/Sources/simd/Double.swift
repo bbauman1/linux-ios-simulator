@@ -1,0 +1,566 @@
+import Foundation
+
+// Matrices and quaternions of Double. build.sh makes the ones of Float from this file, by replacing the word.
+
+public func simd_cross(_ a: simd_double3, _ b: simd_double3) -> simd_double3 {
+  let x: Double = a.y * b.z - a.z * b.y, y: Double = a.z * b.x - a.x * b.z, z: Double = a.x * b.y - a.y * b.x
+  return simd_double3(x, y, z)
+}
+public func simd_cross(_ a: simd_double2, _ b: simd_double2) -> simd_double3 { .init(0, 0, a.x * b.y - a.y * b.x) }
+public func cross(_ a: simd_double3, _ b: simd_double3) -> simd_double3 { simd_cross(a, b) }
+public func cross(_ a: simd_double2, _ b: simd_double2) -> simd_double3 { simd_cross(a, b) }
+
+/// 2 columns of 2
+public struct simd_double2x2: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var columns: (simd_double2, simd_double2)
+  public init() { columns = (.zero, .zero) }
+  public init(columns: (simd_double2, simd_double2)) { self.columns = columns }
+  public init(_ c0: simd_double2, _ c1: simd_double2) { columns = (c0, c1) }
+  public init(_ columns: [simd_double2]) { precondition(columns.count == 2); self.columns = (columns[0], columns[1]) }
+  public init(rows: [simd_double2]) { precondition(rows.count == 2); self.init(simd_double2(rows[0].x, rows[1].x), simd_double2(rows[0].y, rows[1].y)) }
+  public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
+  public init(diagonal d: simd_double2) { self.init(simd_double2(d.x, 0), simd_double2(0, d.y)) }
+  public subscript(column: Int) -> simd_double2 {
+    get { switch column { case 0: columns.0; case 1: columns.1; default: preconditionFailure("column out of range") } }
+    set { switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; default: preconditionFailure("column out of range") } }
+  }
+  public subscript(column: Int, row: Int) -> Double { get { self[column][row] } set { self[column][row] = newValue } }
+  public var transpose: simd_double2x2 { simd_double2x2(simd_double2(columns.0.x, columns.1.x), simd_double2(columns.0.y, columns.1.y)) }
+  public static func == (a: Self, b: Self) -> Bool { a.columns == b.columns }
+  public func hash(into hasher: inout Hasher) { hasher.combine(columns.0); hasher.combine(columns.1) }
+  public init(from decoder: any Decoder) throws { var box = try decoder.unkeyedContainer(); self.init(try box.decode(simd_double2.self), try box.decode(simd_double2.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.unkeyedContainer(); try box.encode(columns.0); try box.encode(columns.1) }
+  public var debugDescription: String { "simd_double2x2([\((0..<2).map { "\(self[$0])" }.joined(separator: ", "))])" }
+  public static func + (a: Self, b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1) }
+  public static func - (a: Self, b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1) }
+  public static prefix func - (a: Self) -> Self { -1 * a }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func * (a: Double, b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: Double) -> Self { b * a }
+  public static func *= (a: inout Self, b: Double) { a = b * a }
+  public static func * (a: Self, b: simd_double2) -> simd_double2 { var sum: simd_double2 = a.columns.0 * b.x; sum += a.columns.1 * b.y; return sum }
+  public static func * (a: simd_double2, b: Self) -> simd_double2 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1)) }
+  public static func * (a: Self, b: simd_double2x2) -> simd_double2x2 { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: simd_double3x2) -> simd_double3x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: simd_double4x2) -> simd_double4x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func *= (a: inout Self, b: Self) { a = a * b }
+  /// Its numbers are infinite or not numbers when there is no inverse.
+  public var inverse: Self { solve().inverse }
+  public var determinant: Double { solve().determinant }
+  /// Gauss and Jordan, with the largest number of each column as its pivot
+  private func solve() -> (inverse: Self, determinant: Double) {
+    var a = self, out = Self(1), determinant = 1.0 as Double
+    // Works on columns, which gives the same inverse as working on rows.
+    for i in 0..<2 {
+      var pivot = i
+      for j in i..<2 where Swift.abs(a[j, i]) > Swift.abs(a[pivot, i]) { pivot = j }
+      if pivot != i { (a[i], a[pivot]) = (a[pivot], a[i]); (out[i], out[pivot]) = (out[pivot], out[i]); determinant = -determinant }
+      let by = a[i, i]; determinant *= by
+      a[i] /= by; out[i] /= by
+      for j in 0..<2 where j != i { let times = a[j, i]; a[j] -= times * a[i]; out[j] -= times * out[i] }
+    }
+    return (out, determinant.isNaN ? 0 : determinant)
+  }
+}
+public typealias double2x2 = simd_double2x2
+public typealias matrix_double2x2 = simd_double2x2
+public func simd_transpose(_ a: simd_double2x2) -> simd_double2x2 { a.transpose }
+public func simd_mul(_ a: simd_double2x2, _ b: simd_double2) -> simd_double2 { a * b }
+public func simd_mul(_ a: simd_double2, _ b: simd_double2x2) -> simd_double2 { a * b }
+public func simd_mul(_ a: Double, _ b: simd_double2x2) -> simd_double2x2 { a * b }
+public func simd_mul(_ a: simd_double2x2, _ b: simd_double2x2) -> simd_double2x2 { a * b }
+public func simd_mul(_ a: simd_double2x2, _ b: simd_double3x2) -> simd_double3x2 { a * b }
+public func simd_mul(_ a: simd_double2x2, _ b: simd_double4x2) -> simd_double4x2 { a * b }
+public func simd_almost_equal_elements(_ a: simd_double2x2, _ b: simd_double2x2, _ tolerance: Double) -> Bool { (0..<2).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
+public func simd_inverse(_ a: simd_double2x2) -> simd_double2x2 { a.inverse }
+public func simd_determinant(_ a: simd_double2x2) -> Double { a.determinant }
+public let matrix_identity_double2x2 = simd_double2x2(1)
+
+/// 2 columns of 3
+public struct simd_double2x3: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var columns: (simd_double3, simd_double3)
+  public init() { columns = (.zero, .zero) }
+  public init(columns: (simd_double3, simd_double3)) { self.columns = columns }
+  public init(_ c0: simd_double3, _ c1: simd_double3) { columns = (c0, c1) }
+  public init(_ columns: [simd_double3]) { precondition(columns.count == 2); self.columns = (columns[0], columns[1]) }
+  public init(rows: [simd_double2]) { precondition(rows.count == 3); self.init(simd_double3(rows[0].x, rows[1].x, rows[2].x), simd_double3(rows[0].y, rows[1].y, rows[2].y)) }
+  public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
+  public init(diagonal d: simd_double2) { self.init(simd_double3(d.x, 0, 0), simd_double3(0, d.y, 0)) }
+  public subscript(column: Int) -> simd_double3 {
+    get { switch column { case 0: columns.0; case 1: columns.1; default: preconditionFailure("column out of range") } }
+    set { switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; default: preconditionFailure("column out of range") } }
+  }
+  public subscript(column: Int, row: Int) -> Double { get { self[column][row] } set { self[column][row] = newValue } }
+  public var transpose: simd_double3x2 { simd_double3x2(simd_double2(columns.0.x, columns.1.x), simd_double2(columns.0.y, columns.1.y), simd_double2(columns.0.z, columns.1.z)) }
+  public static func == (a: Self, b: Self) -> Bool { a.columns == b.columns }
+  public func hash(into hasher: inout Hasher) { hasher.combine(columns.0); hasher.combine(columns.1) }
+  public init(from decoder: any Decoder) throws { var box = try decoder.unkeyedContainer(); self.init(try box.decode(simd_double3.self), try box.decode(simd_double3.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.unkeyedContainer(); try box.encode(columns.0); try box.encode(columns.1) }
+  public var debugDescription: String { "simd_double2x3([\((0..<2).map { "\(self[$0])" }.joined(separator: ", "))])" }
+  public static func + (a: Self, b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1) }
+  public static func - (a: Self, b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1) }
+  public static prefix func - (a: Self) -> Self { -1 * a }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func * (a: Double, b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: Double) -> Self { b * a }
+  public static func *= (a: inout Self, b: Double) { a = b * a }
+  public static func * (a: Self, b: simd_double2) -> simd_double3 { var sum: simd_double3 = a.columns.0 * b.x; sum += a.columns.1 * b.y; return sum }
+  public static func * (a: simd_double3, b: Self) -> simd_double2 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1)) }
+  public static func * (a: Self, b: simd_double2x2) -> simd_double2x3 { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: simd_double3x2) -> simd_double3x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: simd_double4x2) -> simd_double4x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+}
+public typealias double2x3 = simd_double2x3
+public typealias matrix_double2x3 = simd_double2x3
+public func simd_transpose(_ a: simd_double2x3) -> simd_double3x2 { a.transpose }
+public func simd_mul(_ a: simd_double2x3, _ b: simd_double2) -> simd_double3 { a * b }
+public func simd_mul(_ a: simd_double3, _ b: simd_double2x3) -> simd_double2 { a * b }
+public func simd_mul(_ a: Double, _ b: simd_double2x3) -> simd_double2x3 { a * b }
+public func simd_mul(_ a: simd_double2x3, _ b: simd_double2x2) -> simd_double2x3 { a * b }
+public func simd_mul(_ a: simd_double2x3, _ b: simd_double3x2) -> simd_double3x3 { a * b }
+public func simd_mul(_ a: simd_double2x3, _ b: simd_double4x2) -> simd_double4x3 { a * b }
+public func simd_almost_equal_elements(_ a: simd_double2x3, _ b: simd_double2x3, _ tolerance: Double) -> Bool { (0..<2).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
+
+/// 2 columns of 4
+public struct simd_double2x4: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var columns: (simd_double4, simd_double4)
+  public init() { columns = (.zero, .zero) }
+  public init(columns: (simd_double4, simd_double4)) { self.columns = columns }
+  public init(_ c0: simd_double4, _ c1: simd_double4) { columns = (c0, c1) }
+  public init(_ columns: [simd_double4]) { precondition(columns.count == 2); self.columns = (columns[0], columns[1]) }
+  public init(rows: [simd_double2]) { precondition(rows.count == 4); self.init(simd_double4(rows[0].x, rows[1].x, rows[2].x, rows[3].x), simd_double4(rows[0].y, rows[1].y, rows[2].y, rows[3].y)) }
+  public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
+  public init(diagonal d: simd_double2) { self.init(simd_double4(d.x, 0, 0, 0), simd_double4(0, d.y, 0, 0)) }
+  public subscript(column: Int) -> simd_double4 {
+    get { switch column { case 0: columns.0; case 1: columns.1; default: preconditionFailure("column out of range") } }
+    set { switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; default: preconditionFailure("column out of range") } }
+  }
+  public subscript(column: Int, row: Int) -> Double { get { self[column][row] } set { self[column][row] = newValue } }
+  public var transpose: simd_double4x2 { simd_double4x2(simd_double2(columns.0.x, columns.1.x), simd_double2(columns.0.y, columns.1.y), simd_double2(columns.0.z, columns.1.z), simd_double2(columns.0.w, columns.1.w)) }
+  public static func == (a: Self, b: Self) -> Bool { a.columns == b.columns }
+  public func hash(into hasher: inout Hasher) { hasher.combine(columns.0); hasher.combine(columns.1) }
+  public init(from decoder: any Decoder) throws { var box = try decoder.unkeyedContainer(); self.init(try box.decode(simd_double4.self), try box.decode(simd_double4.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.unkeyedContainer(); try box.encode(columns.0); try box.encode(columns.1) }
+  public var debugDescription: String { "simd_double2x4([\((0..<2).map { "\(self[$0])" }.joined(separator: ", "))])" }
+  public static func + (a: Self, b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1) }
+  public static func - (a: Self, b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1) }
+  public static prefix func - (a: Self) -> Self { -1 * a }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func * (a: Double, b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: Double) -> Self { b * a }
+  public static func *= (a: inout Self, b: Double) { a = b * a }
+  public static func * (a: Self, b: simd_double2) -> simd_double4 { var sum: simd_double4 = a.columns.0 * b.x; sum += a.columns.1 * b.y; return sum }
+  public static func * (a: simd_double4, b: Self) -> simd_double2 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1)) }
+  public static func * (a: Self, b: simd_double2x2) -> simd_double2x4 { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: simd_double3x2) -> simd_double3x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: simd_double4x2) -> simd_double4x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+}
+public typealias double2x4 = simd_double2x4
+public typealias matrix_double2x4 = simd_double2x4
+public func simd_transpose(_ a: simd_double2x4) -> simd_double4x2 { a.transpose }
+public func simd_mul(_ a: simd_double2x4, _ b: simd_double2) -> simd_double4 { a * b }
+public func simd_mul(_ a: simd_double4, _ b: simd_double2x4) -> simd_double2 { a * b }
+public func simd_mul(_ a: Double, _ b: simd_double2x4) -> simd_double2x4 { a * b }
+public func simd_mul(_ a: simd_double2x4, _ b: simd_double2x2) -> simd_double2x4 { a * b }
+public func simd_mul(_ a: simd_double2x4, _ b: simd_double3x2) -> simd_double3x4 { a * b }
+public func simd_mul(_ a: simd_double2x4, _ b: simd_double4x2) -> simd_double4x4 { a * b }
+public func simd_almost_equal_elements(_ a: simd_double2x4, _ b: simd_double2x4, _ tolerance: Double) -> Bool { (0..<2).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
+
+/// 3 columns of 2
+public struct simd_double3x2: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var columns: (simd_double2, simd_double2, simd_double2)
+  public init() { columns = (.zero, .zero, .zero) }
+  public init(columns: (simd_double2, simd_double2, simd_double2)) { self.columns = columns }
+  public init(_ c0: simd_double2, _ c1: simd_double2, _ c2: simd_double2) { columns = (c0, c1, c2) }
+  public init(_ columns: [simd_double2]) { precondition(columns.count == 3); self.columns = (columns[0], columns[1], columns[2]) }
+  public init(rows: [simd_double3]) { precondition(rows.count == 2); self.init(simd_double2(rows[0].x, rows[1].x), simd_double2(rows[0].y, rows[1].y), simd_double2(rows[0].z, rows[1].z)) }
+  public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
+  public init(diagonal d: simd_double2) { self.init(simd_double2(d.x, 0), simd_double2(0, d.y), simd_double2(0, 0)) }
+  public subscript(column: Int) -> simd_double2 {
+    get { switch column { case 0: columns.0; case 1: columns.1; case 2: columns.2; default: preconditionFailure("column out of range") } }
+    set { switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; case 2: columns.2 = newValue; default: preconditionFailure("column out of range") } }
+  }
+  public subscript(column: Int, row: Int) -> Double { get { self[column][row] } set { self[column][row] = newValue } }
+  public var transpose: simd_double2x3 { simd_double2x3(simd_double3(columns.0.x, columns.1.x, columns.2.x), simd_double3(columns.0.y, columns.1.y, columns.2.y)) }
+  public static func == (a: Self, b: Self) -> Bool { a.columns == b.columns }
+  public func hash(into hasher: inout Hasher) { hasher.combine(columns.0); hasher.combine(columns.1); hasher.combine(columns.2) }
+  public init(from decoder: any Decoder) throws { var box = try decoder.unkeyedContainer(); self.init(try box.decode(simd_double2.self), try box.decode(simd_double2.self), try box.decode(simd_double2.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.unkeyedContainer(); try box.encode(columns.0); try box.encode(columns.1); try box.encode(columns.2) }
+  public var debugDescription: String { "simd_double3x2([\((0..<3).map { "\(self[$0])" }.joined(separator: ", "))])" }
+  public static func + (a: Self, b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2) }
+  public static func - (a: Self, b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2) }
+  public static prefix func - (a: Self) -> Self { -1 * a }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func * (a: Double, b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: Double) -> Self { b * a }
+  public static func *= (a: inout Self, b: Double) { a = b * a }
+  public static func * (a: Self, b: simd_double3) -> simd_double2 { var sum: simd_double2 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; return sum }
+  public static func * (a: simd_double2, b: Self) -> simd_double3 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2)) }
+  public static func * (a: Self, b: simd_double2x3) -> simd_double2x2 { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: simd_double3x3) -> simd_double3x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: simd_double4x3) -> simd_double4x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+}
+public typealias double3x2 = simd_double3x2
+public typealias matrix_double3x2 = simd_double3x2
+public func simd_transpose(_ a: simd_double3x2) -> simd_double2x3 { a.transpose }
+public func simd_mul(_ a: simd_double3x2, _ b: simd_double3) -> simd_double2 { a * b }
+public func simd_mul(_ a: simd_double2, _ b: simd_double3x2) -> simd_double3 { a * b }
+public func simd_mul(_ a: Double, _ b: simd_double3x2) -> simd_double3x2 { a * b }
+public func simd_mul(_ a: simd_double3x2, _ b: simd_double2x3) -> simd_double2x2 { a * b }
+public func simd_mul(_ a: simd_double3x2, _ b: simd_double3x3) -> simd_double3x2 { a * b }
+public func simd_mul(_ a: simd_double3x2, _ b: simd_double4x3) -> simd_double4x2 { a * b }
+public func simd_almost_equal_elements(_ a: simd_double3x2, _ b: simd_double3x2, _ tolerance: Double) -> Bool { (0..<3).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
+
+/// 3 columns of 3
+public struct simd_double3x3: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var columns: (simd_double3, simd_double3, simd_double3)
+  public init() { columns = (.zero, .zero, .zero) }
+  public init(columns: (simd_double3, simd_double3, simd_double3)) { self.columns = columns }
+  public init(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) { columns = (c0, c1, c2) }
+  public init(_ columns: [simd_double3]) { precondition(columns.count == 3); self.columns = (columns[0], columns[1], columns[2]) }
+  public init(rows: [simd_double3]) { precondition(rows.count == 3); self.init(simd_double3(rows[0].x, rows[1].x, rows[2].x), simd_double3(rows[0].y, rows[1].y, rows[2].y), simd_double3(rows[0].z, rows[1].z, rows[2].z)) }
+  public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
+  public init(diagonal d: simd_double3) { self.init(simd_double3(d.x, 0, 0), simd_double3(0, d.y, 0), simd_double3(0, 0, d.z)) }
+  public subscript(column: Int) -> simd_double3 {
+    get { switch column { case 0: columns.0; case 1: columns.1; case 2: columns.2; default: preconditionFailure("column out of range") } }
+    set { switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; case 2: columns.2 = newValue; default: preconditionFailure("column out of range") } }
+  }
+  public subscript(column: Int, row: Int) -> Double { get { self[column][row] } set { self[column][row] = newValue } }
+  public var transpose: simd_double3x3 { simd_double3x3(simd_double3(columns.0.x, columns.1.x, columns.2.x), simd_double3(columns.0.y, columns.1.y, columns.2.y), simd_double3(columns.0.z, columns.1.z, columns.2.z)) }
+  public static func == (a: Self, b: Self) -> Bool { a.columns == b.columns }
+  public func hash(into hasher: inout Hasher) { hasher.combine(columns.0); hasher.combine(columns.1); hasher.combine(columns.2) }
+  public init(from decoder: any Decoder) throws { var box = try decoder.unkeyedContainer(); self.init(try box.decode(simd_double3.self), try box.decode(simd_double3.self), try box.decode(simd_double3.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.unkeyedContainer(); try box.encode(columns.0); try box.encode(columns.1); try box.encode(columns.2) }
+  public var debugDescription: String { "simd_double3x3([\((0..<3).map { "\(self[$0])" }.joined(separator: ", "))])" }
+  public static func + (a: Self, b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2) }
+  public static func - (a: Self, b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2) }
+  public static prefix func - (a: Self) -> Self { -1 * a }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func * (a: Double, b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: Double) -> Self { b * a }
+  public static func *= (a: inout Self, b: Double) { a = b * a }
+  public static func * (a: Self, b: simd_double3) -> simd_double3 { var sum: simd_double3 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; return sum }
+  public static func * (a: simd_double3, b: Self) -> simd_double3 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2)) }
+  public static func * (a: Self, b: simd_double2x3) -> simd_double2x3 { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: simd_double3x3) -> simd_double3x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: simd_double4x3) -> simd_double4x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func *= (a: inout Self, b: Self) { a = a * b }
+  /// Its numbers are infinite or not numbers when there is no inverse.
+  public var inverse: Self { solve().inverse }
+  public var determinant: Double { solve().determinant }
+  /// Gauss and Jordan, with the largest number of each column as its pivot
+  private func solve() -> (inverse: Self, determinant: Double) {
+    var a = self, out = Self(1), determinant = 1.0 as Double
+    // Works on columns, which gives the same inverse as working on rows.
+    for i in 0..<3 {
+      var pivot = i
+      for j in i..<3 where Swift.abs(a[j, i]) > Swift.abs(a[pivot, i]) { pivot = j }
+      if pivot != i { (a[i], a[pivot]) = (a[pivot], a[i]); (out[i], out[pivot]) = (out[pivot], out[i]); determinant = -determinant }
+      let by = a[i, i]; determinant *= by
+      a[i] /= by; out[i] /= by
+      for j in 0..<3 where j != i { let times = a[j, i]; a[j] -= times * a[i]; out[j] -= times * out[i] }
+    }
+    return (out, determinant.isNaN ? 0 : determinant)
+  }
+}
+public typealias double3x3 = simd_double3x3
+public typealias matrix_double3x3 = simd_double3x3
+public func simd_transpose(_ a: simd_double3x3) -> simd_double3x3 { a.transpose }
+public func simd_mul(_ a: simd_double3x3, _ b: simd_double3) -> simd_double3 { a * b }
+public func simd_mul(_ a: simd_double3, _ b: simd_double3x3) -> simd_double3 { a * b }
+public func simd_mul(_ a: Double, _ b: simd_double3x3) -> simd_double3x3 { a * b }
+public func simd_mul(_ a: simd_double3x3, _ b: simd_double2x3) -> simd_double2x3 { a * b }
+public func simd_mul(_ a: simd_double3x3, _ b: simd_double3x3) -> simd_double3x3 { a * b }
+public func simd_mul(_ a: simd_double3x3, _ b: simd_double4x3) -> simd_double4x3 { a * b }
+public func simd_almost_equal_elements(_ a: simd_double3x3, _ b: simd_double3x3, _ tolerance: Double) -> Bool { (0..<3).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
+public func simd_inverse(_ a: simd_double3x3) -> simd_double3x3 { a.inverse }
+public func simd_determinant(_ a: simd_double3x3) -> Double { a.determinant }
+public let matrix_identity_double3x3 = simd_double3x3(1)
+
+/// 3 columns of 4
+public struct simd_double3x4: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var columns: (simd_double4, simd_double4, simd_double4)
+  public init() { columns = (.zero, .zero, .zero) }
+  public init(columns: (simd_double4, simd_double4, simd_double4)) { self.columns = columns }
+  public init(_ c0: simd_double4, _ c1: simd_double4, _ c2: simd_double4) { columns = (c0, c1, c2) }
+  public init(_ columns: [simd_double4]) { precondition(columns.count == 3); self.columns = (columns[0], columns[1], columns[2]) }
+  public init(rows: [simd_double3]) { precondition(rows.count == 4); self.init(simd_double4(rows[0].x, rows[1].x, rows[2].x, rows[3].x), simd_double4(rows[0].y, rows[1].y, rows[2].y, rows[3].y), simd_double4(rows[0].z, rows[1].z, rows[2].z, rows[3].z)) }
+  public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
+  public init(diagonal d: simd_double3) { self.init(simd_double4(d.x, 0, 0, 0), simd_double4(0, d.y, 0, 0), simd_double4(0, 0, d.z, 0)) }
+  public subscript(column: Int) -> simd_double4 {
+    get { switch column { case 0: columns.0; case 1: columns.1; case 2: columns.2; default: preconditionFailure("column out of range") } }
+    set { switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; case 2: columns.2 = newValue; default: preconditionFailure("column out of range") } }
+  }
+  public subscript(column: Int, row: Int) -> Double { get { self[column][row] } set { self[column][row] = newValue } }
+  public var transpose: simd_double4x3 { simd_double4x3(simd_double3(columns.0.x, columns.1.x, columns.2.x), simd_double3(columns.0.y, columns.1.y, columns.2.y), simd_double3(columns.0.z, columns.1.z, columns.2.z), simd_double3(columns.0.w, columns.1.w, columns.2.w)) }
+  public static func == (a: Self, b: Self) -> Bool { a.columns == b.columns }
+  public func hash(into hasher: inout Hasher) { hasher.combine(columns.0); hasher.combine(columns.1); hasher.combine(columns.2) }
+  public init(from decoder: any Decoder) throws { var box = try decoder.unkeyedContainer(); self.init(try box.decode(simd_double4.self), try box.decode(simd_double4.self), try box.decode(simd_double4.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.unkeyedContainer(); try box.encode(columns.0); try box.encode(columns.1); try box.encode(columns.2) }
+  public var debugDescription: String { "simd_double3x4([\((0..<3).map { "\(self[$0])" }.joined(separator: ", "))])" }
+  public static func + (a: Self, b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2) }
+  public static func - (a: Self, b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2) }
+  public static prefix func - (a: Self) -> Self { -1 * a }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func * (a: Double, b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: Double) -> Self { b * a }
+  public static func *= (a: inout Self, b: Double) { a = b * a }
+  public static func * (a: Self, b: simd_double3) -> simd_double4 { var sum: simd_double4 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; return sum }
+  public static func * (a: simd_double4, b: Self) -> simd_double3 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2)) }
+  public static func * (a: Self, b: simd_double2x3) -> simd_double2x4 { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: simd_double3x3) -> simd_double3x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: simd_double4x3) -> simd_double4x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+}
+public typealias double3x4 = simd_double3x4
+public typealias matrix_double3x4 = simd_double3x4
+public func simd_transpose(_ a: simd_double3x4) -> simd_double4x3 { a.transpose }
+public func simd_mul(_ a: simd_double3x4, _ b: simd_double3) -> simd_double4 { a * b }
+public func simd_mul(_ a: simd_double4, _ b: simd_double3x4) -> simd_double3 { a * b }
+public func simd_mul(_ a: Double, _ b: simd_double3x4) -> simd_double3x4 { a * b }
+public func simd_mul(_ a: simd_double3x4, _ b: simd_double2x3) -> simd_double2x4 { a * b }
+public func simd_mul(_ a: simd_double3x4, _ b: simd_double3x3) -> simd_double3x4 { a * b }
+public func simd_mul(_ a: simd_double3x4, _ b: simd_double4x3) -> simd_double4x4 { a * b }
+public func simd_almost_equal_elements(_ a: simd_double3x4, _ b: simd_double3x4, _ tolerance: Double) -> Bool { (0..<3).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
+
+/// 4 columns of 2
+public struct simd_double4x2: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var columns: (simd_double2, simd_double2, simd_double2, simd_double2)
+  public init() { columns = (.zero, .zero, .zero, .zero) }
+  public init(columns: (simd_double2, simd_double2, simd_double2, simd_double2)) { self.columns = columns }
+  public init(_ c0: simd_double2, _ c1: simd_double2, _ c2: simd_double2, _ c3: simd_double2) { columns = (c0, c1, c2, c3) }
+  public init(_ columns: [simd_double2]) { precondition(columns.count == 4); self.columns = (columns[0], columns[1], columns[2], columns[3]) }
+  public init(rows: [simd_double4]) { precondition(rows.count == 2); self.init(simd_double2(rows[0].x, rows[1].x), simd_double2(rows[0].y, rows[1].y), simd_double2(rows[0].z, rows[1].z), simd_double2(rows[0].w, rows[1].w)) }
+  public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
+  public init(diagonal d: simd_double2) { self.init(simd_double2(d.x, 0), simd_double2(0, d.y), simd_double2(0, 0), simd_double2(0, 0)) }
+  public subscript(column: Int) -> simd_double2 {
+    get { switch column { case 0: columns.0; case 1: columns.1; case 2: columns.2; case 3: columns.3; default: preconditionFailure("column out of range") } }
+    set { switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; case 2: columns.2 = newValue; case 3: columns.3 = newValue; default: preconditionFailure("column out of range") } }
+  }
+  public subscript(column: Int, row: Int) -> Double { get { self[column][row] } set { self[column][row] = newValue } }
+  public var transpose: simd_double2x4 { simd_double2x4(simd_double4(columns.0.x, columns.1.x, columns.2.x, columns.3.x), simd_double4(columns.0.y, columns.1.y, columns.2.y, columns.3.y)) }
+  public static func == (a: Self, b: Self) -> Bool { a.columns == b.columns }
+  public func hash(into hasher: inout Hasher) { hasher.combine(columns.0); hasher.combine(columns.1); hasher.combine(columns.2); hasher.combine(columns.3) }
+  public init(from decoder: any Decoder) throws { var box = try decoder.unkeyedContainer(); self.init(try box.decode(simd_double2.self), try box.decode(simd_double2.self), try box.decode(simd_double2.self), try box.decode(simd_double2.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.unkeyedContainer(); try box.encode(columns.0); try box.encode(columns.1); try box.encode(columns.2); try box.encode(columns.3) }
+  public var debugDescription: String { "simd_double4x2([\((0..<4).map { "\(self[$0])" }.joined(separator: ", "))])" }
+  public static func + (a: Self, b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2, a.columns.3 + b.columns.3) }
+  public static func - (a: Self, b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2, a.columns.3 - b.columns.3) }
+  public static prefix func - (a: Self) -> Self { -1 * a }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func * (a: Double, b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func * (a: Self, b: Double) -> Self { b * a }
+  public static func *= (a: inout Self, b: Double) { a = b * a }
+  public static func * (a: Self, b: simd_double4) -> simd_double2 { var sum: simd_double2 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; sum += a.columns.3 * b.w; return sum }
+  public static func * (a: simd_double2, b: Self) -> simd_double4 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2), simd_dot(a, b.columns.3)) }
+  public static func * (a: Self, b: simd_double2x4) -> simd_double2x2 { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: simd_double3x4) -> simd_double3x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: simd_double4x4) -> simd_double4x2 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+}
+public typealias double4x2 = simd_double4x2
+public typealias matrix_double4x2 = simd_double4x2
+public func simd_transpose(_ a: simd_double4x2) -> simd_double2x4 { a.transpose }
+public func simd_mul(_ a: simd_double4x2, _ b: simd_double4) -> simd_double2 { a * b }
+public func simd_mul(_ a: simd_double2, _ b: simd_double4x2) -> simd_double4 { a * b }
+public func simd_mul(_ a: Double, _ b: simd_double4x2) -> simd_double4x2 { a * b }
+public func simd_mul(_ a: simd_double4x2, _ b: simd_double2x4) -> simd_double2x2 { a * b }
+public func simd_mul(_ a: simd_double4x2, _ b: simd_double3x4) -> simd_double3x2 { a * b }
+public func simd_mul(_ a: simd_double4x2, _ b: simd_double4x4) -> simd_double4x2 { a * b }
+public func simd_almost_equal_elements(_ a: simd_double4x2, _ b: simd_double4x2, _ tolerance: Double) -> Bool { (0..<4).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
+
+/// 4 columns of 3
+public struct simd_double4x3: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var columns: (simd_double3, simd_double3, simd_double3, simd_double3)
+  public init() { columns = (.zero, .zero, .zero, .zero) }
+  public init(columns: (simd_double3, simd_double3, simd_double3, simd_double3)) { self.columns = columns }
+  public init(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ c3: simd_double3) { columns = (c0, c1, c2, c3) }
+  public init(_ columns: [simd_double3]) { precondition(columns.count == 4); self.columns = (columns[0], columns[1], columns[2], columns[3]) }
+  public init(rows: [simd_double4]) { precondition(rows.count == 3); self.init(simd_double3(rows[0].x, rows[1].x, rows[2].x), simd_double3(rows[0].y, rows[1].y, rows[2].y), simd_double3(rows[0].z, rows[1].z, rows[2].z), simd_double3(rows[0].w, rows[1].w, rows[2].w)) }
+  public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
+  public init(diagonal d: simd_double3) { self.init(simd_double3(d.x, 0, 0), simd_double3(0, d.y, 0), simd_double3(0, 0, d.z), simd_double3(0, 0, 0)) }
+  public subscript(column: Int) -> simd_double3 {
+    get { switch column { case 0: columns.0; case 1: columns.1; case 2: columns.2; case 3: columns.3; default: preconditionFailure("column out of range") } }
+    set { switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; case 2: columns.2 = newValue; case 3: columns.3 = newValue; default: preconditionFailure("column out of range") } }
+  }
+  public subscript(column: Int, row: Int) -> Double { get { self[column][row] } set { self[column][row] = newValue } }
+  public var transpose: simd_double3x4 { simd_double3x4(simd_double4(columns.0.x, columns.1.x, columns.2.x, columns.3.x), simd_double4(columns.0.y, columns.1.y, columns.2.y, columns.3.y), simd_double4(columns.0.z, columns.1.z, columns.2.z, columns.3.z)) }
+  public static func == (a: Self, b: Self) -> Bool { a.columns == b.columns }
+  public func hash(into hasher: inout Hasher) { hasher.combine(columns.0); hasher.combine(columns.1); hasher.combine(columns.2); hasher.combine(columns.3) }
+  public init(from decoder: any Decoder) throws { var box = try decoder.unkeyedContainer(); self.init(try box.decode(simd_double3.self), try box.decode(simd_double3.self), try box.decode(simd_double3.self), try box.decode(simd_double3.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.unkeyedContainer(); try box.encode(columns.0); try box.encode(columns.1); try box.encode(columns.2); try box.encode(columns.3) }
+  public var debugDescription: String { "simd_double4x3([\((0..<4).map { "\(self[$0])" }.joined(separator: ", "))])" }
+  public static func + (a: Self, b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2, a.columns.3 + b.columns.3) }
+  public static func - (a: Self, b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2, a.columns.3 - b.columns.3) }
+  public static prefix func - (a: Self) -> Self { -1 * a }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func * (a: Double, b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func * (a: Self, b: Double) -> Self { b * a }
+  public static func *= (a: inout Self, b: Double) { a = b * a }
+  public static func * (a: Self, b: simd_double4) -> simd_double3 { var sum: simd_double3 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; sum += a.columns.3 * b.w; return sum }
+  public static func * (a: simd_double3, b: Self) -> simd_double4 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2), simd_dot(a, b.columns.3)) }
+  public static func * (a: Self, b: simd_double2x4) -> simd_double2x3 { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: simd_double3x4) -> simd_double3x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: simd_double4x4) -> simd_double4x3 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+}
+public typealias double4x3 = simd_double4x3
+public typealias matrix_double4x3 = simd_double4x3
+public func simd_transpose(_ a: simd_double4x3) -> simd_double3x4 { a.transpose }
+public func simd_mul(_ a: simd_double4x3, _ b: simd_double4) -> simd_double3 { a * b }
+public func simd_mul(_ a: simd_double3, _ b: simd_double4x3) -> simd_double4 { a * b }
+public func simd_mul(_ a: Double, _ b: simd_double4x3) -> simd_double4x3 { a * b }
+public func simd_mul(_ a: simd_double4x3, _ b: simd_double2x4) -> simd_double2x3 { a * b }
+public func simd_mul(_ a: simd_double4x3, _ b: simd_double3x4) -> simd_double3x3 { a * b }
+public func simd_mul(_ a: simd_double4x3, _ b: simd_double4x4) -> simd_double4x3 { a * b }
+public func simd_almost_equal_elements(_ a: simd_double4x3, _ b: simd_double4x3, _ tolerance: Double) -> Bool { (0..<4).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
+
+/// 4 columns of 4
+public struct simd_double4x4: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var columns: (simd_double4, simd_double4, simd_double4, simd_double4)
+  public init() { columns = (.zero, .zero, .zero, .zero) }
+  public init(columns: (simd_double4, simd_double4, simd_double4, simd_double4)) { self.columns = columns }
+  public init(_ c0: simd_double4, _ c1: simd_double4, _ c2: simd_double4, _ c3: simd_double4) { columns = (c0, c1, c2, c3) }
+  public init(_ columns: [simd_double4]) { precondition(columns.count == 4); self.columns = (columns[0], columns[1], columns[2], columns[3]) }
+  public init(rows: [simd_double4]) { precondition(rows.count == 4); self.init(simd_double4(rows[0].x, rows[1].x, rows[2].x, rows[3].x), simd_double4(rows[0].y, rows[1].y, rows[2].y, rows[3].y), simd_double4(rows[0].z, rows[1].z, rows[2].z, rows[3].z), simd_double4(rows[0].w, rows[1].w, rows[2].w, rows[3].w)) }
+  public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
+  public init(diagonal d: simd_double4) { self.init(simd_double4(d.x, 0, 0, 0), simd_double4(0, d.y, 0, 0), simd_double4(0, 0, d.z, 0), simd_double4(0, 0, 0, d.w)) }
+  public subscript(column: Int) -> simd_double4 {
+    get { switch column { case 0: columns.0; case 1: columns.1; case 2: columns.2; case 3: columns.3; default: preconditionFailure("column out of range") } }
+    set { switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; case 2: columns.2 = newValue; case 3: columns.3 = newValue; default: preconditionFailure("column out of range") } }
+  }
+  public subscript(column: Int, row: Int) -> Double { get { self[column][row] } set { self[column][row] = newValue } }
+  public var transpose: simd_double4x4 { simd_double4x4(simd_double4(columns.0.x, columns.1.x, columns.2.x, columns.3.x), simd_double4(columns.0.y, columns.1.y, columns.2.y, columns.3.y), simd_double4(columns.0.z, columns.1.z, columns.2.z, columns.3.z), simd_double4(columns.0.w, columns.1.w, columns.2.w, columns.3.w)) }
+  public static func == (a: Self, b: Self) -> Bool { a.columns == b.columns }
+  public func hash(into hasher: inout Hasher) { hasher.combine(columns.0); hasher.combine(columns.1); hasher.combine(columns.2); hasher.combine(columns.3) }
+  public init(from decoder: any Decoder) throws { var box = try decoder.unkeyedContainer(); self.init(try box.decode(simd_double4.self), try box.decode(simd_double4.self), try box.decode(simd_double4.self), try box.decode(simd_double4.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.unkeyedContainer(); try box.encode(columns.0); try box.encode(columns.1); try box.encode(columns.2); try box.encode(columns.3) }
+  public var debugDescription: String { "simd_double4x4([\((0..<4).map { "\(self[$0])" }.joined(separator: ", "))])" }
+  public static func + (a: Self, b: Self) -> Self { .init(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2, a.columns.3 + b.columns.3) }
+  public static func - (a: Self, b: Self) -> Self { .init(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2, a.columns.3 - b.columns.3) }
+  public static prefix func - (a: Self) -> Self { -1 * a }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
+  public static func * (a: Double, b: Self) -> Self { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func * (a: Self, b: Double) -> Self { b * a }
+  public static func *= (a: inout Self, b: Double) { a = b * a }
+  public static func * (a: Self, b: simd_double4) -> simd_double4 { var sum: simd_double4 = a.columns.0 * b.x; sum += a.columns.1 * b.y; sum += a.columns.2 * b.z; sum += a.columns.3 * b.w; return sum }
+  public static func * (a: simd_double4, b: Self) -> simd_double4 { .init(simd_dot(a, b.columns.0), simd_dot(a, b.columns.1), simd_dot(a, b.columns.2), simd_dot(a, b.columns.3)) }
+  public static func * (a: Self, b: simd_double2x4) -> simd_double2x4 { .init(a * b.columns.0, a * b.columns.1) }
+  public static func * (a: Self, b: simd_double3x4) -> simd_double3x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+  public static func * (a: Self, b: simd_double4x4) -> simd_double4x4 { .init(a * b.columns.0, a * b.columns.1, a * b.columns.2, a * b.columns.3) }
+  public static func *= (a: inout Self, b: Self) { a = a * b }
+  /// Its numbers are infinite or not numbers when there is no inverse.
+  public var inverse: Self { solve().inverse }
+  public var determinant: Double { solve().determinant }
+  /// Gauss and Jordan, with the largest number of each column as its pivot
+  private func solve() -> (inverse: Self, determinant: Double) {
+    var a = self, out = Self(1), determinant = 1.0 as Double
+    // Works on columns, which gives the same inverse as working on rows.
+    for i in 0..<4 {
+      var pivot = i
+      for j in i..<4 where Swift.abs(a[j, i]) > Swift.abs(a[pivot, i]) { pivot = j }
+      if pivot != i { (a[i], a[pivot]) = (a[pivot], a[i]); (out[i], out[pivot]) = (out[pivot], out[i]); determinant = -determinant }
+      let by = a[i, i]; determinant *= by
+      a[i] /= by; out[i] /= by
+      for j in 0..<4 where j != i { let times = a[j, i]; a[j] -= times * a[i]; out[j] -= times * out[i] }
+    }
+    return (out, determinant.isNaN ? 0 : determinant)
+  }
+}
+public typealias double4x4 = simd_double4x4
+public typealias matrix_double4x4 = simd_double4x4
+public func simd_transpose(_ a: simd_double4x4) -> simd_double4x4 { a.transpose }
+public func simd_mul(_ a: simd_double4x4, _ b: simd_double4) -> simd_double4 { a * b }
+public func simd_mul(_ a: simd_double4, _ b: simd_double4x4) -> simd_double4 { a * b }
+public func simd_mul(_ a: Double, _ b: simd_double4x4) -> simd_double4x4 { a * b }
+public func simd_mul(_ a: simd_double4x4, _ b: simd_double2x4) -> simd_double2x4 { a * b }
+public func simd_mul(_ a: simd_double4x4, _ b: simd_double3x4) -> simd_double3x4 { a * b }
+public func simd_mul(_ a: simd_double4x4, _ b: simd_double4x4) -> simd_double4x4 { a * b }
+public func simd_almost_equal_elements(_ a: simd_double4x4, _ b: simd_double4x4, _ tolerance: Double) -> Bool { (0..<4).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
+public func simd_inverse(_ a: simd_double4x4) -> simd_double4x4 { a.inverse }
+public func simd_determinant(_ a: simd_double4x4) -> Double { a.determinant }
+public let matrix_identity_double4x4 = simd_double4x4(1)
+
+/// A rotation in space when its length is 1. The vector is (ix, iy, iz, r).
+public struct simd_quatd: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
+  public var vector: simd_double4
+  public init() { vector = .zero }
+  public init(vector: simd_double4) { self.vector = vector }
+  public init(ix: Double, iy: Double, iz: Double, r: Double) { vector = .init(ix, iy, iz, r) }
+  public init(real: Double, imag: simd_double3) { vector = .init(imag, real) }
+  public init(angle: Double, axis: simd_double3) { self.init(real: cos(angle / 2), imag: sin(angle / 2) * axis) }
+  /// Turns `from` to `to`, two directions of length 1, by the shortest way.
+  public init(from: simd_double3, to: simd_double3) {
+    let half = from + to
+    if simd_length_squared(half) < 1e-12 {  // opposite: half a turn around anything at a right angle
+      let other = Swift.abs(from.x) < 0.9 ? simd_double3(1, 0, 0) : simd_double3(0, 1, 0)
+      self.init(real: 0, imag: simd_normalize(simd_cross(from, other)))
+    } else { let middle = simd_normalize(half); self.init(real: simd_dot(from, middle), imag: simd_cross(from, middle)) }
+  }
+  public init(_ m: simd_double3x3) {
+    let (a, b, c) = m.columns, trace = a.x + b.y + c.z
+    if trace >= 0 { let s = 2 * (1 + trace).squareRoot(); self.init(ix: (b.z - c.y) / s, iy: (c.x - a.z) / s, iz: (a.y - b.x) / s, r: s / 4) }
+    else if a.x >= b.y, a.x >= c.z { let s = 2 * (1 + a.x - b.y - c.z).squareRoot(); self.init(ix: s / 4, iy: (b.x + a.y) / s, iz: (c.x + a.z) / s, r: (b.z - c.y) / s) }
+    else if b.y >= c.z { let s = 2 * (1 - a.x + b.y - c.z).squareRoot(); self.init(ix: (b.x + a.y) / s, iy: s / 4, iz: (c.y + b.z) / s, r: (c.x - a.z) / s) }
+    else { let s = 2 * (1 - a.x - b.y + c.z).squareRoot(); self.init(ix: (c.x + a.z) / s, iy: (c.y + b.z) / s, iz: s / 4, r: (a.y - b.x) / s) }
+  }
+  public init(_ m: simd_double4x4) { self.init(simd_double3x3(simd_double3(m.columns.0.x, m.columns.0.y, m.columns.0.z), .init(m.columns.1.x, m.columns.1.y, m.columns.1.z), .init(m.columns.2.x, m.columns.2.y, m.columns.2.z))) }
+  public var real: Double { get { vector.w } set { vector.w = newValue } }
+  public var imag: simd_double3 { get { .init(vector.x, vector.y, vector.z) } set { vector = .init(newValue, vector.w) } }
+  public var angle: Double { 2 * atan2(simd_length(imag), real) }
+  public var axis: simd_double3 { simd_normalize(imag) }
+  public var conjugate: simd_quatd { .init(real: real, imag: -imag) }
+  public var inverse: simd_quatd { .init(vector: conjugate.vector / simd_length_squared(vector)) }
+  public var length: Double { simd_length(vector) }
+  public var normalized: simd_quatd { .init(vector: simd_normalize(vector)) }
+  public func act(_ v: simd_double3) -> simd_double3 { let t = 2 * simd_cross(imag, v); return v + real * t + simd_cross(imag, t) }
+  public static func + (a: Self, b: Self) -> Self { .init(vector: a.vector + b.vector) }
+  public static func - (a: Self, b: Self) -> Self { .init(vector: a.vector - b.vector) }
+  public static prefix func - (a: Self) -> Self { .init(vector: -a.vector) }
+  public static func * (a: Self, b: Self) -> Self { .init(real: a.real * b.real - simd_dot(a.imag, b.imag), imag: a.real * b.imag + b.real * a.imag + simd_cross(a.imag, b.imag)) }
+  public static func * (a: Self, b: Double) -> Self { .init(vector: a.vector * b) }
+  public static func * (a: Double, b: Self) -> Self { .init(vector: a * b.vector) }
+  public static func / (a: Self, b: Self) -> Self { a * b.inverse }
+  public static func / (a: Self, b: Double) -> Self { .init(vector: a.vector / b) }
+  public static func *= (a: inout Self, b: Self) { a = a * b }
+  public static func += (a: inout Self, b: Self) { a = a + b }
+  public var debugDescription: String { "simd_quatd(real: \(real), imag: \(imag))" }
+}
+extension simd_double3x3 {
+  public init(_ q: simd_quatd) { self.init(q.act(.init(1, 0, 0)), q.act(.init(0, 1, 0)), q.act(.init(0, 0, 1))) }
+}
+extension simd_double4x4 {
+  public init(_ q: simd_quatd) { let m = simd_double3x3(q); self.init(.init(m.columns.0, 0), .init(m.columns.1, 0), .init(m.columns.2, 0), .init(0, 0, 0, 1)) }
+}
+public func simd_quaternion(_ ix: Double, _ iy: Double, _ iz: Double, _ r: Double) -> simd_quatd { .init(ix: ix, iy: iy, iz: iz, r: r) }
+public func simd_quaternion(_ angle: Double, _ axis: simd_double3) -> simd_quatd { .init(angle: angle, axis: axis) }
+public func simd_quaternion(_ from: simd_double3, _ to: simd_double3) -> simd_quatd { .init(from: from, to: to) }
+public func simd_quaternion(_ m: simd_double3x3) -> simd_quatd { .init(m) }
+public func simd_quaternion(_ m: simd_double4x4) -> simd_quatd { .init(m) }
+public func simd_matrix3x3(_ q: simd_quatd) -> simd_double3x3 { .init(q) }
+public func simd_matrix4x4(_ q: simd_quatd) -> simd_double4x4 { .init(q) }
+public func simd_real(_ q: simd_quatd) -> Double { q.real }
+public func simd_imag(_ q: simd_quatd) -> simd_double3 { q.imag }
+public func simd_angle(_ q: simd_quatd) -> Double { q.angle }
+public func simd_axis(_ q: simd_quatd) -> simd_double3 { q.axis }
+public func simd_act(_ q: simd_quatd, _ v: simd_double3) -> simd_double3 { q.act(v) }
+public func simd_mul(_ a: simd_quatd, _ b: simd_quatd) -> simd_quatd { a * b }
+public func simd_inverse(_ q: simd_quatd) -> simd_quatd { q.inverse }
+public func simd_conjugate(_ q: simd_quatd) -> simd_quatd { q.conjugate }
+public func simd_normalize(_ q: simd_quatd) -> simd_quatd { q.normalized }
+public func simd_length(_ q: simd_quatd) -> Double { q.length }
+public func simd_dot(_ a: simd_quatd, _ b: simd_quatd) -> Double { simd_dot(a.vector, b.vector) }
+/// At an even speed along the shorter way; simd_slerp_longest takes the other.
+public func simd_slerp(_ a: simd_quatd, _ b: simd_quatd, _ t: Double) -> simd_quatd { slerp(a, simd_dot(a, b) < 0 ? -b : b, t) }
+public func simd_slerp_longest(_ a: simd_quatd, _ b: simd_quatd, _ t: Double) -> simd_quatd { slerp(a, simd_dot(a, b) < 0 ? b : -b, t) }
+private func slerp(_ a: simd_quatd, _ b: simd_quatd, _ t: Double) -> simd_quatd {
+  let angle = 2 * atan2(simd_length(a.vector - b.vector), simd_length(a.vector + b.vector)), whole = sin(angle)
+  if Swift.abs(whole) < 1e-6 { return .init(vector: simd_normalize(simd_mix(a.vector, b.vector, t))) }
+  return .init(vector: a.vector * (sin((1 - t) * angle) / whole) + b.vector * (sin(t * angle) / whole))
+}

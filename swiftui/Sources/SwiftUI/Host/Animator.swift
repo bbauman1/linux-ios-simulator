@@ -28,6 +28,7 @@ import Foundation
         var presence = Presence()
         /// What a covered node looked like, while it is still moving away.
         var snapshot: RenderNode?
+        var isLeftOut = false
     }
     /// A removed node on its way out, drawn after the sibling it followed.
     private struct Ghost { var node: RenderNode, after: Int?, presence: Presence }
@@ -73,7 +74,9 @@ import Foundation
                     if let current { record.presence.move(to: 0, from: from, current, time) } else { record.presence = Presence() }
                     record.snapshot = nil
                 }
-                if wasCovered || node.covered != nil { childrenInPlace = false }
+                // Rows that come near the screen again are not new.
+                if wasCovered || node.covered != nil || record.isLeftOut { childrenInPlace = false }
+                record.isLeftOut = node.isLeftOut
                 records[node.id] = record
             } else {
                 var record = Record(numbers: numbers, shape: shape)
@@ -85,6 +88,7 @@ import Foundation
                     record.presence.move(to: 0, from: from, animation, time)
                 }
                 if let parts = node.covered { record.presence = Presence(target: 1, parts: parts) }
+                record.isLeftOut = node.isLeftOut
                 childrenInPlace = !isAllNew
                 records[node.id] = record
             }
@@ -109,7 +113,7 @@ import Foundation
         findRemoved(old)
         visit(new, inherited: animation, isInPlace: true)
         for (parent, ghost, transition) in leaving {
-            guard let inherited = childAnimations[parent], let animation = transition.animation ?? inherited, !transition.removal.isEmpty, records[parent]?.presence.target != 1 else { continue }
+            guard let inherited = childAnimations[parent], let animation = transition.animation ?? inherited, !transition.removal.isEmpty, records[parent]?.presence.target != 1, records[parent]?.isLeftOut != true else { continue }
             var ghost = ghost
             ghost.presence.move(to: 1, from: ghost.presence.value(time), animation, time)
             ghost.presence.parts = transition.removal
@@ -136,7 +140,7 @@ import Foundation
 
     private func add(_ node: RenderNode) {
         let (numbers, shape) = NodeNumbers.read(node)
-        records[node.id] = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []))
+        records[node.id] = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []), isLeftOut: node.isLeftOut)
         node.children.forEach(add)
         node.mask?.forEach(add)
     }
@@ -381,6 +385,8 @@ extension Animator {
             node.shadow = shadow
         }
         node.blurRadius = max(node.blurRadius, 0)
+        mark(node.colors == nil ? 0 : 1)
+        if var colors = node.colors { for i in colors.values.indices { code(&colors.values[i]) }; node.colors = colors }
         mark(node.transforms.count)
         for i in node.transforms.indices {
             switch node.transforms[i] {

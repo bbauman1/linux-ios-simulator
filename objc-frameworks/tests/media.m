@@ -169,6 +169,23 @@ int main(void) {
     CHECK([CFBridgingRelease(CFURLCreateStringByReplacingPercentEscapesUsingEncoding(NULL, (__bridge CFStringRef)escaped, CFSTR(""), kCFStringEncodingUTF8)) isEqual:@"a b&é/"]);
     NSMutableString *words = [NSMutableString stringWithString:@"Žluťoučký Привет"];
     CHECK(CFStringTransform((__bridge CFMutableStringRef)words, NULL, kCFStringTransformToLatin, false) && CFStringTransform((__bridge CFMutableStringRef)words, NULL, kCFStringTransformStripCombiningMarks, false) && [words isEqual:@"Zlutoucky Privet"]);
+    NSString *(^split)(NSString *, CFRange, CFOptionFlags) = ^(NSString *text, CFRange range, CFOptionFlags unit) {
+      CFStringTokenizerRef t = CFStringTokenizerCreate(kCFAllocatorDefault, (__bridge CFStringRef)text, range, unit, CFLocaleCopyCurrent());
+      NSMutableArray *parts = [NSMutableArray array];
+      while (CFStringTokenizerAdvanceToNextToken(t) != kCFStringTokenizerTokenNone) {
+        CFRange r = CFStringTokenizerGetCurrentTokenRange(t);
+        [parts addObject:[text substringWithRange:NSMakeRange(r.location, r.length)]];
+      }
+      CFRelease(t);
+      return [parts componentsJoinedByString:@"|"];
+    };
+    CHECK([split(@"Hello, wörld! It's 3.5 km", CFRangeMake(0, 25), kCFStringTokenizerUnitWord) isEqual:@"Hello|wörld|It's|3.5|km"]);
+    CHECK([split(@"xx one two", CFRangeMake(3, 7), kCFStringTokenizerUnitWord) isEqual:@"one|two"] && [split(@"", CFRangeMake(0, 0), kCFStringTokenizerUnitWord) isEqual:@""]);
+    CHECK([split(@"One. Two.", CFRangeMake(0, 9), kCFStringTokenizerUnitSentence) isEqual:@"One. |Two."] && [split(@"a\nb", CFRangeMake(0, 3), kCFStringTokenizerUnitParagraph) isEqual:@"a\n|b"]);
+    CFStringTokenizerRef tokens = CFStringTokenizerCreate(NULL, CFSTR("say Привет"), CFRangeMake(0, 10), kCFStringTokenizerUnitWord, NULL);
+    CHECK(CFStringTokenizerGoToTokenAtIndex(tokens, 6) != kCFStringTokenizerTokenNone && CFStringTokenizerGetCurrentTokenRange(tokens).location == 4 && [CFBridgingRelease(CFStringTokenizerCopyCurrentTokenAttribute(tokens, kCFStringTokenizerAttributeLatinTranscription)) isEqual:@"Privet"]);
+    CFRelease(tokens);
+    CHECK(CFBundleGetMainBundle() && !CFBundleGetBundleWithIdentifier(CFSTR("com.example.none")) && !strcmp(CFStringGetCStringPtr(CFSTR("héllo"), kCFStringEncodingUTF8), "héllo") && !CFStringGetCStringPtr(CFSTR("héllo"), kCFStringEncodingASCII));
     // A ring buffer: the same memory twice in a row
     vm_address_t ring = 0, second;
     vm_size_t page = round_page(1);

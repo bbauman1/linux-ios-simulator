@@ -1,0 +1,119 @@
+import Foundation
+
+/// Changes to how a view is drawn that leave its layout alone.
+public protocol VisualEffect: Sendable, Animatable { var _changes: _VisualChanges { get } }
+public struct _VisualChanges: Sendable { var list: [@Sendable (inout RenderNode) -> Void] = [] }
+public struct EmptyVisualEffect: VisualEffect { public init() {}; public var _changes: _VisualChanges { .init() } }
+public struct _ChangedVisualEffect: VisualEffect { public let _changes: _VisualChanges }
+extension VisualEffect {
+    private func adding(_ change: @escaping @Sendable (inout RenderNode) -> Void) -> _ChangedVisualEffect { .init(_changes: .init(list: _changes.list + [change])) }
+    public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some VisualEffect { adding { $0.transforms.append(.matrix([1, 0, 0, 0, 1, 0, Double(x), Double(y), 1])) } }
+    public func offset(_ offset: CGSize) -> some VisualEffect { self.offset(x: offset.width, y: offset.height) }
+    public func opacity(_ opacity: Double) -> some VisualEffect { adding { $0.opacity *= opacity } }
+    public func blur(radius: CGFloat, opaque: Bool = false) -> some VisualEffect { adding { $0.blurRadius = max($0.blurRadius, radius) } }
+    public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some VisualEffect { adding { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }
+    public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some VisualEffect { scaleEffect(x: s, y: s, anchor: anchor) }
+    public func scaleEffect(_ s: CGSize, anchor: UnitPoint = .center) -> some VisualEffect { scaleEffect(x: s.width, y: s.height, anchor: anchor) }
+    public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some VisualEffect { adding { $0.transforms.append(.rotation(radians: angle.radians, anchor: anchor)) } }
+    public func rotation3DEffect(_ angle: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some VisualEffect {
+        let axis = [axis.x, axis.y, axis.z].map { Double($0) }
+        return adding { $0.transforms.append(.rotation3D(radians: angle.radians, axis: axis, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }
+    }
+    public func brightness(_ amount: Double) -> some VisualEffect { adding { $0.addColors(.brightness(amount)) } }
+    public func contrast(_ amount: Double) -> some VisualEffect { adding { $0.addColors(.contrast(amount)) } }
+    public func saturation(_ amount: Double) -> some VisualEffect { adding { $0.addColors(.saturation(amount)) } }
+    public func grayscale(_ amount: Double) -> some VisualEffect { adding { $0.addColors(.saturation(1 - amount)) } }
+    public func hueRotation(_ angle: Angle) -> some VisualEffect { adding { $0.addColors(.hueRotation(angle.radians)) } }
+}
+private final class VisualEffectItem: UnaryItem {
+    let effect: (GeometryProxy) -> _VisualChanges
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, effect: @escaping (GeometryProxy) -> _VisualChanges) { self.effect = effect; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var node = RenderNode(id: id, frame: rect)
+        node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        for change in effect(context.proxy(for: rect)).list { change(&node) }
+        return [node]
+    }
+}
+
+/// Four rows of five numbers that make new red, green, blue and alpha from the old ones and 1.
+@_spi(Host) public struct ColorMatrix: Hashable, Sendable {
+    public var values: [Double]
+    init(_ values: [Double]) { self.values = values }
+    private static func mixing(_ m: [Double], offset: Double = 0) -> Self { .init([m[0], m[1], m[2], 0, offset, m[3], m[4], m[5], 0, offset, m[6], m[7], m[8], 0, offset, 0, 0, 0, 1, 0]) }
+    static func brightness(_ amount: Double) -> Self { mixing([1, 0, 0, 0, 1, 0, 0, 0, 1], offset: amount) }
+    static func contrast(_ c: Double) -> Self { mixing([c, 0, 0, 0, c, 0, 0, 0, c], offset: (1 - c) / 2) }
+    static func multiply(_ c: Color.Resolved) -> Self { .init([Double(c.red), 0, 0, 0, 0, 0, Double(c.green), 0, 0, 0, 0, 0, Double(c.blue), 0, 0, 0, 0, 0, Double(c.opacity), 0]) }
+    static let invert = Self([-1, 0, 0, 0, 1, 0, -1, 0, 0, 1, 0, 0, -1, 0, 1, 0, 0, 0, 1, 0])
+    static let luminanceToAlpha = Self([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2125, 0.7154, 0.0721, 0, 0])
+    // The matrices of the W3C's Filter Effects.
+    static func saturation(_ s: Double) -> Self {
+        mixing([0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s])
+    }
+    static func hueRotation(_ angle: Double) -> Self {
+        let c = cos(angle), s = sin(angle)
+        return mixing([0.213 + 0.787 * c - 0.213 * s, 0.715 - 0.715 * c - 0.715 * s, 0.072 - 0.072 * c + 0.928 * s,
+                       0.213 - 0.213 * c + 0.143 * s, 0.715 + 0.285 * c + 0.14 * s, 0.072 - 0.072 * c - 0.283 * s,
+                       0.213 - 0.213 * c - 0.787 * s, 0.715 - 0.715 * c + 0.715 * s, 0.072 + 0.928 * c + 0.072 * s])
+    }
+    /// This one after `first`.
+    func after(_ first: Self) -> Self {
+        var result = [Double](repeating: 0, count: 20)
+        for row in 0..<4 { for column in 0..<5 {
+            result[row * 5 + column] = (0..<4).reduce(column == 4 ? values[row * 5 + 4] : 0) { $0 + values[row * 5 + $1] * first.values[$1 * 5 + column] }
+        } }
+        return Self(result)
+    }
+}
+extension RenderNode { mutating func addColors(_ matrix: ColorMatrix) { colors = colors.map { matrix.after($0) } ?? matrix } }
+public enum BlendMode: Hashable, Sendable {
+    case normal, multiply, screen, overlay, darken, lighten, colorDodge, colorBurn, softLight, hardLight, difference, exclusion
+    case hue, saturation, color, luminosity, sourceAtop, destinationOver, destinationOut, plusDarker, plusLighter
+}
+extension View {
+    /// Changes how the view is drawn, from where it is.
+    public func visualEffect(_ effect: @escaping @Sendable (EmptyVisualEffect, GeometryProxy) -> some VisualEffect) -> some View {
+        modifyItems { VisualEffectItem($0, id: $1, env: $2) { effect(EmptyVisualEffect(), $0)._changes } }
+    }
+    public func blendMode(_ mode: BlendMode) -> some View { effect { $0.blendMode = mode } }
+    public func brightness(_ amount: Double) -> some View { effect { $0.colors = .brightness(amount) } }
+    public func contrast(_ amount: Double) -> some View { effect { $0.colors = .contrast(amount) } }
+    public func saturation(_ amount: Double) -> some View { effect { $0.colors = .saturation(amount) } }
+    public func grayscale(_ amount: Double) -> some View { effect { $0.colors = .saturation(1 - amount) } }
+    public func hueRotation(_ angle: Angle) -> some View { effect { $0.colors = .hueRotation(angle.radians) } }
+    public func colorInvert() -> some View { effect { $0.colors = .invert } }
+    public func luminanceToAlpha() -> some View { effect { $0.colors = .luminanceToAlpha } }
+    public func colorMultiply(_ color: Color) -> some View {
+        modifyItems { base, id, env in
+            let matrix = ColorMatrix.multiply(color.resolve(in: env))
+            return EffectItem(base, id: id, env: env) { $0.colors = matrix }
+        }
+    }
+}
+
+// MARK: - Safe area
+
+/// Keeps the content clear of the edges, while scroll views and backgrounds inside still reach them.
+private final class SafeAreaPaddingItem: UnaryItem {
+    let insets: EdgeInsets
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, insets: EdgeInsets) { self.insets = insets; super.init(base, id: id, env: env) }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { p.inset(by: insets) }
+    override func childOrigin(_ p: ProposedViewSize) -> CGPoint { CGPoint(x: insets.leading, y: insets.top) }
+    override func computeSize(_ p: ProposedViewSize) -> CGSize {
+        let size = super.computeSize(p)
+        return CGSize(width: size.width + insets.width, height: size.height + insets.height)
+    }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let inner = childRect(rect, p).offsetBy(dx: context.origin.x, dy: context.origin.y), safe = context.safeArea
+        let (left, right) = isRightToLeft ? (insets.trailing, insets.leading) : (insets.leading, insets.trailing)
+        var context = context
+        let minX = left > 0 ? max(safe.minX, inner.minX) : safe.minX, minY = insets.top > 0 ? max(safe.minY, inner.minY) : safe.minY
+        context.safeArea = CGRect(x: minX, y: minY, width: max(0, (right > 0 ? min(safe.maxX, inner.maxX) : safe.maxX) - minX), height: max(0, (insets.bottom > 0 ? min(safe.maxY, inner.maxY) : safe.maxY) - minY))
+        return super.render(in: rect, p, context)
+    }
+}
+extension View {
+    public func safeAreaPadding(_ insets: EdgeInsets) -> some View { modifyItems { SafeAreaPaddingItem($0, id: $1, env: $2, insets: insets) } }
+    public func safeAreaPadding(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View { safeAreaPadding(EdgeInsets(edges, length ?? 16)) }
+    public func safeAreaPadding(_ length: CGFloat) -> some View { safeAreaPadding(EdgeInsets(.all, length)) }
+}

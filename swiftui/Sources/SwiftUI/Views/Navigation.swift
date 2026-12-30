@@ -38,7 +38,7 @@ struct BarContent {
     var title: Text?
     var mode = NavigationBarItemTitleDisplayMode.automatic
     var items: [ToolbarEntry] = []
-    var isHidden = false
+    var isHidden = false, hidesBack = false
     var search: SearchContent?
     /// The content is a grouped list, whose background continues under the bar.
     var isGrouped = false
@@ -53,6 +53,7 @@ struct BarKey: PreferenceKey {
         if value.mode == .automatic { value.mode = next.mode }
         value.items += next.items
         value.isHidden = value.isHidden || next.isHidden
+        value.hidesBack = value.hidesBack || next.hidesBack
         value.search = value.search ?? next.search
         value.isGrouped = value.isGrouped || next.isGrouped
         value.background = value.background ?? next.background
@@ -342,7 +343,7 @@ struct NavigationBar: View {
     private var glassButtons: some View {
         GlassBarLayout {
             HStack(spacing: 12) {
-                if !isRoot {
+                if !isRoot, !bar.hidesBack {
                     Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
                 }
                 glassGroups(.leading)
@@ -373,7 +374,7 @@ struct NavigationBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !isSearching { Group { if usesGlass { glassButtons } else { HStack(spacing: 16) {
-                if !isRoot {
+                if !isRoot, !bar.hidesBack {
                     Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
                         .padding(.leading, -8)
                 }
@@ -399,9 +400,9 @@ struct NavigationBar: View {
             if let content = bar.search {
                 // Searching replaces the title and buttons until Cancel.
                 HStack(spacing: 11) {
-                    SearchField(search: content).environment(\.focusBinding, Binding(get: { search.isSearching.get() }, set: { if $0 { search.isSearching.set(true, transaction: .current) } }))
+                    SearchField(search: content).environment(\.focusBinding, Binding(get: { search.isSearching.get() }, set: { if $0 { search.isSearching.set(true, transaction: .current); content.isPresented?.wrappedValue = true } }))
                     if isSearching {
-                        Button { content.text.wrappedValue = ""; search.isSearching.set(false, transaction: .current) } label: { Text(verbatim: "Cancel") }
+                        Button { content.text.wrappedValue = ""; search.isSearching.set(false, transaction: .current); content.isPresented?.wrappedValue = false } label: { Text(verbatim: "Cancel") }
                     }
                 }
                 .padding(EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
@@ -976,3 +977,36 @@ struct TabLabel: View {
 }
 private struct TabLabelKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self] } set { self[TabLabelKey.self] = newValue } } }
+
+// MARK: - Screens and covers from state
+
+/// Pushes a screen while the binding is true, and clears it when the user goes back.
+private struct PushedScreen<Destination: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let destination: () -> Destination
+    @State private var opened: Int?
+    @Environment(\.navigator) private var navigator
+    func body(content: Content) -> some View {
+        content.onChange(of: isPresented, initial: true) { _, isOpen in
+            if isOpen, opened == nil {
+                opened = navigator?.push(.view(AnyView(Deferred(make: destination)))) { opened = nil; isPresented = false }
+            } else if !isOpen, let id = opened { opened = nil; navigator?.remove(id) }
+        }
+    }
+}
+extension View {
+    public func navigationDestination<V: View>(isPresented: Binding<Bool>, @ViewBuilder destination: @escaping () -> V) -> some View { modifier(PushedScreen(isPresented: isPresented, destination: destination)) }
+    public func navigationDestination<D: Hashable, C: View>(item: Binding<D?>, @ViewBuilder destination: @escaping (D) -> C) -> some View {
+        navigationDestination(isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })) { if let value = item.wrappedValue { destination(value) } }
+    }
+    public func fullScreenCover<Item: Identifiable, V: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
+        modifier(ItemPresentation(item: item) { view, value in
+            view.present(value != nil, .cover, dismiss: { item.wrappedValue = nil }, onDismiss: onDismiss) { if let value { content(value).id(value.id) } }
+        })
+    }
+    public func navigationBarBackButtonHidden(_ hidesBackButton: Bool = true) -> some View { transformPreference(BarKey.self) { $0.hidesBack = hidesBackButton } }
+}
+extension ToolbarContent {
+    /// The iOS 18 look has no shared background, and the newer one keeps it.
+    public func sharedBackgroundVisibility(_ visibility: Visibility) -> some ToolbarContent { self }
+}

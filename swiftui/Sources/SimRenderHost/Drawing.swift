@@ -77,8 +77,13 @@ import Foundation
             sr_context_begin_layer(context)
             layers += 1
         }
-        if node.blurRadius > 0 {
-            sr_context_begin_filter_layer(context, Double(node.blurRadius), nil)
+        if let mode = node.blendMode, mode != .normal {
+            sr_context_set_blend_mode(context, Self.blend(mode))
+            sr_context_begin_layer(context)
+            layers += 1
+        }
+        if node.blurRadius > 0 || node.colors != nil {
+            if let colors = node.colors { colors.values.withUnsafeBufferPointer { sr_context_begin_filter_layer(context, Double(node.blurRadius), $0.baseAddress) } } else { sr_context_begin_filter_layer(context, Double(node.blurRadius), nil) }
             layers += 1
         }
         if node.mask != nil {
@@ -111,6 +116,31 @@ import Foundation
         let cache = glass[id]?.cache ?? sr_glass_cache_create()!
         glass[id] = (cache, true)
         sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, drawing.opacity, cache)
+    }
+    private static func blend(_ mode: BlendMode) -> SrBlendMode {
+        switch mode {
+        case .normal: SR_BLEND_NORMAL
+        case .multiply: SR_BLEND_MULTIPLY
+        case .screen: SR_BLEND_SCREEN
+        case .overlay: SR_BLEND_OVERLAY
+        case .darken: SR_BLEND_DARKEN
+        case .lighten: SR_BLEND_LIGHTEN
+        case .colorDodge: SR_BLEND_COLOR_DODGE
+        case .colorBurn: SR_BLEND_COLOR_BURN
+        case .softLight: SR_BLEND_SOFT_LIGHT
+        case .hardLight: SR_BLEND_HARD_LIGHT
+        case .difference: SR_BLEND_DIFFERENCE
+        case .exclusion: SR_BLEND_EXCLUSION
+        case .hue: SR_BLEND_HUE
+        case .saturation: SR_BLEND_SATURATION
+        case .color: SR_BLEND_COLOR
+        case .luminosity: SR_BLEND_LUMINOSITY
+        case .sourceAtop: SR_BLEND_SOURCE_ATOP
+        case .destinationOver: SR_BLEND_DESTINATION_OVER
+        case .destinationOut: SR_BLEND_DESTINATION_OUT
+        case .plusDarker: SR_BLEND_PLUS_DARKER
+        case .plusLighter: SR_BLEND_PLUS_LIGHTER
+        }
     }
     private func hasMaterial(_ node: RenderNode) -> Bool {
         if case .shape(_, .material, _) = node.content { return true }
