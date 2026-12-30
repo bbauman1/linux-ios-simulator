@@ -1,0 +1,149 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "1. first body, inactive",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              95.5,
+              384.167,
+              155,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "2. appears, inactive",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              95.5,
+              412.5,
+              147.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "3. task, inactive",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              95.5,
+              440.833,
+              118.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "4. phase inactive to inactive",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              95.5,
+              469.167,
+              211,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "5. phase inactive to active",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              95.5,
+              497.5,
+              197.333,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

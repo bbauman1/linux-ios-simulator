@@ -367,7 +367,7 @@ extension Value {
     case .bFloat16: self.init(s, t, floats: (0..<n).map { Float(bitPattern: UInt32(p.loadUnaligned(fromByteOffset: $0 * 2, as: UInt16.self)) << 16) })
     case .int8: self = ints(Int8.self); case .uInt8, .bool: self = ints(UInt8.self); case .int16: self = ints(Int16.self); case .uInt16: self = ints(UInt16.self)
     case .int32: self = ints(Int32.self); case .uInt32: self = ints(UInt32.self); case .int64: self = ints(Int64.self); case .uInt64: self = ints(UInt64.self)
-    case .int4, .uInt4: self.init(s, t, ints: (0..<n).map { Int(p[$0 / 2] >> ($0 & 1 * 4) & 15) })
+    case .int4, .uInt4: self.init(s, t, ints: (0..<n).map { i -> Int in let both = Int(p[i / 2]); return i % 2 == 0 ? both & 15 : both >> 4 })
     default: fatalError("MPSGraph: numbers of type \(t) aren't supported")
     }
   }

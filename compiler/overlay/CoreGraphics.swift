@@ -60,6 +60,14 @@ extension CGColor: Equatable, Hashable {
   public static func == (a: CGColor, b: CGColor) -> Bool { CGColorEqualToColor(a, b) }
   public func hash(into h: inout Hasher) { h.combine(components) }
 }
+extension CGColorSpace: _CGColorSpaceMaking {}
+public protocol _CGColorSpaceMaking {}
+extension _CGColorSpaceMaking where Self: CGColorSpace {
+  public init?(name: CFString) {
+    guard let space = CGColorSpace(name: name as String) else { return nil }
+    self = unsafeDowncast(space, to: Self.self)
+  }
+}
 extension CGColorSpace {
   public static var sRGB: CFString { kCGColorSpaceSRGB as NSString }
   // Named, but there is no such space here yet: CGColorSpace(name:) gives nil.
@@ -71,6 +79,11 @@ extension CGColorSpace {
   public var numberOfComponents: Int { CGColorSpaceGetNumberOfComponents(self) }
   public var model: CGColorSpaceModel { CGColorSpaceGetModel(self) }
   public var name: CFString? { CGColorSpaceGetName(self) as NSString? }
+}
+
+public enum CGImageByteOrderInfo: UInt32, Sendable { case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000 }
+extension CGBitmapInfo {
+  public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | byteOrder.rawValue) }
 }
 
 // MARK: Paths
@@ -137,6 +150,7 @@ extension CGMutablePath {
 // MARK: Images and gradients
 
 extension CGImage {
+  public var renderingIntent: CGColorRenderingIntent { .defaultIntent }
   public var width: Int { CGImageGetWidth(self) }
   public var height: Int { CGImageGetHeight(self) }
   public var bitsPerComponent: Int { CGImageGetBitsPerComponent(self) }
@@ -144,6 +158,8 @@ extension CGImage {
   public var bytesPerRow: Int { CGImageGetBytesPerRow(self) }
   public var alphaInfo: CGImageAlphaInfo { CGImageGetAlphaInfo(self) }
   public var bitmapInfo: CGBitmapInfo { CGImageGetBitmapInfo(self) }
+  /// The format of the file that it came from, which nothing remembers.
+  public var utType: CFString? { nil }
   public var colorSpace: CGColorSpace? { CGImageGetColorSpace(self) }
   public var dataProvider: CGDataProvider? { CGImageGetDataProvider(self) }
   public func copy() -> CGImage? { CGImageCreateCopy(self) }
@@ -321,7 +337,6 @@ extension CGContext: CustomStringConvertible {
 }
 
 extension CGImage {
-  public var renderingIntent: CGColorRenderingIntent { .defaultIntent }
   public var shouldInterpolate: Bool { true }
 }
 
@@ -341,20 +356,6 @@ extension CGAffineTransform: @retroactive Codable {
   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(a); try list.encode(b); try list.encode(c); try list.encode(d); try list.encode(tx); try list.encode(ty) }
 }
 
-// MARK: Byte order
-public enum CGImageByteOrderInfo: UInt32, Sendable {
-  case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000
-}
-extension CGBitmapInfo {
-  public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | byteOrder.rawValue) }
-}
-
-// Core Graphics takes a CFString here; the C function's own form takes a String.
-extension CGColorSpace: _CGColorSpaceMaking {}
-public protocol _CGColorSpaceMaking {}
-extension _CGColorSpaceMaking where Self: CGColorSpace {
-  public init?(name: CFString) {
-    guard let made = CGColorSpace(name: name as String) else { return nil }
-    self = unsafeDowncast(made, to: Self.self)
-  }
-}
+@_silgen_name("sr_thread_yields") private func threadYields(_ yields: Bool)
+/// Draws in the background of a thread that draws frames: the frames get most cores. Other frameworks of ours use it.
+public func _simYielding<T>(_ draw: () -> T) -> T { threadYields(true); defer { threadYields(false) }; return draw() }

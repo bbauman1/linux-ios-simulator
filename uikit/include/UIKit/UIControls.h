@@ -103,6 +103,8 @@ typedef NS_ENUM(NSInteger, UIProgressViewStyle) { UIProgressViewStyleDefault, UI
 - (void)setProgress:(float)progress animated:(BOOL)animated;
 @property(nonatomic) UIProgressViewStyle progressViewStyle;
 @property(nullable, nonatomic, strong) UIColor *progressTintColor, *trackTintColor;
+/// The bar follows it.
+@property(nullable, nonatomic, strong) NSProgress *observedProgress;
 /// Drawn in place of the colors, as wide as the part they stand for.
 @property(nullable, nonatomic, strong) UIImage *progressImage, *trackImage;
 @end

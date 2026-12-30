@@ -1,4 +1,4 @@
-@_exported import Combine
+import Combine
 @_exported import CoreData
 
 // Every managed object tells before it changes, so views can watch one with @ObservedObject.

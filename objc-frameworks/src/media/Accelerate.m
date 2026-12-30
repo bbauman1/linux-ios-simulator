@@ -458,3 +458,54 @@ vImage_Error vImageFloodFill_Planar8(const vImage_Buffer *b, void *temp, vImageP
   free(stack);
   return kvImageNoError;
 }
+
+// Any kind of pixel, one axis at a time, with doubles in between.
+static double value(const uint8_t *p, int size) { return size == 1 ? *p : size == 2 ? *(const uint16_t *)p : *(const float *)p; }
+static void put(uint8_t *p, int size, double v) {
+  if (size == 4) *(float *)p = v;
+  else if (size == 2) *(uint16_t *)p = clamp(lround(v), 0, 65535);
+  else *p = clamp(lround(v), 0, 255);
+}
+static void scaleAny(const uint8_t *in, size_t inStep, long n, uint8_t *out, size_t outStep, long m, int size) {
+  double ratio = (double)n / m;
+  for (long i = 0; i < m; i++) {
+    double sum = 0, total = 0;
+    if (ratio <= 1) {
+      double c = (i + 0.5) * ratio - 0.5, a = floor(c);
+      sum = value(in + clamp(a, 0, n - 1) * inStep, size) * (1 - (c - a)) + value(in + clamp(a + 1, 0, n - 1) * inStep, size) * (c - a);
+      total = 1;
+    } else for (long j = i * ratio; j < n && j < (i + 1) * ratio; j++) {
+      double w = fmin(j + 1, (i + 1) * ratio) - fmax(j, i * ratio);
+      sum += value(in + j * inStep, size) * w, total += w;
+    }
+    put(out + i * outStep, size, sum / total);
+  }
+}
+static vImage_Error scale(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags, int size, int channels) {
+  if (flags & kvImageGetTempBufferSize) return 0;
+  if (!src || !dst || !src->data || !dst->data) return kvImageNullPointerArgument;
+  if (!src->width || !src->height || !dst->width || !dst->height) return kvImageInvalidParameter;
+  size_t pixel = size * channels, row = dst->width * pixel;
+  uint8_t *half = malloc(row * src->height);
+  if (!half) return kvImageMemoryAllocationError;
+  for (int c = 0; c < channels; c++) {
+    for (size_t y = 0; y < src->height; y++) scaleAny(ROW(src, y) + c * size, pixel, src->width, half + y * row + c * size, pixel, dst->width, size);
+    for (size_t x = 0; x < dst->width; x++) scaleAny(half + x * pixel + c * size, row, src->height, ROW(dst, 0) + x * pixel + c * size, dst->rowBytes, dst->height, size);
+  }
+  free(half);
+  return kvImageNoError;
+}
+vImage_Error vImageScale_ARGB16U(const vImage_Buffer *s, const vImage_Buffer *d, void *t, vImage_Flags f) { return scale(s, d, f, 2, 4); }
+vImage_Error vImageScale_ARGBFFFF(const vImage_Buffer *s, const vImage_Buffer *d, void *t, vImage_Flags f) { return scale(s, d, f, 4, 4); }
+vImage_Error vImageScale_Planar16U(const vImage_Buffer *s, const vImage_Buffer *d, void *t, vImage_Flags f) { return scale(s, d, f, 2, 1); }
+vImage_Error vImageScale_PlanarF(const vImage_Buffer *s, const vImage_Buffer *d, void *t, vImage_Flags f) { return scale(s, d, f, 4, 1); }
+static vImage_Error dropFirst(const vImage_Buffer *src, const vImage_Buffer *dst, int size) {
+  if (!src || !dst || !src->data || !dst->data) return kvImageNullPointerArgument;
+  if (dst->width > src->width || dst->height > src->height) return kvImageRoiLargerThanInputBuffer;
+  for (size_t y = 0; y < dst->height; y++)
+    for (size_t x = 0; x < dst->width; x++) memmove(ROW(dst, y) + x * 3 * size, ROW(src, y) + (x * 4 + 1) * size, 3 * size);
+  return kvImageNoError;
+}
+vImage_Error vImageConvert_ARGB8888toRGB888(const vImage_Buffer *s, const vImage_Buffer *d, vImage_Flags f) { return dropFirst(s, d, 1); }
+vImage_Error vImageConvert_ARGB16UtoRGB16U(const vImage_Buffer *s, const vImage_Buffer *d, vImage_Flags f) { return dropFirst(s, d, 2); }
+vImage_Error vImageConvert_ARGBFFFFtoRGBFFF(const vImage_Buffer *s, const vImage_Buffer *d, vImage_Flags f) { return dropFirst(s, d, 4); }
