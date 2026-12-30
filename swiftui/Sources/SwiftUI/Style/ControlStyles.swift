@@ -42,9 +42,9 @@ extension DatePickerStyle where Self == GraphicalDatePickerStyle { public static
 extension DatePickerStyle where Self == WheelDatePickerStyle { public static var wheel: Self { .init() } }
 
 extension View {
-    public func listStyle<S: ListStyle>(_ style: S) -> some View { environment(\.listStyle, style._kind) }
-    public func pickerStyle<S: PickerStyle>(_ style: S) -> some View { environment(\.pickerStyle, style._kind) }
-    public func datePickerStyle<S: DatePickerStyle>(_ style: S) -> some View { environment(\.datePickerStyle, style._kind) }
+    nonisolated public func listStyle<S: ListStyle>(_ style: S) -> some View { environment(\.listStyle, style._kind) }
+    nonisolated public func pickerStyle<S: PickerStyle>(_ style: S) -> some View { environment(\.pickerStyle, style._kind) }
+    nonisolated public func datePickerStyle<S: DatePickerStyle>(_ style: S) -> some View { environment(\.datePickerStyle, style._kind) }
 }
 
 @MainActor @preconcurrency public protocol ScrollTargetBehavior { var _kind: _ScrollTargetBehaviorKind { get } }
@@ -60,7 +60,7 @@ extension ScrollTargetBehavior where Self == ViewAlignedScrollTargetBehavior {
     public static var viewAligned: Self { .init() }
     public static func viewAligned(limitBehavior: ViewAlignedScrollTargetBehavior.LimitBehavior) -> Self { .init(limitBehavior: limitBehavior) }
 }
-extension View { public func scrollTargetBehavior<B: ScrollTargetBehavior>(_ behavior: B) -> some View { environment(\.scrollBehavior, behavior._kind) } }
+extension View { nonisolated public func scrollTargetBehavior<B: ScrollTargetBehavior>(_ behavior: B) -> some View { environment(\.scrollBehavior, behavior._kind) } }
 
 // MARK: - Toggles
 
@@ -116,7 +116,7 @@ struct AnyToggleStyle { let make: @MainActor (ToggleStyleConfiguration) -> AnyVi
 private struct ToggleStyleKey: EnvironmentKey { static var defaultValue: AnyToggleStyle? { nil } }
 extension EnvironmentValues { var toggleStyle: AnyToggleStyle? { get { self[ToggleStyleKey.self] } set { self[ToggleStyleKey.self] = newValue } } }
 extension View {
-    public func toggleStyle<S: ToggleStyle>(_ style: S) -> some View { environment(\.toggleStyle, AnyToggleStyle { AnyView(ToggleStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+    nonisolated public func toggleStyle<S: ToggleStyle>(_ style: S) -> some View { environment(\.toggleStyle, AnyToggleStyle { AnyView(ToggleStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
 }
 
 // MARK: - Labels
@@ -172,7 +172,7 @@ private struct LabelStyleKey: EnvironmentKey { static var defaultValue: AnyLabel
 extension EnvironmentValues { var labelStyle: AnyLabelStyle { get { self[LabelStyleKey.self] } set { self[LabelStyleKey.self] = newValue } } }
 extension View {
     func builtIn(_ kind: LabelLayout) -> some View { environment(\.labelStyle, AnyLabelStyle(kind: kind)) }
-    public func labelStyle<S: LabelStyle>(_ style: S) -> some View {
+    nonisolated public func labelStyle<S: LabelStyle>(_ style: S) -> some View {
         environment(\.labelStyle, (style as? any BuiltInLabelStyle).map { AnyLabelStyle(kind: $0.kind) } ?? AnyLabelStyle { AnyView(LabelStyleBody(box: StyleBox(style: style), configuration: $0)) })
     }
 }
@@ -225,7 +225,7 @@ struct AnyProgressViewStyle { let make: @MainActor (ProgressViewStyleConfigurati
 private struct ProgressStyleKey: EnvironmentKey { static var defaultValue: AnyProgressViewStyle? { nil } }
 extension EnvironmentValues { var progressViewStyle: AnyProgressViewStyle? { get { self[ProgressStyleKey.self] } set { self[ProgressStyleKey.self] = newValue } } }
 extension View {
-    public func progressViewStyle<S: ProgressViewStyle>(_ style: S) -> some View { environment(\.progressViewStyle, AnyProgressViewStyle { AnyView(ProgressStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+    nonisolated public func progressViewStyle<S: ProgressViewStyle>(_ style: S) -> some View { environment(\.progressViewStyle, AnyProgressViewStyle { AnyView(ProgressStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
 }
 
 // MARK: - Text fields
@@ -266,7 +266,7 @@ struct AnyTextFieldStyle {
 private struct FieldStyleKey: EnvironmentKey { static var defaultValue: AnyTextFieldStyle { AnyTextFieldStyle() } }
 extension EnvironmentValues { var textFieldStyle: AnyTextFieldStyle { get { self[FieldStyleKey.self] } set { self[FieldStyleKey.self] = newValue } } }
 extension View {
-    public func textFieldStyle<S: TextFieldStyle>(_ style: S) -> some View {
+    nonisolated public func textFieldStyle<S: TextFieldStyle>(_ style: S) -> some View {
         environment(\.textFieldStyle, (style as? any BuiltInTextFieldStyle).map { AnyTextFieldStyle(kind: $0.kind) } ?? AnyTextFieldStyle { AnyView(TextFieldStyleBody(box: StyleBox(style: style), field: $0)) })
     }
 }
@@ -304,7 +304,7 @@ struct AnyGroupBoxStyle { let make: @MainActor (GroupBoxStyleConfiguration) -> A
 private struct GroupBoxStyleKey: EnvironmentKey { static var defaultValue: AnyGroupBoxStyle? { nil } }
 extension EnvironmentValues { var groupBoxStyle: AnyGroupBoxStyle? { get { self[GroupBoxStyleKey.self] } set { self[GroupBoxStyleKey.self] = newValue } } }
 extension View {
-    public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View { environment(\.groupBoxStyle, AnyGroupBoxStyle { AnyView(GroupBoxStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+    nonisolated public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View { environment(\.groupBoxStyle, AnyGroupBoxStyle { AnyView(GroupBoxStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
 }
 public struct GroupBox<Label: View, Content: View>: View {
     let label: Label, content: Content
@@ -360,8 +360,8 @@ extension EnvironmentValues {
     var indexBackground: PageIndexViewStyle.BackgroundDisplayMode { get { self[IndexBackgroundKey.self] } set { self[IndexBackgroundKey.self] = newValue } }
 }
 extension View {
-    public func tabViewStyle<S: TabViewStyle>(_ style: S) -> some View { environment(\.tabPages, style._page) }
-    public func indexViewStyle<S: IndexViewStyle>(_ style: S) -> some View { environment(\.indexBackground, style._background) }
+    nonisolated public func tabViewStyle<S: TabViewStyle>(_ style: S) -> some View { environment(\.tabPages, style._page) }
+    nonisolated public func indexViewStyle<S: IndexViewStyle>(_ style: S) -> some View { environment(\.indexBackground, style._background) }
 }
 /// The pages of a paged tab view, side by side.
 struct PagedTabs: View {

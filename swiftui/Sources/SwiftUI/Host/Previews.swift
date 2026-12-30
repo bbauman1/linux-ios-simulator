@@ -21,8 +21,8 @@ public struct InterfaceOrientation: Hashable, CaseIterable, Sendable {
     public static let allCases = [portrait, portraitUpsideDown, landscapeLeft, landscapeRight]
 }
 extension View {
-    public func previewLayout(_ value: PreviewLayout) -> some View { self }
-    public func previewDevice(_ value: PreviewDevice?) -> some View { self }
-    public func previewDisplayName(_ value: String?) -> some View { self }
-    public func previewInterfaceOrientation(_ value: InterfaceOrientation) -> some View { self }
+    nonisolated public func previewLayout(_ value: PreviewLayout) -> some View { self }
+    nonisolated public func previewDevice(_ value: PreviewDevice?) -> some View { self }
+    nonisolated public func previewDisplayName(_ value: String?) -> some View { self }
+    nonisolated public func previewInterfaceOrientation(_ value: InterfaceOrientation) -> some View { self }
 }
