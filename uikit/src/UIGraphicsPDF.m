@@ -200,6 +200,8 @@ void UIGraphicsSetPDFContextDestinationForRect(NSString *name, CGRect r) { [Writ
 #pragma mark The renderer
 
 @implementation UIGraphicsPDFRendererFormat
++ (instancetype)defaultFormat { return [super defaultFormat]; }
++ (instancetype)preferredFormat { return [super preferredFormat]; }
 - (instancetype)init { if ((self = [super init])) _documentInfo = @{}; return self; }
 - (id)copyWithZone:(NSZone *)z { UIGraphicsPDFRendererFormat *f = [super copyWithZone:z]; f.documentInfo = _documentInfo; return f; }
 @end
