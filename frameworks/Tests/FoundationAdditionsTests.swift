@@ -122,6 +122,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
 
   static func files() throws {
     check(URL.documentsDirectory.path.hasPrefix(NSHomeDirectory()) && URL.documentsDirectory.lastPathComponent == "Documents", "Documents: \(URL.documentsDirectory.path)")
+    same(FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).map(\.path), [NSHomeDirectory() + "/Library"], "the library"); same(NSSearchPathForDirectoriesInDomains(.libraryDirectory, .userDomainMask, true), [NSHomeDirectory() + "/Library"], "its path")
     let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), one = place.appendingPathComponent("a"), two = place.appendingPathComponent("b"); var isStale = true
     try! FileManager.default.createDirectory(at: place, withIntermediateDirectories: true); try! Data([1]).write(to: one); let bookmark = try! one.bookmarkData()
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == one.path && !isStale, "a bookmark"); try! FileManager.default.moveItem(at: one, to: two)

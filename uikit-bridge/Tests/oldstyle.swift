@@ -51,7 +51,16 @@ final class Page2: Page1 { override func words(_ a: String) -> String { "2 " + s
         a.beginIgnoringInteractionEvents()
         let _: (NSCoder) -> UIStackView = { UIStackView(coder: $0) }, _: (NSCoder) -> UIActivityIndicatorView = { UIActivityIndicatorView(coder: $0) }  // These never give nil
         let windows = UIApplication.shared.delegate?.window??.bounds == window!.bounds && UIApplication.shared.delegate!.window!!.isKeyWindow && !a.openURL(URL(string: "nothing-opens-this:x")!)
-        let ignored = a.isIgnoringInteractionEvents && windows
+        // Text that shrinks to fit has all its letters: three dots would leave the top right empty.
+        let whole = ["245", "196", "30", "12:34"].allSatisfy { text in
+            let label = UILabel(); (label.text, label.font, label.adjustsFontSizeToFitWidth, label.minimumScaleFactor) = (text, .boldSystemFont(ofSize: 13), true, 0.5)
+            label.sizeToFit(); label.frame.size.width -= 4
+            let size = label.bounds.size, format = UIGraphicsImageRendererFormat(); format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in label.drawText(in: label.bounds) }.cgImage!, bytes = image.dataProvider!.data! as Data
+            return (0..<image.height * 45 / 100).contains { y in (image.width * 7 / 10..<image.width).contains { x in bytes[bytes.startIndex + y * image.bytesPerRow + x * 4 + 3] > 60 } }
+        }
+        if !whole { print("a label that shrinks lost letters") }
+        let ignored = a.isIgnoringInteractionEvents && whole && windows
         a.endIgnoringInteractionEvents()
         let hosting = UIHostingController(rootView: Text("A"))
         hosting.safeAreaRegions = []

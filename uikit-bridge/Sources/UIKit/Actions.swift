@@ -51,7 +51,7 @@ public struct _SIMArguments {
     public func callAsFunction<T>(_ i: Int) -> T {
         let v = i < a.count ? a[i] : nil
         if let t = v as? T { return t }
-        if let n = v as? Double, let t = CGFloat(n) as? T { return t }
+        if let n = v as? Double, let t = CGFloat(n) as? T ?? Int(exactly: n) as? T { return t }  // Storyboards write every number as a Double
         if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }
         guard let none = Optional<Any>.none as? T else { fatalError("The method expects \(T.self) and got nil") }
         return none
