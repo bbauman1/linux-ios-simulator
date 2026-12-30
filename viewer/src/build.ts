@@ -5,16 +5,42 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { createInterface } from "node:readline";
 
 export interface Problem { message: string; places: string[] }
-export interface Report { packages: Problem[]; frameworks: Problem[]; names: Problem[]; other: Problem[] }
+export interface Report { steps: string[]; packages: Problem[]; frameworks: Problem[]; names: Problem[]; other: Problem[] }
 
 const MISSING_MODULE = /^(?:no such module '([\w.]+)'|unable to resolve module dependency: '([\w.]+)')/;
-const MISSING_NAME = /^(cannot find |cannot infer contextual base|value of type .* has no (dynamic )?member|type '.*' has no member|no macro named|unknown attribute|no exact matches in call to)/;
+const MISSING_NAME = /^(cannot find |value of type .* has no (dynamic )?member|type '.*' has no member|no macro named|unknown attribute|no exact matches in call to)/;
 
 const PACKAGE = "package: ";
+const WAY_OUT = "https://github.com/bbauman1/tapsim/issues";
+
+/** Failures with a known way out that no change of the app's code has to do with. */
+function knownSteps(output: string, base: string): string[] {
+  const steps: string[] = [];
+  if (/The sandbox is not in sync with the Podfile\.lock|Pods-[^/\s]*\.xcconfig.*(?:not found|no such file)/i.test(output)) steps.push(
+    "The app uses CocoaPods, and its pods are not installed. In the folder with the Podfile, run `pod install` (Ubuntu: `apt-get install ruby-dev rsync`,",
+    "then `gem install cocoapods`), and build again. If cdn.jsdelivr.net is blocked, as in some cloud sessions, allow it in the network settings.");
+  const absent = [...new Set([...output.matchAll(/^(\/[^:]+): error: .*source file is missing$/gm)].map((m) => shorten(m[1]!, base)))];
+  if (absent.length) steps.push(
+    `The project lists ${absent.length === 1 ? "a file that is" : "files that are"} not there: ${absent.slice(0, 10).join(", ")}${absent.length > 10 ? ` and ${absent.length - 10} more` : ""}.`,
+    "Such files are often left out of git because they hold keys, or a script writes them. The app's README may say how to make them.",
+    "Otherwise write one with made-up values for the names that the app uses.");
+  const written = [...new Set([...output.matchAll(/(?:package target '([^']+)'|(\S+)) uses (?:a build tool plugin|the build tool plugin \S+), which is not run/g)].map((m) => m[1] ?? m[2]!))];
+  if (written.length && / error: (?:cannot find |no such module )/.test(output)) steps.push(
+    `Build tool plugins are not run here yet, and ${written.slice(0, 5).join(", ")} ${written.length === 1 ? "uses one" : "use them"}. If a plugin writes code, the names in that code are missing below.`,
+    "Way out: build once in Xcode, and add the files that it wrote (in DerivedData) to the target.");
+  const objc = /^(?:Error: )?(\S+ contains Objective-C \([^)]*\)), and the compiler for it could not be set up/m.exec(output);
+  if (objc) {
+    const reason = /^(The compiler for Objective-C .*|Could not (?:download|compile) .*|The download is damaged.*)$/m.exec(output)?.[1];
+    steps.push(`${objc[1]}, which needs another compiler. ${reason ?? "It could not be set up"}`,
+      "If the app can do without it, take that file or package out of the target and put the code that uses it between `#if !TAPSIM` and `#endif`.");
+  }
+  return steps;
+}
+const KNOWN = /source file is missing$|The sandbox is not in sync with the Podfile\.lock|contains Objective-C .*could not be set up/;
 
 /** Groups the errors in compiler output. Each error counts once per place, although compilers repeat them. */
 export function report(output: string, base: string): Report {
@@ -37,9 +63,9 @@ export function report(output: string, base: string): Report {
     // Without a place: errors of simbuild and the linker. The compiler's summaries say nothing new.
     const plain = /^(?:\S+: )?error: (.*)$/i.exec(line) ?? /(undefined (?:symbol|reference).*)$/.exec(line);
     if (/package resolution failed|cannot read manifest|could not read package/.test(line)) { add(`${PACKAGE}${line.replace(/^simbuild: error: /, "").slice(0, 300)}`, ""); continue; }
-    if (plain && !/^(emit-module command|fatalError|linker? command failed|invalid manifests|link command failed)/i.test(plain[1]!)) add(plain[1]!, "");
+    if (plain && !KNOWN.test(plain[1]!) && !/^(emit-module command|fatalError|linker? command failed|invalid manifests|link command failed)/i.test(plain[1]!)) add(plain[1]!, "");
   }
-  const result: Report = { packages: [], frameworks: [], names: [], other: [] };
+  const result: Report = { steps: knownSteps(output, base), packages: [], frameworks: [], names: [], other: [] };
   const products = new Set<string>();
   for (const [message, set] of all) {
     const product = /needs package product '([^']+)', which was not found/.exec(message);
@@ -55,6 +81,8 @@ export function report(output: string, base: string): Report {
   // A module of a package that could not be read is missing for that reason only.
   result.frameworks = result.frameworks.filter((problem) => !products.has(problem.message));
   if (products.size) result.packages.unshift({ message: `Not available: ${[...products].join(", ")}`, places: [] });
+  // The script's own words, or the reason it had to fail, are above this line.
+  if (result.steps.length) result.other = result.other.filter((problem) => problem.message !== "script failed with exit code 1");
   for (const list of [result.frameworks, result.names, result.other]) list.sort((a, b) => b.places.length - a.places.length);
   return result;
 }
@@ -65,26 +93,46 @@ export function lastWords(output: string): string {
   return (errors.length ? errors.slice(0, 20) : lines.slice(-30)).map((line) => line.slice(0, 400)).join("\n");
 }
 
-const shorten = (file: string, base: string) => { const short = relative(base, file); return short.startsWith("../../") ? file : short; };
+function shorten(file: string, base: string): string {
+  const inPackage = /\/SourcePackages\/(?:\.build\/)?checkouts\/([^/]+)\/(.*)$/.exec(file);
+  if (inPackage) return `${IN_PACKAGE}${inPackage[1]}: ${inPackage[2]}`;
+  const short = relative(base, file);
+  return short.startsWith("../../") ? file : short;
+}
+const IN_PACKAGE = "package ";
 
-export function text(found: Report, log: string): string {
+/** What stands in the way, in a few lines. `whole` lists everything, for the file that the short form points to. */
+export function text(found: Report, log: string, whole = "", all = false): string {
   const lines: string[] = [];
+  let cut = false;
   const section = (title: string, problems: Problem[], limit: number) => {
     if (!problems.length) return;
     lines.push("", title);
+    if (all) limit = Infinity;
+    const shown = all ? Infinity : 2;
     for (const { message, places } of problems.slice(0, limit)) {
-      const more = places.length > 3 ? ` and ${places.length - 3} more` : "";
-      lines.push(`  ${message}${places.length ? `   ${places.slice(0, 3).join(", ")}${more}` : ""}`);
+      const more = places.length > shown ? ` and ${places.length - shown} more` : "";
+      if (more) cut = true;
+      lines.push(`  ${message}${places.length ? `   ${places.slice(0, shown).join(", ")}${more}` : ""}`);
     }
-    if (problems.length > limit) lines.push(`  and ${problems.length - limit} more, in the log`);
+    if (problems.length > limit) { cut = true; lines.push(`  and ${problems.length - limit} more`); }
   };
+  if (found.steps.length) lines.push("", ...found.steps);
+  const missing = found.frameworks.length + found.names.length > 0;
   section("Swift packages of the app that could not be read. Fix this first, because the rest may follow from it:", found.packages, 10);
-  section("Frameworks that tapsim does not have:", found.frameworks, 40);
-  section("Names that tapsim does not know. They may belong to a framework above, or be missing here, or be mistakes in the app:", found.names, 60);
-  section("Other errors:", found.other, 30);
-  if (found.frameworks.length || found.names.length) lines.push("",
+  section("Frameworks that tapsim does not have:", found.frameworks, 20);
+  section("Names that tapsim does not know. They may belong to a framework above, or be missing here, or be mistakes in the app:", found.names, 12);
+  section(missing ? "Other errors. Some may only follow from the ones above:" : "Other errors:", found.other, missing ? 4 : 12);
+  const places = [...found.frameworks, ...found.names, ...found.other].flatMap((problem) => problem.places);
+  const packages = [...new Set(places.filter((place) => place.startsWith(IN_PACKAGE)).map((place) => place.slice(IN_PACKAGE.length).split(":")[0]!))];
+  if (missing && places.some((place) => !place.startsWith(IN_PACKAGE))) lines.push("",
     "To run the app without these, put the code that needs them, and its imports, between `#if !TAPSIM` and `#endif`,",
     "with something simple after `#else` where a view or value is needed. TAPSIM is only set here, so the app stays the same in Xcode.");
+  if (packages.length) lines.push("",
+    `${packages.length === 1 ? `The package ${packages[0]} doesn't` : `The packages ${packages.join(", ")} don't`} build here yet. To run the app without ${packages.length === 1 ? "it" : "them"}, take ${packages.length === 1 ? "it" : "them"} out of the target`,
+    `in a copy of the project, and put the code that uses ${packages.length === 1 ? "it" : "them"} between \`#if !TAPSIM\` and \`#endif\`.`);
+  if (missing || packages.length) lines.push(`If something common is missing, tell us: ${WAY_OUT}`);
+  if (cut && whole) lines.push("", `Every place: ${whole}`);
   lines.push("", `Full log: ${log}`);
   return lines.join("\n");
 }
@@ -164,11 +212,13 @@ async function main() {
     const again = steps.map(checkAgain).join("\n");
     file.write(`\nChecked again, with empty modules in place of missing frameworks:\n${again}`);
     // What has no place in a source file, such as a package that could not be read, is only in the first output.
-    found = report(output.split("\n").filter((line) => !line.startsWith("/") || /cannot read manifest/.test(line)).join("\n") + "\n" + again, base);
+    found = report(output.split("\n").filter((line) => !line.startsWith("/") || /source file is missing|cannot read manifest/.test(line)).join("\n") + "\n" + again, base);
   }
   file.end();
-  if (found.packages.length + found.frameworks.length + found.names.length + found.other.length === 0) console.log(lastWords(output));
-  console.log(`\nThe app did not build.\n${text(found, log)}`);
+  if (found.steps.length + found.packages.length + found.frameworks.length + found.names.length + found.other.length === 0) console.log(lastWords(output));
+  const whole = join(dirname(log), "problems.txt");
+  writeFileSync(whole, text(found, log, "", true) + "\n");
+  console.log(`\nThe app did not build.\n${text(found, log, whole)}`);
   process.exitCode = code;
 }
 if (process.argv[1] && basename(process.argv[1]) === "build.ts") await main();
