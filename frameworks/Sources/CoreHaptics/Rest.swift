@@ -31,21 +31,21 @@ extension CHHapticPattern {
 extension CHHapticPattern { public struct Key: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let event = Key(rawValue: "event")
-  public static let eventDuration = Key(rawValue: "eventDuration")
-  public static let eventParameters = Key(rawValue: "eventParameters")
-  public static let eventType = Key(rawValue: "eventType")
-  public static let eventWaveformLoopEnabled = Key(rawValue: "eventWaveformLoopEnabled")
-  public static let eventWaveformPath = Key(rawValue: "eventWaveformPath")
-  public static let eventWaveformUseVolumeEnvelope = Key(rawValue: "eventWaveformUseVolumeEnvelope")
-  public static let parameter = Key(rawValue: "parameter")
-  public static let parameterCurve = Key(rawValue: "parameterCurve")
-  public static let parameterCurveControlPoints = Key(rawValue: "parameterCurveControlPoints")
-  public static let parameterID = Key(rawValue: "parameterID")
-  public static let parameterValue = Key(rawValue: "parameterValue")
-  public static let pattern = Key(rawValue: "pattern")
-  public static let time = Key(rawValue: "time")
-  public static let version = Key(rawValue: "version")
+  public static let event = Key(rawValue: "Event")
+  public static let eventDuration = Key(rawValue: "EventDuration")
+  public static let eventParameters = Key(rawValue: "EventParameters")
+  public static let eventType = Key(rawValue: "EventType")
+  public static let eventWaveformLoopEnabled = Key(rawValue: "EventWaveformLoopEnabled")
+  public static let eventWaveformPath = Key(rawValue: "EventWaveformPath")
+  public static let eventWaveformUseVolumeEnvelope = Key(rawValue: "EventWaveformUseVolumeEnvelope")
+  public static let parameter = Key(rawValue: "Parameter")
+  public static let parameterCurve = Key(rawValue: "ParameterCurve")
+  public static let parameterCurveControlPoints = Key(rawValue: "ParameterCurveControlPoints")
+  public static let parameterID = Key(rawValue: "ParameterID")
+  public static let parameterValue = Key(rawValue: "ParameterValue")
+  public static let pattern = Key(rawValue: "Pattern")
+  public static let time = Key(rawValue: "Time")
+  public static let version = Key(rawValue: "Version")
 } }
 extension CHHapticPatternPlayer {
   public func sendParameters(_ a: [CHHapticDynamicParameter], atTime: TimeInterval) throws { throw _unavailable() }

@@ -167,4 +167,14 @@ import Testing
         func message(_ text: String) -> Data { withUnsafeBytes(of: UInt64(text.utf8.count).littleEndian) { Data($0) } + Data(text.utf8) }
         #expect(PluginRunner.split(message("one") + message("") + message("three") + Data([1, 2])).map { String(decoding: $0, as: UTF8.self) } == ["one", "", "three"])
     }
+
+    /// Swiftly puts a program in the PATH that starts the compiler of the chosen toolchain.
+    @Test func findsTheToolchainBehindALauncher() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("launcher-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let launcher = folder + "/bin/swiftc", compiler = try runProcess(["sh", "-c", "command -v swiftc"]).output.trimmed
+        try Files.writeIfChanged("#!/bin/sh\nexec '\(compiler)' \"$@\"\n", to: launcher)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher)
+        #expect(Files.exists(try PluginRunner.library(for: launcher).appending(path: "libPackagePlugin.so")))
+    }
 }
