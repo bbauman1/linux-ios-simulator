@@ -1124,7 +1124,7 @@ static void TestLiquidLens(NSString *root) {
   lens.transform = CGAffineTransformMakeScale(1.3, 0.8);
   SIMHostAdvance(0.05);
   CGRect whole = [chosen convertRect:chosen.bounds toView:holder];
-  CHECK(fabs(whole.size.width - 360 * 1.15) < 0.1 && fabs(whole.size.height - 62 * 1.15) < 0.1);
+  CHECK(fabs(whole.size.width - 360) < 0.1 && fabs(whole.size.height - 62) < 0.1);
   lens.transform = CGAffineTransformIdentity;
   lift(NO, NO);
   int before = done;
@@ -1132,8 +1132,19 @@ static void TestLiquidLens(NSString *root) {
   CGFloat (^wide)(void) = ^{ return bar.layer.presentationLayer.frame.size.width; };
   SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 771)); SIMHostAdvance(0.4);
   CHECK(fabs(wide() - 374) < 0.5 && bar.frame.size.width == 360, "%g", wide());
-  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 771)); SIMHostAdvance(0.5);
+  NSUInteger lit = bar.layer.sublayers.count;
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 771)); SIMHostAdvance(1);
   CHECK(fabs(wide() - 360) < 0.1);
+  CHECK(bar.layer.sublayers.count == lit - 2, "%lu", (unsigned long)bar.layer.sublayers.count);  // the light is gone
+  // A scale and a turn of the app's own stay.
+  bar.transform = CGAffineTransformRotate(CGAffineTransformMakeScale(0.5, 0.5), 0.1);
+  CGFloat (^scale)(void) = ^{ CATransform3D t = bar.layer.presentationLayer.transform; return hypot(t.m11, t.m12); };
+  SIMHostTouch(UITouchPhaseBegan, 1, bar.center); SIMHostAdvance(0.4);
+  CHECK(fabs(scale() - 0.5 * 374 / 360) < 0.001, "%g", scale());
+  CHECK(fabs(atan2(bar.layer.presentationLayer.transform.m12, bar.layer.presentationLayer.transform.m11) - 0.1) < 0.001);
+  SIMHostTouch(UITouchPhaseEnded, 1, bar.center); SIMHostAdvance(1);
+  CHECK(fabs(scale() - 0.5) < 0.001, "%g", scale());
+  bar.transform = CGAffineTransformIdentity;
   // Taken away while it moves, it still reports back.
   lift(YES, YES);
   [lens removeFromSuperview];
