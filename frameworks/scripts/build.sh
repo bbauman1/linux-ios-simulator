@@ -92,7 +92,8 @@ swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
 swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
 # Metal draws with the engine that Objective-C apps use too.
 clang++ -std=c++17 -O2 -fPIC -fblocks -ffast-math -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c ../objc-frameworks/src/MetalDraw.cpp -o "$objects/metal.o"
-swift_module Metal Sources/Metal -swift-version 5 -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" -lstdc++ -ldl -lm
+clang++ -std=c++17 -O2 -fPIC -fsigned-char -fvisibility=hidden -Wno-unused-function -c ../objc-frameworks/src/MetalBlocks.cpp -o "$objects/blocks.o"
+swift_module Metal Sources/Metal -swift-version 5 -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" "$objects/blocks.o" -lstdc++ -ldl -lm
 swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 -suppress-warnings &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
 if [ "${SIMRENDER_DIR:-}" ]; then
