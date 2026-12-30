@@ -246,6 +246,40 @@ index a6f1641..8a3f57a 100644
  		}
  	}
  
+diff --git a/fast_paths.m b/fast_paths.m
+index ec2f646..1763f0c 100644
+--- a/fast_paths.m
++++ b/fast_paths.m
+@@ -9,10 +9,21 @@ typedef struct _NSZone NSZone;
+ @end
+ #include <stdio.h>
+ 
++/**
++ * Swift refers to an Objective-C class through a small record: a number that no
++ * pointer can have, and the class.  Its code for a class in Objective-C with a
++ * superclass in Swift hands over the record.
++ */
++static inline Class unwrap_swift_class(Class cls)
++{
++	return UNLIKELY(cls != nil && (uintptr_t)cls->isa < 0x1000) ? ((Class*)cls)[1] : cls;
++}
++
+ OBJC_PUBLIC
+ id
+ objc_alloc(Class cls)
+ {
++	cls = unwrap_swift_class(cls);
+ 	if (UNLIKELY(cls == nil))
+ 	{
+ 		return nil;
+@@ -35,6 +46,7 @@ OBJC_PUBLIC
+ id
+ objc_allocWithZone(Class cls)
+ {
++	cls = unwrap_swift_class(cls);
+ 	if (UNLIKELY(cls == nil))
+ 	{
+ 		return nil;
 diff --git a/gc_none.c b/gc_none.c
 index f263f37..1433b22 100644
 --- a/gc_none.c
