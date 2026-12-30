@@ -6,6 +6,13 @@
    "sha": "3533c198834864a9b3e1b481b481f2798ce0f552",
    "title": "Bottom toolbar glass flows into its new shape in SwiftUI",
    "since": 1798613017.7712302
+  },
+  {
+   "pr": 284,
+   "branch": "xcode-build/spritekit",
+   "sha": "f2eb80f08566ab178ce1d87c5c791fa9de6b0d3b",
+   "title": "Open PetNote and ExpenseTracker, show app icons, run small Core ML models",
+   "since": 1798613119.4986107
   }
  ],
  "refused": {},
