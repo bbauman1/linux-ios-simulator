@@ -33,4 +33,5 @@ if [ -f "$lib/libSwiftUI.so" ]; then
   module _AuthenticationServices_SwiftUI
   module _QuickLook_SwiftUI
   module _AVKit_SwiftUI
+  module TipKit
 fi
