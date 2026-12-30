@@ -76,7 +76,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
   open override var formatDescriptions: [Any] { first?.formatDescriptions ?? [] }
   fileprivate var probed: Probe.Track {
     let f = first?.track, a = Int((atan2(Double(turn.b), Double(turn.a)) * 180 / .pi).rounded())
-    return Probe.Track(id: id, kind: kind, codec: f?.codec ?? "", size: naturalSize, turned: a % 90 == 0 ? (a + 360) % 360 : 0, rate: Double(nominalFrameRate), bits: f?.bits ?? 0, duration: timeRange.duration.seconds, language: language, channels: f?.channels ?? 0, sampleRate: f?.sampleRate ?? 0)
+    return Probe.Track(id: id, kind: kind, codec: f?.codec ?? "", size: naturalSize, turned: a % 90 == 0 ? (a + 360) % 360 : 0, rate: Double(nominalFrameRate), bits: f?.bits ?? 0, duration: timeRange.duration.seconds, language: language, channels: f?.channels ?? 0, sampleRate: f?.sampleRate ?? 0, noted: .hd)  // as the joined file is written
   }
   fileprivate var key: String { "\(kind.rawValue);" + parts.map(\.key).joined(separator: ";") }
   fileprivate func copied(_ a: AVComposition, mutable: Bool) -> AVCompositionTrack {
