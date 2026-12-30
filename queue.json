@@ -92,7 +92,9 @@
    "sha": "5b990fc27813da6fe865dc23468866383c04ef52",
    "title": "Red rows in glass menus and dialogs change with what is behind",
    "body": "On iOS 27.2, the red of destructive rows in glass menus and confirmation dialogs changes with what is behind the glass, as it already did in alerts. Ours was the plain system red there.\n\n- SwiftUI and UIKit: menus, context menus and confirmation dialogs or action sheets, light and dark. Compared with Apple's pictures of test apps 09 and 11, the red is now within 4 levels, was up to 51 off (action sheets in dark: 255, 117, 121 on iOS).\n- UIKit: an alert in a popover is clipped by its rounded bounds instead of a mask. The mask put its content in a layer of its own, where a label can't see the glass it blends with.\n- The iOS 18 look doesn't change.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798668286.988967
+   "since": 1798668286.988967,
+   "ok": "5b990fc27813da6fe865dc23468866383c04ef52",
+   "on": "d2a76d32ac9113d03d0978d207d6fc89935ea3e0"
   },
   {
    "pr": 1000039,
@@ -111,8 +113,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668758.3664699,
-  "beat": 1798668758.36647
+  "since": 1798668771.0051866,
+  "beat": 1798668771.0051868
  },
  "limit": 8,
  "runs": [
@@ -160,18 +162,6 @@
    ],
    "since": 1798668249.7230594,
    "beat": 1798668688.9334776
-  },
-  {
-   "by": "90ffa215",
-   "kind": "check",
-   "prs": [
-    1000038
-   ],
-   "shas": [
-    "5b990fc27813da6fe865dc23468866383c04ef52"
-   ],
-   "since": 1798668293.1322598,
-   "beat": 1798668727.1358588
   },
   {
    "by": "bd1c1e66",
