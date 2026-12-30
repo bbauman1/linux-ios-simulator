@@ -23,6 +23,9 @@
     {"args": ["-page", "order"], "steps": [{"wait": 1}, {"tap": "change"}, {"wait": 1}, {"tap": "show"}, {"wait": 0.5}, {"shot": "order"}]},
     {"args": ["-page", "edges"], "steps": [{"wait": 0.5}, {"shot": "edges"}]},
     {"args": ["-page", "grids"], "steps": [{"wait": 0.5}, {"shot": "grids"}]},
-    {"args": ["-page", "spacing"], "steps": [{"wait": 0.5}, {"shot": "spacing"}]}
+    {"args": ["-page", "spacing"], "steps": [{"wait": 0.5}, {"shot": "spacing"}]},
+    {"args": ["-page", "spacing-inside"], "steps": [{"wait": 0.5}, {"shot": "spacing-inside"}]},
+    {"args": ["-page", "image-paint"], "steps": [{"wait": 0.5}, {"shot": "image-paint"}]},
+    {"args": ["-page", "text-renderer"], "steps": [{"wait": 0.5}, {"shot": "text-renderer"}]}
   ]
 }
