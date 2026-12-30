@@ -67,15 +67,15 @@ private struct Framed: LabeledContentStyle { func makeBody(configuration: Config
     @Test func placesOfWordsThatLeave() {
         struct Page: View {
             @State private var isShown = true
-            let seen: (Int) -> Void
+            let seen: (Int) -> Void, hide: (@escaping () -> Void) -> Void
             var body: some View {
-                VStack { if isShown { Text("one") }; Color.red.frame(width: 20, height: 20).onAppear { DispatchQueue.main.async { isShown = false } } }
+                VStack { if isShown { Text("one") }; Color.red.frame(width: 20, height: 20).onAppear { hide { isShown = false } } }
                     .overlayPreferenceValue(Text.LayoutKey.self) { layouts in let _ = seen(layouts.count); Color.clear }
             }
         }
-        var seen: [Int] = []
-        let h = host(300, 200, Page { seen.append($0) })
-        for t in 0..<6 { _ = h.render(); h.advance(to: Double(t)); RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        var seen: [Int] = [], hide: (() -> Void)?
+        let h = host(300, 200, Page(seen: { seen.append($0) }, hide: { hide = $0 }))
+        for t in 0..<6 { _ = h.render(); h.advance(to: Double(t)); if t == 3 { hide?() } }
         #expect(seen.contains(1) && seen.last == 0)
     }
     @Test func secondaryActionsShareAMenu() {
