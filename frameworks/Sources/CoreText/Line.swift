@@ -62,7 +62,11 @@ private enum Key {
 /// For the colors of UIKit.
 public protocol _CGColorConvertible { var _cgColor: CGColor { get } }
 private func color(_ value: Any?) -> SrColor? {
+    #if SIM_OBJC_RUNTIME   // `as? CGColor` would take any object.
+    guard let color = (value as? any _CGColorConvertible)?._cgColor ?? (value as AnyObject?).flatMap({ CFGetTypeID($0) == CGColor.typeID ? unsafeDowncast($0, to: CGColor.self) : nil }) else { return nil }
+    #else
     guard let color = value as? CGColor ?? (value as? any _CGColorConvertible)?._cgColor else { return nil }
+    #endif
     let c = color._simComponents
     return SrColor(r: c[0], g: c[1], b: c[2], a: c[3])
 }
@@ -130,7 +134,7 @@ public final class CTRun: NSObject, _CFTyped, @unchecked Sendable {
                     guard let shape = sr_font_copy_glyph_path(font.ref, glyphs[i]) else { continue }
                     let moved = sr_path_copy_transformed(shape, SrAffine(a: 1, b: 0, c: 0, d: 1, tx: Double(positions[i].x), ty: -Double(positions[i].y)))!
                     sr_context_draw_path(c, moved, 4)  // SR_DRAW_STROKE
-                    release(moved); release(shape)
+                    letGo(moved); letGo(shape)
                 }
             }
             let line = Int(number(attributes[Key.underline]) ?? 0) & 0xF
@@ -294,9 +298,9 @@ public final class CTLine: NSObject, _CFTyped, @unchecked Sendable {
             }
         }
         let layout = sr_text_layout_create(text, &p)!
-        release(text)
+        letGo(text)
         sr_text_layout_visit_glyphs(layout, { user, run in Unmanaged<Collector>.fromOpaque(user!).takeUnretainedValue().add(run!.pointee) }, Unmanaged.passUnretained(collector).toOpaque())
-        release(layout)
+        letGo(layout)
         runs = collector.runs
 
         // Each run's characters go up to where the next one, in reading order, begins.

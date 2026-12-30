@@ -17,9 +17,16 @@ build() { # module sources...
     -module-link-name "swift$m" -emit-module-path "$inc/$m.swiftmodule" -L "$UIKIT_LIB" -lUIKit \
     -o "$out/lib/libswift$m.so" "$@"
 }
-build CoreGraphics "$here/CoreGraphics.swift"
+# Fonts, PDF files and image files come from frameworks/. PDFium reads the PDF files; its script fetches it.
+fw=$root/frameworks; pdfium=$("$fw/scripts/pdfium.sh"); cp "$pdfium/lib/libpdfium.so" "$out/lib/"
+clang -O2 -fPIC -shared -I "$pdfium/include" -I "$fw/Sources/CPDF" "$fw"/Sources/CPDF/*.c -o "$out/lib/libCPDF.so" -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
+build CoreGraphics -suppress-warnings "$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{Font,Encoding,PDF}.swift \
+  -Xcc -fmodule-map-file="$fw/Sources/CPDF/module.modulemap" -Xcc -fmodule-map-file="$root/rendering/include/module.modulemap" -Xfrontend -disable-autolink-library -Xfrontend simrender
 G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
 clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 \
   -D_NATIVE_OBJC_EXCEPTIONS -fconstant-string-class=NSConstantString -I"$root/uikit/include" -isystem "$G/include" \
   -c "$root/uikit-bridge/Sources/SimObjC/Flow.m" -o "$out/maps/Flow.o"
-build UIKit "$here"/UIKit/*.swift "$out/maps/Flow.o"
+# The framework classes that apps watch, such as AVPlayer, tell their watchers themselves. Observing.swift needs Combine.
+[ -e "$inc/Combine.swiftmodule" ] || build Combine -wmo -swift-version 5 -suppress-warnings $(find "$root/swiftui/Sources/Combine" -name "*.swift" | sort)
+sed 's/_SIMObject/NSObject/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
+build UIKit "$here"/UIKit/*.swift "$out/maps/Observing.swift" "$out/maps/Flow.o"

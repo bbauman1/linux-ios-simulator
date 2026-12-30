@@ -103,7 +103,7 @@ public final class MKLocalSearch: NSObject, @unchecked Sendable {
 public final class MKLocalSearchCompletion: NSObject, @unchecked Sendable {
   public let title: String, subtitle: String, titleHighlightRanges: [NSValue] = [], subtitleHighlightRanges: [NSValue] = []
   init(title: String, subtitle: String) { self.title = title; self.subtitle = subtitle }
-  public func value(forKey key: String) -> Any? { nil }
+  /*override*/ public func value(forKey key: String) -> Any? { nil }
 }
 public protocol MKLocalSearchCompleterDelegate: AnyObject {
   func completerDidUpdateResults(_ completer: MKLocalSearchCompleter)

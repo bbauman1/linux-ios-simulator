@@ -39,6 +39,12 @@ private func with<T>(_ t: CGAffineTransform, _ body: (UnsafePointer<CGAffineTran
 
 // MARK: Colours
 
+extension CGColor: _CGColorMaking {}
+/// Only an extension of a protocol can add an initializer to one of Core Graphics' types.
+public protocol _CGColorMaking {}
+extension _CGColorMaking where Self: CGColor {
+  public init(gray: CGFloat, alpha: CGFloat) { self = unsafeDowncast(CGColor(srgbRed: gray, green: gray, blue: gray, alpha: alpha), to: Self.self) }
+}
 extension CGColor {
   public var alpha: CGFloat { CGColorGetAlpha(self) }
   public var numberOfComponents: Int { CGColorGetNumberOfComponents(self) }
@@ -258,3 +264,12 @@ extension CGContext { public static var typeID: UInt { CGContextGetTypeID() } }
 extension CGColorRenderingIntent { public static var defaultIntent: Self { Self(rawValue: 0)! } }
 extension CGColorSpace { public var supportsOutput: Bool { model != .pattern && model != .indexed } }
 extension CGColorSpaceModel { public static let rgb = CGColorSpaceModel.RGB, cmyk = CGColorSpaceModel.CMYK, xyz = CGColorSpaceModel.XYZ }
+
+extension CGGradient: _CGGradientMaking {}
+public protocol _CGGradientMaking {}
+extension _CGGradientMaking where Self: CGGradient {
+  public init?(colorsSpace space: CGColorSpace?, colors: CFArray, locations: UnsafePointer<CGFloat>?) {
+    guard let made = _CGGradientCreate(space, colors as [AnyObject], locations) else { return nil }
+    self = unsafeDowncast(made, to: Self.self)
+  }
+}

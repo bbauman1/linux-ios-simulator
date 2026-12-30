@@ -48,15 +48,15 @@ sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules
 build CoreFoundation "$here"/CoreFoundation/*.swift
 # NSItemProvider needs UTType, so Foundation holds the uniform types too, and the module of that name passes them on.
 A=$here/../../frameworks/Sources; mkdir -p "$out/tmp/types"; rm -f "$out"/tmp/types/*.swift
-for f in "$A"/UniformTypeIdentifiers/*.swift "$A/FoundationAdditions/Sharing.swift"; do
-  sed -E '/^(@_exported )?import (Foundation|CoreFoundation|UniformTypeIdentifiers)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/$(basename "$f")"
+for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable}.swift; do
+  sed -E '/^(@_exported )?import (Foundation|CoreFoundation|UniformTypeIdentifiers|FoundationNetworking)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/Shared$(basename "$f")"
 done
 # On Apple's systems, Foundation brings Core Foundation's types and functions along. Its run
 # loops are in Foundation/CFRunLoop.swift.
 for f in "$A"/CoreFoundation/[!R]*.swift; do
   sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
 done
-build Foundation -enable-bare-slash-regex "$here"/Foundation/{,corelibs/}*.swift  "$out"/tmp/types/*.swift \
+build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "$here"/Foundation/{,corelibs/}*.swift  "$out"/tmp/types/*.swift \
   "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \

@@ -15,3 +15,8 @@ extension NSKeyedUnarchiver {
     return reader.decodeObject(forKey: "root")
   }
 }
+
+extension NSCoder {
+  public func decodeObject<T: NSObject & NSCoding>(of type: T.Type, forKey key: String) -> T? { (decodeObject(of: type as AnyClass, forKey: key) as AnyObject?) as? T }
+  public func decodeObject(of types: [AnyClass]?, forKey key: String) -> Any? { decodeObject(forKey: key).flatMap { object in types?.contains { (object as AnyObject).isKind(of: $0) } ?? true ? object : nil } }
+}

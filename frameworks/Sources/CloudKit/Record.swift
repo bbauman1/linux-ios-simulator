@@ -143,8 +143,8 @@ public class CKRecord: NSObject, NSCopying, NSSecureCoding, CKRecordKeyValueSett
         get { Stored.value(fields[key]) }
         set { setObject(newValue, forKey: key) }
     }
-    public func value(forKey key: String) -> Any? { fields[key] }
-    public func setValue(_ value: Any?, forKey key: String) { setObject(value as? CKRecordValue, forKey: key) }
+    /*override*/ public func value(forKey key: String) -> Any? { fields[key] }
+    /*override*/ public func setValue(_ value: Any?, forKey key: String) { setObject(value as? CKRecordValue, forKey: key) }
     public func allKeys() -> [FieldKey] { fields.keys.sorted() }
     public func changedKeys() -> [FieldKey] { changed.filter { $0 != "___parent" }.sorted() }
     /// Not encrypted here, because nothing leaves the machine.

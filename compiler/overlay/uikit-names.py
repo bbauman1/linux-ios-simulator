@@ -20,7 +20,7 @@ CGImageCreate CGImage.init(width:height:bitsPerComponent:bitsPerPixel:bytesPerRo
 CGBitmapContextCreate CGContext.init(data:width:height:bitsPerComponent:bytesPerRow:space:bitmapInfo:)
 CGDataProviderCreateWithData CGDataProvider.init(dataInfo:data:size:releaseData:)
 CGBitmapContextCreateWithData CGContext.init(data:width:height:bitsPerComponent:bytesPerRow:space:bitmapInfo:releaseCallback:releaseInfo:)
-CGGradientCreateWithColors CGGradient.init(colorsSpace:colors:locations:)
+CGGradientCreateWithColors _CGGradientCreate(_:_:_:)
 CGGradientCreateWithColorComponents CGGradient.init(colorSpace:colorComponents:locations:count:)
 """
 # Objective-C class, and the Swift struct in UIKit/ that stands for it wherever the class appears.

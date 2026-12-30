@@ -42,3 +42,16 @@ extension NSMutableDictionary {
     @objc(_swift_setObject:forKeyedSubscript:) set { if let newValue { setObject(newValue, forKey: key as AnyObject as! NSCopying) } else { removeObject(forKey: key) } }
   }
 }
+
+extension NSFastEnumeration {
+  /// Everything in it, for our versions of Apple's frameworks
+  public var _items: [Any] {
+    var state = NSFastEnumerationState(), all: [Any] = []
+    let room = UnsafeMutablePointer<Unmanaged<AnyObject>?>.allocate(capacity: 16); defer { room.deallocate() }
+    while true {
+      let count = countByEnumerating(with: &state, objects: AutoreleasingUnsafeMutablePointer(UnsafeMutableRawPointer(room).assumingMemoryBound(to: AnyObject?.self)), count: 16)
+      guard count > 0, let items = state.itemsPtr else { return all }
+      for i in 0..<Int(count) { if let item = items[i] { all.append(item as Any) } }
+    }
+  }
+}

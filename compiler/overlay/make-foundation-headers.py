@@ -278,7 +278,10 @@ FIXES = {
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
     # FoundationEssentials uses these options too.
-    'NSUserDefaults.h': [(r'^- \([^()]*\)( ?initWithSuiteName: \()(?:nullable )?', r'- (nullable instancetype)\1nullable '), (r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)')],
+    'NSUserDefaults.h': [(r'^- \([^()]*\)( ?initWithSuiteName: \()(?:nullable )?', r'- (nullable instancetype)\1nullable '), (r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)'),
+                           (r'^- \((?:nullable )?NSDictionary\s*\*\)(?= persistentDomainForName:)', '- (nullable NSDictionary<NSString *, id> *)'),
+                           (r'^- \(NSDictionary\s*\*\)(?= volatileDomainForName:)', '- (NSDictionary<NSString *, id> *)'), (r'nonnull\) NSDictionary\*(?= dictionaryRepresentation)', 'nonnull) NSDictionary<NSString *, id> *'),
+                           (r'(?<=Domain: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *'), (r'(?<=registerDefaults: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *')],
     'NSFileWrapper.h': [(r'^originalContentsURL:\(NSURL \*\)', 'originalContentsURL:(nullable NSURL *)')],
     'NSSortDescriptor.h': [(r'(?<=sortedArrayUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *'), (r'(?<=sortUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *')],
     'NSBundle.h': [(r'NSDictionary\* (infoDictionary|localizedInfoDictionary);', r'NSDictionary<NSString *, id> *\1;')],
@@ -305,6 +308,20 @@ FIXES = {
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
     'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
+    'NSProgress.h': [(r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;')],
+    'NSURLResponse.h': [(r'^- \(id\)(?= initWithURL: \(NSURL\*\)URL\s*statusCode)', '- (nullable instancetype)'), (r'(?<=HTTPVersion: \()(?=NSString)', 'nullable '),
+                        (r'(?<=headerFields: \()NSDictionary\*', 'nullable NSDictionary<NSString *, NSString *> *'), (r'(?<=MIMEType: \()(?=NSString \*\)MIME)', 'nullable '),
+                        (r'(?<=textEncodingName: \()(?=NSString)', 'nullable ')],
+    'NSTask.h': [(r'^@property \(readonly, nonatomic, nullable\) NSURL \* executableURL;', '')],
+    'NSHTTPCookie.h': [(r'^(?=GS_EXPORT NSString \* const NSHTTPCookieComment;)', 'typedef NSString *NSHTTPCookiePropertyKey;\n'),
+                       (r'^GS_EXPORT NSString \* const (?=NSHTTPCookie(?:\w+);)', 'GS_EXPORT NSHTTPCookiePropertyKey const '),
+                       (r'^- \(id\) initWithProperties: \(NSDictionary \*\)', '- (nullable instancetype) initWithProperties: (NSDictionary<NSHTTPCookiePropertyKey, id> *)'),
+                       (r'^\+ \(id\) cookieWithProperties: \(NSDictionary \*\)', '+ (nullable instancetype) cookieWithProperties: (NSDictionary<NSHTTPCookiePropertyKey, id> *)'),
+                       (r'nullable\) NSDictionary \* properties;', 'nullable) NSDictionary<NSHTTPCookiePropertyKey, id> *properties;')],
+    'NSTextCheckingResult.h': [(r'^typedef uint64_t NSTextCheckingType;\nenum\n\{', 'typedef NSString *NSTextCheckingKey;\ntypedef NS_OPTIONS(uint64_t, NSTextCheckingType) {'),
+                               (r'nonnull\) NSDictionary\* addressComponents', 'nullable) NSDictionary<NSTextCheckingKey, NSString *> *addressComponents'), (r'nonnull\)(?= NSString\* phoneNumber)', 'nullable)'),
+                               (r'^@property\(readonly\) NSDictionary \*addressComponents', '@property(readonly, nullable) NSDictionary<NSTextCheckingKey, NSString *> *addressComponents'),
+                               (r'^@property\(readonly\)(?= NS\w+ \*)', '@property(readonly, nullable)')],
     'NSOperation.h': [(r'nonnull\) id mainQueue;', 'nonnull) NSOperationQueue *mainQueue;')],
     'NSFileHandle.h': [(r'^\+ \((?:id|instancetype)\) fileHandleWith(Standard\w+|NullDevice);', r'@property (class, readonly, nonnull) NSFileHandle *fileHandleWith\1;'),
                        (r'^\+ \(instancetype\)(?= fileHandleFor\w+AtPath)', '+ (nullable instancetype)')],
@@ -364,6 +381,7 @@ def main(src, dst):
             t, k = re.subn(a, b, t, flags=re.M)
             if not k: sys.exit(f'{name}: nothing matches {a}')
         if name == 'NSValue.h': t = numbers(t)
+        t = re.sub(r'(?<=opyWithZone: \()(?=NSZone)', 'nullable ', t)
         if name in SWIFT_HAS_ITS_OWN: t = '#ifndef __swift__\n' + t + '\n#endif\n'
         if name == 'NSObjCRuntime.h':
             t = t.replace('enum {NSNotFound = NSIntegerMax};', 'static const NSInteger NSNotFound = NSIntegerMax;')  # An Int in Swift, not a UInt.

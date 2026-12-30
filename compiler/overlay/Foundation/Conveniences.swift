@@ -83,3 +83,19 @@ private func name(of path: AnyKeyPath) -> String {
   guard let name = path._kvcKeyPathString else { fatalError("\(path) has no name, because it goes through properties that aren't @objc") }
   return name
 }
+
+extension Process { // macOS only, and what tools for it use
+  public var executableURL: URL? { get { launchPath.map { URL(fileURLWithPath: $0) } } set { launchPath = newValue?.path } }
+  public func run() throws {
+    guard let path = launchPath, FileManager.default.isExecutableFile(atPath: path) else { throw CocoaError(.fileNoSuchFile) }
+    launch()
+  }
+}
+extension URLSessionConfiguration {
+  private static let proxyKey = UnsafeRawPointer(UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1))
+  /// Kept, but sessions don't use it: they take the proxy from the environment.
+  public var connectionProxyDictionary: [AnyHashable: Any]? {
+    get { objc_getAssociatedObject(self, Self.proxyKey) as? [AnyHashable: Any] }
+    set { objc_setAssociatedObject(self, Self.proxyKey, newValue.map { $0 as NSDictionary }, .OBJC_ASSOCIATION_RETAIN) }
+  }
+}

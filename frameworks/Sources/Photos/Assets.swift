@@ -33,7 +33,7 @@ open class PHObject: NSObject, NSCopying, _KeyValueReadable, @unchecked Sendable
   open override func isEqual(_ object: Any?) -> Bool { (object as? PHObject).map { $0.localIdentifier == localIdentifier && type(of: $0) == type(of: self) } ?? false }
   open override var hash: Int { localIdentifier.hashValue }
   /// What predicates and sort descriptors ask for
-  public func value(forKey key: String) -> Any? { key == "localIdentifier" ? localIdentifier : nil }
+  /*override*/ public func value(forKey key: String) -> Any? { key == "localIdentifier" ? localIdentifier : nil }
 }
 
 open class PHAsset: PHObject, @unchecked Sendable {
@@ -116,7 +116,14 @@ open class PHFetchOptions: NSObject, NSCopying, @unchecked Sendable {
 }
 open class PHFetchResult<ObjectType: AnyObject>: NSObject, NSCopying, NSFastEnumeration, @unchecked Sendable {
   let list: [ObjectType]
+  #if SIM_OBJC_RUNTIME
+  private lazy var looped = list as NSArray
+  open func countByEnumerating(with state: UnsafeMutablePointer<NSFastEnumerationState>, objects: AutoreleasingUnsafeMutablePointer<AnyObject?>, count: Int) -> Int {
+    looped.countByEnumerating(with: state, objects: objects, count: count)
+  }
+  #else
   public var _items: [Any] { list }
+  #endif
   var again: (() -> PHFetchResult<ObjectType>)?
   init(_ l: [ObjectType]) { list = l }
   open func copy(with zone: NSZone? = nil) -> Any { self }

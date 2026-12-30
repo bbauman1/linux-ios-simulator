@@ -4,19 +4,26 @@ import Foundation
 private final class Found: NSTextCheckingResult, @unchecked Sendable {
   let place: NSRange, kind: CheckingType, link: URL?, phone: String?
   init(_ place: NSRange, _ kind: CheckingType, link: URL? = nil, phone: String? = nil) { self.place = place; self.kind = kind; self.link = link; self.phone = phone; super.init() }
+  #if SIM_OBJC_RUNTIME
+  override var url: URL? { link }
+  override var phoneNumber: String? { phone }
+  #else
   required init?(coder: NSCoder) { nil }
+  override func range(withName name: String) -> NSRange { NSRange(location: NSNotFound, length: 0) }
+  override func copy(with zone: NSZone? = nil) -> Any { self }
+  #endif
   override var resultType: CheckingType { kind }
   override var range: NSRange { place }
   override var numberOfRanges: Int { 1 }
   override func range(at index: Int) -> NSRange { index == 0 ? place : NSRange(location: NSNotFound, length: 0) }
-  override func range(withName name: String) -> NSRange { NSRange(location: NSNotFound, length: 0) }
-  override func copy(with zone: NSZone? = nil) -> Any { self }
 }
 extension NSTextCheckingResult {
+  #if !SIM_OBJC_RUNTIME
   public var url: URL? { (self as? Found)?.link }
   public var phoneNumber: String? { (self as? Found)?.phone }
   public var date: Date? { nil }
   public var addressComponents: [NSTextCheckingKey: String]? { nil }
+  #endif
   public class func linkCheckingResult(range: NSRange, url: URL) -> NSTextCheckingResult { Found(range, .link, link: url) }
   public class func phoneNumberCheckingResult(range: NSRange, phoneNumber: String) -> NSTextCheckingResult { Found(range, .phoneNumber, phone: phoneNumber) }
 }
