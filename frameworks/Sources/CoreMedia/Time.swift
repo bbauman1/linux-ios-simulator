@@ -1,6 +1,7 @@
 @_exported import CoreAudioTypes
 @_exported import CoreFoundation
 @_exported import CoreGraphics
+@_exported import CoreVideo
 import Foundation
 
 // Time as a fraction, so that frames and samples land exactly.
@@ -168,32 +169,6 @@ public func CMTimeRangeEqual(_ a: CMTimeRange, _ b: CMTimeRange) -> Bool { a == 
 public struct CMTimeMapping: Sendable { public var source: CMTimeRange, target: CMTimeRange; public init(source: CMTimeRange, target: CMTimeRange) { self.source = source; self.target = target } }
 
 public struct CMVideoDimensions: Equatable, Sendable { public var width: Int32, height: Int32; public init(width: Int32, height: Int32) { self.width = width; self.height = height }; public init() { self.init(width: 0, height: 0) } }
-public typealias CMMediaType = UInt32
-public typealias CMVideoCodecType = UInt32
-public let kCMMediaType_Video: CMMediaType = 0x7669_6465, kCMMediaType_Audio: CMMediaType = 0x736f_756e
-public let kCMVideoCodecType_H264: CMVideoCodecType = 0x6176_6331, kCMVideoCodecType_HEVC: CMVideoCodecType = 0x6876_6331, kCMVideoCodecType_JPEG: CMVideoCodecType = 0x6a70_6567
-/// What a track holds. Only the kind, codec and size are known here.
-public final class CMFormatDescription: Sendable {
-  public struct MediaType: RawRepresentable, Hashable, Sendable { public let rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }
-    public static let video = Self(rawValue: kCMMediaType_Video), audio = Self(rawValue: kCMMediaType_Audio) }
-  public struct MediaSubType: RawRepresentable, Hashable, Sendable { public let rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }
-    public static let h264 = Self(rawValue: kCMVideoCodecType_H264), hevc = Self(rawValue: kCMVideoCodecType_HEVC), jpeg = Self(rawValue: kCMVideoCodecType_JPEG), mpeg4AAC = Self(rawValue: 0x6161_6320), linearPCM = Self(rawValue: 0x6c70_636d) }
-  public let mediaType: MediaType, mediaSubType: MediaSubType, dimensions: CMVideoDimensions
-  public init(_mediaType: MediaType, subType: MediaSubType, dimensions: CMVideoDimensions) { mediaType = _mediaType; mediaSubType = subType; self.dimensions = dimensions }
-}
-public typealias CMVideoFormatDescription = CMFormatDescription
-public typealias CMAudioFormatDescription = CMFormatDescription
-public func CMFormatDescriptionGetMediaType(_ d: CMFormatDescription) -> CMMediaType { d.mediaType.rawValue }
-public func CMFormatDescriptionGetMediaSubType(_ d: CMFormatDescription) -> UInt32 { d.mediaSubType.rawValue }
-public func CMVideoFormatDescriptionGetDimensions(_ d: CMVideoFormatDescription) -> CMVideoDimensions { d.dimensions }
-
-/// Only its name for now: nothing here captures or decodes into sample buffers.
-public final class CMSampleBuffer: @unchecked Sendable {
-  public let presentationTimeStamp: CMTime, duration: CMTime, formatDescription: CMFormatDescription?
-  init(time: CMTime) { presentationTimeStamp = time; duration = .invalid; formatDescription = nil }
-}
-public func CMSampleBufferGetPresentationTimeStamp(_ b: CMSampleBuffer) -> CMTime { b.presentationTimeStamp }
-
 // Linux Foundation's NSValue holds only a few types. A rectangle has room for the bits of a time.
 extension NSValue {
   public convenience init(time t: CMTime) { self.init(rect: NSRect(x: Double(bitPattern: UInt64(bitPattern: t.value)), y: Double(t.timescale), width: Double(t.flags.rawValue), height: Double(t.epoch))) }

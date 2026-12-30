@@ -1,6 +1,56 @@
 import CoreML
 import Vision
 
+/// Writes the fields of a model file.
+private func field(_ n: Int, _ bytes: [UInt8]) -> [UInt8] { whole(n << 3 | 2) + whole(bytes.count) + bytes }
+private func field(_ n: Int, _ text: String) -> [UInt8] { field(n, Array(text.utf8)) }
+private func field(_ n: Int, _ value: Int) -> [UInt8] { whole(n << 3) + whole(value) }
+private func field(_ n: Int, _ value: Double) -> [UInt8] { whole(n << 3 | 1) + withUnsafeBytes(of: value.bitPattern) { Array($0) } }
+private func pack(_ n: Int, _ values: [Double]) -> [UInt8] { field(n, values.flatMap { v in withUnsafeBytes(of: v.bitPattern) { Array($0) } }) }
+private func whole(_ n: Int) -> [UInt8] { n < 128 ? [UInt8(n)] : [UInt8(n & 127 | 128)] + whole(n >> 7) }
+/// Types: 1 whole number, 2 number, 3 text, 5 array, 6 dictionary
+private func feature(_ name: String, _ type: Int) -> [UInt8] { field(1, name) + field(3, field(type, [UInt8]())) }
+private func model(in inputs: [(String, Int)], out outputs: [(String, Int)], _ more: [UInt8] = [], _ kind: Int, _ body: [UInt8]) -> [UInt8] {
+    field(1, 1) + field(2, inputs.flatMap { field(1, feature($0.0, $0.1)) } + outputs.flatMap { field(10, feature($0.0, $0.1)) } + more) + field(kind, body)
+}
+private func load(_ bytes: [UInt8]) throws -> MLModel {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("Small.mlmodel")
+    try Data(bytes).write(to: file)
+    let compiled: URL = try MLModel.compileModel(at: file)
+    same(compiled.lastPathComponent, "Small.mlmodelc", "compiled name")
+    return try MLModel(contentsOf: compiled)
+}
+private func ask(_ model: MLModel, _ values: [String: Any]) throws -> any MLFeatureProvider { try model.prediction(from: MLDictionaryFeatureProvider(dictionary: values)) }
+
+private func models() throws {
+    // As Create ML writes a regression: a step that puts the columns side by side, and a linear one
+    let columns = model(in: [("wake", 2), ("coffee", 2)], out: [("all", 5)], [], 602, field(1, field(1, "wake") + field(2, 1)) + field(1, field(1, "coffee") + field(2, 1)))
+    let line = model(in: [("all", 5)], out: [("sleep", 2)], field(11, "sleep"), 300, field(1, pack(1, [2, -3])) + pack(2, [10.0]))
+    let sleep = try load(model(in: [("wake", 2), ("coffee", 2)], out: [("sleep", 2)], field(11, "sleep") + field(100, field(3, "Someone")), 201, field(1, field(1, columns) + field(1, line))))
+    same(try ask(sleep, ["wake": 4.5, "coffee": 1]).featureValue(for: "sleep")?.doubleValue, 16, "a line")
+    same(sleep.modelDescription.predictedFeatureName, "sleep", "its result"); same(sleep.modelDescription.inputDescriptionsByName["coffee"]?.type, .double, "its input")
+    same(sleep.modelDescription.metadata[.author] as? String, "Someone", "its author")
+    check((try? ask(sleep, ["wake": 1.0])) == nil, "an input is missing")
+    let batch = try sleep.predictions(fromBatch: MLArrayBatchProvider(array: [MLDictionaryFeatureProvider(dictionary: ["wake": 0.0, "coffee": 0.0]), MLDictionaryFeatureProvider(dictionary: ["wake": 1.0, "coffee": 0.0])]))
+    same((0..<batch.count).map { batch.features(at: $0).featureValue(for: "sleep")?.doubleValue }, [10, 12], "a batch")
+
+    let both = field(100, field(1, "cat") + field(1, "dog"))
+    let pet = try load(model(in: [("x", 2)], out: [("kind", 3), ("odds", 6)], field(11, "kind") + field(12, "odds"), 400, field(1, pack(1, [1.0])) + pack(2, [0.0]) + both))
+    same(try ask(pet, ["x": 2.0]).featureValue(for: "kind")?.stringValue, "dog", "a class"); same(try ask(pet, ["x": -2.0]).featureValue(for: "kind")?.stringValue, "cat", "the other class")
+    let odds = try ask(pet, ["x": 2.0]).featureValue(for: "odds")?.dictionaryValue["dog"]?.doubleValue ?? 0
+    check(abs(odds - 0.880797) < 1e-6, "its probability, \(odds)"); same(pet.modelDescription.classLabels as? [String], ["cat", "dog"], "labels")
+
+    // x <= 1 ? 5 : (y > 3 ? 7 : 9), on top of 100
+    func leaf(_ id: Int, _ v: Double) -> [UInt8] { field(1, field(1, 0) + field(2, id) + field(3, 6) + field(20, field(1, 0) + field(2, v))) }
+    let tree = field(1, field(2, 0) + field(3, 0) + field(10, 0) + field(11, 1.0) + field(12, 1) + field(13, 2)) + leaf(1, 5)
+        + field(1, field(2, 2) + field(3, 3) + field(10, 1) + field(11, 3.0) + field(12, 3) + field(13, 4)) + leaf(3, 7) + leaf(4, 9) + field(2, 1) + pack(3, [100.0])
+    let grown = try load(model(in: [("x", 2), ("y", 2)], out: [("z", 2)], field(11, "z"), 302, field(1, tree)))
+    same(try [(1.0, 0.0), (2, 4), (2, 3)].map { try ask(grown, ["x": $0.0, "y": $0.1]).featureValue(for: "z")?.doubleValue }, [105, 107, 109], "a tree")
+
+    do { _ = try load(model(in: [("x", 2)], out: [("z", 2)], [], 500, [])); check(false, "a network ran") } catch { same((error as? MLModelError)?.code, .generic, "no networks") }
+    check((try? load([0x0a, 0xff, 1])) == nil, "a broken file")
+}
+
 @main struct Tests {
     static func main() async throws {
         let table = try MLMultiArray(shape: [2, 3], dataType: .double)
@@ -24,6 +74,7 @@ import Vision
         check((try? MLDictionaryFeatureProvider(dictionary: ["a": Date()])) == nil, "no feature")
         do { _ = try MLModel(contentsOf: URL(fileURLWithPath: "/nowhere.mlmodelc")); check(false, "loaded") } catch { same((error as? MLModelError)?.code, .io, "no file") }
         do { _ = try await MLModel.load(contentsOf: URL(fileURLWithPath: "/proc/self/exe")); check(false, "loaded") } catch { same((error as? MLModelError)?.code, .generic, "can't run") }
+        try models()
         finish("CoreML")
     }
 }

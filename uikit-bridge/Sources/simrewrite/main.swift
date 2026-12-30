@@ -15,21 +15,25 @@ import SwiftSyntax
 //  - adds, after the last line of a file, the table with which UIKit finds each class's methods
 
 struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "" }
-struct TypeInfo { var isClass = false, isGeneric = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
+struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
     var parent = "", body = 0
+    /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
+    var staysPrivate: Bool { isPrivate && actions.isEmpty && outlets.isEmpty }
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
 /// Optional members of @objc protocols: whether they return something, by their Swift name. Properties have no parentheses.
 var optionals: [String: Bool] = [:]
 /// Protocols that have nothing to do with UIKit. A class with only these needs no table.
 let valueProtocols: Set = ["Sendable", "Equatable", "Hashable", "Comparable", "Identifiable", "Codable", "Encodable", "Decodable", "Error", "CustomStringConvertible", "CustomDebugStringConvertible", "ObservableObject"]
+/// The name of an override that stands in an extension. A subclass can have one of the same name, so the class is part of it.
+func overridden(_ path: [String], _ name: String) -> String { "_simOverride_" + path.joined(separator: "_").replacingOccurrences(of: ".", with: "_") + "_" + name }
 /// Other names that the module gives to types: `typealias PlatformView = UIView`.
 var aliases: [String: [String]] = [:], frameworkNames: Set<String> = [], ownNames: Set<String> = []
 /// One of UIKit's classes, also by such a name.
 func isFramework(_ name: String) -> Bool { aliases[name].map { $0.contains(where: isFramework) } ?? (frameworkNames.contains(name) && !ownNames.contains(name)) }
-let overridden = "_simOverride_", original = "_simBase_"
+let original = "_simBase_"
 
 let removed: Set<String> = ["objc", "objcMembers", "nonobjc", "IBAction", "IBOutlet", "IBInspectable", "IBDesignable", "IBSegueAction", "GKInspectable"]
 
@@ -56,19 +60,22 @@ func argument(of list: AttributeListSyntax, _ name: String) -> String? {
 func labels(_ p: FunctionParameterClauseSyntax) -> [String] { p.parameters.map { $0.firstName.text } }
 func isOverride(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "override" } }
 func isOptional(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "optional" } }
-/// The nearest extension around a member, unless a condition leaves it out on iOS.
+/// The nearest extension around a member, unless a condition leaves either out on iOS.
 func extensionAround(_ n: some SyntaxProtocol) -> ExtensionDeclSyntax? {
-    var p = n.parent
+    var p = n.parent, found: ExtensionDeclSyntax?
     while let q = p {
         if let c = q.as(IfConfigClauseSyntax.self) {
             let text = c.condition?.trimmedDescription ?? "true"
-            if ["false", "0", "os(macOS)", "os(tvOS)", "os(watchOS)", "os(visionOS)", "os(Linux)", "canImport(AppKit)"].contains(text) { return nil }
+            let parts = text.contains("||") ? [text] : text.components(separatedBy: "&&").map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.contains(where: ["false", "0", "os(macOS)", "os(OSX)", "os(tvOS)", "os(watchOS)", "os(visionOS)", "os(Linux)", "canImport(AppKit)", "canImport(Cocoa)"].contains) { return nil }
         }
-        if let e = q.as(ExtensionDeclSyntax.self) { return e }
-        if q.is(ClassDeclSyntax.self) || q.is(CodeBlockSyntax.self) { return nil }
+        if found == nil {
+            found = q.as(ExtensionDeclSyntax.self)
+            if q.is(ClassDeclSyntax.self) || q.is(CodeBlockSyntax.self) { return nil }
+        }
         p = q.parent
     }
-    return nil
+    return found
 }
 /// What stands before the member of the class that calls an override in an extension.
 func lead(_ e: ExtensionDeclSyntax, _ attributes: AttributeListSyntax, _ modifiers: DeclModifierListSyntax) -> String {
@@ -114,6 +121,7 @@ final class Collector: SyntaxVisitor {
         if generic { types[key, default: TypeInfo()].isGeneric = true }
         if inherits && isClass { types[key, default: TypeInfo()].inherits = true }
         if let c = n.as(ClassDeclSyntax.self) {
+            types[key, default: TypeInfo()].isPrivate = path.count > 1 && c.modifiers.contains { $0.name.text == "private" }
             types[key, default: TypeInfo()].body = c.memberBlock.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
             types[key]!.parent = c.inheritanceClause?.inheritedTypes.first?.type.trimmedDescription ?? ""
         }
@@ -168,9 +176,9 @@ final class Collector: SyntaxVisitor {
             if effects?.asyncSpecifier == nil, effects?.throwsClause == nil {
                 let given = arguments.enumerated().map { i, a in a.contains(": ") ? a.components(separatedBy: ": ")[0] + ": a(\(i))" : "a(\(i))" }.joined(separator: ", ")
                 let r = n.signature.returnClause?.type.trimmedDescription ?? "Void", returns = r != "Void" && r != "()"
-                extend(key, n, "\"\(swiftName(base, l))\") { o, a in \(returns ? "return " : "")o.\(overridden)\(base)(\(given))\(returns ? "" : "; return nil") }")
+                extend(key, n, "\"\(swiftName(base, l))\") { o, a in \(returns ? "return " : "")o.\(overridden(path, base))(\(given))\(returns ? "" : "; return nil") }")
             }
-            types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden)\(base)(\(arguments.joined(separator: ", "))) }")
+            types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden(path, base))(\(arguments.joined(separator: ", "))) }")
         }
         if isOverride(n.modifiers), extensionAround(n) == nil { types[key]!.replaced.insert(swiftName(base, l)) }
         if isObjC(n.attributes), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
@@ -191,8 +199,8 @@ final class Collector: SyntaxVisitor {
             if isOverride(n.modifiers), let e = extensionAround(n), let type = b.typeAnnotation?.trimmedDescription {
                 var settable = false
                 if case .accessors(let list)? = b.accessorBlock?.accessors { settable = list.contains { $0.accessorSpecifier.text == "set" } }
-                let body = settable ? "get { \(overridden)\(id) } set { \(overridden)\(id) = newValue }" : "\(overridden)\(id)"
-                extend(key, n, "\"\(id)\") { o, _ in return o.\(overridden)\(id) }")
+                let own = overridden(path, id), body = settable ? "get { \(own) } set { \(own) = newValue }" : own
+                extend(key, n, "\"\(id)\") { o, _ in return o.\(own) }")
                 types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(body) }")
             }
             if argument(of: n.attributes, "IBOutlet") != nil || argument(of: n.attributes, "IBInspectable") != nil { types[key]!.outlets.append(id) }
@@ -230,7 +238,7 @@ final class Rewriter: SyntaxVisitor {
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), labels(i.signature.parameterClause) == ["entity", "insertInto"] { edits.append((range(n), "required")) }
         // The table at the end of the file has to name the class
-        if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1 { edits.append((range(n), "fileprivate")) }
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1, !(t.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
         return .visitChildren
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -256,12 +264,12 @@ final class Rewriter: SyntaxVisitor {
         guard !classes.isEmpty else { return }
         if extensionAround(n) == nil, isOverride(n.modifiers), classes.contains(here) {
             for m in n.modifiers where m.name.text == "override" { blank(m) }
-            edits.append((range(n.name), overridden + base))
+            edits.append((range(n.name), overridden(path, base)))
             supers.append((n.id, base))
         } else if extensionAround(n) != nil, isFramework(here), !isOverride(n.modifiers) {
             let arguments = n.signature.parameterClause.parameters.map { p in (p.firstName.text == "_" ? "" : p.firstName.text + ": ") + (p.secondName ?? p.firstName).text }.joined(separator: ", ")
             let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
-            let asks = classes.reversed().map { "if let o = self as? \($0) { return o.\(overridden)\(base)(\(arguments)) }; " }.joined()
+            let asks = classes.reversed().map { "if let o = self as? \($0) { return o.\(overridden([$0], base))(\(arguments)) }; " }.joined()
             edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(n.signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(original)\(base)(\(arguments)) }; "))
             edits.append((range(n.name), original + base))
         }
@@ -272,7 +280,7 @@ final class Rewriter: SyntaxVisitor {
     private func rename(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax, _ n: some SyntaxProtocol) {
         guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true || isFramework(path.joined(separator: ".")) else { return }
         for m in modifiers where m.name.text == "override" { blank(m) }
-        edits.append((range(name), overridden + name.text.trimmingCharacters(in: ["`"])))
+        edits.append((range(name), overridden(path, name.text.trimmingCharacters(in: ["`"]))))
     }
 
     /// Defaults of the optional members of this file's @objc protocols.
@@ -293,6 +301,17 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         rename(n.name, n.modifiers, n)
+        // A formatter that reads text. Its class says so with a protocol, because there is nothing to override.
+        if n.name.text == "getObjectValue", isOverride(n.modifiers), n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true {
+            let throwing = labels(n.signature.parameterClause) == ["_", "for", "range"]
+            if throwing || labels(n.signature.parameterClause) == ["_", "for", "errorDescription"] {
+                for m in n.modifiers where m.name.text == "override" { blank(m) }
+                let call = throwing ? "(try? getObjectValue(.init(&o), for: text, range: nil)) != nil" : "getObjectValue(.init(&o), for: text, errorDescription: nil)"
+                if !defaults.contains("extension \(path.joined(separator: ".")): FoundationAdditions._TextReading") {
+                    defaults += "import FoundationAdditions\nextension \(path.joined(separator: ".")): FoundationAdditions._TextReading { public func _read(_ text: String) -> Any? { var o: AnyObject?; return \(call) ? o : nil } }\n"
+                }
+            }
+        }
         share(n)
         // Foundation for Linux compares numbers itself, so an app's own `<` for NSNumber (SwiftyJSON has one) is ambiguous. Foundation's stays.
         if n.name.text == "<", n.signature.parameterClause.parameters.map({ $0.type.trimmedDescription }) == ["NSNumber", "NSNumber"], n.parent?.parent?.parent?.is(SourceFileSyntax.self) == true {
@@ -492,7 +511,7 @@ func isGeneric(_ name: String, _ all: [String: TypeInfo]) -> Bool {
 }
 enum Tables { case none, first, override }
 func tables(_ name: String, _ all: [String: TypeInfo]) -> Tables {
-    guard let t = all[name], t.needsTable, isGeneric(name, all) else { return .none }
+    guard let t = all[name], t.needsTable, !t.staysPrivate, isGeneric(name, all) else { return .none }
     var parent = t.parent, seen: Set = [name]
     while !parent.isEmpty {
         let base = String(parent.prefix { $0 != "<" })
@@ -533,7 +552,7 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
             return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
-        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
+        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
         out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
         if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit._SIMGeneric {}") }
     }
@@ -581,7 +600,7 @@ for (f, text, tree, c) in try spread(files, { f in
     aliases.merge(c.aliases) { $0 + $1 }
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
-        m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.inherits = m.inherits || t.inherits
+        m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
         m.names.formUnion(t.names); m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }

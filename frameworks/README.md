@@ -52,7 +52,7 @@ for another compiler.
 | GameplayKit | Random sources and distributions, state machines, minmax and Monte Carlo opponents, graphs with path finding, entities and components | Agents, obstacle graphs, rule systems, decision trees, noise. A seed gives the same numbers in every run, but not Apple's |
 | CloudKit | Containers, records, assets, zones, queries, changes with tokens, the operations, conflicts and partial errors, on a store in a file. See `SIM_ICLOUD` below | Sharing, `CKSyncEngine`, pushes for subscriptions, syncing between machines, searching a record's text (`self CONTAINS`), distances in queries |
 | MultipeerConnectivity | Apps on one machine find each other, connect in groups, and send messages and files. `MCBrowserViewController` and `MCAdvertiserAssistant` | Streams between peers, encryption, certificates, other machines |
-| CoreML | `MLMultiArray`, feature values and providers | Models: loading one throws. `VNCoreMLRequest` in Vision is there in name |
+| CoreML | `MLMultiArray`, feature values and providers. Models made of linear and logistic regressions, trees, scalers, encoders and pipelines run | Neural networks and models that take pictures: loading one throws. `VNCoreMLRequest` in Vision is there in name |
 | TipKit | Tips with rules, parameters and events, how often and how long they show, what a store on disk remembers, `TipView`, `.popoverTip`, `TipGroup`, `TipUIPopoverViewController`, `TipUIView` | Sharing between devices. `MiniTipViewStyle`'s look is from memory |
 | ActivityKit | Starting, changing and ending Live Activities, their updates | Showing them, pushes |
 | CallKit | Providers, transactions, call observers and the audio session's turns | The system's call screen: nothing rings, the app answers from its own screen |
@@ -68,8 +68,8 @@ for another compiler.
 | WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
 | Accelerate | The common vector arithmetic of vDSP, box and tent blur, channel order and half floats of vImage. Plain loops, not tuned for speed | Everything else: FFT, BLAS, vForce, image scaling and conversion |
 | MusicKit | Songs, albums, artists, playlists and the rest from the JSON of Apple Music's API, `with(_:)`, search, suggestions, charts, recommendations, recently played and lookups with the app's own developer token, `ArtworkImage`. Access is denied and there is no subscription; `SIM_MUSIC=authorized` turns both on | Sound: a player keeps its queue, state and time, silently. The library is empty, filters are ignored |
-| CoreLocation | The device is at `SIM_LOCATION=<latitude>,<longitude>` until `tapsim set_location` moves it; without a place, access is denied when the app asks. Entering and leaving round regions. Distances follow the shape of the Earth | Finding addresses and places, headings, beacons, speed and course |
-| MapKit | `MKMapView` with annotations, shapes, selection and panning; SwiftUI's `Map`, `Marker`, `Annotation`, shapes and camera positions, and the forms before iOS 17; map points and regions. Built with UIKit, by `scripts/build-overlays.sh` | Map pictures: lines of latitude and longitude show instead. Searches, directions and Look Around answer as without a network. Clusters, pinching, turning, tiles, the compass and the scale |
+| CoreLocation | The device is at `SIM_LOCATION=<latitude>,<longitude>` until `tapsim set_location` moves it; without a place, access is denied when the app asks. Entering and leaving round regions. Distances follow the shape of the Earth. `CLGeocoder` finds places, addresses and cities, see [below](#places) | Headings, beacons, speed and course |
+| MapKit | Real maps, drawn here from open data in light, dark, muted, satellite-like and tilted styles, see [below](#maps). `MKMapView` with annotations, clusters, callouts, dragging, shapes, geodesic lines, gradients, tile overlays, gestures, cameras, limits, tracking, compass and scale; `MKMapSnapshotter`; `MKGeoJSONDecoder`; SwiftUI's `Map` with markers, shapes, camera positions, styles, controls and scopes, and the forms before iOS 17. `MKLocalSearch` and its completer, `MKDirections` by car, bicycle and on foot with steps, `MKMapItemRequest`, the geocoding requests and addresses of iOS 26, see [below](#places). Tapping places that the map itself shows. Built with UIKit, by `scripts/build-overlays.sh` | Satellite pictures (plain colors show instead), Look Around, traffic, public transport, opening Apple's Maps app, cards with a place's details. SwiftUI's `Map` tilts with its button but not with two fingers |
 | simd | Vectors, matrices and quaternions of `Float` and `Double` | Half precision, noise and packed types |
 | CoreHaptics | Says that the device has no haptics, as the iOS simulator does; making an engine throws | Playing anything |
 | CoreImage | About 70 filters: blurs, color, blending, compositing, gradients, scaling, area averages, Lab difference, QR codes; an app's own `CIImageProcessorKernel`; the typed names of `CIFilterBuiltins`, `CIContext`. `CIDetector` reads QR codes. Drawn on the processor | The other filters, kernels in Metal or Core Image's language, detectors of other things, raw photos. The photo effects (`CIPhotoEffect…`) only resemble Apple's |
@@ -78,11 +78,16 @@ for another compiler.
 | WebKit | `WKWebView` on headless Chromium: loading pages, HTML, data and files, both delegates, scripts and messages both ways, scheme handlers, cookies, history, observing, snapshots, PDF, find, touches, scrolling and typing | Downloads, content rules, menus of `<select>`, link previews, content worlds of their own, SwiftUI's `WebView`. Pages look as Chromium draws them, not as Safari does |
 | QuickLook | `QLPreviewController` and `.quickLookPreview` for images and plain text; other files show name and size | PDF and Office files, editing |
 | MessageUI | `canSendMail()` and `canSendText()` are false, as on a new simulator. Shown anyway, the pages list the draft and can be cancelled | Sending |
-| CoreMedia | `CMTime`, `CMTimeRange` and their functions, names of formats | Sample buffers |
+| CoreMedia | `CMTime`, `CMTimeRange` and their functions, block buffers, sample buffers, format descriptions of sound, pictures and H.264, attachments | Synchronizing clocks, buffer queues |
+| CoreVideo, VideoToolbox | Pixel buffers in memory (BGRA, RGBA, ARGB, 4:2:0, gray and more), pools, attachments; pictures from buffers, scaling, turning and changing the format. Core Image, Vision and Core ML take them | Textures for Metal. Compressing and decompressing video: only JPEG works |
 | AVFoundation | Players, queues and loopers that show real frames in `AVPlayerLayer`, assets with tracks and metadata, resource loaders, thumbnails, export, audio sessions, audio players that keep time, speech that goes through the words. Files are read with `ffmpeg` | Sound, cameras and microphones (as in Apple's simulator, apps find no camera), compositions, `AVAudioEngine`, readers and writers |
 | AVFAudio, CoreAudioTypes | The audio engine: formats, buffers, conversion, WAV files, player nodes that keep time without sound, taps. The microphone hears silence | Sound, effects, other files, offline rendering |
 | Speech | `SFSpeechRecognizer` and iOS 26's `SpeechAnalyzer` hear `SIM_SPEECH`, word by word | Understanding speech: without `SIM_SPEECH` it is not available |
 | EventKit | Calendars, events with repetition, reminders, saving in batches, access levels, in a file of the app | Sharing between apps, attendees, moving single days of a repeating event inside its row, EventKitUI |
+| EventKitUI | An event's page, the form that adds and changes one, with repeating, alerts and calendars, and the list of calendars to choose from | People to invite, time zones, custom repeating |
+| CoreLocationUI | `CLLocationButton` and SwiftUI's `LocationButton`; a tap asks as CoreLocation does | Access that ends when the app is left |
+| QuickLookThumbnailing | Pictures of images, PDFs and text, and a sheet of paper with the extension for all others | Films, and thumbnail extensions |
+| Spatial | Points, sizes, boxes, rays, rotations, affine and projective transforms and poses, for `Double` and `Float` | `CoordinateSpace3D` and conversions between views |
 | HealthKit | Units, samples, workouts and their builder, permissions, every kind of query with updates, statistics by interval, the async queries, in a file of the app | Characteristics (nothing is set), activity summaries, routes, clinical records, live workouts, waking the app |
 | JavaScriptCore | Contexts, values, Swift functions as JavaScript functions, promises, exceptions, on [QuickJS](https://github.com/quickjs-ng/quickjs) | `JSExport` members, the C API, `Intl`, Safari's exact error texts, blocks cast to `AnyObject` |
 | GameController | Controllers made by the app, and their events; no hardware is connected | Real controllers, keyboards and mice |
@@ -99,6 +104,7 @@ for another compiler.
 | Symbols | Every SF Symbols effect and its options, as values | Playing them, which is up to SwiftUI and UIKit: read `configuration` |
 | ObjectiveC | Associated objects, names and parents of classes | Methods: looking one up finds nothing, so apps that swap methods leave them alone |
 | MachO | The list of loaded images | Everything about the Mach-O file format |
+| The 77 frameworks in `scripts/services.txt` that this table doesn't name | Their names, so that apps build. See [Frameworks for things that are not here](#frameworks-for-things-that-are-not-here) | What they do on a device |
 | SQLite3, zlib, libxml2 | The system's libraries under Apple's module names. libxml2 needs `libxml2-dev` when these are built | |
 
 ## Worth knowing
@@ -109,6 +115,33 @@ for another compiler.
 - **Keychain.** Items are in `Library/Keychains/simulator-keychain.plist` in the app's home folder. The file is not encrypted.
   Access groups and accessibility are stored and matched, but never cause a refusal.
 - **Trust.** The authorities are the ones in this machine's `/etc/ssl/certs`, or in the file that `SSL_CERT_FILE` names.
+<a id="maps"></a>
+- **Maps.** A map of the world with countries, main roads and 34,000 cities is built in and needs no network. From about the scale of a
+  county on, detail comes from open map servers. The server sees a generic client name, which tiles, squares of the map, are asked for, and your IP address. It never sees the app's
+  name, its pins or its shapes. Tiles are kept in `~/.cache/tapsim/maps` for 30 days, up to 500 MB. `SIM_MAPS` chooses the source:
+  - not set: [OpenFreeMap](https://openfreemap.org), or [Overture Maps](https://overturemaps.org) where that can't be reached. Overture publishes its tiles for looking at its data, not for heavy use, so set a source of your own for that.
+  - `openfreemap` or `overture`: only that one.
+  - `none`: only the built-in map, and no requests. `SIM_NETWORK=none` does the same.
+  - `https://…`: your own server, as a TileJSON, an address with `{z}`, `{x}` and `{y}`, or a `.pmtiles` file. It must send vector tiles in the
+    OpenMapTiles or Protomaps layout. Keys go into the address.
+  - `/path/city.pmtiles`, or `file:///path/{z}/{x}/{y}.pbf`: files on this machine.
+<a id="places"></a>
+- **Places and routes.** Searches, addresses and directions are worked out on this machine from the same tiles as the map, so names, addresses and routes
+  differ from Apple's. What a person types is sent nowhere. The map server sees only which tiles are fetched: those around the place that is searched, and those along a route.
+  A search looks a few kilometers around its region; cities and countries are built in and are found from everywhere, also with `SIM_MAPS=none`. How much
+  is known about a place depends on the source: Overture has phone numbers and web pages, OpenFreeMap has not. Travel times come from the kind of road, not from traffic.
+  - `SIM_MAP_SEARCH=https://…`: your own [Photon](https://github.com/komoot/photon) server for searches and addresses. It gets the text and the place on the map.
+  - `SIM_MAP_ROUTES=https://…`: your own [OSRM](https://project-osrm.org) server for directions. It gets both ends of the route.
+  - `SIM_MAP_ANSWERS=/path/answers.json`: made-up answers for tests, read again for each question. What the file doesn't answer is worked out as usual, and `{"error": true}` makes every question fail.
+
+    ```json
+    {"search": {"coffee": [{"name": "Tea House", "latitude": 37.33, "longitude": -122.01, "street": "5 Main St", "city": "Cupertino", "region": "CA", "country": "US", "category": "Cafe", "phone": "", "url": ""}], "*": []},
+     "reverse": [{"street": "1 Home Rd", "city": "Cupertino", "latitude": 37.32, "longitude": -122.02, "radius": 200}],
+     "routes": [{"from": [37.32, -122.02], "to": [37.33, -122.01], "transport": "driving", "name": "Main St", "distance": 1200, "time": 300,
+                 "points": [[37.32, -122.02], [37.33, -122.01]], "steps": [{"instructions": "Turn left", "distance": 1200, "points": []}]}]}
+    ```
+
+    `"*"` answers all other searches. `from`, `to` and `transport` (`driving`, `walking`, `cycling`) say which questions a route is for, within 500 meters, and can be left out.
 - **Network state.** `SIM_NETWORK=none`, `wifi`, `cellular` or `ethernet` makes an app see that kind of connection. It does not
   block traffic.
 - **Dynamic types.** The identifier of a type for an unknown extension looks different from the one an iPhone makes.
@@ -198,3 +231,14 @@ for another compiler.
 [swift-crypto](https://github.com/apple/swift-crypto) 5.4.0 (Apache 2.0), which contains BoringSSL (Apache 2.0 and others, see its
 LICENSE) and XKCP. `scripts/crypto.sh` fetches it at a pinned commit. CryptoKit is swift-crypto's own source, compiled under
 that name. CommonCrypto and Security link BoringSSL for ciphers, certificates and keys, with its symbols hidden.
+
+## Frameworks for things that are not here
+
+NFC, augmented reality, HomeKit, CarPlay, Screen Time, WeatherKit and others need a sensor, a service of Apple or another device. `scripts/services.txt` lists them. Their files were made from the names in Apple's public documentation, and then changed by hand where an app waits for an answer. They follow these rules:
+
+- `isSupported`, `isAvailable` and the like are false, lists are empty, and permissions are not determined.
+- A function that throws, or that ends with an error, does so with `CocoaError(.featureUnsupported)`, or with the framework's own error where an app looks for it: an `ARSession` fails with `unsupportedConfiguration`, an NFC session with `readerErrorUnsupportedFeature`.
+- Homes and rooms in HomeKit, and VPN settings in NetworkExtension, are kept while the app runs.
+- A few functions have nothing to give back. They stop the app and say which one it was.
+
+Some details are guesses, because the documentation doesn't say them: the raw values of enumerations and options follow the order in which it lists the cases, and the values of string constants are their names. A new framework goes on a line of `scripts/services.txt`. The modules of one line build at the same time and may use those of the lines before.

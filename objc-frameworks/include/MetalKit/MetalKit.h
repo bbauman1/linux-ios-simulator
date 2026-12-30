@@ -10,8 +10,9 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 /// Calls its delegate, or drawRect:, once a frame. Also without a delegate, for subclasses that draw themselves.
 @interface MTKView : UIView
-- (instancetype)initWithFrame:(CGRect)frame device:(nullable id<MTLDevice>)device;
-- (nullable instancetype)initWithCoder:(NSCoder *)coder;
+- (instancetype)initWithFrame:(CGRect)frame device:(nullable id<MTLDevice>)device NS_DESIGNATED_INITIALIZER;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(CGRect)frame;
 @property(nonatomic, weak, nullable) id<MTKViewDelegate> delegate;
 @property(nonatomic, strong, nullable) id<MTLDevice> device;
 @property(nonatomic, readonly, nullable) id<CAMetalDrawable> currentDrawable;

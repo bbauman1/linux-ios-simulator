@@ -10,16 +10,20 @@ public struct _MapMark {
     case view(CLLocationCoordinate2D, UnitPoint, AnyView)
     /// The shape in map points, so that the map can fit it, and how to draw it on the view.
     case shape(MKMapRect, closed: Bool, (Projection) -> Path)
+    /// Where the device is, once that is known.
+    case user(UnitPoint, AnyView)
   }
   var id: AnyHashable, kind: Kind
   var tag: AnyHashable? = nil
   var fill: AnyShapeStyle?, stroke: AnyShapeStyle?, strokeStyle = StrokeStyle(lineWidth: 2)
   var tint: Color?, hidesTitle = false
-  var title: Text?
+  /// `words` are the title's, to find out how much room it takes.
+  var title: Text?, words = "", level = MKOverlayLevel.aboveRoads
   var bounds: MKMapRect {
     switch kind {
     case .view(let place, _, _): .init(origin: .init(place), size: .init())
     case .shape(let rect, _, _): rect
+    case .user: CLLocationManager().location.map { .init(origin: .init($0.coordinate), size: .init()) } ?? .null
     }
   }
 }
@@ -84,7 +88,7 @@ extension Group where Content: MapContent {
 
 extension MapContent {
   private func changing(_ change: (inout _MapMark) -> Void) -> _MapMarks { .init(_marks.map { var mark = $0; change(&mark); return mark }) }
-  public func tag<V: Hashable>(_ tag: V) -> some MapContent { changing { $0.tag = $0.tag ?? AnyHashable(tag) } }
+  public func tag<V: Hashable>(_ tag: V) -> some MapContent { changing { $0.tag = $0.tag ?? _key(tag) } }
   public func tint(_ tint: Color?) -> some MapContent { changing { $0.tint = $0.tint ?? tint } }
   public func tint<S: ShapeStyle>(_ tint: S) -> some MapContent { changing { $0.tint = $0.tint ?? tint as? Color } }
   public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some MapContent { changing { $0.fill = $0.fill ?? AnyShapeStyle(style) } }
@@ -94,7 +98,7 @@ extension MapContent {
   public func strokeStyle(style: StrokeStyle) -> some MapContent { changing { $0.stroke = $0.stroke ?? $0.fill ?? AnyShapeStyle(TintShapeStyle()); $0.strokeStyle = style } }
   public func annotationTitles(_ visibility: Visibility) -> some MapContent { changing { $0.hidesTitle = visibility == .hidden } }
   public func annotationSubtitles(_ visibility: Visibility) -> some MapContent { changing { _ in } }
-  public func mapOverlayLevel(level: MKOverlayLevel) -> some MapContent { changing { _ in } }
+  public func mapOverlayLevel(level: MKOverlayLevel) -> some MapContent { changing { $0.level = level } }
 }
 
 // MARK: Pins and views
@@ -123,8 +127,13 @@ extension EnvironmentValues {
   var markColor: AnyShapeStyle { get { self[MarkColorKey.self] } set { self[MarkColorKey.self] = newValue } }
   var markIsSelected: Bool { get { self[MarkSelectedKey.self] } set { self[MarkSelectedKey.self] = newValue } }
 }
-private func mark(_ place: CLLocationCoordinate2D, _ anchor: UnitPoint, title: Text?, _ view: some View) -> [_MapMark] {
-  [.init(id: 0, kind: .view(place, anchor, AnyView(view)), title: title)]
+/// The key itself, which is about as long as its translation.
+private func words(_ key: LocalizedStringKey) -> String {
+  func all(_ value: Any) -> String { value as? String ?? Mirror(reflecting: value).children.filter { $0.label != "specifier" }.map { ($0.value as? any BinaryInteger).map { "\($0)" } ?? all($0.value) }.joined() }
+  return all(key)
+}
+private func mark(_ place: CLLocationCoordinate2D, _ anchor: UnitPoint, title: Text?, words: String = "", _ view: some View) -> [_MapMark] {
+  [.init(id: 0, kind: .view(place, anchor, AnyView(view)), title: title, words: words)]
 }
 
 public struct Marker<Label: View>: MapContent {
@@ -138,18 +147,18 @@ extension Marker {
   }
 }
 extension Marker where Label == SwiftUI.Label<Text, Image> {
-  private init(_ title: Text, _ image: Image, _ place: CLLocationCoordinate2D) { _marks = mark(place, .bottom, title: title, Balloon(glyph: image)) }
-  public init(_ title: LocalizedStringKey, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(systemName: "mappin"), coordinate) }
-  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(systemName: "mappin"), coordinate) }
-  public init(_ title: LocalizedStringKey, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(systemName: systemImage), coordinate) }
-  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(systemName: systemImage), coordinate) }
-  public init(_ title: LocalizedStringKey, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(image), coordinate) }
-  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), Image(image), coordinate) }
-  public init(item: MKMapItem) { self.init(Text(verbatim: item.name ?? ""), Image(systemName: "mappin"), item.placemark.coordinate) }
+  private init(_ title: Text, _ words: String, _ image: Image, _ place: CLLocationCoordinate2D) { _marks = mark(place, .bottom, title: title, words: words, Balloon(glyph: image)) }
+  public init(_ title: LocalizedStringKey, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), Image(systemName: "mappin"), coordinate) }
+  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), Image(systemName: "mappin"), coordinate) }
+  public init(_ title: LocalizedStringKey, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), Image(systemName: systemImage), coordinate) }
+  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), Image(systemName: systemImage), coordinate) }
+  public init(_ title: LocalizedStringKey, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), Image(image), coordinate) }
+  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), Image(image), coordinate) }
+  public init(item: MKMapItem) { self.init(Text(verbatim: item.name ?? ""), item.name ?? "", Image(systemName: "mappin"), item.placemark.coordinate) }
 }
 extension Marker where Label == Text {
-  public init(_ title: LocalizedStringKey, monogram: Text, coordinate: CLLocationCoordinate2D) { _marks = mark(coordinate, .bottom, title: Text(title), Balloon(glyph: monogram)) }
-  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, monogram: Text, coordinate: CLLocationCoordinate2D) { _marks = mark(coordinate, .bottom, title: Text(title), Balloon(glyph: monogram)) }
+  public init(_ title: LocalizedStringKey, monogram: Text, coordinate: CLLocationCoordinate2D) { _marks = mark(coordinate, .bottom, title: Text(title), words: "\(title)", Balloon(glyph: monogram)) }
+  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, monogram: Text, coordinate: CLLocationCoordinate2D) { _marks = mark(coordinate, .bottom, title: Text(title), words: "\(title)", Balloon(glyph: monogram)) }
 }
 
 public struct Annotation<Label: View, Content: View>: MapContent {
@@ -184,18 +193,19 @@ public struct UserAnnotation: MapContent {
   public let _marks: [_MapMark]
   public init() { self.init { UserDot() } }
   public init<Content: View>(anchor: UnitPoint = .center, @ViewBuilder content: () -> Content) {
-    _marks = CLLocationManager().location.map { mark($0.coordinate, anchor, title: nil, content()) } ?? []
+    _marks = [.init(id: 0, kind: .user(anchor, AnyView(content())))]
   }
 }
 
 // MARK: Shapes
 
-private func shape(_ places: [CLLocationCoordinate2D], closed: Bool) -> [_MapMark] {
+private func shape(_ places: [CLLocationCoordinate2D], closed: Bool, holes: [[CLLocationCoordinate2D]] = []) -> [_MapMark] {
   let bounds = places.map(MKMapPoint.init).reduce(MKMapRect.null) { $0.union(.init(origin: $1, size: .init())) }
   return [.init(id: 0, kind: .shape(bounds, closed: closed) { projection in
     Path { path in
       path.addLines(places.map { projection.point($0) })
       if closed { path.closeSubpath() }
+      for hole in holes { path.addLines(hole.map { projection.point($0) }); path.closeSubpath() }
     }
   })]
 }
@@ -206,8 +216,8 @@ public struct MapPolyline: MapContent {
   public typealias MapBody = Never
   public var body: Never { return fatalError() }
   public let _marks: [_MapMark]
-  public init(coordinates: [CLLocationCoordinate2D], contourStyle: ContourStyle = .straight) { _marks = shape(coordinates, closed: false) }
-  public init(points: [MKMapPoint], contourStyle: ContourStyle = .straight) { self.init(coordinates: points.map(\.coordinate)) }
+  public init(coordinates: [CLLocationCoordinate2D], contourStyle: ContourStyle = .straight) { _marks = shape(contourStyle == .geodesic ? MKGeodesicPolyline(coordinates: coordinates, count: coordinates.count).places : coordinates, closed: false) }
+  public init(points: [MKMapPoint], contourStyle: ContourStyle = .straight) { self.init(coordinates: points.map(\.coordinate), contourStyle: contourStyle) }
   public init(_ polyline: MKPolyline) { self.init(coordinates: polyline.places) }
   public init(_ route: MKRoute) { self.init(route.polyline) }
 }
@@ -217,7 +227,7 @@ public struct MapPolygon: MapContent {
   public let _marks: [_MapMark]
   public init(coordinates: [CLLocationCoordinate2D]) { _marks = shape(coordinates, closed: true) }
   public init(points: [MKMapPoint]) { self.init(coordinates: points.map(\.coordinate)) }
-  public init(_ polygon: MKPolygon) { self.init(coordinates: polygon.places) }
+  public init(_ polygon: MKPolygon) { _marks = shape(polygon.places, closed: true, holes: (polygon.interiorPolygons ?? []).map(\.places)) }
 }
 public struct MapCircle: MapContent {
   public typealias MapBody = Never
@@ -225,9 +235,13 @@ public struct MapCircle: MapContent {
   public let _marks: [_MapMark]
   public init(center: CLLocationCoordinate2D, radius: CLLocationDistance) {
     _marks = [.init(id: 0, kind: .shape(MKCircle(center: center, radius: radius).boundingMapRect, closed: true) { projection in
-      let p = projection.point(center), r = radius * MKMapPointsPerMeterAtLatitude(center.latitude) / projection.scale
-      return Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+      let middle = MKMapPoint(center), r = radius * MKMapPointsPerMeterAtLatitude(center.latitude)
+      return Path { path in
+        path.addLines((0..<72).map { let a = Double($0) * .pi / 36; return projection.point(MKMapPoint(x: middle.x + r * cos(a), y: middle.y + r * sin(a))) })
+        path.closeSubpath()
+      }
     })]
   }
+  public init(mapRect: MKMapRect) { let middle = MKMapPoint(x: mapRect.midX, y: mapRect.midY).coordinate; self.init(center: middle, radius: max(mapRect.width, mapRect.height) / 2 * MKMetersPerMapPointAtLatitude(middle.latitude)) }
   public init(_ circle: MKCircle) { self.init(center: circle.coordinate, radius: circle.radius) }
 }

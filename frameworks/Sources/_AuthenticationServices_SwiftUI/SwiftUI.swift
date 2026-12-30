@@ -15,7 +15,9 @@ public struct SignInWithAppleButton: View {
       Task { @MainActor in done(ASAuthorizationController.answer([one])) }
     } label: {
       GeometryReader { space in
-        Text(label.title).font(.system(size: min(space.size.height * 0.43, 32), weight: .medium)).foregroundStyle(style == .black ? Color.white : Color.black)
+        // Measured on iOS 18.0 and 27.2. The space of one letter height before the text is where Apple's logo belongs, which isn't ours to draw.
+        Text(verbatim: "\u{2003}" + label.title).font(.system(size: space.size.height * 0.38, weight: .medium)).lineLimit(1).minimumScaleFactor(0.4)
+          .foregroundStyle(style == .black ? Color.white : Color.black).padding(.horizontal, 12).accessibilityLabel(label.title)
           .frame(width: space.size.width, height: space.size.height)
           .background(style == .black ? Color.black : Color.white, in: RoundedRectangle(cornerRadius: 6))
           .overlay { if style == .whiteOutline { RoundedRectangle(cornerRadius: 6).stroke(Color.black, lineWidth: 1) } }

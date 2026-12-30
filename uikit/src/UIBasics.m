@@ -12,13 +12,9 @@ NSString *NSStringFromUIEdgeInsets(UIEdgeInsets i) {
 
 #pragma mark Drawing context stack
 
-static NSMutableArray *gContexts;  // SIMCGContext
-CGContextRef UIGraphicsGetCurrentContext(void) { return (__bridge CGContextRef)gContexts.lastObject; }
-void UIGraphicsPushContext(CGContextRef c) {
-  if (!gContexts) gContexts = [NSMutableArray new];
-  [gContexts addObject:(__bridge id)c];
-}
-void UIGraphicsPopContext(void) { [gContexts removeLastObject]; }
+CGContextRef UIGraphicsGetCurrentContext(void) { return (__bridge CGContextRef)SIMThreadStack(SIMStackContexts).lastObject; }
+void UIGraphicsPushContext(CGContextRef c) { [SIMThreadStack(SIMStackContexts) addObject:(__bridge id)c]; }
+void UIGraphicsPopContext(void) { [SIMThreadStack(SIMStackContexts) removeLastObject]; }
 
 #pragma mark UIFont
 

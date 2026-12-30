@@ -1,4 +1,4 @@
-// The status bar over the app. The drawing is shared with SwiftUI's host, see contracts/simstatusbar.h.
+// The status bar and the home indicator over the app. The drawing is shared with SwiftUI's host, see contracts/simstatusbar.h.
 #import "UIKitPrivate.h"
 #import "CALayerPrivate.h"
 #import <simstatusbar.h>
@@ -9,7 +9,20 @@
 - (void)drawInContext:(CGContextRef)c { sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMScreenSafeArea().top, SIMSystemVersion(), _light); }
 @end
 
+@interface _UIHomeIndicatorLayer : CALayer { @public BOOL _light; }
+@end
+@implementation _UIHomeIndicatorLayer
+- (void)drawInContext:(CGContextRef)c {
+  CGSize s = self.superlayer.bounds.size;
+  UIEdgeInsets e = SIMScreenSafeArea();
+  sr_context_translate(SIMContext(c), 0, self.bounds.size.height - s.height);
+  sim_home_indicator_draw(SIMContext(c), s.width, s.height, e.bottom, SIMSystemVersion(), _light);
+}
+@end
+
 static _UIStatusBarLayer *gBar;
+static _UIHomeIndicatorLayer *gHome;
+static BOOL gHomeAway;
 static BOOL gAsk = YES, gHidden;
 static UIStatusBarStyle gStyle;
 static const void *gSeen[24];
@@ -29,8 +42,9 @@ static UIViewController *Above(UIViewController *c) {
 }
 UIViewController *SIMStatusBarPage(UIWindow *w, SEL child) {
   UIViewController *c = w.rootViewController;
+  if (!c) return nil;
   for (UIViewController *p; (p = Above(c));) c = p;
-  for (UIViewController *n; (n = ((id (*)(id, SEL))[c methodForSelector:child])(c, child)) && n != c;) c = n;
+  for (UIViewController *n; c && (n = ((id (*)(id, SEL))[c methodForSelector:child])(c, child)) && n != c;) c = n;
   return c;
 }
 // Whether other pages are in front than when the app was last asked. This calls none of the app's code.
@@ -68,14 +82,22 @@ void SIMUpdateStatusBar(CALayer *screen) {
     if ([style isEqual:@"UIStatusBarStyleLightContent"]) gAppStyle = UIStatusBarStyleLightContent;
     if ([style isEqual:@"UIStatusBarStyleDarkContent"]) gAppStyle = UIStatusBarStyleDarkContent;
     [gBar setNeedsDisplay];
+    gHome = [_UIHomeIndicatorLayer layer];
+    gHome.anchorPoint = CGPointZero;
+    gHome.zPosition = UIWindowLevelStatusBar;
+    gHome.contentsScale = UIScreen.mainScreen.scale;
   }
   CGRect place = CGRectMake(0, 0, screen.bounds.size.width, MAX(SIMScreenSafeArea().top, 20));
   if (gBar.superlayer != screen) [screen addSublayer:gBar];
   if (!CGRectEqualToRect(gBar.frame, place)) { gBar.frame = place; [gBar setNeedsDisplay]; }
+  if (gHome.superlayer != screen) [screen addSublayer:gHome];
+  CGRect low = CGRectMake(0, screen.bounds.size.height - 14, screen.bounds.size.width, 14);
+  if (!CGRectEqualToRect(gHome.frame, low)) { gHome.frame = low; [gHome setNeedsDisplay]; }
   if (PagesChanged()) gAsk = YES;
   if (gAsk) {
     gAsk = NO;
     UIWindow *w = UIApplication.sharedApplication.keyWindow;
+    gHomeAway = SIMStatusBarPage(w, @selector(childViewControllerForHomeIndicatorAutoHidden)).prefersHomeIndicatorAutoHidden;
     if (PagesDecide() && w.rootViewController) {
       gStyle = SIMStatusBarPage(w, @selector(childViewControllerForStatusBarStyle)).preferredStatusBarStyle;
       gHidden = SIMStatusBarPage(w, @selector(childViewControllerForStatusBarHidden)).prefersStatusBarHidden;
@@ -84,15 +106,24 @@ void SIMUpdateStatusBar(CALayer *screen) {
   // A phone on its side shows no status bar.
   BOOL side = !SIMIsPad() && screen.bounds.size.width > screen.bounds.size.height;
   gBar.hidden = gHidden || side;
+  gHome.hidden = gHomeAway;
   if (gStyle != UIStatusBarStyleDefault) Show(gStyle == UIStatusBarStyleLightContent);
 }
 /// After it is drawn: whether the bar has to change for the page that turned out to be under it.
 BOOL SIMStatusBarFollows(const void *pixels, int64_t row) {
-  if (!gBar || gBar.hidden || gStyle != UIStatusBarStyleDefault || !pixels) return NO;
-  BOOL light = sim_status_bar_wants_light(pixels, row, UIScreen.mainScreen.scale, gBar.bounds.size.width, MAX(SIMScreenSafeArea().top, 20), gBar->_light);
-  if (light == gBar->_light) return NO;
-  Show(light);
-  return YES;
+  if (!gBar || !pixels) return NO;
+  BOOL changed = NO;
+  CGSize size = gBar.superlayer.bounds.size;
+  double scale = UIScreen.mainScreen.scale;
+  if (!gBar.hidden && gStyle == UIStatusBarStyleDefault) {
+    BOOL light = sim_status_bar_wants_light(pixels, row, scale, size.width, MAX(SIMScreenSafeArea().top, 20), gBar->_light);
+    if (light != gBar->_light) { Show(light); changed = YES; }
+  }
+  if (!gHome.hidden && SIMSystemVersion() < 27 && SIMScreenSafeArea().bottom > 0) {
+    BOOL light = sim_home_indicator_wants_light(pixels, row, scale, size.width, size.height, gHome->_light);
+    if (light != gHome->_light) { gHome->_light = light; [gHome setNeedsDisplay]; changed = YES; }
+  }
+  return changed;
 }
 UIStatusBarStyle SIMAppStatusBarStyle(void) { return PagesDecide() ? gStyle : gAppStyle; }
 BOOL SIMAppStatusBarHidden(void) { return PagesDecide() ? gHidden : gAppHidden; }

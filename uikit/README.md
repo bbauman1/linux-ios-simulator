@@ -134,6 +134,7 @@ Each of these has a test in `tests/main.m`:
 - `registerForPreviewing` opens on a hold, since there is no pressure
 - One window: asking for another reports an error. Nothing prints, and no program reads the tables of
   `UIAccessibilityContainerDataTable`
+- The home indicator of iOS 18, as it rests; iOS 27.2 shows none in Apple's captures. `prefersHomeIndicatorAutoHidden` hides it.
 - The status bar, drawn by `contracts/simstatusbar.h`, which SwiftUI's host can share: 9:41, full signal and battery. It follows the page's colour, `preferredStatusBarStyle`, `prefersStatusBarHidden`, the child controllers and the older `UIApplication` way. Hiding and changing have no animation.
 - Notification banners over the app, for `UserNotifications`: tap to answer, swipe up to dismiss, gone after six seconds.
   Compared with Apple's iOS 18. No pictures or actions in them, and the permission question isn't asked
@@ -141,6 +142,8 @@ Each of these has a test in `tests/main.m`:
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored
+- Turning the running device, without an animation: the orientations in Info.plist, the app delegate and the front view controller decide,
+  and `requestGeometryUpdate`, `setNeedsUpdateOfSupportedInterfaceOrientations` and full-screen pages can ask for a turn
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
   attributes. Checked against the formulas, not against Apple's simulator. Snap speed and noise fields are guesses, and sliding
   attachments are missing

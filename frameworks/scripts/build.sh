@@ -72,7 +72,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  swift_module SwiftData Sources/SwiftData:Sources/SQLiteFile -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
 # simd's Float half is its Double half with another word.
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
-(swift_module simd Sources/simd:"$objects/simd" -swift-version 6; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
+(swift_module simd Sources/simd:"$objects/simd" -swift-version 6; swift_module Spatial Sources/Spatial -swift-version 5; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
 if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh "$out" & fi
 (quickjs=$(scripts/quickjs.sh); clang -O2 -fPIC -Wall -fvisibility=hidden -I "$quickjs" -c Sources/CJavaScript/javascript.c -o "$objects/javascript.o"
  swift_module JavaScriptCore Sources/JavaScriptCore -swift-version 5 -Xcc -fmodule-map-file=Sources/CJavaScript/module.modulemap "$objects/javascript.o" "$quickjs/libquickjs.a" -Xlinker --exclude-libs=ALL -lm) &
@@ -81,8 +81,11 @@ for name in AppTrackingTransparency AdSupport CoreTelephony MetricKit WatchConne
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
-for name in WidgetKit Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
-(for name in Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
+for name in WidgetKit Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+# The world map, the cities and the reader of map servers, for CoreLocation and MapKit
+clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
+(swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
+ for name in CoreLocation Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
@@ -98,7 +101,9 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
+   swift_module CoreVideo Sources/CoreVideo -swift-version 6
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
+   swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
    swift_module EventKit Sources/EventKit -swift-version 5
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module CoreML Sources/CoreML -swift-version 6

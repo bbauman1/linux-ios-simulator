@@ -139,20 +139,30 @@ open class SKPhysicsContact: NSObject {
     for shape in made { var filter = b2Shape_GetFilter(shape); filter.categoryBits ^= 1 << 40; b2Shape_SetFilter(shape, filter) }
   }
 
-  // MARK: Pushing. Before the body is in a scene, a push changes its velocity.
+  // MARK: Pushing. Outside a scene, an impulse changes the velocity and forces do nothing.
 
-  open func applyForce(_ force: CGVector) { if live { b2Body_ApplyForceToCenter(body, vec(force), true) } }
-  open func applyForce(_ force: CGVector, at place: CGPoint) { if live { b2Body_ApplyForce(body, vec(force), vec(place), true) } }
-  open func applyTorque(_ torque: CGFloat) { if live { b2Body_ApplyTorque(body, Float(torque), true) } }
+  /// Pushes for a body that is in a scene but joins the physics only with the next frame.
+  private var waiting: [(SKPhysicsBody) -> Void] = []
+  /// Whether a push has to wait. Otherwise the caller does it now.
+  private func waits(_ push: @escaping (SKPhysicsBody) -> Void) -> Bool {
+    guard !live, owner?.scene != nil else { return false }
+    if waiting.count < 100 { waiting.append(push) }
+    return true
+  }
+
+  open func applyForce(_ force: CGVector) { if waits({ $0.applyForce(force) }) { return }; if live { b2Body_ApplyForceToCenter(body, vec(force), true) } }
+  open func applyForce(_ force: CGVector, at place: CGPoint) { if waits({ $0.applyForce(force, at: place) }) { return }; if live { b2Body_ApplyForce(body, vec(force), vec(place), true) } }
+  open func applyTorque(_ torque: CGFloat) { if waits({ $0.applyTorque(torque) }) { return }; if live { b2Body_ApplyTorque(body, Float(torque), true) } }
   open func applyImpulse(_ impulse: CGVector) {
     guard isDynamic, mass > 0 else { return }
     velocity = CGVector(dx: speedNow.dx + impulse.dx / mass, dy: speedNow.dy + impulse.dy / mass)
   }
   open func applyImpulse(_ impulse: CGVector, at place: CGPoint) {
+    if waits({ $0.applyImpulse(impulse, at: place) }) { return }
     guard live else { return applyImpulse(impulse) }
     b2Body_ApplyLinearImpulse(body, vec(impulse), vec(place), true); pull()
   }
-  open func applyAngularImpulse(_ impulse: CGFloat) { if live { b2Body_ApplyAngularImpulse(body, Float(impulse), true); pull() } }
+  open func applyAngularImpulse(_ impulse: CGFloat) { if waits({ $0.applyAngularImpulse(impulse) }) { return }; if live { b2Body_ApplyAngularImpulse(body, Float(impulse), true); pull() } }
   private func pull() {
     let v = b2Body_GetLinearVelocity(body)
     speedNow = CGVector(dx: CGFloat(v.x) * ppm, dy: CGFloat(v.y) * ppm); turnNow = CGFloat(b2Body_GetAngularVelocity(body))
@@ -170,6 +180,8 @@ open class SKPhysicsContact: NSObject {
     def.fixedRotation = !allowsRotation; def.isBullet = usesPreciseCollisionDetection
     body = b2CreateBody(id, &def)
     fill()
+    let pushes = waiting; waiting = []
+    for push in pushes { push(self) }
   }
   private func fill() {
     var shape = b2DefaultShapeDef()

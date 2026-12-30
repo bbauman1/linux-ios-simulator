@@ -40,17 +40,25 @@ static BOOL LandscapeOnly(NSString *device) {
   return YES;
 }
 
+static simlink *gLink;
+static void AskToTurn(BOOL landscape) { simlink_ask_to_turn(gLink, landscape); }
+
 int SIMRunWithViewer(NSString *principal, NSString *delegate) {
-  simlink *link = simlink_connect(NULL);
+  simlink *link = gLink = simlink_connect(NULL);
   if (!link) { fprintf(stderr, "Could not connect to the viewer.\n"); return 1; }
+  SIMAskToTurn = AskToTurn;
   NSString *name = NSProcessInfo.processInfo.processName;
   simlink_hello(link, name.UTF8String, (NSBundle.mainBundle.bundleIdentifier ?: name).UTF8String,
                 (LandscapeOnly(@"iphone") ? SIMLINK_LANDSCAPE_PHONE : 0) | (LandscapeOnly(@"ipad") ? SIMLINK_LANDSCAPE_PAD : 0));
   NSMutableArray<NSNumber *> *waiting = [NSMutableArray new];
   BOOL started = NO;
   double clockOffset = NAN;  // from the viewer's touch clock to ours
+  double frameStart = 0;
   for (;;) @autoreleasepool {
-    double frameStart = SIMNow();
+    // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
+    double now = SIMNow();
+    double due = frameStart + 1 / 60.0;
+    frameStart = due <= now && now < due + 1 / 60.0 ? due : now;
     simlink_event e;
     int more;
     while ((more = simlink_next(link, &e)) == 1) {
@@ -69,6 +77,11 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
           if (isnan(clockOffset) || now - sent < clockOffset) clockOffset = now - sent;
           static const UITouchPhase phases[] = {UITouchPhaseBegan, UITouchPhaseMoved, UITouchPhaseEnded, UITouchPhaseCancelled};
           SIMSendTouch(phases[e.phase], (NSInteger)e.touch_id, CGPointMake(e.x, e.y), MIN(now, sent + clockOffset));
+          break;
+        }
+        case SIMLINK_TURN: {
+          NSString *problem = started ? SIMHostTurn((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}}, e.by_app) : @"the app has not started";
+          if (problem) simlink_reply_error(link, e.request_id, problem.UTF8String); else simlink_reply_ok(link, e.request_id);
           break;
         }
         case SIMLINK_TREE:

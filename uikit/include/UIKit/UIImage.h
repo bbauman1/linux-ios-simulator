@@ -4,6 +4,7 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UIColor, UITraitCollection, UIImageAsset;
 typedef NS_ENUM(NSInteger, UIImageRenderingMode) { UIImageRenderingModeAutomatic, UIImageRenderingModeAlwaysOriginal, UIImageRenderingModeAlwaysTemplate };
+typedef NS_ENUM(NSInteger, UIImageDynamicRange) { UIImageDynamicRangeUnspecified = -1, UIImageDynamicRangeStandard, UIImageDynamicRangeConstrainedHigh, UIImageDynamicRangeHigh };
 typedef NS_ENUM(NSInteger, UIImageResizingMode) { UIImageResizingModeTile, UIImageResizingModeStretch };
 typedef NS_ENUM(NSInteger, UIImageOrientation) {
   UIImageOrientationUp, UIImageOrientationDown, UIImageOrientationLeft, UIImageOrientationRight,
@@ -119,6 +120,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 UIKIT_EXTERN void UIImageWriteToSavedPhotosAlbum(UIImage *image, id _Nullable completionTarget, SEL _Nullable completionSelector, void *_Nullable contextInfo);
 UIKIT_EXTERN NSData *_Nullable UIImagePNGRepresentation(UIImage *image);
 UIKIT_EXTERN NSData *_Nullable UIImageJPEGRepresentation(UIImage *image, CGFloat quality);
+UIKIT_EXTERN void UIGraphicsBeginImageContext(CGSize size);
 UIKIT_EXTERN void UIGraphicsBeginImageContextWithOptions(CGSize size, BOOL opaque, CGFloat scale);
 UIKIT_EXTERN UIImage *_Nullable UIGraphicsGetImageFromCurrentImageContext(void);
 UIKIT_EXTERN void UIGraphicsEndImageContext(void);
@@ -129,6 +131,8 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 + (instancetype)preferredFormat;
 @property(nonatomic) CGFloat scale;
 @property(nonatomic) BOOL opaque;
+/// The renderer's area, while it draws.
+@property(nonatomic, readonly) CGRect bounds;
 @end
 @interface UIGraphicsImageRendererContext : NSObject
 @property(nonatomic, readonly) CGContextRef CGContext;

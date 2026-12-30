@@ -108,10 +108,12 @@ STYLE_FIELDS(SET)
 - (instancetype)initWithData:(NSData *)d ofType:(NSString *)t { if ((self = [super init])) { _contents = [d copy]; _fileType = [t copy]; if (d) _image = [UIImage imageWithData:d]; } return self; }
 - (instancetype)init { return [self initWithData:nil ofType:nil]; }
 + (NSTextAttachment *)textAttachmentWithImage:(UIImage *)i { NSTextAttachment *a = [self new]; a.image = i; return a; }
+- (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)c proposedLineFragment:(CGRect)r glyphPosition:(CGPoint)p characterIndex:(NSUInteger)i { return _bounds; }
+- (UIImage *)imageForBounds:(CGRect)b textContainer:(NSTextContainer *)c characterIndex:(NSUInteger)i { return _image; }
 - (UIImage *)simImageWithFont:(UIFont *)f color:(UIColor *)c box:(CGRect *)box {
-  UIImage *i = _image;
+  CGRect b = [self attachmentBoundsForTextContainer:nil proposedLineFragment:CGRectZero glyphPosition:CGPointZero characterIndex:0];
+  UIImage *i = [self imageForBounds:b textContainer:nil characterIndex:0];
   if (i.isSymbolImage && !i.configuration && f) i = [i imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithFont:f]];
-  CGRect b = _bounds;
   if (CGRectIsEmpty(b)) { b = (CGRect){CGPointZero, i.size}; if (i.isSymbolImage) b.origin.y = -i.baselineOffsetFromBottom; }
   *box = b;
   if (!i) return nil;

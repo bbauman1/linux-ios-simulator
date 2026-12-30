@@ -54,6 +54,11 @@ UIKIT_EXTERN NSNotificationName const UIAccessibilityVoiceOverStatusDidChangeNot
     UIAccessibilityPrefersCrossFadeTransitionsStatusDidChangeNotification,
     UIAccessibilityButtonShapesEnabledStatusDidChangeNotification,
     UIAccessibilityAnnouncementDidFinishNotification, UIAccessibilityElementFocusedNotification;
+/// What the notifications above carry.
+UIKIT_EXTERN NSString *const UIAccessibilityFocusedElementKey;
+UIKIT_EXTERN NSString *const UIAccessibilityUnfocusedElementKey;
+UIKIT_EXTERN NSString *const UIAccessibilityAssistiveTechnologyKey;
+
 
 typedef NS_ENUM(NSInteger, UIAccessibilityNavigationStyle) { UIAccessibilityNavigationStyleAutomatic, UIAccessibilityNavigationStyleSeparate, UIAccessibilityNavigationStyleCombined };
 typedef NS_ENUM(NSInteger, UIAccessibilityScrollDirection) {

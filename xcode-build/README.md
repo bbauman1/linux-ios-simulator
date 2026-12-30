@@ -100,6 +100,8 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 - `implicitImports`: modules that every Swift file sees without importing them. Apple's Foundation includes `URLSession`,
   Core Foundation and the unfair locks, and app code relies on it. On Linux these are in `FoundationNetworking`,
   `CoreFoundation` and `os_lock`. Targets that import neither Foundation nor one of Apple's frameworks do not get them.
+  Unit tests also see UIKit, which Apple's XCTest brings along, and a target that uses SwiftUI and Core Data sees what the two
+  offer together (`managedObjectContext`) in every file.
 - `foundationSources`: Swift files to compile into every module that uses Foundation. What a module declares itself wins over
   what it imports, so these can replace functions that do not work on Linux.
 - `modulePathsWhenImported`: more module folders, by module name, as in `{ "Darwin": ["sdk/darwin"] }`. Only targets that
@@ -173,6 +175,8 @@ the build. These modules are compiled whole after a change, because one file's r
 ## Resources
 
 - Asset catalogs become `Assets.simassets`, described in [`contracts/compiled-assets.md`](../contracts/compiled-assets.md).
+  App icons get the Info.plist keys that Xcode writes, so an app can show its own icon. Icon Composer files are drawn flat,
+  without glass edges and shadows, which needs `rsvg-convert`.
   The Swift names for assets, such as `Image(.logo)`, are generated when the frameworks include `DeveloperToolsSupport`.
 - Storyboards and XIBs become JSON, described in [`contracts/compiled-nibs.md`](../contracts/compiled-nibs.md).
   UIKit loads them. All 148 iOS files in the seven open source apps used for testing compile. What they use that is
@@ -181,6 +185,8 @@ the build. These modules are compiled whole after a change, because one file's r
   [`contracts/compiled-data-models.md`](../contracts/compiled-data-models.md). The Swift classes that Xcode would generate are
   generated and compiled too. They use `@objc` and `@NSManaged`, so they need a `CoreData` module and a Swift compiler with
   Objective-C interop. All 32 model versions in the test apps compile.
+- Core ML models (`.mlmodel`, `.mlpackage`) go into the app as `<name>.mlmodelc`, and the Swift class that Xcode writes for them is
+  generated, unless `COREML_CODEGEN_LANGUAGE` is `None`. Inputs and outputs that are pictures have the type `Any`, because there is no `CVPixelBuffer`.
 - Metal shaders become one `default.metallib` for each target, made by the toolchain file's `metalCompiler`, which `./tapsim setup`
   sets to [`objc-frameworks/metal/metalc`](../objc-frameworks/metal). For packages it goes into the resource bundle.
 - String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux

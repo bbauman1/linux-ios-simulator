@@ -13,7 +13,7 @@ static void Release(const void *p) { if (p) { id o = (__bridge_transfer id)p; (v
 SIM_TYPE_ID(SIMTypeColorSpace)
 @end
 static CGColorSpaceRef Space(CGColorSpaceModel m) { SIMCGColorSpace *s = [SIMCGColorSpace new]; s->_model = m; return REF(CGColorSpaceRef, s); }
-NSString *const kCGColorSpaceSRGB = @"kCGColorSpaceSRGB", *const kCGColorSpaceExtendedSRGB = @"kCGColorSpaceExtendedSRGB",
+NSString *const kCGColorSpaceSRGB = @"kCGColorSpaceSRGB", *const kCGColorSpaceExtendedSRGB = @"kCGColorSpaceExtendedSRGB", *const kCGColorSpaceExtendedLinearSRGB = @"kCGColorSpaceExtendedLinearSRGB",
          *const kCGColorSpaceDisplayP3 = @"kCGColorSpaceDisplayP3", *const kCGColorSpaceGenericGrayGamma2_2 = @"kCGColorSpaceGenericGrayGamma2_2";
 CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void) { return Space(kCGColorSpaceModelRGB); }
 CGColorSpaceRef CGColorSpaceCreateDeviceGray(void) { return Space(kCGColorSpaceModelMonochrome); }
@@ -139,6 +139,9 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
   return i;
 }
+CGColorSpaceRef CGColorSpaceCreateExtended(CGColorSpaceRef s) { return CGColorSpaceRetain(s); }
+bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef s) { return false; }
+CGImageRef CGImageCreateCopyWithColorSpace(CGImageRef i, CGColorSpaceRef s) { return i && s && CGColorSpaceGetModel(CGImageGetColorSpace(i)) == CGColorSpaceGetModel(s) ? CGImageRetain(i) : NULL; }
 CGImageRef CGImageCreateCopy(CGImageRef i) { return CGImageRetain(i); }  // images don't change
 CGImageRef CGImageCreateWithImageInRect(CGImageRef i, CGRect r) {
   if (!i) return NULL;
@@ -302,10 +305,17 @@ CGPathRef CGPathCreateCopyBySymmetricDifferenceOfPath(CGPathRef p, CGPathRef q, 
 @end
 static CGGradientRef Gradient(size_t n, const CGFloat *at, SrColor (^color)(size_t)) {
   if (!n) return NULL;
+  if (n == 1) return Gradient(2, NULL, ^(size_t i) { return color(0); });  // one colour all the way
   SIMCGGradient *g = [SIMCGGradient new];
   g->_n = (int32_t)n; g->_colors = malloc(n * sizeof(SrColor));
   for (size_t i = 0; i < n; i++) g->_colors[i] = color(i);
   if (at) { g->_at = malloc(n * sizeof(double)); for (size_t i = 0; i < n; i++) g->_at[i] = at[i]; }
+  // The stops may come in any order; the renderer wants them ascending.
+  for (size_t i = 1; at && i < n; i++)
+    for (size_t k = i; k && g->_at[k] < g->_at[k - 1]; k--) {
+      double t = g->_at[k]; g->_at[k] = g->_at[k - 1]; g->_at[k - 1] = t;
+      SrColor c = g->_colors[k]; g->_colors[k] = g->_colors[k - 1]; g->_colors[k - 1] = c;
+    }
   return REF(CGGradientRef, g);
 }
 CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef s, NSArray *colors, const CGFloat *at) {

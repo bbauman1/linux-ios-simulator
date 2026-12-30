@@ -1,0 +1,176 @@
+// The names of Apple's ReplayKit, as its public documentation lists them. Nothing here does anything by itself:
+// what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
+@_exported import Foundation
+@_exported import UIKit
+import CoreMedia
+
+func _missing<T>(_ what: String = #function) -> T { fatalError("ReplayKit: \(what) is not available on Linux") }
+func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
+
+open class RPScreenRecorder: NSObject, @unchecked Sendable {
+  open var isAvailable: Bool = false
+  open var isRecording: Bool = false
+  open var isMicrophoneEnabled: Bool = false
+  open var isCameraEnabled: Bool = false
+  open var cameraPreviewView: UIView? = nil
+  open var cameraPosition: RPCameraPosition = .back
+  open weak var delegate: (any RPScreenRecorderDelegate)? = nil
+  private static let _shared = RPScreenRecorder()
+  public static func shared() -> RPScreenRecorder { _shared }
+  open func startRecording(handler: (((any Error)?) -> Void)? = nil) { handler?(_unavailable()) }
+  open func stopRecording(handler: ((RPPreviewViewController?, (any Error)?) -> Void)? = nil) { handler?(nil, _unavailable()) }
+  open func stopRecording(withOutput: URL, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
+  open func startCapture(handler: ((CMSampleBuffer, RPSampleBufferType, (any Error)?) -> Void)? = nil, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
+  open func stopCapture(handler: (((any Error)?) -> Void)? = nil) { handler?(_unavailable()) }
+  open func discardRecording(handler: @escaping () -> Void) { handler() }
+  open func startRecording(withMicrophoneEnabled: Bool, handler: (((any Error)?) -> Void)? = nil) { handler?(_unavailable()) }
+  open func startClipBuffering(completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
+  open func stopClipBuffering(completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
+  open func exportClip(to: URL, duration: TimeInterval, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
+}
+public enum RPCameraPosition: Int, Sendable {
+  case back
+  case front
+}
+public protocol RPScreenRecorderDelegate: NSObjectProtocol {
+  func screenRecorder(_ a: RPScreenRecorder, didStopRecordingWith: RPPreviewViewController?, error: (any Error)?)
+  func screenRecorderDidChangeAvailability(_ a: RPScreenRecorder)
+  func screenRecorder(_ a: RPScreenRecorder, didStopRecordingWithError: any Error, previewViewController: RPPreviewViewController?)
+}
+extension RPScreenRecorderDelegate {
+  public func screenRecorder(_ a: RPScreenRecorder, didStopRecordingWith: RPPreviewViewController?, error: (any Error)?) {  }
+  public func screenRecorderDidChangeAvailability(_ a: RPScreenRecorder) {  }
+  public func screenRecorder(_ a: RPScreenRecorder, didStopRecordingWithError: any Error, previewViewController: RPPreviewViewController?) {  }
+}
+public enum RPSampleBufferType: Int, Sendable {
+  case audioApp
+  case audioMic
+  case video
+}
+open class RPPreviewViewController: UIViewController {
+  open var mode: RPPreviewViewControllerMode = .preview
+  open var previewControllerDelegate: (any RPPreviewViewControllerDelegate)? = nil
+}
+public enum RPPreviewViewControllerMode: Int, Sendable {
+  case preview
+  case share
+}
+public protocol RPPreviewViewControllerDelegate: NSObjectProtocol {
+  func previewControllerDidFinish(_ a: RPPreviewViewController)
+  func previewController(_ a: RPPreviewViewController, didFinishWithActivityTypes: Set<String>)
+}
+extension RPPreviewViewControllerDelegate {
+  public func previewControllerDidFinish(_ a: RPPreviewViewController) {  }
+  public func previewController(_ a: RPPreviewViewController, didFinishWithActivityTypes: Set<String>) {  }
+}
+open class RPBroadcastController: NSObject, @unchecked Sendable {
+  open var broadcastURL: URL = URL(fileURLWithPath: "/")
+  open var serviceInfo: [String : any NSCoding & NSObjectProtocol]? = nil
+  open var broadcastExtensionBundleID: String? = nil
+  open var isBroadcasting: Bool = false
+  open var isPaused: Bool = false
+  open weak var delegate: (any RPBroadcastControllerDelegate)? = nil
+  open func startBroadcast(handler: @escaping ((any Error)?) -> Void) { handler(_unavailable()) }
+  open func pauseBroadcast() {  }
+  open func resumeBroadcast() {  }
+  open func finishBroadcast(handler: @escaping ((any Error)?) -> Void) { handler(_unavailable()) }
+}
+public protocol RPBroadcastControllerDelegate: NSObjectProtocol {
+  func broadcastController(_ a: RPBroadcastController, didFinishWithError: (any Error)?)
+  func broadcastController(_ a: RPBroadcastController, didUpdateServiceInfo: [String : any NSCoding & NSObjectProtocol])
+  func broadcastController(_ a: RPBroadcastController, didUpdateBroadcast: URL)
+}
+extension RPBroadcastControllerDelegate {
+  public func broadcastController(_ a: RPBroadcastController, didFinishWithError: (any Error)?) {  }
+  public func broadcastController(_ a: RPBroadcastController, didUpdateServiceInfo: [String : any NSCoding & NSObjectProtocol]) {  }
+  public func broadcastController(_ a: RPBroadcastController, didUpdateBroadcast: URL) {  }
+}
+open class RPBroadcastHandler: NSObject, @unchecked Sendable {
+  open func updateServiceInfo(_ a: [String : any NSCoding & NSObjectProtocol]) {  }
+  open func updateBroadcast(_ a: URL) {  }
+}
+open class RPBroadcastSampleHandler: RPBroadcastHandler, @unchecked Sendable {
+  open func broadcastStarted(withSetupInfo: [String : NSObject]? = nil) {  }
+  open func broadcastPaused() {  }
+  open func broadcastResumed() {  }
+  open func broadcastFinished() {  }
+  open func broadcastAnnotated(withApplicationInfo: [AnyHashable : Any]) {  }
+  open func processSampleBuffer(_ a: CMSampleBuffer, with: RPSampleBufferType) {  }
+  open func finishBroadcastWithError(_ a: any Error) {  }
+}
+open class RPBroadcastMP4ClipHandler: RPBroadcastHandler, @unchecked Sendable {
+  open func finishedProcessingMP4Clip(withUpdatedBroadcastConfiguration: RPBroadcastConfiguration? = nil, error: (any Error)? = nil) {  }
+  open func processMP4Clip(with: URL? = nil, setupInfo: [String : NSObject]? = nil, finished: Bool) {  }
+}
+open class RPBroadcastActivityViewController: UIViewController {
+  open weak var delegate: (any RPBroadcastActivityViewControllerDelegate)? = nil
+  public static func load(handler: @escaping (RPBroadcastActivityViewController?, (any Error)?) -> Void) { handler(nil, _unavailable()) }
+  public static func load(withPreferredExtension: String? = nil, handler: @escaping (RPBroadcastActivityViewController?, (any Error)?) -> Void) { handler(nil, _unavailable()) }
+}
+public protocol RPBroadcastActivityViewControllerDelegate: NSObjectProtocol {
+  func broadcastActivityViewController(_ a: RPBroadcastActivityViewController, didFinishWith: RPBroadcastController?, error: (any Error)?)
+}
+extension RPBroadcastActivityViewControllerDelegate {
+  public func broadcastActivityViewController(_ a: RPBroadcastActivityViewController, didFinishWith: RPBroadcastController?, error: (any Error)?) {  }
+}
+open class RPSystemBroadcastPickerView: UIView {
+  open var preferredExtension: String? = nil
+  open var showsMicrophoneButton: Bool = false
+}
+open class RPBroadcastActivityController: NSObject, @unchecked Sendable {
+  open weak var delegate: (any RPBroadcastActivityControllerDelegate)? = nil
+}
+public protocol RPBroadcastActivityControllerDelegate: NSObjectProtocol {
+  func broadcastActivityController(_ a: RPBroadcastActivityController, didFinishWith: RPBroadcastController?, error: (any Error)?)
+}
+extension RPBroadcastActivityControllerDelegate {
+  public func broadcastActivityController(_ a: RPBroadcastActivityController, didFinishWith: RPBroadcastController?, error: (any Error)?) {  }
+}
+open class RPBroadcastConfiguration: NSObject, @unchecked Sendable {
+  open var clipDuration: TimeInterval = 0
+  open var videoCompressionProperties: [String : any NSSecureCoding & NSObjectProtocol]? = nil
+}
+public enum RPRecordingErrorCode: Int, Sendable {
+  case activePhoneCall
+  case attemptToStartInRecordingState
+  case attemptToStopNonRecording
+  case broadcastInvalidSession
+  case broadcastSetupFailed
+  case carPlay
+  case codeSuccessful
+  case contentResize
+  case disabled
+  case entitlements
+  case failed
+  case failedApplicationConnectionInterrupted
+  case failedApplicationConnectionInvalid
+  case failedAssetWriterExportCanceled
+  case failedAssetWriterExportFailed
+  case failedAssetWriterFailedToSave
+  case failedAssetWriterInWrongState
+  case failedIncorrectTimeStamps
+  case failedMediaServicesFailure
+  case failedNoAssetWriter
+  case failedNoMatchingApplicationContext
+  case failedToObtainURL
+  case failedToProcessFirstSample
+  case failedToRemoveFile
+  case failedToStartCaptureStack
+  case failedToStart
+  case failedToSave
+  case filePermissions
+  case insufficientStorage
+  case interrupted
+  case invalidParameter
+  case photoFailure
+  case recordingInvalidSession
+  case systemDormancy
+  case unknown
+  case userDeclined
+  case videoMixingFailure
+  case exportClipToURLInProgress
+}
+public let RPApplicationInfoBundleIdentifierKey: String = "RPApplicationInfoBundleIdentifierKey"
+public let RPVideoSampleOrientationKey: String = "RPVideoSampleOrientationKey"
+public let RPRecordingErrorDomain: String = "RPRecordingErrorDomain"
+public let SCStreamErrorDomain: String = "SCStreamErrorDomain"

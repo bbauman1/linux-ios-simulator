@@ -9,15 +9,15 @@
 - (void)willRotateToInterfaceOrientation:(UIInterfaceOrientation)o duration:(NSTimeInterval)d {}
 - (void)willAnimateRotationToInterfaceOrientation:(UIInterfaceOrientation)o duration:(NSTimeInterval)d {}
 - (void)didRotateFromInterfaceOrientation:(UIInterfaceOrientation)o {}
-+ (void)attemptRotationToDeviceOrientation {}
-- (void)setNeedsUpdateOfSupportedInterfaceOrientations {}
++ (void)attemptRotationToDeviceOrientation { SIMTurnIfNeeded(); }
+- (void)setNeedsUpdateOfSupportedInterfaceOrientations { SIMTurnIfNeeded(); }
 - (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleDefault; }
 - (BOOL)prefersStatusBarHidden { return NO; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return NO; }
 - (UIStatusBarAnimation)preferredStatusBarUpdateAnimation { return UIStatusBarAnimationFade; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeNone; }
 - (void)setNeedsStatusBarAppearanceUpdate { SIMStatusBarChanged(); }
-- (void)setNeedsUpdateOfHomeIndicatorAutoHidden {}
+- (void)setNeedsUpdateOfHomeIndicatorAutoHidden { SIMStatusBarChanged(); }
 - (void)setNeedsUpdateOfScreenEdgesDeferringSystemGestures {}
 @end
 NSNotificationName const UIApplicationDidChangeStatusBarOrientationNotification = @"UIApplicationDidChangeStatusBarOrientationNotification",

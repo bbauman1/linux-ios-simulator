@@ -208,6 +208,7 @@ CF_INLINE uint16_t CFSwapInt16BigToHost(uint16_t v) { return __builtin_bswap16(v
 
 // Run loops. Observers are called around each turn of the NSRunLoop.
 typedef struct SIM_CF(NSRunLoop) __CFRunLoop *CFRunLoopRef;
+typedef struct SIM_CF(NSTimer) __CFRunLoopTimer *CFRunLoopTimerRef;
 typedef struct SIM_CF(id) __CFRunLoopObserver *CFRunLoopObserverRef;
 typedef CFStringRef CFRunLoopMode __attribute__((swift_wrapper(struct)));
 typedef CF_OPTIONS(CFOptionFlags, CFRunLoopActivity) {
@@ -218,6 +219,8 @@ CF_EXPORT const CFRunLoopMode kCFRunLoopDefaultMode __attribute__((swift_name("C
 CF_EXPORT CFRunLoopRef CFRunLoopGetMain(void);
 CF_EXPORT CFRunLoopRef CFRunLoopGetCurrent(void);
 CF_EXPORT void CFRunLoopWakeUp(CFRunLoopRef r);
+/// Adds a timer from any thread.
+CF_EXPORT void CFRunLoopAddTimer(CFRunLoopRef r, CFRunLoopTimerRef timer, CFRunLoopMode mode);
 CF_EXPORT void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void));
 typedef struct { CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *); } CFRunLoopObserverContext;
 typedef void (*CFRunLoopObserverCallBack)(CFRunLoopObserverRef o, CFRunLoopActivity activity, void *info);

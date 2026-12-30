@@ -52,6 +52,7 @@ open class MPMediaItem: MPMediaEntity, @unchecked Sendable {
 open class MPMediaItemArtwork: NSObject, @unchecked Sendable {
   public let bounds: CGRect
   private let make: (CGSize) -> UIImage
+  public convenience init(image: UIImage) { self.init(boundsSize: image.size) { _ in image } }
   public init(boundsSize: CGSize, requestHandler: @escaping (CGSize) -> UIImage) { bounds = CGRect(origin: .zero, size: boundsSize); make = requestHandler }
   open func image(at size: CGSize) -> UIImage? { make(size) }
 }

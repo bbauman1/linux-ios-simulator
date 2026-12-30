@@ -307,7 +307,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, FindTests.self, CompileManifest.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -377,11 +377,26 @@ struct Tool: ParsableCommand {
         func run() throws { try ToolSteps.dataModelClasses(path, output: output, macros: macros, identifiable: identifiable) }
     }
 
+    struct ModelClass: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "model-class")
+        @Option var output: String
+        @Flag var package = false
+        @Argument var path: String
+        func run() throws { try ToolSteps.modelClass(path, output: output, isPackage: package) }
+    }
+
     struct CompileManifest: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "compile-manifest")
         @Option var compiler: String
         @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
         func run() throws { throw ExitCode(try ToolSteps.compileManifest(compiler: compiler, arguments: arguments.filter { $0 != "--" })) }
+    }
+
+    struct CompileSwift: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "compile-swift")
+        @Option var outputMap: String
+        @Argument(parsing: .captureForPassthrough) var command: [String] = []
+        func run() throws { try ToolSteps.compileSwift(outputMap: outputMap, command: command.first == "--" ? Array(command.dropFirst()) : command) }
     }
 
     struct FindTests: ParsableCommand {

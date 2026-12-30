@@ -28,7 +28,7 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
   if (!s) [d setObject:s = NSUUID.UUID.UUIDString forKey:@"SIMIdentifierForVendor"];
   return [[NSUUID alloc] initWithUUIDString:s];
 }
-- (UIDeviceOrientation)orientation { return _asked > 0 ? (UIDeviceOrientation)SIMOrientation() : UIDeviceOrientationUnknown; }
+- (UIDeviceOrientation)orientation { return _asked > 0 ? SIMHeldSideways() ? UIDeviceOrientationLandscapeLeft : UIDeviceOrientationPortrait : UIDeviceOrientationUnknown; }
 - (BOOL)isGeneratingDeviceOrientationNotifications { return _asked > 0; }
 - (void)beginGeneratingDeviceOrientationNotifications { _asked++; }
 - (void)endGeneratingDeviceOrientationNotifications { if (_asked > 0) _asked--; }
@@ -40,13 +40,24 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
 - (BOOL)isMultitaskingSupported { return YES; }
 @end
 
+NSNotificationName const UIScreenCapturedDidChangeNotification = @"UIScreenCapturedDidChangeNotification";
 @implementation UIScreen (UIScreenDetails)
+- (UIView *)snapshotViewAfterScreenUpdates:(BOOL)after {
+  UIView *all = [[UIView alloc] initWithFrame:self.bounds];
+  for (UIWindow *w in UIApplication.sharedApplication.windows) {
+    if (w.hidden) continue;
+    UIView *v = [w snapshotViewAfterScreenUpdates:after];
+    if (v) { v.frame = w.frame; [all addSubview:v]; }
+  }
+  return all;
+}
 NSNotificationName const UIScreenBrightnessDidChangeNotification = @"UIScreenBrightnessDidChangeNotification";
 static CGFloat gBrightness = 0.5;
 - (UITraitCollection *)traitCollection { return [UITraitCollection simStyle:SIMSystemStyle() elevated:NO]; }
 - (CGRect)nativeBounds { CGSize s = self.bounds.size; return CGRectMake(0, 0, s.width * self.scale, s.height * self.scale); }
 - (CGFloat)nativeScale { return self.scale; }
 - (NSInteger)maximumFramesPerSecond { return 60; }
+- (BOOL)isCaptured { return NO; }
 - (CGFloat)brightness { return gBrightness; }
 - (void)setBrightness:(CGFloat)b {
   b = MIN(MAX(b, 0), 1);

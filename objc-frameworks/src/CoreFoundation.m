@@ -172,13 +172,14 @@ static void Notify(NSRunLoop *r, CFRunLoopActivity activity) {
   NSMutableArray *all = Observers(r, false);
   if (!all) return;
   NSArray *now;
-  @synchronized(all) { now = [[all copy] autorelease]; }
+  @synchronized(all) { now = [all copy]; }  // kept here, because an observer may drain the pool
   for (SIMRunLoopObserver *o in now) {
     if (o->_invalid || !(o->_activities & activity)) continue;
     if (!o->_repeats) CFRunLoopObserverInvalidate((CFRunLoopObserverRef)o);
     o->_block((CFRunLoopObserverRef)o, activity);
     if (o->_invalid) @synchronized(all) { [all removeObjectIdenticalTo:o]; }
   }
+  [now release];
 }
 static char LoopThread;  // the thread of a run loop, for CFRunLoopWakeUp
 static void NoteThread(NSRunLoop *r) {
@@ -288,6 +289,16 @@ void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void)) 
   CFRunLoopObserverRef o = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopBeforeSources, false, 0, ^(CFRunLoopObserverRef x, CFRunLoopActivity a) { block(); });
   CFRunLoopAddObserver(r, o, kCFRunLoopCommonModes);
   CFRelease(o);
+}
+void CFRunLoopAddTimer(CFRunLoopRef r, CFRunLoopTimerRef timer, CFRunLoopMode mode) {
+  if (!r || !timer) return;
+  NSRunLoop *loop = (__bridge NSRunLoop *)r;
+  NSTimer *t = (__bridge NSTimer *)timer;
+  // GNUstep has its own names for these two.
+  NSString *m = CFEqual(mode, kCFRunLoopCommonModes) ? NSRunLoopCommonModes : CFEqual(mode, kCFRunLoopDefaultMode) ? NSDefaultRunLoopMode : (__bridge NSString *)mode;
+  if (loop == NSRunLoop.currentRunLoop) { [loop addTimer:t forMode:m]; return; }
+  CFRunLoopPerformBlock(r, kCFRunLoopCommonModes, ^{ [loop addTimer:t forMode:m]; });
+  CFRunLoopWakeUp(r);
 }
 
 #pragma mark Bundles

@@ -22,6 +22,13 @@ extension ToolbarContent where Body == Never {
 /// Content that people can rearrange on a Mac or iPad. A phone shows it as it is.
 public protocol CustomizableToolbarContent: ToolbarContent {}
 extension ToolbarItem: CustomizableToolbarContent {}
+extension View {
+    nonisolated public func toolbar<C: CustomizableToolbarContent>(id: String, @ToolbarContentBuilder content: () -> C) -> some View { toolbar(content: content) }
+}
+extension ToolbarItem {
+    /// An item that people could move in a bar they can customize. Bars here can't be customized, so the name isn't used.
+    public init(id: String, placement: ToolbarItemPlacement = .automatic, showsByDefault: Bool = true, @ViewBuilder content: () -> Content) { self.init(placement: placement, content: content) }
+}
 extension ToolbarItemGroup: CustomizableToolbarContent {}
 extension ToolbarSpacer: CustomizableToolbarContent {}
 extension _ToolbarList: CustomizableToolbarContent {}
@@ -54,6 +61,16 @@ public struct ToolbarItemAxisBehavior: Hashable, Sendable {
 extension ToolbarContent {
     /// The bars of a phone are all horizontal, so every item can appear in them.
     nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some ToolbarContent { self }
+}
+/// Whether a device with a bar on its side uses it. No device here has one.
+public struct ToolbarVerticalBehavior: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), disabled = Self(name: "disabled")
+}
+extension View { nonisolated public func toolbarVerticalBehavior(_ behavior: ToolbarVerticalBehavior) -> some View { self } }
+extension EnvironmentValues {
+    /// The side of a vertical bar: always `nil`, as on every device without one.
+    public var toolbarVerticalEdge: HorizontalEdge? { nil }
 }
 
 /// Lets the properties inside `value` find their storage.

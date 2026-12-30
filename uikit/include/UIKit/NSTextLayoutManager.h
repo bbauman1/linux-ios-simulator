@@ -72,10 +72,11 @@ typedef NS_OPTIONS(NSUInteger, NSTextContentManagerEnumerationOptions) { NSTextC
 @end
 
 typedef NS_ENUM(NSInteger, NSTextLayoutFragmentState) { NSTextLayoutFragmentStateNone, NSTextLayoutFragmentStateEstimatedUsageBounds, NSTextLayoutFragmentStateCalculatedUsageBounds, NSTextLayoutFragmentStateLayoutAvailable };
+@class NSTextLayoutFragment;
 typedef NS_OPTIONS(NSUInteger, NSTextLayoutFragmentEnumerationOptions) {
   NSTextLayoutFragmentEnumerationOptionsNone = 0, NSTextLayoutFragmentEnumerationOptionsReverse = 1 << 0, NSTextLayoutFragmentEnumerationOptionsEstimatesSize = 1 << 1,
   NSTextLayoutFragmentEnumerationOptionsEnsuresLayout = 1 << 2, NSTextLayoutFragmentEnumerationOptionsEnsuresExtraLineFragment = 1 << 3,
-};
+} NS_SWIFT_NAME(NSTextLayoutFragment.EnumerationOptions);
 @interface NSTextLineFragment : NSObject
 - (instancetype)initWithAttributedString:(NSAttributedString *)attributedString range:(NSRange)range;
 /// The paragraph's text, and the part of it on this line.
@@ -216,11 +217,13 @@ typedef NS_OPTIONS(NSUInteger, NSTextSelectionNavigationModifier) { NSTextSelect
 @property(nullable, nonatomic, strong) UIView *view;
 - (void)loadView;
 @property(nonatomic) BOOL tracksTextAttachmentViewBounds;
-- (CGRect)attachmentBoundsForAttributes:(NSDictionary<NSAttributedStringKey, id> *)attributes location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer proposedLineFragment:(CGRect)proposedLineFragment position:(CGPoint)position;
+- (CGRect)attachmentBoundsForAttributes:(NSDictionary<NSAttributedStringKey, id> *)attributes location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer proposedLineFragment:(CGRect)proposedLineFragment position:(CGPoint)position NS_SWIFT_NAME(attachmentBounds(for:location:textContainer:proposedLineFragment:position:));
 @end
 @interface NSTextAttachment (NSTextAttachmentViewProvider)
-+ (void)registerTextAttachmentViewProviderClass:(Class)textAttachmentViewProviderClass forFileType:(NSString *)fileType;
++ (void)registerTextAttachmentViewProviderClass:(Class)textAttachmentViewProviderClass forFileType:(NSString *)fileType NS_SWIFT_NAME(registerViewProviderClass(_:forFileType:));
 + (nullable Class)textAttachmentViewProviderClassForFileType:(NSString *)fileType;
+- (CGRect)attachmentBoundsForAttributes:(NSDictionary<NSAttributedStringKey, id> *)attributes location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer proposedLineFragment:(CGRect)proposedLineFragment position:(CGPoint)position NS_SWIFT_NAME(attachmentBounds(for:location:textContainer:proposedLineFragment:position:));
+- (nullable UIImage *)imageForBounds:(CGRect)bounds attributes:(NSDictionary<NSAttributedStringKey, id> *)attributes location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer NS_SWIFT_NAME(image(for:attributes:location:textContainer:));
 @property(nonatomic) BOOL allowsTextAttachmentView;
 @property(nonatomic, readonly) BOOL usesTextAttachmentView;
 - (nullable NSTextAttachmentViewProvider *)viewProviderForParentView:(nullable UIView *)parentView location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer;
