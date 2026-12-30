@@ -169,7 +169,6 @@ UIColor *SIMAccentColor(void) {
 COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)
 COLOR(blackColor, 0, 0, 0, 1)            COLOR(whiteColor, 255, 255, 255, 1)
 COLOR(clearColor, 0, 0, 0, 0)            COLOR(grayColor, 127.5, 127.5, 127.5, 1)
-COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)
 COLOR(darkGrayColor, 85, 85, 85, 1)      COLOR(lightGrayColor, 170, 170, 170, 1)
 COLOR(redColor, 255, 0, 0, 1)            COLOR(greenColor, 0, 255, 0, 1)
 COLOR(blueColor, 0, 0, 255, 1)           COLOR(cyanColor, 0, 255, 255, 1)
