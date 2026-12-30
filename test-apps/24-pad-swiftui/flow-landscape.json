@@ -31,6 +31,12 @@
     {"args": ["-page", "form"], "steps": [{"tap": "name"}, {"wait": 1.2}, {"shot": "form-bar"}]},
     {"args": ["-page", "form"], "steps": [{"tap": "name"}, {"wait": 1.2}, {"shot": "form-keyboard"}], "keyboard": true},
     {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-bar"}]},
-    {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true}
+    {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true},
+    {"args": ["-page", "tabs-sections"], "steps": [{"shot": "sections-sidebar"}, {"tapLabel": "Archive"}, {"wait": 1.2}, {"tapLabel": "Hide Sidebar"}, {"wait": 1.2}, {"shot": "sections-archive"}]},
+    {"args": ["-page", "tabs-only-sidebar"], "steps": [{"shot": "only-sidebar-open"}, {"tapLabel": "Hide Sidebar"}, {"wait": 1.2}, {"shot": "only-sidebar"}]},
+    {"args": ["-page", "navigation-view"], "steps": [{"shot": "older-one"}]},
+    {"args": ["-page", "navigation-view-two"], "steps": [{"shot": "older-two"}, {"tapLabel": "Folder 2"}, {"wait": 1.2}, {"shot": "older-two-picked"}]},
+    {"args": ["-page", "navigation-view-three"], "steps": [{"shot": "older-three"}]},
+    {"args": ["-page", "navigation-view-stack"], "steps": [{"shot": "older-stack"}]}
   ]
 }

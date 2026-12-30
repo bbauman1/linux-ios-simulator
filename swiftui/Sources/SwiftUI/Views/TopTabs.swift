@@ -14,7 +14,9 @@ struct TopTabs<Pages: View>: View {
     let covers: Bool
     /// Nil without a sidebar.
     let setSidebar: (@MainActor (Bool) -> Void)?, select: @MainActor (Int) -> Void, pages: Pages
-    @State private var closed: Set<Int> = []
+    /// The sections that were opened or closed since the start.
+    @State private var turned: Set<Int> = []
+    @Environment(\.tabSidebar) private var parts
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.colorScheme) private var scheme
     private var look: TopTabsLook { .of(usesGlass) }
@@ -22,7 +24,7 @@ struct TopTabs<Pages: View>: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             // The page reaches under the sidebar, and keeps the room of the row with the tabs.
-            pages.safeAreaPadding(EdgeInsets(top: isHidden ? 0 : look.rowHeight, leading: showsSidebar && !covers ? look.sidebarWidth : 0, bottom: 0, trailing: 0))
+            pages.environment(\.tabSidebar, .init()).safeAreaPadding(EdgeInsets(top: isHidden ? 0 : look.rowHeight, leading: showsSidebar && !covers ? look.sidebarWidth : 0, bottom: 0, trailing: 0))
             if !isHidden, !showsSidebar {
                 bar.frame(maxWidth: .infinity).padding(.top, usesGlass ? 0 : 5).frame(height: look.rowHeight, alignment: .top).transition(.opacity)
             }
@@ -37,21 +39,26 @@ struct TopTabs<Pages: View>: View {
     private var openButton: some View {
         Button { setSidebar?(true) } label: { Image(systemName: "sidebar.leading").imageScale(usesGlass ? .medium : .large).accessibilityLabel("Toggle sidebar") }.accessibilityIdentifier("ToggleSidebar")
     }
-    /// Those in the capsule. A section has one tab there, which opens its first page, and search comes last.
+    /// Those in the capsule. A section with a title has one tab there, which opens its first page. Pinned tabs and search come last,
+    /// and the current page is there in any case.
     private var shownTabs: [Int] {
         var sections: Set<Int> = []
-        let shown = labels.indices.filter { labels[$0].section.map { sections.insert($0.id).inserted } ?? true }
-        return shown.filter { !labels[$0].isSearch } + shown.filter { labels[$0].isSearch }
+        var shown = labels.indices.filter { labels[$0].isInBar && (titled(labels[$0]).map { sections.insert($0.id).inserted } ?? true) }
+        if labels.indices.contains(current), !shown.contains(current), titled(labels[current]).map({ sections.contains($0.id) }) != true { shown.append(current) }
+        func rank(_ i: Int) -> Int { labels[i].isSearch ? 2 : labels[i].isPinned ? 1 : 0 }
+        return (0...2).flatMap { part in shown.filter { rank($0) == part } }
     }
+    private func titled(_ item: TabItemKey.Item) -> TabItemKey.Section? { item.section.flatMap { $0.title == nil ? nil : $0 } }
     private var bar: some View {
         HStack(spacing: 0) {
             if setSidebar != nil { openButton.buttonStyle(.plain).frame(width: 56, height: look.height - 8) }
             ForEach(shownTabs, id: \.self) { offset in
-                let item = labels[offset], isChosen = offset == current || item.section.map { $0.id == labels[current].section?.id } == true
+                let item = labels[offset], section = item.isInBar ? titled(item) : nil, isIcon = section == nil && (item.isSearch || item.isPinned)
+                let isChosen = offset == current || section.map { $0.id == labels[current].section?.id } == true
                     Button { select(offset) } label: {
-                        Group { if let section = item.section { section.title } else { TopTabLabel(content: item.label, part: item.isSearch ? .icon : .title) } }
+                        Group { if let section { section.title } else { TopTabLabel(content: item.label, part: isIcon ? .icon : .title) } }
                             .fontWeight(isChosen ? .semibold : .medium)
-                            .padding(.horizontal, 16).frame(width: usesGlass && item.isSearch && item.section == nil ? 48.5 : nil, height: look.height - 8)
+                            .padding(.horizontal, 16).frame(width: usesGlass && isIcon ? 48.5 : nil, height: look.height - 8)
                             .foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary)).glassBlend(isEnabled: usesGlass && isChosen)
                             .background { if isChosen { if usesGlass { Capsule().fill(.black).glassBlend(isFill: true) } else { Capsule().fill(Color.adaptive(0xFFFFFF, 0x636366)).shadow(color: .black.opacity(0.06), radius: 6, y: 1) } } }
                             .overlay(alignment: .topTrailing) { if let badge = item.badge { TabBadge(label: badge).offset(y: -2) } }
@@ -64,8 +71,9 @@ struct TopTabs<Pages: View>: View {
         .background { if usesGlass { Color.clear.glassEffect(.regular, in: Capsule()) } else { Capsule().fill(Color.tertiaryFill) } }
     }
     private var sidebar: some View {
-        let sections = labels.enumerated().reduce(into: [(id: Int, title: AnyView?, rows: [Int])]()) { all, tab in
-            if let last = all.last, last.id == tab.element.section?.id ?? 0 { all[all.count - 1].rows.append(tab.offset) } else { all.append((tab.element.section?.id ?? 0, tab.element.section?.title, [tab.offset])) }
+        let sections = labels.enumerated().reduce(into: [(id: Int, section: TabItemKey.Section?, rows: [Int])]()) { all, tab in
+            guard tab.element.isInSidebar else { return }
+            if let last = all.last, last.id == tab.element.section?.id ?? 0 { all[all.count - 1].rows.append(tab.offset) } else { all.append((tab.element.section?.id ?? 0, tab.element.section, [tab.offset])) }
         }
         return VStack(spacing: 0) {
             if usesGlass { glassCloseButton } else {
@@ -77,13 +85,20 @@ struct TopTabs<Pages: View>: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(sections, id: \.id) { section in
-                        if let title = section.title { header(title, section.id) }
-                        if !closed.contains(section.id) { ForEach(section.rows, id: \.self) { row($0) } }
+                    parts.header
+                    ForEach(sections, id: \.id) { part in
+                        let isClosed = part.section?.title != nil && (part.section?.startsClosed == true) != turned.contains(part.id)
+                        if let title = part.section?.title { header(title, part.id, isClosed: isClosed) }
+                        if !isClosed {
+                            ForEach(part.rows, id: \.self) { row($0) }
+                            if let actions = part.section?.actions { actions.buttonStyle(SidebarActionStyle(leading: usesGlass ? 16 : 10)) }
+                        }
                     }
+                    parts.footer
                 }
                 .padding(usesGlass ? EdgeInsets(top: 9, leading: 20, bottom: 0, trailing: 16) : EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             }
+            if let bottomBar = parts.bottomBar { bottomBar.padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity) }
         }
     }
     private var glassCloseButton: some View {
@@ -93,12 +108,12 @@ struct TopTabs<Pages: View>: View {
     }
     /// Fainter than elsewhere in the dark look of iOS 27.
     private var quiet: Color { usesGlass && scheme == .dark ? Color.white.opacity(0.35) : Color.secondary }
-    private func header(_ title: AnyView, _ id: Int) -> some View {
-        Button { withAnimation(.easeInOut(duration: 0.3)) { if closed.remove(id) == nil { closed.insert(id) } } } label: {
+    private func header(_ title: AnyView, _ id: Int, isClosed: Bool) -> some View {
+        Button { withAnimation(.easeInOut(duration: 0.3)) { if turned.remove(id) == nil { turned.insert(id) } } } label: {
             HStack {
                 title.fontWeight(.medium).foregroundStyle(quiet)
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).rotationEffect(.degrees(closed.contains(id) ? 0 : 90)).foregroundStyle(usesGlass ? AnyShapeStyle(quiet) : AnyShapeStyle(TintShapeStyle())).frame(width: 14).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).rotationEffect(.degrees(isClosed ? 0 : 90)).foregroundStyle(usesGlass ? AnyShapeStyle(quiet) : AnyShapeStyle(TintShapeStyle())).frame(width: 14).accessibilityHidden(true)
             }
             .padding(.horizontal, usesGlass ? 16 : 8).frame(height: 44).contentShape(Rectangle())
         }
@@ -118,6 +133,16 @@ struct TopTabs<Pages: View>: View {
         .buttonStyle(.plain).accessibilityValue(labels[offset].badge ?? Text(verbatim: ""))
     }
 }
+/// Buttons that an app adds to a section of the sidebar.
+private struct SidebarActionStyle: ButtonStyle {
+    let leading: CGFloat
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.foregroundStyle(TintShapeStyle()).opacity(configuration.isPressed ? 0.4 : 1).padding(.horizontal, leading).frame(maxWidth: .infinity, alignment: .leading).frame(height: 44).contentShape(Rectangle())
+    }
+}
+/// What an app puts around the tabs in the sidebar.
+struct TabSidebarParts { var header: AnyView?, footer: AnyView?, bottomBar: AnyView? }
+private struct TabSidebarKey: EnvironmentKey { static var defaultValue: TabSidebarParts { .init() } }
 /// A window with tabs at its top, on the button that brings them back.
 private struct TabsIcon: Shape {
     func path(in rect: CGRect) -> Path {
@@ -145,6 +170,7 @@ private struct TabRowKey: EnvironmentKey { static var defaultValue: CGFloat { 0 
 private struct TopTabsHeightKey: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
 private struct TabsInSidebarKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
+    var tabSidebar: TabSidebarParts { get { self[TabSidebarKey.self] } set { self[TabSidebarKey.self] = newValue } }
     var tabPlacement: TabsPlacement { get { self[TabsPlacementKey.self] } set { self[TabsPlacementKey.self] = newValue } }
     /// How much of the safe area the row with the tabs takes. A view with a bar of its own takes it back.
     var tabRow: CGFloat { get { self[TabRowKey.self] } set { self[TabRowKey.self] = newValue } }

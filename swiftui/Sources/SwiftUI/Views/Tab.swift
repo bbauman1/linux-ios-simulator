@@ -3,13 +3,14 @@ import Foundation
 /// One tab of a `TabView`.
 public struct Tab<Value: Hashable, Content: View, Label: View>: View {
     let value: Value?, content: Content, label: Label
-    var role: TabRole?, badge: Text?, isHidden = false
+    var role: TabRole?, badge: Text?, isHidden = false, places = TabPlaces()
+    @Environment(\.isWideWindow) private var isWide
     nonisolated init(_ value: Value?, _ content: Content, _ label: Label, _ role: TabRole?) { (self.value, self.content, self.label, self.role) = (value, content, label, role) }
     nonisolated public init(value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.init(value, content(), label(), role) }
     nonisolated public init<T: Hashable>(value: T, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) where Value == T? { self.init(.some(value), content(), label(), role) }
     public var body: some View {
-        let item = content.environment(\.isInSearchTab, role == .search).tabItem { label }.transformPreference(TabItemKey.self) { items in if role == .search { for i in items.indices { items[i].isSearch = true } }; if let badge { for i in items.indices { items[i].badge = badge } } }
-        if isHidden { EmptyView() } else if let value { item.tag(value) } else { item }
+        let item = content.environment(\.isInSearchTab, role == .search).tabItem { label }.transformPreference(TabItemKey.self) { items in if role == .search { for i in items.indices { items[i].isSearch = true } }; if let badge { for i in items.indices { items[i].badge = badge } }; places.apply(to: &items) }
+        if isHidden || places.isInBar == false && !isWide { EmptyView() } else if let value { item.tag(value) } else { item }
     }
 }
 extension Tab where Value == Never {
@@ -120,13 +121,27 @@ extension View {
     nonisolated public func defaultAdaptableTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement = .automatic) -> some View { transformEnvironment(\.tabPlacement) { $0.start = defaultPlacement } }
 }
 public struct TabPlacement: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), pinned = Self(name: "pinned"), sidebarOnly = Self(name: "sidebarOnly") }
-extension Tab {
-    nonisolated public func tabPlacement(_ placement: TabPlacement) -> Self { self }
-    nonisolated public func customizationID(_ id: String) -> Self { self }
-    /// Leaves the tab out of the bar at the bottom. There is no sidebar.
-    nonisolated public func defaultVisibility(_ visibility: Visibility, for placements: AdaptableTabBarPlacement...) -> Self {
-        placements.contains(.tabBar) || placements.contains(.automatic) ? hidden(visibility == .hidden) : self
+/// Where a tab of a wide window was asked to be. Nil where nothing was said.
+struct TabPlaces {
+    var placement: TabPlacement?, isInBar: Bool?, isInSidebar: Bool?
+    func apply(to items: inout [TabItemKey.Item]) {
+        for i in items.indices {
+            if let placement { items[i].isPinned = placement == .pinned; items[i].isInBar = placement != .sidebarOnly }
+            if let isInBar { items[i].isInBar = isInBar }
+            if let isInSidebar { items[i].isInSidebar = isInSidebar }
+        }
     }
+    mutating func show(_ visibility: Visibility, in placements: [AdaptableTabBarPlacement]) {
+        guard visibility != .automatic else { return }
+        if placements.contains(.tabBar) || placements.contains(.automatic) { isInBar = visibility == .visible }
+        if placements.contains(.sidebar) || placements.contains(.automatic) { isInSidebar = visibility == .visible }
+    }
+}
+extension Tab {
+    nonisolated public func tabPlacement(_ placement: TabPlacement) -> Self { var tab = self; tab.places.placement = placement; return tab }
+    nonisolated public func customizationID(_ id: String) -> Self { self }
+    /// A narrow window has only the bar, at the bottom.
+    nonisolated public func defaultVisibility(_ visibility: Visibility, for placements: AdaptableTabBarPlacement...) -> Self { var tab = self; tab.places.show(visibility, in: placements); return tab }
 }
 extension View {
     nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(count, format: .number)) }
@@ -239,17 +254,18 @@ struct PreferredSchemeKey: WindowPreferenceKey {
 /// Groups tabs under a title in a sidebar. A phone has a tab bar, which shows the tabs without the title.
 public struct TabSection<Header: View, Content: View>: View {
     let content: Content, header: Header
+    var hasTitle = Header.self != EmptyView.self, places = TabPlaces()
     @State private var id = Int.random(in: 1...Int.max)
     nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) { (self.content, self.header) = (content(), header()) }
     nonisolated public init(@ViewBuilder content: () -> Content) where Header == EmptyView { (self.content, header) = (content(), EmptyView()) }
-    nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header) = (content(), Text(title)) }
-    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header) = (content(), Text(title)) }
+    nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header, hasTitle) = (content(), Text(title), title != "") }
+    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header, hasTitle) = (content(), Text(title), !title.isEmpty) }
     public var body: some View {
-        let section = TabItemKey.Section(id: id, title: AnyView(header))
-        content.transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section = section } }
+        let section = TabItemKey.Section(id: id, title: hasTitle ? AnyView(header) : nil)
+        content.transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section = section }; places.apply(to: &$0) }
     }
     nonisolated public func customizationID(_ id: String) -> Self { self }
-    nonisolated public func tabPlacement(_ placement: TabPlacement) -> Self { self }
+    nonisolated public func tabPlacement(_ placement: TabPlacement) -> Self { var section = self; section.places.placement = placement; return section }
 }
 /// Where the tabs would be after someone rearranged them, which is not possible here.
 public struct TabViewCustomization: Equatable, Codable, Sendable { public init() {}; public mutating func resetSectionOrder() {}; public mutating func resetVisibility() {} }
@@ -259,9 +275,9 @@ extension AppStorage where Value == TabViewCustomization {
 }
 extension View {
     nonisolated public func tabViewCustomization(_ customization: Binding<TabViewCustomization>?) -> some View { self }
-    nonisolated public func tabViewSidebarHeader<V: View>(@ViewBuilder content: () -> V) -> some View { self }
-    nonisolated public func tabViewSidebarFooter<V: View>(@ViewBuilder content: () -> V) -> some View { self }
-    nonisolated public func tabViewSidebarBottomBar<V: View>(@ViewBuilder content: () -> V) -> some View { self }
+    nonisolated public func tabViewSidebarHeader<V: View>(@ViewBuilder content: () -> V) -> some View { let content = AnyView(content()); return transformEnvironment(\.tabSidebar) { $0.header = content } }
+    nonisolated public func tabViewSidebarFooter<V: View>(@ViewBuilder content: () -> V) -> some View { let content = AnyView(content()); return transformEnvironment(\.tabSidebar) { $0.footer = content } }
+    nonisolated public func tabViewSidebarBottomBar<V: View>(@ViewBuilder content: () -> V) -> some View { let content = AnyView(content()); return transformEnvironment(\.tabSidebar) { $0.bottomBar = content } }
     /// Mirrors content under a sidebar, which a phone has not.
     nonisolated public func backgroundExtensionEffect() -> some View { self }
 }

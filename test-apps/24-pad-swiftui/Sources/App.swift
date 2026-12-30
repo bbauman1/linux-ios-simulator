@@ -11,6 +11,8 @@ import SwiftUI
             case "split-prominent": TwoColumns(style: .prominentDetail)
             case "tabs": Tabs(isAdaptable: false)
             case "tabs-sidebar": Tabs(isAdaptable: true)
+            case "tabs-sections": TabSections()
+            case "tabs-only-sidebar": OnlySidebarTabs()
             case "sheets": Sheets()
             case "inspector": InspectorPage()
             case "lists": Lists(isPlain: false)
@@ -160,6 +162,58 @@ struct Tabs: View {
                 Tab("Dinner", systemImage: "fork.knife", value: "dinner") { TabPage(title: "Dinner") }
             }
         }
+    }
+}
+
+/// Everything that apps can say about tabs in a sidebar.
+struct TabSections: View {
+    @State private var tab = "home"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house", value: "home") { TabPage(title: "Home") }
+            Tab("Inbox", systemImage: "tray", value: "inbox") { TabPage(title: "Inbox") }
+                .tabPlacement(.pinned)
+            Tab("Archive", systemImage: "archivebox", value: "archive") { TabPage(title: "Archive") }
+                .tabPlacement(.sidebarOnly)
+            Tab("Drafts", systemImage: "doc", value: "drafts") { TabPage(title: "Drafts") }
+                .defaultVisibility(.hidden, for: .tabBar)
+            Tab("Flagged", systemImage: "flag", value: "flagged") { TabPage(title: "Flagged") }
+                .defaultVisibility(.hidden, for: .sidebar)
+            Tab(value: "search", role: .search) { TabPage(title: "Search") }
+            TabSection("") {
+                Tab("Plain One", systemImage: "circle", value: "one") { TabPage(title: "Plain One") }
+                Tab("Plain Two", systemImage: "square", value: "two") { TabPage(title: "Plain Two") }
+            }
+            TabSection("Playlists") {
+                Tab("Road Trip", systemImage: "car", value: "trip") { TabPage(title: "Road Trip") }
+                Tab("Dinner", systemImage: "fork.knife", value: "dinner") { TabPage(title: "Dinner") }
+            }
+            .sectionActions { Button("New Playlist", systemImage: "plus") {} }
+            TabSection("Closed") {
+                Tab("Hidden Row", systemImage: "eye.slash", value: "closed") { TabPage(title: "Hidden Row") }
+            }
+            .defaultSectionExpansion(.collapsed)
+        }
+        .tabViewStyle(.sidebarAdaptable)
+        .tabViewSidebarHeader { Text("Header of the sidebar") }
+        .tabViewSidebarFooter { Text("Footer of the sidebar") }
+        .tabViewSidebarBottomBar { Label("Bottom bar", systemImage: "person.crop.circle") }
+    }
+}
+/// As apps do that want nothing in the bar at the top.
+struct OnlySidebarTabs: View {
+    @State private var tab = "home"
+
+    var body: some View {
+        TabView(selection: $tab) {
+            TabSection("") {
+                Tab("Home", systemImage: "house", value: "home") { TabPage(title: "Home") }
+                Tab("Settings", systemImage: "gear", value: "settings") { TabPage(title: "Settings") }
+            }
+            .tabPlacement(.sidebarOnly)
+        }
+        .tabViewStyle(.sidebarAdaptable)
     }
 }
 

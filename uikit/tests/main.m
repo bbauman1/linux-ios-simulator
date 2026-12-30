@@ -9487,6 +9487,23 @@ static void TestPadWindows(void) {
   CHECK(t.tabBar.hidden && note.view.bounds.size.width < 300 && note.appears == 1);
   [t dismissViewControllerAnimated:NO completion:nil];
 
+  // Alerts stay in the middle, the system's questions too, also if the window changed since the last one.
+  UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Stays centered" message:nil preferredStyle:UIAlertControllerStyleAlert];
+  [alert addAction:[UIAlertAction actionWithTitle:@"Fine" style:UIAlertActionStyleDefault handler:nil]];
+  [home presentViewController:alert animated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK(fabs(Center(@"Fine").x - 417) < 1);
+  Window(504);
+  CHECK(fabs(Center(@"Fine").x - 252) < 1);
+  [t dismissViewControllerAnimated:NO completion:nil];
+  for (int i = 0; i < 2; i++) {
+    SIMShowQuestion(@"May I?", nil, @"No", @"Yes", ^(BOOL yes) {});
+    SIMHostAdvance(0.5);
+    CHECK(fabs((Center(@"No").x + Center(@"Yes").x) / 2 - (i ? 417 : 252)) < 1);
+    SIMHostTap(Center(@"Yes")); SIMHostAdvance(0.5);
+    Window(834);
+  }
+
   // A wide popover's button has no room beside it: above, if it fits.
   WindowPage *above = [WindowPage new];
   above.modalPresentationStyle = UIModalPresentationPopover;

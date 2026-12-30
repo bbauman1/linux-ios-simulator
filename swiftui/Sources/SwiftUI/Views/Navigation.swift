@@ -1366,8 +1366,10 @@ private struct ItemPresentation<Item>: ViewModifier {
 // MARK: - Tabs
 
 struct TabItemKey: PreferenceKey {
-    struct Section { let id: Int, title: AnyView }
-    struct Item { let label: AnyView; var badge: Text?, isSearch = false, section: Section? }
+    /// Without a title its tabs stand in the row at the top by themselves.
+    struct Section { let id: Int, title: AnyView?; var startsClosed = false, actions: AnyView? }
+    /// The last three are for wide windows. A phone shows all its tabs in one bar.
+    struct Item { let label: AnyView; var badge: Text?, isSearch = false, section: Section?, isPinned = false, isInBar = true, isInSidebar = true }
     static var defaultValue: [Item] { [] }
     static func reduce(value: inout [Item], nextValue: () -> [Item]) { value += nextValue() }
 }
