@@ -28,7 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 @interface UIView (UIViewMore)
-/// Follows the language and semanticContentAttribute. Views are laid out from left to right all the same.
+/// Follows the language and semanticContentAttribute.
 @property(nonatomic, readonly) UIUserInterfaceLayoutDirection effectiveUserInterfaceLayoutDirection;
 + (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirectionForSemanticContentAttribute:(UISemanticContentAttribute)attribute;
 + (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirectionForSemanticContentAttribute:(UISemanticContentAttribute)semanticContentAttribute relativeToLayoutDirection:(UIUserInterfaceLayoutDirection)layoutDirection;

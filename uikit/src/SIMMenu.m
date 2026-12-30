@@ -84,7 +84,8 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   if (Glass()) return CGSizeMake(s.width, MAX(kGlassRow, h + 65.0 / 3));
   return CGSizeMake(s.width, MAX(kRow, h + 70.0 / 3));
 }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIContextMenuCell]; }]; }
+- (void)simPlaceUIContextMenuCell {
   [super layoutSubviews];
   CGSize b = self.bounds.size;
   CGFloat r = [self room:b.width];

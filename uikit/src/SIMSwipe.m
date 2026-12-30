@@ -32,6 +32,7 @@
   NSArray<UIView *> *views = self.subviews;  // last action first
   CGFloat each = s / MAX(1, views.count);
   [views enumerateObjectsUsingBlock:^(UIView *v, NSUInteger i, BOOL *stop) { v.frame = CGRectMake((d < 0 ? views.count - 1 - i : i) * each, 0, each, b.size.height); }];
+  [self simMirrorParts:views];
 }
 @end
 
@@ -50,6 +51,7 @@
 }
 - (BOOL)shouldBegin {
   CGPoint v = [_pan velocityInView:nil];
+  v.x = [_owner simTrailing:v.x];
   if (fabs(v.x) <= fabs(v.y)) return NO;
   if (_open) return YES;
   UIView<SIMSwipeCell> *c = [_owner simSwipeCellAt:[_pan locationInView:_owner]];
@@ -76,10 +78,10 @@
 - (void)panned:(UIPanGestureRecognizer *)g {
   if (!_open) return;
   if (g.state == UIGestureRecognizerStateBegan) _start = _open.simSwipe;
-  CGFloat x = MAX(0, _side * (_start - [g translationInView:nil].x)), w = _open.bounds.size.width;
+  CGFloat x = MAX(0, _side * (_start - [_owner simTrailing:[g translationInView:nil].x])), w = _open.bounds.size.width;
   if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) { _open.simSwipe = _side * x; return; }
   if (g.state != UIGestureRecognizerStateEnded) { [self close]; return; }
-  CGFloat v = _side * [g velocityInView:nil].x;
+  CGFloat v = _side * [_owner simTrailing:[g velocityInView:nil].x];
   if (_full && x > w * 0.55) { [self perform:_open.simActions.firstObject from:_open]; return; }
   if (v > 200 || (x < _width / 2 && v > -200)) { [self close]; return; }
   UIView<SIMSwipeCell> *c = _open;

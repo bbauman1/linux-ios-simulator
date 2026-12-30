@@ -89,7 +89,8 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (void)setConfigurationUpdateHandler:(void (^)(__kindof UICollectionViewCell *, UICellConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
 - (void)setNeedsUpdateConfiguration { [self updateConfigurationUsingState:self.configurationState]; }
 - (void)updateConfigurationUsingState:(UICellConfigurationState *)s { if (_configurationUpdateHandler) _configurationUpdateHandler(self, s); }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUICollectionViewCell]; }]; }
+- (void)simPlaceUICollectionViewCell {
   [super layoutSubviews];
   _backgroundView.frame = _selectedBackgroundView.frame = self.bounds;
   NSDirectionalEdgeInsets i = _backgroundConfiguration.backgroundInsets;
@@ -289,7 +290,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
       v = _arrow;
     } else {
       BOOL check = [x isKindOfClass:[UICellAccessoryCheckmark class]];
-      UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:check ? @"checkmark" : @"chevron.right"]];
+      UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:check ? @"checkmark" : @"chevron.forward"]];
       i.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:check ? 17 : 14 weight:UIImageSymbolWeightSemibold];
       i.tintColor = x.tintColor ?: check ? nil : UIColor.tertiaryLabelColor;
       i.accessibilityLabel = check ? @"checkmark" : @"chevron";
@@ -378,7 +379,8 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   [self simShowState];
   [self setNeedsLayout];
 }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUICollectionViewListCell]; }]; }
+- (void)simPlaceUICollectionViewListCell {
   [super layoutSubviews];
   CGRect b = self.bounds;
   CGFloat k = UIScreen.mainScreen.scale, in = _indentationLevel * _indentationWidth, dx = -_simSwipe;

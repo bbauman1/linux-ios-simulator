@@ -171,7 +171,8 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
 #undef PX
   return total;
 }
-- (void)layoutSubviews { [super layoutSubviews]; [self simLayoutWidth:self.bounds.size.width height:self.bounds.size.height apply:YES]; }
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIListContentView]; }]; }
+- (void)simPlaceUIListContentView { [super layoutSubviews]; [self simLayoutWidth:self.bounds.size.width height:self.bounds.size.height apply:YES]; }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, [self simLayoutWidth:s.width height:0 apply:NO]); }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, SIMCeilToPixel([self simLayoutWidth:self.bounds.size.width ?: 1e4 height:0 apply:NO])); }
 - (CGFloat)simTextLeading { return _config.image ? _config.directionalLayoutMargins.leading + MAX(28, [self simImageSize].width) + _config.imageToTextPadding : _config.directionalLayoutMargins.leading; }
