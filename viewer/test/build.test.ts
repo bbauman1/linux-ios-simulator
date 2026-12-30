@@ -46,3 +46,45 @@ test("a failure of an unknown kind still shows the lines that speak of an error"
   assert.equal(lastWords("[1/2] Compile\nstrange tool: Error 7\n[2/2] Link"), "strange tool: Error 7");
   assert.equal(lastWords("one\ntwo"), "one\ntwo");
 });
+
+test("a failure with a known way out says what to do instead of repeating the error", () => {
+  const file = report("/w/Shared/Secrets.swift: error: App/App: source file is missing", "/w");
+  assert.deepEqual(file.other, []);
+  assert.match(text(file, "/log"), /not there: Shared\/Secrets\.swift\./);
+  const pods = report("error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\nerror: script failed with exit code 1", "/w");
+  assert.deepEqual(pods.other, []);
+  assert.match(text(pods, "/log"), /pod install/);
+  const objc = report(`The compiler for Objective-C can't be downloaded yet. Apps that are all Swift work without it.
+Error: Blear contains Objective-C (Blur.m), and the compiler for it could not be set up. If the app can do without that code, try --keep-toolchain`, "/w");
+  assert.deepEqual(objc.other, []);
+  assert.match(text(objc, "/log"), /Blear contains Objective-C \(Blur\.m\), which needs another compiler\. The compiler for Objective-C can't be downloaded yet/);
+});
+
+test("errors inside a package are named after the package, and the advice fits them", () => {
+  const found = report("/x/apps/a/SourcePackages/.build/checkouts/MapCache/Sources/Disk.swift:60:3: error: cannot find 'UINT64_MAX' in scope", "/w");
+  assert.deepEqual(found.names[0]!.places, ["package MapCache: Sources/Disk.swift:60"]);
+  const said = text(found, "/log");
+  assert.match(said, /The package MapCache doesn't build here yet/);
+  assert.doesNotMatch(said, /To run the app without these/);
+});
+
+test("a long list is cut, and the whole one is in a file", () => {
+  const found = report(Array.from({ length: 30 }, (_, i) => `/w/A.swift:${i + 1}:1: error: cannot find 'name${i}' in scope`).join("\n"), "/w");
+  const short = text(found, "/log", "/problems.txt");
+  assert.match(short, /and 18 more\n[\s\S]*Every place: \/problems\.txt/);
+  assert.match(text(found, "/log", "", true), /name29/);
+});
+
+test("a build tool plugin is named only when names are missing", () => {
+  const warning = "/w/P: warning: package target 'Service' uses a build tool plugin, which is not run\n";
+  assert.match(text(report(`${warning}/w/P/A.swift:1:1: error: cannot find type 'Client' in scope`, "/w"), "/log"), /not run here yet, and Service uses one/);
+  assert.deepEqual(report(`${warning}/w/P/A.swift:1:1: error: missing return`, "/w").steps, []);
+});
+
+test("many missing files are cut in the short form only", () => {
+  const found = report(Array.from({ length: 60 }, (_, i) => `/w/Generated/Api/File${i}.swift: error: App/App: source file is missing`).join("\n"), "/w");
+  const short = text(found, "/log", "/problems.txt");
+  assert.doesNotMatch(short, /File59/);
+  assert.match(short, / and more\.\n[\s\S]*Every place: \/problems\.txt/);
+  assert.match(text(found, "/log", "", true), /File59\.swift\./);
+});
