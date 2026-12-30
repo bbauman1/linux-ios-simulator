@@ -51,17 +51,16 @@ extension _SIMDrawn {
             return options.contains(.initial) ? changes.prepend(self[keyPath: path]).eraseToAnyPublisher() : changes.eraseToAnyPublisher()
         }.eraseToAnyPublisher()
     }
-    @_disfavoredOverload
     public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
         let watched = Watched.of(self), object = watched.object
         nonisolated(unsafe) let context = context
         nonisolated(unsafe) var last = _drawnValue(self, path)
         func tell(_ o: AnyObject, _ now: Any?, _ old: Any?, _ observer: NSObject?) {
-            guard let observer = observer as? _SIMObject else { return }
+            guard let observer else { return }
             var change: [NSKeyValueChangeKey: Any] = [.kindKey: 1]
             if options.contains(.new) { change[.newKey] = now ?? NSNull() }
             if options.contains(.old) { change[.oldKey] = old ?? NSNull() }
-            observer.observeValue(forKeyPath: path, of: o, change: change, context: context)
+            _tellObserver(observer, path, o, change, context)
         }
         if options.contains(.initial) { tell(self, last, nil, observer) }
         let token = watched.watchers.add { [weak observer] in
@@ -74,7 +73,6 @@ extension _SIMDrawn {
         }
         watched.watchers.named.append((.init(object: observer), path, token))
     }
-    @_disfavoredOverload
     public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) {
         let w = Watched.of(self).watchers
         guard let i = w.named.lastIndex(where: { $0.observer.object === observer && $0.path == path }) else { return }

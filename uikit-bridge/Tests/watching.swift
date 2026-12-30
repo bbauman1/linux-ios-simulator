@@ -9,6 +9,22 @@ final class Watcher: UIViewController {
         if keyPath == "contentSize", let size = change?[.newKey] as? CGSize { seen.append(size.height) }
     }
 }
+// Derives from NSObject itself, and knows only that it watches one.
+private class Plain: NSObject {
+    let object: NSObject; var seen: [CGFloat] = []
+    init(_ o: NSObject) { object = o; super.init(); object.addObserver(self, forKeyPath: "contentSize", options: [.new], context: nil) }
+    deinit { object.removeObserver(self, forKeyPath: "contentSize") }
+    override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
+        guard object as? NSObject == self.object else { return super.observeValue(forKeyPath: keyPath, of: object, change: change, context: context) }
+        seen.append((change![.newKey] as! CGSize).height)
+    }
+}
+private final class Below: Plain {
+    var calls = 0
+    override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
+        calls += 1; super.observeValue(forKeyPath: keyPath, of: object, change: change, context: context)
+    }
+}
 final class Shy: UIWindow { override var canBecomeKey: Bool { false } }
 
 @main struct Test {
@@ -25,6 +41,10 @@ final class Shy: UIWindow { override var canBecomeKey: Bool { false } }
         scroll.addObserver(w, forKeyPath: "contentSize", options: [.new, .initial], context: nil)
         scroll.contentSize.height = 500; scroll.removeObserver(w, forKeyPath: "contentSize"); scroll.contentSize.height = 700
         precondition(w.seen == [1000, 500], "\(w.seen)")
+
+        let plain = Plain(scroll), below = Below(scroll); scroll.contentSize.height = 800
+        precondition(plain.seen == [800] && below.seen == [800] && below.calls == 1, "\(plain.seen) \(below.seen)")
+        NSObject().addObserver(plain, forKeyPath: "nothing", options: [], context: nil)
 
         let button = UIButton(type: .system); var states: [Bool] = []
         let kept = button.publisher(for: \.isHighlighted).sink { states.append($0) }

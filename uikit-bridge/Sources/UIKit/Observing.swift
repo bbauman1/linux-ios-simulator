@@ -77,16 +77,16 @@ extension _SIMWatched {
             return options.contains(.initial) ? changes.prepend(self[keyPath: path]).eraseToAnyPublisher() : changes.eraseToAnyPublisher()
         }.eraseToAnyPublisher()
     }
-    /// The observer is one of the app's classes that derives from a UIKit class, which is where it can override observeValue.
+    /// The observer is one of the app's classes, see _SIMKeyPathObserver.
     public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
         nonisolated(unsafe) let context = context
         var last = _watchedValue(path)
         let tell = { [weak self, weak observer] (now: Any?, old: Any?) in
-            guard let self, let observer = observer as? _SIMObject else { return }
+            guard let self, let observer else { return }
             var change: [NSKeyValueChangeKey: Any] = [.kindKey: 1]
             if options.contains(.new) { change[.newKey] = now ?? NSNull() }
             if options.contains(.old) { change[.oldKey] = old ?? NSNull() }
-            observer.observeValue(forKeyPath: path, of: self, change: change, context: context)
+            _tellObserver(observer, path, self, change, context)
         }
         if options.contains(.initial) { tell(last, nil) }
         let token = _watchers.add { [weak self] in
@@ -102,5 +102,38 @@ extension _SIMWatched {
     public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) {
         guard let i = _watchers.named.lastIndex(where: { $0.observer.object === observer && $0.path == path }) else { return }
         _watchers.named.remove(at: i).token.invalidate()
+    }
+}
+
+// MARK: Any object, by the name of a property
+
+/// An app's class that derives from NSObject itself. Linux Foundation has nothing there to override, so simrewrite adds this protocol
+/// where the app overrides `observeValue`. Classes that derive from UIKit's have a method to override.
+public protocol _SIMKeyPathObserver: NSObject {
+    func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?)
+}
+func _tellObserver(_ observer: NSObject, _ path: String, _ object: Any, _ change: [NSKeyValueChangeKey: Any], _ context: UnsafeMutableRawPointer?) {
+    if let o = observer as? _SIMObject { o.observeValue(forKeyPath: path, of: object, change: change, context: context) }
+    else if let o = observer as? any _SIMKeyPathObserver { o.observeValue(forKeyPath: path, of: object, change: change, context: context) }
+}
+nonisolated(unsafe) private var toldAbout: Set<String> = []
+private let tellingLock = NSLock()
+extension NSObject {
+    /// What simrewrite puts in place of `super.observeValue`. Apple's throws an exception, because nobody handled the change.
+    public func _simUnobserved(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {}
+    /// For code that only knows that it has an NSObject. UIKit's objects can be watched, and so can the players, web views and others that tell
+    /// their watchers. Swift on Linux can't see changes of any other object, such as one of the app's own classes.
+    @_disfavoredOverload
+    public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
+        if let o = self as? any _SIMWatched { return o.addObserver(observer, forKeyPath: path, options: options, context: context) }
+        if let o = self as? any _SIMDrawn { return o.addObserver(observer, forKeyPath: path, options: options, context: context) }
+        let name = "\(type(of: self)).\(path)"
+        tellingLock.lock(); let isNew = toldAbout.insert(name).inserted; tellingLock.unlock()
+        if isNew { FileHandle.standardError.write(Data("tapsim: changes of \(name) can't be watched with addObserver, because Swift on Linux has no key-value observing. The observer won't be called.\n".utf8)) }
+    }
+    @_disfavoredOverload
+    public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) {
+        if let o = self as? any _SIMWatched { return o.removeObserver(observer, forKeyPath: path, context: context) }
+        if let o = self as? any _SIMDrawn { return o.removeObserver(observer, forKeyPath: path, context: context) }
     }
 }

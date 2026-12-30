@@ -349,6 +349,18 @@ final class Rewriter: SyntaxVisitor {
                 }
             }
         }
+        // An observer by key path that derives from NSObject, where Linux Foundation has nothing to override.
+        if n.name.text == "observeValue", isOverride(n.modifiers), labels(n.signature.parameterClause) == ["forKeyPath", "of", "change", "context"],
+           let c = n.parent?.parent?.parent?.parent?.as(ClassDeclSyntax.self), let parents = c.inheritanceClause {
+            let here = path.joined(separator: "."), above = ancestors(here), base = module[above.last ?? here]?.parent ?? ""
+            if base == "NSObject" || base == "Foundation.NSObject", !above.contains(where: { module[$0]!.replaced.contains(swiftName("observeValue", ["forKeyPath", "of", "change", "context"])) }) {
+                for m in n.modifiers where m.name.text == "override" { blank(m) }
+                let end = parents.inheritedTypes.last!.endPositionBeforeTrailingTrivia.utf8Offset
+                edits.append((end..<end, ", UIKit._SIMKeyPathObserver"))
+                supers.append((n.id, "observeValue", "_simUnobserved"))
+                if !defaults.contains("import UIKit\n") { defaults += "import UIKit\n" }
+            }
+        }
         share(n)
         // Foundation for Linux compares numbers itself, so an app's own `<` for NSNumber (SwiftyJSON has one) is ambiguous. Foundation's stays.
         if n.name.text == "<", n.signature.parameterClause.parameters.map({ $0.type.trimmedDescription }) == ["NSNumber", "NSNumber"], n.parent?.parent?.parent?.is(SourceFileSyntax.self) == true {
