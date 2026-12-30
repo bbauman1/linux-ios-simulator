@@ -128,18 +128,18 @@ let recipes: [String: Recipe] = {
   all["CIGaussianBlur"] = Recipe([kCIInputRadiusKey: 10]) { f in f.image()?.blurred(f.number(kCIInputRadiusKey)) }
   all["CIBoxBlur"] = Recipe([kCIInputRadiusKey: 10]) { f in
     guard let image = f.image() else { return nil }
-    let reach = max(Int(f.number(kCIInputRadiusKey) / 2), 0), kernel = [Float](repeating: 1 / Float(2 * reach + 1), count: 2 * reach + 1), render = image.render
+    let reach = max((Int(f.number(kCIInputRadiusKey)) - 1) / 2, 0), kernel = [Float](repeating: 1 / Float(2 * reach + 1), count: 2 * reach + 1), render = image.render
     return CIImage(image.extent.insetBy(dx: -CGFloat(reach), dy: -CGFloat(reach))) { convolved(render($0.grown(reach)), kernel, $0) }
   }
   all["CIUnsharpMask"] = Recipe([kCIInputRadiusKey: 2.5, kCIInputIntensityKey: 0.5]) { f in
     guard let image = f.image() else { return nil }
     let amount = f.number(kCIInputIntensityKey), soft = image.clampedToExtent().blurred(f.number(kCIInputRadiusKey)).cropped(to: image.extent)
-    return image.blended(with: soft) { a, b in keepAlpha(a + (a - b) * amount, a.w).clamped(lowerBound: .zero, upperBound: .init(repeating: a.w)) }
+    return image.blended(with: soft) { a, b in keepAlpha(a + (a - b) * amount, a.w) }
   }
   all["CISharpenLuminance"] = Recipe([kCIInputSharpnessKey: 0.4, kCIInputRadiusKey: 1.69]) { f in
     guard let image = f.image() else { return nil }
     let amount = f.number(kCIInputSharpnessKey), soft = image.clampedToExtent().blurred(f.number(kCIInputRadiusKey)).cropped(to: image.extent)
-    return image.blended(with: soft) { a, b in let more = (brightness(a) - brightness(b)) * amount; return rgb(a) { min(max($0 + more, 0), a.w) } }
+    return image.blended(with: soft) { a, b in keepAlpha(a + (a - b) * amount, a.w) }
   }
   all["CIMorphologyMaximum"] = Recipe([kCIInputRadiusKey: 0]) { f in neighbours(f, Int(f.number(kCIInputRadiusKey))) { pointwiseMax($0, $1) } }
   all["CIMorphologyMinimum"] = Recipe([kCIInputRadiusKey: 0]) { f in neighbours(f, Int(f.number(kCIInputRadiusKey))) { pointwiseMin($0, $1) } }
@@ -271,7 +271,7 @@ let recipes: [String: Recipe] = {
       let all = render(area.grown(reach)); return Pixels(area) { all.near(middle($0, cx), middle($1, cy)) }
     }
   }
-  // How much each color changes from one pixel to the next, in both directions
+  // How much each color changes across the two diagonals of four pixels, squared and added, as Apple does it
   all["CIEdges"] = Recipe([kCIInputIntensityKey: 1]) { f in
     guard let image = f.image() else { return nil }
     let strength = f.number(kCIInputIntensityKey), render = image.render
@@ -279,9 +279,9 @@ let recipes: [String: Recipe] = {
       let all = render(area.grown(2))
       return Pixels(area) { px, py in
         let x = Float(px) + 0.5, y = Float(py) + 0.5
-        let a = all.near(x + 1, y + 1) - all.near(x, y), b = all.near(x + 1, y) - all.near(x, y + 1)
-        var edge = (a * a + b * b).squareRoot() * strength
-        edge = pointwiseMin(edge, .one); edge.w = all.near(x, y).w
+        let a = all.near(x + 1, y - 1) - all.near(x, y), b = all.near(x + 1, y) - all.near(x, y - 1)
+        var edge = (a * a + b * b) * strength
+        edge.w = all.near(x, y).w
         return edge
       }
     }

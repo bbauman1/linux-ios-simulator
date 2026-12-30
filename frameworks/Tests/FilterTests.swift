@@ -37,7 +37,7 @@ func close(_ a: SIMD4<Float>, _ b: SIMD4<Float>, _ by: Float = 0.01) -> Bool { l
     let counted = CIFilter.areaHistogram(); counted.inputImage = grey; counted.extent = grey.extent; counted.count = 10; counted.scale = 1; let bins = pixels(counted.outputImage, 10, 1); same(bins.map(\.x).firstIndex { $0 > 0.99 }, Int(light * 10), "all in one place"); same(bins.reduce(0) { $0 + $1.x }, 1, "shares")
     let ends = CIFilter.areaMinMax(); ends.inputImage = photo; ends.extent = photo.extent; let two = pixels(ends.outputImage, 2, 1); check(two[0].x < 0.02 && two[1].x > 0.95, "least and most \(two)")
     let mean = CIFilter.areaAverage(); mean.inputImage = grey; mean.extent = grey.extent; check(close(pixels(mean.outputImage, 1, 1)[0], .init(light, light, light, 1)), "average")
-    let row = CIFilter.rowAverage(); row.inputImage = photo; row.extent = photo.extent; same(row.outputImage?.extent, CGRect(x: 0, y: 0, width: 1, height: 100), "one pixel for each row")
+    let row = CIFilter.rowAverage(); row.inputImage = photo; row.extent = photo.extent; same(row.outputImage?.extent, CGRect(x: 0, y: 0, width: 100, height: 1), "one pixel for each row, lying flat")
     let split = CIFilter.colorThresholdOtsu(); split.inputImage = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 10, height: 10)).composited(over: grey); let halves = pixels(split.outputImage, 20, 1); same([halves[0].x, halves[19].x], [1, 0], "two halves")
     let ids = CIFilter.kMeans(); ids.inputImage = split.outputImage; ids.extent = grey.extent; ids.count = 2; ids.passes = 4; let shares = pixels(ids.outputImage, 2, 1).map(\.w).sorted(); check(abs(shares[0] - 0.25) < 0.01 && abs(shares[1] - 0.75) < 0.01, "two groups \(shares)")
     // Blend modes, on the light of the colors

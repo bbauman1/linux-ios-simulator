@@ -81,7 +81,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     let tone = CIImage(cgImage: picture(1, 1) { _, _ in [200, 100, 50, 255] })
     check(near(one(tone.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1])), [200, 100, 50, 255]), "nothing changed")
     let mono = one(tone.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])); check(mono[0] == mono[1] && mono[1] == mono[2], "no saturation \(mono)")
-    check(near(one(tone.applyingFilter("CIColorInvert")), [55, 155, 205, 255]), "inverted")
+    check(near(one(tone.applyingFilter("CIColorInvert")), [174, 240, 251, 255]), "inverted, in linear light as Apple does")
     check(near(one(tone.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 0])), [200, 100, 50, 255]), "no exposure")
     check(near(one(tone.applyingFilter("CIHueAdjust", parameters: [kCIInputAngleKey: 2 * Double.pi])), [200, 100, 50, 255]), "all the way round")
     let sepia = CIFilter.sepiaTone(); sepia.inputImage = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1)); sepia.intensity = 1

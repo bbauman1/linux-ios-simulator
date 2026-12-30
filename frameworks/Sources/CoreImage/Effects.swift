@@ -31,16 +31,26 @@ func addEffects(_ all: inout [String: Recipe]) {
   }
   all["CIDiscBlur"] = Recipe([kCIInputRadiusKey: 8]) { f in f.image().map { disc($0, f.number(kCIInputRadiusKey)) } }
   all["CIBokehBlur"] = Recipe([kCIInputRadiusKey: 20, "inputRingAmount": 0, "inputRingSize": 0.1, "inputSoftness": 1]) { f in f.image().map { disc($0, f.number(kCIInputRadiusKey), ring: f.number("inputRingAmount"), width: f.number("inputRingSize")) } }
+  // A bell curve along a line, three times as long as the radius on both sides
   all["CIMotionBlur"] = Recipe([kCIInputRadiusKey: 20, kCIInputAngleKey: 0]) { f in
-    let r = min(max(f.number(kCIInputRadiusKey), 0), 200), a = f.number(kCIInputAngleKey), n = Int(r.rounded(.up)), way = Spot(cos(a), sin(a)); if n == 0 { return f.image() }
-    return f.image()?.around(n + 1, grow: true) { all, x, y in
-      var out = SIMD4<Float>.zero, sum: Float = 0; for i in -n...n { let k = 1 - abs(Float(i)) / Float(n + 1); out += all.near(Float(x) + 0.5 + way.x * Float(i), Float(y) + 0.5 + way.y * Float(i)) * k; sum += k }; return out / sum
+    guard let image = f.image() else { return nil }
+    let r = min(max(f.number(kCIInputRadiusKey), 0), 200), a = f.number(kCIInputAngleKey), way = Spot(cos(a), sin(a)), n = Int((3 * r).rounded(.up)); if n == 0 { return image }
+    let weights = (-n...n).map { exp(-Float($0 * $0) / (2 * r * r)) }, sum = weights.reduce(0, +), render = image.render, wide = CGFloat((abs(way.x) * 3 * r).rounded(.up)), high = CGFloat((abs(way.y) * 3 * r).rounded(.up))
+    return CIImage(image.extent.insetBy(dx: -wide, dy: -high)) { area in
+      let all = render(area.grown(n + 1))
+      return Pixels(area) { x, y in
+        var out = SIMD4<Float>.zero; for i in -n...n { out += all.near(Float(x) + 0.5 + way.x * Float(i), Float(y) + 0.5 + way.y * Float(i)) * weights[i + n] }
+        return out / sum
+      }
     }
   }
+  // Mixed from pictures between the size it has and a larger one. The numbers fit a measurement of Apple's.
   all["CIZoomBlur"] = Recipe([kCIInputCenterKey: middle, "inputAmount": 20]) { f in
-    guard let image = f.image() else { return nil }; let c = f.spot(kCIInputCenterKey), amount = f.number("inputAmount") / 100, steps = 24
-    let parts = (0..<steps).map { i in let k = 1 / (1 + amount * Float(i) / Float(steps)); return image.warped { c + ($0 - c) * k } }.map(\.render)
-    return CIImage(image.extent) { area in var out = Pixels(area); for part in parts { let one = part(area); for i in out.data.indices { out.data[i] += one.data[i] / Float(steps) } }; return out }
+    guard let image = f.image() else { return nil }; let c = f.spot(kCIInputCenterKey), amount = max(f.number("inputAmount"), 0) / 100, steps = 24; if amount == 0 { return image }
+    let sizes = (0...steps).map { i in exp(-2.05 * amount * Float(i) / Float(steps)) }, weights = (0...steps).map { i -> Float in let t = Float(i) / Float(steps) - 0.5; return exp(-t * t / 0.46) * (i == 0 || i == steps ? 0.5 : 1) }, sum = weights.reduce(0, +)
+    let parts = sizes.map { k in image.warped { c + ($0 - c) * k }.render }, grow = CGFloat(exp(2.05 * amount)), e = image.extent, x = CGFloat(c.x), y = CGFloat(c.y)
+    let large = CGRect(x: x + (e.minX - x) * grow, y: y + (e.minY - y) * grow, width: e.width * grow, height: e.height * grow)
+    return CIImage(e.isInfinite ? e : e.union(large).integral) { area in var out = Pixels(area); for (part, w) in zip(parts, weights) { let one = part(area); for i in out.data.indices { out.data[i] += one.data[i] * (w / sum) } }; return out }
   }
   all["CIMaskedVariableBlur"] = Recipe([kCIInputRadiusKey: 5], images: [kCIInputImageKey, "inputMask"]) { f in
     // Mixed from four blurs, each twice as strong as the one before
@@ -62,7 +72,7 @@ func addEffects(_ all: inout [String: Recipe]) {
     }
   }
   all["CIMorphologyRectangleMaximum"] = box(false); all["CIMorphologyRectangleMinimum"] = box(true)
-  all["CIMorphologyGradient"] = Recipe([kCIInputRadiusKey: 5]) { f in let r = Int(f.number(kCIInputRadiusKey)); guard let big = neighbours(f, r, { pointwiseMax($0, $1) }), let small = neighbours(f, r, { pointwiseMin($0, $1) }) else { return nil }; return big.blended(with: small) { keepAlpha($0 - $1, $0.w) }.cropped(to: f.image()!.extent) }
+  all["CIMorphologyGradient"] = Recipe([kCIInputRadiusKey: 5]) { f in let r = Int(f.number(kCIInputRadiusKey)); guard let big = neighbours(f, r, { pointwiseMax($0, $1) }), let small = neighbours(f, r, { pointwiseMin($0, $1) }) else { return nil }; return big.blended(with: small) { keepAlpha(($0 - $1) / 2, $0.w) }.cropped(to: f.image()!.extent) }
   // Weights that the app gives, first the bottom left one
   func weights(_ name: String, _ w: Int, _ h: Int) {
     for colors in [false, true] {
@@ -79,7 +89,7 @@ func addEffects(_ all: inout [String: Recipe]) {
   func glow(_ dark: Bool) -> Recipe {
     Recipe([kCIInputRadiusKey: 10, kCIInputIntensityKey: 0.5]) { f in
       guard let image = f.image() else { return nil }; let k = f.number(kCIInputIntensityKey), soft = image.blurred(f.number(kCIInputRadiusKey))
-      return image.blended(with: soft) { v, s in dark ? .init(v.x - max(v.x - s.x, 0) * k, v.y - max(v.y - s.y, 0) * k, v.z - max(v.z - s.z, 0) * k, max(v.w, s.w * k)) : pointwiseMin(v + s * k * (1 - brightness(v) * 0.5), .one) }
+      return image.blended(with: soft) { v, s in let other = dark ? pointwiseMin(v, s) : pointwiseMax(v, s); return keepAlpha(v + (other - v) * k, dark ? v.w : v.w + (max(v.w, s.w) - v.w) * k) }
     }
   }
   all["CIBloom"] = glow(false); all["CIGloom"] = glow(true)
@@ -101,7 +111,11 @@ func addEffects(_ all: inout [String: Recipe]) {
 
   // Edges
   func edges(_ all: Pixels, _ x: Int, _ y: Int) -> Float { slope(all, x, y) { encoded(min(max(brightness($0), 0), 1)) }.length }
-  all["CISobelGradients"] = Recipe { f in f.image()?.inside(1) { all, x, y in let g = slope(all, x, y, brightness) / 4; return .init(g.x, g.y, 0, 1) } }
+  all["CISobelGradients"] = Recipe { f in f.image()?.inside(1) { all, x, y in
+    // The color that changes the most decides.
+    var g = slope(all, x, y) { $0.x }; for next in [slope(all, x, y) { $0.y }, slope(all, x, y) { $0.z }] where next.x * next.x + next.y * next.y > g.x * g.x + g.y * g.y { g = next }
+    return .init(g.x, g.y, 0, 1)
+  } }
   all["CIGaborGradients"] = Recipe { f in f.image()?.inside(2) { all, x, y in func v(_ i: Int, _ j: Int) -> Float { brightness(all.at(x + i, y + j)) }; return .init((v(1, 0) - v(-1, 0)) * 0.6 + (v(2, 0) - v(-2, 0)) * 0.2, (v(0, 1) - v(0, -1)) * 0.6 + (v(0, 2) - v(0, -2)) * 0.2, 0, 1) } }
   all["CIEdgeWork"] = Recipe([kCIInputRadiusKey: 3]) { f in
     guard let image = f.image() else { return nil }; let r = max(f.number(kCIInputRadiusKey), 0.1), wide = image.clampedToExtent(), one = wide.blurred(r * 0.5), two = wide.blurred(r)
