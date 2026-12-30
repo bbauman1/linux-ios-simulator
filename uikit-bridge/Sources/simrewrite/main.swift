@@ -88,6 +88,7 @@ func swiftName(_ base: String, _ labels: [String]) -> String { base + "(" + labe
 
 /// First pass: what every type in the module declares.
 final class Collector: SyntaxVisitor {
+    var optionals: [String: Bool] = [:]
     var types: [String: TypeInfo] = [:]
     var declared: Set<String> = []  // without those that are only extended
     var path: [String] = []
@@ -465,12 +466,24 @@ var copies: [String: String] = [:]
 var all: [String: TypeInfo] = [:]
 var declared: Set<String> = []
 var parsed: [(String, [UInt8], SourceFileSyntax, [String: TypeInfo])] = []
-for f in files {
+/// Does the same with each item, on all cores, and returns the results in order.
+func spread<T, R>(_ items: [T], _ work: (T) throws -> R) throws -> [R] {
+    var results = [Result<R, Error>?](repeating: nil, count: items.count)
+    results.withUnsafeMutableBufferPointer { slots in
+        nonisolated(unsafe) let slots = slots, items = items, work = work
+        DispatchQueue.concurrentPerform(iterations: items.count) { i in slots[i] = Result { try work(items[i]) } }
+    }
+    return try results.map { try $0!.get() }
+}
+for (f, text, tree, c) in try spread(files, { f in
     let text = try String(contentsOfFile: f, encoding: .utf8), tree = Parser.parse(source: text)
     let c = Collector(viewMode: .sourceAccurate)
     c.walk(tree)
+    return (f, text, tree, c)
+}) {
     parsed.append((f, Array(text.utf8), tree, c.types))
     declared.formUnion(c.declared)
+    optionals.merge(c.optionals) { $1 }
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.inherits = m.inherits || t.inherits
@@ -478,7 +491,7 @@ for f in files {
         all[name] = m
     }
 }
-for (f, bytes, tree, types) in parsed {
+let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? in
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")
     r.walk(tree)
@@ -505,10 +518,11 @@ for (f, bytes, tree, types) in parsed {
     if !more.isEmpty, !importsIt.isEmpty { more = more.replacingOccurrences(of: "\nimport UIKit\n", with: importsIt) }
     let brought = more.isEmpty ? importsIt : ""
     let result = text + more + brought
-    if Array(result.utf8) == bytes && !map.isEmpty { continue }
-    copies[f] = output + "/" + name
+    if Array(result.utf8) == bytes && !map.isEmpty { return nil }
     let path = URL(fileURLWithPath: output).appendingPathComponent(name)
     try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
     if (try? String(contentsOf: path, encoding: .utf8)) != result { try result.write(to: path, atomically: true, encoding: .utf8) }  // unchanged files keep their date
+    return (f, output + "/" + name)
 }
+for case let (f, copy)? in written { copies[f] = copy }
 if !map.isEmpty { try JSONEncoder().encode(copies).write(to: URL(fileURLWithPath: map)) }
