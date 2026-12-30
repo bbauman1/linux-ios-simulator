@@ -506,7 +506,6 @@ struct PresentationRoot<Content: View>: View {
     @State private var partial: Set<Int> = []
     @Environment(\.editing) private var editing
     @Environment(\.usesGlass) private var usesGlass
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }
         ZStack {
