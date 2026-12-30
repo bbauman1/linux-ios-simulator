@@ -75,6 +75,14 @@ extension Array: @retroactive _ObjectiveCBridgeable {
     let count = Int(source.count)
     var out: [Element] = []
     out.reserveCapacity(count)
+    if Element.self == AnyClass.self {  // Classes are objects, but the runtime's casts don't take one as a metatype.
+      for i in 0..<count {
+        let one = source.object(at: .init(i)) as AnyObject
+        guard object_getClass(one).map(class_isMetaClass) == true else { return nil }
+        out.append(unsafeBitCast(one, to: AnyClass.self) as! Element)
+      }
+      self = out; return
+    }
     for i in 0..<count {
       guard let element = Swift._conditionallyBridgeFromObjectiveC(source.object(at: .init(i)) as AnyObject, Element.self)
       else { return nil }
@@ -187,4 +195,16 @@ extension AnyHashable: @retroactive _ObjectiveCBridgeable {
 extension NSObject: @retroactive CustomStringConvertible, @retroactive CustomDebugStringConvertible {
   // GNUstep has no debugDescription in its headers.
   public var debugDescription: String { description }
+}
+
+// The initializers that Objective-C has take Swift's Set and Dictionary, so Apple's Foundation adds these.
+extension NSSet {
+  @nonobjc public convenience init(set anSet: __shared NSSet) {
+    self.init(set: anSet as! Set<AnyHashable>)
+  }
+}
+extension NSDictionary {
+  @nonobjc public convenience init(dictionary otherDictionary: __shared NSDictionary) {
+    self.init(dictionary: otherDictionary as! [AnyHashable: Any])
+  }
 }
