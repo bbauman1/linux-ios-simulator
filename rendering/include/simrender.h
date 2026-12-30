@@ -540,7 +540,8 @@ typedef enum {
     // Liquid Glass (UIGlassEffect, glassEffect(_:in:)), over whatever is behind this layer's rounded bounds. It draws its own
     // rim light, outline and shadow, and nothing else is needed on the layer. Contents and sublayers go on top.
     // Works under scaling and translation. Under rotation or in a recorded context it falls back to a plain translucent fill.
-    // Put opacity on the glass layer itself, not on a layer above it: glass in a faded group cannot see the screen.
+    // In a layer that is masked, blurred, recoloured or blended as a whole, glass cannot see the screen. Fading one is fine: then
+    // the layers in it fade one by one.
     SR_GLASS,               // 1: SR_GLASS_NONE
     SR_GLASS_DARK,          // 1: 0. 1: dark appearance (regular glass). See sr_layer_glass_luminance.
     SR_GLASS_TINT,          // 4: clear (off). UIGlassEffect.tintColor

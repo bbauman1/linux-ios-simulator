@@ -121,6 +121,8 @@ struct Renderer {
     double time;
     const Frame *frame = nullptr;  // set if the canvas is a frame's
     bool in_glass_container = false;
+    // Opacity of the layers around that did not get a group of their own, because glass inside a group cannot see the screen.
+    float fade = 1;
 
     static SkPath shape(const Presentation &p, double inset = 0) {
         SkPathBuilder b;
@@ -352,14 +354,14 @@ struct Renderer {
 
     // ---- glass
     struct Glass { GlassStyle style; float alpha; std::vector<GlassShape> shapes; std::vector<SkRRect> plain; };
+    static float opacity_of(const Presentation &p) { return (float)std::clamp(p.num(SR_OPACITY), 0.0, 1.0); }
     // Adds this layer's glass to the group with the same style. `m` maps the layer to the device.
-    static void add_glass(std::vector<Glass> &groups, const Presentation &p, const SkMatrix &m, float spacing) {
+    static void add_glass(std::vector<Glass> &groups, const Presentation &p, const SkMatrix &m, float spacing, float alpha) {
         SkRect r = m.mapRect(p.bounds());
         if (r.isEmpty()) return;
         float scale = std::sqrt(std::fabs(m.getScaleX() * m.getScaleY()));
         SrColor t = p.color(SR_GLASS_TINT);
         GlassStyle s{(int)p.num(SR_GLASS), p.num(SR_GLASS_DARK) != 0, sk(t), scale, spacing};
-        float alpha = (float)std::clamp(p.num(SR_OPACITY), 0.0, 1.0);
         Glass *g = nullptr;
         for (auto &x : groups) if (x.style == s && x.alpha == alpha) g = &x;
         if (!g) { groups.push_back({s, alpha, {}, {}}); g = &groups.back(); }
@@ -369,14 +371,21 @@ struct Renderer {
             g->shapes.push_back(glass_arrow(r, (int)a[0], m.mapPoint({(float)a[1], (float)a[1]}), (float)a[2], scale));
         }
     }
-    void collect_glass(std::vector<Glass> &groups, const SrLayer *l, const Presentation &p, const SkMatrix &m, float spacing) {
+    void collect_glass(std::vector<Glass> &groups, const SrLayer *l, const Presentation &p, const SkMatrix &m, float spacing, float alpha) {
         for (auto &c : l->children) {
             Presentation q(c.get(), time);
             if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) <= 0 || q.num(SR_GLASS_SPACING) > 0) continue;
             SkMatrix n = m * to_parent(q, &p).asM33();
-            if (q.num(SR_GLASS) && n.isScaleTranslate()) add_glass(groups, q, n, spacing);
-            collect_glass(groups, c.get(), q, n, spacing);
+            if (q.num(SR_GLASS) && n.isScaleTranslate()) add_glass(groups, q, n, spacing, alpha * opacity_of(q));
+            collect_glass(groups, c.get(), q, n, spacing, alpha * opacity_of(q));
         }
+    }
+    bool holds_glass(const SrLayer *l) const {
+        for (auto &c : l->children) {
+            Presentation q(c.get(), time);
+            if (!q.num(SR_HIDDEN) && (q.num(SR_GLASS) || holds_glass(c.get()))) return true;
+        }
+        return false;
     }
     void draw_glass_groups(const SrLayer *l, const std::vector<Glass> &groups) {
         for (size_t i = 0; i < groups.size(); i++) {
@@ -406,22 +415,23 @@ struct Renderer {
     }
     void draw_own_glass(const SrLayer *l, const Presentation &p) {
         SkMatrix m = canvas->getLocalToDeviceAs3x3();
+        const float alpha = opacity_of(p) * fade;
         if (p.num(SR_GLASS_SPACING) > 0) {
             std::vector<Glass> groups;
-            if (p.num(SR_GLASS) && m.isScaleTranslate()) add_glass(groups, p, m, (float)p.num(SR_GLASS_SPACING));
-            collect_glass(groups, l, p, m, (float)p.num(SR_GLASS_SPACING));
+            if (p.num(SR_GLASS) && m.isScaleTranslate()) add_glass(groups, p, m, (float)p.num(SR_GLASS_SPACING), alpha);
+            collect_glass(groups, l, p, m, (float)p.num(SR_GLASS_SPACING), alpha);
             draw_glass_groups(l, groups);
         } else if (p.num(SR_GLASS)) {
             if (m.isScaleTranslate()) {
                 if (in_glass_container) return;  // drawn with its container
                 std::vector<Glass> one;
-                add_glass(one, p, m, 0);
+                add_glass(one, p, m, 0, alpha);
                 draw_glass_groups(l, one);
             } else {
                 SkPaint paint;
                 paint.setAntiAlias(true);
                 GlassStyle s{(int)p.num(SR_GLASS), p.num(SR_GLASS_DARK) != 0, sk(p.color(SR_GLASS_TINT)), 1, 0};
-                paint.setColor4f(plain_glass(s, (float)std::clamp(p.num(SR_OPACITY), 0.0, 1.0)));
+                paint.setColor4f(plain_glass(s, alpha));
                 canvas->drawPath(shape(p), paint);
             }
         }
@@ -488,7 +498,7 @@ struct Renderer {
 
     // Draws in the layer's own coordinates; the canvas is already placed.
     void draw_layer(const SrLayer *l, const Presentation &p) {
-        float opacity = (float)std::clamp(p.num(SR_OPACITY), 0.0, 1.0);
+        float opacity = opacity_of(p) * fade;
         // Before any group starts, because a group begins empty.
         if (p.num(SR_GLASS) || p.num(SR_GLASS_SPACING) > 0) draw_own_glass(l, p);
         bool container = in_glass_container;
@@ -503,6 +513,10 @@ struct Renderer {
         bool group = (opacity < 1 && parts > 1) || blend != SR_BLEND_NORMAL || blur > 0 || matrix || l->mask;
         // Inside a group there is no backdrop to see, so a fade draws it first.
         bool early = group && !l->mask && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL;
+        // With glass further inside, everything fades by itself.
+        if (early && holds_glass(l)) group = early = false;
+        const float around = fade;
+        fade = group ? 1 : opacity;
         if (early) draw_backdrop(p, opacity);
         if (group) {
             SkPaint paint;
@@ -522,7 +536,7 @@ struct Renderer {
         SkPath cast;
         if (shadow) {
             SrColor c = p.color(SR_SHADOW_COLOR);
-            c.a *= std::clamp(p.num(SR_SHADOW_OPACITY), 0.0, 1.0);
+            c.a *= std::clamp(p.num(SR_SHADOW_OPACITY), 0.0, 1.0) * opacity;
             auto &o = p.get(SR_SHADOW_OFFSET);
             float sigma = (float)std::max(0.0, p.num(SR_SHADOW_RADIUS));
             if (simple_shadow(l, p, &cast)) {
@@ -563,6 +577,7 @@ struct Renderer {
         }
         if (group) canvas->restore();
         in_glass_container = container;
+        fade = around;
     }
 
     void draw(const SrLayer *l, const Presentation *parent) {
