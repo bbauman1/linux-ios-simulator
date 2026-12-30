@@ -1,15 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 426,
-   "branch": "frameworks/system-modules",
-   "sha": "93f9b18256c11c3e0833f2fddf9fb82af5c6a94a",
-   "title": "Every iOS framework has its names; widgets, CarPlay, NFC, migrations and Apple's true constants",
-   "since": 1798655063.7523274,
-   "ok": "93f9b18256c11c3e0833f2fddf9fb82af5c6a94a",
-   "on": "9e79e01b33d2f216d62f42cb079b478fcbc5d7c9"
-  },
-  {
    "pr": 484,
    "branch": "glass/speed",
    "sha": "bc042a154e808d979a78b191e5e26d46e0e9c377",
@@ -63,7 +54,8 @@
   "462": "it conflicts with main in uikit/src/UICellState.m, uikit/src/UISplitViewController.m. Merge origin/main into your branch, commit, and run this again",
   "480": "it conflicts with main in uikit/src/SIMViewer.m. Merge origin/main into your branch, commit, and run this again",
   "482": "it conflicts with main in uikit/src/SIMViewer.m, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "460": "it conflicts with main in uikit/tests/main.m, xcode-build/Sources/SimBuildCore/PackageLoader.swift, xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again"
+  "460": "it conflicts with main in uikit/tests/main.m, xcode-build/Sources/SimBuildCore/PackageLoader.swift, xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again",
+  "426": "it conflicts with main in compiler/overlay/build-frameworks.py, frameworks/Sources/simd/Double.swift, xcode-build/Sources/simbuild/SimBuild.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "several machines",
@@ -77,7 +69,7 @@
    490
   ],
   "since": 1798656415.9817047,
-  "beat": 1798656956.7138011
+  "beat": 1798656958.8795624
  },
  "limit": 8,
  "runs": [
@@ -134,20 +126,6 @@
    ],
    "since": 1798656952.251792,
    "beat": 1798656952.251792
-  },
-  {
-   "by": "d247747f",
-   "kind": "train",
-   "prs": [
-    426,
-    484
-   ],
-   "shas": [
-    "93f9b18256c11c3e0833f2fddf9fb82af5c6a94a",
-    "bc042a154e808d979a78b191e5e26d46e0e9c377"
-   ],
-   "since": 1798656954.3250086,
-   "beat": 1798656954.3250086
   },
   {
    "by": "bc917c66",
