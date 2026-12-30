@@ -77,6 +77,14 @@
    "title": "Keep one copy of a wallpaper that slides and shows in several places",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nPages that slide with a wallpaper are drawn faster. A small picture stretched over the screen is scaled once and kept, and while it moves the copy goes to whole pixels. But when the wallpaper shows in more than one place of the page, as behind message bubbles or under a soft edge, the second place in the same frame counted as \"it stands still\". Then a new full-screen copy was scaled for that exact place, in every frame.\n\nFor large images, only earlier frames count now. That also makes all strips of a frame decide alike.\n\nMeasured with a large chat app, four cores, iPhone 17: each of those copies took 4 to 9 ms of a frame. The first 15 frames of the page sliding in took 33 to 37 ms on average, now 23 to 31 (a few runs each, they vary).\n\nTest: `sliding_wallpaper` in the renderer's tests, which fails without the change.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798664069.9554956
+  },
+  {
+   "pr": 482,
+   "branch": "uikit/core",
+   "sha": "2ef9ac4d96b313859d8f2096c22e4a8f2ad28445",
+   "title": "Settings that survive, apps that leave and come back, picking many rows, terminals, and what libraries' example apps needed",
+   "body": "- Fix: what a Swift app wrote to `UserDefaults` was lost when it ended, because Swift's Foundation for Linux only writes it to disk when an app calls `synchronize()`. It is now saved about 0.1 s after each change, and before the app ends.\n- `tapsim stop` and relaunching first send a UIKit app to the background, as leaving it does on iOS, and wait up to a second for its background tasks. The keys `background` and `foreground` do it without ending the app. `beginBackgroundTask` and `backgroundTimeRemaining` follow.\n- Lists and collection views: pick many rows by dragging two fingers, or one over the circles while editing, with the delegate methods for it.\n- Controls that apps make themselves: menus on touch down, `menuAttachmentPoint(for:)`, previews, `.menuActionTriggered`.\n- Fix: `contextMenuInteraction(_:previewForHighlightingMenuWithConfiguration:)` had a wrong name in Swift, so an app's own preview was never asked for.\n- Members of segmented controls, switches, search bars, sheets, tab bar looks and navigation items. Some are only kept, as uikit/README.md says.\n- For SwiftTerm: the rest of `UIKeyboardHIDUsage`, `.roundedRect`, `UIPointerRegionRequest.modifiers`, `UIPointerStyle(shape:)`, and `as CTFont` and `as UIFont` between the two kinds of font, also through a typealias. The font's weight is kept.\n- For terminals (SwiftTerm draws, scrolls, takes keys and follows the keyboard): fonts and attributes read back from laid out text, scroll views that tell an app's own `contentOffset`, and pages tied to `keyboardLayoutGuide` that resize with nothing else changing.\n- Fix: two attributed texts with the same content had different hashes in Swift, which crashed dictionaries that use them as keys. The same for ordered sets, regular expressions and three more classes.\n- `@IBInspectable` properties and `@objc` methods in an extension of a UIKit class are now found by storyboards and by name, and an `@objc` property that an app adds to UIView can be overridden in its other extensions (SkeletonView).\n- A page with an `inputAccessoryView` that can be first responder becomes it by itself, as on iOS. Its bar stays while a text view inside it has the focus, and grows with its contents (InputBarAccessoryView).\n- Standard icons such as `UIImage.checkmark`, `bouncesVertically`, `stopScrollingAndZooming()` and other members of scroll views.\n- From the review: picking many rows starts at the row where the fingers came down, and a control's menu keeps the configuration that the control gave.\n\nChecked before the last merge of main, whose conflicts (stop signal, rewriter rule for properties in extensions, test lists) were solved afterwards: all UIKit tests on iOS 18 and 27, 48 of the 49 Swift tests (web.swift hangs on main too: its delegate refuses the address that its last step loads), the names tests with stock Swift, a small app that saves a counter when it is stopped, and the example apps of SwiftTerm, SkeletonView, InputBarAccessoryView, PanModal, Parchment and SwiftMessages.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798664290.2777452
   }
  ],
  "refused": {
@@ -86,8 +94,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798664287.9557006,
-  "beat": 1798664287.9557009
+  "since": 1798664294.5885217,
+  "beat": 1798664294.588522
  },
  "limit": 8,
  "runs": [
