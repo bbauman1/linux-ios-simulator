@@ -43,6 +43,19 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
         #expect(view["subviews"]?[2]?["constraints"]?[0]?["multiplier"] == .int(3))
     }
 
+    @Test func controllersPlaceTheirBars() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).xib").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        try """
+        <document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" targetRuntime="iOS.CocoaTouch"><objects><tabBarController id="top">
+        <tabBar key="tabBar" contentMode="scaleToFill" id="bar"><rect key="frame" x="0.0" y="0.0" width="1000" height="1000"/><color key="tintColor" red="1" green="0" blue="0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/></tabBar>
+        </tabBarController></objects></document>
+        """.write(toFile: path, atomically: true, encoding: .utf8)
+        let bar = try #require(try NibCompiler.compile(path, moduleName: "App").0?["objects"]?[0]?["properties"]?["tabBar"]?["configure"]?["properties"])
+        #expect(bar["frame"] == nil)
+        #expect(bar["tintColor"] != nil)
+    }
+
     @Test func compilesAXIB() throws {
         let (output, warnings) = try NibCompiler.compile(fixtures + "/App/Badge.xib", moduleName: "Boards")
         #expect(warnings.isEmpty)

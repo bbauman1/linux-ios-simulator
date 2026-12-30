@@ -49,7 +49,7 @@ public func CGAffineTransformEqualToTransform(_ a: CGAffineTransform, _ b: CGAff
 public func __CGPointEqualToPoint(_ a: CGPoint, _ b: CGPoint) -> Bool { a == b }
 public func __CGSizeEqualToSize(_ a: CGSize, _ b: CGSize) -> Bool { a == b }
 public let kCGBitmapByteOrder16Host = CGBitmapInfo.byteOrder16Little, kCGBitmapByteOrder32Host = CGBitmapInfo.byteOrder32Little
-public typealias CGPathApplierFunction = (UnsafeMutableRawPointer?, UnsafePointer<CGPathElement>) -> Void
+public typealias CGPathApplierFunction = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CGPathElement>) -> Void
 
 // The numbers mean nothing beyond this app
 extension CGColor: _CFTyped { public static var _cfTypeID: CFTypeID { 301 }; public class var typeID: CFTypeID { 301 } }

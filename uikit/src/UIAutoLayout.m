@@ -43,7 +43,37 @@ typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideOffset, GuideSafeArea, GuideM
 @end
 
 static UIView *ViewOf(id item) { return [item isKindOfClass:[UILayoutGuide class]] ? ((UILayoutGuide *)item).owningView : item; }
-static UIView *RootOf(UIView *v) { while (v.superview) v = v.superview; return v; }
+static UIView *TopOf(UIView *v) { for (UIView *p; (p = v.superview);) v = p; return v; }
+// Whether the view, which has no constraints of its own, grows with a superview that has some.
+static BOOL Grows(UIView *v) {
+  UIViewAutoresizing m = v.autoresizingMask;
+  if (!(m & (UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight))) return NO;
+  SIMLayoutState *up = v.superview.simLayoutIfLoaded;
+  return up && !up->_translates;
+}
+// A view with a frame of its own is solved alone with all that is in it, up to the next such views, unless constraints reach into it
+// from outside. So a new cell doesn't have the whole window solved again.
+BOOL SIMSolveWhole;  // for a test: always the whole window
+static BOOL IsRoot(UIView *v) {
+  if (!v.superview) return YES;
+  if (SIMSolveWhole) return NO;
+  SIMLayoutState *s = v.simLayoutIfLoaded;
+  return (!s || (s->_translates && !s->_crossed)) && !Grows(v);
+}
+static UIView *RootOf(UIView *v) { while (!IsRoot(v)) v = v.superview; return v; }
+static BOOL UsesLayout(UIView *v) {
+  if (v.simLayoutIfLoaded) return YES;
+  for (UIView *c in v.subviews) if (UsesLayout(c)) return YES;
+  return NO;
+}
+static void MarkRoot(UIView *r) {
+  r.simLayout->_dirty = YES;
+  UIView *top = r;
+  for (UIView *v = r; v; v = v.superview) { v.simWaits = YES; top = v; }
+  top.simLayout->_changes++;
+  top.simInsetsMoved = YES;
+  [top setNeedsLayout];
+}
 
 #pragma mark Per-view state
 
@@ -75,7 +105,7 @@ static UIView *RootOf(UIView *v) { while (v.superview) v = v.superview; return v
  @public
   NSMapTable<UIView *, NSValue *> *_safe, *_margins;  // the insets that this pass took views to have
 }
-- (instancetype)initWithRoot:(UIView *)root width:(Expr *)w height:(Expr *)h solver:(SIMSolver *)s {
+- (instancetype)initWithRoot:(UIView *)root at:(CGPoint)at width:(Expr *)w height:(Expr *)h solver:(SIMSolver *)s {
   if ((self = [super init])) {
     _solver = s;
     _root = root;
@@ -84,7 +114,7 @@ static UIView *RootOf(UIView *v) { while (v.superview) v = v.superview; return v
     _content = [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsObjectPointerPersonality valueOptions:NSPointerFunctionsStrongMemory capacity:4];
     _safe = [NSMapTable strongToStrongObjectsMapTable];
     _margins = [NSMapTable strongToStrongObjectsMapTable];
-    Box b = {Constant(0), Constant(0), *w, *h};
+    Box b = {Constant(at.x), Constant(at.y), *w, *h};
     [self store:b for:root in:_boxes];
   }
   return self;
@@ -227,7 +257,10 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
   if (size < 0) return;  // UIViewNoIntrinsicMetric
   e.c -= size;
   [self add:e rel:SIM_LE priority:[v contentHuggingPriorityForAxis:axis]];
-  [self add:e rel:SIM_GE priority:[v contentCompressionResistancePriorityForAxis:axis]];
+  UILayoutPriority keep = [v contentCompressionResistancePriorityForAxis:axis];
+  // Text that can wrap gives way to required widths, even when its own is required too.
+  if (axis == UILayoutConstraintAxisHorizontal && v.simWrapsText) keep = MIN(keep, UILayoutPriorityRequired - 1);
+  [self add:e rel:SIM_GE priority:keep];
 }
 // A scroll view's content starts at its own corner; the scroll offset doesn't take part.
 - (Box)content:(UIView *)v {
@@ -307,7 +340,7 @@ static BOOL Directional(NSLayoutAttribute a) { return a == NSLayoutAttributeLead
 static void Collect(UIView *v, NSMutableArray *constraints, NSMutableArray<UIView *> *views) {
   SIMLayoutState *s = v.simLayoutIfLoaded;
   if (s) { [views addObject:v]; [constraints addObjectsFromArray:s->_constraints]; }
-  for (UIView *c in v.subviews) Collect(c, constraints, views);
+  for (UIView *c in v.subviews) if (!IsRoot(c)) Collect(c, constraints, views);
 }
 /// Returns the views taking part, with everything added and solved.
 - (NSArray<UIView *> *)run {
@@ -337,20 +370,47 @@ static void Collect(UIView *v, NSMutableArray *constraints, NSMutableArray<UIVie
 }
 @end
 
-static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return round(v * s) / s; }
+// Halfway goes up, also where the sums before it have lost their last digit.
+static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return floor(v * s + 0.5 + 1e-6) / s; }
 
+// Insets that a solution depends on.
+@interface SIMReadInsets : NSObject { @public __weak UIView *_view; BOOL _margins; UIEdgeInsets _used, _seen; }
+@end
+@implementation SIMReadInsets
+- (UIEdgeInsets)now { UIView *v = _view; return !v ? _seen : _margins ? v.simEffectiveMargins : v.safeAreaInsets; }
+@end
+@interface UIView ()
+- (void)simSolve;
+@end
 @implementation UIView (SIMLayoutEngine)
 - (SIMLayoutState *)simLayout {
   if (!self.simLayoutIfLoaded) self.simLayoutIfLoaded = [SIMLayoutState new];
   return self.simLayoutIfLoaded;
 }
 - (void)simMarkLayoutDirty {
-  UIView *r = RootOf(self);
-  r.simLayout->_dirty = YES;
-  r.simLayout->_changes++;
-  [r setNeedsLayout];
+  UIView *r = RootOf(self), *up = self.superview;
+  MarkRoot(r);
+  SIMLayoutState *s = self.simLayoutIfLoaded;
+  if (r == self && up && s && s->_used) MarkRoot(RootOf(up));  // constraints outside may name it too
 }
-- (NSUInteger)simLayoutChanges { return RootOf(self).simLayout->_changes; }
+- (void)simLayoutJoined:(UIView *)v {
+  if (!UsesLayout(v)) return;
+  if (!IsRoot(v)) { [self simMarkLayoutDirty]; return; }
+  // What was solved before still holds, wherever the view is now. Only its insets may be others.
+  SIMLayoutState *s = v.simLayoutIfLoaded;
+  if (!s || !s->_alone || s->_dirty) { MarkRoot(v); }
+  UIView *top = self;
+  for (UIView *p = self; p; p = p.superview) { if (v.simWaits) p.simWaits = YES; if (v.simReads) p.simReads = YES; top = p; }
+  if (v.simReads) top.simInsetsMoved = YES;
+  if (v.simReads || v.simWaits) [top setNeedsLayout];
+}
+- (void)simLayoutMaskChanged {
+  SIMLayoutState *up = self.superview.simLayoutIfLoaded;
+  if (!up || up->_translates || !UsesLayout(self)) return;
+  MarkRoot(RootOf(self.superview));
+  if (IsRoot(self)) MarkRoot(self);
+}
+- (NSUInteger)simLayoutChanges { return TopOf(self).simLayout->_changes; }
 - (UIEdgeInsets)simEffectiveMargins {
   UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
   return MarginsIn(self, self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? up.simEffectiveMargins : UIEdgeInsetsZero);
@@ -360,25 +420,76 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (CGFloat)simLastBaseline { UIView *v = self.viewForLastBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : self.bounds.size.height - CGRectGetMaxY([self convertRect:v.bounds fromView:v]) + v.simLastBaseline; }
 - (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last { return NO; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w { return NO; }
+- (BOOL)simWrapsText { return NO; }
 
 static void UpdateConstraints(UIView *v) {
-  for (UIView *c in v.subviews) UpdateConstraints(c);
+  for (UIView *c in v.subviews) if (!IsRoot(c)) UpdateConstraints(c);
   [v updateConstraintsIfNeeded];
 }
-/// Solves from the root if anything changed. Each view then moves its own
+static BOOL Near(UIEdgeInsets a, UIEdgeInsets b) { return fabs(a.top - b.top) < 0.1 && fabs(a.left - b.left) < 0.1 && fabs(a.bottom - b.bottom) < 0.1 && fabs(a.right - b.right) < 0.1; }
+static void Read(NSMapTable<UIView *, NSValue *> *used, BOOL margins, NSMutableArray<SIMReadInsets *> *into) {
+  for (UIView *v in used) {
+    SIMReadInsets *r = [SIMReadInsets new];
+    r->_view = v; r->_margins = margins; r->_used = [used objectForKey:v].UIEdgeInsetsValue; r->_seen = r.now;
+    [into addObject:r];
+  }
+}
+static void LookAtInsets(UIView *v) {
+  if (!v.simReads) return;
+  SIMLayoutState *s = v.simLayoutIfLoaded;
+  BOOL changed = NO;
+  if (s) for (SIMReadInsets *r in s->_read) {
+    UIEdgeInsets now = r.now;
+    if (Near(now, r->_seen)) continue;
+    r->_seen = now;
+    changed |= !Near(now, r->_used);  // the solution may have known it before the views moved
+  }
+  if (changed && IsRoot(v)) MarkRoot(v);
+  for (UIView *c in v.subviews) LookAtInsets(c);
+}
+static void SolveInside(UIView *v) {
+  if (!v.simWaits) return;
+  v.simWaits = NO;
+  SIMLayoutState *s = v.simLayoutIfLoaded;
+  if (s && s->_dirty) { if (IsRoot(v)) [v simSolve]; else s->_dirty = NO; }
+  for (UIView *c in v.subviews) SolveInside(c);
+}
+/// Solves what changed in the window. Each view then moves its own
 /// subviews in layoutSubviews, so animating layoutIfNeeded works.
 - (void)simSolveIfNeeded {
-  UIView *root = RootOf(self);
-  SIMLayoutState *rs = root.simLayoutIfLoaded;
-  if (!rs || !rs->_dirty) return;
+  UIView *top = TopOf(self);
+  for (int i = 0; i < 4 && (top.simWaits || top.simInsetsMoved); i++) {
+    if (top.simInsetsMoved) { top.simInsetsMoved = NO; if (top.window) LookAtInsets(top); }
+    SolveInside(top);
+  }
+}
+// Edges round to whole pixels of the window, so how far a root lies between two pixels counts.
+static CGPoint OffPixel(UIView *root) {
+  CGPoint at = CGPointZero;
+  for (UIView *v = root, *up; (up = v.superview); v = up) { CGPoint o = v.frame.origin; at.x += o.x; at.y += o.y; }
+  at.x -= Pixel(at.x); at.y -= Pixel(at.y);
+  return CGPointMake(fabs(at.x) < 1e-6 ? 0 : at.x, fabs(at.y) < 1e-6 ? 0 : at.y);
+}
+- (void)simInsetsMayMove { TopOf(self).simInsetsMoved = YES; }
+- (void)simLookAtPlace {
+  SIMLayoutState *s = self.simLayoutIfLoaded;
+  if (!s || !s->_alone || s->_dirty || !self.superview) return;
+  CGPoint now = OffPixel(self);
+  if ((fabs(now.x - s->_between.x) > 1e-3 || fabs(now.y - s->_between.y) > 1e-3) && IsRoot(self)) MarkRoot(self);
+}
+- (void)simSolve {
+  UIView *root = self;
+  SIMLayoutState *rs = root.simLayout;
   UpdateConstraints(root);
+  BOOL moved = NO;
+  CGPoint at = rs->_between = OffPixel(root);
   // Again when a label that wraps learns its width, or a view with margins leaves the bars' area.
   NSMapTable *safe = nil, *margins = nil;
   for (int round = 0; round < 4; round++) {
     rs->_dirty = NO;
     SIMSolver *solver = SIMSolverCreate();
     Expr w = Constant(root.bounds.size.width), h = Constant(root.bounds.size.height);
-    SIMLayoutPass *pass = [[SIMLayoutPass alloc] initWithRoot:root width:&w height:&h solver:solver];
+    SIMLayoutPass *pass = [[SIMLayoutPass alloc] initWithRoot:root at:at width:&w height:&h solver:solver];
     if (safe) { pass->_safe = safe; pass->_margins = margins; }
     NSArray<UIView *> *views = [pass run];
     BOOL again = NO;
@@ -386,6 +497,7 @@ static void UpdateConstraints(UIView *v) {
       if (!v.translatesAutoresizingMaskIntoConstraints) again |= [v simSetLayoutWidth:[pass rectOf:v].size.width];
     again |= [pass insetsMoved];
     safe = pass->_safe; margins = pass->_margins;
+    for (UIView *v in views) v.simLayout->_alone = v == root;
     if (!again || round == 3)
       for (UIView *v in views) {
         SIMLayoutState *s = v.simLayout;
@@ -400,11 +512,17 @@ static void UpdateConstraints(UIView *v) {
         CGFloat x1 = Pixel(CGRectGetMaxX(mine)) - Pixel(p.origin.x), y1 = Pixel(CGRectGetMaxY(mine)) - Pixel(p.origin.y);
         s->_solved = CGRectMake(x0, y0, MAX(0, x1 - x0), MAX(0, y1 - y0));
         s->_hasSolved = YES;
-        if (![v simIsAt:s->_solved]) [v.superview setNeedsLayout];
+        if (![v simIsAt:s->_solved]) { moved = YES; [v.superview setNeedsLayout]; }
       }
     SIMSolverFree(solver);
     if (!again) break;
   }
+  rs->_alone = YES;
+  NSMutableArray *read = safe.count || margins.count ? [NSMutableArray new] : nil;
+  if (read) { Read(safe, NO, read); Read(margins, YES, read); }
+  rs->_read = read;
+  if (read) for (UIView *v = root; v; v = v.superview) v.simReads = YES;
+  if (moved) TopOf(root).simInsetsMoved = YES;
 }
 - (BOOL)simIsAt:(CGRect)f {
   CGSize s = self.bounds.size;
@@ -578,14 +696,25 @@ Y(firstBaselineAnchor, NSLayoutAttributeFirstBaseline)
 Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsZero; }
 - (BOOL)translatesAutoresizingMaskIntoConstraints { SIMLayoutState *s = self.simLayoutIfLoaded; return !s || s->_translates; }
-- (void)setTranslatesAutoresizingMaskIntoConstraints:(BOOL)t { self.simLayout->_translates = t; [self simMarkLayoutDirty]; }
+- (void)setTranslatesAutoresizingMaskIntoConstraints:(BOOL)t {
+  SIMLayoutState *s = self.simLayout;
+  if (t != s->_translates) MarkRoot(RootOf(self));  // before and after, because this can make it one that is solved alone
+  s->_translates = t;
+  [self simMarkLayoutDirty];
+  if (t) for (UIView *c in self.subviews) if (IsRoot(c) && c.simLayoutIfLoaded) MarkRoot(c);
+}
 - (NSArray *)constraints { SIMLayoutState *s = self.simLayoutIfLoaded; return s ? [s->_constraints copy] : @[]; }
 - (void)addConstraint:(NSLayoutConstraint *)c {
   if (c->_holder == self) return;
   [c->_holder removeConstraint:c];
   [self.simLayout->_constraints addObject:c];
   c->_holder = self;
-  for (UIView *v in @[ ViewOf(c.firstItem) ?: self, ViewOf(c.secondItem) ?: self ]) v.simLayout->_used = YES;
+  for (id item in @[ c.firstItem ?: self, c.secondItem ?: self ]) {
+    UIView *v = ViewOf(item);
+    v.simLayout->_used = YES;
+    // The views between are no longer solved alone. For a guide, that includes the view that has it.
+    if (v != self) for (UIView *p = item == v ? v.superview : v; p && p != self; p = p.superview) p.simLayout->_crossed = YES;
+  }
   [self simMarkLayoutDirty];
 }
 - (BOOL)hasAmbiguousLayout { return NO; }
@@ -679,7 +808,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   for (int round = 0; round < 3; round++) {
     SIMSolver *s = SIMSolverCreate();
     Expr w = Variable(SIMSolverNewVariable(s)), h = Variable(SIMSolverNewVariable(s));
-    SIMLayoutPass *p = [[SIMLayoutPass alloc] initWithRoot:self width:&w height:&h solver:s];
+    SIMLayoutPass *p = [[SIMLayoutPass alloc] initWithRoot:self at:CGPointZero width:&w height:&h solver:s];
     [p add:w rel:SIM_GE priority:1000];
     [p add:h rel:SIM_GE priority:1000];
     Expr we = w, he = h;

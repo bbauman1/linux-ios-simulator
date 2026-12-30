@@ -1,7 +1,11 @@
 // The part of Core Foundation that Objective-C apps use beside Foundation. Clean room, from public documentation.
 // Every CF object is the Foundation object of the same kind, so bridging casts cost nothing. Allocators are ignored.
 #pragma once
+#ifdef __OBJC__
 #import <Foundation/Foundation.h>
+#else
+#include <CoreFoundation/CFWithoutObjC.h>
+#endif
 #include <CoreFoundation/CFCGTypes.h>
 #include <stdbool.h>
 
@@ -119,8 +123,10 @@ CF_EXPORT CFStringRef CFCopyDescription(CFTypeRef o) CF_RETURNS_RETAINED;
 #define CFBridgingRetain(o) ((__bridge_retained CFTypeRef)(o))
 #define CFBridgingRelease(o) ((__bridge_transfer id)(CFTypeRef)(o))
 #else
+#ifdef __OBJC__
 CF_INLINE CFTypeRef CFBridgingRetain(id o) { return (CFTypeRef)[o retain]; }
 CF_INLINE id CFBridgingRelease(CFTypeRef o) { return [(id)o autorelease]; }
+#endif
 #endif
 
 CF_EXPORT const CFTimeInterval kCFAbsoluteTimeIntervalSince1970, kCFAbsoluteTimeIntervalSince1904;
@@ -142,6 +148,8 @@ CF_EXPORT CFStringRef CFStringCreateWithBytes(CFAllocatorRef a, const UInt8 *byt
 CF_EXPORT CFStringRef CFStringCreateCopy(CFAllocatorRef a, CFStringRef s) CF_RETURNS_RETAINED;
 CF_EXPORT CFIndex CFStringGetLength(CFStringRef s);
 CF_EXPORT UniChar CFStringGetCharacterAtIndex(CFStringRef s, CFIndex i);
+/// The number of characters that fit. `used` gets the number of bytes, also without a buffer. What the encoding lacks becomes `loss`, or ends it when that is 0.
+CF_EXPORT CFIndex CFStringGetBytes(CFStringRef s, CFRange range, CFStringEncoding e, UInt8 loss, Boolean external, UInt8 *buffer, CFIndex size, CFIndex *used);
 CF_EXPORT Boolean CFStringGetCString(CFStringRef s, char *buffer, CFIndex size, CFStringEncoding e);
 CF_EXPORT CFComparisonResult CFStringCompare(CFStringRef a, CFStringRef b, CFStringCompareFlags flags);
 CF_EXPORT CFStringEncoding CFStringConvertNSStringEncodingToEncoding(unsigned long e);
@@ -315,6 +323,7 @@ CF_EXPORT CFTypeRef CFStringTokenizerCopyCurrentTokenAttribute(CFStringTokenizer
 #pragma clang arc_cf_code_audited end
 
 // Core Graphics functions that take CF types. CoreGraphics.h itself only knows Foundation.
+#ifdef __OBJC__
 #import <CoreGraphics/CoreGraphics.h>
 #define CGDataProviderCreateWithCFData(d) CGDataProviderCreateWithNSData((__bridge NSData *)(CFDataRef)(d))
 #define CGDataProviderCopyData(p) ((__bridge_retained CFDataRef)CGDataProviderCopyNSData(p))
@@ -322,6 +331,7 @@ CF_EXPORT CFTypeRef CFStringTokenizerCopyCurrentTokenAttribute(CFStringTokenizer
 static inline __attribute__((overloadable)) CF_RETURNS_RETAINED CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef space, CFArrayRef colors, const CGFloat *locations) {
   return CGGradientCreateWithColors(space, (__bridge NSArray *)colors, locations);
 }
+#endif
 #pragma clang arc_cf_code_audited begin
 /// Takes the names below, or any ICU transform.
 CF_EXPORT Boolean CFStringTransform(CFMutableStringRef s, CFRange *range, CFStringRef transform, Boolean reverse);

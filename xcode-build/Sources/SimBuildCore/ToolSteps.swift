@@ -357,7 +357,16 @@ public enum ToolSteps {
     static let cameraFile: String? = ProcessInfo.processInfo.environment["SIM_CAMERA"].flatMap { ["", "allow", "deny"].contains($0) ? nil : $0 }
     /// Many apps leave their camera out of simulators with `#if targetEnvironment(simulator)`. While there is one, files that use a
     /// camera are built as for a device.
-    static func isAboutCamera(_ text: String) -> Bool { text.contains("targetEnvironment(simulator)") && (text.contains("AVCapture") || text.contains("CVMetalTexture")) }
+    static func isAboutCamera(_ text: String) -> Bool {
+        guard text.contains("targetEnvironment(simulator)") else { return false }
+        // Whatever handles the camera's pictures has to agree on how they are read, so all files with pixel buffers count.
+        if ["AVCapture", "CVMetalTexture", "cvMetalTexture", "CVPixelBuffer", "CVImageBuffer", "CMSampleBuffer"].contains(where: text.contains) { return true }
+        // A list of pages, for example, that leaves out the one for the camera: the word stands right beside the condition.
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        return lines.indices.contains { line in
+            lines[line].contains("targetEnvironment(simulator)") && lines[max(0, line - 2)...min(lines.count - 1, line + 3)].contains { $0.contains("camera") || $0.contains("Camera") }
+        }
+    }
 
     /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
     /// os_unfair_lock behind that question would lose the lock: we do have it, so the answer in such a file is yes.

@@ -39,5 +39,6 @@ extension Toolchain {
     private static func isObjectiveC(_ path: String) -> Bool {
         guard ["m", "mm"].contains(path.pathExtension), let text = readText(path) else { return false }
         return text.contains(#/@(implementation|interface|protocol|autoreleasepool|class|selector|import)\b/#)
+            || text.contains(#/#import\s*<(Foundation|UIKit)\//#)  // functions that send messages
     }
 }

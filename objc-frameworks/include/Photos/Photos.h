@@ -210,7 +210,7 @@ FOUNDATION_EXPORT CGSize const PHImageManagerMaximumSize;
 @property(nonatomic, readonly) CGSize size;
 + (PHLivePhotoRequestID)requestLivePhotoWithResourceFileURLs:(NSArray<NSURL *> *)fileURLs placeholderImage:(nullable UIImage *)image targetSize:(CGSize)targetSize contentMode:(PHImageContentMode)contentMode resultHandler:(void (^)(PHLivePhoto *_Nullable livePhoto, NSDictionary *info))resultHandler;
 @end
-/// Every request answers with no picture and an error in the info dictionary.
+/// Pictures come from the folder in SIM_PHOTOS. Requests for films and Live Photos answer with an error in the info dictionary.
 @interface PHImageManager : NSObject
 + (PHImageManager *)defaultManager;
 - (PHImageRequestID)requestImageForAsset:(PHAsset *)asset targetSize:(CGSize)targetSize contentMode:(PHImageContentMode)contentMode options:(nullable PHImageRequestOptions *)options resultHandler:(void (^)(UIImage *_Nullable result, NSDictionary *_Nullable info))resultHandler;
