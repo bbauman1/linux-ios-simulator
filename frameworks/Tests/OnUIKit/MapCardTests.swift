@@ -55,6 +55,8 @@ struct NoText: TextEngine { func measure(_ text: ResolvedText, in proposal: Prop
     soon("the scale: \(texts(controls))") { controls.advance(to: Date().timeIntervalSinceReferenceDate); _ = controls.render(); return texts(controls).contains("Scale") }
     func place(_ name: String) -> CGRect? { func all(_ e: AccessibilityElement) -> [AccessibilityElement] { [e] + e.children.flatMap(all) }; return controls.accessibilityElements().flatMap(all).first { $0.label == name }.map { CGRect(x: $0.frame[0], y: $0.frame[1], width: $0.frame[2], height: $0.frame[3]) } }
     same(texts(controls).filter { $0 == "Recenter" }.count, 1, "an app's own control shows once"); check((place("Scale")?.midX ?? 999) < 196 && (place("Recenter")?.midX ?? 0) > 196, "the scale is on the other side: \(place("Scale") as Any), \(place("Recenter") as Any)")
+    for _ in 0..<50 { controls.advance(to: Date().timeIntervalSinceReferenceDate); _ = controls.render(); RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }  // the map's picture comes
+    same(controls.unsettledUpdates, 0, "it comes to rest")
     check(abs((place("3D")?.minY ?? 0) - (place("Recenter")?.maxY ?? 0)) < 30, "no gap: \(place("3D") as Any)")
     // Two fingers
     var camera: MapCamera?

@@ -307,14 +307,29 @@ extension MKMapViewDelegate {
   // MARK: Annotations
 
   open func addAnnotation(_ annotation: any MKAnnotation) { addAnnotations([annotation]) }
-  open func addAnnotations(_ new: [any MKAnnotation]) { annotations += new; clustersAreOld = true; if started { show(new) }; setNeedsLayout() }
+  open func addAnnotations(_ new: [any MKAnnotation]) {
+    for case let point as MKPointAnnotation in new {
+      point.listeners[ObjectIdentifier(self)] = { [weak self, weak point] in
+        if Thread.isMainThread { MainActor.assumeIsolated { if let point { self?.moved(point) } } } else { DispatchQueue.main.async { if let point { self?.moved(point) } } }
+      }
+    }
+    annotations += new; clustersAreOld = true; if started { show(new) }; setNeedsLayout() }
   open func removeAnnotation(_ annotation: any MKAnnotation) {
     annotations.removeAll { $0 === annotation }
     clustersAreOld = true
     drop(annotation)
     setNeedsLayout()
   }
+  /// The app gave it another place. Inside of an animation, its view travels there.
+  private func moved(_ point: MKPointAnnotation) {
+    guard let view = views[ObjectIdentifier(point)], projection.size == bounds.size else { return }
+    let p = projection.point(point.coordinate)
+    view.center = CGPoint(x: p.x + view.centerOffset.x, y: p.y + view.centerOffset.y)
+    clustersAreOld = clustersAreOld || view.clusteringIdentifier != nil
+    setNeedsLayout()
+  }
   private func drop(_ annotation: any MKAnnotation) {
+    (annotation as? MKPointAnnotation)?.listeners[ObjectIdentifier(self)] = nil
     if selectedAnnotations.contains(where: { $0 === annotation }) { selectedAnnotations.removeAll { $0 === annotation }; callout.isHidden = true }
     guard let view = views.removeValue(forKey: ObjectIdentifier(annotation)) else { return }
     view.removeFromSuperview(); view.cluster = nil; view.isHidden = false
@@ -570,17 +585,20 @@ extension MKMapViewDelegate {
     let old = markers; findMarkers(); if markers != old { refresh() }
     layOutControls()
   }
-  private var markers: [Scene.Marker] = [], boxes: [ObjectIdentifier: Scene.Marker] = [:]
+  private var markers: [Scene.Marker] = [], boxes: [ObjectIdentifier: Scene.Marker?] = [:]
   /// Where names of the map leave room. This only changes with the annotations, not while the map moves or while one of them is selected or dragged.
+  /// Those that travel over the map get no room, because each step would draw the map again: they are nil in `boxes`.
   private func findMarkers() {
     let seen = (annotations + clusters).lazy.compactMap { [views] a in views[ObjectIdentifier(a)].map { (a, $0) } }.filter { a, view in !(a is MKUserLocation) && view.cluster == nil }
-    var new: [ObjectIdentifier: Scene.Marker] = [:], list: [Scene.Marker] = []
+    var new: [ObjectIdentifier: Scene.Marker?] = [:], list: [Scene.Marker] = []
     for (annotation, view) in seen {
-      let id = ObjectIdentifier(annotation), marker: Scene.Marker
-      if let old = boxes[id], view.isSelected || view.dragState != .none { marker = old } else {
+      let id = ObjectIdentifier(annotation), before = boxes[id], marker: Scene.Marker
+      if case .some(.none) = before { new[id] = .some(nil); continue }
+      if case .some(.some(let old)) = before, view.isSelected || view.dragState != .none { marker = old } else {
         let size = view.bounds.size, corner = CGPoint(x: view.centerOffset.x - size.width / 2, y: view.centerOffset.y - size.height / 2), whole = CGRect(origin: corner, size: size)
         marker = .init(annotation.coordinate, (view as? MKMarkerAnnotationView)?.titleFrame.map { whole.union($0.offsetBy(dx: corner.x, dy: corner.y)) } ?? whole)
       }
+      if case .some(.some(let old)) = before, !(annotation is MKClusterAnnotation), old.at != marker.at { new[id] = .some(nil); continue }
       new[id] = marker; list.append(marker)
       if list.count > Scene.mostMarkers { list = []; break }
     }

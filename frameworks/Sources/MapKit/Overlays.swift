@@ -39,7 +39,9 @@ open class MKShape: NSObject, @unchecked Sendable {
   public override init() {}
 }
 open class MKPointAnnotation: MKShape, MKAnnotation, @unchecked Sendable {
-  open var coordinate: CLLocationCoordinate2D
+  open var coordinate: CLLocationCoordinate2D { didSet { for tell in listeners.values { tell() } } }
+  /// The maps that it is on, which move its view along.
+  var listeners: [ObjectIdentifier: () -> Void] = [:]
   public override init() { coordinate = .init() }
   public init(coordinate: CLLocationCoordinate2D) { self.coordinate = coordinate }
   public init(coordinate: CLLocationCoordinate2D, title: String?, subtitle: String?) {

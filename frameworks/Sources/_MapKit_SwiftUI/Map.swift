@@ -115,6 +115,8 @@ public struct MapCameraBounds: Sendable {
     isWaiting = true
     DispatchQueue.main.async { MainActor.assumeIsolated { self.isWaiting = false; self.objectWillChange.send() } }
   }
+  /// Where markers stand. Nil for those that travel over the map: each step would draw it again, so names leave them no room.
+  var places: [AnyHashable: SIMD2<Double>?] = [:]
   private func pictureCame() {
     guard let picture = feed.picture, picture !== drawn else { return }
     drawn = picture
@@ -368,15 +370,20 @@ struct MapStage: View, Animatable {
   /// Where names of the map leave room.
   private var markers: [MapKit.Scene.Marker] {
     guard marks.count <= MapKit.Scene.mostMarkers else { return [] }
+    var places: [AnyHashable: SIMD2<Double>?] = [:]
+    defer { model.places = places }
     return marks.compactMap { mark in
       guard case .view(let place, let anchor, _) = mark.kind else { return nil }
       // How large an app's own view is isn't known here, so only its middle counts.
       var box = CGRect(x: -24 * anchor.x, y: -24 * anchor.y, width: 24, height: 24)
       if mark.title != nil {
         if anchor == .bottom { box = CGRect(x: -14, y: -34, width: 28, height: 34) }
-        if !mark.hidesTitle { let room = Self.room(mark.words); box = box.union(CGRect(x: -room.width / 2, y: 2, width: room.width, height: room.height)) }
+        if !mark.hidesTitle { let room = Self.room(mark.words); box = box.union(CGRect(x: -room.width / 2, y: 2, width: room.width, height: room.height + (anchor == .bottom ? 0 : 16))) }
       }
-      return .init(place, box)
+      let marker = MapKit.Scene.Marker(place, box)
+      if let before = model.places[mark.id], before != marker.at { places[mark.id] = .some(nil); return nil }
+      places[mark.id] = marker.at
+      return marker
     }
   }
   @ViewBuilder private func layer(_ image: Image?, _ projection: Projection) -> some View {

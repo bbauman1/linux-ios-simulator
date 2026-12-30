@@ -97,7 +97,7 @@ import Foundation
     /// How often each view type's body ran. For tests.
     var bodyCounts: [ObjectIdentifier: Int] = [:]
     /// Updates that gave up because views kept changing state. For tests.
-    private(set) var unsettledUpdates = 0
+    public private(set) var unsettledUpdates = 0
     func bodyCount<V: View>(_ type: V.Type) -> Int { bodyCounts[ObjectIdentifier(type)] ?? 0 }
 
     public init(size: CGSize, safeAreaInsets: EdgeInsets = EdgeInsets(), textEngine: any TextEngine = EstimatedTextEngine(),

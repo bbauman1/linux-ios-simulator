@@ -123,6 +123,8 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
     func hasRome() -> Bool { own.tapped(at: spot); defer { own.tapped(at: CGPoint(x: 3, y: 3)) }; return own.selectedAnnotations.first is MKMapFeatureAnnotation }
     own.isUserInteractionEnabled = false; check(hasRome(), "there before"); own.addAnnotation(pin)
     own.delegate = nil; soon("room for the marker") { own.layoutIfNeeded(); own.view(for: pin)?.isHidden = true; return !hasRome() }
+    let before = own.view(for: pin)!.center.x; pin.coordinate.longitude += 0.05; check(own.view(for: pin)!.center.x > before + 3, "the marker moves along"); pin.coordinate.longitude -= 0.0499
+    soon("not for one that travels") { own.layoutIfNeeded(); own.view(for: pin)?.isHidden = true; return hasRome() }
     own.removeAnnotation(pin); soon("and back again") { own.layoutIfNeeded(); return hasRome() }
     finish("MapKitTests")
   }

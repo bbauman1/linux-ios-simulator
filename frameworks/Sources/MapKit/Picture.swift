@@ -16,11 +16,13 @@ import UIKit
   /// Where an app's markers stand: names of the map leave them room.
   public var markers: [Marker] = []
   public struct Marker: Hashable, Sendable {
-    let at: MKMapPoint, box: CGRect
+    private let x: Double, y: Double
+    let box: CGRect
+    public var at: SIMD2<Double> { SIMD2(x, y) }
     /// The box is around the place, in points.
-    public init(_ place: CLLocationCoordinate2D, _ box: CGRect) { at = MKMapPoint(place); self.box = box }
-    public static func == (a: Self, b: Self) -> Bool { a.at.x == b.at.x && a.at.y == b.at.y && a.box == b.box }
-    public func hash(into hasher: inout Hasher) { hasher.combine(at.x); hasher.combine(at.y) }
+    public init(_ place: CLLocationCoordinate2D, _ box: CGRect) { let p = MKMapPoint(place); x = p.x; y = p.y; self.box = box }
+    public static func == (a: Self, b: Self) -> Bool { a.x == b.x && a.y == b.y && a.box == b.box }
+    public func hash(into hasher: inout Hasher) { hasher.combine(x); hasher.combine(y) }
   }
   /// With more than these, they would leave no names, and take long.
   public static let mostMarkers = 500
@@ -158,7 +160,8 @@ private struct Lens {
   func add(_ part: [SIMD2<Float>], closed: Bool, to path: CGMutablePath) {
     if isLarge { for piece in cut(part, closed: closed) { write(piece, closed: closed, to: path) } } else { write(part, closed: closed, to: path) }
   }
-  private var isLarge: Bool { abs(across.x) + abs(across.y) > 3000 }
+  /// Shapes that reach far out of the picture take several times as long to draw.
+  private var isLarge: Bool { abs(across.x) + abs(across.y) > 1000 }
   private func write(_ part: [SIMD2<Float>], closed: Bool, to path: CGMutablePath) {
     if projection.pitch == 0 {
       // Points that fall together are left out: tiles hold more detail than small scales show. Not at the edges of the tile, where
@@ -495,7 +498,7 @@ struct Painter {
   // MARK: Names
 
   private func paintNames(_ c: CGContext, _ spots: inout [Spot]) {
-    var writer = Writing(size: size, halo: palette.halo, context: c, taken: scene.markers.map { let p = projection.point($0.at); return $0.box.offsetBy(dx: p.x, dy: p.y) })
+    var writer = Writing(size: size, halo: palette.halo, context: c, taken: scene.markers.map { let p = projection.point(MKMapPoint(x: $0.at.x, y: $0.at.y)); return $0.box.offsetBy(dx: p.x, dy: p.y) })
     let local = zoom >= 9 && !grounds.isEmpty
     struct Name { var order: Double, feature: Feature, at: CGPoint, world: SIMD2<Double> }
     func keep(_ name: Name, _ box: CGRect?, _ kind: Spot.Kind) {
