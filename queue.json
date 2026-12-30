@@ -1,6 +1,15 @@
 {
  "waiting": [
   {
+   "pr": 460,
+   "branch": "xcode-build/libraries",
+   "sha": "7ee76d3b62817860116f5fea6f08258453f5b192",
+   "title": "Build tool plugins of packages, XcodeGen and CocoaPods modules, and what more open source apps need",
+   "since": 1798657112.4983747,
+   "ok": "7ee76d3b62817860116f5fea6f08258453f5b192",
+   "on": "e845014e7749a87f53c9ca5a621a2ba9bf2356ff"
+  },
+  {
    "pr": 462,
    "branch": "ipad/ios27",
    "sha": "a37971ae77d8dd885293f1becdf8511cda989608",
@@ -35,15 +44,6 @@
    "since": 1798657307.6317804,
    "ok": "a3b6edd3485f1ffc967bd34d4a5dc5b5369746a7",
    "on": "df01bd883753fd230b960462754c38df71db5fbf"
-  },
-  {
-   "pr": 460,
-   "branch": "xcode-build/libraries",
-   "sha": "7ee76d3b62817860116f5fea6f08258453f5b192",
-   "title": "Build tool plugins of packages, XcodeGen and CocoaPods modules, and what more open source apps need",
-   "since": 1798657112.4983747,
-   "ok": "7ee76d3b62817860116f5fea6f08258453f5b192",
-   "on": "e845014e7749a87f53c9ca5a621a2ba9bf2356ff"
   },
   {
    "pr": 492,
