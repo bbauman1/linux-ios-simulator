@@ -483,9 +483,29 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
     guard let (reader, frames) = Media.start("ffmpeg", c.arguments(url, from: start, length: length)) else { throw AVError(.decoderNotFound) }
     process = reader
     var encoder: (Process, FileHandle)?, pipe: Int32 = -1, n = 0, ok = true
-    defer { reader.terminate(); c.stop(); if pipe >= 0 { close(pipe) } }
+    // Reading, making frames and handing them to the encoder go on side by side, each a few frames ahead.
+    let read = Belt<Data>(3), made = Belt<(CVPixelBuffer, PixelKind, Int32)>(3), sending = DispatchGroup(), sent = _Sent(frames), count = c.bytes
+    Thread.detachNewThread { while let data = Media.read(sent.value, count), read.put(data) {}; read.end() }
+    sending.enter()
+    Thread.detachNewThread {
+      defer { sending.leave() }
+      while let (b, k, pipe) = made.take() {
+        let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b), count = k.bytes(w, h)
+        func all(_ p: UnsafeRawPointer) -> Bool {
+          var at = 0
+          while at < count { let sent = send(pipe, p + at, count - at, Int32(MSG_NOSIGNAL)); if sent > 0 { at += sent } else if sent == 0 || errno != EINTR { return false } }
+          return true
+        }
+        let ok: Bool
+        if !CVPixelBufferIsPlanar(b), CVPixelBufferGetBytesPerRow(b) * h == count {
+          CVPixelBufferLockBaseAddress(b, .readOnly); ok = CVPixelBufferGetBaseAddress(b).map { all($0) } ?? false; CVPixelBufferUnlockBaseAddress(b, .readOnly)
+        } else { let packed = UnsafeMutableRawPointer.allocate(byteCount: count, alignment: 64); k.copy(b, packed, into: false); ok = all(packed); packed.deallocate() }
+        if !ok { made.stop() }
+      }
+    }
+    defer { reader.terminate(); c.stop(); read.stop(); made.stop(); if pipe >= 0 { shutdown(pipe, Int32(SHUT_RDWR)); sending.wait(); close(pipe) } }
     do {
-      while status != .cancelled, let data = Media.read(frames, c.bytes) {
+      while status != .cancelled, let data = read.take() {
         guard let b = try c.frame(data, at: start + Double(n) / c.rate) else { throw AVError(.exportFailed) }
         guard let k = PixelKind.of(CVPixelBufferGetPixelFormatType(b)) else { throw AVError(.exportFailed) }
         let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b)
@@ -511,23 +531,20 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
           encoder = Media.start("ffmpeg", a, input: other); try? other.close()
           guard encoder != nil else { throw AVError(.encoderNotFound) }
         }
-        var bytes = Data(count: k.bytes(w, h)); bytes.withUnsafeMutableBytes { k.copy(b, $0.baseAddress!, into: false) }
-        ok = bytes.withUnsafeBytes { p in
-          var at = 0
-          while at < p.count { let sent = send(pipe, p.baseAddress! + at, p.count - at, Int32(MSG_NOSIGNAL)); if sent > 0 { at += sent } else if sent == 0 || errno != EINTR { return false } }
-          return true
-        }
+        ok = made.put((b, k, pipe))
         guard ok else { break }
         n += 1
         if length.isFinite, length > 0 { progress = Float(min(0.99, Double(n) / c.rate / length)) }
       }
-      if pipe >= 0 { shutdown(pipe, Int32(SHUT_WR)) }
+      if status == .cancelled { made.stop() } else { made.end() }
+      if pipe >= 0 { if status == .cancelled { shutdown(pipe, Int32(SHUT_RDWR)) }; sending.wait(); shutdown(pipe, Int32(SHUT_WR)) }
+      ok = ok && !made.stopped
       if let (p, out) = encoder { _ = out.readDataToEndOfFile(); p.waitUntilExit(); ok = ok && p.terminationStatus == 0 } else { ok = false }
       if status == .cancelled { throw AVError(.operationCancelled) }
       guard ok else { throw AVError(.exportFailed) }
       progress = 1; status = .completed
     } catch {
-      if pipe >= 0 { close(pipe); pipe = -1 }
+      made.stop(); if pipe >= 0 { shutdown(pipe, Int32(SHUT_RDWR)); sending.wait(); close(pipe); pipe = -1 }
       encoder?.0.terminate(); encoder?.0.waitUntilExit()
       if encoder != nil { try? FileManager.default.removeItem(at: to) }  // begun here: it didn't exist before
       throw error

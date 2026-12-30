@@ -62,7 +62,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
   /// The first piece of media says what the track is like.
   fileprivate var first: AVAssetTrack? { parts.lazy.compactMap(\.track).first }
   /// Where the track is in the file that is made
-  override var stream: Int { asset?._tracks.firstIndex { $0 === self } ?? 0 }
+  override var stream: Int { asset?._tracks.filter { ($0 as? AVCompositionTrack)?.parts.isEmpty == false }.firstIndex { $0 === self } ?? 0 }  // tracks without parts aren't in it
   open override var trackID: CMPersistentTrackID { id }
   open override var mediaType: AVMediaType { kind }
   open override var naturalSize: CGSize { first?.naturalSize ?? .zero }
@@ -106,7 +106,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
     let k = d.seconds / r.duration.seconds, last = parts.lastIndex { $0.target.start >= r.start && $0.target.end <= r.end }
     var used = CMTime.zero
     for (i, p) in parts.enumerated() where p.target.start >= r.start && p.target.end <= r.end {
-      let long = i == last ? d - used : CMTimeMultiplyByFloat64(p.target.duration, multiplier: k)
+      let long = i == last && p.target.end == r.end ? d - used : CMTimeMultiplyByFloat64(p.target.duration, multiplier: k)
       used = used + long; parts[i] = p.moved(to: CMTimeRange(start: p.target.start, duration: long))
     }
     close()

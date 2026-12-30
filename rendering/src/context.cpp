@@ -149,10 +149,41 @@ static sk_sp<SkImage> in_srgb(sk_sp<SkImage> i) {
 }
 SrImage *sr_image_copy_from_display_p3(const SrImage *i) { return i ? wrap_image(in_srgb(i->image->reinterpretColorSpace(display_p3())), i->scale) : nullptr; }
 SrImage *sr_image_copy_with_scale(const SrImage *i, double scale) { return i ? wrap_image(i->image, scale) : nullptr; }
+// Many PNG files say sRGB in an old way: a gamma of 1 / 2.2 (gAMA) and the primaries of sRGB (cHRM). iOS draws those as they
+// are. Skia takes the gamma at its word and makes dark parts darker. Returns where the first chunk after the header begins
+// in such a file, or 0.
+static size_t old_srgb(const uint8_t *p, size_t length) {
+    if (length < 33 || std::memcmp(p, "\x89PNG\r\n\x1a\n", 8)) return 0;
+    const auto number = [&](size_t at) { return (uint32_t)p[at] << 24 | (uint32_t)p[at + 1] << 16 | (uint32_t)p[at + 2] << 8 | p[at + 3]; };
+    bool gamma = false;
+    for (size_t at = 33; at + 12 <= length;) {
+        const size_t size = number(at);
+        const auto is = [&](const char *name) { return !std::memcmp(p + at + 4, name, 4); };
+        if (size > length - at - 12 || is("IDAT")) break;
+        if (is("iCCP") || is("sRGB") || is("cICP")) return 0;
+        if (is("gAMA") && size == 4) {
+            if (std::abs((double)number(at + 8) - 45455) > 100) return 0;
+            gamma = true;
+        }
+        if (is("cHRM") && size == 32) {
+            static const int primaries[8] = {31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000};
+            for (int i = 0; i < 8; i++) if (std::abs((double)number(at + 8 + 4 * i) - primaries[i]) > 100) return 0;
+        }
+        at += size + 12;
+    }
+    return gamma ? 33 : 0;
+}
 std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
     static const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(), SkJpegDecoder::Decoder(), SkWebpDecoder::Decoder()};
-    return SkCodec::MakeFromData(SkData::MakeWithCopy(data, length), decoders);
+    sk_sp<SkData> bytes;
+    if (const size_t at = old_srgb((const uint8_t *)data, length)) {
+        static const uint8_t srgb[13] = {0, 0, 0, 1, 's', 'R', 'G', 'B', 0, 0xAE, 0xCE, 0x1C, 0xE9};
+        bytes = SkData::MakeUninitialized(length + sizeof srgb);
+        auto *to = (uint8_t *)bytes->writable_data();
+        std::memcpy(to, data, at), std::memcpy(to + at, srgb, sizeof srgb), std::memcpy(to + at + sizeof srgb, (const uint8_t *)data + at, length - at);
+    } else bytes = SkData::MakeWithCopy(data, length);
+    return SkCodec::MakeFromData(std::move(bytes), decoders);
 }
 SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) {
     if (HeifFile::is_heif(data, length)) {

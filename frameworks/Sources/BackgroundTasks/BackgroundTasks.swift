@@ -49,7 +49,7 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
   public static let shared = BGTaskScheduler()
   public static let errorDomain = "BGTaskSchedulerErrorDomain"
   public struct Error: CustomNSError, Swift.Error, Sendable {
-    public enum Code: Int, Sendable { case unavailable = 1, tooManyPendingTaskRequests, notPermitted }
+    public enum Code: Int, Sendable { case unavailable = 1, tooManyPendingTaskRequests, notPermitted, immediateRunIneligible }
     public let code: Code
     public init(_ code: Code) { self.code = code }
     public static var errorDomain: String { BGTaskScheduler.errorDomain }
