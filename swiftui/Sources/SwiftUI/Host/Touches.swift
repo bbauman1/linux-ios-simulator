@@ -121,7 +121,7 @@ extension ViewHost {
         switch touch.phase {
         case .pending, .spent: break
         case .dragging(let handler, let origin): handler.changed(dragPoint(touch, time), origin)
-        case .scrolling(let id): scroll(touch, id, step)
+        case .scrolling(let id): scroll(touch, id, step); showScrollBars(id, at: time)
         case .carrying: carry(to: point)
         case .sliding(let id): slide(id, point)
         }
@@ -203,6 +203,7 @@ extension ViewHost {
     }
     /// Moves long presses, highlights and coasting scroll views on. Call it before each frame.
     public func advance(to time: Double) {
+        if let touch, case .scrolling(let id) = touch.phase { showScrollBars(id, at: time) } else if let coasting { showScrollBars(coasting.node, at: time) } else if scrollBars.advance(to: time) { layoutAgain() }
         if let (interaction, end) = releasing, time >= end { releasing = nil; interaction.onPress?(false) }
         if let touch { for side in touch.sides { side.advanced(time - touch.startTime) } }
         if let touch, case .pending = touch.phase {
@@ -246,7 +247,7 @@ extension ViewHost {
         settleTree()
     }
     /// Whether `advance` has something to do as time passes, even when no more input comes.
-    public var isAdvancing: Bool { coasting != nil || dragSession != nil || releasing != nil || pendingLongPress || isPlayingValues }
+    public var isAdvancing: Bool { coasting != nil || scrollBars.isShown && touch == nil || dragSession != nil || releasing != nil || pendingLongPress || isPlayingValues }
     private var pendingLongPress: Bool {
         if touch?.sides.contains(where: \.waitsForPress) == true { return true }
         guard let touch, case .pending = touch.phase else { return false }

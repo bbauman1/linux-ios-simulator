@@ -120,6 +120,7 @@ struct DrawingStep {
         var mask: [RenderNode]?
         var shadow: ShadowEffect?
         var spreadsEffects = false
+        var castsNoShadow = false
         var blurRadius: CGFloat = 0
         var colors: ColorMatrix?
         var softEdge: SoftEdge?
@@ -196,6 +197,11 @@ struct DrawingStep {
     public var spreadsEffects: Bool {
         get { rare.spreadsEffects }
         set { if newValue == rare.spreadsEffects { return }; rare.spreadsEffects = newValue }
+    }
+    /// Whether shadows from further out leave this out: light that falls on something.
+    public var castsNoShadow: Bool {
+        get { rare.castsNoShadow }
+        set { if newValue == rare.castsNoShadow { return }; rare.castsNoShadow = newValue }
     }
     public var blurRadius: CGFloat {
         get { rare.blurRadius }
