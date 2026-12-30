@@ -36,9 +36,7 @@
    "since": 1798641089.0612671
   }
  ],
- "refused": {
-  "425": "GitHub refused pulls/425/merge: {\"message\":\"Pull Request has merge conflicts\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#merge-a-pull-request\",\"status\":\"405\"}gh: Pull Request has merge conflicts (HTTP 405)"
- },
+ "refused": {},
  "test": {
   "by": "8e75bc33",
   "prs": [
