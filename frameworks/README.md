@@ -132,6 +132,7 @@ for another compiler.
 - **Services and the host.** These use the default notification center. The modules post `SimulatorNotificationPresented`,
   `SimulatorReviewRequested` and `SimulatorBackgroundTaskCompleted`. A host posts `SimulatorNotificationTapped` with "identifier", and maybe
   "action" and "text", and `SimulatorBackgroundTaskLaunch` or `SimulatorBackgroundTaskExpire`.
+  A host in C looks these up with `dlsym`: `tapsim_set_location`, `tapsim_receive_push`, `tapsim_on_banner` and `tapsim_answer_banner`.
 - **SwiftData** needs two more flags: `-plugin-path out/plugins` for its macros, and `-Xfrontend -enable-cross-import-overlays`, so that
   a file that imports SwiftUI too gets `@Query` and `.modelContainer`. The second flag also gives AppIntents `Button(intent:)`. Those are in modules of their own, made by
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
