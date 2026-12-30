@@ -17,19 +17,7 @@ extension UIKeyCommand {
     }
 }
 
-/// What an app extension was given to work on. Extensions don't run here, so there never is one.
-open class NSExtensionContext: NSObject {
-    open var inputItems: [Any] { [] }
-    open func completeRequest(returningItems items: [Any]?, completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(true) }
-    open func cancelRequest(withError error: any Error) {}
-    open func open(_ url: URL, completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
-}
-open class NSExtensionItem: NSObject {
-    open var attributedTitle: NSAttributedString?
-    open var attributedContentText: NSAttributedString?
-    open var attachments: [NSItemProvider]?
-    open var userInfo: [AnyHashable: Any]?
-}
 extension UIViewController {
+    /// Extensions don't run here, so there never is one.
     public var extensionContext: NSExtensionContext? { nil }
 }

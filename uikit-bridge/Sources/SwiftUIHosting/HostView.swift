@@ -73,6 +73,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
         let category = (UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") ?? "").dropFirst("UICTContentSizeCategory".count)
         if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }
+        // What the app set with UINavigationBar.appearance()
+        let bar = UINavigationBar.appearance()
+        func style(_ a: [NSAttributedString.Key: Any]?) -> NavigationTitleLook.Style {
+            .init(font: (a?[.font] as? UIFont).map { Font($0) }, color: (a?[.foregroundColor] as? UIColor).map { SwiftUI.Color(uiColor: $0) })
+        }
+        var look = NavigationTitleLook()
+        look.title = style(bar.titleTextAttributes); look.largeTitle = style(bar.largeTitleTextAttributes)
+        values.navigationTitleLook = look
     }
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)

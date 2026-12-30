@@ -7,7 +7,7 @@ typedef NS_ENUM(NSInteger, UIModalPresentationStyle) {
 };
 typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCoverVertical, UIModalTransitionStyleFlipHorizontal, UIModalTransitionStyleCrossDissolve, UIModalTransitionStylePartialCurl };
 @protocol UIViewControllerTransitionCoordinator;
-@class UITraitCollection;
+@class UIBarButtonItem, UITraitCollection;
 @protocol UIContentContainer <NSObject>
 @property(nonatomic, readonly) CGSize preferredContentSize;
 - (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)container;
@@ -50,6 +50,10 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 @property(nonatomic) UIModalTransitionStyle modalTransitionStyle;
 /// YES stops a sheet from being dragged away.
 @property(nonatomic, getter=isModalInPresentation) BOOL modalInPresentation;
+/// Switched by `editButtonItem`, which reads Edit or Done.
+@property(nonatomic, getter=isEditing) BOOL editing;
+- (void)setEditing:(BOOL)editing animated:(BOOL)animated;
+@property(nonatomic, readonly) UIBarButtonItem *editButtonItem;
 - (void)addChildViewController:(UIViewController *)child;
 - (void)removeFromParentViewController;
 - (void)willMoveToParentViewController:(nullable UIViewController *)parent;

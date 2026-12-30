@@ -38,12 +38,21 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 /// Open artwork under SF Symbols names. A name without artwork gives a dashed box and a log line, not nil.
 + (nullable UIImage *)systemImageNamed:(NSString *)name;
 + (nullable UIImage *)systemImageNamed:(NSString *)name withConfiguration:(nullable UIImageConfiguration *)configuration;
++ (nullable UIImage *)systemImageNamed:(NSString *)name compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
+/// The value has no effect: every part of the symbol is drawn.
++ (nullable UIImage *)systemImageNamed:(NSString *)name variableValue:(double)value withConfiguration:(nullable UIImageConfiguration *)configuration;
 - (nullable UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)configuration;
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)configuration;
 @property(nonatomic, readonly, getter=isSymbolImage) BOOL symbolImage;
 @property(nullable, nonatomic, readonly) __kindof UIImageConfiguration *configuration;
 /// Symbols only; 0 otherwise.
 @property(nonatomic, readonly) CGFloat baselineOffsetFromBottom;
+/// A picture that moves in an image view. A duration of 0 means 30 pictures a second.
++ (nullable UIImage *)animatedImageWithImages:(NSArray<UIImage *> *)images duration:(NSTimeInterval)duration;
+/// Pictures with the names name0, name1 and so on.
++ (nullable UIImage *)animatedImageNamed:(NSString *)name duration:(NSTimeInterval)duration;
+@property(nullable, nonatomic, readonly) NSArray<UIImage *> *images;
+@property(nonatomic, readonly) NSTimeInterval duration;
 + (nullable UIImage *)imageWithContentsOfFile:(NSString *)path;
 + (nullable UIImage *)imageWithData:(NSData *)data;
 + (nullable UIImage *)imageWithData:(NSData *)data scale:(CGFloat)scale;
@@ -74,6 +83,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (void)drawInRect:(CGRect)rect;
 - (void)drawInRect:(CGRect)rect blendMode:(CGBlendMode)mode alpha:(CGFloat)alpha;
 - (void)drawAtPoint:(CGPoint)point;
+- (void)drawAtPoint:(CGPoint)point blendMode:(CGBlendMode)mode alpha:(CGFloat)alpha;
 @end
 /// There is no photo library: the picture becomes a PNG file in the app's own Photos folder. The selector takes
 /// the image, an NSError and the context, as in image:didFinishSavingWithError:contextInfo:.

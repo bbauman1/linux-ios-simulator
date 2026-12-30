@@ -16,21 +16,21 @@ typedef struct {
     uint16_t width, height;
     int16_t baseline, inset_left, inset_right;
 } Entry;
-typedef struct { uint32_t outline[4]; } Glyph;  // thin, light, regular, bold; byte offsets
+typedef struct { uint32_t outline[9]; } Glyph;  // ultralight to black; byte offsets
 typedef struct { int16_t left, top, right, bottom; uint16_t verb_count, value_count; } Outline;
 // followed by int16 values[value_count], uint8 verbs[verb_count]
 
 enum { ENCLOSE_NONE = 0, ENCLOSE_CIRCLE, ENCLOSE_SQUARE, ENCLOSE_RECTANGLE, ENCLOSE_PORTRAIT, ENCLOSE_APP, ENCLOSE_FILLED = 8 };
 static const char *const kEnclosureNames[6] = {"", "circle", "square", "rectangle", "rectangle.portrait", "app"};
 typedef struct { double half_width, half_height, radius; } Enclosure;
-static const Enclosure kEnclosures[6] = {{0, 0, 0}, {104, 104, 104}, {96, 96, 40}, {116, 88, 32}, {88, 116, 32}, {96, 96, 50}};
+static const Enclosure kEnclosures[6] = {{0, 0, 0}, {104, 104, 104}, {96, 96, 46}, {128, 94, 42}, {94, 109, 40}, {96, 96, 54}};
 
 #define UNIT (1.0 / 64)      // stored coordinates to the 256-unit box
 // San Francisco's, in ems. Icons are centred on the capitals; alignment rectangles are the height of a line.
 #define CAP_HEIGHT 0.7045
 #define ASCENT 0.952148
 #define DESCENT 0.241211
-static const double kStroke[4] = {8, 12, 16, 24};
+static const double kStroke[9] = {5, 8, 12, 16, 18.5, 21.5, 25, 29, 33};  // ultralight to black
 
 // Sizes, in ems, fitted to the image sizes in data/measurements.json (UIKit, iOS 27.2).
 // An image side is measured * kScale + kWeight: heavier strokes add the same amount whatever the scale.
@@ -107,8 +107,7 @@ static const Entry *resolve(const char *name, size_t length, int32_t *enclosure,
 }
 
 SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t weight, SimSymbolScale scale, SimSymbol *out) {
-    static const uint8_t outline_for_weight[10] = {2, 0, 0, 1, 2, 2, 3, 3, 3, 3};
-    int w = outline_for_weight[weight < 0 || weight > 9 ? 0 : weight];
+    int w = weight < 1 || weight > 9 ? 3 : weight - 1;
     SimSymbol symbol = {0};
     const Entry *entry = resolve(name ? name : "", name ? strlen(name) : 0, &symbol.impl.enclosure, &symbol.match);
     if ((entry->flags & 1) && symbol.match == SIM_SYMBOL_MATCH) symbol.match = SIM_SYMBOL_STAND_IN;
@@ -119,8 +118,7 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
     const Outline *glyph;
     if (shape) {
         symbol.layer_count = 2;
-        // Shrinking thins the strokes, so take the next weight up.
-        glyph = outline(entry->inner, w < 3 ? w + 1 : 3);
+        glyph = outline(entry->inner, w);  // drawn thicker, to make up for the shrinking
         double gl = glyph->left * UNIT, gt = glyph->top * UNIT, gr = glyph->right * UNIT, gb = glyph->bottom * UNIT;
         double width = gr - gl, height = gb - gt, longest = width > height ? width : height;
         double fit = 0.6;
