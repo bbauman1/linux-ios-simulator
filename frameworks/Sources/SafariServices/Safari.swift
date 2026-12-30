@@ -21,21 +21,21 @@ extension SFSafariViewControllerDelegate {
   public func safariViewControllerWillOpenInBrowser(_ controller: SFSafariViewController) {}
 }
 
-@preconcurrency @MainActor open class SFSafariViewController: UIViewController {
-  public final class Configuration: NSObject, NSCopying, @unchecked Sendable {
+/*@objc(SFSafariViewController)*/ /*@objcMembers*/ @preconcurrency @MainActor open class SFSafariViewController: UIViewController {
+  /*@objc(SFSafariViewControllerConfiguration)*/ /*@objcMembers*/ public final class Configuration: NSObject, NSCopying, @unchecked Sendable {
     public var entersReaderIfAvailable = false, barCollapsingEnabled = true
     public var activityButton: ActivityButton?
     public func copy(with zone: NSZone? = nil) -> Any { let c = Configuration(); c.entersReaderIfAvailable = entersReaderIfAvailable; c.barCollapsingEnabled = barCollapsingEnabled; c.activityButton = activityButton; return c }
   }
-  public final class ActivityButton: NSObject, @unchecked Sendable {
+  /*@objc(SFSafariViewControllerActivityButton)*/ /*@objcMembers*/ public final class ActivityButton: NSObject, @unchecked Sendable {
     public let templateImage: UIImage?, extensionIdentifier: String?
     public init(templateImage: UIImage, extensionIdentifier: String) { self.templateImage = templateImage; self.extensionIdentifier = extensionIdentifier }
   }
-  public final class PrewarmingToken: NSObject, @unchecked Sendable { public func invalidate() {} }
-  public final class DataStore: NSObject, @unchecked Sendable {
+  /*@objc(SFSafariViewControllerPrewarmingToken)*/ /*@objcMembers*/ public final class PrewarmingToken: NSObject, @unchecked Sendable { public func invalidate() {} }
+  /*@objc(SFSafariViewControllerDataStore)*/ /*@objcMembers*/ public final class DataStore: NSObject, @unchecked Sendable {
     public static let `default` = DataStore()
     public func clearWebsiteData(completionHandler: (() -> Void)? = nil) { completionHandler?() }
-    public func clearWebsiteData() async {}
+    /*@nonobjc*/ public func clearWebsiteData() async {}
   }
   public enum DismissButtonStyle: Int, Sendable { case done, close, cancel }
 
@@ -63,15 +63,20 @@ extension SFSafariViewControllerDelegate {
     }
   }
 
-  public init(url: URL, configuration: Configuration) {
+  /*@objc(initWithURL:configuration:)*/ public init(url: URL, configuration: Configuration) {
     // Apple's stops the app here too
-    precondition(["http", "https"].contains(url.scheme?.lowercased()), "The specified URL has an unsupported scheme. Only HTTP and HTTPS URLs are supported.")
+    let refusal = "The specified URL has an unsupported scheme. Only HTTP and HTTPS URLs are supported."
+#if SIM_OBJC_RUNTIME // Objective-C code can catch it
+    if !["http", "https"].contains(url.scheme?.lowercased()) { NSException(name: .invalidArgumentException, reason: refusal, userInfo: nil).raise() }
+#else
+    precondition(["http", "https"].contains(url.scheme?.lowercased()), refusal)
+#endif
     self.url = url
     self.configuration = configuration
     super.init(nibName: nil, bundle: nil)
     modalPresentationStyle = .fullScreen
   }
-  public convenience init(url: URL) { self.init(url: url, configuration: Configuration()) }
+  /*@objc(initWithURL:)*/ public convenience init(url: URL) { self.init(url: url, configuration: Configuration()) }
   public convenience init(url: URL, entersReaderIfAvailable: Bool) {
     let c = Configuration(); c.entersReaderIfAvailable = entersReaderIfAvailable
     self.init(url: url, configuration: c)
@@ -157,19 +162,19 @@ public struct SSReadingListError: CustomNSError, Hashable, Sendable {
   public var errorCode: Int { code.rawValue }
 }
 /// Pages are accepted and then forgotten, as there is no Safari to read them in.
-public final class SSReadingList: NSObject, @unchecked Sendable {
+/*@objc(SSReadingList)*/ public final class SSReadingList: NSObject, @unchecked Sendable {
   private static let shared = SSReadingList()
   public class func `default`() -> SSReadingList? { shared }
   public class func supportsURL(_ url: URL) -> Bool { ["http", "https"].contains(url.scheme?.lowercased()) }
   public func addItem(with url: URL, title: String?, previewText: String?) throws { if !Self.supportsURL(url) { throw SSReadingListError(.urlSchemeNotAllowed) } }
 }
 
-public final class SFContentBlockerState: NSObject, @unchecked Sendable {
+/*@objc(SFContentBlockerState)*/ public final class SFContentBlockerState: NSObject, @unchecked Sendable {
   public let isEnabled: Bool
   init(isEnabled: Bool) { self.isEnabled = isEnabled }
 }
 /// Content blockers can be reloaded, but nobody has turned them on in Settings.
-public final class SFContentBlockerManager: NSObject, @unchecked Sendable {
+/*@objc(SFContentBlockerManager)*/ public final class SFContentBlockerManager: NSObject, @unchecked Sendable {
   public class func reloadContentBlocker(withIdentifier identifier: String, completionHandler: (@Sendable (Error?) -> Void)? = nil) { DispatchQueue.main.async { completionHandler?(nil) } }
   public class func reloadContentBlocker(withIdentifier identifier: String) async throws {}
   public class func getStateOfContentBlocker(withIdentifier identifier: String, completionHandler: @escaping @Sendable (SFContentBlockerState?, Error?) -> Void) { DispatchQueue.main.async { completionHandler(SFContentBlockerState(isEnabled: false), nil) } }
@@ -190,7 +195,7 @@ public struct SFAuthenticationError: CustomNSError, Hashable, Sendable {
   public var errorCode: Int { code.rawValue }
   public static let canceledLogin = Code.canceledLogin
 }
-public final class SFAuthenticationSession: NSObject, @unchecked Sendable {
+/*@objc(SFAuthenticationSession)*/ public final class SFAuthenticationSession: NSObject, @unchecked Sendable {
   public typealias CompletionHandler = (URL?, Error?) -> Void
   private var done: CompletionHandler?
   public init(url: URL, callbackURLScheme: String?, completionHandler: @escaping CompletionHandler) { done = completionHandler }

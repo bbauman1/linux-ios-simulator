@@ -2,6 +2,7 @@
 @_exported import UIKit
 @_exported import Foundation
 @_exported import CoreGraphics
+@_exported import UniformTypeIdentifiers
 #if canImport(CoreText)
 @_exported import CoreText
 @_exported import CoreImage

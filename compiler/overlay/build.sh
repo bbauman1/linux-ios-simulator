@@ -9,6 +9,7 @@ python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
 [ -z "${C_CORE_FOUNDATION:-}" ] || sed -i "1i #define SIM_C_CORE_FOUNDATION" "$out/include/Foundation/AppleNames.h"
 python3 -I "$here/foundation-names.py" "$out/include"
 cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$out/include/"
+cp -r "$here"/include/{sys,pthread} "$out/include/" # C headers that Apple has and Linux lacks or fills differently
 [ -z "${C_CORE_FOUNDATION:-}" ] || echo '#pragma once' > "$out/include/MacTypes.h" # see below: that Core Foundation brings Boolean and Apple's old number names itself
 # Foundation.h has it all; these make `import Foundation.NSObject` and the like compile.
 names=$(cd "$out/include/Foundation" && printf '  module %s {}\n' $(ls NS*.h | sed 's/\.h$//'))
@@ -60,7 +61,7 @@ sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules
 build CoreFoundation "$here"/CoreFoundation/*.swift
 # NSItemProvider needs UTType, so Foundation holds the uniform types too, and the module of that name passes them on.
 A=$here/../../frameworks/Sources; mkdir -p "$out/tmp/types"; rm -f "$out"/tmp/types/*.swift
-for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{MeasurementStyle,StringComparators,Questions,DiffableSnapshots,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence,AttributedStrings,OptionalMethods}.swift; do
+for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{MeasurementStyle,StringComparators,Questions,DiffableSnapshots,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence,AttributedStrings,Bookmarks}.swift; do
   sed -E '/^(@_exported )?import (Foundation|CoreFoundation|UniformTypeIdentifiers|FoundationNetworking)$/d; s:/\*\?\*/:?:g; 1i import CoreFoundation' "$f" > "$out/tmp/types/Shared$(basename "$f")"
 done
 # With UIKit there are the C functions too, and those win.
@@ -92,6 +93,7 @@ fi
 clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/AppleNames.m" -o "$out/names.o"
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
   "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/names.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o"
+touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
   '@_exported import struct Foundation.UTType' '@_exported import struct Foundation.UTTagClass' > "$out/tmp/UniformTypes.swift"
