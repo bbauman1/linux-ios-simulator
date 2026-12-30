@@ -39,11 +39,12 @@
   {
    "pr": 508,
    "branch": "metal/findings",
-   "sha": "7eaadb904c122a36bb45559d31e78966f0a045e3",
+   "sha": "81aae3f493ad2f6bcb5e39de5588b5165722d1b3",
    "title": "Fixes from reviews of Metal and video, and faster exports",
    "since": 1798662158.9975348,
    "ok": "7eaadb904c122a36bb45559d31e78966f0a045e3",
-   "on": "8dcb21e83781d886b588f1a063e113a91e0d7326"
+   "on": "8dcb21e83781d886b588f1a063e113a91e0d7326",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nAn automatic reviewer left comments on my earlier Metal and video pull requests. I checked each against the code and fixed the ones that are real. Exports are also faster.\n\nMetal and Core Video:\n- Shaders that work on eight pixels at once no longer read beyond a row whose last part is shorter. The missing places repeat its last pixel.\n- A layer's distance in a multisampled texture counts its samples. A heap gets its room back when its textures go.\n- Pixel buffers whose planes lie in any order in memory; IOSurface refuses planes that are too small.\n\nMetal Performance Shaders:\n- Graph results are `float16` unless the graph or node asks for another format, as Apple's documentation says.\n- Clipped and per-image reductions, weights for each image in a loss, sizes after growing, sub-byte arrays that change shape.\n- MPSGraph: runs that wait for events stay in order, the gradient of a product with zeros in it, axis placeholders.\n- Recurrent layers no longer keep themselves alive.\n\nAVFoundation:\n- A reader whose file can't be decoded any more ends with `.failed`, not `.completed`.\n- Sound that begins after the picture keeps its time.\n- Compositions with an empty track, and ranges that are scaled past the last clip.\n- An export with a video composition reads, draws and encodes side by side, and frames become pictures with fewer copies. `CGImage` made from BGRA pixels is faster for every app.\n\nTests: `MetalRulesTests.swift` is new, with 24 checks. `edits.swift` covers the video part. All other Metal, Core Video and video tests pass.\n\nLeft as they are: gradients of arithmetic read only the first image where a texture holds several, and lookup tables whose entries are vectors have an unverified result size.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj"
   },
   {
    "pr": 1000001,
@@ -86,8 +87,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663228.7619662,
-  "beat": 1798663228.7619667
+  "since": 1798663239.081652,
+  "beat": 1798663239.0816522
  },
  "limit": 8,
  "runs": [
