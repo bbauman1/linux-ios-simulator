@@ -133,3 +133,14 @@ extension UISegmentedControl { nonisolated public static var noSegment: Int { -1
 extension UIViewControllerTransitionCoordinator {
     @discardableResult public func animate(alongsideTransition animation: ((any UIViewControllerTransitionCoordinatorContext) -> Void)?) -> Bool { animate(alongsideTransition: animation, completion: nil) }
 }
+// The closure runs before the call returns, so one that may not escape will do, and closures needn't write `self.`.
+extension UITableView {
+    public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
+        withoutActuallyEscaping(updates) { (all: @escaping () -> Void) in let some: (() -> Void)? = all; performBatchUpdates(some, completion: completion) }
+    }
+}
+extension UICollectionView {
+    public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
+        withoutActuallyEscaping(updates) { (all: @escaping () -> Void) in let some: (() -> Void)? = all; performBatchUpdates(some, completion: completion) }
+    }
+}

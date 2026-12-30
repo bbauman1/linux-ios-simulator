@@ -20,6 +20,12 @@ final class List: UIView { override func index(ofAccessibilityElement element: A
 protocol Labelled: AnyObject { var accessibilityLabel: String? { get set } }
 extension Labelled where Self: UINavigationItem { var accessibilityLabel: String? { get { "no" } set {} } }
 extension UINavigationItem: Labelled {}
+final class Batches: UITableView {
+  var ran = 0, asked = 0
+  func count() { ran += 1 }
+  func now(_ updates: () -> Void) { performBatchUpdates(updates); performBatchUpdates({ count() }); performBatchUpdates(nil); performBatchUpdates({ count() }, completion: { _ in }) }
+  override func performBatchUpdates(_ updates: (() -> Void)?, completion: ((Bool) -> Void)? = nil) { asked += 1; super.performBatchUpdates(updates, completion: completion) }
+}
 final class Owner: NSObject { @objc func stopped() {} }
 @main @MainActor struct Main {
   static var failed = 0
@@ -48,6 +54,7 @@ final class Owner: NSObject { @objc func stopped() {} }
     let item: any Labelled = UINavigationItem(title: "a"); check(item.accessibilityLabel == nil, "navigation items")
     UINavigationController(rootViewController: UIViewController()).toolbar?.isTranslucent = true
     let h: UITableViewHeaderFooterView? = UITableView().headerView(forSection: 0); check(h == nil, "headerView")
+    let b = Batches(); var own = 0; b.now { own += 1 }; check(own == 1 && b.ran == 2 && b.asked == 4, "batches \(own) \(b.ran) \(b.asked)")
     check(List().index(ofAccessibilityElement: 1) == 5, "index")
     print(failed == 0 ? "library names: passed" : "library names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
