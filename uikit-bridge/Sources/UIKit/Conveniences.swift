@@ -239,3 +239,11 @@ extension NSObjectProtocol where Self: NSObject {
         set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityTraits = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
     }
 }
+extension UIApplication {
+    @discardableResult public func open(_ url: URL, options: [OpenExternalURLOptionsKey: Any] = [:]) async -> Bool {
+        await withCheckedContinuation { c in open(url, options: options) { c.resume(returning: $0) } }
+    }
+    public func setAlternateIconName(_ name: String?) async throws {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in setAlternateIconName(name) { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
+    }
+}

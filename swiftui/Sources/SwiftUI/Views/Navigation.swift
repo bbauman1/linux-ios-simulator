@@ -197,7 +197,8 @@ public struct ToolbarSpacer: ToolbarContent {
 public struct _ToolbarList: ToolbarContent { public typealias Body = Never; public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
     public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList { .init(_entries: content._entries) }
-    public static func buildBlock(_ parts: _ToolbarList...) -> _ToolbarList { join(parts) }
+    // With nothing in it, `toolbar { }` is the one that takes a view, as on iOS.
+    public static func buildBlock(_ first: _ToolbarList, _ rest: _ToolbarList...) -> _ToolbarList { join([first] + rest) }
     public static func buildOptional(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
     public static func buildEither(first: _ToolbarList) -> _ToolbarList { first }
     public static func buildEither(second: _ToolbarList) -> _ToolbarList { second }

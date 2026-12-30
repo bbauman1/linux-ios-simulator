@@ -131,9 +131,24 @@ open class CLBeaconRegion: CLRegion, @unchecked Sendable {
   public init(uuid: UUID, major: CLBeaconMajorValue, minor: CLBeaconMinorValue, identifier: String) { self.uuid = uuid; self.major = major as NSNumber; self.minor = minor as NSNumber; super.init(identifier: identifier) }
   public convenience init(proximityUUID: UUID, identifier: String) { self.init(uuid: proximityUUID, identifier: identifier) }
   public convenience init(proximityUUID: UUID, major: CLBeaconMajorValue, minor: CLBeaconMinorValue, identifier: String) { self.init(uuid: proximityUUID, major: major, minor: minor, identifier: identifier) }
+  public convenience init(beaconIdentityConstraint c: CLBeaconIdentityConstraint, identifier: String) {
+    if let major = c.major, let minor = c.minor { self.init(uuid: c.uuid, major: major, minor: minor, identifier: identifier) }
+    else if let major = c.major { self.init(uuid: c.uuid, major: major, identifier: identifier) } else { self.init(uuid: c.uuid, identifier: identifier) }
+  }
+  public init(uuid: UUID, major: CLBeaconMajorValue, identifier: String) { self.uuid = uuid; self.major = major as NSNumber; minor = nil; super.init(identifier: identifier) }
   public var proximityUUID: UUID { uuid }
+  public var beaconIdentityConstraint: CLBeaconIdentityConstraint { .init(uuid, major?.uint16Value, minor?.uint16Value) }
+  public var notifyEntryStateOnDisplay = false
 }
-public final class CLBeaconIdentityConstraint: NSObject, @unchecked Sendable { public let uuid: UUID; public init(uuid: UUID) { self.uuid = uuid } }
+open class CLBeaconIdentityConstraint: NSObject, @unchecked Sendable {
+  public let uuid: UUID, major: CLBeaconMajorValue?, minor: CLBeaconMinorValue?
+  init(_ uuid: UUID, _ major: CLBeaconMajorValue?, _ minor: CLBeaconMinorValue?) { self.uuid = uuid; self.major = major; self.minor = minor }
+  public convenience init(uuid: UUID) { self.init(uuid, nil, nil) }
+  public convenience init(uuid: UUID, major: CLBeaconMajorValue) { self.init(uuid, major, nil) }
+  public convenience init(uuid: UUID, major: CLBeaconMajorValue, minor: CLBeaconMinorValue) { self.init(uuid, major, minor) }
+  open override func isEqual(_ o: Any?) -> Bool { (o as? CLBeaconIdentityConstraint).map { $0.uuid == uuid && $0.major == major && $0.minor == minor } ?? false }
+  open override var hash: Int { uuid.hashValue ^ Int(major ?? 0) << 16 ^ Int(minor ?? 0) }
+}
 public final class CLBeacon: NSObject, @unchecked Sendable {
   public let uuid: UUID, major: NSNumber, minor: NSNumber, proximity = CLProximity.unknown, accuracy: CLLocationAccuracy = -1, rssi = 0
   init(uuid: UUID, major: NSNumber, minor: NSNumber) { self.uuid = uuid; self.major = major; self.minor = minor }
