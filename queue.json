@@ -27,6 +27,13 @@
    "sha": "127278cef38c6f497f5cecad311c4ca228ffb464",
    "title": "A camera that shows a picture or a video, for testing camera apps",
    "since": 1798661198.9868512
+  },
+  {
+   "pr": 462,
+   "branch": "ipad/ios27",
+   "sha": "26990695a070081721aae81237e9b38bc070809d",
+   "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
+   "since": 1798661294.6156738
   }
  ],
  "refused": {
