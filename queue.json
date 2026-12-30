@@ -62,6 +62,13 @@
    "sha": "423f8720f8bc2088a6566f5d952de2086a0a7f20",
    "title": "Glass under soft bar edges, the light under a finger, and faster sheets",
    "since": 1798637468.9756176
+  },
+  {
+   "pr": 394,
+   "branch": "telegram/rows",
+   "sha": "48b35954b2480364662ac48c7e32f0604d8b03f2",
+   "title": "Draw chat bubbles, in-between pictures and faded groups faster, and scroll by whole pixels",
+   "since": 1798637644.5570366
   }
  ],
  "refused": {},
