@@ -62,6 +62,13 @@
    "sha": "e625b0f7673c47136f788f319a8e004aa024d1bc",
    "title": "Add containers that read their children, own gestures, image paint, text renderers and shortcuts",
    "since": 1798627153.1583977
+  },
+  {
+   "pr": 318,
+   "branch": "frameworks/system-modules",
+   "sha": "58dd7e58f40ea58546a02221e2b79351d61be9a3",
+   "title": "Audio Toolbox, Core Foundation, Accelerate, RealityKit, GameKit, permission questions and more",
+   "since": 1798627272.5546749
   }
  ],
  "refused": {},
