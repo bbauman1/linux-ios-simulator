@@ -1,48 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 377,
-   "branch": "frameworks/simd-debug",
-   "sha": "34845e906f7e84538cdca54da64247d8d5a50df8",
-   "title": "Make simd's common functions fast in debug apps",
-   "since": 1798631068.6628196
-  },
-  {
-   "pr": 370,
-   "branch": "glass/speed",
-   "sha": "b5be3a7db22b33c820243ff1d35e39109e897d28",
-   "title": "Soft edges under bars of any height, and disabled glass buttons",
-   "since": 1798631121.0063365
-  },
-  {
-   "pr": 371,
-   "branch": "xcode-build/spritekit",
-   "sha": "5ea39cfdff93363edf0c1d406ebcaa07d13d00fd",
-   "title": "Names, fixes and project files for 92 more open source projects",
-   "since": 1798631145.557562
-  },
-  {
-   "pr": 375,
-   "branch": "viewer/draw-in-place",
-   "sha": "6614f0b0eb8156899632d22a1e7463dfb0dcbd69",
-   "title": "Draw frames straight into the memory that the viewer reads",
-   "since": 1798631162.5289059
-  },
-  {
-   "pr": 378,
-   "branch": "rendering/engine",
-   "sha": "bb9296a352a49435ac444e5704d8abe2cad8144a",
-   "title": "Draw frames on the engine's own thread, and blurs in something that fades",
-   "since": 1798631167.1133652
-  },
-  {
-   "pr": 359,
-   "branch": "mapkit/room",
-   "sha": "c932f55213f92ce59b2d6bc1d740c704abdb47f3",
-   "title": "Round markers, room for them on the map, faster close-up streets and six fixes in MapKit",
-   "since": 1798631212.463958
-  },
-  {
    "pr": 379,
    "branch": "uikit/core",
    "sha": "d318afa6b8678302eff30bec5279b48d65e79c95",
@@ -65,19 +23,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "bf7573e7",
-  "prs": [
-   377,
-   370,
-   371,
-   375,
-   378,
-   359,
-   379
-  ],
-  "since": 1798631720.114575,
-  "beat": 1798632184.6545265
- },
+ "test": null,
  "limit": null
 }
