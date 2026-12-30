@@ -20,6 +20,13 @@
    "sha": "0350e25487730f6067b0f8c2df757bff0605ff82",
    "title": "Turn a running device, and never miss a quick edit",
    "since": 1798614859.1194494
+  },
+  {
+   "pr": 295,
+   "branch": "viewer/recording",
+   "sha": "2fe30713a7dd2bcd28c764c5bfafb6451c7ddcb6",
+   "title": "Record each new picture at its own time, and space frames evenly",
+   "since": 1798614925.930172
   }
  ],
  "refused": {},
