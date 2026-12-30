@@ -50,5 +50,12 @@ v.layer.isGeometryFlipped = true; check(v.layer.contentsAreFlipped(), "flipped")
 let png = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { $0.cgContext.fill(CGRect(x: 0, y: 0, width: 2, height: 2)) }.pngData()!
 let picture = CGImage(pngDataProviderSource: CGDataProvider(data: png as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
 check(picture != nil && picture?.masking(picture!) != nil && picture?.isMask == false, "images")
+check(NSCoder.cgRect(for: NSCoder.string(for: CGRect(x: 1, y: 2.5, width: 3, height: 4))) == CGRect(x: 1, y: 2.5, width: 3, height: 4), "small name 1")
+check(NSCoder.string(for: CGPoint(x: 1, y: 2)) == "{1, 2}" && NSCoder.cgSize(for: "none") == .zero, "small name 2")
+var white: CGFloat = 0
+UIConfigurationColorTransformer.grayscale(.red).getWhite(&white, alpha: nil)
+check(abs(white - 0.2126) < 0.01, "small name 3")
+check(NSAttributedString.Key.accessibilitySpeechPitch.rawValue == "UIAccessibilitySpeechAttributePitch", "small name 4")
+check(UIApplication.openNotificationSettingsURLString == "app-settings:notifications", "small name 5")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)

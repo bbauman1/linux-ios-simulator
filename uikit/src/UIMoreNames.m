@@ -1,6 +1,7 @@
 // Small names that apps use now and then.
 #import "UIKitPrivate.h"
 #import <UIKit/UIMoreNames.h>
+extern NSString *SIMPhotosFolder(void);
 
 NSString *NSStringFromCGVector(CGVector v) { return [NSString stringWithFormat:@"{%.17g, %.17g}", v.dx, v.dy]; }
 NSString *NSStringFromCGAffineTransform(CGAffineTransform t) { return [NSString stringWithFormat:@"[%.17g, %.17g, %.17g, %.17g, %.17g, %.17g]", t.a, t.b, t.c, t.d, t.tx, t.ty]; }
@@ -81,3 +82,42 @@ void UIRectClip(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   _searchController.searchResultsController.viewIfLoaded.frame = CGRectMake(0, top + h, w, MAX(0, self.view.bounds.size.height - top - h));
 }
 @end
+
+NSString *const UIApplicationOpenNotificationSettingsURLString = @"app-settings:notifications";
+NSAttributedStringKey const UIAccessibilitySpeechAttributePunctuation = @"UIAccessibilitySpeechAttributePunctuation",
+  UIAccessibilitySpeechAttributeLanguage = @"UIAccessibilitySpeechAttributeLanguage", UIAccessibilitySpeechAttributePitch = @"UIAccessibilitySpeechAttributePitch",
+  UIAccessibilitySpeechAttributeQueueAnnouncement = @"UIAccessibilitySpeechAttributeQueueAnnouncement",
+  UIAccessibilitySpeechAttributeIPANotation = @"UIAccessibilitySpeechAttributeIPANotation", UIAccessibilitySpeechAttributeSpellOut = @"UIAccessibilitySpeechAttributeSpellOut",
+  UIAccessibilitySpeechAttributeAnnouncementPriority = @"UIAccessibilitySpeechAttributeAnnouncementPriority",
+  UIAccessibilityTextAttributeHeadingLevel = @"UIAccessibilityTextAttributeHeadingLevel", UIAccessibilityTextAttributeCustom = @"UIAccessibilityTextAttributeCustom",
+  UIAccessibilityTextAttributeContext = @"UIAccessibilityTextAttributeContext";
+UIAccessibilityPriority const UIAccessibilityPriorityHigh = @"UIAccessibilityPriorityHigh", UIAccessibilityPriorityDefault = @"UIAccessibilityPriorityDefault",
+  UIAccessibilityPriorityLow = @"UIAccessibilityPriorityLow";
+UIAccessibilityTextualContext const UIAccessibilityTextualContextWordProcessing = @"UIAccessibilityTextualContextWordProcessing",
+  UIAccessibilityTextualContextNarrative = @"UIAccessibilityTextualContextNarrative", UIAccessibilityTextualContextMessaging = @"UIAccessibilityTextualContextMessaging",
+  UIAccessibilityTextualContextSpreadsheet = @"UIAccessibilityTextualContextSpreadsheet", UIAccessibilityTextualContextFileSystem = @"UIAccessibilityTextualContextFileSystem",
+  UIAccessibilityTextualContextSourceCode = @"UIAccessibilityTextualContextSourceCode", UIAccessibilityTextualContextConsole = @"UIAccessibilityTextualContextConsole";
+NSTextEffectStyle const NSTextEffectLetterpressStyle = @"_UIKitNewLetterpressStyle";
+
+UIConfigurationColorTransformer const UIConfigurationColorTransformerGrayscale = ^UIColor *(UIColor *c) {
+  return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    [[c resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
+    return [UIColor colorWithWhite:0.2126 * r + 0.7152 * g + 0.0722 * b alpha:a];
+  }];
+};
+UIConfigurationColorTransformer const UIConfigurationColorTransformerPreferredTint = ^UIColor *(UIColor *c) { return UIColor.tintColor; };
+UIConfigurationColorTransformer const UIConfigurationColorTransformerMonochromeTint = ^UIColor *(UIColor *c) { return UIColor.tintColor; };
+
+BOOL UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(NSString *p) {
+  return [@[ @"mov", @"mp4", @"m4v" ] containsObject:p.pathExtension.lowercaseString ?: @""] && [NSFileManager.defaultManager isReadableFileAtPath:p];
+}
+void UISaveVideoAtPathToSavedPhotosAlbum(NSString *from, id target, SEL done, void *context) {
+  NSString *dir = SIMPhotosFolder(), *path = nil;
+  NSFileManager *fm = NSFileManager.defaultManager;
+  NSError *error = nil;
+  for (int n = 1; !path || [fm fileExistsAtPath:path]; n++) path = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"IMG_%04d.%@", n, from.pathExtension.uppercaseString ?: @"MOV"]];
+  if ([fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:&error]) [fm copyItemAtPath:from toPath:path error:&error];
+  if (!target || !done) return;
+  dispatch_async(dispatch_get_main_queue(), ^{ ((void (*)(id, SEL, NSString *, NSError *, void *))[target methodForSelector:done])(target, done, from, error, context); });
+}

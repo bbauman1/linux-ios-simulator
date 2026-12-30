@@ -1621,6 +1621,13 @@ static void TestGeometryText(void) {
   UIActivityViewController *sheet = [[UIActivityViewController alloc] initWithActivityItems:@[ late ] applicationActivities:nil];
   CHECK([[late activityViewControllerPlaceholderItem:sheet] isEqual:@""] && [[late activityViewController:sheet itemForActivityType:UIActivityTypeCopyToPasteboard] isEqual:@"made"]);
   CHECK([late.activityType isEqual:UIActivityTypeCopyToPasteboard]);
+  CGFloat white = 0, alpha = 0;
+  CHECK([UIConfigurationColorTransformerGrayscale(UIColor.redColor) getWhite:&white alpha:&alpha] && fabs(white - 0.2126) < 0.01 && alpha == 1);
+  CHECK([UIApplication.sharedApplication canOpenURL:[NSURL URLWithString:UIApplicationOpenNotificationSettingsURLString]]);
+  CHECK(!UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(@"/nowhere/a.mp4"));
+  UIView *large = [UIView new];
+  large.largeContentTitle = @"Big"; large.showsLargeContentViewer = YES;
+  CHECK([large.largeContentTitle isEqual:@"Big"] && large.showsLargeContentViewer && [large conformsToProtocol:@protocol(UILargeContentViewerItem)]);
   UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
   UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 10) format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) {
     [UIColor.redColor setFill];

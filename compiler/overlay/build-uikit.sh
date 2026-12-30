@@ -22,4 +22,4 @@ G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
 clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 \
   -D_NATIVE_OBJC_EXCEPTIONS -fconstant-string-class=NSConstantString -I"$root/uikit/include" -isystem "$G/include" \
   -c "$root/uikit-bridge/Sources/SimObjC/Flow.m" -o "$out/maps/Flow.o"
-build UIKit "$here"/UIKit/*.swift "$root/uikit-bridge/Sources/UIKit/DragDrop.swift" "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames}.swift "$out/maps/Flow.o"
