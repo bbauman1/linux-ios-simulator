@@ -1,5 +1,6 @@
 import CoreGraphics
 import UIKit
+internal import SimSound
 
 /// A description of a change. An `ActionRunner` carries it out on one node, so the same action can run on many.
 open class SKAction: NSObject, NSCopying {
@@ -233,16 +234,30 @@ open class SKAction: NSObject, NSCopying {
   open class func repeatForever(_ action: SKAction) -> SKAction { SKAction(.loop(action, nil), .infinity) { repeatForever(action.reversed()) } }
   private var length: TimeInterval { speed > 0 ? duration / Double(speed) : .infinity }
 
-  // MARK: Sound. There is none here, but actions that wait for a sound take as long.
+  // MARK: Sound
 
-  open class func playSoundFileNamed(_ name: String, waitForCompletion wait: Bool) -> SKAction { SKAction(.wait, wait ? SoundLength.of(name) : 0) }
-  open class func play() -> SKAction { SKAction(.wait) }
-  open class func pause() -> SKAction { SKAction(.wait) }
-  open class func stop() -> SKAction { SKAction(.wait) }
-  open class func changeVolume(to volume: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
-  open class func changeVolume(by volume: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
-  open class func changePlaybackRate(to rate: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
-  open class func stereoPan(to pan: Float, duration: TimeInterval) -> SKAction { SKAction(.wait, duration) }
+  /// The file is read now, so that it is heard at once when the action runs.
+  open class func playSoundFileNamed(_ name: String, waitForCompletion wait: Bool) -> SKAction {
+    guard let url = GameSound.find(name) else { return SKAction(.wait) }
+    let ready = GameSound(url)
+    let start = SKAction(.instant { _ in ready.copy().playOnce() })
+    return wait ? group([start, SKAction(.wait, SoundLength.of(url))]) : start
+  }
+  private class func sound(_ duration: TimeInterval = 0, _ change: @escaping @MainActor (SKAudioNode, GameSound) -> (CGFloat) -> Void) -> SKAction {
+    SKAction(.timed { node in
+      guard let node = node as? SKAudioNode, let sound = node.sound else { return { _, _ in } }
+      let step = change(node, sound); return { t, _ in step(t) }
+    }, duration)
+  }
+  open class func play() -> SKAction { sound { node, sound in { _ in node.held = false; sound.play(looped: node.autoplayLooped); node.watch() } } }
+  open class func pause() -> SKAction { sound { node, sound in { _ in node.asked = true; node.held = false; sound.pause() } } }
+  open class func stop() -> SKAction { sound { node, sound in { _ in node.asked = true; node.held = false; sound.stop() } } }
+  open class func changeVolume(to volume: Float, duration: TimeInterval) -> SKAction { sound(duration) { _, sound in let from = sound.volume; return { sound.volume = from + (volume - from) * Float($0) } } }
+  open class func changeVolume(by volume: Float, duration: TimeInterval) -> SKAction { sound(duration) { _, sound in let from = sound.volume; return { sound.volume = from + volume * Float($0) } } }
+  open class func changePlaybackRate(to rate: Float, duration: TimeInterval) -> SKAction { sound(duration) { _, sound in { if $0 >= 1 { sound.rate = rate } } } }
+  open class func changePlaybackRate(by rate: Float, duration: TimeInterval) -> SKAction { sound(duration) { _, sound in { if $0 >= 1 { sound.rate += rate } } } }
+  open class func stereoPan(to pan: Float, duration: TimeInterval) -> SKAction { sound(duration) { _, sound in let from = sound.pan; return { sound.pan = from + (pan - from) * Float($0) } } }
+  open class func stereoPan(by pan: Float, duration: TimeInterval) -> SKAction { sound(duration) { _, sound in let from = sound.pan; return { sound.pan = from + pan * Float($0) } } }
 
   /// An action from an .sks file isn't read; it takes no time.
   public convenience init?(named name: String) { return nil }
@@ -357,12 +372,47 @@ func outlines(_ path: CGPath) -> [[CGPoint]] {
   return all
 }
 
-/// How long a sound file is, for WAV, AIFF and CAF files without compression.
-enum SoundLength {
-  static func of(_ name: String) -> TimeInterval {
+/// One sound of a game.
+final class GameSound: @unchecked Sendable {
+  let url: URL
+  private let player: OpaquePointer
+  private var place = 0.0, since: Date?, looped = false, seconds: TimeInterval?
+  var volume: Float = 1 { didSet { mix() } }
+  var pan: Float = 0 { didSet { mix() } }
+  var rate: Float = 1 { didSet { if since != nil, rate != oldValue { place = now(oldValue); start() } } }
+  static func find(_ name: String) -> URL? {
     let parts = name as NSString
-    guard let url = Bundle.main.url(forResource: parts.deletingPathExtension, withExtension: parts.pathExtension.isEmpty ? "caf" : parts.pathExtension),
-      let data = try? Data(contentsOf: url), data.count > 64 else { return 0 }
+    return Bundle.main.url(forResource: parts.deletingPathExtension, withExtension: parts.pathExtension.isEmpty ? "caf" : parts.pathExtension) ?? (name.hasPrefix("/") && FileManager.default.fileExists(atPath: name) ? URL(fileURLWithPath: name) : nil)
+  }
+  init(_ url: URL) { self.url = url; player = simsound_player_open(url.isFileURL ? url.path : url.absoluteString); simsound_player_prepare(player, 0) }
+  deinit { simsound_player_close(player) }
+  func copy() -> GameSound { let new = GameSound(url); (new.volume, new.pan) = (volume, pan); return new }
+  private func mix() { simsound_player_set_volume(player, volume, pan, 0) }
+  private var length: TimeInterval { seconds ?? { let l = SoundLength.of(url); seconds = l; return l }() }
+  var isPlaying: Bool { since.map { looped || place - $0.timeIntervalSinceNow * Double(rate) < length } ?? false }
+  private func now(_ rate: Float) -> Double {
+    guard let since else { return place }
+    let at = place - since.timeIntervalSinceNow * Double(rate)
+    return length > 0 && at > length ? looped ? at.truncatingRemainder(dividingBy: length) : 0 : at
+  }
+  private func start() { since = Date(); simsound_player_play(player, place, Double(rate), looped ? -1 : 0) }
+  func play(looped: Bool) { guard since == nil || !looped else { return }; if since != nil { place = 0 }; self.looped = looped; start() }
+  func pause() { place = now(rate); since = nil; simsound_player_pause(player) }
+  func stop() { place = 0; since = nil; simsound_player_pause(player) }
+  /// Plays to the end, even if nobody else keeps this.
+  func playOnce() {
+    simsound_player_on_end(player, { context in
+      let me = Unmanaged<GameSound>.fromOpaque(context!).takeRetainedValue(); DispatchQueue.main.async { _ = me }
+    }, Unmanaged.passRetained(self).toOpaque())
+    play(looped: false)
+  }
+}
+
+/// How long a sound file is. WAV and CAF files say so in their headers.
+enum SoundLength {
+  static func of(_ url: URL) -> TimeInterval { let quick = header(url); return quick > 0 ? quick : simsound_length(url.isFileURL ? url.path : url.absoluteString) }
+  private static func header(_ url: URL) -> TimeInterval {
+    guard url.isFileURL, let data = try? Data(contentsOf: url), data.count > 64 else { return 0 }
     let bytes = [UInt8](data)
     func big(_ at: Int, _ count: Int) -> Int { at + count <= bytes.count ? bytes[at..<at + count].reduce(0) { $0 << 8 | Int($1) } : 0 }
     func little(_ at: Int) -> Int { at + 4 <= bytes.count ? (0..<4).reduce(0) { $0 | Int(bytes[at + $1]) << (8 * $1) } : 0 }

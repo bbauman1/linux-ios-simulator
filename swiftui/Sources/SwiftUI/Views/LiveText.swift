@@ -50,6 +50,7 @@ extension Text {
         switch storage {
         case .date(let date, let style): style == .time || style == .date ? nil : LiveDate.nextSecond(of: date, after: now)
         case .timer(let timer): timer.nextChange(after: now)
+        case .live(let value): value.nextChange(after: now)
         case .concat(let a, let b): [a.nextChange(after: now), b.nextChange(after: now)].compactMap { $0 }.min()
         case .localized(let key, _, _): key.texts.compactMap { $0.nextChange(after: now) }.min()
         default: nil
