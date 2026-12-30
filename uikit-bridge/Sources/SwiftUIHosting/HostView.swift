@@ -243,7 +243,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let isEditing = host.type(""), asked = isEditing ? host.wantedKeyboard : nil, isNew = asked != keyboard
         keyboard = asked
         guard window != nil else { return }
-        if isEditing != isFirstResponder { _ = isEditing ? becomeFirstResponder() : resignFirstResponder() } else if isEditing, isNew { reloadInputViews() }
+        if isEditing != isFirstResponder { _ = isEditing ? becomeFirstResponder() : resignFirstResponder() }
+        if isEditing, isNew { reloadInputViews() }
     }
     private var keyboard: WantedKeyboard?
     var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType) {
