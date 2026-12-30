@@ -3,7 +3,6 @@
 @_exported import Foundation
 @_exported import SwiftUI
 import ManagedSettings
-import ManagedSettings
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("FamilyControls: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
@@ -31,7 +30,8 @@ public struct FamilyActivityPicker: View, @unchecked Sendable {
   public init(headerText: String? = nil, footerText: String? = nil, selection: Binding<FamilyActivitySelection>) {  }
   init() {}
 }
-public struct FamilyActivitySelection: @unchecked Sendable {
+public struct FamilyActivitySelection: Codable, Equatable, @unchecked Sendable {
+  public var categories: Set<ActivityCategory> = []
   public var categoryTokens: Set<ActivityCategoryToken> = []
   public var applications: Set<Application> = []
   public var applicationTokens: Set<ApplicationToken> = []
@@ -41,11 +41,17 @@ public struct FamilyActivitySelection: @unchecked Sendable {
   public init(includeEntireCategory: Bool) { self.includeEntireCategory = includeEntireCategory }
   public init() {  }
 }
-public struct FamilyActivityTitleView: @unchecked Sendable {
-  init() {}
+// The names and icons of apps come from Screen Time, which gives nobody a token here. So these are never on screen.
+public struct FamilyActivityTitleView: View {
+  public var body: some View { EmptyView() }
 }
-public struct FamilyActivityIconView: @unchecked Sendable {
-  init() {}
+extension Label where Title == FamilyActivityTitleView, Icon == FamilyActivityIconView {
+  public init(_ token: ApplicationToken) { self.init { FamilyActivityTitleView() } icon: { FamilyActivityIconView() } }
+  public init(_ token: ActivityCategoryToken) { self.init { FamilyActivityTitleView() } icon: { FamilyActivityIconView() } }
+  public init(_ token: WebDomainToken) { self.init { FamilyActivityTitleView() } icon: { FamilyActivityIconView() } }
+}
+public struct FamilyActivityIconView: View {
+  public var body: some View { EmptyView() }
 }
 open class FamilyActivityData: NSObject, @unchecked Sendable {
   public static let shared: FamilyActivityData = FamilyActivityData()

@@ -1,7 +1,7 @@
 // What SwiftUI gets when a file imports both it and CoreData.
 @_exported import _CoreData_Combine
 import Foundation
-@_exported import SwiftUI
+public import SwiftUI  // not exported, so that files without SwiftUI don't see its names
 
 private struct ContextKey: EnvironmentKey {
   /// Views without a context above them get one without a store, as on iOS.

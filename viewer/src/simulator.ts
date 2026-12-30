@@ -83,6 +83,7 @@ export class Simulator extends EventEmitter<Events> {
         this.#server!.once("error", reject).listen(this.socketPath, resolve);
       });
     }
+    this.#wantedTurn = undefined;
     this.#update({ status: "starting", app: null, exit: null });
     if (this.#command.length) this.#spawn();
   }
@@ -194,6 +195,11 @@ export class Simulator extends EventEmitter<Events> {
     const device = landscape ? turned(this.#upright) : this.#upright;
     // The state changes with the reply, because the frames after it have the new size.
     await this.request("turn", { ...geometry(device), byApp }, REQUEST_TIMEOUT, () => this.#update({ device }));
+  }
+
+  #wantedTurn: boolean | undefined;
+  #turnForApp(landscape: boolean): void {
+    this.turn(landscape, true).catch((error: Error) => this.#log("simulator", error.message));
   }
 
   async setDark(dark: boolean): Promise<void> {
@@ -339,10 +345,17 @@ export class Simulator extends EventEmitter<Events> {
       // Without `rects`, the payload is all of `rect`.
       const change: Change = { shift: (message.shift ?? 0) as number, moved: (message.moved ?? []) as Rect[], rects: (message.rects ?? [rect]) as Rect[], packed: message.packed === true, data: payload };
       this.framebuffer.apply(message.width as number, message.height as number, change);
-      if (this.state.status === "starting") this.#update({ status: "running" });
+      if (this.state.status === "starting") {
+        this.#update({ status: "running" });
+        const wanted = this.#wantedTurn;
+        this.#wantedTurn = undefined;
+        if (wanted !== undefined) this.#turnForApp(wanted);
+      }
       this.emit("frame", rect, change);
     } else if (message.type === "turn") {
-      if (this.state.status === "running") this.turn(message.landscape === true, true).catch((error: Error) => this.#log("simulator", error.message));
+      // An app may ask while it starts. It is turned once it has shown something.
+      if (this.state.status === "running") this.#turnForApp(message.landscape === true);
+      else this.#wantedTurn = message.landscape === true;
     } else if (message.type === "reply") {
       const pending = this.#pending.get(message.id as number);
       if (!pending) return; // answered after its timeout

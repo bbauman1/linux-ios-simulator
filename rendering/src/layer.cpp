@@ -2,6 +2,8 @@
 #include "layer.h"
 #include "frame.h"
 
+#include "include/effects/SkBlenders.h"
+#include "include/core/SkBlender.h"
 #include "include/core/SkBlurTypes.h"
 #include "include/core/SkMaskFilter.h"
 #include "include/effects/SkImageFilters.h"
@@ -250,6 +252,7 @@ struct Renderer {
         SkPaint paint;
         paint.setAntiAlias(true);
         paint.setAlphaf(alpha);
+        paint.setBlendMode(one_drawing);
         if (!clear(tint)) paint.setColorFilter(tint_filter(sk(tint)));
         bool multiplied = times.r != 1 || times.g != 1 || times.b != 1 || times.a != 1;
         if (multiplied) paint.setColorFilter(SkColorFilters::Blend(sk(times), nullptr, SkBlendMode::kModulate)->makeComposed(paint.refColorFilter()));
@@ -276,12 +279,21 @@ struct Renderer {
         if (cc != kUnit) {
             double pw = src.width() / l->image->scale, ph = src.height() / l->image->scale;
             double caps[4] = {cc[0] * pw, cc[1] * ph, (1 - cc[0] - cc[2]) * pw, (1 - cc[1] - cc[3]) * ph};
-            draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint, p.num(SR_CONTENTS_TILED) != 0, frame != nullptr);
+            draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint, p.num(SR_CONTENTS_TILED) != 0, frame && !frame->records());
         } else if (src == SkRect::Make(img->bounds())) {
-            draw_image(canvas, img, dst, smp, paint, frame != nullptr);
+            draw_image(canvas, img, dst, smp, paint, frame && !frame->records());
         } else {
-            canvas->drawImageRect(img, src, dst, smp, &paint, SkCanvas::kStrict_SrcRectConstraint);
+            draw_image_part(canvas, img, src, dst, smp, paint, frame && !frame->records());
         }
+    }
+    // Half a turn and half a turn back leave a slant of 1e-16, and nothing that looks for upright pictures would find one.
+    static void straighten(SkCanvas *canvas) {
+        SkM44 m = canvas->getLocalToDevice();
+        float most = 0;
+        for (int i = 0; i < 4; i++) most = std::max(most, std::fabs(m.rc(i / 2, i % 2)));
+        bool any = false;
+        for (int i = 0; i < 4; i++) if (float v = std::fabs(m.rc(i / 2, i % 2)); v > 0 && v < most * 1e-6f) m.setRC(i / 2, i % 2, 0), any = true;
+        if (any) canvas->setMatrix(m);
     }
     void draw_gradient(const Presentation &p, float alpha) {
         auto &c = p.get(SR_GRADIENT_COLORS), &loc = p.get(SR_GRADIENT_LOCATIONS), &a = p.get(SR_GRADIENT_START), &b = p.get(SR_GRADIENT_END);
@@ -316,6 +328,7 @@ struct Renderer {
                                       SR_GRADIENT_DRAW_BEFORE | SR_GRADIENT_DRAW_AFTER, &local);
         SkPaint paint;
         paint.setAlphaf(alpha);
+        paint.setBlendMode(one_drawing);
         paint.setShader(std::move(shader));
         fill_shape(p, paint);
     }
@@ -432,14 +445,27 @@ struct Renderer {
         }
         return false;
     }
+    static bool has_backdrop(const Presentation &p) {
+        return p.get(SR_MATERIAL) != defaults()[SR_MATERIAL].value || p.num(SR_BACKDROP_BLUR_RADIUS) > 0 || p.num(SR_BACKDROP_SATURATION) != 1 ||
+               p.get(SR_BACKDROP_COLOR_MATRIX) != defaults()[SR_BACKDROP_COLOR_MATRIX].value;
+    }
+    bool holds_backdrop(const SrLayer *l) const {
+        for (auto &c : l->children) {
+            Presentation q(c.get(), time);
+            if (!q.num(SR_HIDDEN) && q.num(SR_OPACITY) > 0 && (has_backdrop(q) || holds_backdrop(c.get()))) return true;
+        }
+        return false;
+    }
     void draw_glass_groups(const SrLayer *l, const std::vector<Glass> &groups) {
         for (size_t i = 0; i < groups.size(); i++) {
             // The shapes count in the pixels of the frame. `canvas` can hold just a part of it, and its matrix says which.
-            auto draw = [given = groups[i], layer = Ref<SrLayer>(l), i](SkCanvas *canvas) {
+            auto &kept = l->glass[(int)i];
+            if (!kept) kept = std::make_shared<GlassCache>();
+            auto draw = [given = groups[i], kept](SkCanvas *canvas) {
                 Glass g = given;
                 const SkMatrix part = canvas->getLocalToDeviceAs3x3();
                 for (auto &s : g.shapes) s.rect.offset(part.getTranslateX(), part.getTranslateY());
-                if (draw_glass(canvas, g.shapes, g.style, g.alpha, layer->glass[(int)i])) return;
+                if (draw_glass(canvas, g.shapes, g.style, g.alpha, *kept)) return;
                 // The pixels behind are out of reach: a plain fill in glass's average colour.
                 SkPaint paint;
                 paint.setAntiAlias(true);
@@ -562,6 +588,53 @@ struct Renderer {
         draw_border(p, alpha);
     }
 
+    // What a mask is made of, where it needs no layer of its own.
+    enum class Mask { none, shape, paint, any };
+    // `shape`: solid inside an outline, which then clips. Where that covers pixels in part, drawings over each other would let colours
+    // of the lower ones through, so it is for a layer that is `single`, or for edges that are the edges of pixels. `paint`: one gradient or picture, whose edges are the edges of pixels.
+    Mask kind_of_mask(const SrLayer *l, bool single, SkPath *outline, bool *smooth) {
+        if (!l->mask) return Mask::none;
+        const SrLayer *m = l->mask.get();
+        const Presentation q(m, time);
+        const bool filled = m->kind == SR_LAYER_SHAPE;
+        if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) < 1 || !m->children.empty() || m->picture || m->portal || m->mask || q.num(SR_SHADOW_OPACITY) > 0 || q.num(SR_BORDER_WIDTH) > 0 ||
+            q.num(SR_BLUR_RADIUS) > 0 || q.num(SR_BACKDROP_BLUR_RADIUS) > 0 || q.num(SR_MATERIAL) || q.num(SR_GLASS) || q.num(SR_BLEND_MODE) != SR_BLEND_NORMAL ||
+            q.get(SR_COLOR_MATRIX) != defaults()[SR_COLOR_MATRIX].value || (filled && q.num(SR_MASKS_TO_BOUNDS))) return Mask::any;
+        const SkM44 place = to_parent(q, nullptr);
+        if (place.row(3) != SkV4{0, 0, 0, 1}) return Mask::any;
+        const SkMatrix at = place.asM33();
+        const SkMatrix pixels = canvas->getLocalToDeviceAs3x3() * at;
+        auto on_pixels = [&](const SkRect &r) {
+            if (!pixels.isScaleTranslate() || (!frame && canvas->imageInfo().colorType() == kUnknown_SkColorType)) return false;
+            const SkRect d = pixels.mapRect(r);
+            for (float v : {d.fLeft, d.fTop, d.fRight, d.fBottom}) if (std::fabs(v - std::round(v)) > .01f) return false;
+            return true;
+        };
+        const float back = (float)q.color(SR_BACKGROUND_COLOR).a;
+        if (back >= 1 && !filled) {
+            if (!single && (q.num(SR_CORNER_RADIUS) > 0 || !on_pixels(q.bounds()))) return Mask::any;
+            *smooth = q.num(SR_CORNER_RADIUS) > 0 || q.num(SR_EDGE_ANTIALIASING);
+            *outline = (q.num(SR_CORNER_RADIUS) > 0 ? for_filling(shape(q)) : SkPath::Rect(q.bounds())).makeTransform(at);
+            return Mask::shape;
+        }
+        if (back > 0) return Mask::any;
+        if (filled) {
+            if (m->image || q.color(SR_FILL_COLOR).a < 1 || (!clear(q.color(SR_STROKE_COLOR)) && q.num(SR_LINE_WIDTH) > 0)) return Mask::any;
+            SkPathBuilder b(q.path);
+            b.setFillType(q.num(SR_FILL_EVEN_ODD) ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
+            *outline = for_filling(b.detach()).makeTransform(at);
+            *smooth = true;
+            if (SkRect r; !single && !(q.path.isRect(&r) && on_pixels(r))) return Mask::any;
+            return Mask::shape;
+        }
+        if (!on_pixels(q.bounds()) || q.num(SR_CORNER_RADIUS) > 0 || bool(m->image) == (m->kind == SR_LAYER_GRADIENT)) return Mask::any;
+        if (m->image && (q.get(SR_CONTENTS_RECT) != kUnit || q.get(SR_CONTENTS_CENTER) != kUnit || image_rect(m, q) != q.bounds())) return Mask::any;
+        *outline = SkPath::Rect(at.mapRect(q.bounds()));
+        *smooth = false;
+        return Mask::paint;
+    }
+    SkBlendMode one_drawing = SkBlendMode::kSrcOver;  // how draw_gradient and draw_contents draw
+
     // Draws in the layer's own coordinates; the canvas is already placed.
     void draw_layer(const SrLayer *l, const Presentation &p) {
         float opacity = opacity_of(p) * fade;
@@ -576,11 +649,19 @@ struct Renderer {
         // One drawing operation can carry the opacity itself.
         int parts = !clear(p.color(SR_BACKGROUND_COLOR)) + (l->image || l->picture) + (p.num(SR_BORDER_WIDTH) > 0) +
                     (l->kind == SR_LAYER_GRADIENT) + 2 * (l->kind == SR_LAYER_SHAPE) + 2 * (!l->children.empty() || l->portal) + 2 * shadow;
-        bool group = (opacity < 1 && parts > 1) || blend != SR_BLEND_NORMAL || blur > 0 || matrix || l->mask;
+        SkPath outline;
+        bool smooth = false;
+        const Mask mask = kind_of_mask(l, parts <= 1, &outline, &smooth);
+        const bool masked = mask == Mask::paint || mask == Mask::any;
+        if (mask == Mask::shape || mask == Mask::paint) canvas->save(), canvas->clipPath(outline, smooth);
+        bool group = (opacity < 1 && parts > 1) || blend != SR_BLEND_NORMAL || blur > 0 || matrix || masked;
         // Inside a group there is no backdrop to see, so a fade draws it first.
-        bool early = group && !l->mask && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL;
+        bool early = group && !masked && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL;
         // With glass further inside, everything fades by itself.
         if (early && holds_glass(l)) group = early = false;
+        // With a backdrop further inside, the group begins as a copy of what is behind it. Then the two are mixed.
+        const bool see = early && holds_backdrop(l);
+        if (see) early = false;
         const float around = fade;
         fade = group ? 1 : opacity;
         if (early) draw_backdrop(l, p, opacity);
@@ -588,6 +669,7 @@ struct Renderer {
             SkPaint paint;
             paint.setAlphaf(opacity);
             set_blend(paint, blend);
+            if (see) paint.setAlphaf(1), paint.setBlender(SkBlenders::Arithmetic(0, opacity, 1 - opacity, 0, false));
             sk_sp<SkImageFilter> f;
             if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
             if (blur > 0) f = l->blur_mask ? variable_blur((float)blur, l->blur_mask->image, p.bounds(), false, f) : soft_blur((float)blur, turns(), f);
@@ -595,7 +677,7 @@ struct Renderer {
             SkRect b = extent(l, p);
             // Skia takes a blender of its own kind to change everything it can reach.
             if (!paint.asBlendMode()) canvas->clipRect(b);
-            canvas->saveLayer(&b, &paint);
+            canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &paint, see ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
             opacity = 1;
         }
         if (!early) draw_backdrop(l, p, opacity);
@@ -635,7 +717,16 @@ struct Renderer {
         }
         draw_body(l, p, opacity);
         if (shadow) canvas->restore();
-        if (l->mask) {
+        if (mask == Mask::paint) {
+            const Presentation q(l->mask.get(), time);
+            canvas->save();
+            canvas->concat(to_parent(q, nullptr));
+            one_drawing = SkBlendMode::kDstIn;
+            if (l->mask->image) draw_contents(l->mask.get(), q, 1); else draw_gradient(q, 1);
+            one_drawing = SkBlendMode::kSrcOver;
+            canvas->restore();
+        }
+        if (mask == Mask::any) {
             SkPaint in;
             in.setBlendMode(SkBlendMode::kDstIn);
             canvas->saveLayer(nullptr, &in);
@@ -643,6 +734,7 @@ struct Renderer {
             canvas->restore();
         }
         if (group) canvas->restore();
+        if (mask == Mask::shape || mask == Mask::paint) canvas->restore();
         in_glass_container = container;
         fade = around;
     }
@@ -653,6 +745,7 @@ struct Renderer {
         for (SrLayer *s : l->shown_in) if (!portals && (s->portal_flags & SR_PORTAL_HIDES_SOURCE)) return;
         canvas->save();
         canvas->concat(to_parent(p, parent));
+        straighten(canvas);
         bool visible = true;
         if (!p.num(SR_DOUBLE_SIDED)) {
             SkMatrix m = canvas->getLocalToDeviceAs3x3();
@@ -799,7 +892,7 @@ double sr_layer_glass_luminance(const SrLayer *l) {
     if (!l) return -1;
     double sum = 0;
     int n = 0;
-    for (auto &[i, g] : l->glass) if (g.luminance >= 0) { sum += g.luminance; n++; }
+    for (auto &[i, g] : l->glass) if (const float v = g->luminance; v >= 0) { sum += v; n++; }
     return n ? sum / n : -1;
 }
 SrLayer *sr_layer_hit_test(SrLayer *l, SrPoint p, double time) {
@@ -817,7 +910,7 @@ static bool has_glass(const SrLayer *l, double time) {
 void sr_layer_render(SrLayer *l, SrContext *c, double time) {
     SkCanvas *canvas = context_canvas(c);
     if (!l || !canvas) return;
-    if (has_glass(l, time)) {
+    if (!context_frame(c) && has_glass(l, time)) {
         std::shared_ptr<SrLayer> kept(retained(l), sr_release);
         if (context_draw_live(c, [=](SkCanvas *live) {
             Renderer{live, time}.draw_layer(kept.get(), Presentation(kept.get(), time));
@@ -868,7 +961,11 @@ struct SrSurface : SrObject {
     const SrLayer *last_root = nullptr;
     uint64_t version = 0;
     bool animating = false;
-    bool settle = false;  // the last frame drew pictures near their places, so it is drawn again even if nothing changes
+    // Whether the last frame drew pictures near their places, so that it is drawn again even if nothing changes
+    std::shared_ptr<bool> settle = std::make_shared<bool>(false);
+    mutable bool busy = false;  // the last frame may still be on its way
+    void wait() const { if (busy) sr_drawing_wait(); busy = false; }
+    ~SrSurface() override { wait(); }
     double last_time = 0;
     SkColor4f background{};
 };
@@ -889,25 +986,35 @@ bool sr_surface_set_pixels(SrSurface *s, void *pixels, int64_t stride) {
     s->next = std::move(next);
     return true;
 }
-bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor background) {
+// `done`: drawn on another thread, which then calls it.
+static bool render(SrSurface *s, SrLayer *root, double time, SrColor background, bool later, SrDone done, void *user) {
     if (!s) return false;
+    s->wait();
     uint64_t version = g_tree_version;
     bool animating = root && tree_animating(root, true);
     const bool same = s->version == version && s->last_root == root && s->background == sk(background) &&
         ((!animating && !s->animating) || s->last_time == time);
-    if (same && !s->settle) return false;
+    if (same && !*s->settle) return false;
     const uint64_t moved = g_moved_pictures;
     if (s->next) s->surface = std::move(s->next);
-    auto trace = trace_frame(s->surface->width(), s->surface->height());
-    auto frame = Frame::make(s->surface, true);
+    const int width = s->surface->width(), height = s->surface->height();
+    auto trace = later ? nullptr : trace_frame(width, height);
+    auto frame = later ? Frame::make_recording(width, height) : Frame::make(s->surface, true);
     SkCanvas *c = frame->canvas();
     c->clear(sk(background));
     c->save();
     c->scale((float)s->scale, (float)s->scale);
     if (root) Renderer{c, time, frame.get()}.draw(root, nullptr);
     c->restore();
-    frame->flush();
-    s->settle = !same && g_moved_pictures != moved;  // once is enough
+    if (later) {
+        // Drawing it a second time is enough, so then nobody asks.
+        s->settle = std::make_shared<bool>(false);
+        s->busy = true;
+        draw_later(s->surface, frame->finish_recording(), true, same ? nullptr : s->settle, done, user);
+    } else {
+        frame->flush();
+        *s->settle = !same && g_moved_pictures != moved;
+    }
     s->version = version;
     s->last_root = root;
     s->animating = animating;
@@ -915,17 +1022,26 @@ bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor backgro
     s->background = sk(background);
     return true;
 }
+bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor background) { return render(s, root, time, background, false, nullptr, nullptr); }
+bool sr_surface_render_start(SrSurface *s, SrLayer *root, double time, SrColor background, SrDone done, void *user) { return render(s, root, time, background, true, done, user); }
 int32_t sr_surface_pixel_width(const SrSurface *s) { return s ? s->surface->width() : 0; }
 int32_t sr_surface_pixel_height(const SrSurface *s) { return s ? s->surface->height() : 0; }
 const void *sr_surface_pixels(const SrSurface *s, int64_t *stride) {
     SkPixmap p;
-    if (!s || !s->surface->peekPixels(&p)) return nullptr;
+    if (!s) return nullptr;
+    s->wait();
+    if (!s->surface->peekPixels(&p)) return nullptr;
     if (stride) *stride = (int64_t)p.rowBytes();
     return p.addr();
 }
-SrImage *sr_surface_copy_image(const SrSurface *s) { return s ? wrap_image(s->surface->makeImageSnapshot(), s->scale) : nullptr; }
+SrImage *sr_surface_copy_image(const SrSurface *s) {
+    if (!s) return nullptr;
+    s->wait();
+    return wrap_image(s->surface->makeImageSnapshot(), s->scale);
+}
 bool sr_surface_write_png(const SrSurface *s, const char *path) {
     if (!s || !path) return false;
+    s->wait();
     struct Out { FILE *f; bool ok; } out = {std::fopen(path, "wb"), false};
     if (!out.f) return false;
     encode_image(s->surface->makeImageSnapshot().get(), -1, [](void *u, const void *d, size_t n) {

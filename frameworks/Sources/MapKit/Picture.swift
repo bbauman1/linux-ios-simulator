@@ -13,6 +13,19 @@ import UIKit
   public var showsBuildings = true, showsNames = true, showsPlaces = true
   /// Of MKPointOfInterestCategory. Nil shows all of them.
   public var categories: Set<String>?, excluded: Set<String> = []
+  /// Where an app's markers stand: names of the map leave them room.
+  public var markers: [Marker] = []
+  public struct Marker: Hashable, Sendable {
+    private let x: Double, y: Double
+    let box: CGRect
+    public var at: SIMD2<Double> { SIMD2(x, y) }
+    /// The box is around the place, in points.
+    public init(_ place: CLLocationCoordinate2D, _ box: CGRect) { let p = MKMapPoint(place); x = p.x; y = p.y; self.box = box }
+    public static func == (a: Self, b: Self) -> Bool { a.x == b.x && a.y == b.y && a.box == b.box }
+    public func hash(into hasher: inout Hasher) { hasher.combine(x); hasher.combine(y) }
+  }
+  /// With more than these, they would leave no names, and take long.
+  public static let mostMarkers = 500
   public enum Look: Sendable { case standard, imagery, hybrid }
   public init(projection: Projection, pixels: CGFloat) { self.projection = projection; self.pixels = pixels }
 }
@@ -31,11 +44,11 @@ import UIKit
   /// `scene.projection.size` large.
   public let ground: CGImage, names: CGImage?
   /// Whether every tile was there.
-  public let isComplete: Bool, failed: Bool, credit: String
+  public let isComplete: Bool, failed: Bool, awaitsPlaces: Bool, credit: String
   /// The names that can be tapped, and where they were written.
   public let spots: [Spot]
-  init(scene: Scene, ground: CGImage, names: CGImage?, isComplete: Bool, failed: Bool, credit: String, spots: [Spot]) {
-    self.spots = spots; self.scene = scene; self.ground = ground; self.names = names; self.isComplete = isComplete; self.failed = failed; self.credit = credit }
+  init(scene: Scene, ground: CGImage, names: CGImage?, isComplete: Bool, failed: Bool, awaitsPlaces: Bool, credit: String, spots: [Spot]) {
+    self.spots = spots; self.scene = scene; self.ground = ground; self.names = names; self.isComplete = isComplete; self.failed = failed; self.awaitsPlaces = awaitsPlaces; self.credit = credit }
 }
 
 // MARK: Colors and sizes
@@ -147,7 +160,8 @@ private struct Lens {
   func add(_ part: [SIMD2<Float>], closed: Bool, to path: CGMutablePath) {
     if isLarge { for piece in cut(part, closed: closed) { write(piece, closed: closed, to: path) } } else { write(part, closed: closed, to: path) }
   }
-  private var isLarge: Bool { abs(across.x) + abs(across.y) > 3000 }
+  /// Shapes that reach far out of the picture take several times as long to draw.
+  private var isLarge: Bool { abs(across.x) + abs(across.y) > 1000 }
   private func write(_ part: [SIMD2<Float>], closed: Bool, to path: CGMutablePath) {
     if projection.pitch == 0 {
       // Points that fall together are left out: tiles hold more detail than small scales show. Not at the edges of the tile, where
@@ -308,7 +322,7 @@ struct Painter {
       world += Maps.builtIn(from: a, to: b, zoom: zoom).map(layer)
       guard needsMap else { continue }
       let part = Maps.shared.tiles(from: a, to: b, zoom: zoom)
-      answer.isComplete = answer.isComplete && part.isComplete; answer.failed = answer.failed || part.failed
+      answer.isComplete = answer.isComplete && part.isComplete; answer.failed = answer.failed || part.failed; answer.awaitsPlaces = answer.awaitsPlaces || part.awaitsPlaces
       detail += part.tiles.map(layer)
       grounds += part.ground.map { layer(Tile(id: $0, features: [])) }
     }
@@ -322,7 +336,7 @@ struct Painter {
     let hidden = !scene.showsNames || scene.look == .imagery
     var spots: [Spot] = []
     let names = hidden ? nil : canvas(opaque: false) { paintNames($0, &spots) }
-    return Picture(scene: scene, ground: ground, names: names, isComplete: answer.isComplete, failed: answer.failed, credit: credits.joined(separator: ", "), spots: spots)
+    return Picture(scene: scene, ground: ground, names: names, isComplete: answer.isComplete, failed: answer.failed, awaitsPlaces: answer.awaitsPlaces, credit: credits.joined(separator: ", "), spots: spots)
   }
   private func canvas(opaque: Bool, _ paint: (CGContext) -> Void) -> CGImage? {
     let width = Int((size.width * scene.pixels).rounded(.up)), height = Int((size.height * scene.pixels).rounded(.up))
@@ -484,7 +498,7 @@ struct Painter {
   // MARK: Names
 
   private func paintNames(_ c: CGContext, _ spots: inout [Spot]) {
-    var writer = Writing(size: size, halo: palette.halo, context: c)
+    var writer = Writing(size: size, halo: palette.halo, context: c, taken: scene.markers.map { let p = projection.point(MKMapPoint(x: $0.at.x, y: $0.at.y)); return $0.box.offsetBy(dx: p.x, dy: p.y) })
     let local = zoom >= 9 && !grounds.isEmpty
     struct Name { var order: Double, feature: Feature, at: CGPoint, world: SIMD2<Double> }
     func keep(_ name: Name, _ box: CGRect?, _ kind: Spot.Kind) {
@@ -668,7 +682,7 @@ private struct Writing {
   struct Line { let fill: CTLine, edge: CTLine, width: CGFloat, ascent: CGFloat, descent: CGFloat; var height: CGFloat { ascent + descent } }
   let size: CGSize, halo: UInt32, context: CGContext
   private var taken: [CGRect] = [], near: [String: [CGPoint]] = [:]
-  init(size: CGSize, halo: UInt32, context: CGContext) { self.size = size; self.halo = halo; self.context = context }
+  init(size: CGSize, halo: UInt32, context: CGContext, taken: [CGRect] = []) { self.size = size; self.halo = halo; self.context = context; self.taken = taken }
 
   private static let base = CTFontCreateUIFontForLanguage(.system, 12, nil)!, bold = CTFontCreateUIFontForLanguage(.emphasizedSystem, 12, nil) ?? base
   private static let lock = NSLock()

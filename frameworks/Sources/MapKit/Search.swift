@@ -195,13 +195,13 @@ public final class MKLocalSearchCompleter: NSObject, @unchecked Sendable {
   public func cancel() { turn += 1; lookup.cancel() }
   private func ask() {
     cancel()
-    let text = queryFragment.trimmingCharacters(in: .whitespacesAndNewlines), now = turn, types = resultTypes, region = region, filter = pointOfInterestFilter
+    let text = queryFragment.trimmingCharacters(in: .whitespacesAndNewlines), now = turn, types = resultTypes, region = region, filter = pointOfInterestFilter, isRequired = regionPriority == .required
     guard !text.isEmpty else { results = []; return }
     // A little later, because the next letter often follows at once.
     lookup.run(after: 0.12) {
       var question = Places.Question(text, region, filter)
       question.wantsAddresses = types.contains(.address); question.wantsPlaces = types.contains(.pointOfInterest)
-      return try Places.suggestions(question, wantsQueries: types.contains(.query))
+      return try Places.suggestions(question, wantsQueries: types.contains(.query)).filter { !isRequired || $0.place.map { region.contains($0) } ?? true }
     } _: { [weak self] result in
       guard let self, turn == now else { return }
       switch result {

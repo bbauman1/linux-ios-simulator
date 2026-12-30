@@ -166,9 +166,8 @@ private struct GlassButtonBody: View {
         case .small, .mini: (10, 5)
         }
         let shape = border.kind == .automatic || isInBar ? .capsule : border.kind == .rounded(nil) ? .roundedRectangle(radius: size == .large || size == .extraLarge ? 12 : 7) : border
-        // A disabled prominent button is a little grayer than plain glass. Measured on iOS 27.2.
-        let off = environment.colorScheme == .dark ? Color(white: 0.59, opacity: 0.19) : Color(white: 0.65, opacity: 0.24)
-        let tint = isProminent ? (isEnabled ? Color(environment.prominentTint ?? environment.tintColor) : off) : isEnabled ? glass.tint : nil
+        let full = environment.prominentTint ?? environment.tintColor
+        let tint = isProminent ? (isEnabled ? Color(full) : full.disabledOnGlass(isDark: environment.colorScheme == .dark)) : isEnabled ? glass.tint : nil
         // With a tint, the label of plain glass has its colour, and lets the light behind through.
         let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil
         configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
@@ -183,6 +182,14 @@ private struct ButtonGlass: ViewModifier {
     let glass: Glass, shape: ButtonBorderShape, isLeftToBar: Bool, isPressed: Bool
     func body(content: Content) -> some View {
         if isLeftToBar { content.opacity(isPressed ? 0.8 : 1).trait { $0.barGlass = glass } } else { content.glassEffect(glass.interactive(false), in: shape).glassReaction(isPressed, in: shape, isTinted: glass.tint != nil) }
+    }
+}
+extension Color.Resolved {
+    /// The tint of a disabled prominent button is gray, and lighter for lighter colors. Fitted to glass-off in test app 18 on iOS 27.2.
+    func disabledOnGlass(isDark: Bool) -> Color {
+        let r = Double(red), g = Double(green), b = Double(blue)
+        if isDark { return Color(white: min(0.03 + 0.98 * pow(max(0.17 * r + 0.72 * g + 0.11 * b, 0), 1.35), 1), opacity: 0.348) }
+        return Color(white: min(max(1.3 * (0.16 * r + 0.69 * g + 0.15 * b), 0), 0.76), opacity: 0.45)
     }
 }
 extension EnvironmentValues {

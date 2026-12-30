@@ -11,6 +11,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
     }
     enum Segment: Equatable, Sendable { case literal(String), argument(Argument, specifier: String) }
     var segments: [Segment]
+    var texts: [Text] { segments.compactMap { if case .argument(.text(let text), _) = $0 { text } else { nil } } }
     public init(_ value: String) { segments = [.literal(value)] }
     public init(stringLiteral value: String) { self.init(value) }
     public init(stringInterpolation: StringInterpolation) { segments = stringInterpolation.segments }

@@ -468,7 +468,13 @@ final class PackageLoader {
     }
 
     private func addFiles(_ json: [String: Any], root: String, toolsVersion: String, to target: BuildTarget) {
-        let excluded = (json["exclude"] as? [String] ?? []).map(standardize)
+        var excluded = (json["exclude"] as? [String] ?? []).map(standardize)
+        if Files.isPackage(root) {
+            // The target is the whole package. Its manifests and our own output are not part of it.
+            excluded += ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).filter { $0 == "Package.swift" || $0.hasPrefix("Package@swift-") }
+            let output = options.locations.packages.deletingLastPathComponent
+            if output.hasPrefix(root + "/") { excluded.append(String(output.dropFirst(root.count + 1))) }
+        }
         let only = (json["sources"] as? [String])?.map(standardize)
         let publicHeaders = json["publicHeadersPath"] as? String ?? "include"
         func inside(_ path: String, _ folder: String) -> Bool {
