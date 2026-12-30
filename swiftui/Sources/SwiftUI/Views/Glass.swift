@@ -243,7 +243,11 @@ private final class GlassItem: UnaryItem {
         let menus = FloatingAnchorItem.underMenus
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         // A menu grows out of the whole glass bar its button is in, so nothing of the bar shows while it is open.
-        if FloatingAnchorItem.underMenus > menus, rect.height <= Self.tallestBar { node.opacity = 0 }
+        if FloatingAnchorItem.underMenus > menus, rect.height <= Self.tallestBar {
+            node.opacity = 0
+            // Its top or bottom is where the bar's was.
+            if let anchor = FloatingAnchorItem.lastUnderMenu { (anchor.frame.origin.y, anchor.frame.size.height) = (context.origin.y + rect.minY, rect.height) }
+        }
         let kind: GlassDrawing.Kind
         switch glass.kind {
         case .identity: return [node]
