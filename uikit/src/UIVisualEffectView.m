@@ -130,14 +130,23 @@ void SIMRoundCorners(UIView *v) {
   v.layer.cornerRadius = most;
   v.layer.maskedCorners = most > 0 ? m : 15;
 }
-void SIMMovedCorners(UIView *v) { if (gCorners && objc_getAssociatedObject(v, &kCorners)) [v setNeedsLayout]; }
+static NSHashTable *gConcentric;  // the views whose corners depend on the views around them
+void SIMMovedCorners(UIView *v) {
+  if (!gCorners) return;
+  for (UIView *c in gConcentric) if ([c isDescendantOfView:v]) [c setNeedsLayout];
+}
 @implementation UIView (UICornerConfiguration)
 - (UICornerConfiguration *)cornerConfiguration { return objc_getAssociatedObject(self, &kCorners) ?: [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0]]; }
 - (void)setCornerConfiguration:(UICornerConfiguration *)c {
   if (!c && objc_getAssociatedObject(self, &kCorners)) { self.layer.cornerRadius = 0; self.layer.maskedCorners = 15; }
   gCorners |= c != nil;
   objc_setAssociatedObject(self, &kCorners, c, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  BOOL follows = NO;
+  for (int i = 0; c && i < 4; i++) follows |= c->_four[i] && c->_four[i]->_concentric;
+  if (follows && !gConcentric) gConcentric = [NSHashTable weakObjectsHashTable];
+  if (follows) [gConcentric addObject:self]; else [gConcentric removeObject:self];
   [self setNeedsLayout];
+  SIMMovedCorners(self);
 }
 - (CGFloat)effectiveRadiusForCorner:(UIRectCorner)corner {
   CGFloat r = CGFLOAT_MAX;

@@ -276,11 +276,12 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
 
 // The system's blue has measured colours of its own; those of other tints are derived.
 static BOOL SystemBlue(UIColor *c, UIView *v) { return [[c resolvedColorWithTraitCollection:v.traitCollection] isEqual:[UIColor.systemBlueColor resolvedColorWithTraitCollection:v.traitCollection]]; }
-@interface _UITextHandle : UIView
-@property(nonatomic) BOOL start;
-@property(nonatomic, copy) void (^moved)(_UITextHandle *handle, UITouch *touch);
-@end
 @implementation _UITextHandle { UIView *_stem, *_ball; }
+@synthesize customShape = _customShape;
+- (NSDirectionalRectEdge)direction { return _start ? NSDirectionalRectEdgeTop : NSDirectionalRectEdgeBottom; }
+- (void)setDirection:(NSDirectionalRectEdge)d { _start = d == NSDirectionalRectEdgeTop || d == NSDirectionalRectEdgeLeading; }
+- (BOOL)isVertical { return YES; }
+- (CGRect)preferredFrameForRect:(CGRect)caret { return CGRectMake(CGRectGetMidX(caret) - kBall - 12, CGRectGetMidY(caret) - caret.size.height / 2 - kBall - 12, 2 * kBall + 24, caret.size.height + 2 * kBall + 24); }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _stem = [UIView new]; _ball = [UIView new];
@@ -291,10 +292,10 @@ static BOOL SystemBlue(UIColor *c, UIView *v) { return [[c resolvedColorWithTrai
   }
   return self;
 }
-- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { _moved(self, [t anyObject]); }
-- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { _moved(self, [t anyObject]); }
-- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { _moved(self, [t anyObject]); }
-- (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { _moved(self, [t anyObject]); }
+- (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { if (_moved) _moved(self, [t anyObject]); }
+- (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { if (_moved) _moved(self, [t anyObject]); }
+- (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { if (_moved) _moved(self, [t anyObject]); }
+- (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { if (_moved) _moved(self, [t anyObject]); }
 // The stem's middle is at the view's middle.
 - (void)simShow:(CGRect)caret color:(UIColor *)c {
   self.bounds = CGRectMake(0, 0, 2 * kBall + 24, caret.size.height + 2 * kBall + 24);

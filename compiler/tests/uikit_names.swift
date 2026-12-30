@@ -51,3 +51,4 @@ let png = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { $0.
 let picture = CGImage(pngDataProviderSource: CGDataProvider(data: png as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
 check(picture != nil && picture?.masking(picture!) != nil && picture?.isMask == false, "images")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
+exit(bad == 0 ? 0 : 1)

@@ -4,7 +4,7 @@ import Glibc
 // Reads media files with ffmpeg, which the setup installs. Without it, assets fail to load as unreadable files do.
 
 struct Probe: Sendable {
-  struct Track: Sendable { let id: Int32, kind: AVMediaType, codec: String, size: CGSize, turned: Int, rate: Double, bits: Double, duration: Double, language: String? }
+  struct Track: Sendable { let id: Int32, kind: AVMediaType, codec: String, size: CGSize, turned: Int, rate: Double, bits: Double, duration: Double, language: String?, channels: Int, sampleRate: Double }
   var duration = 0.0, tracks: [Track] = [], isLive = false, tags: [String: String] = [:]
   var video: Track? { tracks.first { $0.kind == .video } }
   /// The size as shown, with the camera's turn applied
@@ -47,7 +47,7 @@ enum Media {
       let rate = (s["avg_frame_rate"] as? String)?.split(separator: "/").compactMap { Double($0) } ?? []
       return Probe.Track(id: Int32(number(s["index"])) + 1, kind: kind, codec: s["codec_name"] as? String ?? "", size: CGSize(width: number(s["width"]), height: number(s["height"])),
         turned: ((-turn % 360) + 360) % 360, rate: rate.count == 2 && rate[1] > 0 ? rate[0] / rate[1] : 0, bits: number(s["bit_rate"]),
-        duration: number(s["duration"]) > 0 ? number(s["duration"]) : r.duration, language: (s["tags"] as? [String: String])?["language"])
+        duration: number(s["duration"]) > 0 ? number(s["duration"]) : r.duration, language: (s["tags"] as? [String: String])?["language"], channels: Int(number(s["channels"])), sampleRate: number(s["sample_rate"]))
     }
     return r.tracks.isEmpty ? nil : r
   }

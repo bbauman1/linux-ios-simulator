@@ -120,6 +120,8 @@ import Foundation
     /// Area that takes touches in addition to visible content.
     public var contentShape: Path?
     public var allowsHitTesting = true
+    /// Nothing inside takes touches outside of this.
+    var touchArea: CGRect?
     public var interaction: Interaction?
     public var accessibility: AccessibilityProperties?
     /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
@@ -386,6 +388,7 @@ extension RenderNode {
         guard allowsHitTesting, opacity > 0 else { return nil }
         let local = untransformed(point) - frame.origin
         if let clip, !clip.contains(local) { return nil }
+        if let touchArea, !touchArea.contains(local) { return nil }
         func mine() -> [(interaction: Interaction, unit: CGPoint)] {
             interaction.map { [($0, CGPoint(x: frame.width > 0 ? local.x / frame.width : 0, y: frame.height > 0 ? local.y / frame.height : 0))] } ?? []
         }

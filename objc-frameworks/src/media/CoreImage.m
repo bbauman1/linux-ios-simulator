@@ -55,6 +55,7 @@ CIImageOption const kCIImageColorSpace = @"CIImageColorSpace", kCIImagePropertie
 
 // A picture is where it is, and how to draw it there. Core Image's y axis points up, as in a bitmap context.
 typedef void (^Draw)(CGContextRef c);
+extern CIImage *SIMClampedImage(CIImage *), *SIMBlurredImage(CIImage *, double), *SIMFilteredImage(NSString *name, NSDictionary *values, BOOL *known);
 @implementation CIImage {
   Draw _draw;
   id _cgImage, _buffer;
@@ -64,6 +65,7 @@ static CIImage *make(CGRect extent, Draw draw) {
   i->_extent = extent, i->_draw = draw;
   return i;
 }
++ (CIImage *)simImage:(CGRect)extent draw:(Draw)draw { return make(extent, draw); }
 static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
   OSType f = CVPixelBufferGetPixelFormatType(b);
   uint32_t info = f == kCVPixelFormatType_32BGRA ? kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little : f == kCVPixelFormatType_32ARGB ? kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Big : kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big;
@@ -141,7 +143,7 @@ static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
 - (CIImage *)imageByApplyingTransform:(CGAffineTransform)t highQualityDownsample:(BOOL)h { return [self imageByApplyingTransform:t]; }
 - (instancetype)initWithMTLTexture:(id<MTLTexture>)t options:(NSDictionary *)o { return nil; }
 - (CIImage *)imageByApplyingCGOrientation:(CGImagePropertyOrientation)o { return [self imageByApplyingOrientation:(int)o]; }
-- (CIImage *)imageByApplyingGaussianBlurWithSigma:(double)s { return self; }
+- (CIImage *)imageByApplyingGaussianBlurWithSigma:(double)s { return SIMBlurredImage(self, s); }
 - (CIImage *)imageByCroppingToRect:(CGRect)r {
   return make(CGRectIntersection(_extent, r), ^(CGContextRef c) {
     CGContextClipToRect(c, r);
@@ -154,19 +156,28 @@ static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
     [self simDraw:c];
   });
 }
-- (CIImage *)imageByClampingToExtent { return self; }
+- (CIImage *)imageByClampingToExtent { return SIMClampedImage(self); }
 - (CIImage *)imageByApplyingFilter:(NSString *)name withInputParameters:(NSDictionary *)params {
+  NSMutableDictionary *all = [NSMutableDictionary dictionaryWithDictionary:params ?: @{}];
+  all[kCIInputImageKey] = self;
+  return [CIImage simFilter:name values:all];
+}
++ (CIImage *)simFilter:(NSString *)name values:(NSDictionary *)values {
+  BOOL known;
+  CIImage *out = SIMFilteredImage(name, values, &known);
+  if (known) return out;
   static NSMutableSet *told;
   @synchronized(CIImage.class) {
     if (!told) told = [NSMutableSet new];
     if (![told containsObject:name]) NSLog(@"Core Image: the filter %@ is missing; the picture stays as it is", name), [told addObject:name];
   }
-  return self;
+  return out;
 }
 - (CIImage *)imageByApplyingFilter:(NSString *)name { return [self imageByApplyingFilter:name withInputParameters:nil]; }
 @end
 
 @interface CIImage (SIM)
++ (CIImage *)simFilter:(NSString *)name values:(NSDictionary *)values;
 - (void)simDraw:(CGContextRef)c;
 @end
 @implementation CIRenderDestination { @package CVPixelBufferRef _pixels; }
@@ -262,7 +273,7 @@ static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
 - (void)setDefaults {}
 - (void)setValue:(id)v forKey:(NSString *)k { if (v) _values[k] = v; else [_values removeObjectForKey:k]; }
 - (id)valueForKey:(NSString *)k { return [k isEqual:kCIOutputImageKey] ? self.outputImage : _values[k]; }
-- (CIImage *)outputImage { return [_values[kCIInputImageKey] imageByApplyingFilter:_name]; }
+- (CIImage *)outputImage { return [CIImage simFilter:_name values:_values]; }
 @end
 @implementation CIFeature
 @end
