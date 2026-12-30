@@ -13,7 +13,8 @@
    "branch": "metal/measured",
    "sha": "83dbd3e8f35ee3f3ebe25c1cf54794f213147466",
    "title": "Metal: run Memola and ImmersiveMap, texture sets, faster shaders with derivatives",
-   "since": 1798647590.9887338
+   "since": 1798647590.9887338,
+   "ok": "83dbd3e8f35ee3f3ebe25c1cf54794f213147466"
   },
   {
    "pr": 453,
@@ -140,19 +141,6 @@
   "beat": 1798651964.243987
  },
  "limit": null,
- "runs": [
-  {
-   "by": "011625f3",
-   "kind": "check",
-   "prs": [
-    435
-   ],
-   "shas": [
-    "83dbd3e8f35ee3f3ebe25c1cf54794f213147466"
-   ],
-   "since": 1798651619.893604,
-   "beat": 1798652039.4959424
-  }
- ],
+ "runs": [],
  "failed": []
 }
