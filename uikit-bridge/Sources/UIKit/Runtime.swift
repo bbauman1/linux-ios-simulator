@@ -336,6 +336,10 @@ final class _Classes: @unchecked Sendable {
             take(p.entries, from: p.name)
             so_add_protocol(c, p.name)
         }
+        if t is any _SIMAnswering.Type {
+            so_add_method(c, so_sel("respondsToSelector:"), _answersImp, "B@::", nil)
+            so_add_method(c, so_sel("forwardingTargetForSelector:"), _targetImp, "@@::", nil)
+        }
         for name in (own?.actions ?? [:]).keys { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments
     }
 

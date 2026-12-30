@@ -315,6 +315,8 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: DeclModifierSyntax) -> SyntaxVisitorContinueKind {
         if n.name.text == "dynamic" { blank(n) }
+        // Swift's own importer lets `override weak var` replace UIKit's weak properties. Here those hold their object weakly themselves.
+        if n.name.text == "weak", let v = n.parent?.parent?.as(VariableDeclSyntax.self), isOverride(v.modifiers) { blank(n) }
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), [["entity", "insertInto"], ["request", "cachedResponse", "client"]].contains(labels(i.signature.parameterClause)) { edits.append((range(n), "required")) }
         if ["private", "fileprivate"].contains(n.name.text), let i = n.parent?.parent?.as(InitializerDeclSyntax.self), isOverride(i.modifiers), labels(i.signature.parameterClause) == ["entity", "insertInto"] { blank(n) }
@@ -470,6 +472,15 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((end..<end, ", UIKit._SIMKeyPathObserver"))
                 supers.append((n.id, "observeValue", "_simUnobserved"))
                 if !defaults.contains("import UIKit\n") { defaults += "import UIKit\n" }
+            }
+        }
+        // NSObject's own on Apple's platforms. UIKit asks these through a protocol here.
+        if ["responds(to:)", "forwardingTarget(for:)"].contains("\(n.name.text)(\(labels(n.signature.parameterClause).map { $0 + ":" }.joined()))"), isOverride(n.modifiers), let c = n.parent?.parent?.parent?.parent?.as(ClassDeclSyntax.self) {
+            for m in n.modifiers where m.name.text == "override" { blank(m) }
+            let all = c.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { isOverride($0.modifiers) && ["responds", "forwardingTarget"].contains($0.name.text) }
+            if all.first?.id == n.id {
+                let responds = all.contains { $0.name.text == "responds" }, forwards = all.contains { $0.name.text == "forwardingTarget" }
+                defaults += "extension \(path.joined(separator: ".")): UIKit._SIMAnswering { public func _simResponds(_ s: UIKit.Selector) -> Bool { \(responds ? "responds(to: s)" : "_simOwn(s)") }; public func _simTarget(_ s: UIKit.Selector) -> Any? { \(forwards ? "forwardingTarget(for: s)" : "nil") } }\n"
             }
         }
         share(n)

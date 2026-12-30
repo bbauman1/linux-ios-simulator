@@ -159,20 +159,25 @@ extension AccessibilitySettings { public struct ApplicationAccessibilityEnabledD
 public enum AccessibilityNotification: Sendable {
 }
 extension AccessibilityNotification { public struct Announcement: @unchecked Sendable {
+  /// Tells VoiceOver, which never runs here.
+  public func post() {}
   public init(_ a: String) {  }
   public init(_ a: NSAttributedString) {  }
   public init(_ a: AttributedString) {  }
   init() {}
 } }
 extension AccessibilityNotification { public struct LayoutChanged: @unchecked Sendable {
+  public func post() {}
   public init(_ a: Any?) {  }
   init() {}
 } }
 extension AccessibilityNotification { public struct ScreenChanged: @unchecked Sendable {
+  public func post() {}
   public init(_ a: Any?) {  }
   init() {}
 } }
 extension AccessibilityNotification { public struct PageScrolled: @unchecked Sendable {
+  public func post() {}
   public init(_ a: String) {  }
   public init(_ a: AttributedString) {  }
   public init(_ a: NSAttributedString) {  }
