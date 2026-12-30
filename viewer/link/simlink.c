@@ -2,6 +2,8 @@
 
 #include <errno.h>
 #include <poll.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,16 +14,32 @@
 #define PROTOCOL_VERSION 1
 #define MAX_MESSAGE (16u << 20)
 
+enum { BLOCKS = 8, MAX_RECTS = 600, MIN_VOTES = 24, SHORT_RUN = 6, TABLE = 1 << 13 };
+enum { SAME, MOVED, NEW };
+typedef struct { int x, y, w, h, kind; } area;
+
 struct simlink {
     int fd;
-    int closed;
+    atomic_int closed;
     uint8_t *in;
     size_t in_len, in_cap;
     char *text;         /* storage for simlink_event.text */
-    uint32_t *previous; /* last frame sent, as RGBA */
-    uint32_t *packed;   /* the changed area being sent */
+    /* Frames are compared and sent on a thread of their own, so the app can draw the next one meanwhile. */
+    pthread_t thread;
+    pthread_mutex_t lock;
+    pthread_cond_t moved;
+    int has_thread, ending, waiting, sending; /* guarded by lock */
+    struct { uint32_t *pixels; int width, height; } next, current;
+    /* Only for the thread: what it sent last, as one hash for each row of each block of columns. */
+    uint64_t *hashes, *old_hashes;
+    uint32_t *packed;
     int width, height;
+    struct { uint64_t hash; int row, block; } table[TABLE];
+    area areas[MAX_RECTS], column[MAX_RECTS];
+    char frame_json[MAX_RECTS * 32 + 256];
 };
+
+static void finish_sending(simlink *l);
 
 /* ---- Reading JSON: top-level members of one object, which is all we get. ---- */
 
@@ -173,13 +191,19 @@ static int write_all(simlink *l, const void *data, size_t n) {
     return l->closed ? -1 : 0;
 }
 
-static int send_message(simlink *l, const char *json, const void *payload, size_t payload_len) {
+static int write_message(simlink *l, const char *json, const void *payload, size_t payload_len) {
     uint8_t head[8];
     size_t n = strlen(json);
     put_u32(head, (uint32_t)n);
     put_u32(head + 4, (uint32_t)payload_len);
     if (write_all(l, head, 8) || write_all(l, json, n)) return -1;
     return write_all(l, payload, payload_len);
+}
+
+/* Frames that were presented before arrive before this. */
+static int send_message(simlink *l, const char *json, const void *payload, size_t payload_len) {
+    finish_sending(l);
+    return write_message(l, json, payload, payload_len);
 }
 
 /* `text` as a quoted JSON string. */
@@ -211,15 +235,30 @@ simlink *simlink_connect(const char *path) {
         return NULL;
     }
     l->fd = fd;
+    pthread_mutex_init(&l->lock, NULL);
+    pthread_cond_init(&l->moved, NULL);
     return l;
 }
 
 void simlink_close(simlink *l) {
     if (!l) return;
+    if (l->has_thread) {
+        finish_sending(l);
+        pthread_mutex_lock(&l->lock);
+        l->ending = 1;
+        pthread_cond_broadcast(&l->moved);
+        pthread_mutex_unlock(&l->lock);
+        pthread_join(l->thread, NULL);
+    }
+    pthread_cond_destroy(&l->moved);
+    pthread_mutex_destroy(&l->lock);
     close(l->fd);
     free(l->in);
     free(l->text);
-    free(l->previous);
+    free(l->next.pixels);
+    free(l->current.pixels);
+    free(l->hashes);
+    free(l->old_hashes);
     free(l->packed);
     free(l);
 }
@@ -350,58 +389,226 @@ int simlink_reply_tree(simlink *l, int64_t id, const char *tree_json) {
     return reply_with(l, id, "tree", tree_json);
 }
 
-/* ---- Frames ---- */
+/* ---- Frames ----
+ *
+ * Most frames differ from the last one by a scroll: large parts are the same picture, some rows further up or down.
+ * So the screen is cut into BLOCKS columns, and every row of a block is hashed. A row is either as it was, or what
+ * was `shift` rows below it, or new. Only the new ones are sent as pixels. */
 
-static inline uint32_t to_rgba(uint32_t p, simlink_pixel_format f) {
-    if (f == SIMLINK_BGRA8) p = (p & 0x0000FF00u) | (p & 0x00FF0000u) >> 16 | (p & 0xFFu) << 16;
-    return p | 0xFF000000u;
+
+static int block_start(int width, int block) { return block >= BLOCKS ? width : width / BLOCKS / 2 * 2 * block; }
+
+static inline uint64_t mix(uint64_t h, uint64_t v) {
+    h = (h ^ v) * 0x9E3779B97F4A7C15u;
+    return h ^ h >> 29;
+}
+
+static uint64_t hash_row(const uint32_t *p, int n) {
+    uint64_t a = 1, b = 2, c = 3, d = 4, v[4];
+    int i = 0;
+    for (; i + 8 <= n; i += 8) {
+        memcpy(v, p + i, sizeof v);
+        a = mix(a, v[0]); b = mix(b, v[1]); c = mix(c, v[2]); d = mix(d, v[3]);
+    }
+    for (; i < n; i++) a = mix(a, p[i]);
+    return mix(mix(mix(a, b), c), d);
+}
+
+/* How far most of the changed rows moved, or 0. Rows that occur more than once, such as blank ones, don't count. */
+static int find_shift(simlink *l, int h) {
+    if (h > TABLE / 2) return 0;
+    int *votes = calloc((size_t)h * 2, sizeof *votes), best = 0;
+    if (!votes) return 0;
+    memset(l->table, 0xFF, sizeof l->table);
+    for (int b = 0; b < BLOCKS; b++) {
+        const uint64_t *now = l->hashes + (size_t)b * (size_t)h, *old = l->old_hashes + (size_t)b * (size_t)h;
+        for (int y = 0; y < h; y++) {
+            size_t i = old[y] % TABLE;
+            while (l->table[i].block == b && l->table[i].hash != old[y]) i = (i + 1) % TABLE;
+            int known = l->table[i].block == b;
+            l->table[i].block = b; l->table[i].hash = old[y]; l->table[i].row = known ? -1 : y;
+        }
+        for (int y = 0; y < h; y++) {
+            if (now[y] == old[y]) continue;
+            size_t i = now[y] % TABLE;
+            while (l->table[i].block == b && l->table[i].hash != now[y]) i = (i + 1) % TABLE;
+            if (l->table[i].block != b || l->table[i].row < 0) continue;
+            int at = l->table[i].row - y + h;
+            if (++votes[at] > votes[best]) best = at;
+        }
+    }
+    int shift = votes[best] >= MIN_VOTES ? best - h : 0;
+    free(votes);
+    return shift;
+}
+
+/* The areas of one block, top to bottom. */
+static int split_block(const uint64_t *now, const uint64_t *old, int h, int shift, area *out, int max) {
+    int n = 0;
+    for (int y = 0; y < h;) {
+        int same = y, moved = y;
+        while (same < h && now[same] == old[same]) same++;
+        if (shift) while (moved < h && moved + shift >= 0 && moved + shift < h && now[moved] == old[moved + shift]) moved++;
+        int kind = same >= moved && same > y ? SAME : moved > y ? MOVED : NEW;
+        int end = kind == SAME ? same : kind == MOVED ? moved : y + 1;
+        /* Between new rows, a few others cost more to describe than to send. */
+        if (kind != NEW && end - y < SHORT_RUN && y > 0 && end < h) kind = NEW;
+        if (n && out[n - 1].kind == kind) out[n - 1].h += end - y;
+        else if (n == max) return -1;
+        else out[n++] = (area){ 0, y, 0, end - y, kind };
+        y = end;
+    }
+    return n;
+}
+
+/* All areas that are not the same as before, with equal neighbours joined. -1: too many. */
+static int split_frame(simlink *l, int w, int h, int shift) {
+    area *out = l->areas, *column = l->column;
+    int n = 0;
+    for (int b = 0; b < BLOCKS; b++) {
+        int count = split_block(l->hashes + (size_t)b * (size_t)h, l->old_hashes + (size_t)b * (size_t)h, h, shift, column, MAX_RECTS);
+        if (count < 0) return -1;
+        int x = block_start(w, b), width = block_start(w, b + 1) - x, before = n;
+        for (int i = 0; i < count; i++) {
+            if (column[i].kind == SAME) continue;
+            int j = 0;
+            while (j < before && !(out[j].y == column[i].y && out[j].h == column[i].h && out[j].kind == column[i].kind && out[j].x + out[j].w == x)) j++;
+            if (j < before) { out[j].w += width; continue; }
+            if (n == MAX_RECTS) return -1;
+            out[n] = column[i];
+            out[n].x = x;
+            out[n++].w = width;
+        }
+    }
+    return n;
+}
+
+static int put_areas(char *json, size_t cap, const char *name, const area *areas, int n, int kind) {
+    int at = snprintf(json, cap, ",\"%s\":[", name), first = 1;
+    for (int i = 0; i < n; i++) {
+        if (areas[i].kind != kind) continue;
+        at += snprintf(json + at, cap - (size_t)at, "%s[%d,%d,%d,%d]", first ? "" : ",", areas[i].x, areas[i].y, areas[i].w, areas[i].h);
+        first = 0;
+    }
+    at += snprintf(json + at, cap - (size_t)at, "]");
+    return at;
+}
+
+static void compare_and_send(simlink *l) {
+    area *areas = l->areas;
+    char *json = l->frame_json;
+    const size_t cap = sizeof l->frame_json;
+    const uint32_t *pixels = l->current.pixels;
+    int w = l->current.width, h = l->current.height, n, shift = 0;
+    int fresh = !l->hashes || w != l->width || h != l->height;
+    size_t hashes = (size_t)BLOCKS * (size_t)h * sizeof *l->hashes;
+    if (fresh) {
+        free(l->hashes); free(l->old_hashes); free(l->packed);
+        l->hashes = malloc(hashes);
+        l->old_hashes = malloc(hashes);
+        l->packed = malloc((size_t)w * (size_t)h * 4);
+        if (!l->hashes || !l->old_hashes || !l->packed) { l->closed = 1; return; }
+        l->width = w;
+        l->height = h;
+    }
+    uint64_t *swap = l->old_hashes;
+    l->old_hashes = l->hashes;
+    l->hashes = swap;
+    for (int y = 0; y < h; y++)
+        for (int b = 0; b < BLOCKS; b++) {
+            int x = block_start(w, b);
+            l->hashes[(size_t)b * (size_t)h + (size_t)y] = hash_row(pixels + (size_t)y * (size_t)w + x, block_start(w, b + 1) - x);
+        }
+    if (fresh) n = -1;
+    else {
+        if (!memcmp(l->hashes, l->old_hashes, hashes)) return;
+        shift = find_shift(l, h);
+        n = split_frame(l, w, h, shift);
+    }
+    if (n < 0) {
+        areas[0] = (area){ 0, 0, w, h, NEW };
+        n = 1;
+        shift = 0;
+    }
+    int x0 = w, y0 = h, x1 = 0, y1 = 0;
+    uint32_t *to = l->packed;
+    for (int i = 0; i < n; i++) {
+        const area *a = &areas[i];
+        if (a->x < x0) x0 = a->x;
+        if (a->y < y0) y0 = a->y;
+        if (a->x + a->w > x1) x1 = a->x + a->w;
+        if (a->y + a->h > y1) y1 = a->y + a->h;
+        if (a->kind != NEW) continue;
+        for (int y = a->y; y < a->y + a->h; y++, to += a->w)
+            memcpy(to, pixels + (size_t)y * (size_t)w + a->x, (size_t)a->w * 4);
+    }
+    int at = snprintf(json, cap, "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[%d,%d,%d,%d],\"shift\":%d",
+                      w, h, x0, y0, x1 - x0, y1 - y0, shift);
+    at += put_areas(json + at, cap - (size_t)at, "moved", areas, n, MOVED);
+    at += put_areas(json + at, cap - (size_t)at, "rects", areas, n, NEW);
+    snprintf(json + at, cap - (size_t)at, "}");
+    write_message(l, json, l->packed, (size_t)(to - l->packed) * 4);
+}
+
+static void *send_frames(void *link) {
+    simlink *l = link;
+    pthread_mutex_lock(&l->lock);
+    for (;;) {
+        while (!l->waiting && !l->ending) pthread_cond_wait(&l->moved, &l->lock);
+        if (!l->waiting) break;
+        __typeof__(l->next) taken = l->next;
+        l->next = l->current;
+        l->current = taken;
+        l->waiting = 0;
+        l->sending = 1;
+        pthread_cond_broadcast(&l->moved);
+        pthread_mutex_unlock(&l->lock);
+        compare_and_send(l);
+        pthread_mutex_lock(&l->lock);
+        l->sending = 0;
+        pthread_cond_broadcast(&l->moved);
+    }
+    pthread_mutex_unlock(&l->lock);
+    return NULL;
+}
+
+static void finish_sending(simlink *l) {
+    if (!l->has_thread) return;
+    pthread_mutex_lock(&l->lock);
+    while (l->waiting || l->sending) pthread_cond_wait(&l->moved, &l->lock);
+    pthread_mutex_unlock(&l->lock);
 }
 
 int simlink_send_frame(simlink *l, const void *pixels, int w, int h, size_t stride,
                        simlink_pixel_format format) {
     if (w <= 0 || h <= 0 || stride < (size_t)w * 4) return -1;
-    size_t count = (size_t)w * (size_t)h;
-    int fresh = !l->previous || w != l->width || h != l->height;
-    if (fresh) {
-        free(l->previous);
-        free(l->packed);
-        l->previous = malloc(count * 4);
-        l->packed = malloc(count * 4);
-        if (!l->previous || !l->packed) {
-            free(l->previous);
-            free(l->packed);
-            l->previous = l->packed = NULL;
-            return -1;
-        }
-        l->width = w;
-        l->height = h;
+    if (l->closed) return -1;
+    if (!l->has_thread) {
+        if (pthread_create(&l->thread, NULL, send_frames, l)) return -1;
+        l->has_thread = 1;
     }
-    int x0 = w, x1 = 0, y0 = h, y1 = 0;
-    uint32_t *line = l->packed; /* free until the changed area is packed below */
+    /* One frame may be on its way and one may wait. That paces the app to what the server can take. */
+    pthread_mutex_lock(&l->lock);
+    while (l->waiting) pthread_cond_wait(&l->moved, &l->lock);
+    pthread_mutex_unlock(&l->lock);
+    /* The thread only takes `next` while `waiting` is set. */
+    if (!l->next.pixels || l->next.width != w || l->next.height != h) {
+        free(l->next.pixels);
+        l->next.pixels = malloc((size_t)w * (size_t)h * 4);
+        l->next.width = w;
+        l->next.height = h;
+        if (!l->next.pixels) return -1;
+    }
     for (int y = 0; y < h; y++) {
-        const uint32_t *src = (const uint32_t *)((const uint8_t *)pixels + (size_t)y * stride);
-        uint32_t *old = l->previous + (size_t)y * (size_t)w;
-        for (int x = 0; x < w; x++) line[x] = to_rgba(src[x], format);
-        if (!fresh && !memcmp(line, old, (size_t)w * 4)) continue;
-        int a = 0, b = w;
-        if (!fresh) {
-            while (line[a] == old[a]) a++;
-            while (line[b - 1] == old[b - 1]) b--;
-        }
-        if (a < x0) x0 = a;
-        if (b > x1) x1 = b;
-        if (y < y0) y0 = y;
-        y1 = y + 1;
-        memcpy(old, line, (size_t)w * 4);
+        const uint32_t *from = (const uint32_t *)((const uint8_t *)pixels + (size_t)y * stride);
+        uint32_t *to = l->next.pixels + (size_t)y * (size_t)w;
+        if (format == SIMLINK_BGRA8)
+            for (int x = 0; x < w; x++) to[x] = (from[x] & 0x0000FF00u) | (from[x] & 0x00FF0000u) >> 16 | (from[x] & 0xFFu) << 16 | 0xFF000000u;
+        else for (int x = 0; x < w; x++) to[x] = from[x] | 0xFF000000u;
     }
-    if (y1 == 0) return l->closed ? -1 : 0;
-    int dw = x1 - x0, dh = y1 - y0;
-    for (int y = 0; y < dh; y++)
-        memcpy(l->packed + (size_t)y * (size_t)dw,
-               l->previous + (size_t)(y + y0) * (size_t)w + x0, (size_t)dw * 4);
-    char json[160];
-    snprintf(json, sizeof json,
-             "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[%d,%d,%d,%d]}",
-             w, h, x0, y0, dw, dh);
-    return send_message(l, json, l->packed, (size_t)dw * (size_t)dh * 4);
+    pthread_mutex_lock(&l->lock);
+    l->waiting = 1;
+    pthread_cond_broadcast(&l->moved);
+    pthread_mutex_unlock(&l->lock);
+    return l->closed ? -1 : 0;
 }

@@ -107,16 +107,9 @@ extension UIContentSizeCategory {
 }
 
 extension View {
-    public func keyboardType(_ type: UIKeyboardType) -> some View {
-        let kind: KeyboardKind = switch type {
-        case .emailAddress: .email
-        case .URL, .webSearch: .url
-        case .numberPad, .asciiCapableNumberPad: .number
-        case .decimalPad: .decimal
-        case .phonePad: .phone
-        default: .text
-        }
-        return keyboardKind(kind)
+    nonisolated public func keyboardType(_ type: UIKeyboardType) -> some View {
+        let kinds: [UIKeyboardType: KeyboardKind] = [.emailAddress: .email, .URL: .url, .webSearch: .url, .numberPad: .number, .asciiCapableNumberPad: .number, .decimalPad: .decimal, .phonePad: .phone]
+        return keyboardKind(kinds[type] ?? .text)
     }
     /// Taken for compatibility: nothing is filled in by itself.
     nonisolated public func textContentType(_ type: UITextContentType?) -> some View { self }

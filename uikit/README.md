@@ -100,6 +100,8 @@ Each of these has a test in `tests/main.m`:
 - The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged, and there is no sidebar
 - `UIFindInteraction` with find and replace in text views, `UIPasteControl`, `UIFontPickerViewController` (with this machine's fonts)
   and letters beside a collection view. The looks are from memory of iOS
+- `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without handles to drag or a loupe,
+  and `UIDocumentBrowserViewController` as a plain list. Hover styles, Scribble, canvas feedback and scene activation conditions are kept and do nothing
 - `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
   `UIPageControlProgress`, `UIImageReader`, unwinding through containers, and symbol effects on image views (in Swift, moving the
   whole symbol). The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service

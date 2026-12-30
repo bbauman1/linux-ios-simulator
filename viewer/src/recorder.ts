@@ -4,7 +4,7 @@ import type { Rect } from "./framebuffer.ts";
 import { ReducedImage } from "./reduced.ts";
 import type { Simulator, Touch } from "./simulator.ts";
 
-const FPS = 30;
+const FPS = 60;
 /** Longer still periods are cut, because agents think for a while between two actions. */
 const MAX_STILL = FPS;
 /** Quick taps stay visible at least this long. */
@@ -31,7 +31,7 @@ export class Recorder {
 
     const bt709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
     this.#ffmpeg = spawn("ffmpeg", [
-      "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${this.#image.width}x${this.#image.height}`, "-r", String(FPS), "-i", "-",
+      "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb0", "-s", `${this.#image.width}x${this.#image.height}`, "-r", String(FPS), "-i", "-",
       "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
       "-pix_fmt", "yuv420p", ...bt709, "-movflags", "+faststart", "-y", file,
     ], { stdio: ["pipe", "ignore", "pipe"] });
@@ -131,7 +131,7 @@ export class Recorder {
         if (distance > radius) continue;
         // Gray with a light rim shows on both light and dark screens.
         const [level, strength] = distance > radius - 2 * scale ? [255, 0.8] : [110, 0.5];
-        const at = (row * width + column) * 3;
+        const at = (row * width + column) * 4;
         for (let c = at; c < at + 3; c++) frame[c] = frame[c]! * (1 - strength) + level * strength;
       }
     }

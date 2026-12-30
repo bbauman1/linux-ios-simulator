@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Device } from "./devices.ts";
-import { Framebuffer, type Rect } from "./framebuffer.ts";
+import { type Change, Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
 import { Recorder } from "./recorder.ts";
 import { type Element, parseTree } from "./tree.ts";
@@ -35,7 +35,7 @@ interface Pending { resolve: (reply: LinkMessage) => void; reject: (e: Error) =>
 
 interface Events {
   state: [State];
-  frame: [Rect];
+  frame: [rect: Rect, change: Change];
   log: [LogLine];
   touch: [Touch];
   /** Touches made through the agent API, so a viewer can show them. */
@@ -299,9 +299,11 @@ export class Simulator extends EventEmitter<Events> {
     if (!this.state.app) throw new Error("the first message must be hello");
     if (message.type === "frame") {
       const rect = message.rect as Rect;
-      this.framebuffer.apply(message.width as number, message.height as number, rect, payload);
+      // Without `rects`, the payload is all of `rect`.
+      const change: Change = { shift: (message.shift ?? 0) as number, moved: (message.moved ?? []) as Rect[], rects: (message.rects ?? [rect]) as Rect[], data: payload };
+      this.framebuffer.apply(message.width as number, message.height as number, change);
       if (this.state.status === "starting") this.#update({ status: "running" });
-      this.emit("frame", rect);
+      this.emit("frame", rect, change);
     } else if (message.type === "reply") {
       const pending = this.#pending.get(message.id as number);
       if (!pending) return; // answered after its timeout

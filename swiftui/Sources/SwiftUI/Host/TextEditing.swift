@@ -105,6 +105,7 @@ struct KeyboardTraits: Hashable {
             withAnimation(.keyboard) { viewport.show(place, at: nil) }
         }
     }
+    var textBeforeCaret: String { input == nil ? "" : String(string.prefix(range.lowerBound)) }
     private func refresh() {
         guard let input else { return }
         reveal()

@@ -68,7 +68,7 @@ test("the command line runs an app in the background and records it", async () =
     { env: { ...process.env, SIMVIEW_HOME: home } });
   try {
     assert.match((await simview("run", "--background", "--", fakeApp)).stdout, /Viewer: http/);
-    await assert.rejects(simview("run", "--background", "--", fakeApp), /already running/);
+    await assert.rejects(simview("run", "--background", "--", fakeApp, "another-app"), /already running/);
     await assert.rejects(simview("stop_recording"), /start_recording first/);
     await simview("start_recording");
     await simview("tap", "label=Settings");
