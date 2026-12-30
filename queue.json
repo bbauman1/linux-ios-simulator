@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 297,
-   "branch": "rendering/engine",
-   "sha": "269775b7042a4023eb351ebb2354451bb0283a5b",
-   "title": "Draw full-screen shader effects faster",
-   "since": 1798615710.3263247
-  },
-  {
    "pr": 298,
    "branch": "uikit-bridge/core",
    "sha": "7429d68abece90feed168f54fec33800e3da7c0d",
@@ -51,13 +44,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "9911ced2",
-  "prs": [
-   297
-  ],
-  "since": 1798615904.8300052,
-  "beat": 1798616184.4183235
- },
- "limit": 1
+ "test": null,
+ "limit": null
 }
