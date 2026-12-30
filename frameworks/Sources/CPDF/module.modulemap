@@ -1,0 +1,1 @@
+module CPDF { header "pdf.h" link "CPDF" }

@@ -419,7 +419,8 @@ int main(void) {
         fprintf(stderr, "Could not connect. Start this app through the viewer: simview run -- %s\n", "fake-app");
         return 1;
     }
-    simlink_hello(sim, "Groceries", "dev.linuxsim.fake-groceries");
+    simlink_hello(sim, "Groceries", "dev.linuxsim.fake-groceries",
+                  getenv("FAKE_LANDSCAPE") ? SIMLINK_LANDSCAPE_PHONE | SIMLINK_LANDSCAPE_PAD : 0);
 
     cairo_surface_t *surface = NULL;
     int64_t idle_requests[64];

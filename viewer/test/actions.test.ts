@@ -141,3 +141,19 @@ test("naming a button's title taps the button, and plain groups are left out", a
   }
   assert.match(await go("tap", { label: "Back" }), /#item-list/);
 });
+
+test("an app that only runs sideways gets a turned device", async () => {
+  const { Simulator } = await import("../src/simulator.ts");
+  const { devices } = await import("../src/devices.ts");
+  const { fakeApp } = await import("./helpers.ts");
+  const wide = new Simulator([fakeApp], devices["iphone-17"]!, false, { FAKE_LANDSCAPE: "1" });
+  try {
+    await wide.start();
+    await wide.waitUntilRunning();
+    const { width, height, safeLeft, safeTop } = wide.state.device;
+    assert.deepEqual([width, height, safeLeft, safeTop], [874, 402, 62, 20]);
+    assert.deepEqual([wide.framebuffer.width, wide.framebuffer.height], [2622, 1206]);
+  } finally {
+    await wide.close();
+  }
+});
