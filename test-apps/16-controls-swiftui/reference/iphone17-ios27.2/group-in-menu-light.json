@@ -1,0 +1,818 @@
+{
+ "role": "application",
+ "label": "ControlsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "staticText",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": []
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "tabGroup",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              78,
+              370,
+              31
+             ],
+             "children": [
+              {
+               "role": "radioButton",
+               "label": "Bold",
+               "identifier": "bold",
+               "value": 0,
+               "frame": [
+                16,
+                78,
+                123.333,
+                32
+               ],
+               "children": [
+                {
+                 "role": "image",
+                 "label": "bold",
+                 "identifier": "bold",
+                 "value": null,
+                 "frame": [
+                  70.667,
+                  86.667,
+                  14,
+                  14.667
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "radioButton",
+               "label": "Italic",
+               "identifier": "italic",
+               "value": 0,
+               "frame": [
+                139.333,
+                78,
+                123.333,
+                32
+               ],
+               "children": [
+                {
+                 "role": "image",
+                 "label": "italic",
+                 "identifier": "italic",
+                 "value": null,
+                 "frame": [
+                  194.333,
+                  86.667,
+                  12.667,
+                  14.667
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "radioButton",
+               "label": "Underline",
+               "identifier": "underline",
+               "value": 0,
+               "frame": [
+                262.667,
+                78,
+                123.333,
+                32
+               ],
+               "children": [
+                {
+                 "role": "image",
+                 "label": "underline",
+                 "identifier": "underline",
+                 "value": null,
+                 "frame": [
+                  317,
+                  85.333,
+                  14,
+                  17.667
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "tabGroup",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              133,
+              370,
+              31
+             ],
+             "children": [
+              {
+               "role": "radioButton",
+               "label": "Cut",
+               "identifier": null,
+               "value": 0,
+               "frame": [
+                16,
+                133,
+                185,
+                32
+               ],
+               "children": []
+              },
+              {
+               "role": "radioButton",
+               "label": "Copy",
+               "identifier": null,
+               "value": 0,
+               "frame": [
+                201,
+                133,
+                185,
+                32
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Color",
+             "identifier": null,
+             "value": "orange",
+             "frame": [
+              16,
+              188,
+              370,
+              28
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Color",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              191.833,
+              41,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "popUpButton",
+             "label": "Edit",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              186.333,
+              240,
+              29.333,
+              20.333
+             ],
+             "children": [
+              {
+               "role": "button",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                186.333,
+                240,
+                29.333,
+                20.333
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": "Edit",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  186.333,
+                  240,
+                  29.333,
+                  20.333
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          76,
+          240,
+          250,
+          140
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            76,
+            240,
+            250,
+            140
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              76,
+              240,
+              250,
+              140
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                76,
+                240,
+                250,
+                140
+               ],
+               "children": []
+              },
+              {
+               "role": "scrollView",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                76,
+                240,
+                250,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  84,
+                  240,
+                  78,
+                  77
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Cut",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    84,
+                    240,
+                    78,
+                    77
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "cut",
+                     "identifier": "scissors",
+                     "value": null,
+                     "frame": [
+                      110.333,
+                      259,
+                      25.667,
+                      19.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  162,
+                  240,
+                  78,
+                  77
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Copy",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    162,
+                    240,
+                    78,
+                    77
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "Document overlapping another document",
+                     "identifier": "document.on.document",
+                     "value": null,
+                     "frame": [
+                      190.667,
+                      256.333,
+                      21,
+                      23.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  240,
+                  240,
+                  78,
+                  77
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Paste",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    240,
+                    240,
+                    78,
+                    77
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "Document on a clipboard",
+                     "identifier": "document.on.clipboard",
+                     "value": null,
+                     "frame": [
+                      268.667,
+                      256.333,
+                      21,
+                      23.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "staticText",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  100,
+                  317,
+                  202,
+                  1
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  76,
+                  328,
+                  250,
+                  42
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Select all",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    76,
+                    328,
+                    250,
+                    42
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  293,
+                  270,
+                  30,
+                  80
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    320,
+                    273,
+                    3,
+                    74
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  76,
+                  317,
+                  250,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    79,
+                    344,
+                    244,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  293,
+                  270,
+                  30,
+                  80
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    320,
+                    273,
+                    3,
+                    74
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  76,
+                  317,
+                  250,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    79,
+                    344,
+                    244,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              76,
+              240,
+              250,
+              140
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                76,
+                240,
+                250,
+                140
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  76,
+                  240,
+                  250,
+                  140
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    76,
+                    240,
+                    250,
+                    140
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      76,
+                      240,
+                      250,
+                      140
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        76,
+                        240,
+                        250,
+                        44
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    76,
+                    240,
+                    250,
+                    140
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      76,
+                      240,
+                      250,
+                      44
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
