@@ -1,0 +1,580 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "genericElement",
+             "label": "In progress",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              124,
+              177,
+              37,
+              37
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                124,
+                177,
+                37,
+                37
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              181,
+              177,
+              37,
+              37
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                181,
+                177,
+                37,
+                37
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              16,
+              185.667,
+              20,
+              20
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                16,
+                185.667,
+                20,
+                20
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              56,
+              188.667,
+              14,
+              14
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                56,
+                188.667,
+                14,
+                14
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              90,
+              188.667,
+              14,
+              14
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                90,
+                188.667,
+                14,
+                14
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              238,
+              185.667,
+              20,
+              20
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                238,
+                185.667,
+                20,
+                20
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress, Loading",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              16,
+              234,
+              60.667,
+              46.906
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                36.333,
+                234,
+                20,
+                20
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Loading",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress, Loading",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              16,
+              301,
+              60.667,
+              63.673
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                28,
+                301,
+                37,
+                37
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Loading",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress, Loading",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              16,
+              384.667,
+              97.333,
+              64.094
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                54.667,
+                384.667,
+                20.0,
+                20
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Loading",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              16,
+              468.667,
+              20,
+              20
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                16,
+                468.667,
+                20,
+                20
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "In progress, Of three",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              16,
+              508.667,
+              62.667,
+              46.861
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                37.333,
+                508.667,
+                20,
+                20
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Of three",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "Copying, Progress",
+             "identifier": null,
+             "value": "40%",
+             "frame": [
+              16,
+              575.528,
+              370,
+              28.472
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "40%",
+               "frame": [
+                16,
+                590,
+                370,
+                24
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Copying",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "genericElement",
+             "label": "Copying, Progress, 40 of 100",
+             "identifier": null,
+             "value": "40%",
+             "frame": [
+              16,
+              623.861,
+              370,
+              46.667
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": null,
+               "identifier": null,
+               "value": "40%",
+               "frame": [
+                16,
+                638.333,
+                370,
+                24
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Copying",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "40 of 100",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                0,
+                0
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "In progress, Wait",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              16,
+              690.667,
+              85.667,
+              34.333
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "In progress",
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                28,
+                697.667,
+                20,
+                20
+               ],
+               "children": [
+                {
+                 "role": "genericElement",
+                 "label": null,
+                 "identifier": null,
+                 "value": "1",
+                 "frame": [
+                  28,
+                  697.667,
+                  20,
+                  20
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "staticText",
+               "label": "Wait",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                56,
+                697.528,
+                33.667,
+                20.333
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

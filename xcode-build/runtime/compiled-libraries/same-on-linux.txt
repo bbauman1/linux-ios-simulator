@@ -1,0 +1,41 @@
+# Functions of Linux's own libraries that work as Apple's do, so that converted libraries can call them directly.
+# support.c has those that work differently.
+# C
+abort abs access aligned_alloc asprintf atexit atof atoi atol atoll bcmp bcopy bsearch bzero calloc chdir chmod chown close
+closedir dirfd div dlclose dlerror dprintf dup dup2 execv execve execvp exit _exit _Exit fchmod fchown fclose fdopen fdopendir
+feof ferror fflush ffs fgetc fgets fileno flock fopen fork fprintf fputc fputs fread free freopen fseek fseeko fsync ftell ftello
+ftruncate fwrite getc getchar getcwd getegid getentropy getenv geteuid getgid gethostname getline getpgid getpid getppid getsid
+gettimeofday getuid gmtime gmtime_r isatty labs lchown link llabs localtime localtime_r lseek malloc memccpy memchr memcmp memcpy
+memmem memmove memset mkdir mkdtemp mkfifo mkstemp mktime mlock mprotect munlock munmap nanosleep opendir pause perror pipe poll
+posix_memalign pread printf putc putchar puts pwrite qsort rand rand_r random read readlink readv realloc realpath remove rename
+rewind rewinddir rmdir sched_yield setenv setgid setpgid setsid setuid setvbuf sleep snprintf sprintf srand srandom sscanf
+strcasecmp strcasestr strcat strchr strcmp strcoll strcpy strcspn strdup strftime strlcat strlcpy strlen strncasecmp strncat
+strncmp strncpy strndup strnlen strpbrk strrchr strsep strspn strstr strtod strtof strtok strtok_r strtol strtoll strtoul strtoull
+strxfrm symlink time timegm truncate umask ungetc unlink unsetenv usleep vasprintf vfprintf vprintf vsnprintf vsprintf vsscanf
+wait waitpid write writev
+# Checked variants, and what compilers call
+__memcpy_chk __memmove_chk __memset_chk __snprintf_chk __sprintf_chk __stack_chk_fail __strcat_chk __strcpy_chk __strncat_chk
+__strncpy_chk __vsnprintf_chk __vsprintf_chk __divti3 __modti3 __muloti4 __udivti3 __umodti3 __powidf2 __powisf2 __popcountdi2
+__popcountti2
+# Threads
+pthread_attr_destroy pthread_attr_getstacksize pthread_attr_init pthread_attr_setstacksize pthread_create pthread_detach
+pthread_equal pthread_exit pthread_getspecific pthread_join pthread_key_delete pthread_mutex_init pthread_mutexattr_destroy
+pthread_mutexattr_init pthread_cond_init pthread_rwlock_init pthread_self pthread_setspecific
+# Dispatch
+dispatch_async dispatch_async_f dispatch_after dispatch_after_f dispatch_get_global_queue dispatch_once dispatch_once_f
+dispatch_queue_create dispatch_release dispatch_retain dispatch_semaphore_create dispatch_semaphore_signal dispatch_semaphore_wait
+dispatch_sync dispatch_sync_f dispatch_time dispatch_walltime
+# Unwinding
+_Unwind_Backtrace _Unwind_DeleteException _Unwind_FindEnclosingFunction _Unwind_ForcedUnwind _Unwind_GetCFA _Unwind_GetDataRelBase
+_Unwind_GetGR _Unwind_GetIP _Unwind_GetIPInfo _Unwind_GetLanguageSpecificData _Unwind_GetRegionStart _Unwind_GetTextRelBase
+_Unwind_RaiseException _Unwind_Resume _Unwind_Resume_or_Rethrow _Unwind_SetGR _Unwind_SetIP
+# Maths, for double, float and long double
+acos acosf acosl acosh acoshf acoshl asin asinf asinl asinh asinhf asinhl atan atanf atanl atan2 atan2f atan2l atanh atanhf atanhl
+cbrt cbrtf cbrtl ceil ceilf ceill copysign copysignf copysignl cos cosf cosl cosh coshf coshl erf erff erfl erfc erfcf erfcl exp
+expf expl exp2 exp2f exp2l expm1 expm1f expm1l fabs fabsf fabsl fdim fdimf fdiml floor floorf floorl fma fmaf fmal fmax fmaxf
+fmaxl fmin fminf fminl fmod fmodf fmodl frexp frexpf frexpl hypot hypotf hypotl ilogb ilogbf ilogbl ldexp ldexpf ldexpl lgamma
+lgammaf lgammal lgamma_r lgamma_rf lgamma_rl llrint llrintf llrintl llround llroundf llroundl log logf logl log10 log10f log10l
+log1p log1pf log1pl log2 log2f log2l logb logbf logbl lrint lrintf lrintl lround lroundf lroundl modf modff modfl nan nanf nanl
+nearbyint nearbyintf nearbyintl nextafter nextafterf nextafterl pow powf powl remainder remainderf remainderl remquo remquof
+remquol rint rintf rintl round roundf roundl roundeven roundevenf roundevenl scalbln scalblnf scalblnl scalbn scalbnf scalbnl sin
+sinf sinl sinh sinhf sinhl sqrt sqrtf sqrtl tan tanf tanl tanh tanhf tanhl tgamma tgammaf tgammal trunc truncf truncl

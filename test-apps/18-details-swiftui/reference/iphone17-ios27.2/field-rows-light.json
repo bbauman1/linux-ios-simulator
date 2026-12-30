@@ -1,0 +1,385 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Some name",
+             "frame": [
+              16,
+              286.333,
+              115.333,
+              19.667
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Some name",
+             "frame": [
+              143.333,
+              286.333,
+              115.333,
+              19.667
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Some name",
+             "frame": [
+              270.667,
+              286.333,
+              115.333,
+              19.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Between two fields",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              311.858,
+              113,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Between two fields",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              143.333,
+              305.858,
+              113,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Between two fields",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              270.667,
+              311.477,
+              113,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "A short note",
+             "frame": [
+              143.333,
+              324,
+              115.333,
+              17.333
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "A short note",
+             "frame": [
+              16,
+              336,
+              115.333,
+              17.333
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "A short note",
+             "frame": [
+              270.667,
+              338.667,
+              115.333,
+              17.333
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Some name",
+             "frame": [
+              16,
+              370,
+              83.667,
+              35.333
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Some name",
+             "frame": [
+              111.667,
+              370,
+              83.333,
+              22
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Some name",
+             "frame": [
+              207,
+              370,
+              83.667,
+              15
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Empty",
+             "frame": [
+              302.667,
+              370,
+              83.333,
+              22
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Some name",
+             "frame": [
+              16,
+              419.333,
+              83.667,
+              19.667
+             ],
+             "children": []
+            },
+            {
+             "role": "scrollView",
+             "label": null,
+             "identifier": null,
+             "value": "A short note",
+             "frame": [
+              111.667,
+              419.333,
+              83.333,
+              18
+             ],
+             "children": [
+              {
+               "role": "scrollIndicator",
+               "label": "Horizontal scroll bar, 1 page",
+               "identifier": null,
+               "value": "0%",
+               "frame": [
+                111.667,
+                425.333,
+                83.333,
+                9
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  114.667,
+                  431.333,
+                  77.333,
+                  3
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Some name",
+             "frame": [
+              207,
+              419.333,
+              83.667,
+              34
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "••••••••••••",
+             "frame": [
+              302.667,
+              419.333,
+              83.333,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Some name",
+             "frame": [
+              130,
+              491,
+              244,
+              19.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Between two fields",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              130,
+              516.642,
+              129.667,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "A short note",
+             "frame": [
+              130,
+              540.667,
+              244,
+              17.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Below",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              595.475,
+              46,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

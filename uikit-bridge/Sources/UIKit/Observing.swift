@@ -120,7 +120,12 @@ extension _SIMWatched {
         changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
     }
     public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
+        _addWatcher(observer, path, options, context)
+    }
+    public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) { _removeWatcher(observer, path) }
+    /// Where Foundation observes by itself, the class overrides addObserver and removeObserver to call these.
+    public func _addWatcher(_ observer: NSObject, _ path: String, _ options: NSKeyValueObservingOptions, _ context: UnsafeMutableRawPointer?) {
         watch(self, path, options, observer, context, _watchers) { ($0 as? any _SIMWatched)?._watchedValue(path) }
     }
-    public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) { forget(self, path, observer, _watchers) }
+    public func _removeWatcher(_ observer: NSObject, _ path: String) { forget(self, path, observer, _watchers) }
 }

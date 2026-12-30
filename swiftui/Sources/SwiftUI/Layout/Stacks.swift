@@ -73,7 +73,15 @@ struct StackSolver {
         cache[proposal] = result
         return result
     }
+    /// Children that take all they get become as tall as the row (or as wide as the column) even when nothing said how much
+    /// room there is, as in a scroll view or inside fixedSize.
     func place(in bounds: CGRect, _ proposal: ProposedViewSize, _ subviews: LayoutSubviews, _ cache: inout Cache) {
+        let cross: Axis = axis == .horizontal ? .vertical : .horizontal
+        var proposal = proposal
+        if proposal[cross] == nil {
+            let own = solve(proposal, subviews, &cache).children, sizes = zip(subviews, own).map { $0.sizeThatFits($1.proposal)[cross] }
+            proposal[cross] = max(bounds.size[cross], sizes.max() ?? 0)
+        }
         for (subview, child) in zip(subviews, solve(proposal, subviews, &cache).children) {
             subview.place(at: bounds.origin + child.position, proposal: child.proposal)
         }
@@ -121,6 +129,11 @@ public struct ZStackLayout: Layout {
     }
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { box(proposal, subviews).box.size }
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        // What fills the space fills the stack, also where nothing said how large that is.
+        var proposal = proposal
+        for axis in [Axis.horizontal, .vertical] where proposal[axis] == nil {
+            proposal[axis] = max(bounds.size[axis], subviews.map { $0.sizeThatFits(proposal)[axis] }.max() ?? 0)
+        }
         let (box, starts) = box(proposal, subviews)
         for (subview, start) in zip(subviews, starts) {
             subview.place(at: bounds.origin + (start - box.origin), proposal: proposal)

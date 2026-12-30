@@ -184,6 +184,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 
 #pragma mark Dragging
+@synthesize tracking = _tracking;
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   if (g == _pinchGestureRecognizer) return [self simZoomView] != nil;
   if (g != _panGestureRecognizer) return [super gestureRecognizerShouldBegin:g];
@@ -201,6 +202,8 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [self simStop];
   if (was) [self simEndDecelerating];
 }
+// Another recognizer that took the touch ends the tracking, although the finger is still down.
+- (BOOL)isTracking { return _tracking && _scrollEnabled && _panGestureRecognizer.state != UIGestureRecognizerStateFailed; }
 - (void)simTouchUp {
   _tracking = NO;
   if (!_dragging) [self simSettle];  // the finger caught it mid-bounce
@@ -393,6 +396,12 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (!animated) { [self setContentOffset:o]; return; }
   [self simStop];
   if (CGPointEqualToPoint(o, self.contentOffset)) return;
+  if (!self.window) {  // Measured: before the page is on screen it happens inside the call, and the delegate hears of the end at once.
+    [self simMoveTo:o];
+    id<UIScrollViewDelegate> d = self.delegate;
+    if ([d respondsToSelector:@selector(scrollViewDidEndScrollingAnimation:)]) [d scrollViewDidEndScrollingAnimation:self];
+    return;
+  }
   _animating = YES; _animStart = SIMNow(); _animFrom = self.contentOffset; _animTo = o;
   SIMAddFrameClient((id<SIMFrameClient>)self);
 }
@@ -456,6 +465,8 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 - (void)setZoomScale:(CGFloat)s animated:(BOOL)animated {
   CGRect b = self.bounds;
   UIView *v = [self simZoomView];
+  id<UIScrollViewDelegate> d = self.delegate;
+  if (animated && v && [d respondsToSelector:@selector(scrollViewWillBeginZooming:withView:)]) [d scrollViewWillBeginZooming:self withView:v];  // measured
   CGPoint middle = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
   [self simZoomTo:s spot:[v convertPoint:middle fromView:self] at:CGPointMake(b.size.width / 2, b.size.height / 2) animated:animated];
 }

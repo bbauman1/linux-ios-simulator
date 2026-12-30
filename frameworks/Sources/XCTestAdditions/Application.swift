@@ -117,6 +117,37 @@ open class XCUIApplication: XCUIElement, @unchecked Sendable {
   }
 }
 
+// MARK: Accessibility audits
+
+public struct XCUIAccessibilityAuditType: OptionSet, Hashable, Sendable {
+  public let rawValue: UInt64
+  public init(rawValue: UInt64) { self.rawValue = rawValue }
+  public static let contrast = Self(rawValue: 1), elementDetection = Self(rawValue: 2), hitRegion = Self(rawValue: 4), sufficientElementDescription = Self(rawValue: 8),
+    dynamicType = Self(rawValue: 1 << 16), textClipped = Self(rawValue: 1 << 17), trait = Self(rawValue: 1 << 18), all = Self(rawValue: ~0)
+}
+open class XCUIAccessibilityAuditIssue: NSObject, @unchecked Sendable {
+  public let element: XCUIElement?, compactDescription: String, detailedDescription: String, auditType: XCUIAccessibilityAuditType
+  init(_ element: XCUIElement?, _ compact: String, _ detailed: String, _ type: XCUIAccessibilityAuditType) { (self.element, compactDescription, detailedDescription, auditType) = (element, compact, detailed, type); super.init() }
+}
+extension XCUIApplication {
+  /// Finds controls without a description. The other checks look at the picture or at other text sizes, and are not made here.
+  public func performAccessibilityAudit(for types: XCUIAccessibilityAuditType = .all, _ handler: ((XCUIAccessibilityAuditIssue) throws -> Bool)? = nil) throws {
+    Activities.log("Audit the accessibility of \(identifierInWords): only descriptions of controls are checked")
+    guard types.contains(.sufficientElementDescription), let tree = look() else { return }
+    let kinds: Set<XCUIElementType> = [.button, .switch, .slider, .image, .link]
+    for kind in kinds.sorted(by: { $0.rawValue < $1.rawValue }) {
+      let all = tree.descendants.filter { $0.elementType == kind }
+      for (number, one) in all.enumerated() where one.label.isEmpty && one.visibleFrame != nil && !one.descendants.contains(where: { !$0.label.isEmpty }) {
+        let issue = XCUIAccessibilityAuditIssue(descendants(matching: kind).element(boundBy: number), "Element has no description", "This element has no label for people who use VoiceOver: \(one.line)", .sufficientElementDescription)
+        if try handler?(issue) != true { XCUITestCase.fail("\(issue.compactDescription): \(one.line)", "<unknown>", 0) }
+      }
+    }
+  }
+}
+
+public let XCUIIdentifierCloseWindow = "_XCUI:CloseWindow", XCUIIdentifierMinimizeWindow = "_XCUI:MinimizeWindow", XCUIIdentifierZoomWindow = "_XCUI:ZoomWindow", XCUIIdentifierFullScreenWindow = "_XCUI:FullScreenWindow"
+public let XCT_UI_TESTING_AVAILABLE = 1
+
 public enum XCUIProtectedResource: Int, Sendable {
   case contacts = 1, calendar, reminders, photos, microphone, camera, mediaLibrary, homeKit, bluetooth, keyboardNetwork, location, health, userTracking, focus, localNetwork
 }
