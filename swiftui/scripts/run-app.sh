@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds a SwiftUI test app from its unmodified sources and plays its flow.json.
-# usage: SIMRENDER_DIR=<engine> SIMSYMBOLS_DIR=<icons> scripts/run-app.sh <app folder> <output folder> [light|dark] [iphone17|iphone16]
+# usage: SIMRENDER_DIR=<engine> SIMSYMBOLS_DIR=<icons> scripts/run-app.sh <app folder> <output folder> [light|dark] [iphone17|iphone16|iphone17-landscape|iphone16-landscape]
 # CONFIGURATION=release builds with optimization, and SIM_FRAME_TIMES=200 times frames of scrolling instead of playing the script.
 # With SIM_RECORD=60 SIM_ANIMATION_TIMES=1 it plays the script and times the frames of each animation.
 # With SIM_RTL=1 the app runs mirrored, as in a right-to-left language, and so do the script's fixed positions.

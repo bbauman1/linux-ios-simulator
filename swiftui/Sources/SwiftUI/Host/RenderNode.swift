@@ -24,6 +24,8 @@ import Foundation
     public var isTiled = false
     /// The part of the picture that accessibility reports, as fractions of its size.
     var outline: CGRect?
+    /// A symbol's drawn part reaches the edges, without the room that symbols otherwise have around them.
+    public var fillsFrame = false
     /// The colors of a symbol's layers, front first. Empty for all of it in `tint`.
     public var layers: [Paint] = []
 }

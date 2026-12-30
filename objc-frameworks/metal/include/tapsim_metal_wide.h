@@ -187,20 +187,20 @@ template <class A, int C> TM_IN A &operator*=(A &a, const Mat<C, C> &m) { return
 TM_IN bool any_of(i8 m) { return B(m).any(); }
 template <class G> TM_IN f8 lanes(f8 a, G g) { f8 o; for (int i = 0; i < L; i++) o[i] = g(a[i]); return o; }
 template <class G> TM_IN f8 lanes(f8 a, f8 b, G g) { f8 o; for (int i = 0; i < L; i++) o[i] = g(a[i], b[i]); return o; }
-// What is left of a after whole quarter turns, exact as long as a is below 8192: q times each of the first two parts has no rounding.
+// What is left of a after q half turns, exact as long as a is below 8192: q times each of the first two parts has no rounding.
 TM_IN f8 less_turns(f8 a, f8 q) {
 #pragma clang fp reassociate(off)
-  a = a - q * 1.5703125f;
-  a = a - q * 4.837512969970703125e-4f;
-  return a - q * 7.54978995489188216e-8f;
+  a = a - q * 3.140625f;
+  a = a - q * 9.67502593994140625e-4f;
+  return a - q * 1.509957990978376432e-7f;
 }
-// Sine of a + quarter * 90 degrees
+// Sine of a, or of a and a quarter turn. What is left is at most a quarter turn to each side, where one row of powers is enough
+// (within 5e-9), and every other half turn changes the sign.
 TM_IN f8 turn(f8 a, int quarter) {
-  const f8 q = __builtin_elementwise_roundeven(a * 0.636619772f), r = less_turns(a, q), s = r * r;
-  const i8 n = __builtin_convertvector(q, i8) + quarter;
-  const f8 sine = r + r * s * (-1.6666654611e-1f + s * (8.3321608736e-3f + s * -1.9515295891e-4f));
-  const f8 cosine = 1 - s * 0.5f + s * s * (4.166664568298827e-2f + s * (-1.388731625493765e-3f + s * 2.443315711809948e-5f));
-  return (f8)((i8)pick((n & 1) != 0, cosine, sine) ^ ((n & 2) << 30));
+  const f8 n = __builtin_elementwise_roundeven(quarter ? a * 0.318309886f - 0.5f : a * 0.318309886f), r = less_turns(a, quarter ? n + 0.5f : n), s = r * r;
+  const f8 sine = r + r * s * (-1.6666657059e-1f + s * (8.3330163545e-3f + s * (-1.9806547039e-4f + s * 2.5999031133e-6f)));
+  const i8 odd = (__builtin_convertvector(n, i8) + quarter) << 31;
+  return (f8)((i8)sine ^ odd);
 }
 __attribute__((noinline)) static f8 far_sin(f8 a) { return lanes(a, [](float x) { return __builtin_sinf(x); }); }
 __attribute__((noinline)) static f8 far_cos(f8 a) { return lanes(a, [](float x) { return __builtin_cosf(x); }); }

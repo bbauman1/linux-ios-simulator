@@ -100,11 +100,16 @@ enum EdgeFade {
         }
         return (top.map { $0 > 0.5 ? [veil(31, 0, $0)] : [] } ?? []) + (bottom.map { $0 < area.height - 0.5 ? [veil(35, $0, area.height)] : [] } ?? [])
     }
-    /// How far the blur reaches in each third of the way under the bar, for `.soft`. An estimate.
-    static let blurs: [CGFloat] = [1, 2.5, 4]
-    /// Draws `children` sharp up to `limits`, and blurred and fading out from there to the ends of `area`.
+    /// How far the blur reaches in each third of the fade, and after it, for `.soft`.
+    static let blurs: [CGFloat] = [0.4, 1.6, 3, 3.5]
+    /// Measured on iOS 27.2 under bars that take 194 and 222 points: content is untouched for 32 points, fades over the
+    /// next 98, and then keeps a third of its strength. How that shrinks with lower bars is a guess.
+    static let begins: CGFloat = 32, fades: CGFloat = 98, rest = 0.335
+    /// Draws `children` sharp between `top` and `bottom`, and blurred and fading from there to the ends of `area`.
     static func apply(_ children: [RenderNode], in area: CGRect, top: CGFloat?, bottom: CGFloat?, id: Int) -> [RenderNode] {
-        let start = min(max(top ?? 0, 0), area.height), end = max(min(bottom ?? area.height, area.height), start)
+        func scale(_ height: CGFloat) -> CGFloat { min(max(height, 0) / 194, 1) }
+        let above = scale(top ?? 0), below = scale(area.height - (bottom ?? area.height))
+        let start = min(max((top ?? 0) - begins * above, 0), area.height), end = max(min((bottom ?? area.height) + begins * below, area.height), start)
         guard start > 0.5 || end < area.height - 0.5 else { return children }
         func reaches(_ node: RenderNode, _ from: CGFloat, _ to: CGFloat) -> Bool { node.frame.maxY > from - 40 && node.frame.minY < to + 40 || !node.children.isEmpty && node.clip == nil }
         func strip(_ step: Int, _ from: CGFloat, _ to: CGFloat, towardsEnd: Bool) -> RenderNode {
@@ -112,18 +117,21 @@ enum EdgeFade {
             strip.allowsHitTesting = false
             strip.accessibility = AccessibilityProperties(element: .ignoreChildren)
             strip.accessibility?.isHidden = true
-            let height = (to - from) / CGFloat(blurs.count)
+            let fade = min(fades * (towardsEnd ? below : above), to - from), third = fade / CGFloat(blurs.count - 1)
             for (index, blur) in blurs.enumerated() {
-                let place = towardsEnd ? index : blurs.count - 1 - index, step = step + 1 + index
+                let near = third * CGFloat(index), height = index < blurs.count - 1 ? third : to - from - fade, step = step + 1 + index
+                if height < 0.01 { continue }
                 var band = RenderNode(id: -id - (step << 41) - 1, frame: strip.frame), blurred = RenderNode(id: -id - (step << 41) - 2, frame: strip.frame)
-                band.clip = Path(CGRect(x: 0, y: from + height * CGFloat(place), width: area.width, height: height))
+                band.clip = Path(CGRect(x: 0, y: towardsEnd ? from + near : to - near - height, width: area.width, height: height))
                 blurred.blurRadius = blur
                 blurred.children = children.filter { reaches($0, from, to) }.map { $0.echo(step) }
                 band.children = [blurred]
                 strip.children.append(band)
             }
-            let clear = Color.Resolved(red: 0, green: 0, blue: 0, opacity: 0), full = Color.Resolved(red: 0, green: 0, blue: 0)
-            let stops: [Paint.Stop] = [.init(color: towardsEnd ? full : clear, location: 0), .init(color: towardsEnd ? clear : full, location: 1)]
+            let stops = (0...8).map { index -> Paint.Stop in
+                let t = Double(index) / 8, at = fade * t / (to - from), strength = 1 - (1 - rest) * t * t * (3 - 2 * t)
+                return .init(color: Color.Resolved(red: 0, green: 0, blue: 0, opacity: Float(strength)), location: towardsEnd ? at : 1 - at)
+            }.sorted { $0.location < $1.location }
             strip.mask = [RenderNode(id: -id - (step << 41) - 3, frame: CGRect(x: 0, y: from, width: area.width, height: to - from),
                                      content: .shape(Path(CGRect(x: 0, y: 0, width: area.width, height: to - from)), .linear(stops, .top, .bottom), ShapeDrawing()))]
             return strip

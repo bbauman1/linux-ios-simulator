@@ -68,6 +68,8 @@ public struct _ChartMark {
   var place: (by: _ChartDatum, axis: Axis?, span: MarkDimension)?
   var opacity = 1.0, blur: CGFloat = 0, corners: RectangleCornerRadii?, offset = CGSize.zero, zIndex = 0.0
   var shadow: (Color, CGFloat, CGFloat, CGFloat)?, clip: ((CGRect) -> Path)?
+  /// Each one hides the parts of this mark that its marks don't cover.
+  var masks: [[_ChartMark]] = []
   var notes: [Note] = [], label: Text?, value: Text?, identifier: String?, isHidden = false
   init(_ kind: Kind, x: _ChartDatum? = nil, xEnd: _ChartDatum? = nil, y: _ChartDatum? = nil, yEnd: _ChartDatum? = nil) { (self.kind, self.x, self.xEnd, self.y, self.yEnd) = (kind, x, xEnd, y, yEnd) }
 }
@@ -273,6 +275,7 @@ extension ChartContent {
       if let shape = shape as? UnevenRoundedRectangle { mark.corners = shape.cornerRadii } else { mark.clip = { shape.path(in: $0) } }
     }
   }
+  public func mask<C: ChartContent>(@ChartContentBuilder content: () -> C) -> some ChartContent { let marks = content()._marks; return change { $0.masks.append(marks) } }
   public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent { change { $0.offset.width += x; $0.offset.height += y } }
   public func offset(_ offset: CGSize) -> some ChartContent { self.offset(x: offset.width, y: offset.height) }
   public func zIndex(_ value: Double) -> some ChartContent { change { $0.zIndex = value } }

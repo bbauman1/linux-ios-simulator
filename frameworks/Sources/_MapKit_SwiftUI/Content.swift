@@ -10,16 +10,19 @@ public struct _MapMark {
     case view(CLLocationCoordinate2D, UnitPoint, AnyView)
     /// The shape in map points, so that the map can fit it, and how to draw it on the view.
     case shape(MKMapRect, closed: Bool, (Projection) -> Path)
+    /// Where the device is, once that is known.
+    case user(UnitPoint, AnyView)
   }
   var id: AnyHashable, kind: Kind
   var tag: AnyHashable? = nil
   var fill: AnyShapeStyle?, stroke: AnyShapeStyle?, strokeStyle = StrokeStyle(lineWidth: 2)
   var tint: Color?, hidesTitle = false
-  var title: Text?
+  var title: Text?, level = MKOverlayLevel.aboveRoads
   var bounds: MKMapRect {
     switch kind {
     case .view(let place, _, _): .init(origin: .init(place), size: .init())
     case .shape(let rect, _, _): rect
+    case .user: CLLocationManager().location.map { .init(origin: .init($0.coordinate), size: .init()) } ?? .null
     }
   }
 }
@@ -94,7 +97,7 @@ extension MapContent {
   public func strokeStyle(style: StrokeStyle) -> some MapContent { changing { $0.stroke = $0.stroke ?? $0.fill ?? AnyShapeStyle(TintShapeStyle()); $0.strokeStyle = style } }
   public func annotationTitles(_ visibility: Visibility) -> some MapContent { changing { $0.hidesTitle = visibility == .hidden } }
   public func annotationSubtitles(_ visibility: Visibility) -> some MapContent { changing { _ in } }
-  public func mapOverlayLevel(level: MKOverlayLevel) -> some MapContent { changing { _ in } }
+  public func mapOverlayLevel(level: MKOverlayLevel) -> some MapContent { changing { $0.level = level } }
 }
 
 // MARK: Pins and views
@@ -184,18 +187,19 @@ public struct UserAnnotation: MapContent {
   public let _marks: [_MapMark]
   public init() { self.init { UserDot() } }
   public init<Content: View>(anchor: UnitPoint = .center, @ViewBuilder content: () -> Content) {
-    _marks = CLLocationManager().location.map { mark($0.coordinate, anchor, title: nil, content()) } ?? []
+    _marks = [.init(id: 0, kind: .user(anchor, AnyView(content())))]
   }
 }
 
 // MARK: Shapes
 
-private func shape(_ places: [CLLocationCoordinate2D], closed: Bool) -> [_MapMark] {
+private func shape(_ places: [CLLocationCoordinate2D], closed: Bool, holes: [[CLLocationCoordinate2D]] = []) -> [_MapMark] {
   let bounds = places.map(MKMapPoint.init).reduce(MKMapRect.null) { $0.union(.init(origin: $1, size: .init())) }
   return [.init(id: 0, kind: .shape(bounds, closed: closed) { projection in
     Path { path in
       path.addLines(places.map { projection.point($0) })
       if closed { path.closeSubpath() }
+      for hole in holes { path.addLines(hole.map { projection.point($0) }); path.closeSubpath() }
     }
   })]
 }
@@ -206,8 +210,8 @@ public struct MapPolyline: MapContent {
   public typealias MapBody = Never
   public var body: Never { return fatalError() }
   public let _marks: [_MapMark]
-  public init(coordinates: [CLLocationCoordinate2D], contourStyle: ContourStyle = .straight) { _marks = shape(coordinates, closed: false) }
-  public init(points: [MKMapPoint], contourStyle: ContourStyle = .straight) { self.init(coordinates: points.map(\.coordinate)) }
+  public init(coordinates: [CLLocationCoordinate2D], contourStyle: ContourStyle = .straight) { _marks = shape(contourStyle == .geodesic ? MKGeodesicPolyline(coordinates: coordinates, count: coordinates.count).places : coordinates, closed: false) }
+  public init(points: [MKMapPoint], contourStyle: ContourStyle = .straight) { self.init(coordinates: points.map(\.coordinate), contourStyle: contourStyle) }
   public init(_ polyline: MKPolyline) { self.init(coordinates: polyline.places) }
   public init(_ route: MKRoute) { self.init(route.polyline) }
 }
@@ -217,7 +221,7 @@ public struct MapPolygon: MapContent {
   public let _marks: [_MapMark]
   public init(coordinates: [CLLocationCoordinate2D]) { _marks = shape(coordinates, closed: true) }
   public init(points: [MKMapPoint]) { self.init(coordinates: points.map(\.coordinate)) }
-  public init(_ polygon: MKPolygon) { self.init(coordinates: polygon.places) }
+  public init(_ polygon: MKPolygon) { _marks = shape(polygon.places, closed: true, holes: (polygon.interiorPolygons ?? []).map(\.places)) }
 }
 public struct MapCircle: MapContent {
   public typealias MapBody = Never
@@ -225,9 +229,13 @@ public struct MapCircle: MapContent {
   public let _marks: [_MapMark]
   public init(center: CLLocationCoordinate2D, radius: CLLocationDistance) {
     _marks = [.init(id: 0, kind: .shape(MKCircle(center: center, radius: radius).boundingMapRect, closed: true) { projection in
-      let p = projection.point(center), r = radius * MKMapPointsPerMeterAtLatitude(center.latitude) / projection.scale
-      return Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+      let middle = MKMapPoint(center), r = radius * MKMapPointsPerMeterAtLatitude(center.latitude)
+      return Path { path in
+        path.addLines((0..<72).map { let a = Double($0) * .pi / 36; return projection.point(MKMapPoint(x: middle.x + r * cos(a), y: middle.y + r * sin(a))) })
+        path.closeSubpath()
+      }
     })]
   }
+  public init(mapRect: MKMapRect) { let middle = MKMapPoint(x: mapRect.midX, y: mapRect.midY).coordinate; self.init(center: middle, radius: max(mapRect.width, mapRect.height) / 2 * MKMetersPerMapPointAtLatitude(middle.latitude)) }
   public init(_ circle: MKCircle) { self.init(center: circle.coordinate, radius: circle.radius) }
 }
