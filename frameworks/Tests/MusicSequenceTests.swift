@@ -48,6 +48,8 @@ private let lock = NSLock()
     var length = 0.0, size: UInt32 = 8; same(MusicTrackGetProperty(a, kSequenceTrackProperty_TrackLength, &length, &size), 0, "length"); same(length, 2, "two beats")
     let own = track(new()); var four = 4.0, none: UInt32 = 0; same(MusicTrackSetProperty(own, kSequenceTrackProperty_TrackLength, &four, 0), 0, "a size of 0 will do"); note(own, 3, 60, 0.5); _ = MusicTrackGetProperty(own, kSequenceTrackProperty_TrackLength, &length, &none); same(length, 4, "its own length")
     note(own, 3, 61, 4); size = 8; _ = MusicTrackGetProperty(own, kSequenceTrackProperty_TrackLength, &length, &size); same(length, 7, "grows")
+    var two = 2.0; same(MusicTrackSetProperty(own, kSequenceTrackProperty_TrackLength, &two, 8), 0, "shorter"); var walk: MusicEventIterator?, more: DarwinBoolean = true
+    _ = NewMusicEventIterator(own, &walk); _ = MusicEventIteratorHasCurrentEvent(walk!, &more); same(more.boolValue, false, "what lay behind the end is gone"); _ = DisposeMusicEventIterator(walk!)
     var count: UInt32 = 0; _ = MusicSequenceDisposeTrack(s, b); _ = MusicSequenceGetTrackCount(s, &count); same(count, 1, "one left"); same(DisposeMusicSequence(s), 0, "disposed")
   }
   static func player() {

@@ -255,7 +255,8 @@ public func MusicTrackSetProperty(_ track: MusicTrack, _ property: UInt32, _ dat
     case kSequenceTrackProperty_MuteStatus: t.isMuted = data.load(as: UInt8.self) != 0
     case kSequenceTrackProperty_SoloStatus: t.isSolo = data.load(as: UInt8.self) != 0
     case kSequenceTrackProperty_AutomatedParameters: t.automated = data.loadUnaligned(as: UInt32.self)
-    default: t.ownLength = data.loadUnaligned(as: Double.self)
+    default:   // What lies behind the new end is gone, except changes of tempo and time signature, as AudioKit's tests show.
+      let end = data.loadUnaligned(as: Double.self); t.ownLength = end; if t !== t.sequence.tempo { t.events.removeAll { $0.time >= end } }
     }
   }
 }
