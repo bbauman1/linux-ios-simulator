@@ -458,6 +458,6 @@ bool so_value_transform(void *value, double *out) {
 
 void so_forward_notifications(void (*receive)(void *name, void *_Nullable object, void *_Nullable userInfo)) {
   [NSNotificationCenter.defaultCenter addObserverForName:nil object:nil queue:nil usingBlock:^(NSNotification *n) {
-    if ([n.name hasPrefix:@"UI"]) receive((void *)n.name, (void *)n.object, (void *)n.userInfo);
+    if ([n.name hasPrefix:@"UI"] || [n.name hasPrefix:@"NSTextStorage"]) receive((void *)n.name, (void *)n.object, (void *)n.userInfo);
   }];
 }

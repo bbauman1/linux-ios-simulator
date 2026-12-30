@@ -1,6 +1,10 @@
 import UIKit
 // Members of common classes, as apps override and call them.
 struct ThemeTrait: UITraitDefinition { static let defaultValue = "plain" }
+class AdaptDelegate: NSObject, UIAdaptivePresentationControllerDelegate {
+  func presentationController(_ presentationController: UIPresentationController, prepare adaptivePresentationController: UIPresentationController) {}
+  func presentationController(_ presentationController: UIPresentationController, willPresentWithAdaptiveStyle style: UIModalPresentationStyle, transitionCoordinator: (any UIViewControllerTransitionCoordinator)?) {}
+}
 final class TabsDelegate: NSObject, UITabBarControllerDelegate {
     var asked = 0
     func tabBarController(_ tabBarController: UITabBarController, animationControllerForTransitionFrom fromVC: UIViewController, to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)? { asked += 1; return nil }
@@ -166,6 +170,12 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     let ranges = RangesDelegate(), typed = UITextField(); typed.delegate = ranges
     typed.text = "abc"; _ = typed.shouldChangeText(in: typed.textRange(from: typed.beginningOfDocument, to: typed.endOfDocument)!, replacementText: "x")
     check(ranges.asked.isEmpty || ranges.asked == [NSRange(location: 0, length: 3)], "ranges for delegates")
+    let adapt = AdaptDelegate(); check(adapt.responds(to: Selector(("presentationController:prepareAdaptivePresentationController:"))) && adapt.responds(to: Selector(("presentationController:willPresentWithAdaptiveStyle:transitionCoordinator:"))), "adapted presentations")
+    let storage = NSTextStorage(string: "a"); storage.ensureAttributesAreFixed(in: NSRange(location: 0, length: 1)); storage.invalidateAttributes(in: NSRange(location: 0, length: 1))
+    check(!storage.fixesAttributesLazily && NSTextStorage.willProcessEditingNotification != NSTextStorage.didProcessEditingNotification, "notes of text storage")
+    let named = UIAccessibilityCustomAction(attributedName: NSAttributedString(string: "Edit"), image: nil) { _ in true }; named.category = UIAccessibilityCustomAction.editCategory
+    let rotor = UIAccessibilityCustomRotor(attributedName: NSAttributedString(string: "Links")) { _ in nil }
+    check(named.name == "Edit" && named.category != nil && rotor.name == "Links" && rotor.attributedName.string == "Links", "named accessibility")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

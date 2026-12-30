@@ -2316,6 +2316,47 @@ static void TestTabTransitions(void) {
   w.hidden = YES;
   [before makeKeyWindow];
 }
+// A popover that becomes a sheet, notes of a text storage, and named accessibility actions.
+@interface SIMAdaptWatcher : NSObject <UIPopoverPresentationControllerDelegate> @property(nonatomic) NSMutableArray *log; @end
+@implementation SIMAdaptWatcher
+- (void)presentationController:(UIPresentationController *)c prepareAdaptivePresentationController:(UIPresentationController *)a { [_log addObject:[a isKindOfClass:UISheetPresentationController.class] ? @"sheet" : @"other"]; }
+- (void)presentationController:(UIPresentationController *)c willPresentWithAdaptiveStyle:(UIModalPresentationStyle)s transitionCoordinator:(id<UIViewControllerTransitionCoordinator>)k { [_log addObject:s == UIModalPresentationNone ? @"none" : @"adapted"]; }
+@end
+static void TestAdaptAndStorage(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [UIViewController new]; [w makeKeyAndVisible];
+  SIMAdaptWatcher *d = [SIMAdaptWatcher new]; d.log = [NSMutableArray array];
+  UIViewController *p = [UIViewController new]; p.modalPresentationStyle = UIModalPresentationPopover;
+  p.popoverPresentationController.sourceView = w.rootViewController.view; p.popoverPresentationController.delegate = d;
+  [w.rootViewController presentViewController:p animated:NO completion:nil]; SIMHostAdvance(0.1);
+  NSArray *adapted = @[@"sheet", @"adapted"];
+  CHECK([d.log isEqual:adapted], "popover as a sheet: %s", d.log.description.UTF8String);
+  [p dismissViewControllerAnimated:NO completion:nil]; SIMHostAdvance(0.1);
+  [d.log removeAllObjects];
+  UIViewController *q = [UIViewController new]; q.modalPresentationStyle = UIModalPresentationPageSheet; q.presentationController.delegate = (id)d;
+  [w.rootViewController presentViewController:q animated:NO completion:nil]; SIMHostAdvance(0.1);
+  CHECK([d.log isEqual:(@[@"none"])], "plain sheet: %s", d.log.description.UTF8String);
+  [q dismissViewControllerAnimated:NO completion:nil]; SIMHostAdvance(0.1);
+  w.hidden = YES; [before makeKeyAndVisible];
+
+  NSTextStorage *t = [[NSTextStorage alloc] initWithString:@"one"];
+  __block int will = 0, did = 0;
+  id a = [NSNotificationCenter.defaultCenter addObserverForName:NSTextStorageWillProcessEditingNotification object:t queue:nil usingBlock:^(NSNotification *n) { will++; }];
+  id b = [NSNotificationCenter.defaultCenter addObserverForName:NSTextStorageDidProcessEditingNotification object:t queue:nil usingBlock:^(NSNotification *n) { did++; }];
+  [t replaceCharactersInRange:NSMakeRange(0, 3) withString:@"two"];
+  CHECK(will == 1 && did == 1, "storage notes %d %d", will, did);
+  [NSNotificationCenter.defaultCenter removeObserver:a]; [NSNotificationCenter.defaultCenter removeObserver:b];
+
+  __block int ran = 0;
+  UIAccessibilityCustomAction *act = [[UIAccessibilityCustomAction alloc] initWithAttributedName:[[NSAttributedString alloc] initWithString:@"Edit"] image:nil actionHandler:^BOOL(UIAccessibilityCustomAction *x) { ran++; return YES; }];
+  act.category = UIAccessibilityCustomActionCategoryEdit;
+  act.actionHandler(act);
+  CHECK([act.name isEqual:@"Edit"] && ran == 1 && [act.category isEqual:UIAccessibilityCustomActionCategoryEdit], "named action");
+  UIAccessibilityCustomRotor *r = [[UIAccessibilityCustomRotor alloc] initWithAttributedName:[[NSAttributedString alloc] initWithString:@"Links"] itemSearchBlock:^UIAccessibilityCustomRotorItemResult *(UIAccessibilityCustomRotorSearchPredicate *x) { return nil; }];
+  CHECK([r.name isEqual:@"Links"], "rotor name"); r.name = @"Pictures";
+  CHECK([r.attributedName.string isEqual:@"Pictures"], "rotor attributed name");
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -8709,7 +8750,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -8800,7 +8841,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions();
+    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
