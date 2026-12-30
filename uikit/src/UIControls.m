@@ -426,7 +426,7 @@ NSString *SIMFirstText(UIView *v) {
   if (_shift.width || _shift.height) { _label.frame = CGRectOffset(_label.frame, _shift.width, _shift.height); _image.frame = CGRectOffset(_image.frame, _shift.width, _shift.height); }
 }
 - (void)simUpdate {
-  _label.font = [UIFont systemFontOfSize:13 weight:_on && !Now() ? UIFontWeightSemibold : UIFontWeightMedium];
+  _label.font = [UIFont systemFontOfSize:_owner.simOnGlass ? 15 : 13 weight:_on && !Now() ? UIFontWeightSemibold : UIFontWeightMedium];
   _label.textColor = _image.tintColor = _off ? UIColor.tertiaryLabelColor : UIColor.labelColor;
   NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:[_owner titleTextAttributesForState:UIControlStateNormal] ?: @{}];
   if (_on || _off) [a addEntriesFromDictionary:[_owner titleTextAttributesForState:_off ? UIControlStateDisabled : UIControlStateSelected] ?: @{}];
@@ -469,6 +469,14 @@ NSString *SIMFirstText(UIView *v) {
     _segments.lastObject.action = a;
   }
   return self;
+}
+- (void)setSimOnGlass:(BOOL)g {
+  if (g == _simOnGlass) return;
+  _simOnGlass = g;
+  self.backgroundColor = g ? nil : UIColor.tertiarySystemFillColor;
+  self.selectedSegmentTintColor = _selectedSegmentTintColor;
+  for (UISegment *s in _segments) [s simUpdate];
+  [self setNeedsLayout];
 }
 - (void)setSelectedSegmentTintColor:(UIColor *)c {
   _selectedSegmentTintColor = c;
@@ -615,9 +623,11 @@ NSString *SIMFirstText(UIView *v) {
   }
   NSInteger at = _pressed >= 0 ? _pressed : _selectedSegmentIndex;
   BOOL show = at >= 0;
+  const CGFloat edge = _simOnGlass ? 4 : 2;
+  SIMBlendOnGlass(_pill->_plain, _simOnGlass && !_selectedSegmentTintColor, YES);
   if (show) {
-    CGRect to = CGRectInset([self simRect:at], 2, 2);
-    if (_dragging) to.origin.x = MIN(MAX(_dragFrom + _dragged, 2), self.bounds.size.width - 2 - to.size.width);
+    CGRect to = CGRectInset([self simRect:at], edge, edge);
+    if (_dragging) to.origin.x = MIN(MAX(_dragFrom + _dragged, edge), self.bounds.size.width - edge - to.size.width);
     if (_pill.hidden) [UIView performWithoutAnimation:^{ self->_pill.frame = to; }]; else _pill.frame = to;
   }
   _pill.hidden = !show;

@@ -46,7 +46,8 @@
 @interface UISearchTextField ()
 @property(nonatomic) BOOL simFloats;  // in a capsule of iOS 27, at the bottom of the screen or in the navigation bar
 @property(nonatomic) BOOL simBlends;  // the placeholder, with the glass below it
-@property(nonatomic) CGFloat simLead;  // where the text starts there
+@property(nonatomic) BOOL simAlone;  // in a bar of its own on iOS 27, which shows the clear button also while nobody types
+@property(nonatomic) CGFloat simLead, simTail;  // where the text starts there, and how far before the end the clear button does
 @end
 @implementation UISearchTextField { NSArray<UISearchToken *> *_tokens; NSMutableArray<_UISearchTokenView *> *_chips; UIColor *_chipColor; }
 - (NSArray *)tokens { return _tokens ?: @[]; }
@@ -79,7 +80,7 @@
   }
   [super deleteBackward];
 }
-- (BOOL)simShowsClear { return [super simShowsClear] || (_tokens.count && self.editing); }
+- (BOOL)simShowsClear { return [super simShowsClear] || (_simAlone && self.text.length && self.clearButtonMode == UITextFieldViewModeWhileEditing) || (_tokens.count && self.editing); }
 - (void)simClear { if (_tokens.count) self.tokens = @[]; [super simClear]; }
 - (UITextPosition *)positionOfTokenAtIndex:(NSInteger)i { return self.beginningOfDocument; }
 - (NSArray *)tokensInRange:(UITextRange *)r { return [self offsetFromPosition:self.beginningOfDocument toPosition:r.start] == 0 ? self.tokens : @[]; }
@@ -116,6 +117,12 @@
   self.font = [UIFont systemFontOfSize:17 weight:f ? UIFontWeightMedium : UIFontWeightRegular];
   [self setNeedsLayout];
 }
+- (void)setSimAlone:(BOOL)a {
+  if (a == _simAlone) return;
+  _simAlone = a;
+  ((UIImageView *)self.leftView).preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:a ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium];
+  [self setNeedsLayout];
+}
 - (void)setSimBlends:(BOOL)b { if (b != _simBlends) { _simBlends = b; [self.simEditor setNeedsDisplay]; [self setNeedsLayout]; } }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self setNeedsLayout]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUISearchTextField]; }]; }
@@ -132,11 +139,11 @@
 - (UIColor *)simPlaceholderColor { return _simBlends ? UIColor.labelColor : UIColor.secondaryLabelColor; }
 - (CGRect)leftViewRectForBounds:(CGRect)b { CGSize s = self.leftView.bounds.size; return CGRectMake(b.origin.x + (_simFloats ? 12 : 6), b.origin.y + (_simFloats ? 4 : 25.0 / 3), s.width, s.height); }
 - (CGRect)clearButtonRectForBounds:(CGRect)b {
-  if (_simFloats) return CGRectMake(CGRectGetMaxX(b) - 100.0 / 3, b.origin.y + 11.0 / 3, 20, 20);
+  if (_simFloats) return CGRectMake(CGRectGetMaxX(b) - _simTail, b.origin.y + 11.0 / 3, 20, 20);
   return CGRectMake(CGRectGetMaxX(b) - 76.0 / 3, b.origin.y + 26.0 / 3, 59.0 / 3, 19);
 }
 - (CGRect)textRectForBounds:(CGRect)b {
-  CGFloat r = (self.text.length || _tokens.count) && self.editing ? 30 : 6;
+  CGFloat r = ((self.text.length || _tokens.count) && self.editing) || (_simAlone && [self simShowsClear]) ? 30 : 6;
   CGFloat l = (_simFloats ? _simLead : 31.5) + [self simChipsWidth];
   if (_simFloats) r += 8;
   return CGRectMake(b.origin.x + l, b.origin.y, MAX(0, b.size.width - l - r), b.size.height);
@@ -147,7 +154,7 @@
 @property(nonatomic, copy) void (^simEvent)(int);  // 0 began, 1 text changed, 2 cancel
 @property(nonatomic) BOOL simInBar;
 @end
-@implementation UISearchBar { NSMutableDictionary<NSNumber *, NSDictionary *> *_scopeLooks; NSMutableDictionary<NSNumber *, UIImage *> *_scopeBacks; NSMutableDictionary<NSNumber *, NSValue *> *_iconMoves; UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray, *_inside; NSMutableDictionary *_icons; }
+@implementation UISearchBar { NSMutableDictionary<NSNumber *, NSDictionary *> *_scopeLooks; NSMutableDictionary<NSNumber *, UIImage *> *_scopeBacks; NSMutableDictionary<NSNumber *, NSValue *> *_iconMoves; UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray, *_inside, *_wall, *_top, *_bottom; SIMGlassView *_scopeGlass; NSMutableDictionary *_icons; }
 @synthesize inputAccessoryView = _inputAccessoryView;
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -160,12 +167,15 @@
     [_inside addSubview:_searchTextField];
     // SwiftUI apps that wrap one get a bar of its own height, not one that fills the screen
     [self setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
+    if (SIMSystemVersion() >= 26) [self simUpdateGlass];
   }
   return self;
 }
 // In a navigation bar or at the bottom of the screen on iOS 27. Measured on iOS 27.2 with test apps 03 and 14.
 // Gray until someone searches, because no content gets below a field that folds away.
-- (BOOL)simIsNew { return _simFloats || (_simInBar && SIMSystemVersion() >= 26); }
+- (BOOL)simIsNew { return _simFloats || SIMSystemVersion() >= 26; }
+// By itself in a page: a taller bar with glass in it, measured with page search-bars of test app 14.
+- (BOOL)simIsAlone { return !_simFloats && !_simInBar && SIMSystemVersion() >= 26; }
 - (void)setSimInBar:(BOOL)b { _simInBar = b; [self simUpdateGlass]; }
 - (void)setSimFoldsAway:(BOOL)f { if (f != _simFoldsAway) { _simFoldsAway = f; [self setNeedsLayout]; } }
 - (void)setSimFloats:(BOOL)f { if (f != _simFloats) { _simFloats = f; [self simUpdateGlass]; } }
@@ -182,7 +192,6 @@
     _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     _round = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     _close = [UIButton buttonWithType:UIButtonTypeCustom];
-    [_close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightMedium]] forState:UIControlStateNormal];
     _close.tintColor = UIColor.labelColor;
         [_close addTarget:self action:@selector(simCancel) forControlEvents:UIControlEventTouchUpInside];
     [self insertSubview:_glass atIndex:0];
@@ -191,12 +200,29 @@
     [self addSubview:_close];
   }
   _glass.hidden = !f;
+  if (f) [_close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:self.simIsAlone ? 17 : 19 weight:UIImageSymbolWeightMedium]] forState:UIControlStateNormal];
   _close.accessibilityLabel = _simFloats ? @"close" : @"Close";  // as on iOS 27.2
   _searchTextField.simFloats = f;
   _searchTextField.simLead = _simFloats ? 41 + 1.0 / 3 : 40;
+  _searchTextField.simAlone = self.simIsAlone;
+  _searchTextField.simTail = self.simIsAlone ? 103.0 / 3 : 100.0 / 3;
+  if (self.simIsAlone && !_wall) {
+    _wall = [UIView new]; _top = [UIView new]; _bottom = [UIView new];
+    for (UIView *v in @[ _wall, _top, _bottom ]) { v.userInteractionEnabled = NO; [self insertSubview:v atIndex:0]; }
+    _top.backgroundColor = _bottom.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) {
+      return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithRed:84 / 255.0 green:84 / 255.0 blue:88 / 255.0 alpha:0.476] : [UIColor colorWithRed:60 / 255.0 green:60 / 255.0 blue:67 / 255.0 alpha:0.117];
+    }];
+  }
+  [self simUpdateWall];
   [self simShowClose];
   [self setNeedsLayout];
 }
+- (void)simUpdateWall {
+  _wall.hidden = !self.simIsAlone || _searchBarStyle == UISearchBarStyleMinimal || _backgroundImage;
+  _top.hidden = _bottom.hidden = _wall.hidden;
+  _wall.backgroundColor = _barTintColor ?: [UIColor.systemBackgroundColor colorWithAlphaComponent:0.961];
+}
+- (void)setSearchBarStyle:(UISearchBarStyle)s { _searchBarStyle = s; [self simUpdateWall]; }
 - (BOOL)isSecureTextEntry { return _searchTextField.secureTextEntry; }
 - (void)setSecureTextEntry:(BOOL)v { _searchTextField.secureTextEntry = v; }
 - (UITextAutocapitalizationType)autocapitalizationType { return _searchTextField.autocapitalizationType; }
@@ -231,11 +257,12 @@
 - (UIBarPosition)barPosition { return [_delegate respondsToSelector:@selector(positionForBar:)] ? [(id<UIBarPositioningDelegate>)_delegate positionForBar:self] : UIBarPositionAny; }
 - (BOOL)isEnabled { return _searchTextField.enabled; }
 - (void)setEnabled:(BOOL)e { _searchTextField.enabled = e; _scope.enabled = e; }
-- (void)setBarTintColor:(UIColor *)c { _barTintColor = c; self.backgroundColor = _simInBar ? nil : c; }
+- (void)setBarTintColor:(UIColor *)c { _barTintColor = c; if (SIMSystemVersion() < 26) self.backgroundColor = _simInBar ? nil : c; [self simUpdateWall]; }
 - (void)setBackgroundImage:(UIImage *)i {
   _backgroundImage = i;
   if (i && !_behind) { _behind = [UIImageView new]; [self insertSubview:_behind atIndex:0]; }
   _behind.image = i;
+  [self simUpdateWall];
   [self setNeedsLayout];
 }
 - (void)setPrompt:(NSString *)p {
@@ -255,7 +282,7 @@
 - (UIImage *)searchFieldBackgroundImageForState:(UIControlState)s { return s == UIControlStateNormal ? _searchTextField.background : s == UIControlStateDisabled ? _searchTextField.disabledBackground : nil; }
 - (void)setPositionAdjustment:(UIOffset)o forSearchBarIcon:(UISearchBarIcon)i { if (!_iconMoves) _iconMoves = [NSMutableDictionary new]; _iconMoves[@(i)] = [NSValue valueWithUIOffset:o]; }
 - (UIOffset)positionAdjustmentForSearchBarIcon:(UISearchBarIcon)i { return [_iconMoves[@(i)] UIOffsetValue]; }
-- (CGFloat)simScopeHeight { return _showsScopeBar && _scopeButtonTitles.count ? 44 : 0; }
+- (CGFloat)simScopeHeight { return _showsScopeBar && _scopeButtonTitles.count ? self.simIsAlone ? 47 : 44 : 0; }
 - (void)setScopeButtonTitles:(NSArray *)t {
   _scopeButtonTitles = [t copy];
   [_scope removeFromSuperview]; _scope = nil;
@@ -268,6 +295,10 @@
     _scope.hidden = !_showsScopeBar;
     [_scope addTarget:self action:@selector(simScoped) forControlEvents:UIControlEventValueChanged];
     [self addSubview:_scope];
+    if (SIMSystemVersion() >= 26 && !_scopeGlass) {
+      _scopeGlass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
+      [self insertSubview:_scopeGlass belowSubview:_scope];
+    }
   }
   [self simResized];
 }
@@ -286,6 +317,8 @@
   [UIView animateWithDuration:a ? 0.25 : 0 animations:^{ self->_scope.alpha = s ? 1 : 0; [self simResized]; [self layoutIfNeeded]; } completion:^(BOOL f) { self->_scope.hidden = !self->_showsScopeBar; }];
 }
 - (void)setShowsBookmarkButton:(BOOL)s { _showsBookmarkButton = s; [self simUpdateBook]; }
+// Its place belongs to the clear button while that shows, which on iOS 27 also is after typing.
+- (void)simHideBook { _book.hidden = !_showsBookmarkButton || (self.text.length && (_searchTextField.editing || self.simIsAlone)); }
 - (void)simUpdateBook {
   if (_showsBookmarkButton && !_book) {
     _book = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -295,7 +328,7 @@
     [self addSubview:_book];
   }
   [_book setImage:[self imageForSearchBarIcon:UISearchBarIconBookmark state:UIControlStateNormal] ?: [UIImage systemImageNamed:@"book"] forState:UIControlStateNormal];
-  _book.hidden = !_showsBookmarkButton || (self.text.length && _searchTextField.editing);
+  [self simHideBook];
   [self setNeedsLayout];
 }
 - (void)simBookmark { if ([_delegate respondsToSelector:@selector(searchBarBookmarkButtonClicked:)]) [_delegate searchBarBookmarkButtonClicked:self]; }
@@ -308,7 +341,7 @@
 }
 - (void)simShowClose { _round.alpha = _close.alpha = self.simIsNew && _showsCancelButton && CGRectIsNull(_simButton) ? 1 : 0; }
 - (NSString *)text { return _searchTextField.text; }
-- (void)setText:(NSString *)t { _searchTextField.text = t; }
+- (void)setText:(NSString *)t { _searchTextField.text = t; [self simHideBook]; }
 - (NSString *)placeholder { return _searchTextField.placeholder; }
 - (void)setPlaceholder:(NSString *)p { _searchTextField.placeholder = p; }
 - (void)setShowsCancelButton:(BOOL)s { [self setShowsCancelButton:s animated:NO]; }
@@ -326,7 +359,7 @@
   }
   [UIView animateWithDuration:a ? 0.25 : 0 animations:^{ self->_cancel.alpha = s ? 1 : 0; [self simShowClose]; [self setNeedsLayout]; [self layoutIfNeeded]; }];
 }
-- (CGFloat)simTall { return (_prompt ? 18 : 0) + 56 + self.simScopeHeight; }
+- (CGFloat)simTall { return (_prompt ? 18 : 0) + (self.simIsAlone ? 64 : 56) + self.simScopeHeight; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, [self simTall]); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, [self simTall]); }
 // The whole capsule starts a search, not only the text.
@@ -337,6 +370,41 @@
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUISearchBar]; }]; }
 - (void)simPlaceUISearchBar {
   [super layoutSubviews];
+  const BOOL alone = self.simIsAlone;
+  [self simHideBook];
+  _scope.simOnGlass = alone;
+  _scopeGlass.hidden = !alone || !self.simScopeHeight;
+  if (alone) {
+    const CGFloat m = 8, h = 44, w = self.bounds.size.width, px = 1 / UIScreen.mainScreen.scale, above = _prompt ? 18 : 0;
+    const CGFloat y = above + MAX(0, MIN(10, (self.bounds.size.height - above - self.simScopeHeight - h) / 2));
+    const CGRect f = CGRectMake(m, y, MAX(0, w - 2 * m - (_showsCancelButton ? h + 11 : 0)), h);
+    _wall.frame = CGRectMake(0, px, w, MAX(0, self.bounds.size.height - 2 * px));
+    _top.frame = CGRectMake(0, 0, w, px);
+    _bottom.frame = CGRectMake(0, self.bounds.size.height - px, w, px);
+    _bottom.hidden = _wall.hidden || self.simScopeHeight > 0;
+    _behind.frame = self.bounds;
+    _line.frame = CGRectMake(m, 6, w - 2 * m, 18);
+    _gray.alpha = 0;
+    _glass.alpha = 1;
+    _glass.frame = _inside.frame = f;
+    _inside.clipsToBounds = NO;
+    _searchTextField.simBlends = YES;
+    _searchTextField.frame = CGRectMake(0, h / 2 - 14, f.size.width, 28);
+    _searchTextField.alpha = _searchTextField.simEditor.alpha = 1;
+    _round.frame = CGRectMake(w - m - h, y, h, h);
+    _close.frame = CGRectInset(_round.frame, 5, 5);
+    // Off until someone types, as Cancel is on every version
+    _close.userInteractionEnabled = _searchTextField.editing;
+    _close.tintColor = _searchTextField.editing ? UIColor.labelColor : UIColor.tertiaryLabelColor;
+    [self simShowClose];
+    _book.frame = CGRectMake(CGRectGetMaxX(f) - 38, y, 30, h);
+    _scope.frame = CGRectMake(m, y + 61, w - 2 * m, 32);
+    _scopeGlass.frame = _scope.frame;
+    return;
+  }
+  _close.userInteractionEnabled = YES;
+  _close.tintColor = UIColor.labelColor;
+  _wall.hidden = _top.hidden = _bottom.hidden = YES;
   if (self.simIsNew) {
     // The bar is lower than its field while that folds away, and higher with a scope bar.
     CGFloat m = _simFloats ? 0 : 16, w = self.bounds.size.width, h = _simFloats ? 48 : 44, shown = MIN(h, self.bounds.size.height);
@@ -383,8 +451,12 @@
 - (NSArray *)simAccessibilityChildren {
   if (self.alpha < 0.01) return @[];
   if (self.simIsNew) {
-    NSArray *a = _showsCancelButton ? @[ _searchTextField, _close ] : @[ _searchTextField ];
-    return self.simScopeHeight ? [a arrayByAddingObject:_scope] : a;
+    NSMutableArray *a = [NSMutableArray arrayWithObject:_searchTextField];
+    if (self.simIsAlone && _line.text.length) [a insertObject:_line atIndex:0];
+    if (self.simIsAlone && _book && !_book.hidden) [a addObject:_book];
+    if (_showsCancelButton) [a addObject:_close];
+    if (self.simScopeHeight) [a addObject:_scope];
+    return a;
   }
   NSMutableArray *a = [NSMutableArray arrayWithObject:_searchTextField];
   if (_line.text.length) [a insertObject:_line atIndex:0];
@@ -397,9 +469,9 @@
 #define ASK(sel) ([_delegate respondsToSelector:@selector(sel)])
 - (BOOL)textFieldShouldBeginEditing:(UITextField *)t { return !ASK(searchBarShouldBeginEditing:) || [_delegate searchBarShouldBeginEditing:self]; }
 - (BOOL)textField:(UITextField *)t shouldChangeCharactersInRange:(NSRange)r replacementString:(NSString *)s { return !ASK(searchBar:shouldChangeTextInRange:replacementText:) || [_delegate searchBar:self shouldChangeTextInRange:r replacementText:s]; }
-- (void)textFieldDidBeginEditing:(UITextField *)t { [self simUpdateBook]; if (_simEvent) _simEvent(0); if (ASK(searchBarTextDidBeginEditing:)) [_delegate searchBarTextDidBeginEditing:self]; }
+- (void)textFieldDidBeginEditing:(UITextField *)t { [self simUpdateBook]; [self setNeedsLayout]; if (_simEvent) _simEvent(0); if (ASK(searchBarTextDidBeginEditing:)) [_delegate searchBarTextDidBeginEditing:self]; }
 - (BOOL)textFieldShouldEndEditing:(UITextField *)t { return !ASK(searchBarShouldEndEditing:) || [_delegate searchBarShouldEndEditing:self]; }
-- (void)textFieldDidEndEditing:(UITextField *)t { [self simUpdateBook]; if (ASK(searchBarTextDidEndEditing:)) [_delegate searchBarTextDidEndEditing:self]; }
+- (void)textFieldDidEndEditing:(UITextField *)t { [self simUpdateBook]; [self setNeedsLayout]; if (ASK(searchBarTextDidEndEditing:)) [_delegate searchBarTextDidEndEditing:self]; }
 - (BOOL)textFieldShouldReturn:(UITextField *)t {
   if (ASK(searchBarSearchButtonClicked:)) [_delegate searchBarSearchButtonClicked:self];
   if (_simEvent) [t resignFirstResponder];

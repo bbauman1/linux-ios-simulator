@@ -440,12 +440,17 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   UIButtonConfiguration *c = _configuration;
   UIView *icon = _spinner ?: _icon.superview == self ? _icon : nil;
   CGSize i = icon ? icon.intrinsicContentSize : CGSizeZero;
+  // Without a configuration, a button squeezes an image that is larger than itself.
+  if (apply && !c) {
+    i.width = MIN(i.width, MAX(0, r.size.width - _imageEdgeInsets.left - _imageEdgeInsets.right));
+    i.height = MIN(i.height, MAX(0, r.size.height - _imageEdgeInsets.top - _imageEdgeInsets.bottom));
+  }
   NSDirectionalRectEdge side = c ? c.imagePlacement : NSDirectionalRectEdgeLeading;
   BOOL above = side & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom), after = side & (NSDirectionalRectEdgeTrailing | NSDirectionalRectEdgeBottom);
   BOOL text = _label.superview == self && (_label.text.length || _label.attributedText.length);
   CGFloat gap = icon && text ? c.imagePadding : 0, room = MAX(0, r.size.width - (above ? 0 : i.width + gap));
   CGSize t = text ? _label.intrinsicContentSize : CGSizeZero, u = _sub ? _sub.intrinsicContentSize : CGSizeZero;
-  if (c && t.width > room) t = [_label sizeThatFits:CGSizeMake(room, CGFLOAT_MAX)];
+  if ((c || _label.numberOfLines != 1) && t.width > room) t = [_label sizeThatFits:CGSizeMake(room, CGFLOAT_MAX)];
   if (c && u.width > room) u = [_sub sizeThatFits:CGSizeMake(room, CGFLOAT_MAX)];
   t.width = MIN(t.width, room); u.width = MIN(u.width, room);
   if (!c) t.height = ceil(t.height);  // whole points, as measured on iOS 18 and 27

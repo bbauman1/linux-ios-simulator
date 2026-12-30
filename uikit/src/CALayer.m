@@ -441,7 +441,8 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)removeFromSuperlayer {
   CALayer *parent = _superlayer;
   if (!parent) return;
-  if (self.simOnScreen) [self simCancelTree];
+  // Measured: a layer that is put somewhere else before the next frame goes on with its animations.
+  if (self.simOnScreen) SIMAfterLayout(^{ if (!self.simOnScreen) [self simCancelTree]; });
   _superlayer = nil;
   sr_layer_remove_from_parent(_sr);
   [parent->_subs removeObjectIdenticalTo:self];

@@ -76,6 +76,30 @@ import Testing
         host.tap(host.element(label: "Rename"))
         #expect(host.labels == ["Renamed"])
     }
+    @Test func longBackTitlesMakeRoomForTheTitle() {
+        struct Page: View {
+            let first: String, second: String
+            var body: some View { NavigationStack { List { NavigationLink("Go") { Text("Inside").navigationTitle(second).navigationBarTitleDisplayMode(.inline) } }.navigationTitle(first) } }
+        }
+        func open(_ first: String, _ second: String) -> ViewHost { let h = phone(Page(first: first, second: second), ios: 18); h.tap(h.control(label: "Go")); h.advance(to: 5); return h }
+        // The title stays in the middle, next to the whole back title, to "Back" and to the arrow alone.
+        for (first, second, width) in [("One", "Two", 50.0...70), ("A title of twenty-six chars", "Fifteen letters", 50...70), ("A title of twenty-six chars", "One of many, many, many letters", 15...35)] {
+            let h = open(first, second), title = h.element(label: second)!.frame, back = h.control(label: first)!.frame
+            #expect(abs(title[0] + title[2] / 2 - 201) < 0.01)
+            #expect(width.contains(back[2]))
+        }
+    }
+    @Test func aContextMenuLiftsTheWholeListRow() {
+        let host = phone(List { HStack { Text("Hold").contextMenu { Button("Rename") {} } }; Text("Other") }, ios: 18)
+        let frame = host.frame(label: "Hold")!
+        // Holding the far end of the row works too.
+        #expect(host.longPress(at: CGPoint(x: 340, y: frame[1] + 5)))
+        func lifted(_ node: RenderNode) -> [RenderNode] { (node.shadow != nil && !node.allowsHitTesting ? [node] : []) + node.children.flatMap(lifted) }
+        let found = lifted(host.render())
+        #expect(found.count == 1 && found[0].frame.width > 340 && found[0].frame.height >= 44 && found[0].clip != nil)
+        host.tap(host.element(label: "Rename"))
+        #expect(host.labels.contains("Other") && !host.labels.contains("Rename"))
+    }
     @Test func contextMenuShowsAPreviewOfTheAppsOwn() {
         let host = phone(Text("Hold").contextMenu { Button("Rename") {} } preview: { Color.red.frame(width: 200, height: 120) })
         let frame = host.frame(label: "Hold")!

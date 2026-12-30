@@ -1,5 +1,6 @@
 // Walking through texts, and characters that nobody sees.
 import Foundation
+import RegexBuilder
 nonisolated(unsafe) var failed = false
 func t(_ s: String, _ r: Bool) { print(r ? "ok  " : "FAIL", s); if !r { failed = true } }
 let e = "a👨‍👩‍👧e\u{301}z" as NSString
@@ -22,4 +23,6 @@ for c in ["\u{200E}", "\u{FEFF}", "\u{200B}", "\u{200D}", "\u{FE0F}"] {
 t("a mark at the start of characters", NSString(characters: [0xFEFF, 0x61], length: 2).length == 2)
 parts = []; e.enumerateSubstrings(in: NSRange(location: 0, length: e.length), options: [.byComposedCharacterSequences, .reverse]) { s, _, _, _ in parts.append(s ?? "") }
 t("backwards \(parts)", parts == ["z", "e\u{301}", "👨‍👩‍👧", "a"])
+let numbered = Regex { "a"; Capture { OneOrMore(.digit) } }
+t("RegexBuilder", "a42".firstMatch(of: numbered)?.1 == "42")
 exit(failed ? 1 : 0)
