@@ -257,6 +257,92 @@ int main(void) {
     CHECK([[NSURL URLByResolvingBookmarkData:[self_ bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil] options:0 relativeToURL:nil bookmarkDataIsStale:NULL error:nil].path isEqual:@"/proc/self/exe"]);
     NSError *error = nil;
     CHECK(![NSData dataWithContentsOfFile:@"/none" options:NSDataReadingMappedIfSafe error:&error] && error);
+    // Audio: a WAVE file written and read back, then converted to 16 kHz mono
+    AVAudioFormat *stereo = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:48000 channels:2], *mono = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatInt16 sampleRate:16000 channels:1 interleaved:YES];
+    CHECK(stereo.standard && !stereo.interleaved && mono.streamDescription->mBytesPerFrame == 2 && ![stereo isEqual:mono] && [[[AVAudioFormat alloc] initWithSettings:mono.settings] isEqual:mono]);
+    AVAudioPCMBuffer *tone = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stereo frameCapacity:4800];
+    tone.frameLength = 4800;
+    for (int i = 0; i < 4800; i++) tone.floatChannelData[0][i] = 0.5 * sin(i * 2 * M_PI * 440 / 48000), tone.floatChannelData[1][i] = 0;
+    CHECK(tone.audioBufferList->mNumberBuffers == 2 && tone.audioBufferList->mBuffers[1].mDataByteSize == 19200 && !tone.int16ChannelData);
+    NSURL *wav = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"tone-%d.wav", getpid()]]];
+    @autoreleasepool {
+      AVAudioFile *out = [[AVAudioFile alloc] initForWriting:wav settings:@{ AVFormatIDKey: @(kAudioFormatLinearPCM), AVSampleRateKey: @48000, AVNumberOfChannelsKey: @2, AVLinearPCMBitDepthKey: @16 } error:NULL];
+      CHECK([out writeFromBuffer:tone error:NULL] && [out writeFromBuffer:tone error:NULL] && out.length == 9600);
+    }
+    AVAudioFile *whole = [[AVAudioFile alloc] initForReading:wav error:NULL];
+    CHECK(whole.length == 9600 && whole.fileFormat.streamDescription->mBitsPerChannel == 16 && [whole.processingFormat isEqual:stereo]);
+    AVAudioConverter *convert = [[AVAudioConverter alloc] initFromFormat:stereo toFormat:mono];
+    convert.downmix = YES;
+    AVAudioPCMBuffer *piece = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stereo frameCapacity:1000], *converted = [[AVAudioPCMBuffer alloc] initWithPCMFormat:mono frameCapacity:700];
+    NSUInteger frames = 0; double worst = 0; AVAudioConverterOutputStatus state;
+    while ((state = [convert convertToBuffer:converted error:NULL withInputFromBlock:^AVAudioBuffer *(AVAudioPacketCount n, AVAudioConverterInputStatus *s) {
+      if (whole.framePosition >= whole.length) { *s = AVAudioConverterInputStatus_EndOfStream; return nil; }
+      [whole readIntoBuffer:piece error:NULL]; *s = AVAudioConverterInputStatus_HaveData; return piece;
+    }]) == AVAudioConverterOutputStatus_HaveData)
+      for (UInt32 i = 0; i < converted.frameLength; i++, frames++) worst = fmax(worst, fabs(converted.int16ChannelData[0][i] / 32768.0 - 0.25 * sin((frames * 3 % 4800) * 2 * M_PI * 440 / 48000)));
+    CHECK(state == AVAudioConverterOutputStatus_EndOfStream && frames == 3200 && worst < 0.001);
+    CHECK(![whole readIntoBuffer:piece error:&error] && error);
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:wav error:NULL];
+    CHECK(fabs(player.duration - 0.2) < 1e-6 && [player play] && player.playing);
+    AVAudioEngine *engine = [AVAudioEngine new]; AVAudioPlayerNode *node = [AVAudioPlayerNode new];
+    [engine attachNode:node]; [engine connect:node to:engine.mainMixerNode format:nil];
+    __block _Atomic int played = 0;
+    [node scheduleFile:whole atTime:nil completionHandler:^{ played++; }]; [node scheduleBuffer:tone completionHandler:^{ played++; }];
+    CHECK([engine startAndReturnError:NULL] && engine.running && node.engine == engine);
+    [node play];
+    for (NSDate *end = [NSDate dateWithTimeIntervalSinceNow:2]; (player.playing || played < 2) && end.timeIntervalSinceNow > 0;) [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+    CHECK(!player.playing && played == 2);
+    CHECK(![[AVAudioFile alloc] initForReading:self_ error:&error] && error.code == 1954115647);
+    [NSFileManager.defaultManager removeItemAtURL:wav error:NULL];
+    // Core Media: clocks, bytes, and pictures that show when their time comes
+    CMTime third = CMTimeMake(1, 3);
+    CHECK(CMTimeConvertScale(third, 10, kCMTimeRoundingMethod_Default).value == 3 && CMTimeConvertScale(third, 10, kCMTimeRoundingMethod_RoundAwayFromZero).value == 4 && CMTimeConvertScale(CMTimeMake(-1, 2), 1, kCMTimeRoundingMethod_Default).value == -1);
+    CMTimebaseRef ticking = NULL;
+    CMTimebaseCreateWithSourceClock(NULL, CMClockGetHostTimeClock(), &ticking);
+    CMTimebaseSetTime(ticking, CMTimeMake(5, 1));
+    usleep(20000);
+    CHECK(CMTimebaseGetRate(ticking) == 0 && CMTimeGetSeconds(CMTimebaseGetTime(ticking)) == 5);
+    CMTimebaseSetRate(ticking, 2);
+    usleep(50000);
+    double went = CMTimeGetSeconds(CMTimebaseGetTime(ticking)) - 5;
+    CHECK(went >= 0.1 && went < 0.6);
+    CMTimebaseSetRate(ticking, 0);
+    CMBlockBufferRef bytes = NULL; char *memory = malloc(8), copy[4], *inside;
+    memcpy(memory, "abcdefgh", 8);
+    CHECK(!CMBlockBufferCreateWithMemoryBlock(NULL, memory, 8, NULL, NULL, 2, 6, 0, &bytes) && CMBlockBufferGetDataLength(bytes) == 6);
+    CHECK(!CMBlockBufferCopyDataBytes(bytes, 1, 4, copy) && !memcmp(copy, "defg", 4) && CMBlockBufferCopyDataBytes(bytes, 4, 4, copy) == kCMBlockBufferBadLengthParameterErr);
+    CHECK(!CMBlockBufferGetDataPointer(bytes, 0, NULL, NULL, &inside) && inside == memory + 2);
+    CMAudioFormatDescriptionRef heard = NULL; CMSampleBufferRef samples_ = NULL, twin = NULL;
+    CMAudioFormatDescriptionCreate(NULL, mono.streamDescription, 0, NULL, 0, NULL, NULL, &heard);
+    CHECK(!CMAudioSampleBufferCreateReadyWithPacketDescriptions(NULL, bytes, heard, 3, CMTimeMake(1, 2), NULL, &samples_) && CMSampleBufferGetNumSamples(samples_) == 3 && CMSampleBufferGetDataBuffer(samples_) == bytes);
+    CHECK(CMFormatDescriptionGetMediaType(heard) == kCMMediaType_Audio && CMTimeCompare(CMSampleBufferGetDuration(samples_), CMTimeMake(3, 16000)) == 0 && CMSampleBufferGetSampleSize(samples_, 2) == 2);
+    CMSetAttachment(samples_, kCMSampleBufferAttachmentKey_DrainAfterDecoding, kCFBooleanTrue, kCMAttachmentMode_ShouldPropagate);
+    CMAttachmentMode mode = 0;
+    CHECK(!CMSampleBufferCreateCopy(NULL, samples_, &twin) && CMGetAttachment(twin, kCMSampleBufferAttachmentKey_DrainAfterDecoding, &mode) == kCFBooleanTrue && mode == 1);
+    CMRemoveAttachment(samples_, kCMSampleBufferAttachmentKey_DrainAfterDecoding);
+    CHECK(!CMGetAttachment(samples_, kCMSampleBufferAttachmentKey_DrainAfterDecoding, NULL));
+    CFRelease(twin); CFRelease(samples_); CFRelease(heard); CFRelease(bytes);
+    CVPixelBufferRef pixels = NULL; CMVideoFormatDescriptionRef shape = NULL;
+    CVPixelBufferCreate(NULL, 4, 4, kCVPixelFormatType_32BGRA, NULL, &pixels);
+    CMVideoFormatDescriptionCreateForImageBuffer(NULL, pixels, &shape);
+    AVSampleBufferDisplayLayer *screen = [AVSampleBufferDisplayLayer new];
+    AVSampleBufferRenderSynchronizer *sync = [AVSampleBufferRenderSynchronizer new];
+    [sync addRenderer:screen.sampleBufferRenderer];
+    __block int given = 0;
+    [screen.sampleBufferRenderer requestMediaDataWhenReadyOnQueue:dispatch_get_main_queue() usingBlock:^{
+      while (screen.readyForMoreMediaData && given < 40) {
+        CMSampleTimingInfo t = {CMTimeMake(1, 20), CMTimeMake(2 + given++, 20), kCMTimeInvalid}; CMSampleBufferRef b = NULL;
+        CMSampleBufferCreateReadyWithImageBuffer(NULL, pixels, shape, &t, &b); [screen enqueueSampleBuffer:b]; CFRelease(b);
+      }
+    }];
+    void (^wait)(double) = ^(double s) { for (NSDate *end = [NSDate dateWithTimeIntervalSinceNow:s]; end.timeIntervalSinceNow > 0;) [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:end]; };
+    wait(0.15);
+    CHECK(given == 12 && !screen.contents);
+    [sync setRate:1 time:kCMTimeZero];
+    wait(0.4);
+    CHECK(screen.contents && given > 12 && given < 40);
+    [screen stopRequestingMediaData]; [sync removeRenderer:screen.sampleBufferRenderer atTime:kCMTimeInvalid completionHandler:nil];
+    CHECK(!sync.renderers.count);
   }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
