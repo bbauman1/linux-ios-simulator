@@ -51,6 +51,7 @@ extension Slider {
         else { self.init(value: limited, in: bounds, step: step, label: label, minimumValueLabel: { AnyView(low()) }, maximumValueLabel: { AnyView(high()) }, onEditingChanged: editing) }
         self.ticks = ticks.map { fraction($0.value) }
         self.neutral = neutral.map(fraction) ?? 0
+        snapsToTicks = step == nil && !ticks.isEmpty
     }
     public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label,
         @ViewBuilder currentValueLabel: () -> some View, @ViewBuilder minimumValueLabel: () -> ValueLabel = { EmptyView() }, @ViewBuilder maximumValueLabel: () -> ValueLabel = { EmptyView() },

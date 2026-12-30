@@ -101,8 +101,8 @@ Tests with it need the renderer's `lib` folder in `LD_LIBRARY_PATH`.
 
 `TextEditing` (`Host/TextEditing.swift`) holds the cursor, the selection and the clipboard. A tap places the cursor, a double tap
 selects a word, and the edit menu cuts, copies and pastes. Keys come from a hardware keyboard through `ViewHost.type`, or from the
-keyboard drawn by `Views/Keyboard.swift` when `ViewHost.showsKeyboard` is on: in live runs with `SIM_KEYBOARD=1`, and in a
-`flow.json` scenario that has a `keys` step. The page makes room for `ViewHost.keyboardFrame`.
+keyboard drawn by `Views/Keyboard.swift` when `ViewHost.showsKeyboard` is on: in live runs until someone types on a
+hardware keyboard (the key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches), and in a `flow.json` scenario with a `keys` step. The page makes room for `ViewHost.keyboardFrame`.
 
 ## Clean-room rule
 

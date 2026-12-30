@@ -170,6 +170,47 @@ int main(int argc, char **argv) {
         CHECK(on + off == all && (off == 0) == (values[i].on == values[i].steps));
         CHECK((on == 0) == (i == 4 || i == 7));
     }
+    for (int w = 1; w <= 9; w++) {  // the disc comes close to the ring at light weights, but stays a layer
+        sim_symbol_lookup("record.circle", 100, w, SIM_SYMBOL_MEDIUM, &s);
+        CHECK(s.layer_count == 2 && outline(&s, 0).r < outline(&s, 1).r);
+    }
+    // Since iOS 26 a value fills some icons evenly. What is on and what is off together are the icon.
+    look("heart", &s);
+    CHECK(s.variable_steps == 0);
+    double height = s.height, baseline = s.baseline;
+    sim_symbols_set_ios_version(18);
+    look("heart", &s);
+    CHECK(s.variable_steps == 0 && fabs(height - s.height - 17 / 30.0) < 1e-6 && fabs(baseline - s.baseline - 17 / 60.0) < 1e-6);
+    sim_symbol_lookup("heart", 100, 5, SIM_SYMBOL_MEDIUM, &s);
+    double bold = s.height;
+    look("battery.25", &s);
+    CHECK(sim_symbol_layer_level(&s, 0) == 1 && sim_symbol_layer_level(&s, 1) == 0);  // there the level is in front
+    sim_symbols_set_ios_version(27);
+    sim_symbol_lookup("heart", 100, 5, SIM_SYMBOL_MEDIUM, &s);
+    CHECK(s.height == bold);
+    look("battery.25", &s);
+    CHECK(sim_symbol_layer_level(&s, 0) == 0 && sim_symbol_layer_level(&s, 1) == 1);
+    const char *even[] = {"circle", "heart", "bolt.heart", "accessibility", "circle.circle", "circle.inset.filled", "record.circle", "plus.circle",
+                          "thermometer", "thermometer.low", "thermometer.high", "thermometer.sun", "thermometer.sun.fill", "thermometer.snowflake"};
+    for (int i = 0; i < 14; i++)
+        for (int w = 1; w <= 9; w++) {
+            sim_symbol_lookup(even[i], 100, w, SIM_SYMBOL_MEDIUM, &s);
+            CHECK(s.variable_steps == 100);
+            Box whole = outline(&s, -1);
+            sim_symbol_set_value(&s, 1);
+            CHECK(outline(&s, -1).elements > 0 && count_off(&s) == 0);
+            sim_symbol_set_value(&s, 0);  // on iOS a thermometer's bulb is off too
+            CHECK(count_off(&s) > 0);
+            sim_symbol_set_value(&s, 0.25);
+            Box quarter = outline(&s, i < 2 ? -1 : s.layer_count - 1);
+            CHECK(quarter.elements > 0 && count_off(&s) > 0 && quarter.l > whole.l - 0.5 && quarter.r < whole.r + 0.5);
+            if (i == 0) CHECK(quarter.l > s.width * 0.4 && quarter.b < s.height * 0.62);  // the upper right
+        }
+    look("plus.circle.fill", &s);
+    CHECK(s.variable_steps == 0);
+    look("plus.square", &s);
+    CHECK(s.variable_steps == 0);
+
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

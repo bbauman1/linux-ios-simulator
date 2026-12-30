@@ -7,6 +7,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { explain } from "./crash.ts";
 import { type Device, isPad, turned } from "./devices.ts";
 import { type Change, Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
@@ -64,6 +65,8 @@ export class Simulator extends EventEmitter<Events> {
   #recorder: Recorder | null = null;
   #nextId = 1;
   #nextLog = 1;
+  /** The first line of the app that runs now, or ran last. */
+  #firstLog = 0;
   #pictures: SharedPictures | null = null;
   #sound: SoundInput | null = null;
   #viewers = 0;
@@ -248,7 +251,7 @@ export class Simulator extends EventEmitter<Events> {
   #notRunning(): string {
     const { status, exit } = this.state;
     if (status === "starting") return "The app is still starting";
-    const errors = this.logs.filter((l) => l.stream === "stderr").slice(-5).map((l) => l.text);
+    const errors = explain(this.logs.filter((l) => l.stream === "stderr" && l.n >= this.#firstLog).map((l) => l.text), 5);
     return [`The app is not running${exit ? `: it ${exit}` : ""}`, ...errors].join("\n");
   }
 
@@ -258,6 +261,7 @@ export class Simulator extends EventEmitter<Events> {
   }
 
   #spawn(): void {
+    this.#firstLog = this.#nextLog;
     const [file, ...args] = this.#command as [string, ...string[]];
     try {
       this.#pictures = new SharedPictures();
