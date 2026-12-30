@@ -63,6 +63,8 @@ extern int SIMSystemVersion(void);
 extern BOOL SIMHasSource(UIPopoverPresentationController *p);
 /// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
 extern NSDictionary *SIMAssets(NSBundle *bundle);
+/// The accent color of the app's asset catalog, or else blue.
+extern UIColor *SIMAccentColor(void);
 extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *traits, CGFloat scale);
 
 extern void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *traits, BOOL on);

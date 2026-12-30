@@ -51,6 +51,12 @@ extension UIImage {
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
 }
+extension CIImage {
+    public convenience init?(image: UIImage, options: [CIImageOption: Any]? = nil) {
+        guard let picture = image.cgImage else { return nil }
+        self.init(cgImage: picture, options: options)
+    }
+}
 extension UICalendarView.Decoration {
     public static func customView(_ provider: @escaping () -> UIView) -> UICalendarView.Decoration { .init(customViewProvider: provider) }
 }

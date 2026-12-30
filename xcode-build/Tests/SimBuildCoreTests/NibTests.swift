@@ -76,6 +76,20 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
         ]))
     }
 
+    @Test func readsInsetFrames() throws {
+        let (view, warnings) = try view("""
+        <subviews><view id="o"><rect key="frame" x="0" y="0" width="300" height="200"/><subviews>
+          <view id="a" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO"><frame key="frameInset" minX="20" minY="10" width="30" height="40"/></view>
+          <view id="b"><frame key="frameInset" minX="20" maxX="30" maxY="5" height="40"/></view>
+        </subviews></view></subviews>
+        """)
+        #expect(warnings.isEmpty)
+        let inner = view["subviews"]?[0]
+        #expect(inner?["subviews"]?[0]?["properties"]?["frame"]?["rect"] == .array([.number(20), .number(10), .number(30), .number(40)]))
+        #expect(inner?["subviews"]?[0]?["properties"]?["translatesAutoresizingMaskIntoConstraints"] == nil)
+        #expect(inner?["subviews"]?[1]?["properties"]?["frame"]?["rect"] == .array([.number(20), .number(155), .number(250), .number(40)]))
+    }
+
     @Test func saysWhatIsNotSupported() throws {
         let warnings = try view(#"<subviews><holographicView id="x"><rect key="frame" x="0" y="0" width="1" height="1"/></holographicView></subviews>"#).1
         #expect(warnings.map(\.message) == ["<holographicView> is not supported; using UIView"])

@@ -17,6 +17,8 @@ fi
 # SkParagraph moves each line right by half its first letter spacing. iOS puts
 # all of the spacing after the letter.
 sed -i '/^ *fShift += cluster->getHalfLetterSpacing();$/d' "$dir/modules/skparagraph/src/TextLine.cpp"
+# Pictures have red first here, and Skia has its fast ways of drawing for only one order.
+sed -i 's/"SK_R32_SHIFT=16"/"SK_R32_SHIFT=0"/' "$dir/BUILD.gn"
 out=$dir/out/simrender
 mkdir -p "$out"
 cp "$here/scripts/skia-args.gn" "$out/args.gn"

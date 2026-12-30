@@ -1,0 +1,3 @@
+version: 1
+modules:
+- name: _Translation_SwiftUI

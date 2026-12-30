@@ -114,16 +114,20 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 its authors wrote from Combine's public interface and tested behavior. Only `Locks.swift` and `Merge.swift` are ours. 1,485 of its 1,486
 portable tests pass here; the other one checks how a key path is printed.
 
+Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which mirrors the app and the positions in its script, against the
+`-rtl` folders beside the reference pictures. An app also runs mirrored in a right-to-left language that it is translated to.
+
 ## Known gaps
 
-- These compile and change nothing: zoom transitions, pointer and hover effects, keyboard shortcuts, `onKeyPress`,
+- These compile and change nothing: pointer and hover effects, keyboard shortcuts, `onKeyPress`,
   `textSelection`, `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
 - An app with several windows opens the first one.
 - `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
-- `ShareLink` and `ColorPicker` show, and tapping them does nothing: there is no share sheet or color panel (`Views/Sharing.swift`).
+- The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
+  eyedropper, hex field or saved colors.
 - `searchable(isPresented:)` reports when a search begins and ends, but cannot start one. `onScrollPhaseChange` reports only `idle` and `interacting`.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
 - `foregroundStyle` with two or three styles uses the first one.
@@ -137,17 +141,18 @@ portable tests pass here; the other one checks how a key path is printed.
 - Lists, lazy stacks and lazy grids draw only the children near the screen, but build and measure all of them, so thousands of rows open slowly. Footers do not stay at the bottom, and grids do not pin headers.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
+- In right-to-left layouts, only the arrow symbols turn around, not others such as lists and text symbols. The keyboard stays English.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
 - The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
-- Tap, long press and drag gestures work, with one finger, and a drag can follow a long press. Pinching and rotating are missing. Swiping back
+- Tap, long press and drag gestures work, and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. Swiping back
   from the edge pops the screen but does not follow the finger.
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.
-- Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links in text have the tint but do not open,
-  and `backgroundColor` of attributed strings is not drawn.
+- Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links open on a tap, which here
+  prints where they lead unless the app sets its own `openURL`. How high the background of a text run is follows the line, which is a guess.
 - The curves and color blending of `MeshGradient` follow Apple's description, but have not been compared with iOS.
 - Lists are not UIKit tables, so packages that look for a `UITableView` behind them, such as Introspect, find nothing.
 - Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
