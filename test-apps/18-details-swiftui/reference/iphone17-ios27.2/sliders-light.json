@@ -1,0 +1,266 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Plain",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              115.333,
+              36.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": null,
+             "identifier": null,
+             "value": 0.30000001192092896,
+             "frame": [
+              16,
+              159.667,
+              370,
+              31
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Step of a quarter",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              214.667,
+              128.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": null,
+             "identifier": null,
+             "value": 0.5,
+             "frame": [
+              16,
+              259,
+              370,
+              31
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Three ticks",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              314,
+              84.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": "Level",
+             "identifier": null,
+             "value": 0.5,
+             "frame": [
+              16,
+              358.333,
+              370,
+              31
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Ticks with names",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              413.333,
+              131.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": "Level",
+             "identifier": null,
+             "value": 0.75,
+             "frame": [
+              16,
+              457.667,
+              370,
+              31
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Filled from the middle",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              512.667,
+              164.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": "Level",
+             "identifier": null,
+             "value": 0.75,
+             "frame": [
+              16,
+              557,
+              370,
+              31
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Limited to 0.2 ... 0.6",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              612,
+              150.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": "Level",
+             "identifier": null,
+             "value": 0.30000001192092896,
+             "frame": [
+              16,
+              656.333,
+              370,
+              31
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Without a thumb",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              711.333,
+              127,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": null,
+             "identifier": null,
+             "value": 0.75,
+             "frame": [
+              16,
+              755.667,
+              370,
+              31
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
