@@ -10,6 +10,10 @@ struct SimBuild: ParsableCommand {
         subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Run.self, Test.self, Tool.self])
 
     static func main() {
+        // The package manager can't read the quoted form that git uses for file names in other alphabets.
+        if getenv("GIT_CONFIG_COUNT") == nil {
+            for (name, value) in [("GIT_CONFIG_KEY_0", "core.quotePath"), ("GIT_CONFIG_VALUE_0", "false"), ("GIT_CONFIG_COUNT", "1")] { setenv(name, value, 1) }
+        }
         // The Swift driver starts simbuild in place of swift-autolink-extract, see ToolSteps.link.
         if let tool = ProcessInfo.processInfo.environment[ToolSteps.autolinkVariable] {
             do { Foundation.exit(try ToolSteps.extractAutolink(with: tool, Array(CommandLine.arguments.dropFirst()))) } catch { print(error); Foundation.exit(1) }
