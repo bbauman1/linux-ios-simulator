@@ -1,6 +1,7 @@
 import CoreFoundation
 import CoreGraphics
 import Foundation
+import FoundationAdditions
 
 // What a person chose under Settings > Accessibility > Subtitles & Captioning. SIM_CAPTIONS=on|off|automatic says whether to show captions, and
 // SIM_CAPTION_STYLE names one of the styles below, or describes one: "size=2,color=FFFF00,background=000000,opacity=0.5,font=casual,edge=dropShadow".
@@ -26,7 +27,7 @@ private struct Style {
 }
 private final class Choices: @unchecked Sendable {
   static let shared = Choices()
-  private let lock = NSRecursiveLock(), file = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Preferences/captions.json"), given = ProcessInfo.processInfo.environment["SIM_CAPTION_STYLE"]
+  private let lock = NSRecursiveLock(), file = URL.libraryDirectory.appendingPathComponent("Preferences/captions.json"), given = ProcessInfo.processInfo.environment["SIM_CAPTION_STYLE"]
   private struct Saved: Codable { var display: Int?, languages: [String]?, profile: String? }
   private var saved: Saved, borrowed: String?
   private init() { saved = (try? JSONDecoder().decode(Saved.self, from: Data(contentsOf: file))) ?? Saved() }

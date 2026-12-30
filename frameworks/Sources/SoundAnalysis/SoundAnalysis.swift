@@ -155,5 +155,9 @@ public struct SNError: CustomNSError, LocalizedError, Hashable, Sendable {
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
   public static var errorDomain: String { SNErrorDomain }
   public var errorCode: Int { code.rawValue }; public var errorUserInfo: [String: Any] { userInfo }; public var errorDescription: String? { userInfo[NSLocalizedDescriptionKey] }
-  public static var unknownError: Code { .unknownError }, operationFailed: Code { .operationFailed }, invalidFormat: Code { .invalidFormat }, invalidModel: Code { .invalidModel }, invalidFile: Code { .invalidFile }
+  public static var unknownError: Code { .unknownError }
+  public static var operationFailed: Code { .operationFailed }
+  public static var invalidFormat: Code { .invalidFormat }
+  public static var invalidModel: Code { .invalidModel }
+  public static var invalidFile: Code { .invalidFile }
 }
