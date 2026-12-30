@@ -3625,6 +3625,22 @@ static void TestCollectionMembers(NSString *dir) {
 @end
 @implementation NamedThing
 @end
+extern void SIMReadTimeZone(void);
+static void TestTimeZone(void) {
+  const char *was = getenv("TZ");
+  NSString *before = was ? @(was) : nil;
+  setenv("TZ", "Asia/Tokyo", 1);
+  SIMReadTimeZone();
+  NSDateFormatter *f = [NSDateFormatter new];
+  f.dateFormat = @"HH:mm";
+  CHECK([NSTimeZone.systemTimeZone.name isEqual:@"Asia/Tokyo"] && [[f stringFromDate:[NSDate dateWithTimeIntervalSince1970:0]] isEqual:@"09:00"]);
+  setenv("TZ", "Nowhere/Land", 1);
+  SIMReadTimeZone();
+  CHECK([NSTimeZone.systemTimeZone.name isEqual:@"Asia/Tokyo"]);  // a name nobody knows changes nothing
+  setenv("TZ", "Etc/UTC", 1);
+  SIMReadTimeZone();
+  if (before) { setenv("TZ", before.UTF8String, 1); SIMReadTimeZone(); } else unsetenv("TZ");
+}
 static CGFloat PixelAt(UIImage *i, int x, int y, int channel) {
   uint8_t p[4] = {0};
   CGColorSpaceRef s = CGColorSpaceCreateDeviceRGB();
@@ -6374,6 +6390,7 @@ int main(int argc, char **argv) {
     TestDragging(dir);
     TestPlaceholders(dir);
     TestTextItems(dir);
+    TestTimeZone();
     TestDrawingState();
     TestSeparators(dir);
     TestDocuments();

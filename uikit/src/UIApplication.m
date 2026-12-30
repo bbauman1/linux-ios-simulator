@@ -790,3 +790,20 @@ int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *dele
   }
   return 0;
 }
+
+// The C library, Swift's calendar and a viewer that sets a time zone go by TZ. GNUstep looks at /etc/timezone instead, so
+// date formatters would show other hours than the rest of the app.
+__attribute__((constructor)) void SIMReadTimeZone(void) {
+  const char *tz = getenv("TZ");
+  if (!tz || !*tz) return;
+  @autoreleasepool {
+    NSTimeZone *z = [NSTimeZone timeZoneWithName:@(tz + (*tz == ':'))];
+    if (!z) return;
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    NSMutableDictionary *a = [[d volatileDomainForName:NSArgumentDomain] mutableCopy] ?: [NSMutableDictionary new];
+    a[@"Local Time Zone"] = z.name;
+    [d removeVolatileDomainForName:NSArgumentDomain];
+    [d setVolatileDomain:a forName:NSArgumentDomain];
+    [NSTimeZone resetSystemTimeZone];
+  }
+}
