@@ -112,7 +112,7 @@ main { flex: 1; min-height: 0; display: flex; }
   background: #ff6a1326;
   pointer-events: none;
 }
-#finger {
+.finger {
   position: absolute;
   width: 34px;
   height: 34px;

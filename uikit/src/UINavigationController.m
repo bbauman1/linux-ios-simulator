@@ -194,16 +194,19 @@ SETTER(UINavigationItemBackButtonDisplayMode, setBackButtonDisplayMode, _backBut
 SETTER(UIAction *, setBackAction, _backAction, [v copy])
 SETTER(BOOL, setLeftItemsSupplementBackButton, _leftItemsSupplementBackButton, v)
 SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTitleDisplayMode, v)
-- (void)setLeftBarButtonItems:(NSArray *)v { _leadingItemGroups = nil; _leftBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
-- (void)setRightBarButtonItems:(NSArray *)v { _trailingItemGroups = nil; _rightBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
+// No setter goes through another, because apps swap these methods for their own.
+- (void)simSetLeft:(NSArray *)v { _leadingItemGroups = nil; _leftBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
+- (void)setLeftBarButtonItems:(NSArray *)v { [self simSetLeft:v]; }
+- (void)setLeftBarButtonItems:(NSArray *)v animated:(BOOL)a { [self simSetLeft:v]; }
+- (void)setLeftBarButtonItem:(UIBarButtonItem *)b { [self simSetLeft:b ? @[ b ] : nil]; }
+- (void)setLeftBarButtonItem:(UIBarButtonItem *)b animated:(BOOL)a { [self simSetLeft:b ? @[ b ] : nil]; }
+- (void)simSetRight:(NSArray *)v { _trailingItemGroups = nil; _rightBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
+- (void)setRightBarButtonItems:(NSArray *)v { [self simSetRight:v]; }
+- (void)setRightBarButtonItems:(NSArray *)v animated:(BOOL)a { [self simSetRight:v]; }
+- (void)setRightBarButtonItem:(UIBarButtonItem *)b { [self simSetRight:b ? @[ b ] : nil]; }
+- (void)setRightBarButtonItem:(UIBarButtonItem *)b animated:(BOOL)a { [self simSetRight:b ? @[ b ] : nil]; }
 - (UIBarButtonItem *)leftBarButtonItem { return _leftBarButtonItems.firstObject; }
 - (UIBarButtonItem *)rightBarButtonItem { return _rightBarButtonItems.firstObject; }
-- (void)setLeftBarButtonItem:(UIBarButtonItem *)b { self.leftBarButtonItems = b ? @[ b ] : nil; }
-- (void)setRightBarButtonItem:(UIBarButtonItem *)b { self.rightBarButtonItems = b ? @[ b ] : nil; }
-- (void)setLeftBarButtonItem:(UIBarButtonItem *)b animated:(BOOL)a { self.leftBarButtonItem = b; }
-- (void)setLeftBarButtonItems:(NSArray *)b animated:(BOOL)a { self.leftBarButtonItems = b; }
-- (void)setRightBarButtonItems:(NSArray *)b animated:(BOOL)a { self.rightBarButtonItems = b; }
-- (void)setRightBarButtonItem:(UIBarButtonItem *)b animated:(BOOL)a { self.rightBarButtonItem = b; }
 @end
 
 #pragma mark Bar views
