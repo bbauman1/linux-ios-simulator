@@ -1,48 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 382,
-   "branch": "swiftui/merge",
-   "sha": "28f533a379f2582147071f5aca1906d9f8f639fa",
-   "title": "Swipe back with the finger, sections in grids, badges in rows",
-   "since": 1798632156.2026873
-  },
-  {
-   "pr": 383,
-   "branch": "telegram/one-pass-blur",
-   "sha": "c1ccf7bdb7051feb38cca5ea369597b04a03273d",
-   "title": "Faster blurs under bars, exact blur edges and two layout fixes",
-   "since": 1798632305.7897208
-  },
-  {
-   "pr": 384,
-   "branch": "xcode-build/spritekit",
-   "sha": "ba9c93db49e8729ae04006beaf953cbeea7decd3",
-   "title": "Draw the symbols that apps bring again",
-   "since": 1798632360.0174787
-  },
-  {
-   "pr": 385,
-   "branch": "glass/speed",
-   "sha": "b7fc8b1240ceb9d87d40bc8ed9e45edcbb9bc615",
-   "title": "Menus above the keyboard, and soft edges in part of a screen",
-   "since": 1798632480.8318303
-  },
-  {
-   "pr": 386,
-   "branch": "metal/details",
-   "sha": "5861e558223de6f46e70a0f0c1c6baa8bf1ad246",
-   "title": "MPSGraph on the processor, and faster convolutions and matrix products",
-   "since": 1798632746.972226
-  },
-  {
-   "pr": 387,
-   "branch": "rendering/engine",
-   "sha": "ee56274eb60c0c3aa5dde7fde2321266ef8a279e",
-   "title": "Fades by rows, shared background pictures and masks without layers",
-   "since": 1798632834.9704654
-  },
-  {
    "pr": 388,
    "branch": "viewer/draw-ahead",
    "sha": "89374d2db478d139338ba2c2bccf4beafd8e8251",
@@ -50,19 +8,9 @@
    "since": 1798633295.8323557
   }
  ],
- "refused": {},
- "test": {
-  "by": "3d6e1d3e",
-  "prs": [
-   382,
-   383,
-   384,
-   385,
-   386,
-   387
-  ],
-  "since": 1798632852.081284,
-  "beat": 1798633410.1554914
+ "refused": {
+  "382": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
