@@ -140,6 +140,11 @@ import Foundation
     public var text: TextInput?
     /// Removes the list row this belongs to, as a full swipe does.
     public var onDelete: (() -> Void)?
+    /// Picks up what the view stands for, once the finger has rested on it. Nil when there is nothing to pick up.
+    var lift: (() -> DragPayload?)?
+    /// Lifts the view around it without waiting, as the handle of a row does.
+    var liftsAtOnce = false
+    var drop: DropTarget?
     /// Whether a list row passes taps anywhere in the row to this.
     var fillsRow = false
     public struct TextInput {

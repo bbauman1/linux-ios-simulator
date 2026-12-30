@@ -191,4 +191,13 @@ UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibili
 UIKIT_EXTERN CGContextRef _Nullable UIGraphicsGetCurrentContext(void) __attribute__((cf_returns_not_retained));
 UIKIT_EXTERN void UIGraphicsPushContext(CGContextRef context);
 UIKIT_EXTERN void UIGraphicsPopContext(void);
+/// Parts of a view that a fold or a camera takes; there are none here.
+typedef NS_ENUM(NSInteger, UIViewReservedRegionKind) { UIViewReservedRegionKindOcclusion, UIViewReservedRegionKindDivision };
+@interface UIViewReservedRegion : NSObject
+@property(nonatomic, readonly) CGRect frame;
+@property(nonatomic, readonly, getter=isActive) BOOL active;
+@end
+@interface UIView (UIReservedRegions)
+- (NSArray<UIViewReservedRegion *> *)reservedRegionsWithKind:(UIViewReservedRegionKind)kind NS_SWIFT_NAME(reservedRegions(kind:));
+@end
 NS_ASSUME_NONNULL_END

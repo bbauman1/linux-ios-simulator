@@ -9,12 +9,16 @@ let _values: [_P: (_P) -> Any] = Dictionary(uniqueKeysWithValues: _generatedValu
 
 public protocol UIConfigurationState { var traitCollection: UITraitCollection { get } }
 extension UICellConfigurationState: UIConfigurationState {}
+extension UIContentUnavailableConfigurationState: UIConfigurationState {}
 
 public protocol UIContentConfiguration {
     @MainActor func makeContentView() -> any UIView & UIContentView
     func updated(for state: any UIConfigurationState) -> Self
 }
 extension UIListContentConfiguration { public func updated(for state: any UIConfigurationState) -> Self { self } }
+extension UIContentUnavailableConfiguration {
+    public func updated(for state: any UIConfigurationState) -> Self { (state as? UIContentUnavailableConfigurationState).map { updatedConfiguration(for: $0) } ?? self }
+}
 
 /// Carries an app's own content configuration through Objective-C.
 final class _ContentBox: _SIMObject, _UIContentConfiguration, @unchecked Sendable {
