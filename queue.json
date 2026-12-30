@@ -1,20 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 379,
-   "branch": "uikit/core",
-   "sha": "d318afa6b8678302eff30bec5279b48d65e79c95",
-   "title": "Whole weeks in calendars, pictures that fill their line, and fonts that keep their names",
-   "since": 1798631626.9286177
-  },
-  {
-   "pr": 380,
-   "branch": "symbols/more-apps",
-   "sha": "450a1ce9d2fe7b472ccc573e097da62ce25e9ff5",
-   "title": "Add 87 symbol names that open source apps use",
-   "since": 1798632055.1384509
-  },
-  {
    "pr": 382,
    "branch": "swiftui/merge",
    "sha": "28f533a379f2582147071f5aca1906d9f8f639fa",
@@ -57,16 +43,9 @@
    "since": 1798632834.9704654
   }
  ],
- "refused": {},
- "test": {
-  "by": "dd67a1a0",
-  "prs": [
-   379,
-   380,
-   382
-  ],
-  "since": 1798632238.1887207,
-  "beat": 1798632797.9519079
+ "refused": {
+  "379": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
