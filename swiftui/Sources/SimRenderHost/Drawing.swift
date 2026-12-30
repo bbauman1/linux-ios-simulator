@@ -629,6 +629,12 @@ import Foundation
                 sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
                 sr_release(UnsafeMutableRawPointer(path))
             }
+            if drawing.hasWhiteSign, !drawing.layers.isEmpty {
+                let path = outline(Int32(SIM_SYMBOL_BADGE_SIGN))
+                sr_context_set_fill_color(context, SrColor(r: 1, g: 1, b: 1, a: 1))
+                sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
+                sr_release(UnsafeMutableRawPointer(path))
+            }
         }
     }
     /// Stands in for missing images.

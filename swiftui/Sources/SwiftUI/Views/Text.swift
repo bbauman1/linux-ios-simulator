@@ -210,7 +210,9 @@ final class TextItem: LayoutItem {
     init(id: Int, text: ResolvedText, engine: any TextEngine) {
         (self.text, self.engine) = (text, engine)
         super.init(id: id)
-        traits.textLeading = (text.runs.map(\.font).max { $0.size < $1.size } ?? text.emptyFont).leading
+        let font = text.runs.map(\.font).max { $0.size < $1.size } ?? text.emptyFont
+        traits.textLeading = font.leading
+        (traits.top, traits.bottom) = (TextEdge(size: font.size), TextEdge(size: font.size))
     }
     private func blocks(_ paint: Paint, in rect: CGRect, _ proposal: ProposedViewSize) -> RenderNode {
         let measured = measure(proposal), size = (text.runs.map(\.font).max { $0.size < $1.size } ?? text.emptyFont).size

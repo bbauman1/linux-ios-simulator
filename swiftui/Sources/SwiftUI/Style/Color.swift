@@ -371,6 +371,7 @@ extension EnvironmentValues {
         default: return []
         }
     }
+    func isMulticolor(_ mode: SymbolRenderingMode?) -> Bool { (mode ?? symbolRenderingMode) == .multicolor && !(foregroundStyle?.style is LeveledStyles && mode == nil) }
     /// The symbols with colors of their own. `star.circle.fill`, `xmark.circle.fill` and `plus.circle` are measured, the others from memory.
     private static let symbolColors: [String: Color] = [
         "star.fill": .yellow, "star.circle": .yellow, "xmark.circle": .red, "minus.circle": .red, "plus.circle": .green, "checkmark.circle": .green,

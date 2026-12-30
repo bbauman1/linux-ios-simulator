@@ -1,14 +1,28 @@
 import Foundation
 
+/// A text or symbol at the top or bottom of a view. What is above or below keeps a distance that depends on its size.
+struct TextEdge: Sendable { var size: CGFloat, isSymbol = false }
 public struct ViewSpacing: Sendable {
     var isFlexibleGap = false
     var spacerEdges: Edge.Set = []
     var textLeading: CGFloat?
+    var top: TextEdge?, bottom: TextEdge?
     public static let zero = ViewSpacing()
     public init() {}
     public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat {
         if isFlexibleGap || next.isFlexibleGap || spacerEdges.contains(axis == .horizontal ? .trailing : .bottom) || next.spacerEdges.contains(axis == .horizontal ? .leading : .top) { return 0 }
-        if axis == .vertical, textLeading != nil, let leading = next.textLeading { return (leading * 3 - 0.001).rounded(.up) / 3 }
+        guard axis == .vertical else { return 8 }
+        // Measured on iOS 18.0 and 27.2 with the page "spacing" of test app 18, to about a third of a point.
+        func share(_ size: CGFloat, _ part: CGFloat) -> CGFloat { (size * part * 3).rounded() / 3 }
+        switch (bottom, next.top) {
+        case (let above?, let below?):
+            if !above.isSymbol, !below.isSymbol, let leading = next.textLeading { return (leading * 3 - 0.001).rounded(.up) / 3 }
+            return 0
+        // After a symbol is a guess: as much less than after a text as before one.
+        case (let above?, nil): return share(above.size, above.isSymbol ? 0.39 : 0.62)
+        case (nil, let below?): return share(below.size, below.isSymbol ? 0.14 : 0.37)
+        case (nil, nil): break
+        }
         return 8
     }
     public mutating func formUnion(_ other: ViewSpacing, edges: Edge.Set = .all) {}
@@ -31,6 +45,7 @@ public struct LayoutSubview: Equatable {
         spacing.isFlexibleGap = MainActor.assumeIsolated { item.traits.isSpacer }
         spacing.spacerEdges = MainActor.assumeIsolated { item.traits.spacerEdges }
         spacing.textLeading = MainActor.assumeIsolated { item.traits.textLeading }
+        (spacing.top, spacing.bottom) = MainActor.assumeIsolated { (item.traits.top, item.traits.bottom) }
         return spacing
     }
     public subscript<K: LayoutValueKey>(key: K.Type) -> K.Value {

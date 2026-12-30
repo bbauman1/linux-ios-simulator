@@ -28,6 +28,8 @@ import Foundation
     public var fillsFrame = false
     /// The colors of a symbol's layers, front first. Empty for all of it in `tint`.
     public var layers: [Paint] = []
+    /// The sign on a badge is white. Otherwise what is behind shows through it.
+    public var hasWhiteSign = false
 }
 /// A symbol by name, in the font and scale around it.
 @_spi(Host) public struct SymbolRequest: Hashable, Sendable {

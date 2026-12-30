@@ -82,6 +82,8 @@ final class PaddingItem: UnaryItem {
         super.init(base, id: id, env: env)
         traits.isSpacer = false
         traits.spacerEdges = []
+        if insets.top != 0 { traits.top = nil }
+        if insets.bottom != 0 { traits.bottom = nil }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { p.inset(by: insets) }
     override func computeSize(_ p: ProposedViewSize) -> CGSize {

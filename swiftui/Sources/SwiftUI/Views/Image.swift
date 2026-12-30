@@ -70,7 +70,7 @@ extension Image {
         case .system(let name):
             let request = SymbolRequest(name: env.directed(name), font: font, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2), side = (font.size * 1.2).rounded()
             let metrics = host.symbolMetrics(request) ?? SymbolMetrics(size: CGSize(width: side, height: side), baseline: side / 5)
-            return .init(source: .system(request), drawing: ImageDrawing(tint: renderingMode == .original ? nil : paint, layers: env.symbolLayers(symbolMode, name)), size: metrics.size, baseline: metrics.baseline)
+            return .init(source: .system(request), drawing: ImageDrawing(tint: renderingMode == .original ? nil : paint, layers: env.symbolLayers(symbolMode, name), hasWhiteSign: env.isMulticolor(symbolMode)), size: metrics.size, baseline: metrics.baseline)
         case .named(let name):
             guard let size = host.imageSize(name) else { return nil }
             return .init(source: .named(name), drawing: ImageDrawing(tint: tint), size: size, baseline: 0)
@@ -88,7 +88,7 @@ extension Image: PrimitiveView {
         LeafNode(context) { node, view in
             let image = view as! Image, env = node.env
             let natural: CGSize, content: RenderContent
-            var baseline: CGFloat?, outline: CGRect?
+            var baseline: CGFloat?, outline: CGRect?, edge: TextEdge?
             // How far a symbol reaches into the margins of its list row at the top and bottom, so that the text sets the row's height.
             var reach: CGFloat = 0
             switch image.found {
@@ -107,11 +107,12 @@ extension Image: PrimitiveView {
                     outline = ink == nil ? metrics.outline : nil
                     if env.isInList, !env.usesGlass, !image.isResizable { reach = min(max((natural.height - 22) / 2, 0), 2) }
                     baseline = metrics.baseline - reach
+                    if !image.isResizable { edge = TextEdge(size: resolved.size, isSymbol: true) }
                 } else {
                     let side = (resolved.size * 1.2 * [0.8, 1, 1.28][request.scale - 1]).rounded()
                     natural = CGSize(width: side, height: side)
                 }
-                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name)))
+                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name), hasWhiteSign: env.isMulticolor(image.symbolMode)))
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
                 content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
@@ -125,6 +126,7 @@ extension Image: PrimitiveView {
                                    content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
             if env.placeholder != nil { item.opacity = placeholderOpacity }
             item.traits.isImage = true
+            (item.traits.top, item.traits.bottom) = (edge, edge)
             return image.isTinted ? ForegroundStyle().effects(in: env).applied(to: item, node) : item
         }
     }
