@@ -43,6 +43,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     case "turned": TurnedController()
     case "faded": FadedController()
     case "accent": AccentController()
+    case "search-bars": SearchBarsController()
     case "press": PressController()
     default: ControlsViewController()
     }

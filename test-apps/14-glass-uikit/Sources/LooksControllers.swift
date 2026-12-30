@@ -198,3 +198,31 @@ final class PressController: UIViewController {
         view.addSubview(piece("Clear", CGRect(x: 215, y: 700, width: 160, height: 50), style: .clear))
     }
 }
+
+/// Search bars that an app puts into its own page, outside of a navigation bar.
+final class SearchBarsController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        let band = UIView(frame: CGRect(x: 0, y: 420, width: 402, height: 400))
+        band.backgroundColor = .systemTeal
+        view.addSubview(band)
+        func bar(_ y: CGFloat, _ name: String, minimal: Bool = false, change: (UISearchBar) -> Void = { _ in }) {
+            let bar = UISearchBar()
+            bar.placeholder = name
+            bar.searchBarStyle = minimal ? .minimal : .default
+            change(bar)
+            bar.accessibilityIdentifier = name
+            let size = bar.sizeThatFits(CGSize(width: 402, height: 0))
+            bar.frame = CGRect(x: 0, y: y, width: 402, height: size.height)
+            view.addSubview(bar)
+        }
+        bar(80, "Default")
+        bar(150, "Minimal", minimal: true)
+        bar(220, "Cancel") { $0.showsCancelButton = true; $0.text = "typed" }
+        bar(290, "Scopes") { $0.scopeButtonTitles = ["All", "Some"]; $0.showsScopeBar = true }
+        bar(440, "Default on teal")
+        bar(510, "Minimal on teal", minimal: true)
+        bar(580, "Cancel on teal", minimal: true) { $0.showsCancelButton = true; $0.text = "typed" }
+    }
+}
