@@ -1,0 +1,46 @@
+import Foundation
+import Testing
+@testable import SimBuildCore
+
+@Suite struct ObjCToolchainTests {
+    private let folder = NSTemporaryDirectory() + "objc-toolchain-" + UUID().uuidString
+
+    private func toolchain(fetch: [String] = []) -> Toolchain {
+        var result = Toolchain()
+        result.objcToolchain = folder + "/toolchain.json"
+        result.fetchObjcToolchain = fetch
+        return result
+    }
+    private func graph(_ fixture: String) throws -> (BuildGraph, [String]) {
+        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path + "/Fixtures/" + fixture
+        let graph = try Workspace.load(path, options: LoadOptions(locations: BuildLocations(root: folder + "/out"), readPackages: false))
+        return (graph, graph.allTargets.filter { $0.kind == .application }.map(\.id))
+    }
+
+    @Test func objectiveCNeedsTheOtherCompiler() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let (graph, roots) = try graph("HelloObjC")
+        #expect(!roots.isEmpty)
+        #expect(throws: SimBuildError.self) { try toolchain().forObjectiveC(graph: graph, roots: roots) }
+        #expect(throws: SimBuildError.self) { try toolchain(fetch: ["false"]).forObjectiveC(graph: graph, roots: roots) }
+        // Fetched once, and then used.
+        let fetch = ["sh", "-c", "mkdir -p \"$0\"; echo '{\"objcInterop\": true, \"swiftc\": \"other\"}' > \"$0/toolchain.json\"", folder]
+        #expect(try toolchain(fetch: fetch).forObjectiveC(graph: graph, roots: roots)?.swiftc == "other")
+        let other = try #require(try toolchain(fetch: ["false"]).forObjectiveC(graph: graph, roots: roots))
+        #expect(try other.forObjectiveC(graph: graph, roots: roots) == nil)
+        #expect(try Toolchain().forObjectiveC(graph: graph, roots: roots) == nil)
+    }
+
+    @Test func swiftAndCDoNot() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (name, text) in [("a.swift", "@objc class A {}"), ("b.c", "int b;"), ("empty.m", "// Makes Xcode link this\nint c;\n")] {
+            try text.write(toFile: folder + "/" + name, atomically: true, encoding: .utf8)
+        }
+        let (loaded, roots) = try self.graph("HelloObjC")
+        let target = try #require(loaded.targets[roots[0]])
+        target.sources = ["a.swift", "b.c", "empty.m"].map { SourceFile(path: folder + "/" + $0) }
+        target.dependencies = []
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
+    }
+}
