@@ -20,6 +20,13 @@
    "sha": "bff3e385d6d5038a05cb053d4cf67b286c0b2dee",
    "title": "Every iOS framework has its names; widgets, CarPlay, NFC, migrations and Apple's true constants",
    "since": 1798659908.504552
+  },
+  {
+   "pr": 502,
+   "branch": "rendering/engine",
+   "sha": "eeabc36e23b13ae23006c47b4bd9b034653001b0",
+   "title": "Draw glass on rounded pages on all cores",
+   "since": 1798660082.1699104
   }
  ],
  "refused": {
