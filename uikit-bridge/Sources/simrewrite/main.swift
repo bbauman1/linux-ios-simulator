@@ -15,7 +15,7 @@ import SwiftSyntax
 //  - adds, after the last line of a file, the table with which UIKit finds each class's methods
 
 struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "" }
-struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
+struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [(name: String, line: String)] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = []
     /// Methods with @objc in extensions, which Objective-C's subclasses can override.
@@ -200,7 +200,7 @@ final class Collector: SyntaxVisitor {
                 let r = n.signature.returnClause?.type.trimmedDescription ?? "Void", returns = r != "Void" && r != "()"
                 extend(key, n, "\"\(swiftName(base, l))\") { o, a in \(returns ? "return " : "")o.\(overridden(path, base))(\(given))\(returns ? "" : "; return nil") }")
             }
-            types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden(path, base))(\(arguments.joined(separator: ", "))) }")
+            types[key]!.overrides.append((swiftName(base, l), "\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden(path, base))(\(arguments.joined(separator: ", "))) }"))
         }
         if isOverride(n.modifiers), extensionAround(n) == nil { types[key]!.replaced.insert(swiftName(base, l)) }
         if isObjC(n.attributes), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
@@ -224,7 +224,7 @@ final class Collector: SyntaxVisitor {
                 if case .accessors(let list)? = b.accessorBlock?.accessors { settable = list.contains { $0.accessorSpecifier.text == "set" } }
                 let own = overridden(path, id), body = settable ? "get { \(own) } set { \(own) = newValue }" : own
                 extend(key, n, "\"\(id)\") { o, _ in return o.\(own) }")
-                types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(body) }")
+                types[key]!.overrides.append((id, "\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(body) }"))
             }
             if isOverride(n.modifiers), extensionAround(n) == nil { types[key]!.replaced.insert(id) }
             if argument(of: n.attributes, "objc") != nil, extensionAround(n) != nil, !isOverride(n.modifiers) { types[key]!.added.insert(id) }
@@ -271,7 +271,7 @@ final class Rewriter: SyntaxVisitor {
         if let o = module[path.joined(separator: ".")]?.overrides, !o.isEmpty {
             let brace = n.memberBlock.rightBrace, at = brace.positionAfterSkippingLeadingTrivia.utf8Offset
             let first = n.memberBlock.members.isEmpty || brace.leadingTrivia.contains { if case .newlines = $0 { true } else { false } }
-            edits.append((at..<at, (first ? "" : "; ") + o.joined(separator: "; ") + " "))
+            edits.append((at..<at, (first ? "" : "; ") + o.map(\.line).joined(separator: "; ") + " "))
         }
         return .visitChildren
     }
@@ -301,9 +301,11 @@ final class Rewriter: SyntaxVisitor {
         let base = n.name.text.trimmingCharacters(in: ["`"]), name = swiftName(base, labels(n.signature.parameterClause)), here = path.joined(separator: ".")
         let classes = overriders(name)
         guard !classes.isEmpty else { return }
-        if extensionAround(n) == nil, isOverride(n.modifiers), classes.contains(here) {
-            for m in n.modifiers where m.name.text == "override" { blank(m) }
-            edits.append((range(n.name), overridden(path, base)))
+        if isOverride(n.modifiers), classes.contains(here) {
+            if extensionAround(n) == nil {  // else `rename` did it
+                for m in n.modifiers where m.name.text == "override" { blank(m) }
+                edits.append((range(n.name), overridden(path, base)))
+            }
             supers.append((n.id, base, ancestors(here).first(where: classes.contains).map { overridden([$0], base) } ?? original + base))
         } else if extensionAround(n) != nil, isFramework(here) || module[here]?.added.contains(name) == true, !isOverride(n.modifiers) {
             let arguments = n.signature.parameterClause.parameters.map { p in (p.firstName.text == "_" ? "" : p.firstName.text + ": ") + (p.secondName ?? p.firstName).text }.joined(separator: ", ")
@@ -323,9 +325,11 @@ final class Rewriter: SyntaxVisitor {
             guard list.contains(where: { $0.accessorSpecifier.text == "get" }) else { return }
         }
         guard !classes.isEmpty else { return }
-        if extensionAround(n) == nil, isOverride(n.modifiers), classes.contains(here) {
-            for m in n.modifiers where m.name.text == "override" { blank(m) }
-            edits.append((range(id), overridden(path, name)))
+        if isOverride(n.modifiers), classes.contains(here) {
+            if extensionAround(n) == nil {
+                for m in n.modifiers where m.name.text == "override" { blank(m) }
+                edits.append((range(id), overridden(path, name)))
+            }
             supers.append((n.id, name, ancestors(here).first(where: classes.contains).map { overridden([$0], name) } ?? original + name))
         } else if extensionAround(n) != nil, isFramework(here) || module[here]?.added.contains(name) == true, !isOverride(n.modifiers) {
             let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
@@ -688,6 +692,17 @@ for (f, text, tree, c) in try spread(files, { f in
     }
 }
 (frameworkNames, ownNames) = (Set(framework.keys), declared)
+// An override in an extension normally moves into the class. It can't when it overrides what another extension adds.
+for (name, t) in all where t.isClass && !t.overrides.isEmpty {
+    var moved: Set<String> = []
+    for o in t.overrides {
+        let owners = all.filter { $0.value.added.contains(o.name) }.map(\.key)
+        var above: Set<String> = [], at = t.parent
+        while !at.isEmpty, above.insert(at).inserted { at = all[at]?.parent ?? "" }
+        if owners.contains(where: { isFramework($0) || above.contains($0) }) { moved.insert(o.name) }
+    }
+    all[name]!.replaced.formUnion(moved); all[name]!.overrides.removeAll { moved.contains($0.name) }
+}
 let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? in
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")

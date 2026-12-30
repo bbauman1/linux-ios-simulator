@@ -16,6 +16,13 @@ final class Below: Base {
     override func greet(_ name: String) -> String { super.greet(name) + "!" }
 }
 final class Other: UIViewController {}
+final class Split: Base {}
+// These stand in an extension themselves
+extension Split {
+    override var label: String { "split, " + super.label }
+    override func greet(_ name: String) -> String { super.greet(name) + "?" }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+}
 
 @main struct Test {
     @MainActor static func main() {
@@ -24,6 +31,8 @@ final class Other: UIViewController {}
         precondition(base.asked == 11 && below.asked == 11, "\(base.asked) \(below.asked)")
         precondition(all.map(\.label) == ["base, controller", "below, base, controller", "controller"], "\(all.map(\.label))")
         precondition(all.map { $0.greet("x") } == ["hello x", "hello x!", "hello x"])
+        let split = Split(), any: UIViewController = split
+        precondition(any.label == "split, base, controller" && any.greet("x") == "hello x?" && any.preferredStatusBarStyle == .lightContent)
         print("extension-overrides: all passed")
     }
 }
