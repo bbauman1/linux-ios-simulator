@@ -1,7 +1,7 @@
 #pragma once
 #import <UIKit/UIResponder.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UISceneActivationRequestOptions, UISceneDestructionRequestOptions, UIWindow, UIApplication, UIScene, UISceneSession, UISceneConfiguration, UISceneConnectionOptions;
+@class UISceneSessionActivationRequest, UISceneActivationRequestOptions, UISceneDestructionRequestOptions, UIWindow, UIApplication, UIScene, UISceneSession, UISceneConfiguration, UISceneConnectionOptions;
 typedef NS_ENUM(NSInteger, UIApplicationState) { UIApplicationStateActive, UIApplicationStateInactive, UIApplicationStateBackground };
 typedef NS_ENUM(NSUInteger, UIBackgroundFetchResult) { UIBackgroundFetchResultNewData, UIBackgroundFetchResultNoData, UIBackgroundFetchResultFailed };
 typedef NSString *UIApplicationLaunchOptionsKey NS_TYPED_ENUM;
@@ -62,6 +62,7 @@ typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatu
 - (void)setAlternateIconName:(nullable NSString *)name completionHandler:(void (^_Nullable)(NSError *_Nullable error))handler;
 /// There is one scene, so asking for another fails.
 - (void)requestSceneSessionActivation:(nullable UISceneSession *)session userActivity:(nullable id)activity options:(nullable UISceneActivationRequestOptions *)options errorHandler:(void (^_Nullable)(NSError *error))handler;
+- (void)activateSceneSessionForRequest:(UISceneSessionActivationRequest *)request errorHandler:(void (^_Nullable)(NSError *error))errorHandler;
 - (void)requestSceneSessionDestruction:(UISceneSession *)session options:(nullable UISceneDestructionRequestOptions *)options errorHandler:(void (^_Nullable)(NSError *error))handler;
 - (void)requestSceneSessionRefresh:(UISceneSession *)session;
 @property(nonatomic, readonly) NSSet<UISceneSession *> *openSessions;

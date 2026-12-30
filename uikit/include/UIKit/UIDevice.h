@@ -30,6 +30,7 @@ typedef NS_ENUM(NSInteger, UIDeviceBatteryState) { UIDeviceBatteryStateUnknown, 
 UIKIT_EXTERN NSNotificationName const UIDeviceOrientationDidChangeNotification, UIDeviceBatteryStateDidChangeNotification,
     UIDeviceBatteryLevelDidChangeNotification, UIDeviceProximityStateDidChangeNotification;
 
+UIKIT_EXTERN NSNotificationName const UIScreenBrightnessDidChangeNotification;
 @interface UIScreen (UIScreenDetails)
 @property(nonatomic, readonly) UITraitCollection *traitCollection;
 /// In pixels.

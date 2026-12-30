@@ -501,6 +501,38 @@ static int put_areas(char *json, size_t cap, const char *name, const area *areas
     return at;
 }
 
+/* Writes an area in short form. Each row is a list of pieces: a word with how many pixels it covers times 4, plus
+ * 0 for pixels that follow as they are, 1 for one color that follows, 2 for the same as in the row above.
+ * Screens are mostly plain, so this leaves far less to copy and compress on the way. */
+static uint32_t *pack_rows(const uint32_t *pixels, int stride, const area *a, uint32_t *to) {
+    for (int y = a->y; y < a->y + a->h; y++) {
+        const uint32_t *row = pixels + (size_t)y * (size_t)stride + a->x, *above = y > a->y ? row - stride : NULL;
+        int w = a->w, x = 0, plain = 0; /* where pixels start that have no short form */
+        while (x < w) {
+            int run = x + 1, same = x;
+            while (run < w && row[run] == row[x]) run++;
+            if (above) while (same < w && row[same] == above[same]) same++;
+            int end = same >= run ? same : run;
+            if (end - x < 4 && end < w) { x = end; continue; }
+            if (end - x < 3) { x = end; break; }
+            if (x > plain) {
+                *to++ = (uint32_t)(x - plain) << 2;
+                memcpy(to, row + plain, (size_t)(x - plain) * 4);
+                to += x - plain;
+            }
+            *to++ = (uint32_t)(end - x) << 2 | (same >= run ? 2 : 1);
+            if (same < run) *to++ = row[x];
+            plain = x = end;
+        }
+        if (x > plain) {
+            *to++ = (uint32_t)(x - plain) << 2;
+            memcpy(to, row + plain, (size_t)(x - plain) * 4);
+            to += x - plain;
+        }
+    }
+    return to;
+}
+
 static void compare_and_send(simlink *l) {
     area *areas = l->areas;
     char *json = l->frame_json;
@@ -513,7 +545,8 @@ static void compare_and_send(simlink *l) {
         free(l->hashes); free(l->old_hashes); free(l->packed);
         l->hashes = malloc(hashes);
         l->old_hashes = malloc(hashes);
-        l->packed = malloc((size_t)w * (size_t)h * 4);
+        /* At worst, every row of every block has one word more than it has pixels. */
+        l->packed = malloc(((size_t)w + BLOCKS) * (size_t)h * 4);
         if (!l->hashes || !l->old_hashes || !l->packed) { l->closed = 1; return; }
         l->width = w;
         l->height = h;
@@ -546,14 +579,13 @@ static void compare_and_send(simlink *l) {
         if (a->x + a->w > x1) x1 = a->x + a->w;
         if (a->y + a->h > y1) y1 = a->y + a->h;
         if (a->kind != NEW) continue;
-        for (int y = a->y; y < a->y + a->h; y++, to += a->w)
-            memcpy(to, pixels + (size_t)y * (size_t)w + a->x, (size_t)a->w * 4);
+        to = pack_rows(pixels, w, a, to);
     }
     int at = snprintf(json, cap, "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[%d,%d,%d,%d],\"shift\":%d",
                       w, h, x0, y0, x1 - x0, y1 - y0, shift);
     at += put_areas(json + at, cap - (size_t)at, "moved", areas, n, MOVED);
     at += put_areas(json + at, cap - (size_t)at, "rects", areas, n, NEW);
-    snprintf(json + at, cap - (size_t)at, "}");
+    snprintf(json + at, cap - (size_t)at, ",\"packed\":true}");
     write_message(l, json, l->packed, (size_t)(to - l->packed) * 4);
 }
 

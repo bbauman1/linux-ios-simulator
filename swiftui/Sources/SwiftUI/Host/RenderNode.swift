@@ -142,6 +142,8 @@ import Foundation
     var drag: DragHandler?
     /// Gestures with two fingers.
     var pinches: [PinchHandler] = []
+    /// Works next to other gestures, or before those of the views inside.
+    var isSimultaneous = false, isHighPriority = false
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.
     var pull: DragHandler?
     /// The sheet can grow too, so `pull` also takes movements up.
