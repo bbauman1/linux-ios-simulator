@@ -80,6 +80,9 @@ for another compiler.
 | AVFAudio, CoreAudioTypes | The audio engine: formats, buffers, conversion, WAV files, player nodes that keep time without sound, taps. The microphone hears silence | Sound, effects, other files, offline rendering |
 | Speech | `SFSpeechRecognizer` and iOS 26's `SpeechAnalyzer` hear `SIM_SPEECH`, word by word | Understanding speech: without `SIM_SPEECH` it is not available |
 | EventKit | Calendars, events with repetition, reminders, saving in batches, access levels, in a file of the app | Sharing between apps, attendees, moving single days of a repeating event inside its row, EventKitUI |
+| HealthKit | Units, samples, workouts and their builder, permissions, every kind of query with updates, statistics by interval, the async queries, in a file of the app | Characteristics (nothing is set), activity summaries, routes, clinical records, live workouts, waking the app |
+| GameController | Controllers made by the app, and their events; no hardware is connected | Real controllers, keyboards and mice |
+| CFNetwork, Accounts | The system's proxy settings; an account store that is empty, as since iOS 11 | |
 | PushKit, AdServices | Registries and attribution that never get a token, as in Apple's simulator | |
 | AVKit | `AVPlayerViewController` with simple controls, SwiftUI's `VideoPlayer`, `AVRoutePickerView` | Picture in picture, which apps are told isn't supported |
 | SpriteKit | Nodes, sprites, shapes, labels, actions, physics with contacts, joints and fields (Box2D), particles, crop and effect nodes, cameras, textures and `.atlas` folders, transitions, touches, `.sks` scenes and particle files, SwiftUI's `SpriteView`. Drawn on the CPU | Tile maps, lights, shaders and filters of effect nodes, warps, sound; actions stored in scene files |

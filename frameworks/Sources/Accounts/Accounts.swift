@@ -1,0 +1,24 @@
+@_exported import Foundation
+
+public let ACErrorDomain = "com.apple.accounts"
+public let ACAccountTypeIdentifierTwitter = "com.apple.twitter", ACAccountTypeIdentifierFacebook = "com.apple.facebook"
+open class ACAccountType: NSObject {
+  public let identifier: String!
+  open var accountTypeDescription: String! { identifier }
+  open var accessGranted: Bool { false }
+  init(_ identifier: String) { self.identifier = identifier }
+}
+open class ACAccount: NSObject {
+  open var accountType: ACAccountType!, accountDescription: String!, username: String!, identifier: NSString? = UUID().uuidString as NSString
+  public init!(accountType type: ACAccountType!) { accountType = type }
+}
+/// Since iOS 11 the system keeps no social accounts, so there are none.
+open class ACAccountStore: NSObject {
+  open var accounts: NSArray! { [] }
+  open func accountType(withAccountTypeIdentifier identifier: String!) -> ACAccountType! { ACAccountType(identifier) }
+  open func accounts(with type: ACAccountType!) -> [Any]! { [] }
+  open func account(withIdentifier identifier: String!) -> ACAccount! { nil }
+  open func requestAccessToAccounts(with type: ACAccountType!, options: [AnyHashable: Any]! = nil, completion: (@Sendable (Bool, (any Error)?) -> Void)!) {
+    DispatchQueue.global().async { completion(false, NSError(domain: ACErrorDomain, code: 6)) }
+  }
+}
