@@ -130,3 +130,8 @@ extension UISlider.TrackConfiguration.Tick { public convenience init(position: F
 
 /// In a layer's actions, NSNull stands for "no animation".
 extension NSNull: @retroactive CAAction { public func run(forKey event: String, object anObject: Any, arguments dict: [AnyHashable: Any]?) {} }
+extension CIColor { public convenience init(color: UIColor) { self.init(cgColor: color.cgColor) } }
+extension UIColor {
+    public convenience init(ciColor: CIColor) { self.init(red: ciColor.red, green: ciColor.green, blue: ciColor.blue, alpha: ciColor.alpha) }
+    public var ciColor: CIColor { CIColor(color: self) }
+}

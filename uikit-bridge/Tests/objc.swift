@@ -144,6 +144,19 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         activities.restore(activity) { $0?.forEach { $0.restoreUserActivityState(activity) } }
         check(reader.restored + (reader.userActivity?.activityType ?? ""), "readingreading")
         check(NSNumber(value: 1) < NSNumber(value: 2), true)
+        // Overrides in extensions of UIKit's own classes
+        let nav = UINavigationController(rootViewController: UIViewController()); extended = []
+        nav.viewWillLayoutSubviews(); nav.viewWillAppear(true)
+        check(extended, ["layout", "appear true"])
+        check(nav.preferredStatusBarStyle == .lightContent, true)
+        final class Own: UINavigationController { override func viewWillLayoutSubviews() { super.viewWillLayoutSubviews(); extended.append("own") } }
+        extended = []; Own().viewWillLayoutSubviews(); check(extended, ["layout", "own"])
+        let rule = UIView().widthAnchor.constraint(equalToConstant: 4); check(rule.description.hasPrefix("rule 4.0 <"), true)
+        check([UIImageView().preloads(2), Animated().preloads(2), (Animated() as UIImageView).preloads(3)], ["all 2", "none, not all 2", "none, not all 3"])
+        check(UIApplication.responds(to: NSSelectorFromString("sharedApplication")), true)
+        check(UIApplication.responds(to: NSSelectorFromString("noSuchThing")), false)
+        check((UIDevice.perform(NSSelectorFromString("currentDevice"))?.takeUnretainedValue() as? UIDevice) == UIDevice.current, true)
+        let any: AnyObject = Animated(); check(type(of: any).description(), "test.Animated")
         print("objc: passed")
     }
 }
@@ -168,3 +181,13 @@ class ActivityDelegate: UIResponder, UIApplicationDelegate {
 }
 // SwiftyJSON's comparison of numbers, next to Foundation's own
 func < (lhs: NSNumber, rhs: NSNumber) -> Bool { lhs.compare(rhs) == .orderedAscending }
+
+@MainActor var extended: [String] = []
+extension UINavigationController {
+    open override func viewWillLayoutSubviews() { super.viewWillLayoutSubviews(); extended.append("layout") }
+    open override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); extended.append("appear \(animated)") }
+    open override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+}
+extension NSLayoutConstraint { override open var description: String { "rule \(constant) " + super.description } }
+extension UIImageView { @objc func preloads(_ n: Int) -> String { "all \(n)" } }
+class Animated: UIImageView { override func preloads(_ n: Int) -> String { "none, not " + super.preloads(n) } }
