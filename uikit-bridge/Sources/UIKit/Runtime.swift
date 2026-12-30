@@ -407,7 +407,9 @@ func _returned_any(_ o: Any?) -> _P? { _any(o).map { so_autorelease(so_retain($0
 /// `copyWithZone:` of an app's class, so that copies made by the framework keep what the app added.
 let _copyThunk: @convention(c) (_P, _P, _P?) -> _P? = { o, s, zone in
     guard let v = _live(o) as? any NSCopying else { return unsafeBitCast(_framework(o, s), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(o, s, zone) }
-    return _any(v.copy(with: nil)).map { so_retain($0) }
+    // The copy must live until it is retained: nothing else holds it yet.
+    let copy = v.copy(with: nil)
+    return withExtendedLifetime(copy) { _any(copy).map { so_retain($0) } }
 }
 func _framework(_ p: _P, _ s: _P) -> _P { so_lookup(p, so_framework_class(p), s) }
 
