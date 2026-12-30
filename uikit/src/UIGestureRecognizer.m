@@ -333,6 +333,7 @@ static const NSTimeInterval kSwipeTime = 0.5;
   return self;
 }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {
+  if (self.state != UIGestureRecognizerStatePossible) { for (UITouch *x in t) [self.simTouches removeObjectIdenticalTo:x]; return; }  // once it runs, other fingers don't matter
   if (self.numberOfTouches > 1) { self.state = UIGestureRecognizerStateFailed; return; }
   _start = [self locationInView:nil];
   _downAt = self.simNow;

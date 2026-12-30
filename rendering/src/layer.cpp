@@ -294,7 +294,7 @@ struct Renderer {
             std::copy(v.begin(), v.end(), (double *)&m);
             canvas->save();
             clip_to_shape(p);
-            if (frame) draw_reading(canvas, [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); });
+            if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); });
             else draw_material(canvas, m, p.bounds(), alpha);
             canvas->restore();
         }
@@ -348,7 +348,11 @@ struct Renderer {
     }
     void draw_glass_groups(const SrLayer *l, const std::vector<Glass> &groups) {
         for (size_t i = 0; i < groups.size(); i++) {
-            auto draw = [g = groups[i], layer = Ref<SrLayer>(l), i](SkCanvas *canvas) {
+            // The shapes count in the pixels of the frame. `canvas` can hold just a part of it, and its matrix says which.
+            auto draw = [given = groups[i], layer = Ref<SrLayer>(l), i](SkCanvas *canvas) {
+                Glass g = given;
+                const SkMatrix part = canvas->getLocalToDeviceAs3x3();
+                for (auto &s : g.shapes) s.rect.offset(part.getTranslateX(), part.getTranslateY());
                 if (draw_glass(canvas, g.shapes, g.style, g.alpha, layer->glass[(int)i])) return;
                 // The pixels behind are out of reach: a plain fill in glass's average colour.
                 SkPaint paint;
@@ -359,7 +363,13 @@ struct Renderer {
                 for (auto &s : g.shapes) canvas->drawRoundRect(s.rect, s.radius, s.radius, paint);
                 canvas->restore();
             };
-            if (frame) draw_reading(canvas, draw); else draw(canvas);
+            SkRect area = SkRect::MakeEmpty();
+            for (auto &s : groups[i].shapes) area.join(s.rect);
+            area.outset(kGlassReach * groups[i].style.scale, kGlassReach * groups[i].style.scale);
+            canvas->save();
+            canvas->resetMatrix();
+            if (frame) draw_reading(canvas, area, draw); else draw(canvas);
+            canvas->restore();
         }
     }
     void draw_own_glass(const SrLayer *l, const Presentation &p) {
@@ -661,9 +671,7 @@ void sr_layer_render(SrLayer *l, SrContext *c, double time) {
     if (!l || !canvas) return;
     if (has_glass(l, time)) {
         std::shared_ptr<SrLayer> kept(retained(l), sr_release);
-        const SkM44 m = canvas->getLocalToDevice();
         if (context_draw_live(c, [=](SkCanvas *live) {
-            live->setMatrix(m);
             Renderer{live, time}.draw_layer(kept.get(), Presentation(kept.get(), time));
         })) return;
     }
@@ -730,6 +738,7 @@ bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor backgro
     bool animating = root && tree_animating(root, true);
     if (s->version == version && s->last_root == root && s->background == sk(background) &&
         ((!animating && !s->animating) || s->last_time == time)) return false;
+    auto trace = trace_frame(s->surface->width(), s->surface->height());
     auto frame = Frame::make(s->surface);
     SkCanvas *c = frame->canvas();
     c->clear(sk(background));

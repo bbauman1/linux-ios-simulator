@@ -365,15 +365,37 @@ extension String: _AppStorageValue {}
 extension Data: _AppStorageValue {}
 extension AppStorage where Value: _AppStorageValue {
     public init(wrappedValue: Value, _ key: String, store: UserDefaults? = nil) {
-        self.init(key: key, store: store, read: { store, key in
-            guard let object = store.object(forKey: key) else { return wrappedValue }
-            if Value.self == Bool.self { return store.bool(forKey: key) as! Value }
-            if Value.self == Int.self { return store.integer(forKey: key) as! Value }
-            if Value.self == Double.self { return store.double(forKey: key) as! Value }
-            return (object as? Value) ?? wrappedValue
-        }, write: { store, key, value in store.set(value, forKey: key) })
+        self.init(key: key, store: store, read: { store, key in store.object(forKey: key) == nil ? wrappedValue : Self.stored(Value.self, store, key) ?? wrappedValue },
+                  write: { store, key, value in Self.write(value, store, key) })
     }
 }
+extension AppStorage where Value: ExpressibleByNilLiteral {
+    public init<V: _AppStorageValue>(_ key: String, store: UserDefaults? = nil) where Value == V? {
+        self.init(key: key, store: store, read: { store, key in
+            guard store.object(forKey: key) != nil else { return nil }
+            return AppStorage<V?>.stored(V.self, store, key)
+        }, write: { store, key, value in if let value { AppStorage<V>.write(value, store, key) } else { store.removeObject(forKey: key) } })
+    }
+    public init<R: RawRepresentable>(_ key: String, store: UserDefaults? = nil) where Value == R?, R.RawValue: _AppStorageValue {
+        self.init(key: key, store: store, read: { ($0.object(forKey: $1) as? R.RawValue).flatMap(R.init(rawValue:)) },
+                  write: { store, key, value in if let value { store.set(value.rawValue, forKey: key) } else { store.removeObject(forKey: key) } })
+    }
+}
+extension AppStorage {
+    fileprivate static func stored<V>(_ type: V.Type, _ store: UserDefaults, _ key: String) -> V? {
+        if V.self == Bool.self { return store.bool(forKey: key) as? V }
+        if V.self == Int.self { return store.integer(forKey: key) as? V }
+        if V.self == Double.self { return store.double(forKey: key) as? V }
+        if V.self == URL.self { return store.string(forKey: key).flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : URL(string: $0) } as? V }
+        return store.object(forKey: key) as? V
+    }
+    fileprivate static func write<V>(_ value: V, _ store: UserDefaults, _ key: String) {
+        // Foundation on Linux keeps only the path of a URL.
+        if let url = value as? URL { store.set(url.isFileURL ? url.path : url.absoluteString, forKey: key) } else { store.set(value, forKey: key) }
+    }
+}
+extension URL: _AppStorageValue {}
+extension Date: _AppStorageValue {}
 extension AppStorage where Value: RawRepresentable, Value.RawValue: _AppStorageValue {
     public init(wrappedValue: Value, _ key: String, store: UserDefaults? = nil) {
         self.init(key: key, store: store,

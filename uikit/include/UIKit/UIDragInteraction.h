@@ -26,8 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface UIDragItem : NSObject
 /// An NSItemProvider, which is a Swift class here.
-- (instancetype)initWithItemProvider:(id)itemProvider NS_SWIFT_NAME(init(simProvider:));
-@property(nonatomic, readonly) id itemProvider NS_SWIFT_NAME(simProvider);
+- (instancetype)initWithItemProvider:(nullable id)itemProvider NS_SWIFT_NAME(init(simProvider:));
+/// Nil only for text that comes from a text view, until Swift makes one.
+@property(nullable, nonatomic, readonly) id itemProvider NS_SWIFT_NAME(simProvider);
 @property(nullable, nonatomic, strong) id localObject;
 /// Asked once the view moves. Nil keeps the lifted look.
 @property(nullable, nonatomic, copy) UIDragPreview *_Nullable (^previewProvider)(void);
@@ -64,6 +65,9 @@ typedef NS_ENUM(NSUInteger, UIDropOperation) { UIDropOperationCancel, UIDropOper
 - (BOOL)dragInteraction:(UIDragInteraction *)interaction sessionAllowsMoveOperation:(id<UIDragSession>)session;
 - (BOOL)dragInteraction:(UIDragInteraction *)interaction sessionIsRestrictedToDraggingApplication:(id<UIDragSession>)session;
 - (BOOL)dragInteraction:(UIDragInteraction *)interaction prefersFullSizePreviewsForSession:(id<UIDragSession>)session;
+/// Asked when another finger taps the view during a drag.
+- (NSArray<UIDragItem *> *)dragInteraction:(UIDragInteraction *)interaction itemsForAddingToSession:(id<UIDragSession>)session withTouchAtPoint:(CGPoint)point;
+- (void)dragInteraction:(UIDragInteraction *)interaction session:(id<UIDragSession>)session willAddItems:(NSArray<UIDragItem *> *)items forInteraction:(UIDragInteraction *)addingInteraction;
 - (void)dragInteraction:(UIDragInteraction *)interaction sessionDidMove:(id<UIDragSession>)session;
 - (void)dragInteraction:(UIDragInteraction *)interaction session:(id<UIDragSession>)session willEndWithOperation:(UIDropOperation)operation;
 - (void)dragInteraction:(UIDragInteraction *)interaction session:(id<UIDragSession>)session didEndWithOperation:(UIDropOperation)operation;
@@ -117,11 +121,14 @@ typedef NS_ENUM(NSInteger, UITableViewDropIntent) { UITableViewDropIntentUnspeci
 @property(nullable, nonatomic, readonly) NSIndexPath *sourceIndexPath;
 @property(nonatomic, readonly) CGSize previewSize;
 @end
+@class UITableViewDropPlaceholder, UICollectionViewDropPlaceholder;
+@protocol UITableViewDropPlaceholderContext, UICollectionViewDropPlaceholderContext;
 @protocol UITableViewDropCoordinator <NSObject>
 @property(nonatomic, readonly) NSArray<id<UITableViewDropItem>> *items;
 @property(nullable, nonatomic, readonly) NSIndexPath *destinationIndexPath;
 @property(nonatomic, readonly) UITableViewDropProposal *proposal;
 @property(nonatomic, readonly) id<UIDropSession> session;
+- (id<UITableViewDropPlaceholderContext>)dropItem:(UIDragItem *)dragItem toPlaceholder:(UITableViewDropPlaceholder *)placeholder;
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)dragItem toRowAtIndexPath:(NSIndexPath *)indexPath;
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)dragItem intoRowAtIndexPath:(NSIndexPath *)indexPath rect:(CGRect)rect;
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)dragItem toTarget:(UIDragPreviewTarget *)target;
@@ -129,6 +136,7 @@ typedef NS_ENUM(NSInteger, UITableViewDropIntent) { UITableViewDropIntentUnspeci
 @protocol UITableViewDragDelegate <NSObject>
 - (NSArray<UIDragItem *> *)tableView:(UITableView *)tableView itemsForBeginningDragSession:(id<UIDragSession>)session atIndexPath:(NSIndexPath *)indexPath;
 @optional
+- (NSArray<UIDragItem *> *)tableView:(UITableView *)tableView itemsForAddingToDragSession:(id<UIDragSession>)session atIndexPath:(NSIndexPath *)indexPath point:(CGPoint)point;
 - (nullable UIDragPreviewParameters *)tableView:(UITableView *)tableView dragPreviewParametersForRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView dragSessionWillBegin:(id<UIDragSession>)session;
 - (void)tableView:(UITableView *)tableView dragSessionDidEnd:(id<UIDragSession>)session;
@@ -168,6 +176,7 @@ typedef NS_ENUM(NSInteger, UICollectionViewDropIntent) { UICollectionViewDropInt
 @property(nullable, nonatomic, readonly) NSIndexPath *destinationIndexPath;
 @property(nonatomic, readonly) UICollectionViewDropProposal *proposal;
 @property(nonatomic, readonly) id<UIDropSession> session;
+- (id<UICollectionViewDropPlaceholderContext>)dropItem:(UIDragItem *)dragItem toPlaceholder:(UICollectionViewDropPlaceholder *)placeholder;
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)dragItem toItemAtIndexPath:(NSIndexPath *)indexPath;
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)dragItem intoItemAtIndexPath:(NSIndexPath *)indexPath rect:(CGRect)rect;
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)dragItem toTarget:(UIDragPreviewTarget *)target;
@@ -175,6 +184,7 @@ typedef NS_ENUM(NSInteger, UICollectionViewDropIntent) { UICollectionViewDropInt
 @protocol UICollectionViewDragDelegate <NSObject>
 - (NSArray<UIDragItem *> *)collectionView:(UICollectionView *)collectionView itemsForBeginningDragSession:(id<UIDragSession>)session atIndexPath:(NSIndexPath *)indexPath;
 @optional
+- (NSArray<UIDragItem *> *)collectionView:(UICollectionView *)collectionView itemsForAddingToDragSession:(id<UIDragSession>)session atIndexPath:(NSIndexPath *)indexPath point:(CGPoint)point;
 - (nullable UIDragPreviewParameters *)collectionView:(UICollectionView *)collectionView dragPreviewParametersForItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView dragSessionWillBegin:(id<UIDragSession>)session;
 - (void)collectionView:(UICollectionView *)collectionView dragSessionDidEnd:(id<UIDragSession>)session;

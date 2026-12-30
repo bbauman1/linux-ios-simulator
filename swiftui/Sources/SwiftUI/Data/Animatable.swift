@@ -124,6 +124,7 @@ extension Animation.Curve {
             if z < 1.05 { return 9.24 / w }
             let slow = w * (z - (z * z - 1).squareRoot())
             return -log(Self.rest) / slow
+        case .custom(let steps): return steps.duration
         case .delay(let delay, let base): return delay + base.duration
         case .speed(let speed, let base): return speed > 0 ? base.duration / speed : .infinity
         case .repeating(let count, _, let base): return count.map { Double(max($0, 1)) * base.duration } ?? (base.duration > 0 ? .infinity : 0)
@@ -148,6 +149,7 @@ extension Animation.Curve {
             if z < 1 + 1e-6 { return 1 - exp(-w * t) * (1 + w * t) }
             let root = (z * z - 1).squareRoot(), a = -w * (z - root), b = -w * (z + root)
             return 1 - (b * exp(a * t) - a * exp(b * t)) / (b - a)
+        case .custom(let steps): return steps.progress(t)
         case .delay(let delay, let base): return base.progress(t - delay)
         case .speed(let speed, let base): return base.progress(t * speed)
         case .repeating(_, let autoreverses, let base):
