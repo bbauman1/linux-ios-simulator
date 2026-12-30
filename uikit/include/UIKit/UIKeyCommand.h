@@ -7,6 +7,13 @@ typedef NS_OPTIONS(NSInteger, UIKeyModifierFlags) {
   UIKeyModifierAlphaShift = 1 << 16, UIKeyModifierShift = 1 << 17, UIKeyModifierControl = 1 << 18,
   UIKeyModifierAlternate = 1 << 19, UIKeyModifierCommand = 1 << 20, UIKeyModifierNumericPad = 1 << 21,
 };
+/// Another action for the same key with more modifiers held down.
+@interface UICommandAlternate : NSObject <NSCopying>
++ (instancetype)alternateWithTitle:(NSString *)title action:(SEL)action modifierFlags:(UIKeyModifierFlags)modifierFlags;
+@property(nonatomic, readonly) NSString *title;
+@property(nonatomic, readonly) SEL action;
+@property(nonatomic, readonly) UIKeyModifierFlags modifierFlags;
+@end
 @interface UICommand : UIMenuElement <UIMenuLeaf>
 + (instancetype)commandWithTitle:(NSString *)title image:(nullable UIImage *)image action:(SEL)action propertyList:(nullable id)propertyList;
 @property(nonatomic, copy) NSString *title;
@@ -14,6 +21,8 @@ typedef NS_OPTIONS(NSInteger, UIKeyModifierFlags) {
 @property(nullable, nonatomic, copy) NSString *discoverabilityTitle;
 @property(nonatomic, readonly) SEL action;
 @property(nullable, nonatomic, readonly) id propertyList;
+/// Kept for the app: a key with other modifiers doesn't run them, and menus don't show them.
+@property(nonatomic, copy) NSArray<UICommandAlternate *> *alternates;
 @property(nonatomic) UIMenuElementAttributes attributes;
 @property(nonatomic) UIMenuElementState state;
 /// Sends the action to `target`, or up the responder chain without one.

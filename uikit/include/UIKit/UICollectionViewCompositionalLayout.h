@@ -124,7 +124,7 @@ typedef UIListSeparatorConfiguration *_Nonnull (^UICollectionLayoutListItemSepar
 typedef UISwipeActionsConfiguration *_Nullable (^UICollectionLayoutListSwipeActionsConfigurationProvider)(NSIndexPath *indexPath);
 @interface UICollectionLayoutListConfiguration : NSObject <NSCopying>
 - (instancetype)initWithAppearance:(UICollectionLayoutListAppearance)appearance;
-@property(nonatomic, readonly) UICollectionLayoutListAppearance appearance;
+@property(nonatomic) UICollectionLayoutListAppearance appearance;
 @property(nonatomic) BOOL showsSeparators;
 @property(nonatomic, copy) UIListSeparatorConfiguration *separatorConfiguration;
 @property(nullable, nonatomic, copy) UICollectionLayoutListItemSeparatorHandler itemSeparatorHandler;

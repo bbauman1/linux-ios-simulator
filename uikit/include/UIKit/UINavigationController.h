@@ -51,6 +51,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 /// Kept for the app; these change nothing on screen, and the button is as wide as its title.
 @property(nonatomic, getter=isSelected) BOOL selected;
 @property(nonatomic) BOOL changesSelectionAsPrimaryAction;
+@property(nullable, nonatomic, strong) UIMenuElement *menuRepresentation;  // for a menu of buttons without room
 @property(nullable, nonatomic, copy) NSSet<NSString *> *possibleTitles;
 @property(nullable, nonatomic, copy) UIBarButtonItemBadge *badge;
 @property(nonatomic) UIContextMenuConfigurationElementOrder preferredMenuElementOrder;
@@ -92,6 +93,12 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 - (instancetype)initWithTitle:(NSString *)title;
 @property(nullable, nonatomic, copy) NSString *title, *backButtonTitle;
 @property(nullable, nonatomic, strong) UIView *titleView;
+/// Small text under the title. It isn't shown under a large title.
+@property(nullable, nonatomic, copy) NSString *subtitle;
+@property(nullable, nonatomic, copy) NSAttributedString *attributedSubtitle;
+@property(nullable, nonatomic, strong) UIView *subtitleView;
+/// Where the search field goes in a toolbar. The field takes all the room that the other buttons leave.
+@property(nonatomic, readonly) UIBarButtonItem *searchBarPlacementBarButtonItem;
 @property(nullable, nonatomic, strong) UIBarButtonItem *backBarButtonItem, *leftBarButtonItem, *rightBarButtonItem;
 @property(nullable, nonatomic, copy) NSArray<UIBarButtonItem *> *leftBarButtonItems, *rightBarButtonItems;
 @property(nonatomic) BOOL hidesBackButton, leftItemsSupplementBackButton;

@@ -60,6 +60,8 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 /// The colour behind a bar that is in no navigation bar.
 @property(nullable, nonatomic, strong) UIColor *barTintColor;
 @property(nullable, nonatomic, strong) UIImage *backgroundImage;
+/// Kept for the app: the choices have no picture behind them.
+@property(nullable, nonatomic, strong) UIImage *scopeBarBackgroundImage;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 /// Kept for the app; they change nothing.
 @property(nonatomic) UIBarStyle barStyle;
@@ -134,5 +136,8 @@ typedef NS_ENUM(NSInteger, UISearchControllerScopeBarActivation) {
 @property(nullable, nonatomic, strong) UISearchController *searchController;
 /// YES, as on iOS, folds the field away on a page that scrolls. Pull down to see it.
 @property(nonatomic) BOOL hidesSearchBarWhenScrolling;
+/// Where the search field goes in a toolbar. The field takes all the room that the other buttons leave.
+/// Kept for the app; they change nothing.
+@property(nonatomic) BOOL searchBarPlacementAllowsToolbarIntegration, searchBarPlacementAllowsExternalIntegration;
 @end
 NS_ASSUME_NONNULL_END

@@ -1687,6 +1687,9 @@ static void TestCellStates(NSString *dir) {
   d.selected = YES; SIMHostAdvance(0.05);
   CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.systemGray4Color]);
   WriteOutput(dir, @"cell-background");
+  b.edgesAddingLayoutMarginsToBackgroundInsets = NSDirectionalRectEdgeLeading; d.backgroundConfiguration = b; SIMHostAdvance(0.05);
+  CHECK([(NSObject *)[b copy] isKindOfClass:UIBackgroundConfiguration.class] && [(UIBackgroundConfiguration *)[b copy] edgesAddingLayoutMarginsToBackgroundInsets] == NSDirectionalRectEdgeLeading);
+  b.edgesAddingLayoutMarginsToBackgroundInsets = 0;
   b.backgroundColor = UIColor.yellowColor; d.backgroundConfiguration = b; SIMHostAdvance(0.05);
   CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.yellowColor]);
   b.backgroundColorTransformer = ^(UIColor *x) { return UIColor.greenColor; };
@@ -7220,6 +7223,11 @@ static void TestBarMembers(NSString *dir) {
   CHECK(!n.navigationBarHidden);
   FreshRoot();
 }
+static UILabel *FindLabel(UIView *v, NSString *text) {
+  if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:text]) return (UILabel *)v;
+  for (UIView *s in v.subviews) { UILabel *l = FindLabel(s, text); if (l) return l; }
+  return nil;
+}
 // The bar at the bottom of a page. The places are Apple's, from test app 14.
 static void TestNewToolbar(NSString *dir) {
   UIViewController *page = [UIViewController new];
@@ -7247,6 +7255,21 @@ static void TestNewToolbar(NSString *dir) {
   CHECK(CGRectEqualToRect(place(@"Delete"), CGRectMake(28, 798, 48, 48)) && fabs(CGRectGetMaxX(place(@"Done")) - 374) < 0.01 && fabs(CGRectGetMidX(place(@"2 selected")) - 201) < 0.5, "%@ %@ %@", NSStringFromCGRect(place(@"Delete")), NSStringFromCGRect(place(@"Done")), NSStringFromCGRect(place(@"2 selected")));
   CHECK(CGRectIsNull(place(@"Like")) && CGRectIsNull(place(@"Select")));
   WriteOutput(dir, @"toolbar-glass-done");
+  // The search field between two buttons of the toolbar, and a subtitle under the title.
+  page.navigationItem.title = @"Unread"; page.navigationItem.subtitle = @"12 articles";
+  UISearchController *find = page.navigationItem.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
+  page.toolbarItems = @[ symbol(@"trash", @"Delete"), UIBarButtonItem.flexibleSpaceItem, page.navigationItem.searchBarPlacementBarButtonItem, UIBarButtonItem.flexibleSpaceItem, symbol(@"heart", @"Like") ];
+  SIMHostAdvance(0.5);
+  CGRect field = [find.searchBar convertRect:find.searchBar.bounds toView:nil], title = [FindLabel(n.navigationBar, @"Unread") convertRect:FindLabel(n.navigationBar, @"Unread").bounds toView:nil], under = place(@"12 articles");
+  CHECK(CGRectEqualToRect(field, CGRectMake(88, 798, 226, 48)) && place(@"Like").origin.x == 326, "%@ %@", NSStringFromCGRect(field), NSStringFromCGRect(place(@"Like")));
+  CHECK(CGRectGetMinY(under) == CGRectGetMaxY(title) && fabs(CGRectGetMidX(under) - CGRectGetMidX(title)) < 0.5 && fabs((title.origin.y + CGRectGetMaxY(under)) / 2 - 84) < 1, "%@ %@", NSStringFromCGRect(title), NSStringFromCGRect(under));
+  WriteOutput(dir, @"toolbar-glass-search");
+  SIMHostSetHardwareKeyboard(NO);
+  find.active = YES; SIMHostAdvance(1);
+  field = [find.searchBar convertRect:find.searchBar.bounds toView:nil];
+  CHECK(field.size.width > 300 && CGRectGetMaxY(field) < 798, "%@", NSStringFromCGRect(field));
+  find.active = NO; SIMHostAdvance(1);
+  SIMHostSetHardwareKeyboard(YES);
   FreshRoot();
 }
 // The glass edit menu. The places are Apple's, from test app 12.
@@ -7355,6 +7378,37 @@ static void TestNewSearch(NSString *dir) {
   CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));
   SIMHostSetHardwareKeyboard(YES);
   FreshRoot();
+}
+// Columns that are plain pages.
+static void TestPlainColumns(void) {
+  UISplitViewController *split = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleTripleColumn];
+  UIViewController *feeds = [UIViewController new], *list = [UIViewController new], *article = [UIViewController new];
+  [split setViewController:feeds forColumn:UISplitViewControllerColumnPrimary];
+  [split setViewController:list forColumn:UISplitViewControllerColumnSupplementary];
+  [split setViewController:article forColumn:UISplitViewControllerColumnSecondary];
+  UINavigationController *n = feeds.navigationController;
+  CHECK(n && list.navigationController && article.navigationController && [split viewControllerForColumn:UISplitViewControllerColumnPrimary] == feeds);
+  gWindow.rootViewController = split; SIMHostAdvance(0.5);
+  CHECK(feeds.navigationController == n && article.navigationController == n && n.topViewController == article && n.viewControllers.count == 3);
+  [split showColumn:UISplitViewControllerColumnPrimary]; SIMHostAdvance(1);
+  CHECK(n.topViewController == feeds);
+  [split showColumn:UISplitViewControllerColumnSupplementary]; SIMHostAdvance(1);
+  CHECK(n.topViewController == list && list.view.window);
+  FreshRoot();
+}
+static void TestBundles(NSString *dir) {
+  NSString *folder = [dir stringByAppendingPathComponent:@"Some.bundle"], *language = [folder stringByAppendingPathComponent:@"en.lproj"];
+  [NSFileManager.defaultManager createDirectoryAtPath:language withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"page" writeToFile:[folder stringByAppendingPathComponent:@"page.html"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [[NSPropertyListSerialization dataWithPropertyList:@{@"hello": @"Good day"} format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL]
+      writeToFile:[language stringByAppendingPathComponent:@"Table.strings"] atomically:YES];
+  [@"\"bye\" = \"Farewell\";" writeToFile:[language stringByAppendingPathComponent:@"Plain.strings"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  NSBundle *b = [NSBundle bundleWithPath:folder];
+  CHECK([b pathForResource:@"page" ofType:@".html"].length > 0);
+  CHECK([[b URLForResource:@"page" withExtension:@".html"] isEqual:[b URLForResource:@"page" withExtension:@"html"]]);
+  CHECK([b pathsForResourcesOfType:@".html" inDirectory:nil].count == 1);
+  CHECK([[b localizedStringForKey:@"hello" value:nil table:@"Table"] isEqual:@"Good day"]);
+  CHECK([[b localizedStringForKey:@"bye" value:nil table:@"Plain"] isEqual:@"Farewell"]);
 }
 static void TestOwnSymbols(void) {
   NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"own-symbols-%d.bundle", getpid()]], *assets = [d stringByAppendingPathComponent:@"Assets.simassets"];
@@ -7856,6 +7910,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
+    TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestOwnSymbols();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);

@@ -37,6 +37,7 @@ id SIMUpdatedContent(id c, id state) {
 @implementation UIBackgroundConfiguration {
   UIImageView *_picture; UIVisualEffectView *_effect;
   UIColor *_usual;  // the list's own colour, as long as the app hasn't chosen one
+  BOOL _followsList;  // it depends on the list that the cell is in
 }
 - (UIView *)simContent {
   if (_customView) return _customView;
@@ -54,7 +55,14 @@ static UIBackgroundConfiguration *Usual(Class c, UIColor *color) { UIBackgroundC
 + (instancetype)clearConfiguration { return [self new]; }
 + (instancetype)listPlainCellConfiguration { return Usual(self, UIColor.systemBackgroundColor); }
 + (instancetype)listGroupedCellConfiguration { return Usual(self, UIColor.secondarySystemGroupedBackgroundColor); }
-+ (instancetype)listCellConfiguration { return [self listPlainCellConfiguration]; }
++ (instancetype)listCellConfiguration { UIBackgroundConfiguration *c = [self listPlainCellConfiguration]; c->_followsList = YES; return c; }
+- (UIBackgroundConfiguration *)simInGroups:(BOOL)grouped {
+  if (!_followsList || !_usual || !grouped) return self;
+  UIBackgroundConfiguration *c = [self copy];
+  c->_usual = UIColor.secondarySystemGroupedBackgroundColor;
+  if (_backgroundColor == _usual) c->_backgroundColor = c->_usual;
+  return c;
+}
 + (instancetype)listHeaderConfiguration { return [self new]; }
 + (instancetype)listFooterConfiguration { return [self new]; }
 + (instancetype)listPlainHeaderFooterConfiguration { return [self new]; }
@@ -73,10 +81,10 @@ static UIBackgroundConfiguration *Usual(Class c, UIColor *color) { UIBackgroundC
   UIBackgroundConfiguration *c = [UIBackgroundConfiguration new];
   c->_picture = _picture; c->_effect = _effect;  // one view for all copies, so that an update doesn't replace it
   c.image = _image; c.imageContentMode = _imageContentMode; c.visualEffect = _visualEffect;
-  c.customView = _customView; c.cornerRadius = _cornerRadius; c.backgroundInsets = _backgroundInsets; c.backgroundColor = _backgroundColor;
+  c.customView = _customView; c.cornerRadius = _cornerRadius; c.backgroundInsets = _backgroundInsets; c.edgesAddingLayoutMarginsToBackgroundInsets = _edgesAddingLayoutMarginsToBackgroundInsets; c.backgroundColor = _backgroundColor;
   c.strokeColor = _strokeColor; c.strokeWidth = _strokeWidth; c.strokeOutset = _strokeOutset;
   c.backgroundColorTransformer = _backgroundColorTransformer; c.strokeColorTransformer = _strokeColorTransformer;
-  c->_usual = _usual;
+  c->_usual = _usual; c->_followsList = _followsList;
   return c;
 }
 @end
@@ -108,7 +116,12 @@ UIView *SIMInstallBackground(UIView *old, UIBackgroundConfiguration *c, UIView *
 }
 void SIMPlaceBackground(UIView *plate, UIBackgroundConfiguration *c, CGRect r) {
   if (!plate) return;
-  NSDirectionalEdgeInsets i = c.backgroundInsets;
+  NSDirectionalEdgeInsets i = c.backgroundInsets, m = plate.superview.directionalLayoutMargins;
+  NSDirectionalRectEdge from = c.edgesAddingLayoutMarginsToBackgroundInsets;
+  if (from & NSDirectionalRectEdgeTop) i.top += m.top;
+  if (from & NSDirectionalRectEdgeLeading) i.leading += m.leading;
+  if (from & NSDirectionalRectEdgeBottom) i.bottom += m.bottom;
+  if (from & NSDirectionalRectEdgeTrailing) i.trailing += m.trailing;
   plate.frame = UIEdgeInsetsInsetRect(r, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
   c.simContent.frame = plate.bounds;
   CALayer *l = ((SIMPlate *)plate).line;

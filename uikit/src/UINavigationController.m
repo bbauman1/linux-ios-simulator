@@ -155,6 +155,12 @@ SETTER(UIColor *, setTintColor, _tintColor, v)
 @end
 
 const CGFloat UINavigationControllerHideShowBarDuration = 0.2;
+/// Stands in a toolbar for the search field, which lies over it.
+@interface SIMSearchPlace : UIView
+@property(nonatomic, copy) void (^placed)(void);
+@end
+@implementation SIMSearchPlace
+@end
 @implementation UIBarButtonItemGroup
 - (instancetype)initWithBarButtonItems:(NSArray *)b representativeItem:(UIBarButtonItem *)r { if ((self = [super init])) { _barButtonItems = [b copy]; _representativeItem = r; } return self; }
 + (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(UIBarButtonItem *)r items:(NSArray *)b { return [[self alloc] initWithBarButtonItems:b representativeItem:r]; }
@@ -170,7 +176,7 @@ static NSArray<UIBarButtonItem *> *Flat(NSArray<UIBarButtonItemGroup *> *groups)
   for (UIBarButtonItemGroup *g in groups) if (!g.hidden) [all addObjectsFromArray:g.barButtonItems];
   return all;
 }
-@implementation UINavigationItem
+@implementation UINavigationItem { UIBarButtonItem *_searchPlace; }
 @synthesize leadingItemGroups = _leadingItemGroups, trailingItemGroups = _trailingItemGroups, centerItemGroups = _centerItemGroups;
 - (void)setHidesBackButton:(BOOL)h animated:(BOOL)a { self.hidesBackButton = h; }
 - (NSArray *)simGroupsOf:(NSArray *)items { return items.count ? @[ [[UIBarButtonItemGroup alloc] initWithBarButtonItems:items representativeItem:nil] ] : @[]; }
@@ -193,6 +199,21 @@ SETTER(NSString *, setTitle, _title, [v copy])
 SETTER(NSString *, setBackButtonTitle, _backButtonTitle, [v copy])
 SETTER(NSString *, setPrompt, _prompt, [v copy])
 SETTER(UIView *, setTitleView, _titleView, v)
+SETTER(UIView *, setSubtitleView, _subtitleView, v)
+SETTER(NSAttributedString *, setAttributedSubtitle, _attributedSubtitle, [v copy])
+- (NSString *)subtitle { return _attributedSubtitle.string; }
+- (void)setSubtitle:(NSString *)t { self.attributedSubtitle = t ? [[NSAttributedString alloc] initWithString:t] : nil; }
+- (SIMSearchPlace *)simSearchPlace { return (SIMSearchPlace *)_searchPlace.customView; }
+- (UIBarButtonItem *)searchBarPlacementBarButtonItem {
+  if (!_searchPlace) {
+    SIMSearchPlace *p = [[SIMSearchPlace alloc] initWithFrame:CGRectMake(0, 0, 48, 48)];
+    p.userInteractionEnabled = NO;
+    __weak UINavigationItem *me = self;
+    p.placed = ^{ [(id)me.simBar simKeyboardChanged]; };
+    _searchPlace = [[UIBarButtonItem alloc] initWithCustomView:p];
+  }
+  return _searchPlace;
+}
 SETTER(id<UINavigationItemRenameDelegate>, setRenameDelegate, _renameDelegate, v)
 SETTER(UIDocumentProperties *, setDocumentProperties, _documentProperties, v)
 - (void)setTitleMenuProvider:(UIMenu *(^)(NSArray<UIMenuElement *> *))p { _titleMenuProvider = [p copy]; [self simChanged]; }
@@ -446,7 +467,7 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
 @implementation _UINavigationBarContentView {
   @package
   UILabel *_title, *_large;
-  UIView *_largeClip, *_titleView;
+  UIView *_largeClip, *_titleView, *_sub;
   _UINavigationBarTitleControl *_opener;
   UITextField *_rename;
   NSArray<UIView *> *_lefts, *_rights;
@@ -493,7 +514,14 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
   // iOS 27 moves a title that can't be centred to the leading side.
   if (blocked) x = _lefts.count ? l : m;
-  CGRect place = CGRectMake(round(x * k) / k, floor(((Glass() ? 44 : h) - t.height) / 2 * k) / k, t.width, t.height);
+  // From memory: a subtitle is right under the title, and both together are in the middle.
+  CGSize small = !_sub ? CGSizeZero : [_sub isKindOfClass:[UILabel class]] || CGSizeEqualToSize(_sub.bounds.size, CGSizeZero) ? [_sub sizeThatFits:CGSizeMake(w - l - r, 44)] : _sub.bounds.size;
+  small.width = MIN(small.width, MAX(0, w - l - r));
+  CGRect place = CGRectMake(round(x * k) / k, floor(((Glass() ? 44 : h) - t.height - small.height) / 2 * k) / k, t.width, t.height);
+  if (_sub) {
+    CGFloat at = blocked ? x : MIN(MAX((w - small.width) / 2, l), w - r - small.width);
+    _sub.frame = CGRectMake(round(at * k) / k, CGRectGetMaxY(place), small.width, small.height);
+  }
   if (_rename) { CGFloat fw = MIN(MAX(0, w - 2 * MAX(l, r)), 280); _rename.frame = CGRectMake(PxRound((w - fw) / 2), PxRound(((Glass() ? 44 : h) - 30) / 2), fw, 30); }
   (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, t.width - arrow), t.height);
   CGFloat shown = self.bounds.size.height - h;
@@ -555,7 +583,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   [_content layoutIfNeeded];
   NSMutableArray *a = [NSMutableArray new];
   for (UIView *v in _content->_lefts) [a addObject:v];
-  if (_simLarge < 10) { UIView *t = _content->_titleView ?: _content->_title; if (t) [a addObject:t]; }
+  if (_simLarge < 10) { UIView *t = _content->_titleView ?: _content->_title; if (t) [a addObject:t]; if (_content->_sub) [a addObject:_content->_sub]; }
   for (UIView *v in _content->_rights) [a addObject:v];
   if (_simLarge >= 10 && _content->_large) [a addObject:_content->_large];
   if (_search.superview == self) [a addObjectsFromArray:_search.simAccessibilityChildren];
@@ -610,6 +638,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   CGFloat left = tabs && keys == 0 ? m + 60 : m;  // next to the round button of the last tab
   _search.simTight = tabs && keys > 0;
   CGFloat x = home.simRTL ? m : left;
+  UIView *place = self.topItem.simSearchPlace;
+  if (place.window && place.window == home.window && keys == 0 && !self.simSearch.active) { _search.frame = [place convertRect:place.bounds toView:home]; return; }
   _search.frame = CGRectMake(e.left + x, home.bounds.size.height - keys - m - 48, home.bounds.size.width - e.left - e.right - left - m, 48);
 }
 - (UINavigationItem *)topItem { return _items.lastObject; }
@@ -685,7 +715,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   return YES;
 }
 - (void)setSimLarge:(CGFloat)l { _simLarge = l; [self simPlaceTitles]; [self setNeedsLayout]; }
-- (void)simPlaceTitles { _content->_title.alpha = _content->_titleView || _simLarge < 10 ? 1 : 0; }
+- (void)simPlaceTitles { _content->_title.alpha = _content->_sub.alpha = _content->_titleView || _simLarge < 10 ? 1 : 0; }
 - (void)simReload { [self simShow:_items direction:0 animated:NO]; [_simOwner.viewIfLoaded setNeedsLayout]; }
 
 - (UIView *)simViewFor:(UIBarButtonItem *)b {
@@ -720,6 +750,14 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     c->_title.text = top.title;
     [c addSubview:c->_title];
   } else [c addSubview:top.titleView];
+  c->_sub = top.subtitleView;
+  if (!c->_sub && top.attributedSubtitle.length) {
+    UILabel *s = [UILabel new];
+    s.font = [UIFont systemFontOfSize:12]; s.textColor = UIColor.secondaryLabelColor;
+    s.attributedText = top.attributedSubtitle;
+    c->_sub = s;
+  }
+  if (c->_sub) [c addSubview:c->_sub];
   if ([self simWantsLarge]) {
     c->_largeClip = [UIView new];
     c->_largeClip.clipsToBounds = YES;
@@ -779,7 +817,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   f.accessibilityLabel = @"Title";
   f.delegate = self;
   [_content addSubview:f];
-  _content->_title.hidden = _content->_opener.hidden = _content->_largeClip.hidden = YES;
+  _content->_title.hidden = _content->_sub.hidden = _content->_opener.hidden = _content->_largeClip.hidden = YES;
   [_content setNeedsLayout]; [_content layoutIfNeeded];
   [f becomeFirstResponder];
   r = NSIntersectionRange(r, NSMakeRange(0, t.length));
@@ -1489,7 +1527,7 @@ static const CGFloat kToolbar = 44;
   }
   for (SIMGlassView *g in _customGlass.objectEnumerator) [g removeFromSuperview];
   _customGlass = [NSMapTable strongToStrongObjectsMapTable];
-  if (Glass()) for (UIBarButtonItem *b in _items) if (b.customView && !b.hidden && !b.simSpace) {
+  if (Glass()) for (UIBarButtonItem *b in _items) if (b.customView && !b.hidden && !b.simSpace && ![b.customView isKindOfClass:[SIMSearchPlace class]]) {
     SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     [self insertSubview:g aboveSubview:_back];
     [_customGlass setObject:g forKey:b.customView];
@@ -1510,20 +1548,23 @@ static const CGFloat kToolbar = 44;
   UIEdgeInsets e = self.safeAreaInsets;
   w -= e.left + e.right;
   int loose = 0;
+  NSInteger field = -1;
   CGSize sizes[_views.count + 1];
   for (NSUInteger i = 0; i < _views.count; i++) {
     UIView *v = _views[i];
     BOOL flexible = v.tag == -4711 && !v.superview;
     sizes[i] = flexible ? CGSizeZero : [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
     if (Glass() && [v isKindOfClass:[_UIButtonBarButton class]]) sizes[i] = CGSizeMake(over || ((_UIButtonBarButton *)v).grouped ? sizes[i].width : MAX(48, sizes[i].width - (sizes[i].width > 44)), 48);
+    else if ([v isKindOfClass:[SIMSearchPlace class]]) { field = i; sizes[i] = CGSizeMake(0, 48); }
     else if (v.superview) sizes[i].width += 2 * own;
     loose += flexible;
     used += sizes[i].width + (i + 1 < _views.count ? [self simGapAfter:i in:gap] : 0);
   }
+  if (field >= 0) { sizes[field].width = MAX(0, w - 2 * m - used); used = w - 2 * m; }
   CGFloat each = loose ? MAX(0, w - 2 * m - used) / loose : 0, x = e.left + m;
   // On glass, what is between two flexible spaces is in the middle of the bar when there is room for that.
   CGFloat spaces[2] = {each, each};
-  if (Glass() && loose == 2) {
+  if (Glass() && loose == 2 && field < 0) {
     CGFloat before = m, middle = 0;
     int seen = 0;
     for (NSUInteger i = 0; i < _views.count; i++) {
@@ -1546,6 +1587,7 @@ static const CGFloat kToolbar = 44;
     if (v.superview) v.frame = CGRectMake(x + in, (h - sizes[i].height) / 2, sizes[i].width - 2 * in, sizes[i].height);
     x += sizes[i].width + [self simGapAfter:i in:gap];
   }
+  if (field >= 0) ((SIMSearchPlace *)_views[field]).placed();
   for (NSUInteger i = 0; i < _groups.count; i++) _groupGlass[i].frame = CGRectUnion(_groups[i].firstObject.frame, _groups[i].lastObject.frame);
 }
 // None between buttons on one piece of glass, and only one around a space.

@@ -32,7 +32,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
  @protected
   UIView<UIContentView> *_content;
   UIView *_plate;  // what backgroundConfiguration draws
-  BOOL _stale;
+  BOOL _stale, _rounded;
 }
 - (void)simSetUp {
   _stale = _automaticallyUpdatesContentConfiguration = _automaticallyUpdatesBackgroundConfiguration = YES;
@@ -45,6 +45,20 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (UIView *)simFitted { [self simUpdateConfiguration]; return _content ?: _contentView; }
 - (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
 - (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; if (v) [self insertSubview:v belowSubview:_contentView]; [self simShowState]; [self setNeedsLayout]; }
+// The list rounds its cells of every class, not only its own.
+- (void)setSimRow:(SIMListRow)r {
+  BOOL look = r.look != self.simRow.look || r.on != self.simRow.on;
+  [super setSimRow:r];
+  BOOL round = r.on && r.look == UICollectionLayoutListAppearanceInsetGrouped && !r.header && !r.footer && (r.first || r.last);
+  if (round || _rounded) {
+    self.layer.cornerRadius = round ? (Now() ? 26 : 10) : 0;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.maskedCorners = (r.first ? kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner : 0) | (r.last ? kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner : 0);
+    self.clipsToBounds = YES;
+  }
+  _rounded = round;
+  if (look && _backgroundConfiguration) [self setNeedsUpdateConfiguration];
+}
 - (void)simShowState { _selectedBackgroundView.hidden = !(_selected || _highlighted); }
 - (void)setSelected:(BOOL)s { if (s == _selected) return; _selected = s; [self simShowState]; [self setNeedsUpdateConfiguration]; }
 - (void)setHighlighted:(BOOL)h { if (h == _highlighted) return; _highlighted = h; [self simShowState]; [self setNeedsUpdateConfiguration]; }
@@ -56,6 +70,8 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 - (UIBackgroundConfiguration *)defaultBackgroundConfiguration { return [UIBackgroundConfiguration listPlainCellConfiguration]; }
 - (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
+  SIMListRow r = self.simRow;
+  c = [c simInGroups:r.on && (r.look == UICollectionLayoutListAppearanceGrouped || r.look == UICollectionLayoutListAppearanceInsetGrouped)];
   if (c && _automaticallyUpdatesBackgroundConfiguration) c = [c updatedConfigurationForState:self.configurationState];
   _backgroundConfiguration = c = [c copy];
   _plate = SIMInstallBackground(_plate, c, self);
@@ -368,10 +384,6 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   BOOL top = q.topSeparatorVisibility == UIListSeparatorVisibilityVisible;
   if (top && !_topLine) [self addSubview:_topLine = [UIView new]];
   _topLine.hidden = !top; _topLine.backgroundColor = _line.backgroundColor;
-  BOOL round = r.look == UICollectionLayoutListAppearanceInsetGrouped && !r.header && !r.footer && (r.first || r.last);
-  self.layer.cornerRadius = round ? (Now() ? 26 : 10) : 0;
-  self.layer.cornerCurve = kCACornerCurveContinuous;
-  self.layer.maskedCorners = (r.first ? kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner : 0) | (r.last ? kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner : 0);
   [self simShowState];
   [self setNeedsLayout];
 }
