@@ -87,6 +87,7 @@
 #import <UIKit/UIDocument.h>
 #import <UIKit/UILocalNotification.h>
 #import <UIKit/NSTextExtras.h>
+#import <UIKit/NSAttributedStringDocuments.h>
 #import <UIKit/UIFocus.h>
 #import <UIKit/UIViewControllerPreviewing.h>
 #import <UIKit/UIStateRestoration.h>

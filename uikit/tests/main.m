@@ -1506,6 +1506,78 @@ static void TestLayoutEdges(void) {
   NEAR([v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].transform.a, 1, 0.001);
   [v removeFromSuperview];
 }
+static NSAttributedString *FromHTML(NSString *h) {
+  NSError *e = nil;
+  NSAttributedString *s = [[NSAttributedString alloc] initWithData:[h dataUsingEncoding:NSUTF8StringEncoding] options:@{NSDocumentTypeDocumentOption : NSHTMLTextDocumentType, NSCharacterEncodingDocumentOption : @(NSUTF8StringEncoding)} documentAttributes:NULL error:&e];
+  CHECK(s && !e, "%@", e);
+  return s;
+}
+// What is set at the first place where `part` stands.
+static NSDictionary *StyleAt(NSAttributedString *s, NSString *part) {
+  NSRange r = [s.string rangeOfString:part];
+  CHECK(r.length, "%@ isn't in %@", part, s.string);
+  return r.length ? [s attributesAtIndex:r.location effectiveRange:NULL] : @{};
+}
+static BOOL IsBold(NSDictionary *a) { return ([a[NSFontAttributeName] fontDescriptor].symbolicTraits & UIFontDescriptorTraitBold) != 0; }
+static BOOL IsItalic(NSDictionary *a) { return ([a[NSFontAttributeName] fontDescriptor].symbolicTraits & UIFontDescriptorTraitItalic) != 0; }
+static void TestDocumentFormats(void) {
+  NSAttributedString *s = FromHTML(@"Hello <b>big</b> <i>world</i> &amp; caf&eacute; &#x1F600;");
+  CHECK([s.string isEqual:@"Hello big world & café 😀"], "%@", s.string);
+  CHECK(IsBold(StyleAt(s, @"big")) && !IsBold(StyleAt(s, @"Hello")) && IsItalic(StyleAt(s, @"world")));
+  CHECK([StyleAt(s, @"Hello")[NSFontAttributeName] pointSize] == 12);
+  s = FromHTML(@"<!DOCTYPE html><html><head><title>No</title><style>p.note, .x { color: #ff0000; font-size: 20px } div p { text-align: center } @media print { p { color: blue } }</style></head>\n<body>\n<h1>Title</h1>\n<p class=\"note\">Red\n  text</p><div><p>Middle</p></div><script>alert('<p>')</script>End<br/>line</body></html>");
+  CHECK([s.string isEqual:@"Title\nRed text\nMiddle\nEnd\u2028line"], "%@", s.string);
+  CHECK([StyleAt(s, @"Title")[NSFontAttributeName] pointSize] == 24 && IsBold(StyleAt(s, @"Title")));
+  CHECK([StyleAt(s, @"Red")[NSFontAttributeName] pointSize] == 20);
+  CGFloat r, g, b, a;
+  [StyleAt(s, @"Red")[NSForegroundColorAttributeName] getRed:&r green:&g blue:&b alpha:&a];
+  CHECK(r == 1 && g == 0 && b == 0);
+  CHECK([StyleAt(s, @"Middle")[NSParagraphStyleAttributeName] alignment] == NSTextAlignmentCenter);
+  CHECK([StyleAt(s, @"Middle")[NSParagraphStyleAttributeName] paragraphSpacing] == 12);
+  s = FromHTML(@"<ul><li>One</li><li>Two<ol start=3><li>Three</ol></li></ul><a href='https://example.com/a?b=1&amp;c=2'>Go</a> <span style=\"text-decoration:line-through;background:yellow;font:italic bold 15px/18px -apple-system\">Gone</span><span style='display:none'>x</span>");
+  CHECK([s.string isEqual:@"\t•\tOne\n\t•\tTwo\n\t3.\tThree\nGo Gone"], "%@", s.string);
+  CHECK([[StyleAt(s, @"Go")[NSLinkAttributeName] absoluteString] isEqual:@"https://example.com/a?b=1&c=2"]);
+  CHECK([StyleAt(s, @"One")[NSParagraphStyleAttributeName] headIndent] == 36 && [StyleAt(s, @"Three")[NSParagraphStyleAttributeName] headIndent] == 72);
+  NSDictionary *gone = StyleAt(s, @"Gone");
+  CHECK(gone[NSStrikethroughStyleAttributeName] && gone[NSBackgroundColorAttributeName] && IsBold(gone) && IsItalic(gone) && [gone[NSFontAttributeName] pointSize] == 15);
+  s = FromHTML(@"<table><tr><td>a<td>b<tr><td>c</table><pre>x\n  y</pre> 1 < 2");
+  CHECK([s.string isEqual:@"a\nb\nc\nx\u2028  y\n1 < 2"], "%@", s.string);
+  CHECK(FromHTML(@"").length == 0 && FromHTML(@"<<<>>&&; <b").length > 0);
+  // Without an encoding, iOS reads Windows Latin 1.
+  s = [[NSAttributedString alloc] initWithData:[@"é" dataUsingEncoding:NSUTF8StringEncoding] options:@{NSDocumentTypeDocumentOption : NSHTMLTextDocumentType} documentAttributes:NULL error:NULL];
+  CHECK([s.string isEqual:@"Ã©"], "%@", s.string);
+
+  const char *rtf = "{\\rtf1\\ansi\\ansicpg1252\\cocoartf2639\n{\\fonttbl\\f0\\fswiss\\fcharset0 Helvetica;\\f1\\fswiss\\fcharset0 Helvetica-Bold;}\n{\\colortbl;\\red255\\green255\\blue255;\\red0\\green128\\blue0;}\n{\\*\\expandedcolortbl;;}\n\\paperw11900\\paperh16840\\deftab720\n"
+    "\\pard\\qc\\li200\\sa120 \\f0\\fs28 Plain \\f1\\b bold\\b0  \\cf2 \\i caf\\'e9\\i0  \\u8364 ?\\uc0\\u8364 \\\n\\pard\\ul under\\ulnone  {\\field{\\*\\fldinst{HYPERLINK \"https://example.com\"}}{\\fldrslt link}} \\{x\\}}";
+  NSDictionary *found = nil;
+  s = [[NSAttributedString alloc] initWithData:[NSData dataWithBytes:rtf length:strlen(rtf)] options:@{} documentAttributes:&found error:NULL];
+  CHECK([s.string isEqual:@"Plain bold café €€\nunder link {x}"], "%@", s.string);
+  CHECK([found[NSDocumentTypeDocumentAttribute] isEqual:NSRTFTextDocumentType] && [found[NSPaperSizeDocumentAttribute] CGSizeValue].width == 595);
+  CHECK([StyleAt(s, @"Plain")[NSFontAttributeName] pointSize] == 14 && IsBold(StyleAt(s, @"bold")) && IsItalic(StyleAt(s, @"caf")) && !IsItalic(StyleAt(s, @"€")));
+  CHECK([StyleAt(s, @"Plain")[NSParagraphStyleAttributeName] alignment] == NSTextAlignmentCenter && [StyleAt(s, @"Plain")[NSParagraphStyleAttributeName] headIndent] == 10 && [StyleAt(s, @"Plain")[NSParagraphStyleAttributeName] paragraphSpacing] == 6);
+  CHECK(StyleAt(s, @"under")[NSUnderlineStyleAttributeName] && !StyleAt(s, @"{x}")[NSUnderlineStyleAttributeName] && [[StyleAt(s, @"link")[NSLinkAttributeName] absoluteString] isEqual:@"https://example.com"] && !StyleAt(s, @"{x}")[NSLinkAttributeName]);
+
+  // There and back.
+  NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+  p.alignment = NSTextAlignmentRight; p.paragraphSpacing = 9; p.headIndent = 15;
+  NSMutableAttributedString *m = [[NSMutableAttributedString alloc] initWithString:@"Größe {1} <2>\n" attributes:@{NSFontAttributeName : [UIFont boldSystemFontOfSize:19], NSForegroundColorAttributeName : [UIColor colorWithRed:0.2 green:0.4 blue:0.6 alpha:1], NSParagraphStyleAttributeName : p}];
+  [m appendAttributedString:[[NSAttributedString alloc] initWithString:@"日本\\ end" attributes:@{NSFontAttributeName : [UIFont italicSystemFontOfSize:11], NSUnderlineStyleAttributeName : @1, NSLinkAttributeName : [NSURL URLWithString:@"https://example.com/?a=1&b=2"]}]];
+  for (NSString *type in @[ NSRTFTextDocumentType, NSHTMLTextDocumentType ]) {
+    NSData *d = [m dataFromRange:NSMakeRange(0, m.length) documentAttributes:@{NSDocumentTypeDocumentAttribute : type} error:NULL];
+    s = [[NSAttributedString alloc] initWithData:d options:@{NSDocumentTypeDocumentOption : type} documentAttributes:NULL error:NULL];
+    CHECK([s.string isEqual:[type isEqual:NSHTMLTextDocumentType] ? [m.string stringByAppendingString:@"\n"] : m.string], "%@ from %@", s.string, [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding]);
+    NSDictionary *one = StyleAt(s, @"Gr"), *two = StyleAt(s, @"end");
+    CHECK(IsBold(one) && !IsBold(two) && IsItalic(two) && [one[NSFontAttributeName] pointSize] == 19 && [two[NSFontAttributeName] pointSize] == 11);
+    CHECK([one[NSParagraphStyleAttributeName] alignment] == NSTextAlignmentRight && [one[NSParagraphStyleAttributeName] paragraphSpacing] == 9 && [one[NSParagraphStyleAttributeName] headIndent] == 15);
+    [one[NSForegroundColorAttributeName] getRed:&r green:&g blue:&b alpha:&a];
+    CHECK(fabs(r - 0.2) < 0.003 && fabs(g - 0.4) < 0.003 && fabs(b - 0.6) < 0.003);
+    CHECK(two[NSUnderlineStyleAttributeName] && [[two[NSLinkAttributeName] absoluteString] isEqual:@"https://example.com/?a=1&b=2"]);
+  }
+  NSData *plain = [m dataFromRange:NSMakeRange(0, 5) documentAttributes:@{NSDocumentTypeDocumentAttribute : NSPlainTextDocumentType} error:NULL];
+  CHECK([[[NSString alloc] initWithData:plain encoding:NSUTF8StringEncoding] isEqual:@"Größe"]);
+  NSError *e = nil;
+  CHECK(![[NSMutableAttributedString new] readFromData:[@"no" dataUsingEncoding:NSUTF8StringEncoding] options:@{NSDocumentTypeDocumentOption : NSRTFTextDocumentType} documentAttributes:NULL error:&e] && e);
+}
 static void TestLayoutManager(void) {
   NSString *words = @"The quick brown fox jumps over the lazy dog and runs along the river until evening.\nThen it sleeps under an old tree, and nothing wakes it before the sun is up again.";
   NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
@@ -6877,7 +6949,8 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager();
-    TestLayoutEdges(); TestZoom(); TestSmallNames();
+    TestLayoutEdges();
+    TestDocumentFormats(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
