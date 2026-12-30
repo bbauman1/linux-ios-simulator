@@ -111,9 +111,11 @@ public struct Text: View, Equatable, Sendable {
     func resolve(in env: EnvironmentValues) -> ResolvedText {
         let runs = runs(env, outer: []).filter { !$0.string.isEmpty }, emptyFont = (env.font ?? .body).resolve(in: env)
         let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
-        return ResolvedText(runs: runs, emptyFont: emptyFont,
+        var text = ResolvedText(runs: runs, emptyFont: emptyFont,
                      alignment: env.multilineTextAlignment, truncation: env.truncationMode, lineLimit: env.lineLimit,
                      lineSpacing: env.lineSpacing + largest.leading, minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
+        text.minimumLines = env.minimumLines
+        return text
     }
 }
 private struct OrphanKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -161,7 +163,15 @@ final class TextItem: LayoutItem {
     }
     private func measure(_ proposal: ProposedViewSize) -> TextMetrics {
         if let known = metrics[proposal] { return known }
-        let result = engine.measure(text, in: proposal)
+        var result = engine.measure(text, in: proposal)
+        if text.minimumLines > 1 {
+            var room = text
+            room.lineLimit = nil
+            var run = text.runs.first ?? .init(string: "", font: text.emptyFont, paint: .color(.init(red: 0, green: 0, blue: 0)))
+            run.string = Array(repeating: "x", count: text.minimumLines).joined(separator: "\n")
+            room.runs = [run]
+            result.size.height = max(result.size.height, engine.measure(room, in: .unspecified).size.height)
+        }
         metrics[proposal] = result
         return result
     }
@@ -236,6 +246,8 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
     public var alignment: TextAlignment
     public var truncation: Text.TruncationMode
     public var lineLimit: Int?
+    /// Keeps room for this many lines.
+    public var minimumLines = 1
     public var lineSpacing: CGFloat
     public var minimumScaleFactor: CGFloat
     public var isRightToLeft: Bool

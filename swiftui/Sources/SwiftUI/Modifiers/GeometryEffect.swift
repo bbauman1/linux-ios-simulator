@@ -1,0 +1,69 @@
+import Foundation
+
+/// A 3 by 3 matrix, which can also show a view in perspective.
+public struct ProjectionTransform: Equatable, Sendable {
+    public var m11: CGFloat = 1, m12: CGFloat = 0, m13: CGFloat = 0
+    public var m21: CGFloat = 0, m22: CGFloat = 1, m23: CGFloat = 0
+    public var m31: CGFloat = 0, m32: CGFloat = 0, m33: CGFloat = 1
+    public init() {}
+    public var isIdentity: Bool { self == ProjectionTransform() }
+    public var isAffine: Bool { m13 == 0 && m23 == 0 && m33 == 1 }
+    var values: [Double] {
+        get { [m11, m12, m13, m21, m22, m23, m31, m32, m33].map { Double($0) } }
+        set { let m = newValue.map { CGFloat($0) }; (m11, m12, m13, m21, m22, m23, m31, m32, m33) = (m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]) }
+    }
+    public func concatenating(_ other: Self) -> Self {
+        let a = values, b = other.values
+        var result = self
+        result.values = (0..<9).map { (i: Int) -> Double in
+            let row = i / 3 * 3, column = i % 3
+            return a[row] * b[column] + a[row + 1] * b[column + 3] + a[row + 2] * b[column + 6]
+        }
+        return result
+    }
+    @discardableResult public mutating func invert() -> Bool {
+        guard let new = inverse(of: values) else { return false }
+        values = new
+        return true
+    }
+    public func inverted() -> Self { var copy = self; copy.invert(); return copy }
+}
+#if canImport(CoreGraphics)
+extension ProjectionTransform {
+    public init(_ m: CGAffineTransform) { (m11, m12, m21, m22, m31, m32) = (m.a, m.b, m.c, m.d, m.tx, m.ty) }
+}
+extension View {
+    public func transformEffect(_ transform: CGAffineTransform) -> some View { projectionEffect(ProjectionTransform(transform)) }
+}
+#endif
+func inverse(of m: [Double]) -> [Double]? {
+    let c = [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4],
+             m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5],
+             m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]]
+    let d = m[0] * c[0] + m[1] * c[3] + m[2] * c[6]
+    return abs(d) < 1e-12 ? nil : c.map { $0 / d }
+}
+extension CGPoint {
+    func applying(_ m: [Double]) -> CGPoint {
+        let x = Double(x), y = Double(y), w = x * m[2] + y * m[5] + m[8]
+        guard abs(w) > 1e-9 else { return CGPoint(x: -1e9, y: -1e9) }
+        return CGPoint(x: (x * m[0] + y * m[3] + m[6]) / w, y: (x * m[1] + y * m[4] + m[7]) / w)
+    }
+}
+/// Moves the drawing of a view without changing the layout around it.
+public protocol GeometryEffect: Animatable, ViewModifier {
+    nonisolated func effectValue(size: CGSize) -> ProjectionTransform
+}
+extension GeometryEffect {
+    public func body(content: Content) -> _GeometryEffectBody<Self> { _GeometryEffectBody(content: content, effect: self) }
+    /// Places read inside the view already leave the effect out.
+    public func ignoredByLayout() -> Self { self }
+}
+public struct _GeometryEffectBody<Effect: GeometryEffect>: View {
+    let content: _ViewModifier_Content<Effect>, effect: Effect
+    public var body: some View { content.effect { [effect] in $0.transforms.append(.matrix(effect.effectValue(size: $0.frame.size).values)) } }
+}
+public protocol AnimatableModifier: Animatable, ViewModifier {}
+extension View {
+    public func projectionEffect(_ transform: ProjectionTransform) -> some View { effect { $0.transforms.append(.matrix(transform.values)) } }
+}

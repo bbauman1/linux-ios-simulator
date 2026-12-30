@@ -108,8 +108,11 @@ portable tests pass here; the other one checks how a key path is printed.
 
 ## Known gaps
 
+- These compile and change nothing: `matchedGeometryEffect`, zoom transitions, pointer and hover effects, keyboard shortcuts, `onKeyPress`,
+  `textSelection`, and more windows than one (`Modifiers/Hints.swift`).
+- Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
-- Animations play through `Animator`, which also handles transitions. Still missing: `matchedGeometryEffect`,
+- Animations play through `Animator`, which also handles transitions. Still missing:
   `PhaseAnimator`, `KeyframeAnimator`, `TimelineView`, and bar titles that move
   separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
@@ -117,8 +120,7 @@ portable tests pass here; the other one checks how a key path is printed.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses. Rows cannot be moved.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
 - Swipe buttons are not drawn.
-- The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation. A field that it would cover inside
-  a scroll view is not scrolled into sight.
+- The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.

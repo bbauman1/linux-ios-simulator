@@ -117,6 +117,11 @@ final class IdentifiedNode<Content: View, ID: Hashable>: Node {
         }
         child = reconcile(child, view.content, env)
     }
+    override func makeItems() -> [LayoutItem] {
+        let items = super.makeItems(), key = AnyHashable((view as! IdentifiedView<Content, ID>).id)
+        guard let places = env.scrollPlaces, let first = items.first else { return items }
+        return [ScrollPlaceItem(first, id: first.id, env: env, places: places, key: key)] + items.dropFirst()
+    }
 }
 
 // MARK: - Preferences
