@@ -179,6 +179,7 @@ final class Watcher: NSFetchedResultsControllerDelegate {
   static func controller() throws {
     let (container, _) = container(), context = container.viewContext; for (title, pages) in [("a", 1), ("b", 1), ("c", 2)] as [(String, Int32)] { _ = book(title + title, pages, context) }; try context.save()
     let request = Book.fetchRequest(); request.sortDescriptors = [NSSortDescriptor(key: "pageCount", ascending: true), NSSortDescriptor(key: "title", ascending: true)]
+    let plain = NSFetchRequest<NSManagedObject>(entityName: request.entityName!); plain.sortDescriptors = []; _ = NSFetchedResultsController(fetchRequest: plain, managedObjectContext: context, sectionNameKeyPath: nil, cacheName: nil)  // An empty order is allowed, only nil is not
     let controller = NSFetchedResultsController(fetchRequest: request, managedObjectContext: context, sectionNameKeyPath: "pageCount", cacheName: nil), watcher = Watcher(); controller.delegate = watcher; try controller.performFetch()
     same(controller.sections?.map(\.name), ["1", "2"], "sections"); same(controller.sections?.map(\.numberOfObjects), [2, 1], "in sections"); let b = controller.object(at: [0, 1]); same(b.title, "bb", "object at"); same(controller.indexPath(forObject: b), [0, 1], "place")
     b.title = "bc"; context.processPendingChanges(); same(watcher.log, ["will", "update bc 0.1 0.1", "did"], "update"); watcher.log = []

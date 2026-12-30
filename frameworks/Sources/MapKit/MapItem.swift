@@ -117,14 +117,14 @@ public struct MKMapFeatureOptions: OptionSet, Sendable {
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let pointsOfInterest = Self(rawValue: 1), territories = Self(rawValue: 2), physicalFeatures = Self(rawValue: 4)
 }
-@MainActor public final class MKIconStyle: NSObject {
+@preconcurrency @MainActor public final class MKIconStyle: NSObject {
   public let backgroundColor: UIColor, image: UIImage
   init(_ spot: Spot) {
     let c = spot.color
     backgroundColor = UIColor(red: CGFloat(c >> 16 & 255) / 255, green: CGFloat(c >> 8 & 255) / 255, blue: CGFloat(c & 255) / 255, alpha: 1); image = UIImage(systemName: spot.symbol) ?? UIImage()
   }
 }
-@MainActor public final class MKMapFeatureAnnotation: NSObject, @preconcurrency MKAnnotation {
+@preconcurrency @MainActor public final class MKMapFeatureAnnotation: NSObject, @preconcurrency MKAnnotation {
   public enum FeatureType: Int, Sendable { case pointOfInterest, territory, physicalFeature }
   let spot: Spot
   init(_ spot: Spot) { self.spot = spot; iconStyle = spot.kind == .pointOfInterest ? MKIconStyle(spot) : nil }

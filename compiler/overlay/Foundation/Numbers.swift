@@ -12,9 +12,10 @@ extension Bool: @retroactive _ObjectiveCBridgeable {
     }
   }
   public static func _conditionallyBridgeFromObjectiveC(_ source: NSNumber, result: inout Bool?) -> Bool {
-    let value = source.boolValue
-    
-    result = value
+    // Only 0 and 1 are also truth values.
+    let number = source.doubleValue
+    guard number == 0 || number == 1 else { result = nil; return false }
+    result = number == 1
     return true
   }
   @_effects(readonly)

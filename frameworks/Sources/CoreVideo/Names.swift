@@ -117,7 +117,13 @@ public func CVYCbCrMatrixGetStringForIntegerCodePoint(_ yCbCrMatrixCodePoint: In
 /// Only for the pairs of primaries and transfer function that have a color space of their own here.
 public func CVImageBufferCreateColorSpaceFromAttachments(_ attachments: CFDictionary) -> Unmanaged<CGColorSpace>? {
   func text(_ k: CFString) -> String? { (attachments.object(forKey: k) as? NSString).map { $0 as String } }
+  #if SIM_OBJC_RUNTIME   // `as?` would take any object.
+  if let own = attachments.object(forKey: kCVImageBufferCGColorSpaceKey), CFGetTypeID(own as AnyObject) == CGColorSpace.typeID {
+    return .passRetained(unsafeDowncast(own as AnyObject, to: CGColorSpace.self))
+  }
+  #else
   if let own = attachments.object(forKey: kCVImageBufferCGColorSpaceKey) as? CGColorSpace { return .passRetained(own) }
+  #endif
   guard let p = text(kCVImageBufferColorPrimariesKey), let t = text(kCVImageBufferTransferFunctionKey) else { return nil }
   let linear = t == kCVImageBufferTransferFunction_Linear as String, name: CFString
   switch p as CFString {
