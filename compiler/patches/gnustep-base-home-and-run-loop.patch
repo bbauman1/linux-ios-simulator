@@ -211,6 +211,24 @@ index 324ae37..fb800ef 100644
  
  + (NSPredicate *) predicateWithFormat: (NSString *)format, ...;
  + (NSPredicate *) predicateWithFormat: (NSString *)format
+diff --git a/Headers/Foundation/NSProgress.h b/Headers/Foundation/NSProgress.h
+index 3966d95..1fdabb0 100644
+--- a/Headers/Foundation/NSProgress.h
++++ b/Headers/Foundation/NSProgress.h
+@@ -101,11 +101,13 @@ GS_NSProgress_IVARS;
+ 
+ // Controlling progress
+ - (BOOL) isCancellable;
++- (void) setCancellable: (BOOL)flag;
+ - (BOOL) isCancelled;
+ - (void) cancel;
+ - (void) setCancellationHandler: (GSProgressCancellationHandler) handler;
+ 
+ - (BOOL) isPausable;
++- (void) setPausable: (BOOL)flag;
+ - (BOOL) isPaused;
+ - (void) pause;
+ - (void) setPausingHandler: (GSProgressPausingHandler) handler;
 diff --git a/Headers/Foundation/NSSet.h b/Headers/Foundation/NSSet.h
 index 674d407..7204f60 100644
 --- a/Headers/Foundation/NSSet.h
@@ -289,6 +307,20 @@ index 9411858..6dfe667 100644
  {
  #if	GS_EXPOSE(NSURLResponse)
    void *_NSURLResponseInternal;
+diff --git a/Headers/Foundation/NSURLSession.h b/Headers/Foundation/NSURLSession.h
+index 939c88b..f3d4c09 100644
+--- a/Headers/Foundation/NSURLSession.h
++++ b/Headers/Foundation/NSURLSession.h
+@@ -406,6 +406,9 @@ GS_EXPORT_CLASS
+ 
+ - (NSURLRequest *) configureRequest: (NSURLRequest *)request;
+ 
++/** Kept, but sessions don't use it: they take the proxy from the environment. */
++- (nullable NSDictionary *) connectionProxyDictionary;
++- (void) setConnectionProxyDictionary: (nullable NSDictionary *)d;
+ - (nullable NSDictionary *) HTTPAdditionalHeaders;
+ - (NSHTTPCookieAcceptPolicy) HTTPCookieAcceptPolicy;
+ - (nullable NSHTTPCookieStorage *) HTTPCookieStorage;
 diff --git a/Headers/Foundation/NSUUID.h b/Headers/Foundation/NSUUID.h
 index 5451ca7..7dbb185 100644
 --- a/Headers/Foundation/NSUUID.h
@@ -1155,10 +1187,26 @@ index 77f84ad..5dce813 100644
    struct passwd pw;
    struct passwd *p;
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index d07557d..33e8bac 100644
+index d07557d..30c92d5 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
-@@ -1244,6 +1244,34 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -496,6 +496,15 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+ - (id) initWithType: (NSCompoundPredicateType)type
+       subpredicates: (NSArray *)list
+ {
++  if ([self class] == [NSCompoundPredicate class])
++    {
++      Class	c = (type == NSAndPredicateType) ? [GSAndCompoundPredicate class]
++	: (type == NSOrPredicateType) ? [GSOrCompoundPredicate class]
++	: [GSNotCompoundPredicate class];
++
++      DESTROY(self);
++      return [[c alloc] initWithType: type subpredicates: list];
++    }
+   if ((self = [super init]) != nil)
+     {
+       _type = type;
+@@ -1244,6 +1253,34 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return evaluatedObjectExpression;
  }
  
@@ -1193,7 +1241,7 @@ index d07557d..33e8bac 100644
  + (NSExpression *) expressionForFunction: (NSString *)name
                                 arguments: (NSArray *)args
  {
-@@ -1252,7 +1280,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1252,7 +1289,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  
    e = AUTORELEASE([[GSFunctionExpression alloc]
      initWithExpressionType: NSFunctionExpressionType]);
@@ -1202,7 +1250,7 @@ index d07557d..33e8bac 100644
    e->_selector = NSSelectorFromString(s);
    if (![e respondsToSelector: e->_selector])
      {
-@@ -1262,6 +1290,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1262,6 +1299,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    ASSIGN(e->_function, name);
    e->_argc = [args count];
    ASSIGN(e->_args, args);
@@ -1210,7 +1258,7 @@ index d07557d..33e8bac 100644
    if ([name isEqualToString: @"_add"]) e->_op = @"+";
    else if ([name isEqualToString: @"_sub"]) e->_op = @"-";
    else if ([name isEqualToString: @"_mul"]) e->_op = @"*";
-@@ -1981,8 +2010,20 @@ do { \
+@@ -1981,8 +2019,20 @@ do { \
  
    for (i = 0; i < _argc; i++)
      {
@@ -1233,7 +1281,7 @@ index d07557d..33e8bac 100644
      }
    // apply method selector
    return [self performSelector: _selector
-@@ -2132,40 +2173,105 @@ do { \
+@@ -2132,40 +2182,105 @@ do { \
    return [NSNumber numberWithDouble: sum / count];
  }
  
@@ -1360,7 +1408,7 @@ index d07557d..33e8bac 100644
  }
  
  - (id) _eval_sum: (NSArray *)expressions
-@@ -2196,7 +2302,7 @@ do { \
+@@ -2196,7 +2311,7 @@ do { \
    return nil;
  }
  
@@ -1369,6 +1417,405 @@ index d07557d..33e8bac 100644
  
  @end
  
+diff --git a/Source/NSProcessInfo.m b/Source/NSProcessInfo.m
+index ca33bdb..12d5dd8 100644
+--- a/Source/NSProcessInfo.m
++++ b/Source/NSProcessInfo.m
+@@ -1087,7 +1087,28 @@ int main(int argc, char *argv[], char *env[])
+ 
+ - (NSDictionary *) environment
+ {
+-  return _gnu_environment;
++  /* Apple's shows what setenv() changed since the program started. */
++  extern char		**environ;
++  NSMutableDictionary	*d = [NSMutableDictionary dictionaryWithCapacity: 64];
++  NSStringEncoding	enc = [NSString defaultCStringEncoding];
++  char			**e;
++
++  for (e = environ; e != NULL && *e != NULL; e++)
++    {
++      const char	*eq = strchr(*e, '=');
++      NSString		*k;
++      NSString		*v;
++
++      if (eq == NULL) continue;
++      k = [[NSString alloc] initWithBytes: *e length: eq - *e encoding: enc];
++      v = [[NSString alloc] initWithBytes: eq + 1
++				   length: strlen(eq + 1)
++				 encoding: enc];
++      if (k != nil && v != nil) [d setObject: v forKey: k];
++      RELEASE(k);
++      RELEASE(v);
++    }
++  return d;
+ }
+ 
+ - (NSString *) globallyUniqueString
+diff --git a/Source/NSProgress.m b/Source/NSProgress.m
+index d910b9c..1264414 100644
+--- a/Source/NSProgress.m
++++ b/Source/NSProgress.m
+@@ -49,7 +49,9 @@
+   GSProgressResumingHandler _resumingHandler;              \
+   NSString *_localizedDescription; \
+   NSString *_localizedAdditionalDescription; \
+-  NSProgress *_parent;
++  NSProgress *_parent; \
++  int64_t _parentUnits; \
++  NSMutableArray *_children;
+ 
+ #define	EXPOSE_NSProgress_IVARS
+ 
+@@ -61,6 +63,8 @@
+ #import "Foundation/NSString.h"
+ #import	"Foundation/NSProgress.h"
+ #import "Foundation/NSKeyValueObserving.h"
++#import "Foundation/NSLock.h"
++#import "Foundation/NSThread.h"
+ #import "GNUstepBase/NSObject+GNUstepBase.h"
+ 
+ #define	GSInternal NSProgressInternal
+@@ -68,15 +72,31 @@
+ GS_PRIVATE_INTERNAL(NSProgress)
+ 
+ // NSProgress for current thread....
+-static NSProgress *__currentProgress = nil;
++/* The lock guards the tree of progress objects. The progress that is current
++ * for a thread is in its dictionary, with the units a new child stands for.
++ */
++static NSRecursiveLock *__treeLock = nil;
++static NSString * const currentKey = @"NSProgressCurrent";
++
++static NSMutableArray *
++currentStack(void)
++{
++  return [[[NSThread currentThread] threadDictionary] objectForKey: currentKey];
++}
+ static NSMutableDictionary *__subscribers = nil; 
+ 
++@interface NSProgress (Private)
++- (void) _update;
++- (void) _attachToCurrent;
++@end
++
+ @implementation NSProgress
+ 
+ + (void) initialize
+ {
+   if (self == [NSProgress class])
+     {
++      __treeLock = [NSRecursiveLock new];
+       __subscribers = [[NSMutableDictionary alloc] initWithCapacity: 10];
+     }
+ }
+@@ -102,7 +122,7 @@ static NSMutableDictionary *__subscribers = nil;
+       internal->_completedUnitCount = 0;
+       internal->_userInfo = [userInfo mutableCopy];
+       internal->_cancelled = NO;
+-      internal->_cancellable = NO;
++      internal->_cancellable = YES;
+       internal->_paused = NO;
+       internal->_pausable = NO;
+       internal->_indeterminate = NO;
+@@ -119,6 +139,15 @@ static NSMutableDictionary *__subscribers = nil;
+   if (GS_EXISTS_INTERNAL)
+     {
+       RELEASE(internal->_fileOperationKind);
++      NSProgress	*child;
++      NSEnumerator	*e = [internal->_children objectEnumerator];
++
++      while ((child = [e nextObject]) != nil) GSIVar(child, _parent) = nil;
++      RELEASE(internal->_children);
++      RELEASE(internal->_fileUrl);
++      RELEASE(internal->_cancellationHandler);
++      RELEASE(internal->_pausingHandler);
++      RELEASE(internal->_resumingHandler);
+       RELEASE(internal->_kind);
+       RELEASE(internal->_estimatedTimeRemaining);
+       RELEASE(internal->_fileCompletedCount);
+@@ -142,56 +171,154 @@ static NSMutableDictionary *__subscribers = nil;
+ 
+ + (NSProgress *) progressWithTotalUnitCount: (int64_t)unitCount
+ {
+-  NSProgress *p = [[NSProgress alloc] initWithParent: nil
+-    userInfo: [NSDictionary dictionary]];
+-  [p setTotalUnitCount: unitCount];
+-  return AUTORELEASE(p);
++  NSProgress *p = [self discreteProgressWithTotalUnitCount: unitCount];
++
++  [p _attachToCurrent];
++  return p;
+ }
+ 
+ + (NSProgress *)progressWithTotalUnitCount: (int64_t)unitCount 
+   parent: (NSProgress *)parent 
+   pendingUnitCount: (int64_t)portionOfParentTotalUnitCount
+ {
+-  NSProgress *p = [[NSProgress alloc] initWithParent: parent
+-    userInfo: [NSDictionary dictionary]];
+-  [p setTotalUnitCount: portionOfParentTotalUnitCount];
+-  return AUTORELEASE(p);
++  NSProgress *p = [self discreteProgressWithTotalUnitCount: unitCount];
++
++  [parent addChild: p withPendingUnitCount: portionOfParentTotalUnitCount];
++  return p;
+ }
+ 
+ // Private methods
+-- (void) _setParent: (NSProgress *)p
+-{
+-  internal->_parent = p; // Not retained since this is defined in docs as a weak reference
++
++/* Works out the fraction again, and tells the parent.  A child that is done
++ * counts as completed units of its parent.
++ */
++- (void) _update
++{
++  double	fraction = 0.0;
++  BOOL		finished;
++  BOOL		changed;
++  NSProgress	*parent;
++  NSProgress	*child;
++  NSEnumerator	*e;
++
++  [__treeLock lock];
++  e = [internal->_children objectEnumerator];
++  while ((child = [e nextObject]) != nil)
++    {
++      fraction += GSIVar(child, _parentUnits) * [child fractionCompleted];
++    }
++  if (internal->_totalUnitCount > 0)
++    {
++      fraction = (fraction + internal->_completedUnitCount)
++	/ internal->_totalUnitCount;
++    }
++  else
++    {
++      fraction = 0.0;
++    }
++  finished = (internal->_completedUnitCount >= internal->_totalUnitCount
++    && internal->_totalUnitCount > 0) ? YES : NO;
++  changed = (finished != internal->_finished) ? YES : NO;
++  parent = AUTORELEASE(RETAIN(internal->_parent));
++  AUTORELEASE(RETAIN(self));
++  if (finished && parent != nil)
++    {
++      internal->_parent = nil;
++    }
++  [__treeLock unlock];
++
++  [self willChangeValueForKey: @"fractionCompleted"];
++  if (changed) [self willChangeValueForKey: @"finished"];
++  internal->_fractionCompleted = fraction;
++  internal->_finished = finished;
++  if (changed) [self didChangeValueForKey: @"finished"];
++  [self didChangeValueForKey: @"fractionCompleted"];
++
++  if (parent != nil)
++    {
++      if (finished)
++	{
++	  int64_t	units;
++
++	  [__treeLock lock];
++	  units = GSIVar(parent, _completedUnitCount) + internal->_parentUnits;
++	  [GSIVar(parent, _children) removeObjectIdenticalTo: self];
++	  [__treeLock unlock];
++	  [parent setCompletedUnitCount: units];
++	}
++      else
++	{
++	  [parent _update];
++	}
++    }
+ }
+ 
+-- (NSProgress *) _parent
++/* A progress made while another one is current becomes its child, once. */
++- (void) _attachToCurrent
+ {
+-  return internal->_parent;
++  NSMutableArray	*top = [currentStack() lastObject];
++
++  if (top != nil && [[top objectAtIndex: 2] boolValue] == NO)
++    {
++      [top replaceObjectAtIndex: 2 withObject: [NSNumber numberWithBool: YES]];
++      [[top objectAtIndex: 0] addChild: self
++	withPendingUnitCount: [[top objectAtIndex: 1] longLongValue]];
++    }
+ }
+ 
+ // Current progress
+ + (NSProgress *) currentProgress
+ {
+-  return __currentProgress;
++  return [[currentStack() lastObject] objectAtIndex: 0];
+ }
+ 
+ - (void) becomeCurrentWithPendingUnitCount: (int64_t)unitCount
+ {
+-  [self setTotalUnitCount: unitCount];
+-  __currentProgress = self;
++  NSMutableArray	*stack = currentStack();
++
++  if (stack == nil)
++    {
++      stack = [NSMutableArray array];
++      [[[NSThread currentThread] threadDictionary] setObject: stack
++	forKey: currentKey];
++    }
++  [stack addObject: [NSMutableArray arrayWithObjects: self,
++    [NSNumber numberWithLongLong: unitCount],
++    [NSNumber numberWithBool: NO], nil]];
+ }
+ 
+ - (void) addChild: (NSProgress *)child
+   withPendingUnitCount: (int64_t)inUnitCount
+ {
+-  [child _setParent: self];
+-  [child setTotalUnitCount: inUnitCount];
++  [__treeLock lock];
++  if (internal->_children == nil)
++    {
++      internal->_children = [NSMutableArray new];
++    }
++  [internal->_children addObject: child];
++  GSIVar(child, _parent) = self; // Not retained: the parent keeps the child.
++  GSIVar(child, _parentUnits) = inUnitCount;
++  [__treeLock unlock];
++  if (internal->_cancelled) [child cancel];
++  [child _update];
+ }
+ 
+ - (void) resignCurrent
+ {
+-  int64_t completed = [__currentProgress completedUnitCount];
+-  [__currentProgress setCompletedUnitCount: completed + [self totalUnitCount]];
++  NSMutableArray	*stack = currentStack();
++  NSMutableArray	*top = AUTORELEASE(RETAIN([stack lastObject]));
++
++  if (top == nil || [top objectAtIndex: 0] != self)
++    {
++      [NSException raise: NSInternalInconsistencyException
++		  format: @"NSProgress was not the current progress"];
++    }
++  [stack removeLastObject];
++  if ([[top objectAtIndex: 2] boolValue] == NO)
++    {
++      [self setCompletedUnitCount: [self completedUnitCount]
++	+ [[top objectAtIndex: 1] longLongValue]];
++    }
+ }
+ 
+ // Reporting progress
+@@ -203,6 +330,7 @@ static NSMutableDictionary *__subscribers = nil;
+ - (void) setTotalUnitCount: (int64_t)count
+ {
+   internal->_totalUnitCount = count;
++  [self _update];
+ }
+ 
+ - (int64_t) completedUnitCount
+@@ -213,18 +341,7 @@ static NSMutableDictionary *__subscribers = nil;
+ - (void) setCompletedUnitCount: (int64_t)count
+ {
+   internal->_completedUnitCount = count;
+-  [self willChangeValueForKey: @"fractionCompleted"];
+-  internal->_fractionCompleted = (double)((double)internal->_completedUnitCount
+-                                         / (double)internal->_totalUnitCount);
+-  if(internal->_fractionCompleted >= 1)
+-    {
+-      [self willChangeValueForKey: @"finished"];
+-      internal->_finished = YES;
+-      [self didChangeValueForKey: @"finished"];
+-    }
+-  [self didChangeValueForKey: @"fractionCompleted"];
+-
+-  __currentProgress = nil;
++  [self _update];
+ }
+ 
+ - (NSString *) localizedDescription
+@@ -259,6 +376,11 @@ static NSMutableDictionary *__subscribers = nil;
+   return internal->_cancellable;
+ }
+ 
++- (void) setCancellable: (BOOL)flag
++{
++  internal->_cancellable = flag;
++}
++
+ - (BOOL) isCancelled
+ {
+   return internal->_cancelled;
+@@ -271,15 +393,22 @@ static NSMutableDictionary *__subscribers = nil;
+ 
+ - (void) cancel
+ {
++  NSArray	*children;
++
++  if (internal->_cancelled) return;
+   [self willChangeValueForKey: @"cancelled"];
+   CALL_BLOCK_NO_ARGS(internal->_cancellationHandler);
+   internal->_cancelled = YES;
+   [self didChangeValueForKey: @"cancelled"];
++  [__treeLock lock];
++  children = AUTORELEASE([internal->_children copy]);
++  [__treeLock unlock];
++  [children makeObjectsPerformSelector: @selector(cancel)];
+ }
+ 
+ - (void) setCancellationHandler: (GSProgressCancellationHandler) handler
+ {
+-  internal->_cancellationHandler = handler;
++  ASSIGNCOPY(internal->_cancellationHandler, handler);
+ }
+ 
+ - (BOOL) isPausable
+@@ -287,6 +416,11 @@ static NSMutableDictionary *__subscribers = nil;
+   return internal->_pausable;
+ }
+ 
++- (void) setPausable: (BOOL)flag
++{
++  internal->_pausable = flag;
++}
++
+ - (BOOL) isPaused
+ {
+   return internal->_paused;
+@@ -302,7 +436,7 @@ static NSMutableDictionary *__subscribers = nil;
+ 
+ - (void) setPausingHandler: (GSProgressPausingHandler) handler
+ {
+-  internal->_pausingHandler = handler;
++  ASSIGNCOPY(internal->_pausingHandler, handler);
+ }
+ 
+ - (void) resume
+@@ -312,7 +446,7 @@ static NSMutableDictionary *__subscribers = nil;
+ 
+ - (void) setResumingHandler: (GSProgressResumingHandler) handler
+ {
+-  internal->_resumingHandler = handler;
++  ASSIGNCOPY(internal->_resumingHandler, handler);
+ }
+ 
+ // Progress Information
+@@ -448,11 +582,9 @@ static NSMutableDictionary *__subscribers = nil;
+   usingBlock: (GSProgressPendingUnitCountBlock)work
+ {
+   
+-  int64_t completed = [__currentProgress completedUnitCount];
+-  // Do pending work...
++  [self becomeCurrentWithPendingUnitCount: unitCount];
+   CALL_BLOCK_NO_ARGS(work);
+-  // Update completion count...
+-  [self setCompletedUnitCount: completed + unitCount];
++  [self resignCurrent];
+ }
+ 
+ // Type methods
 diff --git a/Source/NSRunLoop.m b/Source/NSRunLoop.m
 index 9b13b56..04394ed 100644
 --- a/Source/NSRunLoop.m
@@ -1485,6 +1932,630 @@ index 5d06cc0..15f9751 100644
    return self;
  }
  
+diff --git a/Source/NSURLSessionConfiguration.m b/Source/NSURLSessionConfiguration.m
+index 2f41722..fdfedaa 100644
+--- a/Source/NSURLSessionConfiguration.m
++++ b/Source/NSURLSessionConfiguration.m
+@@ -28,6 +28,7 @@
+  */
+ 
+ #import "Foundation/NSURLSession.h"
++#import <objc/runtime.h>
+ #import "Foundation/NSHTTPCookie.h"
+ 
+ // TODO: This is the old implementation. It requires a rewrite!
+@@ -257,6 +258,18 @@ static NSURLSessionConfiguration * def = nil;
+   return _URLCredentialStorage;
+ }
+ 
++static char	proxyKey;
++
++- (NSDictionary *) connectionProxyDictionary
++{
++  return objc_getAssociatedObject(self, &proxyKey);
++}
++
++- (void) setConnectionProxyDictionary: (NSDictionary *)d
++{
++  objc_setAssociatedObject(self, &proxyKey, d, OBJC_ASSOCIATION_COPY);
++}
++
+ - (id) copyWithZone: (NSZone *)zone
+ {
+   NSURLSessionConfiguration * copy = [[[self class] alloc] init];
+@@ -276,6 +289,7 @@ static NSURLSessionConfiguration * def = nil;
+         [_HTTPAdditionalHeaders copyWithZone: zone];
+       copy->_timeoutIntervalForRequest = _timeoutIntervalForRequest;
+       copy->_timeoutIntervalForResource = _timeoutIntervalForResource;
++      [copy setConnectionProxyDictionary: [self connectionProxyDictionary]];
+     }
+ 
+   return copy;
+diff --git a/Source/NSUnit.m b/Source/NSUnit.m
+index eb8a12d..95574e7 100644
+--- a/Source/NSUnit.m
++++ b/Source/NSUnit.m
+@@ -244,7 +244,7 @@
+ // Base unit - metersPerSecondSquared
+ + (NSUnitAcceleration *) metersPerSecondSquared
+ {
+-  return AUTORELEASE([[NSUnitAcceleration alloc] initWithSymbol: @"m/s^2"
++  return AUTORELEASE([[NSUnitAcceleration alloc] initWithSymbol: @"m/s²"
+                                                     coefficient: 1.0
+                                                        constant: 0.0]);
+ }
+@@ -268,29 +268,29 @@
+ // Base unit - degrees
+ + (NSUnitAngle *) degrees
+ {
+-  return AUTORELEASE([[NSUnitAngle alloc] initWithSymbol: @"deg"
++  return AUTORELEASE([[NSUnitAngle alloc] initWithSymbol: @"°"
+                                              coefficient: 1.0
+                                                 constant: 0.0]);
+ }
+ 
+ + (NSUnitAngle *) arcMinutes
+ {
+-  return AUTORELEASE([[NSUnitAngle alloc] initWithSymbol: @"'"
+-                                             coefficient: 0.016667
++  return AUTORELEASE([[NSUnitAngle alloc] initWithSymbol: @"ʹ"
++                                             coefficient: 0.016666666666666666
+                                                 constant: 0.0]);
+ }
+ 
+ + (NSUnitAngle *) arcSeconds
+ {
+-  return AUTORELEASE([[NSUnitAngle alloc] initWithSymbol: @"\""
+-                                             coefficient: 0.00027778
++  return AUTORELEASE([[NSUnitAngle alloc] initWithSymbol: @"ʹʹ"
++                                             coefficient: 0.0002777777777777778
+                                                 constant: 0.0]);
+ }
+ 
+ + (NSUnitAngle *) radians
+ {
+   return AUTORELEASE([[NSUnitAngle alloc] initWithSymbol: @"rad"
+-                                             coefficient: 57.2958
++                                             coefficient: 57.29577951308232
+                                                 constant: 0.0]);
+ }
+ 
+@@ -320,98 +320,98 @@
+ // Base unit - squareMeters
+ + (NSUnitArea *) squareMegameters
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"Mm^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"Mm²"
+                                             coefficient: 1e12
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareKilometers
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"km^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"km²"
+                                             coefficient: 1000000.0
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareMeters
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"m^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"m²"
+                                             coefficient: 1.0
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareCentimeters
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"cm^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"cm²"
+                                             coefficient: 0.0001
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareMillimeters
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"mm^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"mm²"
+                                             coefficient: 0.000001
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareMicrometers
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"um^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"µm²"
+                                             coefficient: 1e-12
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareNanometers
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"nm^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"nm²"
+                                             coefficient: 1e-18
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareInches
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"in^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"in²"
+                                             coefficient: 0.00064516
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareFeet
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"ft^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"ft²"
+                                             coefficient: 0.092903
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareYards
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"yd^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"yd²"
+                                             coefficient: 0.836127
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) squareMiles
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"mi^2"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"mi²"
+                                             coefficient: 2.59e+6
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) acres
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"acres"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"ac"
+                                             coefficient: 4046.86
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) ares
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"ares"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"a"
+                                             coefficient: 100.0
+                                                constant: 0.0]);
+ }
+ 
+ + (NSUnitArea *) hectares
+ {
+-  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"hectares"
++  return AUTORELEASE([[NSUnitArea alloc] initWithSymbol: @"ha"
+                                             coefficient: 10000.0
+                                                constant: 0.0]);
+ }
+@@ -476,7 +476,7 @@
+ // Base unit - seconds
+ + (NSUnitDuration *) seconds
+ {
+-  return AUTORELEASE([[NSUnitDuration alloc] initWithSymbol: @"sec"
++  return AUTORELEASE([[NSUnitDuration alloc] initWithSymbol: @"s"
+                                                 coefficient: 1.0
+                                                    constant: 0.0]);
+ }
+@@ -528,21 +528,21 @@
+ 
+ + (NSUnitElectricCharge *) ampereHours
+ {
+-  return AUTORELEASE([[NSUnitElectricCharge alloc] initWithSymbol: @"mAh"
++  return AUTORELEASE([[NSUnitElectricCharge alloc] initWithSymbol: @"Ah"
+                                                       coefficient: 3600.0
+                                                          constant: 0.0]);
+ }
+ 
+ + (NSUnitElectricCharge *) milliampereHours
+ {
+-  return AUTORELEASE([[NSUnitElectricCharge alloc] initWithSymbol: @"hr"
++  return AUTORELEASE([[NSUnitElectricCharge alloc] initWithSymbol: @"mAh"
+                                                       coefficient: 3.6
+                                                          constant: 0.0]);
+ }
+ 
+ + (NSUnitElectricCharge *) microampereHours
+ {
+-  return AUTORELEASE([[NSUnitElectricCharge alloc] initWithSymbol: @"uAh"
++  return AUTORELEASE([[NSUnitElectricCharge alloc] initWithSymbol: @"µAh"
+                                                       coefficient: 0.0036
+                                                          constant: 0.0]);
+ }
+@@ -587,7 +587,7 @@
+ 
+ + (NSUnitElectricCurrent *) microamperes
+ {
+-  return AUTORELEASE([[NSUnitElectricCurrent alloc] initWithSymbol: @"uA"
++  return AUTORELEASE([[NSUnitElectricCurrent alloc] initWithSymbol: @"µA"
+                                                        coefficient: 0.000001
+                                                           constant: 0.0]);
+ }
+@@ -632,7 +632,7 @@
+ 
+ + (NSUnitElectricPotentialDifference *) microvolts
+ {
+-  return AUTORELEASE([[NSUnitElectricPotentialDifference alloc] initWithSymbol: @"uV"
++  return AUTORELEASE([[NSUnitElectricPotentialDifference alloc] initWithSymbol: @"µV"
+                                                                    coefficient: 0.000001
+                                                                       constant: 0.0]);
+ }
+@@ -649,35 +649,35 @@
+ // Base unit - ohms
+ + (NSUnitElectricResistance *) megaohms
+ {
+-  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"MOhm"
+-                                                          coefficient: 100000.0
++  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"MΩ"
++                                                          coefficient: 1000000.0
+                                                              constant: 0.0]);
+ }
+ 
+ + (NSUnitElectricResistance *) kiloohms
+ {
+-  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"kOhm"
++  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"kΩ"
+                                                           coefficient: 1000.0
+                                                              constant: 0.0]);
+ }
+ 
+ + (NSUnitElectricResistance *) ohms
+ {
+-  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"Ohm"
++  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"Ω"
+                                                           coefficient: 1.0
+                                                              constant: 0.0]);
+ }
+ 
+ + (NSUnitElectricResistance *) milliohms
+ {
+-  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"mOhm"
++  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"mΩ"
+                                                           coefficient: 0.001
+                                                              constant: 0.0]);
+ }
+ 
+ + (NSUnitElectricResistance *) microohms
+ {
+-  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"uOhm"
++  return AUTORELEASE([[NSUnitElectricResistance alloc] initWithSymbol: @"µΩ"
+                                                           coefficient: 0.000001
+                                                              constant: 0.0]);
+ }
+@@ -741,28 +741,28 @@
+ 
+ + (NSUnitFrequency *) terahertz
+ {
+-  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"thz"
++  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"THz"
+                                                  coefficient: 1e12
+                                                     constant: 0.0]);
+ }
+ 
+ + (NSUnitFrequency *) gigahertz
+ {
+-  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"ghz"
++  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"GHz"
+                                                  coefficient: 1e9
+                                                     constant: 0.0]);
+ }
+ 
+ + (NSUnitFrequency *) megahertz
+ {
+-  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"GHz"
++  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"MHz"
+                                                  coefficient: 1000000.0
+                                                     constant: 0.0]);
+ }
+ 
+ + (NSUnitFrequency *) kilohertz
+ {
+-  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"KHz"
++  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"kHz"
+                                                  coefficient: 1000.0
+                                                     constant: 0.0]);
+ }
+@@ -783,7 +783,7 @@
+ 
+ + (NSUnitFrequency *) microhertz
+ {
+-  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"uHz"
++  return AUTORELEASE([[NSUnitFrequency alloc] initWithSymbol: @"µHz"
+                                                  coefficient: 0.000001
+                                                     constant: 0.0]);
+ }
+@@ -849,7 +849,7 @@
+ 
+ + (NSUnitLength *) kilometers
+ {
+-  return AUTORELEASE([[NSUnitLength alloc] initWithSymbol: @"kM"
++  return AUTORELEASE([[NSUnitLength alloc] initWithSymbol: @"km"
+                                               coefficient: 1000.0
+                                                  constant: 0.0]);
+ }
+@@ -870,7 +870,7 @@
+ 
+ + (NSUnitLength *) meters
+ {
+-  return AUTORELEASE([[NSUnitLength alloc] initWithSymbol: @"meters"
++  return AUTORELEASE([[NSUnitLength alloc] initWithSymbol: @"m"
+                                               coefficient: 1.0
+                                                  constant: 0.0]);
+ }
+@@ -898,7 +898,7 @@
+ 
+ + (NSUnitLength *) micrometers
+ {
+-  return AUTORELEASE([[NSUnitLength alloc] initWithSymbol: @"um"
++  return AUTORELEASE([[NSUnitLength alloc] initWithSymbol: @"µm"
+                                               coefficient: 0.000001
+                                                  constant: 0.0]);
+ }
+@@ -920,7 +920,7 @@
+ + (NSUnitLength *) inches
+ {
+   return AUTORELEASE([[NSUnitLength alloc] initWithSymbol: @"in"
+-                                              coefficient: 0.254
++                                              coefficient: 0.0254
+                                                  constant: 0.0]);
+ }
+ 
+@@ -1006,7 +1006,7 @@
+ // Base unit - lux
+ + (NSUnitIlluminance *) lux
+ {
+-  return AUTORELEASE([[NSUnitIlluminance alloc] initWithSymbol: @"lux"
++  return AUTORELEASE([[NSUnitIlluminance alloc] initWithSymbol: @"lx"
+                                                    coefficient: 1.0
+                                                       constant: 0.0]);
+ }
+@@ -1059,7 +1059,7 @@
+ 
+ + (NSUnitMass *) micrograms
+ {
+-  return AUTORELEASE([[NSUnitMass alloc] initWithSymbol: @"ug"
++  return AUTORELEASE([[NSUnitMass alloc] initWithSymbol: @"µg"
+                                             coefficient: 1e-9
+                                                constant: 0.0]);
+ }
+@@ -1095,7 +1095,7 @@
+ + (NSUnitMass *) stones
+ {
+   return AUTORELEASE([[NSUnitMass alloc] initWithSymbol: @"st"
+-                                            coefficient: 6.35029
++                                            coefficient: 0.157473
+                                                constant: 0.0]);
+ }
+ 
+@@ -1189,7 +1189,7 @@
+ 
+ + (NSUnitPower *) microwatts
+ {
+-  return AUTORELEASE([[NSUnitPower alloc] initWithSymbol: @"uW"
++  return AUTORELEASE([[NSUnitPower alloc] initWithSymbol: @"µW"
+                                              coefficient: 0.000001
+                                                 constant: 0.0]);
+ }
+@@ -1235,7 +1235,7 @@
+ 
+ + (NSUnitPressure *) newtonsPerMetersSquared
+ {
+-  return AUTORELEASE([[NSUnitPressure alloc] initWithSymbol: @"N/m^2"
++  return AUTORELEASE([[NSUnitPressure alloc] initWithSymbol: @"N/m²"
+                                                 coefficient: 1.0
+                                                    constant: 0.0]);
+ }
+@@ -1271,20 +1271,20 @@
+ + (NSUnitPressure *) inchesOfMercury
+ {
+   return AUTORELEASE([[NSUnitPressure alloc] initWithSymbol: @"inHg"
+-                                                coefficient: 3386.0
++                                                coefficient: 3386.39
+                                                    constant: 0.0]);
+ }
+ 
+ + (NSUnitPressure *) bars
+ {
+-  return AUTORELEASE([[NSUnitPressure alloc] initWithSymbol: @"bars"
++  return AUTORELEASE([[NSUnitPressure alloc] initWithSymbol: @"bar"
+                                                 coefficient: 100000.0
+                                                    constant: 0.0]);
+ }
+ 
+ + (NSUnitPressure *) millibars
+ {
+-  return AUTORELEASE([[NSUnitPressure alloc] initWithSymbol: @"mbars"
++  return AUTORELEASE([[NSUnitPressure alloc] initWithSymbol: @"mbar"
+                                                 coefficient: 100.0
+                                                    constant: 0.0]);
+ }
+@@ -1337,7 +1337,7 @@
+ + (NSUnitSpeed *) knots
+ {
+   return AUTORELEASE([[NSUnitSpeed alloc] initWithSymbol: @"kn"
+-                                             coefficient: 0.51444
++                                             coefficient: 0.514444
+                                                 constant: 0.0]);
+ }
+ 
+@@ -1359,14 +1359,14 @@
+ 
+ + (NSUnitTemperature *) celsius
+ {
+-  return AUTORELEASE([[NSUnitTemperature alloc] initWithSymbol: @"C"
++  return AUTORELEASE([[NSUnitTemperature alloc] initWithSymbol: @"°C"
+                                                    coefficient: 1.0
+                                                       constant: 273.15]);
+ }
+ 
+ + (NSUnitTemperature *) fahrenheit
+ {
+-  return AUTORELEASE([[NSUnitTemperature alloc] initWithSymbol: @"F"
++  return AUTORELEASE([[NSUnitTemperature alloc] initWithSymbol: @"°F"
+                                                    coefficient: 0.55555555555556
+                                                       constant: 255.37222222222427]);
+ }
+@@ -1423,63 +1423,63 @@
+ 
+ + (NSUnitVolume *) cubicKilometers
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"km^3"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"km³"
+                                               coefficient: 1e12
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) cubicMeters
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"m^3"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"m³"
+                                               coefficient: 1000.0
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) cubicDecimeters
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"dm^3"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"dm³"
+                                               coefficient: 1.0
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) cubicCentimeters
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"cm^3"
+-                                              coefficient: 0.0001
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"cm³"
++                                              coefficient: 0.001
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) cubicMillimeters
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"mm^3"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"mm³"
+                                               coefficient: 0.000001
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) cubicInches
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"in^3"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"in³"
+ 					      coefficient: 0.0163871
+ 						 constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) cubicFeet
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"ft^3"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"ft³"
+                                               coefficient: 28.3168
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) cubicYards
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"yd^3"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"yd³"
+                                               coefficient: 764.555
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) cubicMiles
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"mi^3"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"mi³"
+                                               coefficient: 4.168e+12
+                                                  constant: 0.0]);
+ }
+@@ -1494,7 +1494,7 @@
+ + (NSUnitVolume *) bushels
+ {
+   return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"bsh"
+-                                              coefficient: 32.2391
++                                              coefficient: 35.2391
+                                                  constant: 0.0]);
+ }
+ 
+@@ -1515,13 +1515,13 @@
+ + (NSUnitVolume *) fluidOunces
+ {
+   return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"fl oz"
+-                                              coefficient: 0.295735
++                                              coefficient: 0.0295735
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) cups
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"cups"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"cup"
+                                               coefficient: 0.24
+                                                  constant: 0.0]);
+ }
+@@ -1549,49 +1549,49 @@
+ 
+ + (NSUnitVolume *) imperialTeaspoons
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"tsp"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"tsp Imperial"
+                                               coefficient: 0.00591939
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) imperialTablespoons
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"tbsp"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"tbsp Imperial"
+                                               coefficient: 0.0177582
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) imperialFluidOunces
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"fl oz"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"fl oz Imperial"
+                                               coefficient: 0.0284131
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) imperialPints
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"pt"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"pt Imperial"
+                                               coefficient: 0.568261
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) imperialQuarts
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"qt"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"qt Imperial"
+                                               coefficient: 1.13652
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) imperialGallons
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"gal"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"gal Imperial"
+                                               coefficient: 4.54609
+                                                  constant: 0.0]);
+ }
+ 
+ + (NSUnitVolume *) metricCups
+ {
+-  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"metric cup"
++  return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"metric cup Imperial"
+                                               coefficient: 0.25
+                                                  constant: 0.0]);
+ }
 diff --git a/Source/NSUserDefaults.m b/Source/NSUserDefaults.m
 index fe1daca..d100c19 100644
 --- a/Source/NSUserDefaults.m
@@ -1542,3 +2613,58 @@ index fe1daca..d100c19 100644
  - (void) dealloc
  {
    [[NSNotificationCenter defaultCenter] removeObserver: self];
+diff --git a/Source/unix/NSStream.m b/Source/unix/NSStream.m
+index 6cd1ff5..dc6b213 100644
+--- a/Source/unix/NSStream.m
++++ b/Source/unix/NSStream.m
+@@ -572,18 +572,24 @@
+ 
+ - (id) initWithData: (NSData *)data
+ {
++  /* A subclass by an app has methods of its own for everything. */
++  if ([self class] != [NSInputStream class]) return [super init];
+   DESTROY(self);
+   return [[GSDataInputStream alloc] initWithData: data];
+ }
+ 
+ - (id) initWithFileAtPath: (NSString *)path
+ {
++  /* A subclass by an app has methods of its own for everything. */
++  if ([self class] != [NSInputStream class]) return [super init];
+   DESTROY(self);
+   return [[GSFileInputStream alloc] initWithFileAtPath: path];
+ }
+ 
+ - (id) initWithURL: (NSURL *)url
+ {
++  /* A subclass by an app has methods of its own for everything. */
++  if ([self class] != [NSInputStream class]) return [super init];
+   DESTROY(self);
+   if ([url isFileURL])
+     {
+@@ -628,12 +634,16 @@
+ 
+ - (id) initToBuffer: (uint8_t *)buffer capacity: (NSUInteger)capacity
+ {
++  /* A subclass by an app has methods of its own for everything. */
++  if ([self class] != [NSOutputStream class]) return [super init];
+   DESTROY(self);
+   return [[GSBufferOutputStream alloc] initToBuffer: buffer capacity: capacity];
+ }
+ 
+ - (id) initToFileAtPath: (NSString *)path append: (BOOL)shouldAppend
+ {
++  /* A subclass by an app has methods of its own for everything. */
++  if ([self class] != [NSOutputStream class]) return [super init];
+   DESTROY(self);
+   return [[GSFileOutputStream alloc] initToFileAtPath: path
+ 					       append: shouldAppend];  
+@@ -641,6 +651,8 @@
+ 
+ - (id) initToMemory
+ {
++  /* A subclass by an app has methods of its own for everything. */
++  if ([self class] != [NSOutputStream class]) return [super init];
+   DESTROY(self);
+   return [[GSDataOutputStream alloc] init];
+ }

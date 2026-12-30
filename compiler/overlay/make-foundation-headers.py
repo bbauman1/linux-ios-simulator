@@ -264,9 +264,12 @@ FIXES = {
                 (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;')],
     'NSSet.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\)\*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;')],
     'NSEnumerator.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, IterT\) \*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;')],
+    'NSURLProtocol.h': [(r'nonnull\) id <NSURLProtocolClient> client;', 'nullable) id <NSURLProtocolClient> client;')],
+    'NSStream.h': [(r'^typedef NS_ENUM\(NSUInteger, NSStreamEvent\)', 'typedef NS_OPTIONS(NSUInteger, NSStreamEvent)'), (r'^@class NSRunLoop;', '#import <Foundation/NSRunLoop.h>\n@protocol NSStreamDelegate;'),
+                   (r'nonatomic, strong, nullable\) id delegate;', 'nonatomic, weak, nullable) id<NSStreamDelegate> delegate;'), (r'(?<=forMode: \()NSString \*', 'NSRunLoopMode'), (r'^- \(id\)(?= init(With(FileAtPath|URL)|ToFileAtPath):)', '- (nullable instancetype)')],
     'NSKeyedArchiver.h': [(r'^\+ \([^)]*\) unarchivedObjectOfClasses: \(GS_GENERIC_CLASS\(NSSet,Class\)\*\)', '+ (nullable id) unarchivedObjectOfClasses: (id)')],  # A Swift Set can't hold classes.
     'NSOrderedSet.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\) \*)\) array;', r'@property (readonly, nonatomic, copy) \1 array;')],
-    'NSExpression.h': [(r'NSArray<NSString \*>(?= \*arguments;)', 'NSArray<NSExpression *>'), (r'(?<=arguments: \()NSArray<NSString \*> \*', 'NSArray *')],
+    'NSExpression.h': [(r'^- \(id\)(?= expressionValueWithObject:)', '- (nullable id)'), (r'(?<=expressionValueWithObject: \()id(?=\)object)', 'nullable id'), (r'NSArray<NSString \*>(?= \*arguments;)', 'NSArray<NSExpression *>'), (r'(?<=arguments: \()NSArray<NSString \*> \*', 'NSArray *')],
     'NSKeyValueCoding.h': [(r'^- \(NSDictionary\*\)(?= dictionaryWithValuesForKeys: )\s*dictionaryWithValuesForKeys: \(NSArray\*\)', '- (NSDictionary<NSString *, id> *) dictionaryWithValuesForKeys: (NSArray<NSString *> *)'),
                            (r'(?<=setValuesForKeysWithDictionary: \()NSDictionary\*\)\s*aDictionary;', 'NSDictionary<NSString *, id> *)aDictionary __attribute__((swift_name("setValuesForKeys(_:)")));')],
     'NSComparisonPredicate.h': [(r'NSUInteger(?=\s+options;)', 'NSComparisonPredicateOptions'), (r'(?<=options: \()NSUInteger(?=\))', 'NSComparisonPredicateOptions')],
@@ -284,7 +287,7 @@ FIXES = {
                            (r'(?<=Domain: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *'), (r'(?<=registerDefaults: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *')],
     'NSFileWrapper.h': [(r'^originalContentsURL:\(NSURL \*\)', 'originalContentsURL:(nullable NSURL *)')],
     'NSSortDescriptor.h': [(r'(?<=sortedArrayUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *'), (r'(?<=sortUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *')],
-    'NSBundle.h': [(r'NSDictionary\* (infoDictionary|localizedInfoDictionary);', r'NSDictionary<NSString *, id> *\1;')],
+    'NSBundle.h': [(r'^- \(id\)(?= initWithURL:)', '- (nullable instancetype)'), (r'NSDictionary\* (infoDictionary|localizedInfoDictionary);', r'NSDictionary<NSString *, id> *\1;')],
     'NSDictionary.h': [(r'^- \(void\) ?setObject:[^;]*forKeyedSubscript:[^;]*;', NOT_SWIFT), (r'^- \((?!void)[^;]*objectForKeyedSubscript:[^;]*;', NOT_SWIFT)],  # Foundation/Collections.swift has one that takes any key.
     'NSLinguisticTagger.h': [(r'^(- \(instancetype\) initWithTagSchemes: \()NSArray \*', r'\1NSArray<NSLinguisticTagScheme> *'),
                              (r'^([-+] \()NSArray( \*\) availableTagSchemes)', r'\1NSArray<NSLinguisticTagScheme>\2'), (r'nonnull\) NSArray \* tagSchemes', 'nonnull) NSArray<NSLinguisticTagScheme> *tagSchemes'),
@@ -308,11 +311,11 @@ FIXES = {
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
     'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
-    'NSProgress.h': [(r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;')],
+    'NSProgress.h': [(r'^@property \([^)]*\) (NSProgressKind|NSProgressFileOperationKind) (?=\w+;)', r'@property (readwrite, nonatomic, copy, nullable) \1 '), (r'^@property \(class, readonly, nonatomic, nullable\) NSProgress \* currentProgress;', '+ (nullable NSProgress *) currentProgress;')],
     'NSURLResponse.h': [(r'^- \(id\)(?= initWithURL: \(NSURL\*\)URL\s*statusCode)', '- (nullable instancetype)'), (r'(?<=HTTPVersion: \()(?=NSString)', 'nullable '),
                         (r'(?<=headerFields: \()NSDictionary\*', 'nullable NSDictionary<NSString *, NSString *> *'), (r'(?<=MIMEType: \()(?=NSString \*\)MIME)', 'nullable '),
                         (r'(?<=textEncodingName: \()(?=NSString)', 'nullable ')],
-    'NSTask.h': [(r'^@property \(readonly, nonatomic, nullable\) NSURL \* executableURL;', '')],
+    'NSTask.h': [(r'^@property \(readonly, nonatomic, nonnull\) NSURL \* currentDirectoryURL;', ''), (r'^@property \(readonly, nonatomic, nullable\) NSURL \* executableURL;', '')],
     'NSHTTPCookie.h': [(r'^(?=GS_EXPORT NSString \* const NSHTTPCookieComment;)', 'typedef NSString *NSHTTPCookiePropertyKey;\n'),
                        (r'^GS_EXPORT NSString \* const (?=NSHTTPCookie(?:\w+);)', 'GS_EXPORT NSHTTPCookiePropertyKey const '),
                        (r'^- \(id\) initWithProperties: \(NSDictionary \*\)', '- (nullable instancetype) initWithProperties: (NSDictionary<NSHTTPCookiePropertyKey, id> *)'),
@@ -327,7 +330,8 @@ FIXES = {
                        (r'^\+ \(instancetype\)(?= fileHandleFor\w+AtPath)', '+ (nullable instancetype)')],
     'NSIndexSet.h': [(r'^\+ \(id\)', '+ (instancetype)'), (r'^- \(id\)(?= init)', '- (instancetype)')],
     # Regions are added per declaration below, and one can't open inside another.
-    'NSURLSession.h': [(r'^NS_ASSUME_NONNULL_(BEGIN|END)$', '')],
+    'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable ')],
+    'NSURLSession.h': [(r'NSURLCredential\s*\*(?=\s*credential\))', 'NSURLCredential *_Nullable '), (r'\(\^\)\(NSURLRequest \*\)', '(^)(NSURLRequest *_Nullable)'), (r'NSInputStream \*(?=bodyStream\))', 'NSInputStream *_Nullable '), (r'^NS_ASSUME_NONNULL_(BEGIN|END)$', '')],
     'NSURLRequest.h': [(r'^- \(void\) set(?!Debug|Assumes|Value)([A-Z]\w*): \(([^)]*?)\s*\)\w+;',
                         lambda m: f"@property (readwrite, nonatomic{', copy, nullable' if '*' in m[2] else ''}) {m[2]} {m[1] if m[1][1].isupper() else m[1][0].lower() + m[1][1:]};"),
                        (r'^- \(NSString \*\)(?= valueForHTTPHeaderField)', '- (nullable NSString *)'), (r'(?<=setValue: \()NSString', 'nullable NSString')],
@@ -353,8 +357,8 @@ def main(src, dst):
     open(p, 'w').write(t)
     p = os.path.join(dst, 'Foundation', 'Foundation.h'); t = open(p).read()
     t = t.replace('__has_include(<CoreFoundation/CoreFoundation.h>)', '0 // The Swift module CoreFoundation brings it')
-    # Apple's Foundation brings these. Swift has its own names for them.
-    open(p, 'w').write('#ifndef __swift__\n#include <MacTypes.h>\n#endif\n#include <TargetConditionals.h>\n' + t)
+    # Apple's Foundation brings these. Swift has its own names for them, so there they are only for headers that Swift imports.
+    open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n' + t)
     p = os.path.join(dst, 'Foundation', 'NSObjCRuntime.h'); t = open(p).read()
     t, k = re.subn(r'\bSEL(\s+)NSSelectorFromString', r'SEL _Nonnull\1NSSelectorFromString', t)
     if not k: sys.exit('NSSelectorFromString not found')

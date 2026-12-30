@@ -91,11 +91,3 @@ extension Process { // macOS only, and what tools for it use
     launch()
   }
 }
-extension URLSessionConfiguration {
-  private static let proxyKey = UnsafeRawPointer(UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1))
-  /// Kept, but sessions don't use it: they take the proxy from the environment.
-  public var connectionProxyDictionary: [AnyHashable: Any]? {
-    get { objc_getAssociatedObject(self, Self.proxyKey) as? [AnyHashable: Any] }
-    set { objc_setAssociatedObject(self, Self.proxyKey, newValue.map { $0 as NSDictionary }, .OBJC_ASSOCIATION_RETAIN) }
-  }
-}

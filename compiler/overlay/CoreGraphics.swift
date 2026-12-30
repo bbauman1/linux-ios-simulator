@@ -256,6 +256,20 @@ extension CGContext {
     set { CGContextSetInterpolationQuality(self, newValue) }
   }
 }
+extension CGColor {
+  public static let black = CGColor(gray: 0, alpha: 1), white = CGColor(gray: 1, alpha: 1), clear = CGColor(gray: 0, alpha: 0)
+}
+extension CGPath {
+  public func apply(info: UnsafeMutableRawPointer?, function: CGPathApplierFunction) { CGPathApply(self, info, function) }
+}
+extension CGImageAlphaInfo { public static var alphaOnly: Self { .only } }
+extension _CGDataProviderMaking where Self: CGDataProvider {
+  /// nil if the file can't be read
+  public init?(url: CFURL) {
+    guard let data = try? Data(contentsOf: url as URL) else { return nil }
+    self.init(data: data as CFData)
+  }
+}
 extension CGImage { public static var typeID: UInt { CGImageGetTypeID() } }
 extension CGColor { public static var typeID: UInt { CGColorGetTypeID() } }
 extension CGPath { public static var typeID: UInt { CGPathGetTypeID() } }

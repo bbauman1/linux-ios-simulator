@@ -28,7 +28,9 @@ public func OSSpinLockTry(_ lock: UnsafeMutablePointer<OSSpinLock>!) -> Bool { s
 public func OSSpinLockLock(_ lock: UnsafeMutablePointer<OSSpinLock>!) { while !sim_swap32(0, 1, lock) { sched_yield() } }
 public func OSSpinLockUnlock(_ lock: UnsafeMutablePointer<OSSpinLock>!) { _ = sim_swap32(1, 0, lock) }
 
+#if !SIM_OBJC_RUNTIME
 extension NSObjectProtocol {
   /// Reads a property by its name. nil if there is none, where Apple's raises an exception.
   @_disfavoredOverload public func value(forKey key: String) -> Any? { KeyValue.value(self, path: [key]) }
 }
+#endif

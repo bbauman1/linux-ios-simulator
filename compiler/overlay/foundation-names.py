@@ -52,7 +52,7 @@ NSExpressionType NSExpression.ExpressionType|NSPointerFunctionsOptions NSPointer
 NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options
 NSTextCheckingType NSTextCheckingResult.CheckingType'''
 TYPEDEFS = {'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key',
-  'NSTextCheckingKey': 'NSTextCheckingKey', 'NSHTTPCookiePropertyKey': 'HTTPCookiePropertyKey', 'NSLinguisticTag': 'NSLinguisticTag', 'NSLinguisticTagScheme': 'NSLinguisticTagScheme'}
+  'NSTextCheckingKey': 'NSTextCheckingKey', 'NSHTTPCookiePropertyKey': 'HTTPCookiePropertyKey', 'NSProgressKind': 'ProgressKind', 'NSProgressUserInfoKey': 'ProgressUserInfoKey', 'NSProgressFileOperationKind': 'Progress.FileOperationKind', 'NSLinguisticTag': 'NSLinguisticTag', 'NSLinguisticTagScheme': 'NSLinguisticTagScheme'}
 # (The constants NSLinguisticTagWord and NSLinguisticTagSchemeLemma become .word and .lemma by themselves.)
 # Constants of a type above become its members, so these need no type name.
 GLOBALS = {'NSUserDefaultsDidChangeNotification': 'UserDefaults.didChangeNotification', 'NSBundleDidLoadNotification': 'Bundle.didLoadNotification',
@@ -122,6 +122,7 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     for c in sorted((set(DROP) | set(SPECIAL)) & declared):
         f.write(f'- Name: {c}\n  SwiftName: {SPECIAL.get(c, c[2:])}\n')
         if c in METHODS: write_methods(f, c)
+        if c == 'NSUndoManager': f.write("  Methods:\n  - Selector: 'removeAllActionsWithTarget:'\n    MethodKind: Instance\n    SwiftPrivate: true\n")
         if c == 'NSDirectoryEnumerator': f.write('  Properties:\n  - Name: directoryAttributes\n    PropertyKind: Instance\n    SwiftPrivate: true\n')
         if c == 'NSFileHandle':
             f.write('  Properties:\n')
@@ -148,6 +149,7 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
             + '  - Name: notANumber\n    PropertyKind: Class\n    SwiftName: notANumber\n')
     f.write('- Name: NSKeyedUnarchiver\n  Methods:\n')
     for m in 'Class:', 'Classes:': f.write(f"  - Selector: 'unarchivedObjectOf{m}fromData:error:'\n" + hidden.format('Class'))
+    f.write("- Name: NSKeyedArchiver\n  Methods:\n  - Selector: 'archivedDataWithRootObject:requiringSecureCoding:error:'\n" + hidden.format('Class'))
     f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
     for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
     f.write('- Name: NSUbiquitousKeyValueStore\n  Methods:\n')

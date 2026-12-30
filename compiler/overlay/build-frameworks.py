@@ -32,7 +32,7 @@ def cryptokit():
 def security():
     crypto = script('crypto')
     return [*cmap('CSecurity'), cobject('security', 'CSecurity/security.c', '-fvisibility=hidden', '-I', crypto + '/include'), *hide(), crypto + '/libCCryptoBoringSSL.a', '-lstdc++']
-def compression(): modules('Compression'); return ['-import-underlying-module', cobject('compression', 'Compression/compression.c', '-I', fw + '/modules'), '-lz', '-ldl']
+def compression(): modules('Compression'); link = f'{out}/lib/libCompression.so'; os.path.lexists(link) or os.symlink('libswiftCompression.so', link); return ['-import-underlying-module', cobject('compression', 'Compression/compression.c', '-I', fw + '/modules'), '-lz', '-ldl']
 def network(): return [*cmap('CNetwork'), *(cobject(p, f'CNetwork/{p}.c', '-fvisibility=hidden') for p in ('network', 'tls')), '-ldl']
 def javascript():
     q = script('quickjs')
@@ -63,6 +63,10 @@ def imports(n):
 needs = {n: imports(n) for n in names}
 if not only: shutil.rmtree(tmp, ignore_errors=True)
 os.makedirs(tmp, exist_ok=True)
+if not only:   # C libraries that Swift code imports by name
+    modules('SQLite3', 'zlib')
+    if os.path.isdir('/usr/include/libxml2/libxml'):
+        modules('libxml'); shutil.copytree('/usr/include/libxml2/libxml', f'{inc}/libxml', dirs_exist_ok=True)
 
 def build(n):
     d = f'{tmp}/{n}'; shutil.rmtree(d, ignore_errors=True); shutil.copytree(folder(n), d); log = open(f'{tmp}/{n}.log', 'w')

@@ -118,7 +118,7 @@ open class PHFetchResult<ObjectType: AnyObject>: NSObject, NSCopying, NSFastEnum
   let list: [ObjectType]
   #if SIM_OBJC_RUNTIME
   private lazy var looped = list as NSArray
-  open func countByEnumerating(with state: UnsafeMutablePointer<NSFastEnumerationState>, objects: AutoreleasingUnsafeMutablePointer<AnyObject?>, count: Int) -> Int {
+  open func countByEnumerating(with state: UnsafeMutablePointer<NSFastEnumerationState>, objects: AutoreleasingUnsafeMutablePointer<AnyObject>, count: Int) -> Int {
     looped.countByEnumerating(with: state, objects: objects, count: count)
   }
   #else

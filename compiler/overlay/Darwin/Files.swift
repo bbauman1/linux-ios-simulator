@@ -139,3 +139,16 @@ extension extern_proc { public var p_starttime: timeval { get { p_un.__p_startti
 // The numbers are Linux's, because its kernel reads them. Apple's constants are plain numbers, Glibc's a type of their own.
 public let RLIMIT_CPU: Int32 = 0, RLIMIT_FSIZE: Int32 = 1, RLIMIT_DATA: Int32 = 2, RLIMIT_STACK: Int32 = 3, RLIMIT_CORE: Int32 = 4
 public let RLIMIT_RSS: Int32 = 5, RLIMIT_NPROC: Int32 = 6, RLIMIT_NOFILE: Int32 = 7, RLIMIT_MEMLOCK: Int32 = 8, RLIMIT_AS: Int32 = 9
+
+// MARK: Files that may not have opened
+// Apple's headers don't say whether a FILE may be nil, so what fopen returned goes straight into these. Like there, nil stops the program.
+public typealias _File = UnsafeMutablePointer<FILE>
+@_disfavoredOverload @discardableResult public func fwrite(_ from: UnsafeRawPointer!, _ size: Int, _ count: Int, _ file: _File!) -> Int { Glibc.fwrite(from!, size, count, file!) }
+@_disfavoredOverload @discardableResult public func fread(_ to: UnsafeMutableRawPointer!, _ size: Int, _ count: Int, _ file: _File!) -> Int { Glibc.fread(to!, size, count, file!) }
+@_disfavoredOverload @discardableResult public func fclose(_ file: _File!) -> Int32 { Glibc.fclose(file!) }
+@_disfavoredOverload @discardableResult public func fflush(_ file: _File?) -> Int32 { Glibc.fflush(file) }
+@_disfavoredOverload @discardableResult public func fseek(_ file: _File!, _ offset: Int, _ whence: Int32) -> Int32 { Glibc.fseek(file!, offset, whence) }
+@_disfavoredOverload public func ftell(_ file: _File!) -> Int { Glibc.ftell(file!) }
+@_disfavoredOverload public func feof(_ file: _File!) -> Int32 { Glibc.feof(file!) }
+@_disfavoredOverload @discardableResult public func fputs(_ text: UnsafePointer<CChar>!, _ file: _File!) -> Int32 { Glibc.fputs(text!, file!) }
+@_disfavoredOverload @discardableResult public func fgets(_ to: UnsafeMutablePointer<CChar>!, _ size: Int32, _ file: _File!) -> UnsafeMutablePointer<CChar>? { Glibc.fgets(to!, size, file!) }
