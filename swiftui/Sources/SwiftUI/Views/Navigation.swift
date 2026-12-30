@@ -959,6 +959,8 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.tabBarEdge = nil
                     $0.outerSearch = nil
                     if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false); if $0.usesGlass { $0.imageScale = .medium } } else { $0.isInSheet = kind == .sheet || kind == .popover }
+                    // The color of a button's label is not for what is presented from inside it. An app's own color stays.
+                    if $0.foregroundStyle?.isButtons == true { $0.foregroundStyle = nil }
                     // What a bar sets for its buttons is not for the sheets that open from them.
                     if $0.isInBar { ($0.labelStyle, $0.imageScale, $0.fontWeight) = (AnyLabelStyle(), .medium, nil) }
                     $0.isInMenu = false

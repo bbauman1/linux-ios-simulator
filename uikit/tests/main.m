@@ -437,6 +437,16 @@ static void TestAutoLayout(NSString *dir) {
   SIMHostAdvance(0);
   FRAME(a, 16, 70, 370, 100);
   NEAR(b.frame.origin.x, 92.667, 0.001); NEAR(b.frame.origin.y, 31.667, 0.001);  // half points land on whole pixels
+  // Without a constraint for its place, a view lies in its superview's corner.
+  UIView *lost = Auto(a, [UIView new]), *halfLost = Auto(a, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [lost.widthAnchor constraintEqualToAnchor:a.widthAnchor], [lost.heightAnchor constraintEqualToAnchor:a.heightAnchor],
+    [halfLost.widthAnchor constraintEqualToConstant:20], [halfLost.heightAnchor constraintEqualToConstant:20], [halfLost.trailingAnchor constraintEqualToAnchor:a.trailingAnchor],
+  ]];
+  [root layoutIfNeeded];
+  FRAME(lost, 0, 0, 370, 100);
+  FRAME(halfLost, 350, 0, 20, 20);
+  [lost removeFromSuperview]; [halfLost removeFromSuperview];
   // Animating a constraint: the frame moves inside layoutIfNeeded.
   [UIView animateWithDuration:0.4 animations:^{ h.constant = 200; [root layoutIfNeeded]; }];
   NEAR(a.frame.size.height, 200, 0);

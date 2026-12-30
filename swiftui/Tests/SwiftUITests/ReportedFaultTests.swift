@@ -33,10 +33,26 @@ import Testing
             Button { taps.append("default") } label: { parts() }
             Button { taps.append("plain") } label: { parts() }.buttonStyle(.plain)
             Button { taps.append("shaped") } label: { parts().contentShape(Rectangle().size(width: 10, height: 10)) }
+            Button { taps.append("decorated") } label: { parts().contentShape(Rectangle().size(width: 10, height: 10)).background { Color.red.allowsHitTesting(false) } }
         })
         host.update()
         for element in host.accessibilityTree().children { host.tap(at: CGPoint(x: element.frame[0] + element.frame[2] / 2, y: element.frame[1] + element.frame[3] / 2)) }
         #expect(taps == ["default"])
+    }
+    @Test func aButtonsColorIsNotForItsSheet() {
+        func colors(_ view: some View) -> [String: Paint] {
+            var found: [String: Paint] = [:]
+            func visit(_ node: RenderNode) { if case .text(let text) = node.content { for run in text.runs { found[run.string] = run.paint } }; node.children.forEach(visit) }
+            visit(phone(view).render())
+            return found
+        }
+        let sheet = Text("Open").sheet(isPresented: .constant(true)) { Text("Inside") }
+        let plain = colors(sheet), inside = colors(Button {} label: { sheet }), own = colors(Button {} label: { sheet }.foregroundStyle(.red))
+        #expect(inside["Inside"] == plain["Inside"] && inside["Inside"] != nil && inside["Open"] != plain["Open"])
+        #expect(own["Inside"] == own["Open"])
+    }
+    @Test func anEndlessWidthIsNoWidth() {
+        #expect(tree(Text("Wide").frame(width: .infinity, height: 40).accessibilityElement()).first?.frame == tree(Text("Wide").frame(height: 40).accessibilityElement()).first?.frame)
     }
     @Test func rowInsetsCanChangeOneEdge() throws {
         func sizes(_ row: some View) -> [CGSize] {

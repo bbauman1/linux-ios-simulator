@@ -61,7 +61,15 @@ extension RenderNode {
             for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows, masks) }
         }
         visit(self, .zero, 1, .infinite, nil, [], [])
+        // An outline around all of a view cuts nothing off, such as the one of a whole screen.
+        for i in found.indices { if let outline = found[i].outline, outline.holds(found[i].frame) { found[i].outline = nil } }
         return found
+    }
+}
+private extension Path {
+    func holds(_ r: CGRect) -> Bool {
+        let corners = [r.origin, CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY)]
+        return boundingRect.contains(r) && corners.allSatisfy { contains($0) } && Path(r).subtracting(self).isEmpty
     }
 }
 /// Holds a UIKit view, and cuts off what the SwiftUI views around it don't show.
