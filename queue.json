@@ -3,7 +3,7 @@
   {
    "pr": 491,
    "branch": "viewer/stopped-tests",
-   "sha": "e85faaf54f39d7748f07f75c8108559d2f4497ab",
+   "sha": "a3b6edd3485f1ffc967bd34d4a5dc5b5369746a7",
    "title": "Test again what something outside the merge test stopped",
    "since": 1798657307.6317804
   },
