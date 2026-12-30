@@ -102,7 +102,13 @@ import Foundation
         case .group: break
         case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
         case .glass(let glass): draw(glass, id: node.id, context)
-        case .text(let string): text.draw(string, size: node.frame.size, in: context)
+        case .text(let string):
+            text.draw(string, size: node.frame.size, in: context) { image, rect in
+                sr_context_save(context)
+                sr_context_translate(context, Double(rect.minX), Double(rect.minY))
+                draw(image.source, image.drawing, CGRect(origin: .zero, size: rect.size), context)
+                sr_context_restore(context)
+            }
         case .image(let source, let drawing): draw(source, drawing, CGRect(origin: .zero, size: node.frame.size), context)
         }
         for child in node.children { draw(child, context) }
@@ -321,6 +327,14 @@ import Foundation
             // The engine sweeps a full turn, so a shorter one squeezes the stops together.
             let turn = min(max((end - start) / (2 * .pi), 0), 1)
             draw(SR_GRADIENT_CONIC, stops.map { var s = $0; s.location *= CGFloat(turn); return s }, point(center), start, point(center), 0)
+        case .mesh(let mesh):
+            // Without a rim inside the view there is no sharp detail, so half the points are enough and the engine smooths the rest.
+            let scale = mesh.fillsItsView ? 0.5 : 3, most = mesh.fillsItsView ? 256.0 : 1200
+            let width = Int(min(max(size.width * scale, 2), most)), height = Int(min(max(size.height * scale, 2), most))
+            let image = mesh.pixels(width: width, height: height).withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(width), Int32(height), Int64(width * 4), true, 1) }
+            guard let image else { break }
+            sr_context_draw_image(context, image, SrRect(CGRect(origin: .zero, size: size)))
+            sr_release(UnsafeMutableRawPointer(image))
         case .shader(let shader, let opacity):
             withShader(shader, size) {
                 sr_context_set_alpha(context, opacity)
