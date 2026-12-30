@@ -14,7 +14,7 @@
 
 @_implementationOnly import _DispatchOverlayShims
 
-public final class DispatchSpecificKey<T> {
+public final class DispatchSpecificKey<T>: Sendable {
 	public init() {}
 }
 
