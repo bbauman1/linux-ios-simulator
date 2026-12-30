@@ -1,27 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 390,
-   "branch": "rendering/engine",
-   "sha": "398b560bf15e69badf85498dea5ef6b2026c7140",
-   "title": "Faster soft light and masks, and blend modes without a layer",
-   "since": 1798633763.1920035
-  },
-  {
-   "pr": 392,
-   "branch": "viewer/whole-messages",
-   "sha": "8ccfaf398e674c8117d6879deb952d37c7928ae7",
-   "title": "Write each message to the viewer as a whole, also while a frame is sent",
-   "since": 1798634197.1871324
-  },
-  {
-   "pr": 382,
-   "branch": "swiftui/merge",
-   "sha": "8270035f8f3ad27f817bec14b6d341f0fbb6e319",
-   "title": "Styles for forms, custom scroll targets, swiping back, sections in grids, badges in rows",
-   "since": 1798634298.9715528
-  },
-  {
    "pr": 394,
    "branch": "telegram/rows",
    "sha": "18a1fbc324abacf7cfa4460d95b620bafd82c313",
@@ -43,17 +22,9 @@
    "since": 1798634794.1651711
   }
  ],
- "refused": {},
- "test": {
-  "by": "ea89f64e",
-  "prs": [
-   390,
-   392,
-   382,
-   394
-  ],
-  "since": 1798634525.2846646,
-  "beat": 1798634991.1981647
+ "refused": {
+  "390": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
