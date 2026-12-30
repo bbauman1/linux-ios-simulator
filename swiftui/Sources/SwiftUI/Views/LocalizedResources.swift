@@ -22,6 +22,7 @@ extension Tab where Label == DefaultTabLabel {
 }
 extension View {
     @_disfavoredOverload nonisolated public func navigationTitle(_ title: LocalizedStringResource) -> some View { navigationTitle(Text(title)) }
+    @_disfavoredOverload nonisolated public func navigationSubtitle(_ subtitle: LocalizedStringResource) -> some View { navigationSubtitle(Text(subtitle)) }
     @_disfavoredOverload nonisolated public func alert<A: View, M: View>(_ title: LocalizedStringResource, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View { alert(Text(title), isPresented: isPresented, actions: actions, message: message) }
     @_disfavoredOverload nonisolated public func alert<A: View>(_ title: LocalizedStringResource, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A) -> some View { alert(Text(title), isPresented: isPresented, actions: actions) }
     @_disfavoredOverload nonisolated public func alert<A: View, M: View, T>(_ title: LocalizedStringResource, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions, message: message) }
