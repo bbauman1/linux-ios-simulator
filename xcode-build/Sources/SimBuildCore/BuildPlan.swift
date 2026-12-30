@@ -21,7 +21,7 @@ public struct BuiltProduct: Codable, Sendable {
     public var infoPlist: String?
     public var bundleIdentifier: String
     public var moduleName: String
-    /// The app whose code these tests use.
+    /// The app whose code these unit tests use, or that these UI tests start.
     public var hostApp: String?
 }
 

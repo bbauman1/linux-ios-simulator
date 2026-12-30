@@ -413,6 +413,7 @@ private struct NavigationBarHost: View {
             let isSoft = usesGlass && (content.hasSoftEdge ?? softEdges.contains(.top))
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0))
             NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), TitleCollapse.height) : 0, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
+                .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
                 .barScheme(isOverContent ? content.scheme : nil)
@@ -712,6 +713,7 @@ struct PresentationRoot<Content: View>: View {
                     $0.resetsAnimation = true
                     if isBehindMenu { $0.accessibility = AccessibilityProperties(isHidden: true) }
                 }
+                .testCovered(!presented.isEmpty)
                 .effect {
                     // The screen behind a held view sinks back.
                     let scale: CGFloat = holdsPreview && !usesGlass ? 0.955 : 1
@@ -733,6 +735,7 @@ struct PresentationRoot<Content: View>: View {
             ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
                 // The status bar goes by what is behind a sheet.
                 .transformPreference(StatusBarKey.self) { if item.kind != .cover { $0 = StatusBarWish() } }
+                .testCovered(item.id != presented.last?.id)
             }
             if isWindow { KeyboardHost() }
         }
@@ -865,7 +868,8 @@ struct AlertBody<Message: View, Actions: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tintColor) private var tintColor
-    @ViewBuilder var body: some View { if usesGlass { glass } else if isDialog { dialog } else { opaque } }
+    var body: some View { card.testContainer(isDialog ? "sheet" : "alert", label: title) }
+    @ViewBuilder private var card: some View { if usesGlass { glass } else if isDialog { dialog } else { opaque } }
     /// The choices at the bottom of the screen, with Cancel on a card of its own.
     private var dialog: some View {
         ChildrenReader(actions.environment(\.isInAlert, true).font(.system(size: 20))) { children in
@@ -1140,7 +1144,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     edge.minimize(false)
                     if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
                 }
-                if isBarHidden {} else if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).zIndex(1) } else { HStack(spacing: 0) {
+                if isBarHidden {} else if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
@@ -1149,9 +1153,11 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityValue(item.badge ?? Text(verbatim: ""))
+                        .testDetails(.init(selected: offset == current))
                     }
                 }
                 .padding(.bottom, isLow ? 2 : 0).frame(maxWidth: .infinity).frame(height: isLow ? 32 : 49)
+                .testContainer("tabBar", label: Text(verbatim: "Tab Bar"))
                 .modifier(TabBarBackground(edge: edge, style: look.background, visibility: look.visibility, scheme: look.scheme)).zIndex(1) }
             }
         }

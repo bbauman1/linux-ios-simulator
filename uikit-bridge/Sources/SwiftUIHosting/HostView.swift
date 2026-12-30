@@ -333,7 +333,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
 /// Stands for a SwiftUI element in UIKit's accessibility tree. It draws nothing and takes no touches.
 @MainActor final class ElementView: UIView, _SIMAccessibilityRole {
-    private(set) var _role = "genericElement", _activation: CGPoint?
+    private(set) var _role = "genericElement", _activation: CGPoint?, _testDetails: String?
     private var parts: [ElementView] = []
     override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; isOpaque = false }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -341,6 +341,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         _role = e.role
         isAccessibilityElement = e.children.isEmpty
         accessibilityLabel = e.label; accessibilityIdentifier = e.identifier; accessibilityValue = e.value
+        _testDetails = e.details.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }
         _activation = e.activationPoint.map { CGPoint(x: $0.x - e.frame[0], y: $0.y - e.frame[1]) }
         let new = CGRect(x: e.frame[0] - origin.x, y: e.frame[1] - origin.y, width: e.frame[2], height: e.frame[3])
         if frame != new { frame = new }

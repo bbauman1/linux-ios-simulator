@@ -427,6 +427,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isBare ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)
         .transformPreference(BarKey.self) { $0.isGrouped = !isPlain }
+        .testDetails(.init(type: "collectionView"))
         .modifier(SplitSelection(selection: selection, column: isEditing ? nil : column))
     }
 }
@@ -532,7 +533,7 @@ private struct ListRow: View {
             .movedAside(aside)
             .modifyItems { [aside] in
                 let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : 0, startsList: startsList)
-                item.shift = aside.shift
+                item.shift = aside.shift; item.isChosen = isChosen
                 if !isEditing, aside.hasActions { item.swipe = aside.moveAside; item.canMove = aside.canMove }
                 return item
             }
@@ -547,7 +548,7 @@ private final class RowItem: UnaryItem {
     let startsList: Bool
     let separatorInset: CGFloat?, separatorEnd: CGFloat, separator: Paint, separatorID: Int, pixel: CGFloat
     /// How far the content has moved aside.
-    var shift: CGFloat = 0
+    var shift: CGFloat = 0, isChosen = false
     var swipe: (@MainActor (CGFloat, Int, ViewHost) -> DragHandler)?, canMove: @MainActor (CGFloat) -> Bool = { _ in false }
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, rowDrop: RowDrop?, separatorInset: CGFloat?, separatorEnd: CGFloat, startsList: Bool) {
         self.startsList = startsList
@@ -589,6 +590,7 @@ private final class RowItem: UnaryItem {
         }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(givesFrameToContent: true)
+        node.accessibility?.container = .init(type: "cell", selected: isChosen)
         if let separatorInset {
             func firstText(_ nodes: [RenderNode], _ x: CGFloat) -> CGRect? {
                 for node in nodes {

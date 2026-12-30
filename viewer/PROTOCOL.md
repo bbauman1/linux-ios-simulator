@@ -97,3 +97,18 @@ Roles follow `test-apps/README.md`, such as `staticText`, `heading`, `button`, `
 through untouched. The server reads two of them: `enabled: false` makes an
 element refuse taps, and `activationPoint` [x, y] says where to tap when that is
 not the middle.
+
+### For UI tests
+
+An app that a UI test starts finds `SIM_TEST_TREE=1` in its environment. Its elements then have more fields, all of them optional:
+
+| Field | Meaning |
+| --- | --- |
+| `type` | The element's `XCUIElement.ElementType` by name, such as `navigationBar`, `cell`, `alert` or `key`, where `role` does not say it |
+| `selected`, `focused` | `true` for a chosen tab, segment or row, and for the field with the keyboard |
+| `placeholder` | What an empty text field shows |
+| `hittable` | `false` if a finger on it would touch something else |
+| `system` | `true` for a question that iOS asks, not the app, such as one for a permission |
+
+There are more elements too: bars, rows and the keyboard hold what is inside them, and a button holds its text. Without that
+variable the tree stays short, because agents read it.

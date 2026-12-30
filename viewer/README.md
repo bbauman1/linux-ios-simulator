@@ -64,6 +64,13 @@ says it had not settled.
 `shot` as `<name>-<light|dark>.png` and `.json`, named like the references there. Each scenario starts with an empty home
 folder, which `{home}` in the app's command stands for. It exits with 1 if a step failed.
 
+## UI tests
+
+`simview uitest [options] -- <program>` starts a simulator without an app, and then the program. The program finds a Unix
+socket in `SIMVIEW_DRIVER`, over which it starts apps, reads their elements and touches them: one line of JSON for each request
+and one for each answer, see [`src/uitest.ts`](src/uitest.ts). `simview` ends with the program's exit code. `XCTestAdditions` in
+`frameworks/` is the other side, and `./tapsim test <app folder>` puts it all together.
+
 ## HTTP
 
 `POST /api/<action>` with a JSON body and `Authorization: Bearer <token>`. The token is in
