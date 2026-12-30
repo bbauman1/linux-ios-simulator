@@ -82,7 +82,9 @@
    "sha": "66fe5b933a654311be7bc346125dcb161a5b220a",
    "title": "Solve cells alone in Auto Layout, and blur many small pieces side by side",
    "body": "Views with a frame of their own, such as the cells of a list or a grid, are now solved alone. Before, each new cell had the constraints of the whole window solved again, twice.\n\nSlowest layout of a picture on my test pages, iPhone 17, iOS 27, four cores:\n\n| | before | now |\n| --- | --- | --- |\n| Table of cards with stack views that jumps 6,000 points | 2,488 ms | 6 ms |\n| Compositional grid with badges | 530 ms | 9 ms |\n\n- `UIAutoLayout.m`: a view that isn't placed by constraints is solved with all that is in it, up to the next such views. It isn't when a constraint from further up reaches into it, or when it grows with a superview that is placed by constraints. What was solved stays when a cell moves to another place. Solutions that depend on the safe area or on margins are checked again when views move.\n- `SIMSolver.cpp`: rows are flat arrays instead of maps, and each symbol knows the rows it is in. The answers are the same to the last digit in 3,000 random problems, in a sixth of the time.\n- Cells that place their content view in each layout no longer ask for another layout each time. Some were laid out 100 times for one picture.\n- A blur whose content view has constraints gets its size from them, as on iOS. A small badge used to have no size and didn't show.\n- A new test compares 60 random windows, with 40 changes each, with solving the whole window. I ran it with 1,500 windows too.\n- Renderer: many small blurs that change with each picture, such as rolling numbers, are worked out side by side. The slowest picture of such a page takes 28 ms, down from 67 to 119.",
-   "since": 1798669291.9900732
+   "since": 1798669291.9900732,
+   "ok": "66fe5b933a654311be7bc346125dcb161a5b220a",
+   "on": "be3f2524558b97523472760ef1baffcfb0b7603a"
   },
   {
    "pr": 1000045,
@@ -112,8 +114,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798670018.7854538,
-  "beat": 1798670018.7854538
+  "since": 1798670027.1119769,
+  "beat": 1798670027.1119769
  },
  "limit": 8,
  "runs": [
@@ -150,18 +152,6 @@
    ],
    "since": 1798669266.7481303,
    "beat": 1798670018.7854497
-  },
-  {
-   "by": "90ffa215",
-   "kind": "check",
-   "prs": [
-    1000044
-   ],
-   "shas": [
-    "66fe5b933a654311be7bc346125dcb161a5b220a"
-   ],
-   "since": 1798669301.3721943,
-   "beat": 1798669949.3323298
   },
   {
    "by": "f0cfcfcf",
