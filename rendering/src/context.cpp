@@ -267,6 +267,21 @@ static sk_sp<SkBlender> plus_darker_blender() {
     }();
     return blender;
 }
+sk_sp<SkBlender> behind_blender(const double *m) {
+    static const auto all = [] {
+        auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
+            "uniform float4 r, g, b; uniform float3 add;"
+            "half4 main(half4 s, half4 d) {"
+            "  half4 c = half4(d.rgb / max(d.a, 0.001), d.a);"
+            "  half3 to = clamp(half3(dot(r, c), dot(g, c), dot(b, c)) + half3(add), 0, 1);"
+            "  return half4(mix(d.rgb, to * d.a, s.a), d.a);"
+            "}"));
+        return effect;
+    }();
+    float u[15];
+    for (int i = 0; i < 3; i++) { for (int k = 0; k < 4; k++) u[i * 4 + k] = (float)m[i * 5 + k]; u[12 + i] = (float)m[i * 5 + 4]; }
+    return all ? all->makeBlender(SkData::MakeWithCopy(u, sizeof u)) : nullptr;
+}
 static SkBlendMode blend_mode(int m) {
     using B = SkBlendMode;
     static const B t[] = {B::kSrcOver, B::kMultiply, B::kScreen, B::kOverlay, B::kDarken, B::kLighten, B::kColorDodge,

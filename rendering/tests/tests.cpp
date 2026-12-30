@@ -709,6 +709,21 @@ static void layers() {
     sr_layer_set(swap, SR_BACKDROP_COLOR_MATRIX, swapped, 20);
     p = render(root, 100, 100, 1);
     CHECK(is(p.at(65, 25), 255, 0, 0)); CHECK(is(p.at(85, 25), 0, 0, 255));
+    // The same through a white layer, half see-through: its own colour isn't drawn, only the shape counts.
+    sr_layer_set(swap, SR_BACKDROP_COLOR_MATRIX, (const double[20]){1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0}, 20);
+    sr_layer_set(swap, SR_COLOR_MATRIX, swapped, 20);
+    sr_layer_set_number(swap, SR_COLOR_MATRIX_BEHIND, 1);
+    p = render(root, 100, 100, 1);
+    const Pixels unseen = p;
+    CHECK(is(p.at(65, 25), 0, 0, 255));  // an empty layer covers nothing
+    sr_layer_set(swap, SR_BACKGROUND_COLOR, (const double[4]){1, 1, 1, 1}, 4);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 25), 255, 0, 0)); CHECK(is(p.at(85, 25), 0, 0, 255));
+    sr_layer_set_number(swap, SR_OPACITY, 0.5);
+    p = render(root, 100, 100, 1);
+    CHECK(std::abs(p.at(65, 25)[0] - 128) < 3 && p.at(65, 25)[1] < 3 && std::abs(p.at(65, 25)[2] - 128) < 3);
+    sr_layer_set(swap, SR_COLOR_MATRIX, (const double[20]){1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0}, 20);
+    CHECK(render(root, 100, 100, 1).v == unseen.v);
     sr_layer_remove_from_parent(swap); sr_layer_remove_from_parent(under); sr_layer_remove_from_parent(holder);
 
     // Border inside the bounds, above the sublayers.

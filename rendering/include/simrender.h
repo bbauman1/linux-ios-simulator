@@ -611,6 +611,9 @@ typedef enum {
     SR_INSTANCE_COLOR_OFFSETS, // 4: 0, for red, green, blue and alpha
     SR_BACKDROP_COLOR_MATRIX, // 20: identity, 4x5 row-major, on what is behind this layer's rounded bounds, after blur and saturation
     SR_ANCHOR_Z,            // 1: 0. CALayer.anchorPointZ: transforms turn around a point this far in front of the layer
+    // With 1, SR_COLOR_MATRIX changes what is behind the layer instead: it shows through the layer and its sublayers, as much as
+    // they cover, and their own colours aren't drawn. Nothing is behind the parts of a group that is faded, blurred or masked.
+    SR_COLOR_MATRIX_BEHIND, // 1: 0. Not animatable
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).

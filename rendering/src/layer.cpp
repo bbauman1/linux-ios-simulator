@@ -447,7 +447,7 @@ struct Renderer {
     }
     static bool has_backdrop(const Presentation &p) {
         return p.get(SR_MATERIAL) != defaults()[SR_MATERIAL].value || p.num(SR_BACKDROP_BLUR_RADIUS) > 0 || p.num(SR_BACKDROP_SATURATION) != 1 ||
-               p.get(SR_BACKDROP_COLOR_MATRIX) != defaults()[SR_BACKDROP_COLOR_MATRIX].value;
+               p.get(SR_BACKDROP_COLOR_MATRIX) != defaults()[SR_BACKDROP_COLOR_MATRIX].value || p.num(SR_COLOR_MATRIX_BEHIND);
     }
     bool holds_backdrop(const SrLayer *l) const {
         for (auto &c : l->children) {
@@ -647,6 +647,8 @@ struct Renderer {
         bool shadow = p.num(SR_SHADOW_OPACITY) > 0 && !p.num(SR_MASKS_TO_BOUNDS) && !clear(p.color(SR_SHADOW_COLOR));
         double blur = p.num(SR_BLUR_RADIUS);
         bool matrix = p.get(SR_COLOR_MATRIX) != defaults()[SR_COLOR_MATRIX].value;
+        const bool behind = p.num(SR_COLOR_MATRIX_BEHIND) != 0;
+        if (behind && !matrix) return;
         int blend = (int)p.num(SR_BLEND_MODE);
         // One drawing operation can carry the opacity itself.
         int parts = !clear(p.color(SR_BACKGROUND_COLOR)) + (l->image || l->picture) + (p.num(SR_BORDER_WIDTH) > 0) +
@@ -679,7 +681,8 @@ struct Renderer {
             // A layer has no color, so a frame finds the opacity there (see begin_fade).
             if (see) paint.setColor4f({opacity, 0, 0, 1}), paint.setBlender(SkBlenders::Arithmetic(0, opacity, 1 - opacity, 0, false));
             sk_sp<SkImageFilter> f;
-            if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
+            if (behind) paint.setBlender(behind_blender(p.get(SR_COLOR_MATRIX).data()));
+            else if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
             if (blur > 0) f = l->blur_mask ? variable_blur((float)blur, l->blur_mask->image, p.bounds(), false, f) : soft_blur((float)blur, turns(), f);
             paint.setImageFilter(std::move(f));
             SkRect b = extent(l, p);

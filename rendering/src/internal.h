@@ -112,6 +112,8 @@ inline SkMatrix sk(SrAffine t) {
 inline SrRect sr(const SkRect &r) { return {{r.x(), r.y()}, {r.width(), r.height()}}; }
 
 void set_blend(SkPaint &, int mode);
+/// Puts what is behind through a 4 x 5 matrix, as much as the drawing covers it.
+sk_sp<SkBlender> behind_blender(const double *matrix);
 bool is_glass_blend(int mode);
 SkSamplingOptions sampling(int filter);
 // Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's

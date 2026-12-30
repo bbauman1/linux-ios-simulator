@@ -7653,6 +7653,21 @@ static void TestLayerContents(void) {
   backdrop.filters = @[ filter(@"colorInvert"), grey ];
   sr_layer_get(backdrop.srLayer, SR_BACKDROP_SATURATION, &sat, 1); NEAR(sat, 1, 0);
   sr_layer_get(backdrop.srLayer, SR_BACKDROP_COLOR_MATRIX, m, 20); NEAR(m[0], -0.2126, 1e-6); NEAR(m[4], 1, 1e-6);
+  // A white view with a vibrant matrix only changes what is behind it, by its alpha: here to half as bright, then half of that.
+  id vibrant = filter(@"vibrantColorMatrix");
+  float dim[20] = {0.5f, 0, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0, 0, 1, 0};
+  [vibrant setValue:[NSValue value:dim withObjCType:@encode(float[20])] forKey:@"inputColorMatrix"];
+  UIImage *(^lit)(CGFloat) = ^(CGFloat alpha) {
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 40)] imageWithActions:^(UIGraphicsImageRendererContext *x) {
+      UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)], *white = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 20, 40)];
+      page.backgroundColor = UIColor.redColor; white.backgroundColor = UIColor.whiteColor; white.alpha = alpha; white.layer.filters = @[ vibrant ];
+      [page addSubview:white];
+      [page.layer renderInContext:x.CGContext];
+    }];
+  };
+  const double red = PixelAt(lit(1), 30 * per, 20 * per, 0);
+  NEAR(PixelAt(lit(1), 10 * per, 20 * per, 0), red / 2, 0.02); NEAR(PixelAt(lit(1), 10 * per, 20 * per, 1), 0.115, 0.13);
+  NEAR(PixelAt(lit(0.5), 10 * per, 20 * per, 0), red * 0.75, 0.02);
   // A blend filter that is turned off does nothing.
   id cut = filter(@"destOut");
   other.layer.compositingFilter = cut; NEAR(Read(other, SR_BLEND_MODE), SR_BLEND_CUT_SIBLINGS, 0);
