@@ -10,15 +10,6 @@
    "on": "d7450ede49ed2937b2ad5d2e3da740d03cb4dd81"
   },
   {
-   "pr": 462,
-   "branch": "ipad/ios27",
-   "sha": "26990695a070081721aae81237e9b38bc070809d",
-   "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
-   "since": 1798661294.6156738,
-   "ok": "26990695a070081721aae81237e9b38bc070809d",
-   "on": "d7450ede49ed2937b2ad5d2e3da740d03cb4dd81"
-  },
-  {
    "pr": 482,
    "branch": "uikit/core",
    "sha": "3277725a3bfaaa9cbce3ab74a686f6fe6f4bcb51",
@@ -322,7 +313,10 @@
   460,
   503,
   503,
-  500
+  500,
+  503,
+  500,
+  462
  ],
  "last": 1000002
 }
