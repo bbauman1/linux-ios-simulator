@@ -65,7 +65,7 @@ for another compiler.
 | ContactsUI | A contact's card, the form for a new contact, `CNContactPickerViewController` for one person | Choosing several people or one of their numbers, editing a saved contact |
 | FoundationModels | Sessions, prompts, options, errors, `@Generable` and `@Guide`, schemas made while the app runs, tools, streams of unfinished answers, transcripts that can be saved, an app's own models. Answers come from what `SIM_LANGUAGE_MODEL` names (see below); without it the model says that this device isn't eligible, and a session throws | Apple's model, adapters, sessions made from a `DynamicProfile` |
 | VisionKit | Both scanners say that they are not supported, as in Apple's simulator | Live Text |
-| CoreBluetooth | Managers report `.unsupported`, as in Apple's simulator | Everything after that |
+| CoreBluetooth | Devices that `SIM_BLUETOOTH` describes are found, connected, read, written and listened to; without it managers report `.unsupported`, as in Apple's simulator | Phones that connect to the app's own peripheral, L2CAP channels |
 | WatchConnectivity | A session that activates without a paired watch | Messages: they fail with `deviceNotPaired` |
 | AppTrackingTransparency, AdSupport | The user is asked, or `SIM_TRACKING=allow|deny` answers. The identifier is all zeros, as in Apple's simulator | |
 | CoreTelephony, MetricKit | A device without a SIM card; reports that never come | |
@@ -308,6 +308,22 @@ Widgets follow their timelines and get new ones when the app calls `WidgetCenter
 `SIM_NFC` holds a tag to the phone: an address, some words, or a file with an NDEF message (`.ndef`), which is written too when the app writes the tag.
 `NFCNDEFReaderSession` and `NFCTagReaderSession` find it as an NTAG216 sticker, and an app can read, write and lock it, or send it the sticker's own commands.
 Messages and records are packed as the NFC Forum's rules say. Without `SIM_NFC` the phone has no reader. Cards for payment, FeliCa and ISO 7816 are never found.
+
+## Bluetooth devices
+
+`SIM_BLUETOOTH` names a JSON file with the devices nearby. `SIM_BLUETOOTH=off` turns Bluetooth off, and `denied` refuses the app.
+
+```json
+{"devices": [{"name": "Strap", "rssi": -48, "manufacturer": "0x4C0001", "services": [
+  {"uuid": "180D", "characteristics": [
+    {"uuid": "2A37", "properties": ["notify"], "notifies": ["0x0048", "0x0049"], "every": 1, "descriptors": {"2901": "Heart Rate"}},
+    {"uuid": "2A39", "properties": ["write", "notify"], "echoes": true}]},
+  {"uuid": "180F", "characteristics": [{"uuid": "2A19", "value": 87}]}]}]}
+```
+
+- A value is bytes (`"0x01FF"`), text, or a number for one byte. `properties` are `read` (the default), `write`, `writeWithoutResponse`, `notify`, `indicate` and `broadcast`.
+- `notifies` are sent in turn, one `every` so many seconds. With `echoes`, what the app writes comes back.
+- A device can also have an `id`, `advertises` (its services, if left out), `serviceData`, and `"connectable": false`, which leaves the app waiting.
 
 ## CarPlay
 

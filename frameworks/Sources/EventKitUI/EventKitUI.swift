@@ -8,15 +8,15 @@ public enum EKEventEditViewAction: Int, Sendable { case canceled, saved, deleted
 public enum EKCalendarChooserSelectionStyle: Int, Sendable { case single, multiple }
 public enum EKCalendarChooserDisplayStyle: Int, Sendable { case allCalendars, writableCalendarsOnly }
 
-@MainActor public protocol EKEventViewDelegate: NSObjectProtocol { func eventViewController(_ controller: EKEventViewController, didCompleteWith action: EKEventViewAction) }
-@MainActor public protocol EKEventEditViewDelegate: NSObjectProtocol {
+@preconcurrency @MainActor public protocol EKEventViewDelegate: NSObjectProtocol { func eventViewController(_ controller: EKEventViewController, didCompleteWith action: EKEventViewAction) }
+@preconcurrency @MainActor public protocol EKEventEditViewDelegate: NSObjectProtocol {
   func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction)
   func eventEditViewControllerDefaultCalendar(forNewEvents controller: EKEventEditViewController) -> EKCalendar
 }
 extension EKEventEditViewDelegate {
   public func eventEditViewControllerDefaultCalendar(forNewEvents controller: EKEventEditViewController) -> EKCalendar { controller.eventStore?.defaultCalendarForNewEvents ?? EKCalendar(for: .event, eventStore: controller.eventStore ?? EKEventStore()) }
 }
-@MainActor @objc public protocol EKCalendarChooserDelegate: NSObjectProtocol {
+@preconcurrency @MainActor @objc public protocol EKCalendarChooserDelegate: NSObjectProtocol {
   @objc optional func calendarChooserSelectionDidChange(_ calendarChooser: EKCalendarChooser)
   @objc optional func calendarChooserDidFinish(_ calendarChooser: EKCalendarChooser)
   @objc optional func calendarChooserDidCancel(_ calendarChooser: EKCalendarChooser)
@@ -53,7 +53,7 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
 // MARK: One event
 
 /// Shows an event. It belongs in a navigation controller, or is presented in one.
-@MainActor open class EKEventViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, EKEventEditViewDelegate {
+@preconcurrency @MainActor open class EKEventViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, EKEventEditViewDelegate {
   open weak var delegate: (any EKEventViewDelegate)?
   open var event: EKEvent! { didSet { if isViewLoaded { show() } } }
   open var allowsEditing = false { didSet { if isViewLoaded { show() } } }
@@ -111,7 +111,7 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
 // MARK: Adding and changing
 
 /// A form for a new event, or for `event`. It is presented, and doesn't leave by itself: the delegate dismisses it.
-@MainActor open class EKEventEditViewController: UINavigationController {
+@preconcurrency @MainActor open class EKEventEditViewController: UINavigationController {
   open weak var editViewDelegate: (any EKEventEditViewDelegate)?
   open var eventStore: EKEventStore! = EKEventStore()
   open var event: EKEvent?
@@ -228,7 +228,7 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
 // MARK: Calendars
 
 /// A list of calendars with check marks. It belongs in a navigation controller.
-@MainActor open class EKCalendarChooser: UIViewController, UITableViewDataSource, UITableViewDelegate {
+@preconcurrency @MainActor open class EKCalendarChooser: UIViewController, UITableViewDataSource, UITableViewDelegate {
   open weak var delegate: (any EKCalendarChooserDelegate)?
   public let selectionStyle: EKCalendarChooserSelectionStyle
   open var showsDoneButton = false { didSet { buttons() } }

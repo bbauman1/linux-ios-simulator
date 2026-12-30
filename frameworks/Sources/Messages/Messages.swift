@@ -7,7 +7,7 @@
 func _missing<T>(_ what: String = #function) -> T { fatalError("Messages: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-@MainActor public protocol MSStickerBrowserViewDataSource: NSObjectProtocol {
+@preconcurrency @MainActor public protocol MSStickerBrowserViewDataSource: NSObjectProtocol {
   func numberOfStickers(in stickerBrowserView: MSStickerBrowserView) -> Int
   func stickerBrowserView(_ stickerBrowserView: MSStickerBrowserView, stickerAt index: Int) -> MSSticker
 }
@@ -25,7 +25,7 @@ public enum MSMessagesAppPresentationContext: UInt, Sendable {
   case media = 1
   case messages = 0
 }
-@MainActor public protocol MSMessagesAppTranscriptPresentation: NSObjectProtocol {
+@preconcurrency @MainActor public protocol MSMessagesAppTranscriptPresentation: NSObjectProtocol {
   func contentSizeThatFits(_ a: CGSize) -> CGSize
   var messageCornerRadius: CGFloat { get }
   var messageTintColor: UIColor? { get }

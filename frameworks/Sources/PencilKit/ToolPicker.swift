@@ -1,6 +1,6 @@
 import UIKit
 
-@MainActor public protocol PKToolPickerObserver: NSObjectProtocol {
+@preconcurrency @MainActor public protocol PKToolPickerObserver: NSObjectProtocol {
   func toolPickerSelectedToolItemDidChange(_ toolPicker: PKToolPicker)
   func toolPickerSelectedToolDidChange(_ toolPicker: PKToolPicker)
   func toolPickerIsRulerActiveDidChange(_ toolPicker: PKToolPicker)
@@ -21,7 +21,7 @@ extension PKCanvasView: PKToolPickerObserver {
 
 // MARK: Items
 
-@MainActor open class PKToolPickerItem: NSObject {
+@preconcurrency @MainActor open class PKToolPickerItem: NSObject {
   public let identifier: String
   init(_ identifier: String) { self.identifier = identifier }
   open var tool: (any PKTool)? { nil }
@@ -30,7 +30,7 @@ extension PKCanvasView: PKToolPickerObserver {
   var range: ClosedRange<CGFloat>? { nil }
   var label: String { "" }
 }
-@MainActor open class PKToolPickerInkingItem: PKToolPickerItem {
+@preconcurrency @MainActor open class PKToolPickerInkingItem: PKToolPickerItem {
   open var inkingTool: PKInkingTool
   open var allowsColorSelection = true
   public init(type: PKInkingTool.InkType, color: UIColor = .black, width: CGFloat? = nil, azimuth: CGFloat? = nil, identifier: String? = nil) { inkingTool = PKInkingTool(type, color: color, width: width, azimuth: azimuth ?? 0); super.init(identifier ?? type.rawValue) }
@@ -40,7 +40,7 @@ extension PKCanvasView: PKToolPickerObserver {
   override var range: ClosedRange<CGFloat>? { inkingTool.inkType.validWidthRange }
   override var label: String { switch inkingTool.inkType { case .pen: "Pen"; case .pencil: "Pencil"; case .marker: "Marker"; case .monoline: "Monoline"; case .fountainPen: "Fountain Pen"; case .watercolor: "Watercolor Brush"; case .crayon: "Crayon"; case .reed: "Reed Pen" } }
 }
-@MainActor open class PKToolPickerEraserItem: PKToolPickerItem {
+@preconcurrency @MainActor open class PKToolPickerEraserItem: PKToolPickerItem {
   open var eraserTool: PKEraserTool
   public init(type: PKEraserTool.EraserType) { eraserTool = PKEraserTool(type); super.init("com.apple.eraser") }
   public init(type: PKEraserTool.EraserType, width: CGFloat) { eraserTool = PKEraserTool(type, width: width); super.init("com.apple.eraser") }
@@ -49,11 +49,11 @@ extension PKCanvasView: PKToolPickerObserver {
   override var range: ClosedRange<CGFloat>? { eraserTool.eraserType == .vector ? nil : 5...80 }
   override var label: String { "Eraser" }
 }
-@MainActor open class PKToolPickerLassoItem: PKToolPickerItem { public init() { super.init("com.apple.lasso") }; public let lassoTool = PKLassoTool(); open override var tool: (any PKTool)? { lassoTool }; override var label: String { "Lasso" } }
-@MainActor open class PKToolPickerRulerItem: PKToolPickerItem { public init() { super.init("com.apple.ruler") }; override var label: String { "Ruler" } }
+@preconcurrency @MainActor open class PKToolPickerLassoItem: PKToolPickerItem { public init() { super.init("com.apple.lasso") }; public let lassoTool = PKLassoTool(); open override var tool: (any PKTool)? { lassoTool }; override var label: String { "Lasso" } }
+@preconcurrency @MainActor open class PKToolPickerRulerItem: PKToolPickerItem { public init() { super.init("com.apple.ruler") }; override var label: String { "Ruler" } }
 /// Writes text by hand, with an Apple Pencil
-@MainActor open class PKToolPickerScribbleItem: PKToolPickerItem { public init() { super.init("com.apple.handwriting") }; override var label: String { "Scribble" } }
-@MainActor open class PKToolPickerCustomItem: PKToolPickerItem {
+@preconcurrency @MainActor open class PKToolPickerScribbleItem: PKToolPickerItem { public init() { super.init("com.apple.handwriting") }; override var label: String { "Scribble" } }
+@preconcurrency @MainActor open class PKToolPickerCustomItem: PKToolPickerItem {
   @MainActor public struct Configuration {
     public var identifier: String, name: String, defaultColor = UIColor.black, allowsColorSelection = true, defaultWidth: CGFloat = 1, widthVariants: [CGFloat: UIImage] = [:]
     public var imageProvider: ((PKToolPickerCustomItem) -> UIImage)?, viewControllerProvider: ((PKToolPickerCustomItem) -> UIViewController)?
@@ -73,7 +73,7 @@ extension PKCanvasView: PKToolPickerObserver {
 // MARK: Picker
 
 /// Shows while the responder that it belongs to has the keyboard's attention, at the bottom of that responder's window
-@MainActor open class PKToolPicker: NSObject {
+@preconcurrency @MainActor open class PKToolPicker: NSObject {
   private static var all: [Weak] = []
   private struct Weak { weak var picker: PKToolPicker? }
   private struct Wish { weak var responder: UIResponder?; var shows: Bool }

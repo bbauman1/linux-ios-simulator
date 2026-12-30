@@ -13,7 +13,7 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension CBCentralManager {
-  public static func supports(_ a: CBCentralManager.Feature) -> Bool { _idle(); return false }
+  public static func supports(_ a: CBCentralManager.Feature) -> Bool { false }
   public func registerForConnectionEvents(options: [CBConnectionEventMatchingOption : Any]? = nil) { _idle() }
 }
 extension CBCentralManager { public struct Feature: OptionSet, @unchecked Sendable {
@@ -40,33 +40,17 @@ public enum CBCentralManagerState: Int, Sendable {
   case unknown = 0
   case unsupported = 2
 }
-extension CBCentralManagerDelegate {
-  public func centralManager(_ a: CBCentralManager, connectionEventDidOccur: CBConnectionEvent, for c: CBPeripheral) {  }
-  public func centralManager(_ a: CBCentralManager, didUpdateANCSAuthorizationFor: CBPeripheral) {  }
-  public func centralManager(_ a: CBCentralManager, didDisconnectPeripheral: CBPeripheral, timestamp: CFAbsoluteTime, isReconnecting: Bool, error: (any Error)?) {  }
-}
-extension CBPeripheral {
-  public func discoverIncludedServices(_ a: [CBUUID]?, for b: CBService) { _idle() }
-  public func writeValue(_ a: Data, for b: CBDescriptor) { _idle() }
-  public func cancelChannelSoundingSession() { _idle() }
-  public func startChannelSoundingSession(_ a: CBChannelSoundingSessionConfiguration) { _idle() }
-}
 open class CBL2CAPChannel: NSObject, @unchecked Sendable {
   open var inputStream: InputStream! = nil
   open var outputStream: OutputStream! = nil
   open var peer: CBPeer! = nil
-}
-extension CBPeripheralDelegate {
-  public func peripheral(_ a: CBPeripheral, didDiscoverIncludedServicesFor: CBService, error: (any Error)?) {  }
-  public func peripheralDidUpdateRSSI(_ a: CBPeripheral, error: (any Error)?) {  }
-  public func peripheral(_ a: CBPeripheral, didOpen: CBL2CAPChannel?, error: (any Error)?) {  }
-  public func peripheral(_ a: CBPeripheral, didCompleteChannelSoundingSession: (any Error)?) {  }
-  public func peripheral(_ a: CBPeripheral, didReceive: CBChannelSoundingProcedureResults?, error: (any Error)?) {  }
+  open var psm: CBL2CAPPSM = 0
 }
 extension CBPeripheralManager {
-  public static func authorizationStatus() -> CBPeripheralManagerAuthorizationStatus { _idle(); return .notDetermined }
+  public static func authorizationStatus() -> CBPeripheralManagerAuthorizationStatus { CBPeripheralManagerAuthorizationStatus(rawValue: CBManager.authorization.rawValue)! }
   public func setDesiredConnectionLatency(_ a: CBPeripheralManagerConnectionLatency, for b: CBCentral) { _idle() }
   public func publishL2CAPChannel(withEncryption: Bool) { _idle() }
+  public func unpublishL2CAPChannel(_ a: CBL2CAPPSM) { _idle() }
 }
 public enum CBPeripheralManagerAuthorizationStatus: Int, Sendable {
   case notDetermined
@@ -115,6 +99,14 @@ extension CBError {
   public static var connectionLimitReached: CBError.Code { .connectionLimitReached }
   public static var operationNotSupported: CBError.Code { .operationNotSupported }
   public static var unknownDevice: CBError.Code { .unknownDevice }
+  public static var peerRemovedPairingInformation: CBError.Code { .peerRemovedPairingInformation }
+  public static var encryptionTimedOut: CBError.Code { .encryptionTimedOut }
+  public static var tooManyLEPairedDevices: CBError.Code { .tooManyLEPairedDevices }
+  public static var leGattExceededBackgroundNotificationLimit: CBError.Code { .leGattExceededBackgroundNotificationLimit }
+  public static var leGattNearBackgroundNotificationLimit: CBError.Code { .leGattNearBackgroundNotificationLimit }
+  public static var channelSoundingConfigurationFailed: CBError.Code { .channelSoundingConfigurationFailed }
+  public static var channelSoundingProcedureFailed: CBError.Code { .channelSoundingProcedureFailed }
+  public static var unkownDevice: CBError.Code { .unkownDevice }
 }
 extension CBATTError {
   public static var success: CBATTError.Code { .success }
