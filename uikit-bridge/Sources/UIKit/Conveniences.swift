@@ -29,14 +29,7 @@ extension UIImage {
     }
     public var ciImage: CIImage? { nil }
     // Images are decoded when they are made
-    public func preparingForDisplay() -> UIImage? { self }
-    public func prepareForDisplay(completionHandler: @escaping @Sendable (UIImage?) -> Void) { DispatchQueue.global().async { completionHandler(self) } }
     public func byPreparingForDisplay() async -> UIImage? { self }
-    public func preparingThumbnail(of size: CGSize) -> UIImage? {
-        let format = UIGraphicsImageRendererFormat(); format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { _ in draw(in: CGRect(origin: .zero, size: size)) }
-    }
-    public func prepareThumbnail(of size: CGSize, completionHandler: @escaping @Sendable (UIImage?) -> Void) { DispatchQueue.global().async { completionHandler(self.preparingThumbnail(of: size)) } }
     public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
