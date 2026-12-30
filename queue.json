@@ -62,6 +62,13 @@
    "sha": "73f360d166cef54d42742456e33431a5460cad6b",
    "title": "Build only the rows of long lists that are near the screen",
    "since": 1798617239.2778578
+  },
+  {
+   "pr": 308,
+   "branch": "rendering/engine",
+   "sha": "d04b85fbdddc4a956de4140cd5289ee3a2362715",
+   "title": "Work out only some rows of large, soft shader effects",
+   "since": 1798617415.9439397
   }
  ],
  "refused": {},
