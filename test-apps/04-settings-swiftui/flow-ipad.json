@@ -1,0 +1,18 @@
+{
+  "scenarios": [
+    {"steps": [
+      {"shot": "initial"},
+      {"tapLabel": "Dark"},
+      {"wait": 0.5},
+      {"tapLabel": "Increment"},
+      {"wait": 0.5},
+      {"shot": "changed"},
+      {"tap": "reset"},
+      {"wait": 1},
+      {"shot": "reset-alert"}
+    ]},
+    {"args": ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"], "steps": [
+      {"shot": "accessibility-text-size"}
+    ]}
+  ]
+}
