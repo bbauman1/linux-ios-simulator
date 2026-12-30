@@ -92,11 +92,19 @@ static SIMTransitionCoordinator *gCoordinator;
 // The bubble. Measured on iOS 18.0: corners of 13 points and an arrow 13 points high.
 static const CGFloat kArrow = 13;
 static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
+@implementation UIPopoverBackgroundView
++ (UIEdgeInsets)contentViewInsets { [NSException raise:NSInternalInconsistencyException format:@"%@ must implement +contentViewInsets", self]; return UIEdgeInsetsZero; }
++ (CGFloat)arrowHeight { [NSException raise:NSInternalInconsistencyException format:@"%@ must implement +arrowHeight", self]; return 0; }
++ (CGFloat)arrowBase { [NSException raise:NSInternalInconsistencyException format:@"%@ must implement +arrowBase", self]; return 0; }
++ (BOOL)wantsDefaultContentAppearance { return YES; }
+@end
+
 @interface _UIPopoverView : UIView
 @property(nonatomic) UIPopoverArrowDirection arrow;
 @property(nonatomic) CGFloat tip;  // where the arrow points, along its edge
 @property(nonatomic) UIColor *fill;
 @property(nonatomic) UIView *content;
+@property(nonatomic) UIPopoverBackgroundView *custom;  // the app draws the bubble
 @end
 @implementation _UIPopoverView { SIMGlassView *_glass; UIView *_shadow, *_plate, *_nook, *_tip45; CAShapeLayer *_hole, *_clip; }
 - (instancetype)init {
@@ -123,13 +131,21 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   }
   return self;
 }
-- (void)setContent:(UIView *)c { _content = c; c.layer.mask = _clip; [self addSubview:c]; }
+- (void)setContent:(UIView *)c { _content = c; if (!_custom) c.layer.mask = _clip; [self addSubview:c]; }
 // A bubble with a colour of its own hides its glass.
-- (void)setShownPart:(CGFloat)a { if (_glass) { _glass.alpha = _content.alpha = a; _plate.alpha = _nook.alpha = a; } else self.alpha = a; }
+- (void)setShownPart:(CGFloat)a { if (_glass && !_custom) { _glass.alpha = _content.alpha = a; _plate.alpha = _nook.alpha = a; } else self.alpha = a; }
 - (void)simMaterial { if (_glass) { _glass.hidden = _fill != nil; _shadow.hidden = _plate.hidden = !_fill; } for (UIView *v in @[ _plate, _tip45 ]) { v.backgroundColor = _fill; if (!_glass) SIMSetMaterial(v.layer, SR_MATERIAL_REGULAR, self.traitCollection, !_fill); } }
 - (void)didMoveToWindow { [super didMoveToWindow]; [self simMaterial]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
 - (void)setFill:(UIColor *)f { _fill = f; [self simMaterial]; }
+- (void)setCustom:(UIPopoverBackgroundView *)v {
+  if (v == _custom) return;
+  [_custom removeFromSuperview];
+  _custom = v;
+  if (v) [self insertSubview:v atIndex:0];
+  [_shadow removeFromSuperview]; [_plate removeFromSuperview]; [_nook removeFromSuperview]; [_glass removeFromSuperview];
+  _content.layer.mask = nil;
+}
 - (UIEdgeInsets)room { return UIEdgeInsetsMake(_arrow == UIPopoverArrowDirectionUp ? kArrow : 0, _arrow == UIPopoverArrowDirectionLeft ? kArrow : 0, _arrow == UIPopoverArrowDirectionDown ? kArrow : 0, _arrow == UIPopoverArrowDirectionRight ? kArrow : 0); }
 - (UIBezierPath *)outline:(CGFloat)overlap {
   CGRect b = UIEdgeInsetsInsetRect(self.bounds, self.room);
@@ -155,6 +171,17 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
+  if (_custom) {
+    CGFloat a = [_custom.class arrowHeight];
+    UIEdgeInsets i = [_custom.class contentViewInsets];
+    if (_arrow == UIPopoverArrowDirectionUp) i.top += a; else if (_arrow == UIPopoverArrowDirectionDown) i.bottom += a;
+    else if (_arrow == UIPopoverArrowDirectionLeft) i.left += a; else i.right += a;
+    _custom.frame = self.bounds;
+    _custom.arrowDirection = _arrow;
+    _custom.arrowOffset = _tip - (_arrow == UIPopoverArrowDirectionUp || _arrow == UIPopoverArrowDirectionDown ? self.bounds.size.width : self.bounds.size.height) / 2;
+    _content.frame = UIEdgeInsetsInsetRect(self.bounds, i);
+    return;
+  }
   CGRect all = self.bounds, b = UIEdgeInsetsInsetRect(all, self.room);
   _shadow.frame = _content.frame = all;
   if (_glass) _content.frame = b;  // on iOS 27 the arrow is no room for contents
@@ -428,26 +455,33 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   CGRect room = UIEdgeInsetsInsetRect(_stage.bounds, UIEdgeInsetsMake(MAX(m.top, s.top), MAX(m.left, s.left), MAX(m.bottom, s.bottom), MAX(m.right, s.right)));
   CGSize z = _shown.preferredContentSize;
   if (z.width <= 0 || z.height <= 0) z = CGSizeMake(z.width > 0 ? z.width : 320, z.height > 0 ? z.height : 480);
+  Class own = c.popoverBackgroundViewClass;
+  CGFloat point = own ? [own arrowHeight] : kArrow;
+  if (own) {
+    UIEdgeInsets i = [own contentViewInsets];
+    z.width += i.left + i.right; z.height += i.top + i.bottom;
+    if (![v.custom isKindOfClass:own]) v.custom = [[own alloc] initWithFrame:CGRectZero];
+  }
   CGFloat space[4] = {CGRectGetMaxY(room) - CGRectGetMaxY(from), CGRectGetMinY(from) - CGRectGetMinY(room), CGRectGetMaxX(room) - CGRectGetMaxX(from), CGRectGetMinX(from) - CGRectGetMinX(room)};
   // On the roomier side above or below; beside only if neither takes it whole.
   UIPopoverArrowDirection ok = c.permittedArrowDirections & UIPopoverArrowDirectionAny ?: UIPopoverArrowDirectionAny;
   int side = -1, order[4] = {space[0] > space[1] ? 0 : 1, space[0] > space[1] ? 1 : 0, space[2] >= space[3] ? 2 : 3, space[2] >= space[3] ? 3 : 2};
-  for (int i = 0; i < 4 && side < 0; i++) { int d = order[i]; if ((ok >> d & 1) && space[d] >= (d < 2 ? z.height : z.width) + kArrow) side = d; }
+  for (int i = 0; i < 4 && side < 0; i++) { int d = order[i]; if ((ok >> d & 1) && space[d] >= (d < 2 ? z.height : z.width) + point) side = d; }
   for (int i = 0; i < 4 && side < 0; i++) if (ok >> order[i] & 1) side = order[i];
   BOOL tall = side < 2;
-  z.width = MIN(z.width, tall ? room.size.width : MAX(60, space[side] - kArrow));
-  z.height = MIN(z.height, tall ? MAX(60, space[side] - kArrow) : room.size.height);
+  z.width = MIN(z.width, tall ? room.size.width : MAX(60, space[side] - point));
+  z.height = MIN(z.height, tall ? MAX(60, space[side] - point) : room.size.height);
   CGPoint mid = CGPointMake(CGRectGetMidX(from), CGRectGetMidY(from));
   CGRect r;
-  if (tall) r = CGRectMake(floor(MAX(CGRectGetMinX(room), MIN(mid.x - z.width / 2, CGRectGetMaxX(room) - z.width))), side == 0 ? CGRectGetMaxY(from) : CGRectGetMinY(from) - z.height - kArrow, z.width, z.height + kArrow);
-  else r = CGRectMake(side == 2 ? CGRectGetMaxX(from) : CGRectGetMinX(from) - z.width - kArrow, floor(MAX(CGRectGetMinY(room), MIN(mid.y - z.height / 2, CGRectGetMaxY(room) - z.height))), z.width + kArrow, z.height);
+  if (tall) r = CGRectMake(floor(MAX(CGRectGetMinX(room), MIN(mid.x - z.width / 2, CGRectGetMaxX(room) - z.width))), side == 0 ? CGRectGetMaxY(from) : CGRectGetMinY(from) - z.height - point, z.width, z.height + point);
+  else r = CGRectMake(side == 2 ? CGRectGetMaxX(from) : CGRectGetMinX(from) - z.width - point, floor(MAX(CGRectGetMinY(room), MIN(mid.y - z.height / 2, CGRectGetMaxY(room) - z.height))), z.width + point, z.height);
   v.arrow = c.arrowDirection = 1 << side;
   CGFloat edge = Bubble() + 15.5, along = tall ? z.width : z.height;
   v.tip = MAX(MIN(edge, along / 2), MIN(ceil(tall ? mid.x - r.origin.x : mid.y - r.origin.y), MAX(along - edge, along / 2)));
   v.fill = c.backgroundColor;
   v.transform = CGAffineTransformIdentity;
   v.frame = r;
-  if (!Glass()) _shown.view.simBarInsets = v.room;
+  if (!Glass()) _shown.view.simBarInsets = own ? UIEdgeInsetsZero : v.room;
   [v setNeedsLayout];
   [v layoutIfNeeded];
 }

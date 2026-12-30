@@ -153,7 +153,16 @@ static id<UIKeyInput> Keys(void) { id r = UIApplication.sharedApplication.simFir
 - (BOOL)respondsToSelector:(SEL)s { return [super respondsToSelector:s] || [(id)Keys() respondsToSelector:s]; }
 - (void)forwardInvocation:(NSInvocation *)i { [i invokeWithTarget:Keys()]; }
 @end
+@implementation UILexiconEntry
+- (instancetype)init { if ((self = [super init])) { _documentText = @""; _userInput = @""; } return self; }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+@implementation UILexicon
+- (instancetype)init { if ((self = [super init])) _entries = @[]; return self; }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
 @implementation UIInputViewController { SIMDocumentProxy *_proxy; }
+- (void)requestSupplementaryLexiconWithCompletion:(void (^)(UILexicon *))done { dispatch_async(dispatch_get_main_queue(), ^{ done([UILexicon new]); }); }
 - (void)loadView { self.view = [[UIInputView alloc] initWithFrame:CGRectZero inputViewStyle:UIInputViewStyleKeyboard]; }
 - (UIInputView *)inputView { UIView *v = self.view; return [v isKindOfClass:UIInputView.class] ? (UIInputView *)v : nil; }
 - (void)setInputView:(UIInputView *)v { self.view = v; }

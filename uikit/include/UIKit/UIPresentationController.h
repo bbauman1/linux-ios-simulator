@@ -159,6 +159,19 @@ typedef NS_OPTIONS(NSUInteger, UIPopoverArrowDirection) {
 @optional
 - (void)prepareForPopoverPresentation:(UIPopoverPresentationController *)popoverPresentationController;
 @end
+@protocol UIPopoverBackgroundViewMethods
++ (CGFloat)arrowBase;
++ (CGFloat)arrowHeight;
++ (UIEdgeInsets)contentViewInsets;
+@end
+/// Subclasses draw a popover's bubble with its arrow, and implement the three class methods.
+@interface UIPopoverBackgroundView : UIView <UIPopoverBackgroundViewMethods>
+/// From the middle of the view to the middle of the arrow.
+@property(nonatomic) CGFloat arrowOffset;
+@property(nonatomic) UIPopoverArrowDirection arrowDirection;
+/// Kept; contents get no inner shadow or rounded corners either way.
+@property(class, nonatomic, readonly) BOOL wantsDefaultContentAppearance;
+@end
 /// On an iPhone a popover becomes a sheet unless the delegate's adaptivePresentationStyle... returns UIModalPresentationNone.
 @interface UIPopoverPresentationController : UIPresentationController
 @property(nullable, nonatomic, weak) id<UIPopoverPresentationControllerDelegate> delegate;
@@ -172,6 +185,8 @@ typedef NS_OPTIONS(NSUInteger, UIPopoverArrowDirection) {
 @property(nullable, nonatomic, copy) NSArray<UIView *> *passthroughViews;
 @property(nullable, nonatomic, copy) UIColor *backgroundColor;
 @property(nonatomic) UIEdgeInsets popoverLayoutMargins;
+/// Draws the bubble in place of the system's: a subclass of UIPopoverBackgroundView.
+@property(nullable, nonatomic, strong) Class<UIPopoverBackgroundViewMethods> popoverBackgroundViewClass;
 @property(nonatomic, readonly, strong) UISheetPresentationController *adaptiveSheetPresentationController;
 @end
 

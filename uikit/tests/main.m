@@ -4350,6 +4350,71 @@ static void TestTicksAndBadges(NSString *dir) {
 @implementation Zoomed
 - (UIView *)viewForZoomingInScrollView:(UIScrollView *)s { return page; }
 @end
+@interface TestBubble : UIPopoverBackgroundView
+@end
+@implementation TestBubble { UIPopoverArrowDirection _way; CGFloat _off; }
++ (CGFloat)arrowBase { return 30; }
++ (CGFloat)arrowHeight { return 20; }
++ (UIEdgeInsets)contentViewInsets { return UIEdgeInsetsMake(5, 6, 7, 8); }
+- (UIPopoverArrowDirection)arrowDirection { return _way; }
+- (void)setArrowDirection:(UIPopoverArrowDirection)d { _way = d; }
+- (CGFloat)arrowOffset { return _off; }
+- (void)setArrowOffset:(CGFloat)o { _off = o; }
+- (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) self.backgroundColor = UIColor.orangeColor; return self; }
+@end
+@interface TestBubbleHost : UIViewController <UIPopoverPresentationControllerDelegate>
+@end
+@implementation TestBubbleHost
+- (UIModalPresentationStyle)adaptivePresentationStyleForPresentationController:(UIPresentationController *)c { return UIModalPresentationNone; }
+@end
+static void TestPromptAndBubble(NSString *dir) {
+  UIWindow *w = UIApplication.sharedApplication.keyWindow;
+  UIViewController *was = w.rootViewController;
+  TestBubbleHost *page = [TestBubbleHost new];
+  page.view.backgroundColor = UIColor.whiteColor;
+  page.title = @"Inbox";
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  w.rootViewController = n;
+  SIMHostAdvance(0.2);
+  CGFloat plain = n.navigationBar.bounds.size.height, safe = page.view.safeAreaInsets.top;
+  page.navigationItem.prompt = @"Choose a message to forward";
+  SIMHostAdvance(0.2);
+  CHECK(n.navigationBar.bounds.size.height == plain + 30);
+  CHECK(fabs(page.view.safeAreaInsets.top - safe - 30) < 0.01);
+  NSDictionary *line = SIMHostFindElement(@"Choose a message to forward");
+  CHECK(line != nil);
+  CHECK(Center(@"Choose a message to forward").y < Center(@"Inbox").y);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"prompt.png"]);
+  page.navigationItem.prompt = nil;
+  SIMHostAdvance(0.2);
+  CHECK(n.navigationBar.bounds.size.height == plain);
+  CHECK(SIMHostFindElement(@"Choose a message to forward") == nil);
+
+  UIViewController *inside = [UIViewController new];
+  inside.view.backgroundColor = UIColor.cyanColor;
+  inside.preferredContentSize = CGSizeMake(200, 100);
+  inside.modalPresentationStyle = UIModalPresentationPopover;
+  UIPopoverPresentationController *p = inside.popoverPresentationController;
+  p.delegate = page; p.sourceView = page.view; p.sourceRect = CGRectMake(40, 300, 40, 40);
+  p.permittedArrowDirections = UIPopoverArrowDirectionUp;
+  p.popoverBackgroundViewClass = TestBubble.class;
+  [page presentViewController:inside animated:YES completion:nil];
+  SIMHostAdvance(0.6);
+  TestBubble *b = nil;
+  for (UIView *v in inside.view.superview.subviews) if ([v isKindOfClass:TestBubble.class]) b = (id)v;
+  CHECK(b != nil);
+  CHECK(b.arrowDirection == UIPopoverArrowDirectionUp);
+  CGRect all = [b convertRect:b.bounds toView:nil], in = [inside.view convertRect:inside.view.bounds toView:nil];
+  CHECK(CGSizeEqualToSize(in.size, CGSizeMake(200, 100)));
+  CHECK(in.origin.x == all.origin.x + 6 && in.origin.y == all.origin.y + 25);
+  CHECK(all.size.width == 214 && all.size.height == 132);
+  CHECK(fabs(CGRectGetMidX(all) + b.arrowOffset - 60) < 1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"own-bubble.png"]);
+  [page dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.3);
+  w.rootViewController = was;
+  SIMHostAdvance(0.1);
+}
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
 static void TestBanners(NSString *dir) {
   UIView *root = FreshRoot();
@@ -5714,7 +5779,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "documents")) TestDocuments();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
-        if (!strcmp(argv[3], "banners")) TestBanners(dir);
+        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestPromptAndBubble(dir); }
         if (!strcmp(argv[3], "lists")) TestTextLists();
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
@@ -5750,7 +5815,7 @@ int main(int argc, char **argv) {
     TestPeeking(dir);
     TestControlMenus();
     TestLayerKinds(dir);
-    TestBanners(dir);
+    TestBanners(dir); TestPromptAndBubble(dir);
     TestTextLists();
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
     TestMoreTabs(dir);
