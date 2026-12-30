@@ -5,7 +5,7 @@ import Metal
 // and gives the gradient of its source. The state that the layer left behind says where its result lay.
 
 open class MPSNNGradientState: MPSState {
-  var frame: Frame?, source = (0, 0, 0), images: [MPSImage] = [], offsets: [MPSOffset] = [], shift = (0, 0)
+  var frame: Frame?, source = (0, 0, 0), images: [MPSImage] = [], offsets: [MPSOffset] = [], shift = (0, 0), aligned = false
 }
 open class MPSNNBinaryGradientState: MPSNNGradientState {}
 open class MPSNNMultiaryGradientState: MPSNNGradientState {}
@@ -537,10 +537,9 @@ public final class MPSCNNDropoutGradient: MPSCNNGradientKernel {
 open class MPSCNNUpsamplingGradient: MPSCNNGradientKernel {
   public let scaleFactorX: Double, scaleFactorY: Double
   let smooth: Bool
-  var align = false
   init(_ d: any MTLDevice, _ x: Int, _ y: Int, _ smooth: Bool) { scaleFactorX = Double(x); scaleFactorY = Double(y); self.smooth = smooth; super.init(device: d) }
   override func back(_ t: MPSState) -> Back {
-    let sx = Float(scaleFactorX), sy = Float(scaleFactorY), smooth = smooth, align = align
+    let sx = Float(scaleFactorX), sy = Float(scaleFactorY), smooth = smooth, align = (t as? MPSNNGradientState)?.aligned ?? false
     return { g, s, f in
       var o = Tensor.like(s)
       func from(_ i: Int, _ scale: Float, _ size: Int, _ whole: Int) -> Float { align && scale != 2 && whole > 1 ? Float(i) * Float(size - 1) / Float(whole - 1) : Float(i) / scale }

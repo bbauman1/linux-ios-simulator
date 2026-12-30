@@ -57,14 +57,14 @@ static inline TMSampler cm_make_sampler(uint32_t s, uint32_t t, uint32_t r, uint
 
 // Drawing
 static inline void cm_target(TMDraw *d, uint32_t k, const TMTexture *t, uint32_t level, uint32_t slice) {
-  for (uint32_t s = 0; s < d->samples; s++) d->targets[k].planes[s] = cm_picture(t, level, slice * d->samples + s);
+  for (uint32_t s = 0; s < d->samples; s++) d->targets[k].planes[s] = cm_picture(t, level, slice * d->samples + s), d->targets[k].planes[s].slice *= d->samples;  // the samples of a layer lie together
 }
 static inline void cm_depth(TMDraw *d, const TMTexture *t, uint32_t level, uint32_t slice, uint8_t pixel) {
-  for (uint32_t s = 0; s < d->samples; s++) { TMTexture p = cm_picture(t, level, slice * d->samples + s); d->depth[s] = p.bytes[0], d->depthStride = p.stride[0], d->depthSlice = p.slice; }
+  for (uint32_t s = 0; s < d->samples; s++) { TMTexture p = cm_picture(t, level, slice * d->samples + s); d->depth[s] = p.bytes[0], d->depthStride = p.stride[0], d->depthSlice = p.slice * d->samples; }
   d->depthPixel = pixel;
 }
 static inline void cm_stencil(TMDraw *d, const TMTexture *t, uint32_t level, uint32_t slice, uint8_t pixel) {
-  for (uint32_t s = 0; s < d->samples; s++) { TMTexture p = cm_picture(t, level, slice * d->samples + s); d->stencil[s] = p.bytes[0], d->stencilStride = p.stride[0], d->stencilSlice = p.slice; }
+  for (uint32_t s = 0; s < d->samples; s++) { TMTexture p = cm_picture(t, level, slice * d->samples + s); d->stencil[s] = p.bytes[0], d->stencilStride = p.stride[0], d->stencilSlice = p.slice * d->samples; }
   d->stencilPixel = pixel, d->stencilAt = pixel == 8 ? 4 : 0;
 }
 static inline void cm_clear(TMDraw *d, uint32_t k, const double color[4]) {

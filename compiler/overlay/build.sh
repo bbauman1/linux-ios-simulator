@@ -47,12 +47,13 @@ clang -fPIC -c "$here/Foundation/forwarding.S" -o "$out/forwarding.o"
 # SimDarwin, which Foundation brings along: "import Foundation" is enough for the C library on Apple's systems.
 D=$here/../../frameworks inc=$out/include/SimDarwin
 mkdir -p "$inc" "$out/darwin/include" "$out/tmp"; cp -r "$D"/modules/darwin/include/{Darwin.h,libkern,mach,sys} "$inc/"
-sed -i '/XATTR_CREATE\|XATTR_REPLACE/d' "$inc/Darwin.h" # As macros they would break glibc's own header, so Darwin/Files.swift has them.
+sed -i '/XATTR_CREATE\|XATTR_REPLACE/d' "$inc/Darwin.h" # As macros they would break glibc's own header, so include/sys/xattr.h has them.
 printf 'module SimDarwin [system] {\n  header "Darwin.h"\n  header "statfs.h"\n}\n' > "$inc/module.modulemap"
 cp "$here/Darwin/statfs.h" "$inc/"
 clang -O2 -fPIC -I "$D/modules" -c "$D/Sources/Darwin/darwin.c" -o "$out/tmp/darwin.o"
 clang -O2 -fPIC -c "$here/Darwin/stat.c" -o "$out/tmp/stat.o"
-sed 's/@_exported import Darwin/@_exported import SimDarwin/' "$D/Sources/Darwin/Darwin.swift" > "$out/tmp/SimDarwin.swift"
+# sys/xattr.h gives code in C and Swift Apple's XATTR_CREATE and XATTR_REPLACE.
+sed '/^public var XATTR_\(CREATE\|REPLACE\)/d; s/@_exported import Darwin/@_exported import SimDarwin/' "$D/Sources/Darwin/Darwin.swift" > "$out/tmp/SimDarwin.swift"
 build SimDarwin -import-underlying-module "$out/tmp/SimDarwin.swift" "$here"/Darwin/*.swift "$out"/tmp/{darwin,stat}.o
 sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules/darwin/include/module.modulemap" > "$out/darwin/include/module.modulemap"
 : > "$out/darwin/include/empty.h"; printf '@_exported import %s\n' Darwin SimDarwin > "$out/tmp/Darwin.swift"
