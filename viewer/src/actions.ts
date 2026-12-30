@@ -113,6 +113,30 @@ export async function drag(sim: Simulator, points: [number, number][]): Promise<
   }
 }
 
+/** Two fingers around a point, which end `scale` times as far apart as they began, and turned by `degrees`. */
+export async function pinch(sim: Simulator, [x, y]: [number, number], scale: number, degrees: number, duration: number): Promise<void> {
+  const { width, height } = sim.state.device;
+  // As far apart as fits on the screen, and not further than two fingers of a hand reach.
+  const widest = Math.max(40, Math.min(240, 2 * Math.min(x, width - x, y, height - y) - 20));
+  const from = widest / Math.max(1, scale);
+  const steps = Math.max(4, Math.round(duration / STEP));
+  clock = Math.max(clock + STEP, performance.now());
+  for (let i = 0; i <= steps + 1; i++) {
+    const done = Math.min(1, i / steps); // the fingers lift where they last moved to
+    const angle = (-45 + degrees * done) * Math.PI / 180;
+    const half = from * (1 + (scale - 1) * done) / 2;
+    for (const [touchId, side] of [[AGENT_TOUCH, 1], [AGENT_TOUCH + 1, -1]] as const) {
+      const phase = i === 0 ? "began" : i > steps ? "ended" : "moved";
+      const touch = { phase, touchId, x: x + side * half * Math.cos(angle), y: y + side * half * Math.sin(angle), time: clock } as const;
+      sim.touch(touch);
+      sim.emit("agentTouch", touch);
+    }
+    if (i > steps) break;
+    clock += STEP;
+    await sleep(STEP);
+  }
+}
+
 export async function press(sim: Simulator, [x, y]: [number, number], duration: number): Promise<void> {
   const steps = Math.max(2, Math.round(duration / STEP) + 1);
   await drag(sim, Array.from({ length: steps }, () => [x, y]));
@@ -203,6 +227,22 @@ export const actions: Record<string, Action> = {
       const { width, height } = sim.state.device;
       const area: Frame = wanted ? resolve(await sim.tree(), wanted).frame : [0, 0, width, height];
       await swipe(sim, area, input.direction, input.distance, input.duration, false);
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  pinch: action({
+    description: "Pinch with two fingers to zoom, turn, or both, around an element or a point",
+    input: {
+      ...query, ...point,
+      scale: z.number().min(0.1).max(10).default(1).describe("Above 1 the fingers move apart (zoom in), below 1 together"),
+      rotation: z.number().min(-360).max(360).default(0).describe("Degrees, clockwise"),
+      duration: z.number().min(100).max(5000).default(500).describe("ms"),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, input) => {
+      if (input.scale === 1 && !input.rotation) throw new Error("Give scale, rotation or both");
+      await pinch(sim, await locate(sim, input), input.scale, input.rotation, input.duration);
       return afterwards(sim, input.settle_timeout);
     },
   }),

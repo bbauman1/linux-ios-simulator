@@ -1,4 +1,5 @@
 @_exported import _PhotosCore
+@_exported import PhotosUI  // An overlay takes the place of the module, so it has to bring it along
 import FoundationAdditions
 @_exported import SwiftUI
 

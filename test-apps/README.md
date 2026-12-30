@@ -19,7 +19,7 @@ Apple's iOS Simulator.
 | 11 | `11-sheets-uikit`, `11-sheets-swiftui` | Sheet, sheet with three heights, full screen cover, alert, alert with a text field, action sheet, popover; closing by button and by dragging |
 | 12 | `12-text-uikit`, `12-text-swiftui` | Name, email, password and number keyboards, Return moving to the next field, a Done bar above the keyboard, text selection and edit menu, an editor that grows |
 | 13 | `13-grids-uikit`, `13-grids-swiftui` | `-page sections`: cards that snap sideways, grids, badges, pinned headers. `-page waterfall`: a custom layout. `-page outline`: a list with folders that open and close |
-| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar. `-page expand`: a search tab whose field belongs to the whole tab view (SwiftUI) or that starts the search itself (UIKit). In UIKit the field in a tab shows only after pulling down, as in `search-tab-field`. `-page toolbar`: a bar at the bottom whose items change. `find-keyboard` and `expand-keyboard` need the on-screen keyboard, which typing in an earlier scenario hides, so capture them by themselves with `--shot`; the others need it hidden. In `-page expand` a tap turns the UIKit tab bar into a search field. The SwiftUI page does that only with `.tabViewSearchActivation(.searchTabSelection)` after `.searchable`; captures of that, with the UIKit app's taps, are in `reference-data/14-glass-search-activation` |
+| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar. `-page expand`: a search tab whose field belongs to the whole tab view (SwiftUI) or that starts the search itself (UIKit). In UIKit the field in a tab shows only after pulling down, as in `search-tab-field`. `-page toolbar`: a bar at the bottom whose items change. `find-keyboard` and `expand-keyboard` need the on-screen keyboard, which typing in an earlier scenario hides, so capture them by themselves with `--shot`; the others need it hidden. In `-page expand` a tap turns the tab bar into a search field. SwiftUI does that only with `.tabViewSearchActivation(.searchTabSelection)` after `.searchable` |
 | 15 | `15-charts-swiftui` | Swift Charts, `-page 0` to `4`: bars, lines, stacked and grouped bars, sectors, areas, a rule with a note, points, sideways scrolling, selection by touch, a grid of colors, months, percent labels. No UIKit pair, because Swift Charts is SwiftUI only. Captured on iOS 18.0 in a US time zone, where March 10, 2024 has 23 hours, so that day's marks are a little narrower |
 | 16 | `16-controls-swiftui` | What the other apps leave out, one `-page` each: `gauges`, `groups` (control groups, color well), `bar`, `bar-single`, `bar-group` and `bar-status` (toolbars at the bottom), `title-menu`, `suggestions` (under a search field). SwiftUI only |
 
@@ -156,6 +156,12 @@ how dashes fall and what a progress ring shows. `scripts/capture_path.sh` writes
 -NSForceRightToLeftWritingDirection YES`. The texts stay English. It writes `<app>/reference/<device>-rtl`, in light
 appearance and without clips. Fixed positions in `flow.json` are mirrored too.
 In `03-contacts-swiftui` the mirrored full swipe stops at the Delete button instead of deleting the row.
+
+## On its side
+
+`scripts/capture.py --landscape` runs the apps that have a `flow-landscape.json`. Turn the simulator on its side first
+(Device > Rotate Left) and back afterwards. The apps allow only upright, so the script builds them apart with a setting that
+lets them turn. It writes `<app>/reference/<device>-landscape`, in light appearance and without clips.
 
 ## flow.json
 

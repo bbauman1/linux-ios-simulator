@@ -28,6 +28,11 @@ typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) { NSTextStorageEditedAt
 - (void)textStorage:(NSTextStorage *)textStorage didProcessEditing:(NSTextStorageEditActions)editedMask range:(NSRange)editedRange changeInLength:(NSInteger)delta;
 @end
 @interface NSTextStorage : NSMutableAttributedString
+/// The four that a storage of an app's own replaces. They are inherited, and named here so that Swift can override them.
+@property(readonly, copy) NSString *string;
+- (NSDictionary<NSAttributedStringKey, id> *)attributesAtIndex:(NSUInteger)location effectiveRange:(nullable NSRange *)range;
+- (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)str;
+- (void)setAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attrs range:(NSRange)range;
 @property(nonatomic, readonly, copy) NSArray<NSLayoutManager *> *layoutManagers;
 - (void)addLayoutManager:(NSLayoutManager *)aLayoutManager;
 - (void)removeLayoutManager:(NSLayoutManager *)aLayoutManager;

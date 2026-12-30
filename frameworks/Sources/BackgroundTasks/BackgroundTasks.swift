@@ -1,5 +1,5 @@
 import Dispatch
-import Foundation
+@_exported import Foundation
 
 open class BGTaskRequest: NSObject, NSCopying, @unchecked Sendable {
   public let identifier: String

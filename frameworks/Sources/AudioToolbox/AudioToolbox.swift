@@ -1,6 +1,7 @@
 // Sound effects. They are silent, because the simulator has no sound output yet.
+@_exported import CoreAudioTypes
 @_exported import CoreFoundation
-import Foundation
+@_exported import Foundation
 
 public typealias SystemSoundID = UInt32
 public typealias AudioServicesPropertyID = UInt32

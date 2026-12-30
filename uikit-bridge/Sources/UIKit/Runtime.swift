@@ -25,6 +25,8 @@ open class _SIMObject: NSObject, @unchecked Sendable {
         if _super != nil { so_set_swift(p, nil) } else if _isShared { so_unshare(p) } else { _wrappers.remove(p) }
         so_release(p)
     }
+    /// See Observing.swift.
+    open func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {}
     open override func isEqual(_ object: Any?) -> Bool {
         guard let other = object as? _SIMObject else { return false }
         return self === other || (_p != nil && other._p != nil && so_equal(_o, other._o))

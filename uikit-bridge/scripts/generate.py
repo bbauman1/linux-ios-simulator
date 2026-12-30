@@ -28,6 +28,13 @@ UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffab
 UIContentConfiguration CAFrameRateRange""".split()
 INNER = {n: "_" + n.replace(".", "") for n in STRUCT_CLASSES + HAND}
 OUTSIDE = {v: k for k, v in INNER.items()}
+# Members with types that only exist in Swift. They are here, not in an extension, so that apps can override them.
+SWIFT_MEMBERS = {"UIResponder": [
+    "/// Kept by the Swift object, so only objects of the app's own classes are sure to keep it.",
+    "open var userActivity: NSUserActivity?",
+    "open func restoreUserActivityState(_ activity: NSUserActivity) {}",
+    "open func updateUserActivityState(_ activity: NSUserActivity) {}"]}
+SWIFT_PROTOCOLS = {"UIResponder": ["UIUserActivityRestoring"]}
 HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}
 BY_HAND = {"_UICollectionViewDiffableDataSource", "_UITableViewDiffableDataSource"}  # only their properties and initializers are generated
 NAMED = {"init": "_sel_init", "initWithCollectionView:cellProvider:": "_sel_initCollection", "initWithTableView:cellProvider:": "_sel_initTable",
@@ -304,6 +311,11 @@ class Generator:
         for info in self.infos.values():
             src = info["key.sourcetext"].encode()
             for e in info["key.entities"]: self.visit(e, src, "")
+        # Swift takes a property that only repeats the superclass's for a method, and the superclass of this one is Foundation's
+        usr = "c:objc(cs)NSTextStorage(py)string"
+        if storage := self.members.get("NSTextStorage"):
+            for other in [u for u, m in storage.items() if m[0]["key.name"] == "string()"]: del storage[other]
+            storage[usr] = ({"key.name": "string", "key.usr": usr, "key.kind": "source.lang.swift.decl.var.instance"}, "var string: NSString { get }", "string")
         for name, more in self.added.items():
             if name in self.conforms: self.conforms[name] += [p for p in dict.fromkeys(more) if p in self.w.protocols and p not in self.conforms[name]]
 
@@ -618,7 +630,8 @@ class Generator:
         outer, _, short = name.rpartition(".")
         if outer: self.line(f"extension {outer} {{")
         # `extension` members can't be overridden in Swift, so categories are part of the class here.
-        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + protocols)}, @unchecked Sendable {{")
+        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + protocols + SWIFT_PROTOCOLS.get(name, []))}, @unchecked Sendable {{")
+        for member in SWIFT_MEMBERS.get(name, []): self.line("  " + member)
         own = [d for d in self.class_decls[name]]
         members, seen = [], set()
         for d in own:
