@@ -122,7 +122,7 @@ extension NSPersistentStoreCoordinator {
 }
 open class NSCoreDataCoreSpotlightDelegate: NSObject, @unchecked Sendable {
   open var isIndexingEnabled: Bool = false
-  public static var indexDidUpdateNotification: Notification.Name { Notification.Name("indexDidUpdateNotification") }
+  public static var indexDidUpdateNotification: Notification.Name { Notification.Name("NSCoreDataCoreSpotlightDelegateIndexDidUpdateNotification") }
   public convenience init(forStoreWith: NSPersistentStoreDescription, coordinator: NSPersistentStoreCoordinator) { self.init() }
   public convenience init(forStoreWith: NSPersistentStoreDescription, model: NSManagedObjectModel) { self.init() }
   public convenience init(forStoreWithDescription: NSPersistentStoreDescription, coordinator: NSPersistentStoreCoordinator) { self.init() }

@@ -2,24 +2,15 @@
 import Foundation
 import FoundationAdditions
 
-extension ProductIconPhase {
-}
-extension SubscriptionStoreControlStyleConfiguration {
-}
 extension SubscriptionStoreControlStyleConfiguration.Option {
   public var subscription: Product { _missing() }
 }
 extension SubscriptionStoreControlStyleConfiguration.PickerOption {
   public var subscription: Product { _missing() }
 }
-extension SubscriptionOfferViewStyleConfiguration {
-}
 extension Product {
   public var subscriptionPeriodFormatStyle: Date.ComponentsFormatStyle { _missing() }
-  public var currentEntitlements: Transaction.Transactions { _missing() }
   public var supportsMultiSeatPurchase: Bool { false }
-}
-extension Product.PurchaseOption {
 }
 extension Product.SubscriptionInfo {
   public var bundledSubscriptions: [Product.SubscriptionInfo.BundledSubscription] { [] }
@@ -44,38 +35,17 @@ extension Product.SubscriptionInfo.RenewalInfo {
   public var commitmentInfo: Product.SubscriptionInfo.RenewalInfo.CommitmentInfo? { nil }
   public var renewalBillingPlanType: SubscriptionInfo.BillingPlanType? { nil }
 }
-extension Product.SubscriptionInfo.RenewalInfo.ExpirationReason {
-  public var localizedDescription: String { "" }
-}
-extension Transaction.OfferType {
-  public var localizedDescription: String { "" }
-}
-extension Product.SubscriptionInfo.RenewalInfo.PriceIncreaseStatus {
-  public var localizedDescription: String { "" }
-}
 extension Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo {
   public var period: SubscriptionPeriod { _missing() }
 }
 extension Product.SubscriptionInfo.RenewalInfo.CommitmentInfo {
   public var renewalBillingPlanType: SubscriptionInfo.BillingPlanType { _missing() }
 }
-extension Product.SubscriptionInfo.RenewalState {
-  public var localizedDescription: String { "" }
-}
 extension Product.SubscriptionInfo.PricingTerms {
   public var pricingModel: Product.SubscriptionInfo.PricingTerms.PricingModel { _missing() }
 }
 extension Product.SubscriptionInfo.CommitmentInfo {
   public var period: SubscriptionPeriod { _missing() }
-}
-extension Product.SubscriptionOffer.OfferType {
-  public var localizedDescription: String { "" }
-}
-extension Product.SubscriptionOffer.PaymentMode {
-  public var localizedDescription: String { "" }
-}
-extension Product.ProductType {
-  public var localizedDescription: String { "" }
 }
 extension Transaction {
   public var bundleProductID: String? { nil }
@@ -90,11 +60,6 @@ extension Transaction {
   public var previousOriginalTransactionID: UInt64? { nil }
   public var revocationPercentage: Decimal? { nil }
   public var revocationTypeStringRepresentation: String? { nil }
-}
-extension Transaction.OwnershipType {
-  public var localizedDescription: String { "" }
-}
-extension Transaction.RevocationReason {
 }
 extension VerificationResult {
   public var deviceVerification: Data { Data() }
@@ -117,7 +82,6 @@ extension AppTransaction {
 }
 extension AdvancedCommerceProduct {
   public var allTransactions: Transaction.Transactions { _missing() }
-  public var currentEntitlements: Transaction.Transactions { _missing() }
 }
 extension SKProduct {
   public var contentLengths: [NSNumber] { get { _simKept(self, "contentLengths") ?? [] } set { _simKeep(self, "contentLengths", newValue) } }
@@ -139,11 +103,6 @@ extension SKProductStorePromotionController {
   public func update(storePromotionOrder: [SKProduct]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in update(storePromotionOrder: storePromotionOrder, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
   public func fetchStorePromotionVisibility(for a: SKProduct) async throws -> SKProductStorePromotionVisibility { try await withCheckedThrowingContinuation { (done: CheckedContinuation<SKProductStorePromotionVisibility, any Error>) in fetchStorePromotionVisibility(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
   public func update(storePromotionVisibility: SKProductStorePromotionVisibility, for b: SKProduct) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in update(storePromotionVisibility: storePromotionVisibility, for: b, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-}
-extension Message.Reason {
-  public var localizedDescription: String { "" }
-}
-extension SKOverlay {
 }
 extension SKAdNetwork {
   public static func startImpression(_ a: SKAdImpression, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }

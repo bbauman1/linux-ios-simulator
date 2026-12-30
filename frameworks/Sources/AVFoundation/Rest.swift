@@ -722,7 +722,7 @@ extension AVPlayer { public enum NetworkResourcePriority: Int, Sendable {
 } }
 extension AVPlayerItem {
   public static var timeJumpedOriginatingParticipantKey: String { "" }
-  public static var recommendedTimeOffsetFromLiveDidChangeNotification: NSNotification.Name { Notification.Name("recommendedTimeOffsetFromLiveDidChangeNotification") }
+  public static var recommendedTimeOffsetFromLiveDidChangeNotification: NSNotification.Name { Notification.Name("AVPlayerItemRecommendedTimeOffsetFromLiveDidChangeNotification") }
   public func select(_ a: AVMediaPresentationSetting, for b: AVMediaSelectionGroup) { _idle() }
   public func effectiveMediaPresentationSettings(for a: AVMediaSelectionGroup) -> [AVMediaPresentationSelector : Any] { _idle(); return [:] }
   public func selectMediaPresentationLanguage(_ a: String, for b: AVMediaSelectionGroup) { _idle() }
@@ -842,9 +842,9 @@ open class AVPlaybackCoordinator: NSObject, @unchecked Sendable {
   open var suspensionReasonsThatTriggerWaiting: [AVCoordinatedPlaybackSuspension.Reason] = []
   open var pauseSnapsToMediaTimeOfOriginator: Bool = false
   open var suspensionReasons: [AVCoordinatedPlaybackSuspension.Reason] = []
-  public static var suspensionReasonsDidChangeNotification: NSNotification.Name { Notification.Name("suspensionReasonsDidChangeNotification") }
+  public static var suspensionReasonsDidChangeNotification: NSNotification.Name { Notification.Name("AVPlaybackCoordinatorSuspensionReasonsDidChangeNotification") }
   open var otherParticipants: [AVCoordinatedPlaybackParticipant] = []
-  public static var otherParticipantsDidChangeNotification: NSNotification.Name { Notification.Name("otherParticipantsDidChangeNotification") }
+  public static var otherParticipantsDidChangeNotification: NSNotification.Name { Notification.Name("AVPlaybackCoordinatorOtherParticipantsDidChangeNotification") }
   open func participantLimitForWaitingOutSuspensions(withReason: AVCoordinatedPlaybackSuspension.Reason) -> Int { _idle(); return 0 }
   open func setParticipantLimit(_ a: Int, forWaitingOutSuspensionsWithReason: AVCoordinatedPlaybackSuspension.Reason) { _idle() }
   open func beginSuspension(for a: AVCoordinatedPlaybackSuspension.Reason) -> AVCoordinatedPlaybackSuspension { _idle(); return AVCoordinatedPlaybackSuspension() }
@@ -1072,25 +1072,25 @@ open class AVPlayerInterstitialEventController: NSObject, @unchecked Sendable {
 }
 open class AVPlayerInterstitialEventMonitor: NSObject, @unchecked Sendable {
   open var currentEvent: AVPlayerInterstitialEvent? = nil
-  public static var currentEventDidChangeNotification: NSNotification.Name { Notification.Name("currentEventDidChangeNotification") }
+  public static var currentEventDidChangeNotification: NSNotification.Name { Notification.Name("AVPlayerInterstitialEventMonitorCurrentEventDidChangeNotification") }
   open var events: [AVPlayerInterstitialEvent] = []
-  public static var eventsDidChangeNotification: NSNotification.Name { Notification.Name("eventsDidChangeNotification") }
-  public static var interstitialEventWasUnscheduledNotification: NSNotification.Name { Notification.Name("interstitialEventWasUnscheduledNotification") }
+  public static var eventsDidChangeNotification: NSNotification.Name { Notification.Name("AVPlayerInterstitialEventMonitorEventsDidChangeNotification") }
+  public static var interstitialEventWasUnscheduledNotification: NSNotification.Name { Notification.Name("AVPlayerInterstitialEventMonitorInterstitialEventWasUnscheduledNotification") }
   public static var interstitialEventWasUnscheduledEventKey: String { "" }
   public static var interstitialEventWasUnscheduledErrorKey: String { "" }
-  public static var interstitialEventDidFinishNotification: NSNotification.Name { Notification.Name("interstitialEventDidFinishNotification") }
+  public static var interstitialEventDidFinishNotification: NSNotification.Name { Notification.Name("AVPlayerInterstitialEventMonitorInterstitialEventDidFinishNotification") }
   public static var interstitialEventDidFinishEventKey: String { "" }
   public static var interstitialEventDidFinishPlayoutTimeKey: String { "" }
   public static var interstitialEventDidFinishDidPlayEntireEventKey: String { "" }
-  public static var assetListResponseStatusDidChangeNotification: NSNotification.Name { Notification.Name("assetListResponseStatusDidChangeNotification") }
+  public static var assetListResponseStatusDidChangeNotification: NSNotification.Name { Notification.Name("AVPlayerInterstitialEventMonitorAssetListResponseStatusDidChangeNotification") }
   public static var assetListResponseStatusDidChangeEventKey: String { "" }
   public static var assetListResponseStatusDidChangeStatusKey: String { "" }
   public static var assetListResponseStatusDidChangeErrorKey: String { "" }
-  public static var currentEventSkippableStateDidChangeNotification: NSNotification.Name { Notification.Name("currentEventSkippableStateDidChangeNotification") }
+  public static var currentEventSkippableStateDidChangeNotification: NSNotification.Name { Notification.Name("AVPlayerInterstitialEventMonitorCurrentEventSkippableStateDidChangeNotification") }
   public static var currentEventSkippableStateDidChangeEventKey: String { "" }
   public static var currentEventSkippableStateDidChangeStateKey: String { "" }
   public static var currentEventSkippableStateDidChangeSkipControlLabelKey: String { "" }
-  public static var currentEventSkippedNotification: NSNotification.Name { Notification.Name("currentEventSkippedNotification") }
+  public static var currentEventSkippedNotification: NSNotification.Name { Notification.Name("AVPlayerInterstitialEventMonitorCurrentEventSkippedNotification") }
   public static var currentEventSkippedEventKey: String { "" }
   open var currentEventSkipControlLabel: String? = nil
   open var currentEventSkippableState: AVPlayerInterstitialEvent.SkippableEventState = .eligible
@@ -1110,7 +1110,7 @@ extension AVPlayerInterstitialEventMonitor { public struct ScheduleRequestComple
 } }
 open class AVPlayerItemIntegratedTimeline: NSObject, @unchecked Sendable {
   private var _currentSnapshot: AVPlayerItemIntegratedTimelineSnapshot?; open var currentSnapshot: AVPlayerItemIntegratedTimelineSnapshot { get { if let it = _currentSnapshot { return it }; let it: AVPlayerItemIntegratedTimelineSnapshot = AVPlayerItemIntegratedTimelineSnapshot(); _currentSnapshot = it; return it } set { _currentSnapshot = newValue } }
-  public static var snapshotsOutOfSyncNotification: NSNotification.Name { Notification.Name("snapshotsOutOfSyncNotification") }
+  public static var snapshotsOutOfSyncNotification: NSNotification.Name { Notification.Name("AVPlayerItemIntegratedTimelineSnapshotsOutOfSyncNotification") }
   public static var snapshotsOutOfSyncReasonKey: String { "" }
   open var currentTime: CMTime = .invalid
   open var currentDate: Date? = nil
@@ -1779,7 +1779,7 @@ open class AVSampleBufferRenderSynchronizer: NSObject, @unchecked Sendable {
   open var renderers: [any AVQueuedSampleBufferRendering] = []
   private var _timebase: CMTimebase?; open var timebase: CMTimebase { get { _timebase ?? _missing() } set { _timebase = newValue } }
   open var rate: Float = 0
-  public static var rateDidChangeNotification: NSNotification.Name { Notification.Name("rateDidChangeNotification") }
+  public static var rateDidChangeNotification: NSNotification.Name { Notification.Name("AVSampleBufferRenderSynchronizerRateDidChangeNotification") }
   open var delaysRateChangeUntilHasSufficientMediaData: Bool = false
   open func addRenderer(_ a: any AVQueuedSampleBufferRendering) { _idle() }
   open func currentTime() -> CMTime { _idle(); return .invalid }
@@ -1796,8 +1796,8 @@ open class AVSampleBufferRenderSynchronizer: NSObject, @unchecked Sendable {
 extension AVSampleBufferDisplayLayer {
 }
 extension AVSampleBufferVideoRenderer {
-  public static var requiresFlushToResumeDecodingDidChangeNotification: NSNotification.Name { Notification.Name("requiresFlushToResumeDecodingDidChangeNotification") }
-  public static var didFailToDecodeNotification: NSNotification.Name { Notification.Name("didFailToDecodeNotification") }
+  public static var requiresFlushToResumeDecodingDidChangeNotification: NSNotification.Name { Notification.Name("AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotification") }
+  public static var didFailToDecodeNotification: NSNotification.Name { Notification.Name("AVSampleBufferVideoRendererDidFailToDecodeNotification") }
   public static var didFailToDecodeNotificationErrorKey: String { "" }
   public func displayedPixelBuffer() -> CVPixelBuffer? { _idle(); return nil }
   public func loadVideoPerformanceMetrics(completionHandler: @escaping (AVVideoPerformanceMetrics?) -> Void) { _idle(); return completionHandler(nil) }
@@ -1920,7 +1920,7 @@ extension AVCaptureInput { open class Port: NSObject, @unchecked Sendable {
   open var sourceDeviceType: AVCaptureDevice.DeviceType? = nil
   open var sourceDevicePosition: AVCaptureDevice.Position = .front
   open var clock: CMClock? = nil
-  public static var formatDescriptionDidChangeNotification: NSNotification.Name { Notification.Name("formatDescriptionDidChangeNotification") }
+  public static var formatDescriptionDidChangeNotification: NSNotification.Name { Notification.Name("AVCaptureInputFormatDescriptionDidChangeNotification") }
   private var _input: AVCaptureInput?; open var input: AVCaptureInput { get { if let it = _input { return it }; let it: AVCaptureInput = AVCaptureInput(); _input = it; return it } set { _input = newValue } }
 } }
 extension AVCaptureOutput {
@@ -1937,9 +1937,9 @@ public enum AVVideoFieldMode: Int, Sendable {
   case deinterlace
 }
 extension AVCaptureDevice {
-  public static var wasConnectedNotification: NSNotification.Name { Notification.Name("wasConnectedNotification") }
-  public static var wasDisconnectedNotification: NSNotification.Name { Notification.Name("wasDisconnectedNotification") }
-  public static var subjectAreaDidChangeNotification: NSNotification.Name { Notification.Name("subjectAreaDidChangeNotification") }
+  public static var wasConnectedNotification: NSNotification.Name { Notification.Name("AVCaptureDeviceWasConnectedNotification") }
+  public static var wasDisconnectedNotification: NSNotification.Name { Notification.Name("AVCaptureDeviceWasDisconnectedNotification") }
+  public static var subjectAreaDidChangeNotification: NSNotification.Name { Notification.Name("AVCaptureDeviceSubjectAreaDidChangeNotification") }
   public static var currentLensPosition: Float { 0 }
   public static var currentExposureTargetBias: Float { 0 }
   public static var currentExposureDuration: CMTime { .invalid }

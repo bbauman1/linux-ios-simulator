@@ -418,3 +418,4 @@ open class AVAudioEnvironmentNode: AVAudioMixerNode, @unchecked Sendable {
     return [loud * cos(angle), loud * sin(angle)]
   }
 }
+public func AVAudioMake3DVectorOrientation(_ forward: AVAudio3DVector, _ up: AVAudio3DVector) -> AVAudio3DVectorOrientation { AVAudio3DVectorOrientation(forward: forward, up: up) }

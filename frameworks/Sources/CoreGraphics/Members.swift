@@ -14,22 +14,6 @@ extension CGImage {
 }
 extension CGBitmapInfo {
   public var component: CGImageComponentInfo { .float }
-  public var isEmpty: Bool { false }
-  public func contains(_ a: CGBitmapInfo) -> Bool { false }
-  public func formIntersection(_ a: CGBitmapInfo) {  }
-  public func formSymmetricDifference(_ a: CGBitmapInfo) {  }
-  public func formUnion(_ a: CGBitmapInfo) {  }
-  public func insert(_ a: CGBitmapInfo) -> (inserted: Bool, memberAfterInsert: CGBitmapInfo) { _missing("insert") }
-  public func intersection(_ a: CGBitmapInfo) -> CGBitmapInfo { [] }
-  public func isDisjoint(with: CGBitmapInfo) -> Bool { false }
-  public func isSubset(of: CGBitmapInfo) -> Bool { false }
-  public func isSuperset(of: CGBitmapInfo) -> Bool { false }
-  public func remove(_ a: CGBitmapInfo) -> CGBitmapInfo? { nil }
-  public func subtract(_ a: CGBitmapInfo) {  }
-  public func subtracting(_ a: CGBitmapInfo) -> CGBitmapInfo { [] }
-  public func symmetricDifference(_ a: CGBitmapInfo) -> CGBitmapInfo { [] }
-  public func union(_ a: CGBitmapInfo) -> CGBitmapInfo { [] }
-  public func update(with: CGBitmapInfo) -> CGBitmapInfo? { nil }
 }
 extension CGColor {
   public var contentHeadroom: Float { get { _simKept(self, "contentHeadroom") ?? 0 } set { _simKeep(self, "contentHeadroom", newValue) } }
@@ -62,9 +46,13 @@ extension CGGradient {
   public var contentHeadroom: Float { get { _simKept(self, "contentHeadroom") ?? 0 } set { _simKeep(self, "contentHeadroom", newValue) } }
 }
 extension CGImageByteOrderInfo {
-  public static var order16Host: CGImageByteOrderInfo { .order16Big }
-  public static var order32Host: CGImageByteOrderInfo { .order16Big }
+  public static var order16Host: CGImageByteOrderInfo { .order16Little }
+  public static var order32Host: CGImageByteOrderInfo { .order32Little }
 }
 extension CGBitmapParameters {
   public var colorSpace: CGColorSpace { _missing() }
 }
+
+public typealias CGWindowLevel = Int32
+public typealias CGKeyCode = UInt16
+public typealias CGPathApplyBlock = (UnsafePointer<CGPathElement>) -> Void

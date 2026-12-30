@@ -213,3 +213,9 @@ private func _simIsA(_ object: NSObject, _ type: AnyClass) -> Bool { var c: AnyC
 extension SCNScene {
   convenience init(_data data: Data) throws { let file = try SceneFile(data); self.init(); file.fill(self) }
 }
+
+public typealias SCNAnimationDidStartBlock = (SCNAnimation, any SCNAnimatable) -> Void
+public typealias SCNAnimationDidStopBlock = (SCNAnimation, any SCNAnimatable, Bool) -> Void
+public typealias SCNAnimationEventBlock = (any SCNAnimationProtocol, Any, Bool) -> Void
+public typealias SCNBindingBlock = (UInt32, UInt32, SCNNode?, SCNRenderer) -> Void
+public typealias SCNSceneExportProgressHandler = (Float, (any Error)?, UnsafeMutablePointer<ObjCBool>) -> Void
