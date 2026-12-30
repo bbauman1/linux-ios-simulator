@@ -268,6 +268,10 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 - (void)simPerformFrom:(id)sender;
 @end
 @interface UITableView ()
+/// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.
+- (BOOL)simGapFrom:(NSIndexPath *)path;
+- (NSIndexPath *)simGapTo:(CGPoint)point;
+- (void)simGapClose;
 /// Cells from a storyboard: dictionaries with header, footer, cells and heights.
 @property(nonatomic, copy) NSArray<NSDictionary *> *simStaticSections;
 - (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;

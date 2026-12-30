@@ -95,6 +95,10 @@ Each of these has a test in `tests/main.m`:
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
   - Missing: a floating search field above a tab bar, and the search field that a search tab opens
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
+- Drag and drop within the app: `UIDragInteraction`, `UIDropInteraction`, and the drag and drop delegates of tables and collection
+  views, with rows making way for one that moves inside its list. A line shows where something from elsewhere would go, where iOS
+  opens a gap. From memory of iOS, not measured. Not yet: placeholders, adding items to a running drag, dragging text, and
+  dragging between UIKit and SwiftUI views
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
   attributes. Checked against the formulas, not against Apple's simulator. Snap speed and noise fields are guesses, and sliding
   attachments are missing
