@@ -68,6 +68,7 @@ extension CGColorSpace {
   public static var genericGrayGamma2_2: String { kCGColorSpaceGenericGrayGamma2_2 }
   public var numberOfComponents: Int { CGColorSpaceGetNumberOfComponents(self) }
   public var model: CGColorSpaceModel { CGColorSpaceGetModel(self) }
+  public var name: CFString? { CGColorSpaceGetName(self) as NSString? }
 }
 
 // MARK: Paths

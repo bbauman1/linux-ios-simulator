@@ -5,6 +5,7 @@
 set -uo pipefail
 export OV=$(realpath "$1"); mkdir -p "$2"; export OUT=$(realpath "$2") SWIFTC UIKIT_LIB MACROS=${MACROS:-}; shift 2; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
 export LIBS=$SWIFT_LIB:$OV/lib:$UIKIT_LIB:$RENDERING/lib:$SYMBOLS/lib:$G/lib; cd "$(dirname "$0")/../../frameworks/Tests"
+export TAPSIM_METALC=$(realpath ../../objc-frameworks/metal/metalc) TAPSIM_CLANG=$(command -v clang)   # some compile shaders
 one() {
   local n=$1 f d=$OUT/$1; f=$n.swift; [ -e "$f" ] || f=OnUIKit/$n.swift; rm -rf "$d"; mkdir -p "$d/home"; mapfile -t F < "$OV/flags"
   local more=(); [ "$n" != DarwinTests ] || more=(-I "$OV/darwin/include")

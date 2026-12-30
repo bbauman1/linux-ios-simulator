@@ -22,6 +22,14 @@ extension CGImage {
   public static func _sim(retaining ref: UnsafeMutableRawPointer, alpha: CGImageAlphaInfo = .premultipliedLast, gray: Bool = false) -> CGImage {
     makeImage(ref, [.none, .noneSkipFirst, .noneSkipLast].contains(alpha)).takeRetainedValue()
   }
+  /// 8 bits, red first, alpha multiplied in. Copies the pixels.
+  public static func _sim(rgba: UnsafeRawPointer, width: Int, height: Int, bytesPerRow: Int, opaque: Bool) -> CGImage? {
+    guard let ref = sr_image_create_rgba(rgba, Int32(width), Int32(height), Int64(bytesPerRow), true, 1) else { return nil }
+    defer { release(ref) }
+    return _sim(retaining: UnsafeMutableRawPointer(ref), alpha: opaque ? .noneSkipLast : .premultipliedLast)
+  }
+  /// The pixels in that form
+  public func _simRead(into bytes: UnsafeMutableRawPointer, bytesPerRow: Int) -> Bool { sr_image_read_rgba(ref, bytes, Int64(bytesPerRow), true) }
 }
 extension CGColor { public var _simComponents: [Double] { (components ?? [0, 0, 0, 0]).map(Double.init) } }
 

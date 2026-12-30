@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd); root=$(realpath "$here/../.."); out=$(realp
 mapfile -t F < "$out/flags"
 build() { # module folder flags...
   local m=$1 dir=$2; shift 2
-  "$SWIFTC" "${F[@]}" ${OPT:--O} -wmo -swift-version 5 -suppress-warnings -parse-as-library -emit-library -emit-module -module-name "$m" -module-link-name "swift$m" \
+  "$SWIFTC" "${F[@]}" ${OPT:--O} -wmo -num-threads "${JOBS:-4}" -swift-version 5 -suppress-warnings -parse-as-library -emit-library -emit-module -module-name "$m" -module-link-name "swift$m" \
     -emit-module-path "$inc/$m.swiftmodule" -o "$out/lib/libswift$m.so" -L "$UIKIT_LIB" "$@" $(find "$dir" -name '*.swift' | sort)
 }
 # The sources for stock Swift take some of Foundation from other modules. Our Foundation has all of it.
