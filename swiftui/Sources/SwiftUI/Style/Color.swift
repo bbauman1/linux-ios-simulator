@@ -303,6 +303,12 @@ public struct ForegroundStyle: PaintableStyle {
 }
 private struct TintDimmedKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isTintDimmed: Bool { get { self[TintDimmedKey.self] } set { self[TintDimmedKey.self] = newValue } } }
+private struct ControlsDimmedKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var areControlsDimmed: Bool { get { self[ControlsDimmedKey.self] } set { self[ControlsDimmedKey.self] = newValue } } }
+/// The tint of sliders and progress bars. In the iOS 27 look only these turn gray behind sheets and alerts, and text keeps its colour.
+struct ControlTintShapeStyle: PaintableStyle {
+    func paint(in env: EnvironmentValues) -> Paint { env.usesGlass && env.areControlsDimmed ? .color(Color.adaptive(0x999999, 0x7B7B7B).resolve(in: env)) : TintShapeStyle().paint(in: env) }
+}
 /// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
