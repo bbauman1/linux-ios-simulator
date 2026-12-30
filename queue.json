@@ -72,6 +72,13 @@
    "sha": "03b33bb2903306d14b756079a99beafee72c730a",
    "title": "Draw glass on rounded pages on all cores",
    "since": 1798661936.0280771
+  },
+  {
+   "pr": 508,
+   "branch": "metal/findings",
+   "sha": "7eaadb904c122a36bb45559d31e78966f0a045e3",
+   "title": "Fixes from reviews of Metal and video, and faster exports",
+   "since": 1798662158.9975348
   }
  ],
  "refused": {
