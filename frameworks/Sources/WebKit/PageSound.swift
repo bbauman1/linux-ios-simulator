@@ -5,7 +5,7 @@ internal import SimSound
 /// The pipe is small and is read as fast as the sound is heard, so Chromium waits as it would for a real card.
 final class PageSound: @unchecked Sendable {
   /// nil if nobody listens.
-  static let shared: PageSound? = getenv("SIMLINK_SOUND") == nil ? nil : PageSound()
+  static let shared: PageSound? = (getenv("SIMLINK_SOUND").map { $0.pointee } ?? 0) == 0 ? nil : PageSound()
   /// A file with ALSA's settings.
   let settings: String
   private let pipe: Int32, quiet = DispatchSemaphore(value: 0)
