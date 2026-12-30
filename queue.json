@@ -78,7 +78,9 @@
    "sha": "52e98277485be9e26da915022cd6875e39189e9f",
    "title": "Fading groups with blurs in them are drawn beside the rest of the page",
    "body": "A group that fades and has a blur, material or glass in it was drawn in three rounds, each waiting for the last: everything before the group, then the group with a picture of its own, then the rest of the page. Now it is part of the same graph of steps as everything else.\n\n- Keeping the pixels from before the fade and mixing them back are two steps.\n- A layer whose contents read its pixels and that isn't kept gets its picture in a step, beside the rest of the page. What is in that picture is shared between the cores too.\n- Copying glass or a material through a rounded clip worked out the whole shape again for each band of rows, since the band became the last clip. The band is now a restriction of the canvas, which also lasts when a clip resets the others.\n\niPhone 17, four cores, three runs in turns: a page with a fading, masked header with a material in it and 900 shapes 6.8 ms, now 5.6; a nearly empty page with a fading material 2.35 ms, now 1.93.\n\nTested with 300 random layer trees (three frames each): the same on one core and on four, and like main within 8 levels. The thread checker reports nothing. `reading_together` now also has such groups.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798664435.3867953
+   "since": 1798664435.3867953,
+   "ok": "52e98277485be9e26da915022cd6875e39189e9f",
+   "on": "01eb9663e1d17d5070900dc00d88cb0b7dd54bd7"
   },
   {
    "pr": 1000016,
@@ -112,8 +114,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798664960.3815887,
-  "beat": 1798664960.3815887
+  "since": 1798664964.7345994,
+  "beat": 1798664964.7345994
  },
  "limit": 8,
  "runs": [
@@ -146,18 +148,6 @@
    ],
    "since": 1798664326.0870137,
    "beat": 1798664882.7224605
-  },
-  {
-   "by": "838c91ca",
-   "kind": "check",
-   "prs": [
-    1000015
-   ],
-   "shas": [
-    "52e98277485be9e26da915022cd6875e39189e9f"
-   ],
-   "since": 1798664451.6546888,
-   "beat": 1798664887.0719178
   },
   {
    "by": "c9ec58ec",
