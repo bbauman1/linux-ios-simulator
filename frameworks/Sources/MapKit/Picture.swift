@@ -15,13 +15,26 @@ import Foundation
   public enum Look: Sendable { case standard, imagery, hybrid }
   public init(projection: Projection, pixels: CGFloat) { self.projection = projection; self.pixels = pixels }
 }
+/// A place of the map itself.
+@_spi(SwiftUI) public struct Spot: Hashable, Sendable {
+  public enum Kind: Int, Sendable { case pointOfInterest, territory, physicalFeature }
+  public let kind: Kind, name: String, category: String, latitude: Double, longitude: Double
+  let box: CGRect
+  public var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+  public var pointOfInterestCategory: MKPointOfInterestCategory? { category.isEmpty ? nil : .init(rawValue: "MKPOICategory" + category) }
+  public var color: UInt32 { Glyphs.style[category]?.0 ?? 0x8A8D93 }
+  public var symbol: String { Glyphs.style[category]?.1 ?? "mappin" }
+}
 @_spi(SwiftUI) public final class Picture: @unchecked Sendable {
   public let scene: Scene
   /// `scene.projection.size` large.
   public let ground: CGImage, names: CGImage?
   /// Whether every tile was there.
   public let isComplete: Bool, failed: Bool, credit: String
-  init(scene: Scene, ground: CGImage, names: CGImage?, isComplete: Bool, failed: Bool, credit: String) { self.scene = scene; self.ground = ground; self.names = names; self.isComplete = isComplete; self.failed = failed; self.credit = credit }
+  /// The names that can be tapped, and where they were written.
+  public let spots: [Spot]
+  init(scene: Scene, ground: CGImage, names: CGImage?, isComplete: Bool, failed: Bool, credit: String, spots: [Spot]) {
+    self.spots = spots; self.scene = scene; self.ground = ground; self.names = names; self.isComplete = isComplete; self.failed = failed; self.credit = credit }
 }
 
 // MARK: Colors and sizes
@@ -159,7 +172,9 @@ struct Painter {
   func picture() -> Picture? {
     guard let ground = canvas(opaque: true, paintGround) else { return nil }
     let hidden = !scene.showsNames || scene.look == .imagery
-    return Picture(scene: scene, ground: ground, names: hidden ? nil : canvas(opaque: false, paintNames), isComplete: answer.isComplete, failed: answer.failed, credit: grounds.isEmpty ? "" : Maps.shared.credit)
+    var spots: [Spot] = []
+    let names = hidden ? nil : canvas(opaque: false) { paintNames($0, &spots) }
+    return Picture(scene: scene, ground: ground, names: names, isComplete: answer.isComplete, failed: answer.failed, credit: grounds.isEmpty ? "" : Maps.shared.credit, spots: spots)
   }
   private func canvas(opaque: Bool, _ paint: (CGContext) -> Void) -> CGImage? {
     let width = Int((size.width * scene.pixels).rounded(.up)), height = Int((size.height * scene.pixels).rounded(.up))
@@ -309,10 +324,15 @@ struct Painter {
 
   // MARK: Names
 
-  private func paintNames(_ c: CGContext) {
+  private func paintNames(_ c: CGContext, _ spots: inout [Spot]) {
     var writer = Writing(size: size, halo: palette.halo, context: c)
     let local = zoom >= 9 && !grounds.isEmpty
-    struct Name { var order: Double, feature: Feature, at: CGPoint }
+    struct Name { var order: Double, feature: Feature, at: CGPoint, world: SIMD2<Double> }
+    func keep(_ name: Name, _ box: CGRect?, _ kind: Spot.Kind) {
+      guard let box else { return }
+      let c = World.coordinate(name.world)
+      spots.append(Spot(kind: kind, name: name.feature.name, category: name.feature.extra.count > 1 && kind == .pointOfInterest ? name.feature.extra : "", latitude: c.latitude, longitude: c.longitude, box: box))
+    }
     var names: [Name] = [], places: [Name] = []
     let kinds: [Kind] = [.country, .state, .city, .town, .village, .suburb, .ocean, .lake, .place, .peak, .houseNumber]
     func collect(_ layers: [Layer], _ order: (Feature) -> Double?) {
@@ -323,7 +343,7 @@ struct Painter {
           guard flat.y < projection.nearest else { continue }
           let at = projection.onScreen(flat)
           guard at.x > -60, at.y > -20, at.x < size.width + 60, at.y < size.height + 20 else { continue }
-          if f.kind == .place || f.kind == .houseNumber { places.append(.init(order: order, feature: f, at: at)) } else { names.append(.init(order: order, feature: f, at: at)) }
+          if f.kind == .place || f.kind == .houseNumber { places.append(.init(order: order, feature: f, at: at, world: layer.tile.world(place))) } else { names.append(.init(order: order, feature: f, at: at, world: layer.tile.world(place))) }
         }
       }
     }
@@ -360,27 +380,28 @@ struct Painter {
       // A city and its county often have the same name.
       if written[name.feature.name]?.contains(where: { hypot($0.x - name.at.x, $0.y - name.at.y) < 250 }) == true { continue }
       written[name.feature.name, default: []].append(name.at)
-      let f = name.feature, big = Double(f.rank) <= 5
+      let f = name.feature, big = Double(f.rank) <= 5, box: CGRect?
       switch f.kind {
-      case .country: writer.write(f.name, at: name.at, 13 + max(0, 5 - Double(f.rank)), .semibold, palette.faint, wraps: true)
-      case .state: writer.write(f.name.uppercased(), at: name.at, 10, .medium, palette.faint, wraps: true)
-      case .ocean, .lake: writer.write(f.name, at: name.at, f.rank < 2 ? 14 : 11, .medium, palette.onWater, wraps: true)
-      case .peak: writer.write("▲ " + f.name, at: name.at, 10, .medium, palette.onPark)
+      case .country: box = writer.write(f.name, at: name.at, 13 + max(0, 5 - Double(f.rank)), .semibold, palette.faint, wraps: true)
+      case .state: box = writer.write(f.name.uppercased(), at: name.at, 10, .medium, palette.faint, wraps: true)
+      case .ocean, .lake: box = writer.write(f.name, at: name.at, f.rank < 2 ? 14 : 11, .medium, palette.onWater, wraps: true)
+      case .peak: box = writer.write("▲ " + f.name, at: name.at, 10, .medium, palette.onPark)
       case .city:
         // Small scales show a dot with the name beside it.
-        if zoom < 9 { writer.write(f.name, at: name.at, f.extra == "c" || big ? 13 : 11.5, f.extra == "c" || big ? .semibold : .medium, palette.text, dot: f.extra == "c" ? 5 : 4) }
-        else { writer.write(f.name, at: name.at, big || f.rank < 8 ? 18 : 15, .semibold, palette.text) }
-      case .town: writer.write(f.name, at: name.at, 14, .semibold, palette.text)
-      case .village: writer.write(f.name, at: name.at, 12.5, .medium, palette.text)
-      default: writer.write(f.name, at: name.at, 11, .semibold, palette.faint, wraps: true)
+        if zoom < 9 { box = writer.write(f.name, at: name.at, f.extra == "c" || big ? 13 : 11.5, f.extra == "c" || big ? .semibold : .medium, palette.text, dot: f.extra == "c" ? 5 : 4) }
+        else { box = writer.write(f.name, at: name.at, big || f.rank < 8 ? 18 : 15, .semibold, palette.text) }
+      case .town: box = writer.write(f.name, at: name.at, 14, .semibold, palette.text)
+      case .village: box = writer.write(f.name, at: name.at, 12.5, .medium, palette.text)
+      default: box = writer.write(f.name, at: name.at, 11, .semibold, palette.faint, wraps: true)
       }
+      keep(name, box, [.ocean, .lake, .peak].contains(f.kind) ? .physicalFeature : .territory)
     }
     if local, zoom >= 12 { streets(&writer) }
     if zoom >= 6, zoom < 15.5 || !local { numbers(&writer) }
     if local, zoom >= 14 { parks(&writer) }
     for place in places.sorted(by: { ($0.order, $0.feature.name) < ($1.order, $1.feature.name) }).prefix(600) {
       if place.feature.kind == .houseNumber { writer.write(place.feature.name, at: place.at, 9, .medium, palette.faint) }
-      else { writer.place(place.feature, at: place.at, small: zoom < 16, dark: scene.dark || scene.look != .standard) }
+      else { keep(place, writer.place(place.feature, at: place.at, small: zoom < 16, dark: scene.dark || scene.look != .standard), .pointOfInterest) }
     }
   }
   /// Names of parks, campuses and the like, in their middle.
@@ -540,13 +561,14 @@ private struct Writing {
     context.textPosition = .zero; CTLineDraw(line.fill, context)
     context.restoreGState()
   }
-  mutating func write(_ text: String, at p: CGPoint, _ size: CGFloat, _ weight: Weight, _ hex: UInt32, wraps: Bool = false, dot: CGFloat = 0) {
-    guard isNew(text, p) else { return }
+  /// Where it was written, or nil if there was no room.
+  @discardableResult mutating func write(_ text: String, at p: CGPoint, _ size: CGFloat, _ weight: Weight, _ hex: UInt32, wraps: Bool = false, dot: CGFloat = 0) -> CGRect? {
+    guard isNew(text, p) else { return nil }
     let all = lines(text, size, weight, hex, wraps: wraps), width = all.map(\.width).max() ?? 0, height = all.reduce(0) { $0 + $1.height }
-    guard width > 0 else { return }
+    guard width > 0 else { return nil }
     let left = dot > 0 ? p.x + dot + 1 : p.x - width / 2
     let box = CGRect(x: dot > 0 ? p.x - dot : left, y: p.y - height / 2, width: dot > 0 ? width + 2 * dot + 1 : width, height: height)
-    guard take(box.insetBy(dx: -4, dy: -2)) else { return }
+    guard take(box.insetBy(dx: -4, dy: -2)) else { return nil }
     near[text, default: []].append(p)
     if dot > 0 {
       context.setFillColor(color(halo)); context.fillEllipse(in: CGRect(x: p.x - dot / 2 - 1, y: p.y - dot / 2 - 1, width: dot + 2, height: dot + 2))
@@ -554,6 +576,7 @@ private struct Writing {
     }
     var y = box.minY
     for line in all { draw(line, x: dot > 0 ? left : p.x - line.width / 2, baseline: y + line.ascent); y += line.height }
+    return box
   }
   mutating func write(_ line: Line, along p: CGPoint, angle: CGFloat) -> Bool {
     let w = line.width / 2 + 2, h = line.height / 2
@@ -582,14 +605,14 @@ private struct Writing {
     return true
   }
   /// A round sign with the kind of the place, and its name to the right.
-  mutating func place(_ f: Feature, at p: CGPoint, small: Bool, dark: Bool) {
-    guard isNew(f.name, p, 60), let style = Glyphs.style[f.extra] ?? Optional((0x8A8D93, "")) else { return }
+  mutating func place(_ f: Feature, at p: CGPoint, small: Bool, dark: Bool) -> CGRect? {
+    guard isNew(f.name, p, 60), let style = Glyphs.style[f.extra] ?? Optional((0x8A8D93, "")) else { return nil }
     let r: CGFloat = small ? 7 : 9, sign = CGRect(x: p.x - r - 5, y: p.y - r - 4, width: 3 * r + 15, height: 2 * r + 8)
-    guard !taken.contains(where: { $0.intersects(sign) }) else { return }
+    guard !taken.contains(where: { $0.intersects(sign) }) else { return nil }
     let hex = dark ? Glyphs.lighter(style.0) : Glyphs.darker(style.0)
     let all = lines(f.name.count > 34 ? String(f.name.prefix(32)) + "…" : f.name, 10.5, .semibold, hex, wraps: true), width = all.map(\.width).max() ?? 0, height = all.reduce(0) { $0 + $1.height }
     let box = CGRect(x: p.x - r, y: p.y - max(r, height / 2), width: 2 * r + 3 + width, height: max(2 * r, height))
-    guard take(box.insetBy(dx: -5, dy: -4)) else { return }
+    guard take(box.insetBy(dx: -5, dy: -4)) else { return nil }
     near[f.name, default: []].append(p)
     context.setFillColor(color(0xFFFFFF, dark ? 0.25 : 1)); context.fillEllipse(in: CGRect(x: p.x - r - 1, y: p.y - r - 1, width: 2 * r + 2, height: 2 * r + 2))
     context.setFillColor(color(style.0)); context.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
@@ -601,6 +624,7 @@ private struct Writing {
     }
     var y = p.y - height / 2
     for line in all { draw(line, x: p.x + r + 3, baseline: y + line.ascent); y += line.height }
+    return box
   }
 }
 
@@ -608,7 +632,7 @@ private struct Writing {
 enum Glyphs {
   static let style: [String: (UInt32, String)] = [
     "Airport": (0x5B7FD4, "airplane"), "AmusementPark": (0xE0679E, "ticket.fill"), "Aquarium": (0xE0679E, "fish.fill"), "ATM": (0x8A8D93, "dollarsign"), "Bakery": (0xF09A37, "birthday.cake.fill"), "Bank": (0x8A8D93, "building.columns.fill"),
-    "Beach": (0x3FA9D6, "beach.umbrella.fill"), "Brewery": (0xF09A37, "mug.fill"), "Cafe": (0xF09A37, "cup.and.saucer.fill"), "Campground": (0x4FA65A, "tent.fill"), "CarRental": (0x8A8D93, "car.fill"), "EVCharger": (0x3FAE5A, "bolt.fill"),
+    "Beach": (0x3FA9D6, "figure.pool.swim"), "Brewery": (0xF09A37, "mug.fill"), "Cafe": (0xF09A37, "cup.and.saucer.fill"), "Campground": (0x4FA65A, "tent.fill"), "CarRental": (0x8A8D93, "car.fill"), "EVCharger": (0x3FAE5A, "bolt.fill"),
     "FireStation": (0xE25B4F, "flame.fill"), "FitnessCenter": (0x3FA9A0, "dumbbell.fill"), "FoodMarket": (0xE8B33A, "cart.fill"), "GasStation": (0x4B8FE0, "fuelpump.fill"), "Hospital": (0xE25B4F, "cross.fill"), "Hotel": (0x9A78D6, "bed.double.fill"),
     "Laundry": (0x8A8D93, "washer.fill"), "Library": (0xA9805A, "books.vertical.fill"), "Marina": (0x3FA9D6, "sailboat.fill"), "MovieTheater": (0xE0679E, "popcorn.fill"), "Museum": (0xE0679E, "building.columns.fill"), "NationalPark": (0x4FA65A, "tree.fill"),
     "Nightlife": (0xE0679E, "wineglass.fill"), "Park": (0x4FA65A, "tree.fill"), "Parking": (0x4B8FE0, "p.circle.fill"), "Pharmacy": (0xE25B4F, "pills.fill"), "Police": (0x5F6E8C, "shield.fill"), "PostOffice": (0x8A8D93, "envelope.fill"),

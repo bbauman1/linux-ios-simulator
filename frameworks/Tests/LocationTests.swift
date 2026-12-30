@@ -27,7 +27,14 @@ let move = unsafeBitCast(dlsym(nil, "tapsim_set_location"), to: (@convention(c) 
     let place = ProcessInfo.processInfo.environment["SIM_LOCATION"] != nil
     same(listener.heard, place ? ["status 0", "status 4", "at 52.5"] : ["status 0", "status 2", "error true"], "after the answer")
     for try await update in CLLocationUpdate.liveUpdates() { same(update.location?.coordinate.latitude, place ? 52.5 : nil, "live"); break }
-    do { _ = try await CLGeocoder().reverseGeocodeLocation(berlin); check(false, "geocoder") } catch CLError.network {} 
+    // Names of places, from the cities that are built in
+    setenv("SIM_MAPS", "none", 1); let geocoder = CLGeocoder()
+    let city = try await geocoder.reverseGeocodeLocation(berlin).first; same(city?.locality, "Berlin", "a city"); same(city?.isoCountryCode, "DE", "its country"); same(city?.timeZone?.identifier, "Europe/Berlin", "its time"); same(city?.location, berlin, "the place itself")
+    let found = try await geocoder.geocodeAddressString("Paris, France").first; check((found?.location?.distance(from: paris) ?? .infinity) < 10_000, "where Paris is"); same((found?.region as? CLCircularRegion)?.contains(paris.coordinate), true, "its region")
+    do { _ = try await geocoder.geocodeAddressString(""); check(false, "nothing asked") } catch CLError.geocodeFoundNoResult {}
+    let stopped = Task { @MainActor in do { _ = try await geocoder.reverseGeocodeLocation(paris); return false } catch CLError.geocodeCanceled { return true } catch { return false } }
+    while !geocoder.isGeocoding { await Task.yield() }; geocoder.cancelGeocode(); same(await stopped.value, true, "stopped")
+    setenv("SIM_NETWORK", "none", 1); do { _ = try await CLGeocoder().reverseGeocodeLocation(berlin); check(false, "geocoder") } catch CLError.network {}; unsetenv("SIM_NETWORK")
     // The viewer moves the device.
     let near = CLCircularRegion(center: paris.coordinate, radius: 500, identifier: "paris"), lazy = CLLocationManager(), other = Listener()
     lazy.delegate = other; lazy.distanceFilter = 1000; lazy.startUpdatingLocation(); manager.startMonitoring(for: near)

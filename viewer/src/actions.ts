@@ -360,6 +360,15 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  rotate: action({
+    description: "Turn the device on its side or upright. Fails if the app does not turn that way",
+    input: { orientation: z.enum(["landscape", "portrait"]), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.turn(input.orientation === "landscape");
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
   set_location: action({
     description: "Set the device's simulated location",
     input: { latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), settle_timeout: settleTimeout },
