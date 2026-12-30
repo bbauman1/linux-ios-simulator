@@ -97,6 +97,7 @@ import Foundation
     /// The focused view, where it isn't a text field.
     var keyFocus: KeyFocus?
     var coasting: Coasting?
+    var scrollBars = ScrollBars()
     var matchedFrames = MatchedFrames()
     /// Where the views are that a screen can grow out of, and their corners.
     var zoomSources: [MatchKey: (place: CGRect, radius: CGFloat)] = [:]
