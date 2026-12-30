@@ -219,7 +219,8 @@
 }
 - (void)setReplacing:(BOOL)r { _replacing = r; _replacement.hidden = _one.hidden = _all.hidden = !r; [self invalidateIntrinsicContentSize]; [self setNeedsLayout]; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, _replacing ? 96 : 52); }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIFindBar]; }]; }
+- (void)simPlaceUIFindBar {
   [super layoutSubviews];
   CGFloat w = self.bounds.size.width, h = 36, y = 8;
   _line.frame = CGRectMake(0, 0, w, 1 / UIScreen.mainScreen.scale);
