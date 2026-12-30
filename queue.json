@@ -6,6 +6,13 @@
    "sha": "01f35a698401d066af11f87fc57db05b044918e8",
    "title": "Glass bars: tint of the selected tab and outline of the round ends, as on iOS 27.2",
    "since": 1798606978.6938584
+  },
+  {
+   "pr": 258,
+   "branch": "viewer/next",
+   "sha": "fb46a82c5af708a90902f95d2397d0dcc5af39db",
+   "title": "Build the SwiftUI package by itself in the merge test",
+   "since": 1798607377.98652
   }
  ],
  "refused": {},
