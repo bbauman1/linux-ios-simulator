@@ -50,6 +50,13 @@
    "sha": "09ca95ba3d4d4adc765d130c975abccd5d7fd435",
    "title": "simd: C's math functions for vectors, and quaternions changed in place",
    "since": 1798654549.5830784
+  },
+  {
+   "pr": 480,
+   "branch": "swiftui/merge",
+   "sha": "8c3a7c8fe1e563a84484b3b0c420ab6c4b3c2cb2",
+   "title": "SwiftUI animations that start on appearing, and quick screenshots of endless ones",
+   "since": 1798654666.4830139
   }
  ],
  "refused": {
