@@ -51,6 +51,11 @@ public func CFArrayGetValueAtIndex(_ array: CFArray!, _ index: CFIndex) -> Unsaf
     UnsafeRawPointer(Unmanaged.passUnretained(array.object(at: index) as AnyObject).toOpaque())
 }
 public func CFDictionaryGetCount(_ dictionary: CFDictionary!) -> CFIndex { dictionary.count }
+private func object(_ p: UnsafeRawPointer!) -> AnyObject { Unmanaged<AnyObject>.fromOpaque(p).takeUnretainedValue() }
+public func CFDictionaryContainsKey(_ dictionary: CFDictionary!, _ key: UnsafeRawPointer!) -> Bool { dictionary.object(forKey: object(key)) != nil }
+public func CFDictionarySetValue(_ dictionary: CFMutableDictionary!, _ key: UnsafeRawPointer!, _ value: UnsafeRawPointer!) { dictionary.setObject(object(value), forKey: object(key) as! NSObject) }
+public func CFDictionaryRemoveValue(_ dictionary: CFMutableDictionary!, _ key: UnsafeRawPointer!) { dictionary.removeObject(forKey: object(key)) }
+public func CFDictionaryRemoveAllValues(_ dictionary: CFMutableDictionary!) { dictionary.removeAllObjects() }
 
 // MARK: Attributed strings
 public func CFAttributedStringCreate(_ allocator: CFAllocator?, _ string: CFString!, _ attributes: CFDictionary!) -> CFAttributedString! {

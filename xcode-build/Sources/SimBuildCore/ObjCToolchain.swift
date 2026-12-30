@@ -5,7 +5,7 @@ extension Toolchain {
     public func forObjectiveC(graph: BuildGraph, roots: [String], extensions: Bool = false) throws -> Toolchain? {
         guard !objcInterop, !objcToolchain.isEmpty, let found = Self.objectiveC(in: graph, roots: roots, extensions: extensions) else { return nil }
         let reason = "\(found.target) contains Objective-C (\(found.file.lastPathComponent))"
-        FileHandle.standardError.write(Data("note: \(reason), so the compiler that knows Objective-C is used\n".utf8))
+        FileHandle.standardError.write(Data("note: \(reason), so the compiler that knows Objective-C is used. --keep-toolchain turns that off\n".utf8))
         if !Files.exists(objcToolchain) {
             guard !fetchObjcToolchain.isEmpty else { throw SimBuildError("\(reason), but there is no \(objcToolchain)") }
             // Its output is shown as it comes, because a download takes a while.
@@ -16,7 +16,7 @@ extension Toolchain {
             try process.run()
             process.waitUntilExit()
             guard process.terminationStatus == 0, Files.exists(objcToolchain) else {
-                throw SimBuildError("\(reason), and the compiler for it could not be set up")
+                throw SimBuildError("\(reason), and the compiler for it could not be set up. If the app can do without that code, try --keep-toolchain")
             }
         }
         return try Toolchain.load(objcToolchain)
