@@ -56,18 +56,17 @@ NOTE(ElementFocused)
 #pragma mark What VoiceOver would read
 
 @implementation UIAccessibilityCustomAction
-- (instancetype)initWithName:(NSString *)n image:(UIImage *)i target:(id)t selector:(SEL)s {
-  if ((self = [super init])) { self.name = n; _image = i; _target = t; _selector = s; }
-  return self;
+// Each initializer stands on its own, so a subclass that overrides only the one it uses still works.
+static UIAccessibilityCustomAction *FillAction(UIAccessibilityCustomAction *a, NSString *name, UIImage *image, id target, SEL selector, UIAccessibilityCustomActionHandler handler) {
+  if (a) { a.name = name; a->_image = image; a->_target = target; a->_selector = selector; a->_actionHandler = [handler copy]; }
+  return a;
 }
-- (instancetype)initWithName:(NSString *)n image:(UIImage *)i actionHandler:(UIAccessibilityCustomActionHandler)h {
-  if ((self = [self initWithName:n image:i target:nil selector:(SEL _Nonnull)NULL])) _actionHandler = [h copy];
-  return self;
-}
-- (instancetype)initWithName:(NSString *)n target:(id)t selector:(SEL)s { return [self initWithName:n image:nil target:t selector:s]; }
-- (instancetype)initWithName:(NSString *)n actionHandler:(UIAccessibilityCustomActionHandler)h { return [self initWithName:n image:nil actionHandler:h]; }
+- (instancetype)initWithName:(NSString *)n image:(UIImage *)i target:(id)t selector:(SEL)s { return FillAction([super init], n, i, t, s, nil); }
+- (instancetype)initWithName:(NSString *)n image:(UIImage *)i actionHandler:(UIAccessibilityCustomActionHandler)h { return FillAction([super init], n, i, nil, NULL, h); }
+- (instancetype)initWithName:(NSString *)n target:(id)t selector:(SEL)s { return FillAction([super init], n, nil, t, s, nil); }
+- (instancetype)initWithName:(NSString *)n actionHandler:(UIAccessibilityCustomActionHandler)h { return FillAction([super init], n, nil, nil, NULL, h); }
 - (instancetype)initWithAttributedName:(NSAttributedString *)n target:(id)t selector:(SEL)s {
-  if ((self = [self initWithName:n.string image:nil target:t selector:s])) _attributedName = [n copy];
+  if ((self = FillAction([super init], n.string, nil, t, s, nil))) _attributedName = [n copy];
   return self;
 }
 - (void)setName:(NSString *)n { _name = [n copy]; _attributedName = [[NSAttributedString alloc] initWithString:n ?: @""]; }

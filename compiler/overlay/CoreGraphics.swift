@@ -71,6 +71,7 @@ extension CGPath {
   public var boundingBox: CGRect { CGPathGetBoundingBox(self) }
   public var boundingBoxOfPath: CGRect { CGPathGetPathBoundingBox(self) }
   public func copy() -> CGPath? { CGPathCreateCopy(self) }
+  public func apply(info: UnsafeMutableRawPointer?, function: CGPathApplierFunction) { CGPathApply(self, info, function) }
   public func applyWithBlock(_ block: (UnsafePointer<CGPathElement>) -> Void) { withoutActuallyEscaping(block) { CGPathApplyWithBlock(self, $0) } }
   public func mutableCopy() -> CGMutablePath? { CGPathCreateMutableCopy(self) }
   public func copy(using transform: UnsafePointer<CGAffineTransform>?) -> CGPath? { CGPathCreateCopyByTransformingPath(self, transform) }

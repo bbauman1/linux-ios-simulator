@@ -304,6 +304,12 @@ static CGGradientRef Gradient(size_t n, const CGFloat *at, SrColor (^color)(size
   g->_n = (int32_t)n; g->_colors = malloc(n * sizeof(SrColor));
   for (size_t i = 0; i < n; i++) g->_colors[i] = color(i);
   if (at) { g->_at = malloc(n * sizeof(double)); for (size_t i = 0; i < n; i++) g->_at[i] = at[i]; }
+  // The stops may come in any order; the renderer wants them ascending.
+  for (size_t i = 1; at && i < n; i++)
+    for (size_t k = i; k && g->_at[k] < g->_at[k - 1]; k--) {
+      double t = g->_at[k]; g->_at[k] = g->_at[k - 1]; g->_at[k - 1] = t;
+      SrColor c = g->_colors[k]; g->_colors[k] = g->_colors[k - 1]; g->_colors[k - 1] = c;
+    }
   return REF(CGGradientRef, g);
 }
 CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef s, NSArray *colors, const CGFloat *at) {
