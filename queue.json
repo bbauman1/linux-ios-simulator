@@ -1,48 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 228,
-   "branch": "frameworks/system-modules",
-   "sha": "aafc155971872e2c5024afe55b88a1f43bb2d5a1",
-   "title": "Frameworks: PDFKit, PDF in Core Graphics, and GameplayKit opponents",
-   "since": 1798603024.523285
-  },
-  {
-   "pr": 237,
-   "branch": "uikit/core",
-   "sha": "c21b755026cc9f9dd6b50272b9de05dcbfcf19e8",
-   "title": "Undo, documents, keyboard keys, link menus and badges",
-   "since": 1798603034.1673305
-  },
-  {
-   "pr": 238,
-   "branch": "compiler/interop",
-   "sha": "a3c6fa216234267589017f56ecdfb807b74d79af",
-   "title": "Run SwiftUI apps on our own compiler, with Core Data and separately built frameworks",
-   "since": 1798603046.341583
-  },
-  {
-   "pr": 239,
-   "branch": "readme/charts-and-apps",
-   "sha": "e3e50e8bf2a54719b7ae2f79eb37100c31169df4",
-   "title": "README: charts, networking and more open source apps",
-   "since": 1798603114.8646154
-  },
-  {
-   "pr": 240,
-   "branch": "swiftui/merge",
-   "sha": "1673083c225cd3c3226dbbbde966a421999d725c",
-   "title": "Draw toolbars at the bottom of a screen, and search fields around tab views",
-   "since": 1798603153.9218132
-  },
-  {
-   "pr": 241,
-   "branch": "viewer/landscape",
-   "sha": "2c8df9d4f0d0432d1209add0a851655a653fea74",
-   "title": "Open landscape-only apps sideways",
-   "since": 1798603161.6465204
-  },
-  {
    "pr": 234,
    "branch": "telegram/layer-pictures",
    "sha": "e133a3b2efe028c86950d815f2834ea5f74f43be",
@@ -65,18 +23,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "808a3372",
-  "prs": [
-   228,
-   237,
-   238,
-   239,
-   240,
-   241
-  ],
-  "since": 1798603582.6748598,
-  "beat": 1798603859.62282
- },
+ "test": null,
  "limit": null
 }
