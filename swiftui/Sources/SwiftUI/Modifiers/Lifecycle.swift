@@ -31,13 +31,13 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
         child = reconcile(child, new.content, env)
         if let old {
             guard old.value != new.value else { return }
-            host.scheduleAfterLayout { [weak self] in
+            host.schedule(.change, of: self) { [weak self] in
                 guard self?.isMounted == true else { return }
                 new.change?(old.value, new.value)
                 if new.task != nil, self?.hasAppeared == true { self?.startTask() }
             }
         } else {
-            host.scheduleAfterLayout { [weak self] in
+            host.schedule(.appearance, of: self) { [weak self] in
                 guard let self, isMounted else { return }
                 // Inside a list this waits until the row is drawn. What draws nothing cannot wait for that.
                 if waits, !items.isEmpty { return }
@@ -76,14 +76,15 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     private func startTask() {
         task?.cancel()
         guard let work = current.task else { return }
-        task = Task(priority: current.priority) { await work() }
+        // On iOS 27 it starts at once, and before that when everything else is through.
+        if env.systemVersion >= 27, #available(iOS 26, *) { task = Task.immediate(priority: current.priority) { await work() } } else { task = Task(priority: current.priority) { await work() } }
     }
     override func willUnmount() {
         super.willUnmount()
         env.visibility?.forget(self)
         around?.forget(self)
         task?.cancel()
-        if hasAppeared, let disappear = current.disappear { host.scheduleAfterLayout(disappear) }
+        if hasAppeared, let disappear = current.disappear { host.schedule(.disappearance, of: self, disappear) }
     }
 }
 extension View {
@@ -140,6 +141,7 @@ struct IdentifiedView<Content: View, ID: Hashable>: View, PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node { IdentifiedNode<Content, ID>(context) }
 }
 final class IdentifiedNode<Content: View, ID: Hashable>: Node {
+    override var isExchangeable: Bool { true }
     private var child: Node?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {

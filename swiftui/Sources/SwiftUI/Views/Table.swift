@@ -129,7 +129,7 @@ public struct _TableColumns<RowValue: Identifiable, Sort: SortComparator>: Table
 @MainActor @preconcurrency @resultBuilder public struct TableColumnBuilder<RowValue: Identifiable, Sort: SortComparator> {
     public typealias Columns = _TableColumns<RowValue, Sort>
     public static func buildExpression<Content: View, Label: View>(_ column: TableColumn<RowValue, Sort, Content, Label>) -> Columns { .init(_columns: column._columns) }
-    public static func buildExpression<Content: View, Label: View>(_ column: TableColumn<RowValue, Never, Content, Label>) -> Columns where Sort: SortComparator { .init(_columns: column._columns) }
+    @_disfavoredOverload public static func buildExpression<Content: View, Label: View>(_ column: TableColumn<RowValue, Never, Content, Label>) -> Columns where Sort: SortComparator { .init(_columns: column._columns) }
     @_disfavoredOverload public static func buildExpression<C: TableColumnContent>(_ columns: C) -> Columns where C.TableRowValue == RowValue { .init(_columns: columns._columns) }
     public static func buildBlock(_ parts: Columns...) -> Columns { .init(_columns: parts.flatMap(\._columns)) }
     public static func buildOptional(_ part: Columns?) -> Columns { part ?? .init(_columns: []) }
@@ -325,11 +325,17 @@ private struct TableRowLayout: Layout {
 }
 extension Table {
     public init(@TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Never { self.init(rows(), columns(), nil) }
+    public init(of valueType: Value.Type, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Never { self.init(rows(), columns(), nil) }
     public init<Sort: SortComparator>(sortOrder: Binding<[Sort]>, @TableColumnBuilder<Value, Sort> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self.init(rows(), columns(), nil, sortOrder) }
+    public init<Sort: SortComparator>(of valueType: Value.Type, sortOrder: Binding<[Sort]>, @TableColumnBuilder<Value, Sort> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self.init(rows(), columns(), nil, sortOrder) }
     public init(selection: Binding<Value.ID?>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Never { self.init(rows(), columns(), ListSelection(single: selection)) }
+    public init(of valueType: Value.Type, selection: Binding<Value.ID?>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Never { self.init(rows(), columns(), ListSelection(single: selection)) }
     public init<Sort: SortComparator>(selection: Binding<Value.ID?>, sortOrder: Binding<[Sort]>, @TableColumnBuilder<Value, Sort> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self.init(rows(), columns(), ListSelection(single: selection), sortOrder) }
+    public init<Sort: SortComparator>(of valueType: Value.Type, selection: Binding<Value.ID?>, sortOrder: Binding<[Sort]>, @TableColumnBuilder<Value, Sort> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self.init(rows(), columns(), ListSelection(single: selection), sortOrder) }
     public init(selection: Binding<Set<Value.ID>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Never { self.init(rows(), columns(), ListSelection(set: selection)) }
+    public init(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Never { self.init(rows(), columns(), ListSelection(set: selection)) }
     public init<Sort: SortComparator>(selection: Binding<Set<Value.ID>>, sortOrder: Binding<[Sort]>, @TableColumnBuilder<Value, Sort> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self.init(rows(), columns(), ListSelection(set: selection), sortOrder) }
+    public init<Sort: SortComparator>(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[Sort]>, @TableColumnBuilder<Value, Sort> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self.init(rows(), columns(), ListSelection(set: selection), sortOrder) }
 }
 extension Table {
     public init<Data: RandomAccessCollection>(_ data: Data, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Rows == TableForEachContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Never { self.init(TableForEachContent(data: data), columns(), nil) }

@@ -29,6 +29,7 @@ import Foundation
     private var needsLayout = true
     private var isRendering = false
     private var afterLayout: [() -> Void] = []
+    private var events: [LifecycleEvent] = []
     private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
     private struct WeakObserver { weak var node: Node?; let check: () -> Void }
     private var pendingAnimation: Animation?
@@ -156,6 +157,7 @@ import Foundation
     public func close() {
         root.unmount()
         runAfterLayout()
+        runEvents(.disappearance)
     }
 
     // MARK: Services for nodes
@@ -187,6 +189,11 @@ import Foundation
     /// Runs `action` once the current update has been laid out.
     func scheduleAfterLayout(_ action: @escaping () -> Void) {
         afterLayout.append(action)
+        requestUpdate()
+    }
+    /// The same for what views want to know about themselves, in the order of Host/LifecycleOrder.swift.
+    func schedule(_ kind: LifecycleKind, of node: Node, _ action: @escaping () -> Void) {
+        events.append(LifecycleEvent(node: node, id: node.id, kind: kind, action: action))
         requestUpdate()
     }
     func observePreferences(_ node: Node, _ check: @escaping () -> Void) {
@@ -234,7 +241,7 @@ import Foundation
             if needsLayout { layout() }
             runAfterLayout()
             for observer in preferenceObservers.values where observer.node?.isMounted == true { observer.check() }
-            if dirty.isEmpty, !needsLayout, afterLayout.isEmpty { return tree }
+            if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty { return tree }
         }
         print("SwiftUI: the view tree did not settle after 32 updates in one frame")
         unsettledUpdates += 1
@@ -273,6 +280,16 @@ import Foundation
         let actions = afterLayout
         afterLayout = []
         for action in actions { action() }
+        runEvents(.change)
+        runEvents(.appearance)
+        if dirty.isEmpty, !needsLayout { runEvents(.disappearance) }
+    }
+    private func runEvents(_ kind: LifecycleKind) {
+        let now = events.filter { $0.kind == kind }
+        guard !now.isEmpty else { return }
+        events.removeAll { $0.kind == kind }
+        var order = LifecycleOrder()
+        for event in order.sort(now) { event.action() }
     }
 
     // MARK: Input

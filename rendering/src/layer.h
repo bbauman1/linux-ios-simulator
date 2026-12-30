@@ -44,6 +44,9 @@ struct SrLayer : SrObject {
     SkPath path, shadow_path;
     bool has_shadow_path = false;
     Ref<SrLayer> mask;
+    SrLayer *portal = nullptr;  // a layer drawn again inside this one; not kept alive
+    int portal_flags = 0;
+    std::vector<SrLayer *> shown_in;  // the layers this one is the portal of
     std::vector<Ref<SrLayer>> children;
     SrLayer *parent = nullptr;
     SrLayer *masked = nullptr;  // the layer this one is the mask of

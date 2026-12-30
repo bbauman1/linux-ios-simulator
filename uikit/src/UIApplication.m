@@ -15,6 +15,7 @@ int SIMSystemVersion(void) {
   return chosen ?: MIN(gDevice.width, gDevice.height) == 393 && MAX(gDevice.width, gDevice.height) == 852 ? 18 : 27;
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
+CGFloat SIMStatusBarHeight(void) { return gDevice.safeArea.top >= 59 ? 54 : gDevice.safeArea.top; }
 BOOL SIMIsPad(void) { return MIN(gDevice.width, gDevice.height) >= 700; }
 UIInterfaceOrientation SIMOrientation(void) { return gDevice.width > gDevice.height ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait; }
 UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical) {
@@ -788,4 +789,21 @@ int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *dele
     SIMFrame();
   }
   return 0;
+}
+
+// The C library, Swift's calendar and a viewer that sets a time zone go by TZ. GNUstep looks at /etc/timezone instead, so
+// date formatters would show other hours than the rest of the app.
+__attribute__((constructor)) void SIMReadTimeZone(void) {
+  const char *tz = getenv("TZ");
+  if (!tz || !*tz) return;
+  @autoreleasepool {
+    NSTimeZone *z = [NSTimeZone timeZoneWithName:@(tz + (*tz == ':'))];
+    if (!z) return;
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    NSMutableDictionary *a = [[d volatileDomainForName:NSArgumentDomain] mutableCopy] ?: [NSMutableDictionary new];
+    a[@"Local Time Zone"] = z.name;
+    [d removeVolatileDomainForName:NSArgumentDomain];
+    [d setVolatileDomain:a forName:NSArgumentDomain];
+    [NSTimeZone resetSystemTimeZone];
+  }
 }

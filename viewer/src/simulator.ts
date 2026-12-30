@@ -113,10 +113,10 @@ export class Simulator extends EventEmitter<Events> {
   }
 
   /** Recording goes on when the app restarts. */
-  async startRecording(): Promise<void> {
+  async startRecording(options: { touches?: boolean } = {}): Promise<void> {
     if (this.#recorder) throw new Error("Already recording. Use stop_recording to get the video");
     this.#requireRunning();
-    const recorder = this.#recorder = new Recorder(this, join(this.#directory, "recording.mp4"));
+    const recorder = this.#recorder = new Recorder(this, join(this.#directory, "recording.mp4"), options.touches ?? true);
     try {
       await recorder.started();
     } catch (error) {
