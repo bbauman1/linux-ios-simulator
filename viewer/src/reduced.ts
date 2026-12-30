@@ -30,30 +30,15 @@ export class ReducedImage {
   /** Brings the part of the screen inside `rect` into the reduced image. */
   update([x, y, w, h]: Rect): void {
     if (!this.fits) return;
-    const { pixels, width: stride } = this.#fb;
-    // Whole pixels at a time are several times faster than single bytes.
-    const from = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length / 4);
-    const to = new Uint32Array(this.pixels.buffer, this.pixels.byteOffset, this.width * this.height);
     const n = this.reduce;
-    const right = Math.min(this.width, Math.ceil((x + w) / n));
-    const bottom = Math.min(this.height, Math.ceil((y + h) / n));
     const left = Math.floor(x / n);
-    for (let row = Math.floor(y / n); row < bottom; row++) {
-      let out = row * this.width + left;
-      let at = row * n * stride + left * n;
-      const end = row * this.width + right;
-      if (n === 1) {
-        to.set(from.subarray(at, at + right - left), out);
-        continue;
-      }
-      for (; out < end; out++, at += 2) {
-        const a = from[at]!, b = from[at + 1]!, c = from[at + stride]!, d = from[at + stride + 1]!;
-        if (a === b && a === c && a === d) { to[out] = a; continue; }
-        // Red and blue are added together, with room between them for the sum.
-        const rb = (a & 0xff00ff) + (b & 0xff00ff) + (c & 0xff00ff) + (d & 0xff00ff) + 0x20002;
-        const g = (a >>> 8 & 0xff) + (b >>> 8 & 0xff) + (c >>> 8 & 0xff) + (d >>> 8 & 0xff) + 2;
-        to[out] = rb >>> 2 & 0xff00ff | g << 6 & 0xff00 | 0xff000000;
-      }
+    const top = Math.floor(y / n);
+    const width = Math.min(this.width, Math.ceil((x + w) / n)) - left;
+    const height = Math.min(this.height, Math.ceil((y + h) / n)) - top;
+    if (n === 2) return this.#fb.halve([left, top, width, height], this.pixels, this.width);
+    for (let row = top; row < top + height; row++) {
+      const from = (row * this.#fb.width + left) * 4;
+      this.#fb.pixels.copy(this.pixels, (row * this.width + left) * 4, from, from + width * 4);
     }
   }
 }

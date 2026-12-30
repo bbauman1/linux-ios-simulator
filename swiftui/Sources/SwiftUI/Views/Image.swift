@@ -22,6 +22,10 @@ public struct Image: View, Equatable, Sendable {
     nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
     nonisolated public init(_ name: String, bundle: Bundle? = nil, label: Text) { source = .named(BundledName.join(name, bundle)); self.label = label }
     nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)); label = Text(verbatim: "") }
+    // As for the system's symbols: all of it is drawn, whatever the value.
+    nonisolated public init(_ name: String, variableValue: Double?, bundle: Bundle? = nil) { self.init(name, bundle: bundle) }
+    nonisolated public init(_ name: String, variableValue: Double?, bundle: Bundle? = nil, label: Text) { self.init(name, bundle: bundle, label: label) }
+    nonisolated public init(decorative name: String, variableValue: Double?, bundle: Bundle? = nil) { self.init(decorative: name, bundle: bundle) }
     nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; copy.capInsets = capInsets == EdgeInsets() ? nil : capInsets; copy.isTiled = resizingMode == .tile; return copy }
     nonisolated public func renderingMode(_ mode: TemplateRenderingMode?) -> Image { var copy = self; copy.renderingMode = mode; return copy }
     nonisolated public func interpolation(_ interpolation: Interpolation) -> Image { self }
@@ -115,7 +119,7 @@ extension Image: PrimitiveView {
                     let side = (resolved.size * 1.2 * [0.8, 1, 1.28][request.scale - 1]).rounded()
                     natural = CGSize(width: side, height: side)
                 }
-                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name), hasWhiteSign: env.isMulticolor(image.symbolMode)))
+                content = .image(.system(request), ImageDrawing(label: image.label?.resolve(in: env).string, tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name), hasWhiteSign: env.isMulticolor(image.symbolMode)))
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
                 content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,

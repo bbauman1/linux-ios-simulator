@@ -119,7 +119,7 @@ import Foundation
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: RootContent(view)).observePreference(StatusBarKey.self) { [unowned self] in statusBar = $0 }, environment)
+        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in statusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }

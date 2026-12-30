@@ -208,8 +208,15 @@ public func CMSampleBufferHasDataFailed(_ b: CMSampleBuffer, statusOut: UnsafeMu
   if b.dataReadiness { return 0 }; if b.failure != 0 { return kCMSampleBufferError_DataFailed }; guard let make = b.ready else { return kCMSampleBufferError_BufferNotReady }
   let r = make(b); if r == 0 { b.dataReadiness = true }; return r
 }
+/// An ordinary array would hand out copies of its dictionaries, so nothing could be set in them.
+private final class PerSample: NSMutableArray, @unchecked Sendable {
+  private var all: [NSMutableDictionary] = []
+  convenience init(_ d: [NSMutableDictionary]) { self.init(capacity: 0); all = d }
+  override var count: Int { all.count }
+  override func object(at i: Int) -> Any { all[i] }
+}
 public func CMSampleBufferGetSampleAttachmentsArray(_ b: CMSampleBuffer, createIfNecessary: Bool) -> CFArray? {
-  if b.perSample == nil, createIfNecessary, b.numSamples > 0 { b.perSample = NSMutableArray(array: (0..<b.numSamples).map { _ in NSMutableDictionary() }) }; return b.perSample
+  if b.perSample == nil, createIfNecessary, b.numSamples > 0 { b.perSample = PerSample((0..<b.numSamples).map { _ in NSMutableDictionary() }) }; return b.perSample
 }
 @discardableResult public func CMSampleBufferCallForEachSample(_ b: CMSampleBuffer, callback: (CMSampleBuffer, CMItemCount, UnsafeMutableRawPointer?) -> OSStatus, refcon: UnsafeMutableRawPointer?) -> OSStatus { for (i, s) in b.singleSampleBuffers().enumerated() { let r = callback(s, i, refcon); if r != 0 { return r } }; return 0 }
 public func CMSampleBufferGetTypeID() -> CFTypeID { 0x434D53 }

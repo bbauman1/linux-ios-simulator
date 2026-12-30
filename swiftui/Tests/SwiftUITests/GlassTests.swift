@@ -185,11 +185,11 @@ private struct Resizing: View {
         func selected() -> Int { host.render(); return host.element(label: "Cart page") != nil ? 1 : 0 }
         #expect(selected() == 0)
         host.touchBegan(at: first, time: 1)
-        #expect(panes(host.render()).map(\.kind) == [.regular, .lens])
+        #expect(panes(host.render()).map(\.kind) == [.regular, .lensBelow, .lens])
         for i in 1...10 { host.touchMoved(at: CGPoint(x: first.x + (second.x - first.x) * Double(i) / 10, y: y), time: 1 + Double(i) / 60) }
         // The page changes when the finger lifts.
         #expect(selected() == 0)
-        #expect(panes(host.render()).map(\.kind) == [.regular, .lens])
+        #expect(panes(host.render()).map(\.kind) == [.regular, .lensBelow, .lens])
         host.touchEnded(at: second, time: 2)
         #expect(selected() == 1)
         #expect(panes(host.render()).map(\.kind) == [.regular])
@@ -306,6 +306,43 @@ private struct Resizing: View {
         // The app's own button floats above it.
         let done = host.control(label: "Done")?.frame ?? []
         #expect(host.element(label: "[] [7]") != nil && host.keyboardFrame.height == 350 && done.count == 4 && done[1] > 524 && done[1] < 572, "\(done)")
+    }
+    @Test func whatIsPresentedBringsNoKeyboardOfItsOwn() {
+        struct Page: View {
+            @State private var text = ""
+            @State private var showsSheet = false
+            var body: some View {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Menu { Button("First") {}; Button("Second") {} } label: { Image(systemName: "plus").frame(width: 44, height: 44) }.accessibilityIdentifier("more")
+                        TextField("Message", text: $text).accessibilityIdentifier("field")
+                        Button("Open") { showsSheet = true }
+                    }
+                }
+                .sheet(isPresented: $showsSheet) { TextField("In the sheet", text: $text).accessibilityIdentifier("inner") }
+            }
+        }
+        let host = glassPhone(Page())
+        host.showsKeyboard = true
+        host.render()
+        func keyboards(_ nodes: [AccessibilityElement]) -> Int { nodes.reduce(0) { $0 + ($1.label == "Q" ? 1 : 0) + keyboards($1.children ?? []) } }
+        host.tap(host.element(identifier: "field"))
+        #expect(keyboards([host.accessibilityTree()]) == 1)
+        host.tap(host.element(identifier: "more"))
+        host.render()
+        let first = host.control(label: "First")?.frame ?? []
+        #expect(first.first == 16, "\(first)")
+        // It ends 8 points above the keyboard, as in an app on iOS 27.2.
+        let second = host.control(label: "Second")?.frame ?? []
+        #expect(second.count == 4 && abs(second[1] + second[3] + 10 - (874 - host.keyboardFrame.height - 8)) < 1, "\(second)")
+        #expect(keyboards([host.accessibilityTree()]) == 1)
+        host.tap(host.control(label: "First"))
+        host.render()
+        host.tap(host.control(label: "Open"))
+        host.render()
+        host.tap(host.element(identifier: "inner"))
+        #expect(host.keyboardFrame.height > 200 && keyboards([host.accessibilityTree()]) == 1)
     }
     @Test func aControlGroupIsARowInAMenu() {
         let host = glassPhone(Menu("Edit") {
@@ -452,6 +489,43 @@ private struct Resizing: View {
         for i in 1...10 { host.touchMoved(at: CGPoint(x: 200, y: 600 - 20 * Double(i)), time: 1 + Double(i) / 10) }
         host.touchEnded(at: CGPoint(x: 200, y: 400), time: 3); host.render(); host.render()
         #expect(host.control(label: "Search") == nil && host.element(label: "Title") != nil)
+    }
+    @Test func glassLightsUpUnderAFinger() {
+        struct Pieces: View {
+            @State private var taps = 0
+            var body: some View {
+                ScrollView {
+                    VStack(spacing: 40) {
+                        Button("Taps \(taps)") { taps += 1 }.buttonStyle(.plain).padding().glassEffect(.regular.interactive()).frame(height: 100)
+                        Text("Still").padding().glassEffect().frame(height: 100)
+                        Button("Glass") {}.buttonStyle(.glass).frame(height: 100)
+                        Color.gray.frame(height: 3000)
+                    }
+                }
+            }
+        }
+        func lights(_ node: RenderNode) -> Int { (node.blendMode == .plusLighter ? 1 : 0) + node.children.map(lights).reduce(0, +) }
+        let host = glassPhone(Pieces())
+        host.render()
+        func middle(_ label: String) -> CGPoint { host.element(label: label).map { CGPoint(x: $0.frame[0] + $0.frame[2] / 2, y: $0.frame[1] + $0.frame[3] / 2) } ?? .zero }
+        let (taps, still, glass) = (middle("Taps 0"), middle("Still"), middle("Glass"))
+        #expect(lights(host.render()) == 0)
+        host.touchBegan(at: taps, time: 1); host.advance(to: 1.3)
+        #expect(lights(host.render()) == 1)
+        host.touchEnded(at: taps, time: 1.4)
+        #expect(lights(host.render()) == 0 && host.element(label: "Taps 1") != nil)
+        host.touchBegan(at: still, time: 3); host.advance(to: 3.3)
+        #expect(lights(host.render()) == 0)
+        host.touchEnded(at: still, time: 3.4)
+        host.touchBegan(at: glass, time: 5); host.advance(to: 5.3)
+        #expect(lights(host.render()) == 1)
+        host.touchEnded(at: glass, time: 5.4)
+        // Scrolling puts the light out while the finger is still down.
+        host.touchBegan(at: taps, time: 7); host.advance(to: 7.02)
+        #expect(lights(host.render()) == 1)
+        for i in 1...5 { host.touchMoved(at: CGPoint(x: taps.x, y: taps.y - 10 * Double(i)), time: 7.02 + Double(i) / 60) }
+        #expect(lights(host.render()) == 0)
+        host.touchEnded(at: CGPoint(x: taps.x, y: taps.y - 50), time: 7.3)
     }
     @Test func rowsAreTallerInTheNewLook() {
         struct Rows: View {

@@ -22,6 +22,8 @@ enum Deceleration {
         case spent
     }
     var phase = Phase.pending
+    /// Interactive glass under the finger.
+    var watching: [Interaction] = []
     /// The gestures that work next to what `phase` says.
     var sides: [SideTouch] = []
     let start: CGPoint, startTime: Double, targets: [Target]
@@ -78,6 +80,10 @@ extension ViewHost {
         var stopped = false
         if let coasting, targets.contains(where: { $0.node == coasting.node }) { self.coasting = nil; stopped = true; settle(coasting.node, .zero) }
         touch = TouchTracker(point, time, targets, stoppedScrolling: stopped)
+        if !stopped {
+            touch?.watching = targets.map(\.interaction).filter { $0.onTouch != nil && $0.isEnabled }
+            touch?.watching.forEach { $0.onTouch?(true) }
+        }
         touch?.sides = stopped ? [] : all.filter { $0.interaction.isSimultaneous && $0.interaction.isEnabled }.map { SideTouch($0.interaction, $0.node) }
         if let open = openRow, place(ofNode: open.node) == nil { openRow = nil }
         if let open = openRow, !targets.contains(where: { $0.interaction.isSwipeButton }) {
@@ -153,6 +159,7 @@ extension ViewHost {
         if point != touch.location { touchMoved(at: point, time: time) } else { advance(to: time) }
         self.touch = nil
         stopTracking(touch)
+        stopWatching(touch)
         let velocity = touch.velocity(at: time), sides = touch.sides
         defer { if !sides.isEmpty { end(sides, touch, time) }; editing.endCopy() }
         switch touch.phase {
@@ -185,6 +192,7 @@ extension ViewHost {
         guard let touch else { return }
         self.touch = nil
         stopTracking(touch)
+        stopWatching(touch)
         for side in touch.sides { side.cancelled() }
         touch.pressed?.onPress?(false)
         if case .pending = touch.phase { touch.held?.endOfPress?() }
@@ -276,6 +284,11 @@ extension ViewHost {
     // MARK: Steps
 
     private func settleTree() { update() }
+    private func stopWatching(_ touch: TouchTracker) {
+        let all = touch.watching
+        touch.watching = []
+        all.forEach { $0.onTouch?(false) }
+    }
     private func interaction(_ id: Int) -> Interaction? { node(where: { $0.id == id })?.node.interaction }
     private func dragPoint(_ touch: TouchTracker, _ time: Double) -> DragPoint {
         DragPoint(start: touch.start, location: touch.location, velocity: touch.velocity(at: time), time: Date())
@@ -297,6 +310,7 @@ extension ViewHost {
         let moved = touch.translation, distance = hypot(moved.width, moved.height), isHorizontal = abs(moved.width) > abs(moved.height)
         func choose(_ phase: TouchTracker.Phase) {
             touch.phase = phase
+            if case .scrolling = phase { stopWatching(touch) }
             touch.pressed?.onPress?(false)
             touch.pressed = nil
         }
