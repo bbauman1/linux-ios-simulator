@@ -8,7 +8,7 @@ xcodebuild -project metal-probe/MetalProbe.xcodeproj -scheme MetalProbe -destina
   -derivedDataPath build/metal-probe ARCHS=arm64 build -quiet
 xcrun simctl install "$SIM" build/metal-probe/Build/Products/Debug-iphonesimulator/MetalProbe.app
 docs="$(xcrun simctl get_app_container "$SIM" dev.simref.MetalProbe data)/Documents"
-rm -f "$OUT/stopped.txt"
+[ $# -gt 0 ] || rm -f "$OUT/stopped.txt"  # one section alone leaves what is known about the others
 for section in ${*:-about memory pictures filters scaling lookup matrices transposed transposed-same transposed-full transposed-valid padding upsampling models shapes}; do
   rm -f "$docs/metal-probe-$section.json"
   pid=$(xcrun simctl launch --terminate-running-process "$SIM" dev.simref.MetalProbe -section "$section" | awk '{print $NF}')
