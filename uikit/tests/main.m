@@ -2595,6 +2595,69 @@ static void TestAcross(void) {
   v.contentOffset = CGPointMake(550, 0); SIMHostAdvance(0.1);
   CHECK([v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:2]] && ![v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]]);
 }
+@interface RowsSource : NSObject <UITableViewDataSource>
+@end
+@implementation RowsSource
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 40; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  c.textLabel.text = [NSString stringWithFormat:@"Row %d", (int)p.row];
+  return c;
+}
+@end
+static UILabel *LabelWith(UIView *in, NSString *text) {
+  for (UIView *v in in.subviews) { if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:text]) return (UILabel *)v; UILabel *l = LabelWith(v, text); if (l) return l; }
+  return nil;
+}
+static void TestBarAppearance(NSString *root) {
+  UITableViewController *page = [UITableViewController new];
+  RowsSource *rows = [RowsSource new];
+  page.tableView.dataSource = rows;
+  page.title = @"Inbox";
+  page.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Edit" style:UIBarButtonItemStylePlain target:nil action:NULL];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  n.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Mail" image:[UIImage systemImageNamed:@"envelope"] tag:0];
+  UIViewController *other = [UIViewController new];
+  other.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"More" image:[UIImage systemImageNamed:@"star"] tag:1];
+  UITabBarController *t = [UITabBarController new];
+  t.viewControllers = @[ n, other ];
+  UINavigationBarAppearance *a = [UINavigationBarAppearance new];
+  [a configureWithOpaqueBackground];
+  a.backgroundColor = UIColor.systemIndigoColor;
+  a.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.whiteColor};
+  a.buttonAppearance.normal.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.yellowColor};
+  n.navigationBar.standardAppearance = a;
+  a.titleTextAttributes = @{};  // the bar has a copy
+  CHECK([n.navigationBar.standardAppearance.titleTextAttributes[NSForegroundColorAttributeName] isEqual:UIColor.whiteColor]);
+  UITabBarAppearance *b = [UITabBarAppearance new];
+  [b configureWithOpaqueBackground];
+  b.backgroundColor = UIColor.blackColor;
+  b.stackedLayoutAppearance.selected.iconColor = UIColor.systemOrangeColor;
+  b.stackedLayoutAppearance.selected.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.systemOrangeColor};
+  b.stackedLayoutAppearance.normal.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.whiteColor};
+  t.tabBar.standardAppearance = b; t.tabBar.scrollEdgeAppearance = b;
+  gWindow.rootViewController = t; SIMHostAdvance(0.5);
+  WriteOutput(root, @"appearance-top");
+  // Without a scroll edge appearance, only the background goes away at the top.
+  UILabel *title = LabelWith(n.navigationBar, @"Inbox"), *edit = LabelWith(n.navigationBar, @"Edit");
+  CHECK([title.textColor isEqual:UIColor.whiteColor] && [edit.textColor isEqual:UIColor.yellowColor]);
+  UINavigationBarAppearance *edge = [UINavigationBarAppearance new];
+  [edge configureWithTransparentBackground];
+  edge.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.redColor};
+  n.navigationBar.scrollEdgeAppearance = edge; SIMHostAdvance(0.1);
+  CHECK([LabelWith(n.navigationBar, @"Inbox").textColor isEqual:UIColor.redColor]);
+  page.tableView.contentOffset = CGPointMake(0, 200); SIMHostAdvance(0.1);
+  CHECK([LabelWith(n.navigationBar, @"Inbox").textColor isEqual:UIColor.whiteColor]);
+  WriteOutput(root, @"appearance-scrolled");
+  CHECK([LabelWith(t.tabBar, @"Mail").textColor isEqual:UIColor.systemOrangeColor] && [LabelWith(t.tabBar, @"More").textColor isEqual:UIColor.whiteColor]);
+  n.navigationBar.standardAppearance.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.greenColor}; SIMHostAdvance(0.1);
+  CHECK([LabelWith(n.navigationBar, @"Inbox").textColor isEqual:UIColor.greenColor]);
+  UINavigationBarAppearance *own = [n.navigationBar.standardAppearance copy];
+  own.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.blueColor};
+  page.navigationItem.standardAppearance = own; SIMHostAdvance(0.1);
+  CHECK([LabelWith(n.navigationBar, @"Inbox").textColor isEqual:UIColor.blueColor]);
+  FreshRoot();
+}
 static void TestTextInput(void) {
   UIView *root = FreshRoot();
   UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 200, 200)];
@@ -2941,7 +3004,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestTextInput(); TestMoreNames(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }

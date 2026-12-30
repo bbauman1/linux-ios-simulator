@@ -134,7 +134,7 @@ compared with Apple; spacing at the other four is scaled from it, and iOS 27 is 
 ## Not yet
 
 the text caret's blinking, right-to-left
-layout, pinch and rotation, PDF and SVG images. The custom Swift compiler runs
+layout, PDF and SVG images. The custom Swift compiler runs
 only `01-hello-uikit` against it so far.
 
 ## Licences of what it links
