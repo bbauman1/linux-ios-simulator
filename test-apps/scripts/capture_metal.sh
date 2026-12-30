@@ -9,11 +9,12 @@ xcodebuild -project metal-probe/MetalProbe.xcodeproj -scheme MetalProbe -destina
 xcrun simctl install "$SIM" build/metal-probe/Build/Products/Debug-iphonesimulator/MetalProbe.app
 docs="$(xcrun simctl get_app_container "$SIM" dev.simref.MetalProbe data)/Documents"
 rm -f "$OUT/stopped.txt"
-for section in about memory pictures filters transposed padding upsampling models; do
+for section in ${*:-about memory pictures filters scaling lookup matrices transposed transposed-same transposed-full transposed-valid padding upsampling models shapes}; do
   rm -f "$docs/metal-probe-$section.json"
-  xcrun simctl launch --terminate-running-process "$SIM" dev.simref.MetalProbe -section $section >/dev/null
-  for i in $(seq 30); do [ -s "$docs/metal-probe-$section.json" ] && break; sleep 1; done
-  sleep 1
-  if [ -s "$docs/metal-probe-$section.json" ]; then cp "$docs/metal-probe-$section.json" "$OUT/$section.json"; else echo "$section" >> "$OUT/stopped.txt"; fi
+  pid=$(xcrun simctl launch --terminate-running-process "$SIM" dev.simref.MetalProbe -section "$section" | awk '{print $NF}')
+  # Sections write their file more than once, so wait until it hasn't changed for two seconds.
+  last=; for i in $(seq 30); do sleep 2; now=$(cksum "$docs/metal-probe-$section.json" 2>/dev/null || true); [ -n "$now" ] && [ "$now" = "$last" ] && break; last=$now; done
+  kill -0 "$pid" 2>/dev/null || echo "$section" >> "$OUT/stopped.txt"
+  [ -s "$docs/metal-probe-$section.json" ] && cp "$docs/metal-probe-$section.json" "$OUT/$section.json"
 done
 xcrun simctl terminate "$SIM" dev.simref.MetalProbe || true

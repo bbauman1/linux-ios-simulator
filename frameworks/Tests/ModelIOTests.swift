@@ -44,7 +44,7 @@ func near(_ a: Float, _ b: Float, _ by: Float = 0.02) -> Bool { abs(a - b) <= ab
     shape("box facing in", MDLMesh(boxWithExtent: one, segments: [1, 1, 1], inwardNormals: true, geometryType: .triangles, allocator: nil), volume: -1, box: one)
     shape("sphere", MDLMesh(sphereWithExtent: one, segments: [48, 48], inwardNormals: false, geometryType: .triangles, allocator: nil), volume: 4 * .pi / 3, box: one * 2)
     shape("cylinder", MDLMesh(cylinderWithExtent: [1, 2, 1], segments: [64, 2], inwardNormals: false, topCap: true, bottomCap: true, geometryType: .triangles, allocator: nil), volume: 2 * .pi, box: [2, 2, 2])
-    shape("cone", MDLMesh(coneWithExtent: [1, 3, 1], segments: [64, 2], inwardNormals: false, cap: true, geometryType: .triangles, allocator: nil), volume: .pi, box: [2, 3, 2])
+    shape("cone", MDLMesh(coneWithExtent: [1, 3, 1], segments: [64, 2], inwardNormals: false, cap: true, geometryType: .triangles, allocator: nil), volume: .pi / 4, box: [1, 3, 1])
     let ball = MDLMesh(icosahedronWithExtent: one, inwardNormals: false, geometryType: .triangles, allocator: nil)
     shape("icosahedron", ball, volume: 2.536, box: ball.boundingBox.maxBounds - ball.boundingBox.minBounds)
     check(Corners(ball).triangles.count == 20, "an icosahedron has 20 sides")

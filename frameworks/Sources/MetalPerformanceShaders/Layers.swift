@@ -502,18 +502,19 @@ open class MPSCNNInstanceNormalization: MPSCNNKernel {
 open class MPSCNNUpsampling: MPSCNNKernel {
   public let scaleFactorX: Double, scaleFactorY: Double, alignCorners: Bool
   let smooth: Bool
-  init(_ device: any MTLDevice, _ x: Int, _ y: Int, _ align: Bool, _ smooth: Bool) { scaleFactorX = Double(x); scaleFactorY = Double(y); alignCorners = align; self.smooth = smooth; super.init(device: device); edgeMode = .clamp }
+  init(_ device: any MTLDevice, _ x: Int, _ y: Int, _ align: Bool, _ smooth: Bool) { scaleFactorX = Double(x); scaleFactorY = Double(y); alignCorners = align; self.smooth = smooth; super.init(device: device) }
   override var growth: (Int, Int) { (Int(scaleFactorX), Int(scaleFactorY)) }
   override var layer: Layer {
     let sx = Float(scaleFactorX), sy = Float(scaleFactorY), align = alignCorners, smooth = smooth
     return { s, f in let n = s.channels
       return Tensor(f.width, f.height, n) { y, to in
-        func from(_ i: Int, _ scale: Float, _ size: Int, _ whole: Int) -> Float { align && whole > 1 ? Float(i) * Float(size - 1) / Float(whole - 1) : (Float(i) + 0.5) / scale - 0.5 }
+        // Pixel i lies at i / scale, so the last ones reach outside. Aligned corners count, except that Apple's ignores them at twice the size.
+        func from(_ i: Int, _ scale: Float, _ size: Int, _ whole: Int) -> Float { align && scale != 2 && whole > 1 ? Float(i) * Float(size - 1) / Float(whole - 1) : Float(i) / scale }
+        func at(_ x: Int, _ y: Int, _ c: Int) -> Float { x < s.width && y < s.height ? s[x, y, c] : f.edge == .zero || f.edge == .constant ? 0 : s[place(x, s.width, f.edge), place(y, s.height, f.edge), c] }
         for x in 0..<f.width {
           if !smooth { let u = min(max(0, (x + f.x) / Int(sx)), s.width - 1), v = min(max(0, (y + f.y) / Int(sy)), s.height - 1); for c in 0..<n { to[x * n + c] = s[u, v, c] }; continue }
-          let u = min(max(from(x + f.x, sx, s.width, f.wholeWidth), 0), Float(s.width - 1)), v = min(max(from(y + f.y, sy, s.height, f.wholeHeight), 0), Float(s.height - 1))
-          let i = Int(u), j = Int(v), i1 = min(i + 1, s.width - 1), j1 = min(j + 1, s.height - 1), p = u - Float(i), q = v - Float(j)
-          for c in 0..<n { let a = s[i, j, c] * (1 - p) + s[i1, j, c] * p, b = s[i, j1, c] * (1 - p) + s[i1, j1, c] * p; to[x * n + c] = a * (1 - q) + b * q }
+          let u = max(0, from(x + f.x, sx, s.width, f.wholeWidth)), v = max(0, from(y + f.y, sy, s.height, f.wholeHeight)), i = Int(u), j = Int(v), p = u - Float(i), q = v - Float(j)
+          for c in 0..<n { let a = at(i, j, c) * (1 - p) + (p > 0 ? at(i + 1, j, c) * p : 0), b = q > 0 ? at(i, j + 1, c) * (1 - p) + (p > 0 ? at(i + 1, j + 1, c) * p : 0) : 0; to[x * n + c] = a * (1 - q) + b * q }
         }
       }
     }

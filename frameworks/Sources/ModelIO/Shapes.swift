@@ -66,9 +66,9 @@ extension MDLMesh {
     self.init(s, inwardNormals, geometryType, allocator)
   }
   public convenience init(coneWithExtent e: SIMD3<Float>, segments: SIMD2<UInt32>, inwardNormals: Bool, cap: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
-    var s = Shape(); let w = max(3, Int(segments.x)), slope = (e.x + e.z) / 2
-    s.grid(w, max(1, Int(segments.y))) { u, v in let a = u * 2 * .pi, k = 1 - v; return (V(e.x * k * sin(a), (v - 0.5) * e.y, e.z * k * cos(a)), simd_normalize(V(sin(a) * e.y, slope, cos(a) * e.y))) }
-    if cap { s.disc(w, -e.y / 2, [e.x, e.z], up: false) }
+    var s = Shape(); let w = max(3, Int(segments.x)), slope = (e.x + e.z) / 4  // the extent is the whole width here, not the radius
+    s.grid(w, max(1, Int(segments.y))) { u, v in let a = u * 2 * .pi, k = (1 - v) / 2; return (V(e.x * k * sin(a), (v - 0.5) * e.y, e.z * k * cos(a)), simd_normalize(V(sin(a) * e.y, slope, cos(a) * e.y))) }
+    if cap { s.disc(w, -e.y / 2, [e.x / 2, e.z / 2], up: false) }
     self.init(s, inwardNormals, geometryType, allocator)
   }
   public convenience init(capsuleWithExtent e: SIMD3<Float>, cylinderSegments c: SIMD2<UInt32>, hemisphereSegments h: Int32, inwardNormals: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
