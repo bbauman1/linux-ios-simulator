@@ -39,7 +39,7 @@ import UIKit
             c.cgContext.interpolationQuality = .none; UIImage(cgImage: code).draw(in: CGRect(x: 340, y: 510, width: 400, height: 400))
         }
         try! made.pngData()!.write(to: film)
-        setenv("SIM_CAMERA", film.path, 1)
+        setenv("SIM_CAMERA", film.path, 1); setenv("SIM_MICROPHONE", "allow", 1)
 
         // Devices
         let back = AVCaptureDevice.default(for: .video), front = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front), ear = AVCaptureDevice.default(for: .audio)

@@ -200,11 +200,14 @@ open class AVCaptureSession: _AVObject, @unchecked Sendable {
   var sinks: [any CameraSink] { sinkLock.withLock { feeds } }
   private func connect() {
     outputs.forEach { $0.join(self) }
-    sinkLock.withLock {
+    let over = sinkLock.withLock { () -> CameraClock? in
       previews.removeAll { $0.layer == nil }
       feeds = outputs.filter { $0.made != nil }.compactMap { $0 as? any CameraSink } + (camera == nil ? [] : previews)
-      if isRunning, !feeds.isEmpty { if clock == nil { clock = CameraClock(self) } } else { clock?.stop(); clock = nil }
+      if isRunning, !feeds.isEmpty { if clock == nil { clock = CameraClock(self) }; return nil }
+      defer { clock = nil }
+      return clock
     }
+    over?.stop()
   }
   func add(_ p: CameraPreview) { sinkLock.withLock { previews.append(p) }; connect() }
   func remove(_ p: CameraPreview) { sinkLock.withLock { previews.removeAll { $0 === p } }; p.rest(); connect() }
