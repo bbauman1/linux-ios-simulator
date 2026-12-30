@@ -592,8 +592,8 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
         const SkRect d = m.mapRect(r);
         const float x = near(d.fLeft), y = near(d.fTop), w = near(d.width()), h = near(d.height());
         const bool resized = w != image->width() || h != image->height();
-        // Pixel for pixel. A place such as 350.00003 would be blended from four pixels each.
-        if (!resized && x == std::round(x) && y == std::round(y) && !canvas->quickReject(r)) {
+        // Pixel for pixel. Skia sees that itself, but not at a place such as 350.00003, where it blends four pixels for each.
+        if (!resized && x == std::round(x) && y == std::round(y) && d != SkRect::MakeXYWH(x, y, w, h) && !canvas->quickReject(r)) {
             canvas->save();
             canvas->setMatrix(SkMatrix::Translate(x, y));
             draw_pixels(canvas, image, &paint, image->isOpaque());
