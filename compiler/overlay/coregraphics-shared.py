@@ -24,3 +24,5 @@ def there(line):
     return bool(m and re.search(r'\b' + m[1] + r'\b', headers)) or 'func resetClip()' in line
 for file, name in [('Rest', 'SharedNames'), ('HighRange', 'SharedHighRange')]:
     (out / (name + '.swift')).write_text('\n'.join(l for l in (source / (file + '.swift')).read_text().split('\n') if not there(l)))
+more = (source / 'More.swift').read_text(); a = more.index('public final class CGColorConversionInfo')
+(out / 'SharedConversion.swift').write_text('import Foundation\n\n' + more[a:])
