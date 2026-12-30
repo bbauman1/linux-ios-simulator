@@ -162,3 +162,11 @@ extension URLSessionConfiguration {
   /// Kept only: there is one network.
   public var multipathServiceType: _MultipathServiceType { get { connectionProxyDictionary?["_multipath"] as? _MultipathServiceType ?? .none } set { connectionProxyDictionary = (connectionProxyDictionary ?? [:]).merging(["_multipath": newValue]) { $1 } } }
 }
+
+// Apple's responses can be made with nothing, as tests do. An extension can't add init(), but these answer to the same call.
+extension URLResponse {
+  public convenience init(_simulator: Void = ()) { self.init(url: URL(string: "about:blank")!, mimeType: nil, expectedContentLength: -1, textEncodingName: nil) }
+}
+extension HTTPURLResponse {
+  public convenience init(_simulatorHTTP: Void = ()) { self.init(url: URL(string: "about:blank")!, statusCode: 200, httpVersion: nil, headerFields: nil)! }
+}
