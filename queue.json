@@ -105,6 +105,13 @@
    "sha": "1f502f8fb228ce54a2d22eed8c97702725043dcf",
    "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
    "since": 1798653609.6047068
+  },
+  {
+   "pr": 460,
+   "branch": "xcode-build/libraries",
+   "sha": "d71cf6d7d64e23b125314df31100aeb126861f8a",
+   "title": "Build tool plugins of packages, XcodeGen and CocoaPods modules, and what more open source apps need",
+   "since": 1798653629.7474523
   }
  ],
  "refused": {
