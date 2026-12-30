@@ -102,14 +102,6 @@
    "since": 1798651968.298641
   },
   {
-   "pr": 431,
-   "branch": "uikit/core",
-   "sha": "8b3a14bb1d0e236c05706a28994f874d7350b1d0",
-   "title": "Members of common classes, subtitles, animated tab switches, and names that UIKit libraries use",
-   "since": 1798652173.1322632,
-   "ok": "8b3a14bb1d0e236c05706a28994f874d7350b1d0"
-  },
-  {
    "pr": 472,
    "branch": "swiftui/merge",
    "sha": "9588ec3737eceff1577f385fe99a23d815ceb9b2",
@@ -337,6 +329,7 @@
  ],
  "failed": [],
  "landed": [
-  468
+  468,
+  431
  ]
 }
