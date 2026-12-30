@@ -146,6 +146,13 @@
    "sha": "55e566d626e54cde84626a73e23828bdff025552",
    "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
    "since": 1798650087.7874675
+  },
+  {
+   "pr": 467,
+   "branch": "xcode-build/compiled-libraries",
+   "sha": "08a8cbae2c8d9f1c17309ded78f9025fb95d0ac5",
+   "title": "Convert compiled C and Rust libraries of packages for Linux",
+   "since": 1798650168.5945547
   }
  ],
  "refused": {
