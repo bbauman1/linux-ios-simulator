@@ -113,6 +113,14 @@
    "title": "Long arithmetic compiles in apps that import Metal or simd",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\n`simd` had a plus, minus and scaling operator for each of its matrix types, and `import Metal`, `import CoreVideo` and others bring `simd` along. An expression such as `exp(-Float(x * x) / (2 * s * s))` in a closure then took 4 to 6 seconds to type-check, or was refused as too complex.\n\nThe matrix and quaternion types now share one operator each, in `simd/Shared.swift`: the same expression takes 0.7 to 1.1 seconds. The 4 x 4 matrices keep their own as well, because those run faster in debug builds. The versions of `sin`, `exp` and 43 others for vectors are second choice for the compiler now. Without that, `Float(sin(Double(k * 4410 + $0) * 441 * 2 * .pi / 44100) * 0.5)` was still refused; it takes less than 0.03 seconds.\n\nTests: `SimdTests` has both the operators and two such expressions.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798668242.9900723
+  },
+  {
+   "pr": 1000038,
+   "branch": "glass/speed",
+   "sha": "5b990fc27813da6fe865dc23468866383c04ef52",
+   "title": "Red rows in glass menus and dialogs change with what is behind",
+   "body": "On iOS 27.2, the red of destructive rows in glass menus and confirmation dialogs changes with what is behind the glass, as it already did in alerts. Ours was the plain system red there.\n\n- SwiftUI and UIKit: menus, context menus and confirmation dialogs or action sheets, light and dark. Compared with Apple's pictures of test apps 09 and 11, the red is now within 4 levels, was up to 51 off (action sheets in dark: 255, 117, 121 on iOS).\n- UIKit: an alert in a popover is clipped by its rounded bounds instead of a mask. The mask put its content in a layer of its own, where a label can't see the glass it blends with.\n- The iOS 18 look doesn't change.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798668286.988967
   }
  ],
  "refused": {
@@ -124,8 +132,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668273.2780554,
-  "beat": 1798668273.2780554
+  "since": 1798668289.2910805,
+  "beat": 1798668289.2910807
  },
  "limit": 8,
  "runs": [
@@ -427,7 +435,7 @@
   1000026,
   1000029
  ],
- "last": 1000037,
+ "last": 1000038,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
