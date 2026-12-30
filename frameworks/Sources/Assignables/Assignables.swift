@@ -228,7 +228,7 @@ public struct DocumentThumbnail: @unchecked Sendable {
 public protocol UserIdentity {
   var stringRepresentation: String { get }
   var typeID: String { get }
-  @discardableResult func scope<R>(_ a: @escaping () throws -> R) rethrows -> R
+  @discardableResult func scope<R>(_ a: () throws -> R) rethrows -> R
   @discardableResult func scope<R>(_ a: @escaping () async throws -> R) async rethrows -> R
   func eraseToAnyUserIdentity() -> AnyUserIdentity
 }
@@ -248,7 +248,7 @@ public struct AnyUserIdentity: Hashable, Codable, @unchecked Sendable {
   public var typeID: String = ""
   public init<T>(_ a: T) {  }
   init() {}
-  @discardableResult public func scope<R>(_ a: @escaping () throws -> R) rethrows -> R { _missing("scope") }
+  @discardableResult public func scope<R>(_ a: () throws -> R) rethrows -> R { _missing("scope") }
   @discardableResult public func scope<R>(_ a: @escaping () async throws -> R) async rethrows -> R { _missing("scope") }
 }
 extension AnyUserIdentity { public enum Error: Swift.Error, Sendable {

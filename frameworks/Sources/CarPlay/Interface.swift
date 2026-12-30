@@ -17,7 +17,7 @@ public typealias CPSelectionHandler = (any CPSelectableListItem, @escaping () ->
 @MainActor open class CPTemplate: NSObject {
   open var tabTitle: String? { didSet { CarChange.note() } }
   open var tabImage: UIImage? { didSet { CarChange.note() } }
-  open var tabSystemItem: UITabBar.SystemItem = .favorites
+  open var tabSystemItem: UITabBarItem.SystemItem = .favorites
   open var showsTabBadge = false { didSet { CarChange.note() } }
   open var userInfo: Any?
   /// Every template can hold the buttons; only those that provide them say so.

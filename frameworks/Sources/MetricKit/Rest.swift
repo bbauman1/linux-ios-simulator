@@ -165,7 +165,7 @@ public struct CallStackTree: @unchecked Sendable {
   public var callStackPerThread: Bool = false
   public var binaryInfo: [UUID : CallStackTree.BinaryInfo] = [:]
   init() {}
-  public func forEachFrame(_ a: @escaping (CallStackFrame) throws -> Void) rethrows { _idle() }
+  public func forEachFrame(_ a: (CallStackFrame) throws -> Void) rethrows { _idle() }
 }
 public struct CallStackThread: @unchecked Sendable {
   private var _rootFrames: ContiguousArray<CallStackFrame>?; public var rootFrames: ContiguousArray<CallStackFrame> { get { _rootFrames ?? _missing() } set { _rootFrames = newValue } }

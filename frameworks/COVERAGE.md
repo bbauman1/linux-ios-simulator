@@ -6,9 +6,9 @@ What exactly works in a framework, and what doesn't, is in the table of [README.
 | | How many | What it means |
 | --- | --- | --- |
 | Works | 24 | Most of it does what it does on iOS |
-| Partly | 89 | The parts that apps use most do real work, other parts are missing or do nothing |
+| Partly | 90 | The parts that apps use most do real work, other parts are missing or do nothing |
 | Needs a device or Apple's servers | 83 | Apps build and run, and are told that the feature isn't available, as far as we know in the way iOS says it. Some can be given made-up answers with settings |
-| Only builds | 52 | The names are there so that apps compile. Calls do nothing or fail. Real behavior is possible for many of them |
+| Only builds | 51 | The names are there so that apps compile. Calls do nothing or fail. Real behavior is possible for many of them |
 | Missing | 0 | An app that imports it doesn't build |
 | No code to import | 9 | File formats, settings, or left out on purpose |
 
@@ -82,6 +82,7 @@ that is written differently here counts as missing.
 | Developer Tools Support | 11 of 69 |
 | EventKit | 348 of 385 |
 | EventKit UI | 49 of 49 |
+| File Provider | 431 of 440 |
 | Foundation | 6,665 of 11,450 |
 | Foundation Models | 618 of 691 |
 | Game Controller | 760 of 945 |
@@ -254,7 +255,6 @@ that is written differently here counts as missing.
 | Evaluations | 250 of 335 |
 | ExtensionFoundation | 62 of 75 |
 | ExtensionKit | 17 of 33 |
-| File Provider | 431 of 440 |
 | File Provider UI | 13 of 16 |
 | GameSave | 48 of 49 |
 | GSS | 131 of 271 |

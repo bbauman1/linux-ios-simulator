@@ -146,7 +146,7 @@ public protocol EntityCollection {
   func remove(_ a: Entity)
   func remove(at: Int)
   func removeAll()
-  func removeAll(where a: @escaping (Entity) throws -> Bool) rethrows
+  func removeAll(where a: (Entity) throws -> Bool) rethrows
   func replaceAll<S>(_ a: S)
 }
 public struct Model3D: @unchecked Sendable {
@@ -1540,10 +1540,10 @@ open class LowLevelMesh: NSObject, @unchecked Sendable {
   open var indexCapacity: Int = 0
   open var vertexCapacity: Int = 0
   public convenience init(descriptor: LowLevelMesh.Descriptor) throws { self.init(); self.descriptor = descriptor }
-  open func withUnsafeBytes(bufferIndex: Int, _ b: @escaping (UnsafeRawBufferPointer) -> Void) {  }
-  open func withUnsafeMutableBytes(bufferIndex: Int, _ b: @escaping (UnsafeMutableRawBufferPointer) -> Void) {  }
-  open func withUnsafeIndices(_ a: @escaping (UnsafeRawBufferPointer) -> Void) {  }
-  open func withUnsafeMutableIndices(_ a: @escaping (UnsafeMutableRawBufferPointer) -> Void) {  }
+  open func withUnsafeBytes(bufferIndex: Int, _ b: (UnsafeRawBufferPointer) -> Void) {  }
+  open func withUnsafeMutableBytes(bufferIndex: Int, _ b: (UnsafeMutableRawBufferPointer) -> Void) {  }
+  open func withUnsafeIndices(_ a: (UnsafeRawBufferPointer) -> Void) {  }
+  open func withUnsafeMutableIndices(_ a: (UnsafeMutableRawBufferPointer) -> Void) {  }
   open func replaceUnsafeMutableBytes(bufferIndex: Int, _ b: @escaping (UnsafeMutableRawBufferPointer) -> Void) {  }
   open func replaceUnsafeMutableIndices(_ a: @escaping (UnsafeMutableRawBufferPointer) -> Void) {  }
   open func read(bufferIndex: Int, using: any MTLCommandBuffer) -> any MTLBuffer { _missing("read") }
@@ -1612,8 +1612,8 @@ open class LowLevelBuffer: NSObject, @unchecked Sendable {
   open func read(using: any MTLCommandBuffer) -> any MTLBuffer { _missing("read") }
   open func replace(using: any MTLCommandBuffer) -> any MTLBuffer { _missing("replace") }
   open func replaceUnsafeMutableBytes(_ a: @escaping (UnsafeMutableRawBufferPointer) -> Void) {  }
-  open func withUnsafeBytes(_ a: @escaping (UnsafeRawBufferPointer) -> Void) {  }
-  open func withUnsafeMutableBytes(_ a: @escaping (UnsafeMutableRawBufferPointer) -> Void) {  }
+  open func withUnsafeBytes(_ a: (UnsafeRawBufferPointer) -> Void) {  }
+  open func withUnsafeMutableBytes(_ a: (UnsafeMutableRawBufferPointer) -> Void) {  }
 }
 extension LowLevelBuffer { public struct Descriptor: @unchecked Sendable {
   public var capacity: Int = 0
@@ -1629,7 +1629,7 @@ open class LowLevelInstanceData: NSObject, @unchecked Sendable {
   open func read(using: any MTLCommandBuffer) -> any MTLBuffer { _missing("read") }
   open func replace(using: any MTLCommandBuffer) -> any MTLBuffer { _missing("replace") }
   open func replaceMutableTransforms(_ a: @escaping (UnsafeMutableBufferPointer<float4x4>) -> Void) {  }
-  open func withMutableTransforms(_ a: @escaping (UnsafeMutableBufferPointer<float4x4>) -> Void) {  }
+  open func withMutableTransforms(_ a: (UnsafeMutableBufferPointer<float4x4>) -> Void) {  }
   open func withTransforms(_ a: @escaping (UnsafeBufferPointer<float4x4>) -> Void) {  }
 }
 extension BoundingBox {
