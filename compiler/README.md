@@ -52,6 +52,7 @@ Known gaps:
 - `overlay/build-essentials.sh SOURCES OUT`: swift-foundation (release/6.3 at `d72ae913dc24`, with `patches/swift-foundation.patch` and `../frameworks/patches/swift-foundation-locale.patch`). Slow, needed once, runs before `build.sh`.
 - `overlay/build.sh OUT`: the Swift modules ObjectiveC, Dispatch, CoreFoundation, Foundation, os and Darwin over GNUstep. `overlay/build-uikit.sh OUT` adds CoreGraphics and UIKit,
   and `overlay/build-coredata.sh OUT` adds Core Data.
+  With `C_CORE_FOUNDATION=1`, both leave out the Swift names of Core Foundation's types (`CFData` and the like), for apps built with a Core Foundation in C, such as `../objc-frameworks`.
 - `overlay/CoreFoundation/CGFloat.swift` comes from swift-corelibs-foundation (Apache-2.0 with runtime exception).
 - `package.sh OUT.tar.xz`: everything above as one archive that runs from any folder. `package-readme.md` says how to install it.
 - `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation, value types, Dispatch, async code, lifetimes, the mixed app and Core Data.

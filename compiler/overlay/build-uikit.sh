@@ -20,7 +20,13 @@ build() { # module sources...
 # Fonts, PDF files and image files come from frameworks/. PDFium reads the PDF files; its script fetches it.
 fw=$root/frameworks; pdfium=$("$fw/scripts/pdfium.sh"); cp "$pdfium/lib/libpdfium.so" "$out/lib/"
 clang -O2 -fPIC -shared -I "$pdfium/include" -I "$fw/Sources/CPDF" "$fw"/Sources/CPDF/*.c -o "$out/lib/libCPDF.so" -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
-build CoreGraphics -suppress-warnings "$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{Font,Encoding,PDF}.swift \
+cg=("$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{Font,Encoding,PDF}.swift)
+if [ -n "${C_CORE_FOUNDATION:-}" ]; then # see build.sh: CFData and the like aren't names for Foundation's classes then
+  rm -rf "$out/maps/cg"; mkdir -p "$out/maps/cg"
+  for f in "${cg[@]}"; do sed -E 's/\bCF(Array|Data|String|URL)\b/NS\1/g' "$f" > "$out/maps/cg/$(basename "$f")"; done
+  cg=("$out"/maps/cg/*.swift)
+fi
+build CoreGraphics -suppress-warnings "${cg[@]}" \
   -Xcc -fmodule-map-file="$fw/Sources/CPDF/module.modulemap" -Xcc -fmodule-map-file="$root/rendering/include/module.modulemap" -Xfrontend -disable-autolink-library -Xfrontend simrender
 G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
 clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 \
