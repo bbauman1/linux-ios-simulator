@@ -34,7 +34,9 @@
    "sha": "3ea8dac1d887713e1a1cc35cd8535c1d4f387a8a",
    "title": "Start apps with many classes seconds sooner",
    "body": "At launch, every class of the app and its packages gets an Objective-C counterpart, and was asked with `is` whether it conforms to each of UIKit's 168 delegate protocols. Swift answers \"no\" only after looking through every conformance of every loaded library.\n\nNow one pass over the compiler's own list of conformances (Conformances.swift) finds which protocols a class can have, and Swift is only asked about those. Libraries that load later are noticed.\n\nAn app with 13 packages, from its process to its first picture, in turns on a busy four-core machine: 8.7 and 8.8 s before, 1.2 and 1.9 s now.\n\nNew test conformances.swift: conformances in an extension, of a superclass, with a condition, and through a protocol of the app. The bridge's other tests give the same results as before; web.swift needs example.org, which my machine can't reach, and objc-calls.swift fails with the old library too.",
-   "since": 1798663975.3822834
+   "since": 1798663975.3822834,
+   "ok": "3ea8dac1d887713e1a1cc35cd8535c1d4f387a8a",
+   "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4"
   },
   {
    "pr": 475,
@@ -132,23 +134,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798665417.4405475,
-  "beat": 1798665417.4405475
+  "since": 1798665446.3427632,
+  "beat": 1798665446.3427632
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "ea9bedda",
-   "kind": "check",
-   "prs": [
-    1000011
-   ],
-   "shas": [
-    "3ea8dac1d887713e1a1cc35cd8535c1d4f387a8a"
-   ],
-   "since": 1798663982.6784778,
-   "beat": 1798665417.4405448
-  },
   {
    "by": "c9ec58ec",
    "kind": "check",
