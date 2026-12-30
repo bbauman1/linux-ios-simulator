@@ -41,6 +41,13 @@
    "sha": "a3c6fa216234267589017f56ecdfb807b74d79af",
    "title": "Run SwiftUI apps on our own compiler, with Core Data and separately built frameworks",
    "since": 1798603046.341583
+  },
+  {
+   "pr": 239,
+   "branch": "readme/charts-and-apps",
+   "sha": "e3e50e8bf2a54719b7ae2f79eb37100c31169df4",
+   "title": "README: charts, networking and more open source apps",
+   "since": 1798603114.8646154
   }
  ],
  "refused": {},
