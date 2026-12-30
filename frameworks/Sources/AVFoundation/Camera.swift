@@ -13,7 +13,7 @@ internal import SimSound
 // is turned by its connection's videoRotationAngle, and 90 is upright.
 
 struct Film: Sendable {
-  let url: URL, size: CGSize, duration: Double, isStill: Bool
+  let url: URL, size: CGSize, duration: Double, isStill: Bool, colors: VideoColors
 
   static let shared: Film? = {
     guard let name = ProcessInfo.processInfo.environment["SIM_CAMERA"], !name.isEmpty, name != "allow", name != "deny" else { return nil }
@@ -22,7 +22,7 @@ struct Film: Sendable {
       FileHandle.standardError.write(Data("tapsim: SIM_CAMERA names \(name), which can't be read as a picture or a video. So there is no camera.\n".utf8)); return nil
     }
     let still = ["png", "mjpeg", "webp", "bmp", "tiff", "jpegls", "jpeg2000"].contains(video.codec) && video.duration < 0.1
-    return Film(url: url, size: video.turned % 180 == 0 ? video.size : CGSize(width: video.size.height, height: video.size.width), duration: video.duration, isStill: still)
+    return Film(url: url, size: video.turned % 180 == 0 ? video.size : CGSize(width: video.size.height, height: video.size.width), duration: video.duration, isStill: still, colors: video.colors)
   }()
   /// The film started when the app first looked.
   private static let began = seconds
@@ -38,11 +38,11 @@ struct Film: Sendable {
     var size: (Int, Int) { angle % 180 == 0 ? (width, height) : (height, width) }
     /// What ffmpeg does to the film. It fills the picture if that hides no more than a third of it. Else all of it is seen, on gray.
     var filter: String {
-      let (w, h) = upright % 180 == 0 ? (width, height) : (height, width), film = Film.shared!.size, a = film.width / film.height, b = Double(w) / Double(h)
+      let (w, h) = upright % 180 == 0 ? (width, height) : (height, width), film = Film.shared!.size, a = film.width / film.height, b = Double(w) / Double(h), colors = Film.shared!.colors.scale(to: .hd)
       let W = Int(Double(w) * zoom / 2) * 2, H = Int(Double(h) * zoom / 2) * 2
       var steps = max(a / b, b / a) <= 1.5
-        ? ["scale=\(W):\(H):force_original_aspect_ratio=increase", "crop=\(w):\(h)"]
-        : ["scale=\(W):\(H):force_original_aspect_ratio=decrease", "crop=min(iw\\,\(w)):min(ih\\,\(h))", "pad=\(w):\(h):(ow-iw)/2:(oh-ih)/2:color=0x808080"]
+        ? ["scale=\(W):\(H):force_original_aspect_ratio=increase" + colors, "crop=\(w):\(h)"]
+        : ["scale=\(W):\(H):force_original_aspect_ratio=decrease" + colors, "crop=min(iw\\,\(w)):min(ih\\,\(h))", "pad=\(w):\(h):(ow-iw)/2:(oh-ih)/2:color=0x808080"]
       switch (angle - upright + 360) % 360 { case 270: steps.append("transpose=cclock"); case 90: steps.append("transpose=clock"); case 180: steps += ["hflip", "vflip"]; default: break }
       if mirrored { steps.append("hflip") }
       return steps.joined(separator: ",")
@@ -70,7 +70,8 @@ private final class Reel: @unchecked Sendable {
     self.view = view; self.kind = kind; still = film.isStill; size = view.size
     // `scale` alone would lose the range of the colors.
     let a = film.arguments(view, at: t)
-    frames = Frames(a.dropLast() + [a.last! + ",scale=out_range=" + (kind.full ? "full" : "limited"), "-pix_fmt", kind.name] + (film.isStill ? ["-frames:v", "1"] : []) + ["-f", "rawvideo", "pipe:1"], bytes: bytes, from: t, rate: 30) { data, _ in data }
+    let last = a.last! + ",scale=out_range=" + (kind.full ? "full" : "limited") + VideoColors.hd.scale()
+    frames = Frames(Array(a[..<(a.count - 1)]) + [last, "-pix_fmt", kind.name] + (film.isStill ? ["-frames:v", "1"] : []) + ["-f", "rawvideo", "pipe:1"], bytes: bytes, from: t, rate: 30) { data, _ in data }
   }
   /// The bytes for now, and whether they are others than the last ones
   func look(_ t: Double) -> (data: Data, isNew: Bool)? {
@@ -78,7 +79,7 @@ private final class Reel: @unchecked Sendable {
     if let new { last = new }
     return last.flatMap { new != nil || still ? ($0, new != nil) : nil }
   }
-  func buffer(_ t: Double) -> CVPixelBuffer? { look(t).flatMap { kind.buffer($0.data, size.0, size.1) } }
+  func buffer(_ t: Double) -> CVPixelBuffer? { look(t).flatMap { kind.buffer($0.data, size.0, size.1, .hd) } }
   func stop() { frames.stop() }
 }
 
@@ -209,7 +210,7 @@ extension AVCaptureMetadataOutput: CameraSink {
     guard let (data, isNew) = reels.data(t, view, kCVPixelFormatType_32BGRA) else { return }
     if isNew || kinds != asked {
       looks.withLock { asked = kinds }
-      guard let kind = PixelKind.of(kCVPixelFormatType_32BGRA), let buffer = kind.buffer(data, w, h) else { return }
+      guard let kind = PixelKind.of(kCVPixelFormatType_32BGRA), let buffer = kind.buffer(data, w, h, .hd) else { return }
       let sent = _Sent(buffer)
       looks.withLock { isLooking = true }
       DispatchQueue.global(qos: .userInitiated).async { [weak self] in

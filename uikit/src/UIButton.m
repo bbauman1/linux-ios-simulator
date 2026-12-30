@@ -127,7 +127,6 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   }
   return self;
 }
-- (instancetype)initWithFrame:(CGRect)f primaryAction:(UIAction *)a { if ((self = [self initWithFrame:f])) [self simPrimary:a]; return self; }
 // The action also gives the title and the image, where none is set.
 - (void)simPrimary:(UIAction *)a {
   if (!a) return;
@@ -140,7 +139,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     if (a.title.length) [self setTitle:a.title forState:UIControlStateNormal];
     if (a.image) [self setImage:a.image forState:UIControlStateNormal];
   }
-  [self addAction:a forControlEvents:UIControlEventPrimaryActionTriggered];
+  [super simPrimary:a];
 }
 - (UILabel *)titleLabel { return _label; }
 - (UIImageView *)imageView {
