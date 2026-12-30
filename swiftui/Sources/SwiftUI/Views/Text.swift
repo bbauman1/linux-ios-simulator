@@ -5,12 +5,13 @@ public struct Text: View, Equatable, Sendable {
     public enum TruncationMode: Hashable, Sendable { case head, tail, middle }
     public enum Case: Hashable, Sendable { case uppercase, lowercase }
     public struct LineStyle: Hashable, Sendable {
-        public enum Pattern: Hashable, Sendable { case solid, dot, dash }
+        public enum Pattern: Hashable, Sendable { case solid, dot, dash, dashDot, dashDotDot }
+        var pattern: Pattern, color: Color?
         public static let single = LineStyle()
-        public init(pattern: Pattern = .solid, color: Color? = nil) {}
+        public init(pattern: Pattern = .solid, color: Color? = nil) { (self.pattern, self.color) = (pattern, color) }
     }
     enum Modifier: Equatable, Sendable {
-        case font(Font?), weight(Font.Weight?), italic(Bool), color(AnyTextStyle), underline(Bool), strikethrough(Bool)
+        case font(Font?), weight(Font.Weight?), italic(Bool), color(AnyTextStyle), underline(LineStyle?), strikethrough(LineStyle?)
         case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), spoken(Text), link(URL), background(Color), attribute(TextAttributes)
     }
     struct AnyTextStyle: Equatable, Sendable {
@@ -50,8 +51,8 @@ public struct Text: View, Equatable, Sendable {
     nonisolated public func italic(_ isActive: Bool = true) -> Text { with(.italic(isActive)) }
     nonisolated public func foregroundColor(_ color: Color?) -> Text { with(.color(.init(style: color.map { AnyShapeStyle($0) }))) }
     nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> Text { with(.color(.init(style: AnyShapeStyle(style)))) }
-    nonisolated public func underline(_ isActive: Bool = true, pattern: LineStyle.Pattern = .solid, color: Color? = nil) -> Text { with(.underline(isActive)) }
-    nonisolated public func strikethrough(_ isActive: Bool = true, pattern: LineStyle.Pattern = .solid, color: Color? = nil) -> Text { with(.strikethrough(isActive)) }
+    nonisolated public func underline(_ isActive: Bool = true, pattern: LineStyle.Pattern = .solid, color: Color? = nil) -> Text { with(.underline(isActive ? LineStyle(pattern: pattern, color: color) : nil)) }
+    nonisolated public func strikethrough(_ isActive: Bool = true, pattern: LineStyle.Pattern = .solid, color: Color? = nil) -> Text { with(.strikethrough(isActive ? LineStyle(pattern: pattern, color: color) : nil)) }
     /// Marks this text for a `TextRenderer`.
     nonisolated public func customAttribute<T: TextAttribute>(_ value: T) -> Text { with(.attribute(TextAttributes(value))) }
     nonisolated public func kerning(_ kerning: CGFloat) -> Text { with(.kerning(kerning)) }
@@ -122,8 +123,8 @@ public struct Text: View, Equatable, Sendable {
                     env.foregroundStyle = leveled.styles[0]
                     paint = style.paint(in: env)
                 } else { paint = style.paint(in: env) }
-            case .underline(let value): run.underline = value
-            case .strikethrough(let value): run.strikethrough = value
+            case .underline(let value): run.underline = value.map { .init(pattern: $0.pattern, color: $0.color?.resolve(in: env)) }
+            case .strikethrough(let value): run.strikethrough = value.map { .init(pattern: $0.pattern, color: $0.color?.resolve(in: env)) }
             case .kerning(let value): run.kerning = value
             case .baselineOffset(let value): run.baselineOffset = value
             case .spoken: break
@@ -218,8 +219,8 @@ extension View {
     /// For every text inside. What a text says itself wins.
     private func texts(_ modifier: Text.Modifier) -> some View { transformEnvironment(\.textModifiers) { $0.append(modifier) } }
     nonisolated public func italic(_ isActive: Bool = true) -> some View { texts(.italic(isActive)) }
-    nonisolated public func underline(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.underline(isActive)) }
-    nonisolated public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive)) }
+    nonisolated public func underline(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.underline(isActive ? .init(pattern: pattern, color: color) : nil)) }
+    nonisolated public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive ? .init(pattern: pattern, color: color) : nil)) }
     nonisolated public func kerning(_ kerning: CGFloat) -> some View { texts(.kerning(kerning)) }
     nonisolated public func tracking(_ tracking: CGFloat) -> some View { texts(.kerning(tracking)) }
     nonisolated public func baselineOffset(_ offset: CGFloat) -> some View { texts(.baselineOffset(offset)) }
@@ -384,7 +385,9 @@ extension View {
 @_spi(Host) public struct ResolvedText: Hashable, Sendable {
     public struct Run: Hashable, Sendable {
         public var string: String, font: ResolvedFont, paint: Paint
-        public var underline = false, strikethrough = false
+        public struct Line: Hashable, Sendable { public var pattern: Text.LineStyle.Pattern, color: Color.Resolved? }
+        /// Without a color, the lines have that of the text.
+        public var underline: Line?, strikethrough: Line?
         public var kerning: CGFloat = 0, baselineOffset: CGFloat = 0
         /// Drawn instead of the string, which is then one character that stands for it.
         public var image: InlineImage?
