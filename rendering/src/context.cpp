@@ -129,18 +129,33 @@ bool sr_image_encode(const SrImage *i, double q, SrDataWriter write, void *user)
 
 // ---------------------------------------------------------------- helpers
 bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_LABEL_DARK; }
-// out = color + behind * (1 - scale) - drop, by the coverage of what is drawn
+// out = color + behind * (1 - scale) + luma * (behind's brightness) - drop, by the coverage of what is drawn.
+// The selection capsule makes the colours behind stronger and darker: fitted to the tab bars of test-apps/14-glass-uikit on
+// iOS 27.2, within 1.2 (light) and 1.7 (dark) levels of 255 on average.
 static sk_sp<SkBlender> glass_blender(int m) {
     static const auto all = [] {
         auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
-            "uniform half color, scale, drop;"
+            "uniform half color, scale, drop, luma;"
             "half4 main(half4 s, half4 d) {"
             "  half a = s.a + d.a * (1 - s.a);"
-            "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) - drop * s.a, 0, a), a);"
+            "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) + (luma * dot(d.rgb, half3(0.2126, 0.7152, 0.0722)) - drop) * s.a, 0, a), a);"
+            "}"));
+        // Coloured labels: in dark they gain the light behind that has their own colour, in light they lose what the light
+        // behind lacks of the opposite colour. Fitted to the selected tabs of test app 14 on iOS 27.2 (one accent, blue),
+        // within 1 level of 255 on average.
+        auto [tint, wrong] = SkRuntimeEffect::MakeForBlender(SkString(
+            "uniform half dark;"
+            "half4 main(half4 s, half4 d) {"
+            "  half a = s.a + d.a * (1 - s.a);"
+            "  half3 c = s.rgb / max(s.a, 0.001);"
+            "  half3 t = dark > 0 ? c + 0.372 * dot(d.rgb, c) : c - (0.116 + 0.133 * c) * dot(1 - d.rgb, 1 - c);"
+            "  return half4(clamp(clamp(t, 0, 1) * s.a + d.rgb * (1 - s.a), 0, a), a);"
             "}"));
         std::array<sk_sp<SkBlender>, 6> out;
-        static const float k[6][3] = {{1, 0.7f, 0.3f}, {1, 0.4f, 0}, {0, 0, 0.078f}, {0, 0.07f, 0.08f}, {0, 0, 0.4f}, {0.33f, 0, 0}};
-        for (int i = 0; effect && i < 6; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
+        static const float k[6][4] = {{0, 0, 0, 0}, {1, 0, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
+                                      {0, 0, 0.4f, 0}, {0.33f, 0, 0, 0}};
+        for (int i = 0; tint && i < 2; i++) out[i] = tint->makeBlender(SkData::MakeWithCopy(k[i], sizeof(float)));
+        for (int i = 2; effect && i < 6; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
         return out;
     }();
     return all[m - SR_BLEND_GLASS_TINT_LIGHT];
@@ -853,7 +868,7 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
         for (const SrGlassShape &g : given) {
             SkRect r = m.mapRect(sk(g.rect));
             if (r.isEmpty()) continue;
-            list.push_back({r, (float)g.corner_radius * scale, (float)(g.bottom_radius > 0 ? g.bottom_radius : g.corner_radius) * scale});
+            list.push_back({r, (float)g.corner_radius * scale, (float)(g.bottom_radius > 0 ? g.bottom_radius : g.corner_radius) * scale, false, g.corner_curve == SR_CORNER_CONTINUOUS});
             if (g.arrow_side > 0 && g.arrow_height > 0) {
                 const SkPoint at = m.mapPoint({(float)(g.rect.origin.x + g.arrow_at), (float)(g.rect.origin.y + g.arrow_at)});
                 list.push_back(glass_arrow(r, g.arrow_side, at, (float)g.arrow_height, scale));

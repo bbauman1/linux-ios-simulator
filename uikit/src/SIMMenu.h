@@ -12,6 +12,7 @@
 @property(nonatomic, copy) void (^closed)(void);
 @property(nonatomic, copy) void (^previewTapped)(void);
 @property(nonatomic, weak) UIView *source;
+@property(nonatomic) BOOL nearestFirst;  // above its view, the first row is the lowest
 /// Next to a control, lined up with its title.
 - (void)openFrom:(UIView *)control title:(CGRect)title gap:(CGFloat)gap reversible:(BOOL)reversible;
 /// Next to an enlarged copy of a view, over the blurred screen. `lift` is how much it has grown already.

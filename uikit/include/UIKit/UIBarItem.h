@@ -4,6 +4,9 @@
 #import <UIKit/UIImage.h>
 NS_ASSUME_NONNULL_BEGIN
 @interface UIBarItem : NSObject
+/// Moves the image on a phone on its side, where tabs are lower.
+@property(nonatomic) UIEdgeInsets landscapeImagePhoneInsets;
+@property(nullable, nonatomic, strong) UIImage *landscapeImagePhone;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @property(nullable, nonatomic, copy) NSString *title;
 @property(nullable, nonatomic, strong) UIImage *image;

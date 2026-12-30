@@ -24,7 +24,7 @@ const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 
   UICollectionViewLayoutAttributes *a = [[self class] new];
   a->_representedElementCategory = _representedElementCategory; a->_representedElementKind = _representedElementKind; a->_indexPath = _indexPath;
   a->_center = _center; a->_size = _size; a->_transform3D = _transform3D; a->_alpha = _alpha; a->_zIndex = _zIndex; a->_hidden = _hidden;
-  a->_simSelfWidth = _simSelfWidth; a->_simSelfHeight = _simSelfHeight; a->_simScroller = _simScroller; a->_simRow = _simRow; a->_simSeparator = _simSeparator;
+  a->_simSelfWidth = _simSelfWidth; a->_simSelfHeight = _simSelfHeight; a->_simPinned = _simPinned; a->_simScroller = _simScroller; a->_simRow = _simRow; a->_simSeparator = _simSeparator;
   return a;
 }
 - (CGAffineTransform)transform { return CATransform3DGetAffineTransform(_transform3D); }
@@ -246,8 +246,10 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
   CGPoint x = _extents[e.indexPath.section].CGPointValue;
   if (_scrollDirection == UICollectionViewScrollDirectionHorizontal) f.origin.x = head ? MIN(MAX(f.origin.x, b.origin.x), x.y - f.size.width) : MAX(MIN(f.origin.x, CGRectGetMaxX(b) - f.size.width), x.x);
   else f.origin.y = head ? MIN(MAX(f.origin.y, b.origin.y), x.y - f.size.height) : MAX(MIN(f.origin.y, CGRectGetMaxY(b) - f.size.height), x.x);
+  BOOL moved = !CGPointEqualToPoint(f.origin, e.frame.origin);
   e = [e copy];
   e.frame = f;
+  e.simPinned = moved;
   return e;
 }
 - (NSArray *)layoutAttributesForElementsInRect:(CGRect)r {

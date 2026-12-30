@@ -1,6 +1,7 @@
 // The last complete screen image, and encoding it for people and agents.
 import { promisify } from "node:util";
 import { constants, crc32, deflate, deflateRaw } from "node:zlib";
+import { unpackRows } from "../web/pixels.js";
 
 const deflateAsync = promisify(deflate) as (b: Buffer, o: object) => Promise<Buffer>;
 const deflateRawAsync = promisify(deflateRaw) as (b: Buffer, o: object) => Promise<Buffer>;
@@ -21,8 +22,10 @@ export interface Change {
   rects: Rect[];
   /** The pixels of `rects`, one after the other, as opaque RGBA. */
   data: Buffer;
-  /** Compressed for viewers, once for all of them. */
-  packed?: Promise<Buffer[]>;
+  /** Whether `data` is in the short form that web/pixels.js reads. */
+  packed: boolean;
+  /** `data` compressed for viewers, once for all of them. */
+  parts?: Promise<Buffer[]>;
 }
 
 /** Moved areas in the order in which none overwrites what a later one reads. */
@@ -37,12 +40,12 @@ export class Framebuffer {
   pixels: Buffer = Buffer.alloc(0);
 
   apply(width: number, height: number, change: Change): void {
-    const { shift, moved, rects, data } = change;
+    const { shift, moved, rects, data, packed } = change;
     const fits = ([x, y, w, h]: Rect) => [x, y, w, h].every(Number.isInteger) && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height;
     const whole = rects.length === 1 && fits(rects[0]!) && rects[0]![2] === width && rects[0]![3] === height;
     const valid = [width, height, shift].every(Number.isInteger) && width > 0 && height > 0 && rects.every(fits) &&
       moved.every(([x, y, w, h]) => fits([x, y, w, h]) && fits([x, y + shift, w, h])) &&
-      data.length === rects.reduce((sum, [, , w, h]) => sum + w * h * 4, 0);
+      (packed ? data.length % 4 === 0 : data.length === rects.reduce((sum, [, , w, h]) => sum + w * h * 4, 0));
     if (!valid) throw new Error("frame size and payload do not match");
     if (width !== this.width || height !== this.height) {
       if (!whole) throw new Error("the first frame after a size change must cover the screen");
@@ -59,6 +62,14 @@ export class Framebuffer {
       }
     }
     let from = 0;
+    if (packed) {
+      const aligned = data.byteOffset % 4 ? Buffer.from(Uint8Array.from(data).buffer) : data;
+      const words = new Uint32Array(aligned.buffer, aligned.byteOffset, data.length / 4);
+      const out = new Uint32Array(this.pixels.buffer, this.pixels.byteOffset, width * height);
+      for (const [x, y, w, h] of rects) from = unpackRows(words, from, out, y * width + x, width, w, h);
+      if (from !== words.length) throw new Error("frame size and payload do not match");
+      return;
+    }
     for (const [x, y, w, h] of rects) {
       for (let row = y; row < y + h; row++, from += w * 4) data.copy(this.pixels, (row * width + x) * 4, from, from + w * 4);
     }
@@ -126,14 +137,14 @@ const PART = 1 << 20;
 function compress(change: Change): Promise<Buffer[]> {
   const parts: Buffer[] = [];
   for (let at = 0; at < change.data.length; at += PART) parts.push(change.data.subarray(at, at + PART));
-  return change.packed ??= Promise.all(parts.map((part) => deflateRawAsync(part, { level: constants.Z_BEST_SPEED })));
+  return change.parts ??= Promise.all(parts.map((part) => deflateRawAsync(part, { level: constants.Z_BEST_SPEED })));
 }
 
 /** One viewer message with some changes, in order. */
 export async function encodeForViewer({ width, height }: { width: number; height: number }, changes: Change[]): Promise<Buffer> {
-  const packed = await Promise.all(changes.map(compress));
-  const steps = changes.map(({ shift, moved, rects }, i) => ({ shift, moved: inOrder(moved, shift), rects, parts: packed[i]!.map((part) => part.length) }));
-  return packFrame({ width, height, steps }, packed.flat());
+  const parts = await Promise.all(changes.map(compress));
+  const steps = changes.map(({ shift, moved, rects, packed }, i) => ({ shift, moved: inOrder(moved, shift), rects, packed, parts: parts[i]!.map((part) => part.length) }));
+  return packFrame({ width, height, steps }, parts.flat());
 }
 
 /** The length of the JSON header, the header, then the data. */
