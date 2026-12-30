@@ -46,7 +46,7 @@ public:
             round_++;
         }
         wake_.notify_all();
-        help();
+        help(work, count);
         // Only for those who joined. After a fork() there are none.
         std::unique_lock<std::mutex> hold(lock_);
         work_ = nullptr;
@@ -65,8 +65,11 @@ private:
                     wake_.wait(hold, [&] { return work_ && round_ != seen; });
                     seen = round_;
                     joined_++;
+                    // The caller waits for those who joined, but clears the job before that.
+                    const auto &work = *work_;
+                    const int count = count_;
                     hold.unlock();
-                    help();
+                    help(work, count);
                     hold.lock();
                     if (--joined_ == 0) done_.notify_all();
                 }
@@ -74,10 +77,10 @@ private:
             threads_++;
         }
     }
-    void help() {
+    void help(const std::function<void(int)> &work, int count) {
         const bool was = inside;
         inside = true;
-        for (int i; (i = next_.fetch_add(1)) < count_;) (*work_)(i);
+        for (int i; (i = next_.fetch_add(1)) < count;) work(i);
         inside = was;
     }
     static thread_local bool inside;

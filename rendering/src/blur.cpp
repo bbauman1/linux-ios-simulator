@@ -166,7 +166,12 @@ private:
 
     struct Mapped { float sx, sy; SkIPoint offset; int rx, ry; };
     Mapped mapped(const skif::Mapping &map) const {
-        const SkMatrix m = map.layerMatrix().asM33();
+        SkMatrix m = map.layerMatrix().asM33();
+        if (m.hasPerspective()) {  // a recording can end up in a layer that is tilted later: the scale where it starts
+            SkPoint p[3] = {{0, 0}, {1, 0}, {0, 1}};
+            m.mapPoints(p, p);
+            m = SkMatrix::MakeAll(p[1].x() - p[0].x(), p[2].x() - p[0].x(), 0, p[1].y() - p[0].y(), p[2].y() - p[0].y(), 0, 0, 0, 1);
+        }
         const float sx = sigma_.width() * std::hypot(m.getScaleX(), m.getSkewY()), sy = sigma_.height() * std::hypot(m.getSkewX(), m.getScaleY());
         const SkVector o = m.mapVector(offset_.x(), offset_.y());
         auto sane = [](float v, float most) { return std::isfinite(v) ? std::clamp(v, -most, most) : 0; };

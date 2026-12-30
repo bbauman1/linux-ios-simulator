@@ -351,7 +351,7 @@ struct SrContext : SrObject {
     std::vector<State> stack{State{}};
     State &s() { return stack.back(); }
 
-    bool turns() const { return !recorder && canvas->getLocalToDeviceAs3x3().isSimilarity(); }
+    bool turns() const { return canvas->getLocalToDeviceAs3x3().isSimilarity(); }
     sk_sp<SkImageFilter> shadow() {
         State &st = s();
         if (st.shadow.fA <= 0) return nullptr;
