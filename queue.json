@@ -57,7 +57,9 @@
    "branch": "viewer/clean-merges",
    "sha": "f1e3e30d6caa7b7611cd54699dce913818c2ad99",
    "title": "Leave clean merges of documents as git made them",
-   "since": 1798656182.301199
+   "since": 1798656182.301199,
+   "ok": "f1e3e30d6caa7b7611cd54699dce913818c2ad99",
+   "on": "cbcdb2e474443063f2cd13c7bddaa1e57c8f0e7c"
   },
   {
    "pr": 489,
@@ -88,27 +90,14 @@
    482,
    484,
    486,
-   488,
    489,
    490
   ],
-  "since": 1798656191.5135074,
-  "beat": 1798656929.0264504
+  "since": 1798656415.9817047,
+  "beat": 1798656932.509531
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "5f143214",
-   "kind": "check",
-   "prs": [
-    488
-   ],
-   "shas": [
-    "f1e3e30d6caa7b7611cd54699dce913818c2ad99"
-   ],
-   "since": 1798656191.5135074,
-   "beat": 1798656869.5120187
-  },
   {
    "by": "b4c95173",
    "kind": "check",
