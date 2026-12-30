@@ -41,6 +41,13 @@
    "sha": "ce4d40f9d3e2b759e40339a44a153cf94e868e48",
    "title": "Ask map servers with a generic client name",
    "since": 1798616521.8199456
+  },
+  {
+   "pr": 304,
+   "branch": "telegram/compare-fixes",
+   "sha": "42a68ce3a1b913e47f5cee59f9531e8c89a8a682",
+   "title": "Fix status bar height, corner radii, masks, blur filters and tints found by a pixel comparison",
+   "since": 1798616750.313895
   }
  ],
  "refused": {},
