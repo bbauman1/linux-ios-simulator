@@ -43,7 +43,7 @@ import Foundation
         let context = canvas!.context
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
-        draw(root, in: context)
+        draw(root.withoutHidden(in: CGRect(origin: .zero, size: size)), in: context)
         over?(context)
         return sr_context_copy_image(context)!
     }
@@ -53,7 +53,7 @@ import Foundation
         defer { sr_release(UnsafeMutableRawPointer(context)) }
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
-        draw(root, in: context)
+        draw(root.withoutHidden(in: CGRect(origin: .zero, size: size)), in: context)
         over(context)
         sr_context_flush(context)
     }
