@@ -250,6 +250,24 @@ func observers(_ b: PatternBindingSyntax) -> [AccessorDeclSyntax]? {
     return Array(list)
 }
 
+/// What a function gives back in its own `return`s, and whether some of them stand behind a question about the version of iOS.
+final class Returns: SyntaxVisitor {
+    var values: [ExprSyntax] = [], dependOnVersion = false
+    override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind {
+        if let e = n.expression { values.append(e) }
+        var up = n.parent
+        while let p = up, !dependOnVersion {
+            if let i = p.as(IfExprSyntax.self) { dependOnVersion = Self.asksVersion(i.conditions) } else if let g = p.as(GuardStmtSyntax.self) { dependOnVersion = Self.asksVersion(g.conditions) }
+            up = p.is(CodeBlockItemListSyntax.self) || p.is(CodeBlockItemSyntax.self) || p.is(CodeBlockSyntax.self) || p.is(ExpressionStmtSyntax.self) || p.is(IfExprSyntax.self) || p.is(GuardStmtSyntax.self) ? p.parent : nil
+        }
+        return .skipChildren
+    }
+    static func asksVersion(_ c: ConditionElementListSyntax) -> Bool { c.contains { $0.condition.is(AvailabilityConditionSyntax.self) || $0.trimmedDescription.contains("_SimIOS.runs(") } }
+    override func visit(_ n: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+    override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+    override func visit(_ n: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+}
+
 /// Second pass: the edits to one file.
 final class Rewriter: SyntaxVisitor {
     var edits: [(Range<Int>, String)] = []
@@ -376,7 +394,16 @@ final class Rewriter: SyntaxVisitor {
         if argument(of: n.attributes, "objc") != nil, n.inheritanceClause == nil { edits.append((range(n.name), n.name.text + ": AnyObject")) }
         return .visitChildren
     }
+    // Swift lets `some View` be another type for each version of iOS, but only where it knows the platform's versions, which isn't on Linux.
+    private func eraseByVersion(_ type: TypeSyntax?, _ body: CodeBlockItemListSyntax?) {
+        guard let type = type?.trimmedDescription, type == "some View" || type == "some SwiftUI.View", let body else { return }
+        let r = Returns(viewMode: .sourceAccurate)
+        r.walk(body)
+        guard r.dependOnVersion else { return }
+        for v in r.values { edits.append((range(v).lowerBound..<range(v).lowerBound, "AnyView(")); edits.append((range(v).upperBound..<range(v).upperBound, ")")) }
+    }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        eraseByVersion(n.signature.returnClause?.type, n.body?.statements)
         rename(n.name, n.modifiers, n)
         // A formatter that reads text. Its class says so with a protocol, because there is nothing to override.
         if n.name.text == "getObjectValue", isOverride(n.modifiers), n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true {
@@ -399,6 +426,11 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
+        switch b.accessorBlock?.accessors {
+        case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)
+        case .accessors(let list): eraseByVersion(b.typeAnnotation?.type, list.first { $0.accessorSpecifier.text == "get" }?.body?.statements)
+        case nil: break
+        }
         // An override in an extension that only watches the property. The class watches it and calls these.
         if isOverride(n.modifiers), extensionAround(n) != nil, let type = b.typeAnnotation?.type, let block = b.accessorBlock, let observers = observers(b) {
             var from = n.positionAfterSkippingLeadingTrivia.utf8Offset
