@@ -1,6 +1,11 @@
 // Frames without a short form, such as photos: through shared memory, or through the socket while a viewer is connected.
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { promisify } from "node:util";
 import { perform } from "../src/actions.ts";
 import type { Change } from "../src/framebuffer.ts";
 import type { Simulator } from "../src/simulator.ts";
@@ -57,5 +62,34 @@ test("a picture read from shared memory is the frame's own, and a restart gets n
     noiseFrame(sim);
   } finally {
     await sim.close();
+  }
+});
+
+test("a recording keeps every picture of a motion, in order and at its time", async () => {
+  const sim = await startFake("iphone-17", { FAKE_NOISE: "1" });
+  const folder = await mkdtemp(join(tmpdir(), "simview-test-"));
+  try {
+    await sim.settle();
+    await sim.startRecording({ touches: false });
+    const times: number[] = [];
+    const note = () => { times.push(performance.now()); };
+    sim.on("frame", note);
+    await perform(sim, "swipe", { direction: "up" });
+    await perform(sim, "tap", { label: "Settings" });
+    await sim.settle();
+    const { video } = await sim.stopRecording();
+    sim.off("frame", note);
+    await writeFile(join(folder, "video.mp4"), video);
+    const run = promisify(execFile);
+    const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "packet=pts_time", "-of", "csv=p=0", join(folder, "video.mp4")]);
+    const shown = stdout.trim().split("\n").map(parseFloat).sort((a, b) => a - b);
+    // The first picture is from before the motion, and the last one is there twice.
+    assert.equal(shown.length, times.length + 2);
+    const steps = (list: number[], unit: number) => list.slice(1).map((time, i) => (time - list[i]!) * unit);
+    const [seen, recorded] = [steps(times, 1), steps(shown.slice(1, -1), 1000)];
+    seen.forEach((step, i) => assert.ok(Math.abs(step - recorded[i]!) < 12 || step > 900, `picture ${i}: ${step} and ${recorded[i]} ms`));
+  } finally {
+    await sim.close();
+    await rm(folder, { recursive: true });
   }
 });

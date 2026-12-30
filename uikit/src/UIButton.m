@@ -82,6 +82,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   UIImageView *_icon, *_backImage;
   UIView *_plate, *_custom;
   SIMGlassView *_glass;
+  BOOL _grown;
   UIActivityIndicatorView *_spinner;
   BOOL _updating;
   CGRect _titleAt, _iconAt;  // where the last layout would put them by itself
@@ -377,9 +378,14 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     _mark.tintColor = color;
     [self simPut:_mark];
   } else { [_mark removeFromSuperview]; _mark = nil; }
-  // Pressed: the whole button fades a little.
-  CGFloat a = self.highlighted && !_shownMenu ? (c.simLook == Plain ? 0.3 : c.simLook >= GlassLook ? 0.8 : 0.75) : 1;
-  _plate.alpha = _label.alpha = _sub.alpha = _icon.alpha = _mark.alpha = a;
+  // Pressed: the whole button fades a little, or grows and lights up on glass.
+  BOOL down = self.highlighted && !_shownMenu, onGlass = c.simLook >= GlassLook && SIMSystemVersion() >= 26;
+  CGFloat a = down && !onGlass ? (c.simLook == Plain ? 0.3 : c.simLook >= GlassLook ? 0.8 : 0.75) : 1;
+  if (_grown != (down && onGlass)) { _grown = !_grown; SIMReactToTouch(self, _grown, [c simRadiusFor:_plate.bounds.size.height], c.simLook == GlassProminent || c.simLook == GlassClearProminent); }
+  _plate.alpha = a;
+  // The label of a plain glass button fades as well. Measured on iOS 27.2.
+  if (down && onGlass && (c.simLook == GlassLook || c.simLook == GlassClear)) a = 0.75;
+  _label.alpha = _sub.alpha = _icon.alpha = _mark.alpha = a;
   if (_marked != (_mark != nil)) { _marked = _mark != nil; [self invalidateIntrinsicContentSize]; }
 }
 - (void)simUpdate {
