@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreLocation
+import FoundationAdditions
 import UIKit
 
 public enum MKMapType: UInt, Sendable { case standard, satellite, hybrid, satelliteFlyover, hybridFlyover, mutedStandard }
@@ -59,7 +60,7 @@ open class MKMapCameraBoundary: NSObject, @unchecked Sendable {
   public convenience init?(coordinateRegion region: MKCoordinateRegion) { self.init(mapRect: region.mapRect) }
 }
 
-@MainActor public protocol MKMapViewDelegate: AnyObject {
+@preconcurrency @MainActor public protocol MKMapViewDelegate: AnyObject {
   func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView?
   func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer
   func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView])
@@ -68,6 +69,9 @@ open class MKMapCameraBoundary: NSObject, @unchecked Sendable {
   func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool)
   func mapViewDidChangeVisibleRegion(_ mapView: MKMapView)
   func mapViewWillStartLoadingMap(_ mapView: MKMapView)
+  func mapViewWillStartRenderingMap(_ mapView: MKMapView)
+  func mapViewWillStartLocatingUser(_ mapView: MKMapView)
+  func mapViewDidStopLocatingUser(_ mapView: MKMapView)
   func mapViewDidFinishLoadingMap(_ mapView: MKMapView)
   func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: any Error)
   func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool)
@@ -84,15 +88,18 @@ open class MKMapCameraBoundary: NSObject, @unchecked Sendable {
   func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory?
 }
 extension MKMapViewDelegate {
-  public func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? { nil }
-  public func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory? { nil }
-  public func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer { MKOverlayRenderer(overlay: overlay) }
+  public func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? { _simMissing(); return nil }
+  public func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory? { _simMissing(); return nil }
+  public func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer { _simMissing(); return MKOverlayRenderer(overlay: overlay) }
   public func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {}
   public func mapView(_ mapView: MKMapView, didAdd renderers: [MKOverlayRenderer]) {}
   public func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {}
   public func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {}
   public func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {}
   public func mapViewWillStartLoadingMap(_ mapView: MKMapView) {}
+  public func mapViewWillStartRenderingMap(_ mapView: MKMapView) {}
+  public func mapViewWillStartLocatingUser(_ mapView: MKMapView) {}
+  public func mapViewDidStopLocatingUser(_ mapView: MKMapView) {}
   public func mapViewDidFinishLoadingMap(_ mapView: MKMapView) {}
   public func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: any Error) {}
   public func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {}
@@ -105,10 +112,10 @@ extension MKMapViewDelegate {
   public func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {}
   public func mapView(_ mapView: MKMapView, didFailToLocateUserWithError error: any Error) {}
   public func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) {}
-  public func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation { .init(memberAnnotations: memberAnnotations) }
+  public func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation { _simMissing(); return .init(memberAnnotations: memberAnnotations) }
 }
 
-@MainActor open class MKMapView: UIView {
+@preconcurrency @MainActor open class MKMapView: UIView {
   open weak var delegate: (any MKMapViewDelegate)?
   open var mapType = MKMapType.standard { didSet { refresh() } }
   open var preferredConfiguration: MKMapConfiguration = MKStandardMapConfiguration() {
@@ -342,7 +349,7 @@ extension MKMapViewDelegate {
   open func view(for annotation: any MKAnnotation) -> MKAnnotationView? { views[ObjectIdentifier(annotation)] }
   open func register(_ viewClass: AnyClass?, forAnnotationViewWithReuseIdentifier identifier: String) { classes[identifier] = viewClass as? MKAnnotationView.Type }
   open func dequeueReusableAnnotationView(withIdentifier identifier: String) -> MKAnnotationView? {
-    guard let view = spare[identifier]?.popLast() else { return classes[identifier]?.init(annotation: nil, reuseIdentifier: identifier) }
+    guard let view = spare[identifier]?.popLast() else { return classes[identifier].map { make($0, identifier) } }
     view.prepareForReuse()
     return view
   }
@@ -461,8 +468,11 @@ extension MKMapViewDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) { MainActor.assumeIsolated { map?.moved(to: locations.last) } }
   }
   private func locate() {
-    guard showsUserLocation else { locations = nil; return removeAnnotation(userLocation) }
-    if locations == nil { locations = Locations(self) }
+    guard showsUserLocation else {
+      if locations != nil { locations = nil; delegate?.mapViewDidStopLocatingUser(self) }
+      return removeAnnotation(userLocation)
+    }
+    if locations == nil { locations = Locations(self); delegate?.mapViewWillStartLocatingUser(self) }
     moved(to: locations?.manager.location)
   }
   private func moved(to place: CLLocation?) {
@@ -576,7 +586,7 @@ extension MKMapViewDelegate {
     super.layoutSubviews()
     guard !bounds.isEmpty else { return }
     let isFirst = !started
-    if isFirst { started = true; delegate?.mapViewWillStartLoadingMap(self) }
+    if isFirst { started = true; delegate?.mapViewWillStartLoadingMap(self); delegate?.mapViewWillStartRenderingMap(self) }
     if isFirst || projection.size != bounds.size {
       flight?.stop(); flight = nil
       projection = limited(aim == nil ? Projection(center: projection.center, scale: projection.scale, size: bounds.size, heading: projection.heading, pitch: projection.pitch) : planned)

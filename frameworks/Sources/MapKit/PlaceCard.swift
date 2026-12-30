@@ -48,11 +48,11 @@ final class CardRows: UIView {
   required init?(coder: NSCoder) { nil }
 }
 
-@MainActor public protocol MKMapItemDetailViewControllerDelegate: AnyObject {
+@preconcurrency @MainActor public protocol MKMapItemDetailViewControllerDelegate: AnyObject {
   func mapItemDetailViewControllerDidFinish(_ detailViewController: MKMapItemDetailViewController)
 }
 /// Shows a place. Without one, it waits.
-@MainActor public final class MKMapItemDetailViewController: UIViewController {
+@preconcurrency @MainActor public final class MKMapItemDetailViewController: UIViewController {
   public weak var delegate: (any MKMapItemDetailViewControllerDelegate)?
   public var mapItem: MKMapItem? { didSet { if isViewLoaded { fill() } } }
   private let displaysMap: Bool, scroll = UIScrollView(), close = UIButton(type: .system), wait = UIActivityIndicatorView(style: .medium)
@@ -104,7 +104,7 @@ final class CardRows: UIView {
 }
 
 /// What a map shows for the selected annotation.
-@MainActor public final class MKSelectionAccessory: NSObject {
+@preconcurrency @MainActor public final class MKSelectionAccessory: NSObject {
   @MainActor public final class MapItemDetailPresentationStyle: NSObject {
     public enum CalloutStyle: Int, Sendable { case automatic, full, compact }
     enum Kind { case automatic(UIViewController?), callout(CalloutStyle), sheet(UIViewController), openInMaps }
@@ -121,7 +121,7 @@ final class CardRows: UIView {
   public static func mapItemDetail(_ presentationStyle: MapItemDetailPresentationStyle) -> MKSelectionAccessory { .init(presentationStyle) }
 }
 
-@MainActor public final class MKMapItemAnnotation: NSObject, MKAnnotation {
+@preconcurrency @MainActor public final class MKMapItemAnnotation: NSObject, MKAnnotation {
   public let mapItem: MKMapItem
   public nonisolated let coordinate: CLLocationCoordinate2D, title: String?
   public nonisolated var subtitle: String? { nil }

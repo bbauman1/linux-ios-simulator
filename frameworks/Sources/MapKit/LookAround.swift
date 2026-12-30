@@ -27,7 +27,7 @@ public final class MKLookAroundSceneRequest: NSObject, @unchecked Sendable {
   public func cancel() { lock.withLock { cancelled = true } }
 }
 
-@MainActor public protocol MKLookAroundViewControllerDelegate: NSObjectProtocol {
+@preconcurrency @MainActor public protocol MKLookAroundViewControllerDelegate: NSObjectProtocol {
   func lookAroundViewControllerWillUpdateScene(_ viewController: MKLookAroundViewController)
   func lookAroundViewControllerDidUpdateScene(_ viewController: MKLookAroundViewController)
   func lookAroundViewControllerWillPresentFullScreen(_ viewController: MKLookAroundViewController)

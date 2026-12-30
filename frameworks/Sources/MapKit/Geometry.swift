@@ -112,6 +112,27 @@ public struct MKMapRect: Hashable, Sendable {
   public func offsetBy(dx: Double, dy: Double) -> MKMapRect { .init(x: minX + dx, y: minY + dy, width: width, height: height) }
   public func contains(_ point: MKMapPoint) -> Bool { point.x >= minX && point.x < maxX && point.y >= minY && point.y < maxY }
   public func contains(_ rect: MKMapRect) -> Bool { !rect.isNull && union(rect) == self }
+  /// Whether it reaches over the edge of the world, where the other side begins.
+  public var spans180thMeridian: Bool { !isNull && (minX < 0 || maxX > MKMapSize.world.width) }
+  /// What reaches over the edge, moved to the other side of the world.
+  public func remainder() -> MKMapRect {
+    let world = MKMapSize.world.width
+    if isNull { return .null }
+    if minX < 0 { return .init(x: minX + world, y: minY, width: min(maxX, 0) - minX, height: height) }
+    if maxX > world { let x = max(minX, world); return .init(x: x - world, y: minY, width: maxX - x, height: height) }
+    return .null
+  }
+  public func divided(atDistance distance: Double, from edge: CGRectEdge) -> (slice: MKMapRect, remainder: MKMapRect) {
+    let x = min(max(distance, 0), width), y = min(max(distance, 0), height)
+    let left = MKMapRect(x: minX, y: minY, width: edge == .maxXEdge ? width - x : x, height: height), right = MKMapRect(x: left.maxX, y: minY, width: width - left.width, height: height)
+    let top = MKMapRect(x: minX, y: minY, width: width, height: edge == .maxYEdge ? height - y : y), bottom = MKMapRect(x: minX, y: top.maxY, width: width, height: height - top.height)
+    switch edge {
+    case .minXEdge: return (left, right)
+    case .maxXEdge: return (right, left)
+    case .minYEdge: return (top, bottom)
+    case .maxYEdge: return (bottom, top)
+    }
+  }
 
   /// Around these places, with some room, and never closer than a few streets.
   @_spi(SwiftUI) public static func around(_ places: [CLLocationCoordinate2D], room share: Double = 0.25) -> MKMapRect {

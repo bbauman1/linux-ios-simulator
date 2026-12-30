@@ -540,10 +540,33 @@ extension SecureField where Label == Text {
 
 // MARK: - Picker
 
-public enum _PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel }
+public enum _PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel, navigationLink }
 private struct PickerStyleKey: EnvironmentKey { static var defaultValue: _PickerStyleKind { .automatic } }
 extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[PickerStyleKey.self] } set { self[PickerStyleKey.self] = newValue } } }
 
+/// The choices of a picker on a page of their own. A tap goes back.
+private struct PickerPage<Content: View>: View {
+    let content: Content, isChosen: (AnyHashable?) -> Bool, choose: (AnyHashable?) -> Void
+    /// The page isn't made again while it shows.
+    @State private var tapped: AnyHashable?
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        List {
+            ChildrenReader(content) { children in
+                ForEach(children) { child in
+                    Button { tapped = child.traits.tag; choose(child.traits.tag); dismiss() } label: {
+                        HStack { child; Spacer(); if tapped.map({ $0 == child.traits.tag }) ?? isChosen(child.traits.tag) { Image(systemName: "checkmark").foregroundStyle(.tint) } }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+private struct PickerTitle: ViewModifier {
+    let text: Text?
+    func body(content: Content) -> some View { if let text { content.navigationTitle(text).navigationBarTitleDisplayMode(.inline) } else { content } }
+}
 public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @Binding var selection: Selection
     let label: Label, content: Content
@@ -605,6 +628,13 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                 .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 9))
                 .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                 .compactInList()
+                }
+            case .navigationLink:
+                NavigationLink {
+                    PickerPage(content: content, isChosen: { $0 == AnyHashable(selection) || $0 == AnyHashable(Optional(selection)) }) { if let value = $0?.base as? Selection { self.selection = value } }
+                        .modifier(PickerTitle(text: label as? Text))
+                } label: {
+                    HStack { label; Spacer(); if let now = children.first(where: matches) { now.foregroundStyle(.secondary) } }
                 }
             case .inline:
                 ForEach(children) { child in

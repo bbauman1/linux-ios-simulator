@@ -411,10 +411,10 @@ struct MapStage: View, Animatable {
   private struct Outline: Identifiable { let id: AnyHashable, mark: _MapMark, closed: Bool, path: (Projection) -> Path }
   private var pins: [Pin] {
     let chosen = selected?.base as? MapFeature
-    return (marks + (chosen.map(Self.marks) ?? [])).compactMap {
+    return (marks + (chosen.map { look.chosen?($0) ?? Self.marks($0) } ?? [])).compactMap {
       switch $0.kind {
       case .view(let place, let anchor, let content): Pin(id: $0.id, mark: $0, place: place, anchor: anchor, content: content)
-      case .user(let anchor, let content): model.location.map { [mark = $0] in Pin(id: mark.id, mark: mark, place: $0.coordinate, anchor: anchor, content: content) }
+      case .user(let anchor, let content): model.location.map { [mark = $0] in Pin(id: mark.id, mark: mark, place: $0.coordinate, anchor: anchor, content: content(.init(heading: nil, location: $0))) }
       case .shape: nil
       }
     }
@@ -493,6 +493,12 @@ extension Map where Content == EmptyView {
                                           scope: Namespace.ID? = nil, @MapContentBuilder content: () -> C) {
     self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, scope: scope, selected: selection.wrappedValue.map(_key),
               select: { selection.wrappedValue = $0.flatMap(_value) }, takesFeatures: V.self == MapFeature.self || V.self is any _FeatureSelecting.Type, marks: content()._marks)
+  }
+  public init<V: Hashable>(initialPosition: MapCameraPosition = .automatic, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, selection: Binding<V?>, scope: Namespace.ID? = nil) {
+    self.init(initialPosition: initialPosition, bounds: bounds, interactionModes: interactionModes, selection: selection, scope: scope) { _MapMarks([]) }
+  }
+  public init<V: Hashable>(position: Binding<MapCameraPosition>, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, selection: Binding<V?>, scope: Namespace.ID? = nil) {
+    self.init(position: position, bounds: bounds, interactionModes: interactionModes, selection: selection, scope: scope) { _MapMarks([]) }
   }
   public init(position: Binding<MapCameraPosition>, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, scope: Namespace.ID? = nil) {
     self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, scope: scope, marks: [])
@@ -579,11 +585,17 @@ public struct MapCameraUpdateContext: Sendable { public let camera: MapCamera, r
 public enum MapCameraUpdateFrequency: Sendable { case continuous, onEnd }
 
 struct MapSurroundings {
-  var style = MapStyle.standard, controls = AnyView(MapCompass()), onChange: (Bool, (MapCameraUpdateContext) -> Void)?, link: MapLink?
+  var style = MapStyle.standard, controls = AnyView(MapCompass()), onChange: (Bool, (MapCameraUpdateContext) -> Void)?, link: MapLink?, chosen: ((MapFeature) -> [_MapMark])?
 }
 private struct MapLookKey: EnvironmentKey { static var defaultValue: MapSurroundings { MainActor.assumeIsolated { .init() } } }
 extension EnvironmentValues { var mapLook: MapSurroundings { get { self[MapLookKey.self] } set { self[MapLookKey.self] = newValue } } }
 extension View {
+  /// What a map shows where a place of its own is selected, in place of the balloon.
+  public func mapFeatureSelectionContent<C: MapContent>(@MapContentBuilder content: @escaping (MapFeature) -> C) -> some View {
+    transformEnvironment(\.mapLook) {
+      $0.chosen = { feature in content(feature)._marks.map { var mark = $0; mark.id = AnyHashable([AnyHashable(feature), mark.id]); if mark.tag == nil { mark.tag = AnyHashable(feature) }; return mark } }
+    }
+  }
   public func mapStyle(_ style: MapStyle) -> some View { transformEnvironment(\.mapLook) { $0.style = style } }
   public func mapControls<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
     let all = AnyView(ControlStack { controls() })
