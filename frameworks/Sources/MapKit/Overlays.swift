@@ -19,6 +19,11 @@ public protocol MKAnnotation: NSObjectProtocol, _MKTitled {
   var coordinate: CLLocationCoordinate2D { get }
 }
 extension MKAnnotation {
+  /// Every object has this at Apple. On Linux only NSObject does, not its protocol.
+  public func isKind(of type: AnyClass) -> Bool { (self as? NSObject)?.isKind(of: type) ?? false }
+  public func isMember(of type: AnyClass) -> Bool { (self as? NSObject)?.isMember(of: type) ?? false }
+}
+extension MKAnnotation {
   public var title: String?? { .some((self as any _MKTitled).title) }
   public var subtitle: String?? { .some((self as any _MKTitled).subtitle) }
   var heading: String? { (self as any _MKTitled).title }
@@ -43,10 +48,9 @@ open class MKPointAnnotation: MKShape, MKAnnotation, @unchecked Sendable {
   /// The maps that it is on, which move its view along.
   var listeners: [ObjectIdentifier: () -> Void] = [:]
   public override init() { coordinate = .init() }
-  public init(coordinate: CLLocationCoordinate2D) { self.coordinate = coordinate }
-  public init(coordinate: CLLocationCoordinate2D, title: String?, subtitle: String?) {
-    self.coordinate = coordinate
-    super.init()
+  public convenience init(coordinate: CLLocationCoordinate2D) { self.init(); self.coordinate = coordinate }
+  public convenience init(coordinate: CLLocationCoordinate2D, title: String?, subtitle: String?) {
+    self.init(coordinate: coordinate)
     self.title = title; self.subtitle = subtitle
   }
 }
@@ -141,7 +145,7 @@ public struct MKTileOverlayPath: Hashable, Sendable {
 open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
   public let urlTemplate: String?
   open var tileSize = CGSize(width: 256, height: 256), isGeometryFlipped = false, minimumZ = 0, maximumZ = 21, canReplaceMapContent = false
-  public init(urlTemplate: String?) { self.urlTemplate = urlTemplate }
+  public init(urlTemplate: String? = nil) { self.urlTemplate = urlTemplate }
   open var coordinate: CLLocationCoordinate2D { .init() }
   open var boundingMapRect: MKMapRect { .world }
   open func url(forTilePath path: MKTileOverlayPath) -> URL {
@@ -164,13 +168,15 @@ open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
 
 /// Apple's renderers draw in a space of their own, whose unit is a map point. A subclass of the app does that here too.
 /// The shapes below are drawn directly on the view instead, which also works on a map that leans back.
-@MainActor open class MKOverlayRenderer: NSObject {
+@preconcurrency @MainActor open class MKOverlayRenderer: NSObject {
   public nonisolated let overlay: any MKOverlay
   open var alpha: CGFloat = 1 { didSet { setNeedsDisplay() } }
   open var blendMode = CGBlendMode.normal
   open private(set) var contentScaleFactor: CGFloat = 3
   weak var map: MKMapView?
   public nonisolated init(overlay: any MKOverlay) { self.overlay = overlay }
+  /// Draws nothing. Apps return it where they have no other answer.
+  public nonisolated convenience override init() { self.init(overlay: MKPolyline(coordinates: [], count: 0)) }
   open func setNeedsDisplay() { map?.redrawShapes() }
   open func setNeedsDisplay(_ mapRect: MKMapRect) { setNeedsDisplay() }
   open func setNeedsDisplay(_ mapRect: MKMapRect, zoomScale: MKZoomScale) { setNeedsDisplay() }
@@ -203,7 +209,7 @@ open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
 public typealias MKZoomScale = CGFloat
 public func MKRoadWidthAtZoomScale(_ zoomScale: MKZoomScale) -> CGFloat { 8 / max(zoomScale, 1e-9) }
 
-@MainActor open class MKOverlayPathRenderer: MKOverlayRenderer {
+@preconcurrency @MainActor open class MKOverlayPathRenderer: MKOverlayRenderer {
   open var fillColor: UIColor? { didSet { setNeedsDisplay() } }
   open var strokeColor: UIColor? { didSet { setNeedsDisplay() } }
   open var lineWidth: CGFloat = 0 { didSet { setNeedsDisplay() } }
@@ -273,7 +279,7 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
   add(places.map(MKMapPoint.init), closed: closed, to: path, projection)
   return path
 }
-@MainActor open class MKPolylineRenderer: MKOverlayPathRenderer {
+@preconcurrency @MainActor open class MKPolylineRenderer: MKOverlayPathRenderer {
   open var strokeStart: CGFloat = 0 { didSet { setNeedsDisplay() } }
   open var strokeEnd: CGFloat = 1 { didSet { setNeedsDisplay() } }
   open var polyline: MKPolyline { overlay as! MKPolyline }
@@ -302,12 +308,12 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
     return result
   }
 }
-@MainActor open class MKMultiPolylineRenderer: MKPolylineRenderer {
+@preconcurrency @MainActor open class MKMultiPolylineRenderer: MKPolylineRenderer {
   open var multiPolyline: MKMultiPolyline { overlay as! MKMultiPolyline }
   public nonisolated init(multiPolyline: MKMultiPolyline) { super.init(overlay: multiPolyline) }
   override var lines: [[CLLocationCoordinate2D]] { (overlay as? MKMultiPolyline)?.polylines.map(\.places) ?? [] }
 }
-@MainActor open class MKGradientPolylineRenderer: MKPolylineRenderer {
+@preconcurrency @MainActor open class MKGradientPolylineRenderer: MKPolylineRenderer {
   open private(set) var locations: [CGFloat] = [], colors: [UIColor] = []
   open func setColors(_ colors: [UIColor], locations: [CGFloat]) { self.colors = colors; self.locations = locations; strokeColor = colors.first }
   /// In short pieces, each with the color of its place.
@@ -323,7 +329,7 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
     }
   }
 }
-@MainActor open class MKPolygonRenderer: MKOverlayPathRenderer {
+@preconcurrency @MainActor open class MKPolygonRenderer: MKOverlayPathRenderer {
   open var polygon: MKPolygon { overlay as! MKPolygon }
   open var strokeStart: CGFloat = 0, strokeEnd: CGFloat = 1
   public nonisolated init(polygon: MKPolygon) { super.init(overlay: polygon) }
@@ -338,19 +344,19 @@ func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ project
     return path
   }
 }
-@MainActor open class MKMultiPolygonRenderer: MKPolygonRenderer {
+@preconcurrency @MainActor open class MKMultiPolygonRenderer: MKPolygonRenderer {
   open var multiPolygon: MKMultiPolygon { overlay as! MKMultiPolygon }
   public nonisolated init(multiPolygon: MKMultiPolygon) { super.init(overlay: multiPolygon) }
   override var polygons: [MKPolygon] { (overlay as? MKMultiPolygon)?.polygons ?? [] }
 }
-@MainActor open class MKCircleRenderer: MKOverlayPathRenderer {
+@preconcurrency @MainActor open class MKCircleRenderer: MKOverlayPathRenderer {
   open var circle: MKCircle { overlay as! MKCircle }
   open var strokeStart: CGFloat = 0, strokeEnd: CGFloat = 1
   public nonisolated init(circle: MKCircle) { super.init(overlay: circle) }
   public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
   override func path(_ projection: Projection) -> CGPath? { (overlay as? MKCircle).map { MapKit.circle($0.coordinate, $0.radius, projection) } }
 }
-@MainActor open class MKTileOverlayRenderer: MKOverlayRenderer {
+@preconcurrency @MainActor open class MKTileOverlayRenderer: MKOverlayRenderer {
   private enum Slot { case loading, ready(CGImage), failed }
   private var tiles: [MKTileOverlayPath: Slot] = [:]
   public nonisolated init(tileOverlay: MKTileOverlay) { super.init(overlay: tileOverlay) }
@@ -429,7 +435,9 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
   public static let max = Self(rawValue: 1000), defaultSelected = Self(rawValue: 1000), defaultUnselected = Self(rawValue: 500), min = Self(rawValue: 0)
 }
 
-@MainActor open class MKAnnotationView: UIView {
+/// `type.init(annotation:reuseIdentifier:)` in an app. simrewrite puts this there.
+@MainActor public func _simMake<T: MKAnnotationView>(_ type: T.Type, annotation: (any MKAnnotation)?, reuseIdentifier: String?) -> T { type.init(annotation: annotation, reuseIdentifier: reuseIdentifier) }
+@preconcurrency @MainActor open class MKAnnotationView: UIView {
   public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
   public enum CollisionMode: Int, Sendable { case rectangle, circle, none }
   open var annotation: (any MKAnnotation)?
@@ -443,6 +451,7 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
   open var leftCalloutAccessoryView: UIView?, rightCalloutAccessoryView: UIView?, detailCalloutAccessoryView: UIView?
   open var clusteringIdentifier: String?, displayPriority = MKFeatureDisplayPriority.required, collisionMode = CollisionMode.rectangle, dragState = DragState.none
   private let picture = UIImageView()
+  /// In UIKit any class can make its objects, in Swift only `required` allows it. Apps must not be asked for that word, so what they see of this module leaves it out: scripts/mapkit-interface.sh.
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     self.annotation = annotation; self.reuseIdentifier = reuseIdentifier
     super.init(frame: .zero)
@@ -494,7 +503,7 @@ private final class Halo: UIView {
   @MainActor public static func signColor(_ tint: UIColor?, dark: Bool) -> UIColor { dark && tint == nil ? UIColor(red: 0.24, green: 0.11, blue: 0.12, alpha: 1) : .white }
   @MainActor public static func rimColor(dark: Bool) -> UIColor { dark ? UIColor(red: 0.15, green: 0.18, blue: 0.23, alpha: 1) : .white }
 }
-@MainActor open class MKMarkerAnnotationView: MKAnnotationView {
+@preconcurrency @MainActor open class MKMarkerAnnotationView: MKAnnotationView {
   open var markerTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var glyphTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var glyphText: String? { didSet { setNeedsDisplay() } }
@@ -626,7 +635,7 @@ extension UILabel {
   stick.move(to: CGPoint(x: box.midX - 1.3, y: box.minY + head - 0.5)); stick.addLine(to: CGPoint(x: box.midX + 1.3, y: box.minY + head - 0.5))
   stick.addLine(to: CGPoint(x: box.midX + 0.7, y: box.maxY - 2)); stick.addLine(to: CGPoint(x: box.midX - 0.7, y: box.maxY - 2)); stick.close(); stick.fill()
 }
-@MainActor open class MKPinAnnotationView: MKAnnotationView {
+@preconcurrency @MainActor open class MKPinAnnotationView: MKAnnotationView {
   open var pinTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var animatesDrop = false
   nonisolated public static func redPinColor() -> UIColor { .systemRed }
@@ -644,7 +653,7 @@ extension UILabel {
     (pinTintColor ?? .systemRed).setFill(); UIBezierPath(ovalIn: CGRect(x: 1, y: 0, width: 14, height: 14)).fill()
   }
 }
-@MainActor open class MKUserLocationView: MKAnnotationView {
+@preconcurrency @MainActor open class MKUserLocationView: MKAnnotationView {
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
     bounds = CGRect(x: 0, y: 0, width: 22, height: 22)
