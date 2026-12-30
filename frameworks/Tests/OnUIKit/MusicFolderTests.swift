@@ -43,6 +43,9 @@ import MusicKit
     player.setQueue(with: MPMediaQuery.songs()); player.shuffleMode = .songs; let now = player.nowPlayingItem; same(player.indexOfNowPlayingItem, 0, "shuffled"); player.shuffleMode = .off; check(player.nowPlayingItem === now, "stays")
     player.setQueue(with: MPMediaItemCollection(items: [songs[1], songs[0]])); player.shuffleMode = .songs; player.append(MPMusicPlayerMediaItemQueueDescriptor(itemCollection: MPMediaItemCollection(items: [songs[2]]))); player.shuffleMode = .off
     player.skipToNextItem(); player.skipToNextItem(); same(player.nowPlayingItem?.title, "Gamma", "a song added while shuffled stays")
+    player.setQueue(with: MPMediaItemCollection(items: [songs[0]])); player.append(MPMusicPlayerStoreQueueDescriptor(storeIDs: ["1440833098"])); player.play(); player.beginGeneratingPlaybackNotifications(); await wait(0.1)
+    var changes = 0; let watch = NotificationCenter.default.addObserver(forName: .MPMusicPlayerControllerNowPlayingItemDidChange, object: player, queue: .main) { _ in MainActor.assumeIsolated { changes += 1 } }
+    player.skipToNextItem(); await wait(0.1); same(changes, 1, "tells of a song that can't play"); same(player.nowPlayingItem?.playbackStoreID, "1440833098", "which is the current one"); same(player.playbackState, .stopped, "and stops"); NotificationCenter.default.removeObserver(watch); player.endGeneratingPlaybackNotifications()
     player.setQueue(with: ["1440833098"]); same(await failure { try await player.prepareToPlay() } == "none", false, "a song from the store needs a subscription"); player.play(); same(player.playbackState, .stopped, "stays stopped")
 
     // MusicKit's library

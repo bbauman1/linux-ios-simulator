@@ -81,7 +81,7 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
   open func beginGeneratingPlaybackNotifications() { announces += 1 }
   open func endGeneratingPlaybackNotifications() { announces = max(announces - 1, 0) }
   private func post(_ name: NSNotification.Name) { if announces > 0 { DispatchQueue.main.async { NotificationCenter.default.post(name: name, object: self) } } }
-  private func go(_ to: Int) { index = to; played = nowPlayingItem.flatMap { starts[$0.playbackStoreID] } ?? 0; if since != nil { since = Date(); if !canPlay { return stop() } }; sound(); post(.MPMusicPlayerControllerNowPlayingItemDidChange) }
+  private func go(_ to: Int) { index = to; played = nowPlayingItem.flatMap { starts[$0.playbackStoreID] } ?? 0; if since != nil { since = Date() }; if since != nil, !canPlay { stop() } else { sound() }; post(.MPMusicPlayerControllerNowPlayingItemDidChange) }
 
   open func setQueue(with storeIDs: [String]) { setQueue(with: MPMusicPlayerStoreQueueDescriptor(storeIDs: storeIDs)) }
   open func setQueue(with query: MPMediaQuery) { setQueue(with: MPMusicPlayerMediaItemQueueDescriptor(query: query)) }
