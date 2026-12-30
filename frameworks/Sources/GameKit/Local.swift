@@ -32,7 +32,7 @@ open class GKPlayer: GKBasePlayer, @unchecked Sendable {
   open var teamPlayerID: String { number.isEmpty ? "" : "T:_" + number }
   open var alias: String { name }
   open override var displayName: String { name }
-  open override var playerID: String? { gamePlayerID }
+  open override var playerID: String { gamePlayerID }
   open var guestIdentifier: String? { guest }
   open var isInvitable: Bool { false }
   open var isFriend: Bool { false }
@@ -81,6 +81,7 @@ open class GKLocalPlayer: GKPlayer, @unchecked Sendable {
   open func setDefaultLeaderboardIdentifier(_ id: String, completionHandler done: (((any Error)?) -> Void)? = nil) { answer(done) { try Box.change { $0.defaultBoard = id } } }
   open func setDefaultLeaderboardIdentifier(_ id: String) async throws { try Box.change { $0.defaultBoard = id } }
   /// There is no server that could sign who the player is
+  open func generateIdentityVerificationSignature(completionHandler done: ((URL?, Data?, Data?, UInt64, (any Error)?) -> Void)? = nil) { fetchItems(forIdentityVerificationSignature: done) }
   open func fetchItems(forIdentityVerificationSignature done: ((URL?, Data?, Data?, UInt64, (any Error)?) -> Void)? = nil) { DispatchQueue.main.async { done?(nil, nil, nil, 0, GKError(.communicationsFailure)) } }
   open func fetchItemsForIdentityVerificationSignature() async throws -> (URL, Data, Data, UInt64) { throw GKError(.communicationsFailure) }
   open func register(_ listener: any GKLocalPlayerListener) { if !listeners.contains(where: { $0 === listener }) { listeners.append(listener) } }

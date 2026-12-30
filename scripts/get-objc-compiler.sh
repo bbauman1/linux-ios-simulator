@@ -104,7 +104,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
             -DGNUSTEP_PREFIX="$S/gnustep" -DSIMRENDER_LIBRARY="$sim/render/lib/libsimrender.so" &&
           cmake --build "$to/frameworks" -j "$(nproc)" --target MediaFrameworks CommonCrypto CoreText MetalKit;;
         frameworks) "$root/compiler/overlay/build-frameworks.py" "$S/overlay";;
-        # For libraries that exist only as binaries for Apple's systems, such as Firebase Analytics
+        # For libraries that work only on Apple's systems, such as Firebase Analytics
         *) "$root/compiler/overlay/build-$1.sh" "$S/overlay";;
       esac > "$logs/objc-$1.log" 2>&1
     }
@@ -128,6 +128,7 @@ import json, os, sys
 sim, s, uikit, headers = sys.argv[1:]
 more = sim + '/objc/frameworks'
 extra = os.path.isdir(headers) and os.path.isdir(more)
+stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
@@ -143,9 +144,9 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in
     'librarySearchPaths': libraries, 'runtimeLibraryPaths': [s + '/usr/lib/swift/linux', *libraries],
     'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-lUIKit',
                   # Loaded only by what calls them
-                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), *(['-lFirebaseAnalytics'] if os.path.exists(s + '/overlay/lib/libFirebaseAnalytics.so') else []), '-Xlinker', '--no-as-needed'] if extra else []),
+                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), *('-l' + l for l in stand_ins), '-Xlinker', '--no-as-needed'] if extra else []),
                   '-lgnustep-base', '-lobjc'],
-    'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')} | {'FirebaseAnalytics': [s + '/overlay/stand-ins/include']},
+    'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')} | {l: [s + '/overlay/stand-ins/include'] for l in stand_ins},
     'environment': {k: v for k, v in stock.get('environment', {}).items() if k != 'SWIFTUI_HOST'}}
 json.dump(out, sys.stdout, indent=2)
 P

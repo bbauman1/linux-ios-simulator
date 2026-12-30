@@ -96,3 +96,11 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 @implementation NSURLSessionDownloadTask (AppleNames)
 - (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
 @end
+
+@implementation NSObject (AppleDebugDescription)
+- (NSString *)debugDescription { return [self description]; }
+@end
+NSFileAttributeKey const NSFileProtectionKey = @"NSFileProtectionKey";
+NSFileProtectionType const NSFileProtectionNone = @"NSFileProtectionNone", NSFileProtectionComplete = @"NSFileProtectionComplete";
+NSFileProtectionType const NSFileProtectionCompleteUnlessOpen = @"NSFileProtectionCompleteUnlessOpen";
+NSFileProtectionType const NSFileProtectionCompleteUntilFirstUserAuthentication = @"NSFileProtectionCompleteUntilFirstUserAuthentication";

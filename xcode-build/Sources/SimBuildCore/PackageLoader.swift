@@ -348,7 +348,7 @@ final class PackageLoader {
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
                            package: [String: Any], traits: Set<String>) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
-        let kind: ProductKind
+        var kind: ProductKind
         switch type {
         case "regular": kind = .packageModule
         case "executable": kind = .commandLineTool
@@ -358,6 +358,8 @@ final class PackageLoader {
         case "test": kind = .unitTestBundle
         default: return
         }
+        // Firebase Crashlytics has its source, but works only with Apple's kernel. Its stand-in replaces it like that of a compiled library.
+        if kind == .packageModule, name.hasPrefix("Firebase"), options.toolchain.modulePathsWhenImported[name] != nil { kind = .binary }
 
         let toolsVersion = (package["toolsVersion"] as? [String: Any])?["_version"] as? String ?? "5.0"
         let languages = package["swiftLanguageVersions"] as? [String] ?? []

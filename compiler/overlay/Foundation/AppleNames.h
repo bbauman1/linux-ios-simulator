@@ -207,3 +207,14 @@ FOUNDATION_EXPORT void _objc_msgForward_stret(id receiver, SEL selector, ...);
 FOUNDATION_EXPORT id objc_msgSendSuper(struct objc_super *super, SEL selector, ...);
 FOUNDATION_EXPORT void objc_msgSendSuper_stret(struct objc_super *super, SEL selector, ...);
 #endif
+#ifndef __swift__  // Swift has its own names for these
+NS_ASSUME_NONNULL_BEGIN
+@interface NSObject (AppleDebugDescription)
+@property(readonly, copy) NSString *debugDescription;
+@end
+typedef NSString *NSFileAttributeKey;
+typedef NSString *NSFileProtectionType;
+FOUNDATION_EXPORT NSFileAttributeKey const NSFileProtectionKey;
+FOUNDATION_EXPORT NSFileProtectionType const NSFileProtectionNone, NSFileProtectionComplete, NSFileProtectionCompleteUnlessOpen, NSFileProtectionCompleteUntilFirstUserAuthentication;
+NS_ASSUME_NONNULL_END
+#endif
