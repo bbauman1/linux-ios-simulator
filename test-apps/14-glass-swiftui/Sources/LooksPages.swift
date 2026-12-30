@@ -97,3 +97,32 @@ struct AccentPage: View {
         }
     }
 }
+
+/// Glass that reacts to a finger, on a flat gray: small and large pieces, buttons, two pieces that share a container, and one
+/// piece that isn't interactive.
+struct PressPage: View {
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color(white: 0.5)
+            Image(systemName: "heart").frame(width: 60, height: 60).glassEffect(.regular.interactive(), in: .circle).offset(x: 40, y: 110)
+            Text("Small").frame(width: 160, height: 50).glassEffect(.regular.interactive()).offset(x: 200, y: 115)
+            Text("Large").frame(width: 320, height: 160).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 34)).offset(x: 41, y: 230)
+            button("Button", .glass).offset(x: 25, y: 450)
+            button("Prominent", .glassProminent).offset(x: 215, y: 450)
+            GlassEffectContainer(spacing: 24) {
+                HStack(spacing: 10) {
+                    Text("Left").frame(width: 100, height: 60).glassEffect(.regular.interactive())
+                    Text("Right").frame(width: 100, height: 60).glassEffect(.regular.interactive())
+                }
+            }
+            .offset(x: 96, y: 560)
+            Text("Plain").frame(width: 160, height: 50).glassEffect().offset(x: 25, y: 700)
+            Text("Clear").frame(width: 160, height: 50).glassEffect(.clear.interactive()).offset(x: 215, y: 700)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func button(_ title: String, _ style: some PrimitiveButtonStyle) -> some View {
+        Button {} label: { Text(title).frame(width: 120) }.buttonStyle(style).controlSize(.large)
+    }
+}

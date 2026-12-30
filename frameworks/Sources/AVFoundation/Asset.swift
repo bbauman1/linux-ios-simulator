@@ -378,13 +378,13 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       if timeRange.duration.isNumeric { a += ["-t", String(timeRange.duration.seconds)] }
       a += Media.source(from)
       if presetName == AVAssetExportPresetPassthrough { a += ["-c", "copy"] }
-      else if presetName == AVAssetExportPresetAppleM4A { a += ["-vn", "-c:a", "aac"] }
+      else if presetName == AVAssetExportPresetAppleM4A { a += ["-vn", "-c:a", "aac", "-aac_coder", "fast"] }
       else {
         if info.video != nil, let s = Self.sizes.first(where: { $0.0 == presetName }) {
           let tall = info.shown.height > info.shown.width, (w, h) = Media.fit(info.shown, CGSize(width: tall ? s.2 : s.1, height: tall ? s.1 : s.2))
           a += ["-vf", "scale=\(w):\(h)", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
         }
-        a += ["-c:a", "aac"]
+        a += ["-c:a", "aac", "-aac_coder", "fast"]
       }
       if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
       a += ["-f", type == .mov ? "mov" : "mp4", "file:" + to.path]

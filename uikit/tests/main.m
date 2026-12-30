@@ -3,6 +3,7 @@
 #import <SIMHost.h>
 #import "../src/CALayerPrivate.h"
 #include <sys/stat.h>
+#include <objc/message.h>
 
 static int gFailures, gChecks;
 #define CHECK(cond, ...) do { gChecks++; if (!(cond)) { gFailures++; \
@@ -47,10 +48,11 @@ extern NSString *SIMHostStatusBar(void);
 extern BOOL SIMRender(void);
 extern SrSurface *SIMScreenSurface(void);
 extern int SIMSystemVersion(void);
-@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides, hidesHome; @property(nonatomic) int asked; @end
+@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides, hidesHome; @property(nonatomic) UIStatusBarAnimation way; @property(nonatomic) int asked; @end
 @implementation BarPage
 - (UIStatusBarStyle)preferredStatusBarStyle { self.asked++; return self.style; }
 - (BOOL)prefersStatusBarHidden { return self.hides; }
+- (UIStatusBarAnimation)preferredStatusBarUpdateAnimation { return self.way ?: UIStatusBarAnimationFade; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return self.hidesHome; }
 @end
 static NSString *BarNow(void) { SIMHostAdvance(0.05); SIMRender(); return SIMHostStatusBar(); }
@@ -141,6 +143,25 @@ static void TestStatusBar(NSString *dir) {
   inner.hides = YES;
   [inner setNeedsStatusBarAppearanceUpdate];
   CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // Coming back inside an animation, it fades or slides, as the page wants.
+  extern CGPoint SIMHostStatusBarMove(void);
+  inner.hides = NO;
+  [UIView animateWithDuration:0.4 animations:^{ [inner setNeedsStatusBarAppearanceUpdate]; }];
+  SIMHostAdvance(0.02); SIMRender(); SIMHostAdvance(0.2);
+  CGPoint half = SIMHostStatusBarMove();
+  CHECK(half.x > 0.2 && half.x < 0.8 && half.y == 0, "%f %f", half.x, half.y);
+  SIMHostAdvance(0.5);
+  CHECK(SIMHostStatusBarMove().x == 1);
+  inner.hides = YES;
+  inner.way = UIStatusBarAnimationSlide;
+  [UIView animateWithDuration:0.4 animations:^{ [inner setNeedsStatusBarAppearanceUpdate]; }];
+  SIMHostAdvance(0.02); SIMRender(); SIMHostAdvance(0.2);
+  half = SIMHostStatusBarMove();
+  CHECK(half.x == 1 && half.y < -5 && half.y > -50, "%f %f", half.x, half.y);
+  SIMHostAdvance(0.5);
+  CHECK(SIMHostStatusBarMove().x == 0);
+  SIMRender();
+  CHECK(!SIMRender());
   // A window without a page
   gWindow.rootViewController = nil;
   SIMHostAdvance(0.05);
@@ -1024,6 +1045,100 @@ static void TestTasks(NSString *root) {
 }
 
 // The steps of test-apps/06-store-uikit/flow.json.
+// A bar that an app draws itself and moves the system's lens over, found by name.
+static void TestLiquidLens(NSString *root) {
+  if (SIMSystemVersion() < 26) return;
+  NSString *dir = [root stringByAppendingPathComponent:@"glass"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  UIViewController *page = [UIViewController new];
+  gWindow.rootViewController = page;
+  page.view.backgroundColor = UIColor.whiteColor;
+  for (int i = 0; i < 12; i++) { UIView *stripe = [[UIView alloc] initWithFrame:CGRectMake(0, 640 + 20 * i, 402, 10)]; stripe.backgroundColor = [UIColor colorWithHue:i / 12.0 saturation:0.5 brightness:1 alpha:1]; [page.view addSubview:stripe]; }
+  UIVisualEffectView *bar = [[UIVisualEffectView alloc] initWithEffect:[UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]];
+  bar.frame = CGRectMake(21, 740, 360, 62);
+  bar.layer.cornerRadius = 31;
+  [page.view addSubview:bar];
+  ((UIGlassEffect *)bar.effect).interactive = YES; bar.effect = bar.effect;
+  UIView *holder = [[UIView alloc] initWithFrame:bar.bounds], *chosen = [[UIView alloc] initWithFrame:bar.bounds], *items = [[UIView alloc] initWithFrame:bar.bounds];
+  [bar.contentView addSubview:holder];
+  UIView *pill = [[UIView alloc] initWithFrame:bar.bounds];
+  pill.backgroundColor = [UIColor colorWithWhite:0.85 alpha:1];
+  [chosen addSubview:pill];
+  for (int i = 0; i < 4; i++) for (UIView *into in @[ chosen, items ]) {
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(4 + 88 * i, 0, 88, 62)];
+    l.text = [NSString stringWithFormat:@"Tab %d", i]; l.textAlignment = NSTextAlignmentCenter; l.textColor = into == chosen ? UIColor.redColor : UIColor.blackColor;
+    [into addSubview:l];
+  }
+  [holder addSubview:chosen];
+  UIView *lens = ((UIView * (*)(id, SEL, UIView *))objc_msgSend)([NSClassFromString(@"_UILiquidLensView") alloc], NSSelectorFromString(@"initWithRestingBackground:"), [UIView new]);
+  ((void (*)(id, SEL, UIView *))objc_msgSend)(lens, NSSelectorFromString(@"setLiftedContainerView:"), page.view);
+  ((void (*)(id, SEL, UIView *))objc_msgSend)(lens, NSSelectorFromString(@"setLiftedContentView:"), chosen);
+  ((void (*)(id, SEL, int))objc_msgSend)(lens, NSSelectorFromString(@"setLiftedContentMode:"), 1);
+  ((void (*)(id, SEL, int))objc_msgSend)(lens, NSSelectorFromString(@"setStyle:"), 1);
+  ((void (*)(id, SEL, BOOL))objc_msgSend)(lens, NSSelectorFromString(@"setWarpsContentBelow:"), YES);
+  lens.layer.zPosition = 10;
+  [holder addSubview:lens];
+  [holder addSubview:items];
+  UIView *cut = [UIView new];
+  cut.backgroundColor = UIColor.blackColor;
+  cut.layer.compositingFilter = @"destOut";
+  [holder addSubview:cut];
+  void (^place)(CGFloat, CGFloat) = ^(CGFloat x, CGFloat grow) {
+    for (UIView *v in @[ lens, cut ]) { v.bounds = CGRectMake(0, 0, 88 + 2 * grow, 54 + 2 * grow); v.center = CGPointMake(x, 31); }
+    cut.layer.cornerRadius = 27 + grow;
+  };
+  __block int done = 0;
+  void (^lift)(BOOL, BOOL) = ^(BOOL up, BOOL animated) {
+    ((void (*)(id, SEL, BOOL, BOOL, id, id))objc_msgSend)(lens, NSSelectorFromString(@"setLifted:animated:alongsideAnimations:completion:"), up, animated, nil, ^{ done++; });
+    pill.hidden = up;
+  };
+  BOOL (^lifted)(void) = ^{ return ((BOOL (*)(id, SEL))objc_msgSend)(lens, NSSelectorFromString(@"_lifted")); };
+  // Where the content is on screen, though the lens moves.
+  CGFloat (^still)(void) = ^{ return [chosen.layer.presentationLayer convertPoint:CGPointZero toLayer:holder.layer.presentationLayer].x; };
+  place(48, 0);
+  SIMHostAdvance(0.1);
+  CHECK(!lifted() && fabs(still()) < 0.01);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-rest.png"]);
+  lift(NO, NO);
+  CHECK(done == 1);
+  lift(YES, YES);
+  CHECK(lifted() && done == 1);
+  [UIView animateWithDuration:0.25 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:^{ place(48 + 176, 4); } completion:nil];
+  SIMHostAdvance(0.06);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-moving.png"]);
+  CGFloat x = lens.layer.presentationLayer.position.x;
+  CHECK(x > 60 && x < 220);
+  SIMHostAdvance(1);
+  CHECK(done == 2);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-lifted.png"]);
+  lift(NO, YES); place(48 + 176, 0);
+  SIMHostAdvance(0.05);
+  CHECK(done == 2);
+  SIMHostAdvance(0.1);
+  CHECK(done == 3);  // the glass has faded, so the app's capsule takes over
+  SIMHostAdvance(1);
+  CHECK(done == 3 && !lifted() && fabs(still()) < 0.01);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-landed.png"]);
+  // A stretched lens shows the same content in the same place and size.
+  lift(YES, NO);
+  lens.transform = CGAffineTransformMakeScale(1.3, 0.8);
+  SIMHostAdvance(0.05);
+  CGRect whole = [chosen convertRect:chosen.bounds toView:holder];
+  CHECK(fabs(whole.size.width - 360 * 1.15) < 0.1 && fabs(whole.size.height - 62 * 1.15) < 0.1);
+  lens.transform = CGAffineTransformIdentity;
+  lift(NO, NO);
+  int before = done;
+  // The bar grows under a finger, which its frame doesn't say.
+  CGFloat (^wide)(void) = ^{ return bar.layer.presentationLayer.frame.size.width; };
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 771)); SIMHostAdvance(0.4);
+  CHECK(fabs(wide() - 374) < 0.5 && bar.frame.size.width == 360, "%g", wide());
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 771)); SIMHostAdvance(0.5);
+  CHECK(fabs(wide() - 360) < 0.1);
+  // Taken away while it moves, it still reports back.
+  lift(YES, YES);
+  [lens removeFromSuperview];
+  CHECK(done == before + 1);
+}
 static void TestStore(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"store"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -2586,6 +2701,11 @@ static void TestOldNames(void) {
   t.transitionProgress = 0.5;
   [c layoutIfNeeded];
   CHECK([c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width == 75, "%f", [c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width);
+  UICollectionViewCell *stored = [[UICollectionViewCell alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
+  stored.contentView.autoresizingMask = UIViewAutoresizingNone;  // as storyboards have it
+  stored.frame = CGRectMake(0, 0, 80, 120);
+  [stored layoutIfNeeded];
+  CHECK(stored.contentView.frame.size.height == 120);
 }
 @interface Bubble : UIView <UIEditMenuInteractionDelegate>
 @end
@@ -3665,6 +3785,42 @@ static void TestCollectionMembers(NSString *dir) {
 @implementation NamedThing
 @end
 extern void SIMReadTimeZone(void);
+// A quick swipe on a row inside a scrolling page: both pans wait for the same press to fail, and the row's wins.
+static void TestInnerPanGoesFirst(void) {
+  for (int i = 0; i < 12; i++) {
+    UIView *root = FreshRoot(), *row = [[UIView alloc] initWithFrame:CGRectMake(0, 300, 400, 100)];
+    [root addSubview:row];
+    UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:nil action:NULL];
+    UIPanGestureRecognizer *a = [[UIPanGestureRecognizer alloc] initWithTarget:nil action:NULL], *b = [[UIPanGestureRecognizer alloc] initWithTarget:nil action:NULL], *page = i % 2 ? a : b, *mine = i % 2 ? b : a;
+    for (UIGestureRecognizer *g in i % 4 < 2 ? @[ page, mine ] : @[ mine, page ]) [g requireGestureRecognizerToFail:press];
+    [root addGestureRecognizer:page]; [root addGestureRecognizer:press]; [row addGestureRecognizer:mine];
+    SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(300, 350)); SIMHostAdvance(0.02);
+    SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(270, 350)); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(240, 350));
+    CHECK(mine.state == UIGestureRecognizerStateChanged && page.state != UIGestureRecognizerStateChanged, "%d: %d %d", i, (int)mine.state, (int)page.state);
+    SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(240, 350)); SIMHostAdvance(0.02);
+  }
+}
+static void TestInsetKeepsPossibleOffset(void) {
+  // A sheet: room above for all of it, so it rests at the bottom of its view.
+  UIScrollView *s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  s.contentSize = CGSizeMake(400, 600);
+  s.contentInset = UIEdgeInsetsMake(800, 0, 0, 0);
+  CHECK(s.contentOffset.y == -200, "%g", s.contentOffset.y);
+  // Room for a keyboard, and back
+  s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  s.contentSize = CGSizeMake(400, 1000);
+  s.contentInset = UIEdgeInsetsMake(0, 0, 300, 0);
+  CHECK(s.contentOffset.y == 0);
+  s.contentOffset = CGPointMake(0, 500);
+  s.contentInset = UIEdgeInsetsZero;
+  CHECK(s.contentOffset.y == 200, "%g", s.contentOffset.y);
+  // Set before there is content
+  s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  s.contentInset = UIEdgeInsetsMake(20, 0, 0, 0);
+  CHECK(s.contentOffset.y == -20, "%g", s.contentOffset.y);
+}
 static void TestLooseCoordinateSpaces(void) {
   UIView *top = [[UIView alloc] initWithFrame:CGRectMake(5, 5, 100, 100)], *mid = [[UIView alloc] initWithFrame:CGRectMake(16, 8, 60, 60)], *low = [[UIView alloc] initWithFrame:CGRectMake(1, 2, 10, 10)];
   [top addSubview:mid]; [mid addSubview:low];
@@ -4902,15 +5058,15 @@ static void TestPromptAndBubble(NSString *dir) {
   w.rootViewController = was;
   SIMHostAdvance(0.1);
 }
-extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
+extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *identifier, NSString *action, NSString *text));
 static void TestBanners(NSString *dir) {
   UIView *root = FreshRoot();
   root.backgroundColor = UIColor.systemTealColor;
   __block NSString *tapped = nil;
-  void (^answer)(NSString *) = ^(NSString *i) { tapped = i; };
+  void (^answer)(NSString *, NSString *, NSString *) = ^(NSString *i, NSString *action, NSString *text) { tapped = action ? [NSString stringWithFormat:@"%@ %@ %@", i, action, text] : i; };
   UIWindow *key = UIApplication.sharedApplication.keyWindow;
   NSUInteger windows = UIApplication.sharedApplication.windows.count;
-  SIMShowBanner(@"a", @"Tea is ready", @"", @"It has been steeping for four minutes, so it is time to take the leaves out.", answer);
+  SIMShowBanner(@"a", @"Tea is ready", @"", @"It has been steeping for four minutes, so it is time to take the leaves out.", nil, answer);
   SIMHostAdvance(1);
   NSDictionary *e = SIMHostFindElement(@"NotificationShortLookView");
   CHECK(e != nil);
@@ -4934,12 +5090,12 @@ static void TestBanners(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
   // One leaves by itself, and one leaves when it is swiped up.
-  SIMShowBanner(@"b", @"", @"Kitchen", @"Done", answer);
+  SIMShowBanner(@"b", @"", @"Kitchen", @"Done", nil, answer);
   SIMHostAdvance(5);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") != nil);
   SIMHostAdvance(2);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
-  SIMShowBanner(@"c", @"Swipe me", @"", @"Up", answer);
+  SIMShowBanner(@"c", @"Swipe me", @"", @"Up", nil, answer);
   SIMHostAdvance(1);
   SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(196, 90));
   for (int i = 1; i <= 6; i++) { SIMHostAdvance(1 / 60.0); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(196, 90 - 10 * i)); }
@@ -4947,6 +5103,53 @@ static void TestBanners(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
   CHECK([tapped isEqual:@"a"]);
+
+  // With a picture and actions: a hold opens it.
+  NSString *file = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"banner-%d.png", getpid()]];
+  UIImage *tea = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(300, 150)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.systemOrangeColor setFill]; [c fillRect:CGRectMake(0, 0, 300, 150)]; }];
+  [UIImagePNGRepresentation(tea) writeToFile:file atomically:YES];
+  NSDictionary *more = @{ @"picture": file, @"actions": @[
+    @{ @"id": @"snooze", @"title": @"One More Minute", @"icon": @"clock", @"systemIcon": @YES },
+    @{ @"id": @"reply", @"title": @"Reply", @"textButton": @"Send", @"placeholder": @"Message" },
+    @{ @"id": @"stop", @"title": @"Stop", @"destructive": @YES } ] };
+  SIMShowBanner(@"d", @"Tea is ready", @"", @"Take the leaves out.", more, answer);
+  SIMHostAdvance(1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"banner-picture.png"]);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(196, 90));
+  SIMHostAdvance(0.8);
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(196, 90));
+  SIMHostAdvance(8);  // it doesn't leave while it is open
+  CHECK(SIMHostFindElement(@"Stop") && SIMHostFindElement(@"Reply"));
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"banner-open.png"]);
+  SIMHostTap(Center(@"One More Minute"));
+  SIMHostAdvance(1);
+  CHECK([tapped isEqual:@"d snooze (null)"], "%s", tapped.UTF8String);
+  CHECK(!SIMHostFindElement(@"Stop"));
+  // Pulling it down opens it too, and typing answers with the text.
+  SIMShowBanner(@"e", @"Sam", @"", @"Tea?", more, answer);
+  SIMHostAdvance(1);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(196, 90));
+  for (int i = 1; i <= 15; i++) { SIMHostAdvance(1 / 60.0); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(196, 90 + 10 * i)); }
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(196, 240));
+  SIMHostAdvance(1);
+  SIMHostTap(Center(@"Reply"));
+  SIMHostAdvance(1);
+  SIMHostType(@"yes");
+  SIMHostTap(Center(@"Send"));
+  SIMHostAdvance(1);
+  CHECK([tapped hasPrefix:@"e reply "] && [tapped.lowercaseString hasSuffix:@"yes"], "%s", tapped.UTF8String);
+  CHECK(!SIMHostFindElement(@"Stop") && !SIMHostFindElement(@"Send"));
+  // A tap beside it closes it without an answer.
+  SIMShowBanner(@"f", @"Sam", @"", @"Tea?", @{ @"actions": more[@"actions"] }, answer);
+  SIMHostAdvance(1);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(196, 90)); SIMHostAdvance(0.8); SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(196, 90));
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(196, 700));
+  SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"Stop") && !SIMHostFindElement(@"NotificationShortLookView") && [tapped hasPrefix:@"e "]);
+  SIMHostTap(CGPointMake(160, 422));
+  CHECK(taps == 2);
+  [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
 }
 extern void SIMShowQuestion(NSString *, NSString *, NSString *, NSString *, void (^)(BOOL));
 static void TestQuestions(NSString *dir) {
@@ -5085,6 +5288,15 @@ static void TestCorners(void) {
   in.center = CGPointMake(20, 20);  // 5 from both sides
   SIMHostAdvance(0.05);
   NEAR(in.layer.cornerRadius, 15, 0.01);  // 24 - 5, but no more than half its size
+  // A plain view between the two moves, and takes it along.
+  UIView *between = [[UIView alloc] initWithFrame:card.bounds];
+  [card addSubview:between]; [between addSubview:in];
+  in.center = CGPointMake(25, 25);
+  SIMHostAdvance(0.05);
+  NEAR(in.layer.cornerRadius, 14, 0.01);
+  between.center = CGPointMake(56, 56);
+  SIMHostAdvance(0.05);
+  NEAR(in.layer.cornerRadius, 8, 0.01);
   in.cornerConfiguration = nil;
   CHECK(in.layer.cornerRadius == 0 && [in.cornerConfiguration isEqual:[UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0]]]);
   // Near the corner of the screen
@@ -5796,7 +6008,26 @@ static void TestOwnText(NSString *dir) {
   CHECK(r.a == 6 && r.b == 13 && t.subviews.count == 1);
   NEAR(t.subviews.firstObject.subviews.firstObject.frame.size.width, 70, 0.1);
   WriteOutput(dir, @"own-text");
+  // Its end is dragged to the end of the text, and back past the start.
+  UITextSelectionDisplayInteraction *shown = nil;
+  for (id one in t.interactions) if ([one isKindOfClass:[UITextSelectionDisplayInteraction class]]) shown = one;
+  CHECK(shown.handleViews.count == 2 && shown.handleViews[1].window && shown.handleViews[0].direction == NSDirectionalRectEdgeTop);
+  void (^drag)(CGFloat) = ^(CGFloat by) {
+    CGPoint from = shown.handleViews[1].center;
+    SIMHostTouch(UITouchPhaseBegan, 0, from);
+    for (int k = 1; k <= 10; k++) { SIMHostAdvance(1 / 60.0); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(from.x + by * k / 10, from.y)); }
+    SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(from.x + by, from.y));
+    SIMHostAdvance(0.1);
+  };
+  drag(-30);
+  r = (OwnRange *)t.selectedTextRange;
+  CHECK(r.a == 6 && r.b == 10, "%ld %ld", (long)r.a, (long)r.b);
+  drag(-200);
+  r = (OwnRange *)t.selectedTextRange;
+  CHECK(r.a == 6 && r.b == 7, "%ld %ld", (long)r.a, (long)r.b);
+  UIView *handle = shown.handleViews[0];
   [t removeInteraction:i];
+  CHECK(!handle.superview);
   [t resignFirstResponder];
   [t removeFromSuperview];
   SIMHostAdvance(0.8);
@@ -6636,7 +6867,7 @@ static void TestTurning(NSString *dir) {
   UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 200, 40)];
   [t.view addSubview:field];
   [field becomeFirstResponder];
-  SIMShowBanner(@"t", @"Turning", @"", @"This one is centered.", ^(NSString *i) {});
+  SIMShowBanner(@"t", @"Turning", @"", @"This one is centered.", nil, ^(NSString *i, NSString *action, NSString *text) {});
   SIMHostAdvance(1);
   UIWindow *keys = SIMKeyboardWindow();
   CGRect tallKeys = keys.subviews[0].frame;
@@ -6752,7 +6983,7 @@ int main(int argc, char **argv) {
       TestSettings(dir);
       TestTextSizes(dir);
       TestTasks(dir);
-      TestStore(dir);
+      TestStore(dir); TestLiquidLens(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
@@ -6771,6 +7002,8 @@ int main(int argc, char **argv) {
     TestTimeZone();
     TestMovedCaret();
     TestLooseCoordinateSpaces();
+    TestInsetKeepsPossibleOffset();
+    TestInnerPanGoesFirst();
     TestDrawingState();
     TestSeparators(dir);
     TestDocuments();
@@ -6814,7 +7047,7 @@ int main(int argc, char **argv) {
     TestSettings(dir);
     TestTextSizes(dir);
     TestTasks(dir);
-    TestStore(dir);
+    TestStore(dir); TestLiquidLens(dir);
     TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();

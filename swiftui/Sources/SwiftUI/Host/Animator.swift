@@ -466,6 +466,8 @@ extension Animator {
         node.blurRadius = max(node.blurRadius, 0)
         mark(node.colors == nil ? 0 : 1)
         if var colors = node.colors { for i in colors.values.indices { code(&colors.values[i]) }; node.colors = colors }
+        mark(node.softEdge == nil ? 0 : 1)
+        if var edge = node.softEdge { code(&edge.area.origin.y); code(&edge.area.size.height); code(&edge.fade); node.softEdge = edge }
         mark(node.transforms.count)
         for i in node.transforms.indices {
             switch node.transforms[i] {

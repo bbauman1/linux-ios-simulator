@@ -164,6 +164,7 @@ public final class MKLocalSearchCompletion: NSObject, @unchecked Sendable {
     }
     titleHighlightRanges = marks(title); subtitleHighlightRanges = titleHighlightRanges.isEmpty ? marks(subtitle) : []
   }
+  /*override*/ public func value(forKey key: String) -> Any? { nil }
   public override func isEqual(_ object: Any?) -> Bool { (object as? MKLocalSearchCompletion).map { $0.title == title && $0.subtitle == subtitle } ?? false }
   public override var hash: Int { title.hashValue ^ subtitle.hashValue }
 }

@@ -792,6 +792,11 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
     @"children" : kids,
   } mutableCopy];
   if ([v isKindOfClass:[UIControl class]] && !((UIControl *)v).enabled) d[@"enabled"] = @NO;
+  double x, y;
+  if (sscanf(v.simActivation.UTF8String ?: "", "{%lf, %lf}", &x, &y) == 2) {
+    CGPoint p = [v convertPoint:CGPointMake(x, y) toView:w];
+    d[@"activationPoint"] = @[ Rounded(p.x), Rounded(p.y) ];
+  }
   return d;
 }
 NSDictionary *SIMHostAccessibilityTree(void) {

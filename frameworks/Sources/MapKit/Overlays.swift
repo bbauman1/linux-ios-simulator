@@ -457,6 +457,16 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
   open func setDragState(_ state: DragState, animated: Bool) { dragState = state }
 }
 /// Apple's balloon: a coloured circle with a point below, and the title under it.
+/// The light edge that keeps a title readable on any map.
+private final class Halo: UIView {
+  var words: NSAttributedString? { didSet { setNeedsDisplay() } }
+  override init(frame: CGRect) { super.init(frame: frame); backgroundColor = .clear; isOpaque = false; contentMode = .redraw; isUserInteractionEnabled = false }
+  required init?(coder: NSCoder) { nil }
+  override func draw(_ rect: CGRect) {
+    let box = bounds.insetBy(dx: 2, dy: 2)
+    for i in 0..<8 { let a = Double(i) * .pi / 4; words?.draw(with: box.offsetBy(dx: 1.4 * cos(a), dy: 1.4 * sin(a)), options: [.usesLineFragmentOrigin], context: nil) }
+  }
+}
 @MainActor open class MKMarkerAnnotationView: MKAnnotationView {
   open var markerTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var glyphTintColor: UIColor? { didSet { setNeedsDisplay() } }
@@ -466,61 +476,70 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
   open var titleVisibility = MKFeatureVisibility.adaptive, subtitleVisibility = MKFeatureVisibility.adaptive
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-    bounds = CGRect(x: 0, y: 0, width: 32, height: 36)
-    centerOffset = CGPoint(x: 0, y: -18)
+    bounds = CGRect(x: 0, y: 0, width: 32, height: 33)
+    centerOffset = CGPoint(x: 0, y: -16.5)
     backgroundColor = .clear; isOpaque = false; clipsToBounds = false
   }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   open override var annotation: (any MKAnnotation)? { didSet { setNeedsLayout(); if annotation is MKClusterAnnotation { setNeedsDisplay() } } }
-  private let title = UILabel(), halo = UILabel()
+  private let title = UILabel(), halo = Halo()
   private var written: (text: String, size: CGSize)?
   /// Measures and writes the title once: a label that gets a new text asks for a new layout.
   private func write(_ text: String) -> CGSize {
     if let written, written.text == text { return written.size }
     let words = Self.words(text, halo: false), size = UILabel.size(of: words)
-    written = (text, size); halo.attributedText = Self.words(text, halo: true); title.attributedText = words
+    written = (text, size); halo.words = Self.words(text, halo: true); title.attributedText = words
     return size
   }
+  /// Below its bubble, a balloon is only a dot.
+  var isDot = false { didSet { if isDot != oldValue { transform = .identity; setNeedsDisplay(); setNeedsLayout() } } }
   /// The map hides the title when there is no room.
   var titleHasRoom = true { didSet { if titleHasRoom != oldValue { setNeedsLayout() } } }
   /// Below the balloon, in the view's own space, or nil without a title.
   var titleFrame: CGRect? {
-    guard titleVisibility != .hidden, let text = annotation?.heading, !text.isEmpty else { return nil }
-    let size = write(text)
-    return CGRect(x: bounds.midX - size.width / 2, y: bounds.maxY + 1, width: size.width, height: size.height)
+    guard titleVisibility != .hidden, !isDot, let text = annotation?.heading, !text.isEmpty else { return nil }
+    // Groups say how many more there are, and the others show their second line when they are selected.
+    let more = subtitleVisibility != .hidden && (subtitleVisibility == .visible || isSelected || annotation is MKClusterAnnotation) ? annotation?.details ?? "" : ""
+    let size = write(more.isEmpty ? text : text + "\n" + more)
+    return CGRect(x: bounds.midX - size.width / 2, y: bounds.maxY - 1, width: size.width, height: size.height)
   }
   private static func words(_ text: String, halo: Bool) -> NSAttributedString {
     let paragraph = NSMutableParagraphStyle(); paragraph.alignment = .center
     var attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: UIColor.label, .paragraphStyle: paragraph]
-    if halo { attributes[.strokeWidth] = 22; attributes[.strokeColor] = UIColor.systemBackground }
+    if halo { attributes[.foregroundColor] = UIColor.systemBackground }
     return NSAttributedString(string: text, attributes: attributes)
   }
   open override func layoutSubviews() {
     super.layoutSubviews()
-    if title.superview == nil { for label in [halo, title] { label.numberOfLines = 2; label.isAccessibilityElement = false; addSubview(label) } }
+    if title.superview == nil { title.numberOfLines = 2; title.isAccessibilityElement = false; addSubview(halo); addSubview(title) }
     let frame = titleFrame
-    for label in [halo, title] { label.isHidden = frame == nil || !(titleHasRoom || titleVisibility == .visible || isSelected) }
-    if let frame, title.frame != frame { halo.frame = frame; title.frame = frame }
+    for label in [halo, title] as [UIView] { label.isHidden = frame == nil || !(titleHasRoom || titleVisibility == .visible || isSelected) }
+    if let frame, title.frame != frame { halo.frame = frame.insetBy(dx: -2, dy: -2); title.frame = frame }
   }
   /// The balloon grows from its tip.
   open override func setSelected(_ selected: Bool, animated: Bool) {
     super.setSelected(selected, animated: animated)
-    let change = { self.transform = selected ? CGAffineTransform(translationX: 0, y: -self.bounds.height * 0.25).scaledBy(x: 1.5, y: 1.5) : .identity }
+    if !selected { isDot = false }
+    let change = { self.transform = selected && !self.isDot ? CGAffineTransform(translationX: 0, y: -self.bounds.height * 0.25).scaledBy(x: 1.5, y: 1.5) : .identity }
     if animated { UIView.animate(withDuration: 0.2, animations: change) } else { change() }
     setNeedsLayout()
   }
   open override func prepareForReuse() { super.prepareForReuse(); transform = .identity }
   open override func draw(_ rect: CGRect) {
-    let balloon = UIBezierPath(ovalIn: CGRect(x: 2, y: 0, width: 28, height: 28))
-    balloon.move(to: CGPoint(x: 21, y: 25)); balloon.addLine(to: CGPoint(x: 16, y: 35)); balloon.addLine(to: CGPoint(x: 11, y: 25)); balloon.close()
     (markerTintColor ?? .systemRed).setFill()
+    if isDot { return UIBezierPath(ovalIn: CGRect(x: 12.5, y: 25.5, width: 7, height: 7)).fill() }
+    let balloon = UIBezierPath(ovalIn: CGRect(x: 2, y: 0, width: 28, height: 28))
+    balloon.move(to: CGPoint(x: 23, y: 24)); balloon.addLine(to: CGPoint(x: 16, y: 33)); balloon.addLine(to: CGPoint(x: 9, y: 24)); balloon.close()
     balloon.fill()
     let tint = glyphTintColor ?? .white
     let glyphText = glyphText ?? (glyphImage == nil ? (annotation as? MKClusterAnnotation).map { "\($0.memberAnnotations.count)" } : nil)
     if let glyphText {
       let text = NSAttributedString(string: glyphText, attributes: [.font: UIFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: tint]), size = text.size()
       text.draw(at: CGPoint(x: 16 - size.width / 2, y: 14 - size.height / 2))
-    } else if let image = glyphImage ?? UIImage(systemName: "mappin") {
+    } else if glyphImage == nil {
+      tint.setFill()
+      drawPin(in: CGRect(x: 11, y: 4, width: 10, height: 20))
+    } else if let image = glyphImage {
       let scale = min(16 / max(image.size.width, 1), 16 / max(image.size.height, 1)), size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
       image.withTintColor(tint, renderingMode: .alwaysOriginal).draw(in: CGRect(x: 16 - size.width / 2, y: 14 - size.height / 2, width: size.width, height: size.height))
     }
@@ -533,6 +552,13 @@ extension UILabel {
     return CGSize(width: size.width.rounded(.up) + 1, height: min(size.height.rounded(.up), 30))
   }
 }
+/// The sign on balloons without one of their own: a round head on a stick that gets thinner.
+@MainActor private func drawPin(in box: CGRect) {
+  let head = box.width * 0.8, stick = UIBezierPath()
+  UIBezierPath(ovalIn: CGRect(x: box.midX - head / 2, y: box.minY, width: head, height: head)).fill()
+  stick.move(to: CGPoint(x: box.midX - 1.3, y: box.minY + head - 0.5)); stick.addLine(to: CGPoint(x: box.midX + 1.3, y: box.minY + head - 0.5))
+  stick.addLine(to: CGPoint(x: box.midX + 0.7, y: box.maxY - 2)); stick.addLine(to: CGPoint(x: box.midX - 0.7, y: box.maxY - 2)); stick.close(); stick.fill()
+}
 @MainActor open class MKPinAnnotationView: MKAnnotationView {
   open var pinTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var animatesDrop = false
@@ -541,14 +567,14 @@ extension UILabel {
   nonisolated public static func purplePinColor() -> UIColor { .systemPurple }
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-    bounds = CGRect(x: 0, y: 0, width: 16, height: 34)
-    centerOffset = CGPoint(x: 0, y: -17)
+    bounds = CGRect(x: 0, y: 0, width: 16, height: 35)
+    centerOffset = CGPoint(x: 0, y: -17.5)
     backgroundColor = .clear; isOpaque = false
   }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   open override func draw(_ rect: CGRect) {
-    UIColor.systemGray.setFill(); UIBezierPath(rect: CGRect(x: 7, y: 14, width: 2, height: 20)).fill()
-    (pinTintColor ?? .systemRed).setFill(); UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 16, height: 16)).fill()
+    UIColor.systemGray.setFill(); UIBezierPath(rect: CGRect(x: 7.25, y: 12, width: 1.5, height: 23)).fill()
+    (pinTintColor ?? .systemRed).setFill(); UIBezierPath(ovalIn: CGRect(x: 1, y: 0, width: 14, height: 14)).fill()
   }
 }
 @MainActor open class MKUserLocationView: MKAnnotationView {

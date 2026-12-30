@@ -345,7 +345,8 @@ static Class ClassNamed(NSString *name) {
       ((void (*)(id, SEL, id, id))objc_msgSend)(view, registers, [self nibForCell:cell], cell[@"reuseIdentifier"]);
     else Missing(@"%@ cannot register cells", [view class]);
   }
-  if (node[@"sections"] && [view isKindOfClass:[UITableView class]]) {
+  // A table with prototypes can carry an empty list of sections.
+  if ([node[@"sections"] count] && [view isKindOfClass:[UITableView class]]) {
     NSMutableArray *sections = [NSMutableArray new];
     for (NSDictionary *s in node[@"sections"]) {
       NSMutableArray *cells = [NSMutableArray new], *heights = [NSMutableArray new];

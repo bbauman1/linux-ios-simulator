@@ -97,6 +97,7 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 - `nativePlatformConditions`: the compiler itself treats `#if os(iOS)` as true. The stock Linux compiler does not, so by
   default it reads copies of those files with the conditions already answered. Line and column numbers are unchanged.
   In the same copies, `import UIKit.UIImage` becomes `import UIKit`, because only C modules can be imported in parts.
+  The copies also make `#available(iOS 26, *)` follow `SIM_IOS`, because on Linux it is always true. This is only for versions after 18.0.
 - `implicitImports`: modules that every Swift file sees without importing them. Apple's Foundation includes `URLSession`,
   Core Foundation and the unfair locks, and app code relies on it. On Linux these are in `FoundationNetworking`,
   `CoreFoundation` and `os_lock`. Targets that import neither Foundation nor one of Apple's frameworks do not get them.

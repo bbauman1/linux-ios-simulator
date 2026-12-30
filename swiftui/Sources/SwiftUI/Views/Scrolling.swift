@@ -185,7 +185,7 @@ final class ScrollItem: UnaryItem {
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height) + aligned(content, in: rect.size)
         var inner = context.moved(by: area.origin)
-        inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y + collapsed, width: rect.width, height: rect.height - collapsed), position: position, limit: limit, axes: axes, move: setOffset)
+        inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y + collapsed, width: rect.width, height: rect.height - collapsed), position: position, limit: limit, axes: axes, isRightToLeft: isRightToLeft, move: setOffset)
         let corner = CGPoint(x: context.origin.x + rect.minX, y: context.origin.y + rect.minY + collapsed)
         let seen = CGSize(width: rect.width, height: rect.height - collapsed)
         (inner.spaces[ScrollSpace.any], inner.spaceSizes[ScrollSpace.any]) = (corner, seen)

@@ -44,6 +44,8 @@ CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
 CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceGray(void);
 /// NULL for a name it doesn't know.
 CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateWithName(NSString *_Nullable name);
+/// NULL for the device spaces
+CG_EXTERN NSString *_Nullable CGColorSpaceGetName(CGColorSpaceRef _Nullable s);
 CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceRetain(CGColorSpaceRef _Nullable s);
 CG_EXTERN void CGColorSpaceRelease(CGColorSpaceRef _Nullable s);
 CG_EXTERN size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef _Nullable s);

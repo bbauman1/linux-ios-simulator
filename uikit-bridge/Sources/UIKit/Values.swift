@@ -288,3 +288,10 @@ extension UUID { public var _asNSCopying: any NSCopying { NSUUID(uuidString: uui
 extension URL { public var _asNSCopying: any NSCopying { self as NSURL } }
 extension IndexPath { public var _asNSCopying: any NSCopying { let a = Array(self); return NSIndexPath(indexes: a, length: a.count) } }
 extension NSObject { public var _asNSCopying: any NSCopying { self as! any NSCopying } }
+extension NSIndexPath {
+  public convenience init(row: Int, section: Int) { self.init(indexes: [section, row], length: 2) }
+  public convenience init(item: Int, section: Int) { self.init(indexes: [section, item], length: 2) }
+  public var section: Int { index(atPosition: 0) }
+  public var row: Int { index(atPosition: 1) }
+  public var item: Int { index(atPosition: 1) }
+}

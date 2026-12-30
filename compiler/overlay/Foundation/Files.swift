@@ -231,15 +231,6 @@ extension NSFileManager {
     if create { try createDirectory(at: found, withIntermediateDirectories: true) }
     return found
   }
-  /// Every app is on its own here, so a shared folder is one in the app's own Library.
-  public func containerURL(forSecurityApplicationGroupIdentifier group: String) -> URL? {
-    let url = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library/Shared/\(group)", isDirectory: true)
-    try? createDirectory(at: url, withIntermediateDirectories: true)
-    return url
-  }
-  public var ubiquityIdentityToken: (any NSCoding & NSCopying & NSObjectProtocol)? { nil }
-  public func url(forUbiquityContainerIdentifier: String?) -> URL? { nil }
-  public func isUbiquitousItem(at url: URL) -> Bool { false }
 }
 extension NSFileManager.DirectoryEnumerator: Sequence {
   public struct Iterator: IteratorProtocol {

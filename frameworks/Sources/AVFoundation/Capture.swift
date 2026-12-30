@@ -131,6 +131,7 @@ extension AVCaptureVideoDataOutputSampleBufferDelegate {
 }
 open class AVCaptureVideoDataOutput: AVCaptureOutput, @unchecked Sendable {
   open private(set) weak var sampleBufferDelegate: (any AVCaptureVideoDataOutputSampleBufferDelegate)?
+  open var availableVideoPixelFormatTypes: [OSType] { [kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_32BGRA] }
   open var videoSettings: [String: Any]! = [:], alwaysDiscardsLateVideoFrames = true
   open func setSampleBufferDelegate(_ d: (any AVCaptureVideoDataOutputSampleBufferDelegate)?, queue: DispatchQueue?) { sampleBufferDelegate = d }
 }
@@ -178,4 +179,4 @@ open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
   }
 }
 public struct AVVideoCodecType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-  public static let h264 = Self(rawValue: "avc1"), hevc = Self(rawValue: "hvc1"), jpeg = Self(rawValue: "jpeg"), hevcWithAlpha = Self(rawValue: "muxa") }
+  public static let h264 = Self(rawValue: "avc1"), hevc = Self(rawValue: "hvc1"), jpeg = Self(rawValue: "jpeg"), hevcWithAlpha = Self(rawValue: "muxa"), proRes422 = Self(rawValue: "apcn"), proRes422HQ = Self(rawValue: "apch"), proRes422LT = Self(rawValue: "apcs"), proRes422Proxy = Self(rawValue: "apco"), proRes4444 = Self(rawValue: "ap4h") }

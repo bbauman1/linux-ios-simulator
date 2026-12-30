@@ -153,7 +153,7 @@ public final class Maps: @unchecked Sendable {
   /// Calls back, on any thread, whenever there is something new to draw.
   public func listen(_ listener: @escaping @Sendable () -> Void) -> Int { lock.withLock { next += 1; listeners[next] = listener; return next } }
   public func stopListening(_ token: Int) { lock.withLock { listeners[token] = nil } }
-  private func tell() { for listener in lock.withLock({ Array(listeners.values) }) { listener() } }
+  func tell() { for listener in lock.withLock({ Array(listeners.values) }) { listener() } }
 
   public struct Answer: Sendable {
     /// In the order in which they are drawn: large ones first.
@@ -182,7 +182,8 @@ public final class Maps: @unchecked Sendable {
           let key = TileKey(theme, .init(z: level, x: x, y: y))
           switch slot(key, source) {
           case .ready(let tile):
-            if theme == .all || theme == .base { answer.ground.insert(key.id) }
+            // Where a server has nothing from far away, the built-in map is better than empty land.
+            if theme == .all || theme == .base, tile != nil || level > 9 { answer.ground.insert(key.id) }
             if let tile { answer.tiles.append(tile) }
           case .loading: if theme != .places { answer.isComplete = false }
           case .failed: answer.failed = true
@@ -288,7 +289,7 @@ public final class Maps: @unchecked Sendable {
     }
     return tile
   }
-  private static let lifetime = 30 * 86400.0
+  static let lifetime = 30 * 86400.0
   /// Removes tiles that are too old, and the oldest ones above 500 MB.
   private static func tidy(_ folder: URL) {
     let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]

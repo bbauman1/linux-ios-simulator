@@ -44,7 +44,11 @@ func check(_ ok: Bool, _ what: String) { if !ok { bad += 1 }; print(ok ? "ok  " 
     check(s.saves == before + 1, "ObjC code uses a queue and group from Swift")
     let f = Fancy(name: "z")
     check(f.describe() == "<fancy>" && f.extra.count == 3, "Swift subclass of an app's ObjC class")
+    check(hashOf(Matrix()) == 77 && hashOf(NSObject()) != 77, "ObjC code finds an override whose types Swift writes differently")
+    check((0..<9).allSatisfy { _ in Int(bitPattern: Unmanaged.passUnretained(Matrix()).toOpaque()) % 16 == 0 } && Matrix().v.w == 4, "an object can hold vectors")
     let objc = Int(runObjCSide())
     print(bad + objc, "failures")
   }
 }
+
+class Matrix: NSObject { var v = SIMD4<Float>(1, 2, 3, 4), n = 1, w = SIMD4<Double>(repeating: 2); override var hash: Int { 77 } }

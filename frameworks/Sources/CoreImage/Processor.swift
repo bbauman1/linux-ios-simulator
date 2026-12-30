@@ -18,14 +18,20 @@ public protocol CIImageProcessorOutput {
   var metalTexture: (any MTLTexture)? { get }
   var metalCommandBuffer: (any MTLCommandBuffer)? { get }
 }
+/// Belongs to a sheet and to its texture, whichever lives longer: commands run after a kernel has let go of its inputs.
+private final class Memory: @unchecked Sendable {
+  let start: UnsafeMutableRawPointer
+  init(_ size: Int) { start = .allocate(byteCount: max(size, 1), alignment: 16); memset(start, 0, size) }
+  deinit { start.deallocate() }
+}
 /// A part of a picture in memory, its top row first
 private final class Sheet: CIImageProcessorInput {
-  let area: Area, format: CIFormat, bytesPerRow: Int, memory: UnsafeMutableRawPointer
+  let area: Area, format: CIFormat, bytesPerRow: Int, owner: Memory
+  var memory: UnsafeMutableRawPointer { owner.start }
   init(_ area: Area, _ format: CIFormat) {
     self.area = area; self.format = format; bytesPerRow = (area.width * format.size + 15) / 16 * 16
-    memory = .allocate(byteCount: max(bytesPerRow * area.height, 1), alignment: 16); memset(memory, 0, bytesPerRow * area.height)
+    owner = Memory(bytesPerRow * area.height)
   }
-  deinit { memory.deallocate() }
   var region: CGRect { CGRect(x: area.x, y: area.y, width: area.width, height: area.height) }
   var baseAddress: UnsafeRawPointer { UnsafeRawPointer(memory) }
   /// The same memory as a texture, for kernels that run Metal
@@ -38,7 +44,7 @@ private final class Sheet: CIImageProcessorInput {
     guard let pixel, area.width > 0, area.height > 0 else { return nil }
     let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: pixel, width: area.width, height: area.height, mipmapped: false)
     d.usage = [.shaderRead, .shaderWrite, .renderTarget]; d.storageMode = .shared
-    return MTLCreateSystemDefaultDevice()?.makeBuffer(bytesNoCopy: memory, length: bytesPerRow * area.height, options: .storageModeShared, deallocator: nil)?.makeTexture(descriptor: d, offset: 0, bytesPerRow: bytesPerRow)
+    return MTLCreateSystemDefaultDevice()?.makeBuffer(bytesNoCopy: memory, length: bytesPerRow * area.height, options: .storageModeShared, deallocator: { [owner] _, _ in withExtendedLifetime(owner) {} })?.makeTexture(descriptor: d, offset: 0, bytesPerRow: bytesPerRow)
   }()
   /// Made when a kernel asks for it, and run once the kernel is done
   private(set) lazy var commands: (any MTLCommandBuffer)? = { asked = true; return Sheet.queue?.makeCommandBuffer() }()

@@ -130,14 +130,23 @@ void SIMRoundCorners(UIView *v) {
   v.layer.cornerRadius = most;
   v.layer.maskedCorners = most > 0 ? m : 15;
 }
-void SIMMovedCorners(UIView *v) { if (gCorners && objc_getAssociatedObject(v, &kCorners)) [v setNeedsLayout]; }
+static NSHashTable *gConcentric;  // the views whose corners depend on the views around them
+void SIMMovedCorners(UIView *v) {
+  if (!gCorners) return;
+  for (UIView *c in gConcentric) if ([c isDescendantOfView:v]) [c setNeedsLayout];
+}
 @implementation UIView (UICornerConfiguration)
 - (UICornerConfiguration *)cornerConfiguration { return objc_getAssociatedObject(self, &kCorners) ?: [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0]]; }
 - (void)setCornerConfiguration:(UICornerConfiguration *)c {
   if (!c && objc_getAssociatedObject(self, &kCorners)) { self.layer.cornerRadius = 0; self.layer.maskedCorners = 15; }
   gCorners |= c != nil;
   objc_setAssociatedObject(self, &kCorners, c, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  BOOL follows = NO;
+  for (int i = 0; c && i < 4; i++) follows |= c->_four[i] && c->_four[i]->_concentric;
+  if (follows && !gConcentric) gConcentric = [NSHashTable weakObjectsHashTable];
+  if (follows) [gConcentric addObject:self]; else [gConcentric removeObject:self];
   [self setNeedsLayout];
+  SIMMovedCorners(self);
 }
 - (CGFloat)effectiveRadiusForCorner:(UIRectCorner)corner {
   CGFloat r = CGFLOAT_MAX;
@@ -150,7 +159,33 @@ void SIMMovedCorners(UIView *v) { if (gCorners && objc_getAssociatedObject(v, &k
 @implementation UIVisualEffectBackdropView
 + (Class)layerClass { return CABackdropLayer.class; }
 @end
-@implementation UIVisualEffectView { UIView *_back; BOOL _capsule; }
+// Interactive glass grows a little while a finger is on it. This watches touches without taking part.
+@interface SIMGlassPress : UIGestureRecognizer @end
+@implementation SIMGlassPress { NSUInteger _fingers; }
+- (instancetype)init { if ((self = [super initWithTarget:nil action:NULL])) { self.cancelsTouchesInView = self.delaysTouchesBegan = self.delaysTouchesEnded = NO; } return self; }
+- (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)o { return NO; }
+- (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)o { return NO; }
+// Measured on Telegram's tab bar on iOS 27.2: 359 points wide, and 373 under a finger. Smaller pieces are a guess.
+- (void)grow:(BOOL)up {
+  CALayer *l = self.view.layer;
+  CGFloat w = l.bounds.size.width, most = w > 0 ? 1 + MIN(14 / w, 0.1) : 1;
+  CGFloat now = [l animationForKey:@"simPress"] ? ((CALayer *)l.presentationLayer).affineTransform.a : 1;
+  CASpringAnimation *a = [CASpringAnimation animationWithKeyPath:@"transform.scale"];
+  a.stiffness = 32 * 32; a.damping = 64; a.mass = 1;
+  a.fromValue = @(now); a.toValue = @(up ? most : 1);
+  a.duration = a.settlingDuration;
+  a.removedOnCompletion = !up;
+  a.fillMode = up ? kCAFillModeForwards : kCAFillModeRemoved;
+  [l addAnimation:a forKey:@"simPress"];
+}
+- (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { if (!_fingers) [self grow:YES]; _fingers += t.count; }
+- (void)simGone:(NSUInteger)n { if (!_fingers) return; _fingers -= MIN(n, _fingers); if (!_fingers) { [self grow:NO]; self.state = UIGestureRecognizerStateFailed; } }
+- (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { [self simGone:t.count]; }
+- (void)touchesCancelled:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { [self simGone:t.count]; }
+- (void)reset { [super reset]; [self simGone:_fingers]; }
+@end
+
+@implementation UIVisualEffectView { UIView *_back; BOOL _capsule; SIMGlassPress *_press; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initSim:nil frame:f]; }
 - (instancetype)initWithEffect:(UIVisualEffect *)e { return [self initSim:e frame:CGRectZero]; }
 - (instancetype)initSim:(UIVisualEffect *)e frame:(CGRect)f {
@@ -181,6 +216,9 @@ void SIMMovedCorners(UIView *v) { if (gCorners && objc_getAssociatedObject(v, &k
   BOOL glass = [_effect isKindOfClass:[UIGlassEffect class]], blur = [_effect isKindOfClass:[UIBlurEffect class]];
   UIGlassEffect *g = glass ? (UIGlassEffect *)_effect : nil;
   SIMSetGlass(_back, !glass ? SR_GLASS_NONE : g->_style == UIGlassEffectStyleClear ? SR_GLASS_CLEAR : SR_GLASS_REGULAR, g.tintColor);
+  BOOL presses = g.interactive && SIMSystemVersion() >= 26;
+  if (presses && !_press) { _press = [SIMGlassPress new]; [self addGestureRecognizer:_press]; }
+  else if (!presses && _press) { [self removeGestureRecognizer:_press]; [self.layer removeAnimationForKey:@"simPress"]; _press = nil; }
   UITraitCollection *t = self.traitCollection;
   SrMaterialKind kind = SR_MATERIAL_REGULAR;
   if (blur) {
