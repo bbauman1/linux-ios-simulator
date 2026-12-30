@@ -4350,6 +4350,52 @@ static void TestTicksAndBadges(NSString *dir) {
 @implementation Zoomed
 - (UIView *)viewForZoomingInScrollView:(UIScrollView *)s { return page; }
 @end
+extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
+static void TestBanners(NSString *dir) {
+  UIView *root = FreshRoot();
+  root.backgroundColor = UIColor.systemTealColor;
+  __block NSString *tapped = nil;
+  void (^answer)(NSString *) = ^(NSString *i) { tapped = i; };
+  UIWindow *key = UIApplication.sharedApplication.keyWindow;
+  NSUInteger windows = UIApplication.sharedApplication.windows.count;
+  SIMShowBanner(@"a", @"Tea is ready", @"", @"It has been steeping for four minutes, so it is time to take the leaves out.", answer);
+  SIMHostAdvance(1);
+  NSDictionary *e = SIMHostFindElement(@"NotificationShortLookView");
+  CHECK(e != nil);
+  CGRect f = CGRectMake([e[@"frame"][0] doubleValue], [e[@"frame"][1] doubleValue], [e[@"frame"][2] doubleValue], [e[@"frame"][3] doubleValue]);
+  CHECK(CGRectGetMinX(f) >= 8 && CGRectGetMinY(f) >= 20 && f.size.height > 70);
+  CHECK([e[@"label"] rangeOfString:@"Tea is ready"].length > 0);
+  CHECK(UIApplication.sharedApplication.keyWindow == key);
+  CHECK(UIApplication.sharedApplication.windows.count == windows);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"banner.png"]);
+  // Below the banner the app still gets its touches; a tap on the banner answers and takes it away.
+  __block int taps = 0;
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem primaryAction:[UIAction actionWithTitle:@"Under" image:nil identifier:nil handler:^(UIAction *a) { taps++; }]];
+  b.frame = CGRectMake(100, 400, 120, 44);
+  [root addSubview:b];
+  SIMHostAdvance(0.1);
+  SIMHostTap(CGPointMake(160, 422));
+  CHECK(taps == 1);
+  CHECK(tapped == nil);
+  SIMHostTap(CGPointMake(CGRectGetMidX(f), CGRectGetMidY(f)));
+  CHECK([tapped isEqual:@"a"]);
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
+  // One leaves by itself, and one leaves when it is swiped up.
+  SIMShowBanner(@"b", @"", @"Kitchen", @"Done", answer);
+  SIMHostAdvance(4);
+  CHECK(SIMHostFindElement(@"NotificationShortLookView") != nil);
+  SIMHostAdvance(2);
+  CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
+  SIMShowBanner(@"c", @"Swipe me", @"", @"Up", answer);
+  SIMHostAdvance(1);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(196, 90));
+  for (int i = 1; i <= 6; i++) { SIMHostAdvance(1 / 60.0); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(196, 90 - 10 * i)); }
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(196, 30));
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
+  CHECK([tapped isEqual:@"a"]);
+}
 static void TestLayerKinds(NSString *dir) {
   UIView *root = FreshRoot();
   NSArray *modes = @[ kCATruncationNone, kCATruncationEnd, kCATruncationMiddle, kCATruncationStart ];
@@ -5668,6 +5714,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "documents")) TestDocuments();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
+        if (!strcmp(argv[3], "banners")) TestBanners(dir);
         if (!strcmp(argv[3], "lists")) TestTextLists();
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
@@ -5703,6 +5750,7 @@ int main(int argc, char **argv) {
     TestPeeking(dir);
     TestControlMenus();
     TestLayerKinds(dir);
+    TestBanners(dir);
     TestTextLists();
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
     TestMoreTabs(dir);
