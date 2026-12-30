@@ -156,7 +156,9 @@ static CGRect Placed(CGSize s, CGRect b, UIViewContentMode m) {
   if (!_image.symbolImage) { sr_layer_set_picture(_layer.srLayer, NULL); return NO; }
   CGRect b = view.bounds;
   if (_layer.superlayer != view.layer) [view.layer insertSublayer:_layer atIndex:0];
-  _layer.frame = b;
+  // Symbols grow and move beyond their view, and a layer shows a picture only within its bounds.
+  double room = ceil(MAX(MAX(b.size.width, b.size.height), MAX(_image.size.width, _image.size.height)) / 2);
+  _layer.frame = CGRectInset(b, -room, -room);
   SimSymbol s, old;
   SrColor paints[3], before[3];
   int count = [_image simSymbol:&s paints:paints], olds = 0;
@@ -173,9 +175,8 @@ static CGRect Placed(CGSize s, CGRect b, UIViewContentMode m) {
     [self apply:m to:&s colored:count > 1 motions:motions];
     if (_replacing) [self apply:m to:&old colored:count > 1 motions:other];
   }
-  // Symbols grow and move beyond their view.
-  double room = MAX(b.size.width, b.size.height);
-  SrContext *c = sr_context_create_recording_rect((SrRect){{-room, -room}, {b.size.width + 2 * room, b.size.height + 2 * room}});
+  SrContext *c = sr_context_create_recording((SrSize){b.size.width + 2 * room, b.size.height + 2 * room});
+  sr_context_translate(c, room - b.origin.x, room - b.origin.y);
   if (_replacing) [self draw:_old symbol:&old paints:before count:count > 1 ? olds : 1 motions:other on:c view:view];
   [self draw:_image symbol:&s paints:paints count:count motions:motions on:c view:view];
   SrPicture *p = sr_context_finish_recording(c);
