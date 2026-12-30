@@ -98,11 +98,11 @@ def was_stopped(output):
 def number(entry):
     """Of its pull request, if there is one yet."""
     return entry["pr"] if entry["pr"] < OWN else entry.get("pull")
-def name(entry): return f"#{number(entry)}" if number(entry) else entry["branch"]
-def names(entries): return ", ".join(map(name, entries))
+def label(entry): return f"#{number(entry)}" if number(entry) else entry["branch"]
+def names(entries): return ", ".join(map(label, entries))
 def names_of(queue, prs):
     waiting = {e["pr"]: e for e in queue["waiting"]}
-    return ", ".join(name(waiting[pr]) if pr in waiting else f"#{pr}" if pr < OWN else "one that is gone" for pr in prs)
+    return ", ".join(label(waiting[pr]) if pr in waiting else f"#{pr}" if pr < OWN else "one that is gone" for pr in prs)
 
 
 # Testing
@@ -324,7 +324,7 @@ def find_pull(branch):
 
 def open_pull(entry):
     """Opens the pull request of a branch that is about to land. A machine that vanished here may have opened it already.
-    Returns False if another machine landed the branch meanwhile. GitHub opens none then."""
+    Returns False if the branch is on main already, by another machine or as a part of another branch. GitHub opens none then."""
     for wait in (5, 15, 0):
         if merged(entry): return False
         try:
@@ -369,17 +369,16 @@ def land(entries, tested):
         if clashing or new:
             say(f"Main changed meanwhile ({', '.join(sorted(new)) or 'a conflict'}), so this is tested again")
             return False
-        closed = [e for e in entries if not number(e)]
+        closed = [e for e in entries if not number(e) and not e.get("inside")]
         if closed and landing != base:
             for entry in closed:
-                try:
-                    if not open_pull(entry): return False
+                try: entry["inside"] = not open_pull(entry)
                 except Refused as problem: problem.entry = entry; raise
             def note(queue):
-                opened = {(e["pr"], e["sha"]): e["pull"] for e in closed}
+                opened = {(e["pr"], e["sha"]): e["pull"] for e in closed if number(e)}
                 for e in queue["waiting"]:
                     if (e["pr"], e["sha"]) in opened: e["pull"] = opened[e["pr"], e["sha"]]
-                queue["pulls"] = dict([*queue.get("pulls", {}).items(), *((str(e["pr"]), e["pull"]) for e in closed)][-200:])
+                queue["pulls"] = dict([*queue.get("pulls", {}).items(), *((str(e["pr"]), e["pull"]) for e in closed if number(e))][-200:])
             change(note)
             continue  # The merges name the pull requests, and main may have moved.
         if landing == base or not git("push", "-q", "origin", f"{landing}:refs/heads/main", check=False).returncode: break
@@ -390,7 +389,7 @@ def land(entries, tested):
             with contextlib.suppress(RuntimeError, Refused):
                 if not number(entry) or github(f"pulls/{number(entry)}")["merged"]: break
             time.sleep(wait)
-        say(f"Merged {name(entry)}")
+        say(f"Merged {label(entry)}")
     def edit(queue):
         gone = {e["pr"]: e["sha"] for e in entries}
         # A newer version of one of them stays in the queue.
@@ -574,7 +573,7 @@ def main():
     repo = re.sub(r"\.git$", "", re.search(r"([^/:]+/[^/]+)$", git("remote", "get-url", "origin"))[1])
     if sys.argv[1:] == ["--queue"]:
         queue, _ = read()
-        for e in queue["waiting"]: print(f"{name(e)}: {e['title']}{'  (passed its check)' if e.get('ok') == e['sha'] else ''}")
+        for e in queue["waiting"]: print(f"{label(e)}: {e['title']}{'  (passed its check)' if e.get('ok') == e['sha'] else ''}")
         for run in live(queue): print(f"In test for {(time.time() - run['since']) / 60:.0f} minutes, {run['kind']}: {names_of(queue, run['prs'])}")
         if not queue["waiting"]: print("Nothing is waiting")
         return
@@ -606,7 +605,7 @@ def main():
         merge(entry)
         return done(number(entry))
     enter(entry)
-    say(f"{name(entry)} is in the queue{'' if number(entry) else '. Its pull request is opened when it lands'}")
+    say(f"{label(entry)} is in the queue{'' if number(entry) else '. Its pull request is opened when it lands'}")
     done(wait_for(entry["pr"]))
 
 def enter(entry):
@@ -627,12 +626,13 @@ def enter(entry):
     change(edit)
 
 def done(pull):
+    if not pull: return say("Merged, as a part of another branch")
     say(f"Merged as https://github.com/{repo}/pull/{pull}. A review can appear there some minutes later: gh api repos/{repo}/pulls/{pull}/comments --jq '.[].body'")
 
 def terminated(*_): raise KeyboardInterrupt
 
 if __name__ == "__main__":
-    for name in (signal.SIGTERM, signal.SIGHUP): signal.signal(name, terminated)
+    for number_of_signal in (signal.SIGTERM, signal.SIGHUP): signal.signal(number_of_signal, terminated)
     try: main()
     except (Refused, Full) as problem: sys.exit(f"Not merged: {problem}")
     except KeyboardInterrupt: sys.exit("Stopped. If the branch was in the queue, it stays there. Run this again to go on waiting")

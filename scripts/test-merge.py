@@ -126,10 +126,10 @@ def main(few):
             sh("git", "add", "-A", cwd=seed); sh("git", "-c", "user.name=A", "-c", "user.email=a@example.com", "commit", "-qm", message, cwd=seed)
         (seed / ".gitignore").write_text(".sim\n"); commit("Start", shared="0\n"); sh("git", "push", "-q", "origin", "HEAD:main", cwd=seed)
         pulls = {}
-        # 3 and 9 are broken, 5 and 11 fail only together, 6 and 12 conflict.
+        # 3 and 9 are broken, 5 and 11 fail only together, 6 and 12 conflict. 13 is on top of 1.
         special = {3: {"bad_3": ""}, 9: {"bad_9": ""}, 5: {"pair_a": ""}, 11: {"pair_b": ""}, 6: {"shared": "6\n"}, 12: {"shared": "12\n"}}
         for n in range(1, count + 1):
-            sh("git", "checkout", "-q", "-B", f"b{n}", "origin/main", cwd=seed); commit(f"Change {n}", **{f"file{n}": "x", **special.get(n, {})})
+            sh("git", "checkout", "-q", "-B", f"b{n}", "b1" if n == 13 else "origin/main", cwd=seed); commit(f"Change {n}", **{f"file{n}": "x", **special.get(n, {})})
             sh("git", "push", "-q", "origin", f"b{n}", cwd=seed); pulls[n] = sh("git", "rev-parse", "HEAD", cwd=seed)
         (home / "shas.json").write_text(json.dumps(pulls))
         (home / "pulls.json").write_text(json.dumps({n: {"branch": f"b{n}", "sha": sha, "state": "open"} for n, sha in pulls.items() if n % 2 == 0}))
@@ -141,7 +141,11 @@ def main(few):
         started = time.time()
         # Machines that vanish in the middle of a test. Their pull requests stay in the queue, and others go on.
         gone = set() if few else {2, 7}
-        time.sleep(6); [processes[n - 1].kill() for n in gone]
+        time.sleep(6)
+        # As people start it, which the machines here don't.
+        clone = home / "machine1"; shown = subprocess.run([sys.executable, HERE / "merge.py", "--queue"], env={**os.environ, "MERGE_ROOT": str(clone), "MERGE_HERE": "1"}, capture_output=True, text=True)
+        assert not shown.returncode and "Change " in shown.stdout, shown
+        [processes[n - 1].kill() for n in gone]
         output = "".join(p.communicate(timeout=300)[0] for p in processes)
         gone.add(int((home / "vanished").read_text()))
         if "-v" in sys.argv: print(output)
@@ -157,7 +161,7 @@ def main(few):
         # Those of machines that are gone are left when nobody else waits any more.
         assert merged >= {1, 2, 4, 7, 8, 10, 13, 14} - gone and len(merged & {5, 11}) == 1 and len(merged & {6, 12}) == 1, merged
         queue, opened = json.loads(sh("git", "show", "merge-queue:queue.json", cwd=hub)), json.loads((home / "pulls.json").read_text())
-        for n in merged: assert [p["sha"] for p in opened.values() if p["branch"] == f"b{n}"] == [pulls[n]], f"{n} has no pull request, or more than one: {opened}"
+        for n in merged - {1}: assert [p["sha"] for p in opened.values() if p["branch"] == f"b{n}"] == [pulls[n]], f"{n} has no pull request, or more than one: {opened}"
         for n, p in opened.items(): assert int(n) < 100 or int(p["branch"][1:]) in merged, f"{p['branch']} got a pull request but isn't on main"
         if few: assert len(queue["refused"]) == count - len(merged), queue["refused"]
         else: assert set(results) == set(range(1, count + 1)) - gone and all((n in merged) == ("merged" in l) for n, l in results.items()), "a wrong answer"
