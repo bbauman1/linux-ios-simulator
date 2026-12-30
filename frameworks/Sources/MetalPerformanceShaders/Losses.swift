@@ -53,7 +53,9 @@ struct Loss: Sendable {
   func divisor(_ count: Int, _ used: Int) -> Float { switch reduction { case .mean: Float(max(1, count)); case .sumByNonZeroWeights: Float(max(1, used)); default: 1 } }
   /// Losses and gradients of a batch, reduced as the settings say. `write` gets the loss, both gradients and the index.
   func batch(_ y: [MPSImage], _ t: [MPSImage], _ w: [MPSImage]?, _ much: [Float], _ write: (Int, Tensor, Tensor, Tensor) -> Void) {
-    let found = y.indices.map { i in all(Tensor(y[i], 0), Tensor(t[i], 0), w.map { Tensor($0[i], 0) }, much[i]) }
+    reduce(y.indices.map { i in all(Tensor(y[i], 0), Tensor(t[i], 0), w.map { Tensor($0[i], 0) }, much[i]) }, write)
+  }
+  func reduce(_ found: [Found], _ write: (Int, Tensor, Tensor, Tensor) -> Void) {
     let count = found.reduce(0) { $0 + $1.loss.data.count }, used = found.reduce(0) { $0 + $1.used }, sum = found.reduce(Float(0)) { $1.loss.data.reduce($0, +) }
     for (i, f) in found.enumerated() {
       if reduction == .none || reduction == .count { write(i, f.loss, f.prediction, f.label); continue }
