@@ -39,6 +39,10 @@
     ] },
     { "args": ["-page", "expand"], "steps": [
       { "record": "expand-keyboard" }, { "tapAt": [350, 822] }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "expand-keyboard" }
+    ] },
+    { "args": ["-page", "toolbar"], "steps": [
+      { "shot": "toolbar" }, { "record": "toolbar" }, { "tapLabel": "Select" }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "toolbar-selecting" },
+      { "tapLabel": "Done" }, { "wait": 1.5 }, { "swipe": [200, 650, 200, 300] }, { "wait": 2 }, { "shot": "toolbar-scrolled" }
     ] }
   ]
 }
