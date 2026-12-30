@@ -29,11 +29,11 @@ public struct TabContentBuilder<TabValue: Hashable> {
     public static func buildBlock() -> EmptyView { EmptyView() }
     public static func buildBlock<Content: View>(_ content: Content) -> Content { content }
     @_disfavoredOverload
-    public static func buildBlock<each Content: View>(_ content: repeat each Content) -> TupleView<(repeat each Content)> { ViewBuilder.buildBlock(repeat each content) }
+    public static func buildBlock<each Content: View>(_ content: repeat each Content) -> _TabList<TabValue, TupleView<(repeat each Content)>> { _TabList(ViewBuilder.buildBlock(repeat each content)) }
     public static func buildIf<Content: View>(_ content: Content?) -> Content? { content }
     public static func buildEither<T: View, F: View>(first: T) -> _ConditionalContent<T, F> { ViewBuilder.buildEither(first: first) }
     public static func buildEither<T: View, F: View>(second: F) -> _ConditionalContent<T, F> { ViewBuilder.buildEither(second: second) }
-    public static func buildLimitedAvailability<Content: View>(_ content: Content) -> AnyView { AnyView(content) }
+    public static func buildLimitedAvailability<Content: TabContent>(_ content: Content) -> AnyTabContent<TabValue> where Content.TabValue == TabValue { AnyTabContent(content) }
 }
 /// The label of a tab made from a title and an image.
 public struct DefaultTabLabel: View {
@@ -41,7 +41,7 @@ public struct DefaultTabLabel: View {
     nonisolated init(_ title: Text, _ icon: Image) { (self.title, self.icon) = (title, icon) }
     public var body: some View { Label { title } icon: { icon } }
 }
-public struct TabRole: Hashable, Sendable { let name: String; public static let search = Self(name: "search") }
+public struct TabRole: Hashable, Sendable { let name: String; public static let search = Self(name: "search"), prominent = Self(name: "prominent") }
 extension Tab where Value == Never, Label == DefaultTabLabel {
     nonisolated public init(role: TabRole?, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text("Search"), Image(systemName: "magnifyingglass")), role) }
 }

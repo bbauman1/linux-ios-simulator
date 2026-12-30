@@ -60,3 +60,50 @@ public struct EntryMacro: AccessorMacro, PeerMacro {
         return ["\(raw: head) { static var defaultValue: \(type) { \(entry.value ?? "nil") } }"]
     }
 }
+
+/// `@Animatable` puts the variables that a type stores into its `animatableData`, except those marked `@AnimatableIgnored`.
+public struct AnimatableMacro: MemberMacro, ExtensionMacro {
+    /// What a variable without a written type holds, as far as its first value tells.
+    private static func type(of value: ExprSyntax) -> String? {
+        if value.is(FloatLiteralExprSyntax.self) { return "Double" }
+        if let prefix = value.as(PrefixOperatorExprSyntax.self) { return type(of: prefix.expression) }
+        let name = (value.as(FunctionCallExprSyntax.self)?.calledExpression ?? value)
+        if let member = name.as(MemberAccessExprSyntax.self), let base = member.base?.trimmedDescription { return base.first?.isUppercase == true ? base : nil }
+        let text = name.trimmedDescription
+        return value.is(FunctionCallExprSyntax.self) && text.first?.isUppercase == true ? text : nil
+    }
+    public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        guard declaration.is(StructDeclSyntax.self) || declaration.is(ClassDeclSyntax.self) else { throw Problem("@Animatable works on structs and classes") }
+        var fields: [(name: String, type: String)] = []
+        for member in declaration.memberBlock.members {
+            guard let variable = member.decl.as(VariableDeclSyntax.self), variable.bindingSpecifier.tokenKind == .keyword(.var), !variable.modifiers.contains(where: { ["static", "class", "lazy"].contains($0.name.text) }) else { continue }
+            // Variables with a wrapper, such as @State, have their own way to change.
+            guard variable.attributes.isEmpty else { continue }
+            var following: String?
+            for binding in variable.bindings.reversed() {
+                guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { continue }
+                if let block = binding.accessorBlock {
+                    guard case .accessors(let list) = block.accessors, list.allSatisfy({ ["willSet", "didSet"].contains($0.accessorSpecifier.text) }) else { continue }
+                }
+                if name == "animatableData" { return [] }
+                // In `var x, y: Double` the type stands behind the last name.
+                following = binding.typeAnnotation?.type.trimmedDescription ?? (binding.initializer == nil ? following : nil)
+                guard let type = following ?? binding.initializer.flatMap({ type(of: $0.value) }) else { throw Problem("@Animatable needs the type of '\(name)', or @AnimatableIgnored in front of it") }
+                fields.insert((name, type), at: fields.count)
+            }
+        }
+        let access = declaration.modifiers.contains { ["public", "open", "package"].contains($0.name.text) } ? "public " : ""
+        guard !fields.isEmpty else { return ["nonisolated \(raw: access)var animatableData: SwiftUI.EmptyAnimatableData { get { .init() } set {} }"] }
+        let types = fields.map { "(\($0.type)).AnimatableData" }.joined(separator: ", "), values = fields.map { "\($0.name).animatableData" }.joined(separator: ", ")
+        let sets = fields.enumerated().map { "\($1.name).animatableData = newValue.value" + (fields.count == 1 ? "" : ".\($0)") }.joined(separator: "; ")
+        return ["""
+            nonisolated \(raw: access)var animatableData: SwiftUI.AnimatableValues<\(raw: types)> {
+                get { SwiftUI.AnimatableValues(\(raw: values)) }
+                set { \(raw: sets) }
+            }
+            """]
+    }
+    public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
+        protocols.isEmpty ? [] : [try ExtensionDeclSyntax("extension \(type.trimmed): SwiftUI.Animatable {}")]
+    }
+}
