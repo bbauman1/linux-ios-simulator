@@ -49,7 +49,7 @@
 - (void)forwardInvocation:(NSInvocation *)i {
   NSMethodSignature *m = i.methodSignature;
   NSUInteger n = m.numberOfArguments;
-  BOOL own = NO;
+  BOOL own = NO, extra = [NSStringFromSelector(i.selector) containsString:@"SupplementaryView"] || [NSStringFromSelector(i.selector) containsString:@"SupplementaryElement"];
   NSMutableArray *kept = [NSMutableArray new];  // an invocation doesn't hold what is put into it
   for (NSUInteger k = 2; k < n; k++) {
     if ([m getArgumentTypeAtIndex:k][0] != '@') continue;
@@ -57,6 +57,7 @@
     [i getArgument:&x atIndex:k];
     if ([x isKindOfClass:[NSIndexPath class]]) {
       NSIndexPath *p = [owner told:x];
+      if (!p && extra) continue;  // a header has the path of a first row, whoever's that is
       if (!p) { own = YES; continue; }
       [kept addObject:p];
       x = p; [i setArgument:&x atIndex:k];

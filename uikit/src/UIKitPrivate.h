@@ -49,6 +49,7 @@ extern BOOL SIMUndo(UIResponder *r, SIMUndoStep step, NSString *name, dispatch_b
 - (void)simSetUndoText:(NSAttributedString *)text selection:(NSRange)selection;
 @end
 /// Makes what is typed into a text undoable.
+extern void SIMEndTypingSteps(void);
 @interface SIMTextUndo : NSObject
 @property(nonatomic, weak) UIResponder<SIMUndoableText> *text;
 @property(nonatomic) BOOL used;
@@ -295,6 +296,7 @@ void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int
 @class _UIContextMenuContainerView;
 _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect title, BOOL reversible, void (^chosen)(UIAction *action), void (^closing)(void));
 @interface UIContextMenuInteraction ()
+- (void)simStandFor:(UIView *)view;  // without a gesture of its own
 /// A menu that its control opened: tells the delegate, here and when it closes.
 - (void)simOpened:(_UIContextMenuContainerView *)menu;
 - (void)simClosed;
@@ -493,6 +495,14 @@ extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
 /// Shows the banners that UserNotifications asks for, if the app has that framework.
 extern void SIMListenForBanners(void);
+/// The status bar, see SIMStatusBar.m.
+extern void SIMStatusBarChanged(void);  // the app is asked again before the next frame
+extern void SIMUpdateStatusBar(CALayer *screen);
+extern BOOL SIMStatusBarFollows(const void *pixels, int64_t bytesPerRow);
+extern UIViewController *SIMStatusBarPage(UIWindow *window, SEL child);
+extern UIStatusBarStyle SIMAppStatusBarStyle(void), SIMOwnStatusBarStyle(void);
+extern BOOL SIMAppStatusBarHidden(void), SIMOwnStatusBarHidden(void);
+extern void SIMSetAppStatusBar(UIStatusBarStyle style, BOOL hidden);
 /// The app's icon, from its asset catalog.
 extern UIImage *SIMAppIcon(void);
 static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t == UIKeyboardTypePhonePad || t == UIKeyboardTypeDecimalPad || t == UIKeyboardTypeASCIICapableNumberPad; }
@@ -536,6 +546,8 @@ UITextRange *SIMTextRange(NSRange r);
 @property(nonatomic, readonly) BOOL simShapesLines;  // a subclass chooses where lines go
 @end
 @interface NSLayoutManager ()
+/// Text views show the bullets and numbers of NSTextList; plain TextKit 1 leaves them to the app.
+@property(nonatomic) BOOL simDrawsLists;
 - (void)simStorageChanged;
 @property(nonatomic, weak) NSTextStorage *simStorage;
 // In the container's coordinates

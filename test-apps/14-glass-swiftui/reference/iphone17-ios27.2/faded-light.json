@@ -1,0 +1,296 @@
+{
+ "role": "application",
+ "label": "GlassSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Glass",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              110,
+              160,
+              50
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Off",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              110,
+              160,
+              50.333
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Prominent",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              185,
+              160,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Button",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              185,
+              160,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Glass",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              280,
+              160,
+              50
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Off",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              280,
+              160,
+              50.333
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Prominent",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              355,
+              160,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Button",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              355,
+              160,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Glass",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              450,
+              160,
+              50
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Off",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              450,
+              160,
+              50.333
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Prominent",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              525,
+              160,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Button",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              525,
+              160,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Glass",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              620,
+              160,
+              50
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Off",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              620,
+              160,
+              50.333
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Prominent",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              695,
+              160,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Button",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              695,
+              160,
+              50.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
