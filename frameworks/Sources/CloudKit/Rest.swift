@@ -327,12 +327,10 @@ extension CKShare { open class Metadata: NSObject, @unchecked Sendable {
 extension CKShare { public enum SystemFieldKey: Sendable {
 } }
 extension CKShare { open class AccessRequester: NSObject, @unchecked Sendable {
-  private var _contact: CNContact?; open var contact: CNContact { get { _contact ?? _missing() } set { _contact = newValue } }
   private var _participantLookupInfo: CKUserIdentity.LookupInfo?; open var participantLookupInfo: CKUserIdentity.LookupInfo { get { if let it = _participantLookupInfo { return it }; let it: CKUserIdentity.LookupInfo = CKUserIdentity.LookupInfo(); _participantLookupInfo = it; return it } set { _participantLookupInfo = newValue } }
   private var _userIdentity: CKUserIdentity?; open var userIdentity: CKUserIdentity { get { if let it = _userIdentity { return it }; let it: CKUserIdentity = CKUserIdentity(); _userIdentity = it; return it } set { _userIdentity = newValue } }
 } }
 extension CKShare { open class BlockedIdentity: NSObject, @unchecked Sendable {
-  private var _contact: CNContact?; open var contact: CNContact { get { _contact ?? _missing() } set { _contact = newValue } }
   private var _userIdentity: CKUserIdentity?; open var userIdentity: CKUserIdentity { get { if let it = _userIdentity { return it }; let it: CKUserIdentity = CKUserIdentity(); _userIdentity = it; return it } set { _userIdentity = newValue } }
 } }
 public struct CKShareTransferRepresentation: @unchecked Sendable {

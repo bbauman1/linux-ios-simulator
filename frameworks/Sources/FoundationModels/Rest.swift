@@ -232,11 +232,8 @@ extension LanguageModelSession { public struct Profile: @unchecked Sendable {
   init() {}
 } }
 extension InstructionsBuilder {
-  public static func buildLimitedAvailability(_ a: some InstructionsRepresentable) -> Instructions { _idle(); return Instructions() }
 }
 extension GenerationOptions {
-  public init(samplingMode: GenerationOptions.SamplingMode? = nil, temperature: Double? = nil, maximumResponseTokens: Int? = nil) { self.samplingMode = samplingMode; self.temperature = temperature; self.maximumResponseTokens = maximumResponseTokens }
-  public init(samplingMode: GenerationOptions.SamplingMode? = nil, temperature: Double? = nil, maximumResponseTokens: Int? = nil, toolCallingMode: GenerationOptions.ToolCallingMode? = nil) { self.samplingMode = samplingMode; self.temperature = temperature; self.maximumResponseTokens = maximumResponseTokens; self.toolCallingMode = toolCallingMode }
 }
 extension GenerationOptions.SamplingMode { public enum Kind: Sendable {
   case greedy
@@ -269,7 +266,6 @@ extension ContextOptions { public enum ReasoningLevel: Sendable {
   case custom(String)
 } }
 extension PromptBuilder {
-  public static func buildLimitedAvailability(_ a: some PromptRepresentable) -> Prompt { _idle(); return Prompt() }
 }
 public struct GenerationSchema: @unchecked Sendable {
   public var name: String = ""
@@ -342,7 +338,6 @@ extension GeneratedContent { public struct ParsingError: Swift.Error, @unchecked
   init() {}
 } }
 public struct Attachment: @unchecked Sendable {
-  public init(imageURL: URL, orientation: CGImagePropertyOrientation? = nil) {  }
   init() {}
 }
 public struct ImageAttachmentContent: @unchecked Sendable {
@@ -393,22 +388,15 @@ extension Transcript { public struct Prompt: Identifiable, @unchecked Sendable {
   public var id: String = ""
   public var responseFormat: Transcript.ResponseFormat? = nil
   public var segments: [Transcript.Segment] = []
-  private var _options: GenerationOptions?; public var options: GenerationOptions { get { _options ?? GenerationOptions() } set { _options = newValue } }
   private var _contextOptions: ContextOptions?; public var contextOptions: ContextOptions { get { _contextOptions ?? ContextOptions() } set { _contextOptions = newValue } }
   public var metadata: [String : GeneratedContent] = [:]
-  public init(id: String, segments: [Transcript.Segment], options: GenerationOptions, responseFormat: Transcript.ResponseFormat? = nil) { self.id = id; self.segments = segments; self.options = options; self.responseFormat = responseFormat }
-  public init(id: String, metadata: [String : any ConvertibleToGeneratedContent], segments: [Transcript.Segment], options: GenerationOptions, responseFormat: Transcript.ResponseFormat? = nil, contextOptions: ContextOptions) { self.id = id; self.segments = segments; self.options = options; self.responseFormat = responseFormat; self.contextOptions = contextOptions }
   init() {}
 } }
 extension Transcript { public enum Attachment: Sendable {
   case image(Transcript.ImageAttachment)
 } }
 extension Transcript { public struct ImageAttachment: @unchecked Sendable {
-  private var _cgImage: CGImage?; public var cgImage: CGImage { get { _cgImage ?? _missing() } set { _cgImage = newValue } }
-  private var _ciImage: CIImage?; public var ciImage: CIImage { get { _ciImage ?? _missing() } set { _ciImage = newValue } }
-  private var _orientation: CGImagePropertyOrientation?; public var orientation: CGImagePropertyOrientation { get { _orientation ?? _missing() } set { _orientation = newValue } }
   public var url: URL? = nil
-  public init(imageURL: URL, orientation: CGImagePropertyOrientation? = nil) {  }
   init() {}
 } }
 extension Transcript { public struct ToolDefinition: @unchecked Sendable {
@@ -452,13 +440,9 @@ extension Transcript { public struct AttachmentSegment: @unchecked Sendable {
 } }
 public protocol LanguageModel {
   var capabilities: LanguageModelCapabilities { get }
-  func supportsDataAttachmentType(_ a: UTType) async throws -> Bool
-  func supportsDataEntryType(_ a: UTType) async throws -> Bool
   associatedtype Executor
 }
 extension LanguageModel {
-  public func supportsDataAttachmentType(_ a: UTType) async throws -> Bool { throw _unavailable() }
-  public func supportsDataEntryType(_ a: UTType) async throws -> Bool { throw _unavailable() }
 }
 public struct LanguageModelCapabilities: @unchecked Sendable {
   public init(_ a: [LanguageModelCapabilities.Capability]) {  }
@@ -492,10 +476,8 @@ public struct LanguageModelExecutorGenerationRequest: Identifiable, @unchecked S
   public var metadata: [String : GeneratedContent] = [:]
   private var _contextOptions: ContextOptions?; public var contextOptions: ContextOptions { get { _contextOptions ?? ContextOptions() } set { _contextOptions = newValue } }
   public var enabledToolDefinitions: [Transcript.ToolDefinition] = []
-  private var _generationOptions: GenerationOptions?; public var generationOptions: GenerationOptions { get { _generationOptions ?? GenerationOptions() } set { _generationOptions = newValue } }
   public var schema: GenerationSchema? = nil
   private var _transcript: Transcript?; public var transcript: Transcript { get { _transcript ?? Transcript() } set { _transcript = newValue } }
-  public init(id: UUID, transcript: Transcript, enabledTools: [Transcript.ToolDefinition], schema: GenerationSchema? = nil, generationOptions: GenerationOptions, contextOptions: ContextOptions, metadata: [String : any ConvertibleToGeneratedContent]) { self.id = id; self.transcript = transcript; self.schema = schema; self.generationOptions = generationOptions; self.contextOptions = contextOptions }
   init() {}
 }
 public struct LanguageModelExecutorGenerationChannel: @unchecked Sendable {
@@ -611,7 +593,6 @@ extension LanguageModelExecutorGenerationChannel { public struct DataEntry: @unc
 } }
 extension LanguageModelExecutorGenerationChannel.DataEntry { public struct Action: @unchecked Sendable {
   init() {}
-  public static func update(contentType: UTType, content: Data, metadata: GeneratedContent) -> LanguageModelExecutorGenerationChannel.DataEntry.Action { _idle(); return LanguageModelExecutorGenerationChannel.DataEntry.Action() }
 } }
 extension LanguageModelExecutorGenerationChannel { public struct AsyncIterator: @unchecked Sendable {
   init() {}

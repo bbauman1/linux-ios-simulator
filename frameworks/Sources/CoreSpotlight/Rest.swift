@@ -13,11 +13,7 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension CSSearchableItem {
-  public convenience init(appEntity: some IndexedEntity) async { self.init() }
-  public convenience init<Entity>(appEntity: Entity, priority: Int) { self.init() }
   public func compare(byRank: CSSearchableItem) -> ComparisonResult { _missing("compare") }
-  public func associateAppEntity(_ a: some IndexedEntity, priority: Int) async { _idle() }
-  public func associateAppEntity(_ a: some IndexedEntity, priority: Int) { _idle() }
 }
 extension CSSearchableItem { public struct UpdateListenerOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -33,12 +29,9 @@ open class CSLocalizedString: NSObject, @unchecked Sendable {
   open func localizedString() -> String { _idle(); return "" }
 }
 extension CSSearchableIndex {
-  public func indexAppEntities(_ a: [some IndexedEntity], priority: Int) async throws { throw _unavailable() }
   public func deleteAppEntities<Entity>(ofType: Entity.Type) async throws { throw _unavailable() }
-  public func endIndexBatch(expectedClientState: Data? = nil, newClientState: Data, completionHandler: (((any Error)?) -> Void)? = nil) { _idle(); return completionHandler?(_unavailable()) }
   public func fetchData(forBundleIdentifier: String, itemIdentifier: String, contentType: UTType, completionHandler: @escaping (Data?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func endBatch(withClientState: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endBatch(withClientState: withClientState, completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-  public func endIndexBatch(expectedClientState: Data? = nil, newClientState: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endIndexBatch(expectedClientState: expectedClientState, newClientState: newClientState, completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
   public func fetchLastClientState() async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in fetchLastClientState(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func fetchData(forBundleIdentifier: String, itemIdentifier: String, contentType: UTType) async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in fetchData(forBundleIdentifier: forBundleIdentifier, itemIdentifier: itemIdentifier, contentType: contentType, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
@@ -561,7 +554,6 @@ extension CSUserQuery.Suggestions { public struct Iterator: @unchecked Sendable 
   init() {}
 } }
 extension CSUserQuery { public struct Item: @unchecked Sendable {
-  private var _item: CSSearchableItem?; public var item: CSSearchableItem { get { _item ?? CSSearchableItem() } set { _item = newValue } }
   init() {}
 } }
 extension CSUserQuery { public struct Suggestion: @unchecked Sendable {
@@ -582,13 +574,11 @@ open class CSUserQueryContext: NSObject, @unchecked Sendable {
   public convenience init(currentSuggestion: CSSuggestion? = nil) { self.init() }
 }
 extension CSSearchQuery {
-  public convenience init(queryString: String, queryContext: CSSearchQueryContext? = nil) { self.init() }
 }
 extension CSSearchQuery { public struct Results: @unchecked Sendable {
   init() {}
 } }
 extension CSSearchQuery.Results { public struct Item: @unchecked Sendable {
-  private var _item: CSSearchableItem?; public var item: CSSearchableItem { get { _item ?? CSSearchableItem() } set { _item = newValue } }
   init() {}
 } }
 extension CSSearchQuery.Results { public struct Iterator: @unchecked Sendable {
@@ -617,13 +607,10 @@ extension CSSuggestion { public enum SuggestionKind: Int, Sendable {
   case `default`
 } }
 extension CSIndexError {
-  public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public var errorUserInfo: [String: Any] { userInfo }
   public static var indexUnavailableError: CSIndexError.Code { .indexUnavailableError }
   public static var indexingUnsupported: CSIndexError.Code { .indexingUnsupported }
   public static var invalidClientStateError: CSIndexError.Code { .invalidClientStateError }
   public static var invalidItemError: CSIndexError.Code { .invalidItemError }
-  public static var mismatchedClientState: CSIndexError.Code { .mismatchedClientState }
   public static var quotaExceeded: CSIndexError.Code { .quotaExceeded }
   public static var remoteConnectionError: CSIndexError.Code { .remoteConnectionError }
   public static var unknownError: CSIndexError.Code { .unknownError }
@@ -646,7 +633,6 @@ extension CSSearchQueryError { public enum Code: Int, Sendable {
   case unknown
 } }
 public struct SearchableItem: @unchecked Sendable {
-  private var _item: CSSearchableItem?; public var item: CSSearchableItem { get { _item ?? CSSearchableItem() } set { _item = newValue } }
   init() {}
 }
 public let CSMailboxInbox: String = "CSMailboxInbox"

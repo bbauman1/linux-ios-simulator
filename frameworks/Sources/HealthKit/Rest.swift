@@ -124,7 +124,6 @@ public struct HKDocumentTypeIdentifier: RawRepresentable, Hashable, @unchecked S
 open class HKAttachment: NSObject, @unchecked Sendable {
   open var name: String = ""
   open var identifier: UUID = UUID()
-  private var _contentType: UTType?; open var contentType: UTType { get { if let it = _contentType { return it }; let it: UTType = .data; _contentType = it; return it } set { _contentType = newValue } }
   open var size: Int = 0
   open var creationDate: Date = Date(timeIntervalSince1970: 0)
   open var metadata: [String : Any]? = nil
@@ -134,12 +133,8 @@ extension HKAttachment { public struct AsyncBytes: @unchecked Sendable {
 } }
 open class HKAttachmentStore: NSObject, @unchecked Sendable {
   public convenience init(healthStore: HKHealthStore) { self.init() }
-  open func addAttachment(to: HKObject, name: String, contentType: UTType, url: URL, metadata: [String : Any]) async throws -> HKAttachment { throw _unavailable() }
-  open func addAttachment(to: HKObject, name: String, contentType: UTType, url: URL, metadata: [String : Any], completion: @escaping (HKAttachment?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
   open func getAttachments(for a: HKObject, completion: @escaping ([HKAttachment]?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
   open func dataReader(for a: HKAttachment) -> HKAttachmentDataReader { _idle(); return HKAttachmentDataReader() }
-  @discardableResult open func getData(for a: HKAttachment, completion: @escaping (Data?, (any Error)?) -> Void) -> Progress { _idle(); return completion(nil, _unavailable()); return Progress(totalUnitCount: 0) }
-  @discardableResult open func streamData(for a: HKAttachment, dataHandler: @escaping (Data?, (any Error)?, Bool) -> Void) -> Progress { _idle(); return dataHandler(nil, _unavailable(), false); return Progress(totalUnitCount: 0) }
   open func removeAttachment(_ a: HKAttachment, from: HKObject, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   open func getAttachments(for a: HKObject) async throws -> [HKAttachment] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[HKAttachment], any Error>) in getAttachments(for: a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   @discardableResult open func removeAttachment(_ a: HKAttachment, from: HKObject) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in removeAttachment(a, from: from, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
@@ -194,14 +189,8 @@ open class HKDiscreteQuantitySample: NSObject, @unchecked Sendable {
   private var _mostRecentQuantityDateInterval: DateInterval?; open var mostRecentQuantityDateInterval: DateInterval { get { if let it = _mostRecentQuantityDateInterval { return it }; let it: DateInterval = DateInterval(); _mostRecentQuantityDateInterval = it; return it } set { _mostRecentQuantityDateInterval = newValue } }
 }
 extension HKQuantitySample {
-  public convenience init(type: HKQuantityType, quantity: HKQuantity, startDate: Date, endDate: Date) { self.init(); self.quantity = quantity }
-  public convenience init(type: HKQuantityType, quantity: HKQuantity, startDate: Date, endDate: Date, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.quantity = quantity }
-  public convenience init(type: HKQuantityType, quantity: HKQuantity, startDate: Date, endDate: Date, metadata: [String : Any]? = nil) { self.init(); self.quantity = quantity }
 }
 extension HKCategorySample {
-  public convenience init(type: HKCategoryType, value: Int, startDate: Date, endDate: Date) { self.init(); self.value = value }
-  public convenience init(type: HKCategoryType, value: Int, startDate: Date, endDate: Date, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.value = value }
-  public convenience init(type: HKCategoryType, value: Int, startDate: Date, endDate: Date, metadata: [String : Any]? = nil) { self.init(); self.value = value }
 }
 public enum HKCategoryValueCervicalMucusQuality: Int, Sendable {
   case dry
@@ -269,16 +258,8 @@ public enum HKCategoryValueAudioExposureEvent: Int, Sendable {
   case loudEnvironment
 }
 extension HKCorrelation {
-  public convenience init(type: HKCorrelationType, start: Date, end: Date, objects: Set<HKSample>, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.objects = objects }
-  public convenience init(type: HKCorrelationType, startDate: Date, endDate: Date, objects: Set<HKSample>) { self.init(); self.objects = objects }
-  public convenience init(type: HKCorrelationType, startDate: Date, endDate: Date, objects: Set<HKSample>, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.objects = objects }
-  public convenience init(type: HKCorrelationType, startDate: Date, endDate: Date, objects: Set<HKSample>, metadata: [String : Any]? = nil) { self.init(); self.objects = objects }
 }
 extension HKUnit {
-  public convenience init(fromEnergyFormatterUnit: EnergyFormatter.Unit) { self.init() }
-  public convenience init(fromLengthFormatterUnit: LengthFormatter.Unit) { self.init() }
-  public convenience init(fromMassFormatterUnit: MassFormatter.Unit) { self.init() }
-  public convenience init(fromString: String) { self.init() }
   public static func energyFormatterUnit(from: HKUnit) -> EnergyFormatter.Unit { _missing("energyFormatterUnit") }
   public static func lengthFormatterUnit(from: HKUnit) -> LengthFormatter.Unit { _missing("lengthFormatterUnit") }
   public static func massFormatterUnit(from: HKUnit) -> MassFormatter.Unit { _missing("massFormatterUnit") }
@@ -373,10 +354,8 @@ public enum HKAppleECGAlgorithmVersion: Int, Sendable {
   case version2
 }
 open class HKQuantitySeriesSampleBuilder: NSObject, @unchecked Sendable {
-  private var _quantityType: HKQuantityType?; open var quantityType: HKQuantityType { get { if let it = _quantityType { return it }; let it: HKQuantityType = HKQuantityType(); _quantityType = it; return it } set { _quantityType = newValue } }
   open var startDate: Date = Date(timeIntervalSince1970: 0)
   open var device: HKDevice? = nil
-  public convenience init(healthStore: HKHealthStore, quantityType: HKQuantityType, startDate: Date, device: HKDevice? = nil) { self.init(); self.quantityType = quantityType; self.startDate = startDate; self.device = device }
   open func insert(_ a: HKQuantity, at: Date) throws { throw _unavailable() }
   open func insert(_ a: HKQuantity, for b: DateInterval) throws { throw _unavailable() }
   open func discard() { _idle() }
@@ -605,11 +584,8 @@ public protocol HKAsyncSequenceQuery {
   func results(for a: HKHealthStore) -> Self.Sequence
 }
 extension HKSampleQuery {
-  public convenience init(queryDescriptors: [HKQueryDescriptor], limit: Int, resultsHandler: @escaping (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) { self.init(); self.limit = limit }
-  public convenience init(queryDescriptors: [HKQueryDescriptor], limit: Int, sortDescriptors: [NSSortDescriptor], resultsHandler: @escaping (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) { self.init(); self.limit = limit; self.sortDescriptors = sortDescriptors }
 }
 open class HKCorrelationQuery: NSObject, @unchecked Sendable {
-  private var _correlationType: HKCorrelationType?; open var correlationType: HKCorrelationType { get { if let it = _correlationType { return it }; let it: HKCorrelationType = HKCorrelationType(); _correlationType = it; return it } set { _correlationType = newValue } }
   open var samplePredicates: [HKSampleType : NSPredicate]? = nil
   public convenience init(type: HKCorrelationType, predicate: NSPredicate? = nil, samplePredicates: [HKSampleType : NSPredicate]? = nil, completion: @escaping (HKCorrelationQuery, [HKCorrelation]?, (any Error)?) -> Void) { self.init(); self.samplePredicates = samplePredicates }
 }
@@ -685,8 +661,6 @@ extension HKWorkoutRouteQueryDescriptor.Results { public struct Iterator: @unche
   init() {}
 } }
 open class HKWorkoutRouteQuery: NSObject, @unchecked Sendable {
-  public convenience init(route: HKWorkoutRoute, dataHandler: @escaping (HKWorkoutRouteQuery, [CLLocation]?, Bool, (any Error)?) -> Void) { self.init() }
-  public convenience init(route: HKWorkoutRoute, dateInterval: DateInterval, dataHandler: @escaping (HKWorkoutRouteQuery, [CLLocation]?, Bool, (any Error)?) -> Void) { self.init() }
 }
 public struct HKHeartbeatSeriesQueryDescriptor: @unchecked Sendable {
   private var _sample: HKHeartbeatSeriesSample?; public var sample: HKHeartbeatSeriesSample { get { _sample ?? HKHeartbeatSeriesSample() } set { _sample = newValue } }
@@ -732,7 +706,6 @@ extension HKElectrocardiogramQuery { public enum Result: Sendable {
 open class HKWorkoutEffortRelationship: NSObject, @unchecked Sendable {
   open var activity: HKWorkoutActivity? = nil
   open var samples: [HKSample]? = nil
-  private var _workout: HKWorkout?; open var workout: HKWorkout { get { if let it = _workout { return it }; let it: HKWorkout = HKWorkout(); _workout = it; return it } set { _workout = newValue } }
 }
 open class HKWorkoutEffortRelationshipQuery: NSObject, @unchecked Sendable {
   public convenience init(predicate: NSPredicate? = nil, anchor: HKQueryAnchor? = nil, options: HKWorkoutEffortRelationshipQueryOptions, resultsHandler: @escaping (HKWorkoutEffortRelationshipQuery, [HKWorkoutEffortRelationship]?, HKQueryAnchor?, (any Error)?) -> Void) { self.init() }
@@ -761,18 +734,14 @@ extension HKAnchoredObjectQueryDescriptor.Results { public struct Iterator: @unc
   init() {}
 } }
 extension HKAnchoredObjectQuery {
-  public convenience init(queryDescriptors: [HKQueryDescriptor], anchor: HKQueryAnchor? = nil, limit: Int, resultsHandler: @escaping (HKAnchoredObjectQuery, [HKSample]?, [HKDeletedObject]?, HKQueryAnchor?, (any Error)?) -> Void) { self.init() }
-  public convenience init(type: HKSampleType, predicate: NSPredicate? = nil, anchor: Int, limit: Int, completionHandler: @escaping (HKAnchoredObjectQuery, [HKSample]?, Int, (any Error)?) -> Void) { self.init() }
 }
 public struct HKSourceQueryDescriptor: @unchecked Sendable {
   init() {}
   public func result(for a: HKHealthStore) async throws -> [HKSource] { throw _unavailable() }
 }
 extension HKSourceRevision {
-  public convenience init(source: HKSource, version: String? = nil, productType: String? = nil, operatingSystemVersion: OperatingSystemVersion) { self.init(); self.source = source; self.version = version; self.productType = productType; self.operatingSystemVersion = operatingSystemVersion }
 }
 extension HKDevice {
-  public convenience init(name: String? = nil, manufacturer: String? = nil, model: String? = nil, hardwareVersion: String? = nil, firmwareVersion: String? = nil, softwareVersion: String? = nil, localIdentifier: String? = nil, UDIDeviceIdentifier: String? = nil) { self.init(); self.name = name; self.manufacturer = manufacturer; self.model = model; self.hardwareVersion = hardwareVersion; self.firmwareVersion = firmwareVersion; self.softwareVersion = softwareVersion; self.localIdentifier = localIdentifier }
 }
 extension HKStatisticsCollectionQueryDescriptor { public struct Results: @unchecked Sendable {
   init() {}
@@ -836,7 +805,6 @@ open class HKMedicationDoseEvent: NSObject, @unchecked Sendable {
   open var scheduleType: HKMedicationDoseEvent.ScheduleType = .asNeeded
   open var scheduledDate: Date? = nil
   open var scheduledDoseQuantity: Double? = nil
-  private var _unit: HKUnit?; open var unit: HKUnit { get { if let it = _unit { return it }; let it: HKUnit = HKUnit(); _unit = it; return it } set { _unit = newValue } }
 }
 extension HKMedicationDoseEvent { public enum LogStatus: Int, Sendable {
   case notInteracted
@@ -898,16 +866,6 @@ public struct HKUserAnnotatedMedicationQueryDescriptor: @unchecked Sendable {
   public func result(for a: HKHealthStore) async throws -> [HKUserAnnotatedMedication] { throw _unavailable() }
 }
 extension HKWorkout {
-  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
-  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, totalFlightsClimbed: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance; self.totalFlightsClimbed = totalFlightsClimbed }
-  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, totalSwimmingStrokeCount: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance; self.totalSwimmingStrokeCount = totalSwimmingStrokeCount }
-  public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date) { self.init() }
-  public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date, duration: TimeInterval, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.duration = duration; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
-  public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date, duration: TimeInterval, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, metadata: [String : Any]? = nil) { self.init(); self.duration = duration; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
-  public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
-  public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
-  public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, totalFlightsClimbed: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance; self.totalFlightsClimbed = totalFlightsClimbed }
-  public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, totalSwimmingStrokeCount: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance; self.totalSwimmingStrokeCount = totalSwimmingStrokeCount }
   public func zoneGroup(for a: HKQuantityType) -> HKWorkoutZoneGroup? { _idle(); return nil }
 }
 open class HKWorkoutActivity: NSObject, @unchecked Sendable {
@@ -948,8 +906,6 @@ public enum HKWorkoutSessionType: Int, Sendable {
   case primary
 }
 extension HKWorkoutEvent {
-  public convenience init(type: HKWorkoutEventType, date: Date) { self.init(); self.type = type; self.date = date }
-  public convenience init(type: HKWorkoutEventType, date: Date, metadata: [String : Any]) { self.init(); self.type = type; self.date = date; self.metadata = metadata }
 }
 open class HKWorkoutSession: NSObject, @unchecked Sendable {
   open weak var delegate: (any HKWorkoutSessionDelegate)? = nil
@@ -1065,10 +1021,8 @@ open class HKActivityMoveModeObject: NSObject, @unchecked Sendable {
 open class HKWorkoutRouteBuilder: NSObject, @unchecked Sendable {
   public convenience init(healthStore: HKHealthStore, device: HKDevice? = nil) { self.init() }
   open func finishRoute(with: HKWorkout, metadata: [String : Any]? = nil, completion: @escaping (HKWorkoutRoute?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
-  open func insertRouteData(_ a: [CLLocation], completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   open func addMetadata(_ a: [String : Any], completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   open func finishRoute(with: HKWorkout, metadata: [String : Any]? = nil) async throws -> HKWorkoutRoute { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HKWorkoutRoute, any Error>) in finishRoute(with: with, metadata: metadata, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  @discardableResult open func insertRouteData(_ a: [CLLocation]) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in insertRouteData(a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult open func addMetadata(_ a: [String : Any]) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in addMetadata(a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 open class HKWorkoutRoute: NSObject, @unchecked Sendable {
@@ -1087,10 +1041,8 @@ public struct HKWorkoutZone: @unchecked Sendable {
 }
 public struct HKWorkoutZoneConfiguration: Equatable, @unchecked Sendable {
   public static func == (a: Self, b: Self) -> Bool { _idle(); return String(describing: a) == String(describing: b) }
-  private var _quantityType: HKQuantityType?; public var quantityType: HKQuantityType { get { _quantityType ?? HKQuantityType() } set { _quantityType = newValue } }
   public var zones: [HKWorkoutZone] = []
   public var source: HKWorkoutZoneConfiguration.Source = .system
-  public init(quantityType: HKQuantityType, zoneBoundaries: [HKQuantity]) throws { self.quantityType = quantityType }
   init() {}
 }
 extension HKWorkoutZoneConfiguration { public enum Source: Sendable {
@@ -1109,18 +1061,11 @@ public struct HKWorkoutZoneGroup: @unchecked Sendable {
   init() {}
 }
 extension HKError {
-  public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public var errorUserInfo: [String: Any] { userInfo }
-  public static var noError: HKError.Code { .noError }
   public static var errorHealthDataRestricted: HKError.Code { .errorHealthDataRestricted }
   public static var errorRequiredAuthorizationDenied: HKError.Code { .errorRequiredAuthorizationDenied }
   public static var errorUserCanceled: HKError.Code { .errorUserCanceled }
   public static var errorAnotherWorkoutSessionStarted: HKError.Code { .errorAnotherWorkoutSessionStarted }
   public static var errorUserExitedWorkoutSession: HKError.Code { .errorUserExitedWorkoutSession }
-  public static var errorBackgroundWorkoutSessionNotAllowed: HKError.Code { .errorBackgroundWorkoutSessionNotAllowed }
-  public static var errorDataSizeExceeded: HKError.Code { .errorDataSizeExceeded }
-  public static var errorNotPermissibleForGuestUserMode: HKError.Code { .errorNotPermissibleForGuestUserMode }
-  public static var errorWorkoutActivityNotAllowed: HKError.Code { .errorWorkoutActivityNotAllowed }
   public static var unknownError: HKError.Code { .unknownError }
 }
 public enum HKAudiogramConductionType: Int, Sendable {
@@ -1287,7 +1232,6 @@ public struct HKWorkoutEffortRelationshipQueryDescriptor: @unchecked Sendable {
   public func result(for a: HKHealthStore) async throws -> HKWorkoutEffortRelationshipQueryDescriptor.Result { throw _unavailable() }
 }
 extension HKWorkoutEffortRelationshipQueryDescriptor { public struct Result: @unchecked Sendable {
-  private var _newAnchor: HKQueryAnchor?; public var newAnchor: HKQueryAnchor { get { _newAnchor ?? HKQueryAnchor() } set { _newAnchor = newValue } }
   public var relationships: [HKWorkoutEffortRelationship] = []
   init() {}
 } }

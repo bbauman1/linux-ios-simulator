@@ -158,8 +158,8 @@ public struct Transcript: Sendable, Equatable, RandomAccessCollection {
     public var errorDescription: String? { context.debugDescription }
   }
   public struct ToolCallError: LocalizedError {
-    public var tool: any Tool, underlyingError: any Error
-    public init(tool: any Tool, underlyingError: any Error) { self.tool = tool; self.underlyingError = underlyingError }
+    public var tool: any Tool, underlyingError: any Swift.Error
+    public init(tool: any Tool, underlyingError: any Swift.Error) { self.tool = tool; self.underlyingError = underlyingError }
     public var errorDescription: String? { underlyingError.localizedDescription }
   }
   public struct Response<Content: Generable>: Sendable { public let content: Content, transcriptEntries: ArraySlice<Transcript.Entry> }
