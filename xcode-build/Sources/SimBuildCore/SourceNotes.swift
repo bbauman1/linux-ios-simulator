@@ -44,7 +44,10 @@ final class SourceNotes {
     }
 
     /// Size and time of the last change.
-    private static func stamp(_ path: String) -> String? {
+    private static func stamp(_ path: String) -> String? { status(path).map { "\($0.size) \($0.time.0).\($0.time.1)" } }
+    /// Seconds and nanoseconds.
+    static func lastChange(_ path: String) -> (Int, Int)? { status(path)?.time }
+    private static func status(_ path: String) -> (size: Int, time: (Int, Int))? {
         var info = stat()
         guard stat(path, &info) == 0 else { return nil }
         #if canImport(Darwin)
@@ -52,6 +55,6 @@ final class SourceNotes {
         #else
         let time = info.st_mtim
         #endif
-        return "\(info.st_size) \(time.tv_sec).\(time.tv_nsec)"
+        return (Int(info.st_size), (Int(time.tv_sec), Int(time.tv_nsec)))
     }
 }

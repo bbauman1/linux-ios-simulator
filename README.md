@@ -72,6 +72,7 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
 | `tapsim start_recording`, then `tapsim stop_recording out=demo.mp4` | Records a video. Touches show as dots |
 | `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device |
+| `tapsim rotate orientation=landscape` | Turns the device on its side, or back with `portrait` |
 | `tapsim send_push payload='{"aps":{"alert":"Hello"}}'` | Sends the app a push |
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |

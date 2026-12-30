@@ -16,7 +16,9 @@ export class Recorder {
   readonly #ffmpeg: ChildProcess;
   readonly #finished: Promise<void>;
   readonly #timer: NodeJS.Timeout;
-  readonly #image: ReducedImage;
+  /** The video keeps the size it starts with. */
+  readonly #size: [width: number, height: number];
+  #image: ReducedImage;
   #written = Promise.resolve();
   #busy = false;
   #last = performance.now();
@@ -28,6 +30,7 @@ export class Recorder {
   constructor(sim: Simulator, file: string) {
     this.#sim = sim;
     this.#image = new ReducedImage(sim.framebuffer);
+    this.#size = [this.#image.width, this.#image.height];
 
     const bt709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
     this.#ffmpeg = spawn("ffmpeg", [
@@ -76,7 +79,8 @@ export class Recorder {
   }
 
   readonly #onFrame = (rect: Rect) => {
-    this.#image.update(rect);
+    if (this.#image.fits) this.#image.update(rect);
+    else this.#image = new ReducedImage(this.#sim.framebuffer); // the device was turned
     this.#changed = true;
   };
 
@@ -110,8 +114,9 @@ export class Recorder {
 
   async #write(count: number): Promise<void> {
     this.#busy = true;
-    const frame = Buffer.from(this.#image.pixels);
+    let frame: Buffer = Buffer.from(this.#image.pixels);
     for (const { x, y } of this.#touches.values()) this.#drawTouch(frame, x, y);
+    if (this.#image.width !== this.#size[0] || this.#image.height !== this.#size[1]) frame = fit(frame, this.#image, this.#size);
     this.#frames += count;
     const input = this.#ffmpeg.stdin!;
     for (let i = 0; i < count; i++) {
@@ -136,4 +141,24 @@ export class Recorder {
       }
     }
   }
+}
+
+/** The picture in the middle of one of another size, as large as fits, on black. */
+function fit(pixels: Buffer, { width, height }: { width: number; height: number }, [outWidth, outHeight]: [number, number]): Buffer {
+  const out = Buffer.alloc(outWidth * outHeight * 4);
+  const scale = Math.max(width / outWidth, height / outHeight);
+  const [w, h] = [Math.floor(width / scale), Math.floor(height / scale)];
+  const [left, top] = [(outWidth - w) >> 1, (outHeight - h) >> 1];
+  // Each pixel is the average of four places in its part of the original.
+  const place = (i: number, end: number) => Math.min(end - 1, Math.floor(i * scale));
+  for (let y = 0; y < h; y++) {
+    const rows = [place(y + 0.25, height) * width, place(y + 0.75, height) * width];
+    for (let x = 0; x < w; x++) {
+      const [a, b] = [place(x + 0.25, width), place(x + 0.75, width)];
+      const from = [(rows[0]! + a) * 4, (rows[0]! + b) * 4, (rows[1]! + a) * 4, (rows[1]! + b) * 4];
+      const to = ((y + top) * outWidth + x + left) * 4;
+      for (let c = 0; c < 3; c++) out[to + c] = (pixels[from[0]! + c]! + pixels[from[1]! + c]! + pixels[from[2]! + c]! + pixels[from[3]! + c]! + 2) >> 2;
+    }
+  }
+  return out;
 }
