@@ -56,6 +56,22 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         }
     }
 
+    /// Otherwise the linker opens a library once for every object that uses it, and big apps reach Linux's limit of mapped files.
+    @Test func namesEachLibraryOnceToTheLinker() throws {
+        let folder = temporaryFolder(), tool = Bundle.main.bundlePath + "/simbuild"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let names = (0..<5).map { "File\($0)" }
+        for name in names { try Files.writeIfChanged("import Foundation\nfunc make\(name)() -> Date { Date() }", to: folder + "/\(name).swift") }
+        try Files.writeIfChanged("print(makeFile0() <= makeFile4())", to: folder + "/main.swift")
+        let compile = try runProcess(["swiftc", "-c", "-module-name", "Once"] + (names + ["main"]).map { folder + "/\($0).swift" }, directory: folder)
+        try #require(compile.status == 0, "\(compile.output)\(compile.errors)")
+        let objects = (names + ["main"]).map { folder + "/\($0).o" }
+        let link = try runProcess([tool, "tool", "link", "--", "swiftc", "-use-ld=lld", "-Xlinker", "--trace", "-o", folder + "/once"] + objects)
+        try #require(link.status == 0, "\(link.output)\(link.errors)")
+        #expect((link.output + link.errors).split(separator: "\n").filter { $0.hasSuffix("/libFoundation.so") }.count == 1)
+        #expect(try runProcess([folder + "/once"]).output == "true\n")
+    }
+
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
         let output = temporaryFolder()
         defer { try? FileManager.default.removeItem(atPath: output) }

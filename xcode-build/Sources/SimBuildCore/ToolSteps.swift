@@ -94,10 +94,50 @@ public enum ToolSteps {
             }
         }
         try touch(stamp)
+        try replaceProcess(with: command)
+    }
+
+    private static func replaceProcess(with command: [String]) throws -> Never {
         var words: [UnsafeMutablePointer<CChar>?] = command.map { strdup($0) }
         words.append(nil)
         execvp(command[0], words)
         throw CocoaError(.executableNotLoadable, userInfo: [NSFilePathErrorKey: command[0]])
+    }
+
+    public static let autolinkVariable = "SIMBUILD_AUTOLINK_EXTRACT"
+
+    /// Links with swiftc. Every Swift object names the libraries it needs, and swiftc hands all those names to the linker, which then opens the
+    /// same library once for each object. An app with thousands of files runs into Linux's limit of 65,530 mapped files that way, and the linker
+    /// says "Cannot allocate memory". So simbuild takes the place of the tool that collects the names, and keeps each one once.
+    public static func link(_ command: [String]) throws -> Never {
+        let compiler = command.first ?? "swiftc"
+        let folders = compiler.contains("/") ? [compiler.deletingLastPathComponent] : (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
+        let tools = folders.filter { FileManager.default.isExecutableFile(atPath: $0.appending(path: compiler.lastPathComponent)) }.prefix(1)
+            .flatMap { [$0, URL(fileURLWithPath: $0.appending(path: compiler.lastPathComponent)).resolvingSymlinksInPath().path.deletingLastPathComponent] }
+            .map { $0.appending(path: "swift-autolink-extract") }
+        if let tool = tools.first(where: FileManager.default.isExecutableFile(atPath:)) {
+            setenv(autolinkVariable, tool, 1)
+            setenv("SWIFT_DRIVER_SWIFT_AUTOLINK_EXTRACT_EXEC", try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), 1)
+        }
+        try replaceProcess(with: command)
+    }
+
+    public static func extractAutolink(with tool: String, _ arguments: [String]) throws -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return process.terminationStatus }
+        var words = arguments
+        if words.count == 1, words[0].hasPrefix("@") {   // Very long lists come in a file, one word on each line.
+            words = String(decoding: try read(String(words[0].dropFirst())), as: UTF8.self).split(separator: "\n").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\"'")) }
+        }
+        guard let option = words.lastIndex(of: "-o"), option + 1 < words.count else { return 0 }
+        var seen: Set<Substring> = []
+        let lines = String(decoding: try read(words[option + 1]), as: UTF8.self).split(separator: "\n").filter { !$0.hasPrefix("-l") || seen.insert($0).inserted }
+        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: URL(fileURLWithPath: words[option + 1]))
+        return 0
     }
 
     public static func convertLibrary(_ library: String, to output: String, support: String, clang: String, archiver: String) throws {
