@@ -46,6 +46,7 @@ final class RowNode<Element, Content: View>: EvaluatingNode {
     private var element: Element, content: (Element) -> Content
     private var child: Node?, isStale = true, hasNewSurroundings = false
     override var children: [Node] { child.map { [$0] } ?? [] }
+    override var runsAppCode: Bool { true }
     init(_ context: NodeContext, _ element: Element, _ content: @escaping (Element) -> Content) {
         (self.element, self.content) = (element, content)
         super.init(context)
@@ -69,7 +70,9 @@ final class RowNode<Element, Content: View>: EvaluatingNode {
         guard hasNewSurroundings, let child, let view = child.view else { return }
         hasNewSurroundings = false
         host.passesSameViews = true
-        defer { host.passesSameViews = false }
+        let passesNewAppViews = host.passesNewAppViews
+        host.passesNewAppViews = false
+        defer { (host.passesSameViews, host.passesNewAppViews) = (false, passesNewAppViews) }
         self.child = reconcile(child, view, env)
     }
     override func makeItems() -> [LayoutItem] {

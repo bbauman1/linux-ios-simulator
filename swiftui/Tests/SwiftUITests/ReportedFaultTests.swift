@@ -226,19 +226,23 @@ import Testing
     @Test func aNewEnvironmentDoesNotMakeTheRowsAgain() {
         final class Count { var rows = 0 }
         struct Row: View { @Environment(\.colorScheme) var scheme; let name: String; var body: some View { Text(name + (scheme == .dark ? " dark" : " light")) } }
+        struct Opener: View { @State var isOpen = false; var body: some View { Button("Page") { isOpen = true }.sheet(isPresented: $isOpen) { VStack { Text("Inside"); Button("Close") { isOpen = false } } } } }
         for isList in [true, false] {
             let count = Count()
             struct Page: View {
                 let count: Count, isList: Bool
                 @State var more = false
                 var rows: some View { ForEach(more ? 0..<3 : 0..<2) { i in let _ = count.rows += 1; Row(name: "Row \(i)") } }
-                var body: some View { VStack { Button("More") { more = true }; if isList { List { rows } } else { rows } } }
+                var body: some View { VStack { Opener(); Button("More") { more = true }; if isList { List { rows } } else { rows } } }
             }
             let host = phone(Page(count: count, isList: isList))
             _ = host.labels
             let before = count.rows
             host.updateEnvironment { $0.colorScheme = .dark }
             #expect(host.labels.contains("Row 0 dark") && host.labels.contains("Row 1 dark") && count.rows == before)
+            host.tap(host.control(label: "Page"))
+            #expect(host.labels.contains("Inside") && count.rows == before)
+            host.tap(host.control(label: "Close"))
             host.tap(host.control(label: "More"))
             #expect(host.labels.contains("Row 2 dark") && count.rows > before)
         }

@@ -19,8 +19,16 @@ import Foundation
     /// Set while a new environment goes down to views that are the same as before. The app's closures, such as the rows of a `ForEach`,
     /// don't run again then: a model made in one would start over.
     var passesSameViews = false
-    /// Set during the whole of such an update, also below views of ours that were made again.
-    private(set) var changesOnlyEnvironment = false
+    /// Set below a view or a closure of the app that has just run. Below views of ours that were made again, the app's views can still be the same.
+    var passesNewAppViews = false
+    private var knownAsOurs: [ObjectIdentifier: Bool] = [:]
+    /// Whether a view belongs to SwiftUI itself.
+    func isOurs(_ type: any View.Type) -> Bool {
+        if let known = knownAsOurs[ObjectIdentifier(type)] { return known }
+        let isOurs = String(reflecting: type).hasPrefix("SwiftUI.")
+        knownAsOurs[ObjectIdentifier(type)] = isOurs
+        return isOurs
+    }
     /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
     public private(set) var statusBar = StatusBarWish()
     /// The animation of the changes since the previous `render()`, if any.
@@ -152,9 +160,7 @@ import Foundation
         change(&environment)
         environment.editing = editing  // also when the environment comes from another host
         guard environment.id != old else { return }
-        changesOnlyEnvironment = true
         root.updateEnvironment(environment)
-        changesOnlyEnvironment = false
         needsLayout = true
         requestUpdate()
     }
@@ -326,6 +332,7 @@ import Foundation
             dirty = []
             for node in nodes where node.isMounted && node.needsEvaluation {
                 node.reevaluate()
+                (passesSameViews, passesNewAppViews) = (false, false)
                 node.invalidateLayout()
                 needsLayout = true
             }
