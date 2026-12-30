@@ -18,8 +18,12 @@ module() {  # name, extra flags
     -Xfrontend -disable-cross-import-overlays "$@" "${files[@]}"
 }
 # In order: a module comes after the ones that it imports. A file that needs SwiftUI and UIKit together imports _SwiftUI_UIKit itself.
+module SafariServices
+module QuickLook
+module MessageUI
 module MediaPlayer
 module AuthenticationServices
 if [ -f "$lib/libSwiftUI.so" ]; then
   module _AuthenticationServices_SwiftUI
+  module _QuickLook_SwiftUI
 fi

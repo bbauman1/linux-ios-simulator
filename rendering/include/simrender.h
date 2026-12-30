@@ -67,7 +67,8 @@ typedef enum {
     SR_CORNER_CONTINUOUS = 1,  // .continuous in SwiftUI and CALayerCornerCurve
     SR_CORNER_UIKIT = 2,       // what a UIView's plain layer.cornerRadius draws on iOS 18
                                // and 27, measured from screenshots. It is not a circle.
-    SR_CORNER_BEZIER_PATH = 3  // UIBezierPath(roundedRect:cornerRadius:), slightly different again
+    SR_CORNER_BEZIER_PATH = 3  // UIBezierPath(roundedRect:cornerRadius:), with Apple's points in Apple's order. Turns into
+                               // half circles once the short side is under about three radii, as on iOS.
 } SrCornerCurve;
 enum {  // = CACornerMask / UIRectCorner
     SR_CORNER_TOP_LEFT = 1, SR_CORNER_TOP_RIGHT = 2,
@@ -160,6 +161,8 @@ typedef enum {  // same numbering as CGBlendMode
     // For what sits on Liquid Glass and lets the light behind through, measured on the tab bar and alerts of iOS 27.2:
     // coloured labels, and the capsule that marks a selection (any opaque colour; only its shape counts).
     SR_BLEND_GLASS_TINT_LIGHT = 100, SR_BLEND_GLASS_TINT_DARK, SR_BLEND_GLASS_FILL_LIGHT, SR_BLEND_GLASS_FILL_DARK,
+    // The placeholder of a search field on glass: black in light, white in dark.
+    SR_BLEND_GLASS_LABEL_LIGHT, SR_BLEND_GLASS_LABEL_DARK,
     // The shadow of iOS 18's menus, which changes the colours behind more than black does. For a layer that holds only the
     // shadow, in black, with the panel's own area masked out. Its place and size, also measured: a shadow path of the panel's
     // rectangle grown by 44.4 points on each side, shadow opacity 0.087, radius 37.5, no offset.

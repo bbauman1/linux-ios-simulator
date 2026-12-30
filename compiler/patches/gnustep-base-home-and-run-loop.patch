@@ -1,3 +1,142 @@
+diff --git a/Headers/Foundation/NSArray.h b/Headers/Foundation/NSArray.h
+index 9f32070..3d3af3c 100644
+--- a/Headers/Foundation/NSArray.h
++++ b/Headers/Foundation/NSArray.h
+@@ -58,7 +58,7 @@ typedef NSUInteger NSBinarySearchingOptions;
+ 
+ GS_EXPORT_CLASS
+ @interface GS_GENERIC_CLASS(NSArray, __covariant ElementT) : NSObject
+-  <NSCoding, NSCopying, NSMutableCopying, NSFastEnumeration>
++  <NSSecureCoding, NSCopying, NSMutableCopying, NSFastEnumeration>
+ 
+ + (instancetype) array;
+ + (instancetype) arrayWithArray: (GS_GENERIC_CLASS(NSArray, ElementT) *)array;
+diff --git a/Headers/Foundation/NSAttributedString.h b/Headers/Foundation/NSAttributedString.h
+index 1fd677b..86189aa 100644
+--- a/Headers/Foundation/NSAttributedString.h
++++ b/Headers/Foundation/NSAttributedString.h
+@@ -61,7 +61,7 @@ extern "C" {
+ #import	<Foundation/NSCoder.h>
+ 
+ GS_EXPORT_CLASS
+-@interface NSAttributedString : NSObject <NSCoding, NSCopying, NSMutableCopying>
++@interface NSAttributedString : NSObject <NSSecureCoding, NSCopying, NSMutableCopying>
+ {
+ }
+ 
+diff --git a/Headers/Foundation/NSCalendar.h b/Headers/Foundation/NSCalendar.h
+index 90540f4..20a4ce6 100644
+--- a/Headers/Foundation/NSCalendar.h
++++ b/Headers/Foundation/NSCalendar.h
+@@ -148,7 +148,7 @@ enum
+ 
+ 
+ GS_EXPORT_CLASS
+-@interface NSDateComponents : NSObject <NSCopying>
++@interface NSDateComponents : NSObject <NSCopying, NSSecureCoding>
+ {
+ @private
+   void  *_NSDateComponentsInternal;
+@@ -263,7 +263,7 @@ GS_EXPORT_CLASS
+ 
+ 
+ GS_EXPORT_CLASS
+-@interface NSCalendar : NSObject <NSCoding, NSCopying>
++@interface NSCalendar : NSObject <NSSecureCoding, NSCopying>
+ {
+ @private
+   void  *_NSCalendarInternal;
+diff --git a/Headers/Foundation/NSCharacterSet.h b/Headers/Foundation/NSCharacterSet.h
+index 16c7185..7370d3d 100644
+--- a/Headers/Foundation/NSCharacterSet.h
++++ b/Headers/Foundation/NSCharacterSet.h
+@@ -39,7 +39,7 @@ extern "C" {
+  *  for parsing-related methods.
+  */
+ GS_EXPORT_CLASS
+-@interface NSCharacterSet : NSObject <NSCoding, NSCopying, NSMutableCopying>
++@interface NSCharacterSet : NSObject <NSSecureCoding, NSCopying, NSMutableCopying>
+ 
+ /**
+  *  Returns a character set containing letters, numbers, and diacritical
+diff --git a/Headers/Foundation/NSData.h b/Headers/Foundation/NSData.h
+index d07e562..2812563 100644
+--- a/Headers/Foundation/NSData.h
++++ b/Headers/Foundation/NSData.h
+@@ -81,7 +81,7 @@ DEFINE_BLOCK_TYPE(GSDataDeallocatorBlock, void, void*, NSUInteger);
+ #endif
+ 
+ GS_EXPORT_CLASS
+-@interface NSData : NSObject <NSCoding, NSCopying, NSMutableCopying>
++@interface NSData : NSObject <NSSecureCoding, NSCopying, NSMutableCopying>
+ 
+ // Allocating and Initializing a Data Object
+ 
+diff --git a/Headers/Foundation/NSDate.h b/Headers/Foundation/NSDate.h
+index 0c1de29..b0ff236 100644
+--- a/Headers/Foundation/NSDate.h
++++ b/Headers/Foundation/NSDate.h
+@@ -56,7 +56,7 @@ GS_EXPORT const NSTimeInterval NSTimeIntervalSince1970;
+ @class NSTimeZoneDetail;
+ 
+ GS_EXPORT_CLASS
+-@interface NSDate : NSObject <NSCoding,NSCopying>
++@interface NSDate : NSObject <NSSecureCoding,NSCopying>
+ {
+ }
+ 
+diff --git a/Headers/Foundation/NSDictionary.h b/Headers/Foundation/NSDictionary.h
+index 9cdbbf9..9904982 100644
+--- a/Headers/Foundation/NSDictionary.h
++++ b/Headers/Foundation/NSDictionary.h
+@@ -39,7 +39,7 @@ extern "C" {
+ GS_EXPORT_CLASS
+ @interface GS_GENERIC_CLASS(NSDictionary,
+   __covariant KeyT:id<NSCopying>, __covariant ValT)
+-  : NSObject <NSCoding, NSCopying, NSMutableCopying, NSFastEnumeration>
++  : NSObject <NSSecureCoding, NSCopying, NSMutableCopying, NSFastEnumeration>
+ + (instancetype) dictionary;
+ + (instancetype) dictionaryWithContentsOfFile: (NSString*)path;
+ #if OS_API_VERSION(GS_API_MACOSX, GS_API_LATEST)
+diff --git a/Headers/Foundation/NSError.h b/Headers/Foundation/NSError.h
+index 14a9077..55ca224 100644
+--- a/Headers/Foundation/NSError.h
++++ b/Headers/Foundation/NSError.h
+@@ -129,7 +129,7 @@ GS_EXPORT NSErrorDomain const NSCocoaErrorDomain;
+  * rather than a programming error (where NSException should be used).
+  */
+ GS_EXPORT_CLASS
+-@interface NSError : NSObject <NSCopying, NSCoding>
++@interface NSError : NSObject <NSCopying, NSSecureCoding>
+ {
+ #if	GS_EXPOSE(NSError)
+ @private
+diff --git a/Headers/Foundation/NSIndexPath.h b/Headers/Foundation/NSIndexPath.h
+index 1a0114c..3d93b68 100644
+--- a/Headers/Foundation/NSIndexPath.h
++++ b/Headers/Foundation/NSIndexPath.h
+@@ -42,7 +42,7 @@ extern "C" {
+  * Each instance is a unique shared object.
+  */
+ GS_EXPORT_CLASS
+-@interface	NSIndexPath : NSObject <NSCopying, NSCoding>
++@interface	NSIndexPath : NSObject <NSCopying, NSSecureCoding>
+ {
+ #if	GS_EXPOSE(NSIndexPath)
+ @private
+diff --git a/Headers/Foundation/NSIndexSet.h b/Headers/Foundation/NSIndexSet.h
+index 8852b06..bea684e 100644
+--- a/Headers/Foundation/NSIndexSet.h
++++ b/Headers/Foundation/NSIndexSet.h
+@@ -44,7 +44,7 @@ extern "C" {
+  * Each integer can appear in a collection only once.
+  */
+ GS_EXPORT_CLASS
+-@interface	NSIndexSet : NSObject <NSCopying, NSMutableCopying, NSCoding>
++@interface	NSIndexSet : NSObject <NSCopying, NSMutableCopying, NSSecureCoding>
+ {
+ #if	GS_EXPOSE(NSIndexSet)
+   void	*_data;
 diff --git a/Headers/Foundation/NSJSONSerialization.h b/Headers/Foundation/NSJSONSerialization.h
 index 7c78175..79b4893 100644
 --- a/Headers/Foundation/NSJSONSerialization.h
@@ -20,6 +159,425 @@ index 7c78175..79b4893 100644
  };
  /**
   * A bitmask containing flags from the NSJSONWriting* set, specifying options
+diff --git a/Headers/Foundation/NSLocale.h b/Headers/Foundation/NSLocale.h
+index 51bd525..0021add 100644
+--- a/Headers/Foundation/NSLocale.h
++++ b/Headers/Foundation/NSLocale.h
+@@ -99,7 +99,7 @@ GS_EXPORT NSString * const NSISO8601Calendar;
+  * information.
+  */
+ GS_EXPORT_CLASS
+-@interface NSLocale : NSObject <NSCoding, NSCopying>
++@interface NSLocale : NSObject <NSSecureCoding, NSCopying>
+ {
+ #if	GS_EXPOSE(NSLocale)
+ @private
+diff --git a/Headers/Foundation/NSNull.h b/Headers/Foundation/NSNull.h
+index 4570a20..2928be8 100644
+--- a/Headers/Foundation/NSNull.h
++++ b/Headers/Foundation/NSNull.h
+@@ -37,7 +37,7 @@ extern "C" {
+  * An object to use as a placeholder - in collections for instance.
+  */
+ GS_EXPORT_CLASS
+-@interface	NSNull : NSObject <NSCoding, NSCopying>
++@interface	NSNull : NSObject <NSSecureCoding, NSCopying>
+ + (NSNull*) null;
+ @end
+ 
+diff --git a/Headers/Foundation/NSOrderedSet.h b/Headers/Foundation/NSOrderedSet.h
+index 0230e3a..e4aaa01 100644
+--- a/Headers/Foundation/NSOrderedSet.h
++++ b/Headers/Foundation/NSOrderedSet.h
+@@ -52,7 +52,7 @@ extern "C" {
+  * modified.
+  */
+ GS_EXPORT_CLASS
+-@interface GS_GENERIC_CLASS(NSOrderedSet, __covariant ElementT) : NSObject <NSCoding,
++@interface GS_GENERIC_CLASS(NSOrderedSet, __covariant ElementT) : NSObject <NSSecureCoding,
+   NSCopying,
+   NSMutableCopying,
+   NSFastEnumeration>
+diff --git a/Headers/Foundation/NSPredicate.h b/Headers/Foundation/NSPredicate.h
+index 324ae37..fb800ef 100644
+--- a/Headers/Foundation/NSPredicate.h
++++ b/Headers/Foundation/NSPredicate.h
+@@ -42,7 +42,7 @@ DEFINE_BLOCK_TYPE(GSBlockPredicateBlock, BOOL, id, GS_GENERIC_CLASS(NSDictionary
+ #endif
+ 
+ GS_EXPORT_CLASS
+-@interface NSPredicate : NSObject <NSCoding, NSCopying>
++@interface NSPredicate : NSObject <NSSecureCoding, NSCopying>
+ 
+ + (NSPredicate *) predicateWithFormat: (NSString *)format, ...;
+ + (NSPredicate *) predicateWithFormat: (NSString *)format
+diff --git a/Headers/Foundation/NSSet.h b/Headers/Foundation/NSSet.h
+index 674d407..7204f60 100644
+--- a/Headers/Foundation/NSSet.h
++++ b/Headers/Foundation/NSSet.h
+@@ -43,7 +43,7 @@ extern "C" {
+ @class NSString;
+ 
+ GS_EXPORT_CLASS
+-@interface GS_GENERIC_CLASS(NSSet, __covariant ElementT) : NSObject <NSCoding,
++@interface GS_GENERIC_CLASS(NSSet, __covariant ElementT) : NSObject <NSSecureCoding,
+                                                              NSCopying,
+                                                              NSMutableCopying,
+                                                              NSFastEnumeration>
+diff --git a/Headers/Foundation/NSString.h b/Headers/Foundation/NSString.h
+index a518627..22439e5 100644
+--- a/Headers/Foundation/NSString.h
++++ b/Headers/Foundation/NSString.h
+@@ -514,7 +514,7 @@ DEFINE_BLOCK_TYPE(GSNSStringLineEnumerationBlock, void, NSString *line, BOOL *st
+  */
+ 
+ GS_EXPORT_CLASS
+-@interface NSString :NSObject <NSCoding, NSCopying, NSMutableCopying>
++@interface NSString :NSObject <NSSecureCoding, NSCopying, NSMutableCopying>
+ 
+ + (instancetype) string;
+ + (instancetype) stringWithCharacters: (const unichar*)chars
+diff --git a/Headers/Foundation/NSTimeZone.h b/Headers/Foundation/NSTimeZone.h
+index cd75482..ca70f32 100644
+--- a/Headers/Foundation/NSTimeZone.h
++++ b/Headers/Foundation/NSTimeZone.h
+@@ -46,7 +46,7 @@ GS_EXPORT NSString * const NSSystemTimeZoneDidChangeNotification;
+ #endif
+ 
+ GS_EXPORT_CLASS
+-@interface NSTimeZone : NSObject
++@interface NSTimeZone : NSObject <NSCopying, NSSecureCoding>
+ 
+ // Creating and Initializing an NSTimeZone
+ + (NSTimeZone*) localTimeZone;
+diff --git a/Headers/Foundation/NSURL.h b/Headers/Foundation/NSURL.h
+index 6f14ed6..73fcb0f 100644
+--- a/Headers/Foundation/NSURL.h
++++ b/Headers/Foundation/NSURL.h
+@@ -68,7 +68,7 @@ enum
+  * objects, but NSURL provides a simplified API wrapping these objects.
+  */
+ GS_EXPORT_CLASS
+-@interface NSURL: NSObject <NSCoding, NSCopying, NSURLHandleClient>
++@interface NSURL: NSObject <NSSecureCoding, NSCopying, NSURLHandleClient>
+ {
+ #if	GS_EXPOSE(NSURL)
+ @private
+diff --git a/Headers/Foundation/NSURLRequest.h b/Headers/Foundation/NSURLRequest.h
+index 5c61231..e17d599 100644
+--- a/Headers/Foundation/NSURLRequest.h
++++ b/Headers/Foundation/NSURLRequest.h
+@@ -130,7 +130,7 @@ typedef NSUInteger NSURLRequestNetworkServiceType;
+  * load process by timing out.
+  */
+ GS_EXPORT_CLASS
+-@interface NSURLRequest : NSObject <NSCoding, NSCopying, NSMutableCopying>
++@interface NSURLRequest : NSObject <NSSecureCoding, NSCopying, NSMutableCopying>
+ {
+ #if	GS_EXPOSE(NSURLRequest)
+   void *_NSURLRequestInternal;
+diff --git a/Headers/Foundation/NSURLResponse.h b/Headers/Foundation/NSURLResponse.h
+index 9411858..6dfe667 100644
+--- a/Headers/Foundation/NSURLResponse.h
++++ b/Headers/Foundation/NSURLResponse.h
+@@ -44,7 +44,7 @@ extern "C" {
+  * The response to an NSURLRequest
+  */
+ GS_EXPORT_CLASS
+-@interface NSURLResponse :  NSObject <NSCoding, NSCopying>
++@interface NSURLResponse :  NSObject <NSSecureCoding, NSCopying>
+ {
+ #if	GS_EXPOSE(NSURLResponse)
+   void *_NSURLResponseInternal;
+diff --git a/Headers/Foundation/NSUUID.h b/Headers/Foundation/NSUUID.h
+index 5451ca7..7dbb185 100644
+--- a/Headers/Foundation/NSUUID.h
++++ b/Headers/Foundation/NSUUID.h
+@@ -44,7 +44,7 @@ typedef uint8_t gsuuid_t[16];
+ @class NSString;
+ 
+ GS_EXPORT_CLASS
+-@interface NSUUID : NSObject <NSCopying, NSCoding>
++@interface NSUUID : NSObject <NSCopying, NSSecureCoding>
+ {
+   @private
+   gsuuid_t uuid;
+diff --git a/Headers/Foundation/NSValue.h b/Headers/Foundation/NSValue.h
+index 36ce47a..6619729 100644
+--- a/Headers/Foundation/NSValue.h
++++ b/Headers/Foundation/NSValue.h
+@@ -45,7 +45,7 @@ extern "C" {
+  * no longer used.
+  */
+ GS_EXPORT_CLASS
+-@interface NSValue : NSObject <NSCopying, NSCoding>
++@interface NSValue : NSObject <NSCopying, NSSecureCoding>
+ 
+ // Allocating and Initializing 
+ 
+diff --git a/Source/GNUmakefile b/Source/GNUmakefile
+index 8bca407..2ca503c 100644
+--- a/Source/GNUmakefile
++++ b/Source/GNUmakefile
+@@ -354,6 +354,8 @@ NSXMLNode.m \
+ NSXMLParser.m \
+ NSXPCConnection.m \
+ NSZone.m \
++GSDispatchObjects.m \
++GSSecureCoding.m \
+ externs.m \
+ objc-load.m 
+ 
+diff --git a/Source/GSDispatchObjects.m b/Source/GSDispatchObjects.m
+new file mode 100644
+index 0000000..c75afce
+--- /dev/null
++++ b/Source/GSDispatchObjects.m
+@@ -0,0 +1,163 @@
++/* Makes the objects of libdispatch Objective-C objects, as they are on Apple's
++   systems. It needs a libdispatch whose vtables start with room for a class.
++
++   Each kind of object gets a class here, in that room. The classes under it,
++   which headers and Swift name, are ordinary ones. Counting stays with
++   libdispatch.
++
++   This file is part of the GNUstep Base Library.
++
++   This library is free software; you can redistribute it and/or
++   modify it under the terms of the GNU Lesser General Public
++   License as published by the Free Software Foundation; either
++   version 2 of the License, or (at your option) any later version.
++*/
++#define OS_OBJECT_HAVE_OBJC_SUPPORT 0   /* The plain C interface, for here. */
++#import "common.h"
++#import "Foundation/NSObject.h"
++#import "Foundation/NSException.h"
++#import "Foundation/NSString.h"
++#include <objc/runtime.h>
++#include <dispatch/dispatch.h>
++
++@protocol OS_dispatch_object <NSObject> @end
++@protocol OS_dispatch_queue <OS_dispatch_object> @end
++@protocol OS_dispatch_queue_global <OS_dispatch_queue> @end
++@protocol OS_dispatch_queue_serial <OS_dispatch_queue> @end
++@protocol OS_dispatch_queue_main <OS_dispatch_queue_serial> @end
++@protocol OS_dispatch_queue_concurrent <OS_dispatch_queue> @end
++@protocol OS_dispatch_workloop <OS_dispatch_queue> @end
++@protocol OS_dispatch_queue_attr <OS_dispatch_object> @end
++@protocol OS_dispatch_source <OS_dispatch_object> @end
++@protocol OS_dispatch_group <OS_dispatch_object> @end
++@protocol OS_dispatch_semaphore <OS_dispatch_object> @end
++@protocol OS_dispatch_io <OS_dispatch_object> @end
++@protocol OS_dispatch_data <OS_dispatch_object> @end
++
++#define KIND(name, super) \
++  @interface OS_dispatch_##name : super <OS_dispatch_##name> @end \
++  @implementation OS_dispatch_##name @end
++
++@interface OS_object : NSObject
++@end
++
++/* One of the entries that libdispatch exports. */
++struct room { const char *name; const char *superclass; Class *words; };
++extern const struct room _dispatch_gnustep_classes[] __attribute__((weak));
++
++/* struct objc_class of libobjc2, second ABI. */
++struct class2
++{
++  Class         isa;
++  Class         super_class;
++  const char    *name;
++  long          version;
++  unsigned long info;
++  long          instance_size;
++  void          *rest[11];
++};
++struct init
++{
++  uint64_t      version;
++  void          *selectors[2];
++  void          **classes;
++  void          **classesEnd;
++  void          *rest[12];
++};
++extern void __objc_load(struct init *);
++extern void (*_dispatch_gnustep_will_dispose)(id) __attribute__((weak));
++extern BOOL _os_object_retain_weak(id) __attribute__((weak));
++extern BOOL objc_delete_weak_refs(id);
++
++static void
++willDispose(id object)
++{
++  objc_delete_weak_refs(object);
++}
++
++@implementation OS_object
+++ (id) allocWithZone: (NSZone*)zone
++{
++  [NSException raise: NSInvalidArgumentException
++              format: @"%@ is made by libdispatch", NSStringFromClass(self)];
++  return nil;
++}
++- (id) retain
++{
++  dispatch_retain((dispatch_object_t)(struct dispatch_object_s*)self);
++  return self;
++}
++- (oneway void) release
++{
++  dispatch_release((dispatch_object_t)(struct dispatch_object_s*)self);
++}
++- (BOOL) retainWeakReference
++{
++  return _os_object_retain_weak(self);
++}
++- (NSUInteger) retainCount
++{
++  /* The outside references, counted from 0. A global object has INT_MAX. */
++  return (NSUInteger)((int*)self)[3] + 1;
++}
++- (void) dealloc
++{
++  /* libdispatch frees its objects. */
++  return;
++  [super dealloc];
++}
++@end
++
++KIND(object, OS_object)
++KIND(queue, OS_dispatch_object)
++KIND(queue_global, OS_dispatch_queue)
++KIND(queue_serial, OS_dispatch_queue)
++KIND(queue_main, OS_dispatch_queue_serial)
++KIND(queue_concurrent, OS_dispatch_queue)
++KIND(workloop, OS_dispatch_queue)
++KIND(queue_attr, OS_dispatch_object)
++KIND(source, OS_dispatch_object)
++KIND(group, OS_dispatch_object)
++KIND(semaphore, OS_dispatch_object)
++KIND(io, OS_dispatch_object)
++KIND(data, OS_dispatch_object)
++
++@implementation OS_dispatch_queue (GSDescription)
++- (NSString*) description
++{
++  return [NSString stringWithFormat: @"<%s: %s>", class_getName([self superclass]),
++    dispatch_queue_get_label((dispatch_queue_t)self)];
++}
++@end
++
++/* After every class above is loaded, and before main(). */
++__attribute__((constructor)) static void
++GSRegisterDispatchClasses(void)
++{
++  const struct room     *r = _dispatch_gnustep_classes;
++
++  if (r == NULL)
++    {
++      return;                   // Another libdispatch, without the room.
++    }
++  _dispatch_gnustep_will_dispose = willDispose;
++  for (; r->name; r++)
++    {
++      struct class2     *cls = (struct class2*)r->words;
++      struct class2     *meta = calloc(1, sizeof(*meta));
++      void              *list[1] = { cls };
++      struct init       init = { .classes = list, .classesEnd = list + 1 };
++
++      if (cls->isa != Nil)
++        {
++          continue;
++        }
++      meta->name = cls->name = r->name;
++      meta->info = 1;
++      meta->instance_size = sizeof(*meta);
++      cls->super_class = objc_getClass(r->superclass);
++      cls->isa = (Class)meta;
++      cls->instance_size = class_getInstanceSize(cls->super_class);
++      __objc_load(&init);
++    }
++}
+diff --git a/Source/GSSecureCoding.m b/Source/GSSecureCoding.m
+new file mode 100644
+index 0000000..9330d5a
+--- /dev/null
++++ b/Source/GSSecureCoding.m
+@@ -0,0 +1,38 @@
++/* The classes that say in their headers that they support secure coding.
++
++   This file is part of the GNUstep Base Library.
++
++   This library is free software; you can redistribute it and/or
++   modify it under the terms of the GNU Lesser General Public
++   License as published by the Free Software Foundation; either
++   version 2 of the License, or (at your option) any later version.
++*/
++#import "common.h"
++#import "Foundation/Foundation.h"
++
++#define SECURE(name) @implementation name (GSSecureCoding) \
+++ (BOOL) supportsSecureCoding { return YES; } @end
++
++SECURE(NSData)
++SECURE(NSString)
++SECURE(NSValue)
++SECURE(NSDate)
++SECURE(NSArray)
++SECURE(NSDictionary)
++SECURE(NSSet)
++SECURE(NSOrderedSet)
++SECURE(NSURL)
++SECURE(NSUUID)
++SECURE(NSNull)
++SECURE(NSError)
++SECURE(NSIndexSet)
++SECURE(NSIndexPath)
++SECURE(NSAttributedString)
++SECURE(NSDateComponents)
++SECURE(NSLocale)
++SECURE(NSTimeZone)
++SECURE(NSCalendar)
++SECURE(NSURLRequest)
++SECURE(NSCharacterSet)
++SECURE(NSURLResponse)
++SECURE(NSPredicate)
+diff --git a/Source/NSFileManager.m b/Source/NSFileManager.m
+index 8732354..57d20b8 100644
+--- a/Source/NSFileManager.m
++++ b/Source/NSFileManager.m
+@@ -202,6 +202,10 @@
+ - (void) _setErrorHandler: (GSDirEnumErrorHandler) handler;
+ @end
+ 
++@interface	NSDirectoryEnumerator (GSCurrentPath)
++- (NSString*) _currentPath;
++@end
++
+ @interface	GSURLEnumerator : NSDirectoryEnumerator
+ @end
+ 
+@@ -3050,6 +3054,11 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
+   return returnFileName;
+ }
+ 
++- (NSString*) _currentPath
++{
++  return _currentFilePath;
++}
++
+ @end /* NSDirectoryEnumerator */
+ 
+ @implementation	GSURLEnumerator
+@@ -3057,7 +3066,8 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
+ {
+   id	name = [super nextObject];
+ 
+-  return name ? [NSURL fileURLWithPath: name] : nil;
++  /* The name is relative to the folder being listed. */
++  return name ? [NSURL fileURLWithPath: [self _currentPath]] : nil;
+ }
+ @end
+ 
 diff --git a/Source/NSJSONSerialization.m b/Source/NSJSONSerialization.m
 index 1507267..653ffa6 100644
 --- a/Source/NSJSONSerialization.m
@@ -377,6 +935,19 @@ index 1507267..653ffa6 100644
  }
  
  + (id) JSONObjectWithData: (NSData *)data
+diff --git a/Source/NSObject.m b/Source/NSObject.m
+index 02116d4..f0df632 100644
+--- a/Source/NSObject.m
++++ b/Source/NSObject.m
+@@ -985,6 +985,8 @@ static id gs_weak_load(id obj)
+   GSWeakInit();
+ #endif
+   objc_create_block_classes_as_subclasses_of(self);
++  /* As on Apple's systems.  The runtime's own root has hardly any methods. */
++  class_setSuperclass(objc_getClass("Protocol"), self);
+ }
+ 
+ + (void) initialize
 diff --git a/Source/NSPathUtilities.m b/Source/NSPathUtilities.m
 index 77f84ad..5dce813 100644
 --- a/Source/NSPathUtilities.m

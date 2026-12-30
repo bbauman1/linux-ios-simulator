@@ -120,6 +120,20 @@ static void corners() {
         for (int k = 0; k < 5; k++) NEAR(inset(px, rows[k]), w.at[k], 0.35);
         sr_release(i); sr_release(p); sr_release(c);
     }
+    // UIBezierPath(roundedRect:cornerRadius:) as iOS 18.0 gave it (test-apps/path-probe): with space for the easing, and without.
+    for (double r : {20.0, 40.0}) {
+        SrPath *p = sr_path_create();
+        sr_path_add_corner_rect(p, sr_rect(10, 20, 200, 100), r, SR_CORNER_ALL, SR_CORNER_BEZIER_PATH);
+        std::vector<double> at;
+        sr_path_visit(p, [](void *user, SrPathElement e, const SrPoint *q) {
+            const int count[] = {1, 1, 2, 3, 0};
+            for (int i = 0; i < count[e]; i++) for (double v : {q[i].x, q[i].y}) static_cast<std::vector<double> *>(user)->push_back(v);
+        }, &at);
+        const std::vector<double> want = r == 20 ? std::vector<double>{40.5733, 20, 179.4267, 20, 188.2301, 20, 192.6319, 20, 197.3701, 21.4982}
+                                                 : std::vector<double>{71.1466, 20, 148.8534, 20, 156.5129, 20, 167.5172, 20, 179.3628, 23.7456};
+        for (size_t i = 0; i < want.size(); i++) NEAR(i < at.size() ? at[i] : 1e9, want[i], 0.001);
+        sr_release(p);
+    }
     // A pill stays a pill with any curve, and the bounds always hold.
     for (int curve = 0; curve < 3; curve++) for (double r : {5.0, 18.0, 25.0, 80.0}) {
         SrPath *p = sr_path_create();
@@ -700,6 +714,8 @@ static void glass_layers() {
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
     CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
     CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
+    CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_LABEL_LIGHT), 151, 151, 151));
+    CHECK(near4(on_grey(43 / 255.0, {1, 1, 1, 1}, SR_BLEND_GLASS_LABEL_DARK), 127, 127, 127));
 
     // A mark behind shows through regular glass, not through frosted glass. (Light glass hides detail over white.)
     sr_layer_set_number(g, SR_GLASS_DARK, 1);
@@ -1418,6 +1434,40 @@ static void image_files() {
     sr_release(lying); sr_release(up);
 }
 
+static void rounded_rect_order() {
+    // Core Graphics starts in the middle of the right side and goes down.
+    struct Step { SrPathElement e; SrPoint p; };
+    for (double r : {20., 50.}) {
+        SrPath *p = sr_path_create();
+        sr_path_add_rounded_rect(p, {{0, 0}, {200, 100}}, r, r);
+        std::vector<Step> steps;
+        sr_path_visit(p, [](void *u, SrPathElement e, const SrPoint *q) { ((std::vector<Step> *)u)->push_back({e, e == SR_PATH_CLOSE ? SrPoint{} : q[e == SR_PATH_CUBIC ? 2 : 0]}); }, &steps);
+        CHECK(steps.size() == 10 && steps[0].p.x == 200 && steps[0].p.y == 50 && steps[1].e == SR_PATH_LINE && steps[1].p.y == 100 - r);
+        CHECK(steps[2].e == SR_PATH_CUBIC && steps[2].p.x == 200 - r && steps[2].p.y == 100 && steps[8].p.y == r && steps[9].e == SR_PATH_CLOSE);
+        sr_release(p);
+    }
+}
+static void two_lines_of_a_run() {
+    // Underlined in red and struck through in blue, twice.
+    SrText *t = sr_text_create();
+    SrTextAttributes a = sr_text_attributes_default();
+    a.color = {0, 0, 0, 0.004f};
+    a.underline = SR_LINE_SINGLE, a.underline_color = {1, 0, 0, 1};
+    a.strikethrough = SR_LINE_DOUBLE, a.strikethrough_color = {0, 0, 1, 1};
+    sr_text_append(t, "nnnn", 4, &a);
+    const SrParagraphStyle style = sr_paragraph_style_default();
+    SrTextLayout *l = sr_text_layout_create(t, &style);
+    SrContext *c = sr_context_create_bitmap(400, 100, 4);
+    sr_context_draw_text(c, l, {0, 0});
+    SrImage *i = sr_context_copy_image(c);
+    Pixels p = read(i);
+    sr_release(i), sr_release(c);
+    auto near = [&](int x, int y, int r, int b) { const uint8_t *q = p.at(x, y); return abs(q[0] - r) < 30 && q[1] < 30 && abs(q[2] - b) < 30 && q[3] > 225; };
+    int red = 0, blue = 0, x = 60;
+    for (int y = 1; y < 100; y++) red += near(x, y, 255, 0), blue += near(x, y, 0, 255) && !near(x, y - 1, 0, 255);
+    CHECK(red > 0 && blue == 2);
+    sr_release(l), sr_release(t);
+}
 static void heic_files() {
     auto near = [](const Pixels &p, int x, int y, int r, int g, int b, int a) {
         const uint8_t *c = p.at(x, y);
@@ -1539,7 +1589,7 @@ static void shaders() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -16,6 +16,29 @@ struct SearchPage: View {
     }
 }
 
+/// A search tab for a field that belongs to the whole tab view, which may turn the tab bar into the field.
+struct ExpandPage: View {
+    @State private var query = ""
+
+    var body: some View {
+        TabView {
+            Tab("Home", systemImage: "house") { ScrollingStripes(title: "Home") }
+            Tab("Library", systemImage: "books.vertical") { ScrollingStripes(title: "Library") }
+            Tab(role: .search) {
+                NavigationStack {
+                    ScrollView {
+                        Text(query.isEmpty ? "All stripes" : "With \(query)").accessibilityIdentifier("result").padding()
+                        Stripes(count: 40, containing: query)
+                    }
+                    .navigationTitle("Everything")
+                    .navigationBarTitleDisplayMode(.inline)
+                }
+            }
+        }
+        .searchable(text: $query, prompt: "Find a stripe")
+    }
+}
+
 /// Stripes whose number contains what is typed.
 struct SearchableStripes: View {
     let title: String

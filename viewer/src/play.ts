@@ -28,7 +28,7 @@ const step = z.strictObject({
 }).partial();
 
 const flow = z.object({
-  scenarios: z.array(z.object({ args: z.array(z.string()).default([]), steps: z.array(step) })),
+  scenarios: z.array(z.object({ args: z.array(z.string()).default([]), keyboard: z.boolean().optional(), steps: z.array(step) })),
 });
 
 /**
@@ -42,10 +42,10 @@ export async function play(file: string, out: string, app: string[], device: Dev
   mkdirSync(out, { recursive: true });
   const failures: string[] = [];
   // Scripts that tap keys need the on-screen keyboard. The others were recorded with a hardware keyboard, which hides it.
-  const keyboard = scenarios.some(({ steps }) => steps.some((s) => s.keys !== undefined)) ? "0" : "1";
-  for (const [index, { args, steps }] of scenarios.entries()) {
+  const hasKeys = scenarios.some(({ steps }) => steps.some((s) => s.keys !== undefined));
+  for (const [index, { args, steps, keyboard }] of scenarios.entries()) {
     const home = mkdtempSync(join(tmpdir(), "simview-home-"));
-    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { SIM_HARDWARE_KEYBOARD: keyboard, ...environment, HOME: home, CFFIXED_USER_HOME: home });
+    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { SIM_HARDWARE_KEYBOARD: keyboard || hasKeys ? "0" : "1", ...environment, HOME: home, CFFIXED_USER_HOME: home });
     let current = "start";
     let clip = "";
     try {

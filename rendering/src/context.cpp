@@ -124,7 +124,7 @@ bool encode_image(SkImage *image, double q, SrDataWriter write, void *user) {
 bool sr_image_encode(const SrImage *i, double q, SrDataWriter write, void *user) { return i && encode_image(i->image.get(), q, write, user); }
 
 // ---------------------------------------------------------------- helpers
-bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_FILL_DARK; }
+bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_LABEL_DARK; }
 // out = color + behind * (1 - scale) - drop, by the coverage of what is drawn
 static sk_sp<SkBlender> glass_blender(int m) {
     static const auto all = [] {
@@ -134,9 +134,9 @@ static sk_sp<SkBlender> glass_blender(int m) {
             "  half a = s.a + d.a * (1 - s.a);"
             "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) - drop * s.a, 0, a), a);"
             "}"));
-        std::array<sk_sp<SkBlender>, 4> out;
-        static const float k[4][3] = {{1, 0.7f, 0.3f}, {1, 0.4f, 0}, {0, 0, 0.078f}, {0, 0.07f, 0.08f}};
-        for (int i = 0; effect && i < 4; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
+        std::array<sk_sp<SkBlender>, 6> out;
+        static const float k[6][3] = {{1, 0.7f, 0.3f}, {1, 0.4f, 0}, {0, 0, 0.078f}, {0, 0.07f, 0.08f}, {0, 0, 0.4f}, {0.33f, 0, 0}};
+        for (int i = 0; effect && i < 6; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
         return out;
     }();
     return all[m - SR_BLEND_GLASS_TINT_LIGHT];

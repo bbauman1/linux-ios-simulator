@@ -78,4 +78,21 @@ watch.cancel(); check(ended.wait(timeout: .now() + 2) == .success, "stop watchin
 // Strings and dictionaries
 let m = NSMutableString(string: "a"); m.appendFormat("%d %@", 3, "x"); check(m == "a3 x", "appendFormat")
 let dict = NSMutableDictionary(); dict["k"] = "v"; dict["n"] = 3; dict["k"] = nil; check(dict.count == 1 && dict["n"] as? Int == 3, "string keys in NSMutableDictionary")
+do { // Folder listings give full paths, and identifiers tell files apart
+  let top = FileManager.default.temporaryDirectory.appendingPathComponent("listing-\(UUID().uuidString)"), sub = top.appendingPathComponent("sub")
+  try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+  for name in ["a.txt", ".hidden", "sub/b.txt"] { try Data([1]).write(to: top.appendingPathComponent(name)) }
+  func list(_ options: FileManager.DirectoryEnumerationOptions) -> [String] {
+    let all = FileManager.default.enumerator(at: top, includingPropertiesForKeys: [.isDirectoryKey], options: options)!.compactMap { ($0 as? URL)?.path }
+    return all.filter { $0.hasPrefix(top.path + "/") }.map { String($0.dropFirst(top.path.count + 1)) }.sorted()
+  }
+  check(list([]) == [".hidden", "a.txt", "sub", "sub/b.txt"], "a folder's URLs are complete")
+  check(list([.skipsHiddenFiles, .skipsSubdirectoryDescendants]) == ["a.txt", "sub"], "a listing without hidden files and subfolders")
+  func identifier(_ url: URL) throws -> (any NSCopying & NSSecureCoding & NSObjectProtocol)? { try url.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier }
+  let a = top.appendingPathComponent("a.txt"), one = try identifier(a), two = try identifier(a), other = try identifier(sub)
+  check(one != nil && one!.isEqual(two) && !one!.isEqual(other), "file identifiers")
+  try FileManager.default.removeItem(at: top)
+} catch { check(false, "listing: \(error)") }
+check(["a" as NSString, 1 as NSNumber, NSArray(), NSDictionary(), NSDate(), NSData()].allSatisfy { ($0 as Any) is any NSSecureCoding }, "Foundation's classes support secure coding")
+check("\(NSProtocolFromString("NSCopying")!)".contains("Protocol"), "print a protocol")
 print(failures, "failures"); exit(failures == 0 ? 0 : 1)
