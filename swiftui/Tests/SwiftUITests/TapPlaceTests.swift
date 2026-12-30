@@ -27,6 +27,25 @@ import Testing
         #expect(drag == CGPoint(x: 30, y: 85))
         h.touchEnded(at: CGPoint(x: 80, y: 110), time: 2.3)
     }
+    @Test func placesCountFromTheScrollView() {
+        var seen: [CGFloat] = []
+        let h = host(200, 200, VStack(spacing: 0) {
+            Color.red.frame(height: 40)
+            ScrollView {
+                ScrollView(.horizontal) {
+                    GeometryReader { g in
+                        let _ = seen = [g.frame(in: .scrollView).minY, g.frame(in: .scrollView(axis: .vertical)).minY, g.frame(in: .scrollView(axis: .horizontal)).minX, g.frame(in: .global).minY]
+                        Color.blue
+                    }.frame(width: 400, height: 50)
+                }.padding(.top, 10)
+                Color.green.frame(height: 500)
+            }
+        })
+        _ = h.render()
+        #expect(seen == [0, 10, 0, 50])
+        h.scroll(at: CGPoint(x: 100, y: 150), by: CGSize(width: 0, height: -30)); _ = h.render()
+        #expect(seen == [0, -20, 0, 20])
+    }
     // Markdown is read by the frameworks beside this package.
     #if canImport(FoundationAdditions)
     @Test func linksInTextOpen() {

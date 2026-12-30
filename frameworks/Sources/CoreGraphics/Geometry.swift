@@ -61,6 +61,10 @@ extension CGRect {
     }
 }
 
+extension CGPoint { public func equalTo(_ other: CGPoint) -> Bool { self == other } }
+extension CGSize { public func equalTo(_ other: CGSize) -> Bool { self == other } }
+extension CGRect { public func equalTo(_ other: CGRect) -> Bool { self == other } }
+
 // Printed the way iOS prints them; Linux would list the type and the names of its parts.
 extension CGPoint: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(x), \(y))" } }
 extension CGSize: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(width), \(height))" } }
