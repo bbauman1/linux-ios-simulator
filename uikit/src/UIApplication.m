@@ -756,6 +756,7 @@ BOOL SIMRender(void) {
   sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   return YES;
 }
+_Atomic BOOL SIMDrawingFrame;
 BOOL SIMRenderStart(void *(*memory)(int32_t width, int32_t height), SrDone done, void *user) {
   pthread_mutex_lock(&gSurfaceLock);
   const BOOL fresh = !gSurface;
@@ -775,8 +776,10 @@ BOOL SIMRenderStart(void *(*memory)(int32_t width, int32_t height), SrDone done,
     else again = 0;
   }
   int32_t width = sr_surface_pixel_width(s);
+  SIMDrawingFrame = YES;
   sr_surface_set_pixels(s, memory(width, sr_surface_pixel_height(s)), (int64_t)width * 4);
   gHasNewPixels = sr_surface_render_start(s, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1), done, user);
+  if (!gHasNewPixels) SIMDrawingFrame = NO;  // still with the lock, or it could be the next frame's
   pthread_mutex_unlock(&gSurfaceLock);
   return gHasNewPixels;
 }
@@ -785,8 +788,10 @@ int SIMRenderCarryOn(BOOL (*ready)(void), void *(*memory)(int32_t width, int32_t
   int drew = -1;
   if (gSurface && ready()) {
     int32_t width = sr_surface_pixel_width(gSurface);
+    SIMDrawingFrame = YES;
     sr_surface_set_pixels(gSurface, memory(width, sr_surface_pixel_height(gSurface)), (int64_t)width * 4);
     drew = sr_surface_carry_on(gSurface, SIMNow(), done, user);
+    if (drew <= 0) SIMDrawingFrame = NO;
   }
   pthread_mutex_unlock(&gSurfaceLock);
   return drew;

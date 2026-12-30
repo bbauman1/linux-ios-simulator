@@ -275,8 +275,19 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
 static struct Fresh { SrAnimation *animation; SrLayer *layer; double added; } *gFresh;
 static int gFreshCount, gFreshRoom;
 BOOL SIMAnimationsStartExactly;
+static NSMutableArray<void (^)(double)> *gFreshClocks;
+void SIMWhenFreshAnimationsStart(void (^clock)(double)) {
+  const double added = SIMNow();
+  if (!gFreshClocks) gFreshClocks = [NSMutableArray new];
+  [gFreshClocks addObject:^(double now) { clock(now - added); }];
+}
 void SIMStartFreshAnimations(void) {
   const double now = SIMNow();
+  if (gFreshClocks.count) {
+    NSArray<void (^)(double)> *clocks = gFreshClocks;
+    gFreshClocks = nil;
+    for (void (^clock)(double) in clocks) clock(now);
+  }
   for (int i = 0; i < gFreshCount; i++) {
     struct Fresh f = gFresh[i];
     sr_animation_delay(f.animation, sr_layer_convert_time(f.layer, now) - sr_layer_convert_time(f.layer, f.added));
