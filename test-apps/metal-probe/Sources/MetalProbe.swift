@@ -1,0 +1,525 @@
+// Writes down numbers from Metal, Metal Performance Shaders, Core Image, Core Video and Model I/O, so that ours can be compared with them.
+// Launch arguments:
+//   -section <name>   only one section, so that one that stops the app doesn't take the others with it. Without it, all of them.
+// Each section writes Documents/metal-probe-<section>.json, a dictionary of names and numbers. The screen lists the same.
+// Only public API. One file, iOS 18 or later.
+import CoreImage
+import CoreVideo
+import IOSurface
+import Metal
+import MetalKit
+import MetalPerformanceShaders
+import ModelIO
+import UIKit
+
+typealias Section = [String: [Double]]
+let device = MTLCreateSystemDefaultDevice()!
+let queue = device.makeCommandQueue()!
+
+func run(_ body: (any MTLCommandBuffer) -> Void) { let b = queue.makeCommandBuffer()!; body(b); b.commit(); b.waitUntilCompleted() }
+
+// MARK: Networks
+
+/// Kernels with the weights 1, 2, 3 and so on, so that a turned or moved one shows
+final class Counting: NSObject, MPSCNNConvolutionDataSource {
+    let about: MPSCNNConvolutionDescriptor
+    let numbers: UnsafeMutablePointer<Float>
+    init(_ width: Int, _ height: Int, _ from: Int = 1, _ to: Int = 1, stride: Int = 1) {
+        about = MPSCNNConvolutionDescriptor(kernelWidth: width, kernelHeight: height, inputFeatureChannels: from, outputFeatureChannels: to)
+        about.strideInPixelsX = stride; about.strideInPixelsY = stride
+        let n = width * height * from * to
+        numbers = .allocate(capacity: n)
+        for i in 0..<n { numbers[i] = Float(i + 1) }
+    }
+    func dataType() -> MPSDataType { .float32 }
+    func descriptor() -> MPSCNNConvolutionDescriptor { about }
+    func weights() -> UnsafeMutableRawPointer { UnsafeMutableRawPointer(numbers) }
+    func biasTerms() -> UnsafeMutablePointer<Float>? { nil }
+    func load() -> Bool { true }
+    func purge() {}
+    func label() -> String? { "counting" }
+    func copy(with zone: NSZone? = nil) -> Any { self }
+}
+func image(_ width: Int, _ height: Int, _ channels: Int = 1, _ value: (Int, Int, Int) -> Float = { _, _, _ in 0 }) -> MPSImage {
+    let i = MPSImage(device: device, imageDescriptor: MPSImageDescriptor(channelFormat: .float32, width: width, height: height, featureChannels: channels))
+    var all: [Float] = []
+    for y in 0..<height { for x in 0..<width { for c in 0..<channels { all.append(value(x, y, c)) } } }
+    i.writeBytes(&all, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0)
+    return i
+}
+func numbers(_ i: MPSImage) -> [Double] {
+    var all = [Float](repeating: 0, count: i.width * i.height * i.featureChannels)
+    i.readBytes(&all, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0)
+    return [Double(i.width), Double(i.height)] + all.map(Double.init)
+}
+func point(_ width: Int, _ height: Int, _ x: Int, _ y: Int) -> MPSImage { image(width, height) { u, v, _ in u == x && v == y ? 1 : 0 } }
+
+let kernels = [(1, 1), (2, 2), (3, 3), (3, 2), (4, 4)]
+func transposed() -> Section {
+    var out = Section()
+    for (w, h) in kernels { for stride in [1, 2] {
+        let name = "kernel \(w)x\(h) stride \(stride)"
+        // One bright pixel, into a result that has room on every side
+        func draw(_ change: (MPSCNNConvolutionTranspose) -> Void) -> [Double] {
+            let l = MPSCNNConvolutionTranspose(device: device, weights: Counting(w, h, stride: stride)), to = image(9, 9); change(l); run { l.encode(commandBuffer: $0, sourceImage: point(5, 5, 2, 2), destinationImage: to) }; return numbers(to)
+        }
+        out[name] = draw { _ in }
+        out[name + ", kernelOffsetX 1"] = draw { $0.kernelOffsetX = 1 }
+        out[name + ", offset 1"] = draw { $0.offset = MPSOffset(x: 1, y: 0, z: 0) }
+        save(out)
+    } }
+    let l = MPSCNNConvolutionTranspose(device: device, weights: Counting(2, 1, 2, 3)), to = image(5, 1, 3)
+    run { l.encode(commandBuffer: $0, sourceImage: image(3, 1, 2) { x, _, c in x == 1 && c == 1 ? 1 : 0 }, destinationImage: to) }
+    out["2 channels to 3"] = numbers(to)
+    return out
+}
+/// The kernel picks the size of the result. Saved after each one, because Metal stops the app where a result would be empty.
+func transposed(_ kind: MPSNNPaddingMethod) -> Section {
+    var out = Section()
+    for size in [5, 3] { for (w, h) in kernels { for stride in [2, 1] {
+        let l = MPSCNNConvolutionTranspose(device: device, weights: Counting(w, h, stride: stride)), from = image(size, size) { x, y, _ in Float(y * size + x + 1) }, name = "\(size) wide, kernel \(w)x\(h) stride \(stride)"
+        l.padding = MPSNNDefaultPadding(method: kind); l.destinationImageAllocator = MPSImage.defaultAllocator()
+        out["started " + name] = [1]; save(out)
+        var to: MPSImage?
+        run { b in to = l.encode(commandBuffer: b, sourceImage: from) }
+        out[name] = numbers(to!); out[name + ", offsets"] = [l.offset.x, l.offset.y, l.kernelOffsetX, l.kernelOffsetY].map(Double.init); save(out)
+    } } }
+    return out
+}
+func padding() -> Section {
+    var out = Section()
+    let methods: [(String, MPSNNPaddingMethod)] = [("same", .sizeSame), ("same bottom right", [.sizeSame, .addRemainderToBottomRight]), ("same top right", [.sizeSame, .addRemainderToTopRight]), ("same top left aligned", [.sizeSame, .alignTopLeft]),
+                                                   ("valid", []), ("valid bottom right", .addRemainderToBottomRight), ("full", .sizeFull)]
+    for n in [5, 6] { for k in [2, 3, 4] { for stride in [1, 2, 3] { for (name, method) in methods {
+        let l = MPSCNNConvolution(device: device, weights: Counting(k, 1, stride: stride)), from = image(n, 3) { x, y, _ in y == 1 ? Float(x + 1) : 0 }
+        l.padding = MPSNNDefaultPadding(method: method); l.destinationImageAllocator = MPSImage.defaultAllocator()
+        var to: MPSImage?
+        run { to = l.encode(commandBuffer: $0, sourceImage: from) }
+        out["\(n) wide, kernel \(k), stride \(stride), \(name)"] = [Double(l.offset.x), Double(l.offset.y)] + numbers(to!)
+    } } } }
+    for (name, pool) in [("average", MPSCNNPoolingAverage(device: device, kernelWidth: 3, kernelHeight: 1, strideInPixelsX: 2, strideInPixelsY: 1)), ("max", MPSCNNPoolingMax(device: device, kernelWidth: 3, kernelHeight: 1, strideInPixelsX: 2, strideInPixelsY: 1))] as [(String, MPSCNNPooling)] {
+        for (edge, mode) in [("zero", MPSImageEdgeMode.zero), ("clamp", .clamp)] {
+            pool.edgeMode = mode; let to = image(4, 1); run { pool.encode(commandBuffer: $0, sourceImage: image(7, 1) { x, _, _ in Float(x + 1) }, destinationImage: to) }
+            out["pooling \(name), \(edge)"] = numbers(to)
+        }
+    }
+    return out
+}
+func upsampling() -> Section {
+    var out = Section()
+    let from = image(3, 2) { x, y, _ in Float(x * x + 10 * y) }
+    for f in [2, 3] {
+        var layers: [(String, MPSCNNKernel)] = [("nearest", MPSCNNUpsamplingNearest(device: device, integerScaleFactorX: f, integerScaleFactorY: f))]
+        for corners in [false, true] { layers.append(("bilinear" + (corners ? ", corners" : ""), MPSCNNUpsamplingBilinear(device: device, integerScaleFactorX: f, integerScaleFactorY: f, alignCorners: corners))) }
+        for (name, l) in layers { let to = image(3 * f, 2 * f); run { l.encode(commandBuffer: $0, sourceImage: from, destinationImage: to) }; out["\(name) \(f)"] = numbers(to) }
+    }
+    return out
+}
+
+// MARK: Filters
+
+func texture(_ width: Int, _ height: Int, _ value: (Int, Int) -> Float) -> any MTLTexture {
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r32Float, width: width, height: height, mipmapped: false)
+    d.usage = [.shaderRead, .shaderWrite]; d.storageMode = .shared
+    let t = device.makeTexture(descriptor: d)!
+    var all: [Float] = []
+    for y in 0..<height { for x in 0..<width { all.append(value(x, y)) } }
+    t.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: &all, bytesPerRow: width * 4)
+    return t
+}
+func row(_ t: any MTLTexture, _ y: Int) -> [Double] {
+    var all = [Float](repeating: 0, count: t.width); t.getBytes(&all, bytesPerRow: t.width * 4, from: MTLRegionMake2D(0, y, t.width, 1), mipmapLevel: 0); return all.map(Double.init)
+}
+func filters() -> Section {
+    var out = Section()
+    // A blur shows its own shape around one bright pixel
+    for sigma in [0.5, 1, 1.5, 2, 3, 5, 10, 20] as [Float] {
+        let n = 129, from = texture(n, n) { $0 == 64 && $1 == 64 ? 10000 : 0 }, to = texture(n, n) { _, _ in 0 }
+        run { MPSImageGaussianBlur(device: device, sigma: sigma).encode(commandBuffer: $0, sourceTexture: from, destinationTexture: to) }
+        out["blur \(sigma)"] = row(to, 64)
+    }
+    let wild = texture(7, 7) { x, y in Float((x * 7 + y * y * 5) % 11) / 10 }
+    let all: [(String, MPSUnaryImageKernel)] = [
+        ("box 3x5", MPSImageBox(device: device, kernelWidth: 3, kernelHeight: 5)), ("tent 3x3", MPSImageTent(device: device, kernelWidth: 3, kernelHeight: 3)), ("tent 5x5", MPSImageTent(device: device, kernelWidth: 5, kernelHeight: 5)),
+        ("median 3", MPSImageMedian(device: device, kernelDiameter: 3)), ("largest 3x3", MPSImageAreaMax(device: device, kernelWidth: 3, kernelHeight: 3)), ("smallest 3x3", MPSImageAreaMin(device: device, kernelWidth: 3, kernelHeight: 3)),
+        ("sobel", MPSImageSobel(device: device)), ("laplacian", MPSImageLaplacian(device: device)), ("integral", MPSImageIntegral(device: device)),
+        ("convolution 3x1", MPSImageConvolution(device: device, kernelWidth: 3, kernelHeight: 1, weights: [1, 2, 4]))]
+    for (name, f) in all { for (edge, mode) in [("zero", MPSImageEdgeMode.zero), ("clamp", .clamp)] {
+        if f is MPSImageMedian, mode == .zero { continue }
+        f.edgeMode = mode; let to = texture(7, 7) { _, _ in 0 }; run { f.encode(commandBuffer: $0, sourceTexture: wild, destinationTexture: to) }
+        out["\(name), \(edge)"] = (0..<7).flatMap { row(to, $0) }
+    } }
+    for (name, f) in [("bilinear", MPSImageBilinearScale(device: device)), ("lanczos", MPSImageLanczosScale(device: device))] as [(String, MPSImageScale)] { for n in [4, 10, 14] {
+        let to = texture(n, n) { _, _ in 0 }; run { f.encode(commandBuffer: $0, sourceTexture: wild, destinationTexture: to) }
+        out["\(name), 7 to \(n)"] = (0..<n).flatMap { row(to, $0) }
+    } }
+    return out
+}
+
+/// The same with 16-bit numbers, which every device can read between pixels
+func smooth(_ width: Int, _ height: Int, _ value: (Int, Int) -> Float) -> any MTLTexture {
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: width, height: height, mipmapped: false)
+    d.usage = [.shaderRead, .shaderWrite]; d.storageMode = .shared
+    let t = device.makeTexture(descriptor: d)!
+    var all: [Float16] = []
+    for y in 0..<height { for x in 0..<width { all.append(Float16(value(x, y))) } }
+    t.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: &all, bytesPerRow: width * 2)
+    return t
+}
+func smoothRow(_ t: any MTLTexture, _ y: Int) -> [Double] {
+    var all = [Float16](repeating: 0, count: t.width); t.getBytes(&all, bytesPerRow: t.width * 2, from: MTLRegionMake2D(0, y, t.width, 1), mipmapLevel: 0); return all.map { Double($0) }
+}
+func whole(_ t: any MTLTexture) -> [Double] { (0..<t.height).flatMap { row(t, $0) } }
+func scaling() -> Section {
+    var out = Section()
+    let wild = smooth(7, 7) { x, y in Float((x * 7 + y * y * 5) % 11) / 10 }
+    for (name, f) in [("bilinear", MPSImageBilinearScale(device: device)), ("lanczos", MPSImageLanczosScale(device: device))] as [(String, MPSImageScale)] { for n in [4, 7, 10, 14] {
+        out[name + " edge"] = [Double(f.edgeMode.rawValue)]
+        for (edge, mode) in [("zero", MPSImageEdgeMode.zero), ("clamp", .clamp)] {
+            f.edgeMode = mode; let to = smooth(n, n) { _, _ in 0 }; run { f.encode(commandBuffer: $0, sourceTexture: wild, destinationTexture: to) }
+            out["\(name), 7 to \(n), \(edge)"] = (0..<n).flatMap { smoothRow(to, $0) }
+        }
+    } }
+    for sigma in [0.6, 0.7, 0.8, 0.9, 1, 3, 10, 20] as [Float] {
+        let from = smooth(129, 129) { $0 == 64 && $1 == 64 ? 10000 : 0 }, to = smooth(129, 129) { _, _ in 0 }
+        run { MPSImageGaussianBlur(device: device, sigma: sigma).encode(commandBuffer: $0, sourceTexture: from, destinationTexture: to) }
+        out["blur \(sigma)"] = smoothRow(to, 64)
+    }
+    return out
+}
+func lookup() -> Section {
+    var out = Section()
+    func apply(_ name: String, _ f: MPSUnaryImageKernel, _ from: any MTLTexture, _ w: Int, _ h: Int) { let to = texture(w, h) { _, _ in 0 }; run { f.encode(commandBuffer: $0, sourceTexture: from, destinationTexture: to) }; out[name] = whole(to); save(out) }
+    let ramp = texture(7, 5) { x, y in Float((x * 7 + y * y * 5) % 11) / 10 }
+    apply("row sum", MPSImageReduceRowSum(device: device), ramp, 1, 5); apply("column mean", MPSImageReduceColumnMean(device: device), ramp, 7, 1)
+    apply("distance", MPSImageEuclideanDistanceTransform(device: device), texture(9, 7) { ($0, $1) == (2, 3) || ($0, $1) == (8, 0) ? 1 : 0 }, 9, 7)
+    apply("distance, nothing there", MPSImageEuclideanDistanceTransform(device: device), texture(3, 3) { _, _ in 0 }, 3, 3)
+    let canny = MPSImageCanny(device: device), square = texture(24, 24) { (6..<18).contains($0) && (6..<18).contains($1) ? 1 : 0 }
+    out["canny settings"] = [Double(canny.sigma), Double(canny.lowThreshold), Double(canny.highThreshold), canny.useFastMode ? 1 : 0, Double(canny.edgeMode.rawValue)] + (0..<3).map { Double(canny.colorTransform[$0]) }
+    for fast in [true, false] { canny.useFastMode = fast; apply("canny, fast \(fast)", canny, square, 24, 24) }
+    let guide = texture(9, 9) { x, y in Float((x * 3 + y * 5) % 7) / 7 }, mask = texture(9, 9) { x, y in Float((x * x + y * 2) % 5) / 5 }, a = texture(9, 9) { _, _ in 0 }, b = texture(9, 9) { _, _ in 0 }, guided = MPSImageGuidedFilter(device: device, kernelDiameter: 3)
+    out["guided settings"] = [Double(guided.epsilon), Double(guided.reconstructScale), Double(guided.reconstructOffset)]; guided.epsilon = 0.01
+    run { guided.encodeRegression(commandBuffer: $0, source: mask, guidance: guide, weights: nil, destinationCoefficientsA: a, destinationCoefficientsB: b) }
+    out["guided slopes"] = whole(a); out["guided heights"] = whole(b)
+    return out
+}
+func matrices() -> Section {
+    var out = Section()
+    func make(_ rows: Int, _ columns: Int, _ v: [Float] = [], _ type: MPSDataType = .float32) -> MPSMatrix {
+        let bytes = MPSMatrixDescriptor.rowBytes(forColumns: columns, dataType: type), m = MPSMatrix(device: device, descriptor: MPSMatrixDescriptor(rows: rows, columns: columns, rowBytes: bytes, dataType: type))
+        for i in v.indices { m.data.contents().storeBytes(of: v[i], toByteOffset: i / columns * bytes + i % columns * 4, as: Float.self) }
+        return m
+    }
+    func floats(_ m: MPSMatrix) -> [Double] { (0..<m.rows * m.columns).map { Double(m.data.contents().load(fromByteOffset: $0 / m.columns * m.rowBytes + $0 % m.columns * 4, as: Float.self)) } }
+    func wholes(_ m: MPSMatrix) -> [Double] { (0..<m.rows * m.columns).map { Double(m.data.contents().load(fromByteOffset: $0 / m.columns * m.rowBytes + $0 % m.columns * 4, as: UInt32.self)) } }
+    let a = make(3, 3, [2, 1, 1, 4, 3, 3, 8, 7, 9]), lu = make(3, 3), pivots = make(1, 3, [], .uInt32), info = device.makeBuffer(length: 4, options: .storageModeShared)!
+    run { MPSMatrixDecompositionLU(device: device, rows: 3, columns: 3).encode(commandBuffer: $0, sourceMatrix: a, resultMatrix: lu, pivotIndices: pivots, info: info) }
+    out["lu"] = floats(lu); out["lu pivots"] = wholes(pivots); out["lu status"] = [Double(info.contents().load(as: Int32.self))]
+    let s = make(3, 3, [4, 12, -16, 12, 37, -43, -16, -43, 98])
+    for lower in [true, false] { let l = make(3, 3); run { MPSMatrixDecompositionCholesky(device: device, lower: lower, order: 3).encode(commandBuffer: $0, sourceMatrix: s, resultMatrix: l, status: info) }; out["cholesky, lower \(lower)"] = floats(l) }
+    let index = make(2, 2, [], .uInt32), best = make(2, 2); run { MPSMatrixFindTopK(device: device, numberOfTopKValues: 2).encode(commandBuffer: $0, inputMatrix: make(2, 4, [3, 9, 1, 7, 5, 5, 8, 0]), resultIndexMatrix: index, resultValueMatrix: best) }
+    out["top"] = floats(best); out["top places"] = wholes(index); save(out)
+    for seed in [0, 5] {
+        let p = make(1, 16, [], .uInt32), q = make(1, 16, [], .uInt32), r = make(1, 16), t = make(1, 16)
+        let normal = MPSMatrixRandomDistributionDescriptor.normalDistributionDescriptor(withMean: 0, standardDeviation: 1), even = MPSMatrixRandomDistributionDescriptor.uniformDistributionDescriptor(withMinimum: 0, maximum: 1)
+        run {
+            MPSMatrixRandomPhilox(device: device, destinationDataType: .uInt32, seed: seed).encode(commandBuffer: $0, destinationMatrix: p); MPSMatrixRandomMTGP32(device: device, destinationDataType: .uInt32, seed: seed).encode(commandBuffer: $0, destinationMatrix: q)
+            MPSMatrixRandomPhilox(device: device, destinationDataType: .float32, seed: seed, distributionDescriptor: even).encode(commandBuffer: $0, destinationMatrix: r); MPSMatrixRandomPhilox(device: device, destinationDataType: .float32, seed: seed, distributionDescriptor: normal).encode(commandBuffer: $0, destinationMatrix: t)
+        }
+        out["philox \(seed)"] = wholes(p); out["mtgp32 \(seed)"] = wholes(q); out["philox \(seed), even"] = floats(r); out["philox \(seed), normal"] = floats(t); save(out)
+    }
+    return out
+}
+/// Every point, normal, texture coordinate and triangle of small shapes
+func shapes() -> Section {
+    var out = Section()
+    let a = MTKMeshBufferAllocator(device: device)
+    func add(_ name: String, _ m: MDLMesh) {
+        let v = m.vertexAttributeData(forAttributeNamed: MDLVertexAttributePosition, as: .float3)!
+        out[name + ", points"] = (0..<m.vertexCount).flatMap { i in (0..<3).map { Double((v.dataStart + i * v.stride).loadUnaligned(fromByteOffset: $0 * 4, as: Float.self)) } }
+        if let v = m.vertexAttributeData(forAttributeNamed: MDLVertexAttributeNormal, as: .float3) { out[name + ", normals"] = (0..<m.vertexCount).flatMap { i in (0..<3).map { Double((v.dataStart + i * v.stride).loadUnaligned(fromByteOffset: $0 * 4, as: Float.self)) } } }
+        if let v = m.vertexAttributeData(forAttributeNamed: MDLVertexAttributeTextureCoordinate, as: .float2) { out[name + ", places in a picture"] = (0..<m.vertexCount).flatMap { i in (0..<2).map { Double((v.dataStart + i * v.stride).loadUnaligned(fromByteOffset: $0 * 4, as: Float.self)) } } }
+        for (k, s) in (m.submeshes as! [MDLSubmesh]).enumerated() {
+            let map = s.indexBuffer(asIndexType: .uInt32).map(), p = map.bytes
+            out["\(name), triangles \(k)"] = withExtendedLifetime(map) { (0..<s.indexCount).map { Double(p.loadUnaligned(fromByteOffset: $0 * 4, as: UInt32.self)) } }
+        }
+        save(out)
+    }
+    add("box", MDLMesh(boxWithExtent: [2, 4, 6], segments: [1, 1, 2], inwardNormals: false, geometryType: .triangles, allocator: a)); add("sphere", MDLMesh(sphereWithExtent: [2, 4, 6], segments: [4, 3], inwardNormals: false, geometryType: .triangles, allocator: a))
+    add("cylinder", MDLMesh(cylinderWithExtent: [2, 4, 6], segments: [4, 2], inwardNormals: false, topCap: true, bottomCap: true, geometryType: .triangles, allocator: a)); add("cylinder, open", MDLMesh(cylinderWithExtent: [2, 4, 6], segments: [4, 2], inwardNormals: false, topCap: false, bottomCap: false, geometryType: .triangles, allocator: a))
+    add("cone", MDLMesh(coneWithExtent: [2, 4, 6], segments: [4, 2], inwardNormals: false, cap: true, geometryType: .triangles, allocator: a)); add("capsule", MDLMesh(capsuleWithExtent: [2, 6, 2], cylinderSegments: [4, 2], hemisphereSegments: 2, inwardNormals: false, geometryType: .triangles, allocator: a))
+    add("hemisphere", MDLMesh(hemisphereWithExtent: [2, 4, 6], segments: [4, 2], inwardNormals: false, cap: true, geometryType: .triangles, allocator: a)); add("icosahedron", MDLMesh(icosahedronWithExtent: [2, 2, 2], inwardNormals: false, geometryType: .triangles, allocator: a))
+    // Seen from the inside, other counts, and a sheet
+    add("box, inside", MDLMesh(boxWithExtent: [2, 4, 6], segments: [2, 3, 1], inwardNormals: true, geometryType: .triangles, allocator: a)); add("sphere, inside", MDLMesh(sphereWithExtent: [2, 4, 6], segments: [3, 4], inwardNormals: true, geometryType: .triangles, allocator: a))
+    add("cylinder, inside", MDLMesh(cylinderWithExtent: [2, 4, 6], segments: [3, 1], inwardNormals: true, topCap: true, bottomCap: false, geometryType: .triangles, allocator: a)); add("cone, inside", MDLMesh(coneWithExtent: [2, 4, 6], segments: [3, 1], inwardNormals: true, cap: false, geometryType: .triangles, allocator: a))
+    add("capsule, inside", MDLMesh(capsuleWithExtent: [2, 6, 2], cylinderSegments: [3, 1], hemisphereSegments: 3, inwardNormals: true, geometryType: .triangles, allocator: a)); add("hemisphere, open", MDLMesh(hemisphereWithExtent: [2, 4, 6], segments: [3, 3], inwardNormals: false, cap: false, geometryType: .triangles, allocator: a))
+    add("sheet", MDLMesh(planeWithExtent: [2, 4, 0], segments: [2, 3], geometryType: .triangles, allocator: a)); add("icosahedron, inside", MDLMesh(icosahedronWithExtent: [2, 2, 2], inwardNormals: true, geometryType: .triangles, allocator: a))
+    // What the sizes above leave open: they give the same share to a side and to its caps
+    for (name, e) in [("round", SIMD3<Float>(1, 5, 1)), ("flat", [3, 1, 2])] {
+        add("cone, \(name)", MDLMesh(coneWithExtent: e, segments: [3, 3], inwardNormals: false, cap: false, geometryType: .triangles, allocator: a)); add("cylinder, \(name)", MDLMesh(cylinderWithExtent: e, segments: [3, 1], inwardNormals: false, topCap: true, bottomCap: true, geometryType: .triangles, allocator: a))
+        add("capsule, \(name)", MDLMesh(capsuleWithExtent: e, cylinderSegments: [3, 1], hemisphereSegments: 2, inwardNormals: false, geometryType: .triangles, allocator: a))
+    }
+    for cap in [false, true] { for h in [2, 3, 4] { add("hemisphere, \(h) rows, cap \(cap)", MDLMesh(hemisphereWithExtent: [1, 1, 1], segments: [3, UInt32(h)], inwardNormals: false, cap: cap, geometryType: .triangles, allocator: a)) } }
+    add("floor", MDLMesh(planeWithExtent: [2, 0, 4], segments: [2, 1], geometryType: .triangles, allocator: a)); add("wall", MDLMesh(planeWithExtent: [0, 2, 4], segments: [2, 1], geometryType: .triangles, allocator: a)); add("one side", MDLMesh.newPlane(withDimensions: [2, 4], segments: [1, 2], geometryType: .triangles, allocator: a))
+    for (name, g) in [("quads", MDLGeometryType.quads), ("lines", .lines)] {
+        add("box, \(name)", MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: false, geometryType: g, allocator: a)); add("sheet, \(name)", MDLMesh(planeWithExtent: [1, 1, 0], segments: [2, 1], geometryType: g, allocator: a))
+    }
+    add("sphere, lines", MDLMesh(sphereWithExtent: [1, 1, 1], segments: [3, 2], inwardNormals: false, geometryType: .lines, allocator: a))  // no quads: Model I/O stops the app
+    for (name, g) in [("lines", MDLGeometryType.lines), ("quads", .quads)] { add("cylinder, \(name)", MDLMesh(cylinderWithExtent: [1, 1, 1], segments: [3, 1], inwardNormals: false, topCap: true, bottomCap: false, geometryType: g, allocator: a)) }
+    return out
+}
+
+// MARK: The device, memory and other frameworks
+
+func about() -> Section {
+    func b(_ v: Bool) -> [Double] { [v ? 1 : 0] }
+    var out: Section = ["performance shaders": b(MPSSupportsMTLDevice(device)), "rate maps": b(device.supportsRasterizationRateMap(layerCount: 1)), "sparse tile": [Double(device.sparseTileSizeInBytes)],
+        "sample places settable": b(device.areProgrammableSamplePositionsSupported), "raster order groups": b(device.areRasterOrderGroupsSupported), "barycentric": b(device.supportsShaderBarycentricCoordinates), "32-bit filtering": b(device.supports32BitFloatFiltering),
+        "32-bit samples": b(device.supports32BitMSAA), "query lod": b(device.supportsQueryTextureLOD), "raytracing": b(device.supportsRaytracing), "function pointers": b(device.supportsFunctionPointers), "dynamic libraries": b(device.supportsDynamicLibraries),
+        "bc textures": b(device.supportsBCTextureCompression), "argument buffers": [Double(device.argumentBuffersSupport.rawValue)], "read write textures": [Double(device.readWriteTextureSupport.rawValue)], "unified memory": b(device.hasUnifiedMemory),
+        "threads per threadgroup": [device.maxThreadsPerThreadgroup.width, device.maxThreadsPerThreadgroup.height, device.maxThreadsPerThreadgroup.depth].map(Double.init), "threadgroup memory": [Double(device.maxThreadgroupMemoryLength)], "longest buffer": [Double(device.maxBufferLength)]]
+    for n in [1, 2, 4, 8] { out["\(n) samples"] = b(device.supportsTextureSampleCount(n)); if device.supportsTextureSampleCount(n) { out["places of \(n) samples"] = device.getDefaultSamplePositions(sampleCount: n).flatMap { [Double($0.x), Double($0.y)] } } }
+    for (name, f) in [("apple1", MTLGPUFamily.apple1), ("apple2", .apple2), ("apple3", .apple3), ("apple4", .apple4), ("apple5", .apple5), ("apple6", .apple6), ("apple7", .apple7), ("apple8", .apple8), ("common1", .common1), ("common2", .common2), ("common3", .common3), ("metal3", .metal3)] { out["family " + name] = b(device.supportsFamily(f)) }
+    for (name, f) in [("rgba8", MTLPixelFormat.rgba8Unorm), ("r8", .r8Unorm), ("rgba32", .rgba32Float)] { out["alignment " + name] = [Double(device.minimumLinearTextureAlignment(for: f)), Double(device.minimumTextureBufferAlignment(for: f))] }
+    return out
+}
+func memory() -> Section {
+    var out = Section()
+    for h in [1, 2, 3, 8, 9, 16, 17, 100] { var b: CVPixelBuffer?; CVPixelBufferCreate(nil, 64, h, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, nil, &b); if let b { out["420f, 64 x \(h)"] = [Double(CVPixelBufferGetBytesPerRow(b)), Double(CVPixelBufferGetDataSize(b))] } }
+    for w in [1, 5, 17, 100, 393, 1000] {
+        let s = IOSurface(properties: [.width: w, .height: 3, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA])!; out["surface \(w)"] = [Double(s.bytesPerRow), Double(s.allocationSize), Double(s.planeCount)]
+        for (kind, format) in [("bgra", kCVPixelFormatType_32BGRA), ("420f", kCVPixelFormatType_420YpCbCr8BiPlanarFullRange), ("gray", kCVPixelFormatType_OneComponent8)] { for shared in [false, true] {
+            var b: CVPixelBuffer?
+            CVPixelBufferCreate(nil, w, 3, format, shared ? [kCVPixelBufferIOSurfacePropertiesKey: [String: Any]()] as CFDictionary : nil, &b)
+            guard let b else { continue }
+            out["buffer \(kind) \(w)" + (shared ? " on a surface" : "")] = [Double(CVPixelBufferGetBytesPerRow(b)), Double(CVPixelBufferGetDataSize(b))] + (0..<CVPixelBufferGetPlaneCount(b)).map { Double(CVPixelBufferGetBytesPerRowOfPlane(b, $0)) }
+        } }
+    }
+    out["alignment"] = [kIOSurfaceBytesPerRow, kIOSurfaceAllocSize, kIOSurfacePlaneOffset, kIOSurfaceWidth].map { Double(IOSurfaceGetPropertyAlignment($0)) }
+    out["largest"] = [kIOSurfaceBytesPerRow, kIOSurfaceWidth, kIOSurfaceHeight].map { Double(IOSurfaceGetPropertyMaximum($0)) }
+    return out
+}
+func pictures() -> Section {
+    // Rows of a texture are 1, 2 and 3. Which one does Core Image draw first?
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 3, mipmapped: false); d.usage = [.shaderRead, .shaderWrite]
+    let t = device.makeTexture(descriptor: d)!, context = CIContext(mtlDevice: device, options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
+    var bytes: [UInt8] = [10, 0, 0, 255, 20, 0, 0, 255, 30, 0, 0, 255]; t.replace(region: MTLRegionMake2D(0, 0, 1, 3), mipmapLevel: 0, withBytes: &bytes, bytesPerRow: 4)
+    let picture = CIImage(mtlTexture: t, options: [.colorSpace: NSNull()])!
+    var out = Section(), back = [UInt8](repeating: 0, count: 12)
+    context.render(picture, toBitmap: &back, rowBytes: 4, bounds: picture.extent, format: .RGBA8, colorSpace: nil); out["texture to bitmap"] = stride(from: 0, to: 12, by: 4).map { Double(back[$0]) }
+    let u = device.makeTexture(descriptor: d)!; run { context.render(picture, to: u, commandBuffer: $0, bounds: picture.extent, colorSpace: CGColorSpaceCreateDeviceRGB()) }
+    u.getBytes(&back, bytesPerRow: 4, from: MTLRegionMake2D(0, 0, 1, 3), mipmapLevel: 0); out["texture to texture"] = stride(from: 0, to: 12, by: 4).map { Double(back[$0]) }
+    return out
+}
+func models() -> Section {
+    var out = Section()
+    let a = MTKMeshBufferAllocator(device: device)
+    func add(_ name: String, _ m: MDLMesh) {
+        let b = m.boundingBox; out[name] = [Double(m.vertexCount), Double((m.submeshes?.firstObject as? MDLSubmesh)?.indexCount ?? 0)] + [b.minBounds.x, b.minBounds.y, b.minBounds.z, b.maxBounds.x, b.maxBounds.y, b.maxBounds.z].map(Double.init)
+    }
+    add("box", MDLMesh(boxWithExtent: [2, 4, 6], segments: [1, 2, 3], inwardNormals: false, geometryType: .triangles, allocator: a)); add("sphere", MDLMesh(sphereWithExtent: [2, 4, 6], segments: [8, 6], inwardNormals: false, geometryType: .triangles, allocator: a))
+    add("plane", MDLMesh(planeWithExtent: [2, 4, 0], segments: [2, 3], geometryType: .triangles, allocator: a)); add("cylinder", MDLMesh(cylinderWithExtent: [2, 4, 6], segments: [8, 3], inwardNormals: false, topCap: true, bottomCap: true, geometryType: .triangles, allocator: a))
+    add("cone", MDLMesh(coneWithExtent: [2, 4, 6], segments: [8, 3], inwardNormals: false, cap: true, geometryType: .triangles, allocator: a)); add("capsule", MDLMesh(capsuleWithExtent: [2, 6, 2], cylinderSegments: [8, 3], hemisphereSegments: 4, inwardNormals: false, geometryType: .triangles, allocator: a))
+    return out
+}
+
+// MARK: More of a network's kernels
+
+/// The picture that most of these start from: 3 wide, 2 high, 2 channels
+let small: [Float] = [1, -1, 2, 5, 3, 0, 4, 4, 0, 2, 8, 6]
+func start() -> MPSImage { image(3, 2, 2) { small[($1 * 3 + $0) * 2 + $2] } }
+func result(_ body: (any MTLCommandBuffer) -> MPSImage) -> [Double] { var r: MPSImage!; run { r = body($0) }; return [Double(r.featureChannels), Double(r.numberOfImages)] + numbers(r) }
+func folding() -> Section {
+    var out = Section()
+    let all: [(String, MPSNNReduceUnary)] = [("row min", MPSNNReduceRowMin(device: device)), ("row max", MPSNNReduceRowMax(device: device)), ("row mean", MPSNNReduceRowMean(device: device)), ("row sum", MPSNNReduceRowSum(device: device)),
+        ("column min", MPSNNReduceColumnMin(device: device)), ("column max", MPSNNReduceColumnMax(device: device)), ("column mean", MPSNNReduceColumnMean(device: device)), ("column sum", MPSNNReduceColumnSum(device: device)),
+        ("channels min", MPSNNReduceFeatureChannelsMin(device: device)), ("channels max", MPSNNReduceFeatureChannelsMax(device: device)), ("channels mean", MPSNNReduceFeatureChannelsMean(device: device)), ("channels sum", MPSNNReduceFeatureChannelsSum(device: device)),
+        ("channels where min", MPSNNReduceFeatureChannelsArgumentMin(device: device)), ("channels where max", MPSNNReduceFeatureChannelsArgumentMax(device: device))]
+    for (name, k) in all {
+        k.destinationImageAllocator = MPSImage.defaultAllocator()
+        out[name] = result { k.encode(commandBuffer: $0, sourceImage: start()) }
+        let six = image(2, 2, 6) { x, y, c in Float((x * 5 + y * 3 + c * 7) % 11) - 4 }
+        out[name + ", six channels"] = result { k.encode(commandBuffer: $0, sourceImage: six) }; save(out)
+    }
+    return out
+}
+func foldingPart() -> Section {
+    var out = Section()
+    for (name, k) in [("row", MPSNNReduceRowSum(device: device) as MPSNNReduceUnary), ("column", MPSNNReduceColumnSum(device: device)), ("channels", MPSNNReduceFeatureChannelsSum(device: device))] {
+        k.destinationImageAllocator = MPSImage.defaultAllocator(); k.clipRectSource = MTLRegion(origin: MTLOrigin(x: 1, y: 1, z: 0), size: MTLSize(width: 2, height: 1, depth: 1))
+        out[name] = result { k.encode(commandBuffer: $0, sourceImage: start()) }; save(out)
+    }
+    return out
+}
+func padding(_ edge: MPSImageEdgeMode) -> Section {
+    var out = Section(); let from = image(3, 2) { x, y, _ in Float(1 + x + y * 3) }
+    for n in [1, 2] {
+        let k = MPSNNPad(device: device, paddingSizeBefore: MPSImageCoordinate(x: n, y: 0, channel: 0), paddingSizeAfter: MPSImageCoordinate(x: 1, y: n, channel: 0))
+        k.edgeMode = edge; k.fillValue = 9; k.destinationImageAllocator = MPSImage.defaultAllocator()
+        out["\(n)"] = result { k.encode(commandBuffer: $0, sourceImage: from) }; save(out)
+    }
+    let k = MPSNNPad(device: device, paddingSizeBefore: MPSImageCoordinate(x: 0, y: 0, channel: 4), paddingSizeAfter: MPSImageCoordinate(x: 0, y: 0, channel: 4))
+    k.edgeMode = edge; k.fillValue = 9; k.destinationImageAllocator = MPSImage.defaultAllocator()
+    out["channels"] = result { k.encode(commandBuffer: $0, sourceImage: image(1, 1, 4) { Float($2 + 1) }) }
+    return out
+}
+func reshaping() -> Section {
+    var out = Section(); let k = MPSNNReshape(device: device); k.destinationImageAllocator = MPSImage.defaultAllocator()
+    for (w, h, c) in [(1, 3, 4), (6, 2, 1), (1, 1, 12), (2, 3, 2)] { out["\(w) x \(h) x \(c)"] = result { k.encode(commandBuffer: $0, sourceImage: start(), reshapedWidth: w, reshapedHeight: h, reshapedFeatureChannels: c) }; save(out) }
+    return out
+}
+func resizing() -> Section {
+    var out = Section(); let from = image(4, 3) { x, y, _ in Float(x * x + y * 10) }
+    for align in [false, true] { for (w, h) in [(8, 6), (7, 5), (2, 2), (3, 7), (1, 1)] where !align || w > 1 {  // Apple's one pixel with aligned corners is not a number
+        let k = MPSNNResizeBilinear(device: device, resizeWidth: w, resizeHeight: h, alignCorners: align); k.destinationImageAllocator = MPSImage.defaultAllocator()
+        out["\(w) x \(h), corners \(align)"] = result { k.encode(commandBuffer: $0, sourceImage: from) }; save(out)
+    } }
+    return out
+}
+func regions() -> Section {
+    var out = Section(); let from = image(5, 3) { x, y, _ in Float(x * x + y * 100) }
+    for (name, x, y, w, h) in [("all", 0.0, 0.0, 1.0, 1.0), ("part", 0.25, 0.5, 0.5, 0.5), ("in pixels", 1, 1, 3, 1), ("outside", -0.5, 0, 2, 1)] {
+        let r = [MPSRegion(origin: MPSOrigin(x: x, y: y, z: 0), size: MPSSize(width: w, height: h, depth: 1))]
+        for (rw, rh) in [(3, 2), (5, 3)] {
+            let k = MPSNNCropAndResizeBilinear(device: device, resizeWidth: rw, resizeHeight: rh, numberOfRegions: 1, regions: r), to = image(rw, rh)
+            run { k.encode(commandBuffer: $0, sourceImage: from, destinationImage: to) }; out["\(name), \(rw) x \(rh)"] = numbers(to); save(out)
+        }
+    }
+    return out
+}
+func comparing() -> Section {
+    var out = Section(); let a = image(5, 1) { x, _, _ in [0, 1, 2, 1.05, 0.9][x] }, one = image(5, 1) { _, _, _ in 1 }
+    for (name, t) in [("equal", MPSNNComparisonType.equal), ("not equal", .notEqual), ("less", .less), ("less or equal", .lessOrEqual), ("greater", .greater), ("greater or equal", .greaterOrEqual)] { for near: Float in [0, 0.07] {
+        let k = MPSNNCompare(device: device), to = image(5, 1); k.comparisonType = t; k.threshold = near
+        run { k.encode(commandBuffer: $0, primaryImage: a, secondaryImage: one, destinationImage: to) }; out["\(name), \(near)"] = numbers(to); save(out)
+    } }
+    return out
+}
+func gram() -> Section {
+    let k = MPSNNGramMatrixCalculation(device: device, alpha: 0.5); k.destinationImageAllocator = MPSImage.defaultAllocator()
+    return ["two channels": result { k.encode(commandBuffer: $0, sourceImage: start()) }, "six": result { k.encode(commandBuffer: $0, sourceImage: image(3, 2, 6) { Float($0 + 2 * $1 - $2) }) }]
+}
+final class Groups: NSObject, MPSCNNGroupNormalizationDataSource {
+    let numberOfFeatureChannels = 8, two = UnsafeMutablePointer<Float>.allocate(capacity: 8), one = UnsafeMutablePointer<Float>.allocate(capacity: 8); var numberOfGroups: Int
+    init(_ n: Int) { numberOfGroups = n; for i in 0..<8 { two[i] = Float(2 + i); one[i] = 1 } }
+    required init?(coder: NSCoder) { nil }
+    func gamma() -> UnsafeMutablePointer<Float>? { two }
+    func beta() -> UnsafeMutablePointer<Float>? { one }
+    func label() -> String? { "groups" }
+    func copy(with zone: NSZone? = nil) -> Any { self }
+}
+func groups() -> Section {
+    var out = Section(); let from = image(3, 2, 8) { Float(($0 * 7 + $1 * 5 + $2 * 3) % 13) }
+    for n in [1, 2, 4] { let k = MPSCNNGroupNormalization(device: device, dataSource: Groups(n)), to = image(3, 2, 8); run { k.encode(commandBuffer: $0, sourceImage: from, destinationImage: to) }; out["\(n)"] = numbers(to); save(out) }
+    return out
+}
+func grid() -> Section {
+    var out = Section(); let from = image(4, 3) { x, y, _ in Float(x * x + y * 10) }
+    for whole in [false, true] { for (name, f) in [("nothing", { _, _, _ in 0 } as (Int, Int, Int) -> Float), ("half", { _, _, _ in 0.5 }), ("one to the right", { $2 == 0 ? 1 : 0 }), ("place", { $2 == 0 ? Float($0) : Float($1) })] {
+        let k = MPSNNGridSample(device: device), to = image(4, 3); k.useGridValueAsInputCoordinate = whole
+        run { k.encode(commandBuffer: $0, primaryImage: from, secondaryImage: image(4, 3, 2, f), destinationImage: to) }; out["\(name), \(whole)"] = numbers(to); save(out)
+    } }
+    return out
+}
+func weighted() -> Section {
+    var out = Section(); let from = image(2, 2, 4) { Float(1 + $0 + $1 * 2 + $2 * 4) }, w = image(2, 2, 4) { $2 == 1 ? 0 : Float($0 + $1 + $2) }
+    for (name, k) in [("mean", MPSNNReduceFeatureChannelsAndWeightsMean(device: device) as MPSNNReduceBinary), ("sum", MPSNNReduceFeatureChannelsAndWeightsSum(device: device)), ("sum by weights", MPSNNReduceFeatureChannelsAndWeightsSum(device: device, doWeightedSumByNonZeroWeights: true))] {
+        k.destinationImageAllocator = MPSImage.defaultAllocator(); out[name] = result { k.encode(commandBuffer: $0, primaryImage: from, secondaryImage: w) }; save(out)
+    }
+    return out
+}
+func defaults() -> Section {
+    let i = MPSNNImageNode(handle: nil), e = MPSCNNNeuronExponentialNode(source: i), l = MPSCNNNeuronLogarithmNode(source: i), p = MPSCNNNeuronPowerNode(source: i), s = MPSCNNSpatialNormalizationNode(source: i), c = MPSCNNLocalContrastNormalizationNode(source: i), d = MPSCNNDropoutNode(source: i), pool = MPSCNNDilatedPoolingMaxNode(source: i, filterSize: 3)
+    let m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 2), g = MPSNDArrayGather(device: device), t = MPSNDArrayStridedSlice(device: device).strides.dimensions, compare = MPSNNCompare(device: device)
+    return ["exponential": [e.a, e.b, e.c].map(Double.init), "logarithm": [l.a, l.b, l.c].map(Double.init), "power": [p.a, p.b, p.c].map(Double.init), "spatial": [Double(s.kernelWidth), Double(s.kernelHeight), Double(s.alpha), Double(s.beta), Double(s.delta)],
+            "contrast": [Double(c.kernelWidth), Double(c.kernelHeight)] + [c.alpha, c.beta, c.delta, c.p0, c.pm, c.ps].map(Double.init), "dropout": [Double(d.keepProbability), Double(d.seed), Double(d.maskStrideInPixels.width), Double(d.maskStrideInPixels.depth)], "dilated": [Double(pool.dilationRateX), Double(pool.dilationRateY)],
+            "matrices": [m.alpha, m.beta], "gather": [Double(g.axis)], "strides": [Double(t.0), Double(t.1), Double(t.15)], "compare": [Double(compare.comparisonType.rawValue), Double(compare.threshold)]]
+}
+
+// MARK: Arrays
+
+func array(_ shape: [Int], _ type: MPSDataType = .float32, _ value: (Int) -> Int = { $0 + 1 }) -> MPSNDArray {
+    let a = MPSNDArray(device: device, descriptor: MPSNDArrayDescriptor(dataType: type, shape: shape.map { NSNumber(value: $0) })), n = shape.reduce(1, *)
+    if type == .int32 { var v = (0..<n).map { Int32(value($0)) }; a.writeBytes(&v, strideBytes: nil) } else { var v = (0..<n).map { Float(value($0)) }; a.writeBytes(&v, strideBytes: nil) }
+    return a
+}
+/// The number of dimensions, their lengths from 0 on, and what is inside
+func numbers(_ a: MPSNDArray?) -> [Double] {
+    guard let a else { return [-1] }
+    let sizes = (0..<a.numberOfDimensions).map { a.length(ofDimension: $0) }; var v = [Float](repeating: 0, count: sizes.reduce(1, *)); a.readBytes(&v, strideBytes: nil)
+    return [Double(sizes.count)] + sizes.map(Double.init) + v.map(Double.init)
+}
+func arrays() -> Section {
+    var out = Section(); let a = array([2, 3, 4])
+    out["whole"] = numbers(a); out["shape"] = a.descriptor().getShape().map(\.doubleValue); out["scalar"] = numbers(MPSNDArray(device: device, scalar: 2.5)); out["beyond"] = [Double(a.length(ofDimension: 7))]
+    for (name, change) in [("turned", { $0.transposeDimension(0, withDimension: 1) }), ("cut", { $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 2)) }),
+        ("cut, then turned", { $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 2)); $0.transposeDimension(0, withDimension: 1) }),
+        ("turned, then cut", { $0.transposeDimension(0, withDimension: 1); $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 2)) }),
+        ("cut twice", { $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 3)); $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 1)) }),
+        ("turned twice", { $0.transposeDimension(0, withDimension: 1); $0.transposeDimension(1, withDimension: 2) })] as [(String, (MPSNDArrayDescriptor) -> Void)] {
+        let d = a.descriptor(); change(d); let order = d.dimensionOrder()
+        out[name + ", description"] = d.getShape().map(\.doubleValue) + (0..<3).map { Double(order[$0]) } + (0..<3).flatMap { let r = d.sliceRange(forDimension: $0); return [Double(r.start), Double(r.length)] }; save(out)
+        out[name] = numbers(a.arrayView(with: d)); save(out)
+    }
+    return out
+}
+func arrayShapes() -> Section {
+    var out = Section(); let odd = array([2, 3]), even = array([2, 4]), k = MPSNDArrayIdentity(device: device)
+    for (name, a, shape) in [("odd rows", odd, [3, 2]), ("even rows", even, [4, 2]), ("odd, one line", odd, [6]), ("even, three", even, [2, 2, 2])] {
+        run { out[name + ", kernel"] = [k.reshape(with: $0, sourceArray: a, shape: shape.map { NSNumber(value: $0) }, destinationArray: nil) == nil ? 0 : 1] }
+        var r: MPSNDArray?; run { r = k.reshape(with: $0, sourceArray: a, shape: shape.map { NSNumber(value: $0) }, destinationArray: nil) }; out[name] = numbers(r); save(out)
+    }
+    return out
+}
+func arrayMemory() -> Section {
+    var out = Section()
+    for (name, type) in [("float32", MPSDataType.float32), ("float16", .float16), ("uInt8", .uInt8)] { for shape in [[1], [3], [2, 3], [2, 4], [5, 17]] { for tight in [false, true] {
+        let d = MPSNDArrayDescriptor(dataType: type, shape: shape.map { NSNumber(value: $0) }); d.preferPackedRows = tight; out["\(name) \(shape), packed \(tight)"] = [Double(MPSNDArray(device: device, descriptor: d).resourceSize())]
+    } } }
+    return out
+}
+func arrayBuffer() -> Section {
+    var out = Section(); let b = device.makeBuffer(length: 1024, options: .storageModeShared)!; for i in 0..<256 { b.contents().storeBytes(of: Float(i), toByteOffset: i * 4, as: Float.self) }
+    for tight in [true, false] { let d = MPSNDArrayDescriptor(dataType: .float32, shape: [2, 3]); d.preferPackedRows = tight; out["packed \(tight)"] = numbers(MPSNDArray(buffer: b, offset: 0, descriptor: d)); save(out) }
+    return out
+}
+func arrayMath() -> Section {
+    var out = Section(); let a = array([2, 3]), b = array([3, 2]), m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 2); m.destinationArrayAllocator = MPSNDArray.defaultAllocator()
+    func add(_ name: String, _ body: (any MTLCommandBuffer) -> MPSNDArray) { var r: MPSNDArray!; run { r = body($0) }; out[name] = numbers(r); save(out) }
+    add("matrices") { m.encode(to: $0, sourceArrays: [a, b]) }; add("several") { m.encode(to: $0, sourceArrays: [array([2, 2, 3]), array([2, 3, 2])]) }; add("one repeated") { m.encode(to: $0, sourceArrays: [array([2, 2, 3]), b]) }
+    let s = MPSNDArrayStridedSlice(device: device); s.destinationArrayAllocator = MPSNDArray.defaultAllocator(); s.strides.dimensions = (2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1); add("every second") { s.encode(to: $0, sourceArray: array([2, 5])) }
+    let g = MPSNDArrayGather(device: device); g.destinationArrayAllocator = MPSNDArray.defaultAllocator(); for axis in [0, 1] { g.axis = axis; add("gather, axis \(axis)") { g.encode(to: $0, primarySourceArray: array([2, 3, 4]), secondarySourceArray: array([2], .int32) { 1 - $0 }) } }
+    return out
+}
+func arraySums() -> Section {
+    let m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 3); m.destinationArrayAllocator = MPSNDArray.defaultAllocator(); m.alpha = 2; m.beta = 10; var r: MPSNDArray!
+    run { r = m.encode(to: $0, sourceArrays: [array([2, 3]), array([3, 2]), array([2, 2])]) }; return ["and a third": numbers(r)]
+}
+
+let sections: [(String, () -> Section)] = [("about", about), ("memory", memory), ("pictures", pictures), ("filters", filters), ("scaling", scaling), ("lookup", lookup), ("matrices", matrices), ("transposed", transposed), ("transposed-same", { transposed(.sizeSame) }),
+    ("transposed-full", { transposed(.sizeFull) }), ("transposed-valid", { transposed([]) }), ("padding", padding), ("upsampling", upsampling), ("models", models), ("shapes", shapes), ("folding", folding), ("folding-part", foldingPart), ("pad-zero", { padding(.zero) }), ("pad-clamp", { padding(.clamp) }), ("pad-constant", { padding(.constant) }),
+    ("pad-mirror", { padding(.mirror) }), ("pad-mirror-edge", { padding(.mirrorWithEdge) }), ("reshaping", reshaping), ("resizing", resizing), ("regions", regions), ("comparing", comparing), ("gram", gram), ("groups", groups), ("grid", grid), ("weighted", weighted),
+    ("defaults", defaults), ("arrays", arrays), ("array-shapes", arrayShapes), ("array-memory", arrayMemory), ("array-buffer", arrayBuffer), ("array-math", arrayMath), ("array-sums", arraySums)]
+nonisolated(unsafe) var current = ""
+/// What is there so far, in case Metal stops the app
+func save(_ all: Section) {
+    let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    try! JSONSerialization.data(withJSONObject: all, options: [.sortedKeys, .prettyPrinted]).write(to: folder.appendingPathComponent("metal-probe-\(current).json"))
+}
+
+@main final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let text = UITextView(), page = UIViewController(), only = UserDefaults.standard.string(forKey: "section")
+        text.isEditable = false; text.font = .monospacedSystemFont(ofSize: 10, weight: .regular); text.text = "Metal, in numbers\n"
+        for (name, section) in sections where only == nil || only == name {
+            current = name
+            let all = section(); save(all)
+            text.text += "\(name): \(all.count) entries\n"
+        }
+        text.text += "done"
+        page.view = text
+        window = UIWindow(frame: UIScreen.main.bounds); window?.rootViewController = page; window?.makeKeyAndVisible()
+        return true
+    }
+}

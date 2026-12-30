@@ -388,7 +388,7 @@ static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval
   int i = 0;
   for (CAPropertyAnimation *p in g.animations) {
     SIMKey k;
-    if (![p isKindOfClass:[CAPropertyAnimation class]] || !KeyNamed(PathOf(p), &k) || k.key == SR_KEY_PATH) continue;
+    if (![p isKindOfClass:[CAPropertyAnimation class]] || (!KeyNamed(PathOf(p), &k) && !FilterKey(self, PathOf(p), &k)) || k.key == SR_KEY_PATH) continue;
     SrLayerProperty whole = Whole(k.key);
     double v[kMax];
     int n = sr_layer_get(self.srLayer, whole, v, kMax);

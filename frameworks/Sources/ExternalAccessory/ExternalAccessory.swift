@@ -13,6 +13,7 @@ open class EAAccessoryManager: NSObject, @unchecked Sendable {
   open func registerForLocalNotifications() {  }
   open func unregisterForLocalNotifications() {  }
   open func showBluetoothAccessoryPicker(withNameFilter: NSPredicate? = nil, completion: (((any Error)?) -> Void)? = nil) { completion?(_unavailable()) }
+  open func showBluetoothAccessoryPicker(withNameFilter: NSPredicate? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in showBluetoothAccessoryPicker(withNameFilter: withNameFilter, completion: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public typealias EABluetoothAccessoryPickerCompletion = ((any Error)?) -> Void
 public struct EABluetoothAccessoryPickerError: CustomNSError, Hashable, Sendable {

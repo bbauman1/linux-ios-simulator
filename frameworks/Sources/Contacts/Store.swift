@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 
 public enum CNEntityType: Int, Sendable { case contacts }
 public enum CNAuthorizationStatus: Int, Sendable { case notDetermined, restricted, denied, authorized, limited }
@@ -100,17 +101,21 @@ open class CNContactStore: NSObject, @unchecked Sendable {
     public override init() {}
     open class func authorizationStatus(for type: CNEntityType) -> CNAuthorizationStatus { Book.lock.withLock { Book.status } }
 
-    /// The person agrees, unless SIM_CONTACTS is "deny" or "limited". The answer is kept, as on a device.
+    /// The user is asked once, and the answer is kept. With SIM_CONTACTS "allow", "deny" or "limited" that is the answer, without a question.
     open func requestAccess(for type: CNEntityType, completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
-        let status: CNAuthorizationStatus = Book.lock.withLock {
-            if Book.status == .notDetermined {
-                let setting = ProcessInfo.processInfo.environment["SIM_CONTACTS"]
-                try? FileManager.default.createDirectory(at: Book.folder, withIntermediateDirectories: true)
-                try? Data((setting == "deny" ? "denied" : setting == "limited" ? "limited" : "authorized").utf8).write(to: Book.allowed)
+        let finish: @Sendable (String?) -> Void = { answer in
+            let status: CNAuthorizationStatus = Book.lock.withLock {
+                if let answer {
+                    try? FileManager.default.createDirectory(at: Book.folder, withIntermediateDirectories: true)
+                    try? Data(answer.utf8).write(to: Book.allowed)
+                }
+                return Book.status
             }
-            return Book.status
+            DispatchQueue.global().async { status == .denied ? completionHandler(false, CNError(.authorizationDenied)) : completionHandler(true, nil) }
         }
-        DispatchQueue.global().async { status == .denied ? completionHandler(false, CNError(.authorizationDenied)) : completionHandler(true, nil) }
+        guard Book.lock.withLock({ Book.status }) == .notDetermined else { return finish(nil) }
+        if let setting = ProcessInfo.processInfo.environment["SIM_CONTACTS"] { return finish(setting == "deny" ? "denied" : setting == "limited" ? "limited" : "authorized") }
+        simulatorAsk(forAccessTo: "contacts", purposes: ["NSContactsUsageDescription"], title: "“\(simulatorAppName)” Would Like to Access Your Contacts", allow: "Continue") { finish($0 ? "authorized" : "denied") }
     }
     @discardableResult
     open func requestAccess(for type: CNEntityType) async throws -> Bool {

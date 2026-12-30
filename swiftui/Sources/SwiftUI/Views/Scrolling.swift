@@ -185,7 +185,7 @@ final class ScrollItem: UnaryItem {
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
         let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height) + aligned(content, in: rect.size)
         var inner = context.moved(by: area.origin)
-        inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y + collapsed, width: rect.width, height: rect.height - collapsed), position: position, limit: limit, axes: axes, isRightToLeft: isRightToLeft, move: setOffset)
+        inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y + collapsed, width: rect.width, height: rect.height - collapsed), position: position, limit: limit, axes: axes, isRightToLeft: isRightToLeft, move: observer == nil ? setOffset : { memory.animates(from: position, to: $0); setOffset($0) })
         let corner = CGPoint(x: context.origin.x + rect.minX, y: context.origin.y + rect.minY + collapsed)
         let seen = CGSize(width: rect.width, height: rect.height - collapsed)
         (inner.spaces[ScrollSpace.any], inner.spaceSizes[ScrollSpace.any]) = (corner, seen)
@@ -251,7 +251,7 @@ extension ScrollItem {
         new = CGPoint(x: axes.contains(.horizontal) ? min(max(new.x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(new.y, 0), limit.y) : 0)
         guard new != now else { return nil }
         // The first layout starts there. Later the content moves, so that an animation can show it.
-        host.scheduleAfterLayout { [setOffset, transaction] in withTransaction(transaction) { setOffset(new) } }
+        host.scheduleAfterLayout { [setOffset, transaction, memory] in withTransaction(transaction) { memory.animates(from: now, to: new); setOffset(new) } }
         return transaction.animation == nil ? new : nil
     }
     private func aligned(_ content: CGSize, in size: CGSize) -> CGPoint {
@@ -412,7 +412,12 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     }
 }
 /// Where a section's rows end in the window. Set while placing them, before the header is placed.
-final class SectionExtent { nonisolated(unsafe) var bottom = CGFloat.infinity; nonisolated init() {} }
+final class SectionExtent {
+    nonisolated(unsafe) var bottom = CGFloat.infinity
+    /// For asking the lazy container around the header.
+    let section: Int?
+    nonisolated init(section: Int? = nil) { self.section = section }
+}
 final class SectionExtentItem: UnaryItem {
     let extent: SectionExtent
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) { self.extent = extent; super.init(base, id: id, env: env) }
@@ -442,7 +447,8 @@ final class PinnedItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var frame = rect
         if let top = context.scrollTop {
-            frame.origin.y = max(rect.minY, min(top - context.origin.y, extent.bottom - context.origin.y - rect.height))
+            let bottom = extent.section.flatMap { context.sectionEnd?($0) } ?? extent.bottom
+            frame.origin.y = max(rect.minY, min(top - context.origin.y, bottom - context.origin.y - rect.height))
         }
         var node = RenderNode(id: id, frame: frame)
         node.children = base.render(in: node.bounds, p, context.moved(by: frame.origin))

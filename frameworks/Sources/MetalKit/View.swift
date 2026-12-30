@@ -105,4 +105,12 @@ open class MTKView: UIView {
     }
     return d
   }
+  /// The same for Metal 4
+  open var currentMTL4RenderPassDescriptor: MTL4RenderPassDescriptor? {
+    guard let from = currentRenderPassDescriptor else { return nil }
+    let d = MTL4RenderPassDescriptor()
+    d.colorAttachments[0] = from.colorAttachments[0]; d.depthAttachment = from.depthAttachment; d.stencilAttachment = from.stencilAttachment
+    return d
+  }
+  open var residencySet: any MTLResidencySet { metal.residencySet }
 }
