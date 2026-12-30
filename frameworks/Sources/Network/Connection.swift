@@ -95,6 +95,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     private var untried: [(family: Int32, bytes: [UInt8])] = [], timer: DispatchWorkItem?
     private var outgoing: [(data: Data, sent: Int, closes: Bool, completion: SendCompletion)] = []
     private var wanted: [(least: Int, most: Int, message: Bool, completion: Receiver)] = []
+    private var early: [(data: Data, sent: Int, closes: Bool, completion: SendCompletion)] = [], tls: TLSClient?, isSecure = false  // with TLS, `early` waits for the handshake
     private var buffer = Data(), datagrams: [Data] = [], ended: NWError??
 
     public init(to endpoint: NWEndpoint, using parameters: NWParameters) { self.endpoint = endpoint; self.parameters = parameters }
@@ -142,7 +143,11 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     private func connect() {
         if state == .cancelled { return }
         become(.preparing)
-        if parameters.usesTLS { return fail(.tls(-9800)) }
+        tls = nil; isSecure = false
+        if let options = parameters.tlsOptions {  // never in the clear: without OpenSSL, or with UDP, it fails
+            guard !parameters.isDatagram, fd < 0, let client = TLSClient(options, endpoint) else { return fail(.tls(-9800)) }
+            tls = client
+        }
         if fd >= 0 { return connected() }
         do { untried = try Addresses(endpoint, parameters.isDatagram ? datagramType : streamType).list } catch { return become(.waiting(error as? NWError ?? .posix(.EIO))) }
         let limit = (parameters.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options)?.connectionTimeout ?? 0
@@ -175,30 +180,65 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
         if code == 0 { connected() } else { next(.last(code)) }
     }
     private func arm() {
-        let reads = !wanted.isEmpty && ended == nil
+        let reads = (!wanted.isEmpty || tls != nil && !isSecure) && ended == nil
         if isOpen, reads || sendIsBlocked { watch?.arm(read: reads, write: sendIsBlocked) }
     }
     private func connected() {
-        timer?.cancel()
         var new = NWPath.current()
         new.localEndpoint = address(of: fd, peer: false).flatMap(Network.endpoint); new.remoteEndpoint = address(of: fd, peer: true).flatMap(Network.endpoint)
         let path = new
         lock.withLock { self.path = path }
         if watch == nil { watch = Poller.shared.watch(fd, work) { self.ready() } }
         isOpen = true
+        if tls != nil { shakeHands(); return arm() }
+        ready(path)
+    }
+    private func shakeHands() {
+        guard let tls else { return }
+        let result = tls.handshake()
+        let answer = tls.drain()
+        if !answer.isEmpty { outgoing.append((answer, 0, false, .idempotent)); write() }  // also the alert that tells why it failed
+        switch result {
+        case nil: return
+        case .failure(let error): fail(error)
+        case .success:
+            guard isOpen, let path = currentPath else { return }
+            isSecure = true
+            let items = early
+            early = []
+            for item in items { queue(item) }
+            ready(path)
+        }
+    }
+    private func queue(_ item: (data: Data, sent: Int, closes: Bool, completion: SendCompletion)) {
+        var item = item
+        if let tls {
+            guard isSecure else { return early.append(item) }
+            guard var bytes = item.data.isEmpty ? Data() : tls.encrypt(item.data) else { return fail(.tls(-9800)) }
+            if item.closes { bytes += tls.finish() }
+            item.data = bytes
+        }
+        outgoing.append(item)
+    }
+    public func metadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? {
+        work.sync { definition === NWProtocolTLS.definition && isSecure ? tls?.metadata : nil }
+    }
+    private func ready(_ path: NWPath) {
+        timer?.cancel()
         tell { [self] in pathUpdateHandler?(path); viabilityUpdateHandler?(true) }
         become(.ready)
         write(); deliver(); arm()
     }
     private func closeSocket() {
         if let watch { watch.close() } else if fd >= 0 { close(fd) }
+        if tls != nil, !isSecure { outgoing = [] }
         watch = nil; fd = -1; isOpen = false; sendIsBlocked = false
     }
     private func fail(_ error: NWError) { become(.failed(error)); stop(error) }
     private func stop(_ error: NWError) {
         timer?.cancel(); closeSocket()
-        let sends = outgoing, receives = wanted
-        outgoing = []; wanted = []; ended = .some(error)
+        let sends = outgoing + early, receives = wanted
+        outgoing = []; early = []; wanted = []; ended = .some(error)
         for item in sends { if case .contentProcessed(let done) = item.completion { tell { done(error) } } }
         for item in receives { tell { item.completion(nil, nil, false, error) } }
     }
@@ -206,6 +246,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     public func cancel() {
         work.async { [self] in
             if state == .cancelled { return }
+            if isSecure, isOpen, outgoing.isEmpty, let tls { outgoing.append((tls.finish(), 0, false, .idempotent)); write() }
             stop(.posix(.ECANCELED)); become(.cancelled)
             tell { [self] in lock.withLock { onState = nil; onPath = nil; onViable = nil; onBetter = nil } }
         }
@@ -219,7 +260,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     public func send(content: Data?, contentContext: ContentContext = .defaultMessage, isComplete: Bool = true, completion: SendCompletion) {
         work.async { [self] in
             if case .some(let error) = ended, !isOpen, let error { if case .contentProcessed(let done) = completion { tell { done(error) } }; return }
-            outgoing.append((content ?? Data(), 0, contentContext.isFinal && isComplete, completion))
+            queue((content ?? Data(), 0, contentContext.isFinal && isComplete, completion))
             write(); arm()
         }
     }
@@ -257,9 +298,20 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     private func read() {
         var chunk = [UInt8](repeating: 0, count: 65536)
         // Reading stops once there is enough for whoever asked, so that a fast sender is held back.
-        while isOpen, ended == nil, !wanted.isEmpty {
+        while isOpen, ended == nil, !wanted.isEmpty || tls != nil && !isSecure {
             let n = recv(fd, &chunk, chunk.count, 0)
-            if n > 0 || n == 0 && parameters.isDatagram { if parameters.isDatagram { datagrams.append(Data(chunk[..<n])) } else { buffer.append(contentsOf: chunk[..<n]) } }
+            if n > 0, let tls {
+                chunk.withUnsafeBytes { tls.feed(UnsafeRawBufferPointer(rebasing: $0[..<n])) }
+                if !isSecure { shakeHands(); if !isSecure { continue } }
+                do {
+                    let (data, isOver) = try tls.read()
+                    buffer.append(data)
+                    if isOver { ended = .some(nil) }
+                } catch { return fail(error as? NWError ?? .tls(-9800)) }
+                let answer = tls.drain()
+                if !answer.isEmpty { outgoing.append((answer, 0, false, .idempotent)); write() }
+            } else if n == 0, tls != nil, !isSecure { return fail(.tls(-9806)) }
+            else if n > 0 || n == 0 && parameters.isDatagram { if parameters.isDatagram { datagrams.append(Data(chunk[..<n])) } else { buffer.append(contentsOf: chunk[..<n]) } }
             else if n == 0 { ended = .some(nil) }
             else if errno == EINTR { continue }
             else if errno == EAGAIN { break }
