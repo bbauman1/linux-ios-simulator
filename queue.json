@@ -83,6 +83,13 @@
    "sha": "5db7096acf0bc774ed8b9d83a52fc90a15e63165",
    "title": "Music players: keep added songs, follow a chosen entry, stop at one that can't play",
    "since": 1798644903.548075
+  },
+  {
+   "pr": 445,
+   "branch": "viewer/clear-failures",
+   "sha": "7bd03c8f080aa9d678363bde350fe3b540974db1",
+   "title": "Say what to do when an app doesn't build",
+   "since": 1798645048.7157345
   }
  ],
  "refused": {},
