@@ -239,7 +239,11 @@ def failures(queue):
 
 def pointless(queue, run):
     left = still(queue, run)
-    return not left or run["kind"] == "train" and any(set(bad) <= set(left) for bad in failures(queue))
+    if not left: return True
+    if run["kind"] != "train": return False
+    if any(set(bad) <= set(left) for bad in failures(queue)): return True
+    # When a shorter train lands, two longer ones can be left with the same pull requests. The one that started first goes on.
+    return any(other["kind"] == "train" and (other["since"], other["by"]) < (run["since"], run["by"]) and still(queue, other) == left for other in live(queue))
 
 def choose(queue, own):
     """The next thing for this machine to test: its kind and its entries. None if there is nothing."""

@@ -141,7 +141,7 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear;
+  BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
 }
@@ -176,6 +176,25 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   CALayer *l = self;
   while (l->_superlayer) l = l->_superlayer;
   return l.simIsScreenRoot;
+}
+// Tells a tree's layers that they came on the screen or left it. As measured on iOS 27.2: at once, children first, hidden ones too, and
+// not while actions are off. Only layers that could have an answer are asked.
+- (void)simTellOrder:(BOOL)on {
+  const BOOL changed = _ordered != on;
+  _ordered = on;
+  if (_subs.count) for (CALayer *l in [_subs copy]) if (l->_superlayer == self) [l simTellOrder:on];
+  if (!changed || _ordered != on || CATransaction.disableActions) return;
+  static IMP plain, none, view; static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    plain = [CALayer instanceMethodForSelector:@selector(actionForKey:)];
+    none = [CALayer methodForSelector:@selector(defaultActionForKey:)];
+    view = [NSClassFromString(@"UIView") instanceMethodForSelector:@selector(actionForLayer:forKey:)];
+  });
+  NSObject *d = (NSObject *)self.delegate;
+  if (!self.actions && [self methodForSelector:@selector(actionForKey:)] == plain && [[self class] methodForSelector:@selector(defaultActionForKey:)] == none &&
+      (![d respondsToSelector:@selector(actionForLayer:forKey:)] || [d methodForSelector:@selector(actionForLayer:forKey:)] == view)) return;
+  NSString *key = on ? kCAOnOrderIn : kCAOnOrderOut;
+  [[self actionForKey:key] runActionForKey:key object:self arguments:nil];
 }
 - (void)simCancelTree {
   [self removeAllAnimations];
@@ -415,6 +434,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   keep->_superlayer = self;
   sr_layer_insert(_sr, keep->_sr, (int32_t)i);
   [_simFilterSources hideIn:self];
+  if (keep->_ordered != self.simOnScreen) [keep simTellOrder:!keep->_ordered];
   // A layout that adds new layers each time would otherwise go on and on.
   if (!_isLayingOut) [self setNeedsLayout];
 }
@@ -442,10 +462,14 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   CALayer *parent = _superlayer;
   if (!parent) return;
   // Measured: a layer that is put somewhere else before the next frame goes on with its animations.
-  if (self.simOnScreen) SIMAfterLayout(^{ if (!self.simOnScreen) [self simCancelTree]; });
+  // One that is taken out of a tree that has just left the screen isn't reached from there any more.
+  static int leaving;
+  if ((leaving && NSThread.isMainThread) || self.simOnScreen) { leaving++; SIMAfterLayout(^{ leaving--; if (!self.simOnScreen) [self simCancelTree]; }); }
   _superlayer = nil;
   sr_layer_remove_from_parent(_sr);
-  [parent->_subs removeObjectIdenticalTo:self];
+  CALayer *me = self;
+  [parent->_subs removeObjectIdenticalTo:me];
+  if (me->_ordered) [me simTellOrder:NO];
 }
 
 #pragma mark Geometry

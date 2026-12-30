@@ -1120,7 +1120,7 @@ struct SrContext : SrObject {
         switch (p.getBlendMode_or(SkBlendMode::kSrcOver)) {
         case SkBlendMode::kClear: case SkBlendMode::kSrc: case SkBlendMode::kSrcIn: case SkBlendMode::kSrcOut:
         case SkBlendMode::kDstIn: case SkBlendMode::kDstATop: case SkBlendMode::kModulate: return true;
-        default: return p.getImageFilter() && !p.getImageFilter()->canComputeFastBounds();
+        default: return p.getImageFilter() && !is_shader(p.getImageFilter()) && !p.getImageFilter()->canComputeFastBounds();  // a shader effect knows its bounds
         }
     }
     void begin_group(const SkPaint &p) {
