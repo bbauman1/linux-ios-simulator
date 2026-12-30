@@ -37,7 +37,7 @@ let original = "_simBase_"
 
 let removed: Set<String> = ["objc", "objcMembers", "nonobjc", "IBAction", "IBOutlet", "IBInspectable", "IBDesignable", "IBSegueAction", "GKInspectable"]
 
-let uikitNames: Set<String> = ["NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow",
+let uikitNames: Set<String> = ["colorLiteral", "imageLiteral", "NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow",
   "keyboardType", "textContentType"]  // modifiers with types of UIKit
 
 func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }

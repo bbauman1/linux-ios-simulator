@@ -536,9 +536,9 @@ extension UILabel {
 @MainActor open class MKPinAnnotationView: MKAnnotationView {
   open var pinTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var animatesDrop = false
-  public static func redPinColor() -> UIColor { .systemRed }
-  public static func greenPinColor() -> UIColor { .systemGreen }
-  public static func purplePinColor() -> UIColor { .systemPurple }
+  nonisolated public static func redPinColor() -> UIColor { .systemRed }
+  nonisolated public static func greenPinColor() -> UIColor { .systemGreen }
+  nonisolated public static func purplePinColor() -> UIColor { .systemPurple }
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
     bounds = CGRect(x: 0, y: 0, width: 16, height: 34)

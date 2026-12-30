@@ -70,8 +70,8 @@ public struct ShieldSettings: @unchecked Sendable {
 }
 extension ShieldSettings { public enum ActivityCategoryPolicy<Activity>: Sendable, Equatable {
   case none
-  case all(except: Set<Token<Activity>>)
-  case specific(Set<ActivityCategoryToken>, except: Set<Token<Activity>>)
+  case all(except: Set<Token<Activity>> = [])
+  case specific(Set<ActivityCategoryToken>, except: Set<Token<Activity>> = [])
 } }
 public struct SiriSettings: @unchecked Sendable {
   public var denySiri: Bool? = nil
@@ -135,8 +135,8 @@ public struct WebContentSettings: @unchecked Sendable {
   init() {}
 }
 extension WebContentSettings { public enum FilterPolicy: Sendable, Equatable {
-  case all(except: Set<WebDomain>)
-  case auto(Set<WebDomain>, except: Set<WebDomain>)
+  case all(except: Set<WebDomain> = [])
+  case auto(Set<WebDomain>, except: Set<WebDomain> = [])
   case none
   case specific(Set<WebDomain>)
 } }

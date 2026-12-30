@@ -14,6 +14,13 @@ import Foundation
 @_exported import CoreGraphics
 
 extension Path {
+    /// Rounds the corner at `tangent1End`, on the way from the current point to `tangent2End`.
+    public mutating func addArc(tangent1End: CGPoint, tangent2End: CGPoint, radius: CGFloat, transform: CGAffineTransform = .identity) {
+        var path = cgPath.mutableCopy() ?? CGMutablePath()
+        if path.isEmpty { path = CGMutablePath(); path.move(to: tangent1End) }
+        path.addArc(tangent1End: tangent1End, tangent2End: tangent2End, radius: radius, transform: transform)
+        self = Path(path)
+    }
     public init(_ path: CGPath) {
         self.init()
         path.applyWithBlock {

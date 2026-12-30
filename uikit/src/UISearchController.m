@@ -387,6 +387,8 @@
 
 @implementation UISearchController
 - (instancetype)init { return [self initWithSearchResultsController:nil]; }
+- (BOOL)dimsBackgroundDuringPresentation { return _obscuresBackgroundDuringPresentation; }
+- (void)setDimsBackgroundDuringPresentation:(BOOL)d { _obscuresBackgroundDuringPresentation = d; }
 - (instancetype)initWithSearchResultsController:(UIViewController *)c {
   if ((self = [super init])) {
     _searchResultsController = c;

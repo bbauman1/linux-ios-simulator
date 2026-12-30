@@ -2,6 +2,10 @@ public enum SCNMovabilityHint: Int, Sendable { case fixed, movable }
 
 open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open var name: String?
+  private var kept: [String: Any] = [:]
+  /// Nodes keep any value under any name. The names of their own properties don't change the properties.
+  open func setValue(_ value: Any?, forKey key: String) { kept[key] = value }
+  open func value(forKey key: String) -> Any? { kept[key] }
   open var geometry: SCNGeometry? { didSet { Changes.note() } }
   open var light: SCNLight? { didSet { Changes.note() } }
   open var camera: SCNCamera? { didSet { Changes.note() } }

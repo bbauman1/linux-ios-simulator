@@ -145,7 +145,7 @@ public enum ToolSteps {
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
         ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue("].contains { text.contains($0) }
-            || text.contains(#/\b(UI|CI)[A-Z]|\.(keyboardType|textContentType)\(/#)
+            || text.contains(#/\b(UI|CI|CA)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#)
             // Foundation for Linux refuses this in async functions
             || text.contains("Timer.scheduledTimer(")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.

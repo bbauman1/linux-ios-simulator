@@ -27,14 +27,20 @@ import Foundation
     var places: [AnyHashable: (rect: CGRect, viewport: ScrollViewport?)] = [:]
     /// In which layout each place was noted.
     private var layouts: [AnyHashable: Int] = [:]
+    private var depths: [AnyHashable: Int] = [:]
+    /// How many views with an id are around the one being drawn.
+    static var depth = 0
     /// Lazy containers know where the rows are that were not drawn.
     private var containers: [ObjectIdentifier: (AnyHashable, _ building: Bool) -> Place?] = [:]
     weak var host: ViewHost?, outer: ScrollPlaces?
     nonisolated init() {}
     func record(_ key: AnyHashable, _ rect: CGRect, _ context: RenderContext) {
         host = context.host
-        places[key] = (rect, context.viewport)
-        layouts[key] = context.host.layoutCount
+        // Of several views with the same id the outermost counts: a page, not a mark in a page's chart. Then the first.
+        if layouts[key] != context.host.layoutCount || Self.depth < depths[key] ?? 0 {
+            places[key] = (rect, context.viewport)
+            (layouts[key], depths[key]) = (context.host.layoutCount, Self.depth)
+        }
         outer?.record(key, rect, context)
     }
     func find(in item: LazyLinesItem, _ memory: LazyMemory, _ context: RenderContext, _ rect: CGRect) {
@@ -71,6 +77,8 @@ final class ScrollPlaceItem: UnaryItem {
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, places: ScrollPlaces, key: AnyHashable) { (self.places, self.key) = (places, key); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         places.record(key, rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context)
+        ScrollPlaces.depth += 1
+        defer { ScrollPlaces.depth -= 1 }
         return super.render(in: rect, p, context)
     }
 }

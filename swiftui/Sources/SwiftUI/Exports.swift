@@ -1,3 +1,6 @@
+#if canImport(Accessibility)
+@_exported import Accessibility
+#endif
 @_exported import Combine
 @_exported import DeveloperToolsSupport
 @_exported import Foundation

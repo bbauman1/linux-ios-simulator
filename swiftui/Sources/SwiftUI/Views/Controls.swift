@@ -200,11 +200,14 @@ extension Stepper where Label == Text {
 
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
     let value: Double?, label: Label, currentValueLabel: CurrentValueLabel
-    var progress: Progress?
+    var progress: Progress?, timer: (range: ClosedRange<Date>, countsDown: Bool)?
     @Environment(\.progressViewStyle) private var style
     init(value: Double?, total: Double, label: Label, currentValueLabel: CurrentValueLabel) { (self.value, self.label, self.currentValueLabel) = (value.map { min(max($0 / total, 0), 1) }, label, currentValueLabel) }
     public init<V: BinaryFloatingPoint>(value: V?, total: V = 1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) { self.init(value: value.map { Double($0) }, total: Double(total), label: label(), currentValueLabel: currentValueLabel()) }
     public var body: some View {
+        if let timer { TimedProgress(range: timer.range, countsDown: timer.countsDown) { shown($0) } } else { shown(value) }
+    }
+    @ViewBuilder private func shown(_ value: Double?) -> some View {
         let configuration = ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
                                                            currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : StyleContent(view: AnyView(currentValueLabel)))
         if let progress { FollowedProgress(progress: progress) } else if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
@@ -235,6 +238,34 @@ struct ProgressBody: View {
                 configuration.label
             }
         }
+    }
+}
+/// The progress through a range of time.
+struct TimedProgress<Content: View>: View {
+    let range: ClosedRange<Date>, countsDown: Bool, content: (Double) -> Content
+    var body: some View {
+        TimelineView(.periodic(from: range.lowerBound, by: 0.25)) { context in
+            let whole = range.upperBound.timeIntervalSince(range.lowerBound), done = whole > 0 ? min(max(context.date.timeIntervalSince(range.lowerBound) / whole, 0), 1) : 1
+            content(countsDown ? 1 - done : done)
+        }
+    }
+}
+extension ProgressView where Label == EmptyView, CurrentValueLabel == EmptyView {
+    public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true) {
+        self.init(value: 0, total: 1, label: EmptyView(), currentValueLabel: EmptyView())
+        timer = (timerInterval, countsDown)
+    }
+}
+extension ProgressView where CurrentValueLabel == EmptyView {
+    public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> Label) {
+        self.init(value: 0, total: 1, label: label(), currentValueLabel: EmptyView())
+        timer = (timerInterval, countsDown)
+    }
+}
+extension ProgressView {
+    public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) {
+        self.init(value: 0, total: 1, label: label(), currentValueLabel: currentValueLabel())
+        timer = (timerInterval, countsDown)
     }
 }
 extension ProgressView where CurrentValueLabel == EmptyView {

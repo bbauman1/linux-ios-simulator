@@ -119,6 +119,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 }
 - (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; self.simTabItem.title = t; }
 - (void)viewDidLoad {}
+- (void)didReceiveMemoryWarning {}
 - (void)viewWillAppear:(BOOL)a {}
 - (void)viewIsAppearing:(BOOL)a {}
 - (void)viewDidAppear:(BOOL)a {}

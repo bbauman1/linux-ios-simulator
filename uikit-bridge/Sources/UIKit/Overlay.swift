@@ -72,6 +72,14 @@ extension IndexPath {
     public var item: Int { get { self[1] } set { self[1] = newValue } }
 }
 
+extension NSIndexPath {
+    public convenience init(row: Int, section: Int) { self.init(indexes: [section, row], length: 2) }
+    public convenience init(item: Int, section: Int) { self.init(indexes: [section, item], length: 2) }
+    public var section: Int { index(atPosition: 0) }
+    public var row: Int { index(atPosition: 1) }
+    public var item: Int { index(atPosition: 1) }
+}
+
 // MARK: Starting an app
 
 @preconcurrency @MainActor
@@ -110,4 +118,15 @@ extension NSValue {
     public var cgRectValue: CGRect { rectValue }
     public var cgPointValue: CGPoint { pointValue }
     public var cgSizeValue: CGSize { sizeValue }
+}
+
+public let MAXFLOAT: Float = .greatestFiniteMagnitude
+extension UIPointerEffect {
+    public static func highlight(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerHighlightEffect(preview: preview) }
+    public static func lift(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerLiftEffect(preview: preview) }
+    public static func hover(_ preview: UITargetedPreview, preferredTintMode: UIPointerEffect.TintMode = .overlay, prefersShadow: Bool = false, prefersScaledContent: Bool = true) -> UIPointerEffect {
+        let effect = UIPointerHoverEffect(preview: preview)
+        (effect.preferredTintMode, effect.prefersShadow, effect.prefersScaledContent) = (preferredTintMode, prefersShadow, prefersScaledContent)
+        return effect
+    }
 }

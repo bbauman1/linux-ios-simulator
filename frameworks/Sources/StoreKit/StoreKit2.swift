@@ -26,7 +26,15 @@ public struct Product: Identifiable, Hashable, Sendable {
     public static let consumable = Self(rawValue: "Consumable"), nonConsumable = Self(rawValue: "Non-Consumable"), nonRenewable = Self(rawValue: "Non-Renewing Subscription"), autoRenewable = Self(rawValue: "Auto-Renewable Subscription")
   }
   public struct SubscriptionPeriod: Hashable, Sendable {
-    public enum Unit: Hashable, Sendable { case day, week, month, year }
+    public enum Unit: Hashable, Sendable {
+      case day, week, month, year
+      public var localizedDescription: String { switch self { case .day: "Day"; case .week: "Week"; case .month: "Month"; case .year: "Year" } }
+      public func formatted(_ style: FormatStyle) -> String { style.format(self) }
+      /// The unit's name for text such as "$2.99/month".
+      public struct FormatStyle: Foundation.FormatStyle, Sendable {
+        public func format(_ unit: Unit) -> String { unit.localizedDescription.lowercased() }
+      }
+    }
     public let unit: Unit, value: Int
     public static let weekly = Self(unit: .week, value: 1), monthly = Self(unit: .month, value: 1), yearly = Self(unit: .year, value: 1)
     public static let everyThreeDays = Self(unit: .day, value: 3), everyTwoWeeks = Self(unit: .week, value: 2), everyTwoMonths = Self(unit: .month, value: 2), everyThreeMonths = Self(unit: .month, value: 3), everySixMonths = Self(unit: .month, value: 6)
@@ -131,7 +139,7 @@ public struct Product: Identifiable, Hashable, Sendable {
   public var displayPrice: String { price.formatted(priceFormatStyle) }
   public var priceFormatStyle: Decimal.FormatStyle.Currency { .currency(code: locale.currency?.identifier ?? "USD").locale(locale) }
   public var jsonRepresentation: Data { json(["id": id, "attributes": ["name": displayName, "description": ["standard": description], "kind": type.rawValue, "isFamilyShareable": isFamilyShareable, "offers": [["price": "\(price)", "currencyCode": locale.currency?.identifier ?? "USD"]]]]) }
-  public var subscriptionPeriodUnitFormatStyle: String { "" }
+  public var subscriptionPeriodUnitFormatStyle: SubscriptionPeriod.Unit.FormatStyle { .init() }
 
   public static func products<Identifiers: Collection>(for identifiers: Identifiers) async throws -> [Product] where Identifiers.Element == String {
     let wanted = Set(identifiers)
@@ -159,7 +167,8 @@ public struct Product: Identifiable, Hashable, Sendable {
 public struct Transaction: Identifiable, Hashable, Sendable {
   public enum OwnershipType: String, Sendable { case purchased = "PURCHASED", familyShared = "FAMILY_SHARED" }
   public struct RevocationReason: RawRepresentable, Hashable, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
-    public static let other = Self(rawValue: 0), developerIssue = Self(rawValue: 1) }
+    public static let other = Self(rawValue: 0), developerIssue = Self(rawValue: 1)
+    public var localizedDescription: String { self == .developerIssue ? "Developer Issue" : "Other" } }
   public let id: UInt64, originalID: UInt64, productID: String, subscriptionGroupID: String?, purchaseDate: Date, originalPurchaseDate: Date, expirationDate: Date?, purchasedQuantity: Int
   public let productType: Product.ProductType, appAccountToken: UUID?, revocationDate: Date?
   public var revocationReason: RevocationReason? { revocationDate == nil ? nil : .other }

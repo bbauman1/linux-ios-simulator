@@ -28,9 +28,12 @@ extension View {
 public struct PurchaseAction: Sendable {
   @MainActor @discardableResult public func callAsFunction(_ product: Product, options: Set<Product.PurchaseOption> = []) async throws -> Product.PurchaseResult { try await product.purchase(options: options) }
 }
+/// No message ever comes from the App Store here, so there is nothing to show.
+@MainActor public struct DisplayMessageAction: Sendable { nonisolated init() {}; public func callAsFunction(_ message: Message) throws {} }
 public struct RequestReviewAction: Sendable { @MainActor public func callAsFunction() { AppStore.requestReview(in: NSObject()) } }
 extension EnvironmentValues {
   public var purchase: PurchaseAction { PurchaseAction() }
+  public var displayStoreKitMessage: DisplayMessageAction { DisplayMessageAction() }
   public var requestReview: RequestReviewAction { RequestReviewAction() }
 }
 

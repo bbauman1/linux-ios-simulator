@@ -346,6 +346,8 @@ public let AVAssetExportPresetLowQuality = "AVAssetExportPresetLowQuality", AVAs
 public let AVAssetExportPresetHEVCHighestQuality = "AVAssetExportPresetHEVCHighestQuality", AVAssetExportPresetHEVC1920x1080 = "AVAssetExportPresetHEVC1920x1080"
 public let AVAssetExportPreset640x480 = "AVAssetExportPreset640x480", AVAssetExportPreset960x540 = "AVAssetExportPreset960x540", AVAssetExportPreset1280x720 = "AVAssetExportPreset1280x720", AVAssetExportPreset1920x1080 = "AVAssetExportPreset1920x1080", AVAssetExportPreset3840x2160 = "AVAssetExportPreset3840x2160"
 /// Writes a smaller or shorter copy of a video. HEVC presets give H.264 here.
+/// The name from before Swift had nested ones.
+public typealias AVAssetExportSessionStatus = AVAssetExportSession.Status
 open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   public enum Status: Int, Sendable { case unknown, waiting, exporting, completed, failed, cancelled }
   public let asset: AVAsset, presetName: String
