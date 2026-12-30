@@ -6,7 +6,10 @@ import UIKit
     var width = 0.0
     var connected = false
     override init() { super.init(); width = 7 }
-    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) { connected = true }
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        connected = true
+        (scene as? UIWindowScene)?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (scene: UIWindowScene, _) in print(scene.title ?? "") }
+    }
 }
 final class AppDelegate: UIResponder, UIApplicationDelegate, ObservableObject {
     @Published var name = "app"
