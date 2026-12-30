@@ -9,6 +9,7 @@
 #include "MetalDraw.h"
 extern "C" void *malloc(size_t);
 extern "C" void *calloc(size_t, size_t);
+extern "C" void *aligned_alloc(size_t, size_t);
 extern "C" void free(void *);
 
 namespace {
@@ -291,6 +292,102 @@ struct Raster {
       return float4{rgb.x, rgb.y, rgb.z, a.w};
     });
   }
+  static TMSpan part(const Triangle &t, int32_t x, int32_t y, int32_t n) {
+    const float dx = x + .5f - t.originX, dy = y + .5f - t.originY;
+    TMSpan span;
+    for (int k = 0; k < 3; k++) {
+      span.vertices[k] = t.vertices[k];
+      span.weight[k] = t.weight[k].at + t.weight[k].x * dx + t.weight[k].y * dy;
+      span.weightX[k] = t.weight[k].x, span.weightY[k] = t.weight[k].y;
+    }
+    span.z = t.z.at + t.z.x * dx + t.z.y * dy, span.zX = t.z.x, span.zY = t.z.y;
+    span.w = t.w.at + t.w.x * dx + t.w.y * dy, span.wX = t.w.x, span.wY = t.w.y;
+    span.x = x, span.y = y, span.count = n, span.front = t.front, span.primitive = t.primitive;
+    span.pointX = t.pointX, span.pointY = t.pointY, span.pointSize = t.pointSize;
+    span.sample = 0, span.layer = t.layer, span.before = nullptr;
+    return span;
+  }
+
+  // ---- Large pictures without sharp edges, such as clouds of color. There, some of the rows are enough, as in SwiftUI's shader
+  // effects (rendering/src/shader.cpp). Not for functions that look at a texture: a hairline in it could fall between two rows.
+  enum { Band = 32, Large = 256, Tried = 16 };
+  static bool Outside(const TMField &f, int deep = 0) {  // writes, or has a texture
+    if (f.access || f.type == 58) return true;
+    for (uint32_t i = 0; i < f.fieldCount; i++) if (deep > 4 || Outside(f.fields[i], deep + 1)) return true;
+    return false;
+  }
+  // Whether all that the function does is to give a color for 8-bit pixels, and nothing but that decides what they get
+  bool plain() const {
+    const TMFunction *f = d.fragment;
+    if (!Wide || !f || !f->more || f->targets != 1 || f->writesDepth || d.samples != 1 || d.depth[0] || d.stencil[0] || d.visible) return false;
+    const TMTarget &g = d.targets[0];
+    if (!g.planes[0].levels || g.blends || g.writes != 15 || (g.planes[0].format != 70 && g.planes[0].format != 80)) return false;
+    if (f->more->readsTargets || f->more->perSample || f->more->writesMask) return false;
+    for (uint32_t i = 0; i < f->more->parameterCount; i++) if (Outside(f->more->parameters[i].what)) return false;
+    return true;
+  }
+  bool colors(const Triangle &t, int32_t x, int32_t y, int32_t n, float *to) const {
+    float depths[128];
+    uint8_t live[128];
+    for (int32_t i = 0; i < n; i += 128) {
+      const int32_t m = Min(n - i, 128);
+      memset(live, 1, m);
+      const TMSpan span = part(t, x + i, y, m);
+      d.fragment->fragment(d.fragmentArguments, &span, to + (size_t)i * 4, depths, live);
+      for (int k = 0; k < m; k++) if (!live[k]) return false;
+    }
+    return true;
+  }
+  // Whether numbers some rows apart go on in a nearly straight line, so that the rows between are known to a fraction of a level.
+  TM_WIDE static bool InLine(const float *__restrict a, const float *__restrict b, const float *__restrict c, int n) {
+    int off = 0;
+    for (int i = 0; i < n; i++) {
+      const float v = a[i] - 2 * b[i] + c[i];
+      off |= (int)!(v < 1.5f / 255) | (int)!(v > -1.5f / 255);
+    }
+    return !off;
+  }
+  TM_WIDE static void Between(float *__restrict to, const float *__restrict a, const float *__restrict b, float t, int n) {
+    for (int i = 0; i < n; i++) to[i] = a[i] + (b[i] - a[i]) * t;
+  }
+  // Makes the rows between every `step`th from those, unless a few pixels that are worked out in each say otherwise.
+  bool between(const Triangle &t, int32_t x, int32_t y, int32_t w, int32_t h, int32_t step, float *all) const {
+    auto row = [&](int32_t i) { return all + (size_t)w * 4 * i; };
+    if (h <= 2 * step) return false;
+    for (int32_t i = 2 * step; i < h; i += step) if (!InLine(row(i - 2 * step), row(i - step), row(i), w * 4)) return false;
+    alignas(32) float tried[Tried * 4];
+    for (int32_t above = 0; above + step < h; above += step) for (int32_t k = 1; k < step; k++) {
+      Between(row(above + k), row(above), row(above + step), (float)k / (float)step, w * 4);
+      for (uint32_t turn = 0; turn < 2; turn++) {
+        const int32_t at = (int32_t)(((uint32_t)(y + above + k) * 2 + turn) * 2654435761u % (uint32_t)(w - Tried)) & ~7;
+        if (!colors(t, x + at, y + above + k, Tried, tried)) return false;
+        for (int i = 0; i < Tried * 4; i++) if (!(__builtin_fabsf(tried[i] - row(above + k)[at * 4 + i]) < 1.f / 255)) return false;
+      }
+    }
+    return true;
+  }
+  // The part of these rows that is all inside. False if nothing is drawn, because it is small or a pixel was discarded.
+  bool block(const Triangle &t, int32_t y0, int32_t y1, int32_t &from, int32_t &to) const {
+    int32_t a[2] = {t.x0, t.x0}, b[2] = {t.x1, t.x1};
+    inside(t, y0, 128, 128, a[0], b[0]), inside(t, y1 - 1, 128, 128, a[1], b[1]);
+    from = (Max(a[0], a[1]) + 7) & ~7, to = Min(b[0], b[1]);
+    const int32_t w = to - from, h = y1 - y0;
+    if (w < Large) return false;
+    float *all = (float *)aligned_alloc(64, ((size_t)w * h * 16 + 63) & ~(size_t)63);
+    if (!all) return false;
+    // Every fourth row first, then every second, then all of them
+    auto left = [&](int32_t y, int32_t step) { return y % step && y - y % step + step < h; };
+    bool good = true;
+    for (int32_t step = 4, before = 0; step && good; before = step, step /= 2) {
+      for (int32_t y = 0; y < h && good; y++) if (!left(y, step) && (!before || left(y, before))) good = colors(t, from, y0 + y, w, all + (size_t)w * 4 * y);
+      if (good && step > 1 && between(t, from, y0, w, h, step, all)) break;
+    }
+    const TMTexture &p = d.targets[0].planes[0];
+    if (good) for (int32_t y = 0; y < h; y++) StoreRow(p.bytes[0] + (size_t)(y0 + y) * p.stride[0] + t.layer * p.slice + (size_t)from * 4, p.format, w, all + (size_t)w * 4 * y);
+    free(all);
+    return good;
+  }
+
   void color(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask, uint32_t sample) const {
     enum { Most = 128 };
     uint8_t live[Most], pass[Most];
@@ -356,17 +453,8 @@ struct Raster {
     }
     if (!any) return;
     if (f) {
-      TMSpan span;
-      for (int k = 0; k < 3; k++) {
-        span.vertices[k] = t.vertices[k];
-        span.weight[k] = t.weight[k].at + t.weight[k].x * dx + t.weight[k].y * dy;
-        span.weightX[k] = t.weight[k].x, span.weightY[k] = t.weight[k].y;
-      }
-      span.z = t.z.at + t.z.x * dx + t.z.y * dy, span.zX = t.z.x, span.zY = t.z.y;
-      span.w = t.w.at + t.w.x * dx + t.w.y * dy, span.wX = t.w.x, span.wY = t.w.y;
-      span.x = x, span.y = y, span.count = n, span.front = t.front, span.primitive = t.primitive;
-      span.pointX = t.pointX, span.pointY = t.pointY, span.pointSize = t.pointSize;
-      span.sample = sample, span.layer = t.layer, span.before = nullptr;
+      TMSpan span = part(t, x, y, n);
+      span.sample = sample;
       alignas(16) float before[Most * 4 * TMTargets];
       if (f->more && f->more->readsTargets) {
         for (uint32_t k = 0; k < TMTargets; k++) {
@@ -487,7 +575,8 @@ struct Raster {
     }
     from = (int32_t)Min(lo, (int64_t)to), to = (int32_t)Max(hi, (int64_t)from);
   }
-  void row(const Triangle &t, int32_t y) const {
+  // `skip` to `end`: drawn already
+  void row(const Triangle &t, int32_t y, int32_t skip = 0, int32_t end = 0) const {
     uint8_t mask[128];
     int32_t from[TMSamples], to[TMSamples], lo = t.x1, hi = t.x0;
     for (uint32_t s = 0; s < d.samples; s++) {
@@ -497,7 +586,8 @@ struct Raster {
       if (from[s] < to[s]) lo = Min(lo, from[s]), hi = Max(hi, to[s]);
     }
     for (int32_t x = lo; x < hi;) {
-      int32_t n = Min(hi - x, 128 - (x & 1));
+      if (skip < end && x == skip) { x = end; continue; }
+      int32_t n = Min((x < skip && skip < end ? Min(skip, hi) : hi) - x, 128 - (x & 1));
       if (d.samples == 1) memset(mask, 1, n);
       else for (int i = 0; i < n; i++) { mask[i] = 0; for (uint32_t s = 0; s < d.samples; s++) mask[i] |= (x + i >= from[s] && x + i < to[s]) << s; }
       shade(t, x, y, n, mask);
@@ -511,10 +601,16 @@ struct Raster {
     int64_t area = 0;
     for (uint32_t i = 0; i < n; i++) y0 = Min(y0, list[i].y0), y1 = Max(y1, list[i].y1), area += (int64_t)(list[i].x1 - list[i].x0) * (list[i].y1 - list[i].y0);
     if (y0 >= y1) return;
-    int32_t tall = area < 4096 ? y1 - y0 + 2 : 16, first = y0 & ~1;
+    const bool smooth = n <= 8 && area >= Large * Large && plain();
+    int32_t tall = smooth ? Band : area < 4096 ? y1 - y0 + 2 : 16, first = y0 & ~1;
     Parallel((uint32_t)((y1 - first + tall - 1) / tall), [&](uint32_t band) {
       int32_t a = first + (int32_t)band * tall, b = a + tall;
-      for (uint32_t i = 0; i < n; i++) for (int32_t y = Max(a, list[i].y0); y < Min(b, list[i].y1); y++) row(list[i], y);
+      for (uint32_t i = 0; i < n; i++) {
+        const int32_t from = Max(a, list[i].y0), to = Min(b, list[i].y1);
+        int32_t skip = 0, end = 0;
+        if (smooth && from < to && !block(list[i], from, to, skip, end)) skip = end = 0;
+        for (int32_t y = from; y < to; y++) row(list[i], y, skip, end);
+      }
     });
   }
 };
@@ -768,33 +864,38 @@ void tm_draw(const TMDraw *d, const uint32_t *indices, uint32_t start, uint32_t 
     if (n > 1u << 24) return;
   }
   size = (size + 15) & ~15u;
+  // Small shapes many times over, such as particles, are collected, so that all cores draw them.
+  const uint32_t together = Min(instances, Max(4096u / n, 1u));
   uint8_t *results = nullptr;
-  if (posix_memalign((void **)&results, 64, (size_t)size * n)) return;
+  if (!together || posix_memalign((void **)&results, 64, (size_t)size * n * together)) return;
   Assembler all(*d);
-  for (uint32_t instance = 0; instance < instances; instance++) {
-    const uint32_t piece = 256;
-    Parallel(n > 1024 ? (n + piece - 1) / piece : 1, [&](uint32_t k) {
-      uint32_t a = n > 1024 ? k * piece : 0, b = n > 1024 ? Min(n, a + piece) : n;
+  for (uint32_t begun = 0; begun < instances; begun += together) {
+    const uint32_t copies = Min(together, instances - begun), piece = 256, total = n * copies;
+    Parallel(total > 1024 ? (total + piece - 1) / piece : 1, [&](uint32_t k) {
+      uint32_t a = total > 1024 ? k * piece : 0, b = total > 1024 ? Min(total, a + piece) : total;
       TMArguments given = *d->vertexArguments;
       given.vertexBase = d->vertexStart, given.instanceBase = d->instanceStart;
       float set[TMBuffers][4];
       for (uint32_t i = a; i < b; i++) {
-        Attributes(d, given, first + i, instance, set);
-        d->vertex->vertex(&given, first + i, d->instanceStart + instance, results + (size_t)size * i);
+        const uint32_t instance = begun + i / n, vertex = first + i % n;
+        Attributes(d, given, vertex, instance, set);
+        d->vertex->vertex(&given, vertex, d->instanceStart + instance, results + (size_t)size * i);
       }
     });
     if (d->vertex->position < 0) continue;  // it only writes to buffers
-    auto v = [&](uint32_t i) { return results + (size_t)size * (indices ? indices[i] - first : i); };
-    switch (d->primitive) {
-      case 0: for (uint32_t i = 0; i < count; i++) all.point(v(i), i); break;
-      case 1: for (uint32_t i = 0; i + 1 < count; i += 2) all.line(v(i), v(i + 1), i / 2); break;
-      case 2: for (uint32_t i = 0; i + 1 < count; i++) all.line(v(i), v(i + 1), i); break;
-      case 3: for (uint32_t i = 0; i + 2 < count; i += 3) all.triangle(v(i), v(i + 1), v(i + 2), i / 3); break;
-      default:
-        for (uint32_t i = 0, k = 0; i + 2 < count; i++) {
-          if (indices && indices[i + 2] == UINT32_MAX) { i += 2, k = 0; continue; }  // starts a new strip
-          if (k++ & 1) all.triangle(v(i), v(i + 2), v(i + 1), i); else all.triangle(v(i), v(i + 1), v(i + 2), i);
-        }
+    for (uint32_t copy = 0; copy < copies; copy++) {
+      auto v = [&](uint32_t i) { return results + (size_t)size * ((size_t)n * copy + (indices ? indices[i] - first : i)); };
+      switch (d->primitive) {
+        case 0: for (uint32_t i = 0; i < count; i++) all.point(v(i), i); break;
+        case 1: for (uint32_t i = 0; i + 1 < count; i += 2) all.line(v(i), v(i + 1), i / 2); break;
+        case 2: for (uint32_t i = 0; i + 1 < count; i++) all.line(v(i), v(i + 1), i); break;
+        case 3: for (uint32_t i = 0; i + 2 < count; i += 3) all.triangle(v(i), v(i + 1), v(i + 2), i / 3); break;
+        default:
+          for (uint32_t i = 0, k = 0; i + 2 < count; i++) {
+            if (indices && indices[i + 2] == UINT32_MAX) { i += 2, k = 0; continue; }  // starts a new strip
+            if (k++ & 1) all.triangle(v(i), v(i + 2), v(i + 1), i); else all.triangle(v(i), v(i + 1), v(i + 2), i);
+          }
+      }
     }
     all.flush();
   }
@@ -866,6 +967,25 @@ void tm_resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out,
       float4 c = 0;
       for (uint32_t s = 0; s < samples; s++) c += metal::tm_load(planes[s].bytes[0] + y * planes[s].stride[0], planes[s].format, x);
       metal::tm_store(out->bytes[l] + y * out->stride[l], out->format, x, c / (float)samples);
+    }
+  });
+}
+template <class T> static void Fill(uint8_t *to, T v, uint32_t n) { for (uint32_t x = 0; x < n; x++) ((T *)to)[x] = v; }
+void tm_clear_depth(const TMDraw *d, const double *depth, const uint8_t *stencil) {
+  const uint32_t layers = Max(d->layers, 1u), bands = (d->height + 63) / 64;
+  Parallel(d->samples * layers * bands, [&](uint32_t part) {
+    const uint32_t s = part % d->samples, l = part / d->samples % layers, first = part / d->samples / layers * 64;
+    for (uint32_t y = first; y < Min(first + 64, d->height); y++) {
+      if (depth && d->depth[s]) {
+        uint8_t *p = d->depth[s] + l * d->depthSlice + y * d->depthStride;
+        if (d->depthPixel == 2) Fill(p, (uint16_t)(*depth * 65535 + .5), d->width);
+        else if (d->depthPixel == 4) Fill(p, (float)*depth, d->width);
+        else for (uint32_t x = 0; x < d->width; x++, p += d->depthPixel) *(float *)p = (float)*depth;
+      }
+      if (stencil && d->stencil[s]) {
+        uint8_t *p = d->stencil[s] + l * d->stencilSlice + y * d->stencilStride + d->stencilAt;
+        for (uint32_t x = 0; x < d->width; x++, p += d->stencilPixel) *p = *stencil;
+      }
     }
   });
 }

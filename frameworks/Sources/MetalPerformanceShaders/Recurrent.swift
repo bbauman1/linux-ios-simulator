@@ -149,7 +149,7 @@ private final class Cell: @unchecked Sendable {
     case .gru:
       let z = run(t, 0, p, x, t.mix(p[gates[0].h], h0)), r = run(t, 1, p, x, t.mix(p[gates[1].h], h0)), h = run(t, 2, p, x, t.add(p[gates[2].h].flatMap { t.mix($0, t.times(r, h0)) }, gates[2].c.flatMap { p[$0] }.flatMap { t.mix($0, t.times(z, h0)) })), e = power
       let rest = e == 1 ? t.bend(z, outs, { v, _ in 1 - v }, { _, _ in -1 }) : t.bend(z, outs, { v, _ in pow(1 - pow(v, e), 1 / e) }, { v, _ in -pow(1 - pow(v, e), 1 / e - 1) * pow(v, e - 1) })
-      return (flip ? t.add(t.times(rest, h), t.times(z, h0))! : t.add(t.times(rest, h0), t.times(z, h))!, nil)
+      return (flip ? t.add(t.times(rest, h0), t.times(z, h))! : t.add(t.times(rest, h), t.times(z, h0))!, nil)
     }
   }
 }
@@ -270,23 +270,44 @@ public final class MPSRNNMatrixTrainingState: MPSState, @unchecked Sendable { fi
 /// One layer whose weights are matrices that the app holds, with the gradients of a whole sequence.
 /// In what order the matrices come is up to the system: `encodeCopyWeights` finds one by its name.
 public final class MPSRNNMatrixTrainingLayer: MPSKernel {
-  private let cell: Cell, names: [MPSRNNMatrixId]
+  /// Where a gate's weights lie in the list of matrices, as Apple's have them: what works on the input is turned round, and an LSTM keeps the four gates' side by side in one matrix, with their biases in the next.
+  private struct Place { var id: MPSRNNMatrixId, matrix: Int, across: Int, turned: Bool }
+  private let cell: Cell, places: [Place], sizes: [(rows: Int, columns: Int, half: Bool)]
   public var inputFeatureChannels: Int { cell.ins }
   public var outputFeatureChannels: Int { cell.outs }
   public var storeAllIntermediateStates = false, recurrentOutputIsTemporary = false, trainingStateIsTemporary = false, accumulateWeightGradients = false
-  private init(_ d: any MTLDevice, _ c: Cell) { cell = c; names = c.parts.keys.sorted { $0.rawValue < $1.rawValue }; super.init(device: d); if let p = c.parts.values.first(where: { $0.convolution != nil }) { fatalError("MPSRNNMatrixTrainingLayer: a kernel of \(p.wide) x \(p.high) needs images") } }
-  public convenience init(device: any MTLDevice, rnnDescriptor d: MPSRNNDescriptor, trainableWeights: NSMutableArray) { self.init(device, d.cell(device)); for (id, m) in zip(names, matrices(.float32)) { let p = cell.parts[id]!; m.fill(p.v, m.columns); trainableWeights.add(m) } }
+  private init(_ d: any MTLDevice, _ c: Cell) { cell = c; var places: [Place] = [], sizes: [(rows: Int, columns: Int, half: Bool)] = []; let n = c.outs
+    func one(_ id: MPSRNNMatrixId?, turned: Bool = false, half: Bool = false) {
+      guard let id, let p = c.parts[id] else { return }; let rows = p.line ? 1 : p.outs, columns = p.v.count / rows
+      places.append(Place(id: id, matrix: sizes.count, across: 0, turned: turned)); sizes.append((turned ? columns : rows, turned ? rows : columns, half))
+    }
+    if c.kind == .lstm {
+      let x = c.gates.indices.filter { c.parts[c.gates[$0].x] != nil }, b = c.gates.indices.filter { c.parts[c.gates[$0].b] != nil }
+      if !x.isEmpty { places += x.map { Place(id: c.gates[$0].x, matrix: 0, across: $0 * n, turned: true) }; sizes.append((c.ins, 4 * n, true)) }
+      if !b.isEmpty { places += b.map { Place(id: c.gates[$0].b, matrix: sizes.count, across: $0 * n, turned: false) }; sizes.append((1, 4 * n, false)) }
+      for g in c.gates { one(g.h, half: true); one(g.c) }
+    } else { for g in c.gates { one(g.x, turned: true, half: true); one(g.b); one(g.h, half: true); one(g.c, half: true) } }
+    self.places = places; self.sizes = sizes; super.init(device: d); if let p = c.parts.values.first(where: { $0.convolution != nil }) { fatalError("MPSRNNMatrixTrainingLayer: a kernel of \(p.wide) x \(p.high) needs images") } }
+  public convenience init(device: any MTLDevice, rnnDescriptor d: MPSRNNDescriptor, trainableWeights: NSMutableArray) { self.init(device, d.cell(device)); let all = matrices(nil); for p in places { fill(all[p.matrix], p, cell.parts[p.id]!.v) }; all.forEach { trainableWeights.add($0) } }
+  private func fill(_ m: MPSMatrix, _ p: Place, _ v: [Float]) { let w = cell.parts[p.id]!, rows = w.line ? 1 : w.outs, columns = v.count / rows; for r in 0..<rows { for c in 0..<columns { store(m.place(0, p.turned ? c : r, p.across + (p.turned ? r : c)), m.dataType, v[r * columns + c]) } } }
+  private func values(_ m: MPSMatrix, _ p: Place) -> [Float] { let w = cell.parts[p.id]!, rows = w.line ? 1 : w.outs, columns = w.v.count / rows; var v = [Float](repeating: 0, count: w.v.count); for r in 0..<rows { for c in 0..<columns { v[r * columns + c] = loaded(m.place(0, p.turned ? c : r, p.across + (p.turned ? r : c)), m.dataType) } }; return v }
   public func copy(with zone: NSZone? = nil, device: (any MTLDevice)?) -> Self { let k = MPSRNNMatrixTrainingLayer(device ?? self.device, cell); (k.storeAllIntermediateStates, k.recurrentOutputIsTemporary, k.trainingStateIsTemporary, k.accumulateWeightGradients, k.label) = (storeAllIntermediateStates, recurrentOutputIsTemporary, trainingStateIsTemporary, accumulateWeightGradients, label); return k as! Self }
   /// A row for each output channel; biases and diagonals are one row.
-  private func matrices(_ t: MPSDataType) -> [MPSMatrix] { names.map { let p = cell.parts[$0]!, rows = p.line ? 1 : p.outs, columns = p.v.count / rows; return MPSMatrix(device: device, descriptor: .init(rows: rows, columns: columns, rowBytes: MPSMatrixDescriptor.rowBytes(forColumns: columns, dataType: t), dataType: t)) } }
-  public func createWeightMatrices(_ out: NSMutableArray) { matrices(.float32).forEach { out.add($0) } }
+  private func matrices(_ t: MPSDataType?) -> [MPSMatrix] { sizes.map { let t = t ?? ($0.half ? .float16 : .float32); return MPSMatrix(device: device, descriptor: .init(rows: $0.rows, columns: $0.columns, rowBytes: MPSMatrixDescriptor.rowBytes(forColumns: $0.columns, dataType: t), dataType: t)) } }
+  public func createWeightMatrices(_ out: NSMutableArray) { matrices(nil).forEach { out.add($0) } }
   public func createWeightGradientMatrices(_ out: NSMutableArray, dataType: MPSDataType) { matrices(dataType).forEach { out.add($0) } }
   public func createTemporaryWeightGradientMatrices(_ out: NSMutableArray, dataType: MPSDataType, commandBuffer: any MTLCommandBuffer) { createWeightGradientMatrices(out, dataType: dataType) }
   public func encodeCopyWeights(commandBuffer b: any MTLCommandBuffer, weights: [MPSMatrix], matrixId: MPSRNNMatrixId, matrix m: MPSMatrix, copyFromWeightsToMatrix there: Bool, matrixOffset o: MTLOrigin) {
-    guard let i = names.firstIndex(of: matrixId), i < weights.count else { return }; let w = weights[i]
-    _simRun(b) { for r in 0..<min(w.rows, m.rows - o.x) { for c in 0..<min(w.columns, m.columns - o.y) { let far = m.place(0, r + o.x, c + o.y), near = w.place(0, r, c); if there { store(far, m.dataType, loaded(near, w.dataType)) } else { store(near, w.dataType, loaded(far, m.dataType)) } } } }
+    guard let p = places.first(where: { $0.id == matrixId }), p.matrix < weights.count else { return }; let w = weights[p.matrix], part = cell.parts[matrixId]!, tall = part.line ? 1 : part.outs, wide = part.v.count / tall
+    // Apple's wants the terms of a bias as a column; a row works here too.
+    let column = part.line && m.columns - o.y == 1 && wide > 1
+    _simRun(b) { for r in 0..<tall { for c in 0..<wide {
+      let (y, x) = column ? (c, r) : (r, c); guard y + o.x < m.rows, x + o.y < m.columns else { continue }
+      let far = m.place(0, y + o.x, x + o.y), near = w.place(0, p.turned ? c : r, p.across + (p.turned ? r : c))
+      if there { store(far, m.dataType, loaded(near, w.dataType)) } else { store(near, w.dataType, loaded(far, m.dataType)) }
+    } } }
   }
-  private func parts(_ w: [MPSMatrix]) -> [MPSRNNMatrixId: Part] { var r: [MPSRNNMatrixId: Part] = [:]; for (id, m) in zip(names, w) { let p = cell.parts[id]!; r[id] = Part(m.rows(m.columns, 0), p.outs, p.ins, line: p.line) }; return r }
+  private func parts(_ w: [MPSMatrix]) -> [MPSRNNMatrixId: Part] { var r: [MPSRNNMatrixId: Part] = [:]; for q in places where q.matrix < w.count { let p = cell.parts[q.id]!; r[q.id] = Part(values(w[q.matrix], q), p.outs, p.ins, line: p.line) }; return r }
 
   public func encodeForwardSequence(commandBuffer b: any MTLCommandBuffer, sourceMatrices s: [MPSMatrix], destinationMatrices d: [MPSMatrix], trainingStates: NSMutableArray, weights: [MPSMatrix]) { encodeForwardSequence(commandBuffer: b, sourceMatrices: s, sourceOffsets: nil, destinationMatrices: d, destinationOffsets: nil, trainingStates: trainingStates, recurrentInputState: nil, recurrentOutputStates: nil, weights: weights) }
   public func encodeForwardSequence(commandBuffer b: any MTLCommandBuffer, sourceMatrices s: [MPSMatrix], sourceOffsets: UnsafeMutablePointer<Int>?, destinationMatrices d: [MPSMatrix], destinationOffsets: UnsafeMutablePointer<Int>?, trainingStates: NSMutableArray, recurrentInputState from: MPSRNNRecurrentMatrixState?, recurrentOutputStates out: NSMutableArray?, weights: [MPSMatrix]) {
@@ -315,7 +336,7 @@ public final class MPSRNNMatrixTrainingLayer: MPSKernel {
         func got(_ a: Node) -> [Float] { a.g.isEmpty ? .init(repeating: 0, count: a.v.count) : a.g }
         dh = got(h0); if let c0 { dc = got(c0) }; d?[i].fill(got(x), cell.ins, after[i]); if let state { state.outputs[0].fill(dh, n); state.memories[0]?.fill(dc, n) }
       }
-      for (id, m) in zip(me.names, weightGradients ?? []) { let w = p[id]!; var v = w.g.isEmpty ? [Float](repeating: 0, count: w.v.count) : w.g; if add { v = zip(v, m.rows(m.columns, 0)).map(+) }; m.fill(v, m.columns) }
+      for q in me.places { guard let m = weightGradients?[q.matrix] else { break }; let w = p[q.id]!; var v = w.g.isEmpty ? [Float](repeating: 0, count: w.v.count) : w.g; if add { v = zip(v, me.values(m, q)).map(+) }; me.fill(m, q, v) }
     }
   }
 }

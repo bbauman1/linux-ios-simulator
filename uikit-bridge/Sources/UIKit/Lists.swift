@@ -135,7 +135,8 @@ extension AttributeScopes {
     }
 }
 extension AttributeDynamicLookup {
-    public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.UIKitAttributes, T>) -> T { self[T.self] }
+    // SwiftUI has attributes of the same names, which win where both are visible
+    @_disfavoredOverload public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.UIKitAttributes, T>) -> T { self[T.self] }
 }
 private typealias _U = AttributeScopes.UIKitAttributes
 private let _link = NSAttributedString.Key(rawValue: "NSLink")
@@ -168,21 +169,12 @@ func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     c[AttributeScopes.FoundationAttributes.LinkAttribute.self] = d[_link] as? URL
     return c
 }
-// Swift's Foundation for Linux doesn't have these two.
-extension NSAttributedString {
-    public convenience init(_ s: AttributedString) {
-        let out = NSMutableAttributedString(string: "")
-        for run in s.runs { out.append(NSAttributedString(string: String(s[run.range].characters), attributes: _dictionary(run.attributes))) }
-        self.init(attributedString: out)
-    }
+// FoundationAdditions has the initializers that turn one kind of attributed string into the other. It asks for these by name.
+@_cdecl("tapsim_attributes_to_objc") public func _attributesToObjC(_ container: UnsafeRawPointer, _ result: UnsafeMutableRawPointer) {
+    result.assumingMemoryBound(to: [NSAttributedString.Key: Any].self).pointee = _dictionary(container.assumingMemoryBound(to: AttributeContainer.self).pointee)
 }
-extension AttributedString {
-    public init(_ s: NSAttributedString) {
-        self.init()
-        s.enumerateAttributes(in: NSRange(location: 0, length: s.length)) { a, r, _ in
-            append(AttributedString((s.string as NSString).substring(with: r), attributes: _container(a)))
-        }
-    }
+@_cdecl("tapsim_attributes_from_objc") public func _attributesFromObjC(_ attributes: UnsafeRawPointer, _ result: UnsafeMutableRawPointer) {
+    result.assumingMemoryBound(to: AttributeContainer.self).pointee = _container(attributes.assumingMemoryBound(to: [NSAttributedString.Key: Any].self).pointee)
 }
 
 // MARK: Accessories

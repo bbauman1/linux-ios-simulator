@@ -23,6 +23,7 @@ extension NSTextCheckingResult {
   public var phoneNumber: String? { (self as? Found)?.phone }
   public var date: Date? { nil }
   public var addressComponents: [NSTextCheckingKey: String]? { nil }
+  public var components: [NSTextCheckingKey: String]? { nil }
   #endif
   public class func linkCheckingResult(range: NSRange, url: URL) -> NSTextCheckingResult { Found(range, .link, link: url) }
   public class func phoneNumberCheckingResult(range: NSRange, phoneNumber: String) -> NSTextCheckingResult { Found(range, .phoneNumber, phone: phoneNumber) }
