@@ -17,6 +17,8 @@ import Foundation
     /// Panels of glass grow out of this rectangle, in the view's own coordinates. Their contents keep their size, and stay
     /// in the middle or at the top left corner.
     case grow(from: CGRect, isCentred: Bool)
+    /// The whole window, `full`, grows out of a rectangle. Both are in the view's own coordinates.
+    case zoom(from: CGRect, full: CGRect, cornerRadius: CGFloat)
     /// Darkens the view with this much black.
     case dim(Double)
     /// The app's own, until it is laid out, and after that.

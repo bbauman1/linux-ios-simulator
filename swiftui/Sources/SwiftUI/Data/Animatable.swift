@@ -72,6 +72,28 @@ extension AnimatablePair: NumberList {
         self.init(a, b)
     }
 }
+/// Any count of numbers that animate together, such as the points of a line in a chart. Lists of different lengths don't blend.
+@_spi(Builders) public struct _AnimatableList: VectorArithmetic, Sendable {
+    public var values: [Double]
+    public init(_ values: [Double]) { self.values = values }
+    public static var zero: Self { .init([]) }
+    private static func join(_ a: Self, _ b: Self, _ sign: Double) -> Self {
+        if a.values.isEmpty { return .init(b.values.map { $0 * sign }) }
+        return b.values.count == a.values.count ? .init(zip(a.values, b.values).map { $0 + $1 * sign }) : a
+    }
+    public static func + (a: Self, b: Self) -> Self { join(a, b, 1) }
+    public static func - (a: Self, b: Self) -> Self { join(a, b, -1) }
+    public mutating func scale(by rhs: Double) { for i in values.indices { values[i] *= rhs } }
+    public var magnitudeSquared: Double { values.reduce(0) { $0 + $1 * $1 } }
+}
+extension _AnimatableList: NumberList {
+    var numbers: [Double]? { [Double(values.count)] + values }
+    init?(numbers: inout ArraySlice<Double>) {
+        guard let count = numbers.popFirst().map({ Int($0.rounded()) }), count >= 0, numbers.count >= count else { return nil }
+        self.init(Array(numbers.prefix(count)))
+        numbers = numbers.dropFirst(count)
+    }
+}
 enum AnimatableNumbers {
     static func list<V: VectorArithmetic>(_ value: V) -> [Double]? { (value as? any NumberList)?.numbers }
     static func make<V: VectorArithmetic>(_ type: V.Type, _ numbers: inout ArraySlice<Double>) -> V? {

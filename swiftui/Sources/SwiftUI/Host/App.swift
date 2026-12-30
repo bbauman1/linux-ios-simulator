@@ -8,8 +8,15 @@ public protocol Scene {
 extension Never: Scene {}
 @resultBuilder
 public struct SceneBuilder {
-    public static func buildBlock<Content: Scene>(_ content: Content) -> Content { content }
+    public static func buildPartialBlock<Content: Scene>(first: Content) -> Content { first }
+    public static func buildPartialBlock<First: Scene, Next: Scene>(accumulated: First, next: Next) -> _SceneList<First, Next> { _SceneList(first: accumulated, next: next) }
     public static func buildExpression<Content: Scene>(_ content: Content) -> Content { content }
+}
+/// An app opens the window of its first scene. The others are for apps with several windows.
+public struct _SceneList<First: Scene, Next: Scene>: Scene, WindowScene {
+    let first: First, next: Next
+    public var body: Never { fatalError() }
+    var rootView: AnyView { windowView(of: first) }
 }
 protocol WindowScene { @MainActor var rootView: AnyView { get } }
 public struct WindowGroup<Content: View>: Scene, WindowScene {
@@ -17,8 +24,22 @@ public struct WindowGroup<Content: View>: Scene, WindowScene {
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
     public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) { self.content = content() }
     public init(id: String, @ViewBuilder content: () -> Content) { self.content = content() }
+    // Titles are for systems that show them, such as in a window menu
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) { self.content = content() }
+    public init(_ title: Text, @ViewBuilder content: () -> Content) { self.content = content() }
+    public init(_ title: LocalizedStringKey, id: String, @ViewBuilder content: () -> Content) { self.content = content() }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, id: String, @ViewBuilder content: () -> Content) { self.content = content() }
+    public init(_ title: Text, id: String, @ViewBuilder content: () -> Content) { self.content = content() }
+    /// Windows for values, which open on systems with several windows. Opened first, it has no value.
+    public init<D: Codable & Hashable, Shown: View>(for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
+    public init<D: Codable & Hashable, Shown: View>(id: String, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> Shown) where Content == PresentedWindowContent<D, Shown> { self.content = PresentedWindowContent(make: content) }
     public var body: Never { fatalError() }
     var rootView: AnyView { AnyView(content) }
+}
+public struct PresentedWindowContent<Data: Codable & Hashable, Content: View>: View {
+    let make: (Binding<Data?>) -> Content
+    @State private var value: Data?
+    public var body: some View { make($value) }
 }
 struct EnvironmentScene<Base: Scene>: Scene, WindowScene {
     let base: Base
