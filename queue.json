@@ -55,6 +55,13 @@
    "sha": "567d87db54c555e12e6a2e5cf5f6a079f1f60969",
    "title": "Play the sound of AVSampleBufferAudioRenderer",
    "since": 1798643741.9536834
+  },
+  {
+   "pr": 432,
+   "branch": "compiler/interop",
+   "sha": "76163f04234f2cd56256e5ab01879f7170415153",
+   "title": "Full-size Swift objects, Core Foundation run loops and sockets, and web page fixes",
+   "since": 1798644018.0230896
   }
  ],
  "refused": {},
