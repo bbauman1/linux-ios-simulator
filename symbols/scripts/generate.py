@@ -293,6 +293,8 @@ VARIABLE = {
     "shower": (then(wide, height), 1), "speaker.3": (lambda b: b[2], 1), "speaker.wave.1": (lambda b: b[2], 1),
     "speaker.wave.2": (lambda b: b[2], 1), "speaker.wave.3": (lambda b: b[2], 1),
     "square.3.layers.3d": (lambda b: -height(b), 0), "square.stack.3d.up": (lambda b: -height(b), 0),
+    "square.3.stack.3d": (lambda b: -height(b), 0),
+    "square.stack.3d.down.dottedline": (lambda b: -50 * ((middle(b) > 0) + (middle(b) > 50)), 0),
     "square.stack.3d.down.right": (lambda b: -middle(b), 0),
     "square.stack.3d.forward.dottedline": (lambda b: -50 * ((middle(b) > 0) + (middle(b) > 50)), 0),
     "touchid": (lambda b: across(b) * (b[3] - b[1]) / 99, 0), "video.badge.waveform": (middle, 0), "wand.and.rays": (then(wide, middle), 1),

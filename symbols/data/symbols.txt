@@ -1123,19 +1123,17 @@ windshield.rear.and.wiper soft:rear_wiper
 wrongwaysign soft:wrong_way f
 x.squareroot radical|with=x@152,152,60
 
-# --- more names from memory of the public name list, checked against iOS 27.2 by measuring
+# --- older names and devices, all checked against iOS 27.2 by measuring
 rectangle.3.offgrid own:rects3 f
 rectangle.3.offgrid.bubble.left soft:bubble|with=own:rects3!@128,109,120 f
 rectangle.3.group.bubble.left soft:bubble|with=own:rects3!@128,109,120 f
 character.textbox soft:letter_cursor_box
 textbox textbox
 rectangle.split.3x3 soft:rectangle_split_3x3 f
-square.split.3x3 soft:split_3x3 f
 squareshape soft:shape_square f
 squareshape.split.2x2 soft:shape_split_2x2
 squareshape.split.3x3 soft:shape_split_3x3
 square.and.line.vertical.and.square soft:grid_cross_split f
-square.filled.and.line.vertical.and.square.filled soft:grid_cross_split!
 uiwindow.split.2x1 soft:rectangle_split_x
 tuningfork soft:fork
 menubar.rectangle soft:screen_menu
@@ -1272,11 +1270,9 @@ square.tophalf.fill soft:square|half=top
 square.bottomhalf.fill soft:square|half=bottom
 circle.tophalf.fill circle|half=top
 circle.bottomhalf.fill circle|half=bottom
-circle.inset.fill own:circle_inset
 circle.grid.cross.left.fill soft:circles_cross_left
 smallcircle.fill.circle own:circle_inset f=circle!|with=own:dot@128,128,96
 shield.lefthalf.fill shield|half=left
-shield.righthalf.fill shield|half=right
 shield.checkerboard shield-checkered
 triangle.lefthalf.filled triangle|half=left
 triangle.righthalf.filled triangle|half=right
@@ -1284,12 +1280,11 @@ triangle.lefthalf.fill triangle|half=left
 square.3.stack.3d stack f=stack!
 square.2.stack.3d stack-simple f
 square.3.stack.3d.top.fill soft:sheets_top
-square.stack.3d.down.dottedline soft:sheets_dotted f
+square.stack.3d.down.dottedline soft:sheets_dotted
 lock.rectangle.stack soft:rect_stack|with=soft:lock!@128,158,84 f
 lock.iphone soft:phone|with=soft:lock!@128,132,64
 lock.laptopcomputer soft:laptop|with=soft:lock!@128,114,76
 lock.desktopcomputer soft:display|with=soft:lock!@128,108,84
-heart.broken heart-break f
 simcard.2 sim-card|round=26|at=100,112,168|over=sim-card^round=26@164,152,160 f
 cylinder soft:drum f
 cylinder.split.1x2 soft:drum_split f
