@@ -239,3 +239,30 @@ extension View {
     nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { $0.isSimultaneous = true } }
     nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { $0.isHighPriority = true } }
 }
+
+// MARK: Gesture recognizers of UIKit
+
+/// Keeps the state that a gesture's description has.
+@_spi(Host) public struct GestureHolder<G>: DynamicPropertyBox {
+    public var gesture: G
+    nonisolated public init(_ gesture: G) { self.gesture = gesture }
+}
+extension View {
+    /// Marks the view as the place of a gesture recognizer, which `token` stands for.
+    @_spi(Host) public func _recognizer(_ token: AnyObject, isEnabled: Bool) -> some View { interactive { if isEnabled, $0.isEnabled { $0.recognizer = token } } }
+}
+extension ViewHost {
+    /// The gesture recognizers whose views are under a finger, inner ones first, with the frames of these views.
+    @_spi(Host) public func recognizers(at point: CGPoint) -> [(token: AnyObject, frame: CGRect)] {
+        (update().hitTest(point) ?? []).compactMap { hit in hit.interaction.recognizer.flatMap { token in place(ofRecognizer: token).map { (token, $0) } } }
+    }
+    /// Where the view of a gesture recognizer is now, in the window.
+    @_spi(Host) public func place(ofRecognizer token: AnyObject) -> CGRect? {
+        place(where: { $0.interaction?.recognizer === token }).map { CGRect(origin: $0.origin, size: $0.node.frame.size) }
+    }
+    /// Turns a point in the window into one in a coordinate space around the view of a gesture recognizer.
+    @_spi(Host) public func convert(_ point: CGPoint, to space: CoordinateSpace, ofRecognizer token: AnyObject) -> CGPoint {
+        guard let found = place(where: { $0.interaction?.recognizer === token }), let interaction = found.node.interaction else { return point }
+        return point - interaction.start(of: space, found.origin)
+    }
+}

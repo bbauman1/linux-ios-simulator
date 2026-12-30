@@ -14,6 +14,7 @@ extension CGContext {
 }
 
 @main struct Main {
+    nonisolated(unsafe) static var released = 0  // The callbacks are C functions on Apple's systems, and can't keep variables.
     static func main() {
         let t = CGAffineTransform(translationX: 10, y: 20).scaledBy(x: 2, y: 3).rotated(by: 0.5)
         let p = CGPoint(x: 3, y: 4).applying(t).applying(t.inverted())
@@ -136,9 +137,8 @@ extension CGContext {
         let small = context(2, 2); small.draw(CGImageSourceCreateImageAtIndex(icon, 0, nil)!, in: CGRect(x: 0, y: 0, width: 2, height: 2))
         same([small.pixel(0, 0), small.pixel(1, 0)], [[0, 0, 0, 0], [0, 255, 0, 255]], "icon with a mask")
         // Patterns: a red square in the lower left quarter of each 4 by 4 cell
-        var released = 0
         do {
-            var callbacks = CGPatternCallbacks(version: 0, drawPattern: { _, c in c.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 2, height: 2)) }, releaseInfo: { _ in released += 1 })
+            var callbacks = CGPatternCallbacks(version: 0, drawPattern: { _, c in c.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 2, height: 2)) }, releaseInfo: { _ in Main.released += 1 })
             let pattern = CGPattern(info: nil, bounds: CGRect(x: 0, y: 0, width: 4, height: 4), matrix: CGAffineTransform(translationX: 1, y: 0), xStep: 4, yStep: 4, tiling: .constantSpacing, isColored: true, callbacks: &callbacks)!
             let tiled = context(12, 12); var half: CGFloat = 0.5
             tiled.translateBy(x: 1, y: 1)  // which doesn't move the pattern

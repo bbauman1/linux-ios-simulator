@@ -16,7 +16,17 @@ public struct SceneBuilder {
 public struct _SceneList<First: Scene, Next: Scene>: Scene, WindowScene {
     let first: First, next: Next
     public var body: Never { fatalError() }
-    var rootView: AnyView { windowView(of: first) }
+    var rootView: AnyView {
+        // The scenes of an app for documents share one start screen.
+        if let documents = self as? any DocumentScene, documentParts(of: first).isEmpty == false { return documentStart(documents.parts) }
+        return windowView(of: first)
+    }
+}
+extension _SceneList: DocumentScene { var parts: [DocumentPart] { documentParts(of: first) + documentParts(of: next) } }
+@MainActor protocol DocumentScene { var parts: [DocumentPart] { get } }
+@MainActor func documentParts<S: Scene>(of scene: S) -> [DocumentPart] {
+    if let scene = scene as? any DocumentScene { return scene.parts }
+    return scene is any WindowScene ? [] : S.Body.self == Never.self ? [] : documentParts(of: scene.body)
 }
 protocol WindowScene { @MainActor var rootView: AnyView { get } }
 public struct WindowGroup<Content: View>: Scene, WindowScene {

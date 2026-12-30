@@ -44,12 +44,12 @@ The install downloads about 250 MB and usually takes about a minute. Run the sam
 
 ### Will my app run?
 
-Small apps that use common parts of SwiftUI or UIKit have the best chance. We opened 21 open source apps without changing them, among them
-Apple's [Food Truck](https://github.com/apple/sample-food-truck) sample, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
+Small apps that use common parts of SwiftUI or UIKit have the best chance. We opened 22 open source apps without changing them, among them
+Apple's [Food Truck](https://github.com/apple/sample-food-truck) sample, [Ice Cubes](https://github.com/Dimillian/IceCubesApp), a large Mastodon app, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
 [ExpenseTracker](https://github.com/alfianlosari/SwiftUICDExpenseTrackerCompleted), [clean-architecture-swiftui](https://github.com/nalexn/clean-architecture-swiftui) and
 [swift-2048](https://github.com/austinzheng/swift-2048), and all the sample projects of [Hacking with Swift](https://github.com/twostraws/HackingWithSwift), games included.
 The demo apps of six SwiftUI libraries open too, such as [ScrollKit](https://github.com/danielsaidi/ScrollKit) and [SwiftUIPager](https://github.com/fermoya/SwiftUIPager).
-We checked most of them only on their first screen. The weather and sign-in in Food Truck are stand-ins.
+We checked most of them only on their first screen, and Ice Cubes without signing in. The weather and sign-in in Food Truck are stand-ins.
 
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
@@ -96,7 +96,7 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
 | Games | 🟡 SpriteKit and SceneKit, with physics. No sound |
 | Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal 4, Metal Performance Shaders (filters, matrices, trained networks) and Model I/O, in Swift and Objective-C, all on the processor. Heavy scenes are slow. No ray tracing, tessellation or mesh shaders |
-| Third-party apps | 🟡 21 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see the pictures](#pictures) |
+| Third-party apps | 🟡 22 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see the pictures](#pictures) |
 | Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Scrolling in our shop app is about as smooth there as in Apple's simulator on an M1 Max. A full-screen shader runs at 30 to 40 frames a second there, against 60 on the Mac |
 
 [STATUS.md](STATUS.md) shows how closely each test app matches Apple's simulator.

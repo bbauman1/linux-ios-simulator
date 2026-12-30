@@ -46,6 +46,12 @@ protocol _SIMTypedText: UIView { var _textBeforeCaret: String { get } }
   let text: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMTypedText)?._textBeforeCaret).map { $0 as NSString } } }
   add("simBeforeCaret", "@@:", to: v, text)
 }
+/// A view that is told when one of its gesture recognizers acts, through the selector `simActed`.
+protocol _SIMActing: UIView { func _acted() }
+@MainActor func _simUseAction(_ v: any _SIMActing) {
+  let acted: @convention(block) (AnyObject) -> Void = { o in MainActor.assumeIsolated { (o as? any _SIMActing)?._acted() } }
+  add("simActed", "v@:", to: v, acted)
+}
 /// For views that take typed text, but show a keyboard of their own if any.
 @MainActor func _simKeepKeyboardAway(_ v: UIView) {
   let no: @convention(block) (AnyObject) -> Bool = { _ in false }

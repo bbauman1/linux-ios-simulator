@@ -62,7 +62,7 @@ final class Stamp: PDFAnnotation { override func draw(with box: PDFDisplayBox, i
     page.removeAnnotation(links[0]); same(page.annotations.count, 4, "annotations")
 
     let back = PDFDocument(data: document.dataRepresentation()!)!, first = back.page(at: 0)!
-    same(first.annotations.compactMap(\.type).sorted(), ["FreeText", "Highlight", "Ink", "Link"], "written annotations"); same(first.annotations.first { $0.type == "FreeText" }?.contents, "note ü", "written text"); check(back.outlineRoot?.numberOfChildren == 2, "outline stays"); same(look(first, 20, 20), "blue", "written ink")
+    same(first.annotations.compactMap(\.type).sorted(), ["FreeText", "Highlight", "Ink", "Link"], "written annotations"); same(first.annotations.first { $0.type == "FreeText" }?.contents, "note ü", "written text"); check(back.outlineRoot?.numberOfChildren == 2, "outline stays"); same(look(first, 20, 22), "blue", "written ink")
 
     let picture = UIGraphicsImageRenderer(size: CGSize(width: 60, height: 40)).image { UIColor.green.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 60, height: 20)); UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 20, width: 60, height: 20)) }
     let new = PDFDocument(), photo = PDFPage(image: picture)!; new.insert(photo, at: 0); new.insert(document.page(at: 1)!, at: 1); new.insert(PDFPage(), at: 5); same(new.pageCount, 3, "new document"); new.exchangePage(at: 0, withPageAt: 1)
