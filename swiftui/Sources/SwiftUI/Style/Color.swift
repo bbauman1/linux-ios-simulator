@@ -547,6 +547,12 @@ extension ShapeStyle where Self == Material {
     public static var bar: Material { .bar }
 }
 extension ShapeStyle where Self == ForegroundStyle { public static var foreground: ForegroundStyle { .init() } }
+/// The colour of links.
+public struct LinkShapeStyle: PaintableStyle {
+    public init() {}
+    func paint(in env: EnvironmentValues) -> Paint { .color(Color.blue.resolve(in: env)) }
+}
+extension ShapeStyle where Self == LinkShapeStyle { public static var link: LinkShapeStyle { .init() } }
 extension ShapeStyle where Self == TintShapeStyle { public static var tint: TintShapeStyle { .init() } }
 extension ShapeStyle where Self == BackgroundStyle { public static var background: BackgroundStyle { .init() } }
 extension ShapeStyle where Self == SeparatorShapeStyle { public static var separator: SeparatorShapeStyle { .init() } }

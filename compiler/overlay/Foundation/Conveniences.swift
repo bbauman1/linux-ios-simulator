@@ -25,8 +25,8 @@ extension ProcessInfo {
 
 extension RunLoop {
   /// Runs a block on the loop's next pass.
-  public func perform(_ block: @escaping () -> Void) { perform(inModes: [.common], block: block) }
-  public func perform(inModes modes: [RunLoop.Mode], block: @escaping () -> Void) {
+  public func perform(_ block: @escaping @Sendable () -> Void) { perform(inModes: [.common], block: block) }
+  public func perform(inModes modes: [RunLoop.Mode], block: @escaping @Sendable () -> Void) {
     // Handing it to the main thread wakes that thread up, which adding a timer doesn't.
     if self === RunLoop.main { return _perform(on: .main, inModes: modes, block) }
     // One timer in several modes still fires once.

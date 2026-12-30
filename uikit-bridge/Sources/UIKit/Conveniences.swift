@@ -2,9 +2,10 @@ import SimObjC
 // Initializers and methods that Apple adds for Swift, mostly for their default arguments.
 
 extension UIAction {
-    public convenience init(title: String = "", image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
+    public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
                             attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
         self.init(title: title, image: image, identifier: identifier, handler: handler)
+        if let subtitle { self.subtitle = subtitle }
         if !attributes.isEmpty { self.attributes = attributes }
         if state != .off { self.state = state }
     }
@@ -68,12 +69,6 @@ extension UISheetPresentationController.Detent {
 extension UISheetPresentationController {
     public static var automaticDimension: CGFloat { UISheetPresentationControllerAutomaticDimension }
 }
-
-// Numbers of font features, which apps get from Core Text through UIKit
-public let kNumberSpacingType = 6, kMonospacedNumbersSelector = 0, kProportionalNumbersSelector = 1
-public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1
-public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6
-public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
 
 // UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
 extension UIAppearance where Self: _SIMObject {

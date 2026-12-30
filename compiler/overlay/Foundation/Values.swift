@@ -48,7 +48,11 @@ extension URL: _FoundationValue, @retroactive _ObjectiveCBridgeable {
   public typealias _ObjectiveCType = NSURL
   public func _bridgeToObjectiveC() -> NSURL {
     let made = baseURL.map { NSURL(string: relativeString, relativeTo: $0) } ?? NSURL(string: relativeString)
-    guard let url = made else { fatalError("NSURL can't hold \(relativeString)") }
+    if let made { return made }
+    // GNUstep wants a slash between the host and the query: app://callback?code=1
+    var parts = URLComponents(url: self, resolvingAgainstBaseURL: true)
+    if parts?.host != nil, parts?.path.isEmpty == true { parts?.path = "/" }
+    guard let text = parts?.string, let url = NSURL(string: text) else { fatalError("NSURL can't hold \(relativeString)") }
     return url
   }
   public init?(_bridging source: NSURL) {

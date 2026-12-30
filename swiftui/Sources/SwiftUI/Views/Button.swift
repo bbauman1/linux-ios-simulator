@@ -204,6 +204,21 @@ extension Button where Label == Text {
     public init(_ title: LocalizedStringKey, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
 }
+/// What a button shows that only has a role: the role's name, and its sign where labels show icons, as in bars.
+public struct DefaultButtonLabel: View {
+    let role: ButtonRole
+    public var body: some View {
+        switch role {
+        case .destructive: Label("Delete", systemImage: "trash")
+        case .cancel: Label("Cancel", systemImage: "xmark")
+        case .confirm: Label("Done", systemImage: "checkmark")
+        default: Label("Close", systemImage: "xmark")
+        }
+    }
+}
+extension Button where Label == DefaultButtonLabel {
+    public init(role: ButtonRole, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { DefaultButtonLabel(role: role) } }
+}
 extension Button where Label == SwiftUI.Label<Text, Image> {
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
     public init(_ title: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }

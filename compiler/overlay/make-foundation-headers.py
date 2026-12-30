@@ -283,14 +283,18 @@ FIXES = {
         (r'(nanosecond: \(NSInteger\) nanosecond);', r'\1 __attribute__((swift_name("date(era:year:month:day:hour:minute:second:nanosecond:)")));'),
         (r'(BOOL \*stop\)\) ?block);', r'\1 __attribute__((swift_name("enumerateDates(startingAfter:matching:options:using:)")));')],
     'NSTimeZone.h': [(r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSString *name;')],
+    'NSException.h': [(r'(?=^GS_EXPORT_CLASS\s*\n@interface NSException\b)', 'typedef NSString *NSExceptionName;\n'), (r'(?<=ithName: \()NSString\s*\*(?=\))', 'NSExceptionName'), (r'(?<=raise: \()NSString\s*\*(?=\))', 'NSExceptionName'),
+                      (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSExceptionName name;'), (r'nonnull\)(?= NSString\s*\*\s*reason;| NSDictionary\s*\*\s*userInfo;)', 'nullable)'),
+                      (r'NSString\s*\*\s*const(?=\s+NS\w+Exception;)', 'NSExceptionName const'), (r'nullable id\)(?= initWithName:)', 'instancetype)'),
+                      (r'(?<=reason: \()(?=NSString)', 'nullable ')],
     'NSNotification.h': [(r'nonnull\) NSDictionary\s*\*\s*userInfo;', 'nullable) NSDictionary *userInfo;'), (r'^- \(id\)(?=\s*addObserverForName)', '- (id<NSObject>)'), (r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;'), (r'(?<=ForName: \()NSNotificationName', 'nullable NSNotificationName')],
     'NSAttributedString.h': [(r'(?<=setAttributes: \()(?=NSDictionary)', 'nullable '), (r'(ffectiveRange: \()NSRange ?\*', r'\1nullable NSRange *'), (r'NSDictionary\s*\*\)', 'NSDictionary<NSAttributedStringKey, id> *)'), (r'(?<=[aA]ttribute: \()NSString\s*\*', 'NSAttributedStringKey'),
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
     # FoundationEssentials uses these options too.
-    'NSUserDefaults.h': [(r'^- \([^()]*\)( ?initWithSuiteName: \()(?:nullable )?', r'- (nullable instancetype)\1nullable '), (r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)'),
+    'NSUserDefaults.h': [(r'(?<=setObject: \()id(?=\)value)', 'nullable id'), (r'^- \([^()]*\)( ?initWithSuiteName: \()(?:nullable )?', r'- (nullable instancetype)\1nullable '), (r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)'),
                            (r'^- \((?:nullable )?NSDictionary\s*\*\)(?= persistentDomainForName:)', '- (nullable NSDictionary<NSString *, id> *)'),
-                           (r'^- \(NSDictionary\s*\*\)(?= volatileDomainForName:)', '- (NSDictionary<NSString *, id> *)'), (r'nonnull\) NSDictionary\*(?= dictionaryRepresentation)', 'nonnull) NSDictionary<NSString *, id> *'),
+                           (r'^- \(NSDictionary\s*\*\)(?= volatileDomainForName:)', '- (NSDictionary<NSString *, id> *)'), (r'^@property \([^)]*\) NSDictionary\s*\*\s*dictionaryRepresentation;', '- (NSDictionary<NSString *, id> *) dictionaryRepresentation;'),
                            (r'(?<=Domain: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *'), (r'(?<=registerDefaults: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *')],
     'NSFileWrapper.h': [(r'^originalContentsURL:\(NSURL \*\)', 'originalContentsURL:(nullable NSURL *)')],
     'NSSortDescriptor.h': [(r'(?<=sortedArrayUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *'), (r'(?<=sortUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *')],
@@ -348,6 +352,20 @@ FIXES = {
         (r'(- \(void\) appendBytes: )\(const void\*\)(aBuffer\s+length: \(NSUInteger\)bufferSize);', r'\1(nullable const void *)\2 __attribute__((swift_name("append(_:length:)")));'), (r'(withBytes: )\(const void\*\)(?=bytes\s+length)', r'\1(nullable const void *)')],
 }
 
+# Blocks that may run on another thread. Without the mark, a closure written on the main actor counts as belonging to it, and
+# an app in Swift 6 stops when the block is called elsewhere.
+SENDABLE = {'NSTimer.h': ['GSTimerBlock'], 'NSNotification.h': ['GSNotificationBlock'], 'NSOperation.h': ['GSOperationCompletionBlock', 'GSBlockOperationBlock'],
+            'NSProcessInfo.h': ['GSPerformExpiringActivityBlock'], 'NSThread.h': ['GSThreadBlock'],
+            'NSURLSession.h': ['GSNSURLSessionDataCompletionHandler', 'GSNSURLSessionDownloadCompletionHandler']}
+
+def sendable(text, name):
+    mark = '(__attribute__((swift_attr("@Sendable"))) ^'
+    text, a = re.subn(r'^DEFINE_BLOCK_TYPE(?:_NO_ARGS)?\(%s, void(?:, ([^;]*))?\);' % name,
+                      lambda m: f'typedef void {mark}{name})({m[1] or "void"});', text, flags=re.M)
+    text, b = re.subn(r'^typedef void \(\^%s\)' % name, f'typedef void {mark}{name})', text, flags=re.M)
+    if a + b != 1: sys.exit(f'{name}: not found')
+    return text
+
 def nonnull(m):
     # An #include may not appear inside a region.
     if re.search(r'^#\s*(import|include)', m[0], re.M): return m[0]
@@ -394,6 +412,7 @@ def main(src, dst):
         for a, b in FIXES.get(name, []):
             t, k = re.subn(a, b, t, flags=re.M)
             if not k: sys.exit(f'{name}: nothing matches {a}')
+        for block in SENDABLE.get(name, []): t = sendable(t, block)
         if name == 'NSValue.h': t = numbers(t)
         # A pointer into the object: with this, Swift keeps the object while the pointer is used.
         t = re.sub(r'(?m)^(@property [^\n;]*[ *](?:bytes|mutableBytes|UTF8String|fileSystemRepresentation|objCType|methodReturnType));', r'\1 __attribute__((objc_returns_inner_pointer));', t)
@@ -411,7 +430,7 @@ def main(src, dst):
             assert k == 1, 'NSQualityOfService not found'
         n += t.count('@property') - s.count('@property')
         # Regions may not span #if, so open one per declaration block instead.
-        t = re.sub(r'^@(?:interface|protocol)\b(?![^\n]*;[^\S\n]*$).*?^@end\b[^\n]*$|^DEFINE_BLOCK_TYPE[^\n;]*;', nonnull, t, flags=re.M | re.S)
+        t = re.sub(r'^@(?:interface|protocol)\b(?![^\n]*;[^\S\n]*$).*?^@end\b[^\n]*$|^DEFINE_BLOCK_TYPE[^\n;]*;|^typedef void \(__attribute__\(\(swift_attr[^;]*;', nonnull, t, flags=re.M | re.S)
         open(p, 'w', encoding='utf-8').write(bridge(t))
     print(n, 'getters became properties')
 

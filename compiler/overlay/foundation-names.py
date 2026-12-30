@@ -51,7 +51,7 @@ NSComparisonPredicateOptions NSComparisonPredicate.Options|NSCompoundPredicateTy
 NSExpressionType NSExpression.ExpressionType|NSPointerFunctionsOptions NSPointerFunctions.Options|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
 NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options
 NSTextCheckingType NSTextCheckingResult.CheckingType'''
-TYPEDEFS = {'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key',
+TYPEDEFS = {'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSExceptionName': 'NSExceptionName', 'NSAttributedStringKey': 'NSAttributedString.Key',
   'NSTextCheckingKey': 'NSTextCheckingKey', 'NSHTTPCookiePropertyKey': 'HTTPCookiePropertyKey', 'NSProgressKind': 'ProgressKind', 'NSProgressUserInfoKey': 'ProgressUserInfoKey', 'NSProgressFileOperationKind': 'Progress.FileOperationKind', 'NSLinguisticTag': 'NSLinguisticTag', 'NSLinguisticTagScheme': 'NSLinguisticTagScheme'}
 # (The constants NSLinguisticTagWord and NSLinguisticTagSchemeLemma become .word and .lemma by themselves.)
 # Constants of a type above become its members, so these need no type name.
@@ -105,7 +105,7 @@ removeCharactersInString: removeCharacters(in:)|formIntersectionWithCharacterSet
 'NSDateFormatter': 'localizedStringFromDate:dateStyle:timeStyle: localizedString(from:dateStyle:timeStyle:)',
 'NSDirectoryEnumerator': 'fileAttributes __fileAttributes()',
 'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)',
-'NSTimer': 'scheduledTimerWithTimeInterval:target:selector:userInfo:repeats: scheduledTimer(timeInterval:target:selector:userInfo:repeats:)'}
+'NSTimer': 'initWithFireDate:interval:target:selector:userInfo:repeats: init(fireAt:interval:target:selector:userInfo:repeats:)|scheduledTimerWithTimeInterval:target:selector:userInfo:repeats: scheduledTimer(timeInterval:target:selector:userInfo:repeats:)'}
 SETS = '''controlCharacterSet controlCharacters|whitespaceCharacterSet whitespaces|whitespaceAndNewlineCharacterSet whitespacesAndNewlines
 decimalDigitCharacterSet decimalDigits|letterCharacterSet letters|lowercaseLetterCharacterSet lowercaseLetters|uppercaseLetterCharacterSet uppercaseLetters
 nonBaseCharacterSet nonBaseCharacters|alphanumericCharacterSet alphanumerics|decomposableCharacterSet decomposables|illegalCharacterSet illegalCharacters
@@ -155,6 +155,7 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     for m in 'Class:', 'Classes:': f.write(f"  - Selector: 'unarchivedObjectOf{m}fromData:error:'\n" + hidden.format('Class'))
     f.write("- Name: NSKeyedArchiver\n  Methods:\n  - Selector: 'archivedDataWithRootObject:requiringSecureCoding:error:'\n" + hidden.format('Class'))
     f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
+    f.write("  - Selector: 'registerDefaults:'\n    MethodKind: Instance\n    SwiftName: 'register(defaults:)'\n")
     for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
     f.write('- Name: NSUbiquitousKeyValueStore\n  Methods:\n')
     for t in 'Array', 'Bool', 'Data', 'Dictionary', 'Double', 'LongLong', 'Object', 'String':

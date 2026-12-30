@@ -127,4 +127,25 @@ let ticker = Ticker()
 let timer = Timer.scheduledTimer(timeInterval: 0.01, target: ticker, selector: #selector(Ticker.tick(_:)), userInfo: nil, repeats: true)
 RunLoop.current.run(until: Date() + 0.2)
 check(ticker.ticks == 3 && !timer.isValid, "a timer with a target: \(ticker.ticks)")
+UserDefaults.standard.register(defaults: ["interop-ready": true])
+check(UserDefaults.standard.bool(forKey: "interop-ready") && UserDefaults.standard.dictionaryRepresentation().keys.contains("interop-ready"), "defaults to start with")
+let noDate: Date? = nil
+UserDefaults.standard.set(Date(), forKey: "interop-date"); UserDefaults.standard.set(noDate, forKey: "interop-date")
+check(UserDefaults.standard.object(forKey: "interop-date") == nil, "a default set to nil")
+let strict = URLSessionConfiguration.ephemeral; strict.httpCookieAcceptPolicy = .never
+let policy: HTTPCookie.AcceptPolicy = strict.httpCookieAcceptPolicy
+check(policy == .never, "cookie policies")
+final class Watcher: NSObject, URLSessionTaskDelegate { func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {} }
+check(Watcher() as URLSessionTaskDelegate is Watcher, "a delegate that hears of finished tasks only")
+struct Offline: LocalizedError, RecoverableError { var errorDescription: String? { "Offline" }; var recoveryOptions: [String] { ["Retry", "Cancel"] }; func attemptRecovery(optionIndex: Int) -> Bool { optionIndex == 0 } }
+Offline().attemptRecovery(optionIndex: 0) { check($0, "recovered") }
+check((Offline() as NSError).localizedRecoveryOptions == ["Retry", "Cancel"], "ways out of an error")
+let broken = NSException(name: .invalidArgumentException, reason: "why", userInfo: nil)
+check(broken.name == .invalidArgumentException && broken.reason == "why" && NSExceptionName("Mine").rawValue == "Mine", "names of exceptions")
+let note = FileManager.default.temporaryDirectory.appendingPathComponent("interop-note"); var trouble: NSError?, seen = ""
+NSFileCoordinator().coordinate(writingItemAt: note, options: .forReplacing, error: &trouble) { try! Data("hi".utf8).write(to: $0) }
+NSFileCoordinator().coordinate(readingItemAt: note, options: [], error: nil) { seen = try! String(contentsOf: $0, encoding: .utf8) }
+check(seen == "hi" && trouble == nil, "coordinated files")
+let later = Timer(fireAt: Date() + 100, interval: 0, target: ticker, selector: #selector(Ticker.tick(_:)), userInfo: nil, repeats: false)
+check(later.isValid && later.fireDate > Date() + 90, "a timer for a time")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

@@ -174,5 +174,12 @@ check(pixels(small.image { _ in }) == 4, "pictures off the main actor")
 let bytes = small.pngData { _ in } as CFData, source = CGImageSourceCreateWithData(bytes, nil)!
 check(CGImageSourceGetType(source) as String? == UTType.png.identifier && CGImageSourceGetCount(source) == 1, "Image I/O without importing it")
 check(CTFontGetSize(CTFontCreateWithName("Helvetica" as CFString, 12, nil)) == 12 && UNMutableNotificationContent().title.isEmpty, "Core Text and notifications without importing them")
+// A page or view from a storyboard, whose class has no initializer of its own
+final class Stored: UIViewController { let list = [1, 2]; var name = "kept" }
+final class StoredTable: UITableViewController { let list = [1, 2] }
+final class StoredView: UITableView { let list = [1, 2] }
+let archive = NSKeyedArchiver(requiringSecureCoding: false); archive.finishEncoding()
+let reader = try! NSKeyedUnarchiver(forReadingFrom: archive.encodedData)
+check(Stored(coder: reader)?.list.count == 2 && Stored(coder: reader)?.name == "kept" && StoredTable(coder: reader)?.list.count == 2 && StoredView(coder: reader)?.list.count == 2, "stored properties of what a storyboard makes")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
