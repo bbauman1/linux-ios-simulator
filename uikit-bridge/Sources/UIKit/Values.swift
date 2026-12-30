@@ -234,12 +234,19 @@ public func NSSelectorFromString(_ s: String) -> Selector { Selector(s) }
 
 // MARK: Blocks
 
-final class _Closure<F> { let f: F; init(_ f: F) { self.f = f } }
+final class _Closure<F> { var f: F?; init(_ f: F) { self.f = f } }
 /// A block that calls `invoke`, which finds `f` again with `_closure`.
 func _block<F>(_ f: F, _ invoke: _P) -> _P {
     so_autorelease(so_block(invoke, Unmanaged.passRetained(_Closure(f)).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() })
 }
-@inline(__always) func _closure<F>(_ block: _P, _: F.Type) -> F { Unmanaged<_Closure<F>>.fromOpaque(so_block_context(block)).takeUnretainedValue().f }
+@inline(__always) func _closure<F>(_ block: _P, _: F.Type) -> F { Unmanaged<_Closure<F>>.fromOpaque(so_block_context(block)).takeUnretainedValue().f! }
+/// A closure that may not escape, in a block for the length of one call. The block itself can live longer, in an autorelease pool.
+struct _Loan<F> {
+    let box: _Closure<F>
+    init(_ f: F) { box = _Closure(f) }
+    func block(_ invoke: _P) -> _P { so_autorelease(so_block(invoke, Unmanaged.passRetained(box).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() }) }
+    func end() { box.f = nil }
+}
 /// Keeps an Objective-C block for as long as the Swift closure around it lives.
 final class _Block {
     let p: _P, invoke: _P

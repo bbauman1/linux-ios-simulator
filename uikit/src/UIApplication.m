@@ -206,6 +206,8 @@ BOOL SIMAppIsRightToLeft(void) {
 @end
 @implementation UISceneConnectionOptions
 - (NSSet *)URLContexts { return [NSSet set]; }
+- (NSSet *)userActivities { return [NSSet set]; }
+- (UIApplicationShortcutItem *)shortcutItem { return nil; }
 @end
 static NSArray<NSDictionary *> *SceneEntries(UISceneSessionRole role) {
   NSDictionary *m = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
@@ -265,6 +267,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
 - (UITraitCollection *)traitCollection { return self.screen.traitCollection; }
+- (id<UICoordinateSpace>)coordinateSpace { return self.screen.coordinateSpace; }
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)p errorHandler:(void (^)(NSError *))failed {
   if (!failed || ![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]] || ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations & 1 << SIMOrientation()) return;
   dispatch_async(dispatch_get_main_queue(), ^{ failed([NSError errorWithDomain:UISceneErrorDomain code:UISceneErrorCodeGeometryRequestDenied userInfo:@{NSLocalizedDescriptionKey : @"The screen can't be turned here."}]); });

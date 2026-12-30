@@ -193,9 +193,9 @@ public struct NavigationStack<Data, Root: View>: View {
     public var body: some View {
         let screens = screens, back = column?.holdsStack == true ? column?.back : nil
         ZStack {
-            screen(root, id: 0, previous: nil, leave: back).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind)
+            screen(root, id: 0, previous: nil, leave: back).appears(screens.isEmpty).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind)
             ForEach(Array(screens.enumerated()), id: \.element.id) { index, entry in
-                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).transformPreference(KeyboardBarKey.self) { if index != screens.count - 1 { $0 = [] } }.screen(isCovered: index != screens.count - 1, by: Self.behind)
+                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).appears(index == screens.count - 1).transformPreference(KeyboardBarKey.self) { if index != screens.count - 1 { $0 = [] } }.screen(isCovered: index != screens.count - 1, by: Self.behind)
                     .transition(.parts(insertion: [.window(.trailing, 1)], removal: [.window(.trailing, 1)])).zoomsFromSource()
             }
         }
@@ -246,9 +246,11 @@ public struct NavigationStack<Data, Root: View>: View {
 private struct TabFieldReport: ViewModifier {
     let edge: TabBarEdge?, screen: Int, store: NavigationStore
     func body(content: Content) -> some View {
-        content.onChange(of: edge == nil ? nil : screen, initial: true) { [edge, store] _, screen in
-            if let edge, let screen { edge.field.set(TabField(bar: store.bar(for: screen), title: store.title(for: screen)), transaction: .current) }
-        }
+        // Also before its tab is chosen, because that starts the search.
+        content.onMount { [self] in report(edge == nil ? nil : screen) }.onChange(of: edge == nil ? nil : screen) { report($1) }
+    }
+    private func report(_ screen: Int?) {
+        if let edge, let screen { edge.field.set(TabField(bar: store.bar(for: screen), title: store.title(for: screen)), transaction: .current) }
     }
 }
 /// The glass search field at the bottom of a screen without tabs. Measured on iOS 27.2 with test app 14.
@@ -1043,8 +1045,8 @@ struct TabItemKey: PreferenceKey {
 }
 extension View {
     nonisolated public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
-        let label = AnyView(label())
-        return Single(content: self).preference(key: TabItemKey.self, value: [.init(label: label)])
+        let label = label(), content = (label as? any StackedContent)?.stacked ?? AnyView(label)
+        return Single(content: self).tabVisibility().preference(key: TabItemKey.self, value: [.init(label: content)])
     }
 }
 public struct TabView<SelectionValue: Hashable, Content: View>: View {
@@ -1074,8 +1076,9 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @ViewBuilder private var tabs: some View {
         let selected = selection?.wrappedValue, _ = edge.behavior = minimizeBehavior, _ = edge.activatesSearch = searchActivation == .searchTabSelection
         VStack(spacing: 0) {
-            ChildrenReader(content.environment(\.tabBarEdge, edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)) { children in
+            ChildrenReader(content.holdsTabs().environment(\.tabBarEdge, edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)) { children in
                 let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
+                let _ = children.enumerated().forEach { $1.traits.visibility?.show($0 == current) }
                 // A page larger than the screen must not push the bar out of it.
                 ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity).culled($0 != current) } }
                     .avoidsKeyboard()
@@ -1150,8 +1153,27 @@ private struct TabBarEdgeKey: EnvironmentKey { static var defaultValue: TabBarEd
 extension EnvironmentValues { var tabBarEdge: TabBarEdge? { get { self[TabBarEdgeKey.self] } set { self[TabBarEdgeKey.self] = newValue } } }
 struct TabLabel: View {
     let content: AnyView
-    var body: some View { ZStack(alignment: .top) { content }.environment(\.isTabLabel, true).font(.system(size: 10, weight: .medium)) }
+    var iconOnly = false
+    @Environment(\.usesGlass) private var usesGlass
+    var body: some View {
+        // A picture and a text on their own go where those of a `Label` go, whatever their order.
+        ChildrenReader(content) { children in
+            if children.count > 1, let icon = children.first(where: \.traits.isImage) {
+                if iconOnly { icon } else {
+                    ZStack(alignment: .top) {
+                        icon.frame(height: usesGlass ? 48 : 38).accessibilityHidden(true)
+                        if let title = children.first(where: { !$0.traits.isImage }) { title.padding(.top, usesGlass ? 39 + 1 / 3 : 36) }
+                    }
+                }
+            } else { ZStack(alignment: iconOnly ? .center : .top) { ForEach(children) { $0 } } }
+        }
+        .environment(\.isTabLabel, true).font(iconOnly ? .system(size: 18, weight: .medium) : .system(size: 10, weight: .medium))
+    }
 }
+/// The items of a tab are read one by one, also from inside a stack.
+private protocol StackedContent { var stacked: AnyView { get } }
+extension VStack: StackedContent { nonisolated fileprivate var stacked: AnyView { AnyView(content) } }
+extension HStack: StackedContent { nonisolated fileprivate var stacked: AnyView { AnyView(content) } }
 private struct TabLabelKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self] } set { self[TabLabelKey.self] = newValue } } }
 

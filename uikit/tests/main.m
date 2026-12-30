@@ -45,10 +45,13 @@ static void WriteOutput(NSString *dir, NSString *name) {
 // The status bar over the app: its colour follows the page, or what the page asks for.
 extern NSString *SIMHostStatusBar(void);
 extern BOOL SIMRender(void);
-@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides; @property(nonatomic) int asked; @end
+extern SrSurface *SIMScreenSurface(void);
+extern int SIMSystemVersion(void);
+@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides, hidesHome; @property(nonatomic) int asked; @end
 @implementation BarPage
 - (UIStatusBarStyle)preferredStatusBarStyle { self.asked++; return self.style; }
 - (BOOL)prefersStatusBarHidden { return self.hides; }
+- (BOOL)prefersHomeIndicatorAutoHidden { return self.hidesHome; }
 @end
 static NSString *BarNow(void) { SIMHostAdvance(0.05); SIMRender(); return SIMHostStatusBar(); }
 static void TestStatusBar(NSString *dir) {
@@ -64,6 +67,16 @@ static void TestStatusBar(NSString *dir) {
   page.view.backgroundColor = UIColor.blackColor;
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
   WriteOutput(dir, @"status-light");
+  // The home indicator, which a page can hide.
+  __auto_type low = ^{ SIMHostAdvance(0.05); SIMRender(); int64_t row; const uint8_t *p = sr_surface_pixels(SIMScreenSurface(), &row); return (int)p[(852 * 3 - 32) * row + 590 * 4]; };
+  if (SIMSystemVersion() < 27) {
+    int shown = low();
+    CHECK(abs(shown - 46) < 4, "%d", shown);
+    page.hidesHome = YES; [page setNeedsUpdateOfHomeIndicatorAutoHidden];
+    CHECK(low() == 0);
+    page.hidesHome = NO; [page setNeedsUpdateOfHomeIndicatorAutoHidden];
+    CHECK(low() == shown);
+  }
   // It changes over later on the way back than on the way there.
   page.view.backgroundColor = [UIColor colorWithWhite:0.6 alpha:1];
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
@@ -119,6 +132,9 @@ static void TestStatusBar(NSString *dir) {
   inner.hides = YES;
   [inner setNeedsStatusBarAppearanceUpdate];
   CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // A window without a page
+  gWindow.rootViewController = nil;
+  SIMHostAdvance(0.05);
   FreshRoot();
   CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
 }
@@ -439,6 +455,29 @@ static void TestAutoLayout(NSString *dir) {
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"autolayout.png"]);
 }
 
+static NSUInteger LightPixels(CALayer *l, CGRect in) {
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
+  UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:l.bounds.size format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { [l renderInContext:c.CGContext]; }];
+  size_t w = CGImageGetWidth(i.CGImage), h = CGImageGetHeight(i.CGImage);
+  uint8_t *px = calloc(w * h, 4); CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(px, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i.CGImage);
+  NSUInteger n = 0;
+  for (int y = CGRectGetMinY(in); y < CGRectGetMaxY(in); y++) for (int x = CGRectGetMinX(in); x < CGRectGetMaxX(in); x++) n += px[(y * w + x) * 4 + 3] > 128;
+  CGContextRelease(c); CGColorSpaceRelease(space); free(px);
+  return n;
+}
+static void TestReplicator(void) {
+  CAReplicatorLayer *many = [CAReplicatorLayer layer];
+  many.frame = CGRectMake(0, 0, 100, 20);
+  CALayer *mark = [CALayer layer]; mark.frame = CGRectMake(0, 0, 2, 20); mark.backgroundColor = UIColor.redColor.CGColor;
+  [many addSublayer:mark];
+  CHECK(many.instanceCount == 1 && LightPixels(many, many.bounds) == 40);
+  many.instanceCount = 10; many.instanceTransform = CATransform3DMakeTranslation(10, 0, 0);
+  CHECK(LightPixels(many, many.bounds) == 400 && LightPixels(many, CGRectMake(90, 0, 2, 20)) == 40);
+  many.instanceAlphaOffset = -0.2;
+  CHECK(LightPixels(many, many.bounds) == 120 && fabs(many.instanceAlphaOffset + 0.2) < 1e-6 && many.instanceRedOffset == 0, "%lu", (unsigned long)LightPixels(many, many.bounds));
+}
 static void TestLooseColumn(void) {
   UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 600)];
   UIView *before = nil, *first = nil;
@@ -3568,6 +3607,125 @@ static CGFloat PixelAt(UIImage *i, int x, int y, int channel) {
   CGContextRelease(c); CGColorSpaceRelease(s);
   return p[channel] / 255.0;
 }
+@interface NoPlainInitLayer : CALayer
+@property(nonatomic) int number;
+@end
+@implementation NoPlainInitLayer
+- (instancetype)init { [NSException raise:NSInternalInconsistencyException format:@"no plain init"]; return nil; }
+- (instancetype)initWithNumber:(int)n { if ((self = [super init])) _number = n; return self; }
+- (instancetype)initWithLayer:(id)l { if ((self = [super initWithLayer:l])) _number = ((NoPlainInitLayer *)l).number; return self; }
+@end
+static void TestDrawingState(void) {
+  NoPlainInitLayer *numbered = [[NoPlainInitLayer alloc] initWithNumber:7];
+  numbered.bounds = CGRectMake(0, 0, 30, 40);
+  @autoreleasepool { CHECK(numbered.presentationLayer.number == 7 && numbered.presentationLayer.bounds.size.height == 40); }
+
+  UIGraphicsImageRendererFormat *one = [UIGraphicsImageRendererFormat new];
+  one.scale = 1;
+  UIImage *(^draw)(void (^)(CGContextRef)) = ^(void (^body)(CGContextRef)) {
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20) format:one] imageWithActions:^(UIGraphicsImageRendererContext *x) { body(x.CGContext); }];
+  };
+  // Stops in any order, and a single colour, which fills everything between the ends.
+  static const CGFloat back[] = {1, 0}, ends[] = {0, 1};
+  UIImage *turned = draw(^(CGContextRef c) {
+    CGGradientRef g = CGGradientCreateWithColors(NULL, (@[ (id)UIColor.redColor.CGColor, (id)UIColor.blueColor.CGColor ]), back);
+    CGContextDrawLinearGradient(c, g, CGPointZero, CGPointMake(20, 0), 0); CGGradientRelease(g);
+  });
+  CHECK(PixelAt(turned, 1, 10, 2) > 0.9 && PixelAt(turned, 18, 10, 0) > 0.9);
+  UIImage *flat = draw(^(CGContextRef c) {
+    CGGradientRef g = CGGradientCreateWithColors(NULL, (@[ (id)UIColor.redColor.CGColor ]), ends);
+    CGContextDrawLinearGradient(c, g, CGPointZero, CGPointMake(20, 0), 0); CGGradientRelease(g);
+  });
+  CHECK(PixelAt(flat, 10, 10, 0) == 1 && PixelAt(flat, 10, 10, 3) == 1);
+
+  // A multiplied layer: white becomes the colour, black stays black, and nil or NSNull turns it off.
+  CALayer *l = [CALayer layer];
+  l.frame = CGRectMake(0, 0, 20, 20);
+  l.contents = (id)draw(^(CGContextRef c) {
+    CGContextSetRGBFillColor(c, 1, 1, 1, 1); CGContextFillRect(c, CGRectMake(0, 0, 20, 20));
+    CGContextSetRGBFillColor(c, 0, 0, 0, 1); CGContextFillRect(c, CGRectMake(10, 0, 10, 20));
+  }).CGImage;
+  UIImage *(^shown)(void) = ^{ return draw(^(CGContextRef c) { [l renderInContext:c]; }); };
+  [l setValue:(id)UIColor.redColor.CGColor forKey:@"contentsMultiplyColor"];
+  UIImage *red = shown();
+  CHECK(PixelAt(red, 5, 10, 0) == 1 && PixelAt(red, 5, 10, 1) == 0 && PixelAt(red, 15, 10, 0) == 0 && PixelAt(red, 15, 10, 3) == 1);
+  CHECK([l valueForKey:@"contentsMultiplyColor"] == (id)UIColor.redColor.CGColor || CGColorEqualToColor((__bridge CGColorRef)[l valueForKey:@"contentsMultiplyColor"], UIColor.redColor.CGColor));
+  [l setValue:nil forKey:@"contentsMultiplyColor"];
+  CHECK(PixelAt(shown(), 5, 10, 1) == 1);
+  [l setValue:(id)UIColor.redColor.CGColor forKey:@"contentsMultiplyColor"];
+  [l setValue:NSNull.null forKey:@"contentsMultiplyColor"];
+  CHECK(PixelAt(shown(), 5, 10, 1) == 1);
+
+  // Every thread has its own current context, image context, traits and transactions.
+  __block int wrong = 0;
+  dispatch_apply(8, dispatch_get_global_queue(0, 0), ^(size_t n) {
+    for (int i = 0; i < 60; i++) @autoreleasepool {
+      UIColor *mine = n % 2 ? UIColor.redColor : UIColor.blueColor;
+      UIGraphicsBeginImageContextWithOptions(CGSizeMake(8, 8), NO, 1);
+      CGContextRef c = UIGraphicsGetCurrentContext();
+      [mine setFill];
+      usleep(20);
+      UIRectFill(CGRectMake(0, 0, 8, 8));
+      UIImage *made = UIGraphicsGetImageFromCurrentImageContext();
+      BOOL same = c == UIGraphicsGetCurrentContext();
+      UIGraphicsEndImageContext();
+      __block BOOL style = NO;
+      UIUserInterfaceStyle want = n % 2 ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+      [[UITraitCollection traitCollectionWithUserInterfaceStyle:want] performAsCurrentTraitCollection:^{ usleep(20); style = UITraitCollection.currentTraitCollection.userInterfaceStyle == want; }];
+      if (!same || !style || made.size.width != 8 || PixelAt(made, 4, 4, n % 2 ? 0 : 2) != 1) __atomic_add_fetch(&wrong, 1, __ATOMIC_RELAXED);
+    }
+  });
+  CHECK(wrong == 0);
+  CHECK(!UIGraphicsGetCurrentContext());
+
+  CHECK([[[UIScrollView new] valueForKey:@"_verticalVelocity"] isEqual:@0]);
+
+  // Views among layers that aren't views: indexes count those layers, and a view added last goes on top.
+  UIView *mixed = [UIView new], *va = [UIView new], *vb = [UIView new], *vc = [UIView new];
+  CALayer *plain = [CALayer layer];
+  [mixed addSubview:va]; [mixed.layer addSublayer:plain]; [mixed addSubview:vb];
+  CHECK([mixed.layer.sublayers isEqual:(@[ va.layer, plain, vb.layer ])]);
+  [mixed insertSubview:vc atIndex:1];
+  CHECK([mixed.layer.sublayers isEqual:(@[ va.layer, vc.layer, plain, vb.layer ])] && [mixed.subviews isEqual:(@[ va, vc, vb ])]);
+  [mixed bringSubviewToFront:va];
+  CHECK([mixed.layer.sublayers isEqual:(@[ vc.layer, plain, vb.layer, va.layer ])] && [mixed.subviews isEqual:(@[ vc, vb, va ])]);
+  [mixed sendSubviewToBack:vb];
+  CHECK([mixed.layer.sublayers isEqual:(@[ vb.layer, vc.layer, plain, va.layer ])] && [mixed.subviews isEqual:(@[ vb, vc, va ])]);
+  UIScrollView *bars = [UIScrollView new];
+  [bars addSubview:va]; [bars insertSubview:vb atIndex:0]; [bars insertSubview:vc atIndex:1];
+  CHECK([bars.subviews isEqual:(@[ vb, vc, va ])]);
+
+  // An empty input view hides the keyboard and keeps the caret; one that may stretch gets a keyboard's height.
+  UIWindow *top = UIApplication.sharedApplication.windows.firstObject;
+  UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
+  [top addSubview:field];
+  __block CGFloat height = -1;
+  id seen = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:nil usingBlock:^(NSNotification *n) { height = CGRectGetHeight(top.bounds) - [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue].origin.y; }];
+  SIMHostSetHardwareKeyboard(NO);
+  field.inputView = [UIView new];
+  [field becomeFirstResponder]; SIMHostAdvance(0.02);
+  CHECK(field.isFirstResponder && height <= 0);
+  field.inputView = nil; [field reloadInputViews]; SIMHostAdvance(0.6);
+  CHECK(height > 200);
+  field.inputView = [UIView new]; [field reloadInputViews]; SIMHostAdvance(0.6);
+  CHECK(height == 0);
+  UIView *wide = [UIView new]; wide.autoresizingMask = UIViewAutoresizingFlexibleHeight;
+  field.inputView = wide; [field reloadInputViews]; SIMHostAdvance(0.6);
+  CHECK(height > 200);
+  [field resignFirstResponder]; SIMHostAdvance(0.6);
+  SIMHostSetHardwareKeyboard(YES);
+  [NSNotificationCenter.defaultCenter removeObserver:seen];
+  [field removeFromSuperview];
+
+  // The status bar can ask about a window that has no page yet.
+  UIWindow *w = UIApplication.sharedApplication.windows.firstObject;
+  UIViewController *page = w.rootViewController;
+  w.rootViewController = nil;
+  CHECK(w.windowScene.statusBarManager.statusBarStyle == UIStatusBarStyleDefault && !w.windowScene.statusBarManager.statusBarHidden);
+  w.rootViewController = page;
+  UIView *screen = [w.screen snapshotViewAfterScreenUpdates:NO];
+  CHECK(CGSizeEqualToSize(screen.bounds.size, w.screen.bounds.size) && screen.subviews.count);
+}
 static void TestNamesAgain(NSString *dir) {
   UIGraphicsImageRendererFormat *one = [UIGraphicsImageRendererFormat new];
   one.scale = 1;
@@ -5894,6 +6052,19 @@ static void TestLayerContents(void) {
   NEAR(Read(v, SR_BLUR_RADIUS), 6, 0);
   v.layer.filters = nil;
   NEAR(Read(v, SR_BLUR_RADIUS), 0, 0);
+  // Colour filters: each works on what the one before it gave.
+  id (^filter)(NSString *) = ^id(NSString *type) { return [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:type]; };
+  double m[20];
+  v.layer.filters = @[ filter(@"luminanceToAlpha") ];
+  sr_layer_get(v.layer.srLayer, SR_COLOR_MATRIX, m, 20);
+  NEAR(m[15] + m[16] + m[17], 1, 1e-6); NEAR(m[0], 0, 0); NEAR(m[18], 0, 0);
+  v.layer.filters = @[ filter(@"colorInvert"), filter(@"luminanceToAlpha") ];
+  sr_layer_get(v.layer.srLayer, SR_COLOR_MATRIX, m, 20);
+  NEAR(m[15] + m[16] + m[17], -1, 1e-6); NEAR(m[19], 1, 1e-6);
+  v.layer.filters = @[ filter(@"colorInvert"), filter(@"colorInvert") ];
+  sr_layer_get(v.layer.srLayer, SR_COLOR_MATRIX, m, 20);
+  NEAR(m[0], 1, 0); NEAR(m[4], 0, 0);
+  v.layer.filters = nil;
   // A sublayer that a backdrop's filter takes as its input isn't drawn.
   CALayer *backdrop = [NSClassFromString(@"CABackdropLayer") layer];
   id variable = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"variableBlur"];
@@ -6021,6 +6192,7 @@ int main(int argc, char **argv) {
     TestDragging(dir);
     TestPlaceholders(dir);
     TestTextItems(dir);
+    TestDrawingState();
     TestSeparators(dir);
     TestDocuments();
     TestTicksAndBadges(dir);
@@ -6051,7 +6223,7 @@ int main(int argc, char **argv) {
     TestControlsAndGestures();
     TestScroll(dir);
     TestAnimation();
-    TestAutoLayout(dir); TestLooseColumn();
+    TestAutoLayout(dir); TestLooseColumn(); TestReplicator();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
     TestDarkMode();

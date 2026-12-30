@@ -6,7 +6,8 @@ open class SKNode: UIResponder, NSCopying, _SKFileLoading {
   open var position = CGPoint.zero { didSet { if position != oldValue { moved = true } } }
   open var zPosition: CGFloat = 0
   open var zRotation: CGFloat = 0 { didSet { if zRotation != oldValue { moved = true } } }
-  open var xScale: CGFloat = 1, yScale: CGFloat = 1
+  open var xScale: CGFloat = 1 { didSet { if xScale != oldValue { moved = true } } }
+  open var yScale: CGFloat = 1 { didSet { if yScale != oldValue { moved = true } } }
   open var alpha: CGFloat = 1, isHidden = false, name: String?
   open var speed: CGFloat = 1, isPaused = false
   open var isUserInteractionEnabled = false

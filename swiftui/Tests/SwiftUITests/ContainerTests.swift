@@ -206,6 +206,10 @@ private struct OwnBarScreen: View {
     }
 }
 extension ContainerTests {
+    @Test func namedToolbarItemsShow() {
+        let h = phone(NavigationStack { Text("Page").toolbar(id: "bar") { ToolbarItem(id: "one", placement: .topBarTrailing) { Text("First") } } })
+        #expect(h.labels.contains("First"))
+    }
     @Test func appsWriteTheirOwnToolbarContent() {
         let h = phone(OwnBarScreen())
         #expect(h.labels.contains("First") && h.labels.contains("Add 0"))
@@ -215,5 +219,27 @@ extension ContainerTests {
         _ = h.element(label: "Toggle").map { h.tap($0) }
         #expect(h.labels.contains("Extra here") && h.labels.contains("Add 1") && h.labels.contains("Kept 1"))
         if let first = h.element(label: "First")?.frame, let own = h.element(label: "Add 1")?.frame { #expect(first[0] < own[0]) }
+    }
+}
+extension ContainerTests {
+    @Test func tabItemsPutThePictureAboveTheText() {
+        /// The middles of the pictures and the texts at the bottom of the screen.
+        func places(_ node: RenderNode, _ origin: CGFloat = 0) -> [(name: String, y: CGFloat)] {
+            let y = origin + node.frame.minY, middle = y + node.frame.height / 2
+            var own: [(name: String, y: CGFloat)] = []
+            if case .text(let text) = node.content { own = [(text.string, middle)] }
+            if case .image(.system, _) = node.content { own = [("image", middle)] }
+            return (own + node.children.flatMap { places($0, y) }).filter { $0.y > 700 }
+        }
+        func shown(_ item: some View, ios: Int) -> [(name: String, y: CGFloat)] { places(phone(TabView { Text("Page").tabItem { item } }, ios: ios).render()).sorted { $0.y < $1.y } }
+        for ios in [18, 27] {
+            let label = shown(Label("Logs", systemImage: "tray"), ios: ios)
+            // The glass bar draws the chosen tab once more.
+            #expect(label.map(\.name) == (ios == 18 ? ["image", "Logs"] : ["image", "image", "Logs", "Logs"]))
+            for other in [shown(VStack { Text("Logs"); Image(systemName: "tray") }, ios: ios), shown(Group { Image(systemName: "tray"); Text("Logs") }, ios: ios)] {
+                #expect(other.map(\.name) == label.map(\.name) && other.map(\.y) == label.map(\.y))
+            }
+            #expect(Set(shown(Text("Logs"), ios: ios).map(\.name)) == ["Logs"])
+        }
     }
 }

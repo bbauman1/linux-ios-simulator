@@ -1,0 +1,386 @@
+{
+ "role": "application",
+ "label": "ChartsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              78,
+              370,
+              150
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Apple",
+               "identifier": null,
+               "value": "12",
+               "frame": [
+                16,
+                78,
+                370,
+                33
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Pear",
+               "identifier": null,
+               "value": "7",
+               "frame": [
+                16,
+                111,
+                370,
+                33
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Plum",
+               "identifier": null,
+               "value": "17",
+               "frame": [
+                16,
+                144,
+                370,
+                33
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Cherry",
+               "identifier": null,
+               "value": "4",
+               "frame": [
+                16,
+                177,
+                370,
+                33
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              244,
+              370,
+              200
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Apple",
+               "identifier": null,
+               "value": "12",
+               "frame": [
+                202.5,
+                244.012,
+                89.864,
+                118.123
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Pear",
+               "identifier": null,
+               "value": "7",
+               "frame": [
+                211.052,
+                353.696,
+                76.343,
+                71.613
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Plum",
+               "identifier": null,
+               "value": "17",
+               "frame": [
+                109.655,
+                262.336,
+                104.151,
+                164.346
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Cherry",
+               "identifier": null,
+               "value": "4",
+               "frame": [
+                148.532,
+                244.012,
+                50.968,
+                46.125
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "staticText",
+             "label": "Apple",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              29,
+              430.667,
+              30.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Pear",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              80.333,
+              430.667,
+              23.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Plum",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              125,
+              430.667,
+              26.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Cherry",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              172.333,
+              430.667,
+              35.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              460,
+              370,
+              220
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "",
+               "identifier": null,
+               "value": "75",
+               "frame": [
+                40,
+                540.75,
+                346,
+                1
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 4, 2024 at 12 AM to Mar 4, 2024 at 12 PM",
+               "identifier": null,
+               "value": "40 to 40, 2 values",
+               "frame": [
+                40,
+                482,
+                28.833,
+                158
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 5, 2024 at 12 AM to Mar 5, 2024 at 12 PM",
+               "identifier": null,
+               "value": "62 to 62, 2 values",
+               "frame": [
+                97.667,
+                482,
+                28.833,
+                158
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 6, 2024 at 12 AM to Mar 6, 2024 at 12 PM",
+               "identifier": null,
+               "value": "55 to 55, 2 values",
+               "frame": [
+                155.333,
+                482,
+                28.833,
+                158
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 7, 2024 at 12 AM to Mar 7, 2024 at 12 PM",
+               "identifier": null,
+               "value": "80 to 80, 2 values",
+               "frame": [
+                213,
+                482,
+                28.833,
+                158
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 8, 2024 at 12 AM to Mar 8, 2024 at 12 PM",
+               "identifier": null,
+               "value": "71 to 71, 2 values",
+               "frame": [
+                270.667,
+                482,
+                28.833,
+                158
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 9, 2024 at 12 AM to Mar 9, 2024 at 12 PM",
+               "identifier": null,
+               "value": "95 to 95, 2 values",
+               "frame": [
+                328.333,
+                482,
+                28.833,
+                158
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 10, 2024 at 12 AM to Mar 10, 2024 at 1 PM",
+               "identifier": null,
+               "value": "60 to 60, 2 values",
+               "frame": [
+                386,
+                482,
+                28.833,
+                158
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

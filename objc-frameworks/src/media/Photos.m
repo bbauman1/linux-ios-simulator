@@ -114,6 +114,14 @@ SAME
 @implementation PHAssetResourceCreationOptions
 SAME
 @end
+@implementation PHAssetCollectionChangeRequest
++ (instancetype)creationRequestForAssetCollectionWithTitle:(NSString *)title { PHAssetCollectionChangeRequest *r = [self new]; r.title = title; return r; }
++ (instancetype)changeRequestForAssetCollection:(PHAssetCollection *)c { return nil; }
++ (void)deleteAssetCollections:(id<NSFastEnumeration>)c {}
+- (PHObjectPlaceholder *)placeholderForCreatedAssetCollection { return [PHObjectPlaceholder new]; }
+- (void)addAssets:(id<NSFastEnumeration>)a {}
+- (void)removeAssets:(id<NSFastEnumeration>)a {}
+@end
 @implementation PHAssetCreationRequest
 + (instancetype)creationRequestForAsset { return [self new]; }
 - (void)addResourceWithType:(PHAssetResourceType)t fileURL:(NSURL *)u options:(PHAssetResourceCreationOptions *)o {}

@@ -5,7 +5,6 @@ import SimObjC
 private func range(_ r: NSRange) -> SORange { SORange(a: r.location, b: r.length) }
 private func dictionary(_ a: [NSAttributedString.Key: Any]) -> _P { _dict(a, { _ns($0.rawValue) }, { _any($0) ?? so_null() }) }
 extension NSTextStorage {
-    public typealias EditActions = NSTextStorageEditActions
     public convenience init(string: String, attributes: [NSAttributedString.Key: Any]? = nil) {
         self.init()
         setAttributedString(NSAttributedString(string: string, attributes: attributes))

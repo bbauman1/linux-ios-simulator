@@ -246,7 +246,7 @@ public final class Planner {
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
         let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
-        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel"].contains($0.pathExtension) }
+        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "mlmodel", "mlpackage"].contains($0.pathExtension) }
         var shaders = sources.map(\.path).filter { fileRole($0) == .metal }
         if !shaders.isEmpty, toolchain.metalCompiler.isEmpty {
             diagnostics.warn("\(target.id): the toolchain file names no \"metalCompiler\", so Metal shaders are left out", path: shaders[0])
@@ -273,7 +273,15 @@ public final class Planner {
             swift.append(output)
         }
 
-        for path in models {
+        let learned = models + target.resources.filter { !$0.verbatim }.map { settings.expand($0.path) }
+        for path in learned where ["mlmodel", "mlpackage"].contains(path.pathExtension) && !swift.isEmpty && !key.host {
+            guard settings.string("COREML_CODEGEN_LANGUAGE") != "None" else { continue }
+            let output = layout.derived.appending(path: "CoreMLGenerated/" + path.lastPathComponent.deletingPathExtension + ".swift")
+            add("Generate a class for \(path.lastPathComponent)", tool("model-class", (target.package == nil ? [] : ["--package"]) + ["--output", output, path]),
+                inputs: [MachineLearningModel.file(path)], outputs: [output])
+            swift.append(output)
+        }
+        for path in models where path.pathExtension.hasPrefix("xcdatamodel") {
             let model: DataModel
             do { model = try DataModel(DataModel.versions(path).current) } catch {
                 diagnostics.error("\(target.id): \(error)", path: path)
@@ -607,6 +615,21 @@ public final class Planner {
             if target.package == nil { arguments += ["-F", layout.products] }
             if simulated, !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
+                let texts = sources.map { readText($0) ?? "" }
+                for name in ["CoreData", "SwiftData"] where simulatorModules.contains(where: { $0.contains("/_\(name)_SwiftUI.swiftmodule") }) {
+                    if texts.contains(where: { ImportReport.imports(name, $0) }), texts.contains(where: { ImportReport.imports("SwiftUI", $0) }) {
+                        arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
+                    }
+                }
+                // What Linux's XCTest lacks, such as XCTAttachment
+                if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), texts.contains(where: { ImportReport.imports("XCTest", $0) }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "XCTestAdditions"]
+                }
+                // Apple's XCTest brings UIKit along.
+                if target.kind.isTest, simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
+                }
             }
             if simulated, !toolchain.nativePlatformConditions || rewrites {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
@@ -898,7 +921,13 @@ public final class Planner {
         var inputs: [String] = []
         var used: [String: String] = [:]
         var catalogs: [String] = []
-        for path in models {
+        for path in models + target.resources.filter({ !$0.verbatim }).map({ settings.expand($0.path) }) where ["mlmodel", "mlpackage"].contains(path.pathExtension) {
+            let file = MachineLearningModel.file(path)
+            guard Files.exists(file) else { diagnostics.warn("\(target.id): the Core ML model is missing", path: file); continue }
+            copies.append(ResourceCopy(source: file, destination: folder.appending(path: MachineLearningModel.destination(path))))
+            inputs.append(file)
+        }
+        for path in models where path.pathExtension.hasPrefix("xcdatamodel") {
             let name = DataModel.resourceName(path)
             let stamp = layout.intermediates.appending(path: "Models/\(name).stamp")
             add("Compile \(path.lastPathComponent)",
@@ -913,7 +942,8 @@ public final class Planner {
                 continue
             }
             let type = path.pathExtension
-            if type == "xcassets", !resource.verbatim {
+            if type == "mlmodel" || type == "mlpackage", !resource.verbatim { continue }
+            if type == "xcassets" || type == "icon", !resource.verbatim {
                 catalogs.append(path)
                 continue
             }
@@ -972,7 +1002,7 @@ public final class Planner {
             stamps.append(stamp)
         }
         if infoPlist {
-            let spec = InfoPlistSpec(target: target)
+            let spec = InfoPlistSpec(target: target, catalogs: catalogs)
             let specPath = try write(jsonText(spec) + "\n", layout.intermediates.appending(path: "info-plist.json"))
             let destination = folder.appending(path: "Info.plist")
             if let source = spec.source, !Files.exists(source) {

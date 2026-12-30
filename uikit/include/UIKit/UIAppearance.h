@@ -1,15 +1,18 @@
 #pragma once
 #import <UIKit/UIView.h>
 #import <UIKit/UIBarItem.h>
+#import <UIKit/UIViewController.h>
 NS_ASSUME_NONNULL_BEGIN
 @protocol UIAppearanceContainer <NSObject>
 @end
 /// Setters sent to the proxy are sent to every view of the class when it joins a window.
 @protocol UIAppearance <NSObject>
 + (instancetype)appearance;
-+ (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray<Class<UIAppearanceContainer>> *)containerTypes;
++ (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray<Class<UIAppearanceContainer>> *)containerTypes NS_SWIFT_NAME(appearance(whenContainedInInstancesOf:));
 @end
 @interface UIView (UIAppearance) <UIAppearance, UIAppearanceContainer>
+@end
+@interface UIViewController (UIAppearance) <UIAppearanceContainer>
 @end
 @interface UIBarItem (UIAppearance) <UIAppearance>
 @end
