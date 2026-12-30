@@ -10,7 +10,7 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 }
 @end
 
-@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; UIBarButtonItem *_modeButton; }
+@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; UIBarButtonItem *_modeButton; SIMSplitColumns *_wide; }
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { return self = [super initWithNibName:n bundle:b] ? [self simSetUp:UISplitViewControllerStyleUnspecified] : nil; }
 - (instancetype)initWithStyle:(UISplitViewControllerStyle)s { return self = [super initWithNibName:nil bundle:nil] ? [self simSetUp:s] : nil; }
 - (instancetype)simSetUp:(UISplitViewControllerStyle)s {
@@ -21,25 +21,51 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
   _preferredSupplementaryColumnWidth = _minimumSupplementaryColumnWidth = _maximumSupplementaryColumnWidth = UISplitViewControllerAutomaticDimension;
   return self;
 }
-- (BOOL)isCollapsed { return YES; }
-- (UISplitViewControllerDisplayMode)displayMode { return _preferredDisplayMode ?: UISplitViewControllerDisplayModeSecondaryOnly; }
+- (BOOL)isCollapsed { return self.isViewLoaded ? !_wide : self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassRegular; }
+- (void)setPreferredDisplayMode:(UISplitViewControllerDisplayMode)m {
+  _preferredDisplayMode = m;
+  if (!_wide) return;
+  if (_wide.chosen == m) return;
+  _wide.chosen = m;
+}
+- (UISplitViewControllerDisplayMode)displayMode { return _wide ? _wide.mode : _preferredDisplayMode ?: UISplitViewControllerDisplayModeSecondaryOnly; }
 - (UIBarButtonItem *)displayModeButtonItem {
-  if (!_modeButton) _modeButton = [[UIBarButtonItem alloc] initWithCustomView:[UIView new]];
+  if (!_modeButton) _modeButton = self.collapsed ? [[UIBarButtonItem alloc] initWithCustomView:[UIView new]] : [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"sidebar.leading"] style:UIBarButtonItemStylePlain target:self action:@selector(simNextMode)];
   return _modeButton;
 }
-- (UISplitViewControllerSplitBehavior)splitBehavior { return _preferredSplitBehavior ?: UISplitViewControllerSplitBehaviorTile; }
+- (void)simNextMode { [_wide next]; }
+- (void)simWidthsChanged { [_wide setNeedsLayout]; }
+#define WIDTH(name, Name) - (void)set##Name:(CGFloat)w { _##name = w; [self simWidthsChanged]; }
+WIDTH(preferredPrimaryColumnWidthFraction, PreferredPrimaryColumnWidthFraction)
+WIDTH(preferredPrimaryColumnWidth, PreferredPrimaryColumnWidth)
+WIDTH(minimumPrimaryColumnWidth, MinimumPrimaryColumnWidth)
+WIDTH(maximumPrimaryColumnWidth, MaximumPrimaryColumnWidth)
+WIDTH(preferredSupplementaryColumnWidth, PreferredSupplementaryColumnWidth)
+WIDTH(minimumSupplementaryColumnWidth, MinimumSupplementaryColumnWidth)
+WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
+- (void)setPreferredSplitBehavior:(UISplitViewControllerSplitBehavior)b { _preferredSplitBehavior = b; [self simWidthsChanged]; }
+- (UISplitViewControllerSplitBehavior)splitBehavior { return _wide ? _wide.behavior : _preferredSplitBehavior ?: UISplitViewControllerSplitBehaviorTile; }
 
 #pragma mark Columns
 - (UIViewController *)viewControllerForColumn:(UISplitViewControllerColumn)c { return _columns[@(c)]; }
+// In a wide window every column has a navigation controller, also one that the app gave as a plain page.
+- (UIViewController *)simColumn:(UIViewController *)vc {
+  if (!vc || _style == UISplitViewControllerStyleUnspecified || [vc isKindOfClass:[UINavigationController class]]) return vc;
+  return vc.navigationController ?: [[UINavigationController alloc] initWithRootViewController:vc];
+}
+- (void)simPutAll { for (int c = 0; c < 3; c++) [_wide put:[self simColumn:_columns[@(c)]] in:c]; }
 - (void)setViewController:(UIViewController *)vc forColumn:(UISplitViewControllerColumn)c {
   BOOL showing = [self simShowing:c];
   _columns[@(c)] = vc;
+  // The app may ask for the page's navigation controller before anything shows.
+  if (!self.collapsed && c != UISplitViewControllerColumnCompact) { UIViewController *n = [self simColumn:vc]; if (_wide) [_wide put:n in:c]; else if (n) objc_setAssociatedObject(vc, @selector(simColumn:), n, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
   if (!self.isViewLoaded) return;
   // A new secondary page replaces the one on screen, and otherwise waits until it is shown
   if (showing || c == UISplitViewControllerColumnCompact || c == UISplitViewControllerColumnPrimary) [self simShowUpTo:showing ? c : [self simFirstColumn] animated:NO];
 }
 - (NSArray *)viewControllers {
   if (_shown && !_nav) return @[ _shown ];
+  if (_wide) { NSMutableArray *a = [NSMutableArray new]; for (int c = 0; c < 3; c++) if ([_wide simIn:c]) [a addObject:[_wide simIn:c]]; return a; }
   NSMutableArray *a = [NSMutableArray new];
   for (int c = 0; c < 3; c++) if (_columns[@(c)]) [a addObject:_columns[@(c)]];
   return a;
@@ -49,7 +75,7 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
   if (v.count) _columns[@(UISplitViewControllerColumnPrimary)] = v[0];
   if (v.count > 2) _columns[@(UISplitViewControllerColumnSupplementary)] = v[1];
   if (v.count > 1) _columns[@(UISplitViewControllerColumnSecondary)] = v.lastObject;
-  if (self.isViewLoaded) [self simShowUpTo:[self simFirstColumn] animated:NO];
+  if (_wide) [self simPutAll]; else if (self.isViewLoaded) [self simShowUpTo:[self simFirstColumn] animated:NO];
 }
 - (BOOL)simShowing:(UISplitViewControllerColumn)c {
   UIViewController *v = _columns[@(c)];
@@ -112,21 +138,33 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 }
 - (void)viewDidLoad {
   [super viewDidLoad];
+  if (self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular) {
+    _wide = [[SIMSplitColumns alloc] initWithOwner:self];
+    _wide.frame = self.view.bounds;
+    _wide.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self.view addSubview:_wide];
+    [self simPutAll];
+    if ([_delegate respondsToSelector:@selector(splitViewControllerDidExpand:)]) [_delegate splitViewControllerDidExpand:self];
+    return;
+  }
   [self simShowUpTo:[self simFirstColumn] animated:NO];
   if ([_delegate respondsToSelector:@selector(splitViewControllerDidCollapse:)]) [_delegate splitViewControllerDidCollapse:self];
 }
-- (void)showColumn:(UISplitViewControllerColumn)c { if (self.isViewLoaded) [self simShowUpTo:c animated:YES]; }
+- (void)showColumn:(UISplitViewControllerColumn)c { if (_wide) [_wide show:(int)c]; else if (self.isViewLoaded) [self simShowUpTo:c animated:YES]; }
 - (void)hideColumn:(UISplitViewControllerColumn)c {
+  if (_wide) { [_wide hide:(int)c]; return; }
   if (self.isViewLoaded && c != UISplitViewControllerColumnPrimary && [self simShowing:c]) [self simShowUpTo:c == UISplitViewControllerColumnSecondary && _columns[@1] ? UISplitViewControllerColumnSupplementary : UISplitViewControllerColumnPrimary animated:YES];
 }
 
 #pragma mark Showing pages
 - (void)showViewController:(UIViewController *)vc sender:(id)sender {
   if ([_delegate respondsToSelector:@selector(splitViewController:showViewController:sender:)] && [_delegate splitViewController:self showViewController:vc sender:sender]) return;
+  if (_wide) { [self setViewController:vc forColumn:UISplitViewControllerColumnPrimary]; return; }
   if (_nav) [_nav pushViewController:[self simDetach:vc] animated:YES]; else [_shown showViewController:vc sender:sender];
 }
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
   if ([_delegate respondsToSelector:@selector(splitViewController:showDetailViewController:sender:)] && [_delegate splitViewController:self showDetailViewController:vc sender:sender]) return;
+  if (_wide) { [self setViewController:vc forColumn:UISplitViewControllerColumnSecondary]; return; }
   if (!_nav) { [_shown showDetailViewController:vc sender:sender]; return; }
   _columns[@(UISplitViewControllerColumnSecondary)] = vc;
   [_nav pushViewController:[self simDetach:vc] animated:YES];
@@ -136,5 +174,5 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
   if (page != vc && page.navigationController == vc) [(UINavigationController *)vc setViewControllers:@[]];
   return page;
 }
-- (UIViewController *)childViewControllerForStatusBarStyle { return _shown; }
+- (UIViewController *)childViewControllerForStatusBarStyle { return _wide ? [_wide simIn:2] : _shown; }
 @end

@@ -83,6 +83,17 @@ static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
   c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(8, 16, 8, 16);
   return c;
 }
+// The looks of sidebars are from memory of iOS.
++ (instancetype)sidebarCellConfiguration { return [self new]; }
++ (instancetype)sidebarSubtitleCellConfiguration { return [self subtitleCellConfiguration]; }
++ (instancetype)accompaniedSidebarCellConfiguration { return [self new]; }
++ (instancetype)accompaniedSidebarSubtitleCellConfiguration { return [self subtitleCellConfiguration]; }
++ (instancetype)sidebarHeaderConfiguration {
+  UIListContentConfiguration *c = [self new];
+  c.textProperties.font = [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleTitle3].pointSize weight:UIFontWeightSemibold];
+  c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(20, 16, 6, 16);
+  return c;
+}
 - (id)copyWithZone:(NSZone *)z {
   UIListContentConfiguration *c = [UIListContentConfiguration new];
   c.image = _image; c.text = _text; c.secondaryText = _secondaryText;

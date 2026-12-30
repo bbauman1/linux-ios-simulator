@@ -357,6 +357,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   UIColor *base = r.header || r.footer ? nil : r.look == UICollectionLayoutListAppearanceGrouped || r.look == UICollectionLayoutListAppearanceInsetGrouped ? UIColor.secondarySystemGroupedBackgroundColor : nil;
   BOOL on = self.selected || self.highlighted;
   _back.hidden = self.backgroundConfiguration != nil;
+  if (r.look == UICollectionLayoutListAppearanceSidebar) { _back.layer.cornerRadius = 10; _back.layer.cornerCurve = kCACornerCurveContinuous; }
   _back.backgroundColor = on ? UIColor.systemGray4Color : base;
   [self simShowPick];
 }
@@ -381,7 +382,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   CGRect b = self.bounds;
   CGFloat k = UIScreen.mainScreen.scale, in = _indentationLevel * _indentationWidth, dx = -_simSwipe;
 #define PX(v) (round((v) * k) / k)
-  _back.frame = CGRectOffset(b, dx, 0);
+  _back.frame = CGRectOffset(self.simRow.look == UICollectionLayoutListAppearanceSidebar ? CGRectInset(b, 8, 0) : b, dx, 0);
   CGFloat lead = [self simLead], at = dx;
   self.contentView.frame = CGRectMake(dx + lead + in, 0, [self simContentWidth:b.size.width] - in, b.size.height);
   for (UIView *v in _leads) {

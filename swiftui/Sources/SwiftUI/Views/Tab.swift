@@ -107,15 +107,15 @@ extension Tab where Label == DefaultTabLabel {
     @_disfavoredOverload
     nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, image: ImageResource, value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), role) }
 }
-/// Kept for the app to read. Tabs can't be rearranged.
+/// Where the tabs of a wide window are at first. Tabs can't be rearranged.
 public struct AdaptableTabBarPlacement: Hashable, Sendable {
     let name: String
     public static let automatic = Self(name: "automatic"), tabBar = Self(name: "tabBar"), sidebar = Self(name: "sidebar")
 }
 extension View {
-    /// Tabs are always in the bar at the bottom here, also with `.sidebar`.
-    nonisolated public func defaultTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement) -> some View { self }
-    nonisolated public func defaultAdaptableTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement = .automatic) -> some View { self }
+    /// Where a window is narrow, tabs are always in the bar at the bottom.
+    nonisolated public func defaultTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement) -> some View { defaultAdaptableTabBarPlacement(defaultPlacement) }
+    nonisolated public func defaultAdaptableTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement = .automatic) -> some View { transformEnvironment(\.tabPlacement) { $0.start = defaultPlacement } }
 }
 public struct TabPlacement: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), pinned = Self(name: "pinned"), sidebarOnly = Self(name: "sidebarOnly") }
 extension Tab {
@@ -197,12 +197,16 @@ struct PreferredSchemeKey: PreferenceKey {
 
 /// Groups tabs under a title in a sidebar. A phone has a tab bar, which shows the tabs without the title.
 public struct TabSection<Header: View, Content: View>: View {
-    let content: Content
-    nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) { self.content = content() }
-    nonisolated public init(@ViewBuilder content: () -> Content) where Header == EmptyView { self.content = content() }
-    nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { self.content = content() }
-    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { self.content = content() }
-    public var body: some View { content }
+    let content: Content, header: Header
+    @State private var id = Int.random(in: 1...Int.max)
+    nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) { (self.content, self.header) = (content(), header()) }
+    nonisolated public init(@ViewBuilder content: () -> Content) where Header == EmptyView { (self.content, header) = (content(), EmptyView()) }
+    nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header) = (content(), Text(title)) }
+    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header) = (content(), Text(title)) }
+    public var body: some View {
+        let section = TabItemKey.Section(id: id, title: AnyView(header))
+        content.transformPreference(TabItemKey.self) { for i in $0.indices { $0[i].section = section } }
+    }
     public func customizationID(_ id: String) -> Self { self }
     public func tabPlacement(_ placement: TabPlacement) -> Self { self }
 }

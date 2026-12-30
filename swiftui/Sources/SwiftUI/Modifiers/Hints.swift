@@ -88,7 +88,6 @@ extension View {
     /// Resting a finger on a text then offers to copy all of it, as on iPhone.
     nonisolated public func textSelection<S: TextSelectability>(_ selectability: S) -> some View { environment(\.isTextSelectable, S.allowsSelection) }
     nonisolated public func formStyle(_ style: FormStyleKind) -> some View { self }
-    nonisolated public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { self }
     nonisolated public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }
     nonisolated public func containerBackground<S: ShapeStyle>(_ style: S, for placement: ContainerBackgroundPlacement) -> some View { background(style) }
     nonisolated public func containerBackground<V: View>(for placement: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { background(alignment: alignment) { content().ignoresSafeArea() } }

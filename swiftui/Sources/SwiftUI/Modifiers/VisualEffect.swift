@@ -108,7 +108,7 @@ private final class SafeAreaPaddingItem: UnaryItem {
         let inner = childRect(rect, p).offsetBy(dx: context.origin.x, dy: context.origin.y), safe = context.safeArea
         let (left, right) = isRightToLeft ? (insets.trailing, insets.leading) : (insets.leading, insets.trailing)
         var context = context
-        let minX = left > 0 ? max(safe.minX, inner.minX) : safe.minX, minY = insets.top > 0 ? max(safe.minY, inner.minY) : safe.minY
+        let minX = left > 0 ? max(safe.minX, inner.minX) : safe.minX, minY = insets.top > 0 ? max(safe.minY, inner.minY) : safe.minY + insets.top  // less than 0 takes back what one around it added
         context.safeArea = CGRect(x: minX, y: minY, width: max(0, (right > 0 ? min(safe.maxX, inner.maxX) : safe.maxX) - minX), height: max(0, (insets.bottom > 0 ? min(safe.maxY, inner.maxY) : safe.maxY) - minY))
         return super.render(in: rect, p, context)
     }

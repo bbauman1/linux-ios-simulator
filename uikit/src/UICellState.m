@@ -54,6 +54,9 @@ static UIBackgroundConfiguration *Usual(Class c, UIColor *color) { UIBackgroundC
 + (instancetype)clearConfiguration { return [self new]; }
 + (instancetype)listPlainCellConfiguration { return Usual(self, UIColor.systemBackgroundColor); }
 + (instancetype)listGroupedCellConfiguration { return Usual(self, UIColor.secondarySystemGroupedBackgroundColor); }
++ (instancetype)listSidebarCellConfiguration { UIBackgroundConfiguration *b = Usual(self, UIColor.clearColor); b.cornerRadius = 10; return b; }
++ (instancetype)listAccompaniedSidebarCellConfiguration { return [self listSidebarCellConfiguration]; }
++ (instancetype)listSidebarHeaderConfiguration { return [self new]; }
 + (instancetype)listCellConfiguration { return [self listPlainCellConfiguration]; }
 + (instancetype)listHeaderConfiguration { return [self new]; }
 + (instancetype)listFooterConfiguration { return [self new]; }

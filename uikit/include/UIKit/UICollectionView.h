@@ -162,6 +162,9 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 + (instancetype)clearConfiguration;
 + (instancetype)listPlainCellConfiguration;
 + (instancetype)listGroupedCellConfiguration;
++ (instancetype)listSidebarCellConfiguration;
++ (instancetype)listAccompaniedSidebarCellConfiguration;
++ (instancetype)listSidebarHeaderConfiguration;
 /// The look of the list that the cell or header is in.
 + (instancetype)listCellConfiguration;
 + (instancetype)listHeaderConfiguration;

@@ -99,7 +99,11 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
     if ([p respondsToSelector:@selector(showViewController:sender:)] && [p isKindOfClass:[UINavigationController class]]) { [p showViewController:vc sender:sender]; return; }
   [self presentViewController:vc animated:YES completion:nil];
 }
-- (void)showDetailViewController:(UIViewController *)vc sender:(id)sender { [self showViewController:vc sender:sender]; }
+- (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
+  UISplitViewController *s = self.splitViewController;
+  if (s && !s.collapsed) { [s showDetailViewController:vc sender:sender]; return; }
+  [self showViewController:vc sender:sender];
+}
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
 - (void)setView:(UIView *)v {
   _view.simViewController = nil;

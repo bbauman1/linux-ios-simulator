@@ -360,7 +360,7 @@ extension EnvironmentValues {
     var indexBackground: PageIndexViewStyle.BackgroundDisplayMode { get { self[IndexBackgroundKey.self] } set { self[IndexBackgroundKey.self] = newValue } }
 }
 extension View {
-    nonisolated public func tabViewStyle<S: TabViewStyle>(_ style: S) -> some View { environment(\.tabPages, style._page) }
+    nonisolated public func tabViewStyle<S: TabViewStyle>(_ style: S) -> some View { environment(\.tabPages, style._page).transformEnvironment(\.tabPlacement) { $0.isAdaptable = S.self == SidebarAdaptableTabViewStyle.self } }
     nonisolated public func indexViewStyle<S: IndexViewStyle>(_ style: S) -> some View { environment(\.indexBackground, style._background) }
 }
 /// The pages of a paged tab view, side by side.

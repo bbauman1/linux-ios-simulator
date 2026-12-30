@@ -10,7 +10,7 @@
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 // A phone on its side, where titles are always small.
 static BOOL Low(void) { return SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
-static CGFloat BarHeight(void) { return Glass() ? 54 : 44; }
+static CGFloat BarHeight(void) { return Glass() ? 54 : SIMIsPad() ? 50 : 44; }
 static const CGFloat kFloatingSearch = 42 /* as far as the top of the field */, kPushTime = 0.35;
 // The field itself, and with the space around it.
 static CGFloat FieldHeight(void) { return SIMSystemVersion() >= 26 ? 44 : 36; }
@@ -142,6 +142,9 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 + (instancetype)flexibleSpaceItem { return [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:NULL]; }
 + (instancetype)fixedSpaceItemOfWidth:(CGFloat)w { UIBarButtonItem *i = [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFixedSpace target:nil action:NULL]; i.width = w; return i; }
 - (void)simChanged { [_simItem.simBar simReload]; [_simToolbar simReload]; }
+- (UIBarButtonItemGroup *)creatingFixedGroup { return [UIBarButtonItemGroup fixedGroupWithRepresentativeItem:nil items:@[ self ]]; }
+- (UIBarButtonItemGroup *)creatingMovableGroupWithCustomizationIdentifier:(NSString *)n { return [UIBarButtonItemGroup movableGroupWithCustomizationIdentifier:n representativeItem:nil items:@[ self ]]; }
+- (UIBarButtonItemGroup *)creatingOptionalGroupWithCustomizationIdentifier:(NSString *)n inDefaultCustomization:(BOOL)in { return [UIBarButtonItemGroup optionalGroupWithCustomizationIdentifier:n inDefaultCustomization:in representativeItem:nil items:@[ self ]]; }
 + (instancetype)fixedSpaceItem { return [self fixedSpaceItemOfWidth:0]; }
 #define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
 SETTER(UIBarButtonItemBadge *, setBadge, _badge, [v copy])
@@ -685,7 +688,11 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   return YES;
 }
 - (void)setSimLarge:(CGFloat)l { _simLarge = l; [self simPlaceTitles]; [self setNeedsLayout]; }
-- (void)simPlaceTitles { _content->_title.alpha = _content->_titleView || _simLarge < 10 ? 1 : 0; }
+- (void)simPlaceTitles { _content->_title.alpha = self.simUnderTabs ? 0 : _content->_titleView || _simLarge < 10 ? 1 : 0; }
+- (BOOL)simUnderTabs { return [objc_getAssociatedObject(self, @selector(simUnderTabs)) boolValue]; }
+- (void)setSimUnderTabs:(BOOL)u { if (u == self.simUnderTabs) return; objc_setAssociatedObject(self, @selector(simUnderTabs), @(u), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self simPlaceTitles]; }
+- (void (^)(void))simToggle { return objc_getAssociatedObject(self, @selector(simToggle)); }
+- (void)setSimToggle:(void (^)(void))t { objc_setAssociatedObject(self, @selector(simToggle), t, OBJC_ASSOCIATION_COPY_NONATOMIC); [self simReload]; }
 - (void)simReload { [self simShow:_items direction:0 animated:NO]; [_simOwner.viewIfLoaded setNeedsLayout]; }
 
 - (UIView *)simViewFor:(UIBarButtonItem *)b {
@@ -713,6 +720,12 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     [l addObject:b];
   }
   for (UIBarButtonItem *b in top.leftBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [l addObject:v]; }
+  if (self.simToggle && !under) {
+    _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:nil image:[UIImage systemImageNamed:@"sidebar.leading"] back:NO];
+    b.accessibilityLabel = @"Toggle Sidebar"; b.accessibilityIdentifier = @"ToggleSidebar";
+    b.tapped = self.simToggle;
+    [l insertObject:b atIndex:0];
+  }
   for (UIBarButtonItem *b in top.rightBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [r addObject:v]; }
   c->_lefts = l; c->_rights = r; c->_titleView = top.titleView;
   if (!top.titleView) {

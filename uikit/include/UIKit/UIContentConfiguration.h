@@ -42,6 +42,11 @@ NS_SWIFT_UNAVAILABLE("written in Swift")
 + (instancetype)plainHeaderConfiguration;
 + (instancetype)groupedHeaderConfiguration;
 + (instancetype)groupedFooterConfiguration;
++ (instancetype)sidebarCellConfiguration;
++ (instancetype)sidebarSubtitleCellConfiguration;
++ (instancetype)accompaniedSidebarCellConfiguration;
++ (instancetype)accompaniedSidebarSubtitleCellConfiguration;
++ (instancetype)sidebarHeaderConfiguration;
 @property(nullable, nonatomic, strong) UIImage *image;
 @property(nonatomic, readonly) UIListContentImageProperties *imageProperties;
 @property(nullable, nonatomic, copy) NSString *text, *secondaryText;

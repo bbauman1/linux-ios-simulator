@@ -23,6 +23,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @property(nullable, nonatomic, copy) UIColor *foregroundColor, *backgroundColor;
 @property(nullable, nonatomic, copy) UIFont *font;
 @end
+@class UIBarButtonItemGroup;
 @interface UIBarButtonItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
@@ -54,6 +55,9 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @property(nullable, nonatomic, copy) NSSet<NSString *> *possibleTitles;
 @property(nullable, nonatomic, copy) UIBarButtonItemBadge *badge;
 @property(nonatomic) UIContextMenuConfigurationElementOrder preferredMenuElementOrder;
+- (UIBarButtonItemGroup *)creatingFixedGroup;
+- (UIBarButtonItemGroup *)creatingMovableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier;
+- (UIBarButtonItemGroup *)creatingOptionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization;
 @end
 /// Buttons that belong together.
 @interface UIBarButtonItemGroup : NSObject
@@ -104,6 +108,8 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @property(nonatomic, copy) NSArray<UIBarButtonItemGroup *> *leadingItemGroups, *trailingItemGroups, *centerItemGroups;
 @property(nullable, nonatomic, strong) UIBarButtonItemGroup *pinnedTrailingGroup;
 @property(nonatomic) UINavigationItemStyle style;
+/// Kept: people can't rearrange the buttons.
+@property(nullable, nonatomic, copy) NSString *customizationIdentifier;
 /// A line of small text above the title, which makes the bar taller.
 @property(nullable, nonatomic, copy) NSString *prompt;
 /// Opens from the title. The suggested actions are renaming, for an item with a rename delegate, and duplicate:, move:,

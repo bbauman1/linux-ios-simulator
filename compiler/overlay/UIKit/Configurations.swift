@@ -130,6 +130,9 @@ public struct UIBackgroundConfiguration: _ObjectValue {
   public static func clear() -> Self { Self(_ObjectiveCType.clear()) }
   public static func listPlainCell() -> Self { Self(_ObjectiveCType.listPlainCell()) }
   public static func listGroupedCell() -> Self { Self(_ObjectiveCType.listGroupedCell()) }
+  public static func listSidebarCell() -> Self { Self(_ObjectiveCType.listSidebarCell()) }
+  public static func listAccompaniedSidebarCell() -> Self { Self(_ObjectiveCType.listAccompaniedSidebarCell()) }
+  public static func listSidebarHeader() -> Self { Self(_ObjectiveCType.listSidebarHeader()) }
   public static func listCell() -> Self { Self(_ObjectiveCType.listCell()) }
   public static func listHeader() -> Self { Self(_ObjectiveCType.listHeader()) }
   public static func listFooter() -> Self { Self(_ObjectiveCType.listFooter()) }
@@ -174,6 +177,11 @@ public struct UIListContentConfiguration: _ObjectValue, UIContentConfiguration {
   public static func plainHeader() -> Self { Self(_ObjectiveCType.plainHeader()) }
   public static func groupedHeader() -> Self { Self(_ObjectiveCType.groupedHeader()) }
   public static func groupedFooter() -> Self { Self(_ObjectiveCType.groupedFooter()) }
+  public static func sidebarCell() -> Self { Self(_ObjectiveCType.sidebarCell()) }
+  public static func sidebarSubtitleCell() -> Self { Self(_ObjectiveCType.sidebarSubtitleCell()) }
+  public static func accompaniedSidebarCell() -> Self { Self(_ObjectiveCType.accompaniedSidebarCell()) }
+  public static func accompaniedSidebarSubtitleCell() -> Self { Self(_ObjectiveCType.accompaniedSidebarSubtitleCell()) }
+  public static func sidebarHeader() -> Self { Self(_ObjectiveCType.sidebarHeader()) }
 
   /// Part of a configuration, read from its object and written back to it.
   @dynamicMemberLookup

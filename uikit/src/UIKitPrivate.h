@@ -91,6 +91,39 @@ extern id SIMFilter(NSString *type);
 /// Grows and lights up a view with interactive glass while a finger is on it.
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, BOOL tinted);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
+// The tabs of a wide window: names in a row at the top, or a list in a sidebar.
+@class UITabBarItem, UITab;
+extern const CGFloat SIMTopTabsRow;
+@interface SIMTopTabs : UIView
+- (void)showItems:(NSArray<UITabBarItem *> *)items search:(UITabBarItem *)search;
+@property(nonatomic) UITabBarItem *selectedItem;
+@property(nonatomic, copy) void (^tapped)(UITabBarItem *item);
+@property(nonatomic, copy) dispatch_block_t toggle;  // opens the sidebar; nil without one
+@end
+@interface SIMTabSidebar : UIView
+@property(class, nonatomic, readonly) CGFloat width;
+- (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
+@property(nonatomic, copy) void (^tapped)(UITab *tab);
+@property(nonatomic, copy) dispatch_block_t toggle;
+@end
+// The columns of a split view in a wide window.
+@class UISplitViewController;
+@interface SIMSplitColumns : UIView
+- (instancetype)initWithOwner:(UISplitViewController *)owner;
+- (void)put:(UIViewController *)vc in:(int)column;
+- (UIViewController *)simIn:(int)column;
+- (void)show:(int)column;
+- (void)hide:(int)column;
+- (void)next;
+- (BOOL)shows:(int)column;
+@property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
+@property(nonatomic, readonly) NSInteger mode, behavior;
+- (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
+@end
+@interface UINavigationBar (SIMToggle)
+@property(nonatomic, copy) void (^simToggle)(void);  // shows and hides the columns of a split view
+@property(nonatomic) BOOL simUnderTabs;                // tabs are in the middle of its row, instead of the title
+@end
 @interface SIMGlassView : UIView
 - (instancetype)initWithKind:(SrGlass)kind;
 @property(nonatomic, readonly) SrGlass kind;

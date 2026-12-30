@@ -19,12 +19,14 @@ UIKIT_EXTERN const CGFloat UISplitViewControllerAutomaticDimension;
 @optional
 - (UISplitViewControllerColumn)splitViewController:(UISplitViewController *)svc topColumnForCollapsingToProposedTopColumn:(UISplitViewControllerColumn)proposedTopColumn;
 - (void)splitViewControllerDidCollapse:(UISplitViewController *)svc;
+- (void)splitViewControllerDidExpand:(UISplitViewController *)svc;
+- (void)splitViewController:(UISplitViewController *)svc willChangeToDisplayMode:(UISplitViewControllerDisplayMode)displayMode;
 - (BOOL)splitViewController:(UISplitViewController *)splitViewController collapseSecondaryViewController:(UIViewController *)secondaryViewController ontoPrimaryViewController:(UIViewController *)primaryViewController;
 - (BOOL)splitViewController:(UISplitViewController *)splitViewController showViewController:(UIViewController *)vc sender:(nullable id)sender;
 - (BOOL)splitViewController:(UISplitViewController *)splitViewController showDetailViewController:(UIViewController *)vc sender:(nullable id)sender;
 @end
-/// Always collapsed, as on an iPhone: the columns are the pages of one navigation controller. Widths, display modes and
-/// behaviors are kept, but have no effect.
+/// In a narrow window, such as an iPhone's, the columns are the pages of one navigation controller, and widths, display modes
+/// and behaviors have no effect. In a wide one they are beside each other or over the last one.
 @interface UISplitViewController : UIViewController
 - (instancetype)initWithStyle:(UISplitViewControllerStyle)style;
 @property(nonatomic, readonly) UISplitViewControllerStyle style;
@@ -33,7 +35,7 @@ UIKIT_EXTERN const CGFloat UISplitViewControllerAutomaticDimension;
 @property(nonatomic, readonly, getter=isCollapsed) BOOL collapsed;
 @property(nonatomic) UISplitViewControllerDisplayMode preferredDisplayMode;
 @property(nonatomic, readonly) UISplitViewControllerDisplayMode displayMode;
-/// Shows nothing and does nothing on an iPhone, where the columns are pages.
+/// Shows and hides the first columns. Shows nothing and does nothing on an iPhone, where the columns are pages.
 @property(nonatomic, readonly) UIBarButtonItem *displayModeButtonItem;
 @property(nonatomic) UISplitViewControllerSplitBehavior preferredSplitBehavior;
 @property(nonatomic, readonly) UISplitViewControllerSplitBehavior splitBehavior;

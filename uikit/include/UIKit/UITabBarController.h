@@ -54,7 +54,7 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nullable, nonatomic, readonly, weak) UITabGroup *parent;
 @property(nullable, nonatomic, strong) id userInfo;
-/// For the sidebar of an iPad, which doesn't exist here.
+/// Kept.
 @property(nullable, nonatomic, copy) NSString *subtitle;
 @property(nonatomic) UITabPlacement preferredPlacement;
 @property(nonatomic) BOOL allowsHiding;
@@ -90,7 +90,7 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 - (void)tabBarController:(UITabBarController *)tabBarController didSelectTab:(UITab *)tab previousTab:(nullable UITab *)previousTab;
 @end
 typedef NS_ENUM(NSInteger, UITabBarControllerMode) { UITabBarControllerModeAutomatic, UITabBarControllerModeTabBar, UITabBarControllerModeTabSidebar };
-/// Kept: a phone never shows it.
+/// The list of tabs beside the page, in a wide window and with `mode` `.tabSidebar`. A phone never shows it.
 @interface UITabBarControllerSidebar : NSObject
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @end

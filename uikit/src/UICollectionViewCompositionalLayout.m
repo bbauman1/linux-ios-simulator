@@ -261,7 +261,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (void)setConfiguration:(UICollectionViewCompositionalLayoutConfiguration *)c { _configuration = [c copy]; [self invalidateLayout]; }
 - (UIColor *)simBackground {
   if (!_wholeList) return nil;
-  return _wholeList.backgroundColor ?: [_wholeList grouped] ? UIColor.systemGroupedBackgroundColor : UIColor.systemBackgroundColor;
+  return _wholeList.backgroundColor ?: [_wholeList grouped] || _wholeList.appearance == UICollectionLayoutListAppearanceSidebar ? UIColor.systemGroupedBackgroundColor : UIColor.systemBackgroundColor;
 }
 - (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)p leading:(BOOL)leading {
   if (p.section >= (NSInteger)_sections.count) return nil;

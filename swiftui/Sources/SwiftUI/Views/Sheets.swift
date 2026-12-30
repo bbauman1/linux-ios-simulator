@@ -56,7 +56,7 @@ struct PresentationSettings {
     var detents: Set<PresentationDetent>?, selection: Binding<PresentationDetent>?
     var indicator = Visibility.automatic, cornerRadius: CGFloat?, background: LatestBackground?
     var interaction = PresentationBackgroundInteraction.automatic, content = PresentationContentInteraction.automatic
-    var adaptation = PresentationAdaptation.automatic, isLocked = false
+    var adaptation = PresentationAdaptation.automatic, isLocked = false, sizing = PresentationSizingKind.automatic
 }
 struct PresentationSettingsKey: PreferenceKey {
     static var defaultValue: PresentationSettings { .init() }
@@ -70,6 +70,7 @@ struct PresentationSettingsKey: PreferenceKey {
         if value.content == .automatic { value.content = next.content }
         if value.adaptation == .automatic { value.adaptation = next.adaptation }
         value.isLocked = value.isLocked || next.isLocked
+        if value.sizing == .automatic { value.sizing = next.sizing }
     }
 }
 extension View {
@@ -86,6 +87,8 @@ extension View {
     nonisolated public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View { settings { $0.content = behavior } }
     nonisolated public func presentationCompactAdaptation(_ adaptation: PresentationAdaptation) -> some View { settings { $0.adaptation = adaptation } }
     nonisolated public func presentationCompactAdaptation(horizontal: PresentationAdaptation, vertical: PresentationAdaptation) -> some View { settings { $0.adaptation = horizontal } }
+    /// How large the card is in a wide window.
+    nonisolated public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { settings { $0.sizing = sizing } }
     nonisolated public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { settings { $0.isLocked = isDisabled } }
 }
 
@@ -225,31 +228,34 @@ extension EnvironmentValues {
 
 // MARK: - Popover
 
-/// On an iPhone a popover is a sheet, unless its content asks to stay a bubble.
+/// On an iPhone a popover is a sheet, unless its content asks to stay a bubble. In a wide window it is always a bubble.
 struct PopoverView: View {
     let item: Presentation, setFull: @MainActor (Bool) -> Void
-    @State private var isBubble = false
+    @State private var staysBubble = false
+    @Environment(\.isWideWindow) private var isWide
     var body: some View {
         ZStack {
-            if isBubble, let anchor = item.anchor {
+            if isWide || staysBubble, let anchor = item.anchor {
                 Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
-                item.content.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor) }.onAppear { setFull(false) }
+                item.content.transformEnvironment(\.self) { if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, .compact) } }.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor) }.onAppear { setFull(false) }
             } else {
                 SheetView(item: item, setFull: setFull)
             }
         }
-        .observePreference(PresentationSettingsKey.self) { isBubble = [.popover, .none].contains($0.adaptation) }
+        .observePreference(PresentationSettingsKey.self) { staysBubble = [.popover, .none].contains($0.adaptation) }
     }
 }
 /// Places the content above the anchor, or below it when there is no room, on a bubble that points at it.
 final class BubbleItem: UnaryItem {
-    let anchor: FloatingAnchor, fill: Paint, usesGlass: Bool, isDark: Bool
+    let anchor: FloatingAnchor, fill: Paint, usesGlass: Bool, isDark: Bool, isWide: Bool
     static let arrow = CGSize(width: 26, height: 13)
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) { (self.anchor, usesGlass, isDark) = (anchor, env.usesGlass, env.colorScheme == .dark); var raised = env; raised.isInSheet = true; fill = .color(Color.systemBackground.resolve(in: raised)); super.init(base, id: id, env: env) }
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) { (self.anchor, usesGlass, isDark, isWide) = (anchor, env.usesGlass, env.colorScheme == .dark, env.isWideWindow); var raised = env; raised.isInSheet = true; fill = .color(Color.systemBackground.resolve(in: raised)); super.init(base, id: id, env: env) }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let area = context.safeArea.insetBy(dx: 10, dy: 10), arrow = Self.arrow, from = anchor.frame
-        let size = base.size(ProposedViewSize(width: area.width, height: area.height))
+        // In a wide window the content says how large it is.
+        let wish = isWide ? base.size(.unspecified) : base.size(ProposedViewSize(width: area.width, height: area.height))
+        let size = CGSize(width: min(wish.width, area.width), height: min(wish.height, area.height))
         let isAbove = from.minY - arrow.height - size.height >= area.minY || from.minY - area.minY > area.maxY - from.maxY
         let x = min(max(((from.midX - size.width / 2) * 3).rounded(.down) / 3, area.minX), max(area.minX, area.maxX - size.width))
         let y = isAbove ? from.minY - arrow.height - size.height : from.maxY + arrow.height
