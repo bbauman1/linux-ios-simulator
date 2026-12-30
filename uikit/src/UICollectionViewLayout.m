@@ -40,11 +40,67 @@ const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 
 - (NSString *)description { return [NSString stringWithFormat:@"<%@ %@ %@ %@>", [self class], _representedElementKind ?: @"cell", _indexPath, NSStringFromCGRect(self.frame)]; }
 @end
 
+@implementation UICollectionViewLayoutInvalidationContext {
+  NSMutableArray<NSIndexPath *> *_items;
+  NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *> *_views, *_decorations;
+}
+- (BOOL)invalidateEverything { return _simEverything; }
+- (BOOL)invalidateDataSourceCounts { return _simCounts; }
+static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *> *__strong *d, NSString *k, NSArray *p) { if (!*d) *d = [NSMutableDictionary new]; if (!(*d)[k]) (*d)[k] = [NSMutableArray new]; [(*d)[k] addObjectsFromArray:p]; }
+- (void)invalidateItemsAtIndexPaths:(NSArray *)p { if (!_items) _items = [NSMutableArray new]; [_items addObjectsFromArray:p]; }
+- (void)invalidateSupplementaryElementsOfKind:(NSString *)k atIndexPaths:(NSArray *)p { Add(&_views, k, p); }
+- (void)invalidateDecorationElementsOfKind:(NSString *)k atIndexPaths:(NSArray *)p { Add(&_decorations, k, p); }
+- (NSArray *)invalidatedItemIndexPaths { return [_items copy]; }
+- (NSDictionary *)invalidatedSupplementaryIndexPaths { return [_views copy]; }
+- (NSDictionary *)invalidatedDecorationIndexPaths { return [_decorations copy]; }
+- (NSArray *)previousIndexPathsForInteractivelyMovingItems { return _simFrom; }
+- (NSArray *)targetIndexPathsForInteractivelyMovingItems { return _simTo; }
+- (CGPoint)interactiveMovementTarget { return _simPoint; }
+@end
+@implementation UICollectionViewFlowLayoutInvalidationContext
+- (instancetype)init { if ((self = [super init])) _invalidateFlowLayoutDelegateMetrics = _invalidateFlowLayoutAttributes = YES; return self; }
+@end
+@implementation UICollectionViewUpdateItem
++ (instancetype)simItem:(UICollectionUpdateAction)a from:(NSIndexPath *)f to:(NSIndexPath *)t { UICollectionViewUpdateItem *u = [self new]; u->_updateAction = a; u->_indexPathBeforeUpdate = f; u->_indexPathAfterUpdate = t; return u; }
+- (NSString *)description { return [NSString stringWithFormat:@"<%@ %d %@ %@>", [self class], (int)_updateAction, _indexPathBeforeUpdate, _indexPathAfterUpdate]; }
+@end
+
 @implementation UICollectionViewLayout { BOOL _ready; }
 + (Class)layoutAttributesClass { return [UICollectionViewLayoutAttributes class]; }
 - (instancetype)init { if ((self = [super init])) _simDecorations = [NSMutableDictionary new]; return self; }
 - (void)simAttach:(UICollectionView *)v { _collectionView = v; _ready = NO; }
-- (void)invalidateLayout { _ready = NO; [_collectionView setNeedsLayout]; }
++ (Class)invalidationContextClass { return [UICollectionViewLayoutInvalidationContext class]; }
+- (void)invalidateLayout {
+  UICollectionViewLayoutInvalidationContext *c = [[[self class] invalidationContextClass] new];
+  c.simEverything = YES;
+  [self invalidateLayoutWithContext:c];
+}
+- (void)invalidateLayoutWithContext:(UICollectionViewLayoutInvalidationContext *)c {
+  _ready = NO;
+  UICollectionView *v = _collectionView;
+  CGPoint by = c.contentOffsetAdjustment;
+  if (by.x != 0 || by.y != 0) v.contentOffset = CGPointMake(v.contentOffset.x + by.x, v.contentOffset.y + by.y);
+  [v setNeedsLayout];
+}
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForBoundsChange:(CGRect)b { return [[[self class] invalidationContextClass] new]; }
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)p withOriginalAttributes:(UICollectionViewLayoutAttributes *)o {
+  UICollectionViewLayoutInvalidationContext *c = [[[self class] invalidationContextClass] new];
+  if (o.representedElementCategory == UICollectionElementCategoryCell) [c invalidateItemsAtIndexPaths:@[ o.indexPath ]];
+  else if (o.representedElementCategory == UICollectionElementCategorySupplementaryView) [c invalidateSupplementaryElementsOfKind:o.representedElementKind atIndexPaths:@[ o.indexPath ]];
+  return c;
+}
+- (void)prepareForCollectionViewUpdates:(NSArray *)u {}
+- (void)finalizeCollectionViewUpdates {}
+- (UICollectionViewLayoutAttributes *)initialLayoutAttributesForAppearingSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return nil; }
+- (UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return nil; }
+- (NSIndexPath *)targetIndexPathForInteractivelyMovingItem:(NSIndexPath *)p withPosition:(CGPoint)q { return [_collectionView indexPathForItemAtPoint:q] ?: p; }
+- (UICollectionViewLayoutAttributes *)layoutAttributesForInteractivelyMovingItemAtIndexPath:(NSIndexPath *)p withTargetPosition:(CGPoint)q {
+  UICollectionViewLayoutAttributes *a = [[self layoutAttributesForItemAtIndexPath:p] copy];
+  a.center = q; a.zIndex = 1000;
+  return a;
+}
+- (BOOL)flipsHorizontallyInOppositeLayoutDirection { return NO; }
+- (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)p { return p; }
 - (void)simPrepare { if (_ready) return; _ready = YES; [self prepareLayout]; }
 - (void)prepareLayout {}
 - (CGSize)collectionViewContentSize { return CGSizeZero; }
@@ -61,6 +117,7 @@ const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 
 - (NSDictionary *)simSideways { return nil; }
 - (BOOL)simTake:(UICollectionViewLayoutAttributes *)p for:(UICollectionViewLayoutAttributes *)o {
   if (![self shouldInvalidateLayoutForPreferredLayoutAttributes:p withOriginalAttributes:o]) return NO;
+  [self invalidateLayoutWithContext:[self invalidationContextForPreferredLayoutAttributes:p withOriginalAttributes:o]];
   _ready = NO;
   return YES;
 }
@@ -87,6 +144,7 @@ CHANGED(CGFloat, _minimumLineSpacing, setMinimumLineSpacing) CHANGED(CGFloat, _m
 CHANGED(CGSize, _itemSize, setItemSize) CHANGED(CGSize, _estimatedItemSize, setEstimatedItemSize)
 CHANGED(CGSize, _headerReferenceSize, setHeaderReferenceSize) CHANGED(CGSize, _footerReferenceSize, setFooterReferenceSize)
 CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewScrollDirection, _scrollDirection, setScrollDirection)
++ (Class)invalidationContextClass { return [UICollectionViewFlowLayoutInvalidationContext class]; }
 - (BOOL)selfSizing { return _estimatedItemSize.width > 0 || _estimatedItemSize.height > 0; }
 - (void)prepareLayout {
   UICollectionView *v = self.collectionView;
@@ -123,7 +181,7 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
     for (NSInteger r = 0; r < n; r++) {
       NSIndexPath *p = [NSIndexPath indexPathForItem:r inSection:s];
       UICollectionViewLayoutAttributes *e = [[self class].layoutAttributesClass layoutAttributesForCellWithIndexPath:p];
-      CGSize z = [d respondsToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)] ? [d collectionView:v layout:self sizeForItemAtIndexPath:p] : _itemSize;
+      CGSize z = [d respondsToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)] ? [d collectionView:v layout:self sizeForItemAtIndexPath:[v simItemAt:p]] : _itemSize;
       if (own) {
         e.simSelfWidth = e.simSelfHeight = YES;
         BOOL automatic = _estimatedItemSize.width == UICollectionViewFlowLayoutAutomaticSize.width;

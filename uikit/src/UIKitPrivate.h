@@ -258,12 +258,15 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @property(nonatomic, copy) NSArray<NSDictionary *> *simStaticSections;
 - (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;
 - (void)simAccessoryTapped:(UITableViewCell *)cell;
+@property(nonatomic, readonly) NSValue *simSeparatorInset;  // nil: not set
 - (void)simEditTapped:(UITableViewCell *)cell;
 - (void)simDrag:(UITableViewCell *)cell by:(UITouch *)touch;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
 @interface UITableViewCell ()
 @property(nonatomic, copy) NSString *simReuse;
+/// Room for the index bar.
+@property(nonatomic) CGFloat simEndRoom;
 /// Has fire:, for a segue from the cell.
 @property(nonatomic, strong) id simSelectTrigger;
 @property(nonatomic) CGFloat simTextMargin;
@@ -276,7 +279,11 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @property(nonatomic, weak) UITableView *simTable;
 - (CGFloat)simHeightForWidth:(CGFloat)w;
 @end
+@interface UITableViewRowAction ()
+- (void)simRunAt:(NSIndexPath *)path;
+@end
 @interface UITableViewHeaderFooterView ()
+@property(nonatomic, copy) NSString *simReuse;
 @property(nonatomic) BOOL simGrouped;
 @property(nonatomic) CGFloat simTextMargin;
 - (CGFloat)simHeightForWidth:(CGFloat)w;
