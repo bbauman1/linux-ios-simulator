@@ -322,7 +322,6 @@ extension CGContext: CustomStringConvertible {
 }
 
 extension CGImage {
-  public var renderingIntent: CGColorRenderingIntent { .defaultIntent }
   public var shouldInterpolate: Bool { true }
 }
 

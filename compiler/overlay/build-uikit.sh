@@ -37,5 +37,5 @@ clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGN
 build _CombineNames "$root/swiftui/Sources/_CombineNames/Names.swift" # what apps see without importing Combine
 sed 's/_SIMObject/NSObject/; s/_tellObserver(observer, path, self, change, context)/observer.observeValue(forKeyPath: path, of: self, change: change, context: context)/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
 # UIKit brings these along, and Core Image brings Image I/O.
-[ -z "${RENDERING:-}" ] || SWIFTC="$SWIFTC" UIKIT_LIB="$UIKIT_LIB" "$here/build-frameworks.py" "$out" CoreText IOSurface Metal CoreVideo ImageIO CoreImage UserNotifications
+[ -z "${RENDERING:-}" ] || SWIFTC="$SWIFTC" UIKIT_LIB="$UIKIT_LIB" "$here/build-frameworks.py" "$out" CoreText IOSurface Compression Metal CoreVideo ImageIO CoreImage UserNotifications
 build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames}.swift "$out/maps/Observing.swift" "$out/maps/Flow.o"
