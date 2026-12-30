@@ -554,6 +554,22 @@ private struct Resizing: View {
         #expect(lights(host.render()) == 0)
         host.touchEnded(at: CGPoint(x: taps.x, y: taps.y - 50), time: 7.3)
     }
+    @Test func theLightFadesOutWhereItWas() throws {
+        let host = glassPhone(Text("Glass").frame(width: 60, height: 60).glassEffect(.regular.interactive(), in: .circle)), animator = Animator()
+        func commit(_ time: Double) { animator.update(host.render(), animation: host.animation, at: time) }
+        func lights(_ node: RenderNode, _ origin: CGPoint = .zero) -> [CGPoint] {
+            let start = CGPoint(x: origin.x + node.frame.minX, y: origin.y + node.frame.minY)
+            var own: [CGPoint] = []
+            if case .shape(_, .color(let color), _) = node.content, color.red == 1, color.green == 1, color.opacity == 1 { own = [CGPoint(x: start.x + node.frame.width / 2, y: start.y + node.frame.height / 2)] }
+            return own + node.children.flatMap { lights($0, start) }
+        }
+        commit(0)
+        let frame = try #require(host.element(label: "Glass")).frame, middle = CGPoint(x: frame[0] + frame[2] / 2, y: frame[1] + frame[3] / 2)
+        host.touchBegan(at: middle, time: 1); commit(1); host.advance(to: 1.5); commit(1.5)
+        host.touchEnded(at: middle, time: 2); commit(2); host.advance(to: 2.05); commit(2.05)
+        let fading = lights(animator.frame(at: 2.1))
+        #expect(fading.count == 2 && fading.allSatisfy { abs($0.x - middle.x) < 1 && abs($0.y - middle.y) < 1 }, "\(fading) \(middle)")
+    }
     @Test func rowsAreTallerInTheNewLook() {
         struct Rows: View {
             var body: some View { List { ForEach(0..<3) { Text("Row \($0)") } }.listStyle(.plain) }

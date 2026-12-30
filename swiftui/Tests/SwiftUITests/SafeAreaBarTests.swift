@@ -43,6 +43,8 @@ import Testing
         }
         #expect(try begins(Color.clear.frame(width: 60, height: 130).border(Color.red)) == 120)
         #expect(try begins(Color.clear.frame(width: 60, height: 20)) == 94)
+        // A label in an overlay that reaches out of the bar doesn't count.
+        #expect(try begins(Color.clear.frame(width: 60, height: 130).overlay(alignment: .top) { Capsule().frame(width: 40, height: 30).offset(y: -20) }) == 120)
         #expect(try abs(begins(VStack(spacing: 12) { Capsule().frame(width: 80, height: 38); Capsule().frame(height: 50) }.padding(.bottom, 8)) - 172) <= 1)
     }
     @Test func fadesOfScrollViewsInsideAPage() throws {

@@ -38,6 +38,20 @@ enum DropMark {
     var location: CGPoint
     var over: (id: Int, target: DropTarget, point: DropPoint, mark: DropMark, frame: CGRect)?
     var scrolledAt: Double
+    /// The gap in a list that waits for the carried row.
+    var gap: RowGap?
+}
+struct RowGap {
+    let source: Int, old: Int, height: CGFloat, move: @MainActor (IndexSet, Int) -> Void
+    /// Where the row would end up, and how far that is from its old place.
+    var place: Int, distance: CGFloat = 0
+    /// How far a row stands from its place.
+    func shift(of index: Int) -> CGFloat {
+        if index == old { return distance }
+        if index > old, index <= place { return -height }
+        if index < old, index >= place { return height }
+        return 0
+    }
 }
 /// Rows of a `ForEach` that can be moved, or that take items between them.
 struct RowDrop {
@@ -78,6 +92,9 @@ extension ViewHost {
         var frame = CGRect(origin: origin, size: node.frame.size)
         if payload.preview != nil, let size = preview.first?.frame.size { frame = CGRect(x: touch.start.x - size.width / 2, y: touch.start.y - size.height / 2, width: size.width, height: size.height) }
         dragSession = DragSession(payload: payload, preview: preview, frame: frame, start: touch.start, location: touch.location, scrolledAt: time)
+        if let row = payload.row, let (interaction, id) = touch.targets.first(where: { $0.interaction.row.map { $0 == row } == true }), let move = interaction.moveRow, let (node, _) = place(ofNode: id) {
+            dragSession?.gap = RowGap(source: row.source, old: row.index, height: node.frame.height, move: move, place: row.index)
+        }
         withAnimation(.smooth(duration: 0.2)) { layoutAgain() }
         findTarget()
         return true
@@ -87,7 +104,37 @@ extension ViewHost {
         layoutAgain()
         findTarget()
     }
+    /// Lets the rows around the finger make room. False if the finger has left them for something else.
+    private func findGap() -> Bool {
+        guard let session = dragSession, var gap = session.gap else { return false }
+        var rows: [(index: Int, frame: CGRect)] = []
+        func search(_ node: RenderNode, _ origin: CGPoint) {
+            let place = origin + node.frame.origin
+            if let interaction = node.interaction, let row = interaction.row {
+                if row.source == gap.source { rows.append((row.index, CGRect(origin: CGPoint(x: place.x, y: place.y - interaction.rowShift), size: node.frame.size))) }
+                return
+            }
+            for child in node.children { search(child, place) }
+        }
+        search(tree, .zero)
+        let finger = session.location, area = rows.reduce(CGRect.null) { $0.union($1.frame) }
+        // What can also go elsewhere leaves the list.
+        let isInside = session.payload.providers.isEmpty && session.payload.values.isEmpty || area.contains(finger)
+        let place = !isInside ? gap.old : rows.reduce(gap.old) { place, row in
+            if row.index > gap.old, finger.y > row.frame.midY { return max(place, row.index) }
+            if row.index < gap.old, finger.y < row.frame.midY { return min(place, row.index) }
+            return place
+        }
+        if place != gap.place {
+            gap.place = place
+            gap.distance = rows.reduce(0) { $0 + ($1.index > gap.old && $1.index <= place ? $1.frame.height : $1.index < gap.old && $1.index >= place ? -$1.frame.height : 0) }
+            dragSession?.gap = gap
+            withAnimation(.smooth(duration: 0.25)) { layoutAgain() }
+        }
+        return isInside
+    }
     private func findTarget() {
+        if findGap() { if let old = dragSession?.over { dragSession?.over = nil; old.target.exited(old.point) }; return }
         guard let session = dragSession else { return }
         var found: (id: Int, target: DropTarget, origin: CGPoint, size: CGSize)?
         for (interaction, _) in interactions(at: session.location) {
@@ -107,6 +154,7 @@ extension ViewHost {
         guard let session = dragSession else { return }
         dragSession = nil
         withAnimation(.smooth(duration: 0.25)) { layoutAgain() }
+        if let gap = session.gap, gap.place != gap.old { return withAnimation(.smooth(duration: 0.25)) { gap.move(IndexSet(integer: gap.old), gap.place > gap.old ? gap.place + 1 : gap.place) } }
         guard let over = session.over else { return }
         if case .refused = over.mark { over.target.exited(over.point) } else { _ = over.target.dropped(over.point) }
     }

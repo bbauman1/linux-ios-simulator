@@ -226,15 +226,15 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; if (_shownMenu) [self simUpdate]; }
 - (void)simMenuClosed { _shownMenu = nil; [_stand simClosed]; [self simUpdate]; }
-// Measured on iOS 18.0: while its menu is open, a button's colours are halfway to white, or a quarter of the way to grey in the dark.
+// Measured on iOS 18.0: while its menu is open, a button's colours are halfway to white. In the dark, see-through plates are too, and other colours a fifth of the way.
 - (UIColor *)simFaded:(UIColor *)c {
   if (!_shownMenu) return c;
   UIColor *r = [c resolvedColorWithTraitCollection:self.traitCollection];
   CGFloat v[4];
   if (![r getRed:v green:v + 1 blue:v + 2 alpha:v + 3]) return c;
   BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-  CGFloat k = dark ? 0.265 : 0.5, to = dark ? 0.655 : 1;
-  for (int i = 0; i < 3; i++) v[i] += (to - v[i]) * k;
+  CGFloat k = dark && v[3] > 0.9 ? 0.2 : 0.5;
+  for (int i = 0; i < 3; i++) v[i] += (1 - v[i]) * k;
   return [UIColor colorWithRed:v[0] green:v[1] blue:v[2] alpha:v[3]];
 }
 - (void)setChangesSelectionAsPrimaryAction:(BOOL)c { _changesSelectionAsPrimaryAction = c; [self simPick:nil]; if (_configuration) [self simUpdate]; }
@@ -341,9 +341,8 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   UIView *custom = b.simContent;
   if (custom != _custom) { [_custom removeFromSuperview]; _custom = custom; if (custom) [_plate addSubview:custom]; }
   _plate.clipsToBounds = custom != nil;
-  // Grey plates stay as they are in the dark.
   UIColor *fill = [self simFill];
-  _plate.backgroundColor = c.simLook == Filled || self.traitCollection.userInterfaceStyle != UIUserInterfaceStyleDark ? [self simFaded:fill] : fill;
+  _plate.backgroundColor = [self simFaded:fill];
   _plate.layer.borderWidth = b.strokeWidth;
   _plate.layer.borderColor = [b.strokeColor ?: self.tintColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
   BOOL small = c.buttonSize == UIButtonConfigurationSizeSmall || c.buttonSize == UIButtonConfigurationSizeMini;
