@@ -30,8 +30,11 @@ import SwiftUI
             case "grids": GridsPage()
             case "spacing": SpacingPage()
             case "spacing-inside": SpacingInsidePage()
+<<<<<<< HEAD
             case "image-paint": ImagePaintPage()
             case "text-renderer": TextRendererPage()
+=======
+>>>>>>> origin/main
             default: WrapPage()
             }
         }
@@ -588,6 +591,7 @@ struct SpacingInsidePage: View {
         }
     }
 }
+<<<<<<< HEAD
 
 /// Images as paint. The symbol has a frame of its own, so that the start of the tiles shows.
 struct ImagePaintPage: View {
@@ -651,3 +655,5 @@ struct TextRendererPage: View {
         .frame(width: 260)
     }
 }
+=======
+>>>>>>> origin/main
