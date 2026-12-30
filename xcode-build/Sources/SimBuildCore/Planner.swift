@@ -904,7 +904,7 @@ public final class Planner {
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
         let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-lstdc++"]
         // These are linked as dependencies.
-        let built = Set(target.dependencies.compactMap { graph.targets[$0.id]?.settings.string("FULL_PRODUCT_NAME") })
+        let built = Set(target.dependencies.compactMap { graph.targets[$0.id] }.flatMap { $0.kind == .binary ? [$0.name + ".a", "lib\($0.name).a"] : [$0.settings.string("FULL_PRODUCT_NAME")] })
         return result.filter { flag in
             // Swift's own parts, such as libswiftCoreGraphics, come with the modules
             !builtIn.contains(flag) && !flag.hasPrefix("-lswift") && !built.contains("lib\(flag.dropFirst(2)).a") && !built.contains("lib\(flag.dropFirst(2)).dylib")
@@ -1039,7 +1039,7 @@ public final class Planner {
             output.lastLibraries = [missing]
             output.completion = [archive, missing]
         } catch let error as SimBuildError {
-            diagnostics.warn("package target '\(target.name)' is only available compiled and needs a stand-in: \(error)", path: path)
+            diagnostics.warn("'\(target.name)' is only available compiled and needs a stand-in: \(error)", path: path)
         }
         return output
     }
