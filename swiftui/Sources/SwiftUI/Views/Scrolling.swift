@@ -635,6 +635,17 @@ extension EdgeInsets {
     /// Text keeps 16 points from the edge of the screen.
     fileprivate func reachingEdges(_ reaches: Bool) -> EdgeInsets { reaches ? EdgeInsets(top: top, leading: 16, bottom: bottom, trailing: 16) : self }
 }
+/// Up to iOS 18, content that takes all it is offered, such as a bar of color beside the text, leaves only 4 points of the row's height
+/// free above and below, though the row gets its height from the wider insets.
+private final class RowRoomItem: UnaryItem {
+    let reach: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, reach: CGFloat) { self.reach = reach; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard p.height == nil else { return super.render(in: rect, p, context) }
+        let room = ProposedViewSize(width: p.width, height: rect.height + reach), size = base.size(room)
+        return base.render(in: CGRect(x: rect.minX, y: rect.midY - size.height / 2, width: rect.width, height: size.height), room, context)
+    }
+}
 private struct ListRow: View {
     let row: ChildView, hasSeparator: Bool, endsSection: Bool, cardRadius: CGFloat?, startsList: Bool, reachesEdges: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool, look: RowLook
     @State private var asksToDelete = false
@@ -681,6 +692,7 @@ private struct ListRow: View {
         content(picks: picks, deletes: deletes, isChosen: isChosen)
             .padding(insets)
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
+            .modifyItems { [fills = !usesGlass && traits.list.insets == nil && traits.list.insetEdges.isEmpty && !look.isBare] in fills ? RowRoomItem($0, id: $1, env: $2, reach: insets.top + insets.bottom - 8) : $0 }
             .background { traits.list.background ?? AnyView(look.isBare ? Color.clear : isPlain ? Color.systemBackground : isOnPanel ? Color.primary.opacity(0.065) : Color.groupedCell) }
             .background { if isChosen { if look.isBare { chosenBox } else { Color.selectedRow } } }
             .movedAside(aside)

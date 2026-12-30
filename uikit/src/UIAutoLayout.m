@@ -101,6 +101,7 @@ static void MarkRoot(UIView *r) {
   NSMutableIndexSet *_tied;  // the variables that a constraint of the app's speaks of
   NSMutableArray<NSMutableData *> *_storage;
   NSHashTable<UIView *> *_named;  // the views that a constraint mentions
+  NSHashTable *_placed[2];  // the views and guides that a constraint gives a place, along each axis
   UIView *_root;
  @public
   NSMapTable<UIView *, NSValue *> *_safe, *_margins;  // the insets that this pass took views to have
@@ -164,7 +165,8 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
 }
 - (CGRect)insideOf:(UIView *)v { return (CGRect){v.bounds.origin, [self placeOf:v].size}; }
 - (UIEdgeInsets)solvedSafe:(UIView *)v {
-  if (v == _root) return v.safeAreaInsets;
+  // A class with its own answer keeps it, as the one that holds a UIKit view between SwiftUI's bars.
+  if (v == _root || [v methodForSelector:@selector(safeAreaInsets)] != [UIView instanceMethodForSelector:@selector(safeAreaInsets)]) return v.safeAreaInsets;
   return [v simSafeAreaAt:[self placeOf:v] in:[self insideOf:v.superview] with:[self solvedSafe:v.superview]];
 }
 - (UIEdgeInsets)solvedMargins:(UIView *)v {
@@ -243,8 +245,20 @@ static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, 
     CGSize s = v.simLayoutIntrinsicSize;
     [self fit:b.w to:s.width view:v axis:UILayoutConstraintAxisHorizontal];
     [self fit:b.h to:s.height view:v axis:UILayoutConstraintAxisVertical];
+    // Where no constraint gives a place, a view lies at its superview's corner.
+    if (v.superview) {
+      Box p = Outset([self box:v.superview], v.superview == _root ? UIEdgeInsetsZero : v.superview.alignmentRectInsets);
+      if (![_placed[0] containsObject:v]) [self add:Plus(b.x, p.x, -1) rel:SIM_EQ priority:0.01];
+      if (![_placed[1] containsObject:v]) [self add:Plus(b.y, p.y, -1) rel:SIM_EQ priority:0.01];
+    }
   }
   return [self store:b for:v in:_boxes];
+}
+- (void)places:(id)item by:(NSLayoutAttribute)a {
+  if (!item || a == NSLayoutAttributeNotAnAttribute || a == NSLayoutAttributeWidth || a == NSLayoutAttributeHeight) return;
+  BOOL up = a == NSLayoutAttributeTop || a == NSLayoutAttributeBottom || a == NSLayoutAttributeCenterY || a == NSLayoutAttributeTopMargin || a == NSLayoutAttributeBottomMargin ||
+            a == NSLayoutAttributeCenterYWithinMargins || a == NSLayoutAttributeFirstBaseline || a == NSLayoutAttributeLastBaseline;
+  [_placed[up] addObject:item];
 }
 /// With no constraint and no size of its own, a view keeps the frame it was given.
 - (BOOL)solves:(UIView *)v {
@@ -341,6 +355,12 @@ static void Collect(UIView *v, NSMutableArray *constraints, NSMutableArray<UIVie
 - (NSArray<UIView *> *)run {
   NSMutableArray *cs = [NSMutableArray new], *views = [NSMutableArray new];
   Collect(_root, cs, views);
+  _placed[0] = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+  _placed[1] = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+  for (NSLayoutConstraint *c in cs) {
+    [self places:c.firstItem by:c.firstAttribute];
+    [self places:c.secondItem by:c.secondAttribute];
+  }
   _named = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
   for (NSLayoutConstraint *c in cs) for (UIView *v in @[ ViewOf(c.firstItem) ?: _root, ViewOf(c.secondItem) ?: _root ]) [_named addObject:v];
   // Required ones first, so that the solver can say which one doesn't fit.
