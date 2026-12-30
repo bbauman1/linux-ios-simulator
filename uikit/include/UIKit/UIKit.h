@@ -83,3 +83,4 @@
 #import <UIKit/UIDynamicAnimator.h>
 #import <UIKit/UIDragInteraction.h>
 #import <UIKit/UISystemServices.h>
+#import <UIKit/UIZoomTransition.h>

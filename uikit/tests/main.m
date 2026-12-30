@@ -3975,6 +3975,76 @@ static void TestServices(NSString *dir) {
   [root.keyboardLayoutGuide setConstraints:@[] activeWhenNearEdge:NSDirectionalRectEdgeBottom];
   CHECK(!c.active);
 }
+// Pages that grow out of a view, and can be pulled back into it.
+@interface ZoomPage : UIViewController
+@property(nonatomic) UIColor *color;
+@end
+@implementation ZoomPage
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.view.backgroundColor = _color;
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 200, 393, 400)];
+  t.text = [@"" stringByPaddingToLength:3000 withString:@"Some words to scroll. " startingAtIndex:0];
+  t.editable = t.selectable = NO;
+  [self.view addSubview:t];
+}
+@end
+static void Pull(CGPoint a, CGPoint b, int steps) {
+  if (steps > 10) SIMHostTouch(UITouchPhaseBegan, 1, a);  // else the finger is down already
+  for (int i = 1; i <= steps; i++) { SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps)); SIMHostAdvance(1 / 60.0); }
+}
+static void TestZoomPages(NSString *dir) {
+  UIViewController *was = gWindow.rootViewController, *first = [UIViewController new];
+  first.view.backgroundColor = UIColor.systemBackgroundColor;
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:first];
+  first.title = @"Cards";
+  gWindow.rootViewController = n;
+  UIView *tile = Block(first.view, 120, 300, 120);
+  tile.backgroundColor = UIColor.systemOrangeColor;
+  tile.layer.cornerRadius = 16;
+  SIMHostAdvance(0.2);
+  ZoomPage *page = [ZoomPage new];
+  page.color = UIColor.systemYellowColor;
+  page.preferredTransition = [UIViewControllerTransition zoomWithOptions:nil sourceViewProvider:^UIView *(UIZoomTransitionSourceViewProviderContext *c) { CHECK(c.zoomedViewController == page && c.sourceViewController == first); return tile; }];
+  [n pushViewController:page animated:YES];
+  SIMHostAdvance(0.08);
+  UIView *card = page.view.superview;
+  CGFloat w = card.layer.presentationLayer.bounds.size.width;
+  CHECK(w > 120 && w < 393 && tile.alpha == 0);
+  WriteOutput(dir, @"zoom-push");
+  SIMHostAdvance(1);
+  CHECK(n.topViewController == page && page.view.window && tile.alpha == 1 && CGRectEqualToRect([page.view convertRect:page.view.bounds toView:nil], gWindow.bounds));
+  // The text scrolls up as ever, and a pull down from its top takes the page.
+  UITextView *t = (UITextView *)page.view.subviews.lastObject;
+  Pull(CGPointMake(200, 500), CGPointMake(200, 300), 12);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, 300));
+  SIMHostAdvance(2);
+  CHECK(t.contentOffset.y > 100 && n.topViewController == page);
+  t.contentOffset = CGPointZero;
+  Pull(CGPointMake(200, 300), CGPointMake(230, 420), 12);
+  CHECK(page.view.superview != nil && page.view.superview.frame.size.width < 380);
+  WriteOutput(dir, @"zoom-pull");
+  // Pushed back up it stays.
+  Pull(CGPointMake(230, 420), CGPointMake(200, 310), 10);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, 310));
+  SIMHostAdvance(1);
+  CHECK(n.topViewController == page && n.viewControllers.count == 2 && CGAffineTransformIsIdentity(page.view.transform));
+  Pull(CGPointMake(200, 300), CGPointMake(220, 560), 12);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(220, 560));
+  SIMHostAdvance(1);
+  CHECK(n.topViewController == first && tile.alpha == 1 && first.view.window && !page.view.window);
+  // The same page presented, then pulled to the side.
+  [first presentViewController:page animated:YES completion:nil];
+  SIMHostAdvance(1);
+  CHECK(first.presentedViewController == nil ? n.presentedViewController == page : first.presentedViewController == page);
+  NEAR([page.view convertPoint:CGPointZero toView:nil].y, 0, 0.1);
+  Pull(CGPointMake(100, 700), CGPointMake(330, 710), 12);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(330, 710));
+  SIMHostAdvance(1);
+  CHECK(n.presentedViewController == nil && first.view.window && tile.alpha == 1);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.1);
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4125,6 +4195,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "physics")) TestDynamics();
         if (!strcmp(argv[3], "pages")) TestPages(dir);
         if (!strcmp(argv[3], "services")) TestServices(dir);
+        if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
@@ -4147,6 +4218,7 @@ int main(int argc, char **argv) {
     TestDynamics();
     TestDragging(dir);
     TestServices(dir);
+    TestZoomPages(dir);
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
