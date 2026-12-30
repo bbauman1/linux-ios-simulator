@@ -1,9 +1,10 @@
+@_spi(Simulator) import AudioToolbox
 import Foundation
 @_exported import UIKit
 
-// The music library is empty and access to it is denied. SIM_MUSIC=authorized grants the access; the library stays empty.
+// Access to the music library is denied. SIM_MUSIC grants it: as the name of a folder with sound files, which are then the library, or as "authorized", with an empty one.
 
-let isAllowed = ProcessInfo.processInfo.environment["SIM_MUSIC"] == "authorized"
+let isAllowed = SimulatorMusic.isAllowed
 
 public typealias MPMediaEntityPersistentID = UInt64
 public struct MPMediaType: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
@@ -24,6 +25,16 @@ open class MPMediaEntity: NSObject, @unchecked Sendable {
   open class func canFilter(byProperty property: String) -> Bool { true }
 }
 open class MPMediaItem: MPMediaEntity, @unchecked Sendable {
+  static let library = SimulatorMusic.songs.map { song in
+    var values: [String: Any] = [MPMediaItemPropertyPersistentID: song.id, MPMediaItemPropertyMediaType: NSNumber(value: MPMediaType.music.rawValue), MPMediaItemPropertyTitle: song.title, MPMediaItemPropertyPlaybackDuration: song.duration, MPMediaItemPropertyAssetURL: song.url, MPMediaItemPropertyIsCloudItem: false,
+      MPMediaItemPropertyAlbumPersistentID: song.albumID, MPMediaItemPropertyArtistPersistentID: song.artistID, MPMediaItemPropertyAlbumTrackNumber: song.track, MPMediaItemPropertyAlbumTrackCount: song.tracks, MPMediaItemPropertyDiscNumber: song.disc, MPMediaItemPropertyDiscCount: song.discs, MPMediaItemPropertyIsCompilation: song.isCompilation, MPMediaItemPropertyDateAdded: song.added]
+    for (key, value) in [(MPMediaItemPropertyArtist, song.artist), (MPMediaItemPropertyAlbumTitle, song.album), (MPMediaItemPropertyAlbumArtist, song.albumArtist), (MPMediaItemPropertyGenre, song.genre), (MPMediaItemPropertyComposer, song.composer), (MPMediaItemPropertyLyrics, song.lyrics)] { if let value { values[key] = value } }
+    if let year = song.year { values[MPMediaItemPropertyReleaseDate] = Calendar(identifier: .gregorian).date(from: DateComponents(year: year)) }
+    let item = MPMediaItem(values: values); item.song = song; return item
+  }
+  fileprivate(set) var song: SimulatorSong?
+  private var cover: MPMediaItemArtwork?
+  open override func value(forProperty property: String) -> Any? { property == MPMediaItemPropertyArtwork ? artwork : super.value(forProperty: property) }
   open var mediaType: MPMediaType { .music }
   open var title: String? { values[MPMediaItemPropertyTitle] as? String }
   open var albumTitle: String? { values[MPMediaItemPropertyAlbumTitle] as? String }
@@ -34,19 +45,26 @@ open class MPMediaItem: MPMediaEntity, @unchecked Sendable {
   open var playbackDuration: TimeInterval { values[MPMediaItemPropertyPlaybackDuration] as? Double ?? 0 }
   open var albumTrackNumber: Int { values[MPMediaItemPropertyAlbumTrackNumber] as? Int ?? 0 }
   open var discNumber: Int { values[MPMediaItemPropertyDiscNumber] as? Int ?? 0 }
-  open var artwork: MPMediaItemArtwork? { values[MPMediaItemPropertyArtwork] as? MPMediaItemArtwork }
+  open var artwork: MPMediaItemArtwork? {
+    if cover == nil, let song, let file = SimulatorMusic.cover(song), let image = UIImage(contentsOfFile: file.path) { cover = MPMediaItemArtwork(image: image) }
+    return cover ?? values[MPMediaItemPropertyArtwork] as? MPMediaItemArtwork
+  }
   open var isExplicitItem: Bool { values[MPMediaItemPropertyIsExplicit] as? Bool ?? false }
-  open var isCloudItem: Bool { true }
-  open var lyrics: String? { nil }
-  open var releaseDate: Date? { nil }
-  open var assetURL: URL? { nil }
+  open var isCloudItem: Bool { values[MPMediaItemPropertyIsCloudItem] as? Bool ?? true }
+  open var lyrics: String? { values[MPMediaItemPropertyLyrics] as? String }
+  open var releaseDate: Date? { values[MPMediaItemPropertyReleaseDate] as? Date }
+  open var assetURL: URL? { values[MPMediaItemPropertyAssetURL] as? URL }
+  open var albumTrackCount: Int { values[MPMediaItemPropertyAlbumTrackCount] as? Int ?? 0 }
+  open var discCount: Int { values[MPMediaItemPropertyDiscCount] as? Int ?? 0 }
+  open var isCompilation: Bool { values[MPMediaItemPropertyIsCompilation] as? Bool ?? false }
+  open var hasProtectedAsset: Bool { false }
   open var playCount: Int { 0 }
   open var skipCount: Int { 0 }
   open var rating: Int { 0 }
   open var lastPlayedDate: Date? { nil }
-  open var dateAdded: Date { .distantPast }
-  open var albumPersistentID: MPMediaEntityPersistentID { 0 }
-  open var artistPersistentID: MPMediaEntityPersistentID { 0 }
+  open var dateAdded: Date { values[MPMediaItemPropertyDateAdded] as? Date ?? .distantPast }
+  open var albumPersistentID: MPMediaEntityPersistentID { values[MPMediaItemPropertyAlbumPersistentID] as? UInt64 ?? 0 }
+  open var artistPersistentID: MPMediaEntityPersistentID { values[MPMediaItemPropertyArtistPersistentID] as? UInt64 ?? 0 }
   open var playbackStoreID: String { values[MPMediaItemPropertyPlaybackStoreID] as? String ?? "" }
 }
 open class MPMediaItemArtwork: NSObject, @unchecked Sendable {
@@ -59,6 +77,7 @@ open class MPMediaItemArtwork: NSObject, @unchecked Sendable {
 open class MPMediaItemCollection: MPMediaEntity, @unchecked Sendable {
   public let items: [MPMediaItem]
   public init(items: [MPMediaItem]) { self.items = items; super.init() }
+  init(_ items: [MPMediaItem], id: UInt64) { self.items = items; super.init(values: [MPMediaItemPropertyPersistentID: id]) }
   open var count: Int { items.count }
   open var representativeItem: MPMediaItem? { items.first }
   open var mediaTypes: MPMediaType { .music }
@@ -71,23 +90,57 @@ open class MPMediaPredicate: NSObject, @unchecked Sendable {}
 open class MPMediaPropertyPredicate: MPMediaPredicate, @unchecked Sendable {
   public let property: String, value: Any?, comparisonType: MPMediaPredicateComparison
   public init(value: Any?, forProperty property: String, comparisonType: MPMediaPredicateComparison = .equalTo) { self.value = value; self.property = property; self.comparisonType = comparisonType }
+  func fits(_ item: MPMediaItem) -> Bool {
+    let have = item.value(forProperty: property)
+    if property == MPMediaItemPropertyMediaType { let mask = (value as? MPMediaType)?.rawValue ?? (value as? NSNumber)?.uintValue ?? (value as? UInt) ?? (value as? Int).map(UInt.init(bitPattern:)) ?? 0; return item.mediaType.rawValue & mask != 0 }
+    if let have = have as? String, let value = value as? String { return comparisonType == .contains ? have.localizedCaseInsensitiveContains(value) : have.caseInsensitiveCompare(value) == .orderedSame }
+    func number(_ any: Any?) -> NSNumber? {
+      switch any { case let n as NSNumber: n; case let n as UInt64: NSNumber(value: n); case let n as Int: NSNumber(value: n); case let n as Bool: NSNumber(value: n); case let n as Double: NSNumber(value: n); default: nil }
+    }
+    if let have = number(have) { return number(value).map { $0 == have } ?? false }
+    return (have as? NSObject).map { $0.isEqual(value) } ?? (value == nil)
+  }
 }
-/// Finds nothing: nil without access, and an empty list with it.
+/// Finds nil without access.
 open class MPMediaQuery: NSObject, @unchecked Sendable {
   open var filterPredicates: Set<MPMediaPredicate>?, groupingType: MPMediaGrouping
   public init(filterPredicates: Set<MPMediaPredicate>? = nil) { self.filterPredicates = filterPredicates; groupingType = .title }
   private convenience init(_ grouping: MPMediaGrouping) { self.init(filterPredicates: []); groupingType = grouping }
   open func addFilterPredicate(_ predicate: MPMediaPredicate) { filterPredicates = (filterPredicates ?? []).union([predicate]) }
   open func removeFilterPredicate(_ predicate: MPMediaPredicate) { filterPredicates?.remove(predicate) }
-  open var items: [MPMediaItem]? { MPMediaLibrary.authorizationStatus() == .authorized ? [] : nil }
-  open var collections: [MPMediaItemCollection]? { MPMediaLibrary.authorizationStatus() == .authorized ? [] : nil }
+  open var items: [MPMediaItem]? {
+    guard MPMediaLibrary.authorizationStatus() == .authorized else { return nil }
+    let wanted = (filterPredicates ?? []).compactMap { $0 as? MPMediaPropertyPredicate }; return MPMediaItem.library.filter { (item: MPMediaItem) -> Bool in wanted.allSatisfy { (one: MPMediaPropertyPredicate) -> Bool in one.fits(item) } }
+  }
+  /// Albums and others by their names, with the songs of an album in its order.
+  open var collections: [MPMediaItemCollection]? {
+    guard let items else { return nil }
+    func before(_ a: MPMediaItem, _ b: MPMediaItem) -> Bool { (a.albumTitle ?? "", a.discNumber, a.albumTrackNumber) < (b.albumTitle ?? "", b.discNumber, b.albumTrackNumber) }
+    func group(_ key: (MPMediaItem) -> (id: UInt64, name: String)?) -> [MPMediaItemCollection] {
+      var names: [UInt64: String] = [:], members: [UInt64: [MPMediaItem]] = [:]
+      for item in items { if let found = key(item) { names[found.id] = names[found.id] ?? found.name; members[found.id, default: []].append(item) } }
+      let order: [UInt64] = names.keys.sorted { a, b in (names[a]!.lowercased(), a) < (names[b]!.lowercased(), b) }
+      return order.map { id in MPMediaItemCollection(members[id]!.sorted(by: before), id: id) }
+    }
+    func name(_ text: String?) -> (id: UInt64, name: String)? { text.map { (UInt64(bitPattern: Int64($0.utf8.reduce(5381) { ($0 &* 33) ^ Int($1) })) & UInt64(Int64.max), $0) } }
+    switch groupingType {
+    case .title: return items.map { MPMediaItemCollection([$0], id: $0.persistentID) }
+    case .album: return group { item in item.albumTitle.map { (item.albumPersistentID, $0) } }
+    case .artist: return group { item in item.artist.map { (item.artistPersistentID, $0) } }
+    case .albumArtist: return group { name($0.albumArtist) }
+    case .composer: return group { name($0.composer) }
+    case .genre: return group { name($0.genre) }
+    case .playlist, .podcastTitle: return []
+    }
+  }
   open class func albums() -> MPMediaQuery { .init(.album) }
   open class func artists() -> MPMediaQuery { .init(.artist) }
   open class func songs() -> MPMediaQuery { .init(.title) }
   open class func playlists() -> MPMediaQuery { .init(.playlist) }
-  open class func podcasts() -> MPMediaQuery { .init(.podcastTitle) }
-  open class func audiobooks() -> MPMediaQuery { .init(.title) }
-  open class func compilations() -> MPMediaQuery { .init(.album) }
+  private class func only(_ grouping: MPMediaGrouping, _ value: Any, _ property: String) -> MPMediaQuery { let query = MPMediaQuery(grouping); query.addFilterPredicate(MPMediaPropertyPredicate(value: value, forProperty: property)); return query }
+  open class func podcasts() -> MPMediaQuery { only(.podcastTitle, MPMediaType.podcast.rawValue, MPMediaItemPropertyMediaType) }
+  open class func audiobooks() -> MPMediaQuery { only(.title, MPMediaType.audioBook.rawValue, MPMediaItemPropertyMediaType) }
+  open class func compilations() -> MPMediaQuery { only(.album, true, MPMediaItemPropertyIsCompilation) }
   open class func composers() -> MPMediaQuery { .init(.composer) }
   open class func genres() -> MPMediaQuery { .init(.genre) }
 }

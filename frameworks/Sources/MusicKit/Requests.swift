@@ -1,3 +1,4 @@
+@_spi(Simulator) import AudioToolbox
 import Foundation
 import FoundationAdditions
 import FoundationNetworking
@@ -5,14 +6,15 @@ import FoundationNetworking
 // Requests go to Apple Music's real API, with the developer token that the app's own MusicTokenProvider gives.
 // The token that iOS makes by itself doesn't exist here.
 
-/// Set SIM_MUSIC=authorized to see what the app does with access and a subscription. Nothing can be heard either way.
-let isAllowed = ProcessInfo.processInfo.environment["SIM_MUSIC"] == "authorized"
+/// Set SIM_MUSIC=authorized to see what the app does with access and a subscription, whose songs can't be heard. As the name of a folder with sound files,
+/// it gives access to these as the user's library, without a subscription.
+let isAllowed = SimulatorMusic.isAllowed
 
 public struct MusicAuthorization {
   public enum Status: String, Codable, Hashable, Sendable, CustomStringConvertible { case notDetermined, denied, restricted, authorized; public var description: String { rawValue } }
   private static let answer = Locked(isAllowed ? Status.authorized : .notDetermined)
   public static var currentStatus: Status { answer.value }
-  /// Nobody is asked: the answer is no, or yes with SIM_MUSIC=authorized.
+  /// Nobody is asked: the answer is no, or yes with SIM_MUSIC.
   @discardableResult public static func request() async -> Status {
     if answer.value == .notDetermined { answer.value = .denied }
     return answer.value
@@ -27,7 +29,7 @@ final class Locked<Value>: @unchecked Sendable {
 
 public struct MusicSubscription: Hashable, Sendable, CustomStringConvertible {
   public enum Error: String, Swift.Error, Codable, Hashable, Sendable { case unknown, permissionDenied, privacyAcknowledgementRequired }
-  public let canPlayCatalogContent = isAllowed, canBecomeSubscriber = false, hasCloudLibraryEnabled = isAllowed
+  public let canPlayCatalogContent = SimulatorMusic.hasSubscription, canBecomeSubscriber = false, hasCloudLibraryEnabled = SimulatorMusic.hasSubscription
   public static var current: MusicSubscription { get async throws { MusicSubscription() } }
   public static var subscriptionUpdates: Updates { Updates() }
   public var description: String { "MusicSubscription(canPlayCatalogContent: \(canPlayCatalogContent), canBecomeSubscriber: \(canBecomeSubscriber), hasCloudLibraryEnabled: \(hasCloudLibraryEnabled))" }
@@ -147,6 +149,7 @@ extension MusicPropertyContainer {
 extension MusicPropertyContainer where Self: _MusicResource {
   public func with(_ properties: [PartialMusicAsyncProperty<Self>]) async throws -> Self {
     let type = _json["type"]?.string ?? Self._types[0], isLibrary = type.hasPrefix("library-")
+    if let own = Shelf.shared.whole(_json) { return Self(_json: own) }
     let base = isLibrary ? "/v1/me/library/\(type.dropFirst(8))" : "/v1/catalog/\(try await MusicDataRequest.currentCountryCode)/\(type)"
     let answer = try await fetch("\(base)/\(id)", query(properties))
     guard case .array(let items)? = answer["data"], let item = items.first else { return self }
@@ -235,7 +238,7 @@ public struct MusicCatalogSearchResponse: Hashable, Sendable {
   public var curators: MusicItemCollection<Curator> { items() }
 }
 
-// MARK: The library, which is empty
+// MARK: The library
 
 public protocol MusicLibraryRequestable: MusicItem {
   associatedtype LibraryFilter = Self
@@ -250,14 +253,18 @@ extension Genre: MusicLibraryRequestable {}
 extension Track: MusicLibraryRequestable {}
 public struct MusicLibraryRequest<MusicItemType: MusicLibraryRequestable>: Sendable {
   public var limit = 0, offset = 0, includeOnlyDownloadedContent = false
+  var choice = Choice<MusicItemType>()
   public init() {}
-  public mutating func filter<Value: Equatable>(matching keyPath: KeyPath<MusicItemType.LibraryFilter, Value>, equalTo value: Value) {}
-  public mutating func filter<Value: Hashable>(matching keyPath: KeyPath<MusicItemType.LibraryFilter, Value>, memberOf values: [Value]) {}
-  public mutating func filter(matching keyPath: KeyPath<MusicItemType.LibraryFilter, String>, contains value: String) {}
-  public mutating func filter(matching keyPath: KeyPath<MusicItemType.LibraryFilter, String?>, contains value: String) {}
-  public mutating func filter(text: String) {}
-  public mutating func sort<Value>(by keyPath: KeyPath<MusicItemType.LibrarySortableProperties, Value>, ascending: Bool) {}
-  public func response() async throws -> MusicLibraryResponse<MusicItemType> { MusicLibraryResponse(items: []) }
+  public mutating func filter<Value: Equatable>(matching keyPath: KeyPath<MusicItemType.LibraryFilter, Value>, equalTo value: Value) { choice.keep(keyPath) { $0 == value } }
+  public mutating func filter<Value: Hashable>(matching keyPath: KeyPath<MusicItemType.LibraryFilter, Value>, memberOf values: [Value]) { choice.keep(keyPath) { values.contains($0) } }
+  public mutating func filter(matching keyPath: KeyPath<MusicItemType.LibraryFilter, String>, contains value: String) { choice.keep(keyPath) { $0.localizedCaseInsensitiveContains(value) } }
+  public mutating func filter(matching keyPath: KeyPath<MusicItemType.LibraryFilter, String?>, contains value: String) { choice.keep(keyPath) { $0?.localizedCaseInsensitiveContains(value) ?? false } }
+  public mutating func filter(text: String) { choice.keep { Shelf.matches($0, text) } }
+  public mutating func sort<Value>(by keyPath: KeyPath<MusicItemType.LibrarySortableProperties, Value>, ascending: Bool) { choice.sort(keyPath, ascending) }
+  public func response() async throws -> MusicLibraryResponse<MusicItemType> {
+    guard MusicAuthorization.currentStatus == .authorized else { throw MusicLibrary.Error.permissionDenied }
+    let all = choice.apply(Shelf.shared.items(MusicItemType.self)).dropFirst(offset); return MusicLibraryResponse(items: MusicItemCollection(limit > 0 ? all.prefix(limit) : all))
+  }
 }
 public struct MusicLibraryResponse<MusicItemType: MusicItem>: Sendable { public let items: MusicItemCollection<MusicItemType> }
 
