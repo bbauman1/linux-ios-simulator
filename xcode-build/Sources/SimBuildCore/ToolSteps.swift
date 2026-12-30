@@ -341,8 +341,11 @@ public enum ToolSteps {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         var entries: [String] = []
         for path in arguments where path.pathExtension == "swift" {
-            guard let text = readText(copies[path] ?? path),
-                  let rewritten = rewritePlatformConditions(text, answers: [("os", "macOS")]) else { continue }
+            guard let text = readText(copies[path] ?? path) else { continue }
+            // Packages offer less where there is no Darwin. Xcode reads manifests on a Mac, which has it.
+            let shown = text.contains("canImport(Darwin)") && !text.contains("import Darwin")
+                ? text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : nil
+            guard let rewritten = rewritePlatformConditions(shown ?? text, answers: [("os", "macOS")]) ?? shown else { continue }
             let copy = folder.appending(path: path.lastPathComponent)
             try Files.writeIfChanged(rewritten, to: copy)
             entries.append("{\"type\": \"file\", \"name\": \(jsonString(path)), \"external-contents\": \(jsonString(copy))}")

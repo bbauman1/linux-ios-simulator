@@ -27,7 +27,7 @@ import Testing
         #if os(Linux)
         #error("Linux is not supported")
         #endif
-        #if os(macOS)
+        #if os(macOS) && canImport(Darwin)
         let name = "Mac"
         #else
         let name = "Other"
