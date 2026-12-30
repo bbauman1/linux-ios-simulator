@@ -1,3 +1,4 @@
+import CoreSpotlight
 import Foundation
 
 // What Shortcuts' "Find" actions ask of an app: which properties can be filtered, how, and what can be sorted.
@@ -105,3 +106,41 @@ extension NSUserActivity {
     set { objc_setAssociatedObject(self, &activityKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
   }
 }
+
+// MARK: Donations
+
+/// Apps tell the system here what people do often. It keeps nothing on this machine.
+public final class IntentDonationManager: Sendable {
+  public static let shared = IntentDonationManager()
+  @discardableResult public func donate(intent: some AppIntent) -> IntentDonationIdentifier { IntentDonationIdentifier() }
+  @discardableResult public func donate<I: AppIntent>(intent: I, result: some IntentResult) -> IntentDonationIdentifier { IntentDonationIdentifier() }
+  @discardableResult public func deleteDonations(matching predicate: IntentDonationMatchingPredicate) async throws -> [IntentDonationIdentifier] { [] }
+}
+public struct IntentDonationMatchingPredicate: Sendable {
+  public static func entityIdentifier(_ identifier: EntityIdentifier) -> Self { Self() }
+  public static func entityIdentifiers(_ identifiers: [EntityIdentifier]) -> Self { Self() }
+  public static func donationIdentifier(_ identifier: IntentDonationIdentifier) -> Self { Self() }
+  public static func donationIdentifiers(_ identifiers: [IntentDonationIdentifier]) -> Self { Self() }
+  public static func intentType<I: AppIntent>(_ type: I.Type) -> Self { Self() }
+}
+
+// MARK: Schemas, by which Siri knows what an intent or an entity is
+
+/// Names one kind of intent, entity or choice of a domain, as in `.photos.openAsset`. Any name is taken.
+public struct AppSchema: Sendable {
+  @dynamicMemberLookup public struct Domain<Kind: _AppSchemaKind>: Sendable { public subscript(dynamicMember name: String) -> Kind { Kind() } }
+  public struct Intent: _AppSchemaKind { public init() {} }
+  public struct Entity: _AppSchemaKind { public init() {} }
+  public struct Enum: _AppSchemaKind { public init() {} }
+}
+public protocol _AppSchemaKind: Sendable { init() }
+extension _AppSchemaKind {
+  public typealias Domain = AppSchema.Domain<Self>
+  public static var audio: Domain { .init() }; public static var books: Domain { .init() }; public static var browser: Domain { .init() }; public static var calendar: Domain { .init() }; public static var camera: Domain { .init() }; public static var clock: Domain { .init() }; public static var files: Domain { .init() }; public static var journal: Domain { .init() }; public static var mail: Domain { .init() }; public static var maps: Domain { .init() }; public static var messages: Domain { .init() }; public static var notes: Domain { .init() }; public static var phone: Domain { .init() }; public static var photos: Domain { .init() }; public static var presentation: Domain { .init() }; public static var reader: Domain { .init() }; public static var reminders: Domain { .init() }; public static var spreadsheet: Domain { .init() }; public static var system: Domain { .init() }; public static var visualIntelligence: Domain { .init() }; public static var whiteboard: Domain { .init() }; public static var wordProcessor: Domain { .init() }
+}
+@attached(member, names: named(title)) @attached(extension, conformances: AppIntent) public macro AppIntent(schema: AppSchema.Intent) = #externalMacro(module: "AppIntentsMacros", type: "IntentMacro")
+@attached(member, names: named(title)) @attached(extension, conformances: AppIntent) public macro AssistantIntent(schema: AppSchema.Intent) = #externalMacro(module: "AppIntentsMacros", type: "IntentMacro")
+@attached(member, names: named(typeDisplayRepresentation)) @attached(extension, conformances: AppEntity) public macro AppEntity(schema: AppSchema.Entity) = #externalMacro(module: "AppIntentsMacros", type: "EntityMacro")
+@attached(member, names: named(typeDisplayRepresentation)) @attached(extension, conformances: AppEntity) public macro AssistantEntity(schema: AppSchema.Entity) = #externalMacro(module: "AppIntentsMacros", type: "EntityMacro")
+@attached(member, names: named(typeDisplayRepresentation)) @attached(extension, conformances: AppEnum) public macro AppEnum(schema: AppSchema.Enum) = #externalMacro(module: "AppIntentsMacros", type: "EntityMacro")
+@attached(member, names: named(typeDisplayRepresentation)) @attached(extension, conformances: AppEnum) public macro AssistantEnum(schema: AppSchema.Enum) = #externalMacro(module: "AppIntentsMacros", type: "EntityMacro")

@@ -1,5 +1,6 @@
 import AppIntents
 import CoreFoundation
+import CoreSpotlight
 import DeviceCheck
 import FoundationAdditions
 import libxml2
@@ -16,6 +17,25 @@ struct City: Identifiable, AppEntity {
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
   static let all = [City(id: 1, name: "Rome"), City(id: 2, name: "Oslo")]
 }
+/// Schemas, by which Siri knows what an intent is
+@AppIntent(schema: .system.search)
+public struct SearchIntent: ShowInAppSearchResultsIntent {
+  public static let searchScopes: [StringSearchScope] = [.general]
+  public init() {}
+  @Parameter(title: "Text", requestValueDialog: "What?") public var criteria: StringSearchCriteria
+  public func perform() async throws -> some IntentResult { .result() }
+}
+@AppEntity(schema: .photos.asset) struct Photo: IndexedEntity {
+  struct Q: IndexedEntityQuery {
+    func entities(for ids: [String]) async throws -> [Photo] { [] }
+    func reindexEntities(for identifiers: [String], indexDescription: CSSearchableIndexDescription) async throws {}
+    func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {}
+  }
+  static let defaultQuery = Q()
+  let id: String
+  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "Photo \(id)", subtitle: "x") }
+}
+@AppEnum(schema: .photos.filterType) enum Look: String { case warm; static let caseDisplayRepresentations: [Look: DisplayRepresentation] = [.warm: "Warm"] }
 /// A query that Shortcuts can filter and sort
 struct Stop: AppEntity {
   static var typeDisplayRepresentation: TypeDisplayRepresentation { "Stop" }
@@ -88,6 +108,7 @@ final class Store: @unchecked Sendable { var names: [String] = [] }
     let text = "<a><b>hi</b></a>", document = xmlReadMemory(text, Int32(text.utf8.count), nil, nil, 0); same(String(cString: xmlNodeGetContent(xmlDocGetRootElement(document))), "hi", "libxml2"); xmlFreeDoc(document)
     let activity = NSUserActivity(activityType: "x"), id = UUID(); activity.appEntityIdentifier = EntityIdentifier(for: Stop.self, identifier: id)
     same(activity.appEntityIdentifier?.identifier, id.uuidString, "entity of an activity")
+    same(String(localized: SearchIntent.title), "Search Intent", "a schema's title"); same(Photo(id: "7").attributeSet.title, "Photo 7", "what Spotlight shows")
     same(StopQuery.properties._all.map(\.comparators.count), [2, 2, 1], "filters"); same(StopQuery.sortingOptions._paths.count, 2, "sorting")
     finish("AppIntents, DeviceCheck, libxml2")
   }

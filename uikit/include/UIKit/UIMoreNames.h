@@ -193,8 +193,11 @@ typedef NS_ENUM(NSInteger, UIBarButtonItemAxisBehavior) { UIBarButtonItemAxisBeh
 - (void)setNeedsUpdateOfVerticalBarBehavior;
 @property(nonatomic, readonly, nullable) UIViewController *childViewControllerForPreferredVerticalBarBehavior NS_SWIFT_NAME(childForPreferredVerticalBarBehavior);
 @end
+typedef NS_ENUM(NSInteger, UIBarButtonItemVisibilityPriority) { UIBarButtonItemVisibilityPriorityAutomatic, UIBarButtonItemVisibilityPriorityLow, UIBarButtonItemVisibilityPriorityHigh } NS_SWIFT_NAME(UIBarButtonItem.VisibilityPriority);
 @interface UIBarButtonItem (UIVerticalBar)
 @property(nonatomic) UIBarButtonItemAxisBehavior axisBehavior;
+/// Which items go into the overflow menu first. Kept for the app: our bars have no such menu.
+@property(nonatomic) UIBarButtonItemVisibilityPriority visibilityPriority;
 @end
 
 #pragma mark Parts of a view to lay out in

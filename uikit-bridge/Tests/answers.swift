@@ -35,8 +35,16 @@ final class Shy: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { false }
 }
 
-@main struct Main {
-    @MainActor static func main() {
+@main final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        window = UIWindow(frame: UIScreen.main.bounds)
+        window!.rootViewController = UIViewController()
+        window!.makeKeyAndVisible()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.run() }
+        return true
+    }
+    func run() {
         let pan = Pan(), shy = Shy()
         pan.delegate = pan.router
         let begin = #selector(UIGestureRecognizerDelegate.gestureRecognizerShouldBegin(_:)), touch = #selector(UIGestureRecognizerDelegate.gestureRecognizer(_:shouldReceive:) as (UIGestureRecognizerDelegate) -> ((UIGestureRecognizer, UITouch) -> Bool)?)
@@ -45,16 +53,17 @@ final class Shy: NSObject, UIGestureRecognizerDelegate {
         func check(_ what: String, _ ok: Bool) { if !ok { bad.append(what) } }
         check("router", pan.delegate === pan.router && known.responds(to: begin) && !known.responds(to: touch))
         check("shy", !shy.responds(to: begin) && !(shy as any UIGestureRecognizerDelegate).responds(to: begin) && shy.responds(to: NSSelectorFromString("description")))
-        let view = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10)), window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
-        window.addSubview(view); window.isHidden = false
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
+        let page = window!.rootViewController!.view!
+        page.addSubview(view)
         // UIKit itself asks the router, which passes the question on to the second object
-        window.addGestureRecognizer(pan)
+        page.addGestureRecognizer(pan)
         let finger = unsafeBitCast(dlsym(nil, "SIMHostTouch"), to: (@convention(c) (Int, Int, Double, Double) -> Void).self)
         let advance = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
         advance(0.1)
-        finger(0, 1, 50, 20)
-        for y in stride(from: 30.0, through: 90, by: 10) { finger(1, 1, 50, y); advance(0.02) }
-        finger(3, 1, 50, 90)
+        finger(0, 1, 50, 200)
+        for y in stride(from: 210.0, through: 290, by: 10) { finger(1, 1, 50, y); advance(0.02) }
+        finger(3, 1, 50, 290)
         check("passed on: \(pan.second.asked)", pan.second.asked == 1)
         var done = 0
         UIView.animate(.spring(duration: 0.2)) { view.alpha = 0.5 } completion: { done += 1 }
@@ -62,9 +71,12 @@ final class Shy: NSObject, UIGestureRecognizerDelegate {
         UIView.animate(.linear(duration: 0.05).repeatCount(2, autoreverses: true)) { view.bounds.size.width = 20 } completion: { done += 1 }
         check("changed at once", view.alpha == 0.5 && view.center.x == 50 && view.bounds.width == 20)
         check("animated", view.layer.animationKeys()?.isEmpty == false)
-        for _ in 0..<30 { advance(0.05) }
+        // Completions wait for frames, and for their turn on the main queue
+        for i in 1...12 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1 * Double(i)) { advance(0.1) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
         check("completions \(done)", done == 3)
         print(bad.isEmpty ? "answers: all passed" : "FAILED answers: \(bad)")
         exit(bad.isEmpty ? 0 : 1)
+        }
     }
 }

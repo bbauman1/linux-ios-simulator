@@ -44,6 +44,7 @@ extension Never: MapContent {
 public struct _MapMarks: MapContent {
   public var _marks: [_MapMark]
   init(_ marks: [_MapMark]) { _marks = marks }
+  public nonisolated init() { _marks = [] }
   public var body: Never { return fatalError() }
 }
 public typealias EmptyMapContent = _MapMarks

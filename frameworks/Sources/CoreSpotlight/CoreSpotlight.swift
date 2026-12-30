@@ -194,3 +194,6 @@ extension NSUserActivity {
     set { objc_setAssociatedObject(self, Self.attributesKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
   }
 }
+
+/// Which of an app's indexes the system asks for again.
+open class CSSearchableIndexDescription: NSObject, @unchecked Sendable { public let protectionClass: FileProtectionType? = nil }

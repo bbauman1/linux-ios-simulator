@@ -20,8 +20,8 @@ extension UIView {
         }
         if times != 1 {
             // Animators run once. UIView's own repeating takes the plain curves.
-            var duration = 0.35, options: UIView.AnimationOptions = [.repeat, .allowUserInteraction]
-            if reverses { options.insert(.autoreverse) }
+            var duration = 0.35, options: UIView.AnimationOptions = [.allowUserInteraction]
+            if times == nil { options.insert(reverses ? [.repeat, .autoreverse] : .repeat) }
             switch curve {
             case .bezier(0, 0, 1, 1, let d): duration = d; options.insert(.curveLinear)
             case .bezier(_, _, _, _, let d): duration = d
@@ -30,8 +30,7 @@ extension UIView {
             }
             lend {
                 UIView.animate(withDuration: duration / speed, delay: delay, options: options, animations: {
-                    if let times { UIView.setAnimationRepeatCount(Float(times)) }
-                    loan.run?()
+                    if let times { UIView.modifyAnimations(withRepeatCount: CGFloat(times), autoreverses: reverses) { loan.run?() } } else { loan.run?() }
                 }, completion: { _ in completion?() })
             }
             return

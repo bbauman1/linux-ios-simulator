@@ -84,6 +84,8 @@ extension View {
     }
     nonisolated public func presentationBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { settings { $0.interaction = interaction } }
     nonisolated public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View { settings { $0.content = behavior } }
+    /// Where a sheet goes on a wide screen. A sheet as wide as a phone has only one place, and on an iPad ours stay in the middle.
+    nonisolated public func presentationPlacement(_ placement: PresentationPlacement) -> some View { self }
     nonisolated public func presentationCompactAdaptation(_ adaptation: PresentationAdaptation) -> some View { settings { $0.adaptation = adaptation } }
     nonisolated public func presentationCompactAdaptation(horizontal: PresentationAdaptation, vertical: PresentationAdaptation) -> some View { settings { $0.adaptation = horizontal } }
     nonisolated public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { settings { $0.isLocked = isDisabled } }
@@ -282,4 +284,10 @@ final class BubbleItem: UnaryItem {
         node.transition = NodeTransition(insertion: parts, removal: parts)
         return [node]
     }
+}
+
+public struct PresentationPlacement: Hashable, Sendable {
+    enum Place { case automatic, center, leading, trailing }
+    let place: Place
+    public static let automatic = Self(place: .automatic), center = Self(place: .center), leading = Self(place: .leading), trailing = Self(place: .trailing)
 }

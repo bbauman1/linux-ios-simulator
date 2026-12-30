@@ -1,3 +1,4 @@
+import CoreSpotlight
 import Foundation
 import FoundationAdditions
 
@@ -47,7 +48,37 @@ public protocol AppEntity: Identifiable, Sendable, DisplayRepresentable where ID
 }
 extension AppEntity { public typealias Property = EntityProperty }
 public protocol TransientAppEntity: Sendable, DisplayRepresentable { init() }
-public protocol IndexedEntity: AppEntity {}
+public protocol IndexedEntity: AppEntity { var attributeSet: CSSearchableItemAttributeSet { get } }
+extension IndexedEntity {
+  /// What Spotlight shows of an entity that says nothing else about itself.
+  public var defaultAttributeSet: CSSearchableItemAttributeSet {
+    let set = CSSearchableItemAttributeSet(contentType: .item), shown = displayRepresentation
+    set.title = String(localized: shown.title); set.displayName = set.title
+    set.contentDescription = shown.subtitle.map { String(localized: $0) }
+    return set
+  }
+  public var attributeSet: CSSearchableItemAttributeSet { defaultAttributeSet }
+}
+/// Spotlight asks these for entities again when it has lost its index.
+public protocol IndexedEntityQuery: EntityQuery where Entity: IndexedEntity {
+  func reindexEntities(for identifiers: [Entity.ID], indexDescription: CSSearchableIndexDescription) async throws
+  func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws
+}
+extension CSSearchableIndex {
+  private static func name<E: AppEntity>(_ id: E.ID, _ type: E.Type) -> String { "\(type)/" + ((id as? any EntityIdentifierConvertible)?.entityIdentifierString ?? "\(id)") }
+  public func indexAppEntities<E: IndexedEntity>(_ entities: [E], priority: Int = 0) async throws {
+    try await indexSearchableItems(entities.map { CSSearchableItem(uniqueIdentifier: Self.name($0.id, E.self), domainIdentifier: "\(E.self)", attributeSet: $0.attributeSet) })
+  }
+  public func deleteAppEntities<E: IndexedEntity>(identifiedBy identifiers: [E.ID], ofType type: E.Type) async throws { try await deleteSearchableItems(withIdentifiers: identifiers.map { Self.name($0, type) }) }
+  public func deleteAppEntities<E: IndexedEntity>(ofType type: E.Type) async throws { try await deleteSearchableItems(withDomainIdentifiers: ["\(type)"]) }
+}
+/// Finds what fits a value that the system has, such as what the camera sees.
+public protocol IntentValueQuery: Sendable {
+  associatedtype Input
+  associatedtype Output
+  init()
+  func values(for input: Input) async throws -> Output
+}
 @propertyWrapper public final class EntityProperty<Value>: @unchecked Sendable {
   private var stored: Value?
   public let title: LocalizedStringResource?
