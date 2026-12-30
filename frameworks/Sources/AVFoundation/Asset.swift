@@ -1,0 +1,409 @@
+@_exported import CoreMedia
+import Foundation
+import FoundationAdditions
+@_exported import FoundationNetworking
+@_exported import UIKit
+
+public struct AVMediaType: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public init(_ rawValue: String) { self.rawValue = rawValue }
+  public static let video = Self("vide"), audio = Self("soun"), text = Self("text"), subtitle = Self("sbtl"), closedCaption = Self("clcp"), metadata = Self("meta"), muxed = Self("muxx"), timecode = Self("tmcd"), depthData = Self("dpth"), haptic = Self("hapt")
+}
+public struct AVFileType: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public init(_ rawValue: String) { self.rawValue = rawValue }
+  public static let mp4 = Self("public.mpeg-4"), mov = Self("com.apple.quicktime-movie"), m4v = Self("com.apple.m4v-video"), m4a = Self("com.apple.m4a-audio"), mobile3GPP = Self("public.3gpp")
+  public static let caf = Self("com.apple.coreaudio-format"), wav = Self("com.microsoft.waveform-audio"), aiff = Self("public.aiff-audio"), aifc = Self("public.aifc-audio"), mp3 = Self("public.mp3"), au = Self("public.au-audio")
+  public static let jpg = Self("public.jpeg"), heic = Self("public.heic"), heif = Self("public.heif"), tif = Self("public.tiff"), dng = Self("com.adobe.raw-image")
+}
+public struct AVLayerVideoGravity: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let resizeAspect = Self(rawValue: "AVLayerVideoGravityResizeAspect"), resizeAspectFill = Self(rawValue: "AVLayerVideoGravityResizeAspectFill"), resize = Self(rawValue: "AVLayerVideoGravityResize")
+}
+public let AVFoundationErrorDomain = "AVFoundationErrorDomain"
+public struct AVError: Error, CustomNSError, LocalizedError, Hashable, Sendable {
+  public enum Code: Int, Sendable {
+    case unknown = -11800, outOfMemory = -11801, sessionNotRunning = -11803, deviceAlreadyUsedByAnotherSession = -11804, noDataCaptured = -11805, sessionConfigurationChanged = -11806, diskFull = -11807, deviceWasDisconnected = -11808
+    case mediaServicesWereReset = -11819, exportFailed = -11820, decodeFailed = -11821, invalidSourceMedia = -11822, fileAlreadyExists = -11823, contentIsProtected = -11831, noImageAtTime = -11832, decoderNotFound = -11833, encoderNotFound = -11834
+    case contentIsNotAuthorized = -11835, applicationIsNotAuthorized = -11836, operationNotSupportedForAsset = -11838, serverIncorrectlyConfigured = -11850, applicationIsNotAuthorizedToUseDevice = -11852, fileFormatNotRecognized = -11828, operationCancelled = -11878
+  }
+  public let code: Code
+  public init(_ code: Code) { self.code = code }
+  public static var errorDomain: String { AVFoundationErrorDomain }
+  public var errorCode: Int { code.rawValue }
+  public var errorDescription: String? {
+    switch code {
+    case .fileFormatNotRecognized: "Cannot Open"
+    case .operationCancelled: "Operation Stopped"
+    default: "The operation could not be completed"
+    }
+  }
+  public static let unknown = Code.unknown, exportFailed = Code.exportFailed, fileAlreadyExists = Code.fileAlreadyExists, noImageAtTime = Code.noImageAtTime, fileFormatNotRecognized = Code.fileFormatNotRecognized, operationCancelled = Code.operationCancelled, applicationIsNotAuthorizedToUseDevice = Code.applicationIsNotAuthorizedToUseDevice
+}
+
+extension AVError.Code { public static func ~= (c: Self, e: any Error) -> Bool { (e as? AVError)?.code == c } }
+
+public enum AVKeyValueStatus: Int, Sendable { case unknown, loading, loaded, failed, cancelled }
+public class AVPartialAsyncProperty<Root>: @unchecked Sendable { init() {} }
+public final class AVAsyncProperty<Root, Value>: AVPartialAsyncProperty<Root>, @unchecked Sendable {
+  let get: (Root) -> Value
+  init(_ get: @escaping (Root) -> Value) { self.get = get; super.init() }
+  public enum Status { case notYetLoaded, loading, loaded(Value), failed(NSError) }
+}
+public protocol AVAsynchronousKeyValueLoading: AnyObject, Sendable { func _ready() async throws }
+extension AVAsynchronousKeyValueLoading {
+  public func load<A>(_ a: AVAsyncProperty<Self, A>, isolation: isolated (any Actor)? = #isolation) async throws -> A { try await _ready(); return a.get(self) }
+  public func load<A, B>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B) { try await _ready(); return (a.get(self), b.get(self)) }
+  public func load<A, B, C>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C) { try await _ready(); return (a.get(self), b.get(self), c.get(self)) }
+  public func load<A, B, C, D>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self)) }
+}
+extension AVPartialAsyncProperty where Root: AVAsset {
+  public static var duration: AVAsyncProperty<Root, CMTime> { .init { $0.duration } }
+  public static var tracks: AVAsyncProperty<Root, [AVAssetTrack]> { .init { $0.tracks } }
+  public static var isPlayable: AVAsyncProperty<Root, Bool> { .init { $0.isPlayable } }
+  public static var isExportable: AVAsyncProperty<Root, Bool> { .init { $0.isExportable } }
+  public static var isReadable: AVAsyncProperty<Root, Bool> { .init { $0.isReadable } }
+  public static var hasProtectedContent: AVAsyncProperty<Root, Bool> { .init { $0.hasProtectedContent } }
+  public static var preferredTransform: AVAsyncProperty<Root, CGAffineTransform> { .init { $0.preferredTransform } }
+  public static var metadata: AVAsyncProperty<Root, [AVMetadataItem]> { .init { $0.metadata } }
+  public static var commonMetadata: AVAsyncProperty<Root, [AVMetadataItem]> { .init { $0.commonMetadata } }
+  public static var creationDate: AVAsyncProperty<Root, AVMetadataItem?> { .init { $0.creationDate } }
+}
+extension AVPartialAsyncProperty where Root: AVAssetTrack {
+  public static var naturalSize: AVAsyncProperty<Root, CGSize> { .init { $0.naturalSize } }
+  public static var preferredTransform: AVAsyncProperty<Root, CGAffineTransform> { .init { $0.preferredTransform } }
+  public static var nominalFrameRate: AVAsyncProperty<Root, Float> { .init { $0.nominalFrameRate } }
+  public static var estimatedDataRate: AVAsyncProperty<Root, Float> { .init { $0.estimatedDataRate } }
+  public static var timeRange: AVAsyncProperty<Root, CMTimeRange> { .init { $0.timeRange } }
+  public static var formatDescriptions: AVAsyncProperty<Root, [CMFormatDescription]> { .init { $0.formatDescriptions as! [CMFormatDescription] } }
+  public static var isPlayable: AVAsyncProperty<Root, Bool> { .init { $0.isPlayable } }
+  public static var languageCode: AVAsyncProperty<Root, String?> { .init { $0.languageCode } }
+}
+extension AVPartialAsyncProperty where Root: AVMetadataItem {
+  public static var value: AVAsyncProperty<Root, (any NSCopying & NSObjectProtocol)?> { .init { $0.value } }
+  public static var stringValue: AVAsyncProperty<Root, String?> { .init { $0.stringValue } }
+  public static var dataValue: AVAsyncProperty<Root, Data?> { .init { $0.dataValue } }
+  public static var dateValue: AVAsyncProperty<Root, Date?> { .init { $0.dateValue } }
+  public static var numberValue: AVAsyncProperty<Root, NSNumber?> { .init { $0.numberValue } }
+}
+
+public struct AVMetadataKeySpace: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+  public static let common = Self(rawValue: "comn"), id3 = Self(rawValue: "org.id3"), iTunes = Self(rawValue: "itsk"), quickTimeMetadata = Self(rawValue: "mdta") }
+public struct AVMetadataKey: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+  public static let commonKeyTitle = Self(rawValue: "title"), commonKeyArtist = Self(rawValue: "artist"), commonKeyAlbumName = Self(rawValue: "albumName"), commonKeyArtwork = Self(rawValue: "artwork"), commonKeyCreationDate = Self(rawValue: "creationDate"), commonKeyDescription = Self(rawValue: "description"), commonKeyAuthor = Self(rawValue: "author"), commonKeyLocation = Self(rawValue: "location"), commonKeyType = Self(rawValue: "type") }
+public struct AVMetadataIdentifier: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public init(_ v: String) { rawValue = v }
+  public static let commonIdentifierTitle = Self("common/title"), commonIdentifierArtist = Self("common/artist"), commonIdentifierAlbumName = Self("common/albumName"), commonIdentifierArtwork = Self("common/artwork"), commonIdentifierDescription = Self("common/description"), commonIdentifierCreationDate = Self("common/creationDate"), iTunesMetadataTrackSubTitle = Self("itsk/%A9st3"), quickTimeMetadataGenre = Self("mdta/com.apple.quicktime.genre"), quickTimeMetadataLocationISO6709 = Self("mdta/com.apple.quicktime.location.ISO6709") }
+open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable {
+  fileprivate(set) var item: (id: AVMetadataIdentifier?, value: (any NSCopying & NSObjectProtocol)?, language: String?) = (nil, nil, nil)
+  public override init() { super.init() }
+  open var identifier: AVMetadataIdentifier? { item.id }
+  open var commonKey: AVMetadataKey? { (identifier?.rawValue).flatMap { $0.hasPrefix("common/") ? AVMetadataKey(rawValue: String($0.dropFirst(7))) : nil } }
+  open var keySpace: AVMetadataKeySpace? { commonKey == nil ? nil : .common }
+  open var key: (any NSCopying & NSObjectProtocol)? { commonKey.map { $0.rawValue as NSString } }
+  open var value: (any NSCopying & NSObjectProtocol)? { item.value }
+  open var extendedLanguageTag: String? { item.language }
+  open var stringValue: String? { (value as? NSString).map { $0 as String } }
+  open var numberValue: NSNumber? { value as? NSNumber }
+  open var dataValue: Data? { (value as? NSData).map { $0 as Data } }
+  open var dateValue: Date? { stringValue.flatMap { ISO8601DateFormatter().date(from: $0) } }
+  public func _ready() async throws {}
+  open class func metadataItems(from items: [AVMetadataItem], withKey key: Any?, keySpace: AVMetadataKeySpace?) -> [AVMetadataItem] { items.filter { i in key == nil || i.commonKey?.rawValue == (key as? AVMetadataKey)?.rawValue ?? (key as? String) } }
+  open class func metadataItems(from items: [AVMetadataItem], filteredByIdentifier id: AVMetadataIdentifier) -> [AVMetadataItem] { items.filter { $0.identifier == id } }
+}
+open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
+  open override var identifier: AVMetadataIdentifier? { get { item.id } set { item.id = newValue } }
+  open override var value: (any NSCopying & NSObjectProtocol)? { get { item.value } set { item.value = newValue } }
+  open override var extendedLanguageTag: String? { get { item.language } set { item.language = newValue } }
+}
+
+public struct AVMediaCharacteristic: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+  public static let visual = Self(rawValue: "AVMediaCharacteristicVisual"), audible = Self(rawValue: "AVMediaCharacteristicAudible"), legible = Self(rawValue: "AVMediaCharacteristicLegible"), containsHDRVideo = Self(rawValue: "AVMediaCharacteristicContainsHDRVideo") }
+
+open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable {
+  let track: Probe.Track
+  open private(set) weak var asset: AVAsset?
+  init(_ track: Probe.Track, _ asset: AVAsset) { self.track = track; self.asset = asset }
+  public func _ready() async throws {}
+  open var trackID: CMPersistentTrackID { track.id }
+  open var mediaType: AVMediaType { track.kind }
+  open var naturalSize: CGSize { track.size }
+  open var nominalFrameRate: Float { Float(track.rate) }
+  open var minFrameDuration: CMTime { track.rate > 0 ? CMTime(seconds: 1 / track.rate, preferredTimescale: 60000) : .invalid }
+  open var estimatedDataRate: Float { Float(track.bits) }
+  open var isPlayable: Bool { true }
+  open var isEnabled: Bool { true }
+  open var languageCode: String? { track.language }
+  open var timeRange: CMTimeRange { CMTimeRange(start: .zero, duration: CMTime(seconds: track.duration, preferredTimescale: 600)) }
+  /// Turns the stored picture upright, and moves it back to the origin.
+  open var preferredTransform: CGAffineTransform {
+    switch track.turned {
+    case 90: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: track.size.height, ty: 0)
+    case 180: CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: track.size.width, ty: track.size.height)
+    case 270: CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: track.size.width)
+    default: .identity
+    }
+  }
+  open var formatDescriptions: [Any] {
+    let types: [String: CMFormatDescription.MediaSubType] = ["h264": .h264, "hevc": .hevc, "mjpeg": .jpeg, "aac": .mpeg4AAC]
+    return [CMFormatDescription(_mediaType: track.kind == .video ? .video : .audio, subType: types[track.codec] ?? .init(rawValue: 0), dimensions: CMVideoDimensions(width: Int32(track.size.width), height: Int32(track.size.height)))]
+  }
+  open func hasMediaCharacteristic(_ c: AVMediaCharacteristic) -> Bool { c == .visual && mediaType == .video || c == .audible && mediaType == .audio || c == .legible && mediaType == .text }
+}
+
+open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable {
+  private let loading = NSLock()
+  private var result: Probe??
+  /// Where the media is, for ffmpeg. A resource loader's data is in a file of its own.
+  func location() -> URL? { nil }
+  /// Reads the file's description on first use and waits for it, as Apple's synchronous properties do.
+  var probe: Probe? {
+    loading.lock(); defer { loading.unlock() }
+    if let result { return result }
+    let p = location().flatMap(Media.probe)
+    result = .some(p)
+    return p
+  }
+  var isLoaded: Bool { guard loading.try() else { return false }; defer { loading.unlock() }; return result != nil }
+  public func _ready() async throws {
+    if await withCheckedContinuation({ c in DispatchQueue.global().async { c.resume(returning: self.info != nil) } }) { return }
+    throw AVError(.fileFormatNotRecognized)
+  }
+  public convenience init(url: URL) { self.init(_as: AVURLAsset(url: url)) }
+  // AVAsset(url:) gives an AVURLAsset at Apple. Here it is an asset that asks one.
+  private let inner: AVAsset?
+  override init() { inner = nil; super.init() }
+  private init(_as a: AVAsset) { inner = a; super.init() }
+
+  open var duration: CMTime { info.map { $0.isLive ? .indefinite : CMTime(seconds: $0.duration, preferredTimescale: 600) } ?? .zero }
+  var info: Probe? { (inner ?? self).probe }
+  var source: AVAsset { inner ?? self }
+  open var tracks: [AVAssetTrack] { info?.tracks.map { AVAssetTrack($0, self) } ?? [] }
+  open var isPlayable: Bool { info != nil }
+  open var isReadable: Bool { info != nil }
+  open var isExportable: Bool { info != nil }
+  open var isComposable: Bool { info != nil }
+  open var hasProtectedContent: Bool { false }
+  open var providesPreciseDurationAndTiming: Bool { true }
+  open var preferredRate: Float { 1 }
+  open var preferredVolume: Float { 1 }
+  open var preferredTransform: CGAffineTransform { tracks.first { $0.mediaType == .video }?.preferredTransform ?? .identity }
+  open var commonMetadata: [AVMetadataItem] {
+    let names = ["title": "title", "artist": "artist", "album": "albumName", "comment": "description", "creation_time": "creationDate"]
+    return (info?.tags ?? [:]).sorted { $0.key < $1.key }.compactMap { k, v in
+      guard let name = names[k.lowercased()] else { return nil }
+      let m = AVMetadataItem(); m.item = (AVMetadataIdentifier("common/" + name), v as NSString, nil); return m
+    }
+  }
+  open var metadata: [AVMetadataItem] { commonMetadata }
+  open var creationDate: AVMetadataItem? { commonMetadata.first { $0.commonKey == .commonKeyCreationDate } }
+  open func tracks(withMediaType t: AVMediaType) -> [AVAssetTrack] { tracks.filter { $0.mediaType == t } }
+  open func track(withTrackID id: CMPersistentTrackID) -> AVAssetTrack? { tracks.first { $0.trackID == id } }
+  open func loadTracks(withMediaType t: AVMediaType) async throws -> [AVAssetTrack] { try await _ready(); return tracks(withMediaType: t) }
+  open func loadTracks(withMediaType t: AVMediaType, completionHandler: @escaping @Sendable ([AVAssetTrack]?, (any Error)?) -> Void) {
+    DispatchQueue.global().async { self.info == nil ? completionHandler(nil, AVError(.fileFormatNotRecognized)) : completionHandler(self.tracks(withMediaType: t), nil) }
+  }
+  open func loadValuesAsynchronously(forKeys keys: [String], completionHandler: (@Sendable () -> Void)? = nil) { DispatchQueue.global().async { _ = self.info; completionHandler?() } }
+  open func statusOfValue(forKey key: String, error: UnsafeMutablePointer<NSError?>?) -> AVKeyValueStatus {
+    guard source.isLoaded else { return .unknown }
+    guard info != nil else { error?.pointee = AVError(.fileFormatNotRecognized) as NSError; return .failed }
+    return .loaded
+  }
+  open func cancelLoading() {}
+}
+public let AVURLAssetPreferPreciseDurationAndTimingKey = "AVURLAssetPreferPreciseDurationAndTimingKey", AVURLAssetHTTPCookiesKey = "AVURLAssetHTTPCookiesKey", AVURLAssetAllowsCellularAccessKey = "AVURLAssetAllowsCellularAccessKey"
+open class AVURLAsset: AVAsset, @unchecked Sendable {
+  public let url: URL
+  public let resourceLoader = AVAssetResourceLoader()
+  private var copy: URL?
+  public init(url: URL, options: [String: Any]? = nil) { self.url = url; super.init() }
+  deinit { if let copy { try? FileManager.default.removeItem(at: copy) } }
+  override func location() -> URL? {
+    if url.isFileURL || ["http", "https"].contains(url.scheme?.lowercased()) { return url }
+    if copy == nil { copy = resourceLoader.fetch(url) }
+    return copy
+  }
+  open var assetCache: AVAssetCache? { nil }
+  open class func audiovisualTypes() -> [AVFileType] { [.mp4, .mov, .m4v, .m4a, .mp3, .wav, .aiff, .caf, .mobile3GPP] }
+  open class func isPlayableExtendedMIMEType(_ type: String) -> Bool { type.hasPrefix("video/") || type.hasPrefix("audio/") }
+}
+open class AVAssetCache: NSObject, @unchecked Sendable { open var isPlayableOffline: Bool { false } }
+
+// An app can hand over the bytes itself, for addresses that only it understands.
+public protocol AVAssetResourceLoaderDelegate: NSObjectProtocol {
+  func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool
+  func resourceLoader(_ resourceLoader: AVAssetResourceLoader, didCancel loadingRequest: AVAssetResourceLoadingRequest)
+}
+extension AVAssetResourceLoaderDelegate {
+  public func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool { false }
+  public func resourceLoader(_ resourceLoader: AVAssetResourceLoader, didCancel loadingRequest: AVAssetResourceLoadingRequest) {}
+}
+open class AVAssetResourceLoader: NSObject, @unchecked Sendable {
+  open private(set) weak var delegate: (any AVAssetResourceLoaderDelegate)?
+  open private(set) var delegateQueue: DispatchQueue?
+  open var preloadsEligibleContentKeys = false
+  open func setDelegate(_ d: (any AVAssetResourceLoaderDelegate)?, queue: DispatchQueue?) { delegate = d; delegateQueue = queue }
+  /// Asks for everything at once and keeps it in a file, where ffmpeg can jump around in it.
+  func fetch(_ url: URL) -> URL? {
+    guard let delegate else { return nil }
+    let request = AVAssetResourceLoadingRequest(URLRequest(url: url)), file = FileManager.default.temporaryDirectory.appendingPathComponent("media-" + UUID().uuidString)
+    var wait = false
+    // The queue may be the one that asks, such as the main queue
+    if let q = delegateQueue, q !== DispatchQueue.main || !Thread.isMainThread { q.sync { wait = delegate.resourceLoader(self, shouldWaitForLoadingOfRequestedResource: request) } }
+    else { wait = delegate.resourceLoader(self, shouldWaitForLoadingOfRequestedResource: request) }
+    guard wait, request.done.wait(timeout: .now() + 60) == .success, request.failure == nil, let data = request.dataRequest?.data, !data.isEmpty, (try? data.write(to: file)) != nil else { return nil }
+    return file
+  }
+}
+open class AVAssetResourceLoadingRequest: NSObject, @unchecked Sendable {
+  public let request: URLRequest
+  public let contentInformationRequest: AVAssetResourceLoadingContentInformationRequest? = .init()
+  public let dataRequest: AVAssetResourceLoadingDataRequest? = .init()
+  open private(set) var isFinished = false
+  open var isCancelled: Bool { false }
+  open var response: URLResponse?, redirect: URLRequest?
+  let done = DispatchSemaphore(value: 0)
+  private(set) var failure: (any Error)?
+  init(_ r: URLRequest) { request = r }
+  open func finishLoading() { guard !isFinished else { return }; isFinished = true; done.signal() }
+  open func finishLoading(with error: (any Error)?) { failure = error ?? AVError(.unknown); finishLoading() }
+}
+open class AVAssetResourceLoadingContentInformationRequest: NSObject, @unchecked Sendable {
+  open var contentType: String?, contentLength: Int64 = 0, isByteRangeAccessSupported = false, renewalDate: Date?
+  open var allowedContentTypes: [String]? { nil }
+}
+open class AVAssetResourceLoadingDataRequest: NSObject, @unchecked Sendable {
+  fileprivate(set) var data = Data()
+  open var requestedOffset: Int64 { 0 }
+  open var requestedLength: Int { Int.max }
+  open var requestsAllDataToEndOfResource: Bool { true }
+  open var currentOffset: Int64 { Int64(data.count) }
+  open func respond(with d: Data) { data.append(d) }
+}
+
+/// Pictures from a video
+open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
+  public struct ApertureMode: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+    public static let cleanAperture = Self(rawValue: "CleanAperture"), productionAperture = Self(rawValue: "ProductionAperture"), encodedPixels = Self(rawValue: "EncodedPixels") }
+  public enum Result: Int, Sendable { case succeeded, failed, cancelled }
+  public typealias CompletionHandler = @Sendable (CMTime, CGImage?, CMTime, Result, (any Error)?) -> Void
+  public let asset: AVAsset
+  open var appliesPreferredTrackTransform = false, maximumSize = CGSize.zero, apertureMode: ApertureMode?
+  open var requestedTimeToleranceBefore = CMTime.positiveInfinity, requestedTimeToleranceAfter = CMTime.positiveInfinity
+  private var run = 0
+  public init(asset: AVAsset) { self.asset = asset }
+  open func copyCGImage(at t: CMTime, actualTime: UnsafeMutablePointer<CMTime>?) throws -> CGImage {
+    guard let info = asset.info, let video = info.video, let url = asset.source.location() else { throw AVError(asset.info == nil ? .fileFormatNotRecognized : .noImageAtTime) }
+    // The last frame begins before the end. ffmpeg turns the picture itself, unless the app wants it as stored.
+    let last = max(0, info.duration - 1 / max(video.rate, 1) - 0.01), at = min(max(0, t.isNumeric ? t.seconds : 0), info.duration > 0 ? last : .infinity)
+    let (w, h) = Media.fit(info.shown, maximumSize)
+    guard let image = Media.frame(url, at: at, w, h) else { throw AVError(.noImageAtTime) }
+    actualTime?.pointee = CMTime(seconds: at, preferredTimescale: 600)
+    return image
+  }
+  open func image(at t: CMTime) async throws -> (image: CGImage, actualTime: CMTime) {
+    try await withCheckedThrowingContinuation { c in
+      DispatchQueue.global().async {
+        var actual = CMTime.zero
+        do { let i = try self.copyCGImage(at: t, actualTime: &actual); c.resume(returning: (i, actual)) } catch { c.resume(throwing: error) }
+      }
+    }
+  }
+  open func generateCGImageAsynchronously(for t: CMTime, completionHandler h: @escaping @Sendable (CGImage?, CMTime, (any Error)?) -> Void) {
+    generateCGImagesAsynchronously(forTimes: [NSValue(time: t)]) { _, i, at, _, e in h(i, at, e) }
+  }
+  open func generateCGImagesAsynchronously(forTimes times: [NSValue], completionHandler h: @escaping CompletionHandler) {
+    let mine = run, all = times.map(\.timeValue)
+    DispatchQueue.global().async {
+      for t in all {
+        guard self.run == mine else { h(t, nil, .zero, .cancelled, nil); continue }
+        var actual = CMTime.zero
+        do { let i = try self.copyCGImage(at: t, actualTime: &actual); h(t, i, actual, .succeeded, nil) } catch { h(t, nil, .zero, .failed, error) }
+      }
+    }
+  }
+  public func images(for times: [CMTime]) -> Images { Images(g: self, times: times) }
+  open func cancelAllCGImageGeneration() { run += 1 }
+  public struct Images: AsyncSequence, AsyncIteratorProtocol, Sendable {
+    public enum Element: Sendable {
+      case success(requestedTime: CMTime, image: CGImage, actualTime: CMTime), failure(requestedTime: CMTime, error: any Error)
+      public var image: CGImage { get throws { switch self { case .success(_, let i, _): return i; case .failure(_, let e): throw e } } }
+      public var requestedTime: CMTime { switch self { case .success(let t, _, _), .failure(let t, _): t } }
+    }
+    let g: AVAssetImageGenerator, times: [CMTime]
+    var at = 0
+    public func makeAsyncIterator() -> Images { self }
+    public mutating func next() async -> Element? {
+      guard at < times.count else { return nil }
+      let t = times[at]; at += 1
+      do { let r = try await g.image(at: t); return .success(requestedTime: t, image: r.image, actualTime: r.actualTime) } catch { return .failure(requestedTime: t, error: error) }
+    }
+  }
+}
+public let AVAssetExportPresetLowQuality = "AVAssetExportPresetLowQuality", AVAssetExportPresetMediumQuality = "AVAssetExportPresetMediumQuality", AVAssetExportPresetHighestQuality = "AVAssetExportPresetHighestQuality", AVAssetExportPresetPassthrough = "AVAssetExportPresetPassthrough", AVAssetExportPresetAppleM4A = "AVAssetExportPresetAppleM4A"
+public let AVAssetExportPresetHEVCHighestQuality = "AVAssetExportPresetHEVCHighestQuality", AVAssetExportPresetHEVC1920x1080 = "AVAssetExportPresetHEVC1920x1080"
+public let AVAssetExportPreset640x480 = "AVAssetExportPreset640x480", AVAssetExportPreset960x540 = "AVAssetExportPreset960x540", AVAssetExportPreset1280x720 = "AVAssetExportPreset1280x720", AVAssetExportPreset1920x1080 = "AVAssetExportPreset1920x1080", AVAssetExportPreset3840x2160 = "AVAssetExportPreset3840x2160"
+/// Writes a smaller or shorter copy of a video. HEVC presets give H.264 here.
+open class AVAssetExportSession: _AVObject, @unchecked Sendable {
+  public enum Status: Int, Sendable { case unknown, waiting, exporting, completed, failed, cancelled }
+  public let asset: AVAsset, presetName: String
+  open var outputURL: URL?, outputFileType: AVFileType?, shouldOptimizeForNetworkUse = false, timeRange = CMTimeRange(start: .zero, duration: .positiveInfinity), metadata: [AVMetadataItem]?, fileLengthLimit: Int64 = 0
+  open private(set) var status = Status.unknown { didSet { changed() } }
+  open private(set) var progress: Float = 0
+  open private(set) var error: (any Error)?
+  private var process: Process?
+  open var supportedFileTypes: [AVFileType] { presetName == AVAssetExportPresetAppleM4A ? [.m4a] : [.mp4, .mov, .m4v] }
+  private static let sizes: [(String, CGFloat, CGFloat)] = [(AVAssetExportPreset640x480, 640, 480), (AVAssetExportPreset960x540, 960, 540), (AVAssetExportPreset1280x720, 1280, 720), (AVAssetExportPreset1920x1080, 1920, 1080), (AVAssetExportPresetHEVC1920x1080, 1920, 1080), (AVAssetExportPreset3840x2160, 3840, 2160), (AVAssetExportPresetLowQuality, 224, 126), (AVAssetExportPresetMediumQuality, 568, 320), (AVAssetExportPresetHighestQuality, 1920, 1080), (AVAssetExportPresetHEVCHighestQuality, 1920, 1080)]
+  public init?(asset: AVAsset, presetName: String) {
+    guard Self.allExportPresets().contains(presetName) else { return nil }
+    self.asset = asset; self.presetName = presetName
+  }
+  open class func allExportPresets() -> [String] { sizes.map(\.0) + [AVAssetExportPresetPassthrough, AVAssetExportPresetAppleM4A] }
+  open class func exportPresets(compatibleWith asset: AVAsset) -> [String] { asset.isExportable ? allExportPresets() : [] }
+  open func cancelExport() { status = .cancelled; process?.terminate() }
+  private func run() throws {
+    guard status == .unknown else { throw AVError(.unknown) }
+    status = .exporting
+    do {
+      guard let to = outputURL, let type = outputFileType, supportedFileTypes.contains(type) else { throw AVError(.exportFailed) }
+      guard !FileManager.default.fileExists(atPath: to.path) else { throw AVError(.fileAlreadyExists) }
+      guard let info = asset.info, let from = asset.source.location() else { throw AVError(.fileFormatNotRecognized) }
+      var a = ["-v", "error", "-n"]
+      let start = timeRange.start.isNumeric ? timeRange.start.seconds : 0
+      if start > 0 { a += ["-ss", String(start)] }
+      if timeRange.duration.isNumeric { a += ["-t", String(timeRange.duration.seconds)] }
+      a += Media.source(from)
+      if presetName == AVAssetExportPresetPassthrough { a += ["-c", "copy"] }
+      else if presetName == AVAssetExportPresetAppleM4A { a += ["-vn", "-c:a", "aac"] }
+      else {
+        if info.video != nil, let s = Self.sizes.first(where: { $0.0 == presetName }) {
+          let tall = info.shown.height > info.shown.width, (w, h) = Media.fit(info.shown, CGSize(width: tall ? s.2 : s.1, height: tall ? s.1 : s.2))
+          a += ["-vf", "scale=\(w):\(h)", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+        }
+        a += ["-c:a", "aac"]
+      }
+      if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
+      a += ["-f", type == .mov ? "mov" : "mp4", "file:" + to.path]
+      guard let (p, out) = Media.start("ffmpeg", a) else { throw AVError(.encoderNotFound) }
+      process = p; _ = out.readDataToEndOfFile(); p.waitUntilExit()
+      if status == .cancelled { try? FileManager.default.removeItem(at: to); throw AVError(.operationCancelled) }
+      guard p.terminationStatus == 0 else { try? FileManager.default.removeItem(at: to); throw AVError(.exportFailed) }
+      progress = 1; status = .completed
+    } catch { self.error = error; if status != .cancelled { status = .failed }; throw error }
+  }
+  open func exportAsynchronously(completionHandler h: @escaping @Sendable () -> Void) { DispatchQueue.global().async { try? self.run(); h() } }
+  /// Ends without an error either way: the app looks at status.
+  open func export() async { await withCheckedContinuation { c in exportAsynchronously { c.resume() } } }
+  open func export(to url: URL, as type: AVFileType, isolation: isolated (any Actor)? = #isolation) async throws {
+    outputURL = url; outputFileType = type
+    try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in DispatchQueue.global().async { do { try self.run(); c.resume() } catch { c.resume(throwing: error) } } }
+  }
+}
+/// The largest rectangle of some proportions inside another, centered
+public func AVMakeRect(aspectRatio a: CGSize, insideRect r: CGRect) -> CGRect {
+  guard a.width > 0, a.height > 0 else { return r }
+  let k = min(r.width / a.width, r.height / a.height), s = CGSize(width: a.width * k, height: a.height * k)
+  return CGRect(x: r.midX - s.width / 2, y: r.midY - s.height / 2, width: s.width, height: s.height)
+}
