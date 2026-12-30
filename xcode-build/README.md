@@ -79,7 +79,8 @@ Intel simulators to Linux's format during the build, on your machine, if it is a
 code stays the same. Functions of Apple's system that take other values than Linux's go through
 `runtime/compiled-libraries/support.c`; `same-on-linux.txt` lists those that are called directly. If the library calls a system
 function that is in neither, the app stops and says which. Still missing, with a warning that says why: dynamic libraries,
-libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors.
+libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors. If such a
+library brings a Swift interface, simbuild writes a stand-in with the same names that does nothing, so that the app builds without it.
 
 ## CocoaPods
 
