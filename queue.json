@@ -24,7 +24,7 @@
   {
    "pr": 283,
    "branch": "swiftui/merge",
-   "sha": "92df737ca8b5b9ed1d60f094741247144b74d4b1",
+   "sha": "5caba61e4df74bd8332c7b4e9bc85bdb0b802827",
    "title": "Match symbols, bars, shadows and disabled controls to iOS",
    "since": 1798613261.125067
   }
