@@ -32,10 +32,6 @@
 - (BOOL)isFocused { return NO; }
 KEPT(NSString *, focusGroupIdentifier, setFocusGroupIdentifier, OBJC_ASSOCIATION_COPY_NONATOMIC)
 KEPT(NSString *, restorationIdentifier, setRestorationIdentifier, OBJC_ASSOCIATION_COPY_NONATOMIC)
-KEPT(NSString *, largeContentTitle, setLargeContentTitle, OBJC_ASSOCIATION_COPY_NONATOMIC)
-KEPT(UIImage *, largeContentImage, setLargeContentImage, OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-KEPT_BOOL(showsLargeContentViewer, setShowsLargeContentViewer)
-KEPT_BOOL(scalesLargeContentImage, setScalesLargeContentImage)
 @end
 @implementation UIWindowScene (UIWindowSceneMore)
 - (void)simUpdateTraits { for (UIWindow *w in self.windows) [w simUpdateTraits]; }

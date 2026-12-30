@@ -521,21 +521,37 @@ NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(
 @interface UIGraphicsImageRendererFormat ()
 @property(nonatomic, readwrite) CGRect bounds;
 @end
-@implementation UIGraphicsImageRendererFormat
-- (instancetype)init { if ((self = [super init])) _scale = UIScreen.mainScreen.scale; return self; }
+@implementation UIGraphicsRendererFormat
 + (instancetype)defaultFormat { return [self new]; }
 + (instancetype)preferredFormat { return [self new]; }
+- (id)copyWithZone:(NSZone *)z { UIGraphicsRendererFormat *f = [self.class new]; f.bounds = _bounds; return f; }
+@end
+@implementation UIGraphicsRendererContext
+- (CGContextRef)CGContext { return UIGraphicsGetCurrentContext(); }
+- (void)fillRect:(CGRect)r { CGContextFillRect(self.CGContext, r); }
+- (void)strokeRect:(CGRect)r { CGContextStrokeRect(self.CGContext, r); }
+- (void)simBlend:(CGBlendMode)m draw:(void (NS_NOESCAPE ^)(CGContextRef))draw { CGContextRef c = self.CGContext; CGContextSaveGState(c); CGContextSetBlendMode(c, m); draw(c); CGContextRestoreGState(c); }
+- (void)fillRect:(CGRect)r blendMode:(CGBlendMode)m { [self simBlend:m draw:^(CGContextRef c) { CGContextFillRect(c, r); }]; }
+- (void)strokeRect:(CGRect)r blendMode:(CGBlendMode)m { [self simBlend:m draw:^(CGContextRef c) { CGContextStrokeRect(c, r); }]; }
+- (void)clipToRect:(CGRect)r { CGContextClipToRect(self.CGContext, r); }
+@end
+@implementation UIGraphicsRenderer
+- (instancetype)initWithBounds:(CGRect)b { if ((self = [super init])) { _format = [UIGraphicsRendererFormat new]; _format.bounds = b; } return self; }
+- (BOOL)allowsImageOutput { return NO; }
+@end
+@implementation UIGraphicsImageRendererFormat
+- (id)copyWithZone:(NSZone *)z { UIGraphicsImageRendererFormat *f = [super copyWithZone:z]; f.scale = _scale; f.opaque = _opaque; return f; }
+- (instancetype)init { if ((self = [super init])) _scale = UIScreen.mainScreen.scale; return self; }
 @end
 
 @interface UIGraphicsImageRendererContext () { @public SIMCGContext *_c; CGSize _size; }
-@property(nonatomic) UIGraphicsImageRendererFormat *format;
 @end
 SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CGBitmap.m
 @implementation UIGraphicsImageRendererContext
 - (instancetype)initWithSize:(CGSize)s format:(UIGraphicsImageRendererFormat *)f {
   if ((self = [super init])) {
     CGFloat k = f.scale > 0 ? f.scale : UIScreen.mainScreen.scale;
-    _size = s; _format = f;
+    _size = s; self.format = f;
     _c = SIMImageContext(MAX(1, ceil(s.width * k)), MAX(1, ceil(s.height * k)), k, f.opaque);
     if (f.opaque) {
       sr_context_save(_c->_c);
@@ -548,22 +564,20 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
 }
 - (CGContextRef)CGContext { return _c.ref; }
 - (UIImage *)currentImage { return [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; }
-- (void)fillRect:(CGRect)r { CGContextFillRect(self.CGContext, r); }
-- (void)strokeRect:(CGRect)r { CGContextStrokeRect(self.CGContext, r); }
-- (void)clipToRect:(CGRect)r { CGContextClipToRect(self.CGContext, r); }
 @end
 
-@implementation UIGraphicsImageRenderer { CGRect _bounds; UIGraphicsImageRendererFormat *_format; }
+@implementation UIGraphicsImageRenderer { CGRect _bounds; }
+- (BOOL)allowsImageOutput { return YES; }
 - (instancetype)initWithSize:(CGSize)s { return [self initWithSize:s format:[UIGraphicsImageRendererFormat new]]; }
 - (instancetype)initWithBounds:(CGRect)b { return [self initWithBounds:b format:[UIGraphicsImageRendererFormat new]]; }
 - (instancetype)initWithSize:(CGSize)s format:(UIGraphicsImageRendererFormat *)f { return [self initWithBounds:(CGRect){CGPointZero, s} format:f]; }
-- (instancetype)initWithBounds:(CGRect)b format:(UIGraphicsImageRendererFormat *)f { if ((self = [super init])) { _bounds = b; _format = f; } return self; }
-- (UIGraphicsImageRendererFormat *)format { return _format; }
+- (instancetype)initWithBounds:(CGRect)b format:(UIGraphicsImageRendererFormat *)f { if ((self = [super initWithBounds:b])) { _bounds = b; self.format = f; } return self; }
 - (BOOL)runDrawingActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions completionActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))after error:(NSError **)e {
   [self imageWithActions:^(UIGraphicsImageRendererContext *c) { actions(c); if (after) after(c); }];
   return YES;
 }
 - (UIImage *)imageWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions {
+  UIGraphicsImageRendererFormat *_format = self.format;
   _format.bounds = _bounds;
   UIGraphicsImageRendererContext *c = [[UIGraphicsImageRendererContext alloc] initWithSize:_bounds.size format:_format];
   CGContextTranslateCTM(c.CGContext, -_bounds.origin.x, -_bounds.origin.y);
@@ -653,7 +667,15 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   sr_layer_set(s, SR_CONTENTS_CENTER, center, 4);
   sr_layer_set_number(s, SR_CONTENTS_TILED, i.simResizable && i.resizingMode == UIImageResizingModeTile);
 }
-- (CGSize)intrinsicContentSize { return _image ? [self simConfigured:_image].size : CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric); }
+- (CGSize)intrinsicContentSize {
+  if (!_image) return CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric);
+  CGSize s = [self simConfigured:_image].size;
+  if (!_image.isSymbolImage && self.adjustsImageSizeForAccessibilityContentSizeCategory && SIMAccessibilitySizes()) {
+    CGFloat k = [UIFontMetrics.defaultMetrics scaledValueForValue:100] / 100;
+    s.width *= k; s.height *= k;
+  }
+  return s;
+}
 - (CGSize)sizeThatFits:(CGSize)s { return _image ? [self simConfigured:_image].size : s; }
 - (NSString *)simAccessibilityRole { return @"image"; }
 

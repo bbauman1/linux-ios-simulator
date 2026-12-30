@@ -132,6 +132,13 @@ extension NSNull: @retroactive CAAction { public func run(forKey event: String, 
 extension UIViewController {
     public func setOverrideTraitCollection(_ collection: UITraitCollection?, forChild child: UIViewController) { setOverrideTraitCollection(collection, forChildViewController: child) }
 }
+extension UIPrintPageRenderer {
+    /// For paperRect and printableRect, which every example that makes a PDF file sets this way.
+    public func setValue(_ value: Any?, forKey key: String) {
+        guard key == "paperRect" || key == "printableRect" else { fatalError("setValue(_:forKey:) of UIPrintPageRenderer knows only paperRect and printableRect, not \(key)") }
+        if let r = value as? CGRect ?? (value as? NSValue)?.cgRectValue { simSetRect(r, forKey: key) }
+    }
+}
 extension UIGraphicsImageRendererFormat {
     public convenience init(for traits: UITraitCollection) {
         self.init()

@@ -17,7 +17,6 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationCornerStyle) {
   UIButtonConfigurationCornerStyleLarge, UIButtonConfigurationCornerStyleCapsule,
 };
 typedef NSDictionary<NSAttributedStringKey, id> *_Nonnull (^UIConfigurationTextAttributesTransformer)(NSDictionary<NSAttributedStringKey, id> *textAttributes);
-typedef UIColor *_Nonnull (^UIConfigurationColorTransformer)(UIColor *color);
 
 typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurationIndicatorAutomatic, UIButtonConfigurationIndicatorNone, UIButtonConfigurationIndicatorPopup, UIButtonConfigurationIndicatorMenu };
 @interface UIButtonConfiguration : NSObject <NSCopying>

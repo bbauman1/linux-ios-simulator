@@ -135,4 +135,82 @@ import Testing
         host.update()
         #expect(abs(middle("Row 99")! - (direction == .leftToRight ? 352 : 50)) < 0.5)
     }
+
+    private final class Token {}
+    private struct Closable: View {
+        let token: () -> Token
+        @State var isOpen = true
+        var body: some View {
+            VStack {
+                Button("Close") { isOpen = false }
+                if isOpen { Long(token: token()) }
+            }
+        }
+        struct Long: View {
+            let token: Token
+            var body: some View { ScrollView { LazyVStack { ForEach(0..<100) { [token] i in Text(verbatim: "Row \(i)").frame(height: 44).onTapGesture { _ = token } } } } }
+        }
+    }
+    @Test func aClosedListIsFreed() {
+        weak var token: Token?
+        let host = phone(Closable { let new = Token(); token = new; return new })
+        host.update()
+        host.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: -400))
+        #expect(token != nil && host.labels.contains("Row 5"))
+        host.tap(host.control(label: "Close"))
+        for _ in 0..<3 { host.update() }
+        #expect(!host.labels.contains("Row 5"))
+        #expect(token == nil)
+    }
+    /// All rows are 40 high, but there is no space around the spacers.
+    private struct Uneven: View {
+        let isLazy: Bool
+        @ViewBuilder var rows: some View {
+            ForEach(0..<60) { i in
+                if i % 4 == 3 { Spacer(minLength: 40) } else { Text(verbatim: "Row \(i)").frame(height: 40) }
+            }
+        }
+        var body: some View { ScrollView { if isLazy { LazyVStack { rows } } else { VStack { rows } } } }
+    }
+    @Test func rowsWithOtherSpaceAroundThemMoveTheNextOnes() {
+        let lazy = phone(Uneven(isLazy: true)), plain = phone(Uneven(isLazy: false))
+        func top(_ host: ViewHost, _ label: String) -> Double? { host.element(label: label)?.frame[1] }
+        lazy.update(); plain.update()
+        for row in [0, 2, 4, 6, 8, 10] {
+            #expect(top(plain, "Row \(row)") != nil)
+            #expect(top(lazy, "Row \(row)") == top(plain, "Row \(row)"))
+        }
+    }
+
+    private struct Sections: View {
+        let jump: Jump
+        var body: some View {
+            ScrollViewReader { proxy in
+                let _ = jump.proxy = proxy
+                ScrollView {
+                    LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+                        ForEach(0..<3) { section in
+                            Section { ForEach(section * 100..<section * 100 + 100) { Text(verbatim: "Row \($0)").frame(height: 44) } } header: { Text(verbatim: "Header \(section)").frame(height: 30) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    @Test func headersLeaveWithSectionsThatWereJumpedOver() {
+        let jump = Jump(), host = phone(Sections(jump: jump))
+        host.update()
+        func top(_ section: Int) -> Double? { host.element(label: "Header \(section)")?.frame[1] }
+        let pinned = top(0)!
+        host.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: -400))
+        #expect(top(0) == pinned)
+        for (row, section) in [(250, 2), (150, 1), (50, 0), (299, 2)] {
+            jump.proxy!.scrollTo(row, anchor: .center)
+            host.update()
+            #expect(host.labels.contains("Row \(row)"))
+            #expect(top(section) == pinned)
+            for other in 0..<3 where other < section { #expect(top(other).map { $0 < pinned - 29 } ?? true, "header \(other) at row \(row)") }
+            for other in 0..<3 where other > section { #expect(top(other).map { $0 > pinned + 29 } ?? true, "header \(other) at row \(row)") }
+        }
+    }
 }

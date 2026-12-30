@@ -86,7 +86,14 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @interface UIWindowSceneWindowingControlStyle : NSObject
 @property(class, nonatomic, readonly) UIWindowSceneWindowingControlStyle *automaticStyle NS_SWIFT_NAME(automatic), *unifiedStyle NS_SWIFT_NAME(unified), *minimalStyle NS_SWIFT_NAME(minimal);
 @end
+/// How large a window may become on an iPad or a Mac.
+@interface UISceneSizeRestrictions : NSObject
+@property(nonatomic) CGSize minimumSize, maximumSize;
+@property(nonatomic) BOOL allowsFullScreen;
+@end
 @interface UIWindowScene : UIScene
+/// nil, as on a phone.
+@property(nonatomic, readonly, nullable) UISceneSizeRestrictions *sizeRestrictions;
 /// The screen stays upright.
 @property(nonatomic, readonly) UIInterfaceOrientation interfaceOrientation;
 @property(nonatomic, readonly) UIWindowSceneGeometry *effectiveGeometry;
