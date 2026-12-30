@@ -9,7 +9,6 @@
   }
  ],
  "refused": {
-  "370": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
   "371": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
  "test": null,
