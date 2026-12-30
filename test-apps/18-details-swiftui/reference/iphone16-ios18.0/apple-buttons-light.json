@@ -1,0 +1,175 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "button",
+             "label": "Continue with Apple",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              24,
+              234.667,
+              345,
+              30.0
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Continue with Apple",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              24,
+              278.667,
+              345,
+              44
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Continue with Apple",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              24,
+              336.667,
+              345,
+              56
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Sign in with Apple",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              96.667,
+              406.667,
+              200.0,
+              44
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Sign up with Apple",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              24,
+              464.667,
+              345,
+              50
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Sign in with Apple",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              24,
+              528.667,
+              345,
+              50
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Continue with Apple",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              126.667,
+              592.667,
+              140.0,
+              50
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,357 @@
+{
+ "role": "application",
+ "label": "GlassSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "  Stripe 0",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              16.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "45",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              189.804,
+              39.804,
+              200.392,
+              200.392
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 1",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              76.833,
+              87,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "15",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25.892,
+              70.336,
+              168.216,
+              139.327
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 2",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              136.833,
+              89.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 3",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              196.833,
+              90.333,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 4",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              256.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "90",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              80,
+              270,
+              60,
+              140
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Scaled",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              192,
+              298,
+              196,
+              84
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 5",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              316.833,
+              90.333,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 6",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              376.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 7",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              436.833,
+              89,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Tilted",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              30.981,
+              476.103,
+              119.6,
+              127.794
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 8",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              496.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Faded",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              220,
+              510,
+              140,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 9",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              556.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 10",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              616.833,
+              101.333,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 11",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              676.833,
+              97.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 12",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              736.833,
+              100.333,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 13",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              796.833,
+              101,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 14",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              856.833,
+              101.333,
+              26.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

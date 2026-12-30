@@ -61,6 +61,8 @@ struct RenderContext {
     var containerShape: ContainerArea?
     /// Top of the visible part of the vertical scroll view around this, in window coordinates.
     var scrollTop: CGFloat?
+    /// Where bars start under which scrolled content fades out, in window coordinates.
+    var fadeTop: CGFloat?, fadeBottom: CGFloat?
     /// The scroll view around this.
     var viewport: ScrollViewport?
     /// Belongs to the screen around this.

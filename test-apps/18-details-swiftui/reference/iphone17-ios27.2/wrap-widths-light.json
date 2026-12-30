@@ -1,0 +1,474 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              139.833,
+              85,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              139.833,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              179.5,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              196.167,
+              85,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              219.167,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              252.5,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              258.833,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              292.167,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              298.5,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              331.833,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              338.167,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              371.5,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              377.833,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              411.167,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              417.5,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              450.833,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              457.167,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              490.5,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              496.833,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              530.167,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              536.5,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              569.833,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              576.167,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              609.5,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              615.833,
+              88,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              649.167,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              655.5,
+              163,
+              17
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small islands everywhere",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              207,
+              678.5,
+              163,
+              17
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              688.833,
+              98,
+              33.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Keep the old songs together",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              15,
+              728.5,
+              98,
+              33.667
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -320,7 +320,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     _glass.glassTint = !self.enabled ? nil : c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
   }
   UIBackgroundConfiguration *b = c.background;
-  UIView *custom = b.customView;
+  UIView *custom = b.simContent;
   if (custom != _custom) { [_custom removeFromSuperview]; _custom = custom; if (custom) [_plate addSubview:custom]; }
   _plate.clipsToBounds = custom != nil;
   // Grey plates stay as they are in the dark.

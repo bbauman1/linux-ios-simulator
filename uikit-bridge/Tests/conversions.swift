@@ -55,8 +55,32 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("same image twice", Image(uiImage: image) == Image(uiImage: image))
         let host = UIHostingController(rootView: Image(uiImage: image))
         check("image size", host.sizeThatFits(in: CGSize(width: 100, height: 100)) == CGSize(width: 10, height: 8))
+        var plain = AttributedString("Wide words"); plain.font = Font.system(size: 30)
+        var words = AttributedString("Wide words"); words.font = UIFont.systemFont(ofSize: 30); words.foregroundColor = .red; words.underlineStyle = .single
+        func size(_ s: AttributedString) -> CGSize { UIHostingController(rootView: Text(s)).sizeThatFits(in: CGSize(width: 500, height: 500)) }
+        check("UIKit's font in a Text, \(size(words)) \(size(plain))", size(words) == size(plain) && size(words).height > 30)
+        let drawn = ImageRenderer(content: Text(words)).uiImage?.cgImage
+        let bytes = (drawn?.dataProvider?.data).map { [UInt8]($0 as Data) } ?? []
+        // Red letters, and a line under all of them: a row that is mostly red
+        let perRow = drawn?.bytesPerRow ?? 1
+        var most = 0
+        for row in stride(from: 0, to: bytes.count, by: perRow) {
+            var count = 0
+            for x in stride(from: row, to: min(row + perRow, bytes.count) - 3, by: 4) where max(bytes[x], bytes[x + 2]) > 200 && min(bytes[x], bytes[x + 2]) < 100 && bytes[x + 1] < 100 { count += 1 }
+            most = max(most, count)
+        }
+        check("UIKit's red and underline in a Text, \(most) of \(drawn?.width ?? 0)", most * 10 > (drawn?.width ?? 1) * 8)
         check("text sizes", DynamicTypeSize(UIContentSizeCategory.accessibilityLarge) == .accessibility2 && UIContentSizeCategory(DynamicTypeSize.small) == .small)
         check("color scheme", ColorScheme(UIUserInterfaceStyle.dark) == .dark && ColorScheme(.unspecified) == nil && UIUserInterfaceStyle(ColorScheme.light) == .light)
+        // What the user chose, kept in an archive
+        func again<T: NSObject & NSSecureCoding>(_ v: T) -> T? { (try? NSKeyedArchiver.archivedData(withRootObject: v, requiringSecureCoding: true)).flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: T.self, from: $0) } }
+        for font in [UIFont.systemFont(ofSize: 15), .systemFont(ofSize: 21, weight: .heavy), .italicSystemFont(ofSize: 12), .monospacedSystemFont(ofSize: 14, weight: .regular), UIFont(name: "Georgia", size: 18) ?? .boldSystemFont(ofSize: 9)] {
+            let back = again(font)
+            check("archived font \(font.fontName) \(font.pointSize), now \(back?.fontName ?? "none") \(back?.pointSize ?? 0)", back?.fontName == font.fontName && back?.pointSize == font.pointSize)
+        }
+        check("archived color", again(UIColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 0.5)) == UIColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 0.5))
+        check("archived dynamic color", again(UIColor.systemBackground)?.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)) == UIColor(red: 0, green: 0, blue: 0, alpha: 1))
+        check("scaled value", UIFontMetrics(forTextStyle: .body).scaledValue(for: 10) == 10 && UIFontMetrics.default.scaledValue(for: 10, compatibleWith: nil) == 10)
         print(failed == 0 ? "conversions: all passed" : "conversions: \(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }

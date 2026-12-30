@@ -37,21 +37,41 @@ final class RenderTextEngine: TextEngine {
     /// A laid-out text, to be released by the caller.
     func layout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
         let layout = plainLayout(text, width: width, lines: lines)
-        let count = sr_text_layout_line_count(layout)
-        guard text.avoidsOrphans, count > 1, text.runs.count == 1 else { return layout }
-        // A single word on the last line takes the word before it along.
-        var last = SrTextLine()
-        _ = sr_text_layout_line(layout, count - 1, &last)
-        let string = text.runs[0].string as NSString, ending = string.substring(from: Int(last.range.location))
-        guard !ending.trimmingCharacters(in: .whitespacesAndNewlines).contains(" ") else { return layout }
-        let before = string.substring(to: Int(last.range.location)).trimmingCharacters(in: .whitespaces)
-        guard let space = before.lastIndex(of: " ") else { return layout }
-        var moved = text
-        moved.runs[0].string = before[..<space] + "\n" + before[before.index(after: space)...] + " " + ending
+        guard text.avoidsOrphans, let width, sr_text_layout_line_count(layout) > 1, let moved = pushingWordsDown(text, layout, Double(width)) else { return layout }
         let new = plainLayout(moved, width: width, lines: lines)
-        guard sr_text_layout_line_count(new) == count else { sr_release(UnsafeMutableRawPointer(new)); return layout }
+        guard sr_text_layout_line_count(new) == sr_text_layout_line_count(layout) else { sr_release(UnsafeMutableRawPointer(new)); return layout }
         sr_release(UnsafeMutableRawPointer(layout))
         return new
+    }
+    /// A single word on the last line of a paragraph takes the word before it along, if the line above stays at least half
+    /// full. That limit is an estimate: iOS leaves "Keep your playlists | together" alone at 43%, and moves a word at 54%.
+    private func pushingWordsDown(_ text: ResolvedText, _ layout: OpaquePointer, _ width: Double) -> ResolvedText? {
+        let string = text.runs.map(\.string).joined() as NSString, count = sr_text_layout_line_count(layout), space = 0x20 as unichar, newline = 0x0A as unichar
+        var breaks: [Int] = [], above = SrTextLine(), line = SrTextLine()
+        _ = sr_text_layout_line(layout, 0, &above)
+        func filled(_ x: Double, _ line: SrRect) -> Double { text.isRightToLeft ? line.origin.x + line.size.width - x : x - line.origin.x }
+        for index in 1..<count {
+            defer { above = line }
+            _ = sr_text_layout_line(layout, index, &line)
+            let start = Int(line.range.location), end = min(start + Int(line.range.length), string.length), first = Int(above.range.location)
+            guard start > first, start < end, string.character(at: start - 1) == space, end == string.length || string.character(at: end - 1) == newline else { continue }
+            guard !string.substring(with: NSRange(location: start, length: end - start)).trimmingCharacters(in: .whitespacesAndNewlines).contains(" ") else { continue }
+            // The space before the last word above.
+            var place = start - 1
+            while place > first, string.character(at: place) == space { place -= 1 }
+            while place > first, string.character(at: place) != space { place -= 1 }
+            guard place > first, filled(sr_text_layout_caret(layout, Int64(place)).origin.x, above.rect) >= width / 2 else { continue }
+            breaks.append(place)
+        }
+        if breaks.isEmpty { return nil }
+        var moved = text, start = 0
+        for index in moved.runs.indices {
+            let run = NSMutableString(string: moved.runs[index].string)
+            for place in breaks where place >= start && place < start + run.length { run.replaceCharacters(in: NSRange(location: place - start, length: 1), with: "\n") }
+            start += run.length
+            moved.runs[index].string = run as String
+        }
+        return moved
     }
     private func plainLayout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
         let string = sr_text_create()!

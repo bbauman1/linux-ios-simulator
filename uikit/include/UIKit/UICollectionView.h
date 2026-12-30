@@ -133,6 +133,9 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 + (instancetype)listPlainCellConfiguration;
 + (instancetype)listGroupedCellConfiguration;
 @property(nullable, nonatomic, strong) UIView *customView;
+/// Shown where there is no customView.
+@property(nullable, nonatomic, strong) UIImage *image;
+@property(nonatomic) UIViewContentMode imageContentMode;
 @property(nonatomic) CGFloat cornerRadius;
 @property(nonatomic) NSDirectionalEdgeInsets backgroundInsets;
 @property(nullable, nonatomic, strong) UIColor *backgroundColor;
