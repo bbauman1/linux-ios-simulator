@@ -64,6 +64,8 @@ def lists():
         lines = lambda *all: end.join(all) + end
         assert merge(lines("| a | b c d |"), lines("| x | b c d |"), lines("| a | b c y |")) == (0, lines("| x | b c y |"))
         assert merge(lines("T", ""), lines("T", "", "- one"), lines("T", "", "- two")) == (0, lines("T", "", "- one", "- two"))
+        example = lines("<<<<<<< a", "- one", "||||||| b", "=======", "- two", ">>>>>>> c", "x", "y")
+        assert merge("1" + end + example + "2", "3" + end + example + "2", "1" + end + example + "4") == (0, "3" + end + example + "4")
         for case in ((lines("hello"), lines("ours"), lines("theirs")), (lines("| a |"), lines("| b |"), lines("| c |")),
                      (lines("```", "x", "```"), lines("```", "x", "- (int)v;", "```"), lines("```", "x", "- (id)v;", "```"))):
             status, text = merge(*case)
