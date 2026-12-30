@@ -335,10 +335,36 @@ private struct Resizing: View {
         let host = glassPhone(Page())
         func places() -> [Double] { ["Like", "Share", "Select", "New"].compactMap { host.control(label: $0)?.frame.first } }
         // Like and Share share a piece, the space pushes the others to the end, and a fixed space keeps those two apart.
-        #expect(panes(host.render()).filter { $0.kind == .regular }.count == 3)
+        #expect(panes(host.render()).filter { $0.kind == .regular }.flatMap(\.shapes).count == 3)
         #expect(places().count == 4 && places() == places().sorted() && places()[1] < 140 && places()[2] > 200, "\(places())")
         host.tap(host.element(label: "Toggle"))
         #expect(places().isEmpty && !panes(host.render()).contains { $0.kind == .regular })
+    }
+    @Test func bottomBarGlassFlowsWhenItemsChange() {
+        struct Page: View {
+            @State private var isSelecting = false
+            var body: some View {
+                NavigationStack {
+                    Button("Toggle") { withAnimation { isSelecting.toggle() } }
+                        .toolbar {
+                            if isSelecting { ToolbarItem(placement: .bottomBar) { Button("Finished") {}.buttonStyle(.glassProminent) } }
+                            else { ToolbarItem(placement: .bottomBar) { Button("New", systemImage: "plus") {} } }
+                        }
+                }
+            }
+        }
+        let host = glassPhone(Page()), animator = Animator()
+        func bar(_ time: Double) -> [(width: CGFloat, tint: Float)] {
+            panes(animator.frame(at: time)).filter { $0.kind == .regular }.flatMap { pane in pane.shapes.map { ($0.rect.width, pane.tint?.opacity ?? 0) } }
+        }
+        animator.update(host.render(), animation: nil, at: 0)
+        let before = bar(0)
+        host.tap(host.element(label: "Toggle"))
+        animator.update(host.render(), animation: .spring(duration: 0.35), at: 1)
+        let during = bar(1.08), after = bar(5)
+        #expect(before.count == 1 && during.count == 1 && after.count == 1, "\(before) \(during) \(after)")
+        #expect(before[0].tint == 0 && after[0].tint == 1 && during[0].tint > 0 && during[0].tint < 1)
+        #expect(during[0].width > before[0].width && during[0].width < after[0].width, "\(before) \(during) \(after)")
     }
     @Test func editMenuIsGlass() {
         struct Page: View {
