@@ -13,6 +13,13 @@
    "sha": "35b9b2221281c1ba21692230970aab8b56761cd4",
    "title": "Pinch and turn with two fingers",
    "since": 1798604391.3903542
+  },
+  {
+   "pr": 231,
+   "branch": "glass/bottom-bar",
+   "sha": "71855455526ab8ff61d59b72862800d2185adf3f",
+   "title": "Glass keyboard, search tab, edit menu, bottom toolbar and date pickers for iOS 27",
+   "since": 1798604640.4646828
   }
  ],
  "refused": {},
