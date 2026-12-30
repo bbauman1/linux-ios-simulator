@@ -20,13 +20,18 @@ typedef struct {
   uint8_t depthPixel, stencilPixel, stencilAt;  // bytes per pixel, and where the stencil is in them
   uint8_t depthCompare, depthWrites, tests;     // tests: has a stencil state
   TMStencil front, back;
-  uint32_t reference;
+  uint32_t reference, backReference;
   double viewport[6];     // x, y, width, height, near, far
   uint32_t scissor[4];
-  uint8_t cull, winding, primitive;
+  uint8_t cull, winding, primitive, lines, clamps;  // lines: triangles as outlines. clamps: depth is clamped, not clipped
+  float bias, slopeScale, biasClamp;
   float blend[4];
-  // Attributes of [[stage_in]] in the vertex function
-  struct { uint8_t used, buffer, floats; uint32_t offset, stride, step, rate; } attributes[TMBuffers];
+  uint64_t *visible;      // counts the samples that pass
+  uint32_t layers;        // of the targets; the planes are those of the first, and the others follow a slice apart
+  size_t depthSlice, stencilSlice;
+  uint32_t instanceStart, vertexStart;  // [[base_instance]] and [[base_vertex]]
+  // Attributes of [[stage_in]] in the vertex function. `format` is an MTLVertexFormat, `step` an MTLVertexStepFunction
+  struct { uint8_t used, buffer, format; uint32_t offset, stride, step, rate; } attributes[TMBuffers];
 } TMDraw;
 /// `indices` holds `count` vertex numbers, or is NULL for start, start + 1 and so on.
 void tm_draw(const TMDraw *d, const uint32_t *indices, uint32_t start, uint32_t count, uint32_t instances);
@@ -39,3 +44,8 @@ void tm_clear(const TMTexture *t, uint32_t level, const double color[4]);
 #ifdef __cplusplus
 }
 #endif
+/// The bytes of one attribute as four floats, or four integers for formats of integers that aren't normalized.
+#ifdef __cplusplus
+extern "C"
+#endif
+void tm_attribute_value(uint32_t format, const uint8_t *from, float out[4]);

@@ -17,6 +17,9 @@ SCALARS = "float half int uint short ushort char uchar bool".split()
 VECTORS = {f"{p}{s}{n}" for p in ("", "packed_", "vector_", "simd_") for s in SCALARS for n in (2, 3, 4)}
 TOKEN = re.compile(r"""\s+|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\#[^\n]*|\[\[|\]\]
   |0[xX][0-9a-fA-F]+[uUlL]*|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?[fFhHuUlL]*|[A-Za-z_]\w*|::|->|[-+*/%&|^<>=!]=|<<|>>|&&|\|\||\+\+|--|.""", re.X | re.S)
+HALVES = {f"{p}{h}": f"tm_{q}{h}" for p, q in (("", ""), ("packed_", "packed_"), ("simd_", ""), ("vector_", "")) for h in ("half2", "half3", "half4")}
+HALVES.update({f"{p}half{n}": f"tm_half{n}" for p in ("", "matrix_", "simd_") for n in ("2x2", "3x3", "4x4", "4x3", "3x4")}, half="tm_half")
+SPACES = ("device", "constant", "threadgroup")
 KEEP_STAGE = {"vertex": 1, "fragment": 2, "kernel": 3, "stitchable": 4}
 
 
@@ -96,40 +99,104 @@ def join(ts):
     return " ".join(ts)
 
 
+def number(text):
+    """An index as C++: a number, or an expression such as BufferIndexUniforms."""
+    return text if text.isdigit() else f"(int)({text})"
+
+
 class Library:
-    def __init__(self):
+    def __init__(self, plain=False):
         self.structs, self.functions, self.constants, self.effects = {}, [], [], {}
+        self.plain, self.stored, self.templates, self.computed, self.notes = plain, set(), {}, [], {}
+
+    def survey(self, ts):
+        """Finds the structs that buffers hold: a half in them has 16 bits. Elsewhere it is a float."""
+        structs, held = Library(plain=True), set()
+        for i, t in enumerate(ts):
+            if t == "struct":
+                structs.struct(ts, i)
+            elif t in SPACES:
+                k = solid(ts, i + 1)
+                while k < len(ts) and ts[k] in ("const", "struct", "volatile", "atomic", "<"):
+                    k = solid(ts, k + 1)
+                held.add(ts[k] if k < len(ts) else "")
+        # SwiftUI gives its effects floats for half4, too.
+        self.halves = not self.plain and not any(t == "stitchable" for t in ts)
+        self.stored = held & set(structs.structs)
+        while True:
+            more = {w for n in self.stored for f in structs.structs[n] for w in f[0].split()} & set(structs.structs) - self.stored
+            if not more:
+                return
+            self.stored |= more
 
     def rewrite(self, text, name):
         ts = tokens(text)
+        self.survey(ts)
+        space, inside, generic = False, None, None  # after `device` and so on; the end of a struct that buffers hold; what comes after template <...>
         out, i, depth, where = [], 0, 0, []
         while i < len(ts):
             t = ts[i]
+            if inside is not None and i >= inside[1]:
+                inside = None
+            if space and t in ("*", "&", ",", ")", ";", "(", "=", "["):
+                space = False
             if blank(t):
                 out.append(t)
+            elif t == "template" and depth == 0:
+                k = solid(ts, i + 1)
+                if ts[k] == "<":
+                    generic, end, level = [], k, 0
+                    while level or end == k:
+                        level += {"<": 1, ">": -1}.get(ts[end], 0)
+                        end += 1
+                    for part in split(ts[k + 1:end - 1]):
+                        words = [w for w in part if not blank(w)]
+                        generic.append(words[:words.index("=")][-1] if "=" in words else words[-1])
+                    out.append("".join(ts[i:end]))
+                    i = end
+                    continue
+                end = self.instance(ts, k)
+                if end:
+                    i = end
+                    continue
+                out.append(t)
             elif t in KEEP_STAGE and depth == 0:
-                i = self.function(ts, i, KEEP_STAGE[t])
+                i = self.function(ts, i, KEEP_STAGE[t], generic)
+                generic = None
                 continue
+            elif t == "is_function_constant_defined":
+                k = solid(ts, i + 1)
+                out.append(f"tm_has_{ts[solid(ts, k + 1)]}")
+                i = closing(ts, k)
+            elif t in HALVES and self.halves and not self.sampled(ts, i) and (space or (inside and depth == inside[0])):
+                out.append(HALVES[t])
             elif t == "[[" and re.fullmatch(r"\s*(vertex|fragment|kernel|stitchable|host_name.*)\s*", "".join(ts[i + 1:closing(ts, i)])):
                 stage = "".join(ts[i + 1:closing(ts, i)]).strip()
                 i = closing(ts, i) + 1
                 if stage in KEEP_STAGE:
-                    self.function(ts, i - 1, KEEP_STAGE[stage])
+                    self.function(ts, i - 1, KEEP_STAGE[stage], generic)
+                    generic = None
                 continue
             elif t == "[[":
                 end = closing(ts, i)
+                if depth == 0:
+                    self.notes.update(attributes(ts[i:end + 1])[0])
                 out.append("".join(ts[i:end + 1]))
                 i = end + 1
                 continue
             elif t == "struct" and depth == 0:
-                self.struct(ts, i)
+                found = self.struct(ts, i, generic)
+                if found and found[0] in self.stored:
+                    inside = (1, found[1])
+                generic = None
                 out.append(t)
             elif t == "constant":
-                i = self.constant(ts, i, depth, out)
+                i, space = self.constant(ts, i, depth, out)
                 continue
             elif t in ("device", "thread"):
-                pass
+                space = t == "device"
             elif t == "threadgroup":
+                space = True
                 # In a function's body this declares memory that the group's threads share.
                 before = solid(ts, i - 1, -1)
                 if depth and ts[before] in ("{", ";", "}"):
@@ -149,9 +216,16 @@ class Library:
                     depth += 1
                 elif t in "})":
                     depth -= 1
+                if depth == 0 and t in ";}":
+                    generic, self.notes = None, {}
                 out.append(t)
             i += 1
         return "".join(out)
+
+    def sampled(self, ts, i):
+        """Is this the `half` of texture2d<half>?"""
+        k = solid(ts, i - 1, -1)
+        return ts[k] == "<" and ts[solid(ts, k - 1, -1)].startswith(("texture", "depth"))
 
     def declares(self, ts, i):
         name = solid(ts, i + 1)
@@ -168,21 +242,34 @@ class Library:
             end = closing(ts, end) + 1 if ts[end] == "[[" else end + 1
         found, rest = attributes(ts[i + 1:end])
         if depth == 0 and "function_constant" in found:
-            index, kind, name = int(found["function_constant"]), join(rest[:-1]), rest[-1]
+            index, kind, name = number(found["function_constant"]), join(rest[:-1]), rest[-1]
             self.constants.append((index, kind, name))
             out.append(f"static thread_local {kind} {name}; static thread_local bool tm_has_{name}")
-            return end
+            return end, False
+        if depth == 0 and ts[end] == "=" and "[" not in rest:  # worked out from function constants
+            stop = end
+            while ts[stop] != ";":
+                stop = closing(ts, stop) + 1 if ts[stop] in "({[" else stop + 1
+            words = set(ts[end:stop])
+            if words & ({n for _, _, n in self.constants} | {n for _, n, _ in self.computed}):
+                kind, name = join([t for t in rest[:-1] if t not in ("const", "constexpr")]), rest[-1]
+                value = Library(plain=True).rewrite("".join(ts[end + 1:stop]), "")
+                self.computed.append((kind, name, value))
+                out.append(f"static thread_local {kind} {name}")
+                return stop, False
         after = ts[solid(ts, i + 1)]
         out.append("" if after == "const" else "const")
-        return i + 1
+        return i + 1, depth > 0 or "[" in rest or ts[end] in "),"
 
-    def struct(self, ts, i):
+    def struct(self, ts, i, generic=None):
         name = solid(ts, i + 1)
         body = solid(ts, name + 1) if ts[name] != "{" else name
         if body >= len(ts) or ts[body] != "{":
             return
         fields = []
         for part in split(ts[body + 1:closing(ts, body)], ";"):
+            if "{" in part:  # a function before this field
+                part = part[len(part) - part[::-1].index("}"):] if "}" in part else []
             found, rest = attributes(part)
             if len(rest) < 2 or "(" in rest:
                 continue
@@ -196,9 +283,12 @@ class Library:
                 fields.append((join(kind), field, size, found))
         if name == body:  # typedef struct { ... } Name;
             name = solid(ts, closing(ts, body) + 1)
+        if generic:
+            return
         self.structs[ts[name]] = fields
+        return ts[name], closing(ts, body)
 
-    def function(self, ts, i, stage):
+    def function(self, ts, i, stage, generic=None):
         """Notes a shader function whose stage is at i. Returns where its text goes on, without the stage."""
         opening = i + 1
         while ts[opening] != "(":
@@ -212,38 +302,174 @@ class Library:
             body += 1
         if ts[body] == ";":
             return i + 1
-        result = join(t for t in attributes(ts[i + 1:name])[1])
-        code = "".join(ts[body:closing(ts, body) + 1])
+        notes, result = attributes(ts[i + 1:name])
+        notes, self.notes, result = {**self.notes, **notes}, {}, join(result)
         parameters = [attributes(p) for p in split(ts[opening + 1:end])]
         parameters = [p for p in parameters if p[1] and p[1] != ["void"]]
+        if generic:
+            self.templates[ts[name]] = (generic, stage, result, parameters, notes)
+            return i + 1
+        self.note(stage, ts[name], ts[name], result, parameters, notes)
+        return i + 1
+
+    def instance(self, ts, i):
+        """`template [[host_name("name")]] kernel ... f<float>(...);` Returns where it ends."""
+        end = i
+        while end < len(ts) and ts[end] not in (";", "{"):
+            end = closing(ts, end) + 1 if ts[end] in ("[[", "(") else end + 1
+        if end >= len(ts) or ts[end] != ";":
+            return None
+        notes, rest = attributes(ts[i:end])
+        at = next((k for k, t in enumerate(rest) if t in self.templates and k + 1 < len(rest) and rest[k + 1] == "<"), None)
+        if "host_name" not in notes or at is None:
+            return None
+        names, stage, result, parameters, more = self.templates[rest[at]]
+        given, level, k = [[]], 0, at + 1
+        while True:
+            t = rest[k]
+            level += {"<": 1, ">": -1, ">>": -2}.get(t, 0)
+            if level <= 0:
+                break
+            if t == "," and level == 1:
+                given.append([])
+            elif k > at + 1:
+                given[-1].append(t)
+            k += 1
+        held = {t for _, r in parameters for t in r if any(w in SPACES for w in r)}
+        given = [[HALVES[t] if self.halves and n in held and t in HALVES else t for t in v] for n, v in zip(names, given)]
+        values = {n: join(v) for n, v in zip(names, given)}
+        parameters = [({a: values.get(b, b) for a, b in f.items()}, [w for t in r for w in values.get(t, t).split()]) for f, r in parameters]
+        self.note(stage, notes["host_name"].strip('"'), f"{rest[at]}<{', '.join(join(v) for v in given)}>", " ".join(values.get(t, t) for t in result.split()), parameters, more)
+        return end + 1
+
+    def note(self, stage, name, call, result, parameters, notes):
         # Arguments without an index take the first free one, in order.
         taken = {k: {int(f[k]) for f, _ in parameters if f.get(k, "").isdigit()} for k in ("buffer", "texture", "sampler")}
         for found, rest in parameters:
-            if not found:
+            if not found and any("color" in at for _, _, _, at in self.structs.get(rest[0], [])):
+                found["held"] = ""
+            elif not found or set(found) == {"function_constant"}:
                 k = "texture" if any(t.startswith(("texture", "depth")) for t in rest[:2]) else "sampler" if "sampler" in rest[:2] else "buffer"
                 index = min(set(range(128)) - taken[k])
                 taken[k].add(index)
                 found[k] = str(index)
-        self.functions.append((stage, ts[name], result, parameters, code))
-        return i + 1
+        self.functions.append((stage, name, call, result, parameters, notes))
 
     # Wrappers
 
     def wrappers(self):
-        derived = self.uses(("dfdx", "dfdy", "fwidth"))
+        derived, samples = self.uses(("dfdx", "dfdy", "fwidth")), self.uses(("sample",))
         out, table = ["\n#pragma clang diagnostic pop\n"], []
-        for stage, name, result, parameters, code in self.functions:
+        for name in self.reachable():
+            out.append(self.describe_struct(name))
+        for stage, name, call, result, parameters, notes in self.functions:
+            plain, self.call = call.split("<")[0], call
+            how = "always" if plain in derived else "levels" if plain in samples else ""
+            symbol = re.sub(r"\W", "_", name)
             try:
-                text, row = {1: self.vertex, 2: self.fragment, 3: self.kernel, 4: self.effect}[stage](name, result, parameters, name in derived)
+                text, row = {1: self.vertex, 2: self.fragment, 3: self.kernel, 4: self.effect}[stage](symbol, result, parameters, how if stage == 2 else plain in derived)
+                if stage != 4:
+                    text += self.describe(symbol, stage, result, parameters, notes)
             except Problem as p:
                 raise Problem(f"{name}: {p}")
             out.append(text)
             if row:
-                table.append(row)
+                table.append(row.replace(f'{{"{symbol}"', f'{{"{name}"', 1))
         out.append('extern "C" __attribute__((visibility("default"))) const TMFunction *tapsim_metal_functions(uint32_t version, uint32_t *count) {\n'
                    f"  static const TMFunction all[] = {{\n    {', '.join(table)}\n  }};\n"
                    f"  *count = version == TMVersion ? {len(table)} : 0;\n  return all;\n}}\n")
         return "".join(out)
+
+    # What the functions take
+
+    def kind(self, rest):
+        """The C++ type of what a parameter without its name is, with 16-bit halves where a buffer holds it."""
+        held = any(t in SPACES for t in rest)
+        return [HALVES[t] if held and self.halves and t in HALVES and not self.sampled(rest, k) else t for k, t in enumerate(rest) if t not in SPACES + ("thread",)]
+
+    def reachable(self):
+        """The structs that parameters lead to, each after what it holds."""
+        done, open_ = [], []
+
+        def visit(name):
+            if name in done or name in open_:
+                return
+            open_.append(name)
+            for kind, _, _, _ in self.structs[name]:
+                for word in kind.split():
+                    if word in self.structs:
+                        visit(word)
+            open_.pop()
+            done.append(name)
+        for stage, _, _, _, parameters, _ in self.functions:
+            for _, rest in parameters if stage != 4 else []:
+                for word in rest[:-1]:
+                    if word in self.structs:
+                        visit(word)
+        return done
+
+    def describe_struct(self, name):
+        rows = []
+        for k, (kind, field, size, at) in enumerate(self.structs[name]):
+            if "union" in kind or "struct" in kind.split() or not re.fullmatch(r"[A-Za-z_]\w*", field):
+                continue
+            # A struct that points to itself ends there.
+            what = f"decltype({name}::{field})"
+            if "*" in kind and any(w in self.structs and self.leads(w, name) for w in kind.split()):
+                what = "void *"
+            rows.append(f'tm_field<{what}>("{field}", offsetof({name}, {field}), {number(at["id"]) if "id" in at else -1})')
+        if not rows:
+            return ""
+        return (f"static const TMField *tm_fields_of(const {name} *, uint32_t &count) {{\n  static const TMField all[] = {{{', '.join(rows)}}};\n"
+                f"  count = {len(rows)};\n  return all;\n}}\n")
+
+    def textured(self, name):
+        return any(re.match(r"(array < )?(texture|depth)", kind) or any(self.textured(w) for w in kind.split() if w in self.structs and not self.leads(w, name)) for kind, _, _, _ in self.structs[name])
+
+    def leads(self, start, goal, seen=None):
+        seen = seen if seen is not None else set()
+        if start == goal:
+            return True
+        seen.add(start)
+        return any(self.leads(w, goal, seen) for kind, _, _, _ in self.structs[start] for w in kind.split() if w in self.structs and w not in seen)
+
+    def describe(self, symbol, stage, result, parameters, notes):
+        """The table that `more` points to."""
+        rows, attributes_, held, sampled = [], [], False, False
+        for found, rest in parameters:
+            held |= "color" in found or "held" in found
+            sampled |= "sample_id" in found
+            place = next((k for k in ("buffer", "texture", "sampler", "threadgroup") if k in found), None)
+            if place is None:
+                for kind, field, _, at in self.structs.get(rest[0], []) if "stage_in" in found else []:
+                    sampled |= any(a.startswith("sample_") for a in at)
+                    if "attribute" in at:
+                        attributes_.append(f'{{"{field}", (uint32_t)tm_kind<{kind}>::type, (uint32_t){number(at["attribute"])}}}')
+                continue
+            kind = self.kind(rest)
+            name = next((t for t in kind[1:] if re.fullmatch(r"[A-Za-z_]\w*", t) and t == kind[-1]), None)
+            if "[" in kind:
+                at = kind.index("[")
+                name, what = kind[at - 1], kind[:at - 1] if "(" not in kind else kind[:kind.index("(")]
+                size = join(kind[at + 1:kind.index("]")])
+                what = f"{join(what)}[{size}]" if size else join(what)
+                if place == "buffer" and "(" not in kind:
+                    what = what.split("[")[0]
+            else:
+                what = join(t for t in (kind[:-1] if name else kind) if t not in ("&", "*") or place not in ("buffer", "threadgroup"))
+                if place in ("buffer", "threadgroup") and kind.count("*") > 1:
+                    what += " *"
+            rows.append(f'{{{dict(buffer=0, threadgroup=1, texture=2, sampler=3)[place]}, (uint32_t){number(found[place])}, tm_field<{what}>("{name or ""}")}}')
+        constants = [f'{{"{n}", (uint32_t)tm_kind<{k}>::type, (uint32_t){i}}}' for i, k, n in self.constants]
+        offsets = {k: f"(int32_t)offsetof({result}, {f})" for _, f, _, at in self.structs.get(result, []) for k in at if k in ("render_target_array_index", "viewport_array_index")}
+
+        def table(kind, name, rows):
+            return f"static const {kind} tm_{name}_{symbol}[] = {{{', '.join(rows)}}};\n" if rows else f"static const {kind} *const tm_{name}_{symbol} = nullptr;\n"
+        early = "early_fragment_tests" in notes
+        return (table("TMParameter", "takes", rows) + table("TMNamed", "constants", constants) + table("TMNamed", "attributes", attributes_)
+                + f"static const TMReflection tm_more_{symbol} = {{tm_takes_{symbol}, tm_constants_{symbol}, tm_attributes_{symbol}, {len(rows)}, {len(constants)}, {len(attributes_)}, "
+                f"{offsets.get('render_target_array_index', -1) if stage == 1 else -1}, {offsets.get('viewport_array_index', -1) if stage == 1 else -1}, {int(held)}, {int(sampled)}, {int(early)}, 0, "
+                f"(uint32_t){number(notes.get('max_total_threads_per_threadgroup') or '0')}}};\n")
 
     def uses(self, words):
         """The functions that call one of these, also through others."""
@@ -255,25 +481,24 @@ class Library:
                 return found
             found |= more
 
-    def buffer(self, rest, found):
-        k = int(found["buffer"])
-        used = set(rest) & set(self.structs)
-        if any(re.search(r"\bhalf", f[0]) for s in used for f in self.structs[s]) or any(re.match(r"half", t) for t in rest):
-            raise Problem(f"buffer {k} holds half values, which don't work on the processor yet")
-        return (f"tm_pointer{{a->buffers[{k}]}}" if "*" in rest or "]" in rest else f"tm_reference{{a->buffers[{k}] ? a->buffers[{k}] : tm_nothing}}")
-
     def common(self, found, rest):
         """An argument that any stage can have, or None."""
+        arg, many = None, "array" in rest or "[" in rest
         if "buffer" in found:
-            return self.buffer(rest, found)
-        if "texture" in found:
-            return f"tm_texture_argument{{a->textures[{int(found['texture'])}]}}"
-        if "sampler" in found:
-            return f"sampler(a->samplers[{int(found['sampler'])}] ? *a->samplers[{int(found['sampler'])}] : TMSampler{{}})"
-        return None
+            k = number(found["buffer"])
+            pointer = "*" in rest or ("]" in rest and "&" not in rest)
+            arg = f"tm_pointer{{a->buffers[{k}]}}" if pointer else f"tm_reference{{a->buffers[{k}] ? a->buffers[{k}] : tm_nothing}}"
+        elif "texture" in found:
+            k = number(found["texture"])
+            arg = f"tm_textures_argument{{a->textures + {k}}}" if many else f"tm_texture_argument{{a->textures[{k}]}}"
+        elif "sampler" in found:
+            k = number(found["sampler"])
+            arg = f"tm_samplers_argument{{a->samplers + {k}}}" if many else f"sampler(a->samplers[{k}] ? *a->samplers[{k}] : TMSampler{{}})"
+        return arg
 
     def prepare(self):
-        return "".join(f"  tm_has_{n} = a->constants[{i}]; if (tm_has_{n}) {n} = *(const {k} *)a->constants[{i}];\n" for i, k, n in self.constants)
+        return ("".join(f"  tm_has_{n} = a->constants[{i}]; if (tm_has_{n}) {n} = *(const {k} *)a->constants[{i}];\n" for i, k, n in self.constants)
+                + "".join(f"  {n} = {v};\n" for _, n, v in self.computed))
 
     def vertex(self, name, result, parameters, _):
         args = []
@@ -287,7 +512,7 @@ class Library:
                 arg = "a->vertexBase" if "base_vertex" in found else "a->instanceBase"
             elif arg is None and "stage_in" in found:
                 kind = rest[0]
-                sets = "".join(f" v.{f} = tm_attribute<{k}>((const float *)a->vertices[{int(at['attribute'])}]);" for k, f, _, at in self.structs.get(kind, []) if "attribute" in at)
+                sets = "".join(f" v.{f} = tm_attribute<{k}>((const float *)a->vertices[{number(at['attribute'])}]);" for k, f, _, at in self.structs.get(kind, []) if "attribute" in at)
                 arg = f"[&] {{ {kind} v{{}};{sets} return v; }}()"
             if arg is None:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
@@ -301,10 +526,10 @@ class Library:
                     size = f"(int32_t)offsetof({result}, {field})"
         elif result != "void":
             position = "0"
-        call = f"{name}({', '.join(args)})"
+        call = f"{self.call}({', '.join(args)})"
         text = (f"static void tm_v_{name}(const TMArguments *a, uint32_t vertex, uint32_t instance, void *result) {{\n{self.prepare()}"
                 + (f"  {call};\n}}\n" if result == "void" else f"  new (result) {result}({call});\n}}\n"))
-        return text, f'{{"{name}", TMVertex, {0 if result == "void" else f"sizeof({result})"}, {position}, {size}, tm_v_{name}}}'
+        return text, f'{{"{name}", TMVertex, {0 if result == "void" else f"sizeof({result})"}, {position}, {size}, tm_v_{name}, .more = &tm_more_{name}}}'
 
     def fragment(self, name, result, parameters, derived):
         args, setup, stage = [], "", None
@@ -314,7 +539,7 @@ class Library:
                 stage = rest[0]
                 if stage not in self.structs:
                     raise Problem(f"'{stage}' is not a struct of this file")
-                lines = []
+                lines, place = [], next((f for _, f, _, at in self.structs[stage] if "position" in at), None)
                 for kind, field, size, at in self.structs[stage]:
                     index = ""
                     if size:
@@ -324,6 +549,11 @@ class Library:
                         lines.append(f"in.{field} = {{X + .5f, Y + .5f, s->z + s->zX * (X - s->x) + s->zY * (Y - s->y), iw}};")
                     elif "point_size" in at:
                         lines.append(f"in.{field} = s->pointSize;")
+                    elif "render_target_array_index" in at:
+                        lines.append(f"in.{field} = s->layer;")
+                    elif any("no_perspective" in a for a in at) and place:
+                        lines.append(f"{{ float n[3] = {{(s->weight[0] + s->weightX[0] * dx + s->weightY[0] * dy) * v0->{place}.w, (s->weight[1] + s->weightX[1] * dx + s->weightY[1] * dy) * v1->{place}.w, "
+                                     f"(s->weight[2] + s->weightX[2] * dx + s->weightY[2] * dy) * v2->{place}.w}}; in.{field}{index} = tm_blend(v0->{field}{index}, v1->{field}{index}, v2->{field}{index}, n); }}")
                     elif "flat" in at or re.match(r"(u?int|u?short|u?char|bool)", kind):
                         lines.append(f"in.{field}{index} = v0->{field}{index};")
                     else:
@@ -338,71 +568,105 @@ class Library:
                 arg = "(bool)s->front"
             elif arg is None and "primitive_id" in found:
                 arg = "s->primitive"
+            elif arg is None and "sample_id" in found:
+                arg = "s->sample"
+            elif arg is None and "render_target_array_index" in found:
+                arg = "s->layer"
+            elif arg is None and "viewport_array_index" in found:
+                arg = "0u"
+            elif arg is None and "sample_mask" in found:
+                arg = "0xffffffffu"
+            elif arg is None and "barycentric_coord" in found:
+                arg = "tm_held<%s>(w)" % rest[0]
+            elif arg is None and "color" in found:
+                arg = f"tm_held<{rest[0]}>(before(X) + {number(found['color'])} * 4)"
+            elif arg is None and "held" in found:
+                sets = "".join(f" h.{f} = tm_held<{k}>(before(X) + {number(at['color'])} * 4);" for k, f, _, at in self.structs[rest[0]] if "color" in at)
+                arg = f"[&] {{ {rest[0]} h{{}};{sets} return h; }}()"
             if arg is None:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
             args.append(arg)
-        outputs, depth = [], None
+        reads = any("color" in f or "held" in f for f, _ in parameters)
+        outputs, depth, mask = [], None, None
         if result in self.structs:
             for kind, field, _, at in self.structs[result]:
                 if "color" in at:
-                    outputs.append((int(at["color"]), f"r.{field}"))
+                    if at.get("index", "0") == "0":
+                        outputs.append((number(at["color"]), f"r.{field}"))
                 elif "depth" in at:
                     depth = f"r.{field}"
-            if not outputs:
+                elif "sample_mask" in at:
+                    mask = f"r.{field}"
+            if not outputs and not depth:
                 raise Problem("its result has no [[color(n)]]")
         elif result != "void":
-            outputs.append((0, "r"))
-        targets = max((n for n, _ in outputs), default=-1) + 1
+            outputs.append(("0", "r"))
+        targets = f"(tm_most({', '.join(n for n, _ in outputs)}) + 1)"
         vertices = f"  const {stage} *v0 = (const {stage} *)s->vertices[0], *v1 = (const {stage} *)s->vertices[1], *v2 = (const {stage} *)s->vertices[2];\n" if stage else ""
         stores = "".join(f" {{ float4 c = tm_color({v}); memcpy(colors + (i * {targets} + {n}) * 4, &c, 16); }}" for n, v in outputs)
         if depth:
             stores += f" depths[i] = {depth};"
+        if mask:
+            stores += f" if (!({mask} >> s->sample & 1)) live[i] = 0;"
         text = f"static void tm_f_{name}(const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live) {{\n{self.prepare()}{vertices}"
+        if reads:
+            text += "  auto before = [&](int X) { return s->before + (X < s->x ? 0 : X - s->x >= s->count ? s->count - 1 : X - s->x) * 8 * 4; };\n"
         text += ("  auto run = [&](int X, int Y) __attribute__((always_inline)) {\n"
                  "    float w[3], dx = X - s->x, dy = Y - s->y, iw = s->w + s->wX * dx + s->wY * dy, u = 1 / iw;\n"
                  "    for (int k = 0; k < 3; k++) w[k] = (s->weight[k] + s->weightX[k] * dx + s->weightY[k] * dy) * u;\n    (void)w;\n"
-                 f"{setup}    return {name}({', '.join(args)});\n  }};\n")
+                 f"{setup}    return {self.call}({', '.join(args)});\n  }};\n")
         result_is = "" if result == "void" else "auto r = "
+        slow = fast = ""
         if derived:
-            text += ("  for (int i = 0, quad = -1; i < s->count; i++) {\n    int X = s->x + i, Y = s->y, left = X & ~1, top = Y & ~1;\n"
+            slow = ("  for (int i = 0, quad = -1; i < s->count; i++) {\n    int X = s->x + i, Y = s->y, left = X & ~1, top = Y & ~1;\n"
                      "    if (quad != left) {\n      quad = left;\n      tm_now.recording = true;\n"
                      "      for (int k = 0; k < 4; k++) { tm_now.me = k, tm_now.calls = 0; run(left + (k & 1), top + (k >> 1)); }\n      tm_now.recording = false;\n    }\n"
                      "    if (!live[i]) continue;\n    tm_now.me = (X & 1) | (Y & 1) << 1, tm_now.calls = 0, tm_now.discarded = false;\n"
-                     f"    {result_is}run(X, Y);\n    if (tm_now.discarded) live[i] = 0;\n   {stores}\n  }}\n}}\n")
-        else:
-            text += ("  tm_now.discarded = false;\n  for (int i = 0; i < s->count; i++) {\n    if (!live[i]) continue;\n"
-                     f"    {result_is}run(s->x + i, s->y);\n    if (tm_now.discarded) live[i] = 0, tm_now.discarded = false;\n   {stores}\n  }}\n}}\n")
-        return text, f'{{"{name}", TMFragment, 0, -1, -1, nullptr, {targets}, {int(bool(depth))}, tm_f_{name}}}'
+                     f"    {result_is}run(X, Y);\n    if (tm_now.discarded) live[i] = 0;\n   {stores}\n  }}\n")
+            # Textures with smaller levels need to know which one, so the pixel's neighbours run too.
+            levels = [f"tm_leveled(a->textures[{number(f['texture'])}])" if "array" not in rest and "[" not in rest else "true" for f, rest in parameters if "texture" in f]
+            levels += ["true" for f, rest in parameters if "buffer" in f and any(self.textured(w) for w in rest if w in self.structs)]
+            text += f"  tm_now.levels = {' || '.join(levels) or 'false'};\n"
+        if derived != "always":
+            fast = ("  tm_now.discarded = false;\n  for (int i = 0; i < s->count; i++) {\n    if (!live[i]) continue;\n"
+                     f"    {result_is}run(s->x + i, s->y);\n    if (tm_now.discarded) live[i] = 0, tm_now.discarded = false;\n   {stores}\n  }}\n")
+        text += f"  if (tm_now.levels) {{\n{slow}  }} else {{\n{fast}  }}\n" if slow and fast else slow or fast
+        text += "  tm_now.levels = false;\n}\n"
+        return text, f'{{"{name}", TMFragment, 0, -1, -1, nullptr, {targets}, {int(bool(depth))}, tm_f_{name}, .more = &tm_more_{name}}}'
 
     def kernel(self, name, result, parameters, _):
         values = {"thread_position_in_grid": "tm_index{at[0], at[1], at[2]}", "thread_position_in_threadgroup": "tm_index{p[0], p[1], p[2]}",
                   "threadgroup_position_in_grid": "tm_index{group[0], group[1], group[2]}", "threads_per_threadgroup": "tm_index{size[0], size[1], size[2]}",
                   "dispatch_threads_per_threadgroup": "tm_index{size[0], size[1], size[2]}", "threadgroups_per_grid": "tm_index{groups[0], groups[1], groups[2]}",
-                  "threads_per_grid": "tm_index{threads[0], threads[1], threads[2]}", "thread_index_in_threadgroup": "tm_index{p[0] + size[0] * (p[1] + size[1] * p[2])}"}
+                  "threads_per_grid": "tm_index{threads[0], threads[1], threads[2]}", "thread_index_in_threadgroup": "tm_index{p[0] + size[0] * (p[1] + size[1] * p[2])}",
+                  "thread_index_in_simdgroup": "tm_index{0}", "thread_position_in_simdgroup": "tm_index{0}", "thread_index_in_quadgroup": "tm_index{0}", "thread_position_in_quadgroup": "tm_index{0}",
+                  "simdgroup_index_in_threadgroup": "tm_index{p[0] + size[0] * (p[1] + size[1] * p[2])}", "quadgroup_index_in_threadgroup": "tm_index{p[0] + size[0] * (p[1] + size[1] * p[2])}",
+                  "threads_per_simdgroup": "tm_index{1}", "thread_execution_width": "tm_index{1}", "threads_per_quadgroup": "tm_index{1}", "dispatch_simdgroups_per_threadgroup": "tm_index{size[0] * size[1] * size[2]}",
+                  "simdgroups_per_threadgroup": "tm_index{size[0] * size[1] * size[2]}", "quadgroups_per_threadgroup": "tm_index{size[0] * size[1] * size[2]}", "grid_origin": "tm_index{0, 0, 0}", "grid_size": "tm_index{threads[0], threads[1], threads[2]}"}
         args, locals_ = [], ""
         for found, rest in parameters:
             arg = self.common(found, rest)
             if arg is None and "threadgroup" in found:
-                k = int(found["threadgroup"])
-                locals_ += f"  static thread_local tm_memory shared{k}; shared{k}.fit(a->threadgroup[{k}]);\n  void *g{k} = shared{k}.p;\n"
-                arg = f"tm_pointer{{g{k}}}"
+                k, at = len(args), number(found["threadgroup"])
+                locals_ += f"  static thread_local tm_memory shared{k}; shared{k}.fit(a->threadgroup[{at}]);\n  void *g{k} = shared{k}.p;\n"
+                arg = f"tm_pointer{{g{k}}}" if "*" in rest else f"tm_reference{{g{k}}}"
             for key, value in values.items():
                 if arg is None and key in found:
                     arg = value
             if arg is None:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
             args.append(arg)
-        waits = name in self.uses(("threadgroup_barrier",))
+        waits = self.call.split("<")[0] in self.uses(("threadgroup_barrier", "simdgroup_barrier", "quadgroup_barrier"))
         text = (f"static void tm_k_{name}(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads) {{\n{self.prepare()}{locals_}"
                 "  auto run = [&](uint32_t i) __attribute__((always_inline)) {\n"
                 "    uint32_t p[3] = {i % size[0], i / size[0] % size[1], i / size[0] / size[1]}, at[3];\n"
                 "    for (int k = 0; k < 3; k++) if ((at[k] = group[k] * size[k] + p[k]) >= threads[k]) return;\n"
-                f"    {name}({', '.join(args)});\n  }};\n  uint32_t count = size[0] * size[1] * size[2];\n")
+                f"    {self.call}({', '.join(args)});\n  }};\n  uint32_t count = size[0] * size[1] * size[2];\n")
         if waits:
             text += ("  metal::tm_running = a;\n  a->fibers([](void *c, uint32_t i) { (*(decltype(run) *)c)(i); }, &run, count);\n  metal::tm_running = nullptr;\n}\n")
         else:
             text += "  for (uint32_t i = 0; i < count; i++) run(i);\n}\n"
-        return text, f'{{"{name}", TMKernel, 0, -1, -1, nullptr, 0, 0, nullptr, tm_k_{name}}}'
+        return text, f'{{"{name}", TMKernel, 0, -1, -1, nullptr, 0, 0, nullptr, tm_k_{name}, .more = &tm_more_{name}}}'
 
     def effect(self, name, result, parameters, derived):
         """A function for SwiftUI's colorEffect, distortionEffect, layerEffect or a shader used as a style."""
@@ -504,7 +768,7 @@ class Library:
         kinds = "|".join(f"{t}[234]?" for t in ("float", "half", "int", "uint"))
         body = re.sub(rf"\b(device|constant)\s+(?:const\s+)?({kinds})\s*(?:const\s*)?\*\s*(?:const\b\s*)?(\w+)", r"tm_Array_\2 \3", body)
         body = re.sub(rf"\b(device|constant)\s+(?:const\s+)?({kinds})\s+(\w+)\s*\[\s*\]", r"tm_Array_\2 \3", body)
-        body = eight(Library().rewrite(body, name))
+        body = eight(Library(plain=True).rewrite(body, name))
         body = re.sub(r"\bfor\s*\(", '_Pragma("clang loop unroll(full)") for (', body)
         call, before = [], ""
         for a in args[1:]:
@@ -649,7 +913,7 @@ def main():
                     + "".join(f"  f = tapsim_metal_functions_{n}(version, &c); for (uint32_t i = 0; i < c && n < 4096; i++) all[n++] = f[i];\n" for n, _, _, some in objects if some)
                     + "  *count = n;\n  return all;\n}\n")
         clang = os.environ.get("CLANGXX", "clang++")
-        flags = ["-std=c++17", "-O2", "-ffast-math", "-mrecip=none", "-fno-exceptions", "-fno-rtti", "-fno-lax-vector-conversions", "-fPIC", "-fvisibility=hidden", "-Wno-everything", f"-I{INCLUDE}"] + machine()
+        flags = ["-std=c++17", "-O2", "-ffast-math", "-mrecip=none", "-fno-exceptions", "-fno-rtti", "-fno-lax-vector-conversions", "-fdeclspec", "-fPIC", "-fvisibility=hidden", "-Wno-everything", f"-I{INCLUDE}"] + machine()
         def start(path, source, n):
             return path, source + ".o", subprocess.Popen([clang, *flags, f"-DTM_FILE(name)=name##_{n}", "-c", source, "-o", source + ".o"], stderr=subprocess.PIPE, text=True)
         jobs = [start(p, s, n) for n, s, p, _ in objects] + [start("", os.path.join(folder, "all.cpp"), 0)]

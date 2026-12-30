@@ -133,7 +133,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     let near1 = CIImage(cgImage: picture(1, 1) { _, _ in [200, 100, 50, 255] }), near2 = CIImage(cgImage: picture(1, 1) { _, _ in [202, 101, 50, 255] }), little = value(near1.applyingFilter("CILabDeltaE", parameters: ["inputImage2": near2]))
     check(little > 0.2 && little < 1, "hardly seen: \(little)")
     let halved = try! Halve.apply(withExtent: one.extent, inputs: [one], arguments: ["by": Float(0.5)]); check(abs(value(halved) - 0.5) < 0.001, "a kernel of its own")
-    check(MTLCreateSystemDefaultDevice() == nil && !MPSSupportsMTLDevice(nil), "no graphics processor")
+    check(!MPSSupportsMTLDevice(MTLCreateSystemDefaultDevice()), "no kernels of MetalPerformanceShaders")
     let start = Date(); let big = CIImage(cgImage: picture(1000, 1000) { x, y in [UInt8(x & 255), UInt8(y & 255), 0, 255] }).applyingGaussianBlur(sigma: 8); _ = context.createCGImage(big, from: CGRect(x: 0, y: 0, width: 1000, height: 1000))
     print("1000 x 1000 blurred by 8 in \(Int(Date().timeIntervalSince(start) * 1000)) ms with the picture's own making")
     finish("CoreImage")

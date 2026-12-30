@@ -29,6 +29,8 @@ cat > "$sim/toolchain.json" <<JSON
   "sourceRewriter": ["$sim/modules/uikit/simrewrite", "--selectors", "$sim/modules/uikit/selectors.json"],
   "metalCompiler": ["env", "CLANG=$sim/swift/usr/bin/clang", "CLANGXX=$sim/swift/usr/bin/clang++", "python3", "-I", "$metal"],
   "environment": {
+    "TAPSIM_METALC": "$metal",
+    "TAPSIM_CLANG": "$sim/swift/usr/bin/clang",
     "SWIFTUI_HOST": "$sim/modules/swiftui/libSimRenderHost.so",
     "SIMRENDER_FONT_PATH": "/usr/share/fonts:$fonts"
   }

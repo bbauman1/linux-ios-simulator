@@ -87,7 +87,9 @@ for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do s
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
 swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
-swift_module Metal Sources/Metal -swift-version 5
+# Metal draws with the engine that Objective-C apps use too.
+clang++ -std=c++17 -O2 -fPIC -fblocks -ffast-math -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c ../objc-frameworks/src/MetalDraw.cpp -o "$objects/metal.o"
+swift_module Metal Sources/Metal -swift-version 5 -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" -lstdc++ -ldl -lm
 swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
 if [ "${SIMRENDER_DIR:-}" ]; then
