@@ -36,7 +36,7 @@ public final class CFRunLoop: _CFOwn, @unchecked Sendable {
   /// How many calls of CFRunLoopRunInMode are under way, which tell of entry and exit themselves.
   fileprivate var inside = 0, handled = 0
 
-  private init(_ loop: RunLoop, _ thread: Thread) { self.loop = loop; self.thread = thread }
+  private init(_ loop: RunLoop, _ thread: Thread) { self.loop = loop; self.thread = thread; _ = hooked }
   static let main = CFRunLoop(.main, .main)
   private static let key = "sim.CFRunLoop" as NSString
   fileprivate static var known: CFRunLoop? { Thread.isMainThread ? main : Thread.current.threadDictionary[key] as? CFRunLoop }

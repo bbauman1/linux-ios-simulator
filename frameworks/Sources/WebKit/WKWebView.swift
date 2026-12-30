@@ -309,16 +309,11 @@ import FoundationNetworking
       title = ""; estimatedProgress = max(estimatedProgress, 0.5)
       history()
       if let n = current { navigationDelegate?.webView(self, didCommit: n) }
+      if p["type"] as? String == "BackForwardCacheRestore" { finishLoading() }  // the page is there as it was left, and doesn't load again
     case "Page.navigatedWithinDocument": if isMain { url = outside(p["url"] as? String ?? ""); history() }
     case "Page.domContentEventFired": estimatedProgress = max(estimatedProgress, 0.8)
     case "Page.loadEventFired":
-      guard isCommitted, let n = current else { return }
-      readTitle { [self] in
-        guard current === n else { return }
-        current = nil; estimatedProgress = 1; isLoading = false
-        history()
-        navigationDelegate?.webView(self, didFinish: n)
-      }
+      finishLoading()
     case "Page.windowOpen":
       guard let u = outside(p["url"] as? String ?? "") else { return }
       let c = configuration.copy() as! WKWebViewConfiguration
@@ -327,6 +322,15 @@ import FoundationNetworking
     case "Runtime.bindingCalled": if p["name"] as? String == "_tapsimPost", let s = p["payload"] as? String, let m = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any] { posted(m) }
     case "Inspector.targetCrashed": navigationDelegate?.webViewWebContentProcessDidTerminate(self)
     default: break
+    }
+  }
+  private func finishLoading() {
+    guard isCommitted, let n = current else { return }
+    readTitle { [self] in
+      guard current === n else { return }
+      current = nil; estimatedProgress = 1; isLoading = false
+      history()
+      navigationDelegate?.webView(self, didFinish: n)
     }
   }
   fileprivate static func number(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
