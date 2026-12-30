@@ -8,8 +8,8 @@ typedef NS_ENUM(NSUInteger, AVCaptureEventPhase) { AVCaptureEventPhaseBegan, AVC
 @end
 /// Hardware camera buttons: there are none, so the handlers are never called.
 @interface AVCaptureEventInteraction : NSObject <UIInteraction>
-- (instancetype)initWithEventHandler:(void (^)(AVCaptureEvent *event))handler;
-- (instancetype)initWithPrimaryEventHandler:(void (^)(AVCaptureEvent *event))primary secondaryEventHandler:(void (^)(AVCaptureEvent *event))secondary;
+- (instancetype)initWithEventHandler:(void (^)(AVCaptureEvent *event))handler NS_SWIFT_NAME(init(handler:));
+- (instancetype)initWithPrimaryEventHandler:(void (^)(AVCaptureEvent *event))primary secondaryEventHandler:(void (^)(AVCaptureEvent *event))secondary NS_SWIFT_NAME(init(primary:secondary:));
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @end
 
@@ -44,7 +44,7 @@ NS_SWIFT_NAME(AVPictureInPictureController.ContentSource)
 @property(nonatomic, readonly, weak, nullable) UIView *activeVideoCallSourceView;
 @end
 @interface AVPictureInPictureController : NSObject
-@property(class, nonatomic, readonly, getter=isPictureInPictureSupported) BOOL pictureInPictureSupported;
++ (BOOL)isPictureInPictureSupported;
 - (nullable instancetype)initWithPlayerLayer:(AVPlayerLayer *)playerLayer;
 - (instancetype)initWithContentSource:(AVPictureInPictureControllerContentSource *)contentSource;
 @property(nonatomic, strong, nullable) AVPictureInPictureControllerContentSource *contentSource;

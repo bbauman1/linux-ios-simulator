@@ -56,6 +56,12 @@ CF_EXPORT vImage_Error vImageBuffer_Init(vImage_Buffer *buffer, vImagePixelCount
 CF_EXPORT vImage_Error vImageBoxConvolve_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x, vImagePixelCount y, uint32_t kernelHeight, uint32_t kernelWidth, Pixel_8 background, vImage_Flags flags);
 /// Each pixel becomes the brightest one around it.
 CF_EXPORT vImage_Error vImageMax_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x, vImagePixelCount y, vImagePixelCount kernelHeight, vImagePixelCount kernelWidth, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageTableLookUp_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, const Pixel_8 *table, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageCopyBuffer(const vImage_Buffer *src, const vImage_Buffer *dst, size_t pixelSize, vImage_Flags flags);
+/// Weighs the pixels around each one. Edges are always extended.
+CF_EXPORT vImage_Error vImageConvolve_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *_Nullable temp, vImagePixelCount x, vImagePixelCount y, const int16_t *kernel, uint32_t kernelHeight, uint32_t kernelWidth, int32_t divisor, Pixel_8 background, vImage_Flags flags);
+/// Gives the area of one brightness around a pixel a new value. Pixels touch at their sides (4) or also at their corners (8).
+CF_EXPORT vImage_Error vImageFloodFill_Planar8(const vImage_Buffer *srcDst, void *_Nullable temp, vImagePixelCount seedX, vImagePixelCount seedY, Pixel_8 newValue, int connectivity, vImage_Flags flags);
 CF_EXPORT vImage_Error vImagePremultiplyData_Planar8(const vImage_Buffer *src, const vImage_Buffer *alpha, const vImage_Buffer *dst, vImage_Flags flags);
 CF_EXPORT vImage_Error vImageConvert_PlanarToChunky8(const vImage_Buffer *_Nullable *_Nonnull planes, void *_Nullable *_Nonnull channels, unsigned int count, size_t strideBytes, vImagePixelCount width, vImagePixelCount height, size_t rowBytes, vImage_Flags flags);
 /// How often each of the 256 values occurs, for each channel.

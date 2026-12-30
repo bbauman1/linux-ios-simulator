@@ -35,6 +35,11 @@ public final class MKPointOfInterestFilter: NSObject, @unchecked Sendable {
   public init(excluding categories: [MKPointOfInterestCategory]) { listed = Set(categories); includes = false }
   public func includes(_ category: MKPointOfInterestCategory) -> Bool { listed.contains(category) == includes }
   public func excludes(_ category: MKPointOfInterestCategory) -> Bool { !includes(category) }
+  /// Tells the drawing which places to show.
+  func fill(_ scene: inout Scene) {
+    let names = Set(listed.map { String($0.rawValue.dropFirst("MKPOICategory".count)) })
+    if includes { scene.categories = names } else { scene.excluded = names }
+  }
   public static let includingAll = MKPointOfInterestFilter(excluding: []), excludingAll = MKPointOfInterestFilter(including: [])
 }
 

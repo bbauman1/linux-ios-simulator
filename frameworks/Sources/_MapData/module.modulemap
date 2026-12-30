@@ -1,0 +1,1 @@
+module CMapData { header "mapdata.h" }

@@ -119,7 +119,7 @@ static const struct { const char *name; SIMKey key; } kKeys[] = {
   {"cornerRadius", {SR_CORNER_RADIUS, 1, -1}}, {"borderWidth", {SR_BORDER_WIDTH, 1, -1}}, {"borderColor", {SR_BORDER_COLOR, 4, -1}},
   {"shadowColor", {SR_SHADOW_COLOR, 4, -1}}, {"shadowOpacity", {SR_SHADOW_OPACITY, 1, -1}}, {"shadowRadius", {SR_SHADOW_RADIUS, 1, -1}},
   {"shadowOffset", {SR_SHADOW_OFFSET, 2, -1}}, {"shadowOffset.width", {SR_SHADOW_OFFSET, 2, 0}}, {"shadowOffset.height", {SR_SHADOW_OFFSET, 2, 1}},
-  {"contentsRect", {SR_CONTENTS_RECT, 4, -1}},
+  {"contentsRect", {SR_CONTENTS_RECT, 4, -1}}, {"contentsMultiplyColor", {SR_CONTENTS_MULTIPLY, 4, -1}},
   {"colors", {SR_GRADIENT_COLORS, 0, -1}}, {"locations", {SR_GRADIENT_LOCATIONS, 0, -1}}, {"startPoint", {SR_GRADIENT_START, 2, -1}}, {"endPoint", {SR_GRADIENT_END, 2, -1}},
   {"fillColor", {SR_FILL_COLOR, 4, -1}}, {"strokeColor", {SR_STROKE_COLOR, 4, -1}}, {"strokeStart", {SR_STROKE_START, 1, -1}}, {"strokeEnd", {SR_STROKE_END, 1, -1}},
   {"lineWidth", {SR_LINE_WIDTH, 1, -1}}, {"miterLimit", {SR_MITER_LIMIT, 1, -1}}, {"lineDashPhase", {SR_LINE_DASH_PHASE, 1, -1}},
@@ -365,7 +365,7 @@ static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inh
 // A group whose members differ in length, start or repetition is played once on a spare layer and recorded.
 - (void)simRecordGroup:(CAAnimationGroup *)g into:(SIMRecord *)r key:(NSString *)key begin:(double)begin {
   CFTimeInterval d = DurationOf(g, 0);
-  CALayer *spare = [[self class] new];
+  SrLayer *spare = sr_layer_create([[self class] simLayerKind]);
   NSMutableOrderedSet *props = [NSMutableOrderedSet new];
   int i = 0;
   for (CAPropertyAnimation *p in g.animations) {
@@ -375,12 +375,12 @@ static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inh
     double v[kMax];
     int n = sr_layer_get(self.srLayer, whole, v, kMax);
     if (n < 1 || n > kMax) continue;
-    sr_layer_set(spare.srLayer, whole, v, n);
+    sr_layer_set(spare, whole, v, n);
     SrAnimation *a = Build(p, self.srLayer, d);
     if (!a) continue;
     [props addObject:@(whole)];
     sr_animation_set_fill_mode(a, Fill(p.fillMode), false);
-    sr_layer_add_animation(spare.srLayer, a, NULL, p.beginTime);
+    sr_layer_add_animation(spare, a, NULL, p.beginTime);
     sr_release(a);
   }
   int steps = MAX(2, MIN(1200, (int)ceil(d * 60)));
@@ -388,7 +388,7 @@ static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inh
     SrAnimation *a = sr_animation_create((SrLayerProperty)prop.intValue, d);
     for (int s = 0; s <= steps; s++) {
       double v[kMax];
-      int n = sr_layer_get_presentation(spare.srLayer, (SrLayerProperty)prop.intValue, MIN(d - 1e-6, d * s / steps), v, kMax);
+      int n = sr_layer_get_presentation(spare, (SrLayerProperty)prop.intValue, MIN(d - 1e-6, d * s / steps), v, kMax);
       sr_animation_add_keyframe(a, (double)s / steps, v, n);
     }
     SetCurve(a, -1, g.timingFunction);
@@ -396,6 +396,7 @@ static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inh
     [self simStart:a part:i++ of:r key:key begin:begin];
     sr_release(a);
   }
+  sr_release(spare);
 }
 static CAPropertyAnimation *Half(CABasicAnimation *b, NSString *path, int part) {
   CABasicAnimation *h = [b copy];

@@ -2,7 +2,7 @@
 #import <UIKit/UIKit.h>
 CIFormat const kCIFormatRGBA8 = 24, kCIFormatBGRA8 = 26, kCIFormatARGB8 = 23;
 #define K(name) NSString *const name = @ #name;
-K(kCIContextWorkingColorSpace) K(kCIContextOutputColorSpace) K(kCIContextUseSoftwareRenderer) K(kCIImageColorSpace) K(kCIContextCacheIntermediates) K(kCIContextPriorityRequestLow) K(kCIContextName) K(kCIContextWorkingFormat)
+K(kCIContextWorkingColorSpace) K(kCIContextOutputColorSpace) K(kCIContextUseSoftwareRenderer) K(kCIContextCacheIntermediates) K(kCIContextPriorityRequestLow) K(kCIContextName) K(kCIContextWorkingFormat)
 NSString *const kCIInputImageKey = @"inputImage", *const kCIInputRadiusKey = @"inputRadius", *const kCIOutputImageKey = @"outputImage";
 #define I(n) NSString *const kCIInput##n##Key = @"input" #n;
 I(BackgroundImage) I(MaskImage) I(Scale) I(Sharpness) I(Contrast) I(AspectRatio) I(Intensity) I(Saturation) I(Brightness) I(Center) I(Angle) I(Color) I(Transform) I(Extent)
@@ -10,6 +10,9 @@ I(BackgroundImage) I(MaskImage) I(Scale) I(Sharpness) I(Contrast) I(AspectRatio)
 K(CIDetectorTypeFace) K(CIDetectorTypeRectangle) K(CIDetectorTypeQRCode) K(CIDetectorAccuracy) K(CIDetectorAccuracyLow) K(CIDetectorAccuracyHigh) K(CIDetectorMinFeatureSize) K(CIDetectorTracking) K(CIDetectorImageOrientation)
 
 @implementation CIColor
+#define C(name, r, g, b, a) + (CIColor *)name { static CIColor *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [CIColor colorWithRed:r green:g blue:b alpha:a]; }); return c; }
+C(blackColor, 0, 0, 0, 1) C(whiteColor, 1, 1, 1, 1) C(grayColor, 0.5, 0.5, 0.5, 1) C(redColor, 1, 0, 0, 1) C(greenColor, 0, 1, 0, 1) C(blueColor, 0, 0, 1, 1) C(clearColor, 0, 0, 0, 0)
+#undef C
 + (instancetype)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a {
   CIColor *c = [self new];
   c->_red = r, c->_green = g, c->_blue = b, c->_alpha = a;
@@ -23,7 +26,10 @@ K(CIDetectorTypeFace) K(CIDetectorTypeRectangle) K(CIDetectorTypeQRCode) K(CIDet
 }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
-@implementation CIVector
+CIImageOption const kCIImageColorSpace = @"CIImageColorSpace", kCIImageProperties = @"CIImageProperties", kCIImageApplyOrientationProperty = @"CIImageApplyOrientationProperty";
+@implementation CIVector {
+  NSArray<NSNumber *> *_all;
+}
 + (instancetype)vectorWithX:(CGFloat)x Y:(CGFloat)y Z:(CGFloat)z W:(CGFloat)w {
   CIVector *v = [self new];
   v->_X = x, v->_Y = y, v->_Z = z, v->_W = w;
@@ -32,6 +38,16 @@ K(CIDetectorTypeFace) K(CIDetectorTypeRectangle) K(CIDetectorTypeQRCode) K(CIDet
 + (instancetype)vectorWithX:(CGFloat)x Y:(CGFloat)y { return [self vectorWithX:x Y:y Z:0 W:0]; }
 + (instancetype)vectorWithCGPoint:(CGPoint)p { return [self vectorWithX:p.x Y:p.y]; }
 + (instancetype)vectorWithCGRect:(CGRect)r { return [self vectorWithX:r.origin.x Y:r.origin.y Z:r.size.width W:r.size.height]; }
++ (instancetype)vectorWithValues:(const CGFloat *)v count:(size_t)n { return [[self alloc] initWithValues:v count:n]; }
+- (instancetype)initWithValues:(const CGFloat *)v count:(size_t)n {
+  if (!(self = [super init])) return nil;
+  NSMutableArray *a = [NSMutableArray new];
+  for (size_t i = 0; i < n; i++) [a addObject:@(v[i])];
+  _all = a, _X = n > 0 ? v[0] : 0, _Y = n > 1 ? v[1] : 0, _Z = n > 2 ? v[2] : 0, _W = n > 3 ? v[3] : 0;
+  return self;
+}
+- (size_t)count { return _all ? _all.count : 4; }
+- (CGFloat)valueAtIndex:(size_t)i { return _all ? (i < _all.count ? _all[i].doubleValue : 0) : i == 0 ? _X : i == 1 ? _Y : i == 2 ? _Z : i == 3 ? _W : 0; }
 - (CGPoint)CGPointValue { return CGPointMake(_X, _Y); }
 - (CGRect)CGRectValue { return CGRectMake(_X, _Y, _Z, _W); }
 - (id)copyWithZone:(NSZone *)z { return self; }
@@ -121,6 +137,11 @@ static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
   if (o < 2 || o > 8) return self;
   return [self imageByApplyingTransform:CGAffineTransformConcat(CGAffineTransformMakeTranslation(-_extent.origin.x, -_extent.origin.y), t[o])];
 }
+- (CIImage *)imageBySamplingLinear { return self; }
+- (CIImage *)imageByApplyingTransform:(CGAffineTransform)t highQualityDownsample:(BOOL)h { return [self imageByApplyingTransform:t]; }
+- (instancetype)initWithMTLTexture:(id<MTLTexture>)t options:(NSDictionary *)o { return nil; }
+- (CIImage *)imageByApplyingCGOrientation:(CGImagePropertyOrientation)o { return [self imageByApplyingOrientation:(int)o]; }
+- (CIImage *)imageByApplyingGaussianBlurWithSigma:(double)s { return self; }
 - (CIImage *)imageByCroppingToRect:(CGRect)r {
   return make(CGRectIntersection(_extent, r), ^(CGContextRef c) {
     CGContextClipToRect(c, r);
@@ -148,7 +169,20 @@ static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
 @interface CIImage (SIM)
 - (void)simDraw:(CGContextRef)c;
 @end
+@implementation CIRenderDestination { @package CVPixelBufferRef _pixels; }
+- (instancetype)initWithMTLTexture:(id<MTLTexture>)t commandBuffer:(id<MTLCommandBuffer>)b { return [super init]; }
+- (instancetype)initWithPixelBuffer:(CVPixelBufferRef)b { if ((self = [super init])) _pixels = CVPixelBufferRetain(b); return self; }
+- (void)setColorSpace:(CGColorSpaceRef)s { CGColorSpaceRetain(s); CGColorSpaceRelease(_colorSpace); _colorSpace = s; }
+- (void)dealloc { CGColorSpaceRelease(_colorSpace); CVPixelBufferRelease(_pixels); }
+@end
+@implementation CIRenderTask
+@end
 @implementation CIContext { CGContextRef _into; }
+- (CIRenderTask *)startTaskToRender:(CIImage *)i toDestination:(CIRenderDestination *)d error:(NSError **)e {
+  if (d->_pixels) { [self render:i toCVPixelBuffer:d->_pixels]; return [CIRenderTask new]; }
+  if (e) *e = [NSError errorWithDomain:@"CIErrorDomain" code:1 userInfo:nil];
+  return nil;
+}
 - (void)dealloc { CGContextRelease(_into); }
 - (instancetype)initWithOptions:(NSDictionary *)o { return [super init]; }
 + (CIContext *)contextWithMTLDevice:(id<MTLDevice>)d { return [self new]; }

@@ -30,3 +30,6 @@ SPACE(nil)
 - (CGRect)convertRect:(CGRect)r toWindow:(UIWindow *)w { return Convert(r, self, w); }
 - (CGRect)convertRect:(CGRect)r fromWindow:(UIWindow *)w { return Convert(r, w, self); }
 @end
+@implementation UIWindowScene (UICoordinateSpace)
+- (id<UICoordinateSpace>)coordinateSpace { return self.screen.coordinateSpace; }
+@end
