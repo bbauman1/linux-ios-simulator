@@ -60,14 +60,13 @@ public struct _SIMArguments {
 
 // MARK: Method pointers
 
-/// The implementation of a method. It can only be called through a closure type of one of the shapes in `unsafeBitCast` below.
-public struct IMP { let object: AnyObject, selector: Selector }
 extension NSObject {
     public func method(for selector: Selector!) -> IMP! { IMP(object: self, selector: selector) }
 }
 extension UIApplication {
     /// Libraries that may be part of an app extension ask for the shared application by name.
     public static func value(forKey key: String) -> Any? { ["sharedApplication", "shared"].contains(key) ? shared : nil }
+    public static func value(forKeyPath key: String) -> Any? { value(forKey: key) }
 }
 /// The source rewriter turns function pointer types that take an object and a selector into closures.
 public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
@@ -77,7 +76,7 @@ public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
         MainActor.assumeIsolated { (o as? UIApplication)?.open(url as URL, options: [:], completionHandler: done as? (Bool) -> Void) }
     }
     if let f = plain as? T ?? one as? T { return f }
-    if method?.selector.description == "openURL:options:completionHandler:", let f = open as? T { return f }
+    if (method?.selector as? Selector)?.description == "openURL:options:completionHandler:", let f = open as? T { return f }
     fatalError("\(method.map { "\($0.selector)" } ?? "This method") can't be called through a function pointer of type \(type)")
 }
 

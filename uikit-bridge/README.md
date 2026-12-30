@@ -92,12 +92,13 @@ Storyboards find the app's classes by name, because all of them get their Object
 These need the custom compiler:
 
 - Apps and packages that mix Swift with Objective-C, including categories on Swift classes.
-- Key-value observing of a Swift property (`observe(\.name)`), and swizzling.
+- Key-value observing of a Swift property (`observe(\.name)`). `addObserver` works for UIKit's objects, layers, players and web views. For other objects the app builds and runs, the observer isn't called, and one line on the error output says so.
+- Swapping methods while the app runs (`method_exchangeImplementations`). The functions exist but find no methods, and one line says so. The compiler that knows Objective-C can do it.
 - Prebuilt binary frameworks: every module has to be built from source.
 
 These could be added here:
 
 - `@objc` methods of a generic class whose parent is a generic class of another module, or that stand in an extension inside `#if`. Other generic classes, and classes inside generic types, work. `@objc optional` members of an app's own protocols work with calls such as `delegate?.done?(self)`,
   but `if let done = delegate.done` always finds one, because the default counts.
-- An override in an extension works for methods and properties, not for initializers. Extensions of UIKit's own classes can override too, for every object of that class.
+- An override in an extension works for methods and properties, not for initializers. Extensions of UIKit's own classes can override too, for every object of that class. What an extension adds with `@objc` can be overridden in the app's classes.
 - `async` versions of methods with a completion handler.
