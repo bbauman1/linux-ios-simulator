@@ -54,3 +54,14 @@ private struct Two: View {
     let half = find(animator.frame(at: 0.5), 0)
     #expect(half.map { abs($0.0 - 45) < 0.01 && $0.1 == 20 } == true)
 }
+/// Pagers in a scroll view ask for 15 points before they move. Scrolling starts earlier, also when the finger comes in large steps.
+@MainActor @Test(arguments: [(15.0, true), (15.0, false), (10.0, true)]) func scrollingStartsBeforeAPatientDrag(distance: Double, isVertical: Bool) {
+    final class Log { var drags = 0 }
+    let log = Log()
+    let h = host(200, 200, ScrollView { VStack(spacing: 0) { Color.red.frame(height: 200).gesture(DragGesture(minimumDistance: distance).onChanged { _ in log.drags += 1 }); Text("End").frame(height: 400) } })
+    let before = h.element(label: "End")!.frame[1]
+    h.touchBegan(at: CGPoint(x: 100, y: 150), time: 1)
+    for n in 1...4 { h.touchMoved(at: isVertical ? CGPoint(x: 100, y: 150 - 25 * n) : CGPoint(x: 100 - 20 * n, y: 150), time: 1 + Double(n) * 0.05) }
+    let scrolls = distance > 10 && isVertical
+    #expect((h.element(label: "End")!.frame[1] < before - 50) == scrolls && (log.drags == 0) == scrolls)
+}
