@@ -126,32 +126,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798669203.7564406,
-  "beat": 1798669203.7564406
+  "since": 1798669220.439947,
+  "beat": 1798669220.4399474
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "a2e04877",
-   "kind": "train",
-   "prs": [
-    1000028,
-    1000030,
-    482,
-    1000024
-   ],
-   "shas": [
-    "3ffabf94e11501a1a4683cbb457ac8135b770093",
-    "7fffc6e7b487e5cc3a5f7fe6970421ed5d3ce4a1",
-    "f2e21b58b6d53ac0df8fb848bda1c1f92776a625",
-    "04eaba549e84c5aaa7fa594103715eeb8c548ae2"
-   ],
-   "since": 1798668080.935219,
-   "beat": 1798669189.67356,
-   "clashing": [
-    1000020
-   ]
-  },
   {
    "by": "e6b1ea50",
    "kind": "train",
