@@ -628,6 +628,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
                                                UIImageOrientationUp, UIImageOrientationDown, UIImageOrientationRight, UIImageOrientationLeft};
     seen = [UIImage imageWithCGImage:i.CGImage scale:i.scale orientation:other[i.imageOrientation]];
   }
+  if (i) l.contentsScale = i.scale;
   l.contents = seen.imageOrientation == UIImageOrientationUp ? (__bridge id)seen.CGImage : (id)[[SIMCGImage alloc] initTaking:sr_retain(seen.simUpright)];
   UIViewContentMode m = self.contentMode;  // SrGravity is the same list without Redraw
   sr_layer_set_number(s, SR_CONTENTS_GRAVITY, m < UIViewContentModeRedraw ? (int)m : m == UIViewContentModeRedraw ? 0 : (int)m - 1);

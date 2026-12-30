@@ -76,7 +76,7 @@ static const int32_t kCMPersistentTrackID_Invalid = 0;
 typedef FourCharCode CMMediaType, CMVideoCodecType;
 static const CMMediaType kCMMediaType_Video = 'vide', kCMMediaType_Audio = 'soun', kCMMediaType_Text = 'text', kCMMediaType_Metadata = 'meta';
 static const CMVideoCodecType kCMVideoCodecType_H264 = 'avc1', kCMVideoCodecType_HEVC = 'hvc1', kCMVideoCodecType_HEVCWithAlpha = 'muxa', kCMVideoCodecType_MPEG4Video = 'mp4v', kCMVideoCodecType_AV1 = 'av01', kCMVideoCodecType_VP9 = 'vp09', kCMVideoCodecType_JPEG = 'jpeg';
-enum { kCMSampleBufferError_AllocationFailed = -12730 };
+enum { kCMSampleBufferError_AllocationFailed = -12730, kCMSampleBufferError_SampleIndexOutOfRange = -12734 };
 static const uint32_t kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment = 1;
 typedef struct SIM_CF(id) opaqueCMSampleBuffer *CMSampleBufferRef;
 typedef const struct SIM_CF(id) opaqueCMFormatDescription *CMFormatDescriptionRef;

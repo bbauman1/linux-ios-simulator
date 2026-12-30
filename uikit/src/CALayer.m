@@ -389,9 +389,18 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
 
 #pragma mark Tree
-- (NSArray *)sublayers { return _subs.count ? [_subs copy] : nil; }
+- (NSArray *)simSublayers { return [_subs copy] ?: @[]; }
+- (NSArray *)sublayers {
+  NSArray *all = _subs.count ? [_subs copy] : nil;
+  for (CALayer *l in all) if (l->_simInternal) {
+    NSMutableArray *a = [NSMutableArray arrayWithCapacity:all.count];
+    for (CALayer *x in all) if (!x->_simInternal) [a addObject:x];
+    return a.count ? a : nil;
+  }
+  return all;
+}
 - (void)setSublayers:(NSArray *)layers {
-  for (CALayer *l in [_subs copy]) [l removeFromSuperlayer];
+  for (CALayer *l in self.sublayers) [l removeFromSuperlayer];
   for (CALayer *l in layers) [self addSublayer:l];
 }
 - (void)simInsert:(CALayer *)l at:(NSUInteger)i {
@@ -403,10 +412,15 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   [_subs insertObject:keep atIndex:i];
   keep->_superlayer = self;
   sr_layer_insert(_sr, keep->_sr, (int32_t)i);
+  [_simFilterSources hideIn:self];
   [self setNeedsLayout];
 }
 - (void)addSublayer:(CALayer *)l { [self simInsert:l at:_subs.count]; }
-- (void)insertSublayer:(CALayer *)l atIndex:(unsigned)i { [self simInsert:l at:i]; }
+- (void)insertSublayer:(CALayer *)l atIndex:(unsigned)i {
+  NSUInteger at = 0;
+  for (; at < _subs.count && (_subs[at]->_simInternal || i); at++) if (!_subs[at]->_simInternal) i--;
+  [self simInsert:l at:at];
+}
 - (void)insertSublayer:(CALayer *)l below:(CALayer *)s {
   NSUInteger i = s ? [_subs indexOfObjectIdenticalTo:s] : 0;
   [self simInsert:l at:i == NSNotFound ? 0 : i];
@@ -540,6 +554,7 @@ NSUInteger SIMLayoutStamp;
 - (void)simDisplayTree {
   _shown = YES;
   [self displayIfNeeded];
+  if (_simFilterSources) { [_simFilterSources hideIn:self]; [_simFilterSources maskIn:self]; }
   for (CALayer *l in [_subs copy]) [l simDisplayTree];
   [_mask simDisplayTree];
 }
