@@ -91,6 +91,10 @@ private enum Book {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(contacts.map { CNContactVCardSerialization.text($0, identifiers: true) }.joined().utf8).write(to: file, options: .atomic)
     }
+    /// Who an app with limited access may see
+    static var granted: URL { folder.appendingPathComponent("granted") }
+    static var visible: Set<String> { Set(((try? String(contentsOf: granted, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)) }
+    static func show(_ ids: some Sequence<String>) { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); try? Data(ids.sorted().joined(separator: "\n").utf8).write(to: granted, options: .atomic) }
     static var status: CNAuthorizationStatus {
         guard let answer = try? String(contentsOf: allowed, encoding: .utf8) else { return .notDetermined }
         return answer == "denied" ? .denied : answer == "limited" ? .limited : .authorized
@@ -124,13 +128,19 @@ open class CNContactStore: NSObject, @unchecked Sendable {
         }
     }
 
-    /// A call before anybody asked for access asks for it, as Apple's does.
     /// For the system's own picker, which needs no permission.
     @_spi(ContactsUI) public static func everyone() -> [CNContact] { Book.lock.withLock { Book.read() } }
+    /// The contacts that an app with limited access may see
+    @_spi(ContactsUI) public static var granted: Set<String> {
+        get { Book.lock.withLock { Book.visible } }
+        set { Book.lock.withLock { Book.show(newValue) }; NotificationCenter.default.post(name: .CNContactStoreDidChange, object: nil) }
+    }
+    /// A call before anybody asked for access asks for it, as Apple's does.
     private func contacts() throws -> [CNContact] {
         if Book.status == .notDetermined { requestAccess(for: .contacts) { _, _ in } }
         guard Book.status != .denied else { throw CNError(.authorizationDenied) }
-        return Book.read()
+        guard Book.status == .limited else { return Book.read() }
+        let seen = Book.visible; return Book.read().filter { seen.contains($0.identifier) }
     }
     open func unifiedContacts(matching predicate: NSPredicate, keysToFetch keys: [any CNKeyDescriptor]) throws -> [CNContact] {
         try Book.lock.withLock { try contacts() }.filter { predicate.evaluate(with: $0) }.map { $0.limited(to: names(keys)) }
@@ -158,21 +168,21 @@ open class CNContactStore: NSObject, @unchecked Sendable {
 
     open func execute(_ request: CNSaveRequest) throws {
         try Book.lock.withLock {
-            var all = try contacts()
+            let seen = Set(try contacts().map(\.identifier)); var all = Book.read(), new: [String] = []
             for change in request.changes {
                 switch change {
                 case .add(let contact):
                     guard !all.contains(where: { $0.identifier == contact.identifier }) else { throw CNError(.insertedRecordAlreadyExists) }
-                    all.append(contact.copy() as! CNContact)
+                    all.append(contact.copy() as! CNContact); new.append(contact.identifier)
                 case .update(let contact):
-                    guard let index = all.firstIndex(where: { $0.identifier == contact.identifier }) else { throw CNError(.recordDoesNotExist) }
+                    guard seen.contains(contact.identifier) || new.contains(contact.identifier), let index = all.firstIndex(where: { $0.identifier == contact.identifier }) else { throw CNError(.recordDoesNotExist) }
                     all[index] = all[index].updated(by: contact)
                 case .delete(let contact):
-                    guard let index = all.firstIndex(where: { $0.identifier == contact.identifier }) else { throw CNError(.recordDoesNotExist) }
+                    guard seen.contains(contact.identifier) || new.contains(contact.identifier), let index = all.firstIndex(where: { $0.identifier == contact.identifier }) else { throw CNError(.recordDoesNotExist) }
                     all.remove(at: index)
                 }
             }
-            try Book.write(all)
+            try Book.write(all); if Book.status == .limited, !new.isEmpty { Book.show(Book.visible.union(new)) }
         }
         NotificationCenter.default.post(name: .CNContactStoreDidChange, object: nil)
     }

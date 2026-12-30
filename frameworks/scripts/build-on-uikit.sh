@@ -51,6 +51,7 @@ module PDFKit -Xcc -fmodule-map-file="$PWD/Sources/CPDF/module.modulemap"
 if [ -f "$lib/libSwiftUI.so" ]; then
   module _AuthenticationServices_SwiftUI
   module _QuickLook_SwiftUI
+  module _ContactsUI_SwiftUI
   module _AVKit_SwiftUI
   module TipKit
   module _SpriteKit_SwiftUI
