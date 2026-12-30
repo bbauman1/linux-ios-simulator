@@ -136,7 +136,10 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   /// The unit that Apple's node of this kind is made of.
   var stands: AudioComponentDescription { Self.about(kAudioUnitType_Generator, kAudioUnitSubType_ScheduledSoundPlayer) }
   var unit: AudioUnit { stand!.unit }
-  open private(set) lazy var auAudioUnit: AUAudioUnit = ._wrap(unit)
+  /// An app's own unit, which this node only holds.
+  var hosted: AUAudioUnit? { nil }
+  private var asked: AUAudioUnit?
+  open var auAudioUnit: AUAudioUnit { if let hosted { return hosted }; if let asked = guarded.withLock({ asked }) { return asked }; let new = AUAudioUnit._wrap(unit); return guarded.withLock { if asked == nil { asked = new }; return asked! } }
   open var latency: TimeInterval { 0 }
   open var outputPresentationLatency: TimeInterval { 0 }
   open var lastRenderTime: AVAudioTime? {
@@ -169,6 +172,7 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
     block.size(width(bus), frames); numbers[bus] = round.number
     guard !busy else { block.clear(); return block }  // connected in a circle
     busy = true; if bus == 0 { guarded.withLock { moment = (round.host, clock) } }
+    if bus == 0, let asked = guarded.withLock({ asked }) { asked.hand(clock, frames, round.host) }
     render(bus, block, round); busy = false
     let (tap, rate) = guarded.withLock { if bus == 0 { clock += Int64(frames) }; return (taps[bus], formats[bus]?.sampleRate) }
     tap?.hear(block, rate ?? outputFormat(forBus: bus).sampleRate, round.host, AVAudioEngine.calls); return block
@@ -272,6 +276,7 @@ open class AVAudioMixerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
   override func begin() { super.begin(); last = nil }
   // For an environment: before the first source, after each, and after the last
   func begin(_ frames: Int, _ channels: Int) {}
+  var changesSpeed: Bool { false }
   func heard(_ source: AVAudioNode, _ block: Block, _ old: [Float], _ new: [Float]) {}
   func finish(_ block: Block, _ rate: Double) {}
   /// How loud a source is on the left and on the right.
@@ -280,7 +285,7 @@ open class AVAudioMixerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
     block.clear(); let rate = outputFormat(forBus: bus).sampleRate; begin(block.frames, block.channels.count)
     for (_, link) in round.graph.inputs[ObjectIdentifier(self)] ?? [:] {
       var source = link.from; while source.passes, let before = source.link(0, round) { source = before.from }
-      let fast = Double((source as? any AVAudio3DMixing).map { max(0.5, min(2, $0.simPlace.rate)) } ?? 1)
+      let fast = Double((changesSpeed ? source as? any AVAudio3DMixing : nil).map { max(0.5, min(2, $0.simPlace.rate)) } ?? 1)
       let heard = fast == 1 ? link.pull(block.frames, rate, round) : link.speed.run(fast, block.frames, link.from.width(link.bus)) { link.pull($0, rate, round) }
       let new = gains(source); block.add(heard, link.gains ?? new, new); self.heard(source, heard, link.gains ?? new, new); link.gains = new
     }
@@ -300,7 +305,7 @@ open class AVAudioPlayerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
   }
   private let lock = NSLock()
   private var pieces: [Piece] = [], playing = false, start: AVAudioTime?, played: Int64 = 0, before: Int64 = 0
-  open var volume: Float = 1, pan: Float = 0, rate: Float = 1
+  open var volume: Float = 1, pan: Float = 0
   public let simPlace = AVAudio3DPlace()
   public override init() {}
   open override var numberOfInputs: Int { 0 }

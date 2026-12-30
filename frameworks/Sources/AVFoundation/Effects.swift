@@ -12,6 +12,7 @@ open class AVAudioUnit: AVAudioNode, @unchecked Sendable {
   /// The unit that a node of ours stands for.
   var kind: AudioComponentDescription { Self.about(kAudioUnitType_Effect, 0) }
   private(set) lazy var host: Host = {
+    if let given, given.componentManufacturer != kAudioUnitManufacturer_Apple, let own = try? AUAudioUnit._make(given) { return Host(given, own) }
     guard let new = Host(given ?? kind) else { fatalError("AVAudioUnit: there is no such audio unit") }
     simLink(new.unit, get: { [weak self] in self?.parameter($0) }, set: { [weak self] in self?.set($1, parameter: $0) }, midi: { [weak self] in (self as? AVAudioUnitMIDIInstrument)?.sendMIDIEvent($0, data1: $1, data2: $2) }); prepare(new); return new
   }()
@@ -21,8 +22,9 @@ open class AVAudioUnit: AVAudioNode, @unchecked Sendable {
   func set(_ value: Float, parameter id: UInt32) {}
   open var audioUnit: AudioUnit { host.unit }
   override var unit: AudioUnit { host.unit }
+  override var hosted: AUAudioUnit? { host.own }
   open var audioComponentDescription: AudioComponentDescription { host.about }
-  private var component: AVAudioUnitComponent? { AudioComponentInstanceGetComponent(host.unit).map { .init($0) } }
+  private var component: AVAudioUnitComponent? { var about = host.about; return AudioComponentFindNext(nil, &about).map { .init($0) } }
   open var name: String { component?.name ?? "" }
   open var manufacturerName: String { component?.manufacturerName ?? "" }
   open var version: Int { component?.version ?? 0 }
@@ -32,11 +34,9 @@ open class AVAudioUnit: AVAudioNode, @unchecked Sendable {
   override var passes: Bool { given?.componentType != kAudioUnitType_Mixer }
   open override func reset() { if given != nil { host.reset() } }
   override func render(_ bus: Int, _ block: Block, _ round: Round) { if given != nil { host.render(self, bus, block, round) } else { super.render(bus, block, round) } }
-  /// What a unit that was turned off does.
-  func pass(_ bus: Int, _ block: Block, _ round: Round) { if let link = link(0, round) { block.copy(link.pull(block.frames, outputFormat(forBus: bus).sampleRate, round)) } else { block.clear() } }
 }
 open class AVAudioUnitEffect: AVAudioUnit, @unchecked Sendable {
-  open var bypass = false
+  open var bypass = false { didSet { if let own = given == nil ? nil : host.own, own.shouldBypassEffect != bypass { own.shouldBypassEffect = bypass } } }
   override init() { super.init() }
   public init(audioComponentDescription: AudioComponentDescription) { super.init(audioComponentDescription) }
   override func parameter(_ id: UInt32) -> Float? { id == simBypass ? (bypass ? 1 : 0) : nil }
@@ -60,7 +60,7 @@ open class AVAudioUnitVarispeed: AVAudioUnitTimeEffect, @unchecked Sendable {
   override var kind: AudioComponentDescription { Self.about(kAudioUnitType_FormatConverter, kAudioUnitSubType_Varispeed) }
   override func parameter(_ id: UInt32) -> Float? { id == 0 ? rate : id == 1 ? log2f(rate) * 1200 : super.parameter(id) }
   override func set(_ value: Float, parameter id: UInt32) { if id == 0 { rate = value } else if id == 1 { rate = powf(2, value / 1200) } else { super.set(value, parameter: id) } }
-  public override init() {}
+  public override init() { super.init() }
   open override func reset() { state.reset() }
   override func render(_ bus: Int, _ block: Block, _ round: Round) {
     guard !bypass, let link = link(0, round) else { return super.render(bus, block, round) }
@@ -76,7 +76,7 @@ open class AVAudioUnitTimePitch: AVAudioUnitTimeEffect, @unchecked Sendable {
   override func parameter(_ id: UInt32) -> Float? { switch id { case 0: rate; case 1: pitch; case 4: overlap; default: super.parameter(id) } }
   override func set(_ value: Float, parameter id: UInt32) { switch id { case 0: rate = value; case 1: pitch = value; case 4: overlap = value; default: super.set(value, parameter: id) } }
   private var stretch: OpaquePointer?, about = (0, 0.0)
-  public override init() {}
+  public override init() { super.init() }
   deinit { simsound_stretch_close(stretch) }
   open override func reset() { tune.reset(); if stretch != nil { simsound_stretch_reset(stretch) } }
   override func render(_ bus: Int, _ block: Block, _ round: Round) {
@@ -141,7 +141,7 @@ open class AVAudioUnitEQ: AVAudioUnitEffect, @unchecked Sendable {
     if id == 0 { globalGain = value; return }; guard let (what, band) = place(id) else { return super.set(value, parameter: id) }
     switch what { case 1: band.bypass = value != 0; case 2: band.filterType = .init(rawValue: Int(value)) ?? .parametric; case 3: band.frequency = value; case 4: band.gain = value; default: band.bandwidth = value }
   }
-  public init(numberOfBands: Int) { bands = (0..<numberOfBands).map { _ in AVAudioUnitEQFilterParameters() }; filters = .init(repeating: Filter(), count: numberOfBands) }
+  public init(numberOfBands: Int) { bands = (0..<numberOfBands).map { _ in AVAudioUnitEQFilterParameters() }; filters = .init(repeating: Filter(), count: numberOfBands); super.init() }
   public override convenience init() { self.init(numberOfBands: 1) }
   override func change(_ block: Block, _ rate: Double) {
     for (i, band) in bands.enumerated() where !band.bypass { filters[i].set(band.filterType, Double(band.frequency), Double(band.bandwidth), Double(max(-96, min(24, band.gain))), rate); filters[i].run(block) }
@@ -164,7 +164,7 @@ open class AVAudioUnitDelay: AVAudioUnitEffect, @unchecked Sendable {
   override var kind: AudioComponentDescription { Self.about(kAudioUnitType_Effect, kAudioUnitSubType_Delay) }
   override func parameter(_ id: UInt32) -> Float? { switch id { case 0: wetDryMix; case 1: Float(delayTime); case 2: feedback; case 3: lowPassCutoff; default: super.parameter(id) } }
   override func set(_ value: Float, parameter id: UInt32) { switch id { case 0: wetDryMix = value; case 1: delayTime = Double(value); case 2: feedback = value; case 3: lowPassCutoff = value; default: super.set(value, parameter: id) } }
-  public override init() {}
+  public override init() { super.init() }
   open override func reset() { lines = [] }
   override func change(_ block: Block, _ rate: Double) {
     if lines.count != block.channels.count { lines = block.channels.map { _ in Line() }; soft = lines.map { _ in 0 } }
@@ -183,7 +183,7 @@ open class AVAudioUnitReverb: AVAudioUnitEffect, @unchecked Sendable {
   override func parameter(_ id: UInt32) -> Float? { id == 0 ? wetDryMix : super.parameter(id) }
   override func set(_ value: Float, parameter id: UInt32) { if id == 0 { wetDryMix = value } else { super.set(value, parameter: id) } }
   private var preset = AVAudioUnitReverbPreset.mediumHall, lines = [Line](repeating: Line(), count: 8), soft = [Float](repeating: 0, count: 8)
-  public override init() {}
+  public override init() { super.init() }
   open func loadFactoryPreset(_ preset: AVAudioUnitReverbPreset) { self.preset = preset }
   open override func reset() { lines = .init(repeating: Line(), count: 8) }
   /// How long it takes to fade away, how far the walls are apart, and how much they swallow of the high tones.
@@ -218,7 +218,7 @@ open class AVAudioUnitDistortion: AVAudioUnitEffect, @unchecked Sendable {
   override func parameter(_ id: UInt32) -> Float? { id == kDistortionParam_SoftClipGain ? preGain : id == kDistortionParam_FinalMix ? wetDryMix : super.parameter(id) }
   override func set(_ value: Float, parameter id: UInt32) { if id == kDistortionParam_SoftClipGain { preGain = value } else if id == kDistortionParam_FinalMix { wetDryMix = value } else { super.set(value, parameter: id) } }
   private var preset = AVAudioUnitDistortionPreset.drumsBitBrush, held: [Float] = [], count = 0
-  public override init() {}
+  public override init() { super.init() }
   open func loadFactoryPreset(_ preset: AVAudioUnitDistortionPreset) { self.preset = preset }
   override func change(_ block: Block, _ rate: Double) {
     let wet = max(0, min(100, wetDryMix)) / 100, hard = pow(10, max(-80, min(20, preGain)) / 20) * (preset.rawValue < 9 ? 6 : 12)
@@ -393,6 +393,7 @@ open class AVAudioEnvironmentNode: AVAudioMixerNode, @unchecked Sendable {
     set { listenerAngularOrientation.yaw = atan2f(newValue.forward.x, -newValue.forward.z) * 180 / .pi }
   }
   open var applicableRenderingAlgorithms: [NSNumber] { [0] }
+  override var changesSpeed: Bool { true }
   open var outputType = AVAudioEnvironmentOutputType.auto, isListenerHeadTrackingEnabled = false
   public let reverbParameters = AVAudioEnvironmentReverbParameters()
   private let sent = Block()
