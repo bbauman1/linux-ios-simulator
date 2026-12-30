@@ -2221,6 +2221,8 @@ static void TestHugeOrder(void) {
   CHECK([order isEqual:(@[ @NO, @YES ])], "huge orders: %s", order.description.UTF8String);
 }
 static void TestBarsAndCommands(void) {
+  UINavigationBar *empty = [UINavigationBar new];  // as a storyboard sets it, before the bar has items
+  empty.barStyle = UIBarStyleBlack; empty.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.redColor};
   UIImage *plus = [UIImage systemImageNamed:@"plus"];
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 393, 54)];
   UINavigationItem *item = [[UINavigationItem alloc] initWithTitle:@"T"];
@@ -2279,6 +2281,20 @@ static void TestSolidBars(void) {
   CHECK(fabs(next.view.frame.origin.y - top) < 0.01, "no edge under bars");
   [n setNavigationBarHidden:YES animated:NO]; [gWindow layoutIfNeeded];
   CHECK(next.view.frame.origin.y == 0, "without a bar: %g", next.view.frame.origin.y);
+  // Made solid before there is a window, with a stack in a scroll view: its margins don't count the bar again.
+  page = [UIViewController new]; n = [[UINavigationController alloc] initWithRootViewController:page]; n.navigationBar.translucent = NO;
+  UIScrollView *roll = [[UIScrollView alloc] initWithFrame:gWindow.bounds]; UIStackView *stack = [UIStackView new]; UILabel *text = [UILabel new];
+  text.numberOfLines = 0; text.text = [@"" stringByPaddingToLength:200 withString:@"long words " startingAtIndex:0];
+  [text setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+  stack.layoutMarginsRelativeArrangement = YES; stack.layoutMargins = UIEdgeInsetsMake(30, 30, 30, 30); [stack addArrangedSubview:text];
+  for (UIView *v in @[ roll, stack ]) {
+    UIView *in = v == roll ? page.view : roll; v.translatesAutoresizingMaskIntoConstraints = NO; [in addSubview:v];
+    [NSLayoutConstraint activateConstraints:@[ [v.topAnchor constraintEqualToAnchor:in.topAnchor], [v.bottomAnchor constraintEqualToAnchor:in.bottomAnchor], [v.leftAnchor constraintEqualToAnchor:in.leftAnchor], [v.rightAnchor constraintEqualToAnchor:in.rightAnchor], [v.widthAnchor constraintEqualToAnchor:page.view.widthAnchor] ]];
+  }
+  UIWindow *late = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; late.rootViewController = n; late.hidden = NO; [late layoutIfNeeded];
+  CHECK(fabs(page.view.frame.origin.y - top) < 0.01 && fabs(text.frame.origin.y - 30) < 0.01, "solid before the window: %g %g", page.view.frame.origin.y, text.frame.origin.y);
+  CHECK(fabs(text.frame.size.width - (gWindow.bounds.size.width - 60)) < 0.01 && text.frame.size.height > 50, "text wraps although it resists: %g %g", text.frame.size.width, text.frame.size.height);
+  late.hidden = YES;
   UITableViewController *list = [UITableViewController new];
   n = [[UINavigationController alloc] initWithRootViewController:list]; n.navigationBar.translucent = NO;
   UITabBarController *tabs = [UITabBarController new]; UIViewController *plain = [UIViewController new];
