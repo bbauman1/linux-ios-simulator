@@ -1136,7 +1136,7 @@ public protocol PauseWorkoutIntent: SystemIntent {
 public protocol ResumeWorkoutIntent: SystemIntent {
 }
 public protocol SetFocusFilterIntent: AppIntent, InstanceDisplayRepresentable {
-  static var current: Self { get }
+  static var current: Self { get async throws }
   static func suggestedFocusFilters(for a: FocusFilterSuggestionContext) async -> [Self]
   var appContext: FocusFilterAppContext { get }
   static func invalidateFocusFilterAppContext()
