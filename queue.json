@@ -34,6 +34,13 @@
    "sha": "48b35954b2480364662ac48c7e32f0604d8b03f2",
    "title": "Draw chat bubbles, in-between pictures and faded groups faster, and scroll by whole pixels",
    "since": 1798637644.5570366
+  },
+  {
+   "pr": 414,
+   "branch": "swiftui/merge",
+   "sha": "0d4ceed1fec60fad5f522349dd2d851f98954407",
+   "title": "Make room for moved rows, and reach shortcuts in closed menus",
+   "since": 1798637844.6174154
   }
  ],
  "refused": {},
