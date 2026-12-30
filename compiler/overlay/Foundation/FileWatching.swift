@@ -1,12 +1,8 @@
 // DispatchSource.makeFileSystemObjectSource, on Linux's inotify.
 import Dispatch
+import ObjectiveC
 import SimDarwin
 
-public protocol DispatchSourceFileSystemObject: DispatchSourceProtocol {
-  var handle: Int32 { get }
-  var data: DispatchSource.FileSystemEvent { get }
-  var mask: DispatchSource.FileSystemEvent { get }
-}
 extension DispatchSource {
   public class func makeFileSystemObjectSource(fileDescriptor: Int32, eventMask: FileSystemEvent, queue: DispatchQueue? = nil) -> any DispatchSourceFileSystemObject {
     FileWatch(fileDescriptor, eventMask, queue)
@@ -16,6 +12,9 @@ extension DispatchSource {
 // Dispatch has these for its own sources, which it expects behind every such protocol.
 extension DispatchSourceFileSystemObject {
   private var watch: FileWatch { self as! FileWatch }
+  public var handle: Int32 { watch.file }
+  public var data: DispatchSource.FileSystemEvent { watch.found }
+  public var mask: DispatchSource.FileSystemEvent { watch.wanted }
   public var isCancelled: Bool { watch.source.isCancelled }
   public func setEventHandler(qos: DispatchQoS = .unspecified, flags: DispatchWorkItemFlags = [], handler: (@convention(block) () -> Void)?) { watch.handler = handler }
   public func setEventHandler(handler: DispatchWorkItem) { watch.handler = { handler.perform() } }
@@ -31,19 +30,20 @@ extension DispatchSourceFileSystemObject {
   public func activate() { watch.source.activate() }
 }
 
-private final class FileWatch: DispatchSourceFileSystemObject, @unchecked Sendable {
-  let handle: Int32, mask: DispatchSource.FileSystemEvent
-  private(set) var data: DispatchSource.FileSystemEvent = []
+private final class FileWatch: NSObject, DispatchSourceFileSystemObject, @unchecked Sendable {
+  let file: Int32, wanted: DispatchSource.FileSystemEvent
+  private(set) var found: DispatchSource.FileSystemEvent = []
   private let events: Int32
   let source: any DispatchSourceRead
   var handler: (() -> Void)?, onCancel: (() -> Void)?
 
   // Linux names the file, not the descriptor, but /proc has a link from one to the other.
   init(_ file: Int32, _ wanted: DispatchSource.FileSystemEvent, _ queue: DispatchQueue?) {
-    handle = file; mask = wanted
+    self.file = file; self.wanted = wanted
     events = inotify_init1(Int32(IN_NONBLOCK | IN_CLOEXEC))
     inotify_add_watch(events, "/proc/self/fd/\(file)", UInt32(IN_MODIFY | IN_ATTRIB | IN_MOVE_SELF | IN_DELETE_SELF | IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO))
     source = DispatchSource.makeReadSource(fileDescriptor: events, queue: queue)
+    super.init()
     let events = events
     source.setEventHandler { [weak self] in self?.read() }
     source.setCancelHandler { [weak self] in close(events); self?.onCancel?(); self?.onCancel = nil; self?.handler = nil }
@@ -64,8 +64,8 @@ private final class FileWatch: DispatchSourceFileSystemObject, @unchecked Sendab
       }
     }
     // Deleting a file that is still open only changes its number of links.
-    if found.contains(.attrib), fstat(handle, &info) == 0 { found.insert(info.st_nlink == 0 ? .delete : .link) }
-    data = found.intersection(mask)
-    if !data.isEmpty { handler?() }
+    if found.contains(.attrib), fstat(file, &info) == 0 { found.insert(info.st_nlink == 0 ? .delete : .link) }
+    self.found = found.intersection(wanted)
+    if !self.found.isEmpty { handler?() }
   }
 }
