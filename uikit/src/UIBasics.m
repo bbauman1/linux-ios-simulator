@@ -127,6 +127,7 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
 }
 @end
 
+const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIFontWidthStandard = 0, UIFontWidthExpanded = 0.2;
 @implementation UIFont { SrFont *_font; SrFontMetrics _m; NSString *_family; NSDictionary *_more; }
 // Takes over the caller's reference.
 - (instancetype)initWithRenderer:(SrFont *)f {
@@ -162,6 +163,14 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
 }
 + (UIFont *)systemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:0 italic:false]; }
 + (UIFont *)systemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self family:"system" size:s weight:w italic:false]; }
++ (UIFont *)systemFontOfSize:(CGFloat)s weight:(UIFontWeight)w width:(UIFontWidth)x { return [self systemFontOfSize:s weight:w]; }
+static void AddFamily(void *a, const char *n) { [(__bridge NSMutableArray *)a addObject:@(n)]; }
++ (NSArray<NSString *> *)familyNames {
+  NSMutableArray *a = [NSMutableArray new];
+  sr_fonts_visit_families(AddFamily, (__bridge void *)a);
+  return [a sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
+}
++ (NSArray<NSString *> *)fontNamesForFamilyName:(NSString *)n { UIFont *f = n && sr_font_family_exists(n.UTF8String) ? [self fontWithName:n size:12] : nil; return f ? @[ f.fontName ] : @[]; }
 + (UIFont *)boldSystemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:UIFontWeightSemibold italic:false]; }
 + (UIFont *)italicSystemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:0 italic:true]; }
 + (UIFont *)monospacedSystemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self family:"system-mono" size:s weight:w italic:false]; }

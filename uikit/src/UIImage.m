@@ -56,7 +56,7 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
 @implementation UIImageConfiguration
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
-@implementation UIImageSymbolConfiguration { @package CGFloat _size; UIImageSymbolWeight _weight; UIImageSymbolScale _scale; }
+@implementation UIImageSymbolConfiguration { @package CGFloat _size; UIImageSymbolWeight _weight; UIImageSymbolScale _scale; NSArray<UIColor *> *_colors; }  // colours: front layer first
 + (instancetype)configurationWithPointSize:(CGFloat)p { return [self configurationWithPointSize:p weight:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w { return [self configurationWithPointSize:p weight:w scale:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w scale:(UIImageSymbolScale)s {
@@ -73,16 +73,45 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   double w = sr_font_weight(f.srFont);
   return [self configurationWithPointSize:f.pointSize weight:MAX(1, MIN(9, (int)round(w / 100))) scale:s];
 }
++ (instancetype)configurationWithHierarchicalColor:(UIColor *)c { return [self configurationWithPaletteColors:@[ c, [c colorWithAlphaComponent:0.5] ]]; }
++ (instancetype)configurationWithPaletteColors:(NSArray<UIColor *> *)a { UIImageSymbolConfiguration *c = [self new]; c->_colors = [a copy]; return c; }
++ (instancetype)configurationPreferringMulticolor { return [self new]; }
++ (instancetype)configurationPreferringMonochrome { UIImageSymbolConfiguration *c = [self new]; c->_colors = @[]; return c; }
 - (instancetype)configurationByApplyingConfiguration:(UIImageConfiguration *)other {
   if (![other isKindOfClass:[UIImageSymbolConfiguration class]]) return self;
   UIImageSymbolConfiguration *o = (id)other;
-  return [UIImageSymbolConfiguration configurationWithPointSize:o->_size ?: _size weight:o->_weight ?: _weight scale:o->_scale ?: _scale];
+  UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:o->_size ?: _size weight:o->_weight ?: _weight scale:o->_scale ?: _scale];
+  c->_colors = o->_colors ?: _colors;
+  return c;
 }
 @end
 
 #pragma mark UIImage
 
-@implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; }
+@interface UIImageAsset () { @public UIImage *_named; NSMutableDictionary<NSNumber *, UIImage *> *_images; }
+- (UIImage *)simPick:(UITraitCollection *)t;
+@end
+@interface UIImage ()
+- (void)simSetAsset:(UIImageAsset *)asset;
+@end
+@implementation UIImageAsset
+- (UIImage *)simPick:(UITraitCollection *)t {
+  UIImage *i = _images[@(t.userInterfaceStyle)] ?: _images[@(UIUserInterfaceStyleUnspecified)] ?: _images[@(UIUserInterfaceStyleLight)] ?: _images.allValues.firstObject;
+  return i ?: [_named simImageForTraits:t];
+}
+- (UIImage *)imageWithTraitCollection:(UITraitCollection *)t { return [self simPick:t] ?: [UIImage new]; }
+- (void)registerImage:(UIImage *)i withTraitCollection:(UITraitCollection *)t {
+  if (!_images) _images = [NSMutableDictionary new];
+  if (_named && !_images.count) _images[@(UIUserInterfaceStyleUnspecified)] = _named;
+  _images[@(t.userInterfaceStyle)] = i;
+  [i simSetAsset:self];
+  if (_named) [_named simSetAsset:self];
+}
+- (void)unregisterImageWithTraitCollection:(UITraitCollection *)t { [_images removeObjectForKey:@(t.userInterfaceStyle)]; }
+@end
+static NSString *SymbolLook(UITraitCollection *t) { return [NSString stringWithFormat:@"%d %d", (int)(t.userInterfaceStyle == UIUserInterfaceStyleDark), (int)t.userInterfaceLevel]; }
+
+@implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; NSString *_drawnFor; UIImageAsset *_asset; }
 // Takes over the caller's reference.
 - (instancetype)initTaking:(SrImage *)i {
   if (!i) return nil;
@@ -96,7 +125,8 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode;
   v->_simResizable = _simResizable; v->_tint = _tint; v->_bundle = _bundle; v->_name = _name;
   v->_images = _images; v->_duration = _duration;
-  v->_symbol = _symbol; v->_config = _config; v->_baselineOffsetFromBottom = _baselineOffsetFromBottom;
+  v->_symbol = _symbol; v->_config = _config; v->_baselineOffsetFromBottom = _baselineOffsetFromBottom; v->_hasBaseline = _hasBaseline;
+  v->_flipsForRightToLeftLayoutDirection = _flipsForRightToLeftLayoutDirection; v->_alignmentRectInsets = _alignmentRectInsets; v->_asset = _asset; v->_drawnFor = _drawnFor;
   return v;
 }
 + (UIImage *)animatedImageWithImages:(NSArray<UIImage *> *)a duration:(NSTimeInterval)d {
@@ -174,10 +204,14 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   int32_t w = MAX(1, (int32_t)round(s.width * scale)), h = MAX(1, (int32_t)round(s.height * scale));
   SrContext *ctx = sr_context_create_bitmap(w, h, scale);
   SrColor black = sr_rgba(0, 0, 0, 1);
-  sim_symbol_draw(ctx, &s, &black, 1);
+  int n_ = k ? (int)MIN(3, k->_colors.count) : 0;
+  SrColor paints[3];
+  for (int x = 0; x < n_; x++) paints[x] = SIMColor(k->_colors[x].CGColor);
+  sim_symbol_draw(ctx, &s, n_ ? paints : &black, n_ ? n_ : 1);
   UIImage *i = [[self alloc] initTaking:sr_context_copy_image(ctx)];
   sr_release(ctx);
-  i->_symbol = [n copy]; i->_config = k;
+  i->_symbol = [n copy]; i->_config = k; i->_hasBaseline = YES;
+  if (n_) { i->_renderingMode = UIImageRenderingModeAlwaysOriginal; i->_drawnFor = SymbolLook(UITraitCollection.currentTraitCollection); }
   i->_baselineOffsetFromBottom = round(s.baseline * scale) / scale;
   return i;
 #else
@@ -209,6 +243,17 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
 }
 // The same named image as it should look with other traits.
 - (UIImage *)simImageForTraits:(UITraitCollection *)t {
+  if (_asset) {
+    UIImage *i = [_asset simPick:t];
+    if (i && i->_i != _i) { UIImage *v = [i simVariant]; v->_renderingMode = _renderingMode; v->_tint = _tint; v->_asset = _asset; return v; }
+    return self;
+  }
+  if (_drawnFor && ![_drawnFor isEqual:SymbolLook(t)]) {  // its colours may differ in the dark
+    __block UIImage *i;
+    [t performAsCurrentTraitCollection:^{ i = [UIImage systemImageNamed:self->_symbol withConfiguration:self->_config]; }];
+    i->_renderingMode = _renderingMode; i->_tint = _tint;
+    return i;
+  }
   if (!_name) return self;
   UIImage *i = [UIImage imageNamed:_name inBundle:_bundle compatibleWithTraitCollection:t];
   if (!i || i->_i == _i) return self;
@@ -216,6 +261,44 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode; v->_simResizable = _simResizable; v->_tint = _tint;
   return v;
 }
+- (UIImageAsset *)imageAsset {
+  if (_asset) return _asset;
+  UIImageAsset *a = [UIImageAsset new];
+  a->_named = self;
+  return a;
+}
+- (void)simSetAsset:(UIImageAsset *)a { _asset = a; }
+- (UIImage *)simRedraw:(CGSize)s with:(void (^)(void))draw {
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new];
+  f.scale = self.scale;
+  return [[[UIGraphicsImageRenderer alloc] initWithSize:s format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { draw(); }];
+}
+- (UIImage *)imageWithHorizontallyFlippedOrientation {
+  CGSize s = self.size;
+  UIImage *plain = [[UIImage alloc] initTaking:sr_retain(_i)];
+  UIImage *i = [self simRedraw:s with:^{ CGContextRef c = UIGraphicsGetCurrentContext(); CGContextTranslateCTM(c, s.width, 0); CGContextScaleCTM(c, -1, 1); [plain drawInRect:CGRectMake(0, 0, s.width, s.height)]; }];
+  i->_renderingMode = _symbol && _renderingMode == UIImageRenderingModeAutomatic ? UIImageRenderingModeAlwaysTemplate : _renderingMode;
+  i->_tint = _tint; i->_baselineOffsetFromBottom = _baselineOffsetFromBottom; i->_hasBaseline = _hasBaseline;
+  i->_capInsets = UIEdgeInsetsMake(_capInsets.top, _capInsets.right, _capInsets.bottom, _capInsets.left); i->_resizingMode = _resizingMode; i->_simResizable = _simResizable;
+  return i;
+}
+- (UIImage *)imageFlippedForRightToLeftLayoutDirection { UIImage *v = [self simVariant]; v->_flipsForRightToLeftLayoutDirection = YES; return v; }
+- (UIImage *)imageWithBaselineOffsetFromBottom:(CGFloat)o { UIImage *v = [self simVariant]; v->_baselineOffsetFromBottom = o; v->_hasBaseline = YES; return v; }
+- (UIImage *)imageWithoutBaseline { UIImage *v = [self simVariant]; v->_baselineOffsetFromBottom = 0; v->_hasBaseline = NO; return v; }
+- (UIImage *)imageWithAlignmentRectInsets:(UIEdgeInsets)i { UIImage *v = [self simVariant]; v->_alignmentRectInsets = i; return v; }
+- (UIImage *)imageByPreparingForDisplay { return self; }
+- (void)prepareForDisplayWithCompletionHandler:(void (^)(UIImage *))h { dispatch_async(dispatch_get_global_queue(0, 0), ^{ h(self); }); }
+// Fits inside the size, as Apple's does.
+- (UIImage *)imageByPreparingThumbnailOfSize:(CGSize)z {
+  CGSize s = self.size;
+  if (s.width <= 0 || s.height <= 0 || z.width <= 0 || z.height <= 0) return nil;
+  CGFloat k = MIN(z.width / s.width, z.height / s.height);
+  CGSize to = CGSizeMake(MAX(1, round(s.width * k)), MAX(1, round(s.height * k)));
+  UIImage *i = [self simRedraw:to with:^{ [self drawInRect:CGRectMake(0, 0, to.width, to.height)]; }];
+  i->_renderingMode = _renderingMode;
+  return i;
+}
+- (void)prepareThumbnailOfSize:(CGSize)z completionHandler:(void (^)(UIImage *))h { dispatch_async(dispatch_get_global_queue(0, 0), ^{ h([self imageByPreparingThumbnailOfSize:z]); }); }
 + (UIImage *)imageWithContentsOfFile:(NSString *)p { return [[self alloc] initWithContentsOfFile:p]; }
 + (UIImage *)imageWithData:(NSData *)d { return [[self alloc] initWithData:d]; }
 + (UIImage *)imageWithData:(NSData *)d scale:(CGFloat)s { return [[self alloc] initWithData:d scale:s]; }
