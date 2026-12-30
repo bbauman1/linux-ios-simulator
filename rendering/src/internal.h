@@ -131,6 +131,9 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *, const double *locatio
 void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
                const SkSamplingOptions &, const SkPaint &, bool tiled = false);
 // What is on the canvas inside `area`, through a material. The caller clips.
+// `turns`: the filter may work on a rotated picture as it is, if that has one scale and the canvas isn't a recording for later.
+sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns);  // under the picture
+sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> input = nullptr);
 sk_sp<SkImageFilter> shader_filter(SrShader *, SrShaderEffect, const SkRect &bounds, SkSize reach);  // null if the function has other parameters
 void shader_filter_add(SkImageFilter *, const SkRect &content);  // only for one that shader_filter made, before it is used
 sk_sp<SkImageFilter> shader_style(SrShader *, const SkRect &bounds);
