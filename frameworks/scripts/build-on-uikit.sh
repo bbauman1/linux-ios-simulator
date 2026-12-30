@@ -53,3 +53,4 @@ if [ -f "$lib/libSwiftUI.so" ]; then
   module _SceneKit_SwiftUI
   module _WebKit_SwiftUI
 fi
+"$PWD/scripts/build-services.sh" "$build"

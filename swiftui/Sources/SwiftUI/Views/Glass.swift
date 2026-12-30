@@ -116,8 +116,8 @@ private struct GlassButtonBody: View {
         let tint = isProminent ? (isEnabled ? Color(environment.prominentTint ?? environment.tintColor) : off) : isEnabled ? glass.tint : nil
         // With a tint, the label of plain glass has its colour, and lets the light behind through.
         let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil
-        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isEnabled: hasTintedLabel)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
             .modifier(ButtonGlass(glass: (isInBar && glass == .regular ? .bar : glass).tint(tint), shape: shape, isLeftToBar: isInBar && environment.leavesGlassToBar))

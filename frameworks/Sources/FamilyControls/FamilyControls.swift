@@ -1,0 +1,66 @@
+// The names of Apple's FamilyControls, as its public documentation lists them. Nothing here does anything by itself:
+// what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
+@_exported import Foundation
+@_exported import SwiftUI
+import ManagedSettings
+import ManagedSettings
+
+func _missing<T>(_ what: String = #function) -> T { fatalError("FamilyControls: \(what) is not available on Linux") }
+func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
+
+open class AuthorizationCenter: NSObject, @unchecked Sendable {
+  public static let shared: AuthorizationCenter = AuthorizationCenter()
+  open var authorizationStatus: AuthorizationStatus = .notDetermined
+  open func requestAuthorization(for a: FamilyControlsMember) async throws { throw _unavailable() }
+  open func revokeAuthorization(completionHandler: @escaping (Result<Void, any Error>) -> Void) { completionHandler(.failure(_unavailable())) }
+  open func requestAuthorization(completionHandler: @escaping (Result<Void, any Error>) -> Void) { completionHandler(.failure(_unavailable())) }
+}
+public enum AuthorizationStatus: Sendable {
+  case notDetermined
+  case denied
+  case approved
+  case approvedWithDataAccess
+}
+public enum FamilyControlsMember: Sendable {
+  case child
+  case individual
+}
+public struct FamilyActivityPicker: View, @unchecked Sendable {
+  @MainActor public var body: some View { EmptyView() }
+  public init(selection: Binding<FamilyActivitySelection>) {  }
+  public init(headerText: String? = nil, footerText: String? = nil, selection: Binding<FamilyActivitySelection>) {  }
+  init() {}
+}
+public struct FamilyActivitySelection: @unchecked Sendable {
+  public var categoryTokens: Set<ActivityCategoryToken> = []
+  public var applications: Set<Application> = []
+  public var applicationTokens: Set<ApplicationToken> = []
+  public var webDomains: Set<WebDomain> = []
+  public var webDomainTokens: Set<WebDomainToken> = []
+  public var includeEntireCategory: Bool = false
+  public init(includeEntireCategory: Bool) { self.includeEntireCategory = includeEntireCategory }
+  public init() {  }
+}
+public struct FamilyActivityTitleView: @unchecked Sendable {
+  init() {}
+}
+public struct FamilyActivityIconView: @unchecked Sendable {
+  init() {}
+}
+open class FamilyActivityData: NSObject, @unchecked Sendable {
+  public static let shared: FamilyActivityData = FamilyActivityData()
+  open var installedApplications: [Application] = []
+  open var visitedWebDomains: [WebDomain] = []
+}
+public enum FamilyControlsError: Swift.Error, Sendable {
+  case invalidAccountType
+  case authorizationConflict
+  case authorizationCanceled
+  case invalidArgument
+  case unavailable
+  case restricted
+  case networkError
+  case authenticationMethodUnavailable
+  case unauthorized
+  public var errorDescription: String? { nil }
+}

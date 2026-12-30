@@ -1,4 +1,7 @@
+@_exported import CoreVideo
 @_exported import Foundation
+import ImageIO
+import VideoToolbox
 
 // The names of Core ML. Regressions, trees and pipelines of them run (Spec.swift). Loading a neural network throws, as it does for a broken file.
 
@@ -121,12 +124,28 @@ open class MLFeatureValue: NSObject, NSCopying, @unchecked Sendable {
     open var int64Value: Int64 { value as? Int64 ?? 0 }
     open var doubleValue: Double { value as? Double ?? 0 }
     open var stringValue: String { value as? String ?? "" }
+    public convenience init(pixelBuffer value: CVPixelBuffer) { self.init(.image, value) }
+    /// The picture stretched to the size that a model asks for
+    public convenience init(cgImage: CGImage, pixelsWide w: Int, pixelsHigh h: Int, pixelFormatType: OSType, options: [ImageOption: Any]? = nil) throws {
+        var b: CVPixelBuffer?, picture = cgImage
+        guard CVPixelBufferCreate(nil, w, h, pixelFormatType, nil, &b) == 0, let b, b._simReadable else { throw MLModelError(.generic) }
+        if let turn = options?[.cropAndScale] as? NSNumber, turn == 0 { let k = min(Double(cgImage.width) / Double(w), Double(cgImage.height) / Double(h)), size = CGSize(width: Double(w) * k, height: Double(h) * k); picture = cgImage.cropping(to: CGRect(x: (CGFloat(cgImage.width) - size.width) / 2, y: (CGFloat(cgImage.height) - size.height) / 2, width: size.width, height: size.height)) ?? cgImage }
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        bytes.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h)) }
+        b._simFill(rgba: bytes, rowBytes: w * 4); self.init(.image, b)
+    }
+    public convenience init(imageAt url: URL, pixelsWide: Int, pixelsHigh: Int, pixelFormatType: OSType, options: [ImageOption: Any]? = nil) throws {
+        guard let s = CGImageSourceCreateWithURL(url as NSURL, nil), let picture = CGImageSourceCreateImageAtIndex(s, 0, nil) else { throw MLModelError(.io) }
+        try self.init(cgImage: picture, pixelsWide: pixelsWide, pixelsHigh: pixelsHigh, pixelFormatType: pixelFormatType, options: options)
+    }
+    public struct ImageOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let cropRect = Self(rawValue: "MLFeatureValueImageOptionCropRect"), cropAndScale = Self(rawValue: "MLFeatureValueImageOptionCropAndScale") }
+    open var imageBufferValue: CVPixelBuffer? { value as? CVPixelBuffer }
     open var multiArrayValue: MLMultiArray? { value as? MLMultiArray }
     open var dictionaryValue: [AnyHashable: NSNumber] { value as? [AnyHashable: NSNumber] ?? [:] }
     open func copy(with zone: NSZone? = nil) -> Any { self }
     open override func isEqual(_ object: Any?) -> Bool {
         guard let other = object as? MLFeatureValue, other.type == type, other.isUndefined == isUndefined else { return false }
-        return other.int64Value == int64Value && other.doubleValue == doubleValue && other.stringValue == stringValue && other.multiArrayValue == multiArrayValue && other.dictionaryValue == dictionaryValue
+        return other.int64Value == int64Value && other.doubleValue == doubleValue && other.stringValue == stringValue && other.multiArrayValue == multiArrayValue && other.imageBufferValue == imageBufferValue && other.dictionaryValue == dictionaryValue
     }
     open override var hash: Int { type.rawValue }
 }
@@ -148,6 +167,7 @@ open class MLDictionaryFeatureProvider: NSObject, MLFeatureProvider, @unchecked 
             case let value as any BinaryInteger: MLFeatureValue(int64: Int64(truncatingIfNeeded: value))
             case let value as NSNumber: ["f", "d"].contains(String(cString: value.objCType)) ? MLFeatureValue(double: value.doubleValue) : MLFeatureValue(int64: value.int64Value)
             case let value as MLMultiArray: MLFeatureValue(multiArray: value)
+            case let value as CVPixelBuffer: MLFeatureValue(pixelBuffer: value)
             case let value as [AnyHashable: NSNumber]: try MLFeatureValue(dictionary: value)
             default: throw MLModelError(.featureType, "A \(Swift.type(of: value)) can't be a feature")
             }
