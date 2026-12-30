@@ -1603,6 +1603,33 @@ static NSDictionary *StyleAt(NSAttributedString *s, NSString *part) {
 }
 static BOOL IsBold(NSDictionary *a) { return ([a[NSFontAttributeName] fontDescriptor].symbolicTraits & UIFontDescriptorTraitBold) != 0; }
 static BOOL IsItalic(NSDictionary *a) { return ([a[NSFontAttributeName] fontDescriptor].symbolicTraits & UIFontDescriptorTraitItalic) != 0; }
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
+@interface LateItem : UIActivityItemProvider
+@end
+@implementation LateItem
+- (id)item { return @"made"; }
+@end
+static void TestGeometryText(void) {
+  CHECK(CGRectEqualToRect(CGRectFromString(NSStringFromCGRect(CGRectMake(1, 2.5, -3, 4))), CGRectMake(1, 2.5, -3, 4)));
+  CHECK(CGPointEqualToPoint(CGPointFromString(@"{7,8}"), CGPointMake(7, 8)) && CGSizeEqualToSize(CGSizeFromString(@"nonsense"), CGSizeZero));
+  CGAffineTransform t = CGAffineTransformMakeRotation(0.3);
+  CHECK(CGAffineTransformEqualToTransform(CGAffineTransformFromString(NSStringFromCGAffineTransform(t)), t));
+  CHECK(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsFromString(@"{1, 2, 3, 4}"), UIEdgeInsetsMake(1, 2, 3, 4)));
+  CHECK(UIOffsetEqualToOffset(UIOffsetFromString(NSStringFromUIOffset(UIOffsetMake(0.1, -2))), UIOffsetMake(0.1, -2)));
+  CHECK(UIDeviceOrientationIsValidInterfaceOrientation(UIDeviceOrientationLandscapeLeft) && !UIDeviceOrientationIsValidInterfaceOrientation(UIDeviceOrientationFaceUp));
+  LateItem *late = [[LateItem alloc] initWithPlaceholderItem:@""];
+  UIActivityViewController *sheet = [[UIActivityViewController alloc] initWithActivityItems:@[ late ] applicationActivities:nil];
+  CHECK([[late activityViewControllerPlaceholderItem:sheet] isEqual:@""] && [[late activityViewController:sheet itemForActivityType:UIActivityTypeCopyToPasteboard] isEqual:@"made"]);
+  CHECK([late.activityType isEqual:UIActivityTypeCopyToPasteboard]);
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
+  UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 10) format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.redColor setFill];
+    UIRectFrame(CGRectMake(0, 0, 10, 10));
+    UIRectClip(CGRectMake(4, 4, 2, 2));
+    UIRectFillUsingBlendMode(CGRectMake(0, 0, 10, 10), kCGBlendModeNormal);
+  }];
+  CHECK(PixelAt(i, 0, 0, 3) == 1 && PixelAt(i, 2, 2, 3) == 0 && PixelAt(i, 5, 5, 3) == 1 && PixelAt(i, 9, 9, 3) == 1);
+}
 // Letters drawn as an outline, and filled ones with an edge.
 static void TestOutlinedText(void) {
   int (^count)(NSDictionary *, int) = ^(NSDictionary *more, int channel) {
@@ -7170,7 +7197,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
-      TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText();
+      TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);

@@ -68,10 +68,10 @@ Each of these has a test in `tests/main.m`:
   `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
   Palettes show as plain rows, subtitles and the order of a menu above its button are guesses.
 - `UICollectionView`: flow and compositional layouts (scrolling either way), lists with swipe actions, accessories and self-sizing cells, batch
-  updates and moves; `UICollectionViewDiffableDataSource` its snapshots and section snapshots with outline disclosure. Grouped lists and
+  updates and moves, spacing around items' edges, headers of the whole layout, `visibleItemsInvalidationHandler`; `UICollectionViewDiffableDataSource` its snapshots and section snapshots with outline disclosure. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
 - Tables: the letters down the side, prefetching, header and footer display calls, older row actions, moving whole sections,
-  filling a row again in place. The index bar's look is from memory of iOS, not measured.
+  filling a row again in place. The index bar and the editing look are measured on iOS 18.
 - Collection views: prefetching, dragging an item to another place, invalidation contexts and update items for custom layouts, editing.
   Lists can be edited: delete, insert, select, info and drag handle accessories, and `reorderingHandlers`
 - Images: palette and hierarchical symbol colours, `UIImageAsset` with a light and a dark picture, flipping, thumbnails. Display P3 colours
@@ -135,7 +135,7 @@ Each of these has a test in `tests/main.m`:
 - `registerForPreviewing` opens on a hold, since there is no pressure
 - One window: asking for another reports an error. Nothing prints, and no program reads the tables of
   `UIAccessibilityContainerDataTable`
-- The home indicator of iOS 18, as it rests; iOS 27.2 shows none in Apple's captures. `prefersHomeIndicatorAutoHidden` hides it.
+- The home indicator of iOS 18, as it rests; Apple's iOS 27.2 fades it out about a second after an app opens, so it isn't drawn there at all. `prefersHomeIndicatorAutoHidden` hides it.
 - The status bar, drawn by `contracts/simstatusbar.h`, which SwiftUI's host can share: 9:41, full signal and battery. It follows the page's colour, `preferredStatusBarStyle`, `prefersStatusBarHidden`, the child controllers and the older `UIApplication` way. Hidden inside an animation, it fades or slides away as the page asks.
 - Notification banners over the app, for `UserNotifications`: tap to answer, swipe up to dismiss, gone after six seconds.
   Holding one or pulling it down opens its picture and its actions; those looks are from memory of iOS, and typing an answer uses an alert.
@@ -197,7 +197,10 @@ compared with Apple; spacing at the other four is scaled from it, and iOS 27 is 
 
 Also covered: search results pages, scope buttons and a search field that folds away, pull to refresh, `UIPageViewController` (its page curl slides), "nothing here" pages (`UIContentUnavailableConfiguration`),
 bar appearances, `viewIsAppearing`, appearance flags and forwarding, and `registerForTraitChanges`. The sizes of the search, refresh,
-page control and "nothing here" parts are from memory of iOS, not measured.
+page control and "nothing here" parts are measured on iOS 18. Search suggestions work too; their list's look is from memory of iOS.
+
+Attributed text can be read from and written to HTML and RTF (`NSAttributedStringDocuments`): fonts, colours, paragraphs, lists and links,
+but not tables or pictures. Outlined text draws with `.strokeWidth` and `.strokeColor`.
 
 ## Not yet
 
