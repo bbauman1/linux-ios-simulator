@@ -233,8 +233,8 @@ private:
         outer_ = {rec.fBounds ? std::optional(*rec.fBounds) : std::nullopt, rec.fPaint ? *rec.fPaint : SkPaint(), rec.fSaveLayerFlags, needs_all(rec), rec.fBackdrop != nullptr, this->getDeviceClipBounds()};
         alone_ = false;
         SkCanvas *c = layer_.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &contents_);
+        c->setMatrix(this->getLocalToDevice());  // first: a backdrop filter's bounds and radii are in these coordinates
         if (rec.fBackdrop) c->saveLayer(rec); else c->save();
-        c->setMatrix(this->getLocalToDevice());
         removeAll();
         addCanvas(c);
     }
