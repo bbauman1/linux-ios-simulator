@@ -1020,7 +1020,7 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     auto &table = kResponse[style.dark ? 1 : 0];
     for (int i = 0; i < 11; i++)
         f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : mix(table[1][i], table[2][i], big);
-    if (f.frosted && f.dark) f.k[0] -= 0.031f;  // dark alerts are a little darker
+    if (f.frosted && f.dark) f.k[0] -= 0.024f * big;  // dark alerts and menus are a little darker
     return f;
 }
 
