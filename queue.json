@@ -27,6 +27,13 @@
    "sha": "1616a22a4cd994a8b3e8c606e4c9824a7e1f361a",
    "title": "Draw soft Metal pictures from some of their rows, and masks only where they matter",
    "since": 1798641328.5494146
+  },
+  {
+   "pr": 412,
+   "branch": "xcode-build/libraries",
+   "sha": "65a6394cc44f4ff6b47f558843e5179f431ffc58",
+   "title": "Build projects in Xcode's new format, and add what they need",
+   "since": 1798642011.0207155
   }
  ],
  "refused": {},
