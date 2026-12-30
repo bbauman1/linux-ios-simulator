@@ -20,6 +20,7 @@ module() {  # name, extra flags
 # In order: a module comes after the ones that it imports. A file that needs SwiftUI and UIKit together imports _SwiftUI_UIKit itself.
 module MediaPlayer
 module AuthenticationServices
+module LinkPresentation
 if [ -f "$lib/libSwiftUI.so" ]; then
   module _AuthenticationServices_SwiftUI
 fi

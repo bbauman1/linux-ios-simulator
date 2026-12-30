@@ -70,6 +70,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
 swift_module simd Sources/simd:"$objects/simd" -swift-version 6 &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
+swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
 for name in GameplayKit WidgetKit Symbols Accelerate _Testing_UIKit _Testing_CoreImage CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 (for name in Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
@@ -85,7 +86,8 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
-   swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module) &
+   swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
+   swift_module Vision Sources/Vision -swift-version 6) &
 else
   echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2
 fi
@@ -93,5 +95,6 @@ fi
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -c Sources/CSecurity/security.c -o "$objects/security.o"
 swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=Sources/CSecurity/module.modulemap "$objects/security.o" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
+(swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6; swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6) &
 for job in $(jobs -p); do wait "$job"; done
 swift_module AppIntents Sources/AppIntents -swift-version 5
