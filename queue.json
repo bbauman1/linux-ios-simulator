@@ -62,7 +62,9 @@
    "branch": "rendering/engine",
    "sha": "a24e3597609e85733a09b0895ad6045ce0a0febe",
    "title": "Put underlines where Apple has them, with dash-dot patterns",
-   "since": 1798657700.3660655
+   "since": 1798657700.3660655,
+   "ok": "a24e3597609e85733a09b0895ad6045ce0a0febe",
+   "on": "a2e5bb4d3eaa785f08d244e61672c12dc84e9d8c"
   }
  ],
  "refused": {
@@ -72,18 +74,16 @@
   "by": "several machines",
   "prs": [
    426,
-   460,
    480,
    484,
    486,
    489,
    490,
    491,
-   492,
-   493
+   492
   ],
   "since": 1798657597.9973888,
-  "beat": 1798658073.5233464
+  "beat": 1798658086.4953141
  },
  "limit": 8,
  "runs": [
@@ -156,18 +156,6 @@
    ],
    "since": 1798657677.3105266,
    "beat": 1798658004.7242997
-  },
-  {
-   "by": "6c78cc5e",
-   "kind": "check",
-   "prs": [
-    493
-   ],
-   "shas": [
-    "a24e3597609e85733a09b0895ad6045ce0a0febe"
-   ],
-   "since": 1798657713.7483943,
-   "beat": 1798658042.5428991
   },
   {
    "by": "eb70207b",
