@@ -14,7 +14,7 @@ rm -rf .apps && mkdir -p ".apps/$name"
 swift build -c "${CONFIGURATION:-debug}" --manifest-cache none --product "$name" 2>&1 | grep -E 'error:|Compiling|Build of' | sort -u && [ "${PIPESTATUS[0]}" = 0 ] || { echo "$name did not build"; exit 1; }
 bin=$(swift build -c "${CONFIGURATION:-debug}" --manifest-cache none --show-bin-path)/$name
 # The frameworks name no folder for Swift's own libraries.
-export LD_LIBRARY_PATH=$(dirname "$(command -v swiftc)")/../lib/swift/linux${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+export LD_LIBRARY_PATH=${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$(dirname "$(command -v swiftc)")/../lib/swift/linux
 # Resources sit next to the binary, where Bundle.main looks for them.
 bundle=$(mktemp -d); trap 'rm -rf "$bundle"' EXIT
 cp "$bin" "$bundle/"; bin=$bundle/$name
