@@ -598,7 +598,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   sr_layer_set(layer.srLayer, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
 }
 @implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
-- (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; } }
+- (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; if (self.window) [self.superview layoutIfNeeded]; } }  // pages move at once
 // For bars that an app places by itself. A navigation controller sets the frame of its own.
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44 + self.simPrompt); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44 + self.simPrompt); }
@@ -985,7 +985,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 
 @interface UINavigationController (SIMGestures) <UIGestureRecognizerDelegate>
 @end
-static const CGFloat kToolbar = 44;
+static const CGFloat kToolbar = 49;  // measured on iOS 18.0, with a home indicator
 @implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
@@ -1075,6 +1075,12 @@ static const CGFloat kToolbar = 44;
   return NO;
 }
 - (CGFloat)simBottomFor:(UIViewController *)c { return !c || [self simHidesTabs:c] ? 0 : self.tabBarController.simBarHeight + (_toolbarHidden ? 0 : !Glass() ? kToolbar : self.tabBarController.simBarHeight ? 56 : SIMScreenSafeArea().bottom > 0 ? 42 : 64 /* as far as the top of the buttons */); }
+// What a page's safe area leaves to the bars. Measured on iOS 18.0 and 27.2: a solid tab bar doesn't count for a page that goes on under it.
+- (CGFloat)simRoomFor:(UIViewController *)c {
+  CGFloat room = [self simBottomFor:c];
+  UITabBarController *t = self.tabBarController;
+  return room > 0 && !t.tabBar.translucent && c.extendedLayoutIncludesOpaqueBars && (c.edgesForExtendedLayout & UIRectEdgeBottom) ? room - t.simBarHeight : room;
+}
 - (UIViewController *)simShown { return _shown; }
 - (UIViewControllerWrapperView *)simWrap:(UIViewController *)c {
   UIViewControllerWrapperView *w = [[UIViewControllerWrapperView alloc] initWithFrame:_container.bounds];
@@ -1082,7 +1088,7 @@ static const CGFloat kToolbar = 44;
   UIView *v = c.view;
   // Back under the bar as it was, so that a scroll view keeps its place.
   NSValue *last = objc_getAssociatedObject(c, @selector(simWrap:));
-  w.simBarInsets = last ? last.UIEdgeInsetsValue : UIEdgeInsetsMake(0, 0, [self simBottomFor:c], 0);
+  w.simBarInsets = last ? last.UIEdgeInsetsValue : UIEdgeInsetsMake(0, 0, [self simRoomFor:c], 0);
   v.frame = w.bounds;
   v.autoresizingMask = w.autoresizingMask;
   [w addSubview:v];
@@ -1273,7 +1279,7 @@ static const CGFloat kToolbar = 44;
   if (!large) shown = 0; else if (!title) shown = MIN(shown, large);
   CGFloat extra = MIN(shown, large);
   s.simTopSlack = large - extra;
-  _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, [self simBottomFor:_shown] + (_navigationBar.simSearchFloats && !self.tabBarController ? kFloatingSearch : 0), 0);
+  _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, [self simRoomFor:_shown] + (_navigationBar.simSearchFloats && !self.tabBarController ? kFloatingSearch : 0), 0);
   if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   [self simFit:_shown in:_wrapper];
   // Out of sight below the screen when the page has none, so that it slides.
@@ -1284,7 +1290,7 @@ static const CGFloat kToolbar = 44;
   CGFloat bar = Glass() ? 48 : kToolbar;
   if (_toolbar.simFloats) under = under > 0 ? 28 : 16;
   _toolbar.frame = CGRectMake(0, self.view.bounds.size.height - (tools ? under + bar : -1), w, bar);
-  _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -fixed : top, w, fixed + shown);
+  _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -fixed - MAX(0, top) : top, w, fixed + shown);
   // Pulling past the top makes room for the title, not for the field.
   _navigationBar.simSearchShown = MAX(0, MIN(self.simSearchFold, shown - title));
   _navigationBar.simLarge = shown - _navigationBar.simSearchShown;

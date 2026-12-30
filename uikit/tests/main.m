@@ -2254,6 +2254,9 @@ static void TestSolidBars(void) {
   CHECK(fabs(page.view.frame.origin.y - top) < 0.01 && page.view.bounds.size.height - high + top < 0.01 && page.view.safeAreaInsets.top == 0 && page.view.safeAreaInsets.bottom == low, "below a solid bar: %g %g", page.view.frame.origin.y, page.view.safeAreaInsets.top);
   page.extendedLayoutIncludesOpaqueBars = YES; [gWindow layoutIfNeeded];
   CHECK(page.view.frame.origin.y == 0 && page.view.safeAreaInsets.top == top, "under it by its own wish");
+  page.edgesForExtendedLayout = UIRectEdgeNone;
+  CHECK(page.view.frame.origin.y == 0, "a page's edges count from the next layout on");
+  page.edgesForExtendedLayout = UIRectEdgeAll;
   [n pushViewController:next animated:NO]; [gWindow layoutIfNeeded];
   CHECK(fabs(next.view.frame.origin.y - top) < 0.01 && next.view.safeAreaInsets.top == 0, "a pushed page: %g", next.view.frame.origin.y);
   n.navigationBar.translucent = YES; next.edgesForExtendedLayout = UIRectEdgeNone; [gWindow layoutIfNeeded];
@@ -2268,6 +2271,9 @@ static void TestSolidBars(void) {
   CGFloat bar = tabs.tabBar.frame.origin.y;
   CHECK(list.tableView.contentOffset.y == 0 && list.tableView.adjustedContentInset.top == 0 && fabs(list.tableView.frame.origin.y - top) < 0.01, "a list: %g", list.tableView.contentOffset.y);
   CHECK(CGRectGetMaxY(list.view.frame) == bar, "above a solid tab bar: %g %g", CGRectGetMaxY(list.view.frame), bar);
+  // Measured on iOS 18.0 and 27.2: a solid tab bar doesn't count for a page that goes on under it.
+  list.extendedLayoutIncludesOpaqueBars = YES; [gWindow layoutIfNeeded];
+  CHECK(list.view.frame.size.height == high && list.view.safeAreaInsets.top == top && list.view.safeAreaInsets.bottom == low, "under a solid tab bar by its own wish: %g", list.view.safeAreaInsets.bottom);
   tabs.selectedIndex = 1; [gWindow layoutIfNeeded];
   CHECK(plain.view.frame.size.height == bar && plain.view.safeAreaInsets.bottom == 0, "a page without navigation: %g %g", plain.view.frame.size.height, bar);
   tabs.tabBar.translucent = YES; [gWindow layoutIfNeeded];

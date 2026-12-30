@@ -1022,7 +1022,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (CGRect)simFrameFor:(UIViewController *)c { return UIEdgeInsetsInsetRect(_container.bounds, UIEdgeInsetsMake(0, 0, [self simKeptFrom:c], 0)); }
 // A navigation controller gives each of its pages the bar's space by itself.
 - (void)simInset:(UIViewController *)c {
-  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(0, 0, [self simKeptFrom:c] > 0 ? 0 : self.simBarHeight, 0);
+  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(0, 0, [self simKeptFrom:c] > 0 || (!_tabBar.translucent && c.extendedLayoutIncludesOpaqueBars) ? 0 : self.simBarHeight, 0);
   else [c.viewIfLoaded setNeedsLayout];
 }
 - (void)simTap:(UITabBarItem *)i {

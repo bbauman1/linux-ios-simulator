@@ -31,7 +31,7 @@ NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 - (BOOL)automaticallyAdjustsScrollViewInsets { return [objc_getAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets)) ?: @YES boolValue]; }
 - (void)setAutomaticallyAdjustsScrollViewInsets:(BOOL)v { objc_setAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIRectEdge)edgesForExtendedLayout { return [objc_getAssociatedObject(self, @selector(edgesForExtendedLayout)) ?: @(UIRectEdgeAll) unsignedIntegerValue]; }
-- (void)setEdgesForExtendedLayout:(UIRectEdge)v { objc_setAssociatedObject(self, @selector(edgesForExtendedLayout), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [(self.navigationController ?: self.tabBarController).viewIfLoaded setNeedsLayout]; }
+- (void)setEdgesForExtendedLayout:(UIRectEdge)v { objc_setAssociatedObject(self, @selector(edgesForExtendedLayout), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }  // counts from the next layout on
 @end
 @implementation UIApplication (UIOrientation)
 - (void)setStatusBarStyle:(UIStatusBarStyle)s animated:(BOOL)a { SIMSetAppStatusBar(s, SIMOwnStatusBarHidden()); }

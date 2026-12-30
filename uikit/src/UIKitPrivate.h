@@ -660,6 +660,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @end
 
 @interface UIApplication ()
+/// The scene of an app that knows nothing of scenes, or nil
+@property (nonatomic, readonly) UIWindowScene *simOwnScene;
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
 @property(nonatomic, weak) UIResponder *simFirstResponder;

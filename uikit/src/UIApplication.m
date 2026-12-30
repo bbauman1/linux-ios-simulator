@@ -67,6 +67,8 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
     _screen = UIScreen.mainScreen;
     [super setHidden:YES];  // until shown
     [self simSetWindow:self];
+    UIWindowScene *own = UIApplication.sharedApplication.simOwnScene;
+    if (own) self.windowScene = own;
   }
   return self;
 }
@@ -393,7 +395,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {
-    if (_ownScene && !w.windowScene) w.windowScene = (UIWindowScene *)_session.scene;
+    if (!w.windowScene) w.windowScene = self.simOwnScene;
     [_visible addObject:w];
     [_simScreenLayer addSublayer:w.layer];
   } else {
@@ -453,7 +455,6 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidFinishLaunchingNotification object:self];
   [w makeKeyAndVisible];
-  if (_ownScene) { Tell(UISceneWillConnectNotification, _session.scene); Tell(UISceneWillEnterForegroundNotification, _session.scene); }
   // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
   if (scenes || gLaunched) [self simConnectScene:d];
   if (gLaunched) { gLaunched(); gLaunched = nil; }
@@ -495,6 +496,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if ([delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
   return w;
 }
+- (UIWindowScene *)simOwnScene { return _ownScene ? (UIWindowScene *)_session.scene : nil; }
 - (void)simMakeOwnScene {
   UISceneSession *session = [UISceneSession new];
   session.role = UIWindowSceneSessionRoleApplication;
@@ -505,6 +507,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   session.scene = scene;
   _session = session;
   _ownScene = YES;
+  // Measured on iOS 18.0: both come before the delegate hears of the launch.
+  Tell(UISceneWillConnectNotification, scene);
+  Tell(UISceneWillEnterForegroundNotification, scene);
 }
 - (void)simConnectScene:(id<UIApplicationDelegate>)d {
   UISceneConnectionOptions *o = [UISceneConnectionOptions new];
