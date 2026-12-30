@@ -49,6 +49,15 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: String(path.dropFirst(7))) == ["Listed.ttf"])
     }
 
+    @Test func givesTheMainThreadALargeStack() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let product = BuiltProduct(target: "App/App", kind: .application, path: "/bin", executable: "/bin/bash",
+                                   infoPlist: nil, bundleIdentifier: "dev.simulator.app", moduleName: "App")
+        let launcher = try AppLauncher(product: product, dataFolder: folder, toolchain: Toolchain())
+        let enough = "s=$(ulimit -S -s); h=$(ulimit -H -s); [ $s = unlimited ] || [ $s -ge 65536 ] || [ $s = $h ]"
+        #expect(try launcher.wait(arguments: ["-c", enough]) == 0)
+    }
+
     @Test func setsTheEnvironment() throws {
         var toolchain = Toolchain()
         toolchain.librarySearchPaths = ["/sdk/lib"]
