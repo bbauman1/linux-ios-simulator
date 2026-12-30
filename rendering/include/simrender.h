@@ -381,6 +381,9 @@ SR_API int32_t sr_fonts_register_directory(const char *path);  // recursive
 // draw differently, get Japanese, Korean, traditional or simplified shapes (the default). It also decides how words are hyphenated.
 SR_API void sr_fonts_set_language(const char *bcp47);
 SR_API int32_t sr_fonts_register_data(const void *data, size_t length);
+// Looks through the installed fonts on another thread, which takes about 40 ms with many of them. The first use of a font does it
+// otherwise. For hosts, as early as possible.
+SR_API void sr_fonts_prepare(void);
 SR_API bool sr_font_family_exists(const char *family);
 SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family), void *user);
 
@@ -757,6 +760,13 @@ SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor b
 SR_API bool sr_surface_render_start(SrSurface *, SrLayer *root, double time, SrColor background, SrDone done, void *user);
 // Waits until everything that was started is drawn, and frees what that held. Call it on the thread that owns the layers.
 SR_API void sr_drawing_wait(void);
+// Goes on with the animations of the last frame while the app is busy, as Apple's render server does. The surface keeps a copy of
+// the tree as it was in its last sr_surface_render or sr_surface_render_start, and this draws that copy at a later time. It may be
+// called on any thread while others change layers, but never at the same moment as the other functions of this surface: use one
+// lock for all of them. False, and nothing is drawn, once nothing moves anymore, and in the first call, which turns this on: make
+// that one right after creating the surface. Completions are still called by sr_layer_tick only.
+// The copy belongs to the layers: when two surfaces show the same ones, both go on with what was rendered last in either.
+SR_API bool sr_surface_carry_on(SrSurface *, double time, SrDone done, void *user);
 // Pictures that move are drawn at the nearest quarter of a pixel, or whole pixel if they are enlarged a lot. This counts how
 // often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
 // the exact places. sr_surface_render does so by itself, so keep calling it. For drawings that were started, ask after

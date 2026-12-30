@@ -10,6 +10,8 @@ import Foundation
     private var look: Int32
     private var isHomeLight: Bool
     private var wish = StatusBarWish()
+    /// The contents as they were drawn first, since working out their shapes takes longer than the layout of most frames.
+    private var recorded: (picture: OpaquePointer, look: Int32)?
     init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool) {
         (width, height, safeTop, safeBottom, self.version, look, isHomeLight) = (size.width, size.height, insets.top, insets.bottom, version, isDark ? 3 : 0, isDark)
         // A phone on its side has no status bar.
@@ -20,9 +22,21 @@ import Foundation
         if let scheme = new.scheme { look = scheme == .dark ? 3 : 0 }
     }
     func draw(in context: OpaquePointer) {
-        if fits, !wish.isHidden { sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), look) }
+        if fits, !wish.isHidden {
+            if recorded?.look != look { record() }
+            if let recorded { sr_context_draw_picture(context, recorded.picture) }
+        }
         if !wish.hidesHomeIndicator { sim_home_indicator_draw(context, Double(width), Double(height), Double(safeBottom), Int32(version), isHomeLight) }
     }
+    private func record() {
+        if let recorded { sr_release(UnsafeMutableRawPointer(recorded.picture)) }
+        recorded = nil
+        guard let context = sr_context_create_recording(SrSize(width: Double(width), height: Double(safeTop))) else { return }
+        defer { sr_release(UnsafeMutableRawPointer(context)) }
+        sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), look)
+        if let picture = sr_context_finish_recording(context) { recorded = (picture, look) }
+    }
+    isolated deinit { if let recorded { sr_release(UnsafeMutableRawPointer(recorded.picture)) } }
     /// Looks at a finished frame. True if it needs drawing again, because the contents don't stand out from the page.
     func changes(with pixels: UnsafeRawPointer, bytesPerRow: Int, scale: CGFloat) -> Bool {
         var changes = false

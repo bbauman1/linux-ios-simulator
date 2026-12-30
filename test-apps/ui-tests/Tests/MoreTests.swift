@@ -39,7 +39,8 @@ final class MoreTests: XCTestCase {
     }
 
     func testGestures() {
-        let area = app.staticTexts["gesture"]
+        // iOS calls a label with a tap recognizer a button.
+        let area = app.descendants(matching: .any)["gesture"]
         area.doubleTap()
         XCTAssertEqual(area.label, "Double tap")
         area.press(forDuration: 1.2)

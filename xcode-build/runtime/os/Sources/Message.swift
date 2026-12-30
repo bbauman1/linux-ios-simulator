@@ -133,6 +133,10 @@ public struct OSLogInterpolation: StringInterpolationProtocol {
         add(value().description, align, privacy)
     }
     @_disfavoredOverload
+    public mutating func appendInterpolation(_ value: @autoclosure () -> NSObject?, privacy: OSLogPrivacy = .auto) {
+        add(value()?.description ?? "(null)", .none, privacy)
+    }
+    @_disfavoredOverload
     public mutating func appendInterpolation(_ value: @autoclosure () -> any Error, privacy: OSLogPrivacy = .auto) {
         add("\(value())", .none, privacy)
     }
