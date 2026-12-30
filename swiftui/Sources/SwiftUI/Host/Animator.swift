@@ -484,8 +484,13 @@ extension Animator {
             for index in drawing.layers.indices { code(&drawing.layers[index]) }
             node.content = .image(source, drawing)
         case .glass(var glass):
-            mark(4); mark(glass.kind.rawValue); mark(glass.isDark ? 1 : 0); mark(glass.tint == nil ? 0 : 1); mark(glass.shapes.count)
-            if var tint = glass.tint { code(&tint); glass.tint = tint }
+            mark(4); mark(glass.kind.rawValue); mark(glass.isDark ? 1 : 0); mark(glass.shapes.count)
+            // No tint is a clear one. The parts count by opacity, so that a tint fades in with its own colour.
+            var tint = glass.tint ?? .init(red: 0, green: 0, blue: 0, opacity: 0)
+            (tint.red, tint.green, tint.blue) = (tint.red * tint.opacity, tint.green * tint.opacity, tint.blue * tint.opacity)
+            code(&tint)
+            let part = tint.opacity
+            glass.tint = part > 0.001 ? .init(red: tint.red / part, green: tint.green / part, blue: tint.blue / part, opacity: min(part, 1)) : nil
             code(&glass.spacing); code(&glass.opacity)
             for i in glass.shapes.indices {
                 var rect = glass.shapes[i].rect, w = rect.width, h = rect.height
