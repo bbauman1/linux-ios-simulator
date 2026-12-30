@@ -116,7 +116,8 @@ final class CameraClock: @unchecked Sendable {
     }
     timer.resume()
   }
-  func stop() { timer.cancel(); if let session { let all = _Sent(session.sinks); queue.async { all.value.forEach { $0.rest() } } } }
+  func stop() { timer.cancel() }
+  func rest(_ sinks: [any CameraSink]) { if !sinks.isEmpty { let all = _Sent(sinks); queue.async { all.value.forEach { $0.rest() } } } }
   deinit { timer.cancel() }
 }
 
