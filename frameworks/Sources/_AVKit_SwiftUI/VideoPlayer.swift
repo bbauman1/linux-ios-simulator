@@ -15,3 +15,11 @@ private struct Page: UIViewControllerRepresentable {
   public var body: some View { Page(player: player).overlay { overlay } }
 }
 extension VideoPlayer where VideoOverlay == EmptyView { public init(player: AVPlayer?) { self.init(player: player) { EmptyView() } } }
+
+// iPhone buttons that take a photo. There are none here, so nothing calls the actions.
+extension View {
+  nonisolated public func onCameraCaptureEvent(isEnabled: Bool = true, action: @escaping (AVCaptureEvent) -> Void) -> some View { self }
+  nonisolated public func onCameraCaptureEvent(isEnabled: Bool = true, primaryAction: @escaping (AVCaptureEvent) -> Void, secondaryAction: @escaping (AVCaptureEvent) -> Void) -> some View { self }
+  nonisolated public func onCameraCaptureEvent(isEnabled: Bool = true, defaultSoundDisabled: Bool, action: @escaping (AVCaptureEvent) -> Void) -> some View { self }
+  nonisolated public func onCameraCaptureEvent(isEnabled: Bool = true, defaultSoundDisabled: Bool, primaryAction: @escaping (AVCaptureEvent) -> Void, secondaryAction: @escaping (AVCaptureEvent) -> Void) -> some View { self }
+}

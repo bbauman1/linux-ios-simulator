@@ -7,6 +7,11 @@ public struct _QRCode: Sendable {
   public let bytes: [UInt8], text: String
   /// In the picture's own points, y growing upwards, and as seen by someone who holds the code upright
   public let topLeft: CGPoint, topRight: CGPoint, bottomLeft: CGPoint, bottomRight: CGPoint
+  /// What kind of code it is, as Vision names it. The reader of barcodes gives others than this.
+  public var kind = "QR"
+  public init(bytes: [UInt8], text: String, topLeft: CGPoint, topRight: CGPoint, bottomLeft: CGPoint, bottomRight: CGPoint, kind: String = "QR") {
+    self.bytes = bytes; self.text = text; self.topLeft = topLeft; self.topRight = topRight; self.bottomLeft = bottomLeft; self.bottomRight = bottomRight; self.kind = kind
+  }
   public var bounds: CGRect {
     let xs = [topLeft.x, topRight.x, bottomLeft.x, bottomRight.x], ys = [topLeft.y, topRight.y, bottomLeft.y, bottomRight.y]
     return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)

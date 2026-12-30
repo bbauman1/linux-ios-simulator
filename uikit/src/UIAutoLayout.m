@@ -64,6 +64,7 @@ static UIView *RootOf(UIView *v) { while (v.superview) v = v.superview; return v
   SIMSolver *_solver;
   NSMapTable *_boxes;    // view or guide -> NSValue of Box *
   NSMapTable *_content;  // scroll view -> Box * of its content area
+  NSMutableIndexSet *_tied;  // the variables that a constraint of the app's speaks of
   NSMutableArray<NSMutableData *> *_storage;
   NSHashTable<UIView *> *_named;  // the views that a constraint mentions
   UIView *_root;
@@ -75,6 +76,7 @@ static UIView *RootOf(UIView *v) { while (v.superview) v = v.superview; return v
     _solver = s;
     _root = root;
     _boxes = [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsObjectPointerPersonality valueOptions:NSPointerFunctionsStrongMemory capacity:32];
+    _tied = [NSMutableIndexSet new];
     _content = [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsObjectPointerPersonality valueOptions:NSPointerFunctionsStrongMemory capacity:4];
     _safe = [NSMapTable strongToStrongObjectsMapTable];
     _margins = [NSMapTable strongToStrongObjectsMapTable];
@@ -267,6 +269,7 @@ static BOOL Directional(NSLayoutAttribute a) { return a == NSLayoutAttributeLead
   Expr e = [self attribute:c.firstAttribute of:c.firstItem other:c.secondItem flipped:flip];
   e = Plus(e, [self attribute:c.secondAttribute of:c.secondItem other:c.firstItem flipped:flip], -c.multiplier);
   e.c -= c.constant;
+  for (int i = 0; i < e.n; i++) if (e.t[i].coef != 0) [_tied addIndex:(NSUInteger)e.t[i].var];
   if (!SIMSolverAdd(_solver, e.t, e.n, e.c, (SIMRelation)c.relation, c.priority))
     fprintf(stderr, "[UIKit] Unable to simultaneously satisfy constraints. Ignoring %s\n", c.description.UTF8String);
 }
@@ -302,8 +305,11 @@ static void Collect(UIView *v, NSMutableArray *constraints, NSMutableArray<UIVie
   if (!d) return NO;
   Box b;
   [d getBytes:&b length:sizeof b];
-  *out = CGSizeMake([self value:b.w], [self value:b.h]);
-  return YES;
+  // Constraints to the left and top alone say nothing about the size: the app's own stays, along each axis.
+  BOOL w = [_tied containsIndex:(NSUInteger)b.w.t[0].var], h = [_tied containsIndex:(NSUInteger)b.h.t[0].var];
+  if (w) out->width = [self value:b.w];
+  if (h) out->height = [self value:b.h];
+  return w || h;
 }
 @end
 
@@ -358,7 +364,7 @@ static void UpdateConstraints(UIView *v) {
         SIMLayoutState *s = v.simLayout;
         CGRect mine = [pass frameOf:v];
         for (UILayoutGuide *g in s->_guides) { CGRect f = [pass rectOf:g]; g.layoutFrame = CGRectOffset(f, -mine.origin.x, -mine.origin.y); }
-        CGSize content;
+        CGSize content = [v isKindOfClass:[UIScrollView class]] ? ((UIScrollView *)v).contentSize : CGSizeZero;
         if ([v isKindOfClass:[UIScrollView class]] && [pass contentSize:&content of:v]) ((UIScrollView *)v).contentSize = content;
         if (v == root || ![pass solves:v]) { s->_hasSolved = NO; continue; }
         // Round edges, not sizes, so neighbours still touch.
