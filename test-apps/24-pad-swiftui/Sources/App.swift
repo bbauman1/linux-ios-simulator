@@ -18,6 +18,11 @@ import SwiftUI
             case "form": FormPage()
             case "menus": Menus()
             case "bars": Bars()
+            case "navigation-view": OlderNavigation(count: 1)
+            case "navigation-view-two": OlderNavigation(count: 2)
+            case "navigation-view-three": OlderNavigation(count: 3)
+            case "navigation-view-stack": OlderNavigation(count: 2).navigationViewStyle(.stack)
+            case "canvas": OutsideCanvas()
             default: TwoColumns(style: .automatic)
             }
         }
@@ -399,5 +404,53 @@ struct Menus: View {
             ForEach(["Name", "Date", "Size"], id: \.self) { Text($0) }
         }
         .pickerStyle(.menu)
+    }
+}
+
+/// `NavigationView`, as older apps have it, with one to three views.
+struct OlderNavigation: View {
+    let count: Int
+    private var list: some View {
+        List(1..<6) { i in
+            NavigationLink("Folder \(i)") {
+                VStack(spacing: 12) {
+                    Text("Folder \(i)")
+                    NavigationLink("Further") { Text("Further").navigationTitle("Further") }
+                }
+                .navigationTitle("Folder \(i)")
+            }
+        }
+        .navigationTitle("Folders")
+    }
+    private var middle: some View {
+        List(1..<4) { i in NavigationLink("Note \(i)") { Text("Note \(i)").navigationTitle("Note \(i)") } }.navigationTitle("Notes")
+    }
+    var body: some View {
+        switch count {
+        case 1: NavigationView { list }
+        case 2: NavigationView { list; Text("Choose a folder") }
+        default: NavigationView { list; middle; Text("Choose a note") }
+        }
+    }
+}
+
+/// What a canvas draws outside of itself.
+struct OutsideCanvas: View {
+    var body: some View {
+        VStack(spacing: 100) {
+            Canvas { context, size in
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.yellow))
+                context.fill(Path(ellipseIn: CGRect(x: -40, y: 40, width: 380, height: 140)), with: .color(.blue.opacity(0.5)))
+                context.drawLayer { layer in
+                    layer.translateBy(x: 150, y: 0)
+                    layer.fill(Path(CGRect(x: -20, y: -40, width: 40, height: 80)), with: .color(.red))
+                }
+            }
+            .frame(width: 300, height: 120)
+            Canvas { context, size in context.fill(Path(CGRect(x: -20, y: -20, width: 340, height: 160)), with: .color(.green)) }
+                .padding(.top, -30)
+                .frame(width: 300, height: 120)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

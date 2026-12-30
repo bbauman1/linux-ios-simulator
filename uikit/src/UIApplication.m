@@ -77,6 +77,8 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
     _screen = UIScreen.mainScreen;
     [super setHidden:YES];  // until shown
     [self simSetWindow:self];
+    UIWindowScene *own = UIApplication.sharedApplication.simOwnScene;
+    if (own) self.windowScene = own;
   }
   return self;
 }
@@ -344,6 +346,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   __weak UIWindow *_key;
   id _delegateOwner;
   UISceneSession *_session;
+  BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
   NSInteger _ignoring;
   NSHashTable<UITouch *> *_ignored;  // touches that began meanwhile, until they end
 }
@@ -402,6 +405,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {
+    if (!w.windowScene) w.windowScene = self.simOwnScene;
     [_visible addObject:w];
     [_simScreenLayer addSublayer:w.layer];
   } else {
@@ -454,6 +458,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   NSBundle *b = NSBundle.mainBundle;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
   BOOL scenes = asks || [b objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
+  if (!scenes && !gLaunched) [self simMakeOwnScene];
   NSString *main = scenes ? nil : [b objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:self willFinishLaunchingWithOptions:nil];
@@ -476,7 +481,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
       s.activationState = UISceneActivationStateForegroundActive;
       if ([s.delegate respondsToSelector:@selector(sceneDidBecomeActive:)]) [s.delegate sceneDidBecomeActive:s];
       Tell(UISceneDidActivateNotification, s);
-    } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
+    }
+    if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
       [d applicationDidBecomeActive:self];
     }
     [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:self];
@@ -486,7 +492,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
     if ([s.delegate respondsToSelector:@selector(sceneWillResignActive:)]) [s.delegate sceneWillResignActive:s];
     Tell(UISceneWillDeactivateNotification, s);
     s.activationState = UISceneActivationStateForegroundInactive;
-  } else if ([d respondsToSelector:@selector(applicationWillResignActive:)]) {
+  }
+  if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationWillResignActive:)]) {
     [d applicationWillResignActive:self];
   }
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:self];
@@ -498,6 +505,21 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   w.rootViewController = [board instantiateInitialViewController];
   if ([delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
   return w;
+}
+- (UIWindowScene *)simOwnScene { return _ownScene ? (UIWindowScene *)_session.scene : nil; }
+- (void)simMakeOwnScene {
+  UISceneSession *session = [UISceneSession new];
+  session.role = UIWindowSceneSessionRoleApplication;
+  session.configuration = [UISceneConfiguration configurationWithName:nil sessionRole:session.role];
+  UIScene *scene = [UIWindowScene new];
+  scene.simSession = session;
+  scene.activationState = UISceneActivationStateForegroundInactive;
+  session.scene = scene;
+  _session = session;
+  _ownScene = YES;
+  // Measured on iOS 18.0: both come before the delegate hears of the launch.
+  Tell(UISceneWillConnectNotification, scene);
+  Tell(UISceneWillEnterForegroundNotification, scene);
 }
 - (void)simConnectScene:(id<UIApplicationDelegate>)d {
   UISceneConnectionOptions *o = [UISceneConnectionOptions new];
@@ -549,6 +571,8 @@ static UIInterfaceOrientationMask FromInfo(void) {
        : [o hasSuffix:@"UpsideDown"] ? UIInterfaceOrientationMaskPortraitUpsideDown : UIInterfaceOrientationMaskPortrait;
   return m ?: UIInterfaceOrientationMaskPortrait;
 }
+// Whether Info.plist names all four, or none. Only such an app can be beside others on an iPad.
+BOOL SIMTurnsAllWays(void) { return !NSBundle.mainBundle.infoDictionary[@"UISupportedInterfaceOrientations"] || FromInfo() == UIInterfaceOrientationMaskAll; }
 // What the app allows, by its delegate or Info.plist, and the screen in front.
 static UIInterfaceOrientationMask Allowed(void) {
   UIWindow *w = gApp.keyWindow ?: gApp.windows.firstObject;
