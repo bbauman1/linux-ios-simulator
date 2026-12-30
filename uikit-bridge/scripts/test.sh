@@ -11,7 +11,7 @@ one() {
   "$build/simrewrite" --selectors "$build/selectors.json" --module Test --output "$work" "$t"
   mode=5; case $(basename "$t") in swift6.swift|any-thread.swift) mode=6;; esac
   swiftc -parse-as-library -swift-version $mode -suppress-warnings -enable-experimental-feature SymbolLinkageMarkers -Xfrontend -enable-cross-import-overlays \
-    -I "$lib" -L "$lib" -Xlinker -rpath-link -Xlinker "$LD_LIBRARY_PATH" "$work$t" -o "$work/test"
+    -plugin-path "$lib/plugins" -I "$lib" -L "$lib" -Xlinker -rpath-link -Xlinker "$LD_LIBRARY_PATH" "$work$t" -o "$work/test"
   HOME=$work CFFIXED_USER_HOME=$work timeout 60 "$work/test" || { code=$?; echo "FAILED $(basename "$t"), exit $code"; exit 1; }
 }
 export -f one

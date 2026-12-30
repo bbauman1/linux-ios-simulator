@@ -43,10 +43,31 @@ extension NSObject {
 func opacity(of thing: AnyObject) -> Float? { thing.value(forKey: "opacity") as? Float }
 func made(_ type: AnyClass) -> NSObject? { guard let type = type as? NSObject.Type else { return nil }; return type.init() }
 
+@MainActor var failures = 0
+@MainActor func check(_ ok: Bool, _ what: String) { if !ok { failures += 1; print("FAILED: \(what)") } }
+// UIKit's notifications reach Swift from the start of an app on.
+final class Delegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        var seen: [String] = []
+        for (name, n) in [("visible", UIWindow.didBecomeVisibleNotification), ("hidden", UIWindow.didBecomeHiddenNotification), ("key", UIWindow.didBecomeKeyNotification), ("no key", UIWindow.didResignKeyNotification)] {
+            _ = NotificationCenter.default.addObserver(forName: n, object: nil, queue: nil) { _ in seen.append(name) }
+        }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100)), button = UIButton(frame: CGRect(x: 10, y: 10, width: 20, height: 20)), other = UIWindow(frame: window.frame)
+        window.addSubview(button); button.setTitle("Go", for: .normal)
+        window.makeKeyAndVisible(); other.makeKeyAndVisible(); other.isHidden = true
+        check(seen == ["visible", "key", "visible", "no key", "key", "hidden"], "\(seen)")
+        let found = window.accessibilityHitTest(CGPoint(x: 15, y: 15), event: nil) as? NSObject
+        check(found === button && window.accessibilityHitTest(CGPoint(x: 80, y: 80), event: nil) == nil, "the element at a point: \(found as Any)")
+        let store = WKWebsiteDataStore(forIdentifier: UUID()), settings = WKPreferences()
+        settings.inactiveSchedulingPolicy = .throttle
+        check(store.isPersistent && store.identifier != nil && settings.inactiveSchedulingPolicy == .throttle, "a web data store with a name")
+        print(failures == 0 ? "objc-calls: all passed" : "objc-calls: \(failures) failed")
+        exit(failures == 0 ? 0 : 1)
+    }
+}
+
 @main struct Main {
     @MainActor static func main() {
-        var failures = 0
-        func check(_ ok: Bool, _ what: String) { if !ok { failures += 1; print("FAILED: \(what)") } }
         let screen = Screen()
         screen.perform(Selector(("updateWithName:")), with: "a"); check(screen.last == "name a", screen.last)
         screen.perform(Selector(("updateWithFlag:")), with: true); check(screen.last == "flag true", screen.last)
@@ -68,20 +89,6 @@ func made(_ type: AnyClass) -> NSObject? { guard let type = type as? NSObject.Ty
         let error: any Error = CocoaError(.fileNoSuchFile)
         check(String(format: "%@ %d", error as CVarArg, 3 as CVarArg).hasSuffix(" 3"), "an error in a text")
 
-        var seen: [String] = []
-        for (name, n) in [("visible", UIWindow.didBecomeVisibleNotification), ("hidden", UIWindow.didBecomeHiddenNotification), ("key", UIWindow.didBecomeKeyNotification), ("no key", UIWindow.didResignKeyNotification)] {
-            _ = NotificationCenter.default.addObserver(forName: n, object: nil, queue: nil) { _ in seen.append(name) }
-        }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100)), button = UIButton(frame: CGRect(x: 10, y: 10, width: 20, height: 20)), other = UIWindow(frame: window.frame)
-        window.addSubview(button); button.setTitle("Go", for: .normal)
-        window.makeKeyAndVisible(); other.makeKeyAndVisible(); other.isHidden = true
-        check(seen == ["visible", "key", "visible", "no key", "key", "hidden"], "\(seen)")
-        let found = window.accessibilityHitTest(CGPoint(x: 15, y: 15), event: nil) as? NSObject
-        check(found?.accessibilityTraits.contains(.button) == true && window.accessibilityHitTest(CGPoint(x: 80, y: 80), event: nil) == nil, "the element at a point: \(found as Any)")
-        let store = WKWebsiteDataStore(forIdentifier: UUID()), settings = WKPreferences()
-        settings.inactiveSchedulingPolicy = .throttle
-        check(store.isPersistent && store.identifier != nil && settings.inactiveSchedulingPolicy == .throttle, "a web data store with a name")
-        print(failures == 0 ? "objc-calls: all passed" : "objc-calls: \(failures) failed")
-        exit(failures == 0 ? 0 : 1)
+        UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(Delegate.self))
     }
 }
