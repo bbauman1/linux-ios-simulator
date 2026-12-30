@@ -2350,6 +2350,22 @@ static void TestControls(void) {
   SIMHostAdvance(0);
   NEAR(CGRectGetMaxX(w.frame), 202, 1e-6); NEAR(w.frame.origin.y, 400, 1e-6);
   NEAR(w.bounds.size.width, w.intrinsicContentSize.width + 2, 1e-6);
+  // layoutIfNeeded goes up as long as the views above need layout, and leaves alone what waits beyond one that doesn't.
+  UIView *far = [UIView new], *near = [UIView new], *own = [UIView new]; [far addSubview:near]; [near addSubview:own]; [far layoutIfNeeded];
+  [far setNeedsLayout]; [own setNeedsLayout]; [own layoutIfNeeded];
+  CHECK(far.layer.needsLayout && !own.layer.needsLayout);
+  [near setNeedsLayout]; [own layoutIfNeeded];
+  CHECK(!far.layer.needsLayout && !near.layer.needsLayout);
+  // A view that no constraint mentions keeps its frame, though it takes part in Auto Layout.
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(30, 450, 200, 60)];
+  t.translatesAutoresizingMaskIntoConstraints = NO;
+  UIView *holder = [[UIView alloc] initWithFrame:CGRectMake(0, 20, 300, 600)]; [holder addSubview:t]; [root addSubview:holder];
+  SIMHostAdvance(0);
+  CHECK(CGRectEqualToRect(t.frame, CGRectMake(30, 450, 200, 60)));
+  [t.widthAnchor constraintEqualToConstant:120].active = YES;
+  SIMHostAdvance(0);
+  NEAR(t.bounds.size.width, 120, 1e-6);
+  [holder removeFromSuperview];
 }
 
 // The steps of test-apps/08-motion-uikit/flow.json, and its curves against the recording from Apple's simulator.
