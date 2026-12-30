@@ -301,13 +301,14 @@ UIColor *SIMSelectionColor(UIView *v) {
     UILongPressGestureRecognizer *g = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(simHeld:)];
     g.delegate = (id)self;
     [v addGestureRecognizer:g];
+    _drags = [[SIMTextDrag alloc] initWithView:v menu:self];
   }
   return self;
 }
 - (void)dealloc { UIView *a = _start, *b = _end; [a removeFromSuperview]; [b removeFromSuperview]; }
 - (NSRange)simRange { return _view.selectedTextRange.simRange; }
 - (NSUInteger)simLength { return (NSUInteger)_view.endOfDocument->_at; }
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return _view.canBecomeFirstResponder; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return _view.canBecomeFirstResponder && ![_drags selectionAt:[g locationInView:_view]]; }
 - (void)simHeld:(UIGestureRecognizer *)g {
   UIView<UITextInput> *v = _view;
   if (g.state == UIGestureRecognizerStateBegan && ![v becomeFirstResponder]) return;

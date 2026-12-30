@@ -390,6 +390,37 @@ extern UIColor *SIMSelectionColor(UIView *view);
 /// After a tap: the menu opens if the caret was there already.
 - (void)tapped:(BOOL)sameCaret;
 @end
+@interface UISpringLoadedInteraction (SIMDragging)
+- (BOOL)simHeldAt:(CGPoint)windowPoint time:(NSTimeInterval)now;
+- (void)simLeave;
+@end
+@class UIDragInteraction, UIDropInteraction;
+@protocol UITextDragDelegate, UITextDropDelegate;
+/// Drags the selected text of a text field or text view, and takes text that is dropped.
+@interface SIMTextDrag : NSObject <UIDragInteractionDelegate, UIDropInteractionDelegate>
+- (instancetype)initWithView:(UIView<UITextInput> *)view menu:(SIMTextSelection *)menu;
+/// Whether a held finger there would lift the selection.
+- (BOOL)selectionAt:(CGPoint)point;
+@property(nonatomic, readonly) UIDragInteraction *drag;
+@property(nonatomic, readonly) UIDropInteraction *drop;
+@property(nonatomic, weak) id<UITextDragDelegate> dragDelegate;
+@property(nonatomic, weak) id<UITextDropDelegate> dropDelegate;
+@property(nonatomic, readonly) BOOL dragging, dropping;
+@property(nonatomic) NSInteger options;
+@property(nonatomic, readonly, weak) SIMTextSelection *menu;
+@end
+@interface SIMTextSelection ()
+@property(nonatomic, readonly) SIMTextDrag *drags;
+@end
+@protocol SIMReplacing
+- (BOOL)simReplace:(NSRange)range with:(NSString *)text;
+@end
+@interface UITextView (SIMTextDragging)
+@property(nonatomic, readonly) SIMTextDrag *simTextDrag;
+@end
+@interface UITextField (SIMTextDragging)
+@property(nonatomic, readonly) SIMTextDrag *simTextDrag;
+@end
 /// How much of the screen the keyboard and the view above it take, and how much of a view they cover.
 extern CGFloat SIMKeyboardHeight(void), SIMKeyboardOverlap(UIView *view);
 /// The view is laid out again, animated, when the keyboard comes or goes. An object with simKeyboardChanged gets that instead.

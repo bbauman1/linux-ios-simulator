@@ -97,6 +97,10 @@
 }
 @end
 
+@protocol SIMDragAsking
+- (BOOL)simDragInteraction:(UIDragInteraction *)interaction beginsAt:(CGPoint)point;
+- (void)simDragInteractionStayed:(UIDragInteraction *)interaction;
+@end
 @interface UIDragInteraction () <UIGestureRecognizerDelegate>
 @end
 @interface SIMDragging : NSObject <SIMFrameClient>
@@ -113,6 +117,7 @@ static SIMDragging *gDragging;
 static NSString *const kDragBadge = @"SIMDragBadge";
 
 @implementation SIMDragging {
+  UISpringLoadedInteraction *_spring;
   UIDragInteraction *_from;
   id<UIDragInteractionDelegate> _delegate;
   SIMDropSession *_drop;
@@ -257,6 +262,7 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
 - (void)endDropping:(BOOL)drop {
   if (_done) return;
   _done = YES;
+  [_spring simLeave]; _spring = nil;
   UIDropInteraction *over = _over;
   id<UIDropInteractionDelegate> to = over.delegate;
   UIDropOperation o = drop && _moving ? self.operation : UIDropOperationCancel;
@@ -296,17 +302,27 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
     if (gDragging == self) gDragging = nil;
     for (SIMDragCard *c in self->_cards) [c->ending finish:UIViewAnimatingPositionEnd];
     if (works && [to respondsToSelector:@selector(dropInteraction:concludeDrop:)]) [to dropInteraction:over concludeDrop:self->_drop];
-    if (!self->_moving) return;
+    if (!self->_moving) { if (drop && [self->_delegate respondsToSelector:@selector(simDragInteractionStayed:)]) [(id<SIMDragAsking>)self->_delegate simDragInteractionStayed:self->_from]; return; }
     if (works && [self->_delegate respondsToSelector:@selector(dragInteraction:sessionDidTransferItems:)]) [self->_delegate dragInteraction:self->_from sessionDidTransferItems:self->_session];
     if ([to respondsToSelector:@selector(dropInteraction:sessionDidEnd:)]) [to dropInteraction:over sessionDidEnd:self->_drop];
     if ([self->_delegate respondsToSelector:@selector(dragInteraction:session:didEndWithOperation:)]) [self->_delegate dragInteraction:self->_from session:self->_session didEndWithOperation:o];
   }];
+}
+// Held over something that is spring loaded, that opens.
+- (void)springAt:(NSTimeInterval)now {
+  UISpringLoadedInteraction *found = nil;
+  for (UIView *v = [_session->window hitTest:_session->at withEvent:nil]; v && !found; v = v.superview)
+    for (id i in v.interactions) if ([i isKindOfClass:[UISpringLoadedInteraction class]]) found = i;
+  if (_spring != found) [_spring simLeave];
+  _spring = found;
+  [found simHeldAt:_session->at time:now];
 }
 // Held near an edge of a scroll view, its content moves along.
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
   if (_done) return NO;
   double dt = _last > 0 ? MIN(0.05, now - _last) : 0;
   _last = now;
+  [self springAt:now];
   for (UIView *v = [_session->window hitTest:_session->at withEvent:nil]; v; v = v.superview) {
     UIScrollView *s = (UIScrollView *)v;
     if (![v isKindOfClass:[UIScrollView class]] || !s.scrollEnabled) continue;
@@ -342,6 +358,10 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
   _press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(simPressed:)];
   _press.delegate = self; _press.enabled = _enabled;
   [v addGestureRecognizer:_press];
+}
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+  id<SIMDragAsking> d = (id)_delegate;
+  return ![(id)d respondsToSelector:@selector(simDragInteraction:beginsAt:)] || [d simDragInteraction:self beginsAt:[g locationInView:_view]];
 }
 // A menu may open for the same press; the drag starts if the finger then moves.
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return [NSStringFromClass(o.class) isEqual:@"SIMMenuPress"] || (_allowsSimultaneousRecognitionDuringLift && !_dragging.moving); }

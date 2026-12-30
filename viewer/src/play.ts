@@ -31,11 +31,14 @@ const flow = z.object({
   scenarios: z.array(z.object({ args: z.array(z.string()).default([]), keyboard: z.boolean().optional(), steps: z.array(step) })),
 });
 
+const RTL_ARGS = ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"];
+
 /**
  * "{home}" in the app's command becomes the scenario's own empty folder.
+ * With `rtl` the app runs from right to left, and fixed places are mirrored, as test-apps/scripts/capture.py does.
  * Returns what went wrong, one line for each failed step. A failed step ends its scenario.
  */
-export async function play(file: string, out: string, app: string[], device: Device, dark: boolean, environment: Record<string, string> = {}): Promise<string[]> {
+export async function play(file: string, out: string, app: string[], device: Device, dark: boolean, environment: Record<string, string> = {}, rtl = false): Promise<string[]> {
   const parsed = flow.safeParse(JSON.parse(readFileSync(file, "utf8")));
   if (!parsed.success) return [`Cannot read the script: ${z.prettifyError(parsed.error).replaceAll("\n", " ")}`];
   const { scenarios } = parsed.data;
@@ -45,7 +48,7 @@ export async function play(file: string, out: string, app: string[], device: Dev
   const hasKeys = scenarios.some(({ steps }) => steps.some((s) => s.keys !== undefined));
   for (const [index, { args, steps, keyboard }] of scenarios.entries()) {
     const home = mkdtempSync(join(tmpdir(), "simview-home-"));
-    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...args], device, dark, { SIM_HARDWARE_KEYBOARD: keyboard || hasKeys ? "0" : "1", ...environment, HOME: home, CFFIXED_USER_HOME: home });
+    const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...(rtl ? RTL_ARGS : []), ...args], device, dark, { SIM_HARDWARE_KEYBOARD: keyboard || hasKeys ? "0" : "1", ...environment, HOME: home, CFFIXED_USER_HOME: home });
     let current = "start";
     let clip = "";
     try {
@@ -54,7 +57,7 @@ export async function play(file: string, out: string, app: string[], device: Dev
       for (const s of steps) {
         current = JSON.stringify(s);
         await sim.settle();
-        await perform(sim, s, join(out, `${s.shot}-${dark ? "dark" : "light"}`));
+        await perform(sim, s, join(out, `${s.shot}-${dark ? "dark" : "light"}`), rtl);
         if (dark) continue; // the rest is only for light mode
         if (s.record) {
           clip = s.record;
@@ -118,7 +121,8 @@ async function tapKey(sim: Simulator, character: string): Promise<void> {
   await tap({ label });
 }
 
-async function perform(sim: Simulator, s: z.infer<typeof step>, base: string): Promise<void> {
+async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rtl: boolean): Promise<void> {
+  const at = (x: number, y: number): [number, number] => [rtl ? sim.state.device.width - x : x, y];
   if (s.tap !== undefined || s.tapLabel !== undefined) {
     const { element, frame } = await find(sim, { identifier: s.tap, label: s.tapLabel });
     await press(sim, tapPoint(element, frame), 50);
@@ -127,18 +131,18 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string): P
     const { element, frame } = await find(sim, { identifier: s.longPress });
     await press(sim, tapPoint(element, frame), 1000);
   }
-  if (s.tapAt) await press(sim, s.tapAt, 50);
+  if (s.tapAt) await press(sim, at(...s.tapAt), 50);
   if (s.swipe) {
-    await drag(sim, capturedSwipe([s.swipe[0], s.swipe[1]], [s.swipe[2], s.swipe[3]]));
+    await drag(sim, capturedSwipe(at(s.swipe[0], s.swipe[1]), at(s.swipe[2], s.swipe[3])));
     await sleep(600);  // the capture tool returns about this long after the finger lifts, and lists keep moving meanwhile
   }
   if (s.drag) {
-    const from: [number, number] = [s.drag[0], s.drag[1]];
-    await drag(sim, [...Array.from({ length: 12 }, () => from), ...line(from, [s.drag[2], s.drag[3]], 62).slice(6)]);
+    const from = at(s.drag[0], s.drag[1]);
+    await drag(sim, [...Array.from({ length: 12 }, () => from), ...line(from, at(s.drag[2], s.drag[3]), 62).slice(6)]);
   }
   if (s.swipeLeft !== undefined) {
     const { frame: [x, y, w, h] } = await find(sim, { identifier: s.swipeLeft });
-    await drag(sim, line([x + w * 0.95, y + h / 2], [x + w * 0.05, y + h / 2], 16));
+    await drag(sim, line([x + w * (rtl ? 0.05 : 0.95), y + h / 2], [x + w * (rtl ? 0.95 : 0.05), y + h / 2], 16));
   }
   if (s.type !== undefined) {
     for (const [i, text] of s.type.split("\n").entries()) {

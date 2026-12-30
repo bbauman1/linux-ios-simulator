@@ -392,6 +392,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 }
 - (void)willMoveToWindow:(UIWindow *)w { [super willMoveToWindow:w]; if (!w && _editing) [self resignFirstResponder]; }
 - (BOOL)hasText { return _shown.length > 0; }
+- (SIMTextDrag *)simTextDrag { return _marks.drags; }
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s {
   _marked = NSMakeRange(0, 0);
   id<UITextFieldDelegate> d = self.delegate;

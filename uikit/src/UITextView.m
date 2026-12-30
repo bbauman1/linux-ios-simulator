@@ -302,6 +302,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   if (!d[NSFontAttributeName]) d[NSFontAttributeName] = [UIFont systemFontOfSize:12];
   _typing = d;
 }
+- (SIMTextDrag *)simTextDrag { return _marks.drags; }
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s {
   _marked = NSMakeRange(0, 0);
   id<UITextViewDelegate> d = self.delegate;
