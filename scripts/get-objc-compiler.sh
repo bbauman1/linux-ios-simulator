@@ -33,6 +33,10 @@ if [ ! -e "$root/compiler/overlay/build-uikit.sh" ]; then
     work=$(mktemp -d "$to/new.XXXXXX"); package=${local:-$work/$file}
     if [ -z "$local" ]; then
       curl -fsSL --retry 3 "$releases/$release/$file.sha256" -o "$work/sum" || {
+        newest=$(curl -s -o /dev/null -w '%{redirect_url}' "${releases%/download}/latest/download/install.sh" | sed 's|/install.sh$||; s|.*/||') || newest=
+        if [ "$newest" = "$release" ]; then
+          say "This is the newest tapsim, $release, and it was released without the compiler for Objective-C. A later release may have it again. Until then, only apps that are all Swift work."; exit 1
+        fi
         say "The release $release of tapsim has no compiler for Objective-C, or is no longer there. Install the newest tapsim, which builds your apps anew, and try again:"
         say "  curl -fsSL https://github.com/${TAPSIM_REPO:-bbauman1/tapsim}/releases/latest/download/install.sh | bash"
         say "Apps that are all Swift work without it."; exit 1; }

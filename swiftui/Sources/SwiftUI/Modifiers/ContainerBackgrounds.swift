@@ -29,6 +29,7 @@ private struct ContainerBackgroundKey: PreferenceKey {
 private struct ContainerBackgroundView<Content: View, Background: View>: View {
     let content: Content, placement: ContainerBackgroundPlacement, alignment: Alignment, background: Background
     @State private var latest = LatestBackground()
+    @Environment(\.containerBackgroundsAreCollected) private var collected
     nonisolated init(content: Content, placement: ContainerBackgroundPlacement, alignment: Alignment, background: Background) {
         self.content = content; self.placement = placement; self.alignment = alignment; self.background = background
     }
@@ -37,6 +38,8 @@ private struct ContainerBackgroundView<Content: View, Background: View>: View {
             let latest = latest, placement = placement
             let _ = latest.view.set(AnyView(Color.clear.overlay(alignment: alignment) { background }), transaction: .current)
             content.transformPreference(ContainerBackgroundKey.self) { $0[placement] = latest }
+        } else if collected && placement == .widget {
+            content.preference(key: WidgetBackgroundKey.self, value: AnyView(ZStack(alignment: alignment) { background }))
         } else {
             content.background(alignment: alignment) { background.ignoresSafeArea() }
         }

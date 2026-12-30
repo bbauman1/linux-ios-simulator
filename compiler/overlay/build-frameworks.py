@@ -5,7 +5,7 @@ usage: SWIFTC=path UIKIT_LIB=dir RENDERING=dir overlay/build-frameworks.py OVERL
 Works out the order from the imports, builds four modules at a time (JOBS=n), and goes on past failures: a module that
 fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/frameworks. With module names, it builds those again.
 build-uikit.sh calls it with the word uikit, for the modules that `import UIKit` brings along; they are left out afterwards.
-MACROS=dir says where the plugins with the macros of SwiftData, TipKit and FoundationModels are, if the compiler doesn't have them.
+MACROS=dir says where the plugins with the macros of SwiftData, TipKit, FoundationModels and AppIntents are, if the compiler doesn't have them.
 """
 import concurrent.futures as cf, os, re, shlex, shutil, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here)); fw = root + '/frameworks'
@@ -36,7 +36,10 @@ def cryptokit():
 def security():
     crypto = script('crypto')
     return [*cmap('CSecurity'), cobject('security', 'CSecurity/security.c', '-fvisibility=hidden', '-I', crypto + '/include'), *hide(), crypto + '/libCCryptoBoringSSL.a', '-lstdc++']
-def compression(): modules('Compression'); link = f'{out}/lib/libCompression.so'; os.path.lexists(link) or os.symlink('libswiftCompression.so', link); return ['-import-underlying-module', cobject('compression', 'Compression/compression.c', '-I', fw + '/modules'), '-lz', '-ldl']
+def compression():
+    modules('Compression'); link = f'{out}/lib/libCompression.so'; os.path.lexists(link) or os.symlink('libswiftCompression.so', link)
+    return ['-import-underlying-module', cobject('compression', 'Compression/compression.c', '-I', fw + '/modules'), cobject('blocks', 'Compression/blocks.c', '-fvisibility=hidden', '-Wno-sign-compare'),
+    *(cobject(f, f'Compression/lzfse/{f}.c', '-fvisibility=hidden', '-w') for f in ('lzfse_decode_base', 'lzfse_encode', 'lzfse_encode_base', 'lzfse_fse', 'lzvn_decode_base', 'lzvn_encode_base')), '-lz', '-ldl']
 def network(): return [*cmap('CNetwork'), *(cobject(p, f'CNetwork/{p}.c', '-fvisibility=hidden') for p in ('network', 'tls')), '-ldl']
 def javascript():
     q = script('quickjs')

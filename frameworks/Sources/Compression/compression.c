@@ -1,10 +1,11 @@
 #include <Compression/compression.h>
+#include "blocks.h"
 #include <dlfcn.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <zlib.h>
 
-// zlib is always there. Brotli and LZMA use the system's libraries if they are installed, as they are on Ubuntu; they are looked
+// zlib is always there, and so are LZFSE and LZ4 (blocks.c). Brotli and LZMA use the system's libraries if they are installed, as they are on Ubuntu; they are looked
 // up when first needed, so that building and running apps doesn't depend on them.
 
 typedef struct lzma_internal lzma_internal;
@@ -47,7 +48,8 @@ static int hasLzma(void) {
   return state == 2;
 }
 
-typedef struct { compression_algorithm kind; int decode, ended; z_stream z; void *brotli; Lzma lzma; } State;
+typedef struct { compression_algorithm kind; int decode, ended; z_stream z; void *brotli; Lzma lzma; Blocks blocks; } State;
+static int hasBlocks(compression_algorithm a) { return a == COMPRESSION_LZFSE || a == COMPRESSION_LZ4 || a == COMPRESSION_LZ4_RAW; }
 
 size_t compression_encode_scratch_buffer_size(compression_algorithm a) { (void)a; return 1; }
 size_t compression_decode_scratch_buffer_size(compression_algorithm a) { (void)a; return 1; }
@@ -65,6 +67,8 @@ static int start(State *st) {
     case COMPRESSION_LZMA:
       if (!hasLzma()) return 0;
       return (st->decode ? lib.lzmaDecoder(&st->lzma, UINT64_MAX, 0) : lib.lzmaEncoder(&st->lzma, 6, 0)) == 0;  // Apple documents level 6
+    case COMPRESSION_LZFSE: case COMPRESSION_LZ4: case COMPRESSION_LZ4_RAW:
+      st->blocks.kind = st->kind == COMPRESSION_LZFSE ? BLOCKS_LZFSE : st->kind == COMPRESSION_LZ4 ? BLOCKS_LZ4 : BLOCKS_LZ4_RAW; st->blocks.decode = st->decode; return 1;
     default: return 0;
   }
 }
@@ -81,6 +85,7 @@ compression_status compression_stream_init(compression_stream *s, compression_st
 
 // One step: -1 is an error, 1 the end, and 0 neither.
 static int step(State *st, const uint8_t **in, size_t *in_size, uint8_t **out, size_t *out_size, int last) {
+  if (hasBlocks(st->kind)) return blocks_step(&st->blocks, in, in_size, out, out_size, last);
   if (st->kind == COMPRESSION_BROTLI) {
     if (st->decode) { int r = lib.decode(st->brotli, in_size, in, out_size, out, NULL); return r == 0 ? -1 : r == 1; }
     if (!lib.encode(st->brotli, last ? 2 : 0, in_size, in, out_size, out, NULL)) return -1;
@@ -122,6 +127,7 @@ compression_status compression_stream_destroy(compression_stream *s) {
   if (!st) return COMPRESSION_STATUS_ERROR;
   if (st->kind == COMPRESSION_BROTLI) { if (st->decode) lib.freeDecoder(st->brotli); else lib.freeEncoder(st->brotli); }
   else if (st->kind == COMPRESSION_LZMA) lib.lzmaEnd(&st->lzma);
+  else if (hasBlocks(st->kind)) blocks_free(&st->blocks);
   else if (st->decode) inflateEnd(&st->z); else deflateEnd(&st->z);
   free(st);
   s->state = NULL;

@@ -732,7 +732,14 @@ extern CGFloat SIMStatusBarHeight(void);  // as apps are told; a little less tha
 extern BOOL SIMHeldSideways(void);
 extern void SIMTurnIfNeeded(void);
 extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
+/// Whether the app has a wide window on an iPad. In a narrow one it looks as it does on an iPhone.
 extern BOOL SIMIsPad(void);
+extern BOOL SIMOnPad(void);
+/// What the app has of the screen. Its windows start in the corner of it.
+extern CGRect SIMWindowBounds(void);
+/// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.
+extern void SIMAdaptPresentations(UIViewController *_Nullable below);
+extern void SIMUnshrink(UIViewController *_Nullable below);
 extern UIInterfaceOrientation SIMOrientation(void);
 extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);
 
@@ -752,6 +759,8 @@ extern void SIMApplyAppearance(id object, UIResponder *container);
 @property(nonatomic, readonly) NSDictionary<NSString *, id> *simValues;
 @end
 @interface UIViewController (SIMTraits)
+/// Before traitCollectionDidChange, for UIKit's own containers: apps may override that one without calling super.
+- (void)simWidthClassChanged;
 - (void)simUpdateTraits;
 @end
 // The letters down the side of a plain table or of a collection view.

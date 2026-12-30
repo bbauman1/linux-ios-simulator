@@ -8,7 +8,8 @@ open class SCNAction: NSObject, NSCopying {
   indirect enum Kind {
     case now((SCNNode) -> Void)
     /// Called once when it starts, then with the progress from 0 to 1.
-    case over((SCNNode) -> (Float) -> Void)
+    /// The second part gets the node again, because keeping it would keep it alive.
+    case over((SCNNode) -> (SCNNode, Float) -> Void)
     case sequence([SCNAction]), group([SCNAction]), times(SCNAction, Int?)
   }
   let kind: Kind
@@ -34,14 +35,14 @@ open class SCNAction: NSObject, NSCopying {
 
   /// A change by an amount, so that several can run at once.
   private static func by(_ d: TimeInterval, _ change: @escaping (SCNNode, Float) -> Void, back: @escaping () -> SCNAction) -> SCNAction {
-    SCNAction(.over { node in var last: Float = 0; return { change(node, $0 - last); last = $0 } }, d, back: back)
+    SCNAction(.over { _ in var last: Float = 0; return { change($0, $1 - last); last = $1 } }, d, back: back)
   }
   public class func move(by delta: SCNVector3, duration: TimeInterval) -> SCNAction {
     by(duration, { $0.simdPosition += SIMD3(delta) * $1 }) { move(by: SCNVector3(-SIMD3<Float>(delta)), duration: duration) }
   }
   public class func moveBy(x: CGFloat, y: CGFloat, z: CGFloat, duration: TimeInterval) -> SCNAction { move(by: SCNVector3(x, y, z), duration: duration) }
   public class func move(to place: SCNVector3, duration: TimeInterval) -> SCNAction {
-    SCNAction(.over { node in let from = node.simdPosition; return { node.simdPosition = from + (SIMD3(place) - from) * $0 } }, duration)
+    SCNAction(.over { node in let from = node.simdPosition; return { $0.simdPosition = from + (SIMD3(place) - from) * $1 } }, duration)
   }
   public class func rotateBy(x: CGFloat, y: CGFloat, z: CGFloat, duration: TimeInterval) -> SCNAction {
     let d = SIMD3(Float(x), Float(y), Float(z)), angle = simd_length(d)
@@ -54,21 +55,21 @@ open class SCNAction: NSObject, NSCopying {
   public class func rotateTo(x: CGFloat, y: CGFloat, z: CGFloat, duration: TimeInterval, usesShortestUnitArc short: Bool) -> SCNAction {
     let to = SIMD3(Float(x), Float(y), Float(z))
     return SCNAction(.over { node in
-      if short { let from = node.simdOrientation, end = turn(euler: to); return { node.simdOrientation = simd_slerp(from, end, $0) } }
-      let from = node.simdEulerAngles; return { node.simdEulerAngles = from + (to - from) * $0 }
+      if short { let from = node.simdOrientation, end = turn(euler: to); return { $0.simdOrientation = simd_slerp(from, end, $1) } }
+      let from = node.simdEulerAngles; return { $0.simdEulerAngles = from + (to - from) * $1 }
     }, duration)
   }
   public class func rotate(toAxisAngle to: SCNVector4, duration: TimeInterval) -> SCNAction {
-    SCNAction(.over { node in let from = node.simdOrientation, end = turn(to.w, SIMD3(to.x, to.y, to.z)); return { node.simdOrientation = simd_slerp(from, end, $0) } }, duration)
+    SCNAction(.over { node in let from = node.simdOrientation, end = turn(to.w, SIMD3(to.x, to.y, to.z)); return { $0.simdOrientation = simd_slerp(from, end, $1) } }, duration)
   }
   public class func scale(by scale: CGFloat, duration: TimeInterval) -> SCNAction {
-    SCNAction(.over { node in let from = node.simdScale; return { node.simdScale = from * (1 + (Float(scale) - 1) * $0) } }, duration) { self.scale(by: 1 / scale, duration: duration) }
+    SCNAction(.over { node in let from = node.simdScale; return { $0.simdScale = from * (1 + (Float(scale) - 1) * $1) } }, duration) { self.scale(by: 1 / scale, duration: duration) }
   }
   public class func scale(to scale: CGFloat, duration: TimeInterval) -> SCNAction {
-    SCNAction(.over { node in let from = node.simdScale; return { node.simdScale = from + (SIMD3(repeating: Float(scale)) - from) * $0 } }, duration)
+    SCNAction(.over { node in let from = node.simdScale; return { $0.simdScale = from + (SIMD3(repeating: Float(scale)) - from) * $1 } }, duration)
   }
   public class func fadeOpacity(to opacity: CGFloat, duration: TimeInterval) -> SCNAction {
-    SCNAction(.over { node in let from = node.opacity; return { node.opacity = from + (opacity - from) * CGFloat($0) } }, duration)
+    SCNAction(.over { node in let from = node.opacity; return { $0.opacity = from + (opacity - from) * CGFloat($1) } }, duration)
   }
   public class func fadeOpacity(by delta: CGFloat, duration: TimeInterval) -> SCNAction { by(duration, { $0.opacity += delta * CGFloat($1) }) { fadeOpacity(by: -delta, duration: duration) } }
   public class func fadeIn(duration: TimeInterval) -> SCNAction { SCNAction(fadeOpacity(to: 1, duration: duration).kind, duration) { fadeOut(duration: duration) } }
@@ -76,11 +77,11 @@ open class SCNAction: NSObject, NSCopying {
   public class func hide() -> SCNAction { SCNAction(.now { $0.isHidden = true }, 0) { unhide() } }
   public class func unhide() -> SCNAction { SCNAction(.now { $0.isHidden = false }, 0) { hide() } }
   public class func removeFromParentNode() -> SCNAction { SCNAction(.now { $0.removeFromParentNode() }, 0) }
-  public class func wait(duration: TimeInterval) -> SCNAction { SCNAction(.over { _ in { _ in } }, duration) }
+  public class func wait(duration: TimeInterval) -> SCNAction { SCNAction(.over { _ in { _, _ in } }, duration) }
   public class func wait(duration: TimeInterval, withRange range: TimeInterval) -> SCNAction { wait(duration: max(0, duration + .random(in: -range / 2...max(range / 2, -range / 2)))) }
   public class func run(_ block: @escaping (SCNNode) -> Void) -> SCNAction { SCNAction(.now(block), 0) }
   public class func run(_ block: @escaping (SCNNode) -> Void, queue: DispatchQueue) -> SCNAction { SCNAction(.now { node in queue.async { block(node) } }, 0) }
-  public class func customAction(duration: TimeInterval, action: @escaping (SCNNode, CGFloat) -> Void) -> SCNAction { SCNAction(.over { node in { action(node, CGFloat(Double($0) * duration)) } }, duration) }
+  public class func customAction(duration: TimeInterval, action: @escaping (SCNNode, CGFloat) -> Void) -> SCNAction { SCNAction(.over { _ in { action($0, CGFloat(Double($1) * duration)) } }, duration) }
   public class func sequence(_ all: [SCNAction]) -> SCNAction { SCNAction(.sequence(all), all.reduce(0) { $0 + $1.duration / Double(max($1.speed, 1e-9)) }) }
   public class func group(_ all: [SCNAction]) -> SCNAction { SCNAction(.group(all), all.map { $0.duration / Double(max($0.speed, 1e-9)) }.max() ?? 0) }
   public class func `repeat`(_ action: SCNAction, count: Int) -> SCNAction { SCNAction(.times(action, count), action.duration * Double(count)) }
@@ -137,11 +138,11 @@ extension SCNNode {
 
 /// An action on its way in one node.
 final class Running {
-  private let action: SCNAction, node: SCNNode
-  private var time = 0.0, apply: ((Float) -> Void)?, parts: [Running?] = [], at = 0, started = false
-  init(_ action: SCNAction, _ node: SCNNode) { (self.action, self.node) = (action, node) }
+  private let action: SCNAction
+  private var time = 0.0, apply: ((SCNNode, Float) -> Void)?, parts: [Running?] = [], at = 0, started = false
+  init(_ action: SCNAction) { self.action = action }
   /// Goes on by some seconds. Returns those that are left when it is done, or nil when it isn't.
-  func step(_ seconds: Double) -> Double? {
+  func step(_ seconds: Double, _ node: SCNNode) -> Double? {
     let speed = Double(action.speed), seconds = seconds * speed
     func rest(_ s: Double) -> Double { speed > 0 ? s / speed : 0 }
     switch action.kind {
@@ -149,25 +150,25 @@ final class Running {
     case .over(let start):
       if apply == nil { apply = start(node) }
       time += seconds
-      guard time < action.duration else { apply!(action.ease(1)); return rest(time - action.duration) }
-      apply!(action.ease(Float(time / action.duration))); return nil
+      guard time < action.duration else { apply!(node, action.ease(1)); return rest(time - action.duration) }
+      apply!(node, action.ease(Float(time / action.duration))); return nil
     case .sequence(let all):
       var left = seconds
       while at < all.count {
-        if parts.isEmpty { parts = [Running(all[at], node)] }
-        guard let more = parts[0]!.step(left) else { return nil }
+        if parts.isEmpty { parts = [Running(all[at])] }
+        guard let more = parts[0]!.step(left, node) else { return nil }
         left = more; parts = []; at += 1
       }
       return rest(left)
     case .group(let all):
-      if !started { started = true; parts = all.map { Running($0, node) }; time = .infinity }
-      for i in parts.indices { if let part = parts[i], let left = part.step(seconds) { parts[i] = nil; time = min(time, left) } else if parts[i] == nil { time = min(time, seconds) } }
+      if !started { started = true; parts = all.map { Running($0) }; time = .infinity }
+      for i in parts.indices { if let part = parts[i], let left = part.step(seconds, node) { parts[i] = nil; time = min(time, left) } else if parts[i] == nil { time = min(time, seconds) } }
       return parts.allSatisfy { $0 == nil } ? rest(time == .infinity ? seconds : time) : nil
     case .times(let one, let count):
       var left = seconds, rounds = 0
       while count.map({ at < $0 }) ?? true {
-        if parts.isEmpty { parts = [Running(one, node)] }
-        guard let more = parts[0]!.step(left) else { return nil }
+        if parts.isEmpty { parts = [Running(one)] }
+        guard let more = parts[0]!.step(left, node) else { return nil }
         // An endless action that takes no time runs once in a frame.
         rounds = more == left ? rounds + 1 : 0; left = more; parts = []; at += 1
         if count == nil, rounds > 0 { return nil }
