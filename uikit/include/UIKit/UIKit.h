@@ -90,3 +90,5 @@
 #import <UIKit/UISystemExtras.h>
 #import <UIKit/UIPasteControl.h>
 #import <UIKit/UIFontPickerViewController.h>
+#import <UIKit/UIGraphicsPDF.h>
+#import <UIKit/NSTextLayoutManager.h>
