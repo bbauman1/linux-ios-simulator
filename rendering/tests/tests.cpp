@@ -2149,6 +2149,39 @@ static void backdrop_places() {
     CHECK(at(25, 120) == 0 || at(25, 120) == 255); CHECK(at(125, 40) == 0 || at(125, 40) == 255);
     sr_release(root);
 }
+// A page slides with its wallpaper, a small picture stretched over the screen, which also shows in other parts of the page. One copy
+// of it serves all frames, on whole pixels, so every frame shows the same wallpaper.
+static void sliding_wallpaper() {
+    std::vector<uint8_t> rgba(18 * 40 * 4);
+    for (int y = 0; y < 40; y++) for (int x = 0; x < 18; x++) {
+        uint8_t *p = &rgba[(y * 18 + x) * 4];
+        p[0] = (uint8_t)(x * 14), p[1] = (uint8_t)(y * 6), p[2] = (uint8_t)((x * 7 + y * 5) % 256), p[3] = 255;
+    }
+    SrImage *i = sr_image_create_rgba(rgba.data(), 18, 40, 18 * 4, true, 1);
+    SrLayer *root = box({{0, 0}, {400, 800}}, {1, 1, 1, 1}), *page = box({{0, 0}, {400, 800}}, none, root);
+    for (int k = 0; k < 2; k++) {
+        SrLayer *part = box({{0, k * 400.}, {400, 400}}, none, page), *l = box({{0, k * -400.}, {400, 800}}, none, part);
+        sr_layer_set_number(part, SR_MASKS_TO_BOUNDS, 1);
+        sr_layer_set_image(l, i);
+    }
+    SrSurface *s = sr_surface_create(400, 800, 2);
+    // The offset in pixels of a frame is never a whole number. The picture must be that of the nearest one.
+    auto frame = [&](int k, double pixels) {
+        const double at[2] = {200 + pixels / 2, 400};
+        sr_layer_set(page, SR_POSITION, at, 2);
+        sr_surface_render(s, root, k, {1, 1, 1, 1});
+        SrImage *copy = sr_surface_copy_image(s);
+        Pixels p = read(copy);
+        sr_release(copy);
+        return p;
+    };
+    for (int k = 0; k < 4; k++) frame(k, 90.3 - k * 10.17);
+    const Pixels a = frame(4, 40.31), b = frame(5, 20.27);
+    int off = 0;
+    for (int y = 0; y < 1600; y += 7) for (int x = 60; x < 700; x += 3) for (int c = 0; c < 3; c++) off += a.at(x + 20, y)[c] != b.at(x, y)[c];
+    CHECK(off == 0);
+    sr_release(s); sr_release(root); sr_release(i);
+}
 static void moving_photos() {
     // While a photo moves, copies at quarters of a pixel are drawn. Once it rests, it looks as if it had never moved.
     std::vector<uint8_t> rgba(512 * 512 * 4);
@@ -4210,6 +4243,7 @@ int main() {
     erasing();
     backdrop_places();
     moving_photos();
+    sliding_wallpaper();
     rounded_font();
     still_gradients();
     copies_of_layers();
