@@ -183,6 +183,7 @@ public final class NibCompiler {
                     warn("<\(child.name)> in <\(element.name)> is not supported")
                     continue
                 }
+                if key == "customSize" { continue }  // How large Interface Builder draws a cell
                 if let value = value(child, key: key, id: id) {
                     properties[key == "fontDescription" ? "font" : key] = value
                 } else if NibSchema.elements[child.name] != nil {

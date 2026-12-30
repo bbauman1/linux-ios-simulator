@@ -395,10 +395,11 @@ struct Raster {
     const TMFunction *f = d.fragment;
     float dx = x + .5f - t.originX, dy = y + .5f - t.originY;
     bool early = f && !f->writesDepth;
-    // No stencil, and the shader leaves the depth alone: all of the row at once
-    const bool simple = !(d.tests && d.stencil[0]) && !(f && f->writesDepth) && (!d.depth[0] || d.depthPixel == 4);
-    float z[TMSamples][Most];
     const TMStencil &stencil = t.front ? d.front : d.back;
+    // The shader leaves the depth alone, and a failed test changes no stencil: all of the row at once
+    const bool stenciled = d.tests && d.stencil[0];
+    const bool simple = !(stenciled && (stencil.fail || stencil.depthFail)) && !(f && f->writesDepth) && (!d.depth[0] || d.depthPixel == 4 || d.depthPixel == 8);
+    float z[TMSamples][Most];
     const uint32_t reference = t.front ? d.reference : d.backReference;
     auto at = [&](int i, uint32_t s) {
       float ox = 0, oy = 0;
@@ -422,7 +423,9 @@ struct Raster {
     if (simple) {
       if (d.samples > 1) memset(pass, 0, n);
       for (uint32_t k = 0; k < d.samples; k++) {
-        const float *old = d.depth[k] ? (const float *)depth(k) + x : nullptr;
+        const float *old = d.depth[k] ? (const float *)(depth(k) + (size_t)x * d.depthPixel) : nullptr;
+        float apart[Most];
+        if (old && d.depthPixel == 8) { for (int i = 0; i < n; i++) apart[i] = old[i * 2]; old = apart; }  // the stencil lies between
         if (old && (d.depthCompare != 7 || d.depthWrites)) {
           float ox = 0, oy = 0;
           if (d.samples > 1) { const int16_t *p = Places[__builtin_ctz(d.samples)][k]; ox = p[0] / 256.f - .5f, oy = p[1] / 256.f - .5f; }
@@ -440,6 +443,21 @@ struct Raster {
           case 5: PassDepth(to, in, z[k], old, n, [](float a, float b) { return a != b; }); break;
           case 6: PassDepth(to, in, z[k], old, n, [](float a, float b) { return a >= b; }); break;
           default: __builtin_memcpy(to, in, n);
+        }
+        if (stenciled && d.stencil[k]) {
+          const uint8_t *p = stencils(k) + (size_t)x * d.stencilPixel, want = reference & stencil.read;
+          uint8_t have[Most];
+          for (int i = 0; i < n; i++) have[i] = p[i * d.stencilPixel] & stencil.read;
+          auto keep = [&](auto passes) { for (int i = 0; i < n; i++) to[i] = passes(want, have[i]) ? to[i] : 0; };
+          switch (stencil.compare) {
+            case 0: memset(to, 0, n); break;
+            case 1: keep([](uint8_t a, uint8_t b) { return a < b; }); break;
+            case 2: keep([](uint8_t a, uint8_t b) { return a == b; }); break;
+            case 3: keep([](uint8_t a, uint8_t b) { return a <= b; }); break;
+            case 4: keep([](uint8_t a, uint8_t b) { return a > b; }); break;
+            case 5: keep([](uint8_t a, uint8_t b) { return a != b; }); break;
+            case 6: keep([](uint8_t a, uint8_t b) { return a >= b; }); break;
+          }
         }
         if (d.samples > 1) for (int i = 0; i < n; i++) pass[i] |= one[i] << k;
       }
@@ -467,7 +485,15 @@ struct Raster {
     }
     bool depthWrites = d.depth[0] && d.depthWrites;
     if (simple) {
-      if (depthWrites) for (uint32_t k = 0; k < d.samples; k++) { float *p = (float *)depth(k) + x; for (int i = 0; i < n; i++) p[i] = live[i] && (pass[i] >> k & 1) ? z[k][i] : p[i]; }
+      if (depthWrites) for (uint32_t k = 0; k < d.samples; k++) {
+        float *p = (float *)(depth(k) + (size_t)x * d.depthPixel);
+        if (d.depthPixel == 4) for (int i = 0; i < n; i++) p[i] = live[i] && (pass[i] >> k & 1) ? z[k][i] : p[i];
+        else for (int i = 0; i < n; i++) p[i * 2] = live[i] && (pass[i] >> k & 1) ? z[k][i] : p[i * 2];
+      }
+      if (stenciled && stencil.pass && stencil.write) for (uint32_t k = 0; k < d.samples; k++) if (d.stencil[k]) {
+        uint8_t *p = stencils(k) + (size_t)x * d.stencilPixel;
+        for (int i = 0; i < n; i++, p += d.stencilPixel) if (live[i] && pass[i] >> k & 1) *p = (uint8_t)((*p & ~stencil.write) | (Operate(stencil.pass, *p, (uint8_t)reference) & stencil.write));
+      }
     } else if (d.tests || depthWrites || (f && f->writesDepth))
       for (uint32_t s = 0; s < d.samples; s++) for (int i = 0; i < n; i++) {
         if (!live[i] || !(pass[i] >> s & 1)) continue;
