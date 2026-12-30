@@ -84,6 +84,9 @@ import Foundation
         // Springs take a while to come to rest. What they still change here is less than one step of a pixel's 255.
         guard node.opacity > 0.0019 else { return }
         var node = node.collectingGlass(), spread = outer
+        let ground = self.ground
+        defer { self.ground = ground }
+        if let dark = node.glassBelow { self.ground = dark }
         if node.blurRadius < 0.03 { node.blurRadius = 0 }
         // Interactive glass has one for growing under a finger.
         node.transforms.removeAll { if case .scale(let x, let y, _) = $0 { x == 1 && y == 1 } else { false } }
@@ -108,6 +111,7 @@ import Foundation
             }
             if let layers = begin(spread, &node, context) {
                 node.frame.origin = .zero
+                if layers > 0 { (self.ground, node.glassBelow) = (nil, nil) }
                 draw(node, context)
                 for _ in 0..<layers { sr_context_end_layer(context) }
                 return
@@ -185,6 +189,22 @@ import Foundation
         withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
         sr_context_restore(context)
     }
+    /// Whether the glass that is being drawn on is dark. Nil where there is none, or where a layer hides it.
+    private var ground: Bool?
+    /// Draws something in a system color so that the glass below changes it.
+    private func onGlass(_ paint: Paint?, _ area: CGRect, _ context: OpaquePointer, _ content: () -> Void) {
+        guard let dark = ground, paint?.followsGlass == true else { return content() }
+        sr_context_save(context)
+        // The blend takes a layer as large as the clip.
+        sr_context_clip_rect(context, SrRect(area))
+        sr_context_set_blend_mode(context, dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
+        sr_context_begin_layer(context)
+        ground = nil  // the layer hides it
+        content()
+        ground = dark
+        sr_context_end_layer(context)
+        sr_context_restore(context)
+    }
     private func drawContent(_ node: RenderNode, _ context: OpaquePointer) {
         var node = node
         if node.glassBlend?.isPanelShadow == true, node.opacity < 1 {
@@ -253,12 +273,21 @@ import Foundation
             if let rect = clip.plainRect { sr_context_clip_rect(context, SrRect(rect)) }
             else { withPath(clip) { sr_context_clip_path(context, $0, node.clipsEvenOdd) } }
         }
+        let below = ground
+        defer { ground = below }
+        if layers > 0 { ground = nil }
         switch node.content {
         case .group: break
-        case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
+        case .shape(let path, let paint, let drawing):
+            let line = drawing.stroke.map { $0.lineWidth * max(1, $0.miterLimit) } ?? 0
+            // On glass, gradients blend as they do on text.
+            let paint = ground == nil ? paint : paint.perceptual
+            onGlass(paint, path.boundingRect.insetBy(dx: -line - 1, dy: -line - 1), context) { draw(path, paint, drawing, size: node.frame.size, context) }
         case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string):
-            text.draw(string, size: node.frame.size, in: context) { cover($0, node.frame.size, context, $1) } drawImage: { [self] image, rect in
+            text.draw(string, size: node.frame.size, in: context, onGlass: ground != nil) { [self] paint, content in
+                if paint.isSolid { onGlass(paint, CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -20, dy: -20), context, content) } else { cover(paint, node.frame.size, context, content) }
+            } drawImage: { [self] image, rect in
                 sr_context_save(context)
                 sr_context_translate(context, Double(rect.minX), Double(rect.minY))
                 draw(image.source, image.drawing, CGRect(origin: .zero, size: rect.size), context)
@@ -380,6 +409,7 @@ import Foundation
     private func hasMaterial(_ node: RenderNode) -> Bool {
         guard node.opacity > 0 else { return false }
         if case .shape(_, .material, _) = node.content { return true }
+        if ground != nil, node.drawsWithGlass { return true }
         if node.glassBlend != nil { return true }
         if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
@@ -410,10 +440,13 @@ import Foundation
         case .matrix(let m): (matrix, anchor) = ([m[0], m[1], 0, m[2], m[3], m[4], 0, m[5], 0, 0, 1, 0, m[6], m[7], 0, m[8]], .topLeading)
         default: return
         }
-        let bounds = SrRect(CGRect(origin: .zero, size: node.frame.size))
-        let recorder = sr_context_create_recording_rect(bounds)!
+        // Strokes, shadows and moved parts reach over the edge of the frame.
+        let around = max(node.frame.width, node.frame.height) + 100
+        let area = CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -around, dy: -around)
+        let recorder = sr_context_create_recording_rect(SrRect(area))!
         var plain = node
         plain.transforms = rest
+        ground = nil
         plain.frame.origin = .zero
         draw(plain, recorder)
         let picture = sr_context_finish_recording(recorder)
@@ -421,10 +454,10 @@ import Foundation
         let layer = sr_layer_create(SR_LAYER_PLAIN)!, container = sr_layer_create(SR_LAYER_PLAIN)!
         defer { [picture, layer, container].forEach { sr_release(UnsafeMutableRawPointer($0)) } }
         func set(_ layer: OpaquePointer, _ property: SrLayerProperty, _ values: [Double]) { sr_layer_set(layer, property, values, Int32(values.count)) }
-        let box = [0, 0, Double(node.frame.width), Double(node.frame.height)]
-        set(container, SR_BOUNDS, box)
-        set(layer, SR_BOUNDS, box)
-        set(layer, SR_ANCHOR_POINT, [Double(anchor.x), Double(anchor.y)])
+        set(container, SR_BOUNDS, [0, 0, Double(node.frame.width), Double(node.frame.height)])
+        // A layer cuts its picture off at its bounds. The anchor stays at the same place of the frame.
+        set(layer, SR_BOUNDS, [area.minX, area.minY, area.width, area.height].map { Double($0) })
+        set(layer, SR_ANCHOR_POINT, [Double((node.frame.width * anchor.x + around) / area.width), Double((node.frame.height * anchor.y + around) / area.height)])
         set(layer, SR_POSITION, [Double(node.frame.width * anchor.x), Double(node.frame.height * anchor.y)])
         set(layer, SR_TRANSFORM, matrix)
         sr_layer_set_picture(layer, picture)
@@ -663,6 +696,9 @@ import Foundation
                 sr_context_restore(context)
             }
         }
+        if ground != nil, drawing.layers.isEmpty, drawing.tint?.followsGlass == true {
+            return onGlass(drawing.tint, rect.insetBy(dx: -rect.width / 4 - 4, dy: -rect.height / 4 - 4), context) { draw(source, drawing, rect, context) }
+        }
         func show(_ image: OpaquePointer) {
             sr_context_set_image_filter(context, SR_FILTER_BILINEAR)
             if let tint = drawing.tint {
@@ -679,7 +715,7 @@ import Foundation
             // Shown at the screen's scale. Cap insets of such images count in pixels.
             if let image = EngineImage.of(pixels) { show(image) }
         case .named(let name):
-            guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
+            guard let image = assets.image(name) else { return }
             show(image)
         case .system(let request) where !drawing.effectsNow.isEmpty: drawMoving(request, drawing, rect, context)
         case .system(let request) where CustomSymbol.variant(request) != nil:
@@ -845,15 +881,6 @@ import Foundation
         } else if width > 0, symbol.height > 0 {
             sr_context_scale(context, Double(size.width) / width, Double(size.height) / symbol.height)
             sr_context_translate(context, -room.left, 0)
-        }
-    }
-    /// Stands in for missing images.
-    private func placeholder(_ rect: CGRect, _ tint: Paint?, _ context: OpaquePointer) {
-        let inset = min(rect.width, rect.height) * 0.12
-        withPath(Path(roundedRect: rect.insetBy(dx: inset, dy: inset), cornerRadius: inset * 1.5, style: .circular)) {
-            sr_context_set_stroke_color(context, tint?.averageColor ?? SrColor(r: 0.5, g: 0.5, b: 0.5, a: 1))
-            sr_context_set_line_width(context, 1.5)
-            sr_context_draw_path(context, $0, UInt32(SR_DRAW_STROKE))
         }
     }
 }
@@ -1023,4 +1050,15 @@ private final class EngineImage {
     }
     deinit { sr_release(image.map { UnsafeMutableRawPointer($0) }) }
     static func of(_ pixels: PixelImage) -> OpaquePointer? { pixels.made.value { EngineImage(pixels) }.image }
+}
+private extension RenderNode {
+    /// Whether the glass below changes the color of this very thing.
+    var drawsWithGlass: Bool {
+        switch content {
+        case .shape(_, let paint, _): paint.followsGlass
+        case .text(let text): text.runs.contains { $0.shownPaint?.followsGlass == true }
+        case .image(_, let drawing): drawing.layers.isEmpty && drawing.tint?.followsGlass == true
+        default: false
+        }
+    }
 }

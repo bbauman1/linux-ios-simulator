@@ -3,10 +3,10 @@
 #import "CALayerPrivate.h"
 #import <simstatusbar.h>
 
-@interface _UIStatusBarLayer : CALayer { @public BOOL _light; }
+@interface _UIStatusBarLayer : CALayer { @public int _look; }  // a SimBarLook
 @end
 @implementation _UIStatusBarLayer
-- (void)drawInContext:(CGContextRef)c { sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMScreenSafeArea().top, SIMSystemVersion(), _light); }
+- (void)drawInContext:(CGContextRef)c { sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMScreenSafeArea().top, SIMSystemVersion(), _look); }
 @end
 
 @interface _UIHomeIndicatorLayer : CALayer { @public BOOL _light; }
@@ -109,9 +109,9 @@ static BOOL PagesChanged(void) {
   memcpy(gSeen, now, sizeof now);
   return YES;
 }
-static void Show(BOOL light) {
-  if (gBar->_light == light) return;
-  gBar->_light = light;
+static void Show(int look) {
+  if (gBar->_look == look) return;
+  gBar->_look = look;
   [gBar setNeedsDisplay];
 }
 static UIViewController *PageThatHides(void) { return SIMStatusBarPage(UIApplication.sharedApplication.keyWindow, @selector(childViewControllerForStatusBarHidden)); }
@@ -151,7 +151,7 @@ void SIMUpdateStatusBar(CALayer *screen) {
   BOOL side = !SIMIsPad() && screen.bounds.size.width > screen.bounds.size.height;
   SetAway(gHidden || side, side);
   gHome.hidden = gHomeAway;
-  if (gStyle != UIStatusBarStyleDefault) Show(gStyle == UIStatusBarStyleLightContent);
+  if (gStyle != UIStatusBarStyleDefault) Show(gStyle == UIStatusBarStyleLightContent ? SIM_BAR_LIGHT : SIM_BAR_DARK);
 }
 /// After it is drawn: whether the bar has to change for the page that turned out to be under it.
 BOOL SIMStatusBarFollows(const void *pixels, int64_t row) {
@@ -160,8 +160,8 @@ BOOL SIMStatusBarFollows(const void *pixels, int64_t row) {
   CGSize size = gBar.superlayer.bounds.size;
   double scale = UIScreen.mainScreen.scale;
   if (!gBar.hidden && gStyle == UIStatusBarStyleDefault) {
-    BOOL light = sim_status_bar_wants_light(pixels, row, scale, size.width, MAX(SIMScreenSafeArea().top, 20), gBar->_light);
-    if (light != gBar->_light) { Show(light); changed = YES; }
+    int look = sim_status_bar_wants_light(pixels, row, scale, size.width, MAX(SIMScreenSafeArea().top, 20), SIMSystemVersion(), gBar->_look);
+    if (look != gBar->_look) { Show(look); changed = YES; }
   }
   if (!gHome.hidden && SIMSystemVersion() < 27 && SIMScreenSafeArea().bottom > 0) {
     BOOL light = sim_home_indicator_wants_light(pixels, row, scale, size.width, size.height, gHome->_light);
@@ -179,5 +179,5 @@ CGPoint SIMHostStatusBarMove(void) {
   CALayer *now = gBar.presentationLayer ?: gBar;
   return CGPointMake(gBar.hidden ? 0 : now.opacity, now.transform.m42);
 }
-/// For tests: hidden, dark or light.
-NSString *SIMHostStatusBar(void) { return !gBar || gAway ? @"hidden" : gBar->_light ? @"light" : @"dark"; }
+/// For tests: hidden, dark, light, or split where the two sides differ.
+NSString *SIMHostStatusBar(void) { return !gBar || gAway ? @"hidden" : gBar->_look == SIM_BAR_LIGHT ? @"light" : gBar->_look == SIM_BAR_DARK ? @"dark" : @"split"; }

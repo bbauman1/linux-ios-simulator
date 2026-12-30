@@ -232,15 +232,23 @@ static sk_sp<SkBlender> glass_blender(int m) {
             "  half a = s.a + d.a * (1 - s.a);"
             "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) + (luma * dot(d.rgb, half3(0.2126, 0.7152, 0.0722)) - drop) * s.a, 0, a), a);"
             "}"));
-        // Coloured labels: in dark they gain the light behind that has their own colour, in light they lose what the light
-        // behind lacks of the opposite colour. Fitted to the selected tabs of test app 14 on iOS 27.2 (one accent, blue),
-        // within 1 level of 255 on average.
+        // Coloured labels and system colours: in dark they gain some of the light behind, mostly what has their own colour, in
+        // light they lose what the light behind lacks, mostly of the opposite colour. Strong colours change differently from
+        // grays. Fitted to pages `solid` and `accent` of test app 14 on iOS 27.2: solid colours and blue tabs within 3 levels of 255, green
+        // over red within 25.
         auto [tint, wrong] = SkRuntimeEffect::MakeForBlender(SkString(
             "uniform half dark;"
             "half4 main(half4 s, half4 d) {"
             "  half a = s.a + d.a * (1 - s.a);"
             "  half3 c = s.rgb / max(s.a, 0.001);"
-            "  half3 t = dark > 0 ? c + 0.372 * dot(d.rgb, c) : c - (0.116 + 0.133 * c) * dot(1 - d.rgb, 1 - c);"
+            "  half3 below = d.rgb / max(d.a, 0.001);"
+            "  const half3 L = half3(0.2126, 0.7152, 0.0722);"
+            "  half strong = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));"
+            "  half3 w = dark > 0 ? c : 1 - c, x = dark > 0 ? below : 1 - below;"
+            "  half own = dot(w, x) / max(w.r + w.g + w.b, 0.001), all = dot(L, x);"
+            "  half3 t = dark > 0 ? c + (0.483 + 0.113 * strong + 0.059 * c.r) * mix(own, all, 0.285 * c.r)"
+            "                     : c - (0.442 - 0.234 * strong + 0.128 * c) * own;"
+            "  t = mix(c, t, d.a);"  // over nothing, as in a layer that fades, it stays as it is
             "  return half4(clamp(clamp(t, 0, 1) * s.a + d.rgb * (1 - s.a), 0, a), a);"
             "}"));
         std::array<sk_sp<SkBlender>, 6> out;
@@ -1297,12 +1305,12 @@ struct SrContext : SrObject {
         canvas->restore();
     }
     // Drawing that reads the pixels under it waits until the group is drawn.
-    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0) {
-        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key); return true; }
+    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0, const void *cache = nullptr) {
+        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key, cache); return true; }
         if (groups.empty() && !recorder) return false;
         auto d = sk_make_sp<LiveDrawable>();
         d->draw = std::move(draw);
-        d->whole = area, d->key = key;
+        d->whole = area, d->key = key, d->cache = cache;
         d->area = canvas->getLocalClipBounds().makeOutset(LiveDrawable::kMore, LiveDrawable::kMore);
         if (!d->area.intersect(area)) return true;
         canvas->drawDrawable(d.get());
@@ -1614,7 +1622,7 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
         uint64_t key = live_key({(double)look.kind, (double)look.dark, look.tint.r, look.tint.g, look.tint.b, look.tint.a, look.spacing, alpha, (double)look.light});
         for (auto &g : given) key = live_key({g.rect.origin.x - area.left(), g.rect.origin.y - area.top(), g.rect.size.width, g.rect.size.height, g.corner_radius, g.bottom_radius,
                                               (double)g.arrow_side, g.arrow_at, g.arrow_height, (double)g.corner_curve}, key);
-        if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach), key)) either(c->canvas);
+        if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach), key, cache.get())) either(c->canvas);
         return;
     }
     std::vector<GlassShape> list;
