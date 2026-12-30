@@ -23,12 +23,14 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 
 ## Downloaded while an app shows a map
 
-MapKit draws streets from these when the machine is online, and shows their credit on the map. Nothing of them is stored in this repository.
+MapKit draws streets and satellite pictures from these when the machine is online, and shows their credit on the map. Nothing of them is stored in this repository.
 
 | What | License |
 | --- | --- |
 | Map data by [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL 1.0 |
 | Its tiles by [OpenFreeMap](https://openfreemap.org), in the layout of [OpenMapTiles](https://openmaptiles.org) | Data ODbL 1.0, layout CC BY 4.0 |
+| Aerial pictures of the United States: map services and data available from U.S. Geological Survey, National Geospatial Program ([terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)) | Public domain |
+| Satellite pictures (Blue Marble): we acknowledge the use of imagery provided by services from NASA's [Global Imagery Browse Services](https://nasa-gibs.github.io/gibs-api-docs/) (GIBS), part of NASA's Earth Science Data and Information System (ESDIS) | Open data |
 | Tiles of the [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) | ODbL 1.0; places CDLA Permissive 2.0 and Apache 2.0 |
 
 ## Downloaded by `./tapsim setup`

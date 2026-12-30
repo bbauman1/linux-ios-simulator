@@ -153,7 +153,7 @@ public final class Maps: @unchecked Sendable {
   /// Calls back, on any thread, whenever there is something new to draw.
   public func listen(_ listener: @escaping @Sendable () -> Void) -> Int { lock.withLock { next += 1; listeners[next] = listener; return next } }
   public func stopListening(_ token: Int) { lock.withLock { listeners[token] = nil } }
-  private func tell() { for listener in lock.withLock({ Array(listeners.values) }) { listener() } }
+  func tell() { for listener in lock.withLock({ Array(listeners.values) }) { listener() } }
 
   public struct Answer: Sendable {
     /// In the order in which they are drawn: large ones first.
@@ -289,7 +289,7 @@ public final class Maps: @unchecked Sendable {
     }
     return tile
   }
-  private static let lifetime = 30 * 86400.0
+  static let lifetime = 30 * 86400.0
   /// Removes tiles that are too old, and the oldest ones above 500 MB.
   private static func tidy(_ folder: URL) {
     let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]

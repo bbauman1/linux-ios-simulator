@@ -94,6 +94,20 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
       let sea = color(41.2, 11.2), land = color(43.0, 12.2); check(sea.count == 3 && sea[2] > sea[0] + 40, "the sea is blue: \(sea)"); check(land.count == 3 && land.allSatisfy { $0 > 215 }, "land is light: \(land)")
     }
 
+    // Pictures from above: a violet one for the whole world, and a picture of the south that is clear in its left half, with nothing closer
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tapsim-imagery-\(getpid())"); defer { try? FileManager.default.removeItem(at: folder) }
+    func put(_ path: String, _ color: UIColor, from x: CGFloat) {
+      let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = x == 0
+      let data = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256), format: format).pngData { _ in color.setFill(); UIRectFill(CGRect(x: x, y: 0, width: 256 - x, height: 256)) }, file = folder.appendingPathComponent(path)
+      try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true); try? data.write(to: file)
+    }
+    put("whole/0/0/0", UIColor(red: 0.6, green: 0, blue: 0.8, alpha: 1), from: 0); put("part/1/0/1", UIColor(red: 1, green: 0.6, blue: 0, alpha: 1), from: 128)
+    setenv("SIM_MAP_IMAGERY", "file://\(folder.path)/part/{z}/{x}/{y} | Part Company; file://\(folder.path)/whole/{z}/{x}/{y} | Whole Company", 1)
+    let above = MKMapSnapshotter.Options(); above.region = .init(center: .init(latitude: -30, longitude: -90), span: .init(latitudeDelta: 20, longitudeDelta: 20)); above.size = CGSize(width: 200, height: 200); above.scale = 1; above.preferredConfiguration = MKImageryMapConfiguration()
+    var seen: MKMapSnapshotter.Snapshot?; MKMapSnapshotter(options: above).start { s, _ in seen = s }
+    soon("a snapshot from above") { seen != nil }; let left = pixel(seen?.image, 50, 100), right = pixel(seen?.image, 150, 100)
+    check(left.count == 3 && abs(left[0] - 153) < 4 && left[1] < 4 && abs(left[2] - 204) < 4, "what lies below shows where a picture is clear: \(left)"); check(right.count == 3 && right[0] > 250 && abs(right[1] - 153) < 4 && right[2] < 4, "a picture: \(right)")
+
     // The device
     setenv("SIM_LOCATION", "41.9,12.5", 1); watcher.heard = []
     let manager = CLLocationManager(); manager.requestWhenInUseAuthorization(); map.setUserTrackingMode(.follow, animated: false)

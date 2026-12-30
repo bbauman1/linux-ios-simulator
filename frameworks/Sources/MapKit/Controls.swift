@@ -58,9 +58,14 @@ final class Callout: UIView {
   }
 }
 
-/// Views that belong to a map, on it or anywhere else in the app.
-@MainActor private func watch(_ map: MKMapView?, _ body: @escaping @MainActor () -> Void) -> (any NSObjectProtocol)? {
-  map.map { NotificationCenter.default.addObserver(forName: .tapsimMapMoved, object: $0, queue: nil) { _ in MainActor.assumeIsolated { body() } } }
+/// For views that belong to a map, on it or anywhere else in the app: calls when the map moved, for as long as it is kept.
+private final class Watcher {
+  private let token: any NSObjectProtocol
+  @MainActor init?(_ map: MKMapView?, _ body: @escaping @MainActor () -> Void) {
+    guard let map else { return nil }
+    token = NotificationCenter.default.addObserver(forName: .tapsimMapMoved, object: map, queue: nil) { _ in MainActor.assumeIsolated { body() } }
+  }
+  deinit { NotificationCenter.default.removeObserver(token) }
 }
 
 @MainActor open class MKUserTrackingButton: UIButton {
@@ -82,10 +87,10 @@ final class Callout: UIView {
 
 /// Shows where north is once the map is turned, and turns it back.
 @MainActor open class MKCompassButton: UIView {
-  open weak var mapView: MKMapView? { didSet { watcher.map(NotificationCenter.default.removeObserver); watcher = watch(mapView) { [weak self] in self?.update() }; update() } }
+  open weak var mapView: MKMapView? { didSet { watcher = Watcher(mapView) { [weak self] in self?.update() }; update() } }
   open var compassVisibility = MKFeatureVisibility.adaptive { didSet { update() } }
-  private var watcher: (any NSObjectProtocol)?
-  public convenience init(mapView: MKMapView?) { self.init(frame: CGRect(x: 0, y: 0, width: 44, height: 44)); self.mapView = mapView; watcher = watch(mapView) { [weak self] in self?.update() }; update() }
+  private var watcher: Watcher?
+  public convenience init(mapView: MKMapView?) { self.init(frame: CGRect(x: 0, y: 0, width: 44, height: 44)); self.mapView = mapView; watcher = Watcher(mapView) { [weak self] in self?.update() }; update() }
   public override init(frame: CGRect) { super.init(frame: frame); setUp() }
   public required init?(coder: NSCoder) { super.init(coder: coder); setUp() }
   private func setUp() {
@@ -132,12 +137,12 @@ final class Callout: UIView {
   return (round * unit / point, round.formatted(.number.precision(.fractionLength(0...3))) + " " + name)
 }
 @MainActor open class MKScaleView: UIView {
-  open weak var mapView: MKMapView? { didSet { watcher.map(NotificationCenter.default.removeObserver); watcher = watch(mapView) { [weak self] in self?.update() }; update() } }
+  open weak var mapView: MKMapView? { didSet { watcher = Watcher(mapView) { [weak self] in self?.update() }; update() } }
   open var scaleVisibility = MKFeatureVisibility.adaptive { didSet { isHidden = scaleVisibility == .hidden } }
   public enum Alignment: Int, Sendable { case leading, trailing }
   open var legendAlignment = Alignment.leading
-  private var watcher: (any NSObjectProtocol)?, shown = 0.0
-  public convenience init(mapView: MKMapView?) { self.init(frame: CGRect(x: 0, y: 0, width: 140, height: 20)); self.mapView = mapView; watcher = watch(mapView) { [weak self] in self?.update() } }
+  private var watcher: Watcher?, shown = 0.0
+  public convenience init(mapView: MKMapView?) { self.init(frame: CGRect(x: 0, y: 0, width: 140, height: 20)); self.mapView = mapView; watcher = Watcher(mapView) { [weak self] in self?.update() } }
   public override init(frame: CGRect) { super.init(frame: frame); backgroundColor = .clear; isOpaque = false; isUserInteractionEnabled = false }
   public required init?(coder: NSCoder) { super.init(coder: coder); backgroundColor = .clear; isOpaque = false }
   func update() { if let scale = mapView?.projection.scale, scale != shown { shown = scale; setNeedsDisplay() } }
