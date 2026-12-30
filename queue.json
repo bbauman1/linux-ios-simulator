@@ -1,20 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 412,
-   "branch": "xcode-build/libraries",
-   "sha": "bc8554c60eae1b57d9fe7e80b977378f12acdbeb",
-   "title": "Build projects in Xcode's new format, and add what they need",
-   "since": 1798642011.0207155
-  },
-  {
-   "pr": 430,
-   "branch": "swiftui/merge",
-   "sha": "b6c5bad12926dd662f4fff30192ad8fa2968b248",
-   "title": "Name controls as Apple does, and look preferences up less often",
-   "since": 1798642078.0903342
-  },
-  {
    "pr": 431,
    "branch": "uikit/core",
    "sha": "6a0365bc56ead2f6ed41b0400b4b0ea08056f9b7",
@@ -65,16 +51,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "e42fe92a",
-  "prs": [
-   412,
-   430,
-   431,
-   432
-  ],
-  "since": 1798642758.8635588,
-  "beat": 1798643411.6801264
- },
+ "test": null,
  "limit": null
 }
