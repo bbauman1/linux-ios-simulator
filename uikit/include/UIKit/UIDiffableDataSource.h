@@ -63,7 +63,27 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, copy) NSDiffableDataSourceSectionSnapshot<ItemType> *_Nonnull (^snapshotForExpandingParentItemHandler)(ItemType parent, NSDiffableDataSourceSectionSnapshot<ItemType> *currentChildSnapshot);
 @end
 
+@interface NSDiffableDataSourceSectionTransaction<SectionType, ItemType> : NSObject
+@property(nonatomic, readonly) SectionType sectionIdentifier;
+@property(nonatomic, readonly) NSDiffableDataSourceSectionSnapshot<ItemType> *initialSnapshot, *finalSnapshot;
+@end
+/// What the user changed by dragging an item.
+@interface NSDiffableDataSourceTransaction<SectionType, ItemType> : NSObject
+@property(nonatomic, readonly) NSDiffableDataSourceSnapshot<SectionType, ItemType> *initialSnapshot, *finalSnapshot;
+@property(nonatomic, readonly) NSArray<NSDiffableDataSourceSectionTransaction<SectionType, ItemType> *> *sectionTransactions;
+@end
+@interface UICollectionViewDiffableDataSourceReorderingHandlers<SectionType, ItemType> : NSObject <NSCopying>
+/// Items can't be moved without it.
+@property(nullable, nonatomic, copy) BOOL (^canReorderItemHandler)(ItemType item);
+@property(nullable, nonatomic, copy) void (^willReorderHandler)(NSDiffableDataSourceTransaction<SectionType, ItemType> *transaction);
+@property(nullable, nonatomic, copy) void (^didReorderHandler)(NSDiffableDataSourceTransaction<SectionType, ItemType> *transaction);
+@end
+
 @interface UICollectionViewDiffableDataSource<SectionIdentifierType, ItemIdentifierType> : NSObject <UICollectionViewDataSource>
+@property(nonatomic, copy) UICollectionViewDiffableDataSourceReorderingHandlers<SectionIdentifierType, ItemIdentifierType> *reorderingHandlers NS_REFINED_FOR_SWIFT;
+/// For Swift, which keeps the section snapshots on its side: opens or closes a branch, and gives level * 2 + 1 if open, or -1 without a tree.
+@property(nullable, nonatomic, copy) void (^simToggle)(NSIndexPath *path);
+@property(nullable, nonatomic, copy) NSInteger (^simBranch)(NSIndexPath *path);
 - (instancetype)initWithCollectionView:(UICollectionView *)collectionView cellProvider:(UICollectionViewCell *_Nullable (^)(UICollectionView *collectionView, NSIndexPath *indexPath, ItemIdentifierType item))provider;
 @property(nullable, nonatomic, copy) UICollectionReusableView *_Nullable (^supplementaryViewProvider)(UICollectionView *collectionView, NSString *kind, NSIndexPath *indexPath);
 - (NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> *)snapshot;

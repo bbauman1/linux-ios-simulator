@@ -80,6 +80,8 @@ struct SrImage : SrObject {
 };
 struct SrPicture : SrObject {
     sk_sp<SkPicture> picture;
+    sk_sp<SkDrawable> live;  // the same, for a recording with glass, which has to see the pixels it ends up on
+    void draw(SkCanvas *canvas) const { if (live) canvas->drawDrawable(live.get()); else canvas->drawPicture(picture); }
 };
 
 struct SrFont : SrObject {

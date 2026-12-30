@@ -497,7 +497,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   if (_swipe.open) [_swipe close];
   for (NSIndexPath *p in [_selected copy]) [self deselectItemAtIndexPath:p animated:NO];
   _editing = e;
-  for (UICollectionViewCell *c in _cells.allValues) [c setNeedsUpdateConfiguration];
+  for (UICollectionViewCell *c in _cells.allValues) { [c setNeedsUpdateConfiguration]; if ([c isKindOfClass:[UICollectionViewListCell class]]) [(UICollectionViewListCell *)c simEditingChanged]; }
   [self setNeedsLayout];
 }
 - (BOOL)simCanSelect { return _editing ? _allowsSelectionDuringEditing || _allowsMultipleSelectionDuringEditing : _allowsSelection; }
@@ -620,6 +620,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (UIView *)simSwipeCellAt:(CGPoint)q { UICollectionViewCell *c = _cells[[self indexPathForItemAtPoint:q] ?: IP(-1, -1)]; return [c isKindOfClass:[UICollectionViewListCell class]] ? c : nil; }
 - (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)c leading:(BOOL)leading { return [_collectionViewLayout simSwipeActionsAt:[self indexPathForCell:(UICollectionViewCell *)c] leading:leading]; }
 - (BOOL)simShowsCell:(UIView *)c { return [self indexPathForCell:(UICollectionViewCell *)c] != nil; }
+- (void)simOpenActionsOf:(UIView *)c { UISwipeActionsConfiguration *k = [self simSwipeActionsFor:c leading:NO]; if (k) [_swipe openCell:(id)c with:k]; }
 - (void)simPerform:(UIContextualAction *)a from:(UIView *)v { [_swipe perform:a from:v]; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { if (_dragFrom && (g == self.panGestureRecognizer || g == _swipe.pan)) return NO; return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
 
