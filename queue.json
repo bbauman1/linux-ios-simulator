@@ -97,6 +97,13 @@
    "sha": "138f8e9a550657f8513c850d4e9b442a41bd8de7",
    "title": "Faster maps, and six open source map apps run",
    "since": 1798646891.0858395
+  },
+  {
+   "pr": 448,
+   "branch": "viewer/print-lines",
+   "sha": "636cf807d871d09d4a5d1346909fddd04c706020",
+   "title": "What an app prints appears in the log at once",
+   "since": 1798647168.663686
   }
  ],
  "refused": {
