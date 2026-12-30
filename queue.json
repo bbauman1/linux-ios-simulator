@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 309,
-   "branch": "uikit-bridge/tabs",
-   "sha": "65c57117aba85a562b0fb15a3bc7dbd3ec7d6ecc",
-   "title": "Load the data of every tab, not only the first",
-   "since": 1798618204.1653404
-  },
-  {
    "pr": 310,
    "branch": "telegram/layer-effects",
    "sha": "bfb020bf3dd508db7742bb25a5bb32e59fec2f1c",
@@ -30,13 +23,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "6128a23a",
-  "prs": [
-   309
-  ],
-  "since": 1798618251.5290773,
-  "beat": 1798618623.5382667
- },
+ "test": null,
  "limit": null
 }
