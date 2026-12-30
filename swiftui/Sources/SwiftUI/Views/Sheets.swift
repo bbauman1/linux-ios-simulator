@@ -58,6 +58,7 @@ struct PresentationSettings {
     var interaction = PresentationBackgroundInteraction.automatic, content = PresentationContentInteraction.automatic
     var adaptation = PresentationAdaptation.automatic, isLocked = false, sizing = PresentationSizingKind.automatic
 }
+enum PresentationSizingKind { case automatic, page, form, fitted }
 struct PresentationSettingsKey: PreferenceKey {
     static var defaultValue: PresentationSettings { .init() }
     static func reduce(value: inout PresentationSettings, nextValue: () -> PresentationSettings) {
@@ -87,8 +88,10 @@ extension View {
     nonisolated public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View { settings { $0.content = behavior } }
     nonisolated public func presentationCompactAdaptation(_ adaptation: PresentationAdaptation) -> some View { settings { $0.adaptation = adaptation } }
     nonisolated public func presentationCompactAdaptation(horizontal: PresentationAdaptation, vertical: PresentationAdaptation) -> some View { settings { $0.adaptation = horizontal } }
-    /// How large the card is in a wide window.
-    nonisolated public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { settings { $0.sizing = sizing } }
+    /// How large the card is in a wide window. A size of the app's own isn't asked for yet.
+    nonisolated public func presentationSizing<S: PresentationSizing>(_ sizing: S) -> some View {
+        settings { $0.sizing = sizing is PagePresentationSizing ? .page : sizing is FormPresentationSizing ? .form : sizing is FittedPresentationSizing ? .fitted : .automatic }
+    }
     nonisolated public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { settings { $0.isLocked = isDisabled } }
 }
 
