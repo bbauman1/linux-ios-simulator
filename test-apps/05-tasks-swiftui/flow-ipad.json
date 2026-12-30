@@ -1,0 +1,21 @@
+{
+  "scenarios": [
+    {"steps": [
+      {"shot": "empty"},
+      {"tap": "add"},
+      {"wait": 1},
+      {"shot": "editor"},
+      {"tap": "title"},
+      {"wait": 1},
+      {"type": "Buy milk"},
+      {"tap": "notes"},
+      {"wait": 1},
+      {"type": "Two bottles"},
+      {"tapLabel": "High"},
+      {"wait": 1},
+      {"tap": "save"},
+      {"wait": 1},
+      {"shot": "one-task"}
+    ]}
+  ]
+}
