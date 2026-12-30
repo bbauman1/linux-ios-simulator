@@ -48,8 +48,13 @@ takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or
 
 The app's code and the tests go into one program, so `@testable import` works, but the app itself is not started: there is no
 running `UIApplication`. `Bundle.main` shows the app's files, plus the tests' own. Each run starts with an empty home folder.
-XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. UI tests, and tests written in
-Objective-C, are not run.
+XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. Tests written in Objective-C are
+not run.
+
+UI tests (XCUITest) start the app, so they need a simulator. `./tapsim test <project>` gives them one and runs unit tests too. It is
+short for `simview uitest -- simbuild test <project> ...`. The app is the one that `TEST_TARGET_NAME` names. Its home folder is empty
+at the start and is kept from one test to the next, as on a device. After a failure, a screenshot and the elements of the screen are
+in the folder that the last line names, beside the attachments that the tests add themselves.
 
 ## Packages
 
@@ -195,6 +200,7 @@ the build. These modules are compiled whole after a change, because one file's r
   generated, unless `COREML_CODEGEN_LANGUAGE` is `None`. Inputs and outputs that are pictures have the type `Any`, because there is no `CVPixelBuffer`.
 - Metal shaders become one `default.metallib` for each target, made by the toolchain file's `metalCompiler`, which `./tapsim setup`
   sets to [`objc-frameworks/metal/metalc`](../objc-frameworks/metal). For packages it goes into the resource bundle.
+- Strings that were typed into a catalog get Swift names, as in Xcode 26 (`STRING_CATALOG_GENERATE_SYMBOLS`): `String(localized: .itemsCount(3))`.
 - String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux
   crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those. Until then, use `pluralStrings`.
 
@@ -221,6 +227,8 @@ architecture, the SDK path, spacing, the order of `SUPPORTED_PLATFORMS`, and cod
 
 - `project.pbxproj` is read directly rather than through a typed library, because XcodeProj 9.9.0 drops fields that
   matter, such as an xcconfig file inside a synchronized folder.
+- `project.xcproj`, the JSON form that Xcode writes since 27.2, is turned into the same objects as `project.pbxproj`, so
+  everything after reading works the same for both. The test compares the two forms of one project.
 - Apple's open source [swift-build](https://github.com/swiftlang/swift-build) was the reference for how settings combine
   and which compiler flags they produce. It is not used as the engine: its Apple platform support produces Mach-O through
   Apple's own tools.

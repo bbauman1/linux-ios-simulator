@@ -13,7 +13,6 @@ public let kCVReturnSuccess: CVReturn = 0, kCVReturnFirst: CVReturn = -6660, kCV
 public let kCVReturnInvalidPixelFormat: CVReturn = -6680, kCVReturnInvalidSize: CVReturn = -6681, kCVReturnInvalidPixelBufferAttributes: CVReturn = -6682, kCVReturnPixelBufferNotOpenGLCompatible: CVReturn = -6683, kCVReturnPixelBufferNotMetalCompatible: CVReturn = -6684
 public let kCVReturnWouldExceedAllocationThreshold: CVReturn = -6689, kCVReturnPoolAllocationFailed: CVReturn = -6690, kCVReturnInvalidPoolAttributes: CVReturn = -6691, kCVReturnRetry: CVReturn = -6692, kCVReturnLast: CVReturn = -6699
 
-private func code(_ s: String) -> OSType { s.utf8.reduce(0) { $0 << 8 | OSType($1) } }
 public let kCVPixelFormatType_32ARGB: OSType = 0x20, kCVPixelFormatType_24RGB: OSType = 0x18, kCVPixelFormatType_16BE555: OSType = 0x10, kCVPixelFormatType_1Monochrome: OSType = 1, kCVPixelFormatType_8Indexed: OSType = 8
 public let kCVPixelFormatType_32BGRA = code("BGRA"), kCVPixelFormatType_32RGBA = code("RGBA"), kCVPixelFormatType_32ABGR = code("ABGR"), kCVPixelFormatType_24BGR = code("24BG"), kCVPixelFormatType_16LE565 = code("L565"), kCVPixelFormatType_16LE555 = code("L555"), kCVPixelFormatType_16LE5551 = code("5551"), kCVPixelFormatType_16BE565 = code("B565")
 public let kCVPixelFormatType_64ARGB = code("b64a"), kCVPixelFormatType_64RGBALE = code("l64r"), kCVPixelFormatType_48RGB = code("b48r"), kCVPixelFormatType_30RGB = code("R10k"), kCVPixelFormatType_ARGB2101010LEPacked = code("l10r"), kCVPixelFormatType_32AlphaGray = code("b32a"), kCVPixelFormatType_16Gray = code("b16g")
@@ -48,6 +47,7 @@ public typealias CVPixelBufferReleasePlanarBytesCallback = (UnsafeMutableRawPoin
 /// How one part of a format lies in memory: its share of the width and height, and the bytes for one place.
 struct Layout {
   var across: Int, down: Int, bytes: Int
+  var block = 1  // pixels side by side that share these bytes
   static func of(_ format: OSType) -> [Layout]? {
     func one(_ bytes: Int) -> [Layout] { [Layout(across: 1, down: 1, bytes: bytes)] }
     func two(_ across: Int, _ down: Int, _ bytes: Int) -> [Layout] { [Layout(across: 1, down: 1, bytes: bytes), Layout(across: across, down: down, bytes: 2 * bytes)] }
@@ -67,7 +67,7 @@ struct Layout {
     case kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_422YpCbCr10BiPlanarFullRange: return two(2, 1, 2)
     case kCVPixelFormatType_444YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_444YpCbCr10BiPlanarFullRange: return two(1, 1, 2)
     case kCVPixelFormatType_420YpCbCr8Planar, kCVPixelFormatType_420YpCbCr8PlanarFullRange: return [Layout(across: 1, down: 1, bytes: 1), Layout(across: 2, down: 2, bytes: 1), Layout(across: 2, down: 2, bytes: 1)]
-    default: return nil
+    default: return more(format)
     }
   }
 }
@@ -77,6 +77,7 @@ public class CVBuffer: Hashable, @unchecked Sendable {
   let width: Int, height: Int, format: OSType, planes: [Plane], isPlanar: Bool, size: Int
   let surface: IOSurface?  // whose memory it is, if somebody asked for one
   fileprivate(set) var made = false  // by CVPixelBufferCreate, so the memory is laid out as there
+  fileprivate(set) var padding = CVPixelBufferPadding.zero, wishes: CFDictionary?  // what CVPixelBufferCreate was asked for
   private let release: () -> Void
   private let lock = NSLock()
   private var attachments: [String: (value: CFTypeRef, mode: CVAttachmentMode)] = [:]
@@ -108,9 +109,13 @@ private func reported(_ rows: [Int], _ layout: [Layout], _ height: Int) -> (row:
 public func CVPixelBufferCreate(_ allocator: CFAllocator?, _ width: Int, _ height: Int, _ pixelFormatType: OSType, _ attributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
   guard width > 0, height > 0, width < 1 << 20, height < 1 << 20 else { return kCVReturnInvalidSize }
   guard let layout = Layout.of(pixelFormatType) else { return kCVReturnInvalidPixelFormat }
-  let align = max(64, whole(attributes, kCVPixelBufferBytesPerRowAlignmentKey) ?? 64)
+  let align = max(64, whole(attributes, kCVPixelBufferBytesPerRowAlignmentKey) ?? 64), planeAlign = max(1, whole(attributes, kCVPixelBufferPlaneAlignmentKey) ?? 1)
+  // Room around the picture, for formats whose pixels have bytes of their own
+  var room = CVPixelBufferPadding(left: max(0, whole(attributes, kCVPixelBufferExtendedPixelsLeftKey) ?? 0), right: max(0, whole(attributes, kCVPixelBufferExtendedPixelsRightKey) ?? 0), top: max(0, whole(attributes, kCVPixelBufferExtendedPixelsTopKey) ?? 0), bottom: max(0, whole(attributes, kCVPixelBufferExtendedPixelsBottomKey) ?? 0))
+  if room != .zero, layout.contains(where: { $0.block > 1 || room.left % $0.across != 0 || room.top % $0.down != 0 }) || attributes?.object(forKey: kCVPixelBufferIOSurfacePropertiesKey) != nil { room = .zero }
   var total = 0; let parts = layout.map { l -> (Int, Int, Int, Int) in
-    let w = (width + l.across - 1) / l.across, h = (height + l.down - 1) / l.down, row = (w * l.bytes + align - 1) / align * align; defer { total += row * h }; return (w, h, row, total)
+    let w = (width + l.across - 1) / l.across, h = (height + l.down - 1) / l.down, wide = (width + room.left + room.right + l.across - 1) / l.across, tall = (height + room.top + room.bottom + l.down - 1) / l.down
+    let row = ((wide + l.block - 1) / l.block * l.bytes + align - 1) / align * align; total = (total + planeAlign - 1) / planeAlign * planeAlign; defer { total += row * tall }; return (w, h, row, total + room.top / l.down * row + room.left / l.across * l.bytes)
   }
   if parts.count > 1 { total = max(total, reported(parts.map(\.2), layout, height).size) }
   if attributes?.object(forKey: kCVPixelBufferIOSurfacePropertiesKey) != nil {
@@ -118,10 +123,10 @@ public func CVPixelBufferCreate(_ allocator: CFAllocator?, _ width: Int, _ heigh
     if parts.count > 1 { p[.allocSize] = total }
     if layout.count > 1 { p[.planeInfo] = zip(layout, parts).map { l, q in ["IOSurfacePlaneWidth": q.0, "IOSurfacePlaneHeight": q.1, "IOSurfacePlaneBytesPerRow": q.2, "IOSurfacePlaneOffset": q.3, "IOSurfacePlaneBytesPerElement": l.bytes] as [String: Any] } }
     guard let surface = IOSurface(properties: p) else { return kCVReturnAllocationFailed }
-    let b = CVPixelBuffer(on: surface, format: pixelFormatType); b.made = true; out.pointee = b; return kCVReturnSuccess
+    let b = CVPixelBuffer(on: surface, format: pixelFormatType); b.made = true; b.wishes = attributes; out.pointee = b; return kCVReturnSuccess
   }
   let memory = UnsafeMutableRawPointer.allocate(byteCount: total, alignment: 64); memset(memory, 0, total)
-  let b = CVPixelBuffer(width: width, height: height, format: pixelFormatType, planes: parts.map { .init(width: $0.0, height: $0.1, rowBytes: $0.2, start: memory + $0.3) }, isPlanar: layout.count > 1, size: total) { memory.deallocate() }; b.made = true; out.pointee = b
+  let b = CVPixelBuffer(width: width, height: height, format: pixelFormatType, planes: parts.map { .init(width: $0.0, height: $0.1, rowBytes: $0.2, start: memory + $0.3) }, isPlanar: layout.count > 1, size: total) { memory.deallocate() }; b.made = true; b.padding = room; b.wishes = attributes; out.pointee = b
   return kCVReturnSuccess
 }
 extension CVBuffer {
@@ -168,9 +173,24 @@ public func CVPixelBufferGetWidthOfPlane(_ b: CVPixelBuffer, _ i: Int) -> Int { 
 public func CVPixelBufferGetHeightOfPlane(_ b: CVPixelBuffer, _ i: Int) -> Int { b.planes.indices.contains(i) ? b.planes[i].height : 0 }
 public func CVPixelBufferGetBaseAddressOfPlane(_ b: CVPixelBuffer, _ i: Int) -> UnsafeMutableRawPointer? { b.planes.indices.contains(i) ? b.planes[i].start : nil }
 public func CVPixelBufferGetBytesPerRowOfPlane(_ b: CVPixelBuffer, _ i: Int) -> Int { b.planes.indices.contains(i) ? b.planes[i].rowBytes : 0 }
-public func CVPixelBufferGetExtendedPixels(_ b: CVPixelBuffer, _ left: UnsafeMutablePointer<Int>?, _ right: UnsafeMutablePointer<Int>?, _ top: UnsafeMutablePointer<Int>?, _ bottom: UnsafeMutablePointer<Int>?) { left?.pointee = 0; right?.pointee = 0; top?.pointee = 0; bottom?.pointee = 0 }
-public func CVPixelBufferFillExtendedPixels(_ b: CVPixelBuffer) -> CVReturn { kCVReturnSuccess }
-public func CVPixelBufferCopyCreationAttributes(_ b: CVPixelBuffer) -> CFDictionary { [kCVPixelBufferPixelFormatTypeKey: NSNumber(value: b.format), kCVPixelBufferWidthKey: NSNumber(value: b.width), kCVPixelBufferHeightKey: NSNumber(value: b.height)] as NSDictionary }
+public func CVPixelBufferGetExtendedPixels(_ b: CVPixelBuffer, _ left: UnsafeMutablePointer<Int>?, _ right: UnsafeMutablePointer<Int>?, _ top: UnsafeMutablePointer<Int>?, _ bottom: UnsafeMutablePointer<Int>?) { left?.pointee = b.padding.left; right?.pointee = b.padding.right; top?.pointee = b.padding.top; bottom?.pointee = b.padding.bottom }
+/// Repeats the pixels at the edge in the room around the picture.
+@discardableResult public func CVPixelBufferFillExtendedPixels(_ b: CVPixelBuffer) -> CVReturn {
+  let room = b.padding; guard room != .zero, let layout = Layout.of(b.format) else { return kCVReturnSuccess }
+  for (p, l) in zip(b.planes, layout) {
+    let left = room.left / l.across, right = (b.width + room.right + l.across - 1) / l.across - p.width, top = room.top / l.down, bottom = (b.height + room.bottom + l.down - 1) / l.down - p.height, n = l.bytes
+    for y in 0..<p.height { let row = p.start + y * p.rowBytes; for x in 0..<left { memcpy(row - (x + 1) * n, row, n) }; for x in 0..<max(0, right) { memcpy(row + (p.width + x) * n, row + (p.width - 1) * n, n) } }
+    let first = p.start - left * n, last = first + (p.height - 1) * p.rowBytes, wide = (left + p.width + max(0, right)) * n
+    for y in 0..<top { memcpy(first - (y + 1) * p.rowBytes, first, wide) }; for y in 0..<max(0, bottom) { memcpy(last + (y + 1) * p.rowBytes, last, wide) }
+  }
+  return kCVReturnSuccess
+}
+public func CVPixelBufferCopyCreationAttributes(_ b: CVPixelBuffer) -> CFDictionary {
+  let all = NSMutableDictionary(); for (k, v) in b.wishes ?? [:] { if let k = k as? String { all[k as NSString] = v } }
+  all[kCVPixelBufferPixelFormatTypeKey] = NSNumber(value: b.format); all[kCVPixelBufferWidthKey] = NSNumber(value: b.width); all[kCVPixelBufferHeightKey] = NSNumber(value: b.height)
+  if let s = b.surface, all[kCVPixelBufferIOSurfacePropertiesKey] == nil { _ = s; all[kCVPixelBufferIOSurfacePropertiesKey] = NSDictionary() }
+  return all
+}
 public func CVPixelBufferGetTypeID() -> CFTypeID { 0x4356 }
 public func CVPixelBufferGetIOSurface(_ b: CVPixelBuffer?) -> Unmanaged<IOSurfaceRef>? { b?.surface.map { Unmanaged.passUnretained($0) } }
 
@@ -210,6 +230,12 @@ public func CVImageBufferGetColorSpace(_ b: CVImageBuffer) -> Unmanaged<CGColorS
 public final class CVPixelBufferPool: @unchecked Sendable {
   let attributes: CFDictionary, poolAttributes: CFDictionary?
   init(_ a: CFDictionary, _ p: CFDictionary?) { attributes = a; poolAttributes = p }
+  /// What was handed out and is still in use. A limit counts these.
+  private struct Weak { weak var buffer: CVPixelBuffer? }
+  private var out: [Weak] = []; private let lock = NSLock()
+  func give(_ limit: Int?, _ make: () -> (CVReturn, CVPixelBuffer?)) -> (CVReturn, CVPixelBuffer?) {
+    lock.withLock { out.removeAll { $0.buffer == nil }; if let limit, out.count >= limit { return (kCVReturnWouldExceedAllocationThreshold, nil) }; let made = make(); if let b = made.1 { out.append(Weak(buffer: b)) }; return made }
+  }
 }
 public struct CVPixelBufferPoolFlushFlags: OptionSet, Sendable { public let rawValue: CVOptionFlags; public init(rawValue: CVOptionFlags) { self.rawValue = rawValue }; public static let excessBuffers = Self(rawValue: 1) }
 nonisolated(unsafe) public let kCVPixelBufferPoolMinimumBufferCountKey: CFString = "MinimumBufferCount", kCVPixelBufferPoolMaximumBufferAgeKey: CFString = "MaximumBufferAge", kCVPixelBufferPoolAllocationThresholdKey: CFString = "BufferPoolAllocationThreshold"
@@ -217,17 +243,20 @@ public func CVPixelBufferPoolCreate(_ allocator: CFAllocator?, _ poolAttributes:
   guard let a = pixelBufferAttributes, whole(a, kCVPixelBufferWidthKey) != nil, whole(a, kCVPixelBufferHeightKey) != nil, whole(a, kCVPixelBufferPixelFormatTypeKey) != nil else { return kCVReturnInvalidPixelBufferAttributes }
   out.pointee = CVPixelBufferPool(a, poolAttributes); return kCVReturnSuccess
 }
-public func CVPixelBufferPoolCreatePixelBuffer(_ allocator: CFAllocator?, _ pool: CVPixelBufferPool, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
-  CVPixelBufferCreate(allocator, whole(pool.attributes, kCVPixelBufferWidthKey)!, whole(pool.attributes, kCVPixelBufferHeightKey)!, OSType(whole(pool.attributes, kCVPixelBufferPixelFormatTypeKey)!), pool.attributes, out)
+public func CVPixelBufferPoolCreatePixelBuffer(_ allocator: CFAllocator?, _ pool: CVPixelBufferPool, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn { CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(allocator, pool, nil, out) }
+public func CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(_ allocator: CFAllocator?, _ pool: CVPixelBufferPool, _ aux: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
+  let (r, b) = pool.give(aux.flatMap { whole($0, kCVPixelBufferPoolAllocationThresholdKey) }) {
+    var b: CVPixelBuffer?; return (CVPixelBufferCreate(allocator, whole(pool.attributes, kCVPixelBufferWidthKey)!, whole(pool.attributes, kCVPixelBufferHeightKey)!, OSType(whole(pool.attributes, kCVPixelBufferPixelFormatTypeKey)!), pool.attributes, &b), b)
+  }
+  out.pointee = b; return r
 }
-public func CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(_ allocator: CFAllocator?, _ pool: CVPixelBufferPool, _ aux: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn { CVPixelBufferPoolCreatePixelBuffer(allocator, pool, out) }
 public func CVPixelBufferPoolGetPixelBufferAttributes(_ pool: CVPixelBufferPool) -> CFDictionary? { pool.attributes }
 public func CVPixelBufferPoolGetAttributes(_ pool: CVPixelBufferPool) -> CFDictionary? { pool.poolAttributes }
 public func CVPixelBufferPoolFlush(_ pool: CVPixelBufferPool, _ flags: CVPixelBufferPoolFlushFlags) {}
 
 // MARK: Time
 
-public enum CVTimeFlags: Int32, Sendable { case isIndefinite = 1 }
+public struct CVTimeFlags: OptionSet, Sendable { public let rawValue: Int32; public init(rawValue: Int32) { self.rawValue = rawValue }; public static let isIndefinite = Self(rawValue: 1) }
 public struct CVTime: Sendable { public var timeValue: Int64, timeScale: Int32, flags: Int32; public init(timeValue: Int64 = 0, timeScale: Int32 = 0, flags: Int32 = 0) { (self.timeValue, self.timeScale, self.flags) = (timeValue, timeScale, flags) } }
 public let kCVZeroTime = CVTime(), kCVIndefiniteTime = CVTime(flags: 1)
 public func CVGetCurrentHostTime() -> UInt64 { DispatchTime.now().uptimeNanoseconds }

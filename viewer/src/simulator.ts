@@ -7,6 +7,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { explain } from "./crash.ts";
 import { type Device, isPad, turned } from "./devices.ts";
 import { type Change, Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
@@ -52,9 +53,11 @@ export class Simulator extends EventEmitter<Events> {
   readonly socketPath: string;
   state: State;
 
-  readonly #command: string[];
+  #command: string[];
   readonly #directory: string;
   readonly #environment: Record<string, string>;
+  /** Of the app that a test started. Nothing else is passed on to it. */
+  #appEnvironment: Record<string, string> | null = null;
   #server: Server | null = null;
   #child: ChildProcess | null = null;
   #socket: Socket | null = null;
@@ -62,6 +65,8 @@ export class Simulator extends EventEmitter<Events> {
   #recorder: Recorder | null = null;
   #nextId = 1;
   #nextLog = 1;
+  /** The first line of the app that runs now, or ran last. */
+  #firstLog = 0;
   #pictures: SharedPictures | null = null;
   #sound: SoundInput | null = null;
   #viewers = 0;
@@ -120,6 +125,17 @@ export class Simulator extends EventEmitter<Events> {
     await this.start();
     await this.waitUntilRunning();
   }
+
+  /** Ends the app that is running, if any, and starts this one in its place. Recording goes on. */
+  async launch(command: string[], environment: Record<string, string>): Promise<void> {
+    await this.#stopApp();
+    this.#command = command;
+    this.#appEnvironment = environment;
+    await this.start();
+    await this.waitUntilRunning();
+  }
+
+  async terminate(): Promise<void> { await this.#stopApp(); }
 
   /** Recording goes on when the app restarts. */
   async startRecording(options: { touches?: boolean } = {}): Promise<void> {
@@ -189,6 +205,9 @@ export class Simulator extends EventEmitter<Events> {
     return parseTree((await this.request("tree")).tree);
   }
 
+  /** Everything a UI test can ask for, as the app wrote it. See PROTOCOL.md. */
+  async fullTree(): Promise<unknown> { return (await this.request("tree")).tree; }
+
   /** False when the app was still busy at the timeout, for example showing a spinner. */
   async settle(timeout = 5000): Promise<boolean> {
     try {
@@ -232,7 +251,7 @@ export class Simulator extends EventEmitter<Events> {
   #notRunning(): string {
     const { status, exit } = this.state;
     if (status === "starting") return "The app is still starting";
-    const errors = this.logs.filter((l) => l.stream === "stderr").slice(-5).map((l) => l.text);
+    const errors = explain(this.logs.filter((l) => l.stream === "stderr" && l.n >= this.#firstLog).map((l) => l.text), 5);
     return [`The app is not running${exit ? `: it ${exit}` : ""}`, ...errors].join("\n");
   }
 
@@ -242,13 +261,14 @@ export class Simulator extends EventEmitter<Events> {
   }
 
   #spawn(): void {
+    this.#firstLog = this.#nextLog;
     const [file, ...args] = this.#command as [string, ...string[]];
     try {
       this.#pictures = new SharedPictures();
       this.#pictures.welcome = !this.#viewers;
     } catch {} // all frames come through the socket then
     const child = spawn(file, args, {
-      env: { ...process.env, ...this.#environment, SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
+      env: { ...(this.#appEnvironment ?? process.env), ...this.#environment, SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.#child = child;

@@ -101,8 +101,8 @@ Tests with it need the renderer's `lib` folder in `LD_LIBRARY_PATH`.
 
 `TextEditing` (`Host/TextEditing.swift`) holds the cursor, the selection and the clipboard. A tap places the cursor, a double tap
 selects a word, and the edit menu cuts, copies and pastes. Keys come from a hardware keyboard through `ViewHost.type`, or from the
-keyboard drawn by `Views/Keyboard.swift` when `ViewHost.showsKeyboard` is on: in live runs with `SIM_KEYBOARD=1`, and in a
-`flow.json` scenario that has a `keys` step. The page makes room for `ViewHost.keyboardFrame`.
+keyboard drawn by `Views/Keyboard.swift` when `ViewHost.showsKeyboard` is on: in live runs until someone types on a
+hardware keyboard (the key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches), and in a `flow.json` scenario with a `keys` step. The page makes room for `ViewHost.keyboardFrame`.
 
 ## Clean-room rule
 
@@ -122,12 +122,12 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - These compile and change nothing: pointer and hover effects,
   `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`), and `writingDirection`.
-- `focusedObject` and `focusedValue` always read nil. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
-- `ConcentricRectangle` follows shapes that the app names with `containerShape`. The screen's own round corners, sheets and glass don't count. `listSectionMargins` was written from Apple's documentation, not measured.
+- `focusedValue` has a value only in commands and menus whose shortcut is pressed, and `focusedObject` never. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
+- `ConcentricRectangle` follows shapes that the app names with `containerShape` and, with the iOS 27 look, the corners of the screen. Sheets don't count.
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
-  (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
+  (`Views/FilePickers.swift`).
 - An app with several windows opens the first one.
-- `keyboardShortcut` works for buttons on the screen, not for those in closed menus or in `commands`.
+- Menu `commands` are never shown. Their keyboard shortcuts work, and so do those in closed menus, but not in `contextMenu`.
 - `TextRenderer` draws each slice as a text of its own, so letters that join, as in Arabic, come out in their separate forms when drawn one by one.
 - `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
 - The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
@@ -139,6 +139,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   other if they hold the same kind of content, and otherwise scale and fade across. Phase animations wait on the system clock, so
   each step can start a frame late. Still missing: bar titles that move separately from their screen. How long pushes, sheets and
   menus take is an estimate, not measured on iOS.
+- Symbols without a label have the names that Apple's simulator gives them only where that was measured (`Host/SpokenSymbols.swift`). Others go by their symbol name.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
 - Lists and lazy stacks and grids build only the rows near the screen when a `ForEach` has more than 20 (`Layout/LazyRows.swift`). They build all of them if a row turns out to be several views, or none. `LazyHStack` builds all when it aligns baselines, and sideways ones do from right to left.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.

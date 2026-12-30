@@ -125,7 +125,7 @@ struct WidgetFace: View {
         content.foregroundStyle(.white).frame(width: size.width, height: size.height).clipShape(shape).grayscale(1)
           .environment(\.colorScheme, .dark).environment(\.widgetRenderingMode, .vibrant).environment(\.showsWidgetContainerBackground, false)
       } else {
-        content.padding(margins).frame(width: size.width, height: size.height).backgroundPreferenceValue(ContainerBackgroundKey.self) { $0 ?? AnyView(Color.white) }.clipShape(shape)
+        content.padding(margins).frame(width: size.width, height: size.height).backgroundPreferenceValue(WidgetBackgroundKey.self) { $0 ?? AnyView(Color.white) }.clipShape(shape)
       }
     }
     .containerShape(RoundedRectangle(cornerRadius: family == .accessoryCircular ? 36 : 22, style: .continuous))

@@ -324,42 +324,12 @@ open class CIImageAccumulator: NSObject, @unchecked Sendable {
   open func setImage(_ a: CIImage, dirtyRect: CGRect) { _idle() }
   open func clear() { _idle() }
 }
-open class CIBarcodeDescriptor: NSObject, @unchecked Sendable {
-}
-open class CIQRCodeDescriptor: CIBarcodeDescriptor, @unchecked Sendable {
-  open var errorCorrectedPayload: Data = Data()
-  open var symbolVersion: Int = 0
-  open var maskPattern: UInt8 = 0
-  open var errorCorrectionLevel: CIQRCodeDescriptor.ErrorCorrectionLevel = .levelH
-  public convenience init?(payload: Data, symbolVersion: Int, maskPattern: UInt8, errorCorrectionLevel: CIQRCodeDescriptor.ErrorCorrectionLevel) { self.init(); errorCorrectedPayload = payload; self.symbolVersion = symbolVersion; self.maskPattern = maskPattern; self.errorCorrectionLevel = errorCorrectionLevel }
-}
 extension CIQRCodeDescriptor { public enum ErrorCorrectionLevel: Int, Sendable {
   case levelH = 72
   case levelL = 76
   case levelM = 77
   case levelQ = 81
 } }
-open class CIAztecCodeDescriptor: CIBarcodeDescriptor, @unchecked Sendable {
-  open var errorCorrectedPayload: Data = Data()
-  open var isCompact: Bool = false
-  open var layerCount: Int = 0
-  open var dataCodewordCount: Int = 0
-  public convenience init?(payload: Data, isCompact: Bool, layerCount: Int, dataCodewordCount: Int) { self.init(); errorCorrectedPayload = payload; self.isCompact = isCompact; self.layerCount = layerCount; self.dataCodewordCount = dataCodewordCount }
-}
-open class CIPDF417CodeDescriptor: CIBarcodeDescriptor, @unchecked Sendable {
-  open var errorCorrectedPayload: Data = Data()
-  open var isCompact: Bool = false
-  open var rowCount: Int = 0
-  open var columnCount: Int = 0
-  public convenience init?(payload: Data, isCompact: Bool, rowCount: Int, columnCount: Int) { self.init(); errorCorrectedPayload = payload; self.isCompact = isCompact; self.rowCount = rowCount; self.columnCount = columnCount }
-}
-open class CIDataMatrixCodeDescriptor: CIBarcodeDescriptor, @unchecked Sendable {
-  open var errorCorrectedPayload: Data = Data()
-  open var rowCount: Int = 0
-  open var columnCount: Int = 0
-  open var eccVersion: CIDataMatrixCodeDescriptor.ECCVersion = .v000
-  public convenience init?(payload: Data, rowCount: Int, columnCount: Int, eccVersion: CIDataMatrixCodeDescriptor.ECCVersion) { self.init(); errorCorrectedPayload = payload; self.rowCount = rowCount; self.columnCount = columnCount; self.eccVersion = eccVersion }
-}
 extension CIDataMatrixCodeDescriptor { public enum ECCVersion: Int, Sendable {
   case v000 = 0
   case v050 = 50

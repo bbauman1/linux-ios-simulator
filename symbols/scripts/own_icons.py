@@ -814,13 +814,21 @@ def pickup(w, solid):
 
 
 def thermometer(w, level):
-    tube = subtract(union(round_rect(100, 16, 56, 160, 28), disc(128, 192, 48)),
-                    union(round_rect(100 + w, 16 + w, 56 - 2 * w, 170, 28 - w), disc(128, 192, 48 - w)))
-    return union(tube, disc(128, 192, 47 - 2 * w if w < 20 else 12), stroke(polyline((128, level), (128, 192)), max(8, 52 - 3.4 * w)))
+    """A glass tube with a column inside. Thick lines grow outwards, so that the column stays apart."""
+    line, more = min(w, 20), max(0, w - 20)
+    def body(d):  # d inside the outline of the tube
+        return union(round_rect(94 + d, 12 + d, 68 - 2 * d, 172, 34 - d), disc(128, 190, 54 - d))
+    room = line + 9
+    column = union(stroke(polyline((128, level), (128, 190)), max(9, 68 - 2 * room)), disc(128, 190, 54 - room))
+    return union(subtract(body(-more), body(line)), column)
 
 
 def thermometer_low(w, solid):
     return thermometer(w, 136)
+
+
+def thermometer_medium(w, solid):
+    return thermometer(w, 96)
 
 
 def thermometer_high(w, solid):
@@ -1094,9 +1102,30 @@ def rounded(path, radius, w):
                 continue
             core = subtract(shape, stroke(shape, 2 * size))
             soft = union(core, stroke(core, 2 * size)) if abs(core.area) > 1 else core
+            filled = []  # the wide line can leave a small ring inside a dot
+            for contour in soft.contours:
+                filled.append(Path())
+                filled[-1].addPath(contour)
+            soft = union(*filled) if len(filled) > 1 else soft
             if abs(soft.area) > 0.93 * area:
                 shape = soft
                 break
         outer.append(((l, t, r, b), shape))
         out = combine(out, shape, PathOp.XOR)
     return out
+
+
+def chart_axes(w, solid):
+    return stroke(polyline((36, 40), (36, 212), (224, 212)), w)
+
+
+def trend_up(w, solid):
+    return union(stroke(polyline((60, 168), (108, 116), (140, 144), (208, 72)), w), stroke(polyline((160, 68), (212, 68), (212, 120)), w))
+
+
+def trend_down(w, solid):
+    return trend_up(w, solid).transform(1, 0, 0, -1, 0, 236)
+
+
+def zigzag(w, solid):
+    return stroke(polyline((56, 160), (100, 100), (150, 144), (212, 72)), w)

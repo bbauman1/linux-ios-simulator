@@ -160,6 +160,7 @@ final class RenderPipeline: NSObject, MTLRenderPipelineState, @unchecked Sendabl
   let label: String?, vertex: Function, fragment: Function?
   let shared: UnsafeMutablePointer<TMDraw>  // only what a pipeline decides
   let supportIndirectCommandBuffers: Bool, reflection: MTLRenderPipelineReflection?
+  var made: MTL4RenderPipelineDescriptor?  // what Metal 4 made it from
   init(_ d: MTLRenderPipelineDescriptor) throws {
     guard let v = d.vertexFunction as? Function, v.functionType == .vertex else { throw MTLLibraryError(.functionNotFound, "vertexFunction must not be nil") }
     let f = d.fragmentFunction as? Function

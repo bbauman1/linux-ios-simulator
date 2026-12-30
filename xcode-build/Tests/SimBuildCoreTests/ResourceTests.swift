@@ -146,10 +146,38 @@ import Testing
         #expect(flat.count == 2 && strings == ["k": "%1$lld birds by %2$@"])
     }
 
+    @Test func namesForStrings() throws {
+        for (key, name) in ["Alert.PhotoAccess": "alertPhotoAccess", "TITLE": "title", "greeting_hello": "greetingHello", "Batch.NItemsSelected %lld": "batchNitemsSelected",
+                            "ISOSpeedRatings": "isospeedRatings", "FocalLenIn35mmFilm": "focalLenIn35MmFilm", "Program.Shutter speed priority AE": "programShutterSpeedPriorityAe",
+                            "Error.iCloud": "errorICloud", "Flash.Auto, Red-eye reduction": "flashAutoRedEyeReduction", "%lld": "", "2 of 3": "_2Of3"] {
+            #expect(StringSymbols.symbol(key) == name)
+        }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "Discover.xcstrings")
+        try Data(#"""
+        {"sourceLanguage": "en", "version": "1.1", "strings": {
+          "SUBTITLE": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "%2$(friends)lld of 100%% by %1$(name)@"}}}},
+          "default": {"extractionState": "manual"}, "from code": {}, "same key": {"extractionState": "manual"}, "same.key": {"extractionState": "manual"},
+          "birds": {"extractionState": "manual", "localizations": {"en": {"variations": {"plural": {"one": {"stringUnit": {"value": "a bird"}}, "other": {"stringUnit": {"value": "%lld birds"}}}}}}}
+        }}
+        """#.utf8).write(to: file)
+        let source = try StringSymbols.swiftSource([file.path], isPackage: false)
+        #expect(source.contains("enum Discover {"))
+        #expect(source.contains(#"static func subtitle(name arg1: String, friends arg2: Int) -> LocalizedStringResource { LocalizedStringResource("SUBTITLE", defaultValue: "\(arg1) \(arg2)", table: "Discover""#))
+        #expect(source.contains(#"static var `default`: LocalizedStringResource { LocalizedStringResource("default", defaultValue: "default""#))
+        #expect(source.contains("static func birds(_ arg1: Int)") && !source.contains("sameKey") && !source.contains("fromCode"))
+        let texts = try StringCatalog.compile(file.path)["en.lproj/Discover.strings"].map { try PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: String] }
+        #expect(texts??["SUBTITLE"] == "%2$lld of 100%% by %1$@")
+    }
+
     @Test func requiredModules() {
         func requires(_ text: String) -> Bool { ImportReport.requires("Darwin", text) }
         #expect(requires("import Foundation\nimport Darwin.C\n"))
         #expect(requires("#if os(iOS) || os(macOS)\nimport Darwin\n#else\nimport Glibc\n#endif"))
+        #expect(requires("#if os(Linux)\nimport Glibc\n#else\nimport Darwin\n#endif"))
+        #expect(!requires("#if canImport(Glibc)\nimport Glibc\n#else\nimport Darwin\n#endif") && !requires("#if !os(Linux)\n#else\nimport Darwin\n#endif"))
         #expect(requires("#if DEBUG\nlet a = 1\n#endif\nimport Darwin"))
         #expect(!requires("#if canImport(Darwin)\nimport Darwin\n#endif"))
         #expect(!requires("#if canImport(Glibc)\nimport Glibc\n#else\nimport Darwin\n#endif"))

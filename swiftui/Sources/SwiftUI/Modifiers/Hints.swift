@@ -76,7 +76,6 @@ public struct MatchedGeometryProperties: OptionSet, Sendable {
     public init(rawValue: UInt32) { self.rawValue = rawValue }
     public static let position = Self(rawValue: 1), size = Self(rawValue: 2), frame = Self(rawValue: 3)
 }
-public struct ContainerBackgroundPlacement: Hashable, Sendable { let name: String; public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView"), subscriptionStore = Self(name: "subscriptionStore"), subscriptionStoreHeader = Self(name: "subscriptionStoreHeader"), subscriptionStoreFullHeight = Self(name: "subscriptionStoreFullHeight") }
 public struct KeyPress: Sendable {
     public enum Result: Sendable { case handled, ignored }
     public struct Phases: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let down = Self(rawValue: 1), `repeat` = Self(rawValue: 2), up = Self(rawValue: 4), all = Self(rawValue: 7) }
@@ -85,20 +84,9 @@ public struct KeyPress: Sendable {
 extension View {
     /// Resting a finger on a text then offers to copy all of it, as on iPhone.
     nonisolated public func textSelection<S: TextSelectability>(_ selectability: S) -> some View { environment(\.isTextSelectable, S.allowsSelection) }
-    nonisolated public func containerBackground<S: ShapeStyle>(_ style: S, for placement: ContainerBackgroundPlacement) -> some View { modifier(ContainerBackground(placement: placement, background: Rectangle().fill(style))) }
-    nonisolated public func containerBackground<V: View>(for placement: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { modifier(ContainerBackground(placement: placement, alignment: alignment, background: content().ignoresSafeArea())) }
 }
-
-/// A widget's background goes behind its margins too, so the widget's frame collects it. Elsewhere it lies right behind the view.
-private struct ContainerBackground<Background: View>: ViewModifier {
-    let placement: ContainerBackgroundPlacement, alignment: Alignment, background: Background
-    @Environment(\.containerBackgroundsAreCollected) private var collected
-    init(placement: ContainerBackgroundPlacement, alignment: Alignment = .center, background: Background) { self.placement = placement; self.alignment = alignment; self.background = background }
-    func body(content: Content) -> some View {
-        if collected && placement == .widget { content.preference(key: ContainerBackgroundKey.self, value: AnyView(ZStack(alignment: alignment) { background })) } else { content.background(alignment: alignment) { background } }
-    }
-}
-@_spi(Host) public struct ContainerBackgroundKey: PreferenceKey {
+/// A widget's background goes behind its margins too, so the widget's frame collects it.
+@_spi(Host) public struct WidgetBackgroundKey: PreferenceKey {
     public static var defaultValue: AnyView? { nil }
     public static func reduce(value: inout AnyView?, nextValue: () -> AnyView?) { value = value ?? nextValue() }
 }

@@ -75,6 +75,7 @@ public struct AppLauncher {
 
     /// Runs the program and returns its exit code. A crash counts as 128 plus the signal, as in a shell.
     public func wait(arguments: [String], extra: [String: String] = [:]) throws -> Int32 {
+        Self.makeRoomForDeepViews()
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
@@ -88,11 +89,23 @@ public struct AppLauncher {
     /// Replaces this process with the app, so that signals and the exit code are the app's own.
     public func start(arguments: [String]) throws -> Never {
         let variables = environment(ProcessInfo.processInfo.environment).map { "\($0.key)=\($0.value)" }
+        Self.makeRoomForDeepViews()
         // As on iOS, where an app starts at the root of the file system.
         _ = chdir("/")
         var argv: [UnsafeMutablePointer<CChar>?] = ([executable] + arguments).map { strdup($0) } + [nil]
         var envp: [UnsafeMutablePointer<CChar>?] = variables.map { strdup($0) } + [nil]
         execve(executable, &argv, &envp)
         throw SimBuildError("cannot start \(executable): \(String(cString: strerror(errno)))")
+    }
+
+    /// Lets the main thread of programs started from here use 64 MB of stack. SwiftUI updates a view inside its parent's
+    /// update, and the screens of large apps need more than the 8 MB that Linux gives. Memory is only taken when it is used.
+    static func makeRoomForDeepViews() {
+        var limit = rlimit()
+        guard getrlimit(__rlimit_resource_t(RLIMIT_STACK.rawValue), &limit) == 0 else { return }
+        let wanted = min(rlim_t(64 << 20), limit.rlim_max)
+        guard limit.rlim_cur < wanted else { return }
+        limit.rlim_cur = wanted
+        setrlimit(__rlimit_resource_t(RLIMIT_STACK.rawValue), &limit)
     }
 }

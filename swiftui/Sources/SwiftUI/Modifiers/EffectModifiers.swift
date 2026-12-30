@@ -81,6 +81,35 @@ extension View {
     func accessible(_ change: @escaping (inout AccessibilityProperties) -> Void) -> some View {
         effect { var properties = $0.accessibility ?? .init(); change(&properties); $0.accessibility = properties }
     }
+    /// Names a control by its title when that isn't drawn.
+    @ViewBuilder nonisolated func accessibilityTitle(_ title: Text?) -> some View {
+        if let title {
+            modifyItems { base, id, env in
+                let string = title.resolve(in: env).string
+                return EffectItem(base, id: id, env: env) { $0.accessibility = AccessibilityProperties(title: string) }
+            }
+        } else { self }
+    }
+    /// For UI tests, which look for bars, rows and alerts by their type.
+    @ViewBuilder func testContainer(_ type: String, identifier: Text? = nil, label: Text? = nil) -> some View {
+        if AccessibilityElement.isTested {
+            modifyItems { base, id, env in
+                let name = identifier?.resolve(in: env).string, title = label?.resolve(in: env).string
+                return EffectItem(base, id: id, env: env) {
+                    var properties = AccessibilityProperties()
+                    (properties.container, properties.containerIdentifier, properties.containerLabel) = (.init(type: type), name, title)
+                    $0.accessibility = properties
+                }
+            }
+        } else { self }
+    }
+    /// For UI tests: whether something that is presented takes the touches on this.
+    @ViewBuilder func testCovered(_ isCovered: Bool) -> some View {
+        if AccessibilityElement.isTested {
+            effect { if isCovered { $0.accessibility = AccessibilityProperties(); $0.accessibility?.details = .init(hittable: false) } }
+        } else { self }
+    }
+    func testDetails(_ details: AccessibilityElement.Details) -> some View { accessible { $0.details = details } }
     nonisolated public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> some View { accessible { $0.element = children.element } }
     nonisolated public func accessibilityLabel(_ label: Text) -> some View { modifyItems { base, id, env in
         let string = label.resolve(in: env).string
@@ -99,6 +128,7 @@ extension View {
     nonisolated public func accessibilityHidden(_ hidden: Bool) -> some View { accessible { $0.isHidden = hidden } }
     nonisolated public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> some View { accessible {
         if traits.contains(.isButton) { $0.role = "button" } else if traits.contains(.isHeader) { $0.role = "heading" } else if traits.contains(.isImage) { $0.role = "image" }
+        if traits.contains(.isSelected) { $0.details = .init(selected: true) }
     } }
 
     // MARK: Animation
@@ -159,12 +189,16 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
         if let active, active.drawing == host.drawingCount { .use(active.animation) } else { .inherited }
     }
     override func update(_ view: any View, _ env: EnvironmentValues) {
-        let old = self.view as! AnimatedView<Content, V>?
-        super.update(view, env)
-        let view = view as! AnimatedView<Content, V>
-        if let old, old.value != view.value { active = (view.animation, host.drawingCount) }
-        child = reconcile(child, view.content, env)
+        let content: any View = apart {
+            let old = self.view as! AnimatedView<Content, V>?
+            super.update(view, env)
+            let view = view as! AnimatedView<Content, V>
+            if let old, old.value != view.value { active = (view.animation, host.drawingCount) }
+            return view.content
+        }
+        child = reconcile(child, content, env)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         super.makeItems().map {
             EffectItem($0, id: host.itemID(id, $0.id), env: env) { [unowned self] node in

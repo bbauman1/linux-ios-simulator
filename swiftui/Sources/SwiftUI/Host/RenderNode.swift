@@ -19,6 +19,8 @@ import Foundation
 @_spi(Host) public struct ImageDrawing: Hashable, Sendable {
     /// For accessibility, instead of the picture's name
     var label: String?
+    /// What iOS calls a symbol that has no label.
+    var spokenName: String?
     /// Draws the image's alpha in this paint.
     public var tint: Paint?
     /// Top, leading, bottom and trailing parts that keep their size, in points.
@@ -141,6 +143,8 @@ struct DrawingStep {
     var standsForAnother = false
     /// A key that taps the first button inside.
     var shortcut: KeyboardShortcut?
+    /// What keys can reach although it isn't on the screen.
+    var keyExtras: KeyExtras?
     public var accessibility: AccessibilityProperties?
     /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
     public var animation = AnimationScope.inherited
@@ -229,6 +233,8 @@ struct DrawingStep {
     var lift: (() -> DragPayload?)?
     /// The movable list row that this is, so that content of the row with a payload of its own can still move the row.
     var row: (source: Int, index: Int)?
+    /// Moves this row within its `ForEach`, and how far it now stands from its place to make room.
+    var moveRow: (@MainActor (IndexSet, Int) -> Void)?, rowShift: CGFloat = 0
     /// Lifts the view around it without waiting, as the handle of a row does.
     var liftsAtOnce = false
     var drop: DropTarget?
@@ -260,20 +266,33 @@ struct DrawingStep {
     var givesFrameToContent = false
     /// Where the app says that activating the element taps, for a view of a size.
     var activation: ((CGSize) -> CGPoint)?
+    /// The title of a control whose title isn't drawn. It goes in front of the names of the buttons inside.
+    var title: String?
     /// Text fields: how much larger than the text the field looks. Nil reports what is drawn.
     var fieldMargins: EdgeInsets?
+    /// Only for UI tests: puts what is inside into an element of this type, such as a navigation bar or a row.
+    var container: AccessibilityElement.Details?, containerIdentifier: String?, containerLabel: String?
+    /// Only for UI tests: more about the element itself.
+    var details: AccessibilityElement.Details?
 }
 
 /// Same fields as the project's shared accessibility JSON.
 @_spi(Host) public struct AccessibilityElement: Codable, Equatable, Sendable {
+    /// What a UI test can ask for beyond that, see viewer/PROTOCOL.md.
+    public struct Details: Codable, Equatable, Sendable { public var type: String?, placeholder: String?, selected: Bool?, focused: Bool?, hittable: Bool? }
+    /// Whether a UI test started this app. Other apps don't tell more.
+    static let isTested = ProcessInfo.processInfo.environment["SIM_TEST_TREE"] == "1"
     public var role: String
     public var label: String?, identifier: String?, value: String?
     /// x, y, width and height in window coordinates.
     public var frame: [Double]
     public var enabled: Bool?
     public var children: [AccessibilityElement] = []
+    public var details: Details?
     /// Where activating the element taps, when that is not its middle. Not part of the JSON.
     public var activationPoint: CGPoint?
+    /// A picture that the app gave no label. A button with a text is called only by the text.
+    var isUnnamedImage = false
     private enum CodingKeys: String, CodingKey { case role, label, identifier, value, frame, enabled, children }
     func scaled(_ x: Double, _ y: Double, around c: CGPoint) -> Self {
         var copy = self
@@ -281,6 +300,22 @@ struct DrawingStep {
         copy.activationPoint = activationPoint.map { CGPoint(x: c.x + ($0.x - c.x) * x, y: c.y + ($0.y - c.y) * y) }
         copy.children = children.map { $0.scaled(x, y, around: c) }
         return copy
+    }
+    /// The two buttons carry the title and value of their stepper.
+    mutating func nameStepperButtons() {
+        let title = children.filter { $0.role != "button" }.compactMap(\.label).joined(separator: ", ")
+        for index in children.indices where children[index].role == "button" {
+            let name = children[index].label ?? ""
+            children[index].label = title.isEmpty ? name : "\(title), \(name)"
+            children[index].identifier = name
+            children[index].value = value
+        }
+    }
+    /// Something else takes the touches on it.
+    mutating func cover() {
+        details = details ?? .init()
+        details?.hittable = false
+        for index in children.indices { children[index].cover() }
     }
 }
 
@@ -297,10 +332,14 @@ extension RenderNode {
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
         case .image(.system(let symbol), let drawing):
-            var image = element("image", label: drawing.label ?? BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
+            var image = element("image", label: drawing.label ?? drawing.spokenName ?? BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
             if let part = drawing.outline { image.frame = [image.frame[0] + image.frame[2] * part.minX, image.frame[1] + image.frame[3] * part.minY, image.frame[2] * part.width, image.frame[3] * part.height] }
+            image.isUnnamedImage = drawing.label == nil
             if drawing.label != "" { result.insert(image, at: 0) }
-        case .image(.named(let name), let drawing): if drawing.label != "" { result.insert(element("image", label: drawing.label ?? BundledName.split(name).name), at: 0) }
+        case .image(.named(let name), let drawing): 
+            var image = element("image", label: drawing.label ?? BundledName.split(name).name)
+            image.isUnnamedImage = drawing.label == nil
+            if drawing.label != "" { result.insert(image, at: 0) }
         case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)
         case .group, .shape, .glass, .image(.pixels, _): break
         }
@@ -317,7 +356,8 @@ extension RenderNode {
             result[0].frame = [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) }
         }
         func joinedLabel() -> String? {
-            let labels = result.compactMap(\.label)
+            let named = properties.role == "button" ? result.filter { !$0.isUnnamedImage && $0.label != nil } : []
+            let labels = (named.isEmpty ? result : named).compactMap(\.label)
             return labels.isEmpty ? nil : labels.joined(separator: ", ")
         }
         switch properties.element {
@@ -331,9 +371,11 @@ extension RenderNode {
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
         case .combineChildren:
-            let identifier = result.compactMap(\.identifier).first
+            let identifier = result.compactMap(\.identifier).first, parts = result
             result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
             if properties.identifier == nil { result[0].identifier = identifier }
+            // A test finds a button by the text in it too.
+            if AccessibilityElement.isTested, properties.role == "button" || properties.role == "link" { result[0].children = parts }
             // Apple counts what the content covers, before clipping.
             let drawn = contentFrame.offsetBy(dx: origin.x, dy: origin.y).union(rect)
             result[0].frame = [drawn.minX, drawn.minY, drawn.width, drawn.height].map { Double($0) }
@@ -342,16 +384,44 @@ extension RenderNode {
         case .containChildren:
             var container = element(properties.role ?? "group")
             container.children = result
+            container.value = properties.value
+            if properties.role == "stepper" { container.nameStepperButtons() }
             result = [container]
         }
         if let place = properties.activation?(rect.size) { for i in result.indices { result[i].activationPoint = CGPoint(x: rect.minX + place.x, y: rect.minY + place.y) } }
+        if properties.element == .inherit, let title = properties.title, title != "" {
+            func name(_ element: inout AccessibilityElement) { element.label = element.label.map { "\(title), \($0)" } ?? title }
+            for i in result.indices {
+                if result[i].role == "button" { name(&result[i]) }
+                if result[i].role == "stepper" { for j in result[i].children.indices { name(&result[i].children[j]) } }
+            }
+        }
         for index in result.indices {
             if properties.removedRoles.contains(result[index].role) { result[index].role = "staticText" }
             if properties.element == .inherit, let role = properties.role { result[index].role = role }
-            if let label = properties.label { result[index].label = label }
+            if let label = properties.label { result[index].label = label; result[index].isUnnamedImage = false }
             if let value = properties.value { result[index].value = value }
-            if let identifier = properties.identifier, result[index].identifier == nil { result[index].identifier = identifier }
+            if let identifier = properties.identifier, result[index].identifier == nil {
+                result[index].identifier = identifier
+                if result[index].role == "stepper" { for j in result[index].children.indices { result[index].children[j].identifier = result[index].children[j].identifier.map { "\(identifier)-\($0)" } } }
+            }
             if properties.isDisabled { result[index].enabled = false }
+            if AccessibilityElement.isTested, let more = properties.details {
+                var all = result[index].details ?? .init()
+                (all.type, all.placeholder, all.selected, all.focused) = (more.type ?? all.type, more.placeholder ?? all.placeholder, more.selected ?? all.selected, more.focused ?? all.focused)
+                result[index].details = all
+                if more.hittable == false { result[index].cover() }
+            }
+        }
+        if AccessibilityElement.isTested, let container = properties.container {
+            var outer = AccessibilityElement(role: "group", label: properties.containerLabel, identifier: properties.containerIdentifier, frame: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) })
+            (outer.details, outer.children) = (container, result)
+            if container.type == "pickerWheel" {
+                // Its value is the row in the middle.
+                outer.value = result.first { $0.details?.selected == true }?.label
+                outer.children = []
+            }
+            return [outer]
         }
         return result
     }

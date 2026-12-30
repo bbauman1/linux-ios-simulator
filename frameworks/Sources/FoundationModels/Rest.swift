@@ -261,13 +261,6 @@ extension ContextOptions { public enum ReasoningLevel: Sendable {
   case moderate
   case custom(String)
 } }
-public struct GenerationSchema: @unchecked Sendable {
-  public var name: String = ""
-  public init(type: any Generable.Type, description: String? = nil, properties: [GenerationSchema.Property]) {  }
-  public init(type: any Generable.Type, description: String? = nil, representNilExplicitlyInGeneratedContent: Bool, properties: [GenerationSchema.Property]) {  }
-  public init(root: DynamicGenerationSchema, dependencies: [DynamicGenerationSchema]) throws {  }
-  init() {}
-}
 extension GenerationSchema { public struct Property: @unchecked Sendable {
   init() {}
 } }
@@ -284,34 +277,10 @@ extension GenerationSchema.SchemaError { public struct Context: @unchecked Senda
   public init(debugDescription: String) { self.debugDescription = debugDescription }
   init() {}
 } }
-public struct DynamicGenerationSchema: @unchecked Sendable {
-  private var _which = ""
-  public static var null: DynamicGenerationSchema { var it = DynamicGenerationSchema(); it._which = "null"; return it }
-  public init(arrayOf: DynamicGenerationSchema, minimumElements: Int? = nil, maximumElements: Int? = nil) {  }
-  public init(name: String, description: String? = nil, properties: [DynamicGenerationSchema.Property]) {  }
-  public init(name: String, description: String? = nil, representNilExplicitlyInGeneratedContent: Bool, properties: [DynamicGenerationSchema.Property]) {  }
-  public init(referenceTo: String) {  }
-  init() {}
-}
 extension DynamicGenerationSchema { public struct Property: @unchecked Sendable {
   public init(name: String, description: String? = nil, schema: DynamicGenerationSchema, isOptional: Bool) {  }
   init() {}
 } }
-public struct GeneratedContent: @unchecked Sendable {
-  public var kind: GeneratedContent.Kind = .null
-  public var jsonString: String = ""
-  public var isComplete: Bool = false
-  public var id: GenerationID? = nil
-  public init(_ a: some ConvertibleToGeneratedContent, id: GenerationID) { self.id = id }
-  public init<S>(elements: S, id: GenerationID? = nil) { self.id = id }
-  public init(properties: KeyValuePairs<String, any ConvertibleToGeneratedContent>, id: GenerationID? = nil) { self.id = id }
-  public init<S>(properties: S, id: GenerationID? = nil, uniquingKeysWith: @escaping (GeneratedContent, GeneratedContent) throws -> some ConvertibleToGeneratedContent) rethrows { self.id = id }
-  public init(json: String) throws {  }
-  public init(kind: GeneratedContent.Kind, id: GenerationID? = nil) { self.kind = kind; self.id = id }
-  public init(_ a: GeneratedContent) throws {  }
-  init() {}
-  public func value<Value>(_ a: Value.Type) throws -> Value { throw _unavailable() }
-}
 extension GeneratedContent { public enum Kind: Sendable {
   case array([GeneratedContent])
   case bool(Bool)

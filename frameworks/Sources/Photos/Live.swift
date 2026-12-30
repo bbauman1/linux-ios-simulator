@@ -18,3 +18,15 @@ open class PHLivePhoto: NSObject, @unchecked Sendable {
   }
   open class func cancelRequest(withRequestID id: PHLivePhotoRequestID) {}
 }
+open class PHLivePhotoRequestOptions: NSObject, @unchecked Sendable {
+  open var version = PHImageRequestOptionsVersion.current, deliveryMode = PHImageRequestOptionsDeliveryMode.opportunistic, isNetworkAccessAllowed = false
+  open var progressHandler: PHAssetImageProgressHandler?
+}
+extension PHImageManager {
+  /// The library has no Live Photos, so none comes.
+  @discardableResult public func requestLivePhoto(for asset: PHAsset, targetSize: CGSize, contentMode: PHImageContentMode, options: PHLivePhotoRequestOptions?, resultHandler: @escaping (PHLivePhoto?, [AnyHashable: Any]?) -> Void) -> PHImageRequestID {
+    nonisolated(unsafe) let done = resultHandler
+    DispatchQueue.main.async { done(nil, [PHImageErrorKey: PHPhotosError(.invalidResource)]) }
+    return PHInvalidImageRequestID
+  }
+}

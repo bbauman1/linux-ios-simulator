@@ -181,3 +181,20 @@ extension Bundle {
     (urls(forResourcesWithExtension: ext, subdirectory: subdirectory, localization: localization) as [NSURL]?)?.map { $0 as URL }
   }
 }
+extension Bundle {
+    /// What the rewriter puts in place of `urls(forResourcesWithExtension:subdirectory:)`, which gives NSURL on Linux.
+    public func _urls(forResourcesWithExtension ext: String?, subdirectory: String?) -> [URL]? {
+        urls(forResourcesWithExtension: ext, subdirectory: subdirectory)?.map { $0 as URL }
+    }
+}
+
+extension NSCalendar {
+    /// The start and length of the day, week or other unit around a date.
+    @discardableResult
+    public func range(of unit: Unit, start: UnsafeMutablePointer<NSDate?>?, interval: UnsafeMutablePointer<TimeInterval>?, for date: Date) -> Bool {
+        guard let found = range(of: unit, for: date) else { return false }
+        start?.pointee = found.start as NSDate
+        interval?.pointee = found.duration
+        return true
+    }
+}

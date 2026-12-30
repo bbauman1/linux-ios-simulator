@@ -161,6 +161,32 @@ extension View {
             try document.fileWrapper(snapshot: try document.snapshot(contentType: contentType), configuration: .init(contentType: contentType, existingFile: try? FileWrapper(url: url))).write(to: url, options: .atomic)
         }, onCompletion, {})
     }
+    /// Writes a value as the first of the types that it can be written as.
+    nonisolated public func fileExporter<T: Transferable>(isPresented: Binding<Bool>, item: T?, contentTypes: [UTType] = [], defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void,
+                                                          onCancellation: @escaping () -> Void = {}) -> some View {
+        let known = item?.exportedContentTypes() ?? T.exportedContentTypes(), type = contentTypes.first(where: known.contains) ?? contentTypes.first ?? known.first ?? .data
+        let shows = Binding(get: { isPresented.wrappedValue && item != nil }, set: { isPresented.wrappedValue = $0 })
+        return exporter(shows, fileName(defaultFilename, type), { url in
+            guard let item else { return }
+            try await item.exported(as: type).write(to: url, options: .atomic)
+        }, onCompletion, onCancellation)
+    }
+    nonisolated public func fileExporter<C: Collection, T: Transferable>(isPresented: Binding<Bool>, items: C, contentTypes: [UTType] = [], onCompletion: @escaping (Result<[URL], any Error>) -> Void,
+                                                                         onCancellation: @escaping () -> Void = {}) -> some View where C.Element == T {
+        filePanel(Binding(get: { isPresented.wrappedValue && !items.isEmpty }, set: { isPresented.wrappedValue = $0 }), .save(name: items.count == 1 ? "1 item" : "\(items.count) items")) { urls in
+            guard let folder = urls?.first?.deletingLastPathComponent() else { return onCancellation() }
+            Task { @MainActor in
+                do {
+                    var written: [URL] = []
+                    for item in items {
+                        let known = item.exportedContentTypes()
+                        written.append(try await item.export(to: folder, contentType: contentTypes.first(where: known.contains) ?? known.first))
+                    }
+                    onCompletion(.success(written))
+                } catch { onCompletion(.failure(error)) }
+            }
+        }
+    }
     nonisolated public func fileMover(isPresented: Binding<Bool>, file: URL?, onCompletion: @escaping (Result<URL, any Error>) -> Void, onCancellation: @escaping () -> Void = {}) -> some View {
         filePanel(Binding(get: { isPresented.wrappedValue && file != nil }, set: { isPresented.wrappedValue = $0 }), .move) { urls in
             guard let file, let folder = urls?.first else { return onCancellation() }

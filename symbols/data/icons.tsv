@@ -460,11 +460,11 @@ chart.bar.doc.horizontal.fill	match	page, chart-bar-horizontal	this project; Pho
 chart.bar.fill	match	chart_bars	this project
 chart.bar.xaxis	match	chart-bar	Phosphor Icons 2.1.1 (MIT)
 chart.dots.scatter	match	chart-scatter	Phosphor Icons 2.1.1 (MIT)
-chart.line.downtrend.xyaxis	match	chart-line-down	Phosphor Icons 2.1.1 (MIT)
-chart.line.uptrend.xyaxis	match	chart-line-up	Phosphor Icons 2.1.1 (MIT)
+chart.line.downtrend.xyaxis	match	chart_axes, trend_down	this project
+chart.line.uptrend.xyaxis	match	chart_axes, trend_up	this project
 chart.pie	match	chart-pie-slice	Phosphor Icons 2.1.1 (MIT)
 chart.pie.fill	match	chart-pie-slice	Phosphor Icons 2.1.1 (MIT)
-chart.xyaxis.line	match	chart-line	Phosphor Icons 2.1.1 (MIT)
+chart.xyaxis.line	match	chart_axes, zigzag	this project
 checkerboard.rectangle	match	checkerboard	Phosphor Icons 2.1.1 (MIT)
 checklist	match	list-checks	Phosphor Icons 2.1.1 (MIT)
 checklist.checked	match	checklist_done	this project
@@ -551,8 +551,8 @@ clock.badge.xmark	match	clock, badge, x	Phosphor Icons 2.1.1 (MIT); this project
 clock.badge.xmark.fill	match	clock, badge, x	Phosphor Icons 2.1.1 (MIT); this project
 clock.fill	match	clock	Phosphor Icons 2.1.1 (MIT)
 cloud	match	cloud	Phosphor Icons 2.1.1 (MIT)
-cloud.bolt	match	cloud-lightning	Phosphor Icons 2.1.1 (MIT)
-cloud.bolt.fill	match	cloud-lightning	Phosphor Icons 2.1.1 (MIT)
+cloud.bolt	match	cloud, lightning	Phosphor Icons 2.1.1 (MIT)
+cloud.bolt.fill	match	cloud, lightning	Phosphor Icons 2.1.1 (MIT)
 cloud.bolt.rain	match	cloud-lightning, rain_beside_bolt	Phosphor Icons 2.1.1 (MIT); this project
 cloud.bolt.rain.fill	match	cloud-lightning, rain_beside_bolt	Phosphor Icons 2.1.1 (MIT); this project
 cloud.drizzle	match	cloud, drizzle	Phosphor Icons 2.1.1 (MIT); this project
@@ -564,18 +564,18 @@ cloud.hail	match	cloud, hail	Phosphor Icons 2.1.1 (MIT); this project
 cloud.hail.fill	match	cloud, hail	Phosphor Icons 2.1.1 (MIT); this project
 cloud.heavyrain	match	cloud, heavy_rain	Phosphor Icons 2.1.1 (MIT); this project
 cloud.heavyrain.fill	match	cloud, heavy_rain	Phosphor Icons 2.1.1 (MIT); this project
-cloud.moon	match	cloud-moon	Phosphor Icons 2.1.1 (MIT)
-cloud.moon.fill	match	cloud-moon	Phosphor Icons 2.1.1 (MIT)
-cloud.rain	match	cloud-rain	Phosphor Icons 2.1.1 (MIT)
-cloud.rain.fill	match	cloud-rain	Phosphor Icons 2.1.1 (MIT)
+cloud.moon	match	moon, cloud	Phosphor Icons 2.1.1 (MIT)
+cloud.moon.fill	match	moon, cloud	Phosphor Icons 2.1.1 (MIT)
+cloud.rain	match	cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
+cloud.rain.fill	match	cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
 cloud.sleet	match	cloud, sleet	Phosphor Icons 2.1.1 (MIT); this project
 cloud.sleet.fill	match	cloud, sleet	Phosphor Icons 2.1.1 (MIT); this project
 cloud.snow	match	cloud-snow	Phosphor Icons 2.1.1 (MIT)
 cloud.snow.fill	match	cloud-snow	Phosphor Icons 2.1.1 (MIT)
-cloud.sun	match	cloud-sun	Phosphor Icons 2.1.1 (MIT)
-cloud.sun.fill	match	cloud-sun	Phosphor Icons 2.1.1 (MIT)
-cloud.sun.rain	match	cloud-sun, rain	Phosphor Icons 2.1.1 (MIT); this project
-cloud.sun.rain.fill	match	cloud-sun, rain	Phosphor Icons 2.1.1 (MIT); this project
+cloud.sun	match	sun, cloud	Phosphor Icons 2.1.1 (MIT)
+cloud.sun.fill	match	sun, cloud	Phosphor Icons 2.1.1 (MIT)
+cloud.sun.rain	match	sun, cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
+cloud.sun.rain.fill	match	sun, cloud, rain	Phosphor Icons 2.1.1 (MIT); this project
 coloncurrencysign	match	colon_currency	this project
 comb	match	comb_teeth	this project
 comb.fill	match	comb_teeth	this project
@@ -1964,13 +1964,13 @@ textformat.subscript	match	text-subscript	Phosphor Icons 2.1.1 (MIT)
 textformat.superscript	match	text-superscript	Phosphor Icons 2.1.1 (MIT)
 theatermasks	match	mask-sad, mask-happy	Phosphor Icons 2.1.1 (MIT)
 theatermasks.fill	match	mask-sad, mask-happy	Phosphor Icons 2.1.1 (MIT)
-thermometer	match	thermometer-simple	Phosphor Icons 2.1.1 (MIT)
+thermometer	match	thermometer_medium	this project
 thermometer.high	match	thermometer_high	this project
 thermometer.low	match	thermometer_low	this project
-thermometer.medium	match	thermometer	Phosphor Icons 2.1.1 (MIT)
-thermometer.snowflake	match	thermometer-cold	Phosphor Icons 2.1.1 (MIT)
-thermometer.sun	match	thermometer-hot	Phosphor Icons 2.1.1 (MIT)
-thermometer.sun.fill	match	thermometer-hot	Phosphor Icons 2.1.1 (MIT)
+thermometer.medium	match	thermometer_medium	this project
+thermometer.snowflake	match	thermometer_low, snowflake	this project; Phosphor Icons 2.1.1 (MIT)
+thermometer.sun	match	thermometer_high, sun	this project; Phosphor Icons 2.1.1 (MIT)
+thermometer.sun.fill	match	thermometer_high, sun	this project; Phosphor Icons 2.1.1 (MIT)
 ticket	match	ticket	Phosphor Icons 2.1.1 (MIT)
 ticket.fill	match	ticket	Phosphor Icons 2.1.1 (MIT)
 timer	match	timer	Phosphor Icons 2.1.1 (MIT)
