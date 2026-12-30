@@ -79,7 +79,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  swift_module SwiftData Sources/SwiftData:Sources/SQLiteFile -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
 # simd's Float half is its Double half with another word.
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
-(swift_module simd Sources/simd:"$objects/simd" -swift-version 6 -import-underlying-module; swift_module Spatial Sources/Spatial -swift-version 5; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
+swift_module simd Sources/simd:"$objects/simd" -swift-version 6 -import-underlying-module & simd=$!
 if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh "$out" & fi
 (quickjs=$(scripts/quickjs.sh); clang -O2 -fPIC -Wall -fvisibility=hidden -I "$quickjs" -c Sources/CJavaScript/javascript.c -o "$objects/javascript.o"
  swift_module JavaScriptCore Sources/JavaScriptCore -swift-version 5 -Xcc -fmodule-map-file=Sources/CJavaScript/module.modulemap "$objects/javascript.o" "$quickjs/libquickjs.a" -Xlinker --exclude-libs=ALL -lm) &
@@ -105,6 +105,8 @@ clang++ -std=c++17 -O2 -fPIC -fblocks -ffast-math -fvisibility=hidden -I "$(dirn
 clang++ -std=c++17 -O2 -fPIC -fsigned-char -fvisibility=hidden -Wno-unused-function -c ../objc-frameworks/src/MetalBlocks.cpp -o "$objects/blocks.o"
 clang++ -std=c++17 -O2 -fPIC -fvisibility=hidden -c Sources/CMetal/numbers.cpp -o "$objects/numbers.o"
 wait "$compression"  # Metal unpacks files with it
+wait "$simd"         # and brings simd along
+(swift_module Spatial Sources/Spatial -swift-version 5; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
 swift_module Metal Sources/Metal -swift-version 5 -import-underlying-module -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" "$objects/blocks.o" "$objects/numbers.o" -lstdc++ -ldl -lm
 (swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 -suppress-warnings
  swift_module MetalPerformanceShadersGraph Sources/MetalPerformanceShadersGraph -swift-version 5 -suppress-warnings) &
