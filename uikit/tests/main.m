@@ -2220,6 +2220,8 @@ static void TestHugeOrder(void) {
   CHECK([order isEqual:(@[ @NO, @YES ])], "huge orders: %s", order.description.UTF8String);
 }
 static void TestBarsAndCommands(void) {
+  UINavigationBar *empty = [UINavigationBar new];  // as a storyboard sets it, before the bar has items
+  empty.barStyle = UIBarStyleBlack; empty.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.redColor};
   UIImage *plus = [UIImage systemImageNamed:@"plus"];
   UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 393, 54)];
   UINavigationItem *item = [[UINavigationItem alloc] initWithTitle:@"T"];
