@@ -277,6 +277,9 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
     UIColor *line = d[NSUnderlineColorAttributeName], *strike = d[NSStrikethroughColorAttributeName];
     if (line) a.underline_color = SIMColor(line.CGColor);
     if (strike) a.strikethrough_color = SIMColor(strike.CGColor);
+    a.stroke_width = [d[NSStrokeWidthAttributeName] doubleValue];
+    UIColor *stroke = d[NSStrokeColorAttributeName];
+    if (stroke) a.stroke_color = SIMColor(stroke.CGColor);
     NSShadow *shadow = d[NSShadowAttributeName];
     if (shadow) {
       a.shadow_offset = (SrSize){shadow.shadowOffset.width, shadow.shadowOffset.height};

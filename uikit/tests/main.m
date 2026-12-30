@@ -1603,6 +1603,29 @@ static NSDictionary *StyleAt(NSAttributedString *s, NSString *part) {
 }
 static BOOL IsBold(NSDictionary *a) { return ([a[NSFontAttributeName] fontDescriptor].symbolicTraits & UIFontDescriptorTraitBold) != 0; }
 static BOOL IsItalic(NSDictionary *a) { return ([a[NSFontAttributeName] fontDescriptor].symbolicTraits & UIFontDescriptorTraitItalic) != 0; }
+// Letters drawn as an outline, and filled ones with an edge.
+static void TestOutlinedText(void) {
+  int (^count)(NSDictionary *, int) = ^(NSDictionary *more, int channel) {
+    NSMutableDictionary *d = [@{NSFontAttributeName : [UIFont boldSystemFontOfSize:60], NSForegroundColorAttributeName : UIColor.redColor} mutableCopy];
+    [d addEntriesFromDictionary:more];
+    unsigned char *px = calloc(100 * 100, 4);
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    CGContextRef c = CGBitmapContextCreate(px, 100, 100, 8, 400, rgb, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(rgb);
+    UIGraphicsPushContext(c);
+    [[[NSAttributedString alloc] initWithString:@"I" attributes:d] drawAtPoint:CGPointMake(20, 10)];
+    UIGraphicsPopContext();
+    int n = 0;
+    for (int i = 0; i < 100 * 100; i++) n += px[i * 4 + channel] > 200;
+    CGContextRelease(c);
+    free(px);
+    return n;
+  };
+  int full = count(@{}, 0), hollow = count(@{NSStrokeWidthAttributeName : @3}, 0);
+  CHECK(full > 100 && hollow > 10 && hollow < full * 0.7, "%d %d", full, hollow);
+  NSDictionary *edge = @{NSStrokeWidthAttributeName : @(-6), NSStrokeColorAttributeName : UIColor.blueColor};
+  CHECK(count(edge, 0) > full / 4 && count(edge, 2) > 20, "%d %d", count(edge, 0), count(edge, 2));
+}
 static void TestDocumentFormats(void) {
   NSAttributedString *s = FromHTML(@"Hello <b>big</b> <i>world</i> &amp; caf&eacute; &#x1F600;");
   CHECK([s.string isEqual:@"Hello big world & café 😀"], "%@", s.string);
@@ -7147,7 +7170,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
-      TestLayoutEdges(); TestDocumentFormats();
+      TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
