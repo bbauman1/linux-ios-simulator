@@ -165,19 +165,23 @@ struct Rules { float time; uint count; };\n\
 vertex V corner(uint id [[vertex_id]]) { V o; float2 p = float2(id & 1, id >> 1) * 2 - 1; o.position = float4(p, 0.5, 1); o.uv = p * 2 + float2(0.013, 0.007); return o; }\n\
 static S line(constant float *all, int shape, float2 p, float step) { constant float *own = all + shape * 32; float x = clamp((p.x + 2) / step, 0.0, 30.0); int i = int(x); S r; r.d = p.y - mix(own[i], own[i + 1], x - i); r.n = normalize(float2(own[i] - own[i + 1], step)); return r; }\n\
 static float sum(const device float2 *p, int n) { float t = 0; for (int i = 0; i < n; i++) t += p[i].x * p[i].y; return t + (*p).x; }\n\
+static float grown(float x, constant float *more = nullptr, int by = 3) { if (x < 0.2) return x * by; return more ? more[int(x * 9)] : x; }\n\
 static float4 way(float2 uv, constant U &u, constant float *all, const device float4 &tint, device const float2 *spots, const device Dot *dots) {\n\
   int k = int(floor((uv.x + 2) * 1.49));\n\
   if (u.mode == 0) { float c = 0; for (int i = 0; i < 3; i++) { S r = line(all, i, uv * u.size, 0.13); c = max(c, saturate(r.d)) + r.n.x * 0.1; } return float4(c); }\n\
   if (u.mode == 1) { float d = 9; for (int i = 0; i < 4; i++) d = min(d, distance(spots[i], uv)); return tint * d; }\n\
   if (u.mode == 2) { float2 own[many]; for (int i = 0; i < many; i++) own[i] = u.points[i] * (i + uv.y); own[k] += 0.25; if (uv.x > 0) own[5 - k].y = 3; if (uv.y > 1) own[(k + 2) % many] = own[k] * 2; return float4(u.points[k], own[(k + 1) % many].x, u.shades[k / 2][k % 4]); }\n\
   if (u.mode == 3) { float4 c = float4(0, 0, 0, 1); if (uv.y > 0.3) { const device Dot *mine = dots + k; c.rgb = float3(mine->color.rgb) + mine->life[k & 1]; if (mine[1].on) c.g = mine[1].speed.y; } else { constant float *far = all + (uv.x > 0 ? 40 : 3); c.r = far[k] - far[2]; } return c; }\n\
+  if (u.mode == 5) { if (uv.y > 0) return float4(grown(uv.x), grown(uv.y, all), grown(uv.x + uv.y, all, 2), 1); return float4(grown(uv.y)); }\n\
   if (uv.x > 1.5) return float4(sum(&spots[1], 3)); const device Dot &d = dots[k]; return float4(d.at, d.speed.z, d.kind); }\n\
 fragment float4 eight(V in [[stage_in]], constant U &u [[buffer(0)]], constant float *all [[buffer(1)]], const device float4 &tint [[buffer(2)]], device float2 *spots [[buffer(3)]], device Dot *dots [[buffer(4)]]) { return way(in.uv, u, all, tint, spots, dots); }\n\
 fragment float4 single(V in [[stage_in]], constant U &u [[buffer(0)]], constant float *all [[buffer(1)]], const device float4 &tint [[buffer(2)]], device float2 *spots [[buffer(3)]], device Dot *dots [[buffer(4)]], uint id [[primitive_id]]) { return way(in.uv, u, all, tint, spots, dots) + 0 * float(id); }\n\
 kernel void move(device Dot *dots [[buffer(0)]], const device Rules &rules [[buffer(1)]], uint i [[thread_position_in_grid]]) { device Dot &d = dots[i]; d.at += float3(d.speed).xy * rules.time; if (d.at.x > 1) { d.speed.x = -d.speed.x; d.kind++; d.on = !d.on; } d.life[1] -= 0.1; d.color.rgb *= 0.5h; }\n\
 kernel void copy(device Dot *dots [[buffer(0)]], device Rules &rules [[buffer(1)]], uint i [[thread_position_in_grid]]) { if (i >= rules.count) return; Dot d = dots[i]; if (d.kind > 2) { d.at = 0; d.life[0] = rules.time; } else d.speed *= 2; dots[i] = d; }\n\
 kernel void scatter(device Dot *dots [[buffer(0)]], constant Rules &rules [[buffer(1)]], device uint *seen [[buffer(2)]], uint count [[thread_position_in_grid]]) { uint to = (count * 7 + 3) % 40; if (count % 3) { dots[to].kind = int(count); dots[to].life[count % 2] = 5; seen[count] = to; seen[count] += 2; } }\n\
-kernel void whole(texture2d<uint, access::read> in [[texture(0)]], texture2d<uint, access::write> out [[texture(1)]], uint2 at [[thread_position_in_grid]]) { uint4 v = in.read(at); if (v.r > 90) out.write(v / 2 + 1, at); }\n";
+kernel void whole(texture2d<uint, access::read> in [[texture(0)]], texture2d<uint, access::write> out [[texture(1)]], uint2 at [[thread_position_in_grid]]) { uint4 v = in.read(at); if (v.r > 90) out.write(v / 2 + 1, at); }\n\
+kernel void small(texture2d<uint, access::read> in [[texture(0)]], texture2d<uint, access::write> out [[texture(1)]], constant short2 &off [[buffer(3)]], constant ushort &top [[buffer(4)]], ushort2 at [[thread_position_in_grid]]) { uint4 s = 0; for (short i = -2; i <= 2; i++) { short2 p = short2(at) + off + short2(i, 0); s += in.read(ushort2(clamp(p, short2(0), short2(in.get_width() - 1, in.get_height() - 1)))); }\n\
+  ushort k = ushort(at.x * 3000) % top; uchar b = uchar(s.x); short n = short(at.x * 2000 - 100); if (k > 2) s /= 5; s.y = b; s.z = n < 0 ? 7 : 9; out.write(s & 255, at); }\n";
 
 typedef struct { float p[2], z, w; } In;
 static id<MTLDevice> device;
@@ -715,7 +719,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
     for (int i = 0; i < 128; i++) all[i] = (i * 29 % 31) / 31.f - .5f;
     for (int i = 0; i < N; i++) dots[i] = (Dot){{i * .05f, i * .1f}, {.5f, i * .02f, i * .03f}, {0x3800 + i * 9, 0x3400, 0x3900, 0x3c00}, i % 5, {i * .01f, .4f}, i % 3 == 0};
     int wrong = 0;
-    for (u.mode = 0; u.mode < 5; u.mode++) {
+    for (u.mode = 0; u.mode < 6; u.mode++) {
       static float px[2][W * H * 4];
       for (int one = 0; one < 2; one++) {
         MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
@@ -736,7 +740,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
       for (int i = 0; i < W * H * 4; i++) bad += !(fabsf(px[0][i] - px[1][i]) < 1e-4f), different += px[1][i] != px[1][i % 4];
       if (bad > 4 || different < W * H / 4) printf("memory %d: %d wrong, %d drawn\n", u.mode, bad, different), wrong++;
     }
-    for (NSString *name in @[@"move", @"copy", @"scatter", @"whole"]) {
+    for (NSString *name in @[@"move", @"copy", @"scatter", @"whole", @"small"]) {
       Dot after[2][N];
       uint32_t seen[2][N];
       uint8_t px[2][N * 4], start[N * 4];
@@ -750,6 +754,7 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
         id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
         [e setComputePipelineState:[device newComputePipelineStateWithFunction:[memory newFunctionWithName:name] error:NULL]];
         [e setBuffer:buffer offset:0 atIndex:0]; [e setBytes:&rules length:sizeof rules atIndex:1]; [e setBuffer:places offset:0 atIndex:2]; [e setTexture:from atIndex:0]; [e setTexture:to atIndex:1];
+        [e setBytes:(int16_t[]){-3, 0} length:4 atIndex:3]; [e setBytes:&(uint16_t){11} length:2 atIndex:4];
         [e dispatchThreads:MTLSizeMake(N, 1, 1) threadsPerThreadgroup:MTLSizeMake(wide ? 20 : 7, 1, 1)]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
         memcpy(after[wide], buffer.contents, sizeof dots), memcpy(seen[wide], places.contents, sizeof seen[0]);
         [to getBytes:px[wide] bytesPerRow:N * 4 fromRegion:MTLRegionMake2D(0, 0, N, 1) mipmapLevel:0];

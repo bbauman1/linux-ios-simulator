@@ -81,6 +81,11 @@ TM_IN I pick(const B &m, const I &a, const I &b) { return (m.v & a.v) | (~m.v & 
 TM_IN U pick(const B &m, const U &a, const U &b) { return (u8)((m.v & (i8)a.v) | (~m.v & (i8)b.v)); }
 TM_IN B pick(const B &m, const B &a, const B &b) { return (m.v & a.v) | (~m.v & b.v); }
 
+// Numbers with fewer bits are ints and uints here. Only turning another number into one takes bits away.
+template <class A> TM_IN I tm_short(const A &a) { return I(I(a).v << 16 >> 16); }
+template <class A> TM_IN I tm_char(const A &a) { return I(I(a).v << 24 >> 24); }
+template <class A> TM_IN U tm_ushort(const A &a) { return U(U(a).v & 0xffff); }
+template <class A> TM_IN U tm_uchar(const A &a) { return U(U(a).v & 0xff); }
 template <class E, int N> struct V;
 template <class T> struct of { static constexpr int any = 0, wide = 0; };
 template <> struct of<F> { typedef F E; static constexpr int any = 1, wide = 1, N = 1, rank = 3; };
@@ -347,7 +352,7 @@ template <class M, class A, class C> TM_IN auto tm_choose(const M &m, const A &a
   else return tm_pick(tm_mask(m), a, b);
 }
 // One of two, where a function constant decides for all pixels: the other isn't worked out.
-typedef bool tm_same_bool; typedef int tm_same_int; typedef unsigned tm_same_uint; typedef float tm_same_float;
+typedef int tm_same_short; typedef unsigned tm_same_ushort; typedef int tm_same_char; typedef unsigned tm_same_uchar; typedef bool tm_same_bool; typedef int tm_same_int; typedef unsigned tm_same_uint; typedef float tm_same_float;
 template <class A, class C> TM_IN auto tm_either(bool m, const A &a, const C &b) {
   typedef decltype(a()) X; typedef decltype(b()) Y;
   if constexpr (of<X>::any && of<Y>::any) {
@@ -357,6 +362,23 @@ template <class A, class C> TM_IN auto tm_either(bool m, const A &a, const C &b)
     else { const Y y = b(); for (int i = 0; i < of<T>::N; i++) put(o, i, at<E>(y, i)); }
     return o;
   } else return m ? a() : b();
+}
+// c ? a : b, where a side may only run for the pixels that take it
+template <class M, class A, class C> TM_IN auto tm_either_side(const i8 &on, const M &m, const A &a, const C &b) {
+  typedef __remove_cvref(decltype(a(on))) X; typedef __remove_cvref(decltype(b(on))) Y;
+  const i8 mask = tm_mask(m), yes = mask & on, no = ~mask & on;
+  if constexpr (of<X>::any && of<Y>::any) {
+    typedef typename both<X, Y>::T T; typedef typename both<X, Y>::E E;
+    T x{}, y{};
+    if (any_of(yes)) { const X t = a(yes); for (int i = 0; i < of<T>::N; i++) put(x, i, at<E>(t, i)); }
+    if (any_of(no)) { const Y t = b(no); for (int i = 0; i < of<T>::N; i++) put(y, i, at<E>(t, i)); }
+    return tm_pick(mask, x, y);
+  } else {
+    X o{};
+    if (any_of(yes)) o = a(yes);
+    if (any_of(no)) { const X t = b(no); o = tm_pick(mask, o, t); }
+    return o;
+  }
 }
 // Pixels that aren't asked get the place of one that is, as theirs may be outside.
 template <class A> TM_IN auto tm_place(const i8 &m, const A &a) {
@@ -732,6 +754,7 @@ template <class T> struct Array {
   template <class A> TM_IN Array operator+(const A &a) const { if constexpr (of<A>::wide) return Array(p, from + I(a).v); else return Array(p + (long)a * step, from); }
   template <class A> TM_IN Array operator-(const A &a) const { if constexpr (of<A>::wide) return Array(p, from - I(a).v); else return Array(p - (long)a * step, from); }
   TM_IN const T operator*() const { return (*this)[0]; }
+  TM_IN explicit operator bool() const { return p; }
   // Pixels that don't take part point where one does that takes part: elsewhere there may be no memory.
   TM_IN void keep(const i8 &m) { from = tm_place(m, I(from)).v; }
   // Values to the places where the mask is set
@@ -745,6 +768,7 @@ template <class T> struct Array {
   TM_IN const T operator[](const U &i) const { return (*this)[I(i)]; }
   TM_IN const T operator[](unsigned i) const { return (*this)[(int)i]; }
 };
+template <class T> TM_IN i8 tm_mask(const Array<T> &a) { return a.p ? ~(i8)0 : (i8)0; }  // `more ? more[i] : 0`
 // Structs in memory, given to the shader. tm_row, which metalc writes, reads one.
 template <class T> struct Rows {
   const void *p;
