@@ -1,0 +1,28 @@
+// Draws a frame on several cores. What is drawn is recorded, and then played in strips that each write their own rows of the
+// same pixels. Glass, materials and other things that read what is behind them split the recording: everything before them is
+// drawn first, then they are drawn with all pixels in reach.
+#pragma once
+#include "internal.h"
+
+class FrameCanvas;
+struct Frame {
+    // Draws into `surface`, whose own canvas must have no clip or matrix.
+    static std::unique_ptr<Frame> make(sk_sp<SkSurface> surface);
+    ~Frame();
+    SkCanvas *canvas() const;
+    void flush();  // until then the pixels are old
+    void count();  // call it for each thing drawn, so that a recording nobody looks at doesn't grow forever
+    // Whether a rect, in the canvas's coordinates, is surely out of sight. In a layer, a blur may still bring it back.
+    bool rejects(const SkRect &) const;
+private:
+    explicit Frame(sk_sp<SkSurface>);
+    std::unique_ptr<FrameCanvas> canvas_;
+    int drawn_ = 0;
+};
+
+// Draws something that reads the pixels behind it, on a frame's canvas or in a recording.
+void draw_reading(SkCanvas *, std::function<void(SkCanvas *)>);
+// Draws a recording into a layer of a frame's canvas. What is outside the clip stays, since a blur can bring it into sight.
+void draw_whole(SkCanvas *, sk_sp<SkPicture>);
+// Calls `work` with 0 ..< count, on several cores where it can.
+void in_parallel(int count, const std::function<void(int)> &work);
