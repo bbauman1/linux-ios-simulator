@@ -82,8 +82,10 @@ public:
         // Whole cells, and one more on each side to blend with.
         SkIRect wanted = area;
         if (!wanted.intersect(box)) return;
-        left_ = wanted.left() - x_.cell, top_ = wanted.top() - y_.cell;
-        w_ = wanted.width() / x_.cell + 4, h_ = wanted.height() / y_.cell + 4;
+        // Cells have fixed places, so that parts of a picture that are blurred one by one fit together.
+        auto down = [](int v, int cell) { return (v >= 0 ? v / cell : -((cell - 1 - v) / cell)) * cell; };
+        left_ = down(wanted.left(), x_.cell) - x_.cell, top_ = down(wanted.top(), y_.cell) - y_.cell;
+        w_ = wanted.width() / x_.cell + 5, h_ = wanted.height() / y_.cell + 5;
         // Averages, with enough around them for the blur.
         const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx, ph = h_ + 2 * ry;
         const int px = left_ - rx * x_.cell, py = top_ - ry * y_.cell;

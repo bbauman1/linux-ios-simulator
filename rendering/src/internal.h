@@ -142,5 +142,6 @@ sk_sp<SkImageFilter> shader_style(SrShader *, const SkRect &bounds);
 void draw_material(SkCanvas *, const SrMaterial &, const SkRect &area, float opacity);
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);
+const struct Frame *context_frame(SrContext *);  // if its canvas is a frame's
 // Inside a group: runs `draw` once the group's own pixels exist. Else false.
 bool context_draw_live(SrContext *, std::function<void(SkCanvas *)> draw);

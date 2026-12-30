@@ -1,5 +1,6 @@
 // The layer tree: properties, geometry, compositing and the surface.
 #include "layer.h"
+#include "frame.h"
 
 #include "include/core/SkBlurTypes.h"
 #include "include/core/SkMaskFilter.h"
@@ -113,6 +114,7 @@ bool clear(const SrColor &c) { return !(c.a > 0); }
 struct Renderer {
     SkCanvas *canvas;
     double time;
+    const Frame *frame = nullptr;  // set if the canvas is a frame's
     bool in_glass_container = false;
 
     static SkPath shape(const Presentation &p, double inset = 0) {
@@ -206,7 +208,7 @@ struct Renderer {
             double caps[4] = {cc[0] * pw, cc[1] * ph, (1 - cc[0] - cc[2]) * pw, (1 - cc[1] - cc[3]) * ph};
             draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint, p.num(SR_CONTENTS_TILED) != 0);
         } else if (src == SkRect::Make(img->bounds())) {
-            draw_image(canvas, img, dst, smp, paint);
+            draw_image(canvas, img, dst, smp, paint, frame != nullptr);
         } else {
             canvas->drawImageRect(img, src, dst, smp, &paint, SkCanvas::kStrict_SrcRectConstraint);
         }
@@ -285,14 +287,15 @@ struct Renderer {
         paint.setColor4f(sk(c));
         canvas->drawPath(ring.detach(), paint);
     }
-    bool turns() const { return canvas->getSurface() && canvas->getLocalToDeviceAs3x3().isSimilarity(); }
+    bool turns() const { return (frame || canvas->getSurface()) && canvas->getLocalToDeviceAs3x3().isSimilarity(); }
     void draw_backdrop(const Presentation &p, float alpha) {
         if (auto &v = p.get(SR_MATERIAL); v != defaults()[SR_MATERIAL].value) {
             SrMaterial m;
             std::copy(v.begin(), v.end(), (double *)&m);
             canvas->save();
             clip_to_shape(p);
-            draw_material(canvas, m, p.bounds(), alpha);
+            if (frame) draw_reading(canvas, [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); });
+            else draw_material(canvas, m, p.bounds(), alpha);
             canvas->restore();
         }
         double blur = p.num(SR_BACKDROP_BLUR_RADIUS), sat = p.num(SR_BACKDROP_SATURATION);
@@ -345,16 +348,18 @@ struct Renderer {
     }
     void draw_glass_groups(const SrLayer *l, const std::vector<Glass> &groups) {
         for (size_t i = 0; i < groups.size(); i++) {
-            auto &g = groups[i];
-            if (draw_glass(canvas, g.shapes, g.style, g.alpha, l->glass[(int)i])) continue;
-            // The pixels behind are out of reach: a plain fill in glass's average colour.
-            SkPaint paint;
-            paint.setAntiAlias(true);
-            paint.setColor4f(plain_glass(g.style, g.alpha));
-            canvas->save();
-            canvas->resetMatrix();
-            for (auto &s : g.shapes) canvas->drawRoundRect(s.rect, s.radius, s.radius, paint);
-            canvas->restore();
+            auto draw = [g = groups[i], layer = Ref<SrLayer>(l), i](SkCanvas *canvas) {
+                if (draw_glass(canvas, g.shapes, g.style, g.alpha, layer->glass[(int)i])) return;
+                // The pixels behind are out of reach: a plain fill in glass's average colour.
+                SkPaint paint;
+                paint.setAntiAlias(true);
+                paint.setColor4f(plain_glass(g.style, g.alpha));
+                canvas->save();
+                canvas->resetMatrix();
+                for (auto &s : g.shapes) canvas->drawRoundRect(s.rect, s.radius, s.radius, paint);
+                canvas->restore();
+            };
+            if (frame) draw_reading(canvas, draw); else draw(canvas);
         }
     }
     void draw_own_glass(const SrLayer *l, const Presentation &p) {
@@ -464,10 +469,20 @@ struct Renderer {
                 SkPaint paint;
                 paint.setAntiAlias(true);
                 paint.setColor4f(sk(c));
-                if (sigma > 0) paint.setMaskFilter(SkMaskFilter::MakeBlur(kNormal_SkBlurStyle, sigma));
+                // Skia looks no more than 128 pixels past the clip, which cuts wide blurs off.
+                const SkMatrix m = canvas->getLocalToDeviceAs3x3();
+                const bool wide = 3 * sigma * std::sqrt(std::fabs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY())) > 128;
+                if (sigma > 0 && !wide) paint.setMaskFilter(SkMaskFilter::MakeBlur(kNormal_SkBlurStyle, sigma));
                 canvas->save();
                 canvas->translate((float)o[0], (float)o[1]);
+                if (wide) {
+                    SkPaint soft;
+                    soft.setImageFilter(soft_blur(sigma, turns()));
+                    const SkRect b = cast.getBounds().makeOutset(1, 1);
+                    canvas->saveLayer(&b, &soft);
+                }
                 canvas->drawPath(cast, paint);
+                if (wide) canvas->restore();
                 canvas->restore();
                 shadow = false;
             } else {
@@ -504,7 +519,7 @@ struct Renderer {
             visible = a.x() * b.y() - a.y() * b.x() > 0;
         }
         // Off-screen content that clips itself costs nothing.
-        if (visible && p.num(SR_MASKS_TO_BOUNDS) && p.num(SR_BLUR_RADIUS) <= 0) visible = !canvas->quickReject(p.bounds());
+        if (visible && p.num(SR_MASKS_TO_BOUNDS) && p.num(SR_BLUR_RADIUS) <= 0) visible = !(frame ? frame->rejects(p.bounds()) : canvas->quickReject(p.bounds()));
         if (visible) draw_layer(l, p);
         canvas->restore();
     }
@@ -653,7 +668,7 @@ void sr_layer_render(SrLayer *l, SrContext *c, double time) {
         })) return;
     }
     canvas->save();
-    Renderer{canvas, time}.draw_layer(l, Presentation(l, time));
+    Renderer{canvas, time, context_frame(c)}.draw_layer(l, Presentation(l, time));
     canvas->restore();
 }
 
@@ -715,12 +730,14 @@ bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor backgro
     bool animating = root && tree_animating(root, true);
     if (s->version == version && s->last_root == root && s->background == sk(background) &&
         ((!animating && !s->animating) || s->last_time == time)) return false;
-    SkCanvas *c = s->surface->getCanvas();
+    auto frame = Frame::make(s->surface);
+    SkCanvas *c = frame->canvas();
     c->clear(sk(background));
     c->save();
     c->scale((float)s->scale, (float)s->scale);
-    if (root) Renderer{c, time}.draw(root, nullptr);
+    if (root) Renderer{c, time, frame.get()}.draw(root, nullptr);
     c->restore();
+    frame->flush();
     s->version = version;
     s->last_root = root;
     s->animating = animating;
