@@ -39,7 +39,9 @@
    "branch": "compiler/interop",
    "sha": "9f3e7f8bafdaf74346c312dda7c9b3af1e50df3e",
    "title": "Fix MapKit, symbol effects and four runtime faults with the Objective-C compiler",
-   "since": 1798656778.3404868
+   "since": 1798656778.3404868,
+   "ok": "9f3e7f8bafdaf74346c312dda7c9b3af1e50df3e",
+   "on": "5931f3aa4bed53a32b1be99db482bd43a39e5dfb"
   },
   {
    "pr": 480,
@@ -83,27 +85,14 @@
    486,
    488,
    489,
-   490,
    491,
    492
   ],
-  "since": 1798656831.2497456,
-  "beat": 1798657386.1941926
+  "since": 1798656962.7039607,
+  "beat": 1798657396.6562855
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "1a483d81",
-   "kind": "check",
-   "prs": [
-    490
-   ],
-   "shas": [
-    "9f3e7f8bafdaf74346c312dda7c9b3af1e50df3e"
-   ],
-   "since": 1798656831.2497456,
-   "beat": 1798657386.194169
-  },
   {
    "by": "d247747f",
    "kind": "train",
