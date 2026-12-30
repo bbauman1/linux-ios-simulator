@@ -1,27 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 231,
-   "branch": "glass/bottom-bar",
-   "sha": "c6292655aa99876d57da7ba117921d012d03eeee",
-   "title": "Glass keyboard, search tab, edit menu, bottom toolbar and date pickers for iOS 27",
-   "since": 1798601882.5587146
-  },
-  {
-   "pr": 234,
-   "branch": "telegram/layer-pictures",
-   "sha": "7b8800b7a4b6f441d22f473a3d94e9b458c69a15",
-   "title": "Let layers erase, stretch and filter pictures as large apps expect",
-   "since": 1798602491.4126825
-  },
-  {
-   "pr": 235,
-   "branch": "xcode-build/display-fixes",
-   "sha": "9306e95adb1ac587d4ab456109fbd73a6d9b667c",
-   "title": "Read QR codes, and fix loose layouts and large cell pictures",
-   "since": 1798602683.71858
-  },
-  {
    "pr": 228,
    "branch": "frameworks/system-modules",
    "sha": "aafc155971872e2c5024afe55b88a1f43bb2d5a1",
@@ -64,16 +43,10 @@
    "since": 1798603161.6465204
   }
  ],
- "refused": {},
- "test": {
-  "by": "95412efa",
-  "prs": [
-   231,
-   234,
-   235
-  ],
-  "since": 1798602974.497622,
-  "beat": 1798603530.9282942
+ "refused": {
+  "231": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "234": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
