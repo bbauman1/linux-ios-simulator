@@ -55,7 +55,7 @@
   {
    "pr": 492,
    "branch": "telegram/carry-on",
-   "sha": "ee0e1a0b7659fe709da01097df8f2c5e643b9deb",
+   "sha": "7662bd95c871274c7ae315347234c3283fad7d89",
    "title": "Keep UIKit's animations going while an app is busy",
    "since": 1798657330.5513563,
    "ok": "ee0e1a0b7659fe709da01097df8f2c5e643b9deb",
