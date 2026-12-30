@@ -81,6 +81,13 @@
    "sha": "a37971ae77d8dd885293f1becdf8511cda989608",
    "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
    "since": 1798658248.660612
+  },
+  {
+   "pr": 494,
+   "branch": "xcode-build/library-order",
+   "sha": "2837bb4b69cb058319b962d4a013288ce17c28d9",
+   "title": "Compiled libraries that use each other, errno after clearing it, and linking with Swiftly",
+   "since": 1798658268.555838
   }
  ],
  "refused": {
