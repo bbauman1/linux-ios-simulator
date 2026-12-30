@@ -106,7 +106,7 @@ open class MPSMatrixMultiplication: MPSKernel {
         let b = (0..<inner * columns).map { i in let y = i / columns, x = i % columns; return loaded(turnRight ? r.place(m, x + ro.x, y + ro.y) : r.place(m, y + ro.x, x + ro.y), r.dataType) }
         parallel(rows, inner * columns) { y in
           var sum = [Float](repeating: 0, count: columns)
-          sum.withUnsafeMutableBufferPointer { s in b.withUnsafeBufferPointer { b in for k in 0..<inner { let v = a[y * inner + k]; for x in 0..<columns { s[x] += v * b[k * columns + x] } } } }
+          sum.withUnsafeMutableBufferPointer { s in b.withUnsafeBufferPointer { b in a.withUnsafeBufferPointer { a in if columns > 0, inner > 0 { _simAddRows(s.baseAddress!, b.baseAddress!, columns, a.baseAddress! + y * inner, 1, inner, columns) } } } }
           for x in 0..<columns { let p = o.place(m, y + oo.x, x + oo.y); store(p, o.dataType, alpha * sum[x] + (beta == 0 ? 0 : beta * loaded(p, o.dataType))) }
         }
       }

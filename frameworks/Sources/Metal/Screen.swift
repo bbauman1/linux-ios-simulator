@@ -30,4 +30,9 @@ public func _simRow(_ t: any MTLTexture, level: Int, x: Int, y: Int, _ rgba: Uns
 /// A command buffer of another framework that passes everything on to one of Metal's
 public protocol _SimWrapper: MTLCommandBuffer { var _simInside: any MTLCommandBuffer { get } }
 /// Runs work of another framework in its place among a command buffer's own.
+/// For Performance Shaders: y[j] += the sum of a[k * aStep] * x[k * step + j] over the rows k
+public func _simAddRows(_ y: UnsafeMutablePointer<Float>, _ x: UnsafePointer<Float>, _ step: Int, _ a: UnsafePointer<Float>, _ aStep: Int, _ rows: Int, _ n: Int) { cm_rows(y, x, step, a, aStep, rows, n) }
+/// Adds, subtracts, multiplies or divides pairs of numbers; `one` says that the first (1) or second (2) side is a single number
+public func _simPairs(_ o: UnsafeMutablePointer<Float>, _ a: UnsafePointer<Float>, _ b: UnsafePointer<Float>, _ what: Int, _ one: Int, _ n: Int) { cm_pairs(o, a, b, Int32(what), Int32(one), n) }
+public func _simDot(_ a: UnsafePointer<Float>, _ b: UnsafePointer<Float>, _ n: Int) -> Float { cm_dot(a, b, n) }
 public func _simRun(_ buffer: any MTLCommandBuffer, _ work: @escaping @Sendable () -> Void) { if let b = buffer as? any _SimWrapper { _simRun(b._simInside, work) } else if let b = buffer as? CommandBuffer { b.add(work) } else { work() } }

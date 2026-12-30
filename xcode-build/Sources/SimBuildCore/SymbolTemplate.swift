@@ -146,6 +146,7 @@ struct SymbolTemplate {
             for v in [variant.leading, ys.min()!, xs.max()! + shift, ys.max()!] { put(unit(v), &outline) }
             put(UInt16(verbs.count), &outline)
             put(UInt16(points.count * 2), &outline)
+            put(UInt16(0), &outline)  // no badge
             for p in points { put(unit(p.x), &outline); put(unit(p.y), &outline) }
             outline += verbs
             while outline.count % 4 != 0 { outline.append(0) }

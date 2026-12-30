@@ -41,6 +41,11 @@ struct Pixels {
 func linear(_ v: Float) -> Float { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
 func encoded(_ v: Float) -> Float { v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055 }
 private let linearTable = (0...255).map { linear(Float($0) / 255) }
+/// On while a context without a working color space draws: pictures and colors then keep their numbers as they are.
+var unmanaged: Bool {
+  get { Thread.current.threadDictionary["CIContext.unmanaged"] != nil }
+  set { Thread.current.threadDictionary["CIContext.unmanaged"] = newValue ? true : nil }
+}
 
 public struct CIImageOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
   public static let applyOrientationProperty = Self(rawValue: "kCIImageApplyOrientationProperty"), colorSpace = Self(rawValue: "kCIImageColorSpace"), properties = Self(rawValue: "kCIImageProperties") }
@@ -73,10 +78,11 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   /// From rows of red, green, blue and alpha in sRGB, the top one first
   convenience init(width w: Int, height h: Int, _ read: @escaping () -> [UInt8]) {
     self.init(CGRect(x: 0, y: 0, width: w, height: h)) { area in
-      let bytes = read()
+      let plain = unmanaged, bytes = read()
       return Pixels(area) { x, y in
         guard x >= 0, y >= 0, x < w, y < h else { return .zero }
         let i = ((h - 1 - y) * w + x) * 4, a = bytes[i + 3]
+        if plain { return SIMD4(Float(bytes[i]), Float(bytes[i + 1]), Float(bytes[i + 2]), Float(a)) / 255 }
         if a == 255 { return .init(linearTable[Int(bytes[i])], linearTable[Int(bytes[i + 1])], linearTable[Int(bytes[i + 2])], 1) }
         if a == 0 { return .zero }
         let alpha = Float(a) / 255
@@ -92,7 +98,7 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
     properties = found
   }
   public convenience init?(contentsOf url: URL, options: [CIImageOption: Any]? = nil) { guard let data = try? Data(contentsOf: url) else { return nil }; self.init(data: data, options: options) }
-  public convenience init(color: CIColor) { let value = color.premultiplied; self.init(.infinite) { Pixels($0) { _, _ in value } } }
+  public convenience init(color: CIColor) { let value = color.premultiplied, a = Float(color.alpha), plain = SIMD4(Float(color.red) * a, Float(color.green) * a, Float(color.blue) * a, a); self.init(.infinite) { let v = unmanaged ? plain : value; return Pixels($0) { _, _ in v } } }
   public class func empty() -> CIImage { CIImage(.null) { Pixels($0) } }
   public static let black = CIImage(color: .black), white = CIImage(color: .white), clear = CIImage(color: .clear), red = CIImage(color: .red), green = CIImage(color: .green), blue = CIImage(color: .blue)
 
@@ -272,18 +278,25 @@ public struct CIContextOption: RawRepresentable, Hashable, Sendable { public let
 public struct CIImageRepresentationOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue } }
 /// Draws on the processor.
 public final class CIContext: NSObject, @unchecked Sendable {
-  public init(options: [CIContextOption: Any]? = nil) {}
+  public init(options: [CIContextOption: Any]? = nil) { plain = options?[.workingColorSpace] is NSNull; plainOutput = plain || options?[.outputColorSpace] is NSNull }
+  /// Without a working space nothing is converted; without one for the output, results keep the light they were worked out in.
+  private let plain: Bool, plainOutput: Bool
+  private func pixels(_ image: CIImage, _ area: Area) -> Pixels {
+    guard plain else { return image.render(area) }
+    unmanaged = true; defer { unmanaged = false }
+    return image.render(area)
+  }
   public convenience init(cgContext: CGContext, options: [CIContextOption: Any]? = nil) { self.init(options: options); target = cgContext }
   private var target: CGContext?
   public func createCGImage(_ image: CIImage, from rect: CGRect) -> CGImage? {
     let area = Area(rect)
     guard area.width > 0, area.height > 0, area.width <= 32768, area.height <= 32768 else { return nil }
-    let all = image.render(area)
+    let all = pixels(image, area), plain = plain
     var bytes = [UInt8](repeating: 0, count: all.data.count * 4)
     bytes.withUnsafeMutableBufferPointer { bytes in rows(area.height, area.width) { y in for x in 0..<area.width {
       let one = all.data[(area.height - 1 - y) * area.width + x], i = (y * area.width + x) * 4, a = min(max(one.w, 0), 1)
       if a == 0 { continue }
-      for c in 0..<3 { bytes[i + c] = UInt8((encoded(min(max(one[c] / a, 0), 1)) * a * 255).rounded()) }
+      for c in 0..<3 { bytes[i + c] = UInt8(((plain ? min(max(one[c], 0), a) : encoded(min(max(one[c] / a, 0), 1)) * a) * 255).rounded()) }
       bytes[i + 3] = UInt8((a * 255).rounded())
     } } }
     guard let provider = CGDataProvider(data: Data(bytes) as NSData) else { return nil }
@@ -292,8 +305,9 @@ public final class CIContext: NSObject, @unchecked Sendable {
   public func createCGImage(_ image: CIImage, from rect: CGRect, format: CIFormat, colorSpace: CGColorSpace?) -> CGImage? { createCGImage(image, from: rect) }
   public func draw(_ image: CIImage, in rect: CGRect, from source: CGRect) { if let target, let made = createCGImage(image, from: source) { target.draw(made, in: rect) } }
   public func render(_ image: CIImage, toBitmap data: UnsafeMutableRawPointer, rowBytes: Int, bounds: CGRect, format: CIFormat, colorSpace: CGColorSpace?) {
-    write(image.render(Area(bounds)), to: data, rowBytes: rowBytes, format: format) { one in
-      if colorSpace == nil { return one }
+    let plain = plain || plainOutput && colorSpace == nil
+    write(pixels(image, Area(bounds)), to: data, rowBytes: rowBytes, format: format) { one in
+      if plain { return one }
       let a = min(max(one.w, 0), 1); if a == 0 { return .zero }
       func channel(_ c: Int) -> Float { encoded(min(max(one[c] / a, 0), 1)) * a }
       return .init(channel(0), channel(1), channel(2), a)
