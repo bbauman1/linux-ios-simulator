@@ -109,9 +109,9 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
 
   static func collections() {
     let weak = NSHashTable<Thing>.weakObjects(), kept = Thing()
-    do { let short = Thing(); weak.add(short); weak.add(kept); weak.add(kept); same(weak.count, 2, "two objects"); withExtendedLifetime(short) {} }
+    autoreleasepool { let short = Thing(); weak.add(short); weak.add(kept); weak.add(kept); same(weak.count, 2, "two objects"); withExtendedLifetime(short) {} }
     same(weak.count, 1, "the weak one is gone"); check(weak.contains(kept), "the other is not")
-    let map = NSMapTable<Thing, NSString>.weakToStrongObjects(); map.setObject("a", forKey: kept); do { let key = Thing(); map.setObject("b", forKey: key); withExtendedLifetime(key) {} }
+    let map = NSMapTable<Thing, NSString>.weakToStrongObjects(); map.setObject("a", forKey: kept); autoreleasepool { let key = Thing(); map.setObject("b", forKey: key); withExtendedLifetime(key) {} }
     same(map.object(forKey: kept), "a", "map"); same(map.count, 1, "key gone")
     nonisolated(unsafe) var key: UInt8 = 0
     objc_setAssociatedObject(kept, &key, "hello", .OBJC_ASSOCIATION_RETAIN); same(objc_getAssociatedObject(kept, &key) as? String, "hello", "associated")

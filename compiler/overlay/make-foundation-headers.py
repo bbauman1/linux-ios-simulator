@@ -397,6 +397,9 @@ def main(src, dst):
             # FoundationEssentials uses this type too, so it lives in a header of its own.
             t, k = re.subn(r'typedef NS_ENUM\(NSInteger, NSComparisonResult\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>', t)
             assert k == 1, 'NSComparisonResult not found'
+            # The API notes of Foundation don't reach this header, which is part of the module ObjectiveC.
+            t, k = re.subn(r'(typedef NS_ENUM\(NSInteger, NSQualityOfService\)\s*\{[^}]*\});', r'\1 __attribute__((swift_name("QualityOfService")));', t)
+            assert k == 1, 'NSQualityOfService not found'
         n += t.count('@property') - s.count('@property')
         # Regions may not span #if, so open one per declaration block instead.
         t = re.sub(r'^@(?:interface|protocol)\b(?![^\n]*;[^\S\n]*$).*?^@end\b[^\n]*$|^DEFINE_BLOCK_TYPE[^\n;]*;', nonnull, t, flags=re.M | re.S)

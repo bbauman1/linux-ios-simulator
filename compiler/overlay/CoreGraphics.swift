@@ -294,3 +294,26 @@ extension _CGGradientMaking where Self: CGGradient {
     self = unsafeDowncast(made, to: Self.self)
   }
 }
+
+// MARK: Patterns and layers
+extension CGContext {
+  public func setFillColorSpace(_ space: CGColorSpace) { CGContextSetFillColorSpace(self, space) }
+  public func setStrokeColorSpace(_ space: CGColorSpace) { CGContextSetStrokeColorSpace(self, space) }
+  public func setFillColor(_ components: UnsafePointer<CGFloat>) { CGContextSetFillColor(self, components) }
+  public func setStrokeColor(_ components: UnsafePointer<CGFloat>) { CGContextSetStrokeColor(self, components) }
+  public func setFillPattern(_ pattern: CGPattern, colorComponents: UnsafePointer<CGFloat>) { CGContextSetFillPattern(self, pattern, colorComponents) }
+  public func setStrokePattern(_ pattern: CGPattern, colorComponents: UnsafePointer<CGFloat>) { CGContextSetStrokePattern(self, pattern, colorComponents) }
+  public func setPatternPhase(_ phase: CGSize) { CGContextSetPatternPhase(self, phase) }
+  public func draw(_ layer: CGLayer, at point: CGPoint) { CGContextDrawLayerAtPoint(self, point, layer) }
+  public func draw(_ layer: CGLayer, in rect: CGRect) { CGContextDrawLayerInRect(self, rect, layer) }
+}
+extension CGLayer {
+  public class var typeID: UInt { CGLayerGetTypeID() }
+  public var size: CGSize { CGLayerGetSize(self) }
+  public var context: CGContext? { CGLayerGetContext(self) }
+}
+extension CGPattern { public class var typeID: UInt { CGPatternGetTypeID() } }
+extension CGColorSpace { public var baseColorSpace: CGColorSpace? { CGColorSpaceGetBaseColorSpace(self) } }
+extension CGContext: CustomStringConvertible {
+  public var description: String { "<CGContext 0x\(String(UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque()), radix: 16))> (\(width > 0 ? "kCGContextTypeBitmap" : "kCGContextTypeUnknown"))" }
+}

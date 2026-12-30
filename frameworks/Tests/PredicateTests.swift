@@ -1,7 +1,11 @@
 import Foundation
 import FoundationAdditions
 
+#if SIM_OBJC_RUNTIME  // Key paths find what Objective-C sees, as on iOS.
+@objcMembers final class Pet: NSObject { let name: String, age: Int, owner: String?; init(_ name: String, _ age: Int, _ owner: String? = nil) { self.name = name; self.age = age; self.owner = owner } }
+#else
 final class Pet: NSObject { let name: String, age: Int, owner: String?; init(_ name: String, _ age: Int, _ owner: String? = nil) { self.name = name; self.age = age; self.owner = owner } }
+#endif
 struct Plain { let title: String, pets: [Pet] }
 
 @main struct Main {

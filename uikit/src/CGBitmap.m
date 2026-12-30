@@ -7,7 +7,7 @@ static void Release(const void *p) { if (p) { id o = (__bridge_transfer id)p; (v
 
 #pragma mark Colour spaces
 
-@interface SIMCGColorSpace : NSObject { @public CGColorSpaceModel _model; bool _p3; NSString *_name; }
+@interface SIMCGColorSpace : NSObject { @public CGColorSpaceModel _model; bool _p3; NSString *_name; id _base; }
 @end
 @implementation SIMCGColorSpace
 SIM_TYPE_ID(SIMTypeColorSpace)
@@ -27,6 +27,12 @@ CGColorSpaceRef CGColorSpaceCreateWithName(NSString *n) {
   if (s) ((SIMCGColorSpace *)Retain(s))->_name = [n copy];
   return s;
 }
+CGColorSpaceRef CGColorSpaceCreatePattern(CGColorSpaceRef base) {
+  CGColorSpaceRef s = Space(kCGColorSpaceModelPattern);
+  if (base) ((SIMCGColorSpace *)Retain(s))->_base = Retain(base);
+  return s;
+}
+CGColorSpaceRef CGColorSpaceGetBaseColorSpace(CGColorSpaceRef s) { return s ? (__bridge CGColorSpaceRef)((SIMCGColorSpace *)Retain(s))->_base : NULL; }
 NSString *CGColorSpaceGetName(CGColorSpaceRef s) { return s ? ((SIMCGColorSpace *)Retain(s))->_name : nil; }
 CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef s) { return s ? REF(CGColorSpaceRef, Retain(s)) : NULL; }
 void CGColorSpaceRelease(CGColorSpaceRef s) { Release(s); }
