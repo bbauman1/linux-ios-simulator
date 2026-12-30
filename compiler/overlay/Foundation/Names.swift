@@ -9,3 +9,4 @@ public typealias FileManager = NSFileManager
 public typealias NotificationCenter = NSNotificationCenter
 public typealias ProcessInfo = NSProcessInfo
 public typealias FileManagerDelegate = NSFileManagerDelegate
+public typealias NSErrorPointer = AutoreleasingUnsafeMutablePointer<NSError?>?
