@@ -25,6 +25,12 @@ final class FollowingView: UIView, UIContentView {
   init(_ c: Following) { configuration = c; super.init(frame: .zero) }
   required init?(coder: NSCoder) { nil }
 }
+final class LineWide: NSTextAttachment {
+  var seen: CGFloat = 0
+  override func attachmentBounds(for textContainer: NSTextContainer?, proposedLineFragment lineFrag: CGRect, glyphPosition position: CGPoint, characterIndex charIndex: Int) -> CGRect {
+    seen = lineFrag.width; return CGRect(x: 0, y: 0, width: lineFrag.width - 10, height: 20)
+  }
+}
 final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
   func searchTextField(_ searchTextField: UISearchTextField, didSelect suggestion: any UISearchSuggestion) {}
   func tableView(_ tableView: UITableView, didUpdateFocusIn context: UITableViewFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) { _ = context.nextFocusedIndexPath }
@@ -125,6 +131,14 @@ final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
     check(ran)
     let shortcut = UIMutableApplicationShortcutItem(type: "a", localizedTitle: "A"); shortcut.localizedTitle = "B"
     check(shortcut.localizedTitle == "B" && UIPrintInfo(dictionary: ["jobName": "J"]).jobName == "J")
+    let weeks = UICalendarSelectionWeekOfYear(delegate: nil), days = UICalendarView()
+    days.selectionBehavior = weeks
+    weeks.setSelected(DateComponents(weekOfYear: 3, yearForWeekOfYear: 2026), animated: false)
+    check(weeks.selectedWeekOfYear?.weekOfYear == 3)
+    let wide = LineWide(), page2 = UITextView(frame: CGRect(x: 0, y: 0, width: 210, height: 300))
+    wide.image = page
+    page2.attributedText = NSAttributedString(attachment: wide); page2.layoutIfNeeded()
+    check(wide.seen == 210)
     print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
     exit(bad == 0 ? 0 : 1)
   }
