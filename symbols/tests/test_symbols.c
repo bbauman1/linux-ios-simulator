@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
     CHECK(look("51.circle", &s) == SIM_SYMBOL_MISSING);
     CHECK(look("a", &s) == SIM_SYMBOL_MISSING && look("=a", &s) == SIM_SYMBOL_MISSING);
     CHECK(look("wifi.fill", &s) == SIM_SYMBOL_STAND_IN);
-    CHECK(look("character.ar", &s) == SIM_SYMBOL_MATCH && look("humidity", &s) == SIM_SYMBOL_STAND_IN);
+    CHECK(look("character.ar", &s) == SIM_SYMBOL_MATCH && look("bonjour", &s) == SIM_SYMBOL_STAND_IN);
     CHECK(look("star.sla", &s) == SIM_SYMBOL_MISSING);  // a prefix is not a match
     CHECK(look("carrot.slash", &s) == SIM_SYMBOL_MISSING);  // never drop a slash: it reverses the meaning
     CHECK(look("", &s) == SIM_SYMBOL_MISSING && look(NULL, &s) == SIM_SYMBOL_MISSING);
