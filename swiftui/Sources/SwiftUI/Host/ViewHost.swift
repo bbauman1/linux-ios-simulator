@@ -45,6 +45,10 @@ import Foundation
     private var tree: RenderNode
     private var root: RootNode!
     private(set) var editing: TextEditing!
+    private var drawn = DrawnContent()
+    func mayLeaveOut(_ cell: Int) -> Bool { drawn.mayLeaveOut(cell) }
+    func drew(_ cell: Int) { drawn.drew(cell) }
+    func drew(_ node: any DrawnNode) { if drawn.drew(node) { scheduleAfterLayout { [weak node] in node?.appear() } } }
     /// Whether text fields bring up a keyboard on the screen, as on a device without a hardware keyboard.
     public var showsKeyboard: Bool { get { editing.showsKeyboard } set { editing.showsKeyboard = newValue } }
     /// The window's part under the keyboard and the buttons above it. Empty while there is none.
@@ -113,8 +117,17 @@ import Foundation
     }
     func enqueue(_ node: EvaluatingNode) {
         dirty.append(node)
-        if let animation = Transaction.current.animation, !Transaction.current.disablesAnimations { pendingAnimation = animation }
+        noteAnimation()
         requestUpdate()
+    }
+    /// Places everything again without looking at any view: for things that only move.
+    func layoutAgain() {
+        needsLayout = true
+        noteAnimation()
+        requestUpdate()
+    }
+    private func noteAnimation() {
+        if let animation = Transaction.current.animation, !Transaction.current.disablesAnimations { pendingAnimation = animation }
     }
     /// Runs `action` once the current update has been laid out.
     func scheduleAfterLayout(_ action: @escaping () -> Void) {
@@ -192,6 +205,8 @@ import Foundation
         let safe = CGRect(x: isRTL ? safeAreaInsets.trailing : safeAreaInsets.leading, y: safeAreaInsets.top,
                           width: max(0, size.width - safeAreaInsets.width), height: max(0, size.height - safeAreaInsets.height))
         tree = RenderNode(id: 0, frame: window)
+        drawn.begin(pendingAnimation)
+        defer { for node in drawn.end() { scheduleAfterLayout { [weak node] in node?.leave() } } }
         guard let item = root.singleItem() else { return }
         let proposal = ProposedViewSize(safe.size), content = item.size(proposal)
         let rect = CGRect(x: safe.midX - content.width / 2, y: safe.midY - content.height / 2, width: content.width, height: content.height)
