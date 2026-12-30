@@ -839,7 +839,7 @@ private:
                 SkCanvas c(pixels, props);
                 for (const Clip &clip : now[i]->clips) c.setMatrix(clip.matrix), clip.apply(&c);
                 c.setMatrix(now[i]->matrix);
-                const Reading here{&c, c.getSaveCount() + 1, &now[i]->clips, pixels}, *before = std::exchange(g_reading, &here);
+                const Reading here{&c, c.getSaveCount(), &now[i]->clips, pixels}, *before = std::exchange(g_reading, &here);
                 now[i]->what->draw(&c);
                 g_reading = before;
                 g_exact_pictures = was;
