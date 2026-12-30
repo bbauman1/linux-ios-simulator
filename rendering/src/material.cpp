@@ -1,4 +1,5 @@
 // System materials: the remapped and blurred backdrop of bars, menus and sheets.
+#include "frame.h"
 #include "internal.h"
 
 #include "include/core/SkBitmap.h"
@@ -61,6 +62,14 @@ SR_CLONES void write_row(uint32_t *__restrict to, int n, const float *__restrict
     }
 }
 
+// Calls `work` with the first row and the one after the last, for a few rows at a time, on several cores if there is enough to do.
+// The bands don't depend on the number of cores, and no row depends on its band, so neither can change a pixel.
+template <class Work> void in_bands(int rows, int64_t values, const Work &work) {
+    const int count = values < 60000 ? 1 : std::min(rows, 16);
+    auto band = [&](int i) { work((int)((int64_t)rows * i / count), (int)((int64_t)rows * (i + 1) / count)); };
+    if (count == 1) band(0); else in_parallel(count, band);
+}
+
 // Three planes of floats, one for each color.
 struct Planes {
     int w, h;
@@ -71,7 +80,7 @@ struct Planes {
 // Gaussian over the rows, with the weights that fall outside left out.
 void blur_rows(Planes &from, Planes &to, const std::vector<float> &g) {
     const int reach = (int)g.size() - 1;
-    for (int y = 0; y < from.h; y++) {
+    in_bands(from.h, (int64_t)from.data.size() * reach / 4, [&](int first, int last) { for (int y = first; y < last; y++) {
         const int a = std::max(0, y - reach), b = std::min(from.h - 1, y + reach);
         float total = 0;
         for (int j = a; j <= b; j++) total += g[std::abs(y - j)];
@@ -79,7 +88,7 @@ void blur_rows(Planes &from, Planes &to, const std::vector<float> &g) {
             std::fill_n(to.row(k, y), to.w, 0.0f);
             for (int j = a; j <= b; j++) add_scaled(to.row(k, y), from.row(k, j), g[std::abs(y - j)] / total, from.w);
         }
-    }
+    } });
 }
 Planes turned(Planes &p) {
     Planes out(p.h, p.w);
@@ -101,10 +110,9 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
         curve[i] = 255 * (float)(material.curve[n] + (x - n) * (material.curve[n + 1] - material.curve[n]));
     }
     // Remapped colors, averaged over cells. The backdrop may not cover everything; the rest counts as black.
-    Planes small(cw, ch), sums(w, 1);
-    std::vector<uint32_t> padded(w);
+    Planes small(cw, ch);
     const int left = std::clamp(origin.x(), 0, w), right = std::clamp(origin.x() + in.width(), left, w);
-    for (int cy = 0; cy < ch; cy++) {
+    in_bands(ch, (int64_t)w * h, [&](int first, int last) { Planes sums(w, 1); std::vector<uint32_t> padded(w); for (int cy = first; cy < last; cy++) {
         std::fill(sums.data.begin(), sums.data.end(), 0.0f);
         const int y0 = cy * cell, y1 = std::min(h, y0 + cell);
         for (int y = y0; y < y1; y++) {
@@ -127,7 +135,7 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
                 to[cx] = sum / (float)((y1 - y0) * (x1 - x0));
             }
         }
-    }
+    } });
     if (sigma > 0.3f) {
         // Averaging over cells and blending between them already blurs a little.
         const float s = std::sqrt(sigma * sigma - (cell * cell - 1) / 4.0f) / cell;
@@ -146,13 +154,14 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
     std::vector<int> at(w), next(w);
     std::vector<float> t(w);
     for (int x = 0; x < w; x++) place(x, cw, at[x], next[x], t[x]);
+    in_bands(h, (int64_t)w * h, [&](int first, int last) {
     // The two rows of cells around a row of pixels, at full width.
     Planes above(w, 1), below(w, 1);
     int have_above = -1, have_below = -1;
     auto widen = [&](Planes &to, int row) {
         for (int k = 0; k < 3; k++) widen_row(to.row(k, 0), w, small.row(k, row), at.data(), next.data(), t.data());
     };
-    for (int y = 0; y < h; y++) {
+    for (int y = first; y < last; y++) {
         int a, b;
         float ty;
         place(y, ch, a, b, ty);
@@ -164,6 +173,7 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
         if (have_below != b) widen(below, b), have_below = b;
         write_row(out.getAddr32(0, y), w, above.data.data(), below.data.data(), ty, red, blue);
     }
+    });
 }
 
 // Skia's own filters could be chained to do this, but take several times as
