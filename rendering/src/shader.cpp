@@ -105,6 +105,19 @@ public:
         return r.makeOutset(reach_.width(), reach_.height());
     }
 
+    // The result for a picture at `at` that is known already, in pixels of the screen. Null if nothing is in sight, or without memory.
+    sk_sp<SkImage> applied(const SkImage *image, SkIPoint at, const SkMatrix &m, SkIRect seen, SkIPoint *where) const {
+        const SkRect unit = m.mapRect(SkRect::MakeWH(1, 1));
+        SkPixmap pixels;
+        SkBitmap in, out;
+        if (image && (!image->peekPixels(&pixels) || !in.installPixels(pixels))) return nullptr;
+        SkIRect r = m.mapRect(bounds_).roundOut();
+        r.outset((int)std::ceil(reach_.width() * m.getScaleX()), (int)std::ceil(reach_.height() * m.getScaleY()));
+        if (!r.intersect(seen) || !shade(in, at, r, unit, unit.width(), out)) return nullptr;
+        *where = r.topLeft();
+        return out.asImage();
+    }
+
 private:
     using Box = skif::LayerSpace<SkIRect>;
     Factory getFactory() const override { return nullptr; }  // never serialized
@@ -146,14 +159,21 @@ private:
         }
         if (!r.intersect(SkIRect(*onGetOutputLayerBounds(map, {})))) return {};
         SkBitmap out;
-        const auto info = SkImageInfo::Make(r.size(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
-        if (!out.tryAllocPixels(info)) return {};
-        // A color brighter than its alpha adds light. Only the larger format can hold that.
-        if (!run(in, at, r, unit, scale, out) && (!out.tryAllocPixels(info.makeColorType(kRGBA_F16_SkColorType)) || (run(in, at, r, unit, scale, out), false))) return {};
-        out.setImmutable();
+        if (!shade(in, at, r, unit, scale, out)) return {};
         return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(out.dimensions()), out, {}), Box(r).topLeft());
     }
 
+    bool shade(const SkBitmap &in, SkIPoint at, SkIRect r, SkRect unit, float scale, SkBitmap &out) const {
+        const auto info = SkImageInfo::Make(r.size(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
+        if (!out.tryAllocPixels(info)) return false;
+        // A color brighter than its alpha adds light. Only the larger format can hold that.
+        if (!run(in, at, r, unit, scale, out)) {
+            if (!out.tryAllocPixels(info.makeColorType(kRGBA_F16_SkColorType))) return false;
+            run(in, at, r, unit, scale, out);
+        }
+        out.setImmutable();
+        return true;
+    }
     // `at` is where the input is, `r` what is wanted. False if a color didn't fit the format.
     bool run(const SkBitmap &in, SkIPoint at, SkIRect r, SkRect unit, float scale, SkBitmap &out) const {
         const TMTexture layer = texture(in);
@@ -262,6 +282,10 @@ sk_sp<SkImageFilter> shader_filter(SrShader *s, SrShaderEffect effect, const SkR
     const TMFunction *f = s->function;
     const bool fits = effect == SR_SHADER_COLOR ? !f->takesLayer && !f->moves && f->takesColor : effect == SR_SHADER_DISTORTION ? f->moves && !f->takesLayer : f->takesLayer && !f->moves;
     return fits ? sk_make_sp<ShaderFilter>(s, effect, bounds, reach) : nullptr;
+}
+bool is_shader(const SkImageFilter *f) { return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrShaderFilter") && !f->getInput(0); }
+sk_sp<SkImage> shader_applied(const SkImageFilter *f, const SkMatrix &m, const SkImage *image, SkIPoint at, SkIRect seen, SkIPoint *where) {
+    return static_cast<const ShaderFilter *>(f)->applied(image, at, m, seen, where);
 }
 void shader_filter_add(SkImageFilter *f, const SkRect &content) { static_cast<ShaderFilter *>(f)->add(content); }
 sk_sp<SkImageFilter> shader_style(SrShader *s, const SkRect &bounds) {
