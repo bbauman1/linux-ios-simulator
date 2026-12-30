@@ -93,6 +93,14 @@ extension NSObjectProtocol where Self: NSObject {
         }
         _Delayed.all.append(request)
     }
+    public func performSelector(inBackground s: Selector, with a: Any?) {
+        nonisolated(unsafe) let me = self, a = a
+        Thread.detachNewThread { _ = _perform(me, s, [a]) }
+    }
+    public func performSelector(onMainThread s: Selector, with a: Any?, waitUntilDone wait: Bool) {
+        nonisolated(unsafe) let me = self, a = a
+        if wait, Thread.isMainThread { _ = _perform(me, s, [a]) } else if wait { DispatchQueue.main.sync { _ = _perform(me, s, [a]) } } else { DispatchQueue.main.async { _ = _perform(me, s, [a]) } }
+    }
     public func responds(to s: Selector!) -> Bool { _action(self, s.description) != nil || so_responds(_object(self), s.p) }
 }
 extension _SIMObject {

@@ -2,6 +2,8 @@ import Foundation
 
 // A player with a clock of its own that shows real frames in its layers. It makes no sound.
 
+/// Volumes per track. Nothing sets them here.
+open class AVAudioMix: NSObject, @unchecked Sendable {}
 open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
   public static let didPlayToEndTimeNotification = Notification.Name("AVPlayerItemDidPlayToEndTimeNotification")
