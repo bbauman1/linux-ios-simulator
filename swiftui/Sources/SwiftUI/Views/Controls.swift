@@ -8,17 +8,28 @@ struct LabeledRow<Title: View, Control: View>: View {
     let title: Title
     var hidesTitle = false
     let control: Control
+    /// On iOS 27, whether the row makes room for the control.
+    var isRoomy = false
+    /// On iOS 27, whether the value goes below its title in the accessibility text sizes.
+    var stacksLargeText = false
     @Environment(\.labelsAreHidden) private var labelsAreHidden
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        if labelsAreHidden || hidesTitle { control.compactInList() } else { HStack { title; Spacer(); control.compactInList() } }
+        if labelsAreHidden || hidesTitle { control.compactInList(isRoomy: isRoomy) }
+        else if stacksLargeText && usesGlass && typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) { title; control }.frame(maxWidth: .infinity, alignment: .leading)
+        } else { HStack { title; Spacer(); control.compactInList(isRoomy: isRoomy) } }
     }
 }
 /// Lets a control reach into the margins of its list row, so that the text sets the row's height.
 private struct CompactInList: ViewModifier {
+    let isRoomy: Bool
+    @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
-    func body(content: Content) -> some View { content.padding(.vertical, isInList ? -7 : 0) }
+    func body(content: Content) -> some View { content.padding(.vertical, isInList && !(isRoomy && usesGlass) ? -7 : 0) }
 }
-extension View { func compactInList() -> some View { modifier(CompactInList()) } }
+extension View { func compactInList(isRoomy: Bool = false) -> some View { modifier(CompactInList(isRoomy: isRoomy)) } }
 private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } } }
 extension View { public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
@@ -134,7 +145,7 @@ public struct Slider<Label: View>: View {
             $0.role = "slider"
             $0.value = "\(Int((current * 100).rounded()))%"
         }
-        .compactInList()
+        .compactInList(isRoomy: true)
     }
 }
 extension Slider where Label == EmptyView {
@@ -164,7 +175,7 @@ public struct Stepper<Label: View>: View {
     }
     private func half(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
         Button(action: action ?? {}) {
-            Image(systemName: symbol).font(usesGlass ? .system(size: 15, weight: .bold) : .system(size: 17, weight: .medium)).foregroundStyle(action == nil ? Color.primary.opacity(0.5) : .primary).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            Image(systemName: symbol).font(usesGlass ? .system(size: 15, weight: .bold) : .system(size: 17, weight: .medium)).foregroundStyle(action != nil ? Color.primary : usesGlass ? .tertiary : .primary.opacity(0.5)).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(action == nil)
@@ -482,7 +493,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
             case .segmented where usesGlass:
                 GlassSegments(children: Array(children), current: children.firstIndex(where: matches)) { choose(children[$0]) }
                     .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
-                    .compactInList()
+                    .padding(.vertical, isInList ? -0.5 : 0)
             case .segmented:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
                 let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
@@ -519,7 +530,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
                         HStack(spacing: 4) {
                             ForEach(children.filter(matches)) { $0 }.modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
-                            Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
+                            Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
                         .padding(.vertical, isInList && typeSize.isAccessibilitySize ? 14 : 0)
