@@ -707,6 +707,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
   if (!self.simRecords) self.simRecords = [NSMutableDictionary new];
   self.simRecords[key] = r;
   double begin = anim.beginTime != 0 ? anim.beginTime : sr_layer_convert_time(self.srLayer, SIMNow());
+  SIMAnimationsStartExactly = anim.beginTime != 0;
   if ([anim isKindOfClass:[CAAnimationGroup class]]) {
     [self simAddGroup:(id)anim into:r key:key begin:begin];
   } else if ([anim isKindOfClass:[CAPropertyAnimation class]]) {
@@ -740,6 +741,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
     [self simStart:a part:0 of:r key:key begin:begin];
     sr_release(a);
   }
+  SIMAnimationsStartExactly = NO;
   r->_left--;
   if (!r->_parts.count) { [self.simRecords removeObjectForKey:key]; return; }
   __weak CALayer *weak = self;

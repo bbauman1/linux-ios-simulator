@@ -313,6 +313,7 @@ void sr_layer_add_animation(SrLayer *l, SrAnimation *a, const char *key, double 
     l->animations.push_back(keep);
     changed(l, SrLayer::ANIMATIONS);
 }
+void sr_animation_delay(SrAnimation *a, double seconds) { if (a) a->begin += seconds; }
 void sr_layer_remove_animation(SrLayer *l, const char *key) {
     if (!l || !key) return;
     for (size_t i = 0; i < l->animations.size(); i++) {
