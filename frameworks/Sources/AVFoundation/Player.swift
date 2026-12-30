@@ -48,8 +48,9 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   open var duration: CMTime { isReady ? asset.duration : .indefinite }
   open var presentationSize: CGSize { isReady ? asset.info!.shown : .zero }
   open var tracks: [AVPlayerItemTrack] { isReady ? asset.tracks.map(AVPlayerItemTrack.init) : [] }
-  open var loadedTimeRanges: [NSValue] { [] }
-  open var seekableTimeRanges: [NSValue] { [] }
+  /// All of it as soon as it is ready, unless it is a stream without an end
+  open var loadedTimeRanges: [NSValue] { isReady && duration.isNumeric ? [NSValue(timeRange: CMTimeRange(start: .zero, duration: duration))] : [] }
+  open var seekableTimeRanges: [NSValue] { loadedTimeRanges }
   open var canPlayFastForward: Bool { true }
   open var canPlayReverse: Bool { false }
   open func currentTime() -> CMTime { CMTime(seconds: at, preferredTimescale: 1_000_000_000) }

@@ -26,4 +26,10 @@ let c = NumberFormatter(); c.numberStyle = .currency; c.locale = Locale(identifi
 check(f.string(from: 1234567.891) == "1.234.567,891" && f.number(from: "3,5") == 3.5 && f.number(from: "12abc") == nil, "numbers in German")
 check(c.string(from: 1234.5) == "$1,234.50" && { c.currencyCode = "EUR"; return c.string(from: 3) == "€3.00" }(), "money")
 check(String(cString: NSNumber(value: true).objCType) == "c", "a Bool's type")
+// Fields whose size is only known at run time: the object has room for them.
+final class Waits: NSObject { let a = 1; var b: AsyncThrowingStream<Data, any Error>.Continuation?; var c: CheckedContinuation<Data, any Error>?; var d = 7 }
+do {
+  let w = Waits(); w.d = 9; var n: UInt32 = 0; let v = class_copyIvarList(Waits.self, &n)!, last = v[Int(n) - 1]
+  check(n == 4 && ivar_getOffset(last) + 8 <= class_getInstanceSize(Waits.self), "room for every field: \(ivar_getOffset(last)), \(class_getInstanceSize(Waits.self))")
+}
 print(bad, "failures"); exit(bad == 0 ? 0 : 1)

@@ -70,4 +70,17 @@ do { // Geometry in JSON
   let text = String(decoding: try! JSONEncoder().encode([CGRect(x: 1, y: 2, width: 3, height: 4.5)]), as: UTF8.self); check(text == "[[[1,2],[3,4.5]]]", "a rectangle in JSON: \(text)")
   check(try! JSONDecoder().decode([CGPoint].self, from: Data("[[5,6]]".utf8)) == [CGPoint(x: 5, y: 6)], "a point from JSON")
 }
+do { // Blocks, stopping and text in other scripts
+  final class Counter: NSObject { var count = 0; @objc func add() { count += 1 } }
+  let counter = Counter(), loop = CFRunLoopGetCurrent()!
+  RunLoop.current.perform(#selector(Counter.add), target: counter, argument: nil, order: 0, modes: [.default, .common])
+  CFRunLoopRunInMode(.defaultMode, 0.02, false); check(counter.count == 1, "a call in both modes runs once: \(counter.count)")
+  RunLoop.current.perform(#selector(Counter.add), target: counter, argument: nil, order: 0, modes: [.common])
+  CFRunLoopRunInMode(.defaultMode, 0.02, false); check(counter.count == 2, "a call in the common modes: \(counter.count)")
+  var fired = 0; let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent(), 0.001, 0, 0) { _ in fired += 1; if fired == 3 { CFRunLoopStop(loop) } }
+  CFRunLoopAddTimer(loop, timer, .commonModes); check(CFRunLoopRunInMode(.defaultMode, 5, false) == .stopped && fired == 3, "stops at once: \(fired)"); CFRunLoopTimerInvalidate(timer)
+  check("こんにちは".applyingTransform(.toLatin, reverse: false) == "kon'nichiha" && "Ünïcode".applyingTransform(.stripDiacritics, reverse: false) == "Unicode", "transforms")
+  check("ひらがな".applyingTransform(.hiraganaToKatakana, reverse: false) == "ヒラガナ" && "ヒラ".applyingTransform(.hiraganaToKatakana, reverse: true) == "ひら", "there and back")
+  check("a".applyingTransform(StringTransform("No-Such"), reverse: false) == nil, "unknown transform")
+}
 exit(failed == 0 ? 0 : 1)

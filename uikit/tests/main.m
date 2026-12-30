@@ -375,6 +375,11 @@ static void TestScroll(NSString *dir) {
   CHECK(s.contentOffset.y > 500 && s.contentOffset.y < 2160);
   SIMHostAdvance(0.3);
   NEAR(s.contentOffset.y, 500, 0);
+  // Off screen there is no animation to wait for.
+  UIScrollView *early = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  early.contentSize = CGSizeMake(100, 900);
+  [early setContentOffset:CGPointMake(0, 300) animated:YES];
+  NEAR(early.contentOffset.y, 300, 0);
   // Paging.
   UIView *root2 = FreshRoot();
   UIScrollView *pager = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 100, 402, 300)];
@@ -7538,6 +7543,61 @@ static void TestOwnSymbols(void) {
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
 }
 // The first column of a split view can start as an empty navigation controller that gets its page later.
+static void TestGraphicsValuesByName(void) {
+  CAShapeLayer *l = [CAShapeLayer layer];
+  l.fillColor = NULL;
+  CHECK([l valueForKey:@"fillColor"] == nil);
+  CGPathRef box = CGPathCreateWithRect(CGRectMake(0, 0, 5, 6), NULL);
+  [l setValue:(__bridge id)UIColor.redColor.CGColor forKeyPath:@"fillColor"];
+  [l setValue:(__bridge id)box forKey:@"path"];
+  CHECK(CGColorEqualToColor(l.fillColor, UIColor.redColor.CGColor) && [l valueForKey:@"fillColor"] == (__bridge id)l.fillColor);
+  CHECK(CGPathGetBoundingBox(l.path).size.height == 6);
+  [l setValue:nil forKey:@"path"];
+  CHECK(l.path == NULL);
+  [l setValue:@"mine" forKey:@"note"];
+  CHECK([[l valueForKey:@"note"] isEqual:@"mine"]);
+  CGPathRelease(box);
+}
+// A property of the app's own that the layer draws from, animated by hand, by an action and inside a group.
+@interface GaugeLayer : CALayer @property(nonatomic) CGFloat level; @property(nonatomic) CGPoint tip; @end
+@implementation GaugeLayer
+@dynamic level, tip;
++ (BOOL)needsDisplayForKey:(NSString *)k { return [k isEqual:@"level"] || [super needsDisplayForKey:k]; }
+- (id<CAAction>)actionForKey:(NSString *)k {
+  if (![k isEqual:@"level"]) return [super actionForKey:k];
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:k];
+  a.fromValue = @(((GaugeLayer *)self.presentationLayer).level); a.duration = 1; a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+  return a;
+}
+- (void)drawInContext:(CGContextRef)c { CGContextSetRGBFillColor(c, 0, 0, 0, 1); CGContextFillRect(c, CGRectMake(0, 0, self.level, 100)); }
+@end
+static void TestOwnLayerProperties(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  GaugeLayer *l = [GaugeLayer layer]; l.frame = CGRectMake(0, 0, 200, 100); [w.layer addSublayer:l]; [w makeKeyAndVisible];
+  SIMHostAdvance(0.02);
+  UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 200)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [w drawViewHierarchyInRect:w.bounds afterScreenUpdates:NO]; }]; };
+  l.level = 100;
+  CHECK(l.level == 100 && l.animationKeys.count == 1);
+  SIMHostAdvance(0.5);
+  CGFloat half = ((GaugeLayer *)l.presentationLayer).level;
+  CHECK(half > 40 && half < 60, "halfway: %f", half);
+  UIImage *i = shot();
+  int px = i.scale;
+  CHECK(PixelAt(i, 30 * px, 50 * px, 3) > 0.9 && PixelAt(i, 80 * px, 50 * px, 3) < 0.1, "drawn halfway: %f %f", PixelAt(i, 30 * px, 50 * px, 3), PixelAt(i, 80 * px, 50 * px, 3));
+  SIMHostAdvance(0.7); SIMHostAdvance(0.02);
+  CHECK(!l.animationKeys && ((GaugeLayer *)l.presentationLayer).level == 100);
+  i = shot();
+  CHECK(PixelAt(i, 80 * px, 50 * px, 3) > 0.9, "drawn at the end");
+  CABasicAnimation *tip = [CABasicAnimation animationWithKeyPath:@"tip"];
+  tip.fromValue = [NSValue valueWithCGPoint:CGPointMake(0, 10)]; tip.toValue = [NSValue valueWithCGPoint:CGPointMake(100, 30)]; tip.duration = 1;
+  CAAnimationGroup *g = [CAAnimationGroup animation]; g.animations = @[tip]; g.duration = 2; g.timeOffset = 0.5; g.speed = 0;
+  [l addAnimation:g forKey:@"g"];
+  CGPoint at = ((GaugeLayer *)l.presentationLayer).tip;
+  NEAR(at.x, 50, 0.5); NEAR(at.y, 20, 0.5);
+  [l removeAllAnimations];
+  CHECK(CGPointEqualToPoint(((GaugeLayer *)l.presentationLayer).tip, CGPointZero));
+  w.hidden = YES;
+}
 // Groups in groups that start partway, as Lottie makes them, with a shape that changes and names from Swift.
 static void TestNestedAnimationGroups(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
@@ -8095,7 +8155,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);

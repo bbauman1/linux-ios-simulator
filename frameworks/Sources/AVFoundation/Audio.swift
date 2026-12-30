@@ -37,7 +37,7 @@ open class AVAudioSession: NSObject, @unchecked Sendable {
   open var isOtherAudioPlaying: Bool { false }
   open var secondaryAudioShouldBeSilencedHint: Bool { false }
   open var outputVolume: Float { 0.5 }
-  open var recordPermission: RecordPermission { AVCaptureDevice.authorizationStatus(for: .audio) == .denied ? .denied : .undetermined }
+  open var recordPermission: RecordPermission { switch AVCaptureDevice.authorizationStatus(for: .audio) { case .authorized: .granted; case .notDetermined: .undetermined; default: .denied } }
   open func requestRecordPermission(_ h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
   open private(set) var sampleRate = 48000.0
   open var preferredSampleRate = 0.0, preferredIOBufferDuration = 0.0
@@ -51,20 +51,24 @@ open class AVAudioSession: NSObject, @unchecked Sendable {
   open var ioBufferDuration: TimeInterval { 0.0106 }
   open var inputLatency: TimeInterval { 0 }
   open var outputLatency: TimeInterval { 0 }
-  open var inputNumberOfChannels: Int { 0 }
+  /// Only some categories listen.
+  private var listens: Bool { category == .record || category == .playAndRecord || category == .multiRoute }
+  private static let microphone = AVAudioSessionPortDescription(.builtInMic, "iPhone Microphone")
+  open var inputNumberOfChannels: Int { listens ? 1 : 0 }
   open var outputNumberOfChannels: Int { 2 }
-  open var isInputAvailable: Bool { false }
-  open var availableInputs: [AVAudioSessionPortDescription]? { [] }
-  open var currentRoute: AVAudioSessionRouteDescription { AVAudioSessionRouteDescription() }
+  open var isInputAvailable: Bool { true }
+  open var availableInputs: [AVAudioSessionPortDescription]? { [Self.microphone] }
+  open var preferredInput: AVAudioSessionPortDescription? { nil }
+  open var currentRoute: AVAudioSessionRouteDescription { AVAudioSessionRouteDescription(listens ? [Self.microphone] : []) }
 }
 open class AVAudioSessionPortDescription: NSObject, @unchecked Sendable { public let portType: AVAudioSession.Port, portName: String, uid: String; init(_ t: AVAudioSession.Port, _ n: String) { portType = t; portName = n; uid = n } }
-open class AVAudioSessionRouteDescription: NSObject, @unchecked Sendable { public let inputs: [AVAudioSessionPortDescription] = [], outputs = [AVAudioSessionPortDescription(.builtInSpeaker, "Speaker")] }
+open class AVAudioSessionRouteDescription: NSObject, @unchecked Sendable { public let inputs: [AVAudioSessionPortDescription], outputs = [AVAudioSessionPortDescription(.builtInSpeaker, "Speaker")]; init(_ inputs: [AVAudioSessionPortDescription]) { self.inputs = inputs } }
 public let AVAudioSessionInterruptionTypeKey = "AVAudioSessionInterruptionTypeKey", AVAudioSessionInterruptionOptionKey = "AVAudioSessionInterruptionOptionKey", AVAudioSessionInterruptionReasonKey = "AVAudioSessionInterruptionReasonKey", AVAudioSessionRouteChangeReasonKey = "AVAudioSessionRouteChangeReasonKey", AVAudioSessionRouteChangePreviousRouteKey = "AVAudioSessionRouteChangePreviousRouteKey", AVAudioSessionSilenceSecondaryAudioHintTypeKey = "AVAudioSessionSilenceSecondaryAudioHintTypeKey"
 open class AVAudioApplication: NSObject, @unchecked Sendable {
   public enum recordPermission: Int, Sendable { case undetermined = 1970168948, denied = 1684369017, granted = 1735552628 }
   private static let one = AVAudioApplication()
   open class var shared: AVAudioApplication { one }
-  open var recordPermission: recordPermission { AVCaptureDevice.authorizationStatus(for: .audio) == .denied ? .denied : .undetermined }
+  open var recordPermission: recordPermission { switch AVCaptureDevice.authorizationStatus(for: .audio) { case .authorized: .granted; case .notDetermined: .undetermined; default: .denied } }
   open class func requestRecordPermission() async -> Bool { await AVCaptureDevice.requestAccess(for: .audio) }
   open class func requestRecordPermission(completionHandler h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
 }
@@ -157,32 +161,6 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
   private func power(_ channel: Int, _ first: Int) -> Float { guard isMeteringEnabled, (0..<numberOfChannels).contains(channel), levels[first + min(channel, 1)] > 0 else { return -160 }; return max(-160, 20 * log10f(levels[first + min(channel, 1)])) }
   open func averagePower(forChannel c: Int) -> Float { power(c, 0) }
   open func peakPower(forChannel c: Int) -> Float { power(c, 2) }
-}
-public protocol AVAudioRecorderDelegate: NSObjectProtocol {
-  func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool)
-  func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: (any Error)?)
-}
-extension AVAudioRecorderDelegate {
-  public func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {}
-  public func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: (any Error)?) {}
-}
-/// There is no microphone, so recording never starts.
-open class AVAudioRecorder: NSObject, @unchecked Sendable {
-  public let url: URL, settings: [String: Any]
-  open weak var delegate: (any AVAudioRecorderDelegate)?
-  open var isMeteringEnabled = false
-  public init(url: URL, settings: [String: Any]) throws { self.url = url; self.settings = settings }
-  open var isRecording: Bool { false }
-  open var currentTime: TimeInterval { 0 }
-  @discardableResult open func prepareToRecord() -> Bool { false }
-  @discardableResult open func record() -> Bool { false }
-  @discardableResult open func record(forDuration d: TimeInterval) -> Bool { false }
-  open func pause() {}
-  open func stop() {}
-  @discardableResult open func deleteRecording() -> Bool { false }
-  open func updateMeters() {}
-  open func averagePower(forChannel c: Int) -> Float { -160 }
-  open func peakPower(forChannel c: Int) -> Float { -160 }
 }
 
 // MARK: Speech

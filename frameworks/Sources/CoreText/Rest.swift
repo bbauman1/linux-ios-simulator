@@ -814,7 +814,6 @@ nonisolated(unsafe) public let kCTFontDescriptorMatchingTotalDownloadedSize: CFS
 nonisolated(unsafe) public let kCTFontManagerBundleIdentifier: CFString = "kCTFontManagerBundleIdentifier"
 nonisolated(unsafe) public let kCTFontManagerErrorFontAssetNameKey: CFString = "kCTFontManagerErrorFontAssetNameKey"
 nonisolated(unsafe) public let kCTFontManagerErrorFontDescriptorsKey: CFString = "kCTFontManagerErrorFontDescriptorsKey"
-nonisolated(unsafe) public let kCTFontOpticalSizeAttribute: CFString = "kCTFontOpticalSizeAttribute"
 nonisolated(unsafe) public let kCTFontRegistrationUserInfoAttribute: CFString = "kCTFontRegistrationUserInfoAttribute"
 public let kCTFontTableAnkr: Int = 1634626418
 public let kCTFontTableLtag: Int = 1819566439

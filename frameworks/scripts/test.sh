@@ -6,10 +6,11 @@ set -uo pipefail
 lib=$(realpath "$1"); shift
 here=$(cd "$(dirname "$0")/.." && pwd); work=$(mktemp -d); trap 'rm -r "$work"' EXIT
 export TAPSIM_METALC="$here/../objc-frameworks/metal/metalc"; TAPSIM_CLANG=$(dirname "$(command -v swiftc)")/clang; export TAPSIM_CLANG   # MetalTests compiles shaders
+export SIM_MUSIC=deny   # MusicTests has nobody to ask
 export lib here work
 one() {
   mkdir -p "$work/$1/home"
-  local more=(-swift-version 6); [ "$1" != DarwinTests ] || more=(-swift-version 5 -I "$lib/darwin/include" -I "$lib/darwin/os" -L "$lib/darwin/os" -Xlinker -rpath -Xlinker "$lib/darwin/os")
+  local more=(-swift-version 6); [ "$1" != DarwinTests ] || more=(-swift-version 5 -I "$lib/darwin/include" -I "$lib/darwin/os" -L "$lib/darwin/os" -Xlinker -rpath -Xlinker "$lib/darwin/os" "$lib/shadow/FoundationShadow.swift")  # as simbuild does for apps
   [ "$1" != MainActorModelTests ] || more+=(-default-isolation MainActor)
   if [ "$1" = MusicTests ] || [ "$1" = ChartsTests ] || [ "$1" = WidgetsTests ]; then [ "${SWIFTUI:-}" ] || { echo "SWIFTUI is not set: leaving out $1"; return 0; }; more=(-swift-version 5 -Xfrontend -enable-cross-import-overlays -I "$SWIFTUI" -L "$SWIFTUI" -Xlinker -rpath -Xlinker "$SWIFTUI"); fi
   [ "$1" != FilterTests ] || more+=("$here/Tests/Shared/FilterExamples.swift")

@@ -407,6 +407,12 @@ extension Shape where Self == Ellipse { nonisolated public static var ellipse: E
 extension Shape where Self == RoundedRectangle {
     nonisolated public static func rect(cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { .init(cornerRadius: cornerRadius, style: style) }
 }
+extension Shape where Self == UnevenRoundedRectangle {
+    nonisolated public static func rect(cornerRadii: RectangleCornerRadii, style: RoundedCornerStyle = .continuous) -> Self { .init(cornerRadii: cornerRadii, style: style) }
+    nonisolated public static func rect(topLeadingRadius: CGFloat = 0, bottomLeadingRadius: CGFloat = 0, bottomTrailingRadius: CGFloat = 0, topTrailingRadius: CGFloat = 0, style: RoundedCornerStyle = .continuous) -> Self {
+        .init(topLeadingRadius: topLeadingRadius, bottomLeadingRadius: bottomLeadingRadius, bottomTrailingRadius: bottomTrailingRadius, topTrailingRadius: topTrailingRadius, style: style)
+    }
+}
 extension Path {
     /// The rectangle that this goes around once, if it does. Corners too small to see count as none: the whole window is clipped
     /// to such a shape, and as a path that took a tenth of every frame.

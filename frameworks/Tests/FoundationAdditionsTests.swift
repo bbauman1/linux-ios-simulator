@@ -31,6 +31,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(duration(3725, .full) { $0.maximumUnitCount = 1 }, "1 hour", "one unit"); same(duration(0, .full), "0 seconds", "nothing")
     same(duration(300, .full) { $0.includesApproximationPhrase = true; $0.includesTimeRemainingPhrase = true }, "About 5 minutes remaining", "Apple's documented example")
 
+    var start: NSDate?, length: TimeInterval = 0
+    let found = (calendar as NSCalendar).range(of: .day, start: &start, interval: &length, for: Date(timeIntervalSince1970: 100_000))
+    check(found && start?.timeIntervalSince1970 == 86_400 && length == 86_400, "the day around a moment")
+
     let relative = RelativeDateTimeFormatter(); relative.locale = us; relative.calendar = calendar
     same(relative.localizedString(fromTimeInterval: -7200), "2 hours ago", "2 hours ago"); same(relative.localizedString(from: DateComponents(day: -1)), "1 day ago", "1 day ago")
     relative.dateTimeStyle = .named; same(relative.localizedString(from: DateComponents(day: -1)), "yesterday", "yesterday")
@@ -235,6 +239,15 @@ same(Measurement(value: 1500, unit: UnitLength.meters).formatted(.measurement(wi
 same(["b10", "b2", "a"].sorted(using: String.StandardComparator.localizedStandard), ["a", "b2", "b10"], "numbers by value")
 struct Bird { var name: String }
 same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDescriptor(\Bird.name, comparator: .localizedStandard, order: .reverse)).count, 3, "accents don't stop the app")
+    let byName = [NSSortDescriptor(key: "n", ascending: false)]
+    same((NSSet(array: [["n": 1], ["n": 3], ["n": 2]] as [NSDictionary]).sortedArray(using: byName) as? [NSDictionary])?.compactMap { $0["n"] as? Int }, [3, 2, 1], "a set sorted by name"); same((NSArray(array: [["n": 1], ["n": 3]] as [NSDictionary]).sortedArray(using: byName).first as? NSDictionary)?["n"] as? Int, 3, "an array sorted by name")
+
+    // Bookmarks: found where they were, and after they were renamed
+    let shelf = FileManager.default.temporaryDirectory.appendingPathComponent("bookmarks-\(UUID().uuidString)"); try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
+    let book = shelf.appendingPathComponent("a.txt"), renamed = shelf.appendingPathComponent("b.txt"); try Data("x".utf8).write(to: book); let mark = try book.bookmarkData(options: .minimalBookmark)
+    var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
+    try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
+    try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
 finish("FoundationAdditions")
   }
 }
