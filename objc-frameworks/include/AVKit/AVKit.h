@@ -12,4 +12,50 @@ typedef NS_ENUM(NSUInteger, AVCaptureEventPhase) { AVCaptureEventPhaseBegan, AVC
 - (instancetype)initWithPrimaryEventHandler:(void (^)(AVCaptureEvent *event))primary secondaryEventHandler:(void (^)(AVCaptureEvent *event))secondary;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @end
+
+// MARK: Picture in picture. Not supported on this device, so it never starts and calls no delegate.
+@class AVPictureInPictureController;
+@protocol AVPictureInPictureControllerDelegate <NSObject>
+@optional
+- (void)pictureInPictureControllerWillStartPictureInPicture:(AVPictureInPictureController *)controller NS_SWIFT_NAME(pictureInPictureControllerWillStartPictureInPicture(_:));
+- (void)pictureInPictureControllerDidStartPictureInPicture:(AVPictureInPictureController *)controller NS_SWIFT_NAME(pictureInPictureControllerDidStartPictureInPicture(_:));
+- (void)pictureInPictureControllerWillStopPictureInPicture:(AVPictureInPictureController *)controller NS_SWIFT_NAME(pictureInPictureControllerWillStopPictureInPicture(_:));
+- (void)pictureInPictureControllerDidStopPictureInPicture:(AVPictureInPictureController *)controller NS_SWIFT_NAME(pictureInPictureControllerDidStopPictureInPicture(_:));
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller failedToStartPictureInPictureWithError:(NSError *)error NS_SWIFT_NAME(pictureInPictureController(_:failedToStartPictureInPictureWithError:));
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller restoreUserInterfaceForPictureInPictureStopWithCompletionHandler:(void (^)(BOOL restored))completionHandler
+    NS_SWIFT_NAME(pictureInPictureController(_:restoreUserInterfaceForPictureInPictureStopWithCompletionHandler:));
+@end
+@protocol AVPictureInPictureSampleBufferPlaybackDelegate <NSObject>
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller setPlaying:(BOOL)playing NS_SWIFT_NAME(pictureInPictureController(_:setPlaying:));
+- (CMTimeRange)pictureInPictureControllerTimeRangeForPlayback:(AVPictureInPictureController *)controller NS_SWIFT_NAME(pictureInPictureControllerTimeRangeForPlayback(_:));
+- (BOOL)pictureInPictureControllerIsPlaybackPaused:(AVPictureInPictureController *)controller NS_SWIFT_NAME(pictureInPictureControllerIsPlaybackPaused(_:));
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller didTransitionToRenderSize:(CMVideoDimensions)newRenderSize NS_SWIFT_NAME(pictureInPictureController(_:didTransitionToRenderSize:));
+- (void)pictureInPictureController:(AVPictureInPictureController *)controller skipByInterval:(CMTime)skipInterval completionHandler:(void (^)(void))completionHandler NS_SWIFT_NAME(pictureInPictureController(_:skipByInterval:completion:));
+@end
+@interface AVPictureInPictureVideoCallViewController : UIViewController
+@end
+NS_SWIFT_NAME(AVPictureInPictureController.ContentSource)
+@interface AVPictureInPictureControllerContentSource : NSObject
+- (instancetype)initWithPlayerLayer:(AVPlayerLayer *)playerLayer;
+- (instancetype)initWithSampleBufferDisplayLayer:(AVSampleBufferDisplayLayer *)layer playbackDelegate:(id<AVPictureInPictureSampleBufferPlaybackDelegate>)playbackDelegate;
+- (instancetype)initWithActiveVideoCallSourceView:(UIView *)sourceView contentViewController:(AVPictureInPictureVideoCallViewController *)contentViewController;
+@property(nonatomic, readonly, nullable) AVPlayerLayer *playerLayer;
+@property(nonatomic, readonly, nullable) AVSampleBufferDisplayLayer *sampleBufferDisplayLayer;
+@property(nonatomic, readonly, weak, nullable) UIView *activeVideoCallSourceView;
+@end
+@interface AVPictureInPictureController : NSObject
+@property(class, nonatomic, readonly, getter=isPictureInPictureSupported) BOOL pictureInPictureSupported;
+- (nullable instancetype)initWithPlayerLayer:(AVPlayerLayer *)playerLayer;
+- (instancetype)initWithContentSource:(AVPictureInPictureControllerContentSource *)contentSource;
+@property(nonatomic, strong, nullable) AVPictureInPictureControllerContentSource *contentSource;
+@property(nonatomic, readonly) AVPlayerLayer *playerLayer;
+@property(nonatomic, weak, nullable) id<AVPictureInPictureControllerDelegate> delegate;
+@property(nonatomic, readonly, getter=isPictureInPicturePossible) BOOL pictureInPicturePossible;
+@property(nonatomic, readonly, getter=isPictureInPictureActive) BOOL pictureInPictureActive;
+@property(nonatomic, readonly, getter=isPictureInPictureSuspended) BOOL pictureInPictureSuspended;
+@property(nonatomic) BOOL requiresLinearPlayback, canStartPictureInPictureAutomaticallyFromInline;
+- (void)startPictureInPicture;
+- (void)stopPictureInPicture;
+- (void)invalidatePlaybackState;
+@end
 NS_ASSUME_NONNULL_END

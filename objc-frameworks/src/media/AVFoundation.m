@@ -444,25 +444,6 @@ SAME
 - (void)setVideoGravity:(AVLayerVideoGravity)g { _gravity = [g copy]; }
 - (CGRect)videoRect { return CGRectZero; }
 @end
-@implementation AVSampleBufferDisplayLayer
-@synthesize videoGravity = _gravity;
-- (AVLayerVideoGravity)videoGravity { return _gravity ?: AVLayerVideoGravityResizeAspect; }
-- (void)setVideoGravity:(AVLayerVideoGravity)g { _gravity = [g copy]; }
-- (BOOL)isReadyForMoreMediaData { return YES; }
-/// Shows the picture of the sample at once, whatever its time.
-- (void)enqueueSampleBuffer:(CMSampleBufferRef)b {
-  CVImageBufferRef picture = CMSampleBufferGetImageBuffer(b);
-  if (!picture) return;
-  CIImage *i = [CIImage imageWithCVPixelBuffer:picture];
-  CGImageRef image = [CIContext.context createCGImage:i fromRect:i.extent];
-  id contents = (__bridge_transfer id)image;
-  dispatch_async(dispatch_get_main_queue(), ^{ self.contents = contents; });
-}
-- (void)flush {}
-- (void)flushAndRemoveImage { self.contents = nil; }
-- (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)q usingBlock:(void (^)(void))b {}
-- (void)stopRequestingMediaData {}
-@end
 
 // MARK: Sound
 @implementation AVAudioSessionDataSourceDescription
