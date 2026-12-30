@@ -23,10 +23,10 @@ private final class Player: @unchecked Sendable {
 
   func start() {
     guard started == nil else { return }
-    started = Self.now; sent = beat; run += 1; let mine = run
+    sequence?.players += 1; started = Self.now; sent = beat; run += 1; let mine = run
     let thread = Thread { [weak self] in while let self, self.step(mine) { usleep(4000) } }; thread.qualityOfService = .userInteractive; thread.start()
   }
-  func stop() { guard started != nil else { return }; beat = beats(at: Self.now); started = nil; run += 1; silence() }
+  func stop() { guard started != nil else { return }; sequence?.players -= 1; beat = beats(at: Self.now); started = nil; run += 1; silence() }
   func jump(to new: Double) { silence(); beat = new; sent = new; if started != nil { started = Self.now } }
   private func silence() { for note in sounding { send(note.track, 0x80 | note.channel, note.key, note.release) }; sounding = [] }
   private func step(_ mine: Int) -> Bool {

@@ -99,7 +99,8 @@ public final class _SimTrack: @unchecked Sendable {
   init(_ sequence: Sequence) { self.sequence = sequence }
   var ref: MusicTrack { OpaquePointer(Unmanaged.passUnretained(self).toOpaque()) }
   var length: Double { ownLength ?? events.reduce(0) { max($0, $1.time + $1.length) } }
-  func add(_ event: MusicEvent) { events.insert(event, at: events.lastIndex { $0.time <= event.time }.map { $0 + 1 } ?? 0) }
+  /// A length that the app set grows with an event that ends later.
+  func add(_ event: MusicEvent) { if let own = ownLength { ownLength = max(own, event.time + event.length) }; events.insert(event, at: events.lastIndex { $0.time <= event.time }.map { $0 + 1 } ?? 0) }
   /// When an event is heard between two moments, with the loops at the end of the track.
   func times(_ event: MusicEvent, _ from: Double, _ to: Double) -> [Double] {
     let first = event.time + offset, end = length, every = loop.loopDuration
@@ -117,6 +118,8 @@ private func track(_ ref: MusicTrack) -> _SimTrack { _simTrack(ref) }
 final class Sequence: @unchecked Sendable {
   let lock = NSRecursiveLock()
   var tracks: [_SimTrack] = [], type = MusicSequenceType.beats, callback: MusicSequenceUserCallback?, callbackInfo: UnsafeMutableRawPointer?, endpoint: MIDIEndpointRef = 0, graph: AUGraph?
+  /// How many players run it
+  var players = 0
   private(set) lazy var tempo = _SimTrack(self)
   var ref: MusicSequence { OpaquePointer(Unmanaged.passUnretained(self).toOpaque()) }
   static func of(_ ref: MusicSequence) -> Sequence { Unmanaged<Sequence>.fromOpaque(UnsafeRawPointer(ref)).takeUnretainedValue() }
@@ -225,7 +228,7 @@ public func MusicTrackNewAUPresetEvent(_ track: MusicTrack, _ time: MusicTimeSta
 public func MusicTrackGetSequence(_ track: MusicTrack, _ out: UnsafeMutablePointer<MusicSequence?>) -> OSStatus { out.pointee = _simTrack(track).sequence.ref; return noErr }
 public func MusicTrackSetDestNode(_ track: MusicTrack, _ node: AUNode) -> OSStatus { change(track) { $0.node = node; $0.endpoint = 0 } }
 public func MusicTrackGetDestNode(_ track: MusicTrack, _ out: UnsafeMutablePointer<AUNode>) -> OSStatus { let t = _simTrack(track); guard t.endpoint == 0 else { return kAudioToolboxErr_IllegalTrackDestination }; out.pointee = t.node; return noErr }
-public func MusicTrackSetDestMIDIEndpoint(_ track: MusicTrack, _ endpoint: MIDIEndpointRef) -> OSStatus { change(track) { $0.endpoint = endpoint; $0.node = 0 } }
+public func MusicTrackSetDestMIDIEndpoint(_ track: MusicTrack, _ endpoint: MIDIEndpointRef) -> OSStatus { _simTrack(track).sequence.players > 0 ? kAudioToolboxErr_InvalidPlayerState : change(track) { $0.endpoint = endpoint; $0.node = 0 } }
 public func MusicTrackGetDestMIDIEndpoint(_ track: MusicTrack, _ out: UnsafeMutablePointer<MIDIEndpointRef>) -> OSStatus { let t = _simTrack(track); guard t.node == 0 else { return kAudioToolboxErr_IllegalTrackDestination }; out.pointee = t.endpoint; return noErr }
 
 /// Clears a part. Returns what was in it.
@@ -244,7 +247,7 @@ public func MusicTrackMerge(_ source: MusicTrack, _ from: MusicTimeStamp, _ to: 
 public func MusicTrackSetProperty(_ track: MusicTrack, _ property: UInt32, _ data: UnsafeMutableRawPointer, _ size: UInt32) -> OSStatus {
   let sizes: [UInt32: Int] = [kSequenceTrackProperty_LoopInfo: 12, kSequenceTrackProperty_OffsetTime: 8, kSequenceTrackProperty_MuteStatus: 1, kSequenceTrackProperty_SoloStatus: 1, kSequenceTrackProperty_AutomatedParameters: 4, kSequenceTrackProperty_TrackLength: 8]
   guard let least = sizes[property] else { return property == kSequenceTrackProperty_TimeResolution ? kAudioUnitErr_PropertyNotWritable : kAudioUnitErr_InvalidProperty }
-  guard Int(size) >= least else { return kAudioUnitErr_InvalidPropertyValue }
+  guard size == 0 || Int(size) >= least else { return kAudioUnitErr_InvalidPropertyValue }  // AudioKit gives 0, and that works on iOS
   return change(track) { t in
     switch property {
     case kSequenceTrackProperty_LoopInfo: t.loop = MusicTrackLoopInfo(loopDuration: data.loadUnaligned(as: Double.self), numberOfLoops: data.loadUnaligned(fromByteOffset: 8, as: Int32.self))
@@ -258,7 +261,7 @@ public func MusicTrackSetProperty(_ track: MusicTrack, _ property: UInt32, _ dat
 }
 public func MusicTrackGetProperty(_ track: MusicTrack, _ property: UInt32, _ out: UnsafeMutableRawPointer, _ size: UnsafeMutablePointer<UInt32>) -> OSStatus {
   let t = _simTrack(track)
-  func give<T>(_ value: T) -> OSStatus { let need = MemoryLayout<T>.size; guard Int(size.pointee) >= need else { return kAudioUnitErr_InvalidPropertyValue }; withUnsafeBytes(of: value) { out.copyMemory(from: $0.baseAddress!, byteCount: need) }; size.pointee = UInt32(need); return noErr }
+  func give<T>(_ value: T) -> OSStatus { let need = MemoryLayout<T>.size; guard size.pointee == 0 || Int(size.pointee) >= need else { return kAudioUnitErr_InvalidPropertyValue }; withUnsafeBytes(of: value) { out.copyMemory(from: $0.baseAddress!, byteCount: need) }; size.pointee = UInt32(need); return noErr }
   return locked(t.sequence) {
     switch property {
     case kSequenceTrackProperty_LoopInfo: give(t.loop)

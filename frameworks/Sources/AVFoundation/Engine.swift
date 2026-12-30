@@ -1,4 +1,5 @@
 @_exported import CoreAudioTypes
+import AudioToolbox
 import CoreMedia
 import Foundation
 
@@ -48,6 +49,8 @@ open class AVAudioFormat: NSObject, @unchecked Sendable {
   private init(_ format: AVAudioCommonFormat, _ rate: Double, _ channels: AVAudioChannelCount, _ interleaved: Bool, _ layout: AVAudioChannelLayout?, _ other: AudioStreamBasicDescription? = nil) { commonFormat = format; sampleRate = rate; channelCount = channels; isInterleaved = interleaved; channelLayout = layout; self.other = other }
   /// For us, with any number of channels.
   convenience init(plain rate: Double, _ channels: Int, _ format: AVAudioCommonFormat = .pcmFormatFloat32, interleaved: Bool = false) { let count = UInt32(max(1, channels)); self.init(format, rate, count, interleaved, count > 2 ? AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | count) : nil) }
+  /// 48,000 samples a second in stereo.
+  public convenience override init() { self.init(plain: 48000, 2) }
   /// More than two channels need a layout.
   public convenience init?(commonFormat format: AVAudioCommonFormat, sampleRate: Double, channels: AVAudioChannelCount, interleaved: Bool) {
     guard channels > 0, channels <= 2, format != .otherFormat else { return nil }
@@ -221,8 +224,9 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
   private static func bad(_ code: Int = 0x7479_703F) -> NSError { NSError(domain: "com.apple.coreaudio.avfaudio", code: code) }
   public convenience init(forReading fileURL: URL) throws { try self.init(forReading: fileURL, commonFormat: .pcmFormatFloat32, interleaved: false) }
   public init(forReading fileURL: URL, commonFormat format: AVAudioCommonFormat, interleaved: Bool) throws {
-    var all = try Data(contentsOf: fileURL)
-    if all.prefix(4) != Data("RIFF".utf8), let (p, out) = Media.start("ffmpeg", ["-v", "error"] + Media.source(fileURL) + ["-vn", "-f", "wav", "-c:a", "pcm_f32le", "-"]) {  // MP3, AAC, AIFF and others
+    var all = try Data(contentsOf: fileURL); let told = Self.kept(fileURL)
+    // The usual kinds of WAVE are read as they are.
+    if all.prefix(4) != Data("RIFF".utf8) || told.map({ $0.mFormatID != kAudioFormatLinearPCM || ![16, 32, 64].contains($0.mBitsPerChannel) }) ?? false, let (p, out) = Media.start("ffmpeg", ["-v", "error"] + Media.source(fileURL) + ["-vn", "-f", "wav", "-c:a", "pcm_f32le", "-"]) {  // MP3, AAC, AIFF and others
       all = out.readDataToEndOfFile(); p.waitUntilExit()
     }
     guard all.count > 12, all.prefix(4) == Data("RIFF".utf8), all[8..<12] == Data("WAVE".utf8) else { throw Self.bad() }
@@ -238,7 +242,22 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
       at += 8 + size + size % 2
     }
     guard let kind, let samples, format != .otherFormat else { throw Self.bad() }; let work = AVAudioFormat(plain: kind.sampleRate, Int(kind.channelCount), format, interleaved: interleaved)
-    url = fileURL; fileFormat = kind; store = kind; codec = nil; processingFormat = work; data = samples; super.init(); length = AVAudioFramePosition(samples.count / (kind.width * Int(kind.channelCount)))
+    let many = Int(kind.channelCount), layout = many > 2 ? AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | UInt32(many)) : nil
+    var one = told ?? Self.packed(fileURL, kind)
+    url = fileURL; fileFormat = one.mChannelsPerFrame == kind.channelCount ? AVAudioFormat(streamDescription: &one, channelLayout: layout) ?? kind : kind; store = kind; codec = nil; processingFormat = work; data = samples; super.init(); length = AVAudioFramePosition(samples.count / (kind.width * Int(kind.channelCount)))
+  }
+  /// How the samples lie in the file, for the kinds that AudioToolbox reads
+  private static func kept(_ url: URL) -> AudioStreamBasicDescription? {
+    var file: AudioFileID?; guard AudioFileOpenURL(url as CFURL, .readPermission, 0, &file) == noErr, let file else { return nil }; defer { AudioFileClose(file) }
+    var one = AudioStreamBasicDescription(), size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+    return AudioFileGetProperty(file, kAudioFilePropertyDataFormat, &size, &one) == noErr ? one : nil
+  }
+  /// The same for sound that is compressed in a film's kind of file
+  private static func packed(_ url: URL, _ kind: AVAudioFormat) -> AudioStreamBasicDescription {
+    let (id, frames): (AudioFormatID, UInt32) = switch AVURLAsset(url: url).info?.tracks.first(where: { $0.kind == .audio })?.codec {
+    case "aac": (kAudioFormatMPEG4AAC, 1024); case "alac": (kAudioFormatAppleLossless, 4096); case "mp3": (kAudioFormatMPEGLayer3, 1152); case "flac": (kAudioFormatFLAC, 0); case "opus": (kAudioFormatOpus, 960)
+    default: (0, 0) }
+    return id == 0 ? kind.streamDescription.pointee : .init(mSampleRate: kind.sampleRate, mFormatID: id, mFormatFlags: 0, mBytesPerPacket: 0, mFramesPerPacket: frames, mBytesPerFrame: 0, mChannelsPerFrame: kind.channelCount, mBitsPerChannel: 0, mReserved: 0)
   }
   public convenience init(forWriting fileURL: URL, settings: [String: Any]) throws { try self.init(forWriting: fileURL, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false) }
   public init(forWriting fileURL: URL, settings: [String: Any], commonFormat format: AVAudioCommonFormat, interleaved: Bool) throws {
