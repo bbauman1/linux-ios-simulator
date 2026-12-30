@@ -92,7 +92,9 @@
    "sha": "3640d71f911f262a513e48867fcccef37ccecb15",
    "title": "Light glass and see-through tints closer to Apple's",
    "body": "Light menus and large light glass were paler than Apple's over strong colors.\n\n- Light glass from 62 to 160 points in height gets the same kind of tone curve as large dark glass: the color of the page behind it, blurred, with some of a very wide blur. Menus, alerts and other frosted glass have their own numbers.\n- Over the colored stripes of `-page glass-menus`, light menus differ from Apple's by 2.6 to 3.7 levels on average, was 3.8 to 7.3; the large panel by 4.2, was 5.0. Alerts and menus over ordinary pages are the same or a little closer. `compare-glass.py`: 2.13, was 2.14.\n- Still off: the lowest 40 points of the large panel over a black stripe, as before.\n- White tints shine a little brighter than white in Apple's glass, and a white or black tint isn't moved by the page behind. Within 2 levels now for white at 10 and 30% and black at 20%, light and dark, was up to 16. That this ends at nearly gray tints is a guess.\n- New test page `-page tinted` in both glass apps, with Apple's captures, for see-through tints.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798666536.4155655
+   "since": 1798666536.4155655,
+   "ok": "3640d71f911f262a513e48867fcccef37ccecb15",
+   "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d"
   },
   {
    "pr": 1000028,
@@ -119,8 +121,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798666915.7025106,
-  "beat": 1798666915.7025106
+  "since": 1798666939.8565278,
+  "beat": 1798666939.856528
  },
  "limit": 8,
  "runs": [
@@ -165,18 +167,6 @@
    ],
    "since": 1798666546.1087654,
    "beat": 1798666878.1831117
-  },
-  {
-   "by": "75667fc3",
-   "kind": "check",
-   "prs": [
-    1000026
-   ],
-   "shas": [
-    "3640d71f911f262a513e48867fcccef37ccecb15"
-   ],
-   "since": 1798666548.4513128,
-   "beat": 1798666869.1903334
   },
   {
    "by": "1bef7f4e",
