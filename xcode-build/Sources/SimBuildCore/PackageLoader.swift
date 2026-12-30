@@ -516,6 +516,7 @@ final class PackageLoader {
             if rule == "copy" {
                 target.resources.append(ResourceFile(path: absolute(path, relativeTo: root), verbatim: true))
             }
+            if rule != "embedInCode" { target.namesResources = true }
             rules.append((standardize(path), rule != "process"))
         }
 

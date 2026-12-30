@@ -66,6 +66,20 @@ import Testing
         #expect(made.flatMap(readText) == "let made = \"it's better\"")
     }
 
+    @Test func resourcesThatAreLeftOutOfGit() throws {
+        let folder = try write([
+            "Package.swift": """
+            // swift-tools-version: 5.9
+            import PackageDescription
+            let package = Package(name: "Songs", targets: [.target(name: "Songs", resources: [.process("Resources/")])])
+            """,
+            "Sources/Songs/Resources/.gitkeep": "", "Sources/Songs/Songs.swift": "import Foundation\npublic let bundle = Bundle.module",
+        ])
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let result = try simbuild("build", folder)
+        #expect(result.status == 0 && result.errors.contains("names resources, but there are none"), "\(result.output)\(result.errors)")
+    }
+
     @Test func pluginsThatCannotRunAreNamed() throws {
         let folder = try write([
             "Package.swift": """

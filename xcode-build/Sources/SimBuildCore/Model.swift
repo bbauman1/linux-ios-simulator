@@ -134,6 +134,8 @@ public final class BuildTarget {
     var otherFiles: [String] = []
     /// Files whose bytes become constants in the code.
     var embedded: [String] = []
+    /// The manifest names resources, whether or not the files are there.
+    var namesResources = false
 
     init(id: String, name: String, kind: ProductKind, container: String, settings: SettingsScope) {
         self.id = id
