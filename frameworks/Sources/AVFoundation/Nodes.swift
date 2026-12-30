@@ -146,6 +146,7 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   }
   open func removeTap(onBus bus: AVAudioNodeBus) { guarded.withLock { taps.removeValue(forKey: bus)?.stop() } }
 
+  var isTapped: Bool { guarded.withLock { !taps.isEmpty } }
   func set(_ format: AVAudioFormat, _ bus: Int) { guarded.withLock { formats[bus] = format } }
   /// How loud the next mixer makes it, and where between left and right.
   fileprivate(set) var level: (volume: Float, pan: Float) { get { (1, 0) } set {} }
@@ -237,7 +238,12 @@ open class AVAudioInputNode: AVAudioIONode, AVAudioMixing, @unchecked Sendable {
   open func setManualRenderingInputPCMFormat(_ format: AVAudioFormat, inputBlock block: @escaping AVAudioIONodeInputBlock) -> Bool { given = (format, block); return true }
   override var level: (volume: Float, pan: Float) { get { (volume, pan) } set {} }
   override func render(_ bus: Int, _ block: Block, _ round: Round) {
-    block.clear(); guard let given, let list = given.call(UInt32(block.frames)) else { return }
+    block.clear()
+    guard let given else {
+      if engine?.isInManualRenderingMode != true { simsound_microphone_read(block.channels[0], UInt32(block.frames), clock, Self.microphone.sampleRate) }
+      return
+    }
+    guard let list = given.call(UInt32(block.frames)) else { return }
     let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list)), format = given.format, stride = format.isInterleaved ? Int(format.channelCount) : 1
     guard let first = buffers.first, first.mData != nil else { return }
     let count = min(block.frames, Int(first.mDataByteSize) / (format.width * stride))
@@ -381,6 +387,8 @@ final class Core: @unchecked Sendable {
   init() { graph.nodes = [input, output, mixer]; graph.inputs[ObjectIdentifier(output)] = [0: Link(mixer, 0, AVAudioNode.standard, asked: false)] }
   var nodes: [AVAudioNode] { lock.withLock { graph.nodes } }
   func link(_ node: AVAudioNode, _ bus: Int) -> Link? { lock.withLock { graph.inputs[ObjectIdentifier(node)]?[bus] } }
+  /// Whether something listens to a node.
+  func uses(_ node: AVAudioNode) -> Bool { node.isTapped || lock.withLock { graph.inputs.values.contains { $0.values.contains { $0.from === node } } } }
   func free(_ node: AVAudioNode) -> Int { lock.withLock { let used = graph.inputs[ObjectIdentifier(node)] ?? [:]; return (0...used.count).first { used[$0] == nil } ?? 0 } }
   func attach(_ node: AVAudioNode) { lock.withLock { if !graph.nodes.contains(where: { $0 === node }) { graph.nodes.append(node) } }; node.begin() }
   func detach(_ node: AVAudioNode) { lock.withLock { graph.nodes.removeAll { $0 === node }; graph.inputs[ObjectIdentifier(node)] = nil }; cut(node, nil) }
@@ -460,7 +468,11 @@ open class AVAudioEngine: NSObject, @unchecked Sendable {
   open func disconnectNodeOutput(_ node: AVAudioNode) { core.cut(node, nil) }
   open func disconnectNodeOutput(_ node: AVAudioNode, bus: AVAudioNodeBus) { core.cut(node, bus) }
   open func prepare() {}
-  open func start() throws { lock.withLock { guard !running else { return }; running = true; if !isInManualRenderingMode { core.start() } } }
+  open func start() throws {
+    let listens = !isInManualRenderingMode && !isRunning && core.uses(core.input)
+    if listens { AVCaptureDevice.listens(); simsound_microphone_prepare(48000) }
+    lock.withLock { guard !running else { return }; running = true; if !isInManualRenderingMode { core.start() } }
+  }
   open func pause() { stop() }
   open func reset() { for node in core.nodes { node.reset() } }
   /// Waits for a round that is under way, but without the lock: what is called there may ask whether the engine runs.

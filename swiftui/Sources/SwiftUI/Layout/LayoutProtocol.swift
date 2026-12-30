@@ -150,6 +150,7 @@ final class LayoutNode<L: Layout, Content: View>: Node {
         if let known = childEnvironment, known.parent == env.id, known.axis == childEnv.stackAxis {
             childEnv = known.env
         } else {
+            if childEnv.stackAxis == .vertical, env.isInList { childEnv.stacksControls = true }
             childEnvironment = (env.id, childEnv.stackAxis, childEnv)
         }
         child = reconcile(child, content, childEnv)
