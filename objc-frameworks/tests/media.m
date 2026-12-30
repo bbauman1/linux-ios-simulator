@@ -1,3 +1,4 @@
+#import <VideoToolbox/VideoToolbox.h>
 #import <AVFoundation/AVFoundation.h>
 #import <Accelerate/Accelerate.h>
 #import <CoreImage/CoreImage.h>
@@ -383,6 +384,56 @@ int main(void) {
     [sync setRate:1 time:kCMTimeZero];
     wait(0.4);
     CHECK(screen.contents && given > 12 && given < 40);
+    for (int kind = 0; kind < 2; kind++) {  // Brightness and color in planes become a picture: pure red in Rec. 601 and 709.
+      CVPixelBufferRef planes = NULL; CGImageRef image = NULL; uint8_t dot[4] = {0};
+      CVPixelBufferCreate(NULL, 6, 4, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, NULL, &planes);
+      if (kind) CVBufferSetAttachment(planes, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, kCVAttachmentMode_ShouldPropagate);
+      CVPixelBufferLockBaseAddress(planes, 0);
+      memset(CVPixelBufferGetBaseAddressOfPlane(planes, 0), kind ? 63 : 81, CVPixelBufferGetBytesPerRowOfPlane(planes, 0) * 4);
+      uint8_t *c = CVPixelBufferGetBaseAddressOfPlane(planes, 1);
+      for (size_t i = 0; i < CVPixelBufferGetBytesPerRowOfPlane(planes, 1) * 2; i += 2) c[i] = kind ? 102 : 90, c[i + 1] = 240;
+      CVPixelBufferUnlockBaseAddress(planes, 0);
+      CHECK(!VTCreateCGImageFromCVPixelBuffer(planes, NULL, &image) && CGImageGetWidth(image) == 6 && CGImageGetHeight(image) == 4);
+      CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+      CGContextRef into = CGBitmapContextCreate(dot, 1, 1, 8, 4, rgb, kCGImageAlphaPremultipliedLast);
+      CGContextDrawImage(into, CGRectMake(0, 0, 1, 1), image);
+      CHECK(dot[0] > 250 && dot[1] < 5 && dot[2] < 5 && dot[3] == 255);
+      CGContextRelease(into); CGColorSpaceRelease(rgb); CGImageRelease(image); CVPixelBufferRelease(planes);
+    }
+    {  // Compressed samples, here JPEGs, are decoded for a layer and by a session.
+    UIImage *red = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(32, 16)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.redColor setFill]; UIRectFill(CGRectMake(0, 0, 32, 16)); }];
+    NSData *jpeg = UIImageJPEGRepresentation(red, 1);
+    const int wide = (int)CGImageGetWidth(red.CGImage), high = (int)CGImageGetHeight(red.CGImage);
+    CMVideoFormatDescriptionRef pressed = NULL; CMBlockBufferRef packed = NULL; CMSampleBufferRef squeezed = NULL; VTDecompressionSessionRef session = NULL;
+    CMVideoFormatDescriptionCreate(NULL, kCMVideoCodecType_JPEG, wide, high, NULL, &pressed);
+    CMBlockBufferCreateWithMemoryBlock(NULL, NULL, jpeg.length, NULL, NULL, 0, jpeg.length, 0, &packed);
+    CMBlockBufferReplaceDataBytes(jpeg.bytes, packed, 0, jpeg.length);
+    CMSampleTimingInfo soon = {CMTimeMake(1, 20), CMTimeMake(7, 20), kCMTimeInvalid}; size_t all = jpeg.length;
+    CHECK(!CMSampleBufferCreateReady(NULL, packed, pressed, 1, 1, &soon, 1, &all, &squeezed));
+    NSDictionary *bgra = @{(__bridge id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA)};
+    if (!VTDecompressionSessionCreate(NULL, pressed, NULL, (__bridge CFDictionaryRef)bgra, NULL, &session)) {
+      __block int got = 0;
+      VTDecompressionSessionDecodeFrameWithOutputHandler(session, squeezed, 0, NULL, ^(OSStatus r, VTDecodeInfoFlags f, CVImageBufferRef i, CMTime at, CMTime length) {
+        CVPixelBufferLockBaseAddress(i, 0);
+        const uint8_t *p = CVPixelBufferGetBaseAddress(i);
+        got = !r && CVPixelBufferGetWidth(i) == wide && p[2] > 240 && p[1] < 16 && p[0] < 16 && CMTimeCompare(at, CMTimeMake(7, 20)) == 0;
+        CVPixelBufferUnlockBaseAddress(i, 0);
+      });
+      CHECK(VTDecompressionSessionFinishDelayedFrames(session) == noErr && got && VTDecompressionSessionCanAcceptFormatDescription(session, pressed));
+      VTDecompressionSessionInvalidate(session);
+      CHECK(VTDecompressionSessionDecodeFrame(session, squeezed, 0, NULL, NULL) == kVTInvalidSessionErr);
+      CFRelease(session);
+      AVSampleBufferDisplayLayer *direct = [AVSampleBufferDisplayLayer new];
+      __block int told = 0;
+      id watch = [NSNotificationCenter.defaultCenter addObserverForName:AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification object:direct queue:nil usingBlock:^(NSNotification *n) { told++; }];
+      CHECK(!direct.readyForDisplay);
+      [direct enqueueSampleBuffer:squeezed]; wait(0.05);
+      [NSNotificationCenter.defaultCenter removeObserver:watch];
+      CHECK(direct.readyForDisplay && told == 1);
+      CHECK(direct.contents && CGImageGetWidth((__bridge CGImageRef)direct.contents) == wide);
+    } else printf("no libavcodec: decoding is not tested\n");
+    CFRelease(squeezed); CFRelease(packed); CFRelease(pressed);
+    }
     [screen stopRequestingMediaData]; [sync removeRenderer:screen.sampleBufferRenderer atTime:kCMTimeInvalid completionHandler:nil];
     CHECK(!sync.renderers.count);
   }
