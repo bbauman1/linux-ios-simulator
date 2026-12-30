@@ -3451,6 +3451,18 @@ static void TestTextView(NSString *root) {
   CHECK(fabs(one.height - 20.287) < 0.01, "%g", one.height);
   CGRect two = [@"Hello Hello Hello" boundingRectWithSize:CGSizeMake(100, CGFLOAT_MAX) options:NSStringDrawingUsesLineFragmentOrigin attributes:d context:nil];
   CHECK(fabs(two.size.height - 2 * one.height) < 0.01 && two.size.width <= 100);
+  CGFloat space = [@" " sizeWithAttributes:d].width;
+  CHECK(space > 4 && space < 5 && fabs([@"Hello " sizeWithAttributes:d].width - one.width - space) < 0.1, "%g", space);
+  CHECK([@"Hello     " boundingRectWithSize:CGSizeMake(one.width + 5, 100) options:NSStringDrawingUsesLineFragmentOrigin attributes:d context:nil].size.width <= one.width + 5.01);
+  UILabel *spaced = [UILabel new]; spaced.font = d[NSFontAttributeName]; spaced.numberOfLines = 0;
+  UITextView *typed = [UITextView new]; typed.font = spaced.font; typed.textContainerInset = UIEdgeInsetsZero; typed.textContainer.lineFragmentPadding = 0;
+  // The text, then the widths of the string, the label and the text view on iOS 27.2, at most 100 wide
+  for (NSArray *m in @[ @[ @" ", @4.35, @4.667, @4.667 ], @[ @"a   ", @21.997, @22, @22 ], @[ @"a \nb", @13.298, @13.333, @13.333 ], @[ @"wrapping words here ", @84.56, @84.667, @89 ], @[ @"wrapping words    ", @75.147, @75.333, @75.333 ] ]) {
+    spaced.text = typed.text = m[0];
+    double got[] = {[m[0] boundingRectWithSize:CGSizeMake(100, 100) options:NSStringDrawingUsesLineFragmentOrigin attributes:d context:nil].size.width, [spaced sizeThatFits:CGSizeMake(100, 100)].width, [typed sizeThatFits:CGSizeMake(100, 100)].width};
+    if ([m[0] hasSuffix:@"s    "] && UIDevice.currentDevice.systemVersion.intValue < 27) continue;  // the space at which it wraps
+    for (int k = 0; k < 3; k++) CHECK(fabs(got[k] - [m[k + 1] doubleValue]) < 0.7, "%d %g %@", k, got[k], m);
+  }
   // Emoji in a text field: positions count UTF-16 units.
   UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(16, 700, 300, 30)];
   f.text = @"\U0001F389\U0001F389 ab";
