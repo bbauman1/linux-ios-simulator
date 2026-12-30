@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import SceneKit
 
 public struct BoundingBox: Hashable, Sendable {

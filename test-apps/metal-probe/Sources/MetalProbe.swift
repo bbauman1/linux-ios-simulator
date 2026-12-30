@@ -528,6 +528,13 @@ final class Graphs {
         for (k, one) in t.enumerated() { let d = r[one]!, title = t.count == 1 ? name : "\(name), \(k)"; out[title] = values(d); out[title + ", shape"] = d.shape.map(\.doubleValue) }
         save(out)
     }
+    /// The same for numbers that don't come from a graph
+    func note(_ name: String, _ make: () -> Section) {
+        guard !tried.contains(name) else { return }
+        tried.append(name); try! tried.joined(separator: "\n").write(to: list, atomically: true, encoding: .utf8)
+        for (k, v) in make() { out[k == "" ? name : "\(name), \(k)"] = v.map { clean(Float($0)) } }
+        save(out)
+    }
 }
 /// Apple's simulator can't make constants of some sizes, so some sections feed their numbers.
 nonisolated(unsafe) var feeding = false
@@ -695,7 +702,111 @@ func graphBoxes() -> Section {
     return c.out
 }
 
-let sections: [(String, () -> Section)] = [("about", about), ("memory", memory), ("pictures", pictures), ("filters", filters), ("scaling", scaling), ("lookup", lookup), ("matrices", matrices), ("transposed", transposed), ("transposed-same", { transposed(.sizeSame) }),
+// MARK: Training
+
+func losses() -> Section {
+    let c = Graphs(), y: [Float] = [0.3, 0.9, 0.55, 0.125, 0.7, 0.45, 0.2, 0.8, 0.6, 0.35, 0.65, 0.15], t: [Float] = [0, 1, 0.5, 0.25, 0.6, 0.15, 1, 0, 0.75, 0.4, 0.3, 0.9], w: [Float] = [1, 0, 2, 0.5, 1, 0, 1, 3, 0, 1, 1, 0.25]
+    let size = MTLSize(width: 2, height: 2, depth: 3), whole = MTLSize(width: 1, height: 1, depth: 1)
+    func bytes(_ v: [Float]) -> MPSCNNLossDataDescriptor { MPSCNNLossDataDescriptor(data: v.withUnsafeBufferPointer { Data(buffer: $0) }, layout: .HeightxWidthxFeatureChannels, size: size)! }
+    func picture(_ v: [Float]) -> MPSImage { image(2, 2, 3) { v[($1 * 2 + $0) * 3 + $2] } }
+    let kinds: [(String, MPSCNNLossType)] = [("absolute", .meanAbsoluteError), ("squared", .meanSquaredError), ("softmax", .softMaxCrossEntropy), ("sigmoid", .sigmoidCrossEntropy), ("categories", .categoricalCrossEntropy), ("hinge", .hinge), ("huber", .huber), ("cosine", .cosineDistance), ("log", .log), ("divergence", .kullbackLeiblerDivergence)]
+    let sums: [(String, MPSCNNReductionType)] = [("none", .none), ("sum", .sum), ("mean", .mean), ("used", .sumByNonZeroWeights)]
+    func about(_ type: MPSCNNLossType, _ how: MPSCNNReductionType) -> MPSCNNLossDescriptor { let d = MPSCNNLossDescriptor(type: type, reductionType: how); if type == .softMaxCrossEntropy { d.numberOfClasses = 3 }; if type == .huber { d.delta = 0.25 }; return d }
+    func first(_ d: MPSCNNLossDescriptor, weights: Bool = false, _ n: Int = 1) -> Section {
+        let l = (0..<n).map { _ in MPSCNNLossLabels(device: device, lossImageSize: d.reductionType == .none ? size : whole, labelsDescriptor: bytes(t), weightsDescriptor: weights ? bytes(w) : nil) }
+        let k = MPSCNNLoss(device: device, lossDescriptor: d), to = (0..<n).map { _ in image(2, 2, 3) }
+        run { k.encode(commandBuffer: $0, sourceImages: (0..<n).map { i in picture(i == 0 ? y : Array(y.reversed())) }, labels: l, destinationImages: to) }
+        var out: Section = ["loss": numbers(l[0].lossImage()), "gradient": numbers(to[0])]; if n > 1 { out["second loss"] = numbers(l[1].lossImage()); out["second gradient"] = numbers(to[1]) }; return out
+    }
+    func second(_ d: MPSCNNLossDescriptor, weights: Bool = false, by: Float = 2) -> Section {
+        let there = MPSNNForwardLoss(device: device, lossDescriptor: d), back = MPSNNLossGradient(device: device, lossDescriptor: d); there.destinationImageAllocator = MPSImage.defaultAllocator(); back.destinationImageAllocator = MPSImage.defaultAllocator()
+        var o: [MPSImage] = [], g: [MPSImage] = []
+        run {
+            o = there.encodeBatch(commandBuffer: $0, sourceImages: [picture(y)], labels: [picture(t)], weights: weights ? [picture(w)] : nil, outStates: nil, isTemporary: false)
+            g = back.encodeBatch(commandBuffer: $0, sourceGradients: [image(o[0].width, o[0].height, o[0].featureChannels) { _, _, _ in by }], sourceImages: [picture(y)], labels: [picture(t)], weights: weights ? [picture(w)] : nil, sourceStates: nil)
+        }
+        return ["loss": numbers(o[0]), "channels": [Double(o[0].featureChannels)], "gradient": numbers(g[0])]
+    }
+    c.note("defaults") { let d = MPSCNNLossDescriptor(type: .huber, reductionType: .sum); return ["": [Double(d.weight), Double(d.labelSmoothing), Double(d.numberOfClasses), Double(d.epsilon), Double(d.delta), d.reduceAcrossBatch ? 1 : 0]] }
+    for (n, k) in kinds { for (m, h) in sums { c.note("\(n), \(m)") { first(about(k, h)) }; c.note("\(n), \(m), two kernels") { second(about(k, h)) } } }
+    for (n, k) in kinds { c.note("\(n), weights, sum") { first(about(k, .sum), weights: true) }; c.note("\(n), weights, used") { first(about(k, .sumByNonZeroWeights), weights: true) } }
+    c.note("squared, weights, two kernels") { second(about(.meanSquaredError, .mean), weights: true) }
+    for (n, k) in [kinds[2], kinds[3]] { c.note("\(n), smooth") { let d = about(k, .sum); d.labelSmoothing = 0.3; return first(d) } }
+    c.note("squared, weight 3") { let d = about(.meanSquaredError, .mean); d.weight = 3; return first(d) }
+    for (m, h) in sums { c.note("squared, batch, \(m)") { first(about(.meanSquaredError, h), 2) }; c.note("squared, whole batch, \(m)") { let d = about(.meanSquaredError, h); d.reduceAcrossBatch = true; return first(d, 2) } }
+    c.note("squared, gradient of the labels") {
+        let k = MPSNNLossGradient(device: device, lossDescriptor: about(.meanSquaredError, .sum)); k.computeLabelGradients = true; k.destinationImageAllocator = MPSImage.defaultAllocator(); var g: [MPSImage] = []
+        run { g = k.encodeBatch(commandBuffer: $0, sourceGradients: [image(1, 1, 1) { _, _, _ in 1 }], sourceImages: [picture(y)], labels: [picture(t)], weights: nil, sourceStates: nil) }; return ["": numbers(g[0])]
+    }
+    return c.out
+}
+func optimizers() -> Section {
+    let c = Graphs(), g: [Float] = [1, -2, 0.5, 0], v: [Float] = [1, 2, -3, 0.25]
+    func vector(_ v: [Float]) -> MPSVector { MPSVector(buffer: device.makeBuffer(bytes: v, length: v.count * 4, options: .storageModeShared)!, descriptor: MPSVectorDescriptor(length: v.count, dataType: .float32)) }
+    func list(_ v: MPSVector) -> [Double] { (0..<4).map { Double(v.data.contents().assumingMemoryBound(to: Float.self)[$0]) } }
+    func about(_ type: MPSNNRegularizationType = .None, _ much: Float = 0, rescale: Float = 1, clip: Bool = false) -> MPSNNOptimizerDescriptor { MPSNNOptimizerDescriptor(learningRate: 0.1, gradientRescale: rescale, applyGradientClipping: clip, gradientClipMax: 0.75, gradientClipMin: -1, regularizationType: type, regularizationScale: much) }
+    /// Three steps with the same gradient, and what is remembered after each
+    func steps(_ memory: [[Float]] = [], _ go: (any MTLCommandBuffer, MPSVector, MPSVector, [MPSVector]) -> Void) -> Section {
+        let slope = vector(g), values = vector(v), m = memory.map(vector); var out = Section()
+        for i in 1...3 { run { go($0, slope, values, m) }; out["step \(i)"] = list(values); for (k, x) in m.enumerated() { out["step \(i), memory \(k)"] = list(x) } }; return out
+    }
+    let zero: [Float] = [0, 0, 0, 0]
+    for (n, d) in [("plain", about()), ("L1", about(.L1, 0.5)), ("L2", about(.L2, 0.5)), ("scaled", about(rescale: 2)), ("limits", about(clip: true)), ("limits and scaled", about(rescale: 2, clip: true)), ("limits and L2", about(.L2, 0.5, clip: true))] {
+        c.note("descent, \(n)") { let o = MPSNNOptimizerStochasticGradientDescent(device: device, momentumScale: 0, useNesterovMomentum: false, optimizerDescriptor: d); return steps { b, g, v, _ in o.encode(commandBuffer: b, inputGradientVector: g, inputValuesVector: v, inputMomentumVector: nil, resultValuesVector: v) } }
+    }
+    for (n, nesterov) in [("momentum", false), ("Nesterov", true)] {
+        c.note("descent, \(n)") { let o = MPSNNOptimizerStochasticGradientDescent(device: device, momentumScale: 0.5, useNesterovMomentum: nesterov, optimizerDescriptor: about()); return steps([zero]) { o.encode(commandBuffer: $0, inputGradientVector: $1, inputValuesVector: $2, inputMomentumVector: $3[0], resultValuesVector: $2) } }
+    }
+    c.note("RMSProp") { let o = MPSNNOptimizerRMSProp(device: device, decay: 0.75, epsilon: 0.01, optimizerDescriptor: about()); return steps([zero]) { o.encode(commandBuffer: $0, inputGradientVector: $1, inputValuesVector: $2, inputSumOfSquaresVector: $3[0], resultValuesVector: $2) } }
+    c.note("Adam") { let o = MPSNNOptimizerAdam(device: device, beta1: 0.8, beta2: 0.9, epsilon: 0.01, timeStep: 0, optimizerDescriptor: about()); var out = steps([zero, zero]) { o.encode(commandBuffer: $0, inputGradientVector: $1, inputValuesVector: $2, inputMomentumVector: $3[0], inputVelocityVector: $3[1], resultValuesVector: $2) }; out["time"] = [Double(o.timeStep)]; return out }
+    c.note("Adam, largest") { let o = MPSNNOptimizerAdam(device: device, beta1: 0.8, beta2: 0.9, epsilon: 0.01, timeStep: 0, optimizerDescriptor: about()); return steps([zero, zero, [0.3, 0.3, 0.3, 0.3]]) { o.encode(commandBuffer: $0, inputGradientVector: $1, inputValuesVector: $2, inputMomentumVector: $3[0], inputVelocityVector: $3[1], maximumVelocityVector: $3[2], resultValuesVector: $2) } }
+    c.note("defaults") {
+        let s = MPSNNOptimizerStochasticGradientDescent(device: device, learningRate: 0.1), r = MPSNNOptimizerRMSProp(device: device, learningRate: 0.1), a = MPSNNOptimizerAdam(device: device, learningRate: 0.1)
+        return ["descent": [Double(s.momentumScale), s.useNesterovMomentum ? 1 : 0, Double(s.gradientRescale), s.applyGradientClipping ? 1 : 0, Double(s.gradientClipMin), Double(s.gradientClipMax)], "RMSProp": [r.decay, Double(r.epsilon)], "Adam": [a.beta1, a.beta2, Double(a.epsilon), Double(a.timeStep)]]
+    }
+    return c.out
+}
+/// A small network that a loss trains. Says which gradients reach the layers.
+func trainingGraphs() -> Section {
+    let c = Graphs()
+    final class Watched: NSObject, MPSCNNConvolutionDataSource {
+        let about: MPSCNNConvolutionDescriptor, w: UnsafeMutablePointer<Float>, n: Int; var inside = 0, after = 0, slope: [Double] = []
+        init(_ k: Int, _ from: Int, _ to: Int) { about = MPSCNNConvolutionDescriptor(kernelWidth: k, kernelHeight: k, inputFeatureChannels: from, outputFeatureChannels: to); n = k * k * from * to; w = .allocate(capacity: n); for i in 0..<n { w[i] = Float((i * 7 + 3) % 11) / 10 - 0.5 } }
+        func dataType() -> MPSDataType { .float32 }
+        func descriptor() -> MPSCNNConvolutionDescriptor { about }
+        func weights() -> UnsafeMutableRawPointer { UnsafeMutableRawPointer(w) }
+        func biasTerms() -> UnsafeMutablePointer<Float>? { nil }
+        func load() -> Bool { true }
+        func purge() {}
+        func label() -> String? { "watched" }
+        func copy(with zone: NSZone? = nil) -> Any { self }
+        func update(with b: any MTLCommandBuffer, gradientState: MPSCNNConvolutionGradientState, sourceState: MPSCNNConvolutionWeightsAndBiasesState) -> MPSCNNConvolutionWeightsAndBiasesState? { inside += 1; return sourceState }
+        func update(with g: MPSCNNConvolutionGradientState, sourceState: MPSCNNConvolutionWeightsAndBiasesState) -> Bool { after += 1; slope = (0..<n).map { Double(g.gradientForWeights.contents().assumingMemoryBound(to: Float.self)[$0]) }; return true }
+    }
+    for (n, style) in [("style not set", MPSNNTrainingStyle?.none), ("after", .updateDeviceCPU), ("inside", .updateDeviceGPU), ("not trained", .some([]))] {
+        c.note("network, \(n)") {
+            let one = Watched(3, 2, 4), two = Watched(2, 4, 3), l = (0..<2).map { i in MPSCNNLossLabels(device: device, labelsDescriptor: MPSCNNLossDataDescriptor(data: [Float(i), 0.5, 0.25].withUnsafeBufferPointer { Data(buffer: $0) }, layout: .HeightxWidthxFeatureChannels, size: MTLSize(width: 1, height: 1, depth: 3))!) }
+            let a = MPSCNNConvolutionNode(source: MPSNNImageNode(handle: nil), weights: one), b = MPSCNNNeuronTanHNode(source: a.resultImage), p = MPSCNNPoolingMaxNode(source: b.resultImage, filterSize: 2), f = MPSCNNFullyConnectedNode(source: p.resultImage, weights: two), s = MPSCNNSoftMaxNode(source: f.resultImage)
+            let given = Double(a.trainingStyle.rawValue); if let style { a.trainingStyle = style; f.trainingStyle = style }
+            var steps = 0; let ends = MPSCNNLossNode(source: s.resultImage, lossDescriptor: MPSCNNLossDescriptor(type: .meanSquaredError, reductionType: .sum)).trainingGraph(withSourceGradient: nil) { _, _, _, _ in steps += 1 }!
+            let graph = MPSNNGraph(device: device, resultImage: ends[0].resultImage, resultImageIsNeeded: true)!; graph.format = .float32; var o: [MPSImage]?
+            run { b in o = graph.encodeBatch(to: b, sourceImages: [(0..<2).map { i in image(4, 4, 2) { Float(($0 * 3 + $1 * 5 + $2 * 7 + i) % 8) / 8 } }], sourceStates: [l]) }
+            return ["loss": l.flatMap { numbers($0.lossImage()) }, "gradient": o.map { numbers($0[0]) } ?? [], "first weights": one.slope, "second weights": two.slope, "calls": [one.inside, one.after, two.inside, two.after].map(Double.init), "steps": [Double(steps), Double(ends.count)], "standard style": [given]]
+        }
+    }
+    // What the gradient kernels take as their source: the layer's source, or its result
+    for (n, k) in [("softmax", MPSCNNSoftMaxGradient(device: device) as MPSCNNGradientKernel), ("log softmax", MPSCNNLogSoftMaxGradient(device: device))] {
+        c.note("gradient, \(n)") {
+            let there: MPSCNNKernel = n == "softmax" ? MPSCNNSoftMax(device: device) : MPSCNNLogSoftMax(device: device), s = image(2, 1, 3) { Float($0 + $2 * 2) / 4 }, d = image(2, 1, 3), g = image(2, 1, 3) { $0 == 0 && $2 == 1 ? 1 : 0 }, one = image(2, 1, 3), two = image(2, 1, 3)
+            run { b in let t = there.resultState(sourceImage: s, sourceStates: nil, destinationImage: d); there.encode(commandBuffer: b, sourceImage: s, destinationImage: d); guard let t else { return }
+                k.encode(commandBuffer: b, sourceGradient: g, sourceImage: s, gradientState: t, destinationGradient: one); k.encode(commandBuffer: b, sourceGradient: g, sourceImage: d, gradientState: t, destinationGradient: two) }
+            return ["with the source": numbers(one), "with the result": numbers(two), "result": numbers(d)]
+        }
+    }
+    return c.out
+}
+
+let sections: [(String, () -> Section)] = [("train-losses", losses), ("train-optimizers", optimizers), ("train-graphs", trainingGraphs), ("about", about), ("memory", memory), ("pictures", pictures), ("filters", filters), ("scaling", scaling), ("lookup", lookup), ("matrices", matrices), ("transposed", transposed), ("transposed-same", { transposed(.sizeSame) }),
     ("transposed-full", { transposed(.sizeFull) }), ("transposed-valid", { transposed([]) }), ("padding", padding), ("upsampling", upsampling), ("models", models), ("shapes", shapes), ("folding", folding), ("folding-part", foldingPart), ("pad-zero", { padding(.zero) }), ("pad-clamp", { padding(.clamp) }), ("pad-constant", { padding(.constant) }),
     ("pad-mirror", { padding(.mirror) }), ("pad-mirror-edge", { padding(.mirrorWithEdge) }), ("reshaping", reshaping), ("resizing", resizing), ("regions", regions), ("comparing", comparing), ("gram", gram), ("groups", groups), ("grid", grid), ("weighted", weighted),
     ("defaults", defaults), ("arrays", arrays), ("array-shapes", arrayShapes), ("array-memory", arrayMemory), ("array-buffer", arrayBuffer), ("array-math", arrayMath), ("array-sums", arraySums),
