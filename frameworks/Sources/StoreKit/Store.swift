@@ -39,6 +39,8 @@ final class Store: @unchecked Sendable {
       let offer = entry["introductoryOffer"] as? [String: Any]
       subscription = .init(introductoryOffer: offer.flatMap { self.offer($0, .introductory) }, promotionalOffers: (entry["adHocOffers"] as? [[String: Any]] ?? []).compactMap { self.offer($0, .promotional) },
                            subscriptionGroupID: group["id"] as? String ?? "", groupDisplayName: group["name"] as? String ?? "", groupLevel: entry["groupNumber"] as? Int ?? 1, subscriptionPeriod: period)
+      let display = price.formatted(.currency(code: currency.currency?.identifier ?? "USD").locale(currency)), offers = [subscription!.introductoryOffer].compactMap { $0 } + subscription!.promotionalOffers
+      subscription!.pricingTerms = [.init(billingPlanType: .upFront, billingPrice: price, billingDisplayPrice: display, billingPeriod: period, commitmentInfo: .init(period: period, price: price, displayPrice: display), subscriptionOffers: offers)]
     }
     return Product(id: id, type: kind, displayName: text?["displayName"] as? String ?? entry["referenceName"] as? String ?? "", description: text?["description"] as? String ?? "",
                    price: price, isFamilyShareable: entry["familyShareable"] as? Bool ?? false, subscription: subscription, locale: currency)

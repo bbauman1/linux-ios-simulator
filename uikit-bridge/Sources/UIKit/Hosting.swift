@@ -16,6 +16,8 @@ import SimObjC
 /// A view that stands for an element of the accessibility tree and that nobody sees.
 public protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
 nonisolated(unsafe) private var _withRole: Set<_P> = []
+/// For views that take typed text, but show a keyboard of their own if any.
+@MainActor public func _simKeepKeyboardAway(_ v: UIView) { so_keep_keyboard_away(v._o) }
 @MainActor public func _simUseRole(_ v: any _SIMAccessibilityRole) {
     let c = _classes.objc(for: type(of: v))
     guard _withRole.insert(c).inserted else { return }

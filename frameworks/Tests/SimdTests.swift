@@ -1,0 +1,26 @@
+import Foundation
+import simd
+
+@main struct SimdTests {
+  static func near(_ a: simd_double3, _ b: simd_double3) -> Bool { simd_distance(a, b) < 1e-9 }
+  static func main() {
+    let a = simd_double3(1, 2, 3), b = simd_double3(4, -5, 6)
+    same(simd_dot(a, b), 12, "dot"); same(cross(a, b), simd_double3(27, 6, -13), "cross"); same(simd_length(simd_double2(3, 4)), 5, "length"); same(simd_abs(b), simd_double3(4, 5, 6), "abs"); same(simd_abs(simd_int2(-3, 2)), simd_int2(3, 2), "abs of whole numbers")
+    same(simd_min(a, b), simd_double3(1, -5, 3), "min"); same(clamp(b, min: 0, max: 5), simd_double3(4, 0, 5), "clamp"); same(mix(a, b, t: 0.5), simd_double3(2.5, -1.5, 4.5), "mix"); same(sign(b), simd_double3(1, -1, 1), "sign")
+    same(smoothstep(simd_double2(0.5, 2), edge0: .zero, edge1: .one), simd_double2(0.5, 1), "smoothstep"); same(reflect(simd_double2(1, -1), n: simd_double2(0, 1)), simd_double2(1, 1), "reflect")
+    let m = simd_double4x4(rows: [.init(2, 0, 0, 5), .init(0, 3, 0, 6), .init(0, 0, 4, 7), .init(0, 0, 0, 1)])
+    same(m * simd_double4(1, 1, 1, 1), simd_double4(7, 9, 11, 1), "matrix and vector"); same(m.columns.3, simd_double4(5, 6, 7, 1), "column"); same(m[3, 1], 6, "one number"); same(m.determinant, 24, "determinant")
+    check(simd_almost_equal_elements(m * m.inverse, matrix_identity_double4x4, 1e-12), "inverse"); same(m.transpose.columns.0, simd_double4(2, 0, 0, 5), "transpose")
+    let swapped = simd_double3x3(rows: [.init(0, 1, 2), .init(1, 0, 3), .init(4, -3, 8)])
+    check(abs(swapped.determinant + 2) < 1e-12, "determinant with a zero first"); check(simd_almost_equal_elements(swapped.inverse * swapped, .init(1), 1e-12), "inverse with a zero first"); same(simd_double3x3().determinant, 0, "no inverse")
+    let wide = simd_double3x2([.init(1, 2), .init(3, 4), .init(5, 6)]), tall = simd_double2x3([.init(1, 0, 1), .init(0, 1, 1)])
+    same(wide * tall, simd_double2x2(.init(6, 8), .init(8, 10)), "shapes")
+    same(simd_float4x4(diagonal: .init(1, 2, 3, 4)) * simd_float4(repeating: 1), simd_float4(1, 2, 3, 4), "float")
+    let q = simd_quatd(angle: .pi / 2, axis: .init(0, 0, 1))
+    check(near(q.act(.init(1, 0, 0)), .init(0, 1, 0)), "turn"); check(near(simd_double3x3(q) * .init(1, 0, 0), .init(0, 1, 0)), "as a matrix"); check(abs(q.angle - .pi / 2) < 1e-12, "angle"); check(near(q.axis, .init(0, 0, 1)), "axis")
+    check(near((q * q).act(.init(1, 0, 0)), .init(-1, 0, 0)), "twice"); check(near((q * q.inverse).act(a), a), "there and back")
+    for turn in [q, simd_quatd(angle: 3, axis: simd_normalize(a)), simd_quatd(angle: 3, axis: simd_normalize(b)), simd_quatd(angle: 3.1, axis: .init(0, 1, 0))] { check(near(simd_quatd(simd_double3x3(turn)).act(b), turn.act(b)), "from a matrix") }
+    check(near(simd_quatd(from: .init(1, 0, 0), to: .init(-1, 0, 0)).act(.init(1, 0, 0)), .init(-1, 0, 0)), "half a turn"); check(near(simd_slerp(simd_quatd(angle: 0, axis: .init(0, 0, 1)), q, 0.5).act(.init(1, 0, 0)), simd_normalize(.init(1, 1, 0))), "half way")
+    finish("simd")
+  }
+}

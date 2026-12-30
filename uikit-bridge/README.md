@@ -62,7 +62,7 @@ showed until something else replaces them.
 3. **Overrides.** An app's class gets an Objective-C class of its own, made at run time. It has the methods that the app
    implements and nothing else, so UIKit's `respondsToSelector:` checks give the right answer. An override that calls `super`
    reaches the framework's method.
-4. **Memory.** A Swift object and its Objective-C half share one reference count, the Swift one. Weak references work on both sides.
+4. **Memory.** A Swift object and its Objective-C half share one reference count, the Swift one. Weak references work on both sides. UIKit's own objects have the same arrangement: when Swift first holds a plain `UILabel`, `so_share` moves it to a hidden subclass that counts on its Swift object, so a `weak` outlet stays set for as long as the label is on screen.
 5. **Rewriting.** `simrewrite` parses the sources with SwiftSyntax, removes `@objc` and `@IBOutlet`, turns `#selector(tap(_:))` into
    `Selector("tap:")`, and adds a table of each class's methods after the last line. Lines and columns don't move. A file that imports
    SwiftUI and uses UIKit names gets `import UIKit` there too, because Apple's SwiftUI brings UIKit along.

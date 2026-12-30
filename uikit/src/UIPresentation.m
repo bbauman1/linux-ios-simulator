@@ -465,7 +465,7 @@ static const CGFloat kArrow = 13, kBubble = 13;
 @end
 
 #pragma mark Presentation controllers
-@implementation UIPresentationController
+@implementation UIPresentationController { SIM_SWIFT_HALF }
 - (instancetype)initWithPresentedViewController:(UIViewController *)p presentingViewController:(UIViewController *)b {
   if ((self = [super init])) { _presentedViewController = p; _presentingViewController = b; }
   return self;

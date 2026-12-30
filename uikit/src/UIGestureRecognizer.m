@@ -7,7 +7,7 @@
 @implementation SIMTargetAction
 @end
 
-@implementation UIGestureRecognizer {
+@implementation UIGestureRecognizer { SIM_SWIFT_HALF
   NSMutableArray<SIMTargetAction *> *_targets;
   NSHashTable<UIGestureRecognizer *> *_mustFail, *_dependents;
   UIGestureRecognizerState _state, _held;  // _held: recognized, waiting for others to fail

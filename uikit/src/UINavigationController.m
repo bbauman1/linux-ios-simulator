@@ -47,7 +47,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 @property(nonatomic) int simSpace;  // 1 flexible, 2 fixed
 @end
 
-@implementation UIBarItem { NSMutableDictionary<NSNumber *, NSDictionary *> *_attributes; }
+@implementation UIBarItem { SIM_SWIFT_HALF NSMutableDictionary<NSNumber *, NSDictionary *> *_attributes; }
 - (instancetype)init { if ((self = [super init])) _enabled = YES; return self; }
 - (void)simChanged {}
 - (void)setTitle:(NSString *)t { _title = [t copy]; [self simChanged]; }

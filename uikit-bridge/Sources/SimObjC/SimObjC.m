@@ -9,6 +9,9 @@
 extern void *_NSConcreteStackBlock[32];  // some versions of Block.h leave it out
 #include "include/SimObjC.h"
 
+static BOOL No(id self, SEL _cmd) { return NO; }
+void so_keep_keyboard_away(void *view) { class_addMethod(object_getClass((id)view), sel_registerName("simWantsKeyboard"), (IMP)No, "C16@0:8"); }
+
 #pragma mark Runtime
 
 void *so_sel(const char *n) { return (void *)sel_registerName(n); }
@@ -132,6 +135,63 @@ void *so_framework_class(void *o) {
   while (IsPeerClass(c)) c = class_getSuperclass(c);
   return (void *)c;
 }
+
+#pragma mark Framework objects that Swift holds
+// A label that Swift made, or got from a storyboard, has a Swift half too. With separate counts, that half would go away once
+// Swift held no strong reference, and `weak var label` would become nil with the label still on the screen. So the object moves
+// to a hidden subclass, whose retain and release count on the Swift half, as with the app's own classes above.
+
+static char kShared, kOriginal;
+static void **Half(id o) { return (void **)((char *)o + sizeof(Class)); }  // SIM_SWIFT_HALF, the first instance variable
+static id SharedRetain(id self, SEL _cmd) {
+  void *s = *Half(self);
+  if (s) { swift_retain(s); return self; }
+  return ((id (*)(id, SEL))class_getMethodImplementation(Root(), _cmd))(self, _cmd);
+}
+static void SharedRelease(id self, SEL _cmd) {
+  void *s = *Half(self);
+  if (s) { swift_release(s); return; }
+  ((void (*)(id, SEL))class_getMethodImplementation(Root(), _cmd))(self, _cmd);
+}
+static NSUInteger SharedCount(id self, SEL _cmd) { void *s = *Half(self); return s ? !swift_isDeallocating(s) : 0; }
+static Class SharedClass(id self, SEL _cmd) { return objc_getAssociatedObject(object_getClass(self), &kOriginal) ?: class_getSuperclass(object_getClass(self)); }
+static BOOL IsShared(Class c) { return class_getMethodImplementation(c, @selector(retain)) == (IMP)SharedRetain; }
+static Class Shared(Class c) {
+  Class s = objc_getAssociatedObject((id)c, &kShared);
+  if (s) return s == Root() ? Nil : s;
+  Ivar half = class_getInstanceVariable(c, "_simSwift");
+  BOOL fits = half && ivar_getOffset(half) == sizeof(Class) && !IsShared(c) && !IsPeerClass(c) && !strstr(class_getName(c), "KVO");
+  if (fits) {
+    char name[512];
+    snprintf(name, sizeof name, "SIMShared_%s", class_getName(c));
+    s = objc_allocateClassPair(c, name, 0);
+    class_addMethod(s, @selector(retain), (IMP)SharedRetain, "@@:");
+    class_addMethod(s, @selector(release), (IMP)SharedRelease, "v@:");
+    class_addMethod(s, @selector(retainCount), (IMP)SharedCount, "Q@:");
+    class_addMethod(s, @selector(class), (IMP)SharedClass, "#@:");
+    objc_registerClassPair(s);
+    [(id)s self];  // the first message fills the class's method table, which class_respondsToSelector reads
+    objc_setAssociatedObject((id)s, &kOriginal, (id)c, OBJC_ASSOCIATION_ASSIGN);
+  }
+  objc_setAssociatedObject((id)c, &kShared, (id)(fits ? s : Root()), OBJC_ASSOCIATION_ASSIGN);
+  return fits ? s : Nil;
+}
+extern size_t object_getRetainCount_np(id);
+extern BOOL objc_release_fast_no_destroy_np(id);
+bool so_share(void *p, void *swift) {
+  id o = (id)p;
+  Class c = [NSThread isMainThread] ? Shared(object_getClass(o)) : Nil;
+  size_t n = object_getRetainCount_np(o);
+  if (!c || n == 0 || n > 1 << 20) return false;
+  // One count is the Swift half's own. The others become counts on it.
+  for (size_t i = 1; i < n; i++) { swift_retain(swift); objc_release_fast_no_destroy_np(o); }
+  *Half(o) = swift;
+  object_setClass(o, c);
+  return true;
+}
+bool so_is_shared(void *p) { return IsShared(object_getClass((id)p)); }
+void *so_shared_swift(void *p) { return *Half((id)p); }
+void so_unshare(void *p) { *Half((id)p) = NULL; }
 
 #pragma mark Swift
 
