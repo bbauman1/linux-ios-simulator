@@ -278,7 +278,7 @@ SrMaterial sr_material_system(SrMaterialKind kind, bool dark) {
          {22.5, 0.500, {0.0762, 0.1713, 0.2339, 0.2727, 0.2939, 0.3042, 0.3111, 0.3203, 0.3425}}},
         // scroll edge: fitted by eye to a few colors of test-apps/06-store-swiftui on iOS 27.2
         {{4, 0.42, {0.58, 0.66, 0.74, 0.81, 0.875, 0.925, 0.955, 0.975, 1}},
-         {4, 0.42, {0.115, 0.14, 0.17, 0.21, 0.26, 0.29, 0.32, 0.34, 0.36}}},
+         {4, 0.42, {0.032, 0.085, 0.14, 0.195, 0.25, 0.29, 0.32, 0.34, 0.36}}},
     };
     int k = (int)kind;
     return table[k < SR_MATERIAL_ULTRA_THIN || k > SR_MATERIAL_SCROLL_EDGE ? SR_MATERIAL_REGULAR : k][dark ? 1 : 0];

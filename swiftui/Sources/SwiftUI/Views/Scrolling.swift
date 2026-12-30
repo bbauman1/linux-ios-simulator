@@ -317,8 +317,11 @@ extension View {
 struct ListSectionLabel<Content: View>: View {
     let content: Content, isHeader: Bool
     @Environment(\.listStyle) private var style
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
-        if style == .plain {
+        if usesGlass, isHeader {
+            content.font(.headline).foregroundStyle(Color.secondary)
+        } else if style == .plain {
             content.font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary)
         } else {
             content.font(.footnote).foregroundStyle(Color.secondary).textCase(isHeader ? .uppercase : nil)
@@ -332,6 +335,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.hidesScrollBackground) private var isBare
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
+    @Environment(\.usesGlass) private var usesGlass
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
     public init(selection: Binding<Set<SelectionValue>>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(set: $0) }) }
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = [] }
@@ -353,26 +357,26 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let isPlain = style == .plain, isInset = style != .plain && style != .grouped
         let top: CGFloat = isPlain || title?.isLarge.get() == true ? 0 : 20
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
-            let groups = Self.groups(children)
+            let groups = Self.groups(children), side: CGFloat = usesGlass ? 16 : 20
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(groups) { group in
                     let extent = SectionExtent(), isFirst = group.id == groups.first?.id
                     if isPlain {
-                        if !group.headers.isEmpty { Color.clear.frame(height: 22) }
+                        if !group.headers.isEmpty { Color.clear.frame(height: isFirst && usesGlass && title?.startsAtHeader == true ? 0 : 22) }
                         ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1)
                     } else {
                         Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? 35 + 1 / 3 : 17 + 2 / 3)
-                        ForEach(group.headers) { $0.padding(EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
+                        ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
                     VStack(spacing: 0) {
                         ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: isInset ? 10 : 0))
+                    .clipShape(RoundedRectangle(cornerRadius: isInset ? (usesGlass ? 26 : 10) : 0))
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
                     ForEach(group.footers) { $0.padding(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20)) }
                 }
             }
-            .padding(EdgeInsets(top: top, leading: isInset ? 20 : 0, bottom: isPlain ? 0 : 20, trailing: isInset ? 20 : 0))
+            .padding(EdgeInsets(top: top, leading: isInset ? side : 0, bottom: isPlain ? 0 : 20, trailing: isInset ? side : 0))
         })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isBare ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)
@@ -392,16 +396,19 @@ final class SectionExtentItem: UnaryItem {
 /// The header of a plain section, which stays at the top while its rows scroll by.
 private struct PlainHeader: View {
     let header: ChildView, extent: SectionExtent
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
-        header.padding(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20)).frame(maxWidth: .infinity, alignment: .leading)
+        header.padding(usesGlass ? EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16) : EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20)).frame(maxWidth: .infinity, alignment: .leading)
             .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: true) }
+            .transformPreference(BarKey.self) { $0.hasPinnedHeaders = true }
     }
 }
 final class PinnedItem: UnaryItem {
-    let extent: SectionExtent, hasBar: Bool, bar: Paint, separator: Paint, pixel: CGFloat
+    let extent: SectionExtent, hasBar: Bool, bar: Paint, separator: Paint, pixel: CGFloat, usesGlass: Bool
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent, hasBar: Bool) {
         (self.extent, self.hasBar) = (extent, hasBar)
-        (bar, separator, pixel) = (Material.bar.paint(in: env), .color(Color.separator.resolve(in: env)), 1 / env.displayScale)
+        usesGlass = env.usesGlass
+        (bar, separator, pixel) = ((usesGlass ? Material.scrollEdge : Material.bar).paint(in: env), .color((usesGlass ? Color.primary.opacity(0.1) : Color.separator).resolve(in: env)), 1 / env.displayScale)
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
@@ -414,8 +421,13 @@ final class PinnedItem: UnaryItem {
         func fill(_ id: Int, _ area: CGRect, _ paint: Paint) -> RenderNode { RenderNode(id: id, frame: area, content: .shape(Path(CGRect(origin: .zero, size: area.size)), paint, ShapeDrawing())) }
         if !hasBar { return [node] }
         if frame.minY > rect.minY {
-            node.children.insert(fill(-id, node.bounds, bar), at: 0)
-        } else {
+            // On iOS 27 the header and the bar above share one blur, which stays put when the next header pushes this one away.
+            if usesGlass, let top = context.scrollTop {
+                let start = -context.origin.y - frame.minY, end = start + top + rect.height
+                node.children.insert(fill(-id, CGRect(x: 0, y: start, width: rect.width, height: end - start), bar), at: 0)
+                node.children.insert(fill(-id - 1, CGRect(x: 0, y: end - pixel, width: rect.width, height: pixel), separator), at: 1)
+            } else { node.children.insert(fill(-id, node.bounds, bar), at: 0) }
+        } else if !usesGlass {
             node.children.append(fill(-id, CGRect(x: isRightToLeft ? 0 : 20, y: rect.height - pixel, width: rect.width - 20, height: pixel), separator))
         }
         return [node]
@@ -429,6 +441,7 @@ private struct ListRow: View {
         return { selection.toggle(tag) }
     }
     @Environment(\.defaultMinListRowHeight) private var minimumHeight
+    @Environment(\.usesGlass) private var usesGlass
     @ViewBuilder private func content(picks: Bool, deletes: Bool, isChosen: Bool) -> some View {
         HStack(spacing: 16) {
             if picks {
@@ -445,16 +458,16 @@ private struct ListRow: View {
     }
     var body: some View {
         let traits = row.traits
-        var insets = traits.list.insets ?? EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20)
+        var insets = traits.list.insets ?? (usesGlass ? EdgeInsets(top: 15, leading: isPlain ? 16 : 20, bottom: 15, trailing: isPlain ? 16 : 20) : EdgeInsets(top: 11, leading: 20, bottom: 11, trailing: 20))
         let _ = insets.leading += traits.list.indent
         let picks = isEditing && selection?.isMultiple == true, deletes = isEditing && !picks && traits.delete != nil
         let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? false
         content(picks: picks, deletes: deletes, isChosen: isChosen)
             .padding(insets)
-            .frame(minHeight: minimumHeight)
+            .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
             .background { traits.list.background ?? AnyView(isPlain ? Color.systemBackground : Color.groupedCell) }
             .background { if isChosen { Color.selectedRow } }
-            .modifyItems { RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: traits.delete, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil) }
+            .modifyItems { RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: traits.delete, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : 0) }
             .modifyItems { [item = row.item] in LazyCellItem($0, id: $1, env: $2, source: item) }
     }
 }
@@ -462,14 +475,15 @@ private struct ListRow: View {
 /// separator, which starts where the row's first text does.
 private final class RowItem: UnaryItem {
     let delete: (@MainActor () -> Void)?, choose: (@MainActor () -> Void)?, isEditing: Bool, rowDrop: RowDrop?
-    let separatorInset: CGFloat?, separator: Paint, separatorID: Int, pixel: CGFloat
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, rowDrop: RowDrop?, separatorInset: CGFloat?) {
+    let separatorInset: CGFloat?, separatorEnd: CGFloat, separator: Paint, separatorID: Int, pixel: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, rowDrop: RowDrop?, separatorInset: CGFloat?, separatorEnd: CGFloat) {
+        self.separatorEnd = separatorEnd
         self.rowDrop = rowDrop
         (self.delete, self.choose, self.isEditing) = (delete, choose, isEditing)
         self.separatorInset = separatorInset
-        separator = .color(Color.separator.resolve(in: env))
+        separator = .color((env.usesGlass ? Color.adaptive(0x000000, 0x545458, 0.09, 0.5) : Color.separator).resolve(in: env))
         separatorID = -id
-        pixel = 1 / env.displayScale
+        pixel = env.usesGlass ? 1 : 1 / env.displayScale
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
@@ -507,7 +521,7 @@ private final class RowItem: UnaryItem {
             }
             let text = firstText(node.children, 0)
             let start = explicitGuide(HorizontalAlignment.listRowSeparatorLeading.key, p) ?? text.map { isRightToLeft ? rect.width - $0.maxX : $0.minX } ?? separatorInset
-            let end = explicitGuide(HorizontalAlignment.listRowSeparatorTrailing.key, p) ?? rect.width, width = max(0, end - start)
+            let end = explicitGuide(HorizontalAlignment.listRowSeparatorTrailing.key, p) ?? rect.width - separatorEnd, width = max(0, end - start)
             let line = CGRect(x: isRightToLeft ? rect.width - end : start, y: rect.height - pixel, width: width, height: pixel)
             node.children.append(RenderNode(id: separatorID, frame: line, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
         }
