@@ -2673,7 +2673,7 @@ static void own_memory() {
     sr_release(own);
     // The same for a context.
     SrContext *on = sr_context_create_frame_on(memory[1].data(), w, h, stride, 2), *plain = sr_context_create_bitmap(w, h, 2);
-    for (SrContext *c : {on, plain}) sr_context_draw_layer(c, root, 0);
+    for (SrContext *c : {on, plain}) sr_layer_render(root, c, 0);
     sr_context_flush(on);
     CHECK(same(memory[1], sr_context_copy_image(plain)));
     CHECK(!sr_context_create_frame_on(nullptr, w, h, stride, 2));
