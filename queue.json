@@ -92,7 +92,9 @@
    "sha": "f652c628b47624469af87f2b1c398dfe57d8cf94",
    "title": "Run more open source map and location apps",
    "body": "Names and fixes that unedited open source map and location apps needed. PizzaShop, Fitness and Shuttle Tracker build from their own source with these changes and open.\n\n**A bug found on the way:** a running UIViewPropertyAnimator is kept alive now. Before, an animation stopped halfway if the app didn't hold on to its animator.\n\n**Swift and the source rewriter**\n- `override weak var`, and `override` of `responds(to:)` and `forwardingTarget(for:)`, which decide what UIKit asks a delegate\n- structs with private properties that have a value get their second memberwise init\n- `UIView.animate` with a SwiftUI animation, `Date.ComponentsFormatStyle`\n\n**Frameworks**\n- Vision's Swift requests, SceneKit scenes inside a Metal pass, scenes in ARSCNView, StoreKit product pages (a placeholder page), NSMetadataQuery, String transforms, beacon constraints, units by locale and use\n- MapKit's C-style rectangle and point functions, subclasses of MKMultiPoint, camera keyframes\n- several SwiftUI and UIKit names\n\n**Building:** `run` starts the app and not its App Clip.\n\n**Checked** on e406c71a, built from scratch: bridge tests answers, privates, weak, recognizers, services, objc, names, member-names; 120 of 120 MapKitTests; FoundationAdditions 191, CoreFoundation 127, App Intents 20; simbuild's NeedsRewriter, ObjCApp, Nib and BuildGraph tests. Then main was merged again, with repairs for what clashed; of the result only simbuild and the SwiftUI package were built by hand, and the merge queue tests the rest. The three apps were built and played on an earlier commit of this branch. The Vision requests, metadata query, beacon constraint and product page have no tests of their own yet.",
-   "since": 1798670497.8931777
+   "since": 1798670497.8931777,
+   "ok": "f652c628b47624469af87f2b1c398dfe57d8cf94",
+   "on": "f87546c02b67a03e76851879d380382173136028"
   },
   {
    "pr": 1000051,
@@ -112,8 +114,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798671232.5568054,
-  "beat": 1798671232.5568054
+  "since": 1798671242.0470164,
+  "beat": 1798671242.0470164
  },
  "limit": 8,
  "runs": [
@@ -128,18 +130,6 @@
    ],
    "since": 1798670298.1808152,
    "beat": 1798671191.0564735
-  },
-  {
-   "by": "c933da49",
-   "kind": "check",
-   "prs": [
-    1000050
-   ],
-   "shas": [
-    "f652c628b47624469af87f2b1c398dfe57d8cf94"
-   ],
-   "since": 1798670503.8379874,
-   "beat": 1798671149.4316125
   },
   {
    "by": "6e141939",
