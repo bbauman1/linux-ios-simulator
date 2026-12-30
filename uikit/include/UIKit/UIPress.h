@@ -21,6 +21,13 @@ typedef NS_ENUM(NSInteger, UIPressType) { UIPressTypeUpArrow, UIPressTypeDownArr
 @property(nonatomic, readonly) NSSet<UIPress *> *allPresses;
 - (NSSet<UIPress *> *)pressesForGestureRecognizer:(UIGestureRecognizer *)gesture;
 @end
+/// Always empty: the simulator's fingers come without keys held down.
+@interface UIEvent (UIPress)
+@property(nonatomic, readonly) UIKeyModifierFlags modifierFlags;
+@end
+@interface UIGestureRecognizer (UIPress)
+@property(nonatomic, readonly) UIKeyModifierFlags modifierFlags;
+@end
 @interface UIResponder (UIPress)
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(nullable UIPressesEvent *)event;
 - (void)pressesChanged:(NSSet<UIPress *> *)presses withEvent:(nullable UIPressesEvent *)event;

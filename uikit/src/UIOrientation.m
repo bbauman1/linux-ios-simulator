@@ -43,3 +43,16 @@ NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 - (UIStatusBarStyle)statusBarStyle { return SIMAppStatusBarStyle(); }
 - (BOOL)isStatusBarHidden { return SIMAppStatusBarHidden(); }
 @end
+// These two ask their delegate, not their pages.
+@implementation UINavigationController (UIOrientation)
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+  id<UINavigationControllerDelegate> d = self.delegate;
+  return [d respondsToSelector:@selector(navigationControllerSupportedInterfaceOrientations:)] ? [d navigationControllerSupportedInterfaceOrientations:self] : [super supportedInterfaceOrientations];
+}
+@end
+@implementation UITabBarController (UIOrientation)
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+  id<UITabBarControllerDelegate> d = self.delegate;
+  return [d respondsToSelector:@selector(tabBarControllerSupportedInterfaceOrientations:)] ? [d tabBarControllerSupportedInterfaceOrientations:self] : [super supportedInterfaceOrientations];
+}
+@end
