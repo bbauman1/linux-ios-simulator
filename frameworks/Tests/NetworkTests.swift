@@ -28,6 +28,7 @@ import SystemConfiguration
         same(String(cString: SCErrorString(SCError())), "Invalid argument", "its words"); same(SCCopyLastError().localizedDescription, "Invalid argument", "as an error")
         let target = SCNetworkReachabilityCreateWithName(nil, "example.com")!
         check(SCNetworkReachabilityGetFlags(target, &flags) && flags == .reachable, "reachable")
+        check(SCError() == kSCStatusOK && String(cString: SCErrorString(SCError())) == "Success!", "no error")
         setenv("SIM_NETWORK", "none", 1)
         check(SCNetworkReachabilityGetFlags(target, &flags) && flags.isEmpty, "not reachable")
         unsetenv("SIM_NETWORK")

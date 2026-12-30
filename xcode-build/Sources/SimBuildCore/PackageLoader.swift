@@ -475,7 +475,8 @@ final class PackageLoader {
         let target = BuildTarget(id: targetID(identity, name), name: name, kind: kind, container: directory, settings: settings)
         target.systemFrameworks = frameworks
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
-                                           defaultLocalization: package["defaultLocalization"] as? String)
+                                           defaultLocalization: package["defaultLocalization"] as? String,
+                                           namesItself: toolsVersion.compare("5.9", options: .numeric) != .orderedAscending)
         if let standIn {
             graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory)
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)

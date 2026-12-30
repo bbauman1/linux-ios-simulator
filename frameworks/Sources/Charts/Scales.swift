@@ -99,7 +99,7 @@ struct Scale {
   /// The room for one name.
   func band(in length: CGFloat) -> CGFloat? { if case .names(let names) = domain { max(max(length - padding.start - padding.end, 0) / CGFloat(max(names.count, 1)) - inset, 0) } else { nil } }
 
-  init(_ data: [_ChartDatum], _ options: ScaleOptions, isVertical: Bool, startsAtZero: Bool, hasBands: Bool) {
+  init(_ data: [_ChartDatum], _ options: ScaleOptions, axis: ChartOptions.AxisChoice, isVertical: Bool, startsAtZero: Bool, hasBands: Bool) {
     self.isVertical = isVertical
     self.hasBands = hasBands
     padding = options.range
@@ -130,11 +130,33 @@ struct Scale {
       if type == .log { low = pow(10, log10(max(low, 1e-9)).rounded(.down)); high = pow(10, log10(max(high, 1e-9)).rounded(.up)) } else {
         if given?.includesZero ?? startsAtZero { low = min(low, 0); high = max(high, 0) }
         if low == high { high = low + 1 }
-        let ticks = Ticks.numbers(low, high, 4, isInside: false)
-        low = min(low, ticks.first ?? low); high = max(high, ticks.last ?? high)
+        (low, high) = Self.rounded(low, high, for: axis)
       }
     }
     domain = given?.isReversed == true ? .continuous(high, low, isDate: isDate) : .continuous(low, high, isDate: isDate)
+  }
+
+  /// The domain up to the values that the axis shows. Without an axis it ends at the data.
+  private static func rounded(_ low: Double, _ high: Double, for axis: ChartOptions.AxisChoice) -> (Double, Double) {
+    let all: [AxisMarkValues]
+    switch axis {
+    case .hidden: return (low, high)
+    case .automatic: all = [.automatic]
+    case .sets(let sets): all = sets.map(\.values)
+    }
+    var ends = (low, high)
+    for values in all {
+      let ticks: [Double]
+      switch values.kind {
+      case .automatic(let count, let minimum): ticks = Ticks.numbers(low, high, step: max(Ticks.step(high - low, count ?? 4), minimum ?? 0), isInside: false)
+      case .step(let step): ticks = Ticks.numbers(low, high, step: step, isInside: false)
+      case .list(let list): ticks = list.compactMap(\.number).sorted()
+      case .dates: ticks = []
+      }
+      if values.roundsLow, let first = ticks.first { ends.0 = min(ends.0, first) }
+      if values.roundsHigh, let last = ticks.last { ends.1 = max(ends.1, last) }
+    }
+    return ends
   }
 
   /// Where the grid lines go when the app does not say so, and the unit that dates are shown in.
