@@ -150,6 +150,10 @@ extension MLMultiArray {
     array.scalars.withUnsafeBytes { from in withUnsafeMutableBytes { to, _ in to.copyMemory(from: from) } }
   }
 }
+extension MLMultiArray {
+  public func withUnsafeBufferPointer<S, R>(ofType type: S.Type, _ body: (UnsafeBufferPointer<S>) throws -> R) rethrows -> R { try withUnsafeBytes { try body($0.bindMemory(to: S.self)) } }
+  public func withUnsafeMutableBufferPointer<S, R>(ofType type: S.Type, _ body: (UnsafeMutableBufferPointer<S>, [Int]) throws -> R) rethrows -> R { try withUnsafeMutableBytes { try body($0.bindMemory(to: S.self), $1) } }
+}
 extension MLFeatureValue {
   public convenience init(shapedArray: MLShapedArray<some MLShapedArrayScalar>) { self.init(multiArray: MLMultiArray(shapedArray)) }
   public func shapedArrayValue<Scalar: MLShapedArrayScalar>(of type: Scalar.Type) -> MLShapedArray<Scalar>? { multiArrayValue.map { MLShapedArray($0) } }

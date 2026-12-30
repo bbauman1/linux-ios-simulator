@@ -186,8 +186,6 @@ extension MLFeatureValue.ImageOption {
 }
 extension MLMultiArray {
   public func transfer(to: MLMultiArray) { _idle() }
-  @discardableResult public func withUnsafeBufferPointer<S, R>(ofType: S.Type, _ b: @escaping (UnsafeBufferPointer<S>) throws -> R) rethrows -> R { _missing("withUnsafeBufferPointer") }
-  @discardableResult public func withUnsafeMutableBufferPointer<S, R>(ofType: S.Type, _ b: @escaping (UnsafeMutableBufferPointer<S>, [Int]) throws -> R) rethrows -> R { _missing("withUnsafeMutableBufferPointer") }
 }
 open class MLSequence: NSObject, @unchecked Sendable {
   open var type: MLFeatureType = .int64
