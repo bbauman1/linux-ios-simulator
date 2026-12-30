@@ -72,26 +72,24 @@
    "sha": "7eaadb904c122a36bb45559d31e78966f0a045e3",
    "title": "Fixes from reviews of Metal and video, and faster exports",
    "since": 1798662158.9975348
+  },
+  {
+   "pr": 1000001,
+   "branch": "mixed-apps/stand-ins",
+   "sha": "543f472e048e0897467fcda96d399db7b3e2ed19",
+   "title": "Objective-C code can use Core Data, WebKit, CoreLocation and notifications",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nObjective-C code can use the frameworks that tapsim has in Swift. Large apps that mix both languages need this; Wikipedia is the first one it is for.\n\n**Core Data from Objective-C**\n- Entities, contexts, fetch requests and stores have Apple's Objective-C names. An app's own subclasses of `NSManagedObject` may be written in either language.\n- Apple's settings for a fetch request have the types that Apple gives them.\n\n**Other frameworks from Objective-C**\n- CoreLocation, WebKit and UserNotifications: classes, structures, option sets, constants and delegates with optional methods. Objective-C classes can inherit from `WKWebView`.\n- ImageIO, Core Text and MobileCoreServices come from `objc-frameworks/`, also where Swift reads a header that mentions them.\n- WebKit no longer loads twice, in Swift and in Objective-C, when an app links the media frameworks.\n\n**Building projects**\n- A package library that exists only as an xcframework that can't be converted gets a stand-in: sources with the library's names that do nothing. simbuild warns about each one.\n\n**Fixes that don't need Objective-C**\n- WebKit: addresses with an app's own scheme also load inside pages that are https. A web view's copy of its configuration keeps every setting.\n- UIKit: `preferredSearchBarPlacement`, the ready-made pictures of `UIImage`, `openURL(_:)` for old apps.\n- PassKit's buttons in SwiftUI.\n\n**Tests**: `compiler/tests/swift.sh` has two new parts, Core Data in both languages and the Swift frameworks from Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
+   "since": 1798662277.39447
   }
  ],
  "refused": {
   "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed."
  },
  "test": {
-  "by": "several machines",
-  "prs": [
-   426,
-   462,
-   500,
-   502,
-   503,
-   505,
-   506,
-   507,
-   508
-  ],
-  "since": 1798661675.1721933,
-  "beat": 1798662270.6619344
+  "by": "a newer version",
+  "prs": [],
+  "since": 1798662279.8056993,
+  "beat": 1798662279.8056996
  },
  "limit": 8,
  "runs": [
@@ -293,5 +291,6 @@
   503,
   503,
   500
- ]
+ ],
+ "last": 1000001
 }
