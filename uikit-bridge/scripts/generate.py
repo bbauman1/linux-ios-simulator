@@ -114,6 +114,9 @@ VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_inde
 FOUNDATION_NAMES = {"NSAttributedStringKey": "NSAttributedString.Key", "NSNotificationName": "NSNotification.Name", "NSTimeInterval": "TimeInterval", "NSRunLoopMode": "RunLoop.Mode"}
 CG_ENUMS = {"CGBlendMode", "CGLineCap", "CGLineJoin"}
 
+# Names from Swift 4 that are written by hand
+OLD_NAMES = (pathlib.Path(__file__).resolve().parent.parent / "Sources/UIKit/OldNames.swift").read_text()
+
 class Unsupported(Exception): pass
 
 # ---------------------------------------------------------------- Types
@@ -446,6 +449,10 @@ class Generator:
             if full.split(".")[0] in SKIP and full.split(".")[0] not in self.w.classes: continue
             if full in FOUNDATION_NAMES: self.foundation_constants(full, e, src); continue
             outer, _, name = full.rpartition(".")
+            # Swift 4 had these types under their Objective-C names.
+            old = e.get("key.usr", "").split("@")[-1]
+            if outer and re.fullmatch(r"(UI|NS)\w+", old) and not re.search(rf"\b(typealias|class|struct|enum) {old}\b", OLD_NAMES):
+                self.line(f'@available(swift, obsoleted: 4.2, renamed: "{full}") public typealias {old} = {full}')
             if outer: self.line(f"extension {outer} {{")
             if full in self.w.enums:
                 raw, isset = self.w.enums[full]; raw = "Int" if raw == "NSInteger" else raw

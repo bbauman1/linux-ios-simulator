@@ -18,7 +18,7 @@ sed -i 's/) id availableDateRange/) NSDateInterval *availableDateRange/' "$stage
 # In Swift an override can't have a looser type than the original
 sed -i 's/(null_resettable, nonatomic, copy) NSArray<NSTextTab/(nonatomic, copy) NSArray<NSTextTab/' "$stage/UIKit/NSText.h"
 python3 "$here/scripts/make-apinotes.py" "$stage" "$stage"
-if [ ! -f "$gen/stamp" ] || [ -n "$(find "$root/uikit/include" "$here/include" "$here/scripts" -newer "$gen/stamp" -type f)" ]; then
+if [ ! -f "$gen/stamp" ] || [ -n "$(find "$root/uikit/include" "$here/include" "$here/scripts" "$here/Sources/UIKit/OldNames.swift" -newer "$gen/stamp" -type f)" ]; then
   python3 "$here/scripts/generate.py" "$swift" "$stage" "$gnustep/include" "$gen" 2> >(grep -v GSConfig >&2)
   touch "$gen/stamp"
 fi
