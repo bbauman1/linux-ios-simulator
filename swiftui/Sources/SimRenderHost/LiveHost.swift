@@ -221,8 +221,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
             } else { simlink_reply_error(link, id, "cannot write the accessibility tree") }
         case SIMLINK_IDLE: waitingForIdle.append(id)
         case SIMLINK_TURN:
-            let isLandscape = event.width > event.height
-            guard event.by_app != 0 || allows(landscape: isLandscape, pad: min(event.width, event.height) >= 700) else {
+            let isLandscape = event.screen_width > event.screen_height
+            guard event.by_app != 0 || allows(landscape: isLandscape, pad: Self.isPad(event)) else {
                 simlink_reply_error(link, id, "this app only runs \(isLandscape ? "upright" : "sideways"), by UISupportedInterfaceOrientations in Info.plist")
                 return
             }
@@ -231,7 +231,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
             size = CGSize(width: event.width, height: event.height)
             host.size = size
             host.safeAreaInsets = insets(event)
-            host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size) }
+            host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size, onPad: Self.isPad(event)) }
             statusBar = StatusBar(size: size, insets: insets(event), version: host.environment.systemVersion, isDark: isDark)
             needsRender = true
             simlink_reply_ok(link, id)
@@ -253,12 +253,13 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
-        Self.setSizeClasses(&values, size)
+        Self.setSizeClasses(&values, size, onPad: Self.isPad(event))
         values.scenePhase = .inactive
         statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
+        host.showsTypingBar = true
         // As in Apple's simulator and in our UIKit: until someone types on a hardware keyboard.
         host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_HARDWARE_KEYBOARD"] != "1"
         needsRender = true
@@ -266,9 +267,12 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     private func insets(_ event: simlink_event) -> EdgeInsets {
         EdgeInsets(top: event.safe_top, leading: event.safe_left, bottom: event.safe_bottom, trailing: event.safe_right)
     }
-    private static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize) {
-        let isPad = min(size.width, size.height) >= 700, isWide = size.width > size.height
-        values.horizontalSizeClass = isPad || isWide && size.width > 900 ? .regular : .compact  // the largest iPhones are regular too
+    private static func isPad(_ event: simlink_event) -> Bool { min(event.screen_width, event.screen_height) >= 700 }
+    /// A window that is only a part of an iPad's screen is compact up to 639 points and regular from 678 on, by the table of
+    /// sizes in Apple's Human Interface Guidelines.
+    static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize, onPad isPad: Bool) {
+        let isWide = size.width > size.height
+        values.horizontalSizeClass = isPad ? size.width >= 660 ? .regular : .compact : isWide && size.width > 900 ? .regular : .compact  // the largest iPhones are regular too
         values.verticalSizeClass = isWide && !isPad ? .compact : .regular
     }
     /// Whether Info.plist lists that orientation. Without a list, an app runs upright.

@@ -72,9 +72,12 @@ extension View {
     /// For `keyboardType`, which takes a UIKit type.
     @_spi(Host) nonisolated public func keyboardKind(_ kind: KeyboardKind) -> some View { environment(\.keyboardKind, kind) }
 }
+private struct SubmitNeedsTextKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct SubmitLabelKey: EnvironmentKey { static var defaultValue: SubmitLabel { .return } }
 private struct KeyboardKindKey: EnvironmentKey { static var defaultValue: KeyboardKind { .text } }
 extension EnvironmentValues {
+    /// A search field's return key is off while there is no text.
+    var submitNeedsText: Bool { get { self[SubmitNeedsTextKey.self] } set { self[SubmitNeedsTextKey.self] = newValue } }
     var submitLabel: SubmitLabel { get { self[SubmitLabelKey.self] } set { self[SubmitLabelKey.self] = newValue } }
     var keyboardKind: KeyboardKind { get { self[KeyboardKindKey.self] } set { self[KeyboardKindKey.self] = newValue } }
 }

@@ -11,7 +11,7 @@ public struct PlainListStyle: ListStyle { public init() {}; public var _kind: _L
 public struct GroupedListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .grouped } }
 public struct InsetGroupedListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .insetGrouped } }
 public struct InsetListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .plain } }
-public struct SidebarListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .insetGrouped } }
+public struct SidebarListStyle: ListStyle { public init() {}; public var _kind: _ListStyleKind { .sidebar } }
 extension ListStyle where Self == DefaultListStyle { public static var automatic: Self { .init() } }
 extension ListStyle where Self == PlainListStyle { public static var plain: Self { .init() } }
 extension ListStyle where Self == GroupedListStyle { public static var grouped: Self { .init() } }
@@ -420,7 +420,7 @@ extension EnvironmentValues {
     var indexBackground: PageIndexViewStyle.BackgroundDisplayMode { get { self[IndexBackgroundKey.self] } set { self[IndexBackgroundKey.self] = newValue } }
 }
 extension View {
-    nonisolated public func tabViewStyle<S: TabViewStyle>(_ style: S) -> some View { environment(\.tabPages, style._page) }
+    nonisolated public func tabViewStyle<S: TabViewStyle>(_ style: S) -> some View { environment(\.tabPages, style._page).transformEnvironment(\.tabPlacement) { $0.isAdaptable = S.self == SidebarAdaptableTabViewStyle.self } }
     nonisolated public func indexViewStyle<S: IndexViewStyle>(_ style: S) -> some View { environment(\.indexBackground, style._background) }
 }
 /// The pages of a paged tab view, side by side.

@@ -1,0 +1,30 @@
+import CoreSpotlight
+import FoundationAdditions
+
+// The macros of App Intents. A schema makes a type an intent, an entity or an enum of a known kind: its plain variables become
+// parameters or properties, and it gets a name if it has none.
+
+@attached(memberAttribute) @attached(extension, conformances: AppIntent, AssistantSchemaIntent, ShowInAppSearchResultsIntent, OpenIntent, DeleteIntent, AudioPlaybackIntent, names: named(title))
+public macro AppIntent<T: AppSchemaIntent>(schema: T) = #externalMacro(module: "AppIntentsMacros", type: "IntentMacro")
+@attached(memberAttribute) @attached(extension, conformances: AppIntent, AssistantSchemaIntent, ShowInAppSearchResultsIntent, OpenIntent, DeleteIntent, AudioPlaybackIntent, names: named(title))
+public macro AssistantIntent<T: AssistantSchemas.Intent>(schema: T) = #externalMacro(module: "AppIntentsMacros", type: "IntentMacro")
+
+@attached(memberAttribute) @attached(extension, conformances: AppEntity, AssistantSchemaEntity, names: named(typeDisplayRepresentation))
+public macro AppEntity<T: AppSchemaEntity>(schema: T) = #externalMacro(module: "AppIntentsMacros", type: "EntityMacro")
+@attached(memberAttribute) @attached(extension, conformances: AppEntity, AssistantSchemaEntity, names: named(typeDisplayRepresentation))
+public macro AssistantEntity<T: AssistantSchemas.Entity>(schema: T) = #externalMacro(module: "AppIntentsMacros", type: "EntityMacro")
+
+@attached(extension, conformances: AppEnum, AssistantSchemaEnum, names: named(typeDisplayRepresentation))
+public macro AppEnum<T: AppSchemaEnum>(schema: T) = #externalMacro(module: "AppIntentsMacros", type: "EnumMacro")
+@attached(extension, conformances: AppEnum, AssistantSchemaEnum, names: named(typeDisplayRepresentation))
+public macro AssistantEnum<T: AssistantSchemas.Enum>(schema: T) = #externalMacro(module: "AppIntentsMacros", type: "EnumMacro")
+
+@attached(extension, conformances: AppUnionValue, names: named(Cases), named(_case)) public macro UnionValue() = #externalMacro(module: "AppIntentsMacros", type: "UnionMacro")
+
+@attached(peer, names: prefixed(`$`)) public macro ComputedProperty() = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")
+@attached(peer, names: prefixed(`$`)) public macro ComputedProperty(title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")
+@attached(peer, names: prefixed(`$`)) public macro ComputedProperty(title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil, indexingKey: PartialKeyPath<CSSearchableItemAttributeSet>) = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")
+@attached(peer, names: prefixed(`$`)) public macro ComputedProperty(title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil, customIndexingKey: CSCustomAttributeKey) = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")
+@attached(peer, names: prefixed(`$`)) public macro DeferredProperty() = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")
+@attached(peer, names: prefixed(`$`)) public macro DeferredProperty(title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")
+@attached(peer, names: prefixed(`$`)) public macro DeferredProperty(title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil, indexingKey: PartialKeyPath<CSSearchableItemAttributeSet>) = #externalMacro(module: "AppIntentsMacros", type: "ComputedMacro")

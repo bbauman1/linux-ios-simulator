@@ -3,30 +3,34 @@ import Foundation
 /// Sizes of the keyboard on an iPhone held upright, measured on iOS 18 and, for glass, iOS 27.2.
 enum KeyboardMetrics {
     static let keysHeight: CGFloat = 216
+    static func keysHeight(_ traits: KeyboardTraits) -> CGFloat { traits.padWidth.map(PadKeyboard.keysHeight) ?? keysHeight }
     static func barHeight(_ traits: KeyboardTraits) -> CGFloat { traits.usesGlass ? 48 : 44 }
     /// The suggestions, or the room above the keys that a pad on glass has instead.
-    static func topHeight(_ traits: KeyboardTraits) -> CGFloat { traits.usesGlass ? (traits.hasPad ? 18 : traits.isUnderMenu ? 17 : 44) : traits.hasPad ? 0 : 45 }
+    static func topHeight(_ traits: KeyboardTraits) -> CGFloat { traits.padWidth != nil ? PadKeyboard.barHeight : traits.usesGlass ? (traits.hasPad ? 18 : traits.isUnderMenu ? 17 : 44) : traits.hasPad ? 0 : 45 }
     /// Phones without a home button have a strip with two more buttons.
-    static func stripHeight(_ traits: KeyboardTraits, bottomInset: CGFloat) -> CGFloat { bottomInset > 0 ? (traits.usesGlass ? 68 : 75) : 0 }
-    static func height(_ traits: KeyboardTraits, bottomInset: CGFloat) -> CGFloat { topHeight(traits) + keysHeight + stripHeight(traits, bottomInset: bottomInset) }
+    static func stripHeight(_ traits: KeyboardTraits, bottomInset: CGFloat) -> CGFloat { traits.padWidth != nil ? 0 : bottomInset > 0 ? (traits.usesGlass ? 68 : 75) : 0 }
+    static func height(_ traits: KeyboardTraits, bottomInset: CGFloat) -> CGFloat { traits.isBarOnly ? 69 : topHeight(traits) + keysHeight(traits) + stripHeight(traits, bottomInset: bottomInset) }
 }
 
 // MARK: - Keys
 
-private struct Key: Identifiable {
-    enum Action { case insert(String), delete, shift, page(Int), submit, none }
+struct KeyboardKey: Identifiable {
+    enum Action { case insert(String), delete, shift, lock, tab, page(Int), submit, hide, none }
     enum Look { case light, dark, accent, off, bare }
     var label: String, action: Action, look = Look.light
     /// The area that takes taps, and the key drawn in it.
     var cell: CGRect, face: CGRect
     var symbol: String?, text = "", fontSize: CGFloat = 25, small = ""
     var identifier: String?
+    /// On an iPad: the sign above the letter, and the lower corner that the text of a special key is in: -1 for the left one.
+    var hint = "", corner = 0, hasTwoSigns = false, isFaint = false, pad: PadKeyboard.Look?
     /// From the top of the key to the text, on glass.
     var baseline: CGFloat = 27
     var id: String { "\(label) \(Int(cell.minX)) \(Int(cell.minY))" }
 }
+private typealias Key = KeyboardKey
 private struct KeyboardKeys {
-    let traits: KeyboardTraits, page: Int, isCapital: Bool, isLocked: Bool, canSubmit: Bool, width: CGFloat
+    let traits: KeyboardTraits, page: Int, isCapital: Bool, isLocked: Bool, isShifted: Bool, canSubmit: Bool, width: CGFloat
     private var isGlass: Bool { traits.usesGlass }
     private var unit: CGFloat { isGlass ? (width - Self.edge - 2 - 1 / 3) / 10 : width / 10 }
     /// Left of the rows on glass, where a key is 2 points from the left of its area and 4 from the right.
@@ -51,7 +55,7 @@ private struct KeyboardKeys {
             return new
         }
     }
-    var all: [Key] { traits.hasPad ? pad : page == 0 ? letters : symbols }
+    var all: [Key] { traits.padWidth != nil ? PadKeyboard(traits: traits, page: page, isCapital: isCapital, isLocked: isLocked, isShifted: isShifted, canSubmit: canSubmit, width: width).keys : traits.hasPad ? pad : page == 0 ? letters : symbols }
     private var letters: [Key] {
         let rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map { isCapital ? $0.uppercased() : $0 }
         var shift = side("shift", .shift)
@@ -139,7 +143,7 @@ extension SubmitLabel {
         }
     }
     /// On glass.
-    fileprivate var symbol: String {
+    var symbol: String {
         switch self {
         case .done: "checkmark"
         case .go, .route, .join: "arrow.right"
@@ -157,7 +161,9 @@ extension SubmitLabel {
 struct KeyboardHost: View {
     @Environment(\.editing) private var editing
     var body: some View {
-        if let editing, let traits = editing.keyboard.get() {
+        if let editing, let traits = editing.keyboard.get(), traits.isBarOnly {
+            VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: traits); TypingBar(editing: editing, traits: traits).padding(.bottom, 23.5) }.environment(\.dynamicTypeSize, .large).ignoresSafeArea().transition(.opacity)
+        } else if let editing, let traits = editing.keyboard.get() {
             KeyboardView(editing: editing, traits: traits).transition(.parts(insertion: [.window(.bottom, 0.5)], removal: [.window(.bottom, 0.5)]))
         } else if let editing, case let height = editing.outsideHeight.get(), height > 0 {
             VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: editing.outsideTraits); Color.clear.frame(height: height) }.ignoresSafeArea()
@@ -167,25 +173,28 @@ struct KeyboardHost: View {
 }
 private struct KeyboardView: View {
     let editing: TextEditing, traits: KeyboardTraits
-    @State private var page = 0
+    @State private var chosenPage: Int?
+    /// Whether someone tapped shift, instead of a sentence beginning.
+    @State private var isShifted = false
+    private var page: Int { chosenPage ?? (traits.padWidth != nil && (traits.isNumeric || traits.kind == .punctuation) ? 1 : 0) }
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         let isDark = scheme == .dark, inset = editing.host.safeAreaInsets.bottom, shift = editing.shift.get(), width = editing.host.size.width
-        let keys = KeyboardKeys(traits: traits, page: page, isCapital: shift != .off, isLocked: shift == .locked, canSubmit: traits.returnKey != .search || editing.hasText.get(), width: width), usesGlass = traits.usesGlass
+        let keys = KeyboardKeys(traits: traits, page: page, isCapital: shift != .off, isLocked: shift == .locked, isShifted: isShifted && shift != .off, canSubmit: !traits.needsText || editing.hasText.get(), width: width), usesGlass = traits.usesGlass
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             KeyboardBar(editing: editing, traits: traits)
             VStack(spacing: 0) {
-                if !traits.hasPad, !traits.isUnderMenu { Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email, usesGlass: usesGlass).frame(height: KeyboardMetrics.topHeight(traits)) } else { Color.clear.frame(height: KeyboardMetrics.topHeight(traits)) }
+                if traits.padWidth != nil { PadBar(editing: editing, traits: traits).frame(height: PadKeyboard.barHeight) } else if !traits.hasPad, !traits.isUnderMenu { Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email, usesGlass: usesGlass).frame(height: KeyboardMetrics.topHeight(traits)) } else { Color.clear.frame(height: KeyboardMetrics.topHeight(traits)) }
                 ZStack(alignment: .topLeading) {
                     Color.clear
-                    if usesGlass { KeyPlates(faces: keys.all.filter { $0.look == .light || $0.look == .dark }.map(\.face)) }
+                    if usesGlass { KeyPlates(faces: keys.all.filter { $0.look == .light || $0.look == .dark }.map(\.face), radius: traits.padWidth != nil ? 10 : 8) }
                     ForEach(keys.all) { key in
                         KeyView(key: key, usesGlass: usesGlass) { press(key) }.offset(x: key.cell.minX, y: key.cell.minY)
                     }
                 }
-                .frame(height: KeyboardMetrics.keysHeight)
-                if inset > 0 {
+                .frame(height: KeyboardMetrics.keysHeight(traits))
+                if inset > 0, traits.padWidth == nil {
                     HStack {
                         if !traits.hasPad, !traits.isSecure { Image(systemName: isDark ? "face.smiling.fill" : "face.smiling").accessible { $0.label = "Emoji"; $0.role = "button" } }
                         Spacer()
@@ -198,7 +207,7 @@ private struct KeyboardView: View {
             // The keys of an English keyboard stay in their order.
             .environment(\.layoutDirection, .leftToRight)
             .background {
-                if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset > 0 ? 62.5 : 0, extra: 0)) } else { Color.adaptive(0xD1D4D9, 0x2B2B2B) }
+                if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset <= 0 ? 0 : traits.padWidth == nil ? 62.5 : 28, extra: 0)) } else { Color.adaptive(traits.padWidth != nil ? 0xD0D3DA : 0xD1D4D9, 0x2B2B2B) }
             }
             // Taps between the keys do not reach what is behind.
             .contentShape(Rectangle()).interactive { $0.onTap = {} }
@@ -212,10 +221,18 @@ private struct KeyboardView: View {
         switch key.action {
         case .insert(let string):
             editing.insert(string)
-            if string == " " { page = 0 }
+            isShifted = false
+            if string == " " { chosenPage = 0 }
         case .delete: editing.deleteBackward()
-        case .shift: editing.shift.set(editing.shift.current == .off ? .on : .off, transaction: .current)
-        case .page(let new): page = new
+        case .shift:
+            isShifted = editing.shift.current == .off
+            editing.shift.set(isShifted ? .on : .off, transaction: .current)
+        case .lock:
+            isShifted = false
+            editing.shift.set(editing.shift.current == .locked ? .off : .locked, transaction: .current)
+        case .tab: _ = editing.host.pressKey("tab")
+        case .page(let new): chosenPage = new
+        case .hide: editing.focus(nil)
         case .submit: editing.insert("\n")
         case .none: break
         }
@@ -223,10 +240,10 @@ private struct KeyboardView: View {
 }
 /// The keys that are lighter glass, in one piece because each piece needs a drawing layer of its own.
 private struct KeyPlates: View {
-    let faces: [CGRect]
+    let faces: [CGRect], radius: CGFloat
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        let path = Path { path in for face in faces { path.addRoundedRect(in: face, cornerSize: CGSize(width: 8, height: 8)) } }
+        let path = Path { path in for face in faces { path.addRoundedRect(in: face, cornerSize: CGSize(width: radius, height: radius)) } }
         if scheme == .dark { path.fill(Color(white: 0.72).opacity(0.245)) } else { path.fill(Color(white: 0.19)).blendMode(.plusLighter) }
     }
 }
@@ -236,7 +253,7 @@ private struct KeyView: View {
     private var fill: Color {
         switch key.look {
         case .light: isPressed ? .adaptive(0xACB1BA, 0x464646) : .adaptive(0xFFFFFF, 0x6A6A6A)
-        case .dark: isPressed ? .adaptive(0xFFFFFF, 0x6A6A6A) : .adaptive(0xACB1BA, 0x464646)
+        case .dark: isPressed ? .adaptive(0xFFFFFF, 0x6A6A6A) : .adaptive(key.pad != nil ? 0xA9AFBC : 0xACB1BA, 0x464646)
         case .off: .adaptive(0xACB1BA, 0x464646)
         case .accent: isPressed ? .adaptive(0xFFFFFF, 0x6A6A6A) : .blue
         case .bare: .clear
@@ -258,7 +275,7 @@ private struct KeyView: View {
         return .primary
     }
     var body: some View {
-        if usesGlass { glass } else { plain }
+        if let look = key.pad { PadKeyFace(key: key, look: look, fill: usesGlass ? glassFill : fill, ink: foreground, usesGlass: usesGlass).modifier(KeyBehavior(key: key, isPressed: $isPressed, action: action)) } else if usesGlass { glass } else { plain }
     }
     private var symbolSize: CGFloat { key.symbol == "checkmark" ? 18 : key.look == .bare || key.symbol == "return" ? 24 : 20 }
     private var glass: some View {
@@ -302,10 +319,11 @@ private struct KeyBehavior: ViewModifier {
     }
 }
 /// The word being typed, or an offer to fill in a password. There is no dictionary to suggest others from.
-private struct Suggestions: View {
+struct Suggestions: View {
     let editing: TextEditing, offersPasswords: Bool, usesGlass: Bool
+    var lineHeight: CGFloat?
     var body: some View {
-        let word = editing.word.get(), line = usesGlass ? Color.adaptive(0x000000, 0xFFFFFF, 0.066, 0.076) : .adaptive(0xBCBFC4, 0x404040), top: CGFloat = usesGlass ? 0 : 6, high: CGFloat = usesGlass ? 23.67 : 25
+        let word = editing.word.get(), line = usesGlass ? Color.adaptive(0x000000, 0xFFFFFF, 0.066, 0.076) : .adaptive(0xBCBFC4, 0x404040), top: CGFloat = usesGlass ? 0 : 6, high: CGFloat = lineHeight ?? (usesGlass ? 23.67 : 25)
         Group {
             if offersPasswords, word.isEmpty {
                 HStack(spacing: 0) {

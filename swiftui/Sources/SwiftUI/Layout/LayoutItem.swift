@@ -80,6 +80,8 @@ struct RenderContext {
     /// starts under the status bar grows to the top of the screen, as on iOS.
     var barArea: CGRect { get { ignoredArea ?? safeArea } set { ignoredArea = newValue } }
     var ignoredArea: CGRect?
+    /// The window's own container and safe area, for what is in a card that stands for a window.
+    var outer: (container: CGRect, safeArea: CGRect)?
     /// The room that a navigation stack or a tab view takes inside `ignoresSafeArea`: its bars stay clear of the status bar.
     var barRoom: CGRect?
     /// Collects the context menus of the list row around this.

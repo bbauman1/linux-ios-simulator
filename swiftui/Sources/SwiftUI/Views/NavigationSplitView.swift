@@ -8,21 +8,22 @@ public struct NavigationSplitViewColumn: Hashable, Sendable {
     let index: Int
     public static let sidebar = Self(index: 0), content = Self(index: 1), detail = Self(index: 2)
 }
-/// Two or three columns. Phones show them as screens on top of each other: the selection of a list in one column opens the next
+/// Two or three columns, beside each other where the window is wide: see SplitColumns.swift. Phones show them as screens on top of each other: the selection of a list in one column opens the next
 /// one, and going back clears it.
 public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: View {
     let sidebar: Sidebar, content: Content, detail: Detail
-    var top: Binding<NavigationSplitViewColumn>?
+    var top: Binding<NavigationSplitViewColumn>?, visibility: Binding<NavigationSplitViewVisibility>?
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showsContent = false
     @State private var showsDetail = false
     @State private var clears = SplitClears()
     private var hasContent: Bool { Content.self != EmptyView.self }
 
-    private init(_ sidebar: Sidebar, _ content: Content, _ detail: Detail, _ top: Binding<NavigationSplitViewColumn>?) { (self.sidebar, self.content, self.detail, self.top) = (sidebar, content, detail, top) }
+    private init(_ sidebar: Sidebar, _ content: Content, _ detail: Detail, _ top: Binding<NavigationSplitViewColumn>?, _ visibility: Binding<NavigationSplitViewVisibility>? = nil) { (self.sidebar, self.content, self.detail, self.top, self.visibility) = (sidebar, content, detail, top, visibility) }
     public init(@ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), content(), detail(), nil) }
-    public init(columnVisibility: Binding<NavigationSplitViewVisibility>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), content(), detail(), nil) }
+    public init(columnVisibility: Binding<NavigationSplitViewVisibility>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), content(), detail(), nil, columnVisibility) }
     public init(preferredCompactColumn: Binding<NavigationSplitViewColumn>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), content(), detail(), preferredCompactColumn) }
-    public init(columnVisibility: Binding<NavigationSplitViewVisibility>, preferredCompactColumn: Binding<NavigationSplitViewColumn>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), content(), detail(), preferredCompactColumn) }
+    public init(columnVisibility: Binding<NavigationSplitViewVisibility>, preferredCompactColumn: Binding<NavigationSplitViewColumn>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), content(), detail(), preferredCompactColumn, columnVisibility) }
 
     /// Whether a column is open. A closed one clears the selection that opened it.
     private func opens(_ column: NavigationSplitViewColumn) -> Binding<Bool> {
@@ -36,6 +37,9 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         })
     }
     public var body: some View {
+        if sizeClass == .regular { SplitColumns(sidebar: AnyView(sidebar), content: hasContent ? AnyView(content) : nil, detail: AnyView(detail), visibility: visibility) } else { pages }
+    }
+    @ViewBuilder private var pages: some View {
         let first = hasContent ? NavigationSplitViewColumn.content : .detail, openFirst = opens(first), openDetail = opens(.detail), clears = clears
         let last = detail.environment(\.splitColumn, SplitColumn(back: { openDetail.wrappedValue = false }, open: { _ in }))
         let next: AnyView = hasContent ? AnyView(content.environment(\.splitColumn, SplitColumn(back: { openFirst.wrappedValue = false }, open: { clears.add(.detail, $0); openDetail.wrappedValue = true }))
@@ -53,9 +57,9 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
 }
 extension NavigationSplitView where Content == EmptyView {
     public init(@ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), EmptyView(), detail(), nil) }
-    public init(columnVisibility: Binding<NavigationSplitViewVisibility>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), EmptyView(), detail(), nil) }
+    public init(columnVisibility: Binding<NavigationSplitViewVisibility>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), EmptyView(), detail(), nil, columnVisibility) }
     public init(preferredCompactColumn: Binding<NavigationSplitViewColumn>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), EmptyView(), detail(), preferredCompactColumn) }
-    public init(columnVisibility: Binding<NavigationSplitViewVisibility>, preferredCompactColumn: Binding<NavigationSplitViewColumn>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), EmptyView(), detail(), preferredCompactColumn) }
+    public init(columnVisibility: Binding<NavigationSplitViewVisibility>, preferredCompactColumn: Binding<NavigationSplitViewColumn>, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: () -> Detail) { self.init(sidebar(), EmptyView(), detail(), preferredCompactColumn, columnVisibility) }
 }
 
 /// What a column of a split view offers to the views in it.
@@ -94,20 +98,23 @@ struct SplitSelection: ViewModifier {
     }
 }
 
-public protocol NavigationSplitViewStyle {}
-public struct AutomaticNavigationSplitViewStyle: NavigationSplitViewStyle { public init() {} }
-public struct BalancedNavigationSplitViewStyle: NavigationSplitViewStyle { public init() {} }
-public struct ProminentDetailNavigationSplitViewStyle: NavigationSplitViewStyle { public init() {} }
+public protocol NavigationSplitViewStyle { var _kind: _SplitStyleKind { get } }
+public struct _SplitStyleKind: Sendable { let style: SplitStyle }
+public struct AutomaticNavigationSplitViewStyle: NavigationSplitViewStyle { public init() {}; public var _kind: _SplitStyleKind { .init(style: .automatic) } }
+public struct BalancedNavigationSplitViewStyle: NavigationSplitViewStyle { public init() {}; public var _kind: _SplitStyleKind { .init(style: .balanced) } }
+public struct ProminentDetailNavigationSplitViewStyle: NavigationSplitViewStyle { public init() {}; public var _kind: _SplitStyleKind { .init(style: .prominentDetail) } }
 extension NavigationSplitViewStyle where Self == AutomaticNavigationSplitViewStyle { public static var automatic: Self { .init() } }
 extension NavigationSplitViewStyle where Self == BalancedNavigationSplitViewStyle { public static var balanced: Self { .init() } }
 extension NavigationSplitViewStyle where Self == ProminentDetailNavigationSplitViewStyle { public static var prominentDetail: Self { .init() } }
 extension View {
-    // Phones show one column at a time, over the whole width.
-    nonisolated public func navigationSplitViewStyle<S: NavigationSplitViewStyle>(_ style: S) -> some View { self }
-    nonisolated public func navigationSplitViewColumnWidth(_ width: CGFloat) -> some View { self }
-    nonisolated public func navigationSplitViewColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { self }
-    /// A panel beside the content. On phones it is a sheet.
-    nonisolated public func inspector<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View { sheet(isPresented: isPresented, content: content) }
-    nonisolated public func inspectorColumnWidth(_ width: CGFloat) -> some View { self }
-    nonisolated public func inspectorColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { self }
+    // Where the window is narrow, one column at a time takes the whole width.
+    nonisolated public func navigationSplitViewStyle<S: NavigationSplitViewStyle>(_ style: S) -> some View { environment(\.splitStyle, style._kind.style) }
+    nonisolated public func navigationSplitViewColumnWidth(_ width: CGFloat) -> some View { preference(key: ColumnWidthKey.self, value: ColumnWidth(min: width, ideal: width, max: width)) }
+    nonisolated public func navigationSplitViewColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { preference(key: ColumnWidthKey.self, value: ColumnWidth(min: min, ideal: ideal, max: max)) }
+    /// A panel beside the content. In a narrow window it is a sheet.
+    nonisolated public func inspector<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View { InspectorView(content: self, isPresented: isPresented, panel: content) }
+    nonisolated public func inspectorColumnWidth(_ width: CGFloat) -> some View { navigationSplitViewColumnWidth(width) }
+    nonisolated public func inspectorColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View { navigationSplitViewColumnWidth(min: min, ideal: ideal, max: max) }
+    /// Leaves out a button that the system adds by itself.
+    nonisolated public func toolbar(removing kind: ToolbarDefaultItemKind?) -> some View { transformPreference(BarKey.self) { if kind == .sidebarToggle { $0.hidesSplitToggle = true } } }
 }

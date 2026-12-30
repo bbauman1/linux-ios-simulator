@@ -10,12 +10,13 @@ import Foundation
     private var look: Int32
     private var isHomeLight: Bool
     private var wish = StatusBarWish()
+    private let name = ProcessInfo.processInfo.environment["SIM_LABEL"] ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ""
     /// The contents as they were drawn first, since working out their shapes takes longer than the layout of most frames.
     private var recorded: (picture: OpaquePointer, look: Int32)?
     init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool) {
         (width, height, safeTop, safeBottom, self.version, look, isHomeLight) = (size.width, size.height, insets.top, insets.bottom, version, isDark ? 3 : 0, isDark)
         // A phone on its side has no status bar.
-        fits = safeTop > 0 && (size.height > size.width || min(size.width, size.height) >= 700)
+        fits = safeTop > 0 && (size.height > size.width || insets.top > 20)  // an iPad's is 24 or 32
     }
     func update(_ new: StatusBarWish) {
         wish = new
@@ -33,7 +34,7 @@ import Foundation
         recorded = nil
         guard let context = sr_context_create_recording(SrSize(width: Double(width), height: Double(safeTop))) else { return }
         defer { sr_release(UnsafeMutableRawPointer(context)) }
-        sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), look)
+        sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), look, name)
         if let picture = sr_context_finish_recording(context) { recorded = (picture, look) }
     }
     isolated deinit { if let recorded { sr_release(UnsafeMutableRawPointer(recorded.picture)) } }

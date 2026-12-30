@@ -58,7 +58,7 @@ extension DataFrameProtocol {
   public func grouped<Key: Hashable>(by id: ColumnID<Date>, timeUnit: Calendar.Component) -> RowGrouping<Key> where Key == Int { grouped(by: id.name, timeUnit: timeUnit) }
   public func grouped(by name: String, timeUnit: Calendar.Component) -> RowGrouping<Int> { grouped(by: name) { (date: Date?) in date.map { Calendar.current.component(timeUnit, from: $0) } } }
   /// Several columns: the key is a text of all of them
-  public func grouped(by first: String, _ second: String, _ more: String...) -> RowGrouping<String> { let names = [first, second] + more; return RowGrouping(base, picked, names) { row in names.map { base[$0][row].map { "\($0)" } ?? "nil" }.joined(separator: ", ") } }
+  public func grouped(by first: String, _ second: String, _ more: String...) -> RowGrouping<String> { let names = [first, second] + more; return RowGrouping(base, picked, names, same: { row in names.map { base[$0][row].map { key($0) } } }) { row in names.map { base[$0][row].map { "\($0)" } ?? "nil" }.joined(separator: ", ") } }
 
   public func description(options: FormattingOptions) -> String { table(options) }
   public var description: String { table(FormattingOptions()) }
@@ -257,23 +257,31 @@ extension RowGroupingProtocol {
 public struct RowGrouping<GroupingKey: Hashable>: RowGroupingProtocol, RandomAccessCollection, @unchecked Sendable {
   public typealias Element = (key: GroupingKey?, group: DataFrame.Slice)
   let base: DataFrame, names: [String]; var groups: [Element]
+  /// A row of each group in `base`: a group may have become another frame since.
+  private var firsts: [Int]
   /// In the order in which the groups first come
-  init(_ base: DataFrame, _ rows: [Int], _ names: [String], _ value: (Int) -> GroupingKey?) { self.base = base; self.names = names; var found: [GroupingKey?: Int] = [:], lists: [(GroupingKey?, [Int])] = []; for row in rows { let one = value(row); if let at = found[one] { lists[at].1.append(row) } else { found[one] = lists.count; lists.append((one, [row])) } }; groups = lists.map { ($0.0, DataFrame.Slice(base: base, $0.1)) } }
+  init(_ base: DataFrame, _ rows: [Int], _ names: [String], _ value: (Int) -> GroupingKey?) { self.init(base, rows, names, same: value, value) }
+  /// Rows belong together when `same` is equal, and `value` is what the group is called.
+  init<Same: Hashable>(_ base: DataFrame, _ rows: [Int], _ names: [String], same: (Int) -> Same, _ value: (Int) -> GroupingKey?) {
+    self.base = base; self.names = names; var found: [Same: Int] = [:], lists: [[Int]] = []
+    for row in rows { let one = same(row); if let at = found[one] { lists[at].append(row) } else { found[one] = lists.count; lists.append([row]) } }
+    groups = lists.map { (value($0[0]), DataFrame.Slice(base: base, $0)) }; firsts = lists.map { $0[0] }
+  }
   public init(frame: DataFrame, columnName: String, timeUnit: Calendar.Component) where GroupingKey == Int { self = frame.grouped(by: columnName, timeUnit: timeUnit) }
   public var startIndex: Int { 0 }
   public var endIndex: Int { groups.count }
   public var count: Int { groups.count }
   public subscript(position: Int) -> Element { groups[position] }
   public subscript(keyed key: GroupingKey?) -> DataFrame.Slice? { groups.first { $0.key == key }?.group }
-  private var keys: AnyColumn { let name = names.joined(separator: ", "); if names.count == 1, GroupingKey.self == AnyHashable.self { var column = AnyColumn(base[names[0]].box.pick(groups.map { $0.group.kept[0] })); column.name = name; return column }; return AnyColumn(Column<GroupingKey>(name: name, contents: groups.map(\.key))) }
+  private var keys: AnyColumn { let name = names.joined(separator: ", "); if names.count == 1, GroupingKey.self == AnyHashable.self { var column = AnyColumn(base[names[0]].box.pick(firsts)); column.name = name; return column }; return AnyColumn(Column<GroupingKey>(name: name, contents: groups.map(\.key))) }
   public func counts(order: Order? = nil) -> DataFrame { sorted(DataFrame(columns: [keys, AnyColumn(Column(name: "count", contents: groups.map(\.group.kept.count)))]), "count", order) }
-  public func ungrouped() -> DataFrame { base.pick(groups.flatMap(\.group.kept)) }
+  public func ungrouped() -> DataFrame { var new = base.pick([]); for (i, group) in groups.enumerated() { if i == 0 { new = group.group.whole } else { new.append(rowsOf: group.group.whole) } }; return new }
   public func aggregated<S: Sequence, T, R>(on columns: S, naming: (String) -> String, transform: (DiscontiguousColumnSlice<T>) throws -> R?) rethrows -> DataFrame where S.Element == String { var new = DataFrame(columns: [keys]); for name in columns { new.append(column: Column<R>(name: naming(name), contents: try groups.map { try transform($0.group[name, T.self]) })) }; return new }
   public func summary() -> any GroupSummaries { summary(of: base.list.map(\.name).filter { !names.contains($0) }) }
   public func summary(of columns: [String]) -> any GroupSummaries { Summaries(list: groups.map { ($0.key.map { "\($0)" } ?? "nil", $0.group.whole.summary(of: columns)) }) }
   public func randomSplit(by part: Double, seed: Int?) -> (Self, Self) { var a = self, b = self; for i in groups.indices { let (x, y) = groups[i].group.randomSplit(by: part, seed: seed.map { $0 &+ i }); a.groups[i].group = x; b.groups[i].group = y }; return (a, b) }
   public func mapGroups(_ transform: (DataFrame.Slice) throws -> DataFrame) rethrows -> RowGrouping { var new = self; new.groups = try groups.map { ($0.key, DataFrame.Slice(try transform($0.group))) }; return new }
-  public func filter(_ isIncluded: (DataFrame.Slice) throws -> Bool) rethrows -> RowGrouping { var new = self; new.groups = try groups.filter { try isIncluded($0.group) }; return new }
+  public func filter(_ isIncluded: (DataFrame.Slice) throws -> Bool) rethrows -> RowGrouping { var new = self; let kept = try groups.indices.filter { try isIncluded(groups[$0].group) }; new.groups = kept.map { groups[$0] }; new.firsts = kept.map { firsts[$0] }; return new }
   public var description: String { groups.map { "\($0.key.map { "\($0)" } ?? "nil")\n\($0.group)" }.joined(separator: "\n") }
 }
 public protocol GroupSummaries: CustomStringConvertible { subscript(key: String) -> DataFrame? { get }; func description(options: FormattingOptions) -> String }

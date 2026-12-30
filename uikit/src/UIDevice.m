@@ -13,15 +13,15 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
   dispatch_once(&once, ^{ d = [UIDevice new]; });
   return d;
 }
-- (NSString *)name { return SIMIsPad() ? @"iPad" : @"iPhone"; }
-- (NSString *)model { return SIMIsPad() ? @"iPad" : @"iPhone"; }
-- (NSString *)localizedModel { return SIMIsPad() ? @"iPad" : @"iPhone"; }
+- (NSString *)name { return SIMOnPad() ? @"iPad" : @"iPhone"; }
+- (NSString *)model { return SIMOnPad() ? @"iPad" : @"iPhone"; }
+- (NSString *)localizedModel { return SIMOnPad() ? @"iPad" : @"iPhone"; }
 - (NSString *)systemName { return @"iOS"; }
 - (NSString *)systemVersion {
   const char *v = getenv("SIMULATOR_RUNTIME_VERSION");
   return v ? @(v) : SIMSystemVersion() >= 27 ? @"27.2" : [NSString stringWithFormat:@"%d.0", SIMSystemVersion()];
 }
-- (UIUserInterfaceIdiom)userInterfaceIdiom { return SIMIsPad() ? UIUserInterfaceIdiomPad : UIUserInterfaceIdiomPhone; }
+- (UIUserInterfaceIdiom)userInterfaceIdiom { return SIMOnPad() ? UIUserInterfaceIdiomPad : UIUserInterfaceIdiomPhone; }
 - (NSUUID *)identifierForVendor {
   NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
   NSString *s = [d stringForKey:@"SIMIdentifierForVendor"];
