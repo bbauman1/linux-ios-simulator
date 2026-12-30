@@ -107,7 +107,13 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (void)makeKeyWindow { if (self.canBecomeKeyWindow) [UIApplication.sharedApplication simMakeKey:self]; }
-- (void)makeKeyAndVisible { self.hidden = NO; [self makeKeyWindow]; }
+- (void)makeKeyAndVisible {
+  // Pages that load while the window appears find it as the key window already. It is told after it appeared.
+  if (self.canBecomeKeyWindow) UIApplication.sharedApplication.simNextKeyWindow = self;
+  self.hidden = NO;
+  UIApplication.sharedApplication.simNextKeyWindow = nil;
+  [self makeKeyWindow];
+}
 - (void)endEditingForPresentation {
   UIResponder *f = UIApplication.sharedApplication.simFirstResponder;
   if ([f isKindOfClass:[UIView class]] && ((UIView *)f).window == self) [f resignFirstResponder];
@@ -389,7 +395,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h { return __sync_add_and_fetch(&_lastTask, 1); }
 - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)i {}
 - (NSTimeInterval)backgroundTimeRemaining { return DBL_MAX; }
-- (UIWindow *)keyWindow { return _key; }
+- (UIWindow *)keyWindow { return _simNextKeyWindow ?: _key; }
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {

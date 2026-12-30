@@ -568,7 +568,8 @@ final class Rewriter: SyntaxVisitor {
             }
         }
         // Any method can be called on an AnyObject. These are NSString's.
-        if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id, Self.textMethods[name] == call.arguments.first?.label?.text {
+        if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id,
+           let label = Self.textMethods[name], label == call.arguments.first?.label?.text {
             edits.append((range(base), "(\(text) as! NSString)"))
         }
         if classes.contains(text), n.parent?.is(FunctionCallExprSyntax.self) == true,

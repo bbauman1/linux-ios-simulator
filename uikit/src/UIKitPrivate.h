@@ -662,6 +662,7 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @interface UIApplication ()
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
+@property(nonatomic, weak) UIWindow *simNextKeyWindow;  // while it appears, before it is told
 @property(nonatomic, weak) UIResponder *simFirstResponder;
 @property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;

@@ -14,6 +14,14 @@ import Testing
         func height(_ rule: AttributedString.LineHeight?) -> Double { phone(Text("a\nb").font(.system(size: 20)).lineHeight(rule).accessibilityIdentifier("t")).element(label: "a\nb")!.frame[3] }
         #expect(height(.multiple(factor: 2)) - height(nil) == 16 && height(.normal) == height(nil) && height(.loose) > height(.normal))
     }
+    @Test func pagesWithoutATitle() {
+        struct Page: View {
+            let kind: ToolbarDefaultItemKind?
+            var body: some View { NavigationStack { Text("a").navigationTitle("Title").navigationBarTitleDisplayMode(.inline).toolbar(removing: kind) } }
+        }
+        #expect(phone(Page(kind: nil)).element(label: "Title") != nil && phone(Page(kind: .search)).element(label: "Title") != nil)
+        #expect(phone(Page(kind: .title)).element(label: "Title") == nil)
+    }
     @Test func itemsWithNames() {
         let item: ToolbarItem<(), Text> = ToolbarItem(placement: .topBarTrailing) { Text("a") }
         #expect(item._entries.list.count == 1 && ToolbarItem(id: "b") { Text("b") }.id == "b")

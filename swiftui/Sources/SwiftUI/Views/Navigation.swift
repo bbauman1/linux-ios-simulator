@@ -72,6 +72,9 @@ struct BarContent {
     var mode = NavigationBarItemTitleDisplayMode.automatic
     var items: [ToolbarEntry] = []
     var isHidden = false, hidesBack = false
+    /// `toolbar(removing: .title)`: the page still has its title, for the next page's back button.
+    var hidesTitle = false
+    var shownTitle: Text? { hidesTitle ? nil : title }
     /// The bar at the bottom, for `ToolbarItem(placement: .bottomBar)`.
     var hidesBottomBar = false, bottomBackground: AnyShapeStyle?, bottomVisibility = Visibility.automatic
     var search: SearchContent?
@@ -89,7 +92,7 @@ struct BarContent {
     var hasSoftEdge: Bool?
     var background: AnyShapeStyle?, backgroundVisibility = Visibility.automatic
     var scheme: ColorScheme?, bottomScheme: ColorScheme?
-    func showsLargeTitle(isRoot: Bool) -> Bool { title?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
+    func showsLargeTitle(isRoot: Bool) -> Bool { shownTitle?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
     static var defaultValue: BarContent { BarContent() }
@@ -100,6 +103,7 @@ struct BarKey: PreferenceKey {
         value.items += next.items
         value.isHidden = value.isHidden || next.isHidden
         value.hidesBack = value.hidesBack || next.hidesBack
+        value.hidesTitle = value.hidesTitle || next.hidesTitle
         value.hidesBottomBar = value.hidesBottomBar || next.hidesBottomBar
         value.bottomBackground = value.bottomBackground ?? next.bottomBackground
         if value.bottomVisibility == .automatic { value.bottomVisibility = next.bottomVisibility }
@@ -131,6 +135,8 @@ extension View {
             return value
         }
     }
+    /// Search and the button for the sidebar are only left out where the page itself doesn't add them.
+    nonisolated public func toolbar(removing defaultItemKind: ToolbarDefaultItemKind?) -> some View { transformPreference(BarKey.self) { if defaultItemKind == .title { $0.hidesTitle = true } } }
     nonisolated public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
         toolbarEntries(content()._entries.list)
     }
@@ -586,7 +592,7 @@ struct NavigationBar: View {
         .environment(\.prominentTint, tintColor)
     }
     @ViewBuilder private var titleView: some View {
-        if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 {
+        if let entry = items(.center).first { entry.element.content } else if let title = bar.shownTitle, !isLarge || collapsed >= TitleCollapse.height - 1 {
             let text = title.titleLook(look.title, .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
             if let menu = bar.titleMenu {
                 Menu { menu } label: {
@@ -635,7 +641,7 @@ struct NavigationBar: View {
             .frame(height: isInSheet && !usesGlass ? 56 : 44)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? 16 : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
             }
-            if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
+            if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.shownTitle {
                 title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
                     .padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 0 : 3 + 2 / 3, leading: 16, bottom: typeSize.isAccessibilitySize ? 4 + 1 / 3 : 7 + 2 / 3, trailing: 16)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
                     .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : nil, alignment: .bottom).clipped()
