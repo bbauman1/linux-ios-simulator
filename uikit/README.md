@@ -110,7 +110,7 @@ Each of these has a test in `tests/main.m`:
   -NSForceRightToLeftWritingDirection YES`: leading and trailing constraints, `semanticContentAttribute`, lists, bars, controls, page
   moves and swipes, compositional layouts, and arrows such as `chevron.forward`. Compared with Apple's iOS 18
   simulator in nine test apps (`simview play --rtl`). The iOS 27 tab bar's lens is mirrored but untested
-- `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without handles to drag or a loupe,
+- `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without a loupe,
   and `UIDocumentBrowserViewController` as a plain list. Hover styles, Scribble, canvas feedback and scene activation conditions are kept and do nothing
 - `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
   `UIPageControlProgress`, `UIImageReader`, unwinding through containers, and symbol effects on image views (in Swift, moving the
@@ -136,9 +136,10 @@ Each of these has a test in `tests/main.m`:
 - One window: asking for another reports an error. Nothing prints, and no program reads the tables of
   `UIAccessibilityContainerDataTable`
 - The home indicator of iOS 18, as it rests; iOS 27.2 shows none in Apple's captures. `prefersHomeIndicatorAutoHidden` hides it.
-- The status bar, drawn by `contracts/simstatusbar.h`, which SwiftUI's host can share: 9:41, full signal and battery. It follows the page's colour, `preferredStatusBarStyle`, `prefersStatusBarHidden`, the child controllers and the older `UIApplication` way. Hiding and changing have no animation.
+- The status bar, drawn by `contracts/simstatusbar.h`, which SwiftUI's host can share: 9:41, full signal and battery. It follows the page's colour, `preferredStatusBarStyle`, `prefersStatusBarHidden`, the child controllers and the older `UIApplication` way. Hidden inside an animation, it fades or slides away as the page asks.
 - Notification banners over the app, for `UserNotifications`: tap to answer, swipe up to dismiss, gone after six seconds.
-  Compared with Apple's iOS 18. No pictures or actions in them, and the permission question isn't asked
+  Holding one or pulling it down opens its picture and its actions; those looks are from memory of iOS, and typing an answer uses an alert.
+  The rest is compared with Apple's iOS 18. The first request for permission shows iOS's question; `SIM_NOTIFICATIONS=allow` or `deny` answers it unseen
 - `prompt` above a page's title, compared with Apple's iOS 18, and popover bubbles that apps draw with `UIPopoverBackgroundView`
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps
@@ -200,7 +201,8 @@ page control and "nothing here" parts are from memory of iOS, not measured.
 
 ## Not yet
 
-the text caret's blinking, reading PDF and SVG images. The custom Swift compiler runs
+the text caret's blinking, reading PDF and SVG files while an app runs (those in asset catalogs are turned into pictures when it is built),
+`UITextFormattingViewController`, `UIManagedDocument`, `UICloudSharingController` and `UIVideoEditorController`. The custom Swift compiler runs
 only `01-hello-uikit` against it so far.
 
 ## Licences of what it links

@@ -36,6 +36,7 @@ extension AnyTransition {
         return custom { AnyView($0.modifier($1.isIdentity ? identity : active)) }
     }
     public init<T: Transition>(_ transition: T) {
+        if let known = transition as? any KnownTransition { self = known.erased; return }
         nonisolated(unsafe) let transition = transition
         self = .custom { AnyView(transition.body(content: PlaceholderContentView(view: $0), phase: $1)) }
     }

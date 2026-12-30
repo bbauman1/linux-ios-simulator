@@ -62,7 +62,10 @@ target_link_options(simrender PRIVATE -Wl,--exclude-libs,ALL -Wl,--no-undefined 
   -Wl,--wrap=_ZN6SkScan11AAAFillPathERK9SkPathRawP9SkBlitterRK7SkIRectS7_b  # see frame.cpp
   -Wl,--wrap=_ZN12SkRasterClip2opERK6SkRectRK8SkMatrix8SkClipOpb -Wl,--wrap=_ZN12SkRasterClip2opERK7SkRRectRK8SkMatrix8SkClipOpb
   -Wl,--wrap=_ZN12SkRasterClip2opERK6SkPathRK8SkMatrix8SkClipOpb  # see clip.cpp
+  -Wl,--wrap=_ZN9SkBlitRow9Factory32Ej  # see blend_rows.cpp
   -Wl,--wrap=_Z15sk_malloc_flagsmj -Wl,--wrap=_Z7sk_freePv -Wl,--wrap=_Z16sk_realloc_throwPvm)  # see buffers.cpp
+
+target_sources(simrender PRIVATE src/blend_rows.cpp)
 
 enable_testing()
 add_subdirectory(tests)
