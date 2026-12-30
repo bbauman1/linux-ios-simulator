@@ -80,6 +80,10 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int) -> Bool { a.count == b.count &&
     // Sound
     var sound = AudioStreamBasicDescription(mSampleRate: 8000, mFormatID: kAudioFormatLinearPCM, mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked, mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2, mBitsPerChannel: 16, mReserved: 0), heard: CMAudioFormatDescription?
     CMAudioFormatDescriptionCreate(allocator: nil, asbd: &sound, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &heard); same(CMAudioFormatDescriptionGetStreamBasicDescription(heard!)?.pointee.mSampleRate, 8000, "sample rate")
+    same(CMAudioFormatDescriptionGetChannelLayout(heard!, sizeOut: nil) == nil, true, "no layout given")
+    var layout = AudioChannelLayout(), arranged: CMAudioFormatDescription?, layoutSize = 0; layout.mChannelLayoutTag = kAudioChannelLayoutTag_Stereo
+    CMAudioFormatDescriptionCreate(allocator: nil, asbd: &sound, layoutSize: MemoryLayout<AudioChannelLayout>.size, layout: &layout, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &arranged)
+    same(CMAudioFormatDescriptionGetChannelLayout(arranged!, sizeOut: &layoutSize)?.pointee.mChannelLayoutTag, kAudioChannelLayoutTag_Stereo, "layout of the channels"); same(layoutSize, MemoryLayout<AudioChannelLayout>.size, "its size"); same(arranged == heard, false, "a layout makes a difference")
     let waves = (0..<200).map { Int16($0) }, wave = waves.withUnsafeBytes { CMBlockBuffer(copying: Data($0)) }; var tune: CMSampleBuffer?
     CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: wave, formatDescription: heard!, sampleCount: 100, presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &tune)
     same(tune!.duration.seconds, 100.0 / 8000, "duration"); same(CMSampleBufferGetTotalSampleSize(tune!), 400, "size"); let one = tune!.singleSampleBuffers()[10]; same(one.presentationTimeStamp.seconds, 10.0 / 8000, "a sample's time"); same(try? one.dataBuffer!.dataBytes(), Data([20, 0, 21, 0]), "a sample's bytes")

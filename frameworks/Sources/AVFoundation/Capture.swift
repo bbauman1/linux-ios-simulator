@@ -129,6 +129,8 @@ open class AVCaptureInput: NSObject, @unchecked Sendable {
     public let mediaType: AVMediaType
     open var isEnabled = true
     init(_ i: AVCaptureInput, _ t: AVMediaType) { input = i; mediaType = t }
+    /// What the device sends, once its format is known
+    open var formatDescription: CMFormatDescription? { mediaType == .video ? (input as? AVCaptureDeviceInput)?.device.activeFormat.formatDescription : nil }
   }
   open var ports: [Port] { [] }
 }

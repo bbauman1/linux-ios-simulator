@@ -68,7 +68,8 @@ public func CMVideoFormatDescriptionCreate(allocator: CFAllocator?, codecType: C
 }
 public func CMVideoFormatDescriptionCreateForImageBuffer(allocator: CFAllocator?, imageBuffer: CVImageBuffer, formatDescriptionOut out: UnsafeMutablePointer<CMVideoFormatDescription?>) -> OSStatus { out.pointee = CMFormatDescription(imageBuffer); return 0 }
 public func CMAudioFormatDescriptionCreate(allocator: CFAllocator?, asbd: UnsafePointer<AudioStreamBasicDescription>, layoutSize: Int, layout: UnsafeRawPointer?, magicCookieSize: Int, magicCookie: UnsafeRawPointer?, extensions: CFDictionary?, formatDescriptionOut out: UnsafeMutablePointer<CMAudioFormatDescription?>) -> OSStatus {
-  out.pointee = CMFormatDescription(_mediaType: .audio, subType: .init(rawValue: asbd.pointee.mFormatID), sound: asbd.pointee, cookie: magicCookie.map { Data(bytes: $0, count: magicCookieSize) }, facts: named(extensions)); return 0
+  out.pointee = CMFormatDescription(_mediaType: .audio, subType: .init(rawValue: asbd.pointee.mFormatID), sound: asbd.pointee, cookie: magicCookie.map { Data(bytes: $0, count: magicCookieSize) }, facts: named(extensions),
+    parameterSets: layout.map { layoutSize > 0 ? [Data(bytes: $0, count: layoutSize)] : [] } ?? []); return 0
 }
 private func sets(_ count: Int, _ p: UnsafePointer<UnsafePointer<UInt8>>, _ sizes: UnsafePointer<Int>) -> [Data] { (0..<count).map { Data(bytes: p[$0], count: sizes[$0]) } }
 public func CMVideoFormatDescriptionCreateFromH264ParameterSets(allocator: CFAllocator?, parameterSetCount: Int, parameterSetPointers: UnsafePointer<UnsafePointer<UInt8>>, parameterSetSizes: UnsafePointer<Int>, nalUnitHeaderLength: Int32, formatDescriptionOut out: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus {
@@ -126,4 +127,10 @@ enum ParameterSet {
     if bit() == 1 { let l = number(), r = number(), t = number(), b = number(), x = chroma == 1 || chroma == 2 ? 2 : 1, y = (chroma == 1 ? 2 : 1) * (2 - whole); w -= (l + r) * x; h -= (t + b) * y }
     return broken || w <= 0 || h <= 0 ? nil : CMVideoDimensions(width: Int32(w), height: Int32(h))
   }
+}
+/// The arrangement of a sound's channels, or nil when the description was made without one. A sound keeps it where a video keeps its parameter sets.
+public func CMAudioFormatDescriptionGetChannelLayout(_ d: CMAudioFormatDescription, sizeOut: UnsafeMutablePointer<Int>?) -> UnsafePointer<AudioChannelLayout>? {
+  let kept = d.mediaType == .audio ? d.parameterSets.first : nil
+  sizeOut?.pointee = kept?.count ?? 0
+  return kept == nil ? nil : UnsafeRawPointer(d.kept[0]).assumingMemoryBound(to: AudioChannelLayout.self)
 }

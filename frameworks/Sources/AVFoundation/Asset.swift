@@ -30,6 +30,15 @@ public struct AVError: Error, CustomNSError, LocalizedError, Hashable, Sendable 
     case unknown = -11800, maximumDurationReached = -11810, maximumFileSizeReached = -11811, outOfMemory = -11801, sessionNotRunning = -11803, deviceAlreadyUsedByAnotherSession = -11804, noDataCaptured = -11805, sessionConfigurationChanged = -11806, diskFull = -11807, failedToLoadMediaData = -11849, deviceWasDisconnected = -11808
     case mediaServicesWereReset = -11819, exportFailed = -11820, decodeFailed = -11821, invalidSourceMedia = -11822, fileAlreadyExists = -11823, contentIsProtected = -11831, noImageAtTime = -11832, decoderNotFound = -11833, encoderNotFound = -11834
     case contentIsNotAuthorized = -11835, applicationIsNotAuthorized = -11836, operationNotSupportedForAsset = -11838, serverIncorrectlyConfigured = -11850, torchLevelUnavailable = -11846, applicationIsNotAuthorizedToUseDevice = -11852, fileFormatNotRecognized = -11828, operationCancelled = -11878, invalidVideoComposition = -11841, compositionTrackSegmentsNotContiguous = -11824
+    case mediaChanged = -11809, mediaDiscontinuity = -11812, maximumNumberOfSamplesForFileFormatReached = -11813, deviceNotConnected = -11814, deviceInUseByAnotherApplication = -11815, deviceLockedForConfigurationByAnotherProcess = -11817
+    case sessionWasInterrupted = -11818, invalidCompositionTrackSegmentDuration = -11825, invalidCompositionTrackSegmentSourceStartTime = -11826, invalidCompositionTrackSegmentSourceDuration = -11827, fileFailedToParse = -11829, maximumStillImageCaptureRequestsExceeded = -11830
+    case deviceIsNotAvailableInBackground = -11837, decoderTemporarilyUnavailable = -11839, encoderTemporarilyUnavailable = -11840, referenceForbiddenByReferencePolicy = -11842, invalidOutputURLPathExtension = -11843, screenCaptureFailed = -11844
+    case displayWasDisabled = -11845, operationInterrupted = -11847, incompatibleAsset = -11848, failedToParse = -11853, fileTypeDoesNotSupportSampleReferences = -11854, undecodableMediaData = -11855
+    case airPlayControllerRequiresInternet = -11856, airPlayReceiverRequiresInternet = -11857, videoCompositorFailed = -11858, recordingAlreadyInProgress = -11859, createContentKeyRequestFailed = -11860, unsupportedOutputSettings = -11861
+    case operationNotAllowed = -11862, contentIsUnavailable = -11863, formatUnsupported = -11864, malformedDepth = -11865, contentNotUpdated = -11866, noLongerPlayable = -11867
+    case noCompatibleAlternatesForExternalDisplay = -11868, noSourceTrack = -11869, externalPlaybackNotSupportedForAsset = -11870, operationNotSupportedForPreset = -11871, sessionHardwareCostOverage = -11872, unsupportedDeviceActiveFormat = -11873
+    case incorrectlyConfigured = -11875, segmentStartedWithNonSyncSample = -11876, contentKeyRequestCancelled = -11879, invalidSampleCursor = -11880, failedToLoadSampleData = -11881, airPlayReceiverTemporarilyUnavailable = -11882
+    case encodeFailed = -11883
   }
   public let code: Code
   public init(_ code: Code) { self.code = code }
@@ -43,6 +52,18 @@ public struct AVError: Error, CustomNSError, LocalizedError, Hashable, Sendable 
     }
   }
   public static let unknown = Code.unknown, exportFailed = Code.exportFailed, fileAlreadyExists = Code.fileAlreadyExists, noImageAtTime = Code.noImageAtTime, fileFormatNotRecognized = Code.fileFormatNotRecognized, operationCancelled = Code.operationCancelled, applicationIsNotAuthorizedToUseDevice = Code.applicationIsNotAuthorizedToUseDevice
+  public static let maximumDurationReached = Code.maximumDurationReached, maximumFileSizeReached = Code.maximumFileSizeReached
+  public static let torchLevelUnavailable = Code.torchLevelUnavailable, invalidVideoComposition = Code.invalidVideoComposition, compositionTrackSegmentsNotContiguous = Code.compositionTrackSegmentsNotContiguous, mediaChanged = Code.mediaChanged, mediaDiscontinuity = Code.mediaDiscontinuity
+  public static let maximumNumberOfSamplesForFileFormatReached = Code.maximumNumberOfSamplesForFileFormatReached, deviceNotConnected = Code.deviceNotConnected, deviceInUseByAnotherApplication = Code.deviceInUseByAnotherApplication, deviceLockedForConfigurationByAnotherProcess = Code.deviceLockedForConfigurationByAnotherProcess, sessionWasInterrupted = Code.sessionWasInterrupted
+  public static let invalidCompositionTrackSegmentDuration = Code.invalidCompositionTrackSegmentDuration, invalidCompositionTrackSegmentSourceStartTime = Code.invalidCompositionTrackSegmentSourceStartTime, invalidCompositionTrackSegmentSourceDuration = Code.invalidCompositionTrackSegmentSourceDuration, fileFailedToParse = Code.fileFailedToParse, maximumStillImageCaptureRequestsExceeded = Code.maximumStillImageCaptureRequestsExceeded
+  public static let deviceIsNotAvailableInBackground = Code.deviceIsNotAvailableInBackground, decoderTemporarilyUnavailable = Code.decoderTemporarilyUnavailable, encoderTemporarilyUnavailable = Code.encoderTemporarilyUnavailable, referenceForbiddenByReferencePolicy = Code.referenceForbiddenByReferencePolicy, invalidOutputURLPathExtension = Code.invalidOutputURLPathExtension
+  public static let screenCaptureFailed = Code.screenCaptureFailed, displayWasDisabled = Code.displayWasDisabled, operationInterrupted = Code.operationInterrupted, incompatibleAsset = Code.incompatibleAsset, failedToParse = Code.failedToParse
+  public static let fileTypeDoesNotSupportSampleReferences = Code.fileTypeDoesNotSupportSampleReferences, undecodableMediaData = Code.undecodableMediaData, airPlayControllerRequiresInternet = Code.airPlayControllerRequiresInternet, airPlayReceiverRequiresInternet = Code.airPlayReceiverRequiresInternet, videoCompositorFailed = Code.videoCompositorFailed
+  public static let recordingAlreadyInProgress = Code.recordingAlreadyInProgress, createContentKeyRequestFailed = Code.createContentKeyRequestFailed, unsupportedOutputSettings = Code.unsupportedOutputSettings, operationNotAllowed = Code.operationNotAllowed, contentIsUnavailable = Code.contentIsUnavailable
+  public static let formatUnsupported = Code.formatUnsupported, malformedDepth = Code.malformedDepth, contentNotUpdated = Code.contentNotUpdated, noLongerPlayable = Code.noLongerPlayable, noCompatibleAlternatesForExternalDisplay = Code.noCompatibleAlternatesForExternalDisplay
+  public static let noSourceTrack = Code.noSourceTrack, externalPlaybackNotSupportedForAsset = Code.externalPlaybackNotSupportedForAsset, operationNotSupportedForPreset = Code.operationNotSupportedForPreset, sessionHardwareCostOverage = Code.sessionHardwareCostOverage, unsupportedDeviceActiveFormat = Code.unsupportedDeviceActiveFormat
+  public static let incorrectlyConfigured = Code.incorrectlyConfigured, segmentStartedWithNonSyncSample = Code.segmentStartedWithNonSyncSample, contentKeyRequestCancelled = Code.contentKeyRequestCancelled, invalidSampleCursor = Code.invalidSampleCursor, failedToLoadSampleData = Code.failedToLoadSampleData
+  public static let airPlayReceiverTemporarilyUnavailable = Code.airPlayReceiverTemporarilyUnavailable, encodeFailed = Code.encodeFailed
 }
 
 extension AVError.Code { public static func ~= (c: Self, e: any Error) -> Bool { (e as? AVError)?.code == c } }
@@ -139,8 +160,9 @@ open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked S
   public override init() { super.init() }
   open var identifier: AVMetadataIdentifier? { item.id }
   open var commonKey: AVMetadataKey? { (identifier?.rawValue).flatMap { $0.hasPrefix("common/") ? AVMetadataKey(rawValue: String($0.dropFirst(7))) : nil } }
-  open var keySpace: AVMetadataKeySpace? { commonKey == nil ? nil : .common }
-  open var key: (any NSCopying & NSObjectProtocol)? { commonKey.map { $0.rawValue as NSString } }
+  fileprivate var named: (space: AVMetadataKeySpace?, key: (any NSCopying & NSObjectProtocol)?) = (nil, nil)
+  open var keySpace: AVMetadataKeySpace? { named.space ?? (commonKey == nil ? nil : .common) }
+  open var key: (any NSCopying & NSObjectProtocol)? { named.key ?? commonKey.map { $0.rawValue as NSString } }
   open var value: (any NSCopying & NSObjectProtocol)? { item.value }
   open var extendedLanguageTag: String? { item.language }
   open var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { extra }
@@ -154,6 +176,13 @@ open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked S
   open class func metadataItems(from items: [AVMetadataItem], filteredByIdentifier id: AVMetadataIdentifier) -> [AVMetadataItem] { items.filter { $0.identifier == id } }
 }
 open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
+  open override var keySpace: AVMetadataKeySpace? { get { super.keySpace } set { named.space = newValue; identify() } }
+  open override var key: (any NSCopying & NSObjectProtocol)? { get { super.key } set { named.key = newValue; identify() } }
+  /// Space and key together are what `identifier` says in one name.
+  private func identify() {
+    guard let space = named.space, let key = named.key as? NSString else { return }
+    item.id = AVMetadataIdentifier(rawValue: (space == .common ? "common" : space.rawValue) + "/" + (key as String))
+  }
   open override var identifier: AVMetadataIdentifier? { get { item.id } set { item.id = newValue } }
   open override var value: (any NSCopying & NSObjectProtocol)? { get { item.value } set { item.value = newValue } }
   open override var extendedLanguageTag: String? { get { item.language } set { item.language = newValue } }
