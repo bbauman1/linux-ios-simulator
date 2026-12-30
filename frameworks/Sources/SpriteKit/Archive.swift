@@ -1,13 +1,13 @@
 import CoreGraphics
 import UIKit
 
-/// Reads .sks files, which are keyed archives. Foundation on Linux can't decode classes that it doesn't know, so this reads
+/// Reads .sks files, and SceneKit's .scn files, which are keyed archives. Foundation on Linux can't decode classes that it doesn't know, so this reads
 /// the binary property list itself and picks out the values that it understands.
 final class SceneArchive {
   enum Value { case null, flag(Bool), int(Int), real(Double), string(String), data([UInt8]), list([Value]), map([String: Value]), ref(Int) }
   struct Object {
     let archive: SceneArchive, map: [String: Value]
-    private func value(_ key: String) -> Value? { map[key].map { archive.resolved($0) } }
+    func value(_ key: String) -> Value? { map[key].map { archive.resolved($0) } }
     var className: String { if case .map(let c)? = value("$class"), case .string(let name)? = c["$classname"].map({ archive.resolved($0) }) { return name }; return "" }
     func object(_ key: String) -> Object? { value(key).flatMap { archive.object($0) } }
     func string(_ key: String) -> String? { if case .string(let s)? = value(key), s != "$null" { return s }; return nil }
@@ -28,22 +28,25 @@ final class SceneArchive {
     func point(_ key: String) -> CGPoint? { numbers(key).flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }
     func size(_ key: String) -> CGSize? { point(key).map { CGSize(width: $0.x, height: $0.y) } }
     func rect(_ key: String) -> CGRect? { numbers(key).flatMap { $0.count == 4 ? CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) : nil } }
-    func color(_ key: String) -> RGBA? {
+    func color(_ key: String) -> SIMD4<Float>? {
       guard let r = number(key + "R"), let g = number(key + "G"), let b = number(key + "B") else { return nil }
-      return RGBA(Float(r), Float(g), Float(b), Float(number(key + "A") ?? 1))
+      return SIMD4<Float>(Float(r), Float(g), Float(b), Float(number(key + "A") ?? 1))
     }
-    private func list(_ key: String) -> [Value] { if case .list(let all)? = value(key) { return all.map { archive.resolved($0) } }; return [] }
+    func list(_ key: String) -> [Value] { if case .list(let all)? = value(key) { return all.map { archive.resolved($0) } }; return [] }
     var array: [Object] { list("NS.objects").compactMap { archive.object($0) } }
     var plain: [Any] { list("NS.objects").map { archive.plain($0) } }
     var dictionary: [String: Any] {
       Dictionary(zip(list("NS.keys"), list("NS.objects")).compactMap { key, value in if case .string(let k) = key { return (k, archive.plain(value)) }; return nil }, uniquingKeysWith: { $1 })
     }
     var bytes: [UInt8]? { if case .data(let d)? = value("NSRGB") { return d }; return nil }
+    /// The color's numbers as they were picked. `bytes` are the same color in an older, darker space.
+    var components: [UInt8]? { if case .data(let d)? = value("NSComponents"), let space = object("NSCustomColorSpace"), space.number("NSID") == 7 || space.number("NSSpaceID") != nil { return d }; return nil }
     var white: [UInt8]? { if case .data(let d)? = value("NSWhite") { return d }; return nil }
   }
 
   private let bytes: [UInt8]
-  private var offsets: [Int] = [], width = 0, objects: [Value] = [], top: [String: Value] = [:]
+  private var offsets: [Int] = [], width = 0, objects: [Value] = []
+  private(set) var top: [String: Value] = [:]
 
   init?(_ data: Data) {
     bytes = [UInt8](data)
@@ -85,8 +88,8 @@ final class SceneArchive {
     default: return .null
     }
   }
-  private func resolved(_ value: Value) -> Value { if case .ref(let i) = value { return objects.indices.contains(i) ? objects[i] : .null }; return value }
-  private func object(_ value: Value) -> Object? { if case .map(let map) = resolved(value) { return Object(archive: self, map: map) }; return nil }
+  func resolved(_ value: Value) -> Value { if case .ref(let i) = value { return objects.indices.contains(i) ? objects[i] : .null }; return value }
+  func object(_ value: Value) -> Object? { if case .map(let map) = resolved(value) { return Object(archive: self, map: map) }; return nil }
   private func plain(_ value: Value) -> Any {
     switch resolved(value) {
     case .null, .ref: return NSNull()
@@ -101,80 +104,17 @@ final class SceneArchive {
       if object.className.hasSuffix("Color") { return Self.color(object) ?? UIColor.white }
       if object.className.contains("Dictionary") { return object.dictionary }
       if object.className.contains("Array") { return object.plain }
-      return object.string("NS.string") ?? NSNull()
+      return object.string("NS.string") ?? object.string("NS.relative") ?? NSNull()
     }
   }
 
-  // MARK: Making nodes
-
-  @MainActor static func load(_ name: String, as wanted: SKNode.Type? = nil) -> SKNode? {
-    let base = name.hasSuffix(".sks") ? String(name.dropLast(4)) : name
-    guard let url = Bundle.main.url(forResource: base, withExtension: "sks"), let data = try? Data(contentsOf: url), let archive = SceneArchive(data) else { return nil }
-    return (archive.top["root"] ?? archive.top["_root"]).flatMap { archive.object($0) }.flatMap { file in
-      let made = node(file)
-      // Files made without a class of the app still give one to the app's `GameScene(fileNamed:)`.
-      guard let wanted, made.map({ !$0.isKind(of: wanted) }) ?? true, let other = wanted.init(coder: NoCoder()) else { return made }
-      other.read(file)
-      return other
-    }
-  }
-  @MainActor static func node(_ file: Object) -> SKNode? {
-    let custom = file.object("_info")?.dictionary["_PB_previewSKNodeCustomClassName"] as? String
-    let node: SKNode?
-    if let type = custom.flatMap({ $0.isEmpty ? nil : self.type($0) }) { node = type.init(coder: NoCoder()) }
-    else {
-      node = switch file.className {
-      case "SKScene": SKScene(size: .zero)
-      case "SKSpriteNode": SKSpriteNode()
-      case "SKLabelNode": SKLabelNode()
-      case "SKShapeNode": SKShapeNode()
-      case "SKEmitterNode": SKEmitterNode()
-      case "SKCameraNode": SKCameraNode()
-      case "SKEffectNode": SKEffectNode()
-      case "SKCropNode": SKCropNode()
-      case "SKLightNode": SKLightNode()
-      case "SKAudioNode": SKAudioNode()
-      case "SKReferenceNode": SKReferenceNode()
-      default: SKNode()
-      }
-    }
-    node?.read(file)
-    return node
-  }
-  /// A class of the app, by the name that the scene editor stored, with or without the module.
-  @MainActor private static func type(_ name: String) -> SKNode.Type? {
-    let app = (Bundle.main.infoDictionary?["CFBundleExecutable"] as? String ?? ProcessInfo.processInfo.processName)
-    let module = String(app.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
-    for name in [module + "." + name, name] { if let type = NSClassFromString(name) as? SKNode.Type { return type } }
-    return nil
-  }
-  @MainActor static func texture(_ file: Object) -> SKTexture? {
-    guard let name = file.string("_imgName") else { return nil }
-    let texture = SKTexture(imageNamed: name)
-    if texture.image != nil { return texture }
-    // The editor's own spark isn't in the app. Ours is a soft round dot of the same size.
-    return name.lowercased().contains("spark") || name.lowercased().contains("bokeh") ? softDot : texture
-  }
-  nonisolated(unsafe) static let softDot: SKTexture = {
-    var bytes = [UInt8](repeating: 0, count: 64 * 64 * 4)
-    for y in 0..<64 { for x in 0..<64 {
-      let far = min(hypot(Double(x) - 31.5, Double(y) - 31.5) / 31.5, 1), a = UInt8(255 * pow(1 - far, 2))
-      for c in 0..<4 { bytes[(y * 64 + x) * 4 + c] = a }
-    } }
-    return SKTexture(SKTexture.picture(bytes, 64, 64), points: CGSize(width: 64, height: 64))
-  }()
   static func color(_ file: Object) -> UIColor? {
     func numbers(_ bytes: [UInt8]?) -> [Double] { bytes.map { String(decoding: $0, as: UTF8.self).split { $0 == " " || $0 == "\0" }.compactMap { Double($0) } } ?? [] }
     if let r = file.number("UIRed"), let g = file.number("UIGreen"), let b = file.number("UIBlue") { return UIColor(red: r, green: g, blue: b, alpha: file.number("UIAlpha") ?? 1) }
     if let w = file.number("UIWhite") { return UIColor(white: w, alpha: file.number("UIAlpha") ?? 1) }
-    let c = numbers(file.bytes)
+    let exact = numbers(file.components), c = exact.count >= 3 ? exact : numbers(file.bytes)
     if c.count >= 3 { return UIColor(red: c[0], green: c[1], blue: c[2], alpha: c.count > 3 ? c[3] : 1) }
     let w = numbers(file.white)
     return w.first.map { UIColor(white: $0, alpha: w.count > 1 ? w[1] : 1) }
   }
-}
-/// Handed to `init(coder:)` of the app's scenes. It holds nothing: the properties are set afterwards.
-private final class NoCoder: NSCoder {
-  override var allowsKeyedCoding: Bool { true }
-  override func containsValue(forKey key: String) -> Bool { false }
 }

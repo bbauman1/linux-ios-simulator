@@ -115,3 +115,17 @@ private func blur(_ source: vImage_Buffer, _ out: vImage_Buffer, _ channels: Int
     } }
     return kvImageNoError
 }
+
+private func convert<A, B>(_ source: UnsafePointer<vImage_Buffer>, _ out: UnsafePointer<vImage_Buffer>, _ change: (A) -> B) -> vImage_Error {
+    let from = source.pointee, to = out.pointee
+    guard let a = from.data, let b = to.data else { return kvImageNullPointerArgument }
+    guard to.width <= from.width, to.height <= from.height else { return kvImageRoiLargerThanInputBuffer }
+    for y in 0..<Int(to.height) {
+        let a = (a + y * from.rowBytes).assumingMemoryBound(to: A.self), b = (b + y * to.rowBytes).assumingMemoryBound(to: B.self)
+        for x in 0..<Int(to.width) { b[x] = change(a[x]) }
+    }
+    return kvImageNoError
+}
+/// Half floats to floats, and back
+public func vImageConvert_Planar16FtoPlanarF(_ src: UnsafePointer<vImage_Buffer>, _ dest: UnsafePointer<vImage_Buffer>, _ flags: vImage_Flags) -> vImage_Error { convert(src, dest) { (v: UInt16) in Float(Float16(bitPattern: v)) } }
+public func vImageConvert_PlanarFtoPlanar16F(_ src: UnsafePointer<vImage_Buffer>, _ dest: UnsafePointer<vImage_Buffer>, _ flags: vImage_Flags) -> vImage_Error { convert(src, dest) { (v: Float) in Float16(v).bitPattern } }

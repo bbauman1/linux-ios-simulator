@@ -11,6 +11,10 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open var categoryBitMask = 1 { didSet { Changes.note() } }
   open var isPaused = false, movabilityHint = SCNMovabilityHint.fixed, focusBehavior = 0
   open var constraints: [SCNConstraint]? { didSet { Changes.note() } }
+  open var physicsBody: SCNPhysicsBody? { didSet { oldValue?.owner = nil; physicsBody?.owner = self; simulated = nil; Changes.note() } }
+  open var physicsField: SCNPhysicsField? { didSet { if physicsField != nil { SCNPhysicsBody.exist = true }; Changes.note() } }
+  /// Where physics has put it, in its parent.
+  var simulated: (position: SIMD3<Float>, turn: simd_quatf)?
   private var tweens = Tweens(), place = SIMD3<Float>.zero, facing = turn(0, .zero), size = SIMD3<Float>.one, clear: Float = 1, given: SIMD3<Float>?, pivoted: simd_float4x4?
 
   public override init() { super.init() }
@@ -21,11 +25,11 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
 
   open var simdPosition: SIMD3<Float> {
     get { place }
-    set { let old = tweens.seen("p", SIMD4(place, 0)); place = newValue; tweens.change("p", from: old) }
+    set { let old = tweens.seen("p", SIMD4(place, 0)); place = newValue; if let s = simulated { facing = s.turn; given = nil; held() }; tweens.change("p", from: old) }
   }
   open var simdOrientation: simd_quatf {
     get { facing }
-    set { let old = tweens.seen("o", facing.vector); facing = newValue; given = nil; tweens.change("o", from: old, turns: true) }
+    set { let old = tweens.seen("o", facing.vector); facing = newValue; given = nil; if let s = simulated { place = s.position; held() }; tweens.change("o", from: old, turns: true) }
   }
   open var simdScale: SIMD3<Float> {
     get { size }
@@ -50,9 +54,12 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     get { CGFloat(clear) }
     set { let old = tweens.seen("a", SIMD4(repeating: clear)); clear = Float(newValue); tweens.change("a", from: old) }
   }
+  /// The app moves the node, so physics goes on from there. What the app didn't set stays as it was seen.
+  private func held() { simulated = nil; physicsBody?.nodeMoved() }
   var pose: Pose { Pose(position: place, orientation: facing, scale: size, opacity: clear) }
   /// With what is animated right now.
   func seen(at time: Double) -> Pose {
+    if let simulated { return Pose(position: simulated.position, orientation: simulated.turn, scale: size, opacity: clear) }
     guard !tweens.isEmpty || !playing.isEmpty else { return pose }
     var p = Pose(position: tweens.seen("p", SIMD4(place, 0), at: time).xyz, orientation: simd_quatf(vector: tweens.seen("o", facing.vector, at: time)), scale: tweens.seen("s", SIMD4(size, 0), at: time).xyz, opacity: tweens.seen("a", SIMD4(repeating: clear), at: time).x)
     for a in playing { a.apply(to: &p, at: time) }
@@ -154,6 +161,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func copy(with zone: NSZone? = nil) -> Any { let c = SCNNode(); take(c); return c }
   func take(_ c: SCNNode) {
     (c.name, c.geometry, c.light, c.camera, c.isHidden, c.castsShadow, c.renderingOrder, c.categoryBitMask, c.constraints) = (name, geometry, light, camera, isHidden, castsShadow, renderingOrder, categoryBitMask, constraints)
+    c.physicsBody = physicsBody?.copy() as? SCNPhysicsBody; c.physicsField = physicsField
     (c.place, c.facing, c.size, c.clear, c.given, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, pivoted, [], playing)
   }
   open func clone() -> SCNNode { let c = copy() as! SCNNode; for child in children { c.addChildNode(child.clone()) }; return c }
@@ -238,7 +246,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open var animationKeys: [String] { playing.map(\.key) }
   /// This node as it is seen now.
   open var presentation: SCNNode {
-    let c = SCNNode(), p = seen(at: CACurrentMediaTime()); take(c); c.playing = []
+    let c = SCNNode(), p = seen(at: CACurrentMediaTime()); take(c); c.playing = []; c.physicsBody = nil
     (c.place, c.facing, c.size, c.clear, c.given) = (p.position, p.orientation, p.scale, p.opacity, nil); c.parent = parent
     let time = CACurrentMediaTime(), up = parent?.drawnWorld(at: time) ?? .same; c.shownIn = up
     if constraints?.isEmpty == false {
