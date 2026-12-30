@@ -31,6 +31,83 @@ kernel void math(device float *o [[buffer(0)]]) {\n\
   o[5] = mix(1.0, 3.0, 0.25); o[6] = smoothstep(0.0, 2.0, 0.5); o[7] = fract(-0.25); o[8] = dot(float3(1, 2, 3), float3(4, 5, 6)); float4 q = float4(1, float2(2, 3), 4); q.xw = q.wx; o[9] = q.x * 10 + q.w; o[10] = length(float2(3, 4));\n\
   o[11] = any(float2(1, 2) > float2(1, 1)) ? 1 : 0; o[12] = all(float2(1, 2) > float2(1, 1)) ? 1 : 0; o[13] = clamp(5, 0, 3); o[14] = sign(-2.0); o[15] = refract(float2(0, -1), float2(0, 1), 1.5).y; float2 size(6, 7); size += 1; o[16] = size.x * size.y; }\n";
 
+// As shader libraries write them: matrices in braces, vec<T, N>, and the same function for float and half
+static NSString *const Libraries = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+constant float4x4 table = { { 1.0f, 1.0f, 1.0f, 0.0f }, { 0.0f, -0.3f, 1.7f, 0.0f }, { 1.4f, -0.7f, 0.0f, 0.0f }, { -0.7f, 0.5f, -0.8f, 1.0f } };\n\
+constant float3x3 small = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 } };\n\
+constant half3x3 flat = half3x3(1, 0, 0, 0, 2, 0, 0, 0, 3);\n\
+METAL_FUNC half3 twice(half3 c) { return c * 2.0h; }\n\
+METAL_FUNC float3 twice(float3 c) { return c * 2.0f; }\n\
+namespace lib {\n\
+METAL_FUNC float grow(float a, const float by) { return a + by; }\n\
+METAL_FUNC half grow(half b, half by) { half c = b; { c += by; } return c; }\n\
+template <typename T> METAL_FUNC T zero(T a) { return a; }\n\
+template <> METAL_FUNC half zero<half>(half a) { return 0; }\n\
+template <> METAL_FUNC float zero<float>(float a) { return 0; }\n\
+template <typename T> METAL_FUNC vec<T, 4> pre(vec<T, 4> c) { return vec<T, 4>(c.rgb * c.a, c.a); }\n\
+template <typename T, int N> METAL_FUNC T total(vec<T, N> v) { T s = 0; for (int i = 0; i < N; i++) s += v[i]; return s; }\n\
+struct Op { float k; float run(float a) const { return a * k; } half run(half a) const { return a * k; } int run(int a) const { return a; } };\n\
+}\n\
+kernel void gaps(device float *o [[buffer(0)]]) {\n\
+  o[0] = (table * float4(1, 0, 0, 1)).y; o[1] = small[2].x; o[2] = flat[1].y; o[3] = twice(float3(1, 2, 3)).z; o[4] = twice(half3(1, 2, 3)).y;\n\
+  o[5] = lib::grow(1.0, 2.0); o[6] = lib::pre(float4(1, 2, 3, 0.5)).z; o[7] = lib::pre(half4(1, 2, 3, 0.5h)).y; o[8] = lib::total(int3(1, 2, 3)); lib::Op op = {3}; o[9] = op.run(2.0) + op.run(4);\n\
+  vec<float, 2> size(6, 7), other(1, 2); o[10] = size.x * size.y; float2 p(1, 2), q(3, 4); ulong far = ulong(3) << 40; o[13] = metal::precise::divide(q.y, p.y) + fast::divide(6.0, 2.0); o[14] = float(max(far, ulong(5)) >> 40) + other.y; matrix<float, 2, 2> m = { { 1, 2 }, { 3, 4 } }; o[11] = m[1][0]; o[12] = lib::zero(5.0) + lib::zero(5);\n\
+}\n";
+
+// Color functions run on eight pixels at once. One that asks for the triangle's number runs one pixel at a time.
+static NSString *const Pairs = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+struct U { float4x4 turn; half4 tint; float3 light; float weights[3]; bool gray; };\n\
+struct O { float4 position [[position]]; float2 uv; half3 normal; float4 tone [[flat]]; };\n\
+vertex O corner(uint id [[vertex_id]]) { O o; float2 p = float2(id & 1, id >> 1) * 2 - 1; o.position = float4(p, 0.5, 1) * (2 + 0.7 * p.x + 0.4 * p.y); o.uv = p * 1.3 + 0.4; o.normal = half3(half2(p), 1); o.tone = float4(id, 1, 2, 3); return o; }\n\
+float4 work(O in, constant U &u, texture2d<float> t, sampler s) {\n\
+  if (length(in.uv - 0.5) > 1.2) discard_fragment();\n\
+  float4 c = t.sample(s, in.uv); float light = saturate(dot(normalize(float3(in.normal)), u.light)); float2 cell = floor(in.uv * 7); if (cell.x == 3 && cell.y > 2) c.rgb = c.bgr * 0.5;\n\
+  c += u.weights[1] * float4(in.position.xy * 0.001, sin(in.uv.x * 9), 0) + 0.01 * in.tone; c = u.turn * c * light; return u.gray ? float4(c.g) : mix(c, float4(u.tint), 0.2); }\n\
+fragment float4 eight(O in [[stage_in]], constant U &u [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return work(in, u, t, s); }\n\
+fragment float4 single(O in [[stage_in]], constant U &u [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], uint id [[primitive_id]]) { return work(in, u, t, s) + 0 * float(id); }\n";
+
+// Pixels that go different ways, in every kind of statement. `eightN` and `singleN` do the same.
+// The middle of the picture is a little off zero: there, the last digit of a coordinate would decide which way a pixel goes.
+static NSString *const Ways = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+struct O { float4 position [[position]]; float2 uv; };\n\
+struct Hit { float3 at; float far; int steps; };\n\
+constant int MOST = 6;\n\
+constant float table[4] = { 0.1, 0.4, 0.9, 0.3 };\n\
+vertex O corner(uint id [[vertex_id]]) { O o; float2 p = float2(id & 1, id >> 1) * 2 - 1; o.position = float4(p, 0.5, 1); o.uv = p * 2 + float2(0.013, 0.007); return o; }\n\
+static float3 early(float2 p, float k) { if (p.x < -1) return float3(0.25, p); if (p.y > 1) { float a = p.x * k; if (a > 0.5) { return float3(a); } p.y -= a; } else if (p.y > 0.5) p *= 2; return float3(p, k); }\n\
+static float loops(float2 p) { float s = 0; int n = 0; while (n < 40) { p = float2(p.x * p.x - p.y * p.y, 2 * p.x * p.y) + float2(-0.4, 0.6); if (dot(p, p) > 4) break; n++; if (n % 3 == 0) continue; s += p.x * 0.01; } return s + n * 0.02; }\n\
+static Hit march(float2 p) { Hit h = {float3(p, -3), 0, 0}; for (int i = 0; i < MOST; i++) { float d = length(h.at) - 1.2; if (d < 0.01) { h.far = -h.far; break; } h.at.z += d; h.far += d; h.steps += 1; if (h.far > 6) { Hit far = {float3(9, 8, 7), 1, 2}; h = far; return h; } } return h; }\n\
+static float inner(float2 p) { float s = 0; for (int i = 0; i < 5; i++) { if (i == 2) continue; for (int j = 0; j < 4; j++) { if (p.x * i + p.y > j) { s += 0.1; continue; } if (j > 2 && p.y < 0) break; s += table[j] * 0.1; } } int k = 3; do { s += 0.01 * k; k--; if (s > 0.8) break; } while (k > 0 && p.x > 0); return s; }\n\
+static float mixed(float2 p) { int cell = int(floor((p.x + 2) * 1.99)); float v = table[clamp(cell, 0, 3)]; float2 q = p; if (p.x > p.y) { float t = q.x; q.x = q.y; q.y = t; v += 0.2; { float v = 3; v += q.x; q.x = v; } } else v *= p.y > 0 ? 2.0 : p.x > -1 ? 0.5 : 0.25; for (float x = abs(p.x); x > 0.3; x *= 0.6) { v += 0.05; q.x += x * 0.1; if (q.x > 2) return v; } bool side = p.x > 0 || q.y < 0; if (!side) { v = 1 - v; } return v + q.x * 0.1; }\n\
+static float4 way(float2 p, int which) { if (which == 0) return float4(early(p, 0.7), 1); if (which == 1) return float4(loops(p), 0, 0, 1); if (which == 2) { Hit h = march(p); return float4(h.at.z, h.far, h.steps * 0.1, h.at.x); } if (which == 3) return float4(inner(p), 0, 1, 1); return float4(mixed(p), 1, 0, 1); }\n\
+fragment float4 eight(O in [[stage_in]], constant int &w [[buffer(0)]]) { return way(in.uv, w); }\n\
+fragment float4 single(O in [[stage_in]], constant int &w [[buffer(0)]], uint id [[primitive_id]]) { return way(in.uv, w) + 0 * float(id); }\n";
+
+static NSString *const Threads = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+struct Set { float2 size; float k; int most; };\n\
+kernel void reads(texture2d<float> a [[texture(0)]], texture2d<float, access::write> to [[texture(1)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]]) { float4 c = a.read(at); float4 l = a.read(uint2(max(int(at.x) - 1, 0), at.y)), r = a.read(at + uint2(1, 0)); to.write(c * 0.5 + (l - r) * s.k + 0.25, at); }\n\
+kernel void ways(texture2d<float, access::sample> a [[texture(0)]], texture2d<float, access::write> to [[texture(1)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]]) { constexpr sampler m(filter::linear, address::repeat); if (at.x % 5 == 3) return; float2 p = (float2(at) + 0.37) / s.size; if (at.y > 9) { to.write(float4(p, 0.1, 1), at); return; } float v = 0; for (int i = 0; i < s.most; i++) { v += a.sample(m, p * float(i + 1), level(0)).x; if (v > 1.51) break; } if (p.x > 0.5) to.write(float4(v * 0.25), uint2(at.x, at.y)); else to.write(float4(1 - v * 0.25, p.x, p.y, 0.5), at); }\n\
+kernel void numbers(device float *f [[buffer(0)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]], uint2 all [[threads_per_grid]]) { uint i = at.y * all.x + at.x; if (i % 3 == 1) f[i] = sin(float(i) * 0.1) * s.k; else if (i % 7 == 2) return; f[i] += float(i); if (at.x > 40) f[i] *= 2; }\n\
+kernel void pairs_(device float2 *f [[buffer(0)]], uint2 at [[thread_position_in_grid]]) { f[at.y * 97 + at.x] = float2(at) * 0.5 + f[at.y * 97 + at.x].yx; }\n";
+
+static NSString *const Slopes = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+struct O { float4 position [[position]]; float2 uv; float light; };\n\
+vertex O floor_(uint id [[vertex_id]], uint n [[instance_id]]) { O o; float2 p = float2(id & 1, id >> 1) * 2 - 1; float w = 1.3 + p.y; o.position = float4(p.x * (1 + 0.2 * n), p.y * 0.9 * w + 0.1 * p.x, (0.3 + 0.1 * n + 0.2 * p.x) * w, w); o.uv = p * 3.1 + float(n) * 0.3; o.light = p.x; return o; }\n\
+static float4 work(O in, int which, texture2d<float> t, sampler s) { if (which == 0) return t.sample(s, in.uv); if (which == 1) return float4(fwidth(in.uv.x) * 4, abs(dfdy(in.uv)) * 4, 1); if (which == 2) { float2 g = abs(fract(in.uv) - 0.5) / fwidth(in.uv); return float4(1 - min(min(g.x, g.y), 1.0)); }\n\
+  if (which == 3) { if (in.light > 0.7) discard_fragment(); return t.sample(s, in.uv, bias(0.8)) * 0.7; } return t.sample(s, in.uv * 0.5, level(1.4)) * 0.5 + 0.5 * t.sample(s, in.uv * 2); }\n\
+fragment float4 eight(O in [[stage_in]], constant int &w [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return work(in, w, t, s); }\n\
+fragment float4 single(O in [[stage_in]], constant int &w [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], uint id [[primitive_id]]) { return work(in, w, t, s) + 0 * float(id); }\n";
+
 typedef struct { float p[2], z, w; } In;
 static id<MTLDevice> device;
 static id<MTLCommandQueue> queue;
@@ -238,6 +315,190 @@ int main(void) {
     [to getBytes:px bytesPerRow:4 fromRegion:MTLRegionMake2D(1, 2, 1, 1) mipmapLevel:0]; CHECK(px[0] == 204 && px[1] == 255 && px[2] == 0 && px[3] == 128);
     const float want[17] = {15, 18, 23, -3, 16, 1.5f, .15625f, .75f, 32, 41, 5, 1, 0, 3, -1, -1, 56};
     for (int i = 0; i < 17; i++) if (!Near(r[i], want[i], 1e-4)) { printf("math %d: %g, not %g\n", i, r[i], want[i]); wrong++; }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    NSError *error = nil;
+    id<MTLLibrary> more = [device newLibraryWithSource:Libraries options:nil error:&error];
+    if (!more) printf("%s\n", error.localizedDescription.UTF8String);
+    id<MTLBuffer> numbers = [device newBufferWithLength:80 options:0];
+    id<MTLCommandBuffer> b = [queue commandBuffer];
+    id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+    [e setComputePipelineState:[device newComputePipelineStateWithFunction:[more newFunctionWithName:@"gaps"] error:NULL]];
+    [e setBuffer:numbers offset:0 atIndex:0]; [e dispatchThreadgroups:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+    [e endEncoding]; [b commit];
+    const float want[15] = {1.5f, 7, 2, 6, 4, 3, 1.5f, 1, 6, 10, 42, 3, 5, 5, 5}, *r = numbers.contents;
+    int wrong = 0;
+    for (int i = 0; i < 15; i++) if (!Near(r[i], want[i], 1e-4)) { printf("gaps %d: %g, not %g\n", i, r[i], want[i]); wrong++; }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    id<MTLLibrary> ways = [device newLibraryWithSource:Ways options:nil error:NULL];
+    enum { W = 97, H = 64 };
+    int wrong = 0;
+    for (int which = 0; which < 5; which++) {
+      static float px[2][W * H * 4];
+      for (int one = 0; one < 2; one++) {
+        MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+        d.vertexFunction = [ways newFunctionWithName:@"corner"], d.fragmentFunction = [ways newFunctionWithName:one ? @"single" : @"eight"];
+        d.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA32Float;
+        id<MTLTexture> out = Target(MTLPixelFormatRGBA32Float, W, H, 1);
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+        pass.colorAttachments[0].texture = out, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+        [e setRenderPipelineState:[device newRenderPipelineStateWithDescriptor:d error:NULL]];
+        [e setFragmentBytes:&which length:4 atIndex:0];
+        [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [out getBytes:px[one] bytesPerRow:W * 16 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+      }
+      int bad = 0, different = 0;
+      for (int i = 0; i < W * H * 4; i++) bad += fabsf(px[0][i] - px[1][i]) > 1e-3f, different += px[1][i] != px[1][i % 4];
+      if (bad > 8 || different < W * H / 4) printf("way %d: %d wrong, %d drawn\n", which, bad, different), wrong++;
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // Threads in groups seven wide run one at a time, wider groups eight at once.
+    NSError *error = nil;
+    id<MTLLibrary> threads = [device newLibraryWithSource:Threads options:nil error:&error];
+    if (!threads) printf("%s\n", error.localizedDescription.UTF8String);
+    enum { W = 97, H = 13 };
+    struct { float size[2], k; int most; } set = {{W, H}, .3f, 4};
+    int wrong = 0;
+    const MTLPixelFormat formats[] = {MTLPixelFormatRGBA32Float, MTLPixelFormatRGBA8Unorm, MTLPixelFormatBGRA8Unorm, MTLPixelFormatRGBA16Float, MTLPixelFormatR32Float, MTLPixelFormatRGBA8Unorm_sRGB};
+    for (NSString *name in @[@"reads", @"ways", @"numbers", @"pairs_"]) for (int f = 0; f < 6; f++) {
+      static uint8_t px[2][W * H * 16];
+      static float of[2][W * H * 2];
+      id<MTLTexture> from = Target(formats[f], W, H, 1);
+      const int bytes = f == 0 ? 16 : f == 3 ? 8 : 4;
+      static uint8_t start[W * H * 16];
+      for (int i = 0; i < W * H * 4; i++) {
+        const float v = (i * 37 % 101) / 101.f;
+        if (f == 0 || f == 4) ((float *)start)[i] = v; else if (f == 3) ((uint16_t *)start)[i] = 0x3000 + i * 37 % 2048; else start[i] = v * 255;
+      }
+      [from replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:start bytesPerRow:W * bytes];
+      for (int wide = 0; wide < 2; wide++) {
+        id<MTLTexture> to = Target(formats[f], W, H, 1);
+        [to replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:start bytesPerRow:W * bytes];
+        id<MTLBuffer> buffer = [device newBufferWithLength:sizeof of[0] options:0];
+        for (int i = 0; i < W * H * 2; i++) ((float *)buffer.contents)[i] = i * .25f;
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+        [e setComputePipelineState:[device newComputePipelineStateWithFunction:[threads newFunctionWithName:name] error:NULL]];
+        [e setTexture:from atIndex:0]; [e setTexture:to atIndex:1]; [e setBuffer:buffer offset:0 atIndex:0]; [e setBytes:&set length:sizeof set atIndex:1];
+        [e dispatchThreads:MTLSizeMake(W, H, 1) threadsPerThreadgroup:MTLSizeMake(wide ? 20 : 7, 4, 1)]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [to getBytes:px[wide] bytesPerRow:W * bytes fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+        memcpy(of[wide], buffer.contents, sizeof of[0]);
+      }
+      int bad = 0, changed = 0;
+      for (int i = 0; i < W * H * 2; i++) bad += fabsf(of[0][i] - of[1][i]) > 1e-3f, changed += of[1][i] != i * .25f;
+      for (int i = 0; i < W * H * bytes; i++) changed += px[1][i] != start[i];
+      if (f == 0 || f == 4) for (int i = 0; i < W * H * bytes / 4; i++) bad += fabsf(((float *)px[0])[i] - ((float *)px[1])[i]) > 1e-5f;
+      else if (f == 3) for (int i = 0; i < W * H * 4; i++) bad += abs(((uint16_t *)px[0])[i] - ((uint16_t *)px[1])[i]) > 1;
+      else for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 1;
+      if (bad || changed < W * H / 2) printf("%s, format %d: %d wrong, %d changed\n", name.UTF8String, f, bad, changed), wrong++;
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // Eight pixels at once give what one at a time gives, for every way to read a texture, and blending
+    id<MTLLibrary> pairs = [device newLibraryWithSource:Pairs options:nil error:NULL];
+    CHECK(pairs);
+    struct { float turn[16]; uint16_t tint[4]; float pad[2], light[4], weights[3]; uint8_t gray; } u = {{1, .1f, 0, 0, 0, 1, .2f, 0, 0, 0, .9f, 0, 0, 0, 0, 1}, {0x3800, 0x3400, 0x3c00, 0x3c00}, {0}, {.3f, .4f, .8f}, {1, .5f, 2}};
+    const MTLPixelFormat from[] = {MTLPixelFormatRGBA8Unorm, MTLPixelFormatBGRA8Unorm_sRGB, MTLPixelFormatR8Unorm, MTLPixelFormatR16Float, MTLPixelFormatRG16Float, MTLPixelFormatRGBA16Float, MTLPixelFormatR32Float, MTLPixelFormatRG32Float, MTLPixelFormatRGBA32Float, MTLPixelFormatRG8Unorm};
+    const int bytes[] = {4, 4, 1, 2, 4, 8, 4, 8, 16, 2};
+    const MTLPixelFormat to[] = {MTLPixelFormatBGRA8Unorm, MTLPixelFormatRGBA16Float, MTLPixelFormatRGBA32Float, MTLPixelFormatRG16Float, MTLPixelFormatR16Float};
+    const int toBytes[] = {4, 8, 16, 4, 2};
+    enum { W = 61, H = 37 };
+    int wrong = 0;
+    for (int k = 0; k < 40; k++) {
+      const int f = k % 10, target = k % 5, blending = k / 5 % 4;
+      id<MTLTexture> t = Target(from[f], 23, 19, 1);
+      uint8_t *raw = malloc(23 * 19 * 16);
+      for (int i = 0; i < 23 * 19 * bytes[f]; i++) raw[i] = i * 151 + i / 7;
+      if (from[f] == MTLPixelFormatR16Float || from[f] == MTLPixelFormatRG16Float || from[f] == MTLPixelFormatRGBA16Float) for (int i = 0; i < 23 * 19 * bytes[f] / 2; i++) ((uint16_t *)raw)[i] = 0x3000 + i * 611 % 0xc00;
+      if (from[f] == MTLPixelFormatR32Float || from[f] == MTLPixelFormatRG32Float || from[f] == MTLPixelFormatRGBA32Float) for (int i = 0; i < 23 * 19 * bytes[f] / 4; i++) ((float *)raw)[i] = i * 611 % 1000 / 1000.f;
+      [t replaceRegion:MTLRegionMake2D(0, 0, 23, 19) mipmapLevel:0 withBytes:raw bytesPerRow:23 * bytes[f]];
+      free(raw);
+      MTLSamplerDescriptor *how = [MTLSamplerDescriptor new];
+      how.magFilter = how.minFilter = k / 10 % 2 ? MTLSamplerMinMagFilterNearest : MTLSamplerMinMagFilterLinear;
+      const MTLSamplerAddressMode modes[] = {MTLSamplerAddressModeClampToEdge, MTLSamplerAddressModeRepeat, MTLSamplerAddressModeMirrorRepeat, MTLSamplerAddressModeClampToZero, (MTLSamplerAddressMode)5};
+      how.sAddressMode = modes[k % 5], how.tAddressMode = modes[k / 3 % 5];
+      id<MTLSamplerState> sampler = [device newSamplerStateWithDescriptor:how];
+      u.gray = k % 7 == 6;
+      static uint8_t px[2][W * H * 16];
+      for (int one = 0; one < 2; one++) {
+        MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+        d.vertexFunction = [pairs newFunctionWithName:@"corner"], d.fragmentFunction = [pairs newFunctionWithName:one ? @"single" : @"eight"];
+        MTLRenderPipelineColorAttachmentDescriptor *c = d.colorAttachments[0];
+        c.pixelFormat = to[target];
+        c.blendingEnabled = blending != 0;
+        if (blending) c.sourceRGBBlendFactor = blending == 1 ? MTLBlendFactorOne : blending == 2 ? MTLBlendFactorSourceAlpha : MTLBlendFactorDestinationColor, c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = blending == 3 ? MTLBlendFactorOne : MTLBlendFactorOneMinusSourceAlpha;
+        if (k % 9 == 8) c.writeMask = MTLColorWriteMaskRed | MTLColorWriteMaskAlpha;
+        id<MTLTexture> out = Target(to[target], W, H, 1);
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+        pass.colorAttachments[0].texture = out, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].storeAction = MTLStoreActionStore, pass.colorAttachments[0].clearColor = MTLClearColorMake(.2, .4, .6, .8);
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+        [e setRenderPipelineState:[device newRenderPipelineStateWithDescriptor:d error:NULL]];
+        [e setFragmentBytes:&u length:sizeof u atIndex:0]; [e setFragmentTexture:t atIndex:0]; [e setFragmentSamplerState:sampler atIndex:0];
+        [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [out getBytes:px[one] bytesPerRow:W * toBytes[target] fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+      }
+      int bad = 0, different = 0;
+      if (target == 0) for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 1, different += px[1][i] != px[1][i % 4];
+      else if (target == 2) for (int i = 0; i < W * H * 4; i++) bad += fabsf(((float *)px[0])[i] - ((float *)px[1])[i]) > 2e-3f, different += ((float *)px[1])[i] != ((float *)px[1])[i % 4];
+      else for (int i = 0; i < W * H * toBytes[target] / 2; i++) bad += abs(((uint16_t *)px[0])[i] - ((uint16_t *)px[1])[i]) > 8 && ((((uint16_t *)px[1])[i] & 0x7fff) > 0x1c00), different += ((uint16_t *)px[1])[i] != ((uint16_t *)px[1])[i % 4];
+      if (bad > 3 || different < W * H / 4) printf("pair %d: %d wrong, %d drawn\n", k, bad, different), wrong++;
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // Slopes and smaller levels of a texture, with one and four samples, depth, and two floors that cross
+    NSError *error = nil;
+    id<MTLLibrary> slopes = [device newLibraryWithSource:Slopes options:nil error:&error];
+    if (!slopes) printf("%s\n", error.localizedDescription.UTF8String);
+    enum { W = 75, H = 58 };
+    MTLTextureDescriptor *leveled = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm_sRGB width:32 height:32 mipmapped:YES];
+    id<MTLTexture> t = [device newTextureWithDescriptor:leveled];
+    for (int l = 0; l < 6; l++) {
+      uint8_t raw[32 * 32 * 4];
+      for (int i = 0; i < 32 * 32 * 4; i++) raw[i] = i % 4 == 3 ? 255 : (i / 4 + i / 128 + i % 4 * 5 + l) % 9 * 28 / (l + 1);
+      [t replaceRegion:MTLRegionMake2D(0, 0, 32 >> l, 32 >> l) mipmapLevel:l withBytes:raw bytesPerRow:(32 >> l) * 4];
+    }
+    int wrong = 0;
+    for (int k = 0; k < 60; k++) {
+      int which = k % 5, samples = k / 5 % 2 ? 4 : 1, mips = k / 10 % 3;
+      const MTLPixelFormat format = k / 10 % 2 ? MTLPixelFormatBGRA8Unorm_sRGB : MTLPixelFormatRGBA8Unorm;
+      static uint8_t px[2][W * H * 4];
+      for (int one = 0; one < 2; one++) {
+        MTLSamplerDescriptor *how = [MTLSamplerDescriptor new];
+        how.minFilter = k / 30 ? MTLSamplerMinMagFilterNearest : MTLSamplerMinMagFilterLinear, how.magFilter = MTLSamplerMinMagFilterLinear, how.mipFilter = (MTLSamplerMipFilter)mips;
+        how.sAddressMode = how.tAddressMode = MTLSamplerAddressModeRepeat;
+        MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+        d.vertexFunction = [slopes newFunctionWithName:@"floor_"], d.fragmentFunction = [slopes newFunctionWithName:one ? @"single" : @"eight"];
+        d.colorAttachments[0].pixelFormat = format, d.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float, d.rasterSampleCount = samples;
+        d.colorAttachments[0].blendingEnabled = k % 3 == 2, d.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+        MTLDepthStencilDescriptor *nearer = [MTLDepthStencilDescriptor new];
+        nearer.depthCompareFunction = MTLCompareFunctionLess, nearer.depthWriteEnabled = YES;
+        id<MTLTexture> out = Target(format, W, H, 1), many = samples > 1 ? Target(format, W, H, samples) : out, depth = Target(MTLPixelFormatDepth32Float, W, H, samples);
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+        pass.colorAttachments[0].texture = many, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].clearColor = MTLClearColorMake(.2, .4, .6, 1);
+        pass.colorAttachments[0].storeAction = samples > 1 ? MTLStoreActionMultisampleResolve : MTLStoreActionStore;
+        if (samples > 1) pass.colorAttachments[0].resolveTexture = out;
+        pass.depthAttachment.texture = depth, pass.depthAttachment.loadAction = MTLLoadActionClear, pass.depthAttachment.clearDepth = 1;
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+        [e setRenderPipelineState:[device newRenderPipelineStateWithDescriptor:d error:NULL]]; [e setDepthStencilState:[device newDepthStencilStateWithDescriptor:nearer]];
+        [e setFragmentBytes:&which length:4 atIndex:0]; [e setFragmentTexture:t atIndex:0]; [e setFragmentSamplerState:[device newSamplerStateWithDescriptor:how] atIndex:0];
+        [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:2]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [out getBytes:px[one] bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+      }
+      int bad = 0, different = 0;
+      for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 2, different += px[1][i] != px[1][i % 4];
+      if (bad > 8 || different < W * H / 2) printf("slope %d: %d wrong, %d drawn\n", k, bad, different), wrong++;
+    }
     CHECK(wrong == 0);
   }
   @autoreleasepool {

@@ -1,5 +1,7 @@
 #import "SIMSwipe.h"
 
+static UIFont *TitleFont(void) { return [UIFont systemFontOfSize:15 weight:UIFontWeightMedium]; }
+
 @implementation UISwipeActionPullView
 - (instancetype)initWithActions:(NSArray<UIContextualAction *> *)actions perform:(void (^)(UIContextualAction *, UIView *))perform {
   if (!(self = [super initWithFrame:CGRectZero])) return nil;
@@ -9,7 +11,7 @@
     UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
     b.backgroundColor = x.backgroundColor;
     [b setTitle:x.title forState:UIControlStateNormal];
-    b.titleLabel.font = [UIFont systemFontOfSize:17];
+    b.titleLabel.font = TitleFont();
     b.accessibilityLabel = x.title;
     if (x.image) {
       [b setTitle:nil forState:UIControlStateNormal];
@@ -65,7 +67,9 @@
   c.simActions = k.actions;
   [self setOpen:c];
   _full = k.performsFirstActionWithFullSwipe;
-  _width = 82 * k.actions.count;
+  CGFloat each = 74;  // measured on iOS 18 for "Delete"
+  for (UIContextualAction *x in k.actions) if (!x.image && x.title) each = MAX(each, ceil([x.title sizeWithAttributes:@{NSFontAttributeName : TitleFont()}].width) + 12);
+  _width = each * k.actions.count;
   _side = 1;
 }
 - (void)openCell:(UIView<SIMSwipeCell> *)c with:(UISwipeActionsConfiguration *)k {

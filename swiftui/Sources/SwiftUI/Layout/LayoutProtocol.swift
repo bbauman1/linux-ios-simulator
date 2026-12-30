@@ -1,7 +1,7 @@
 import Foundation
 
 /// A text or symbol at the top or bottom of a view. What is above or below keeps a distance that depends on its size.
-struct TextEdge: Sendable {
+struct TextEdge: Sendable, Equatable {
     var size: CGFloat, isSymbol = false
     /// Between lines of text above and this one.
     var leading: CGFloat = 0
@@ -21,6 +21,7 @@ public struct ViewSpacing: Sendable {
     var top: TextEdge?, bottom: TextEdge?
     public static let zero = ViewSpacing()
     public init() {}
+    func isSame(as other: ViewSpacing) -> Bool { (isFlexibleGap, spacerEdges, top, bottom) == (other.isFlexibleGap, other.spacerEdges, other.top, other.bottom) }
     public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat {
         if isFlexibleGap || next.isFlexibleGap || spacerEdges.contains(axis == .horizontal ? .trailing : .bottom) || next.spacerEdges.contains(axis == .horizontal ? .leading : .top) { return 0 }
         guard axis == .vertical else { return 8 }
