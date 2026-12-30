@@ -50,9 +50,11 @@ final class Watcher: NSFetchedResultsControllerDelegate {
   var log: [String] = []
   func controllerWillChangeContent(_ controller: NSFetchedResultsController<any NSFetchRequestResult>) { log.append("will") }
   func controllerDidChangeContent(_ controller: NSFetchedResultsController<any NSFetchRequestResult>) { log.append("did") }
+  // Written out, because a type from an Objective-C header prints as a number.
+  func word(_ type: NSFetchedResultsChangeType) -> String { switch type { case .insert: "insert"; case .delete: "delete"; case .move: "move"; case .update: "update"; @unknown default: "?" } }
   func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange anObject: Any, at old: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?) {
-    log.append("\(type) \((anObject as! Book).title!) \(old.map { "\($0[0]).\($0[1])" } ?? "-") \(newIndexPath.map { "\($0[0]).\($0[1])" } ?? "-")") }
-  func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange info: any NSFetchedResultsSectionInfo, atSectionIndex index: Int, for type: NSFetchedResultsChangeType) { log.append("section \(type) \(info.name) \(index)") }
+    log.append("\(word(type)) \((anObject as! Book).title!) \(old.map { "\($0[0]).\($0[1])" } ?? "-") \(newIndexPath.map { "\($0[0]).\($0[1])" } ?? "-")") }
+  func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange info: any NSFetchedResultsSectionInfo, atSectionIndex index: Int, for type: NSFetchedResultsChangeType) { log.append("section \(word(type)) \(info.name) \(index)") }
 }
 
 @main struct Main {

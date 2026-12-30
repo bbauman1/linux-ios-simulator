@@ -31,3 +31,8 @@
 - (id)copyWithZone:(NSZone *)zone { NSFetchRequest *new = [[self.class alloc] init]; [new _take:self]; return new; }
 - (NSArray *)execute:(NSError **)error { return [NSClassFromString(@"NSManagedObjectContext") _executeInCurrent:self error:error]; }
 @end
+// So that a cast finds the protocol at run time
+@implementation NSDictionary (NSFetchedResultSupport)
+@end
+@implementation NSNumber (NSFetchedResultSupport)
+@end
