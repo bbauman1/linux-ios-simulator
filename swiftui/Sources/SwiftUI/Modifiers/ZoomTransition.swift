@@ -22,11 +22,11 @@ public struct EmptyMatchedTransitionSourceConfiguration: MatchedTransitionSource
     public func shadow(color: Color = .black.opacity(0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> Self { self }
 }
 extension View {
-    public func navigationTransition(_ transition: NavigationTransitionKind) -> some View {
+    nonisolated public func navigationTransition(_ transition: NavigationTransitionKind) -> some View {
         modifyItems { ZoomKeyItem($0, id: $1, env: $2, key: transition.make()) }
     }
-    public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View { zoomSource(id, namespace, 0) }
-    public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID, configuration: (EmptyMatchedTransitionSourceConfiguration) -> EmptyMatchedTransitionSourceConfiguration) -> some View {
+    nonisolated public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View { zoomSource(id, namespace, 0) }
+    nonisolated public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID, configuration: (EmptyMatchedTransitionSourceConfiguration) -> EmptyMatchedTransitionSourceConfiguration) -> some View {
         zoomSource(id, namespace, configuration(EmptyMatchedTransitionSourceConfiguration()).radius)
     }
     private func zoomSource<ID: Hashable>(_ id: ID, _ namespace: Namespace.ID, _ radius: CGFloat) -> some View {

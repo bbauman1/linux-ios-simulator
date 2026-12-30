@@ -73,18 +73,18 @@ public enum BlendMode: Hashable, Sendable {
 }
 extension View {
     /// Changes how the view is drawn, from where it is.
-    public func visualEffect(_ effect: @escaping @Sendable (EmptyVisualEffect, GeometryProxy) -> some VisualEffect) -> some View {
+    nonisolated public func visualEffect(_ effect: @escaping @Sendable (EmptyVisualEffect, GeometryProxy) -> some VisualEffect) -> some View {
         modifyItems { VisualEffectItem($0, id: $1, env: $2) { effect(EmptyVisualEffect(), $0)._changes } }
     }
-    public func blendMode(_ mode: BlendMode) -> some View { effect { $0.blendMode = mode } }
-    public func brightness(_ amount: Double) -> some View { effect { $0.colors = .brightness(amount) } }
-    public func contrast(_ amount: Double) -> some View { effect { $0.colors = .contrast(amount) } }
-    public func saturation(_ amount: Double) -> some View { effect { $0.colors = .saturation(amount) } }
-    public func grayscale(_ amount: Double) -> some View { effect { $0.colors = .saturation(1 - amount) } }
-    public func hueRotation(_ angle: Angle) -> some View { effect { $0.colors = .hueRotation(angle.radians) } }
-    public func colorInvert() -> some View { effect { $0.colors = .invert } }
-    public func luminanceToAlpha() -> some View { effect { $0.colors = .luminanceToAlpha } }
-    public func colorMultiply(_ color: Color) -> some View {
+    nonisolated public func blendMode(_ mode: BlendMode) -> some View { effect { $0.blendMode = mode } }
+    nonisolated public func brightness(_ amount: Double) -> some View { effect { $0.colors = .brightness(amount) } }
+    nonisolated public func contrast(_ amount: Double) -> some View { effect { $0.colors = .contrast(amount) } }
+    nonisolated public func saturation(_ amount: Double) -> some View { effect { $0.colors = .saturation(amount) } }
+    nonisolated public func grayscale(_ amount: Double) -> some View { effect { $0.colors = .saturation(1 - amount) } }
+    nonisolated public func hueRotation(_ angle: Angle) -> some View { effect { $0.colors = .hueRotation(angle.radians) } }
+    nonisolated public func colorInvert() -> some View { effect { $0.colors = .invert } }
+    nonisolated public func luminanceToAlpha() -> some View { effect { $0.colors = .luminanceToAlpha } }
+    nonisolated public func colorMultiply(_ color: Color) -> some View {
         modifyItems { base, id, env in
             let matrix = ColorMatrix.multiply(color.resolve(in: env))
             return EffectItem(base, id: id, env: env) { $0.colors = matrix }
@@ -114,7 +114,7 @@ private final class SafeAreaPaddingItem: UnaryItem {
     }
 }
 extension View {
-    public func safeAreaPadding(_ insets: EdgeInsets) -> some View { modifyItems { SafeAreaPaddingItem($0, id: $1, env: $2, insets: insets) } }
-    public func safeAreaPadding(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View { safeAreaPadding(EdgeInsets(edges, length ?? 16)) }
-    public func safeAreaPadding(_ length: CGFloat) -> some View { safeAreaPadding(EdgeInsets(.all, length)) }
+    nonisolated public func safeAreaPadding(_ insets: EdgeInsets) -> some View { modifyItems { SafeAreaPaddingItem($0, id: $1, env: $2, insets: insets) } }
+    nonisolated public func safeAreaPadding(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View { safeAreaPadding(EdgeInsets(edges, length ?? 16)) }
+    nonisolated public func safeAreaPadding(_ length: CGFloat) -> some View { safeAreaPadding(EdgeInsets(.all, length)) }
 }

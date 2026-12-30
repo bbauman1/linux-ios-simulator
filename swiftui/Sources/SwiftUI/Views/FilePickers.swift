@@ -124,13 +124,13 @@ extension View {
     private func filePanel(_ isPresented: Binding<Bool>, _ purpose: FilePanel.Purpose, _ finish: @escaping ([URL]?) -> Void) -> some View {
         sheet(isPresented: isPresented) { FilePanel(purpose: purpose) { urls in isPresented.wrappedValue = false; finish(urls) } }
     }
-    public func fileImporter(isPresented: Binding<Bool>, allowedContentTypes: [UTType], allowsMultipleSelection: Bool, onCompletion: @escaping (Result<[URL], any Error>) -> Void, onCancellation: @escaping () -> Void) -> some View {
+    nonisolated public func fileImporter(isPresented: Binding<Bool>, allowedContentTypes: [UTType], allowsMultipleSelection: Bool, onCompletion: @escaping (Result<[URL], any Error>) -> Void, onCancellation: @escaping () -> Void) -> some View {
         filePanel(isPresented, .open(types: allowedContentTypes, isMultiple: allowsMultipleSelection)) { if let urls = $0 { onCompletion(.success(urls)) } else { onCancellation() } }
     }
-    public func fileImporter(isPresented: Binding<Bool>, allowedContentTypes: [UTType], allowsMultipleSelection: Bool, onCompletion: @escaping (Result<[URL], any Error>) -> Void) -> some View {
+    nonisolated public func fileImporter(isPresented: Binding<Bool>, allowedContentTypes: [UTType], allowsMultipleSelection: Bool, onCompletion: @escaping (Result<[URL], any Error>) -> Void) -> some View {
         fileImporter(isPresented: isPresented, allowedContentTypes: allowedContentTypes, allowsMultipleSelection: allowsMultipleSelection, onCompletion: onCompletion, onCancellation: {})
     }
-    public func fileImporter(isPresented: Binding<Bool>, allowedContentTypes: [UTType], onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
+    nonisolated public func fileImporter(isPresented: Binding<Bool>, allowedContentTypes: [UTType], onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
         fileImporter(isPresented: isPresented, allowedContentTypes: allowedContentTypes, allowsMultipleSelection: false, onCompletion: { onCompletion($0.map { $0[0] }) }, onCancellation: {})
     }
     private func exporter(_ isPresented: Binding<Bool>, _ name: String, _ write: @escaping (URL) async throws -> Void, _ done: @escaping (Result<URL, any Error>) -> Void, _ cancelled: @escaping () -> Void) -> some View {
@@ -141,10 +141,10 @@ extension View {
             }
         }
     }
-    public func fileExporter<D: FileDocument>(isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
+    nonisolated public func fileExporter<D: FileDocument>(isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
         fileExporter(isPresented: isPresented, document: document, contentTypes: [contentType], defaultFilename: defaultFilename, onCompletion: onCompletion, onCancellation: {})
     }
-    public func fileExporter<D: FileDocument>(isPresented: Binding<Bool>, document: D?, contentTypes: [UTType] = [], defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void, onCancellation: @escaping () -> Void) -> some View {
+    nonisolated public func fileExporter<D: FileDocument>(isPresented: Binding<Bool>, document: D?, contentTypes: [UTType] = [], defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void, onCancellation: @escaping () -> Void) -> some View {
         let type = contentTypes.first ?? D.writableContentTypes.first ?? .data
         let shows = Binding(get: { isPresented.wrappedValue && document != nil }, set: { isPresented.wrappedValue = $0 })
         return exporter(shows, fileName(defaultFilename, type), { url in
@@ -152,22 +152,22 @@ extension View {
             try document.fileWrapper(configuration: .init(contentType: type, existingFile: try? FileWrapper(url: url))).write(to: url, options: .atomic)
         }, onCompletion, onCancellation)
     }
-    public func fileExporter<D: ReferenceFileDocument>(isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
+    nonisolated public func fileExporter<D: ReferenceFileDocument>(isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
         let shows = Binding(get: { isPresented.wrappedValue && document != nil }, set: { isPresented.wrappedValue = $0 })
         return exporter(shows, fileName(defaultFilename, contentType), { url in
             guard let document else { return }
             try document.fileWrapper(snapshot: try document.snapshot(contentType: contentType), configuration: .init(contentType: contentType, existingFile: try? FileWrapper(url: url))).write(to: url, options: .atomic)
         }, onCompletion, {})
     }
-    public func fileMover(isPresented: Binding<Bool>, file: URL?, onCompletion: @escaping (Result<URL, any Error>) -> Void, onCancellation: @escaping () -> Void = {}) -> some View {
+    nonisolated public func fileMover(isPresented: Binding<Bool>, file: URL?, onCompletion: @escaping (Result<URL, any Error>) -> Void, onCancellation: @escaping () -> Void = {}) -> some View {
         filePanel(Binding(get: { isPresented.wrappedValue && file != nil }, set: { isPresented.wrappedValue = $0 }), .move) { urls in
             guard let file, let folder = urls?.first else { return onCancellation() }
             let target = folder.appendingPathComponent(file.lastPathComponent)
             onCompletion(Result { try FileManager.default.moveItem(at: file, to: target); return target })
         }
     }
-    public func fileDialogMessage(_ message: Text?) -> some View { self }
-    public func fileDialogConfirmationLabel(_ label: Text?) -> some View { self }
-    public func fileDialogDefaultDirectory(_ directory: URL?) -> some View { self }
+    nonisolated public func fileDialogMessage(_ message: Text?) -> some View { self }
+    nonisolated public func fileDialogConfirmationLabel(_ label: Text?) -> some View { self }
+    nonisolated public func fileDialogDefaultDirectory(_ directory: URL?) -> some View { self }
 }
 #endif
