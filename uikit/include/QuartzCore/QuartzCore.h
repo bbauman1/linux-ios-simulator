@@ -131,6 +131,7 @@ typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U
 - (void)displayIfNeeded;
 - (void)display;
 - (void)drawInContext:(CGContextRef)ctx;
+- (CGSize)preferredFrameSize;
 - (void)renderInContext:(CGContextRef)ctx;
 
 @property(nullable, nonatomic, copy) NSDictionary<NSString *, id<CAAction>> *actions;
@@ -168,6 +169,35 @@ CG_EXTERN CAGradientLayerType const kCAGradientLayerAxial, kCAGradientLayerRadia
 @property(nonatomic, copy, nullable) NSArray<NSNumber *> *locations;
 @property(nonatomic) CGPoint startPoint, endPoint;
 @property(nonatomic, copy) CAGradientLayerType type;
+@end
+
+/// Shows its sublayers several times, each copy changed a little from the one before.
+@interface CAReplicatorLayer : CALayer
+@property(nonatomic) NSInteger instanceCount;
+@property(nonatomic) BOOL preservesDepth;
+@property(nonatomic) CFTimeInterval instanceDelay;
+/// About the middle of the layer.
+@property(nonatomic) CATransform3D instanceTransform;
+@property(nonatomic, nullable) CGColorRef instanceColor;
+@property(nonatomic) float instanceRedOffset, instanceGreenOffset, instanceBlueOffset, instanceAlphaOffset;
+@end
+
+typedef const void *CFTypeRef;  // as CoreFoundation has it
+typedef NSString *CATextLayerTruncationMode NS_TYPED_ENUM;
+typedef NSString *CATextLayerAlignmentMode NS_TYPED_ENUM;
+CG_EXTERN CATextLayerTruncationMode const kCATruncationNone, kCATruncationStart, kCATruncationEnd, kCATruncationMiddle;
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentNatural, kCAAlignmentLeft, kCAAlignmentRight, kCAAlignmentCenter, kCAAlignmentJustified;
+@interface CATextLayer : CALayer
+/// An NSString, or an NSAttributedString, which brings its own fonts and colors.
+@property(nullable, copy) id string;
+/// A font's name as an NSString, or a UIFont or CTFontRef, of which only the name counts.
+@property(nullable) CFTypeRef font;
+@property CGFloat fontSize;
+@property(nullable) CGColorRef foregroundColor;
+@property(getter=isWrapped) BOOL wrapped;
+@property(copy) CATextLayerTruncationMode truncationMode;
+@property(copy) CATextLayerAlignmentMode alignmentMode;
+@property BOOL allowsFontSubpixelQuantization;
 @end
 
 typedef NSString *CAShapeLayerFillRule NS_TYPED_ENUM;

@@ -48,6 +48,10 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_GLASS_TINT, kClear);
         set(SR_GLASS_BOTTOM_RADIUS, {-1});
         set(SR_GLASS_ARROW, {0, 0, 0});
+        set(SR_REPLICATOR_COUNT, {1});
+        set(SR_REPLICATOR_TRANSFORM, kIdentity);
+        set(SR_REPLICATOR_COLOR, {1, 1, 1, 1});
+        set(SR_REPLICATOR_COLOR_OFFSET, kClear);
         for (int p : {SR_GRADIENT_COLORS, SR_GRADIENT_LOCATIONS, SR_LINE_DASH_PATTERN}) (*d)[p] = {0, {}};
         return d;
     }();
@@ -111,6 +115,13 @@ std::vector<SrLayer *> in_z_order(const SrLayer *l, double time) {
 // ----------------------------------------------------------------- drawing
 bool clear(const SrColor &c) { return !(c.a > 0); }
 
+int copies(const Presentation &p) { return (int)std::clamp(p.num(SR_REPLICATOR_COUNT), 0.0, 10000.0); }
+// Where a replicator's next copy goes, in the layer's coordinates.
+SkM44 next_copy(const Presentation &p) {
+    SkRect b = p.bounds();
+    return SkM44::Translate(b.centerX(), b.centerY()) * m44(p.get(SR_REPLICATOR_TRANSFORM)) * SkM44::Translate(-b.centerX(), -b.centerY());
+}
+
 struct Renderer {
     SkCanvas *canvas;
     double time;
@@ -143,12 +154,19 @@ struct Renderer {
                 r.join(p.path.getBounds().makeOutset(w, w));
             }
             if (l->image) r.join(image_rect(l, p));
+            SkRect inside = SkRect::MakeEmpty();
             for (auto &c : l->children) {
                 Presentation q(c.get(), time);
                 if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) <= 0) continue;
                 SkM44 m = to_parent(q, &p);
                 if (m.row(3) != SkV4{0, 0, 0, 1}) return SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f);
-                r.join(m.asM33().mapRect(extent(c.get(), q)));
+                inside.join(m.asM33().mapRect(extent(c.get(), q)));
+            }
+            r.join(inside);
+            if (int n = copies(p); n > 1) {
+                if (p.num(SR_REPLICATOR_DELAY) != 0) return SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f);  // each copy is somewhere else
+                SkM44 step = next_copy(p), at = step;
+                for (int i = 1; i < n; i++, at = step * at) r.join(at.asM33().mapRect(inside));
             }
             if (p.num(SR_SHADOW_OPACITY) > 0) {
                 auto &o = p.get(SR_SHADOW_OFFSET);
@@ -399,7 +417,7 @@ struct Renderer {
     // directly instead of rendering the layer twice.
     bool simple_shadow(const SrLayer *l, const Presentation &p, SkPath *out) {
         if (l->has_shadow_path) { *out = l->shadow_path; return true; }
-        if (p.color(SR_BACKGROUND_COLOR).a < 1 || l->kind == SR_LAYER_SHAPE) return false;
+        if (p.color(SR_BACKGROUND_COLOR).a < 1 || l->kind == SR_LAYER_SHAPE || copies(p) != 1) return false;
         SkRect b = p.bounds();
         if (l->image && !b.makeOutset(0.01f, 0.01f).contains(image_rect(l, p))) return false;
         for (auto &c : l->children) {
@@ -419,6 +437,38 @@ struct Renderer {
         return true;
     }
 
+    void draw_children(const SrLayer *l, const Presentation &p) {
+        const int n = copies(p);
+        const bool plain = p.get(SR_REPLICATOR_COLOR) == defaults()[SR_REPLICATOR_COLOR].value && p.get(SR_REPLICATOR_COLOR_OFFSET) == kClear;
+        if (n == 1 && plain) {
+            for (SrLayer *c : in_z_order(l, time)) draw(c, &p);
+            return;
+        }
+        const SkM44 step = next_copy(p);
+        const Values color = p.get(SR_REPLICATOR_COLOR), offset = p.get(SR_REPLICATOR_COLOR_OFFSET);
+        const double now = time, delay = p.num(SR_REPLICATOR_DELAY);
+        SkM44 at;
+        for (int i = 0; i < n; i++, at = step * at) {
+            float tint[4];
+            for (int k = 0; k < 4; k++) tint[k] = (float)std::clamp(color[(size_t)k] + i * offset[(size_t)k], 0.0, 1.0);
+            if (tint[3] <= 0) continue;
+            canvas->save();
+            canvas->concat(at);
+            const bool tinted = tint[0] != 1 || tint[1] != 1 || tint[2] != 1 || tint[3] != 1;
+            if (tinted) {
+                SkPaint paint;
+                const float m[20] = {tint[0], 0, 0, 0, 0, 0, tint[1], 0, 0, 0, 0, 0, tint[2], 0, 0, 0, 0, 0, tint[3], 0};
+                paint.setColorFilter(SkColorFilters::Matrix(m));
+                canvas->saveLayer(nullptr, &paint);
+            }
+            time = now - i * delay;
+            for (SrLayer *c : in_z_order(l, time)) draw(c, &p);
+            if (tinted) canvas->restore();
+            canvas->restore();
+        }
+        time = now;
+    }
+
     void draw_body(const SrLayer *l, const Presentation &p, float alpha) {
         if (SrColor c = p.color(SR_BACKGROUND_COLOR); !clear(c)) {
             SkPaint paint;
@@ -431,7 +481,7 @@ struct Renderer {
         if (l->kind == SR_LAYER_GRADIENT) draw_gradient(p, alpha);
         if (l->kind == SR_LAYER_SHAPE) draw_shape(p, alpha);
         draw_contents(l, p, alpha);
-        for (SrLayer *c : in_z_order(l, time)) draw(c, &p);
+        draw_children(l, p);
         if (clips) canvas->restore();
         draw_border(p, alpha);
     }

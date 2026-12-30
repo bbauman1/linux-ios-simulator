@@ -358,6 +358,39 @@ static void TestAutoLayout(NSString *dir) {
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"autolayout.png"]);
 }
 
+static NSUInteger LightPixels(CALayer *l, CGRect in) {
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
+  UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:l.bounds.size format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { [l renderInContext:c.CGContext]; }];
+  size_t w = CGImageGetWidth(i.CGImage), h = CGImageGetHeight(i.CGImage);
+  uint8_t *px = calloc(w * h, 4); CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(px, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i.CGImage);
+  NSUInteger n = 0;
+  for (int y = CGRectGetMinY(in); y < CGRectGetMaxY(in); y++) for (int x = CGRectGetMinX(in); x < CGRectGetMaxX(in); x++) n += px[(y * w + x) * 4 + 3] > 128;
+  CGContextRelease(c); CGColorSpaceRelease(space); free(px);
+  return n;
+}
+static void TestSpecialLayers(void) {
+  CATextLayer *t = [CATextLayer layer];
+  t.frame = CGRectMake(0, 0, 200, 40); t.string = @"Ruler"; t.fontSize = 20;
+  CGSize s = t.preferredFrameSize;
+  CHECK(s.width > 40 && s.width < 70 && s.height > 20 && s.height < 30, "%g x %g", s.width, s.height);
+  CHECK(LightPixels(t, CGRectMake(0, 0, 70, 40)) > 50 && LightPixels(t, CGRectMake(130, 0, 70, 40)) == 0);
+  t.alignmentMode = kCAAlignmentRight;
+  CHECK(LightPixels(t, CGRectMake(0, 0, 70, 40)) == 0 && LightPixels(t, CGRectMake(130, 0, 70, 40)) > 50, "drawn again when it changes");
+  t.string = [[NSAttributedString alloc] initWithString:@"I" attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:12], NSForegroundColorAttributeName : UIColor.clearColor}];
+  CHECK(LightPixels(t, t.bounds) == 0, "an attributed string brings its own color");
+
+  CAReplicatorLayer *many = [CAReplicatorLayer layer];
+  many.frame = CGRectMake(0, 0, 100, 20);
+  CALayer *mark = [CALayer layer]; mark.frame = CGRectMake(0, 0, 2, 20); mark.backgroundColor = UIColor.redColor.CGColor;
+  [many addSublayer:mark];
+  CHECK(many.instanceCount == 1 && LightPixels(many, many.bounds) == 40);
+  many.instanceCount = 10; many.instanceTransform = CATransform3DMakeTranslation(10, 0, 0);
+  CHECK(LightPixels(many, many.bounds) == 400 && LightPixels(many, CGRectMake(90, 0, 2, 20)) == 40);
+  many.instanceAlphaOffset = -0.2;
+  CHECK(LightPixels(many, many.bounds) == 120 && fabs(many.instanceAlphaOffset + 0.2) < 1e-6 && many.instanceRedOffset == 0, "%lu", (unsigned long)LightPixels(many, many.bounds));
+}
 static void TestLooseColumn(void) {
   UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 600)];
   UIView *before = nil, *first = nil;
@@ -5090,7 +5123,7 @@ int main(int argc, char **argv) {
     TestControlsAndGestures();
     TestScroll(dir);
     TestAnimation();
-    TestAutoLayout(dir); TestLooseColumn();
+    TestAutoLayout(dir); TestLooseColumn(); TestSpecialLayers();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
     TestDarkMode();
