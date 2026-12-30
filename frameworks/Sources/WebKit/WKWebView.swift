@@ -339,16 +339,20 @@ import FoundationNetworking
     guard isCommitted, let n = current else { return }
     readTitle { [self] in
       guard current === n else { return }
-      current = nil; estimatedProgress = 1; isLoading = false
-      history()
-      navigationDelegate?.webView(self, didFinish: n)
+      // The app may look at the list as soon as it hears about the end
+      history { [self] in
+        guard current === n else { return }
+        current = nil; estimatedProgress = 1; isLoading = false
+        navigationDelegate?.webView(self, didFinish: n)
+      }
     }
   }
   /// Why the last document didn't come
   private var lostBy: String?
   private func readTitle(_ then: @escaping () -> Void) { send("Runtime.evaluate", ["expression": "document.title", "returnByValue": true]) { [self] r, _ in title = (r["result"] as? [String: Any])?["value"] as? String ?? title; then() } }
-  private func history() {
+  private func history(_ then: @escaping () -> Void = {}) {
     send("Page.getNavigationHistory") { [weak self] r, _ in
+      defer { then() }
       guard let self, let entries = r["entries"] as? [[String: Any]] else { return }
       // The empty page that every web view starts with doesn't count
       let real = entries.enumerated().filter { !($0.offset == 0 && $0.element["url"] as? String == "about:blank") }

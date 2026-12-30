@@ -50,6 +50,13 @@ double simsound_length(const char *location);
 /// How loud each channel was just now, from 0 to 1.
 void simsound_player_levels(simsound_player *player, float average[2], float peak[2]);
 
+// ---- The microphone: the sound file that SIM_MICROPHONE names, or silence ----
+
+/// Reads the file, so that the first `read` with this sample rate doesn't have to wait for it.
+void simsound_microphone_prepare(double rate);
+/// One channel. `frame` counts from when the caller began to listen, which is where the file starts; after its end comes silence.
+void simsound_microphone_read(float *samples, uint32_t frames, int64_t frame, double rate);
+
 // ---- For callers that compute sound in blocks: one array for each channel, up to 8 ----
 
 /// Another sample rate. `step` is the rate of the input divided by that of the output, and may change from call to call.

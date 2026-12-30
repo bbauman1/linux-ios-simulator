@@ -174,4 +174,13 @@ public struct CMVideoDimensions: Equatable, Sendable { public var width: Int32, 
 extension NSValue {
   public convenience init(time t: CMTime) { self.init(rect: NSRect(x: Double(bitPattern: UInt64(bitPattern: t.value)), y: Double(t.timescale), width: Double(t.flags.rawValue), height: Double(t.epoch))) }
   public var timeValue: CMTime { let r = rectValue; return CMTime(value: Int64(bitPattern: Double(r.origin.x).bitPattern), timescale: Int32(r.origin.y), flags: CMTimeFlags(rawValue: UInt32(r.size.width)), epoch: Int64(r.size.height)) }
+  /// The epochs, which are 0 in what players say, don't fit.
+  public convenience init(timeRange r: CMTimeRange) {
+    func bits(_ t: CMTime) -> (Double, Double) { (Double(bitPattern: UInt64(bitPattern: t.value)), Double(bitPattern: UInt64(UInt32(bitPattern: t.timescale)) << 32 | UInt64(t.flags.rawValue))) }
+    let (a, b) = bits(r.start), (c, d) = bits(r.duration); self.init(rect: NSRect(x: a, y: b, width: c, height: d))
+  }
+  public var timeRangeValue: CMTimeRange {
+    func time(_ a: Double, _ b: Double) -> CMTime { CMTime(value: Int64(bitPattern: a.bitPattern), timescale: Int32(truncatingIfNeeded: b.bitPattern >> 32), flags: CMTimeFlags(rawValue: UInt32(truncatingIfNeeded: b.bitPattern)), epoch: 0) }
+    let r = rectValue; return CMTimeRange(start: time(r.origin.x, r.origin.y), duration: time(r.size.width, r.size.height))
+  }
 }
