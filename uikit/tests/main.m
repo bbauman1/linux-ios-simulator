@@ -45,10 +45,13 @@ static void WriteOutput(NSString *dir, NSString *name) {
 // The status bar over the app: its colour follows the page, or what the page asks for.
 extern NSString *SIMHostStatusBar(void);
 extern BOOL SIMRender(void);
-@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides; @property(nonatomic) int asked; @end
+extern SrSurface *SIMScreenSurface(void);
+extern int SIMSystemVersion(void);
+@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides, hidesHome; @property(nonatomic) int asked; @end
 @implementation BarPage
 - (UIStatusBarStyle)preferredStatusBarStyle { self.asked++; return self.style; }
 - (BOOL)prefersStatusBarHidden { return self.hides; }
+- (BOOL)prefersHomeIndicatorAutoHidden { return self.hidesHome; }
 @end
 static NSString *BarNow(void) { SIMHostAdvance(0.05); SIMRender(); return SIMHostStatusBar(); }
 static void TestStatusBar(NSString *dir) {
@@ -64,6 +67,16 @@ static void TestStatusBar(NSString *dir) {
   page.view.backgroundColor = UIColor.blackColor;
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
   WriteOutput(dir, @"status-light");
+  // The home indicator, which a page can hide.
+  __auto_type low = ^{ SIMHostAdvance(0.05); SIMRender(); int64_t row; const uint8_t *p = sr_surface_pixels(SIMScreenSurface(), &row); return (int)p[(852 * 3 - 32) * row + 590 * 4]; };
+  if (SIMSystemVersion() < 27) {
+    int shown = low();
+    CHECK(abs(shown - 46) < 4, "%d", shown);
+    page.hidesHome = YES; [page setNeedsUpdateOfHomeIndicatorAutoHidden];
+    CHECK(low() == 0);
+    page.hidesHome = NO; [page setNeedsUpdateOfHomeIndicatorAutoHidden];
+    CHECK(low() == shown);
+  }
   // It changes over later on the way back than on the way there.
   page.view.backgroundColor = [UIColor colorWithWhite:0.6 alpha:1];
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
@@ -119,6 +132,9 @@ static void TestStatusBar(NSString *dir) {
   inner.hides = YES;
   [inner setNeedsStatusBarAppearanceUpdate];
   CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // A window without a page
+  gWindow.rootViewController = nil;
+  SIMHostAdvance(0.05);
   FreshRoot();
   CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
 }
