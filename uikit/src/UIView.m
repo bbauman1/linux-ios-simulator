@@ -117,18 +117,20 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 // What is left of the superview's safe area here, plus bars and the controller's own additions.
 - (UIEdgeInsets)safeAreaInsets {
   if (!self.window) return UIEdgeInsetsZero;
-  UIEdgeInsets s = SIMScreenSafeArea();
+  if (!_superview) return [self simSafeAreaAt:CGRectZero in:CGRectZero of:SIMScreenSafeArea()];
+  // A transform, such as a slide during a push, doesn't count.
+  CGPoint c = self.center, k = self.layer.anchorPoint;
+  CGSize z = self.bounds.size;
+  return [self simSafeAreaAt:CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height) in:_superview.bounds of:_superview.safeAreaInsets];
+}
+/// The safe area if this view were at `f` in a superview with these bounds and this safe area.
+- (UIEdgeInsets)simSafeAreaAt:(CGRect)f in:(CGRect)b of:(UIEdgeInsets)s {
   UIView *p = _superview;
   if (p) {
-    s = p.safeAreaInsets;
     if ([p isKindOfClass:[UIScrollView class]]) {  // what a scroll view already keeps clear by insetting its content
       UIEdgeInsets all = ((UIScrollView *)p).adjustedContentInset, own = ((UIScrollView *)p).contentInset;
       s.top -= all.top - own.top; s.left -= all.left - own.left; s.bottom -= all.bottom - own.bottom; s.right -= all.right - own.right;
     }
-    // A transform, such as a slide during a push, doesn't count.
-    CGPoint c = self.center, k = self.layer.anchorPoint;
-    CGSize z = self.bounds.size;
-    CGRect f = CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height), b = p.bounds;
     if (s.top > 0) s.top = MAX(0, s.top - (CGRectGetMinY(f) - CGRectGetMinY(b)));
     if (s.left > 0) s.left = MAX(0, s.left - (CGRectGetMinX(f) - CGRectGetMinX(b)));
     if (s.bottom > 0) s.bottom = MAX(0, s.bottom - (CGRectGetMaxY(b) - CGRectGetMaxY(f)));

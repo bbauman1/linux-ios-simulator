@@ -5162,6 +5162,18 @@ static void TestOlderNames(void) {
   NEAR([inner edgeInsetsForLayoutRegion:margins].left, 0, 0.001);
   inner.preservesSuperviewLayoutMargins = YES;
   CHECK(UIEdgeInsetsEqualToEdgeInsets([inner edgeInsetsForLayoutRegion:margins], UIEdgeInsetsMake(8, 15, 8, 20)));
+  // Margins count the safe area where a view ends up, not where it was before the layout.
+  UIViewController *pc = [UIViewController new];
+  UIView *page = pc.view, *box = [UIView new], *row = [UIView new];
+  page.frame = root.bounds; pc.additionalSafeAreaInsets = UIEdgeInsetsMake(60, 0, 0, 0);
+  [root addSubview:page]; [page addSubview:box]; [box addSubview:row];
+  box.translatesAutoresizingMaskIntoConstraints = row.translatesAutoresizingMaskIntoConstraints = NO;
+  box.layoutMargins = UIEdgeInsetsMake(12, 16, 12, 16);
+  UILayoutGuide *m = box.layoutMarginsGuide;
+  [NSLayoutConstraint activateConstraints:@[ [box.topAnchor constraintEqualToAnchor:page.topAnchor constant:200], [box.leadingAnchor constraintEqualToAnchor:page.leadingAnchor], [box.widthAnchor constraintEqualToConstant:200],
+    [row.topAnchor constraintEqualToAnchor:m.topAnchor], [row.bottomAnchor constraintEqualToAnchor:m.bottomAnchor], [row.leadingAnchor constraintEqualToAnchor:m.leadingAnchor], [row.trailingAnchor constraintEqualToAnchor:m.trailingAnchor], [row.heightAnchor constraintEqualToConstant:20] ]];
+  [page layoutIfNeeded];
+  NEAR(row.frame.origin.y, 12, 0.01); NEAR(box.frame.size.height, 44, 0.01);
 }
 static void TestSliding(void) {
   UIView *root = FreshRoot(), *a = Block(root, 100, 100, 100);

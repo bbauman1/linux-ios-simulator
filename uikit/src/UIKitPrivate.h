@@ -254,6 +254,9 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simSafeAreaChanged;
 @end
 
+@interface UIView (SIMSafeArea)
+- (UIEdgeInsets)simSafeAreaAt:(CGRect)f in:(CGRect)b of:(UIEdgeInsets)s;
+@end
 @interface UIView (SIMLayoutEngine)
 @property(nonatomic, readonly) SIMLayoutState *simLayout;
 - (void)simMarkLayoutDirty;
@@ -261,6 +264,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simApplySolvedFrames;
 - (void)simDropOutsideConstraints;
 @property(nonatomic, readonly) UIEdgeInsets simEffectiveMargins;
+- (UIEdgeInsets)simEffectiveMarginsWithSafeArea:(UIEdgeInsets)s;
 @property(nonatomic, readonly) CGSize simLayoutIntrinsicSize;
 @property(nonatomic, readonly) CGFloat simFirstBaseline;  // from the top
 @property(nonatomic, readonly) CGFloat simLastBaseline;   // from the bottom

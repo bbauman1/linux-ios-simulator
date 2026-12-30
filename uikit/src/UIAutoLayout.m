@@ -67,6 +67,7 @@ static UIView *RootOf(UIView *v) { while (v.superview) v = v.superview; return v
   NSMutableArray<NSMutableData *> *_storage;
   NSHashTable<UIView *> *_named;  // the views that a constraint mentions
   UIView *_root;
+  @public NSMapTable *_margins;  // view -> the margins that this pass goes by
 }
 - (instancetype)initWithRoot:(UIView *)root width:(Expr *)w height:(Expr *)h solver:(SIMSolver *)s {
   if ((self = [super init])) {
@@ -93,6 +94,33 @@ static Box Inset(Box b, UIEdgeInsets i) {
   return b;
 }
 static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.top, -i.left, -i.bottom, -i.right)); }
+- (UIEdgeInsets)marginsOf:(UIView *)v {
+  NSValue *known = [_margins objectForKey:v];
+  if (known) return known.UIEdgeInsetsValue;
+  UIEdgeInsets m = v.simEffectiveMargins;
+  if (!_margins) _margins = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsObjectPointerPersonality valueOptions:NSPointerFunctionsStrongMemory];
+  [_margins setObject:[NSValue valueWithUIEdgeInsets:m] forKey:v];
+  return m;
+}
+- (UIEdgeInsets)solvedSafeAreaOf:(UIView *)v {
+  UIView *p = v.superview;
+  if (v == _root || !p || !v.window) return v.safeAreaInsets;
+  CGRect f = [self frameOf:v], in = [self frameOf:p];
+  // The content of a scroll view is where it is without scrolling.
+  return [v simSafeAreaAt:CGRectOffset(f, -in.origin.x, -in.origin.y) in:(CGRect){p.bounds.origin, in.size} of:[self solvedSafeAreaOf:p]];
+}
+/// Margins go by where a view is, which is known only now. YES if one was wrong, so that another pass is needed.
+- (BOOL)correctMargins {
+  BOOL wrong = NO;
+  for (UIView *v in _margins.keyEnumerator.allObjects) {
+    if (![self solves:v] || !v.insetsLayoutMarginsFromSafeArea) continue;
+    UIEdgeInsets was = [[_margins objectForKey:v] UIEdgeInsetsValue], now = [v simEffectiveMarginsWithSafeArea:[self solvedSafeAreaOf:v]];
+    if (fabs(was.top - now.top) + fabs(was.left - now.left) + fabs(was.bottom - now.bottom) + fabs(was.right - now.right) < 0.01) continue;
+    [_margins setObject:[NSValue valueWithUIEdgeInsets:now] forKey:v];
+    wrong = YES;
+  }
+  return wrong;
+}
 - (Box)box:(id)item {
   Box b;
   NSData *have = [_boxes objectForKey:item];
@@ -103,9 +131,9 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
     switch (g.simKind) {
       case GuidePlain: b = [self freeBox]; break;
       case GuideSafeArea: b = Inset([self box:v], v.safeAreaInsets); break;
-      case GuideMargins: b = Inset([self box:v], v.simEffectiveMargins); break;
+      case GuideMargins: b = Inset([self box:v], [self marginsOf:v]); break;
       case GuideReadable: {
-        UIEdgeInsets i = v.simEffectiveMargins;
+        UIEdgeInsets i = [self marginsOf:v];
         CGFloat more = MAX(0, (v.bounds.size.width - i.left - i.right - SIMReadableWidth()) / 2);
         i.left += more; i.right += more;
         b = Inset([self box:v], i);
@@ -178,7 +206,7 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
       b.x.c += at.x; b.y.c += at.y;
     }
   }
-  if (a >= NSLayoutAttributeLeftMargin && [item isKindOfClass:[UIView class]]) b = Inset(b, ((UIView *)item).simEffectiveMargins);
+  if (a >= NSLayoutAttributeLeftMargin && [item isKindOfClass:[UIView class]]) b = Inset(b, [self marginsOf:item]);
   UIView *v = [item isKindOfClass:[UIView class]] ? item : nil;
   if (flip) switch (a) {
     case NSLayoutAttributeLeading: case NSLayoutAttributeLeadingMargin: return Plus(Constant(0), Plus(b.x, b.w, 1), -1);
@@ -261,8 +289,9 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   r.simLayout->_dirty = YES;
   [r setNeedsLayout];
 }
-- (UIEdgeInsets)simEffectiveMargins {
-  UIEdgeInsets m = self.layoutMargins, s = self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero;
+- (UIEdgeInsets)simEffectiveMargins { return [self simEffectiveMarginsWithSafeArea:self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero]; }
+- (UIEdgeInsets)simEffectiveMarginsWithSafeArea:(UIEdgeInsets)s {
+  UIEdgeInsets m = self.layoutMargins;
   m = UIEdgeInsetsMake(m.top + s.top, m.left + s.left, m.bottom + s.bottom, m.right + s.right);
   UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
   if (!up) return m;
@@ -288,14 +317,17 @@ static void UpdateConstraints(UIView *v) {
   SIMLayoutState *rs = root.simLayoutIfLoaded;
   if (!rs || !rs->_dirty) return;
   UpdateConstraints(root);
-  // Twice when a label that wraps learns its width.
+  NSMapTable *margins = nil;
+  // Twice when a label that wraps learns its width, or a view with margins its place in the safe area.
   for (int round = 0; round < 3; round++) {
     rs->_dirty = NO;
     SIMSolver *solver = SIMSolverCreate();
     Expr w = Constant(root.bounds.size.width), h = Constant(root.bounds.size.height);
     SIMLayoutPass *pass = [[SIMLayoutPass alloc] initWithRoot:root width:&w height:&h solver:solver];
+    pass->_margins = margins;
     NSArray<UIView *> *views = [pass run];
-    BOOL again = NO;
+    BOOL again = [pass correctMargins];
+    margins = pass->_margins;
     for (UIView *v in views)
       if (!v.translatesAutoresizingMaskIntoConstraints) again |= [v simSetLayoutWidth:[pass rectOf:v].size.width];
     if (!again || round == 2)
