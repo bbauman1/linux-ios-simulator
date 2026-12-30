@@ -636,6 +636,7 @@ NSUInteger SIMLayoutStamp;
   if ([d respondsToSelector:@selector(drawLayer:inContext:)]) [d drawLayer:self inContext:c];
 }
 - (void)renderInContext:(CGContextRef)c {
+  [self layoutIfNeeded];  // Apps draw views that were never on screen this way, and rely on their layout.
   [self simDisplayTree];
   SrImage *i = SIMCopyLayerImage(self);
   if (!i) return;

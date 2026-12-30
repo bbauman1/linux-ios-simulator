@@ -3995,6 +3995,7 @@ static void tilted_layers() {
 }
 
 int main() {
+    sr_fonts_prepare();  // the first tests with text wait for it
     ios_font_names();
     display_p3();
     paths();
