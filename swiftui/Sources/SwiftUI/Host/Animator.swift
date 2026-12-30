@@ -22,12 +22,13 @@ import Foundation
             motions = [Motion(delta: [old - new], animation: animation, start: time)]
         }
     }
+    private final class Snapshot { let node: RenderNode; init(_ node: RenderNode) { self.node = node } }
     private struct Record {
         var numbers: [Double], shape: [Int]
         var motions: [Motion] = []
         var presence = Presence()
         /// What a covered node looked like, while it is still moving away.
-        var snapshot: RenderNode?
+        var snapshot: Snapshot?
         var isLeftOut = false
     }
     /// A removed node on its way out, drawn after the sibling it followed.
@@ -70,7 +71,7 @@ import Foundation
                 if let parts = node.covered, !wasCovered {
                     if let current, let old = find(node.id, in: old) {
                         let from = record.presence.value(time)
-                        record.snapshot = present(old, time, applyingPresence: false)
+                        record.snapshot = Snapshot(present(old, time, applyingPresence: false))
                         record.presence.parts = parts
                         record.presence.move(to: 1, from: from, current, time)
                     } else { record.presence = Presence(target: 1, parts: parts) }
@@ -322,7 +323,7 @@ import Foundation
     private func present(_ node: RenderNode, _ time: Double, applyingPresence: Bool = true) -> RenderNode {
         var result = node
         let record = records[node.id]
-        if let snapshot = record?.snapshot { result = snapshot } else {
+        if let snapshot = record?.snapshot { result = snapshot.node } else {
             if let record, !record.motions.isEmpty {
                 var numbers = record.numbers
                 for motion in record.motions {
