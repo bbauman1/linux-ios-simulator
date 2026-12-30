@@ -1,0 +1,173 @@
+#if canImport(CoreTransferable)
+import CoreTransferable
+import Foundation
+import FoundationAdditions
+import UniformTypeIdentifiers
+
+// The app's stand-in for the Files app shows one folder: what `SIM_FILES` names, or the app's own Documents folder.
+
+/// A document that is a plain value.
+public protocol FileDocument: Sendable {
+    typealias ReadConfiguration = FileDocumentReadConfiguration
+    typealias WriteConfiguration = FileDocumentWriteConfiguration
+    static var readableContentTypes: [UTType] { get }
+    static var writableContentTypes: [UTType] { get }
+    init(configuration: ReadConfiguration) throws
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper
+}
+extension FileDocument { public static var writableContentTypes: [UTType] { readableContentTypes } }
+/// A document that is an object. A snapshot of it is written.
+public protocol ReferenceFileDocument: ObservableObject, Sendable {
+    associatedtype Snapshot
+    typealias ReadConfiguration = FileDocumentReadConfiguration
+    typealias WriteConfiguration = FileDocumentWriteConfiguration
+    static var readableContentTypes: [UTType] { get }
+    static var writableContentTypes: [UTType] { get }
+    init(configuration: ReadConfiguration) throws
+    func snapshot(contentType: UTType) throws -> Snapshot
+    func fileWrapper(snapshot: Snapshot, configuration: WriteConfiguration) throws -> FileWrapper
+}
+extension ReferenceFileDocument { public static var writableContentTypes: [UTType] { readableContentTypes } }
+public struct FileDocumentReadConfiguration { public let contentType: UTType, file: FileWrapper }
+public struct FileDocumentWriteConfiguration { public let contentType: UTType, existingFile: FileWrapper? }
+
+/// The name for a new file, with the ending of its type.
+private func fileName(_ name: String?, _ type: UTType) -> String {
+    let name = name.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled"
+    guard let ending = type.preferredFilenameExtension, UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: type) != true else { return name }
+    return name + "." + ending
+}
+private struct FileEntry: Identifiable {
+    let url: URL, isFolder: Bool, size: Int, date: Date?
+    var id: String { url.path }
+    var type: UTType? { isFolder ? .folder : UTType(filenameExtension: url.pathExtension) }
+    var icon: String {
+        guard let type, !isFolder else { return isFolder ? "folder.fill" : "doc" }
+        if type.conforms(to: .image) { return "photo" }
+        if type.conforms(to: .movie) { return "film" }
+        if type.conforms(to: .audio) { return "music.note" }
+        return type.conforms(to: .text) ? "doc.text" : "doc"
+    }
+    static var root: URL {
+        ProcessInfo.processInfo.environment["SIM_FILES"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+    static func all(in folder: URL) -> [FileEntry] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.filter { !$0.hasPrefix(".") }.map { name in
+            let url = folder.appendingPathComponent(name), values = try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path)
+            return FileEntry(url: url, isFolder: values?[.type] as? FileAttributeType == .typeDirectory, size: (values?[.size] as? NSNumber)?.intValue ?? 0, date: values?[.modificationDate] as? Date)
+        }.sorted { $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent) == .orderedAscending }
+    }
+}
+/// What the panel is for. `finish` gets nothing when it is cancelled.
+private struct FilePanel: View {
+    enum Purpose { case open(types: [UTType], isMultiple: Bool), save(name: String), move }
+    let purpose: Purpose, finish: ([URL]?) -> Void
+    var body: some View { NavigationStack { FileFolder(folder: FileEntry.root, title: "On My iPhone", purpose: purpose, finish: finish) } }
+}
+private struct FileFolder: View {
+    let folder: URL, title: String, purpose: FilePanel.Purpose, finish: ([URL]?) -> Void
+    @State private var chosen: Set<String> = []
+    private func isChoice(_ entry: FileEntry) -> Bool {
+        guard case .open(let types, _) = purpose, let type = entry.type else { return false }
+        return types.contains { type.conforms(to: $0) }
+    }
+    private var isMultiple: Bool { if case .open(_, let many) = purpose { return many }; return false }
+    /// Folders that can themselves be picked have a button for it once they are open.
+    private var picksFolders: Bool { if case .open(let types, _) = purpose { return types.contains { UTType.folder.conforms(to: $0) } }; return false }
+    @ViewBuilder private func label(_ entry: FileEntry) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: entry.icon).font(.title2).foregroundStyle(entry.isFolder ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(width: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                if !entry.isFolder {
+                    Text(verbatim: [entry.date.map { DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .none) }, ByteCountFormatter.string(fromByteCount: Int64(entry.size), countStyle: .file)].compactMap { $0 }.joined(separator: " - "))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if chosen.contains(entry.id) { Spacer(); Image(systemName: "checkmark").foregroundStyle(.tint) }
+        }
+    }
+    var body: some View {
+        let entries = FileEntry.all(in: folder)
+        List {
+            if case .save(let name) = purpose { Section { LabeledContent("Name") { Text(verbatim: name) } } }
+            ForEach(entries) { entry in
+                if entry.isFolder {
+                    NavigationLink { FileFolder(folder: entry.url, title: entry.url.lastPathComponent, purpose: purpose, finish: finish) } label: { label(entry) }
+                } else {
+                    Button {
+                        if !isMultiple { finish([entry.url]) } else if chosen.remove(entry.id) == nil { chosen.insert(entry.id) }
+                    } label: { label(entry) }.buttonStyle(.plain).disabled(!isChoice(entry)).opacity(isChoice(entry) ? 1 : 0.4)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .overlay { if entries.isEmpty { ContentUnavailableView("Folder is Empty", systemImage: "folder") } }
+        .navigationTitle(Text(verbatim: title))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish(nil) } }
+            ToolbarItem(placement: .confirmationAction) {
+                switch purpose {
+                case .save(let name): Button("Save") { finish([folder.appendingPathComponent(name)]) }
+                case .move: Button("Move") { finish([folder]) }
+                case .open where isMultiple || picksFolders:
+                    Button("Open") { finish(chosen.isEmpty ? [folder] : chosen.sorted().map { URL(fileURLWithPath: $0) }) }.disabled(chosen.isEmpty && !picksFolders)
+                case .open: EmptyView()
+                }
+            }
+        }
+    }
+}
+extension View {
+    private func filePanel(_ isPresented: Binding<Bool>, _ purpose: FilePanel.Purpose, _ finish: @escaping ([URL]?) -> Void) -> some View {
+        sheet(isPresented: isPresented) { FilePanel(purpose: purpose) { urls in isPresented.wrappedValue = false; finish(urls) } }
+    }
+    public func fileImporter(isPresented: Binding<Bool>, allowedContentTypes: [UTType], allowsMultipleSelection: Bool, onCompletion: @escaping (Result<[URL], any Error>) -> Void, onCancellation: @escaping () -> Void) -> some View {
+        filePanel(isPresented, .open(types: allowedContentTypes, isMultiple: allowsMultipleSelection)) { if let urls = $0 { onCompletion(.success(urls)) } else { onCancellation() } }
+    }
+    public func fileImporter(isPresented: Binding<Bool>, allowedContentTypes: [UTType], allowsMultipleSelection: Bool, onCompletion: @escaping (Result<[URL], any Error>) -> Void) -> some View {
+        fileImporter(isPresented: isPresented, allowedContentTypes: allowedContentTypes, allowsMultipleSelection: allowsMultipleSelection, onCompletion: onCompletion, onCancellation: {})
+    }
+    public func fileImporter(isPresented: Binding<Bool>, allowedContentTypes: [UTType], onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
+        fileImporter(isPresented: isPresented, allowedContentTypes: allowedContentTypes, allowsMultipleSelection: false, onCompletion: { onCompletion($0.map { $0[0] }) }, onCancellation: {})
+    }
+    private func exporter(_ isPresented: Binding<Bool>, _ name: String, _ write: @escaping (URL) async throws -> Void, _ done: @escaping (Result<URL, any Error>) -> Void, _ cancelled: @escaping () -> Void) -> some View {
+        filePanel(isPresented, .save(name: name)) { urls in
+            guard let url = urls?.first else { return cancelled() }
+            Task { @MainActor in
+                do { try await write(url); done(.success(url)) } catch { done(.failure(error)) }
+            }
+        }
+    }
+    public func fileExporter<D: FileDocument>(isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
+        fileExporter(isPresented: isPresented, document: document, contentTypes: [contentType], defaultFilename: defaultFilename, onCompletion: onCompletion, onCancellation: {})
+    }
+    public func fileExporter<D: FileDocument>(isPresented: Binding<Bool>, document: D?, contentTypes: [UTType] = [], defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void, onCancellation: @escaping () -> Void) -> some View {
+        let type = contentTypes.first ?? D.writableContentTypes.first ?? .data
+        let shows = Binding(get: { isPresented.wrappedValue && document != nil }, set: { isPresented.wrappedValue = $0 })
+        return exporter(shows, fileName(defaultFilename, type), { url in
+            guard let document else { return }
+            try document.fileWrapper(configuration: .init(contentType: type, existingFile: try? FileWrapper(url: url))).write(to: url, options: .atomic)
+        }, onCompletion, onCancellation)
+    }
+    public func fileExporter<D: ReferenceFileDocument>(isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil, onCompletion: @escaping (Result<URL, any Error>) -> Void) -> some View {
+        let shows = Binding(get: { isPresented.wrappedValue && document != nil }, set: { isPresented.wrappedValue = $0 })
+        return exporter(shows, fileName(defaultFilename, contentType), { url in
+            guard let document else { return }
+            try document.fileWrapper(snapshot: try document.snapshot(contentType: contentType), configuration: .init(contentType: contentType, existingFile: try? FileWrapper(url: url))).write(to: url, options: .atomic)
+        }, onCompletion, {})
+    }
+    public func fileMover(isPresented: Binding<Bool>, file: URL?, onCompletion: @escaping (Result<URL, any Error>) -> Void, onCancellation: @escaping () -> Void = {}) -> some View {
+        filePanel(Binding(get: { isPresented.wrappedValue && file != nil }, set: { isPresented.wrappedValue = $0 }), .move) { urls in
+            guard let file, let folder = urls?.first else { return onCancellation() }
+            let target = folder.appendingPathComponent(file.lastPathComponent)
+            onCompletion(Result { try FileManager.default.moveItem(at: file, to: target); return target })
+        }
+    }
+    public func fileDialogMessage(_ message: Text?) -> some View { self }
+    public func fileDialogConfirmationLabel(_ label: Text?) -> some View { self }
+    public func fileDialogDefaultDirectory(_ directory: URL?) -> some View { self }
+}
+#endif

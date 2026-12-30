@@ -1,0 +1,12 @@
+{
+  "scenarios": [
+    { "args": ["-page", "0"], "steps": [ { "wait": 0.5 }, { "shot": "bars-and-lines" } ] },
+    { "args": ["-page", "1"], "steps": [ { "wait": 0.5 }, { "shot": "sectors-and-areas" } ] },
+    { "args": ["-page", "2"], "steps": [ { "wait": 0.5 }, { "shot": "points-and-groups" } ] },
+    { "args": ["-page", "3"], "steps": [
+      { "wait": 0.5 }, { "shot": "selection-and-grids" },
+      { "record": "selection" }, { "drag": [70, 170, 300, 170] }, { "wait": 1 }, { "stopRecord": true }
+    ] },
+    { "args": ["-page", "4"], "steps": [ { "wait": 0.5 }, { "shot": "single-bar-and-months" } ] }
+  ]
+}

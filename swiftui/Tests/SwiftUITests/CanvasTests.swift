@@ -2,74 +2,86 @@
 import Foundation
 import Testing
 
-@MainActor struct CanvasTests {
-    /// What a canvas of 100 by 50 draws.
-    private func nodes(_ renderer: @escaping (inout GraphicsContext, CGSize) -> Void) -> [RenderNode] {
-        let recording = GraphicsContext.Recording(), h = host(100, 50, EmptyView())
-        var context = GraphicsContext(bounds: CGRect(x: 0, y: 0, width: 100, height: 50), recording: recording, host: h, environment: EnvironmentValues())
-        renderer(&context, CGSize(width: 100, height: 50))
-        return recording.nodes
+@MainActor @Suite struct CanvasTests {
+    private func drawn<S: View>(_ canvas: Canvas<S>) -> RenderNode {
+        let host = ViewHost(size: CGSize(width: 100, height: 100), rootView: canvas)
+        host.update()
+        func find(_ node: RenderNode) -> RenderNode? { node.accessibility?.isHidden == true ? node : node.children.lazy.compactMap(find).first }
+        return find(host.render())!
     }
-    private let box = Path(CGRect(x: 0, y: 0, width: 10, height: 10))
+    private func all(_ node: RenderNode) -> [RenderNode] { [node] + node.children.flatMap(all) + (node.mask ?? []).flatMap(all) }
+    private let box = Path(CGRect(x: 10, y: 20, width: 30, height: 40))
 
-    @Test func clipsAddUp() {
-        let drawn = nodes { c, _ in
-            c.clip(to: box)
-            c.translateBy(x: 5, y: 0)
-            c.clip(to: box)
-            c.fill(box, with: .color(.red))
-        }
-        #expect(drawn[0].clip?.boundingRect.minX == 5)
-        #expect(drawn[0].children[0].clip?.boundingRect.minX == 0)
+    @Test func pointsOfGradientsFollowTheTransform() {
+        let node = drawn(Canvas { c, _ in
+            c.translateBy(x: 10, y: 0); c.scaleBy(x: 2, y: 2)
+            c.fill(box, with: .linearGradient(Gradient(colors: [.red, .blue]), startPoint: CGPoint(x: 5, y: 0), endPoint: CGPoint(x: 20, y: 0)))
+        }).children[0]
+        guard case .shape(let path, .linear(_, let start, let end), _) = node.content else { Issue.record("no gradient"); return }
+        #expect(path.boundingRect == CGRect(x: 30, y: 40, width: 60, height: 80) && abs(start.x - 0.2) < 0.001 && abs(end.x - 0.5) < 0.001)
     }
-    @Test func theLastFilterComesFirst() {
-        let drawn = nodes { c, _ in
-            c.addFilter(.alphaThreshold(min: 0.5))
-            c.addFilter(.blur(radius: 3))
-            c.fill(box, with: .color(.red))
-        }
-        #expect(drawn[0].colors != nil)
-        #expect(drawn[0].children[0].blurRadius == 3)
+    @Test func stylesCountWithinTheShape() {
+        let node = drawn(Canvas { c, _ in c.fill(box, with: .style(.linearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom))) }).children[0]
+        #expect(node.frame == CGRect(x: 10, y: 20, width: 30, height: 40))
     }
-    @Test func layersStartWithoutFilters() {
-        let drawn = nodes { c, _ in
+    @Test func clipsAddUpAndFiltersRunLastFirst() {
+        let clips = drawn(Canvas { c, _ in
+            c.clip(to: box); c.clip(to: Path(CGRect(x: 20, y: 0, width: 80, height: 100)))
+            #expect(c.clipBoundingRect == CGRect(x: 20, y: 20, width: 20, height: 40))
+            c.fill(box, with: .foreground)
+        }).children[0]
+        #expect(clips.clip != nil && clips.children[0].clip != nil)
+        let filters = drawn(Canvas { c, _ in c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.fill(box, with: .foreground) }).children[0]
+        #expect(filters.colors != nil && filters.blurRadius == 0 && filters.children[0].blurRadius == 3)
+    }
+    @Test func layersStartAfreshAndCopiesKeepTheirState() {
+        let node = drawn(Canvas { c, _ in
             c.opacity = 0.5
-            c.translateBy(x: 10, y: 0)
-            c.addFilter(.blur(radius: 3))
-            c.drawLayer { $0.fill(box, with: .color(.red)); $0.fill(box, with: .color(.blue)) }
-        }
-        #expect(drawn.count == 1 && drawn[0].opacity == 0.5 && drawn[0].blurRadius == 3)
-        let layer = drawn[0].children[0]
-        #expect(layer.children.count == 2 && layer.transforms.isEmpty)
-        #expect(layer.children.allSatisfy { $0.opacity == 1 && $0.blurRadius == 0 && $0.transforms.count == 1 })
+            c.drawLayer { inner in #expect(inner.opacity == 1); inner.opacity = 0.2 }
+            #expect(c.opacity == 0.5)
+            c.clipToLayer(options: .inverse) { $0.fill(box, with: .foreground) }
+            c.fill(box, with: .color(.red))
+        })
+        #expect(node.children.count == 2 && node.children[1].mask?.count == 2 && node.compositing == nil)
+        #expect(drawn(Canvas { c, _ in c.blendMode = .xor; c.fill(box, with: .foreground) }).compositing == .group)
     }
-    @Test func textIsPlacedByItsAnchor() {
-        let drawn = nodes { c, _ in
+    @Test func symbolsAreFoundByTagAndDrawnSeveralTimes() {
+        let node = drawn(Canvas { c, _ in
+            #expect(c.resolveSymbol(id: "a")?.size == CGSize(width: 12, height: 8))
+            for x in 0..<3 { c.draw(c.resolveSymbol(id: "a")!, at: CGPoint(x: x * 20, y: 50), anchor: .topLeading) }
+        } symbols: { Color.red.frame(width: 12, height: 8).tag("a"); Text("B").tag("b") })
+        #expect(node.children.map(\.frame.minX) == [0, 20, 40])
+        let ids = all(node).map(\.id)
+        #expect(Set(ids).count == ids.count)
+    }
+    @Test func textAndTiles() {
+        let node = drawn(Canvas { c, _ in
+            let text = c.resolve(Text("Hello")), size = text.measure(in: CGSize(width: 100, height: 100))
+            #expect(size.width > 0 && text.firstBaseline(in: size) > 0)
+            c.draw(text, at: CGPoint(x: 50, y: 50), anchor: .topLeading)
+            c.fill(Path(CGRect(x: 0, y: 0, width: 60, height: 60)), with: .tiledImage(Image(systemName: "star"), scale: 1))
+        })
+        #expect(node.children[0].frame.origin == CGPoint(x: 50, y: 50))
+        #expect(node.children[1].children.count >= 4 && node.children[1].mask?.count == 1)
+    }
+    @Test func clipsKeepTheTransformTheyWereMadeWith() {
+        let node = drawn(Canvas { c, _ in c.clip(to: box); c.translateBy(x: 5, y: 0); c.clip(to: box); c.fill(box, with: .color(.red)) }).children[0]
+        #expect([node.clip, node.children[0].clip].map { $0?.boundingRect.minX } == [10, 15])
+    }
+    @Test func textFollowsTheTransform() {
+        let node = drawn(Canvas { c, _ in
             c.draw(Text("Four"), at: CGPoint(x: 50, y: 25))
-            c.draw(Text("Four"), at: .zero, anchor: .topLeading)
-            c.translateBy(x: 10, y: 10)
-            c.scaleBy(x: 2, y: 2)
+            c.translateBy(x: 10, y: 10); c.scaleBy(x: 2, y: 2)
             c.draw(Text("Four"), at: CGPoint(x: 5, y: 5), anchor: .topLeading)
-        }
-        #expect(drawn.map(\.frame.origin) == [CGPoint(x: 30, y: 15), .zero, CGPoint(x: 20, y: 20)])
-        #expect(drawn[2].transforms.count == 1)
+        })
+        #expect(node.children[0].frame.midX == 50 && node.children[0].frame.midY == 25)
+        #expect(node.children[1].transforms.count == 1 && node.children[1].children[0].frame.origin == CGPoint(x: 5, y: 5))
     }
     @Test func gradientsRepeat() {
         let gradient = Gradient(colors: [.red, .blue]).resolve(EnvironmentValues())
         let (stops, from, to) = GraphicsContext.GradientOptions.mirror.repeated(gradient, from: -0.5, to: 1.5)
         #expect(from == -1 && to == 2 && stops.count == 6)
         #expect(stops[0].color == gradient[1].color && stops[2].color == gradient[0].color && stops[4].color == gradient[1].color)
-    }
-    @Test func symbolsAreFoundByTag() {
-        var sizes: [CGSize?] = []
-        let h = host(100, 50, Canvas { c, _ in
-            sizes = [c.resolveSymbol(id: 1)?.size, c.resolveSymbol(id: "none")?.size]
-        } symbols: {
-            Color.red.frame(width: 7, height: 8).tag(0)
-            Color.red.frame(width: 9, height: 6).tag(1)
-        })
-        _ = h.render()
-        #expect(sizes == [CGSize(width: 9, height: 6), nil])
     }
     @Test func gridsSitInTheMiddle() {
         let h = host(100, 50, VStack {
