@@ -134,7 +134,8 @@ static int Meet(SIMBody *a, SIMBody *b, Touch *out) {
   return found;
 }
 
-typedef struct { __unsafe_unretained SIMBody *a, *b; V ra, rb, n; double mn, mt, bias, bounce, jn, jt, friction; } Contact;
+typedef struct { __unsafe_unretained SIMBody *a; __unsafe_unretained SIMBody *b;  // a strong one must not live in memory from realloc
+  V ra, rb, n; double mn, mt, bias, bounce, jn, jt, friction; } Contact;
 static void Impulse(SIMBody *b, V r, V j) { b->v = Add(b->v, Mul(j, b->im)); b->w += b->ii * Cross(r, j); }
 static V SpeedAt(SIMBody *b, V r) { return Add(b->v, Mk(-b->w * r.y, b->w * r.x)); }
 
