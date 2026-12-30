@@ -3991,6 +3991,19 @@ static void TestAppearing(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(done && !x.view.superview && y.view.superview == box.view);
   LIFE(@"x leaves -", @"y will in", @"y is in", @"x left -", @"y did in");
+  // Measured on iOS 27.2: a container without child controllers that says it itself is the only one who does. If nobody does, UIKit does.
+  LifePage *h = Life(@"h"), *k = Life(@"k"), *kid = Life(@"kid");
+  [k addChildViewController:kid]; [k.view addSubview:kid.view];
+  [h viewWillAppear:NO]; [box.view addSubview:h.view]; [h viewDidAppear:NO]; SIMHostAdvance(0.1);
+  LIFE(@"h will -", @"h did -");
+  [h.view removeFromSuperview]; SIMHostAdvance(0.1);
+  LIFE(@"h leaves -", @"h left -");
+  [k viewWillAppear:NO]; [box.view addSubview:k.view]; [k viewDidAppear:NO]; SIMHostAdvance(0.1);
+  LIFE(@"k will -", @"kid will in", @"k did -", @"kid is in", @"kid did in");
+  [k.view removeFromSuperview]; SIMHostAdvance(0.1); [gLife removeAllObjects];
+  [box.view addSubview:h.view]; SIMHostAdvance(0.1);
+  LIFE(@"h will -", @"h is -", @"h did -");
+  [h.view removeFromSuperview]; SIMHostAdvance(0.1); [gLife removeAllObjects];
   // Trait changes.
   __block int told = 0;
   id r = [box registerForTraitChanges:@[ [UITraitUserInterfaceStyle class] ] withHandler:^(LifePage *me, UITraitCollection *old) { told++; CHECK(me == box && old.userInterfaceStyle != me.traitCollection.userInterfaceStyle); }];
