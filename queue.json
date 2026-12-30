@@ -48,6 +48,13 @@
    "sha": "1fff2dbc78dc0511488bee70d427308fae186fca",
    "title": "Work out shadows only where they show",
    "since": 1798613957.508681
+  },
+  {
+   "pr": 282,
+   "branch": "telegram/background-drawing",
+   "sha": "fdbfcb2b7aa5d0b885bc41a406abd8b175f49afe",
+   "title": "Give each thread its own drawing state, and fix what a large app found",
+   "since": 1798613987.9712608
   }
  ],
  "refused": {},
