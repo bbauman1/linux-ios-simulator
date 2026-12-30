@@ -20,6 +20,13 @@
    "sha": "20348c41043d787f3b5e877ef9e3b2dfe6d0ed6e",
    "title": "Draw resting pictures exactly, and keep resizable ones between frames",
    "since": 1798607952.888596
+  },
+  {
+   "pr": 262,
+   "branch": "glass/bottom-bar",
+   "sha": "27444651c42e34f3aff07d7c69a4962224123175",
+   "title": "Faster glass keyboard, sheets and title bar blur",
+   "since": 1798608159.8790684
   }
  ],
  "refused": {},
