@@ -62,6 +62,7 @@ NSString *SIMFirstText(UIView *v) {
 #pragma mark Switch
 
 @implementation UISwitch { UIView *_track; _UILensHandle *_knob; }
+- (UISwitchStyle)style { return UISwitchStyleSliding; }
 - (CGSize)simSize { return Now() ? CGSizeMake(63, 28) : CGSizeMake(51, 31); }
 - (instancetype)initWithFrame:(CGRect)f {
   CGSize s = [self simSize];
@@ -410,6 +411,7 @@ NSString *SIMFirstText(UIView *v) {
 @interface UISegment : UIView
 @property(nonatomic) CGFloat width;  // 0 shares what is left
 @property(nonatomic) CGSize shift;
+@property(nonatomic) UIOffset move;  // from the kind of segment
 @property(nonatomic, weak) UISegmentedControl *owner;
 @property(nonatomic) UILabel *label;
 @property(nonatomic) UIImageView *image;
@@ -423,6 +425,7 @@ NSString *SIMFirstText(UIView *v) {
   CGFloat k = UIScreen.mainScreen.scale, w = MIN(s.width, b.width);
   _label.frame = CGRectMake(round((b.width - w) / 2 * k) / k, round((b.height - s.height) / 2 * k) / k, w, s.height);
   _image.frame = self.bounds;
+  if (_move.horizontal || _move.vertical) { _label.frame = CGRectOffset(_label.frame, _move.horizontal, _move.vertical); _image.frame = CGRectOffset(_image.frame, _move.horizontal, _move.vertical); }
   if (_shift.width || _shift.height) { _label.frame = CGRectOffset(_label.frame, _shift.width, _shift.height); _image.frame = CGRectOffset(_image.frame, _shift.width, _shift.height); }
 }
 - (void)simUpdate {
@@ -440,7 +443,7 @@ NSString *SIMFirstText(UIView *v) {
 - (NSString *)accessibilityValue { return _on ? @"1" : @"0"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
-@implementation UISegmentedControl { NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; _UILensHandle *_pill; NSInteger _pressed; CGFloat _dragFrom, _dragged, _grabbed; BOOL _dragging; NSMutableDictionary *_attributes, *_backs; UIImageView *_back, *_front; BOOL _noLines; }
+@implementation UISegmentedControl { UIOffset _moves[5]; NSMutableDictionary<NSNumber *, UIImage *> *_dividers; NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; _UILensHandle *_pill; NSInteger _pressed; CGFloat _dragFrom, _dragged, _grabbed; BOOL _dragging; NSMutableDictionary *_attributes, *_backs; UIImageView *_back, *_front; BOOL _noLines; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _segments = [NSMutableArray new]; _lines = [NSMutableArray new];
@@ -573,7 +576,15 @@ NSString *SIMFirstText(UIView *v) {
   [self setNeedsLayout];
 }
 - (UIImage *)backgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return _backs[@(s)]; }
-- (void)setDividerImage:(UIImage *)m forLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r barMetrics:(UIBarMetrics)metrics { _noLines = m && m.size.width * m.size.height <= 1; [self setNeedsLayout]; }
+- (void)setContentPositionAdjustment:(UIOffset)o forSegmentType:(UISegmentedControlSegment)t barMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault && t >= 0 && t < 5) { _moves[t] = o; [self setNeedsLayout]; } }
+- (UIOffset)contentPositionAdjustmentForSegmentType:(UISegmentedControlSegment)t barMetrics:(UIBarMetrics)m { return t >= 0 && t < 5 ? _moves[t] : UIOffsetZero; }
+- (UIOffset)simMoveOf:(NSUInteger)i {
+  NSUInteger n = _segments.count;
+  UIOffset o = _moves[n == 1 ? UISegmentedControlSegmentAlone : i == 0 ? UISegmentedControlSegmentLeft : i == n - 1 ? UISegmentedControlSegmentRight : UISegmentedControlSegmentCenter];
+  return o.horizontal || o.vertical ? o : _moves[UISegmentedControlSegmentAny];
+}
+- (UIImage *)dividerImageForLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r barMetrics:(UIBarMetrics)m { return _dividers[@(l << 16 | r)]; }
+- (void)setDividerImage:(UIImage *)m forLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r barMetrics:(UIBarMetrics)metrics { if (!_dividers) _dividers = [NSMutableDictionary new]; _dividers[@(l << 16 | r)] = m; _noLines = m && m.size.width * m.size.height <= 1; [self setNeedsLayout]; }
 - (NSString *)titleForSegmentAtIndex:(NSUInteger)i { return _segments[i].label.text; }
 - (void)setEnabled:(BOOL)e { [super setEnabled:e]; self.alpha = e ? 1 : 0.5; }
 - (void)setEnabled:(BOOL)e forSegmentAtIndex:(NSUInteger)i { _segments[i].off = !e; [_segments[i] simUpdate]; }
@@ -614,6 +625,8 @@ NSString *SIMFirstText(UIView *v) {
     UISegment *s = _segments[i];
     CGRect r = [self simRect:i];
     s.frame = r;
+    UIOffset move = [self simMoveOf:i];
+    if (!UIOffsetEqualToOffset(move, s.move)) { s.move = move; [s setNeedsLayout]; }
     BOOL on = i == _selectedSegmentIndex;
     if (on != s.on) { s.on = on; [s simUpdate]; }
     if (i == 0) continue;

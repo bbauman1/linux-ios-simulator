@@ -297,7 +297,7 @@ extension EnvironmentValues {
     /// Whether the column lies over the last one, on a material that its content leaves in sight.
     var columnFloats: Bool { get { self[ColumnFloatsKey.self] } set { self[ColumnFloatsKey.self] = newValue } }
     /// Whether the window is as large as an iPad's, where sheets are cards and popovers are bubbles.
-    var isWideWindow: Bool { get { self[WideWindowKey.self] ?? (horizontalSizeClass == .regular && verticalSizeClass == .regular) } set { self[WideWindowKey.self] = newValue } }
+    @_spi(Host) public var isWideWindow: Bool { get { self[WideWindowKey.self] ?? (horizontalSizeClass == .regular && verticalSizeClass == .regular) } set { self[WideWindowKey.self] = newValue } }
 }
 
 // MARK: - Inspector

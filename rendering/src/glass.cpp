@@ -28,7 +28,7 @@
 
 namespace {
 constexpr float kWideSigma = 15, kWideCell = 4;  // points
-// Large dark glass also takes some of its tone from far around: this much of a very wide blur. Its other blur is a little narrower.
+// Large glass also takes some of its tone from far around: this much of a very wide blur. Its other blur is a little narrower.
 constexpr float kFarWeight = 0.2f, kFarSigma = 50, kFarNear = 12;
 
 // Colour response of regular glass, for shapes 44, 62 and 160 or more points across.
@@ -36,14 +36,17 @@ constexpr float kFarWeight = 0.2f, kFarSigma = 50, kFarNear = 12;
 constexpr float kResponse[2][3][11] = {
     {{0.5227f, -0.0884f, -0.3692f, -0.0543f, -0.0398f, 0.1054f, 0.1375f, 0.8236f, 0.3763f, 0.1946f, -0.6184f},
      {0.5242f, 0.0071f, -0.4842f, -0.1036f, 0.0977f, 0.0422f, 0.0420f, 0.9368f, 0.3799f, -0.0029f, -0.4477f},
-     {0.5344f, -0.1465f, -0.0193f, -0.1712f, -0.3413f, 0.4203f, 0.1209f, 0.6513f, 0.2231f, 0.1352f, -0.4148f}},
+     {}},  // see kLarge
     {{0.1299f, -0.2971f, -0.0163f, 0.0864f, -0.3156f, 0.0300f, 0.6095f, 0.7015f, -0.4521f, -0.1819f, 0.4321f},
      {0.1298f, -0.2202f, -0.0791f, 0.0576f, -0.2568f, -0.0153f, 0.5779f, 0.7221f, -0.4234f, -0.1815f, 0.4150f},
-     {}}};  // see kDeep
-// Large dark glass: a curve of the luminance of W, and the colour of W on top, weaker where W is bright. Fitted to uniform grays,
-// the pages of glass-probe and the stripes of test-apps/14-glass-swiftui (-page glass-menus).
+     {}}};  // see kLarge
+// Large glass: a curve of the luminance of W, and the colour of W on top, weaker where W is bright. Fitted to uniform grays,
+// the pages of glass-probe and test-apps/14-glass-swiftui (-page glass-menus and tinted). Dark, light, and light frosted.
 // out = 1, b, bb, bbb, W - b, b (W - b), bb (W - b), a, ab, aa, S, b S
-constexpr float kDeep[12] = {0.1299f, 0.7324f, -0.1744f, -0.1939f, 1.2587f, -0.5670f, -0.1765f, 0.0518f, -0.1224f, -0.0194f, 0.0585f, 0.0041f};
+constexpr float kLarge[3][12] = {
+    {0.1299f, 0.7324f, -0.1744f, -0.1939f, 1.2587f, -0.5670f, -0.1765f, 0.0518f, -0.1224f, -0.0194f, 0.0585f, 0.0041f},
+    {0.5299f, 0.4838f, 0.2065f, -0.2478f, 0.9864f, -0.0265f, -0.1668f, 0.0015f, 0.0601f, 0, 0.0028f, -0.0458f},
+    {0.5339f, 0.4734f, 0.1577f, -0.1718f, 1.0834f, -0.0969f, -0.0486f, 0, 0, 0, 0, 0}};
 // The fit holds while S is this close to W, as it is on either side of an edge. Text differs more, and Apple's glass shows it
 // hardly stronger than that; past it the fit would turn back and make black letters white.
 constexpr float kFarthest = 0.5f;
@@ -761,7 +764,8 @@ SR_CLONES void frost(const float *w, int stride, uint32_t *out) {
 // the glass below is limited to what a screen can show.
 struct Shade {
     float k[11];
-    float deep;      // how much of kDeep there is in it
+    float deep;      // how much of `large` there is in it
+    const float *large;  // a row of kLarge
     float plain[5];  // see kPlain
     float glare;     // how much more rim light there is over a bright backdrop, on clear glass
     float edge[3];   // the rim light of other glass: strength, how much of it bright glass loses, and how vivid it is
@@ -781,7 +785,7 @@ SR_CLONES void response(const Shade &f, const float *w, float *out, int n, int s
         }
     }
     if (f.deep > 0) {
-        const float t = f.deep, rest = 1 - t, *k = kDeep;
+        const float t = f.deep, rest = 1 - t, *k = f.large;
         for (int c = 0; c < 3; c++) for (int i = 0; i < n; i++) {
             const float b = out[6 * stride + i], v = w[c * stride + i] - b;
             const float own = k[0] + b * (k[1] + b * (k[2] + b * k[3])) + v * (k[4] + b * (k[5] + b * k[6]));
@@ -789,7 +793,7 @@ SR_CLONES void response(const Shade &f, const float *w, float *out, int n, int s
             out[(3 + c) * stride + i] = rest * out[(3 + c) * stride + i] + t * (k[10] + b * k[11]);
         }
     }
-    const float lift = mix(ka, kDeep[7], f.deep), lift_b = mix(kab, kDeep[8], f.deep);
+    const float lift = mix(ka, f.large[7], f.deep), lift_b = mix(kab, f.large[8], f.deep);
     for (int i = 0; i < n; i++) {
         const float b = out[6 * stride + i];
         out[6 * stride + i] = lift + lift_b * b;
@@ -1033,7 +1037,8 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     float size = 0;
     for (auto &s : d.shapes) size = std::max(size, std::min(s.rect.width(), s.rect.height()) / style.scale);
     // Dark glass takes the tone of large glass much earlier than light glass: 80 points are half way in the "merge" page.
-    const float big = style.dark && style.tint.fA == 0 ? unit((size - 62) / 46) : largeness(size);
+    // Light menus have the tone of large glass at 104 points, and smaller ones weren't measured.
+    const float big = style.dark ? (style.tint.fA == 0 ? unit((size - 62) / 46) : largeness(size)) : style.kind == SR_GLASS_FROSTED ? 1 : largeness(size);
     const bool keyboard = style.kind == SR_GLASS_KEYBOARD, clear = style.kind == SR_GLASS_CLEAR || keyboard;
     if (clear) {  // a sigma of about 1.1 points, or 1.8
         halve(back, d.half);
@@ -1046,7 +1051,7 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     } else {
         // The lens only reads inwards.
         if (style.kind != SR_GLASS_FROSTED) soften(back, d.map.box.makeOffset(-d.source.fLeft, -d.source.fTop).makeOutset(2, 2), d.soft);
-        widen(back, style.scale, style.dark ? big : 0, d.wide);
+        widen(back, style.scale, big, d.wide);
         // Where the knots fall between the cells.
         const int w = d.map.box.width(), n = w / kKnot + 1, next = d.wide.w > 1;
         d.knots = n;
@@ -1074,15 +1079,20 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     // Tinted glass keeps the tint's hue; the backdrop only moves its brightness. Dark glass mixes in some light gray, light glass
     // makes the tint a little stronger. Measured with blue, green, yellow, orange and pink. Clear glass has the bare tint over white.
     const float gray = 0.2126f * tint[0] + 0.7152f * tint[1] + 0.0722f * tint[2];
+    const float colorless = 1 - unit((std::max({tint[0], tint[1], tint[2]}) - std::min({tint[0], tint[1], tint[2]})) / 0.15f);
     for (int i = 0; i < 3; i++) {
         f.tint_base[i] = clear ? tint[i] * 0.808f : style.dark ? tint[i] : tint[i] * 0.772f + 0.065f * (tint[i] - gray);
         f.tint_gain[i] = clear ? tint[i] * 0.192f : style.dark ? 0.118f - 0.142f * tint[i] : tint[i] * 0.198f;
+        // White tints shine a little brighter than white, and the backdrop doesn't move white or black ones. Measured with white
+        // and black (-page tinted); that it ends at nearly gray tints is a guess.
+        if (!clear) f.tint_base[i] = mix(f.tint_base[i], tint[i] * 1.08f, colorless), f.tint_gain[i] *= 1 - colorless;
     }
     auto &table = kResponse[style.dark ? 1 : 0];
-    f.deep = style.dark ? big : 0;
+    f.deep = big;
+    f.large = kLarge[style.dark ? 0 : f.frosted ? 2 : 1];
     for (int i = 0; i < 11; i++)
-        f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : style.dark ? table[1][i] : mix(table[1][i], table[2][i], big);
-    f.k[3] = mix(f.k[3], kDeep[9], f.deep);
+        f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : table[1][i];
+    f.k[3] = mix(f.k[3], f.large[9], f.deep);
     f.k[8] *= 1 - f.deep;
     return f;
 }

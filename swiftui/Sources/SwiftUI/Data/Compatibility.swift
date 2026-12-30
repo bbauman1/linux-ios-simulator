@@ -52,7 +52,7 @@ extension NavigationViewStyle where Self == StackNavigationViewStyle { public st
 extension NavigationViewStyle where Self == ColumnNavigationViewStyle { public static var columns: Self { .init() } }
 extension View {
     /// A phone always shows one column.
-    nonisolated public func navigationViewStyle<S: NavigationViewStyle>(_ style: S) -> some View { self }
+    nonisolated public func navigationViewStyle<S: NavigationViewStyle>(_ style: S) -> some View { environment(\.navigationViewIsStack, style is StackNavigationViewStyle) }
     nonisolated public func navigationBarTitle(_ title: Text) -> some View { navigationTitle(title) }
     nonisolated public func navigationBarTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(title) }
     @_disfavoredOverload nonisolated public func navigationBarTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(title) }

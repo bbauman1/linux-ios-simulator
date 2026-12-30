@@ -565,6 +565,8 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   for (UIView *v in @[ ViewOf(c.firstItem) ?: self, ViewOf(c.secondItem) ?: self ]) v.simLayout->_used = YES;
   [self simMarkLayoutDirty];
 }
+- (BOOL)hasAmbiguousLayout { return NO; }
+- (void)exerciseAmbiguityInLayout {}
 - (NSArray *)constraintsAffectingLayoutForAxis:(UILayoutConstraintAxis)axis {
   NSMutableArray *found = [NSMutableArray new];
   for (UIView *v = self; v; v = v.superview) for (NSLayoutConstraint *c in v.constraints) {

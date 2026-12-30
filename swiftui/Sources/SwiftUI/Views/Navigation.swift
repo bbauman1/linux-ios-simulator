@@ -95,6 +95,11 @@ struct BarContent {
     var scheme: ColorScheme?, bottomScheme: ColorScheme?
     /// On an iPad with iOS 18 the field is in the bar, beside the buttons.
     func hasInlineSearch(isPad: Bool, _ sizeClass: UserInterfaceSizeClass?) -> Bool { isPad && sizeClass == .regular && search.map { !$0.placement.isDrawer } == true }
+    /// Nothing asks for a bar. The first screen then has none, and its content starts below the status bar.
+    var hasNothing: Bool {
+        title == nil && mode == .automatic && search == nil && scopes == nil && titleMenu == nil && background == nil && backgroundVisibility == .automatic
+            && items.allSatisfy { $0.placement.side == .bottom }
+    }
     func showsLargeTitle(isRoot: Bool) -> Bool { title?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
@@ -336,6 +341,7 @@ public struct NavigationStack<Data, Root: View>: View {
                     bar.set(content, transaction: .current)
                     title.hasFixedSearch.set(content.search?.placement.isAlwaysShown == true, transaction: .current)
                     title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) && (!isWide || sizeClass != .regular || $0.placement.isDrawer) } == true, transaction: .current)
+                    title.hasNoBar.set(previous == nil && leave == nil && !isWide && $0.hasNothing && content.search == nil, transaction: .current)
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil) && !hasSmallTitles, transaction: .current)
                 }
                 // Outside of what is observed, since the list has settings for the bar of its own.
@@ -344,6 +350,7 @@ public struct NavigationStack<Data, Root: View>: View {
             if !fillsTabBar { FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1) }
             BottomBar(bar: bar, title: title).zIndex(1)
         }
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
         .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat))
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
@@ -444,7 +451,7 @@ struct SearchRow: View {
 /// Connects a screen's bar with the scroll view under it, whose movement hides a large title.
 @MainActor final class TitleCollapse {
     static let height: CGFloat = 52, searchHeight: CGFloat = 54
-    let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false)
+    let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false), hasNoBar = StateLocation(false)
     /// The search in the field of this screen, for `dismissSearch`.
     var search: SearchContent?
     /// Where the content starts in the window. Set while placing the screen.
@@ -502,7 +509,9 @@ private struct NavigationBarHost: View {
     var body: some View {
         let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
         let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), TitleCollapse.searchHeight) : 0, floats = content.search.map(floats) ?? false
-        if !content.isHidden, !(floats && isSearching) {
+        if previous == nil, !isWide, content.hasNothing {
+            // Nothing to show.
+        } else if !content.isHidden, !(floats && isSearching) {
             let isSoft = usesGlass && (content.hasSoftEdge ?? softEdges.contains(.top))
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
@@ -521,14 +530,22 @@ private struct NavigationBarHost: View {
         }
     }
 }
-/// The older form. Its views are columns, and a phone shows only the first until a link opens another.
+/// The older form. Its views are columns: beside each other in a wide window, unless the app asks for `.stack`. Then the last one is empty until a
+/// link opens something there, also if the app has only one view. A phone shows only the first until a link opens another.
 public struct NavigationView<Content: View>: View {
     private let content: Content
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.navigationViewIsStack) private var isStack
     public var body: some View {
-        NavigationStack { if let columns = content as? any ColumnsOfViews, let first = columns.views.first { AnyView(first) } else { content } }
+        let views = (content as? any ColumnsOfViews)?.views.map { AnyView($0) } ?? [AnyView(content)]
+        if sizeClass == .regular, !isStack {
+            SplitColumns(sidebar: views[0], content: views.count > 2 ? views[1] : nil, detail: views.count > 1 ? views[min(views.count, 3) - 1] : AnyView(EmptyView()), visibility: nil)
+        } else { NavigationStack { views.first } }
     }
 }
+private struct NavigationViewIsStackKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var navigationViewIsStack: Bool { get { self[NavigationViewIsStackKey.self] } set { self[NavigationViewIsStackKey.self] = newValue } } }
 private protocol ColumnsOfViews { var views: [any View] { get } }
 extension TupleView: ColumnsOfViews {}
 
@@ -713,7 +730,7 @@ struct NavigationBar: View {
             if let content = bar.search, !floats, !hasInlineSearch, fold < TitleCollapse.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
-                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, TitleCollapse.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
+                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, TitleCollapse.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
@@ -852,8 +869,10 @@ public struct NavigationLink<Label: View, Destination: View>: View {
                 HStack {
                     ForEach(children) { $0 }
                     Spacer()
-                    if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
+                    if rowBadge == nil, let badge = children.lazy.compactMap(\.traits.list.badge).first { badge }
                     if arrow != .hidden, column != .sidebar || usesGlass { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
+                    // A badge of the link itself is after the arrow.
+                    if let rowBadge { rowBadge.padding(.leading, 2 + 2 / 3) }
                 }
             }
             .contentShape(Rectangle())
@@ -909,8 +928,9 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.cardRadius) private var cardRadius
     @Environment(\.cardFoot) private var cardFoot
+    @Environment(\.isWideWindow) private var isWide
     var body: some View {
-        let holdsPreview = presented.contains { $0.anchor?.style == .preview }
+        let holdsPreview = presented.contains { $0.anchor?.style == .preview }, isPlain = usesGlass || isWide
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
@@ -923,10 +943,10 @@ struct PresentationRoot<Content: View>: View {
                 }
                 .testCovered(!presented.isEmpty)
                 .effect {
-                    // The screen behind a held view sinks back.
-                    let scale: CGFloat = holdsPreview && !usesGlass ? 0.955 : 1
+                    // The screen behind a held view sinks back. On iOS 27 and in a wide window it only gets darker.
+                    let scale: CGFloat = holdsPreview && !isPlain ? 0.955 : 1
                     $0.transforms = [.scale(x: scale, y: scale, anchor: .center)]
-                    $0.blurRadius = holdsPreview && !usesGlass ? 10 : 0
+                    $0.blurRadius = holdsPreview && !isPlain ? 10 : 0
                 }
                 .modifyItems { [isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
                 .observePreference(PresentationKey.self) { new in
@@ -940,7 +960,7 @@ struct PresentationRoot<Content: View>: View {
                 .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
                 .environment(\.cardRadius, nil)
             // Behind a held view.
-            if holdsPreview { (usesGlass ? Color.black.opacity(scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+            if holdsPreview { (isPlain ? Color.black.opacity(scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
             ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
                 // The status bar goes by what is behind a sheet.
