@@ -280,7 +280,12 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if (self.simFaint && (!self.enabled || !c.baseForegroundColor)) return UIColor.tertiaryLabelColor;
   if (c.baseForegroundColor) return c.baseForegroundColor;
   if (c.simLook == GlassLook || c.simLook == GlassClear) return UIColor.labelColor;
-  if (c.simLook > GlassLook) return UIColor.whiteColor;
+  if (c.simLook > GlassLook) {
+    // White, or black on a bright accent such as yellow. Measured on iOS 27.2 with blue, green, orange, pink and yellow.
+    CGFloat r = 0, g = 0, b = 0;
+    [[c.baseBackgroundColor ?: self.simAccent resolvedColorWithTraitCollection:self.traitCollection] getRed:&r green:&g blue:&b alpha:NULL];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.7 ? UIColor.blackColor : UIColor.whiteColor;
+  }
   return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : c.simLook == Gray && SIMSystemVersion() >= 26 ? UIColor.labelColor : self.simAccent;
 }
 - (UIColor *)simFill {
@@ -321,7 +326,9 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     if (_glass.kind != kind) { [_glass removeFromSuperview]; _glass = nil; }
     if (!_glass) { _glass = [[SIMGlassView alloc] initWithKind:kind]; [self insertSubview:_glass atIndex:0]; }
     BOOL prominent = c.simLook == GlassProminent || c.simLook == GlassClearProminent;
-    _glass.glassTint = !self.enabled ? nil : c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
+    // A disabled prominent button is a little grayer than plain glass. Measured on iOS 27.2.
+    UIColor *off = !prominent ? nil : self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.57 alpha:0.25] : [UIColor colorWithWhite:0.63 alpha:0.3];
+    _glass.glassTint = !self.enabled ? off : c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
   }
   UIBackgroundConfiguration *b = c.background;
   UIView *custom = b.simContent;

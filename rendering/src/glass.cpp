@@ -44,8 +44,8 @@ constexpr float kPlain[3][5] = {{0.1248f, 0.1248f, 0.1248f, 0.9561f, 1.0605f}, {
 // Light added at the rim where it faces up or down, by depth in thirds of a point, 0...255.
 constexpr int kRimSteps = 22;
 constexpr float kRim[5][kRimSteps] = {
-    {6, 32, 22, 10, 8, 7, 6.5f, 5.5f, 5, 4.6f, 4.2f, 3.8f, 3.4f, 3, 2.6f, 2.2f, 1.8f, 1.4f, 1, 0.6f, 0.3f, 0},   // regular, light
-    {30, 38, 25, 11, 9, 8, 6.5f, 5.5f, 5, 4.5f, 4, 3.6f, 3.2f, 2.8f, 2.4f, 2, 1.6f, 1.2f, 0.9f, 0.6f, 0.3f, 0},  // regular, dark
+    {29, 32, 22, 10, 8, 7, 6.5f, 5.5f, 5, 4.6f, 4.2f, 3.8f, 3.4f, 3, 2.6f, 2.2f, 1.8f, 1.4f, 1, 0.6f, 0.3f, 0},   // regular, light
+    {37, 38, 25, 11, 9, 8, 6.5f, 5.5f, 5, 4.5f, 4, 3.6f, 3.2f, 2.8f, 2.4f, 2, 1.6f, 1.2f, 0.9f, 0.6f, 0.3f, 0},  // regular, dark
     {53, 74, 50, 20, 16, 13, 11, 9, 8, 7, 6.2f, 5.5f, 4.8f, 4.1f, 3.5f, 3, 2.4f, 1.8f, 1.3f, 0.8f, 0.4f, 0},     // clear, on black
     {4, 17, 14, 9, 4, 2.5f, 2, 2, 2, 1.8f, 1.5f, 1.4f, 1.2f, 1, 1, 0.8f, 0.8f, 0.6f, 0.4f, 0.2f, 0, 0},              // keyboard, light
     {30, 30, 20, 6, 4, 3.6f, 3.2f, 2.8f, 2.4f, 2, 1.8f, 1.5f, 1.2f, 1, 1, 0.8f, 0.6f, 0.5f, 0.3f, 0.2f, 0, 0}};      // keyboard, dark
@@ -293,11 +293,13 @@ struct Optics {
     const Curve *rim;  // by depth, 0...7 points
     float per_px;      // points per pixel
     float top;         // strength of the outline where it faces up or down
+    float inset;       // how much of a pixel on the edge stays uncovered
+    bool sinks;        // the outline also darkens the pixel inside
 };
 SR_CLONES void bevel(const Field &f, const Optics &o, int16_t *__restrict sx, int16_t *__restrict sy, uint8_t *__restrict rim, uint8_t *__restrict cover, uint8_t *__restrict ink) {
     alignas(64) float light[kRun];
     for (int i = 0; i < kRun; i++) {
-        float in = std::min(std::max(f.d[i] + 0.5f, 0.f), 1.f), depth = std::max(f.d[i], 0.f), up = std::fabs(f.ny[i]);
+        float in = std::min(std::max(f.d[i] + 0.5f - o.inset, 0.f), 1.f), depth = std::max(f.d[i], 0.f), up = std::fabs(f.ny[i]);
         // A lens with a circular bevel `zone` wide.
         float t = std::max(1 - depth / f.zone[i], 0.f), shift = f.bend[i] * (1 - std::sqrt(std::max(1 - t * t, 0.f)));
         shift = in > 0 ? shift : 0.f;
@@ -309,7 +311,9 @@ SR_CLONES void bevel(const Field &f, const Optics &o, int16_t *__restrict sx, in
         // Outside: 1 over the first third of a point, 0.5 over the second. Strongest where it faces sideways.
         float out = std::max(-f.d[i], 0.f) * o.per_px * 3, line = std::max(std::min(1.25f - 0.5f * out, 1.f), 0.f);
         float facing = std::min(up * std::sqrt(std::sqrt(up)) * (1.12f - 0.12f * up), 1.f);
-        ink[i] = (uint8_t)(int)((in < 1 ? line * (0.6f + (o.top - 0.6f) * facing) : 0.f) * 255 + 0.5f);
+        // On light glass it also reaches the first pixel inside, see shade().
+        const float first = o.top > 0 && o.sinks ? std::min(std::max(std::min(f.d[i] - 0.2f, 1.2f - f.d[i]) * (1 / 0.3f), 0.f), 1.f) : 0.f, soft = line * (0.6f + (o.top - 0.6f) * facing);
+        ink[i] = (uint8_t)(int)((in < 1 ? soft + (1 - soft) * first : first) * 255 + 0.5f);
     }
     for (int i = 0; i < kRun; i++) {
         float at = std::min(std::max(f.d[i] * o.per_px * (1 / 7.f), 0.f), 1.f) * Curve::N;
@@ -389,7 +393,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     m.dim.resize(m.tx.size());
     m.rows.assign((size_t)h, {w, 0, 0, 0, 0, 0});
     static const Curve lens_rim([](float u) { float d = std::fabs(u * 7 - 1.25f); return 0.055f * unit(1.8f - 1.8f * d); });
-    const Optics o{&(lens ? lens_rim : rims[clear ? 2 : (keyboard ? 3 : 0) + (st.dark ? 1 : 0)]), 1 / px, lens ? 0.22f : clear || st.dark ? 0.f : 0.19f};
+    const Optics o{&(lens ? lens_rim : rims[clear ? 2 : (keyboard ? 3 : 0) + (st.dark ? 1 : 0)]), 1 / px, lens ? 0.22f : clear || st.dark ? 0.f : 0.19f, clear || keyboard ? 0.f : st.dark ? 0.15f : 0.f, !clear && !keyboard && !st.dark};
     const float pr = std::max(p[0].r, p[0].r2), px_r = p[0].reach > 1 ? p[0].reach * p[0].hy : pr;  // how far the corners reach down and along
     in_bands(h, 4 * w, [&, from = same_from, to = same_to](int first, int last) { for (int y = first; y < last; y++) {
         Map::Row &r = m.rows[(size_t)y];
@@ -653,37 +657,43 @@ SR_CLONES void frost(const float *w, int stride, uint32_t *out) {
 
 // The colour response. For regular glass, everything that depends on W is worked out at every eighth pixel, as
 //   out[c] = base[c] + a (lift[c] + kaa a) + S[c] (gain[c] + kss S[c])
-// where a is the luminance of S.
+// where a is the luminance of S. The tint comes on top: T[c] = tint_base[c] + tint_gain[c] (0.65 luminance of W + 0.35 a), after
+// the glass below is limited to what a screen can show.
 struct Shade {
     float k[11];
     float plain[5];  // see kPlain
-    float glare;     // how much more rim light there is over a bright backdrop
+    float glare;     // how much more rim light there is over a bright backdrop, on clear glass
+    float edge[3];   // the rim light of other glass: strength, how much of it bright glass loses, and how vivid it is
     float tint[4], tint_base[3], tint_gain[3];
     bool clear, frosted, dark;  // clear: reads S only
     float alpha;
 };
-constexpr int kPlanes = 7;  // base, gain and one lift
+constexpr int kPlanes = 8;  // base, gain, one lift, and the luminance for the tint
 SR_CLONES void response(const Shade &f, const float *w, float *out, int n, int stride) {
     const float k0 = f.k[0], ka = f.k[1], kb = f.k[2], kbb = f.k[4], kab = f.k[5], ks = f.k[6], kw = f.k[7], kww = f.k[9], ksw = f.k[10];
-    const float t = f.tint[3], rest = 1 - t;
     for (int i = 0; i < n; i++) out[6 * stride + i] = 0.2126f * w[i] + 0.7152f * w[stride + i] + 0.0722f * w[2 * stride + i];
     for (int c = 0; c < 3; c++) {
         for (int i = 0; i < n; i++) {
             float v = w[c * stride + i], b = out[6 * stride + i];
-            out[c * stride + i] = rest * (k0 + b * (kb + kbb * b) + v * (kw + kww * v)) + t * (f.tint_base[c] + f.tint_gain[c] * 0.65f * b);
-            out[(3 + c) * stride + i] = rest * (ks + ksw * v);
+            out[c * stride + i] = k0 + b * (kb + kbb * b) + v * (kw + kww * v);
+            out[(3 + c) * stride + i] = ks + ksw * v;
         }
     }
-    for (int i = 0; i < n; i++) out[6 * stride + i] = rest * (ka + kab * out[6 * stride + i]);
+    for (int i = 0; i < n; i++) {
+        const float b = out[6 * stride + i];
+        out[6 * stride + i] = ka + kab * b;
+        out[7 * stride + i] = 0.65f * b;
+    }
 }
 // What shade() makes of frosted glass without rim light, at the knots. In between it is as good as straight.
 SR_CLONES void frosted_response(const Shade &f, const float *w, const float *planes, float *out, int n) {
-    const float rest = 1 - f.tint[3], kaa = rest * f.k[3], kss = rest * f.k[8];
+    const float t = f.tint[3], rest = 1 - t, kaa = f.k[3], kss = f.k[8];
     for (int c = 0; c < 3; c++) {
-        const float lift = f.tint[3] * f.tint_gain[c] * 0.35f;
+        const float base = t * f.tint_base[c], gain = t * f.tint_gain[c];
         for (int i = 0; i < n; i++) {
             const float s = w[c * n + i], a = 0.2126f * w[i] + 0.7152f * w[n + i] + 0.0722f * w[2 * n + i];
-            out[c * n + i] = std::min(std::max(planes[c * n + i] + a * (planes[6 * n + i] + lift + kaa * a) + s * (planes[(3 + c) * n + i] + kss * s), 0.f), 1.f);
+            const float plain = std::min(std::max(planes[c * n + i] + a * (planes[6 * n + i] + kaa * a) + s * (planes[(3 + c) * n + i] + kss * s), 0.f), 1.f);
+            out[c * n + i] = std::min(std::max(rest * plain + base + gain * (planes[7 * n + i] + 0.35f * a), 0.f), 1.f);
         }
     }
 }
@@ -708,18 +718,20 @@ SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
         }
     } else {
         alignas(64) float plane[kPlanes][kRun];
-        for (int p = 0; p < kPlanes; p++) {
+        const float t = f.tint[3], rest = 1 - t;
+        for (int p = 0; p < (t > 0 ? kPlanes : 7); p++) {
             const float *k = q.knots + p * q.stride;
             for (int j = 0; j < kRun / kKnot; j++) {
                 const Eight v = k[j] + (k[j + 1] - k[j]) * kRamp;
                 std::memcpy(&plane[p][j * kKnot], &v, sizeof v);
             }
         }
-        const float rest = 1 - f.tint[3], kaa = rest * f.k[3], kss = rest * f.k[8];
+        const float kaa = f.k[3], kss = f.k[8];
         for (int ch = 0; ch < 3; ch++) {
-            const float lift = f.tint[3] * f.tint_gain[ch] * 0.35f;
-            for (int i = 0; i < kRun; i++)
-                c[ch][i] = plane[ch][i] + a[i] * (plane[6][i] + lift + kaa * a[i]) + s[ch][i] * (plane[3 + ch][i] + kss * s[ch][i]);
+            for (int i = 0; i < kRun; i++) c[ch][i] = plane[ch][i] + a[i] * (plane[6][i] + kaa * a[i]) + s[ch][i] * (plane[3 + ch][i] + kss * s[ch][i]);
+            if (t <= 0) continue;
+            const float base = t * f.tint_base[ch], gain = t * f.tint_gain[ch];
+            for (int i = 0; i < kRun; i++) c[ch][i] = rest * std::min(std::max(c[ch][i], 0.f), 1.f) + base + gain * (plane[7][i] + 0.35f * a[i]);
         }
     }
     if (solid) {
@@ -729,14 +741,26 @@ SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
         }
         return;
     }
-    const float steady = f.dark ? 1.f : 0.f, glare = f.glare;
-    for (int i = 0; i < kRun; i++) light[i] = q.rim[i] * (1 + glare * a[i]);
+    const float steady = f.dark ? 1.f : 0.f, glare = f.glare, sunk = f.clear || f.dark ? 0.f : 0.08f;
+    if (f.clear) {
+        for (int i = 0; i < kRun; i++) light[i] = q.rim[i] * (1 + glare * a[i]);
+        for (int ch = 0; ch < 3; ch++) for (int i = 0; i < kRun; i++) c[ch][i] += light[i];
+    } else {
+        // The light takes the colour of the glass, more vivid, and is weaker on bright glass.
+        const float gain = f.edge[0], fall = f.edge[1], vivid = f.edge[2];
+        for (int i = 0; i < kRun; i++) {
+            const float r = std::min(std::max(c[0][i], 0.f), 1.f), g = std::min(std::max(c[1][i], 0.f), 1.f), b = std::min(std::max(c[2][i], 0.f), 1.f);
+            const float y = 0.2126f * r + 0.7152f * g + 0.0722f * b, l = q.rim[i] * (gain - fall * y), base = l * (1 - vivid * y);
+            c[0][i] = r + base + l * vivid * r;
+            c[1][i] = g + base + l * vivid * g;
+            c[2][i] = b + base + l * vivid * b;
+        }
+    }
     for (int i = 0; i < kRun; i++) {
         // The outline fades over a bright backdrop, except on dark glass.
         float ink = q.ink[i] * std::max(steady, 1 - std::max(0.f, a[i] - 0.5f));
-        float alpha = (q.cover[i] + (1 - q.cover[i]) * ink) * f.alpha * 255 + 0.5f, k = q.cover[i] * f.alpha * 255;
-        float r = std::min(std::max(c[0][i] + light[i], 0.f), 1.f), g = std::min(std::max(c[1][i] + light[i], 0.f), 1.f),
-              bl = std::min(std::max(c[2][i] + light[i], 0.f), 1.f);
+        float alpha = (q.cover[i] + (1 - q.cover[i]) * ink) * f.alpha * 255 + 0.5f, k = q.cover[i] * f.alpha * 255 * (1 - sunk * q.ink[i] * std::max(0.f, 1 - a[i]));
+        float r = std::min(std::max(c[0][i], 0.f), 1.f), g = std::min(std::max(c[1][i], 0.f), 1.f), bl = std::min(std::max(c[2][i], 0.f), 1.f);
         out[i] = (uint32_t)(int)(r * k + 0.5f) | (uint32_t)(int)(g * k + 0.5f) << 8 | (uint32_t)(int)(bl * k + 0.5f) << 16 | (uint32_t)(int)alpha << 24;
     }
 }
@@ -849,13 +873,16 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     f.dark = style.dark && style.kind != SR_GLASS_CLEAR;
     std::copy_n(kPlain[keyboard ? 1 + style.dark : 0], 5, f.plain);
     f.glare = clear && !keyboard ? 1.1f : 0;
+    f.edge[0] = 1.15f, f.edge[1] = 0.45f, f.edge[2] = 1.7f;
     f.alpha = d.alpha;
-    const float tint[4] = {style.tint.fR, style.tint.fG, style.tint.fB, style.tint.fA}, glow[3] = {0.118f, 0.039f, -0.024f};
+    const float tint[4] = {style.tint.fR, style.tint.fG, style.tint.fB, style.tint.fA};
     for (int i = 0; i < 4; i++) f.tint[i] = tint[i];
-    // Tinted glass keeps the tint's hue; the backdrop only moves its brightness.
+    // Tinted glass keeps the tint's hue; the backdrop only moves its brightness. Dark glass mixes in some light gray, light glass
+    // makes the tint a little stronger. Measured with blue, green, yellow, orange and pink. Clear glass has the bare tint over white.
+    const float gray = 0.2126f * tint[0] + 0.7152f * tint[1] + 0.0722f * tint[2];
     for (int i = 0; i < 3; i++) {
-        f.tint_base[i] = style.dark ? tint[i] : tint[i] * 0.808f;
-        f.tint_gain[i] = style.dark ? glow[i] : tint[i] * 0.192f;
+        f.tint_base[i] = clear ? tint[i] * 0.808f : style.dark ? tint[i] : tint[i] * 0.787f + 0.065f * (tint[i] - gray);
+        f.tint_gain[i] = clear ? tint[i] * 0.192f : style.dark ? 0.118f - 0.142f * tint[i] : tint[i] * 0.192f;
     }
     float size = 0;
     for (auto &s : d.shapes) size = std::max(size, std::min(s.rect.width(), s.rect.height()) / style.scale);
